@@ -1,0 +1,19 @@
+[package]
+name = "nook-cli"
+description = "Command-line interface for nook."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "nook"
+path = "src/main.rs"
+
+[dependencies]
+nook-core.workspace = true
+clap.workspace = true
+
+[lints]
+workspace = true

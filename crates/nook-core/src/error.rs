@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 use tracing_subscriber::filter::ParseError;
 
+use crate::config::ConfigIssue;
+
 /// An error that nook reports to the user.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -26,4 +28,33 @@ pub enum Error {
     /// A global logger was already installed.
     #[error("could not install the logger")]
     InstallLogger(#[source] tracing::subscriber::SetGlobalDefaultError),
+    /// A git command could not be run or exited with an unexpected failure.
+    #[error("git {command} failed: {detail}")]
+    Git { command: String, detail: String },
+    /// A local branch does not exist in the repository.
+    #[error("the local branch {branch:?} does not exist in this repository")]
+    BranchNotFound { branch: String },
+    /// No default branch could be determined for the repository.
+    #[error(
+        "could not determine the default branch: none of origin/HEAD, \
+         init.defaultBranch, main or master exists as a local branch"
+    )]
+    DefaultBranchNotFound,
+    /// The branch has no `nook.toml` at the repository root.
+    #[error(
+        "no nook.toml found at the root of {branch:?}; commit one to that branch \
+         (nook reads it from there and never from a worktree)"
+    )]
+    ConfigNotFound { branch: String },
+    /// `nook.toml` is not valid. Holds every problem found.
+    #[error("invalid nook.toml:\n{}", format_issues(.0))]
+    InvalidConfig(Vec<ConfigIssue>),
+}
+
+fn format_issues(issues: &[ConfigIssue]) -> String {
+    issues
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join("\n")
 }

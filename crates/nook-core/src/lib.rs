@@ -2,8 +2,10 @@
 
 pub mod config;
 pub mod error;
+mod git;
 pub mod logging;
 pub mod paths;
+pub mod project;
 
 pub use error::Error;
 

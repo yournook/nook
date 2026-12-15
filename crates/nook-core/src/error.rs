@@ -5,12 +5,13 @@ use std::path::PathBuf;
 use tracing_subscriber::filter::ParseError;
 
 use crate::config::ConfigIssue;
+use crate::project::ProjectName;
 
 /// An error that nook reports to the user.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The home directory of the current user could not be determined.
-    #[error("could not find the home directory")]
+    #[error("could not find the home directory; set HOME to an absolute path")]
     HomeDirNotFound,
     /// The `NOOK_LOG` environment variable could not be read.
     #[error("could not read NOOK_LOG")]
@@ -49,6 +50,65 @@ pub enum Error {
     /// `nook.toml` is not valid. Holds every problem found.
     #[error("invalid nook.toml:\n{}", format_issues(.0))]
     InvalidConfig(Vec<ConfigIssue>),
+    /// A project name is not valid.
+    #[error("invalid project name {name:?}: {reason}")]
+    InvalidProjectName { name: String, reason: &'static str },
+    /// The path does not name a directory.
+    #[error("{} is not a directory", path.display())]
+    DirectoryNotFound { path: PathBuf },
+    /// The directory is not inside a Git repository.
+    #[error(
+        "{} is not in a Git repository; nook needs Git, so run `git init` there first",
+        path.display()
+    )]
+    NotGitRepository { path: PathBuf },
+    /// The repository is bare, so it has no worktree to register.
+    #[error("{} is a bare repository; register a repository that has a worktree", path.display())]
+    BareRepository { path: PathBuf },
+    /// The path cannot be stored because it is not valid UTF-8.
+    #[error("the path {} is not valid UTF-8", path.display())]
+    NonUtf8Path { path: PathBuf },
+    /// Another repository is already registered under the name.
+    #[error(
+        "a project named \"{name}\" is already registered for {}; choose another name",
+        repository.display()
+    )]
+    ProjectNameTaken {
+        name: ProjectName,
+        repository: PathBuf,
+    },
+    /// The repository is already registered.
+    #[error("{} is already registered as the project \"{name}\"", repository.display())]
+    RepositoryAlreadyRegistered {
+        repository: PathBuf,
+        name: ProjectName,
+    },
+    /// No project is registered under the name.
+    #[error("no project named \"{name}\" is registered")]
+    ProjectNotFound { name: ProjectName },
+    /// The repository is not registered as a project.
+    #[error(
+        "the repository {} is not registered with nook; run `nook init <project-name>` in it",
+        repository.display()
+    )]
+    ProjectNotRegistered { repository: PathBuf },
+    /// The project registry could not be read.
+    #[error("could not read {}", path.display())]
+    ReadRegistry {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    /// The project registry is not valid.
+    #[error("invalid {}: {reason}", path.display())]
+    InvalidRegistry { path: PathBuf, reason: String },
+    /// The project registry could not be written.
+    #[error("could not write {}", path.display())]
+    WriteRegistry {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
 }
 
 fn format_issues(issues: &[ConfigIssue]) -> String {

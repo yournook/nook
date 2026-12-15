@@ -1,16 +1,158 @@
 //! Locations of nook's files on disk.
+//!
+//! Nook writes nothing inside a user's repository except what the user
+//! commits. Everything else lives under one data directory:
+//!
+//! ```text
+//! ~/.nook/
+//! ├── daemon.sock
+//! ├── daemon.log
+//! ├── projects.toml                     # project name → repository
+//! ├── projects.toml.lock                # held while projects.toml is rewritten
+//! ├── projects/<project>/
+//! │   ├── nook.db
+//! │   └── logs/<task-id>/
+//! └── worktrees/<project>/<dir-name>/
+//! ```
 
-use std::path::PathBuf;
+use std::fs::DirBuilder;
+use std::io;
+use std::os::unix::fs::DirBuilderExt;
+use std::path::{Path, PathBuf};
 
 use crate::Error;
+use crate::project::ProjectName;
 
 /// Returns the nook data directory, `~/.nook`, without creating it.
 ///
 /// # Errors
 ///
-/// Returns [`Error::HomeDirNotFound`] if the home directory cannot be determined.
+/// Returns [`Error::HomeDirNotFound`] if the home directory cannot be
+/// determined or is not an absolute path. A relative `HOME` would put the data
+/// directory under the current directory, possibly inside a repository.
 pub fn nook_dir() -> Result<PathBuf, Error> {
     std::env::home_dir()
+        .filter(|home| home.is_absolute())
         .map(|home| home.join(".nook"))
         .ok_or(Error::HomeDirNotFound)
+}
+
+/// The nook data directory and the paths inside it.
+///
+/// Building a path creates nothing on disk.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NookDir {
+    root: PathBuf,
+}
+
+impl NookDir {
+    /// Uses `root` as the data directory.
+    pub fn new(root: impl Into<PathBuf>) -> Self {
+        Self { root: root.into() }
+    }
+
+    /// Uses `~/.nook` as the data directory.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::HomeDirNotFound`] if the home directory cannot be
+    /// determined or is not an absolute path.
+    pub fn from_home() -> Result<Self, Error> {
+        nook_dir().map(Self::new)
+    }
+
+    /// The data directory itself.
+    #[must_use]
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Creates the data directory, readable only by its owner, if it does not
+    /// exist. The mode of an existing directory is left as it is.
+    ///
+    /// # Errors
+    ///
+    /// Returns the I/O error if the directory cannot be created.
+    pub fn create(&self) -> io::Result<()> {
+        DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&self.root)
+    }
+
+    /// The Unix domain socket the daemon listens on.
+    #[must_use]
+    pub fn socket(&self) -> PathBuf {
+        self.root.join("daemon.sock")
+    }
+
+    /// The daemon's log file.
+    #[must_use]
+    pub fn daemon_log(&self) -> PathBuf {
+        self.root.join("daemon.log")
+    }
+
+    /// The project registry.
+    #[must_use]
+    pub fn projects_file(&self) -> PathBuf {
+        self.root.join("projects.toml")
+    }
+
+    /// The lock file held while the project registry is rewritten.
+    #[must_use]
+    pub fn projects_lock(&self) -> PathBuf {
+        self.root.join("projects.toml.lock")
+    }
+
+    /// The directory holding the data of `project`.
+    #[must_use]
+    pub fn project_dir(&self, project: &ProjectName) -> PathBuf {
+        self.root.join("projects").join(project.as_str())
+    }
+
+    /// The SQLite database of `project`.
+    #[must_use]
+    pub fn database(&self, project: &ProjectName) -> PathBuf {
+        self.project_dir(project).join("nook.db")
+    }
+
+    /// The directory holding the task worktrees of `project`.
+    #[must_use]
+    pub fn worktrees(&self, project: &ProjectName) -> PathBuf {
+        self.root.join("worktrees").join(project.as_str())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::Path;
+
+    use super::NookDir;
+    use crate::project::ProjectName;
+
+    #[test]
+    fn paths_follow_the_layout() {
+        let nook = NookDir::new("/n");
+        let project: ProjectName = "app".parse().unwrap();
+        assert_eq!(nook.socket(), Path::new("/n/daemon.sock"));
+        assert_eq!(nook.daemon_log(), Path::new("/n/daemon.log"));
+        assert_eq!(nook.projects_file(), Path::new("/n/projects.toml"));
+        assert_eq!(
+            nook.database(&project),
+            Path::new("/n/projects/app/nook.db")
+        );
+        assert_eq!(nook.projects_lock(), Path::new("/n/projects.toml.lock"));
+        assert_eq!(nook.worktrees(&project), Path::new("/n/worktrees/app"));
+    }
+
+    #[test]
+    fn create_makes_a_private_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let nook = NookDir::new(temp.path().join("nook"));
+        nook.create().unwrap();
+        nook.create().unwrap();
+        let mode = std::fs::metadata(nook.root()).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+    }
 }

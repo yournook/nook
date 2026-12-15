@@ -9,12 +9,12 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::num::NonZeroUsize;
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
 use std::time::Duration;
 
 use toml::{Table, Value};
 
 use crate::Error;
+use crate::git::{git, git_line};
 
 const CONFIG_FILE: &str = "nook.toml";
 const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
@@ -185,53 +185,6 @@ fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error> {
     }
     let spec = format!("refs/heads/{branch}^{{commit}}");
     git_line(repo, &["rev-parse", "--verify", "--quiet", &spec])?.ok_or_else(not_found)
-}
-
-/// Variables that would make git use a repository other than the one `-C`
-/// points to, when inherited from the environment.
-const GIT_LOCATION_VARS: [&str; 7] = [
-    "GIT_DIR",
-    "GIT_WORK_TREE",
-    "GIT_INDEX_FILE",
-    "GIT_COMMON_DIR",
-    "GIT_OBJECT_DIRECTORY",
-    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-    "GIT_NAMESPACE",
-];
-
-/// Runs git in `repo`. Returns `None` when git exits with status 1, which the
-/// commands used here reserve for "not found".
-fn git(repo: &Path, args: &[&str]) -> Result<Option<Vec<u8>>, Error> {
-    let failure = |detail: String| Error::Git {
-        command: args.join(" "),
-        detail,
-    };
-    let mut command = Command::new("git");
-    for var in GIT_LOCATION_VARS {
-        command.env_remove(var);
-    }
-    let output = command
-        .arg("-C")
-        .arg(repo)
-        .args(args)
-        .output()
-        .map_err(|error| failure(error.to_string()))?;
-    if output.status.success() {
-        Ok(Some(output.stdout))
-    } else if output.status.code() == Some(1) {
-        Ok(None)
-    } else {
-        Err(failure(
-            String::from_utf8_lossy(&output.stderr).trim().to_owned(),
-        ))
-    }
-}
-
-/// Like [`git`], but returns the trimmed output and treats empty output as "not found".
-fn git_line(repo: &Path, args: &[&str]) -> Result<Option<String>, Error> {
-    Ok(git(repo, args)?
-        .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_owned())
-        .filter(|line| !line.is_empty()))
 }
 
 impl Config {
@@ -600,11 +553,11 @@ impl Reader {
 mod tests {
     use std::collections::BTreeMap;
     use std::path::{Path, PathBuf};
-    use std::process::Command;
     use std::time::Duration;
 
-    use super::{Config, ConfigIssue, GIT_LOCATION_VARS, default_branch, load, parse_duration};
+    use super::{Config, ConfigIssue, default_branch, load, parse_duration};
     use crate::Error;
+    use crate::git::test_support::git;
 
     const MINIMAL: &str = r#"
         [agent]
@@ -844,29 +797,6 @@ mod tests {
         ] {
             assert!(parse_duration(bad).is_err(), "{bad:?} should be rejected");
         }
-    }
-
-    fn git(dir: &Path, args: &[&str]) -> String {
-        let mut command = Command::new("git");
-        for var in GIT_LOCATION_VARS {
-            command.env_remove(var);
-        }
-        let output = command
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .arg("-C")
-            .arg(dir)
-            .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
-            .args(["-c", "commit.gpgsign=false"])
-            .args(args)
-            .output()
-            .expect("git should run");
-        assert!(
-            output.status.success(),
-            "git {args:?} failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8_lossy(&output.stdout).trim().to_owned()
     }
 
     fn init_repo(dir: &Path, nook_toml: Option<&str>) {

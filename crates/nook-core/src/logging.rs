@@ -1,0 +1,147 @@
+//! Logging setup driven by the `NOOK_LOG` environment variable.
+
+use std::env::{self, VarError};
+use std::fs::{self, OpenOptions};
+use std::io::{self, IsTerminal};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use tracing::Subscriber;
+use tracing::level_filters::LevelFilter;
+use tracing_subscriber::EnvFilter;
+use tracing_subscriber::fmt::writer::BoxMakeWriter;
+
+use crate::Error;
+
+const LOG_ENV_VAR: &str = "NOOK_LOG";
+
+/// Where log records are written.
+#[derive(Debug)]
+pub enum LogSink {
+    /// Write to standard error. The default level is `warn`.
+    Stderr,
+    /// Append to the file at the given path. The default level is `info`.
+    File(PathBuf),
+}
+
+impl LogSink {
+    fn default_level(&self) -> LevelFilter {
+        match self {
+            Self::Stderr => LevelFilter::WARN,
+            Self::File(_) => LevelFilter::INFO,
+        }
+    }
+}
+
+/// Installs the global logger for the given sink.
+///
+/// The filter comes from `NOOK_LOG`, which accepts the `tracing` env-filter
+/// directive syntax such as `debug` or `nook_core=trace`. An unset or empty
+/// variable selects the default level of the sink.
+///
+/// # Errors
+///
+/// Returns an error if `NOOK_LOG` is invalid, the log file cannot be opened,
+/// or a global logger is already installed.
+pub fn init(sink: LogSink) -> Result<(), Error> {
+    let value = match env::var(LOG_ENV_VAR) {
+        Ok(value) => value,
+        Err(VarError::NotPresent) => String::new(),
+        Err(error) => return Err(Error::ReadLogFilter(error)),
+    };
+    let subscriber = build_subscriber(sink, &value)?;
+    tracing::subscriber::set_global_default(subscriber).map_err(Error::InstallLogger)
+}
+
+fn build_filter(value: &str, default: LevelFilter) -> Result<EnvFilter, Error> {
+    EnvFilter::builder()
+        .with_default_directive(default.into())
+        .parse(value)
+        .map_err(|reason| Error::InvalidLogFilter {
+            value: value.to_owned(),
+            reason,
+        })
+}
+
+fn build_subscriber(
+    sink: LogSink,
+    value: &str,
+) -> Result<impl Subscriber + Send + Sync + use<>, Error> {
+    let filter = build_filter(value, sink.default_level())?;
+    let (writer, ansi) = match sink {
+        LogSink::Stderr => (
+            BoxMakeWriter::new(io::stderr),
+            io::stderr().is_terminal() && env::var_os("NO_COLOR").is_none_or(|v| v.is_empty()),
+        ),
+        LogSink::File(path) => (BoxMakeWriter::new(Mutex::new(open_log_file(&path)?)), false),
+    };
+    Ok(tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_writer(writer)
+        .with_ansi(ansi)
+        .finish())
+}
+
+fn open_log_file(path: &Path) -> Result<fs::File, Error> {
+    let open_error = |source| Error::OpenLogFile {
+        path: path.to_path_buf(),
+        source,
+    };
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(open_error)?;
+    }
+    OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .map_err(open_error)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LogSink, build_filter, build_subscriber};
+    use crate::Error;
+    use tracing::level_filters::LevelFilter;
+
+    #[test]
+    fn invalid_filter_is_rejected() {
+        let result = build_filter("nook_core=nonsense", LevelFilter::WARN);
+        assert!(matches!(result, Err(Error::InvalidLogFilter { .. })));
+    }
+
+    #[test]
+    fn valid_filters_are_accepted() {
+        for value in ["", "debug", "nook_core=trace,warn"] {
+            assert!(build_filter(value, LevelFilter::WARN).is_ok(), "{value:?}");
+        }
+    }
+
+    #[test]
+    fn file_sink_appends_events_at_its_default_level() {
+        let dir = std::env::temp_dir().join(format!("nook-logging-test-{}", std::process::id()));
+        let path = dir.join("nested").join("nook.log");
+        let sink = LogSink::File(path.clone());
+
+        let subscriber = build_subscriber(sink, "").expect("subscriber should build");
+        tracing::subscriber::with_default(subscriber, || {
+            tracing::info!("hello from the file sink");
+            tracing::debug!("hidden by the default level");
+        });
+
+        let contents = std::fs::read_to_string(&path).expect("log file should exist");
+        std::fs::remove_dir_all(&dir).expect("temp dir should be removable");
+        assert!(contents.contains("hello from the file sink"), "{contents}");
+        assert!(
+            !contents.contains("hidden by the default level"),
+            "{contents}"
+        );
+        assert!(!contents.contains('\u{1b}'), "{contents:?}");
+    }
+
+    #[test]
+    fn unopenable_log_file_is_reported() {
+        let dir = std::env::temp_dir();
+        let result = build_subscriber(LogSink::File(dir), "");
+        assert!(matches!(result, Err(Error::OpenLogFile { .. })));
+    }
+}

@@ -1,5 +1,11 @@
 //! Core library for nook.
 
+pub mod error;
+pub mod logging;
+pub mod paths;
+
+pub use error::Error;
+
 /// The version of nook, taken from the workspace package version.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 

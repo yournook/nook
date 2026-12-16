@@ -1,0 +1,157 @@
+//! The events recorded for a task.
+//!
+//! An event is stored as its kind and its data as JSON. Both are part of the
+//! database format: the kind names and field names below must never change,
+//! and a new field must be optional so that older events still read.
+//!
+//! A new kind of event is a new variant of [`Event`], added together with a
+//! migration in [`crate::store`] that raises the schema version, even if it
+//! changes no table. An older nook then refuses the database as too new
+//! instead of failing on an event it cannot read.
+
+use std::path::PathBuf;
+use std::time::{Duration, SystemTime};
+
+use serde::{Deserialize, Serialize};
+
+use crate::task::{TaskId, TaskState};
+
+/// Something that happened to a task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "data")]
+pub enum Event {
+    /// The task was created. Always the first event of a task.
+    #[serde(rename = "task_created")]
+    TaskCreated(TaskCreated),
+    /// The task moved to another state.
+    #[serde(rename = "state_changed")]
+    StateChanged(StateChanged),
+    /// A check finished.
+    #[serde(rename = "check_result")]
+    CheckResult(CheckResult),
+    /// The code state to verify was recorded.
+    #[serde(rename = "commit_recorded")]
+    CommitRecorded(CommitRecorded),
+    /// The changes of the task against its base were recorded.
+    #[serde(rename = "diff_summary_recorded")]
+    DiffSummaryRecorded(DiffSummary),
+}
+
+/// The data of [`Event::TaskCreated`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TaskCreated {
+    /// The branch the task works on.
+    pub branch: String,
+    /// The worktree directory of the task. Must be valid UTF-8.
+    pub worktree: PathBuf,
+    /// The state the task starts in.
+    pub state: TaskState,
+    /// Why the task starts in that state.
+    pub reason: String,
+}
+
+/// The data of [`Event::StateChanged`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StateChanged {
+    /// The state the task was in.
+    pub from: TaskState,
+    /// The state the task is now in.
+    pub to: TaskState,
+    /// Why the state changed.
+    pub reason: String,
+}
+
+/// The data of [`Event::CheckResult`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CheckResult {
+    /// The name of the check.
+    pub name: String,
+    /// How the check ended.
+    pub outcome: CheckOutcome,
+    /// The exit code, if the check exited on its own.
+    pub exit_code: Option<i32>,
+    /// How long the check ran, to the millisecond.
+    #[serde(rename = "duration_ms", with = "millis")]
+    pub duration: Duration,
+    /// The commit the check ran against.
+    pub commit: String,
+    /// The commit the configuration was read from.
+    pub base_commit: String,
+    /// A hash of the environment the check ran with.
+    pub env_hash: String,
+}
+
+/// How a check ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CheckOutcome {
+    /// The check exited with code 0.
+    Passed,
+    /// The check exited with another code or was killed by a signal.
+    Failed,
+    /// The check ran longer than its timeout.
+    TimedOut,
+}
+
+/// The data of [`Event::CommitRecorded`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CommitRecorded {
+    /// The commit that holds the task's changes.
+    pub commit: String,
+    /// Whether nook made the commit. `false` means there were no changes left
+    /// to commit and `commit` is the head of the task branch as it was.
+    pub created: bool,
+}
+
+/// The data of [`Event::DiffSummaryRecorded`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiffSummary {
+    /// The commit the changes are counted against.
+    pub base_commit: String,
+    /// Every changed file.
+    pub files: Vec<FileChange>,
+}
+
+/// One changed file in a [`DiffSummary`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileChange {
+    /// The path of the file, relative to the repository root.
+    pub path: String,
+    /// Lines added, or `None` for a binary file.
+    pub added: Option<u64>,
+    /// Lines deleted, or `None` for a binary file.
+    pub deleted: Option<u64>,
+}
+
+/// An event as stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecordedEvent {
+    /// The position of the event among all events of the project, from 1.
+    pub seq: u64,
+    /// The task the event belongs to.
+    pub task: TaskId,
+    /// When the event was recorded, to the millisecond.
+    pub recorded_at: SystemTime,
+    /// The event.
+    pub event: Event,
+}
+
+/// Stores a [`Duration`] as a whole number of milliseconds.
+mod millis {
+    use std::time::Duration;
+
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(
+        duration: &Duration,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.serialize_u64(u64::try_from(duration.as_millis()).unwrap_or(u64::MAX))
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Duration, D::Error> {
+        u64::deserialize(deserializer).map(Duration::from_millis)
+    }
+}

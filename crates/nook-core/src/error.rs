@@ -6,6 +6,7 @@ use tracing_subscriber::filter::ParseError;
 
 use crate::config::ConfigIssue;
 use crate::project::ProjectName;
+use crate::task::{TaskId, TaskState};
 
 /// An error that nook reports to the user.
 #[derive(Debug, thiserror::Error)]
@@ -109,6 +110,55 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    /// The database file or its directory could not be created.
+    #[error("could not create {}", path.display())]
+    CreateDatabase {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    /// SQLite reported an error.
+    #[error("could not access the database {}", path.display())]
+    Database {
+        path: PathBuf,
+        #[source]
+        source: rusqlite::Error,
+    },
+    /// The database was written by a newer nook.
+    #[error(
+        "the database {} has schema version {version}, but this nook supports up to \
+         {supported}; upgrade nook",
+        path.display()
+    )]
+    DatabaseTooNew {
+        path: PathBuf,
+        version: u32,
+        supported: u32,
+    },
+    /// A stored event could not be read.
+    #[error("event {seq} in {} is not valid", path.display())]
+    InvalidEvent {
+        path: PathBuf,
+        seq: u64,
+        #[source]
+        source: serde_json::Error,
+    },
+    /// No task has the ID.
+    #[error("no task {id}")]
+    TaskNotFound { id: TaskId },
+    /// The task is not in the state the change was made from.
+    #[error("task {id} is {actual}, not {expected}")]
+    TaskStateMismatch {
+        id: TaskId,
+        expected: TaskState,
+        actual: TaskState,
+    },
+    /// The branch belongs to a task that has not been cleaned.
+    #[error("the branch {branch:?} is already used by task {task}")]
+    BranchInUse { branch: String, task: TaskId },
+    /// The worktree directory belongs to a task that has not been cleaned.
+    #[error("the worktree {} is already used by task {task}", worktree.display())]
+    WorktreeInUse { worktree: PathBuf, task: TaskId },
 }
 
 fn format_issues(issues: &[ConfigIssue]) -> String {

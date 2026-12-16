@@ -1,12 +1,10 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use nook_test_support::wait_until;
 
 #[test]
 fn returns_at_once_when_the_condition_holds_on_the_first_call() {
     let mut calls = 0;
-    let started = Instant::now();
-
     let value = wait_until(Duration::from_secs(30), || -> Result<_, ()> {
         calls += 1;
         Ok("ready")
@@ -14,7 +12,6 @@ fn returns_at_once_when_the_condition_holds_on_the_first_call() {
 
     assert_eq!(value, "ready");
     assert_eq!(calls, 1);
-    assert!(started.elapsed() < Duration::from_secs(5));
 }
 
 #[test]

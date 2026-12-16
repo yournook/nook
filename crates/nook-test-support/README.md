@@ -7,7 +7,8 @@ Helpers that make nook's tests deterministic. The crate is used as a dev-depende
 - Never touch the real `~/.nook` or the real home directory. Use a `TempHome`. CI runs the tests with an unwritable `HOME` (`scripts/test-with-unwritable-home.sh`), so a test that breaks this rule fails there.
 - No network.
 - No real agent. Use a `FakeAgent`, a shell script with known behavior.
-- No fixed sleeps to wait for a state. Use `wait_until`. A `Sleep` step inside a fake agent is fine, because the sleep is the behavior under test.
+- No fixed sleeps to wait for a state. Use `wait_until`.
+- Never let a result depend on how long a fake agent sleeps. To act while an agent or its child is running, make it wait on a `Step::WaitForFile` gate, check that it is waiting, act, then create the file.
 - Run Git through `isolate_git`, `git` or `TestRepo`, never plain `git`, so the developer's Git setup cannot change the result.
 
 ## What is here
@@ -49,12 +50,16 @@ fn an_agent_commits_and_leaves_a_child_behind() {
     repo.write_nook_toml("[agent]\ncommand = \"agent.sh\"\n");
     repo.commit("add nook.toml");
 
-    // An agent that commits a file, starts a background process, and prints.
+    // An agent that commits a file, starts a background process that waits
+    // on a gate the test never opens (so it runs until it is killed), and
+    // prints.
     let agent = FakeAgent::new()
         .step(Step::RecordCwd)
         .write("greeting.txt", "hello\n")
         .commit("add greeting")
-        .step(Step::Background(vec![Step::Sleep(LONG)]))
+        .step(Step::Background(vec![Step::WaitForFile(
+            home.path().join("gate"),
+        )]))
         .step(Step::Stdout("done\n".to_owned()))
         .write_to(&home.path().join("agent"));
 

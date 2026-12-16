@@ -30,6 +30,11 @@ pub enum Step {
     Stderr(String),
     /// Waits for the duration.
     Sleep(Duration),
+    /// Waits until a file exists at the path. A test uses it as a gate: it
+    /// sees the agent waiting, acts on it, then creates the file to let the
+    /// agent go on. A gate that is never created keeps the agent waiting
+    /// until it is killed.
+    WaitForFile(PathBuf),
     /// Runs the steps in a background process, records its pid, and goes on
     /// without waiting. The process shares the agent's standard output and
     /// standard error, so a caller that reads them to the end waits for it
@@ -234,6 +239,13 @@ fn render(step: &Step, out: &mut String) {
         }
         Step::Sleep(duration) => {
             let _ = writeln!(out, "sleep {:.3}", duration.as_secs_f64());
+        }
+        Step::WaitForFile(path) => {
+            let _ = writeln!(
+                out,
+                "while [ ! -e {} ]; do sleep 0.01; done",
+                quote(&path.to_string_lossy())
+            );
         }
         Step::Background(steps) => {
             out.push_str("(\n:\n");

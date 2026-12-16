@@ -2,7 +2,7 @@ mod common;
 
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::Path;
-use std::process::{Command, Output, Stdio};
+use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
 use common::KillOnDrop;
@@ -232,7 +232,7 @@ fn sleeps_before_the_steps_after_it() {
 fn starts_a_background_child_that_outlives_the_agent() {
     let (_home, repo, dir) = setup();
     let script = FakeAgent::new()
-        .step(Step::Background(vec![Step::Sleep(LONG)]))
+        .step(Step::Background(vec![Step::WaitForFile(dir.join("gate"))]))
         .write_to(&dir);
 
     let mut child = command(&script, repo.path())
@@ -280,30 +280,70 @@ fn background_steps_run_in_the_child() {
     assert_eq!(script.children().len(), 1);
 }
 
-#[test]
-fn ignores_sigterm_when_asked_to() {
-    let (_home, repo, dir) = setup();
-    let script = FakeAgent::new()
-        .step(Step::IgnoreSigterm)
-        .step(Step::RecordCwd)
-        .step(Step::Sleep(Duration::from_millis(500)))
-        .write("survived.txt", "yes\n")
-        .write_to(&dir);
-
-    let mut child = command(&script, repo.path())
+/// Spawns `script` in its own process group, with its output discarded.
+fn spawn(script: &AgentScript, cwd: &Path) -> (Child, KillOnDrop) {
+    let child = command(script, cwd)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
         .process_group(0)
         .spawn()
         .unwrap();
-    let _group = KillOnDrop(child.id());
-    wait_until(LONG, || {
-        std::fs::metadata(dir.join("agent-records/cwd")).map_err(|error| error.kind())
-    });
+    let group = KillOnDrop(child.id());
+    (child, group)
+}
 
+fn wait_for_file(path: &Path) {
+    wait_until(LONG, || {
+        std::fs::metadata(path).map_err(|error| error.kind())
+    });
+}
+
+fn send_sigterm(pid: u32) {
     let signalled = Command::new("kill")
-        .args(["-s", "TERM", &child.id().to_string()])
+        .args(["-s", "TERM", &pid.to_string()])
         .status()
         .unwrap();
     assert!(signalled.success());
+}
+
+#[test]
+fn waits_for_a_file_before_the_steps_after_it() {
+    let (_home, repo, dir) = setup();
+    let gate = repo.path().join("gate");
+    // `git add gate` fails, and so does the agent, if it does not wait for
+    // the gate.
+    let script = FakeAgent::new()
+        .write("before.txt", "")
+        .step(Step::WaitForFile(gate.clone()))
+        .step(Step::Git(vec!["add".to_owned(), "gate".to_owned()]))
+        .write_to(&dir);
+
+    let (mut child, _group) = spawn(&script, repo.path());
+    wait_for_file(&repo.path().join("before.txt"));
+    std::fs::write(&gate, "").unwrap();
+
+    assert!(child.wait().unwrap().success());
+    assert_eq!(repo.git(&["diff", "--cached", "--name-only"]), "gate");
+}
+
+#[test]
+fn ignores_sigterm_when_asked_to() {
+    let (_home, repo, dir) = setup();
+    let gate = dir.join("gate");
+    let script = FakeAgent::new()
+        .step(Step::IgnoreSigterm)
+        .step(Step::RecordCwd)
+        .step(Step::WaitForFile(gate.clone()))
+        .write("survived.txt", "yes\n")
+        .write_to(&dir);
+
+    let (mut child, _group) = spawn(&script, repo.path());
+    wait_for_file(&dir.join("agent-records/cwd"));
+
+    // The gate is closed, so the agent is still waiting when the signal comes.
+    send_sigterm(child.id());
+    assert!(child.try_wait().unwrap().is_none(), "the agent should live");
+    std::fs::write(&gate, "").unwrap();
     let status = child.wait().unwrap();
 
     assert_eq!(status.signal(), None, "{status:?}");
@@ -316,22 +356,13 @@ fn stops_on_sigterm_unless_told_to_ignore_it() {
     let (_home, repo, dir) = setup();
     let script = FakeAgent::new()
         .step(Step::RecordCwd)
-        .step(Step::Sleep(LONG))
+        .step(Step::WaitForFile(dir.join("gate")))
         .write_to(&dir);
 
-    let mut child = command(&script, repo.path())
-        .process_group(0)
-        .spawn()
-        .unwrap();
-    let _group = KillOnDrop(child.id());
-    wait_until(LONG, || {
-        std::fs::metadata(dir.join("agent-records/cwd")).map_err(|error| error.kind())
-    });
+    let (mut child, _group) = spawn(&script, repo.path());
+    wait_for_file(&dir.join("agent-records/cwd"));
 
-    Command::new("kill")
-        .args(["-s", "TERM", &child.id().to_string()])
-        .status()
-        .unwrap();
+    send_sigterm(child.id());
 
     assert_eq!(child.wait().unwrap().signal(), Some(15));
 }
@@ -339,35 +370,37 @@ fn stops_on_sigterm_unless_told_to_ignore_it() {
 #[test]
 fn ignoring_sigterm_is_inherited_by_background_children() {
     let (_home, repo, dir) = setup();
+    let gate = dir.join("gate");
     let script = FakeAgent::new()
         .step(Step::IgnoreSigterm)
         .step(Step::Background(vec![
-            Step::Sleep(Duration::from_millis(500)),
+            Step::RecordCwd,
+            Step::WaitForFile(gate.clone()),
             Step::Write {
                 path: "child-survived.txt".to_owned(),
                 contents: "yes\n".to_owned(),
             },
         ]))
         .write_to(&dir);
-    let mut child = command(&script, repo.path())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .process_group(0)
-        .spawn()
-        .unwrap();
-    let _group = KillOnDrop(child.id());
+
+    let (mut child, group) = spawn(&script, repo.path());
     assert!(child.wait().unwrap().success());
     let pid = wait_until(LONG, || {
-        script.children().first().copied().ok_or("no child")
+        script
+            .children()
+            .first()
+            .copied()
+            .ok_or("no child recorded")
     });
+    wait_for_file(&dir.join("agent-records/cwd"));
 
-    let signalled = Command::new("kill")
-        .args(["-s", "TERM", &pid.to_string()])
-        .status()
-        .unwrap();
-    assert!(signalled.success());
+    // The gate is closed, so the child is still waiting when the signal comes.
+    send_sigterm(pid);
+    assert!(
+        live_processes_in_group(group.0).contains(&pid),
+        "the child should live"
+    );
+    std::fs::write(&gate, "").unwrap();
 
-    wait_until(LONG, || {
-        std::fs::metadata(repo.path().join("child-survived.txt")).map_err(|error| error.kind())
-    });
+    wait_for_file(&repo.path().join("child-survived.txt"));
 }

@@ -22,12 +22,16 @@ fn an_agent_commits_and_leaves_a_child_behind() {
     repo.write_nook_toml("[agent]\ncommand = \"agent.sh\"\n");
     repo.commit("add nook.toml");
 
-    // An agent that commits a file, starts a background process, and prints.
+    // An agent that commits a file, starts a background process that waits
+    // on a gate the test never opens (so it runs until it is killed), and
+    // prints.
     let agent = FakeAgent::new()
         .step(Step::RecordCwd)
         .write("greeting.txt", "hello\n")
         .commit("add greeting")
-        .step(Step::Background(vec![Step::Sleep(LONG)]))
+        .step(Step::Background(vec![Step::WaitForFile(
+            home.path().join("gate"),
+        )]))
         .step(Step::Stdout("done\n".to_owned()))
         .write_to(&home.path().join("agent"));
 

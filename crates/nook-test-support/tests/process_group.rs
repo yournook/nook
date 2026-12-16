@@ -17,9 +17,9 @@ fn reports_a_live_background_child_and_none_after_the_group_is_killed() {
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
     let script = FakeAgent::new()
-        .step(Step::Background(vec![Step::Sleep(Duration::from_secs(
-            300,
-        ))]))
+        .step(Step::Background(vec![Step::WaitForFile(
+            home.path().join("gate"),
+        )]))
         .write_to(&home.path().join("agent"));
 
     let mut leader = Command::new(script.path());

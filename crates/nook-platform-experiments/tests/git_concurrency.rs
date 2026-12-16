@@ -10,6 +10,9 @@ use nook_platform_experiments::{
 const EXPERIMENT: &str = "git-concurrency";
 const OPERATIONS: usize = 32;
 const ROUNDS: usize = 20;
+/// Linux runners failed in as few as 4 of 20 rounds, so the run that must fail
+/// gets enough rounds to fail even then.
+const RACE_ROUNDS: usize = 100;
 
 #[derive(Debug, Default)]
 struct Round {
@@ -162,11 +165,11 @@ fn tally<'a>(errors: impl Iterator<Item = &'a String>) -> BTreeMap<&'a str, usiz
 }
 
 #[test]
-#[ignore = "slow: runs 20 rounds of 32 parallel worktree operations"]
+#[ignore = "slow: runs 100 rounds of 32 parallel worktree operations"]
 fn unserialized_worktree_operations_fail() {
     report(EXPERIMENT, &format!("os: {}", os_version()));
     report(EXPERIMENT, &version_of("git", &["--version"]));
-    let rounds: Vec<Round> = (0..ROUNDS).map(|_| round(OPERATIONS, None)).collect();
+    let rounds: Vec<Round> = (0..RACE_ROUNDS).map(|_| round(OPERATIONS, None)).collect();
 
     let failed = rounds.iter().filter(|round| round.failed()).count();
     let adds = tally(rounds.iter().flat_map(|round| &round.add_errors));
@@ -181,14 +184,14 @@ fn unserialized_worktree_operations_fail() {
         .count();
     report(
         EXPERIMENT,
-        &format!("unserialized, {OPERATIONS} at once: {failed} of {ROUNDS} rounds failed"),
+        &format!("unserialized, {OPERATIONS} at once: {failed} of {RACE_ROUNDS} rounds failed"),
     );
     report(EXPERIMENT, &format!("failures per round: {per_round:?}"));
     report(EXPERIMENT, &format!("add errors by kind: {adds:?}"));
     report(EXPERIMENT, &format!("remove errors by kind: {removes:?}"));
     report(
         EXPERIMENT,
-        &format!("rounds that left a worktree registered: {dirty} of {ROUNDS}"),
+        &format!("rounds that left a worktree registered: {dirty} of {RACE_ROUNDS}"),
     );
     assert!(
         failed > 0,
@@ -197,9 +200,9 @@ fn unserialized_worktree_operations_fail() {
 }
 
 #[test]
-#[ignore = "slow: runs 20 rounds at each of 2, 4, 8, 16, and 32 parallel operations"]
+#[ignore = "slow: runs 20 rounds at each of 2, 4, 8, 16, 32, and 64 parallel operations"]
 fn smallest_parallelism_that_fails() {
-    for n in [2, 4, 8, 16, 32] {
+    for n in [2, 4, 8, 16, 32, 64] {
         let rounds: Vec<Round> = (0..ROUNDS).map(|_| round(n, None)).collect();
         let failed = rounds.iter().filter(|round| round.failed()).count();
         let errors: usize = rounds

@@ -1,6 +1,7 @@
 //! Core library for nook.
 
 pub mod config;
+pub mod daemon;
 pub mod error;
 pub mod event;
 mod git;

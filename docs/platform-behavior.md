@@ -146,36 +146,60 @@ time they took and the wording of one error.
 Tests: `git_concurrency.rs`. Each round uses a new repository, runs
 `git worktree add -b task-N` from N threads that start together, then runs
 `git worktree remove --force` on the worktrees that were added, again at once.
+`unserialized_worktree_operations_fail` runs 100 rounds of 32 and asserts that
+at least one fails. `smallest_parallelism_that_fails` runs 20 rounds at each of
+2, 4, 8, 16, 32, and 64. `serialized_worktree_operations_never_fail` runs 20
+rounds of 32 threads that take one lock around each operation.
 
-| | macOS, developer machine (Git 2.55.0, two runs) | macOS, CI (Git 2.56.1) | Linux, CI (Git 2.56.1) |
+Rounds of 32 unserialized operations that failed, in every run so far (the
+first runs had 20 rounds, the last 100):
+
+| Where | Git | Runs |
+| --- | --- | --- |
+| macOS, developer machine | 2.55.0 | 19, 17, 19 of 20; 85 of 100 |
+| macOS, CI | 2.56.1 | 18, 18, 20 of 20; 90 of 100 |
+| Linux, CI | 2.56.1 | 10, 14, 4, 7 of 20; 62 of 100 |
+
+In the 100-round runs:
+
+| | macOS, developer machine | macOS, CI | Linux, CI |
 | --- | --- | --- | --- |
-| Unserialized, 32 at once, 20 rounds (`unserialized_worktree_operations_fail`) | 19 and 17 of 20 rounds failed | 18 of 20 | 10 of 20 |
-| Errors by kind (`worktree add`) | "failed to read .git/worktrees/X/commondir" ×45, ×33 | same ×35 | same ×7 |
-| Errors by kind (`worktree remove`) | same ×3, ×4; "Invalid path '.git/worktrees/X'" ×18, ×14 | ×6; ×36 | ×5; ×10 |
+| `worktree add` errors | "failed to read .git/worktrees/X/commondir" ×213 | same ×60 | same ×30 |
+| `worktree remove` errors | same ×8; "Invalid path '.git/worktrees/X'" ×76 | ×14; ×165 | ×19; ×64 |
 | Errors that mention a lock file | none | none | none |
-| Rounds that left a stale worktree registered | 15 and 13 of 20 | 16 of 20 | 8 of 20 |
-| Rounds failed at 2 / 4 / 8 / 16 / 32 at once (`smallest_parallelism_that_fails`) | 0 / 0 / 4 / 11 / 16 and 0 / 0 / 2 / 12 / 17 | 0 / 1 / 5 / 13 / 18 | 0 / 1 / 5 / 4 / 13 |
-| Serialized, 32 threads, 20 rounds (`serialized_worktree_operations_never_fail`) | 0 errors, only the main worktree left | same | same |
+| Rounds that left a stale worktree registered | 55 of 100 | 88 of 100 | 56 of 100 |
+
+Rounds that failed out of 20, by the number of operations at once:
+
+| At once | 2 | 4 | 8 | 16 | 32 | 64 |
+| --- | --- | --- | --- | --- | --- | --- |
+| macOS, developer machine | 0 | 1 | 6 | 14 | 18 | 20 |
+| macOS, CI | 1 | 1 | 5 | 11 | 20 | 20 |
+| Linux, CI | 0 | 0 | 1 | 4 | 7 | 15 |
+
+Serialized, no round failed on any platform, and only the main worktree was
+left.
 
 The race does not show as a lock-file error. While one `git worktree add`
 creates `.git/worktrees/X`, another reads every entry there and fails on the
 half-created one ("failed to read ... commondir"). `git worktree remove` fails
-the same way, or on an entry another `remove` deleted ("Invalid path"). Two
-operations at once never failed, four failed in at most 1 of 20 rounds, and 32
-failed in about half the rounds on Linux and in 85 to 95% on macOS. 32 is the
-only tried number that failed in at least half the rounds on both platforms.
+the same way, or on an entry another `remove` deleted ("Invalid path"). Even two
+operations at once can fail, but rarely. The rate grows with the number of
+operations, and varies a lot between Linux runs of the same code: from 20% to
+70% of rounds at 32.
 
 **Decisions for #16.**
 
-- The unserialized run fails at least once in 20 rounds of 32 on both platforms,
-  and the test asserts that. With half the rounds failing on Linux, 20 rounds
-  all pass without serialization with a probability of about 0.5²⁰ ≈ 1 in a
-  million, so the race shows in every CI run.
-- **Five rounds are not enough for #16's stress test.** On Linux, five rounds of
-  32 all pass without serialization with a probability of about 0.5⁵ ≈ 3%. #16's
-  **Done when** should ask for 20 rounds instead of five. In CI, the three Git
-  experiments together (140 rounds) took 14 s on Linux and 64 s on macOS, so 20
-  rounds cost a few seconds.
+- At the lowest rate seen (4 of 20 rounds, on Linux), 100 rounds of 32 all
+  pass without serialization with a probability of about 0.8¹⁰⁰ ≈ 2 × 10⁻¹⁰.
+  So the unserialized run fails in every CI run, and the test asserts it.
+- **Five rounds are not enough for #16's stress test.** At that rate, five
+  rounds of 32 all pass without serialization with a probability of about
+  0.8⁵ ≈ 33%. #16's **Done when** should ask for 100 rounds instead of five,
+  the number shown here to fail in every run. In CI, the three Git tests
+  together (100 + 120 + 20 rounds) took 25 s on Linux and 158 s on macOS. 64 operations at once fail more often, but with
+  only one Linux run of 20 rounds there, 32 operations and 100 rounds is the
+  setting with evidence behind it.
 - In #16's **Done when**, "No operation fails" and "`git worktree list` lists
   only the main worktree" detect the race. "No error mentions a Git lock file"
   would not detect it on its own, since no observed error does. The stress

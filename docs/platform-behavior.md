@@ -115,7 +115,7 @@ time they took and the wording of one error.
 
 | Case (test) | macOS (zsh 5.9, bash 3.2) | Linux (zsh 5.9, bash 5.3) |
 | --- | --- | --- |
-| Clean profile: time over 10 runs (`a_clean_profile_loads_without_stdin_or_terminal`) | median 19 ms, max 20 ms on the developer machine; median 25 to 27 ms, max 40 ms in CI | zsh median 16 ms; bash median 26 ms; max 26 ms |
+| Clean profile: time over 10 runs (`a_clean_profile_loads_without_stdin_or_terminal`) | median 16 to 21 ms, max 23 ms on the developer machine; median 25 to 39 ms, max 47 ms in CI | zsh median 16 ms; bash median 26 ms; max 26 ms in both CI runs |
 | No terminal: `tty` prints | `not a tty` | `not a tty` |
 | Profile prints text (`text_a_profile_prints_comes_before_the_environment`) | the text comes before the marker on stdout | same |
 | Profile runs `read` on stdin (`a_profile_that_reads_stdin_or_the_terminal_does_not_wait`) | `read` gets EOF (status 1), the profile goes on | same |
@@ -132,7 +132,7 @@ time they took and the wording of one error.
 - Run the shell with stdin closed, in a new session (so it has no terminal), as
   the leader of its own process group. A profile that asks for input then does
   not wait.
-- Give it a timeout. Loading takes 15 to 40 ms, but a profile that runs a slow or
+- Give it a timeout. Loading took 10 to 47 ms in every run, but a profile that runs a slow or
   hanging command never finishes on its own. On timeout, kill the process group.
 - The open decision of #17 (what to do when the login shell fails or does not
   finish in time): **refuse to start the daemon**, with an error that names the

@@ -7,6 +7,7 @@ use tracing_subscriber::filter::ParseError;
 use crate::config::ConfigIssue;
 use crate::project::ProjectName;
 use crate::task::{TaskId, TaskState};
+use crate::transition::Trigger;
 
 /// An error that nook reports to the user.
 #[derive(Debug, thiserror::Error)]
@@ -153,12 +154,32 @@ pub enum Error {
         expected: TaskState,
         actual: TaskState,
     },
+    /// The trigger does not apply to a task in that state.
+    #[error("{} cannot take the trigger {trigger}", describe_state(*.from))]
+    InvalidTransition {
+        from: Option<TaskState>,
+        trigger: Trigger,
+    },
+    /// A transition was given an empty reason.
+    #[error("the trigger {trigger} for {} needs a reason", describe_state(*.from))]
+    MissingReason {
+        from: Option<TaskState>,
+        trigger: Trigger,
+    },
     /// The branch belongs to a task that has not been cleaned.
     #[error("the branch {branch:?} is already used by task {task}")]
     BranchInUse { branch: String, task: TaskId },
     /// The worktree directory belongs to a task that has not been cleaned.
     #[error("the worktree {} is already used by task {task}", worktree.display())]
     WorktreeInUse { worktree: PathBuf, task: TaskId },
+}
+
+/// Names the state a transition starts from; `None` is a task not yet created.
+fn describe_state(state: Option<TaskState>) -> String {
+    match state {
+        Some(state) => format!("a {state} task"),
+        None => "a new task".to_owned(),
+    }
 }
 
 fn format_issues(issues: &[ConfigIssue]) -> String {

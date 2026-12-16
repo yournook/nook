@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::process::Command;
 use std::sync::{Barrier, Mutex};
 use std::thread;
 
-use nook_platform_experiments::{
-    git, git_ok, init_repo, os_version, report, run, short_temp_dir, version_of,
-};
+use nook_platform_experiments::{os_version, report, run, version_of};
+use nook_test_support::{TempHome, TestRepo, isolate_git};
 
 const EXPERIMENT: &str = "git-concurrency";
 const OPERATIONS: usize = 32;
@@ -80,7 +80,9 @@ fn at_once(
                     barrier.wait();
                     let _guard =
                         serial.map(|mutex| mutex.lock().expect("the lock is not poisoned"));
-                    let output = run(git(repo).args(&args));
+                    let mut git = Command::new("git");
+                    isolate_git(&mut git).current_dir(repo).args(&args);
+                    let output = run(&mut git);
                     let result = if output.status.success() {
                         Ok(())
                     } else {
@@ -109,9 +111,10 @@ fn at_once(
 }
 
 fn round(n: usize, serial: Option<&Mutex<()>>) -> Round {
-    let dir = short_temp_dir();
-    let repo = dir.path().join("repo");
-    init_repo(&repo);
+    let dir = TempHome::new();
+    let repo = TestRepo::init(dir.path().join("repo"));
+    repo.write("README", "experiment\n")
+        .commit("Initial commit");
     let worktree = |index: usize| {
         let path = dir.path().join(format!("wt{index}"));
         path.to_str()
@@ -121,7 +124,7 @@ fn round(n: usize, serial: Option<&Mutex<()>>) -> Round {
     let indexes: Vec<usize> = (0..n).collect();
 
     let added = at_once(
-        &repo,
+        repo.path(),
         &indexes,
         |index| {
             let branch = format!("task-{index}");
@@ -139,7 +142,7 @@ fn round(n: usize, serial: Option<&Mutex<()>>) -> Round {
         serial,
     );
     let removed = at_once(
-        &repo,
+        repo.path(),
         &added.succeeded,
         |index| {
             ["worktree", "remove", "--force", &worktree(index)]
@@ -148,7 +151,7 @@ fn round(n: usize, serial: Option<&Mutex<()>>) -> Round {
         },
         serial,
     );
-    let worktrees = git_ok(&repo, &["worktree", "list"]).lines().count();
+    let worktrees = repo.git(&["worktree", "list"]).lines().count();
     Round {
         add_errors: added.error_kinds,
         remove_errors: removed.error_kinds,

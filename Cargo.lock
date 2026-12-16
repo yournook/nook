@@ -317,7 +317,7 @@ dependencies = [
 name = "nook-platform-experiments"
 version = "0.1.0"
 dependencies = [
- "tempfile",
+ "nook-test-support",
 ]
 
 [[package]]

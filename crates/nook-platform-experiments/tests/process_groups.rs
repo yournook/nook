@@ -6,9 +6,9 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use nook_platform_experiments::{
-    KillOnDrop, Signal, group_members, live_process, os_version, report, short_temp_dir, signal,
-    signal_group, wait_until,
+    KillOnDrop, Signal, live_process, os_version, report, signal, term_group,
 };
+use nook_test_support::{TempHome, kill_process_group, live_processes_in_group, wait_until};
 
 const EXPERIMENT: &str = "process-groups";
 const DEADLINE: Duration = Duration::from_secs(10);
@@ -72,7 +72,7 @@ fn read_pid(dir: &Path, name: &str) -> u32 {
 #[test]
 fn term_then_kill_to_the_group_leaves_only_processes_that_left_it() {
     report(EXPERIMENT, &format!("os: {}", os_version()));
-    let dir = short_temp_dir();
+    let dir = TempHome::new();
     let mut leader = Command::new("sh")
         .args(["-c", LEADER, "sh"])
         .arg(dir.path())
@@ -86,8 +86,12 @@ fn term_then_kill_to_the_group_leaves_only_processes_that_left_it() {
         pids: Vec::new(),
     };
 
-    wait_until(DEADLINE, "the leader to start its children", || {
-        dir.path().join("ready").exists().then_some(())
+    wait_until(DEADLINE, || {
+        if dir.path().join("ready").exists() {
+            Ok(())
+        } else {
+            Err("the leader has not started its children")
+        }
     });
     let pids: BTreeMap<&str, u32> = WAYS
         .iter()
@@ -95,16 +99,21 @@ fn term_then_kill_to_the_group_leaves_only_processes_that_left_it() {
         .collect();
     let ignores_term_shell = read_pid(dir.path(), "ignores_term_shell");
     cleanup.pids.extend(pids.values());
-    wait_until(
-        DEADLINE,
-        "setsid and setpgid to move their children out of the group",
-        || {
-            let left = WAYS.iter().filter(|way| !way.stays_in_group).all(|way| {
-                live_process(pids[way.name]).is_some_and(|process| process.pgid != pgid)
-            });
-            left.then_some(())
-        },
-    );
+    wait_until(DEADLINE, || {
+        let not_out: Vec<&str> = WAYS
+            .iter()
+            .filter(|way| !way.stays_in_group)
+            .filter(|way| live_process(pids[way.name]).is_none_or(|process| process.pgid == pgid))
+            .map(|way| way.name)
+            .collect();
+        if not_out.is_empty() {
+            Ok(())
+        } else {
+            Err(format!(
+                "these children of setsid and setpgid are not alive outside the group: {not_out:?}"
+            ))
+        }
+    });
     for way in &WAYS {
         let process = live_process(pids[way.name]).expect("every child should be alive");
         report(
@@ -124,26 +133,32 @@ fn term_then_kill_to_the_group_leaves_only_processes_that_left_it() {
         );
     }
 
-    signal_group(pgid, Signal::Term);
+    term_group(pgid);
     let mut survivors = vec![ignores_term_shell, pids["ignores_term"]];
     survivors.sort_unstable();
-    wait_until(
-        DEADLINE,
-        "SIGTERM to stop every process but the shell that ignores it and its child",
-        || {
-            let mut members = group_members(pgid);
-            members.sort_unstable();
-            (members == survivors).then_some(())
-        },
-    );
+    wait_until(DEADLINE, || {
+        let mut members = live_processes_in_group(pgid);
+        members.sort_unstable();
+        if members == survivors {
+            Ok(())
+        } else {
+            Err(format!(
+                "SIGTERM should stop every process but the shell that ignores it and its child \
+                 {survivors:?}; the group has {members:?}"
+            ))
+        }
+    });
     report(
         EXPERIMENT,
         "after SIGTERM, only the shell that ignores SIGTERM and its child remain in the group",
     );
 
-    signal_group(pgid, Signal::Kill);
-    wait_until(DEADLINE, "SIGKILL to empty the group", || {
-        group_members(pgid).is_empty().then_some(())
+    kill_process_group(pgid);
+    wait_until(DEADLINE, || {
+        match live_processes_in_group(pgid).as_slice() {
+            [] => Ok(()),
+            members => Err(format!("SIGKILL has not emptied the group: {members:?}")),
+        }
     });
     leader.wait().expect("the leader should be reaped");
     report(EXPERIMENT, "after SIGKILL, no process remains in the group");

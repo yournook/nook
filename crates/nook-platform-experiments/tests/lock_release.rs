@@ -5,9 +5,9 @@ use std::process::{Child, ChildStdout, Command, Stdio};
 use std::time::Instant;
 
 use nook_platform_experiments::{
-    CHILD_PREFIX, KillOnDrop, LOCKED, Signal, live_process, os_version, report, short_temp_dir,
-    signal,
+    CHILD_PREFIX, KillOnDrop, LOCKED, Signal, live_process, os_version, report, signal,
 };
+use nook_test_support::TempHome;
 
 const EXPERIMENT: &str = "lock-release";
 
@@ -60,7 +60,7 @@ fn kill_and_take(mut holder: Child, lock: &Path) {
 #[test]
 fn a_lock_is_free_as_soon_as_its_holder_is_killed() {
     report(EXPERIMENT, &format!("os: {}", os_version()));
-    let dir = short_temp_dir();
+    let dir = TempHome::new();
     let lock = dir.path().join("daemon.lock");
     let (holder, mut stdout) = start_holder(&lock, false);
     let _cleanup = KillOnDrop {
@@ -75,7 +75,7 @@ fn a_lock_is_free_as_soon_as_its_holder_is_killed() {
 
 #[test]
 fn a_child_of_the_holder_does_not_keep_the_lock() {
-    let dir = short_temp_dir();
+    let dir = TempHome::new();
     let lock = dir.path().join("daemon.lock");
     let (holder, mut stdout) = start_holder(&lock, true);
     let child: u32 = read_line(&mut stdout)

@@ -99,9 +99,11 @@ fn open_log_file(path: &Path) -> Result<fs::File, Error> {
 
 #[cfg(test)]
 mod tests {
+    use nook_test_support::TempHome;
+    use tracing::level_filters::LevelFilter;
+
     use super::{LogSink, build_filter, build_subscriber};
     use crate::Error;
-    use tracing::level_filters::LevelFilter;
 
     #[test]
     fn invalid_filter_is_rejected() {
@@ -118,8 +120,8 @@ mod tests {
 
     #[test]
     fn file_sink_appends_events_at_its_default_level() {
-        let dir = std::env::temp_dir().join(format!("nook-logging-test-{}", std::process::id()));
-        let path = dir.join("nested").join("nook.log");
+        let home = TempHome::new();
+        let path = home.path().join("nested").join("nook.log");
         let sink = LogSink::File(path.clone());
 
         let subscriber = build_subscriber(sink, "").expect("subscriber should build");
@@ -129,7 +131,6 @@ mod tests {
         });
 
         let contents = std::fs::read_to_string(&path).expect("log file should exist");
-        std::fs::remove_dir_all(&dir).expect("temp dir should be removable");
         assert!(contents.contains("hello from the file sink"), "{contents}");
         assert!(
             !contents.contains("hidden by the default level"),
@@ -140,8 +141,8 @@ mod tests {
 
     #[test]
     fn unopenable_log_file_is_reported() {
-        let dir = std::env::temp_dir();
-        let result = build_subscriber(LogSink::File(dir), "");
+        let home = TempHome::new();
+        let result = build_subscriber(LogSink::File(home.path().to_owned()), "");
         assert!(matches!(result, Err(Error::OpenLogFile { .. })));
     }
 }

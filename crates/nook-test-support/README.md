@@ -1,0 +1,104 @@
+# nook-test-support
+
+Helpers that make nook's tests deterministic. The crate is used as a dev-dependency only (`publish = false`). It does not depend on `nook-core`, so the unit tests of `nook-core` can use it without getting a second copy of `nook-core`'s types.
+
+## Rules for a Phase 1 test
+
+- Never touch the real `~/.nook` or the real home directory. Use a `TempHome`. CI runs the tests with an unwritable `HOME` (`scripts/test-with-unwritable-home.sh`), so a test that breaks this rule fails there.
+- No network.
+- No real agent. Use a `FakeAgent`, a shell script with known behavior.
+- No fixed sleeps to wait for a state. Use `wait_until`.
+- Never let a result depend on how long a fake agent sleeps. To act while an agent or its child is running, make it wait on a `Step::WaitForFile` gate, check that it is waiting, act, then create the file.
+- Run Git through `isolate_git`, `git` or `TestRepo`, never plain `git`, so the developer's Git setup cannot change the result.
+
+## What is here
+
+- `TempHome`: a temporary home with a path of at most 40 bytes under `/tmp`, so a Unix socket inside it fits on macOS. `nook_dir()` gives `<home>/.nook`, which is not created; wrap it with `NookDir::new`. `command(program)` builds a command with `HOME`, `XDG_CONFIG_HOME` and Git set for the home and `NOOK_LOG` removed, to run the `nook` binary against it. The home is also a good scratch directory for the rest of the test.
+- `isolate_git(&mut Command)` and `git(dir, args)`: Git without the developer's configuration. Inherited `GIT_*` variables are removed, the global and system configuration are ignored, and the author, committer, dates and locale are fixed.
+- `TestRepo`: a repository on `main` whose commit hashes are the same on every run. It writes files, `nook.toml`, commits and creates branches.
+- `FakeAgent` and `Step`: build a `#!/bin/sh` script from steps (record arguments, working directory and environment; write, edit, delete and commit files; run Git; print to stdout and stderr; sleep; start a background process; ignore `SIGTERM`; exit with a code). `write_to(dir)` writes `agent.sh` and a records directory next to it, outside the agent's working directory. The returned `AgentScript` reads back what the agent recorded.
+- `wait_until(timeout, condition)`: polls a condition that returns `Result<T, E>` and returns the first `Ok`. When the time is up it fails with the last `Err`.
+- `live_processes_in_group(pgid)` and `kill_process_group(pgid)`: check that no process is left in a process group, and clean up after a test. Start the process under test with `CommandExt::process_group(0)` so its group is its own pid.
+- `assert_golden(path, actual)`: compares text with a file and prints a unified diff on a mismatch. Run the tests with `UPDATE_GOLDEN=1` to rewrite the file.
+
+## Example
+
+This is `tests/example.rs`, which runs with the other tests.
+
+```rust
+use std::fs::File;
+use std::os::unix::process::CommandExt;
+use std::process::{Command, Stdio};
+use std::time::Duration;
+
+use nook_test_support::{
+    FakeAgent, Step, TempHome, TestRepo, assert_golden, isolate_git, kill_process_group,
+    live_processes_in_group, wait_until,
+};
+
+const LONG: Duration = Duration::from_secs(30);
+
+#[test]
+fn an_agent_commits_and_leaves_a_child_behind() {
+    // A short home under /tmp. A real test would pass home.nook_dir() to
+    // NookDir::new, or run the nook binary with home.command(...).
+    let home = TempHome::new();
+
+    // A repository with a committed nook.toml. Its hashes are the same on
+    // every machine.
+    let repo = TestRepo::init(home.path().join("repo"));
+    repo.write_nook_toml("[agent]\ncommand = \"agent.sh\"\n");
+    repo.commit("add nook.toml");
+
+    // An agent that commits a file, starts a background process that waits
+    // on a gate the test never opens (so it runs until it is killed), and
+    // prints.
+    let agent = FakeAgent::new()
+        .step(Step::RecordCwd)
+        .write("greeting.txt", "hello\n")
+        .commit("add greeting")
+        .step(Step::Background(vec![Step::WaitForFile(
+            home.path().join("gate"),
+        )]))
+        .step(Step::Stdout("done\n".to_owned()))
+        .write_to(&home.path().join("agent"));
+
+    // Run it in its own process group, with Git isolated. Its output goes to a
+    // file, because the background process keeps a pipe open.
+    let stdout = home.path().join("stdout.txt");
+    let mut command = Command::new(agent.path());
+    isolate_git(&mut command)
+        .current_dir(repo.path())
+        .stdin(Stdio::null())
+        .stdout(File::create(&stdout).unwrap())
+        .stderr(Stdio::null())
+        .process_group(0);
+    let mut leader = command.spawn().unwrap();
+    let group = leader.id();
+    assert!(leader.wait().unwrap().success());
+
+    assert_eq!(agent.cwd(), repo.path());
+    assert_eq!(std::fs::read_to_string(&stdout).unwrap(), "done\n");
+    assert_eq!(repo.git(&["log", "-1", "--format=%s"]), "add greeting");
+
+    // The leader has exited, but its background child is still running.
+    let child = wait_until(LONG, || {
+        agent.children().first().copied().ok_or("no child recorded")
+    });
+    assert!(live_processes_in_group(group).contains(&child));
+
+    // Kill the group and wait for it to be empty, without a fixed sleep.
+    kill_process_group(group);
+    wait_until(LONG, || {
+        let alive = live_processes_in_group(group);
+        if alive.is_empty() { Ok(()) } else { Err(alive) }
+    });
+
+    // The commit hashes are part of the golden file. Rerun with
+    // UPDATE_GOLDEN=1 to rewrite it.
+    assert_golden(
+        concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/example-log.txt"),
+        &format!("{}\n", repo.git(&["log", "--format=%H %s"])),
+    );
+}
+```

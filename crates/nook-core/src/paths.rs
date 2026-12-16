@@ -128,6 +128,8 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
     use std::path::Path;
 
+    use nook_test_support::TempHome;
+
     use super::NookDir;
     use crate::project::ProjectName;
 
@@ -148,8 +150,8 @@ mod tests {
 
     #[test]
     fn create_makes_a_private_directory() {
-        let temp = tempfile::tempdir().unwrap();
-        let nook = NookDir::new(temp.path().join("nook"));
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
         nook.create().unwrap();
         nook.create().unwrap();
         let mode = std::fs::metadata(nook.root()).unwrap().permissions().mode();

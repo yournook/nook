@@ -64,36 +64,3 @@ pub(crate) fn git_line(repo: &Path, args: &[&str]) -> Result<Option<String>, Err
         .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_owned())
         .filter(|line| !line.is_empty()))
 }
-
-#[cfg(test)]
-pub(crate) mod test_support {
-    use std::path::Path;
-    use std::process::Command;
-
-    use super::GIT_LOCATION_VARS;
-
-    /// Runs git in `dir` isolated from the user's configuration, panics if it
-    /// fails, and returns its trimmed standard output.
-    pub(crate) fn git(dir: &Path, args: &[&str]) -> String {
-        let mut command = Command::new("git");
-        for var in GIT_LOCATION_VARS {
-            command.env_remove(var);
-        }
-        let output = command
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .arg("-C")
-            .arg(dir)
-            .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
-            .args(["-c", "commit.gpgsign=false"])
-            .args(args)
-            .output()
-            .expect("git should run");
-        assert!(
-            output.status.success(),
-            "git {args:?} failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8_lossy(&output.stdout).trim().to_owned()
-    }
-}

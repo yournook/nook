@@ -555,9 +555,10 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::time::Duration;
 
+    use nook_test_support::{TempHome, TestRepo, git};
+
     use super::{Config, ConfigIssue, default_branch, load, parse_duration};
     use crate::Error;
-    use crate::git::test_support::git;
 
     const MINIMAL: &str = r#"
         [agent]
@@ -800,21 +801,17 @@ mod tests {
     }
 
     fn init_repo(dir: &Path, nook_toml: Option<&str>) {
-        std::fs::create_dir_all(dir).unwrap();
-        git(dir, &["init", "-b", "main"]);
+        let repo = TestRepo::init(dir);
         match nook_toml {
-            Some(text) => {
-                std::fs::write(dir.join("nook.toml"), text).unwrap();
-            }
-            None => std::fs::write(dir.join("README"), "hi").unwrap(),
-        }
-        git(dir, &["add", "."]);
-        git(dir, &["commit", "-m", "initial"]);
+            Some(text) => repo.write_nook_toml(text),
+            None => repo.write("README", "hi"),
+        };
+        repo.commit("initial");
     }
 
     #[test]
     fn missing_file_tells_the_user_to_commit_one() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = TempHome::new();
         init_repo(dir.path(), None);
         std::fs::write(dir.path().join("nook.toml"), MINIMAL).unwrap();
 
@@ -830,7 +827,7 @@ mod tests {
 
     #[test]
     fn unknown_branch_is_reported() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = TempHome::new();
         init_repo(dir.path(), Some(MINIMAL));
         git(dir.path(), &["tag", "only-a-tag"]);
         for branch in ["nope", "", "--all", "only-a-tag", "HEAD", "refs/heads/main"] {
@@ -844,7 +841,7 @@ mod tests {
 
     #[test]
     fn invalid_committed_file_is_reported_with_all_issues() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = TempHome::new();
         init_repo(dir.path(), Some("max_parallel = 0\n"));
         let error = load(dir.path(), "main").unwrap_err();
         let Error::InvalidConfig(found) = error else {
@@ -861,7 +858,7 @@ mod tests {
 
     #[test]
     fn worktree_edits_have_no_effect() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = TempHome::new();
         let repo = dir.path().join("repo");
         let task = dir.path().join("task");
         init_repo(&repo, Some(FULL));
@@ -891,7 +888,7 @@ mod tests {
 
     #[test]
     fn default_branch_prefers_main_and_falls_back_to_master() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = TempHome::new();
         init_repo(dir.path(), Some(MINIMAL));
         assert_eq!(default_branch(dir.path()).unwrap(), "main");
 
@@ -909,7 +906,7 @@ mod tests {
 
     #[test]
     fn default_branch_follows_origin_head_only_when_the_local_branch_exists() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = TempHome::new();
         init_repo(dir.path(), Some(MINIMAL));
         git(dir.path(), &["branch", "develop"]);
 
@@ -936,7 +933,7 @@ mod tests {
 
     #[test]
     fn a_tag_named_like_the_branch_is_ignored() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = TempHome::new();
         init_repo(dir.path(), Some(MINIMAL));
         git(dir.path(), &["tag", "main"]);
         std::fs::write(dir.path().join("nook.toml"), FULL).unwrap();
@@ -999,7 +996,7 @@ mod tests {
 
     #[test]
     fn nook_toml_that_is_not_a_regular_file_is_rejected() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = TempHome::new();
         let repo = dir.path();
         init_repo(repo, None);
         let blob = git(repo, &["hash-object", "-w", "README"]);

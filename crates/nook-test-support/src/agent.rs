@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::os::unix::fs::PermissionsExt;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::time::Duration;
 
 /// One thing a fake agent does. A [`FakeAgent`] runs its steps in order.
@@ -112,11 +113,33 @@ impl FakeAgent {
         for step in &self.steps {
             render(step, &mut text);
         }
-        std::fs::write(&script, text).expect("agent script should be written");
-        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))
-            .expect("agent script should be made executable");
+        write_executable(&script, &text);
         AgentScript { script, records }
     }
+}
+
+/// Writes `text` to an executable file at `path` from a child process.
+///
+/// Linux refuses to exec a file that any process holds open for writing
+/// (`ETXTBSY`). Had this process opened the script, another test thread could
+/// fork in the meantime, and its child would hold the descriptor until it
+/// execs, so running the script could fail. Only the `sh` child opens it here,
+/// and that child starts no process while the file is open.
+fn write_executable(path: &Path, text: &str) {
+    let mut writer = Command::new("sh")
+        .args(["-c", r#"cat > "$1" && chmod 755 "$1""#, "sh"])
+        .arg(path)
+        .stdin(Stdio::piped())
+        .spawn()
+        .expect("sh should start");
+    writer
+        .stdin
+        .take()
+        .expect("stdin is piped")
+        .write_all(text.as_bytes())
+        .expect("agent script should be written");
+    let status = writer.wait().expect("sh should be waited for");
+    assert!(status.success(), "agent script should be written: {status}");
 }
 
 /// A script written by [`FakeAgent::write_to`], and what it recorded.

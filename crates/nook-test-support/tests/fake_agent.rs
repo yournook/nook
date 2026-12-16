@@ -404,3 +404,38 @@ fn ignoring_sigterm_is_inherited_by_background_children() {
 
     wait_for_file(&repo.path().join("child-survived.txt"));
 }
+
+/// Linux refuses to exec a file that any process has open for writing
+/// (`ETXTBSY`). While one thread writes a script, another may fork, and the
+/// child holds a copy of the descriptor until it execs. Many threads that
+/// write and run scripts at once make that window likely, so this fails
+/// whenever a forked child can hold a script open for writing.
+///
+/// Linux only: macOS does not return `ETXTBSY` here, and it checks every new
+/// executable on its first run, which makes 800 new scripts take minutes.
+#[cfg(target_os = "linux")]
+#[test]
+fn scripts_written_and_run_from_many_threads_start() {
+    const THREADS: usize = 8;
+    const RUNS: usize = 100;
+    let home = TempHome::new();
+    std::thread::scope(|scope| {
+        for thread in 0..THREADS {
+            let home = &home;
+            scope.spawn(move || {
+                for run in 0..RUNS {
+                    let script = FakeAgent::new()
+                        .step(Step::Exit(0))
+                        .write_to(&home.path().join(format!("agent-{thread}-{run}")));
+                    let status = Command::new(script.path())
+                        .stdin(Stdio::null())
+                        .status()
+                        .unwrap_or_else(|error| {
+                            panic!("script {thread}-{run} should start: {error}")
+                        });
+                    assert!(status.success(), "{status}");
+                }
+            });
+        }
+    });
+}

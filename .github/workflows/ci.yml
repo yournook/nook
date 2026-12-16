@@ -29,6 +29,9 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      - name: Install zsh for the login shell experiment
+        if: runner.os == 'Linux'
+        run: command -v zsh || (sudo apt-get update && sudo apt-get install -y zsh)
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
@@ -37,6 +40,8 @@ jobs:
         run: cargo test --workspace --locked
       - name: Test with an unwritable HOME
         run: scripts/test-with-unwritable-home.sh
+      - name: Platform experiments
+        run: cargo test -p nook-platform-experiments --locked -- --include-ignored --nocapture --test-threads=1
 
   msrv:
     name: MSRV (${{ matrix.os }})
@@ -50,5 +55,8 @@ jobs:
       # Keep in sync with `rust-version` in the workspace Cargo.toml.
       - uses: dtolnay/rust-toolchain@1.99
       - uses: Swatinem/rust-cache@v2
+      - name: Install zsh for the login shell experiment
+        if: runner.os == 'Linux'
+        run: command -v zsh || (sudo apt-get update && sudo apt-get install -y zsh)
       - name: Test
         run: cargo test --workspace --locked

@@ -1,0 +1,415 @@
+//! The task state machine: which triggers move a task to which state.
+//!
+//! [`next`] holds the whole transition table. Everything else that starts a
+//! task or changes its state goes through it, so that [`TaskCreated`] and
+//! [`StateChanged`] values built here never describe a transition the table
+//! does not allow. The event store does not judge transitions itself.
+
+use std::fmt;
+use std::path::PathBuf;
+
+use crate::Error;
+use crate::event::{StateChanged, TaskCreated};
+use crate::task::TaskState;
+
+/// Something that happened to a task and may move it to another state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Trigger {
+    /// `nook run` with a free slot.
+    Run,
+    /// `nook run` at the concurrency limit.
+    RunAtLimit,
+    /// A slot became free for a queued task.
+    SlotFreed,
+    /// The user cancelled a queued task.
+    Cancel,
+    /// The worktree was created and setup succeeded.
+    PreparationSucceeded,
+    /// Creating the worktree or running setup failed.
+    PreparationFailed,
+    /// The agent exited with code 0.
+    AgentSucceeded,
+    /// The agent exited with a non-zero code.
+    AgentFailed,
+    /// The agent ran longer than its timeout.
+    AgentTimedOut,
+    /// The user interrupted the agent.
+    Interrupted,
+    /// Committing the agent's changes failed.
+    CommitFailed,
+    /// Every check passed.
+    ChecksPassed,
+    /// A check failed or timed out.
+    CheckFailed,
+    /// A check command could not be started.
+    CheckNotStarted,
+    /// The user removed the worktree of a finished task.
+    Clean,
+}
+
+impl Trigger {
+    /// The name of the trigger, as shown in errors.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Run => "run",
+            Self::RunAtLimit => "run_at_limit",
+            Self::SlotFreed => "slot_freed",
+            Self::Cancel => "cancel",
+            Self::PreparationSucceeded => "preparation_succeeded",
+            Self::PreparationFailed => "preparation_failed",
+            Self::AgentSucceeded => "agent_succeeded",
+            Self::AgentFailed => "agent_failed",
+            Self::AgentTimedOut => "agent_timed_out",
+            Self::Interrupted => "interrupted",
+            Self::CommitFailed => "commit_failed",
+            Self::ChecksPassed => "checks_passed",
+            Self::CheckFailed => "check_failed",
+            Self::CheckNotStarted => "check_not_started",
+            Self::Clean => "clean",
+        }
+    }
+}
+
+impl fmt::Display for Trigger {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// The state that `trigger` moves a task in `from` to, where `None` is a task
+/// not yet created.
+///
+/// Both matches name every case, so a new state or trigger does not compile
+/// until it has a place in the table.
+fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
+    use TaskState::{Cleaned, Error, Failed, Passed, Preparing, Queued, Running, Verifying};
+    use Trigger::{
+        AgentFailed, AgentSucceeded, AgentTimedOut, Cancel, CheckFailed, CheckNotStarted,
+        ChecksPassed, Clean, CommitFailed, Interrupted, PreparationFailed, PreparationSucceeded,
+        Run, RunAtLimit, SlotFreed,
+    };
+
+    let accepted = match from {
+        None => matches!(trigger, Run | RunAtLimit),
+        Some(Queued) => matches!(trigger, SlotFreed | Cancel),
+        Some(Preparing) => matches!(trigger, PreparationSucceeded | PreparationFailed),
+        Some(Running) => matches!(
+            trigger,
+            AgentSucceeded | AgentFailed | AgentTimedOut | Interrupted
+        ),
+        Some(Verifying) => matches!(
+            trigger,
+            CommitFailed | ChecksPassed | CheckFailed | CheckNotStarted
+        ),
+        Some(Passed | Failed | Error) => trigger == Clean,
+        Some(Cleaned) => false,
+    };
+    if !accepted {
+        return Err(crate::Error::InvalidTransition { from, trigger });
+    }
+    Ok(match trigger {
+        Run | SlotFreed => Preparing,
+        RunAtLimit => Queued,
+        PreparationSucceeded => Running,
+        AgentSucceeded => Verifying,
+        ChecksPassed => Passed,
+        CheckFailed => Failed,
+        PreparationFailed | AgentFailed | AgentTimedOut | Interrupted | CommitFailed
+        | CheckNotStarted => Error,
+        Cancel | Clean => Cleaned,
+    })
+}
+
+/// Checks that `reason` says something, for the error of a transition.
+fn require_reason(
+    from: Option<TaskState>,
+    trigger: Trigger,
+    reason: String,
+) -> Result<String, Error> {
+    if reason.trim().is_empty() {
+        return Err(Error::MissingReason { from, trigger });
+    }
+    Ok(reason)
+}
+
+impl TaskCreated {
+    /// A new task that starts in the state `trigger` gives a new task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidTransition`] if `trigger` does not start a
+    /// task and [`Error::MissingReason`] if `reason` is blank.
+    pub fn new(
+        trigger: Trigger,
+        branch: String,
+        worktree: PathBuf,
+        reason: String,
+    ) -> Result<Self, Error> {
+        let state = next(None, trigger)?;
+        Ok(Self {
+            branch,
+            worktree,
+            state,
+            reason: require_reason(None, trigger, reason)?,
+        })
+    }
+}
+
+impl StateChanged {
+    /// The change that `trigger` makes to a task in `from`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidTransition`] if the table has no row for
+    /// `from` and `trigger`, and [`Error::MissingReason`] if `reason` is
+    /// blank.
+    pub fn new(from: TaskState, trigger: Trigger, reason: String) -> Result<Self, Error> {
+        let to = next(Some(from), trigger)?;
+        Ok(Self {
+            from,
+            to,
+            reason: require_reason(Some(from), trigger, reason)?,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+    use std::path::PathBuf;
+
+    use nook_test_support::TempHome;
+    use proptest::prelude::*;
+    use proptest::sample::select;
+
+    use super::Trigger;
+    use crate::Error;
+    use crate::event::{Event, StateChanged, TaskCreated};
+    use crate::paths::NookDir;
+    use crate::store::EventStore;
+    use crate::task::TaskState::{
+        self, Cleaned, Error as Errored, Failed, Passed, Preparing, Queued, Running, Verifying,
+    };
+
+    const TRIGGERS: [Trigger; 15] = [
+        Trigger::Run,
+        Trigger::RunAtLimit,
+        Trigger::SlotFreed,
+        Trigger::Cancel,
+        Trigger::PreparationSucceeded,
+        Trigger::PreparationFailed,
+        Trigger::AgentSucceeded,
+        Trigger::AgentFailed,
+        Trigger::AgentTimedOut,
+        Trigger::Interrupted,
+        Trigger::CommitFailed,
+        Trigger::ChecksPassed,
+        Trigger::CheckFailed,
+        Trigger::CheckNotStarted,
+        Trigger::Clean,
+    ];
+
+    /// The transition table of issue #8, row by row.
+    const TABLE: [(Option<TaskState>, Trigger, TaskState); 17] = [
+        (None, Trigger::Run, Preparing),
+        (None, Trigger::RunAtLimit, Queued),
+        (Some(Queued), Trigger::SlotFreed, Preparing),
+        (Some(Queued), Trigger::Cancel, Cleaned),
+        (Some(Preparing), Trigger::PreparationSucceeded, Running),
+        (Some(Preparing), Trigger::PreparationFailed, Errored),
+        (Some(Running), Trigger::AgentSucceeded, Verifying),
+        (Some(Running), Trigger::AgentFailed, Errored),
+        (Some(Running), Trigger::AgentTimedOut, Errored),
+        (Some(Running), Trigger::Interrupted, Errored),
+        (Some(Verifying), Trigger::CommitFailed, Errored),
+        (Some(Verifying), Trigger::ChecksPassed, Passed),
+        (Some(Verifying), Trigger::CheckFailed, Failed),
+        (Some(Verifying), Trigger::CheckNotStarted, Errored),
+        (Some(Passed), Trigger::Clean, Cleaned),
+        (Some(Failed), Trigger::Clean, Cleaned),
+        (Some(Errored), Trigger::Clean, Cleaned),
+    ];
+
+    fn table_row(from: Option<TaskState>, trigger: Trigger) -> Option<TaskState> {
+        TABLE
+            .iter()
+            .find(|row| row.0 == from && row.1 == trigger)
+            .map(|row| row.2)
+    }
+
+    /// Applies `trigger` through the public constructors.
+    fn apply(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
+        let reason = "because".to_owned();
+        match from {
+            None => TaskCreated::new(trigger, "b".to_owned(), PathBuf::from("/w"), reason)
+                .map(|created| created.state),
+            Some(from) => StateChanged::new(from, trigger, reason).map(|change| change.to),
+        }
+    }
+
+    fn origins() -> impl Iterator<Item = Option<TaskState>> {
+        std::iter::once(None).chain(TaskState::ALL.into_iter().map(Some))
+    }
+
+    #[test]
+    fn every_row_of_the_table_is_accepted() {
+        for (from, trigger, to) in TABLE {
+            assert_eq!(apply(from, trigger).unwrap(), to, "{from:?} on {trigger}");
+        }
+    }
+
+    #[test]
+    fn every_pair_outside_the_table_is_rejected_naming_state_and_trigger() {
+        let mut rejected = 0;
+        for from in origins() {
+            for trigger in TRIGGERS {
+                if table_row(from, trigger).is_some() {
+                    continue;
+                }
+                rejected += 1;
+                let error = apply(from, trigger).unwrap_err();
+                assert!(
+                    matches!(error, Error::InvalidTransition { from: f, trigger: t } if f == from && t == trigger),
+                    "{from:?} on {trigger}: {error:?}"
+                );
+                let message = error.to_string();
+                let state = from.map_or("new", TaskState::as_str);
+                assert!(message.contains(state), "{message}");
+                assert!(message.contains(trigger.as_str()), "{message}");
+            }
+        }
+        assert_eq!(rejected, 9 * TRIGGERS.len() - TABLE.len());
+    }
+
+    #[test]
+    fn a_task_starts_only_in_queued_or_preparing() {
+        let starts: HashSet<TaskState> = TRIGGERS
+            .into_iter()
+            .filter_map(|trigger| apply(None, trigger).ok())
+            .collect();
+        for state in TaskState::ALL {
+            assert_eq!(
+                starts.contains(&state),
+                matches!(state, Queued | Preparing),
+                "{state} as an initial state"
+            );
+        }
+    }
+
+    #[test]
+    fn no_state_moves_to_itself() {
+        for state in TaskState::ALL {
+            for trigger in TRIGGERS {
+                if let Ok(to) = apply(Some(state), trigger) {
+                    assert_ne!(to, state, "{state} on {trigger}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_blank_reason_is_rejected() {
+        for reason in ["", "  \n"] {
+            let error =
+                StateChanged::new(Running, Trigger::AgentSucceeded, reason.to_owned()).unwrap_err();
+            assert!(matches!(
+                error,
+                Error::MissingReason {
+                    from: Some(Running),
+                    trigger: Trigger::AgentSucceeded
+                }
+            ));
+            let error = TaskCreated::new(
+                Trigger::Run,
+                "b".to_owned(),
+                PathBuf::from("/w"),
+                reason.to_owned(),
+            )
+            .unwrap_err();
+            assert!(matches!(
+                error,
+                Error::MissingReason {
+                    from: None,
+                    trigger: Trigger::Run
+                }
+            ));
+        }
+    }
+
+    #[test]
+    fn the_store_records_the_reason_of_every_transition() {
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+        let task = store
+            .create_task(|id| {
+                TaskCreated::new(
+                    Trigger::RunAtLimit,
+                    format!("nook/{id}"),
+                    PathBuf::from(format!("/n/worktrees/app/nook-{id}")),
+                    "two tasks are running".to_owned(),
+                )
+                .unwrap()
+            })
+            .unwrap();
+        let steps = [
+            (Trigger::SlotFreed, "task 1 finished"),
+            (Trigger::PreparationSucceeded, "setup exited with 0"),
+            (Trigger::AgentSucceeded, "agent exited with 0"),
+            (Trigger::CheckFailed, "check test exited with 1"),
+            (Trigger::Clean, "removed by nook clean"),
+        ];
+        let mut state = task.state;
+        for (trigger, reason) in steps {
+            let change = StateChanged::new(state, trigger, reason.to_owned()).unwrap();
+            state = store.change_state(task.id, change).unwrap().state;
+        }
+        assert_eq!(state, Cleaned);
+
+        let recorded: Vec<(TaskState, TaskState, String)> = store
+            .events(task.id)
+            .unwrap()
+            .into_iter()
+            .filter_map(|recorded| match recorded.event {
+                Event::StateChanged(change) => Some((change.from, change.to, change.reason)),
+                _ => None,
+            })
+            .collect();
+        let expected: Vec<(TaskState, TaskState, String)> = [
+            (Queued, Preparing, "task 1 finished"),
+            (Preparing, Running, "setup exited with 0"),
+            (Running, Verifying, "agent exited with 0"),
+            (Verifying, Failed, "check test exited with 1"),
+            (Failed, Cleaned, "removed by nook clean"),
+        ]
+        .into_iter()
+        .map(|(from, to, reason)| (from, to, reason.to_owned()))
+        .collect();
+        assert_eq!(recorded, expected);
+    }
+
+    proptest! {
+        #[test]
+        fn random_triggers_follow_the_table(
+            start in select(vec![Trigger::Run, Trigger::RunAtLimit]),
+            triggers in prop::collection::vec(select(TRIGGERS.to_vec()), 0..40),
+        ) {
+            let mut state = apply(None, start).unwrap();
+            for trigger in triggers {
+                match apply(Some(state), trigger) {
+                    Ok(to) => {
+                        prop_assert_eq!(Some(to), table_row(Some(state), trigger));
+                        state = to;
+                    }
+                    Err(error) => {
+                        prop_assert_eq!(table_row(Some(state), trigger), None);
+                        let is_invalid_transition =
+                            matches!(error, Error::InvalidTransition { from: Some(from), .. } if from == state);
+                        prop_assert!(is_invalid_transition);
+                    }
+                }
+            }
+        }
+    }
+}

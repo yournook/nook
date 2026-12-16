@@ -9,6 +9,7 @@ pub mod paths;
 pub mod project;
 pub mod store;
 pub mod task;
+pub mod transition;
 
 pub use error::Error;
 

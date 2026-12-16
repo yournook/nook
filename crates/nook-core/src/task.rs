@@ -73,7 +73,7 @@ pub enum TaskState {
 }
 
 impl TaskState {
-    const ALL: [Self; 8] = [
+    pub(crate) const ALL: [Self; 8] = [
         Self::Queued,
         Self::Preparing,
         Self::Running,

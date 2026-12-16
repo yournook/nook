@@ -20,6 +20,7 @@ tokio.workspace = true
 [dev-dependencies]
 nook-test-support.workspace = true
 rustix.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

@@ -6,10 +6,8 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use nook_platform_experiments::{
-    KillOnDrop, Signal, group_members, os_version, report, short_temp_dir, signal_group,
-    version_of, wait_until,
-};
+use nook_platform_experiments::{KillOnDrop, os_version, report, version_of};
+use nook_test_support::{TempHome, kill_process_group, live_processes_in_group, wait_until};
 
 const EXPERIMENT: &str = "login-shell";
 
@@ -158,12 +156,15 @@ fn run_login_shell(shell: &Path, home: &Path, command: &str, deadline: Duration)
     }
     let elapsed = start.elapsed();
     if !finished {
-        signal_group(pgid, Signal::Kill);
+        kill_process_group(pgid);
     }
     let status = child.wait().expect("the shell should be reaped");
     if !finished {
-        wait_until(DEADLINE, "the hung shell's group to be empty", || {
-            group_members(pgid).is_empty().then_some(())
+        wait_until(DEADLINE, || {
+            match live_processes_in_group(pgid).as_slice() {
+                [] => Ok(()),
+                members => Err(format!("the hung shell's group still has {members:?}")),
+            }
         });
     }
     Run {
@@ -200,7 +201,7 @@ fn describe(run: &Run) -> String {
 #[test]
 fn a_clean_profile_loads_without_stdin_or_terminal() {
     report(EXPERIMENT, &format!("os: {}", os_version()));
-    let home = short_temp_dir();
+    let home = TempHome::new();
     write_profile(home.path(), "");
     for shell in shells() {
         let shell_name = name(&shell);
@@ -253,7 +254,7 @@ fn a_clean_profile_loads_without_stdin_or_terminal() {
 
 #[test]
 fn text_a_profile_prints_comes_before_the_environment() {
-    let home = short_temp_dir();
+    let home = TempHome::new();
     write_profile(home.path(), "echo 'Welcome from the profile'");
     for shell in shells() {
         let run = run_login_shell(&shell, home.path(), &print_marker_then_env(), DEADLINE);
@@ -279,7 +280,7 @@ fn text_a_profile_prints_comes_before_the_environment() {
 
 #[test]
 fn a_profile_that_reads_stdin_or_the_terminal_does_not_wait() {
-    let home = short_temp_dir();
+    let home = TempHome::new();
     for (case, line) in [
         ("reads stdin", "read answer; export NOOK_READ=$?"),
         (
@@ -311,7 +312,7 @@ fn a_profile_that_reads_stdin_or_the_terminal_does_not_wait() {
 
 #[test]
 fn a_profile_that_hangs_needs_a_timeout() {
-    let home = short_temp_dir();
+    let home = TempHome::new();
     write_profile(home.path(), "sleep 600");
     for shell in shells() {
         let run = run_login_shell(&shell, home.path(), &print_marker_then_env(), HANG_DEADLINE);
@@ -329,7 +330,7 @@ fn a_profile_that_hangs_needs_a_timeout() {
 
 #[test]
 fn a_profile_that_exits_with_an_error_prints_no_environment() {
-    let home = short_temp_dir();
+    let home = TempHome::new();
     write_profile(home.path(), "exit 3");
     for shell in shells() {
         let run = run_login_shell(&shell, home.path(), &print_marker_then_env(), DEADLINE);
@@ -344,7 +345,7 @@ fn a_profile_that_exits_with_an_error_prints_no_environment() {
 
 #[test]
 fn a_failing_command_in_a_profile_does_not_stop_it() {
-    let home = short_temp_dir();
+    let home = TempHome::new();
     write_profile(home.path(), "false");
     for shell in shells() {
         let run = run_login_shell(&shell, home.path(), &print_marker_then_env(), DEADLINE);

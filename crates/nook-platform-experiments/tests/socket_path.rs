@@ -3,7 +3,8 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 
-use nook_platform_experiments::{os_version, report, short_temp_dir};
+use nook_platform_experiments::{os_version, report};
+use nook_test_support::TempHome;
 
 const EXPERIMENT: &str = "socket-path";
 
@@ -24,9 +25,9 @@ fn path_of_len(dir: &Path, len: usize) -> PathBuf {
 #[test]
 fn the_longest_socket_path_is_one_byte_less_than_sun_path() {
     report(EXPERIMENT, &format!("os: {}", os_version()));
-    let dir = short_temp_dir();
+    let dir = TempHome::new();
 
-    let longest = (dir.as_ref().as_os_str().len() + 2..=200)
+    let longest = (dir.path().as_os_str().len() + 2..=200)
         .take_while(|&len| UnixListener::bind(path_of_len(dir.path(), len)).is_ok())
         .last()
         .expect("a short socket path should bind");

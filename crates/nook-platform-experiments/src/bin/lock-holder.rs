@@ -1,14 +1,9 @@
-//! Takes an exclusive lock on the file given as the first argument, the way
-//! the daemon's single-instance lock (#9) would, then waits to be killed.
-//!
-//! With a second argument `--spawn-child`, it also starts `sleep 600` in its
-//! own process group, as the daemon starts agents, and prints the child's PID.
-//! It prints `locked` once it holds the lock.
-
 use std::fs::OpenOptions;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::thread;
+
+use nook_platform_experiments::{CHILD_PREFIX, LOCKED};
 
 fn main() {
     let mut args = std::env::args().skip(1);
@@ -25,20 +20,20 @@ fn main() {
         .expect("the lock file should open");
     file.try_lock().expect("the lock should be free");
 
-    if spawn_child {
-        #[allow(
-            clippy::zombie_processes,
-            reason = "the holder never exits on its own; the test kills it and its child"
-        )]
+    let child = spawn_child.then(|| {
         let child = Command::new("sleep")
             .arg("600")
             .stdin(Stdio::null())
             .process_group(0)
             .spawn()
             .expect("the child should start");
-        println!("child {}", child.id());
+        println!("{CHILD_PREFIX}{}", child.id());
+        child
+    });
+    println!("{LOCKED}");
+    if let Some(mut child) = child {
+        let _ = child.wait();
     }
-    println!("locked");
     loop {
         thread::park();
     }

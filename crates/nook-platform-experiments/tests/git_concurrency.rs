@@ -1,10 +1,3 @@
-//! Experiment 5 (#16): what goes wrong when many `git worktree add` and
-//! `git worktree remove` run at once on one repository, and does running them
-//! one at a time prevent it?
-//!
-//! Each round uses a new repository. It adds `n` worktrees at once (each on a
-//! new branch), then removes at once the ones that were added.
-
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Barrier, Mutex};
@@ -20,12 +13,10 @@ const ROUNDS: usize = 20;
 
 #[derive(Debug, Default)]
 struct Round {
-    /// The kind of each failed `worktree add`.
     add_errors: Vec<String>,
-    /// The kind of each failed `worktree remove` of a worktree that was added.
     remove_errors: Vec<String>,
-    /// Lines of `git worktree list` after the round, the main worktree included.
-    worktrees_left: usize,
+    /// Worktrees still registered after the round, besides the main worktree.
+    stale_worktrees: usize,
 }
 
 impl Round {
@@ -34,9 +25,7 @@ impl Round {
     }
 }
 
-/// Names the kind of a Git error, without the paths and names that differ
-/// between operations.
-fn kind(stderr: &str) -> String {
+fn classify_git_error(stderr: &str) -> String {
     let message = stderr
         .lines()
         .find(|line| line.starts_with("fatal:") || line.starts_with("error:"))
@@ -63,27 +52,28 @@ fn kind(stderr: &str) -> String {
         )
 }
 
-/// Runs `git args` in `repo` from `n` threads that start together, each with
-/// its index in place of `{}`. When `serial` is given, each operation holds it,
-/// as #16's per-project lock would. Returns the indexes that succeeded and the
-/// kinds of the failures.
+struct Outcome {
+    succeeded: Vec<usize>,
+    error_kinds: Vec<String>,
+}
+
+/// Runs git in `repo` once per index, with the arguments `args(index)`, from
+/// threads that start together. With `serial`, each run holds that lock, as
+/// #16's per-project lock would.
 fn at_once(
     repo: &Path,
     indexes: &[usize],
-    args: &[&str],
+    args: impl Fn(usize) -> Vec<String> + Sync,
     serial: Option<&Mutex<()>>,
-) -> (Vec<usize>, Vec<String>) {
+) -> Outcome {
     let barrier = Barrier::new(indexes.len());
     let results: Vec<(usize, Result<(), String>)> = thread::scope(|scope| {
         let handles: Vec<_> = indexes
             .iter()
             .map(|&index| {
-                let barrier = &barrier;
+                let (barrier, args) = (&barrier, &args);
                 scope.spawn(move || {
-                    let args: Vec<String> = args
-                        .iter()
-                        .map(|arg| arg.replace("{}", &index.to_string()))
-                        .collect();
+                    let args = args(index);
                     barrier.wait();
                     let _guard =
                         serial.map(|mutex| mutex.lock().expect("the lock is not poisoned"));
@@ -91,7 +81,7 @@ fn at_once(
                     let result = if output.status.success() {
                         Ok(())
                     } else {
-                        Err(kind(&String::from_utf8_lossy(&output.stderr)))
+                        Err(classify_git_error(&String::from_utf8_lossy(&output.stderr)))
                     };
                     (index, result)
                 })
@@ -102,42 +92,64 @@ fn at_once(
             .map(|handle| handle.join().expect("the thread should not panic"))
             .collect()
     });
-    let mut succeeded = Vec::new();
-    let mut errors = Vec::new();
+    let mut outcome = Outcome {
+        succeeded: Vec::new(),
+        error_kinds: Vec::new(),
+    };
     for (index, result) in results {
         match result {
-            Ok(()) => succeeded.push(index),
-            Err(kind) => errors.push(kind),
+            Ok(()) => outcome.succeeded.push(index),
+            Err(kind) => outcome.error_kinds.push(kind),
         }
     }
-    (succeeded, errors)
+    outcome
 }
 
 fn round(n: usize, serial: Option<&Mutex<()>>) -> Round {
     let dir = short_temp_dir();
     let repo = dir.path().join("repo");
     init_repo(&repo);
-    let worktree = dir.path().join("wt{}");
-    let worktree = worktree.to_str().expect("the temporary path is UTF-8");
+    let worktree = |index: usize| {
+        let path = dir.path().join(format!("wt{index}"));
+        path.to_str()
+            .expect("the temporary path is UTF-8")
+            .to_owned()
+    };
     let indexes: Vec<usize> = (0..n).collect();
 
-    let (added, add_errors) = at_once(
+    let added = at_once(
         &repo,
         &indexes,
-        &["worktree", "add", "--quiet", "-b", "task-{}", worktree],
+        |index| {
+            let branch = format!("task-{index}");
+            [
+                "worktree",
+                "add",
+                "--quiet",
+                "-b",
+                &branch,
+                &worktree(index),
+            ]
+            .map(str::to_owned)
+            .to_vec()
+        },
         serial,
     );
-    let (_, remove_errors) = at_once(
+    let removed = at_once(
         &repo,
-        &added,
-        &["worktree", "remove", "--force", worktree],
+        &added.succeeded,
+        |index| {
+            ["worktree", "remove", "--force", &worktree(index)]
+                .map(str::to_owned)
+                .to_vec()
+        },
         serial,
     );
-    let worktrees_left = git_ok(&repo, &["worktree", "list"]).lines().count();
+    let worktrees = git_ok(&repo, &["worktree", "list"]).lines().count();
     Round {
-        add_errors,
-        remove_errors,
-        worktrees_left,
+        add_errors: added.error_kinds,
+        remove_errors: removed.error_kinds,
+        stale_worktrees: worktrees - 1,
     }
 }
 
@@ -165,7 +177,7 @@ fn unserialized_worktree_operations_fail() {
         .collect();
     let dirty = rounds
         .iter()
-        .filter(|round| round.worktrees_left > 1)
+        .filter(|round| round.stale_worktrees > 0)
         .count();
     report(
         EXPERIMENT,
@@ -224,7 +236,7 @@ fn serialized_worktree_operations_never_fail() {
     assert!(errors.is_empty(), "{errors:?}");
     for round in &rounds {
         assert_eq!(
-            round.worktrees_left, 1,
+            round.stale_worktrees, 0,
             "only the main worktree should be left"
         );
     }

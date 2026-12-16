@@ -1,6 +1,3 @@
-//! Experiment 6 (#34): do ref changes made inside a worktree change the
-//! original repository's refs, and does `git for-each-ref` there see them?
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -10,7 +7,6 @@ use nook_platform_experiments::{
 
 const EXPERIMENT: &str = "worktree-refs";
 
-/// A repository with `main` checked out, and a task worktree on `task`.
 fn repo_with_worktree(dir: &Path) -> (PathBuf, PathBuf) {
     let repo = dir.join("repo");
     let worktree = dir.join("wt");
@@ -79,7 +75,6 @@ fn a_commit_on_main_from_a_worktree_moves_main_in_the_repository() {
     let dir = short_temp_dir();
     let (repo, worktree) = repo_with_worktree(dir.path());
 
-    // Git refuses to check out a branch that another worktree has checked out.
     let refused = run(git(&worktree).args(["checkout", "main"]));
     let refusal = String::from_utf8_lossy(&refused.stderr);
     report(
@@ -92,7 +87,6 @@ fn a_commit_on_main_from_a_worktree_moves_main_in_the_repository() {
     );
     assert!(!refused.status.success());
 
-    // An agent can still override that, or detach and move main afterwards.
     git_ok(
         &worktree,
         &["checkout", "--quiet", "--ignore-other-worktrees", "main"],

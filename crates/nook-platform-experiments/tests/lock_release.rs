@@ -1,6 +1,3 @@
-//! Experiment 2 (#9): is a lock taken with `File::lock` (`flock`) released as
-//! soon as its holder is killed with `SIGKILL`?
-
 use std::fs::{File, TryLockError};
 use std::io::{BufRead, BufReader};
 use std::path::Path;
@@ -8,7 +5,8 @@ use std::process::{Child, ChildStdout, Command, Stdio};
 use std::time::Instant;
 
 use nook_platform_experiments::{
-    KillOnDrop, live_process, os_version, report, short_temp_dir, signal,
+    CHILD_PREFIX, KillOnDrop, LOCKED, Signal, live_process, os_version, report, short_temp_dir,
+    signal,
 };
 
 const EXPERIMENT: &str = "lock-release";
@@ -29,7 +27,6 @@ fn start_holder(lock: &Path, spawn_child: bool) -> (Child, BufReader<ChildStdout
 
 fn read_line(stdout: &mut BufReader<ChildStdout>) -> String {
     let mut line = String::new();
-    // Blocks until the holder prints the line: an event, not a sleep.
     stdout
         .read_line(&mut line)
         .expect("the holder's output should be read");
@@ -44,10 +41,8 @@ fn assert_locked(lock: &Path) {
     }
 }
 
-/// Kills the holder with `SIGKILL`, reaps it, and reports how long the first
-/// attempt to take the lock afterwards took.
 fn kill_and_take(mut holder: Child, lock: &Path) {
-    signal(holder.id(), "KILL");
+    signal(holder.id(), Signal::Kill);
     holder.wait().expect("the holder should be reaped");
     let file = File::open(lock).expect("the lock file should open");
     let start = Instant::now();
@@ -72,7 +67,7 @@ fn a_lock_is_free_as_soon_as_its_holder_is_killed() {
         groups: Vec::new(),
         pids: vec![holder.id()],
     };
-    assert_eq!(read_line(&mut stdout), "locked");
+    assert_eq!(read_line(&mut stdout), LOCKED);
     assert_locked(&lock);
 
     kill_and_take(holder, &lock);
@@ -84,7 +79,7 @@ fn a_child_of_the_holder_does_not_keep_the_lock() {
     let lock = dir.path().join("daemon.lock");
     let (holder, mut stdout) = start_holder(&lock, true);
     let child: u32 = read_line(&mut stdout)
-        .strip_prefix("child ")
+        .strip_prefix(CHILD_PREFIX)
         .expect("the holder should print its child's PID")
         .parse()
         .expect("the child's PID should be a number");
@@ -92,7 +87,7 @@ fn a_child_of_the_holder_does_not_keep_the_lock() {
         groups: vec![child],
         pids: vec![holder.id()],
     };
-    assert_eq!(read_line(&mut stdout), "locked");
+    assert_eq!(read_line(&mut stdout), LOCKED);
     assert_locked(&lock);
 
     kill_and_take(holder, &lock);

@@ -1,10 +1,3 @@
-//! Experiments that check the behavior of macOS, Linux, and Git that Phase 1
-//! relies on (#40).
-//!
-//! Each experiment is a test in `tests/`. The tests print what they observe,
-//! and `docs/platform-behavior.md` records the results. This library holds the
-//! few helpers the experiments share. It is self-contained on purpose: the
-//! experiments must not depend on the code whose assumptions they check.
 #![allow(
     clippy::missing_panics_doc,
     reason = "test helpers panic with a message instead of returning errors"
@@ -17,10 +10,14 @@ use std::time::{Duration, Instant};
 
 use tempfile::TempDir;
 
-/// How often [`wait_until`] polls its condition.
+/// What `lock-holder` prints once it holds the lock.
+pub const LOCKED: &str = "locked";
+
+/// What `lock-holder --spawn-child` prints before its child's PID.
+pub const CHILD_PREFIX: &str = "child ";
+
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
 
-/// Creates a temporary directory with a short path under `/tmp`.
 #[must_use]
 pub fn short_temp_dir() -> TempDir {
     tempfile::Builder::new()
@@ -29,9 +26,8 @@ pub fn short_temp_dir() -> TempDir {
         .expect("a temporary directory under /tmp should be created")
 }
 
-/// Polls `condition` until it returns `Some`, and returns that value.
-///
-/// Fails the test with `what` and the time waited when `deadline` passes.
+/// Fails the test with `what` when `deadline` passes before `condition`
+/// returns `Some`.
 pub fn wait_until<T>(
     deadline: Duration,
     what: &str,
@@ -50,16 +46,13 @@ pub fn wait_until<T>(
     }
 }
 
-/// A process as `ps` reports it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Process {
     pub pid: u32,
     pub pgid: u32,
-    /// The process state; it starts with `Z` for a zombie.
-    pub state: String,
 }
 
-/// Lists every process that is not a zombie.
+/// Lists every process except zombies.
 #[must_use]
 pub fn live_processes() -> Vec<Process> {
     let output = run(Command::new("ps").args(["-A", "-o", "pid=,pgid=,stat="]));
@@ -68,17 +61,16 @@ pub fn live_processes() -> Vec<Process> {
         .lines()
         .filter_map(|line| {
             let mut fields = line.split_whitespace();
-            Some(Process {
+            let process = Process {
                 pid: fields.next()?.parse().ok()?,
                 pgid: fields.next()?.parse().ok()?,
-                state: fields.next()?.to_owned(),
-            })
+            };
+            let zombie = fields.next()?.starts_with('Z');
+            (!zombie).then_some(process)
         })
-        .filter(|process| !process.state.starts_with('Z'))
         .collect()
 }
 
-/// Returns the live process with `pid`, if there is one.
 #[must_use]
 pub fn live_process(pid: u32) -> Option<Process> {
     live_processes()
@@ -86,7 +78,6 @@ pub fn live_process(pid: u32) -> Option<Process> {
         .find(|process| process.pid == pid)
 }
 
-/// Returns the PIDs of the live processes in process group `pgid`.
 #[must_use]
 pub fn group_members(pgid: u32) -> Vec<u32> {
     live_processes()
@@ -96,35 +87,51 @@ pub fn group_members(pgid: u32) -> Vec<u32> {
         .collect()
 }
 
-/// Sends `signal` (for example `TERM`) to the process `pid`.
-pub fn signal(pid: u32, signal: &str) {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Signal {
+    Term,
+    Kill,
+}
+
+impl Signal {
+    fn name(self) -> &'static str {
+        match self {
+            Signal::Term => "TERM",
+            Signal::Kill => "KILL",
+        }
+    }
+}
+
+pub fn signal(pid: u32, signal: Signal) {
     kill(signal, &pid.to_string());
 }
 
-/// Sends `signal` (for example `TERM`) to every process in group `pgid`.
-pub fn signal_group(pgid: u32, signal: &str) {
+pub fn signal_group(pgid: u32, signal: Signal) {
     kill(signal, &format!("-{pgid}"));
 }
 
-fn kill(signal: &str, target: &str) {
-    // The shell's `kill` builtin takes a negative PID as a process group on
-    // both platforms.
-    let output =
-        run(Command::new("sh").args(["-c", r#"kill -s "$1" -- "$2""#, "sh", signal, target]));
+fn kill(signal: Signal, target: &str) {
+    let output = run(Command::new("sh").args([
+        "-c",
+        r#"kill -s "$1" -- "$2""#,
+        "sh",
+        signal.name(),
+        target,
+    ]));
     assert!(
         output.status.success(),
-        "kill -s {signal} -- {target} failed: {output:?}"
+        "kill -s {} -- {target} failed: {output:?}",
+        signal.name()
     );
 }
 
-/// Runs `command` and returns its output.
 pub fn run(command: &mut Command) -> Output {
     command
         .output()
         .unwrap_or_else(|error| panic!("{command:?} should start: {error}"))
 }
 
-/// Returns the first line that `program --version` (or `args`) prints.
+/// Returns the first line of what `program args` prints.
 #[must_use]
 pub fn version_of(program: &str, args: &[&str]) -> String {
     let output = run(Command::new(program).args(args));
@@ -132,7 +139,6 @@ pub fn version_of(program: &str, args: &[&str]) -> String {
     stdout.lines().next().unwrap_or_default().trim().to_owned()
 }
 
-/// Describes the operating system, for the experiments' reports.
 #[must_use]
 pub fn os_version() -> String {
     if cfg!(target_os = "macos") {
@@ -153,7 +159,6 @@ pub fn os_version() -> String {
     }
 }
 
-/// Prints one result line of an experiment, so that CI logs show it.
 pub fn report(experiment: &str, finding: &str) {
     println!("[{experiment}] {finding}");
 }
@@ -186,8 +191,8 @@ pub fn git(dir: &Path) -> Command {
     command
 }
 
-/// Runs git in `dir`, fails the test if git fails, and returns its stdout
-/// without the trailing newline.
+/// Fails the test if git fails, and returns its stdout with trailing
+/// whitespace removed.
 #[allow(
     clippy::must_use_candidate,
     reason = "callers often run git only for its effect"
@@ -214,8 +219,8 @@ pub fn init_repo(dir: &Path) {
     git_ok(dir, &["commit", "--quiet", "-m", "Initial commit"]);
 }
 
-/// Sends `SIGKILL` to the listed process groups and processes when dropped,
-/// so that a failing experiment leaves no process behind.
+/// Sends `SIGKILL` to these process groups and processes when dropped, so a
+/// failing experiment leaves no process behind.
 #[derive(Debug, Default)]
 pub struct KillOnDrop {
     pub groups: Vec<u32>,
@@ -230,7 +235,6 @@ impl Drop for KillOnDrop {
             .map(|pgid| format!("-{pgid}"))
             .chain(self.pids.iter().map(ToString::to_string));
         for target in targets {
-            // The process may be gone already; that is the goal.
             let _ = Command::new("sh")
                 .args(["-c", r#"kill -s KILL -- "$1" 2>/dev/null"#, "sh", &target])
                 .status();

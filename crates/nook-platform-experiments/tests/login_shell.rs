@@ -1,11 +1,3 @@
-//! Experiment 4 (#17): loading the environment with `$SHELL -l -c 'env -0'`
-//! from `zsh` and `bash`, with stdin closed and no terminal.
-//!
-//! Each run uses a temporary `HOME` whose `.zprofile` and `.bash_profile` the
-//! test writes, and a cleared environment, so the developer's profile is never
-//! read. The system profiles (`/etc/zprofile`, `/etc/profile`) still run, as
-//! they would for a user.
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read;
@@ -15,24 +7,31 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use nook_platform_experiments::{
-    KillOnDrop, group_members, os_version, report, short_temp_dir, signal_group, version_of,
-    wait_until,
+    KillOnDrop, Signal, group_members, os_version, report, short_temp_dir, signal_group,
+    version_of, wait_until,
 };
 
 const EXPERIMENT: &str = "login-shell";
 
-/// Long enough for a login shell on a loaded CI machine.
 const DEADLINE: Duration = Duration::from_secs(10);
 
-/// How long the test waits before it calls a hanging profile hung.
 const HANG_DEADLINE: Duration = Duration::from_secs(2);
 
-/// Prints a marker before the environment, so that text a profile prints can
-/// be told apart from it.
-const COMMAND: &str = r"printf 'NOOK_ENV_BEGIN\0'; env -0";
-const MARKER: &[u8] = b"NOOK_ENV_BEGIN\0";
+const MARKER: &str = "NOOK_ENV_BEGIN";
 
-/// Starts the shell in a new session, so it has no controlling terminal.
+fn print_marker_then_env() -> String {
+    format!(r"printf '{MARKER}\0'; env -0")
+}
+
+fn position_after_marker(stdout: &[u8]) -> Option<usize> {
+    let marker = format!("{MARKER}\0");
+    let marker = marker.as_bytes();
+    let start = stdout
+        .windows(marker.len())
+        .position(|window| window == marker)?;
+    Some(start + marker.len())
+}
+
 /// `setsid(1)` is not on macOS; Perl is on both platforms.
 const SETSID: &str = "use POSIX; POSIX::setsid() or die $!; exec @ARGV or die $!";
 
@@ -64,22 +63,23 @@ fn write_profile(home: &Path, line: &str) {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+enum Outcome {
+    Finished(ExitStatus),
+    TimedOut,
+}
+
 struct Run {
-    /// `None` when the shell did not finish before the deadline.
-    status: Option<ExitStatus>,
+    outcome: Outcome,
     stdout: Vec<u8>,
     stderr: String,
     elapsed: Duration,
 }
 
 impl Run {
-    /// The environment after the marker, or `None` if the marker is missing.
     fn env(&self) -> Option<BTreeMap<String, String>> {
-        let start = self
-            .stdout
-            .windows(MARKER.len())
-            .position(|window| window == MARKER)?;
-        let env = self.stdout[start + MARKER.len()..]
+        let start = position_after_marker(&self.stdout)?;
+        let env = self.stdout[start..]
             .split(|&byte| byte == 0)
             .filter(|entry| !entry.is_empty())
             .filter_map(|entry| {
@@ -91,19 +91,26 @@ impl Run {
         Some(env)
     }
 
-    /// What precedes the marker: text that the profile printed.
-    fn noise(&self) -> String {
-        let end = self
-            .stdout
-            .windows(MARKER.len())
-            .position(|window| window == MARKER)
-            .unwrap_or(self.stdout.len());
+    fn printed_before_marker(&self) -> String {
+        let end = position_after_marker(&self.stdout)
+            .map_or(self.stdout.len(), |after| after - MARKER.len() - 1);
         String::from_utf8_lossy(&self.stdout[..end]).into_owned()
+    }
+
+    fn succeeded(&self) -> bool {
+        matches!(self.outcome, Outcome::Finished(status) if status.success())
+    }
+
+    fn exit_code(&self) -> Option<i32> {
+        match self.outcome {
+            Outcome::Finished(status) => status.code(),
+            Outcome::TimedOut => None,
+        }
     }
 }
 
 /// Runs `shell -l -c command` with `home` as `HOME`, stdin closed, and no
-/// terminal. Kills its process group if it does not finish by `deadline`.
+/// terminal.
 fn run_login_shell(shell: &Path, home: &Path, command: &str, deadline: Duration) -> Run {
     let start = Instant::now();
     let mut child = Command::new("perl")
@@ -128,7 +135,6 @@ fn run_login_shell(shell: &Path, home: &Path, command: &str, deadline: Duration)
         pids: Vec::new(),
     };
 
-    // Read both pipes on threads so that a full pipe cannot block the shell.
     let mut stdout_pipe = child.stdout.take().expect("stdout is piped");
     let mut stderr_pipe = child.stderr.take().expect("stderr is piped");
     let stdout = thread::spawn(move || {
@@ -152,7 +158,7 @@ fn run_login_shell(shell: &Path, home: &Path, command: &str, deadline: Duration)
     }
     let elapsed = start.elapsed();
     if !finished {
-        signal_group(pgid, "KILL");
+        signal_group(pgid, Signal::Kill);
     }
     let status = child.wait().expect("the shell should be reaped");
     if !finished {
@@ -161,7 +167,11 @@ fn run_login_shell(shell: &Path, home: &Path, command: &str, deadline: Duration)
         });
     }
     Run {
-        status: finished.then_some(status),
+        outcome: if finished {
+            Outcome::Finished(status)
+        } else {
+            Outcome::TimedOut
+        },
         stdout: stdout
             .join()
             .expect("stdout thread")
@@ -175,13 +185,14 @@ fn run_login_shell(shell: &Path, home: &Path, command: &str, deadline: Duration)
 }
 
 fn describe(run: &Run) -> String {
-    let status = run
-        .status
-        .map_or_else(|| "did not finish".to_owned(), |status| format!("{status}"));
+    let status = match run.outcome {
+        Outcome::Finished(status) => status.to_string(),
+        Outcome::TimedOut => "did not finish".to_owned(),
+    };
     format!(
         "{status} in {:?}, stdout before the marker {:?}, stderr {:?}",
         run.elapsed,
-        run.noise(),
+        run.printed_before_marker(),
         run.stderr.trim()
     )
 }
@@ -211,25 +222,21 @@ fn a_clean_profile_loads_without_stdin_or_terminal() {
             ),
         );
         assert!(
-            !tty.status.expect("tty should finish").success(),
+            !tty.succeeded() && tty.exit_code().is_some(),
             "the shell should have no terminal"
         );
 
         let mut times: Vec<Duration> = (0..10)
             .map(|_| {
-                let run = run_login_shell(&shell, home.path(), COMMAND, DEADLINE);
-                assert!(
-                    run.status.is_some_and(|status| status.success()),
-                    "{}",
-                    describe(&run)
-                );
+                let run = run_login_shell(&shell, home.path(), &print_marker_then_env(), DEADLINE);
+                assert!(run.succeeded(), "{}", describe(&run));
                 let env = run.env().expect("the marker should be printed");
                 assert_eq!(env.get("NOOK_PROFILE").map(String::as_str), Some("loaded"));
                 assert_eq!(
                     env.get("NOOK_PROFILE_END").map(String::as_str),
                     Some("reached")
                 );
-                assert!(run.noise().is_empty(), "{}", describe(&run));
+                assert!(run.printed_before_marker().is_empty(), "{}", describe(&run));
                 run.elapsed
             })
             .collect();
@@ -249,14 +256,13 @@ fn text_a_profile_prints_comes_before_the_environment() {
     let home = short_temp_dir();
     write_profile(home.path(), "echo 'Welcome from the profile'");
     for shell in shells() {
-        let run = run_login_shell(&shell, home.path(), COMMAND, DEADLINE);
+        let run = run_login_shell(&shell, home.path(), &print_marker_then_env(), DEADLINE);
         report(
             EXPERIMENT,
             &format!("{} profile prints: {}", name(&shell), describe(&run)),
         );
-        assert!(run.status.is_some_and(|status| status.success()));
-        assert_eq!(run.noise(), "Welcome from the profile\n");
-        // Without the marker, the text would be glued to the first variable.
+        assert!(run.succeeded());
+        assert_eq!(run.printed_before_marker(), "Welcome from the profile\n");
         let first = run
             .stdout
             .split(|&byte| byte == 0)
@@ -283,7 +289,7 @@ fn a_profile_that_reads_stdin_or_the_terminal_does_not_wait() {
     ] {
         write_profile(home.path(), line);
         for shell in shells() {
-            let run = run_login_shell(&shell, home.path(), COMMAND, DEADLINE);
+            let run = run_login_shell(&shell, home.path(), &print_marker_then_env(), DEADLINE);
             let env = run.env().unwrap_or_default();
             report(
                 EXPERIMENT,
@@ -295,7 +301,10 @@ fn a_profile_that_reads_stdin_or_the_terminal_does_not_wait() {
                     env.get("NOOK_PROFILE_END")
                 ),
             );
-            assert!(run.status.is_some(), "the shell should not wait for input");
+            assert!(
+                matches!(run.outcome, Outcome::Finished(_)),
+                "the shell should not wait for input"
+            );
         }
     }
 }
@@ -305,13 +314,13 @@ fn a_profile_that_hangs_needs_a_timeout() {
     let home = short_temp_dir();
     write_profile(home.path(), "sleep 600");
     for shell in shells() {
-        let run = run_login_shell(&shell, home.path(), COMMAND, HANG_DEADLINE);
+        let run = run_login_shell(&shell, home.path(), &print_marker_then_env(), HANG_DEADLINE);
         report(
             EXPERIMENT,
             &format!("{} profile hangs: {}", name(&shell), describe(&run)),
         );
         assert!(
-            run.status.is_none(),
+            matches!(run.outcome, Outcome::TimedOut),
             "the shell should still wait after {HANG_DEADLINE:?}"
         );
         assert!(run.env().is_none(), "no environment should be printed");
@@ -323,12 +332,12 @@ fn a_profile_that_exits_with_an_error_prints_no_environment() {
     let home = short_temp_dir();
     write_profile(home.path(), "exit 3");
     for shell in shells() {
-        let run = run_login_shell(&shell, home.path(), COMMAND, DEADLINE);
+        let run = run_login_shell(&shell, home.path(), &print_marker_then_env(), DEADLINE);
         report(
             EXPERIMENT,
             &format!("{} profile exits 3: {}", name(&shell), describe(&run)),
         );
-        assert_eq!(run.status.and_then(|status| status.code()), Some(3));
+        assert_eq!(run.exit_code(), Some(3));
         assert!(run.env().is_none(), "no environment should be printed");
     }
 }
@@ -338,12 +347,12 @@ fn a_failing_command_in_a_profile_does_not_stop_it() {
     let home = short_temp_dir();
     write_profile(home.path(), "false");
     for shell in shells() {
-        let run = run_login_shell(&shell, home.path(), COMMAND, DEADLINE);
+        let run = run_login_shell(&shell, home.path(), &print_marker_then_env(), DEADLINE);
         report(
             EXPERIMENT,
             &format!("{} profile runs `false`: {}", name(&shell), describe(&run)),
         );
-        assert!(run.status.is_some_and(|status| status.success()));
+        assert!(run.succeeded());
         let env = run.env().expect("the marker should be printed");
         assert_eq!(
             env.get("NOOK_PROFILE_END").map(String::as_str),

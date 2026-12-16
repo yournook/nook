@@ -9,5 +9,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Control the log level with the `NOOK_LOG` environment variable, and report errors with their cause.
+- `nook daemon run` runs the daemon in the foreground. Only one daemon runs per data directory, and `SIGTERM` or `SIGINT` stops it together with the processes it supervises.
 
 [Unreleased]: https://github.com/yournook/nook/commits/main

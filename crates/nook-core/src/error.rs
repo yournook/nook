@@ -31,6 +31,32 @@ pub enum Error {
     /// A global logger was already installed.
     #[error("could not install the logger")]
     InstallLogger(#[source] tracing::subscriber::SetGlobalDefaultError),
+    /// Another daemon holds the lock of the data directory.
+    #[error("a nook daemon is already running for {}", dir.display())]
+    DaemonAlreadyRunning { dir: PathBuf },
+    /// The daemon's lock file could not be created or locked.
+    #[error("could not lock {}", path.display())]
+    DaemonLock {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    /// The daemon is shutting down, so it starts no new process.
+    #[error("the daemon is stopping and accepts no new processes")]
+    DaemonStopping,
+    /// A handler for `SIGTERM` or `SIGINT` could not be installed.
+    #[error("could not install a signal handler")]
+    InstallSignalHandler(#[source] std::io::Error),
+    /// A supervised process could not be started.
+    #[error("could not start {program:?}")]
+    SpawnProcess {
+        program: String,
+        #[source]
+        source: std::io::Error,
+    },
+    /// Processes were left in these process groups after `SIGKILL`.
+    #[error("processes are still alive in the process groups {}", format_pgids(.pgids))]
+    ProcessGroupSurvived { pgids: Vec<u32> },
     /// A git command could not be run or exited with an unexpected failure.
     #[error("git {command} failed: {detail}")]
     Git { command: String, detail: String },
@@ -180,6 +206,14 @@ fn describe_state(state: Option<TaskState>) -> String {
         Some(state) => format!("a {state} task"),
         None => "a new task".to_owned(),
     }
+}
+
+fn format_pgids(pgids: &[u32]) -> String {
+    pgids
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn format_issues(issues: &[ConfigIssue]) -> String {

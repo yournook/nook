@@ -6,6 +6,7 @@
 //! ```text
 //! ~/.nook/
 //! ├── daemon.sock
+//! ├── daemon.lock                       # held by the running daemon
 //! ├── daemon.log
 //! ├── projects.toml                     # project name → repository
 //! ├── projects.toml.lock                # held while projects.toml is rewritten
@@ -86,6 +87,13 @@ impl NookDir {
         self.root.join("daemon.sock")
     }
 
+    /// The lock file the running daemon holds, so that only one daemon runs
+    /// per data directory.
+    #[must_use]
+    pub fn daemon_lock(&self) -> PathBuf {
+        self.root.join("daemon.lock")
+    }
+
     /// The daemon's log file.
     #[must_use]
     pub fn daemon_log(&self) -> PathBuf {
@@ -138,6 +146,7 @@ mod tests {
         let nook = NookDir::new("/n");
         let project: ProjectName = "app".parse().unwrap();
         assert_eq!(nook.socket(), Path::new("/n/daemon.sock"));
+        assert_eq!(nook.daemon_lock(), Path::new("/n/daemon.lock"));
         assert_eq!(nook.daemon_log(), Path::new("/n/daemon.log"));
         assert_eq!(nook.projects_file(), Path::new("/n/projects.toml"));
         assert_eq!(

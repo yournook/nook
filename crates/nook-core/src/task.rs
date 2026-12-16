@@ -1,0 +1,172 @@
+//! Tasks: one run of a coding agent on its own branch and worktree.
+
+use std::fmt;
+use std::path::PathBuf;
+use std::str::FromStr;
+use std::time::SystemTime;
+
+use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, ValueRef};
+use serde::{Deserialize, Serialize};
+
+/// The ID of a task, a sequential number per project starting at 1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct TaskId(u64);
+
+impl TaskId {
+    /// The task ID `id`, or `None` for 0, which is never a task ID.
+    #[must_use]
+    pub fn new(id: u64) -> Option<Self> {
+        (id != 0).then_some(Self(id))
+    }
+
+    /// The ID as a number.
+    #[must_use]
+    pub fn get(self) -> u64 {
+        self.0
+    }
+}
+
+impl fmt::Display for TaskId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl ToSql for TaskId {
+    fn to_sql(&self, assign: Assign) -> rusqlite::Result<()> {
+        self.0.to_sql(assign)
+    }
+}
+
+impl FromSql for TaskId {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+        match u64::column_result(value)? {
+            0 => Err(FromSqlError::OutOfRange(0)),
+            id => Ok(Self(id)),
+        }
+    }
+}
+
+/// The state of a task.
+///
+/// The names returned by [`TaskState::as_str`], which are also its serde names,
+/// are stored in the database, so they must never change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TaskState {
+    /// Waiting because the concurrency limit is reached.
+    Queued,
+    /// Creating the worktree and running setup.
+    Preparing,
+    /// The agent process is running.
+    Running,
+    /// The agent has exited; committing changes and running checks.
+    Verifying,
+    /// All checks passed.
+    Passed,
+    /// A check failed or timed out.
+    Failed,
+    /// Something other than a check went wrong.
+    Error,
+    /// The worktree was removed by the user.
+    Cleaned,
+}
+
+impl TaskState {
+    const ALL: [Self; 8] = [
+        Self::Queued,
+        Self::Preparing,
+        Self::Running,
+        Self::Verifying,
+        Self::Passed,
+        Self::Failed,
+        Self::Error,
+        Self::Cleaned,
+    ];
+
+    /// The stored name of the state.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Queued => "queued",
+            Self::Preparing => "preparing",
+            Self::Running => "running",
+            Self::Verifying => "verifying",
+            Self::Passed => "passed",
+            Self::Failed => "failed",
+            Self::Error => "error",
+            Self::Cleaned => "cleaned",
+        }
+    }
+}
+
+impl fmt::Display for TaskState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// The error returned when a string is not the name of a [`TaskState`].
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("unknown task state {0:?}")]
+pub struct UnknownTaskState(String);
+
+impl FromStr for TaskState {
+    type Err = UnknownTaskState;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .into_iter()
+            .find(|state| state.as_str() == name)
+            .ok_or_else(|| UnknownTaskState(name.to_owned()))
+    }
+}
+
+impl ToSql for TaskState {
+    fn to_sql(&self, assign: Assign) -> rusqlite::Result<()> {
+        self.as_str().to_sql(assign)
+    }
+}
+
+impl FromSql for TaskState {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+        value
+            .as_str()?
+            .parse()
+            .map_err(|error| FromSqlError::Other(Box::new(error)))
+    }
+}
+
+/// The current state of a task, as derived from its events.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Task {
+    /// The ID of the task.
+    pub id: TaskId,
+    /// The branch the task works on.
+    pub branch: String,
+    /// The worktree directory of the task.
+    pub worktree: PathBuf,
+    /// The current state.
+    pub state: TaskState,
+    /// Why the task entered its current state.
+    pub reason: String,
+    /// When the task was created.
+    pub created_at: SystemTime,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TaskState;
+
+    #[test]
+    fn state_names_round_trip() {
+        for state in TaskState::ALL {
+            assert_eq!(state.as_str().parse::<TaskState>(), Ok(state));
+            assert_eq!(
+                serde_json::to_value(state).unwrap(),
+                serde_json::Value::from(state.as_str())
+            );
+        }
+        assert!("Running".parse::<TaskState>().is_err());
+    }
+}

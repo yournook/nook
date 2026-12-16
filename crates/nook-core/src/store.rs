@@ -1,0 +1,1074 @@
+//! The event store of a project, `~/.nook/projects/<project>/nook.db`.
+//!
+//! Everything that happens to a task is appended to the `events` table, which
+//! is never updated or deleted from; triggers reject both. The `tasks` table
+//! holds the current state of every task for fast queries. It is derived from
+//! the events, is updated in the same transaction as each append, and can be
+//! rebuilt from the events alone with [`EventStore::rebuild`].
+//!
+//! The schema is versioned with `PRAGMA user_version`. Opening the store
+//! applies the migrations the database has not seen yet.
+
+use std::fs::{DirBuilder, OpenOptions};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params, params_from_iter};
+use serde_json::Value;
+
+use crate::Error;
+use crate::event::{
+    CheckResult, CommitRecorded, DiffSummary, Event, RecordedEvent, StateChanged, TaskCreated,
+};
+use crate::paths::NookDir;
+use crate::project::ProjectName;
+use crate::task::{Task, TaskId, TaskState};
+
+/// How long to wait for another connection to release the database.
+const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// The schema migrations, in order. Migration `n` (from 0) takes the database
+/// from `user_version` `n` to `n + 1`. Never edit or remove a migration that
+/// has been released; add a new one instead. A new kind of event needs a new
+/// migration too, even an empty one; see [`crate::event`].
+const MIGRATIONS: &[&str] = &[r"
+CREATE TABLE events (
+    seq INTEGER PRIMARY KEY,
+    task_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    data TEXT NOT NULL,
+    recorded_at INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX events_by_task ON events (task_id, seq);
+
+CREATE TRIGGER events_are_not_updated BEFORE UPDATE ON events
+BEGIN
+    SELECT RAISE(ABORT, 'events are append-only');
+END;
+
+CREATE TRIGGER events_are_not_deleted BEFORE DELETE ON events
+BEGIN
+    SELECT RAISE(ABORT, 'events are append-only');
+END;
+
+CREATE TABLE tasks (
+    id INTEGER PRIMARY KEY,
+    branch TEXT NOT NULL,
+    worktree TEXT NOT NULL,
+    state TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+) STRICT;
+
+CREATE UNIQUE INDEX tasks_by_active_branch ON tasks (branch) WHERE state <> 'cleaned';
+CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree) WHERE state <> 'cleaned';
+"];
+
+/// The events of one task. A separate query from [`ALL_EVENTS`], because
+/// `?1 IS NULL OR task_id = ?1` would keep SQLite from using `events_by_task`.
+const EVENTS_OF_TASK: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
+                              WHERE task_id = ?1 ORDER BY seq";
+const ALL_EVENTS: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events ORDER BY seq";
+
+/// The columns of the tasks table, in the order `task_from_row` reads them and
+/// `apply_to_tasks` binds them.
+const TASK_COLUMNS: &str = "id, branch, worktree, state, reason, created_at";
+
+/// The event store of one project.
+#[derive(Debug)]
+pub struct EventStore {
+    conn: Connection,
+    path: PathBuf,
+}
+
+impl EventStore {
+    /// Opens the database of `project`, creating it and its directory if they
+    /// do not exist, and applies pending migrations. A directory or file that
+    /// `open` creates is readable by its owner only; the mode of an existing one
+    /// is left as it is.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::CreateDatabase`] if the directory or file cannot be
+    /// created, [`Error::DatabaseTooNew`] if a newer nook has migrated the
+    /// database, and [`Error::Database`] if SQLite fails.
+    pub fn open(nook: &NookDir, project: &ProjectName) -> Result<Self, Error> {
+        let dir = nook.project_dir(project);
+        DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&dir)
+            .map_err(|source| Error::CreateDatabase { path: dir, source })?;
+        let path = nook.database(project);
+        // Create the file first so that SQLite does not create it with the
+        // permissions of the umask.
+        OpenOptions::new()
+            .create(true)
+            .append(true)
+            .mode(0o600)
+            .open(&path)
+            .map_err(|source| Error::CreateDatabase {
+                path: path.clone(),
+                source,
+            })?;
+        let conn = Connection::open(&path).in_db(&path)?;
+        let mut store = Self { conn, path };
+        store.configure().in_db(&store.path)?;
+        store.migrate()?;
+        Ok(store)
+    }
+
+    fn configure(&self) -> rusqlite::Result<()> {
+        self.conn.busy_timeout(BUSY_TIMEOUT)?;
+        let mode: String =
+            self.conn
+                .pragma_update_and_check(None, "journal_mode", "wal", |row| row.get(0))?;
+        if mode != "wal" {
+            tracing::warn!(
+                database = %self.path.display(),
+                mode,
+                "could not switch the database to WAL mode"
+            );
+        }
+        self.conn.pragma_update(None, "synchronous", "full")
+    }
+
+    fn migrate(&mut self) -> Result<(), Error> {
+        let supported = u32::try_from(MIGRATIONS.len()).expect("there are few migrations");
+        let path = &self.path;
+        let user_version =
+            |conn: &Connection| conn.pragma_query_value(None, "user_version", |row| row.get(0));
+        let needs_migration = |version: u32| {
+            if version > supported {
+                return Err(Error::DatabaseTooNew {
+                    path: path.clone(),
+                    version,
+                    supported,
+                });
+            }
+            Ok(version < supported)
+        };
+        // Read the version first so that an up-to-date database is opened
+        // without waiting for the write lock.
+        if !needs_migration(user_version(&self.conn).in_db(path)?)? {
+            return Ok(());
+        }
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .in_db(path)?;
+        // Another connection may have migrated the database meanwhile.
+        let version = user_version(&tx).in_db(path)?;
+        if !needs_migration(version)? {
+            return Ok(());
+        }
+        for migration in &MIGRATIONS[version as usize..] {
+            tx.execute_batch(migration).in_db(path)?;
+        }
+        tx.pragma_update(None, "user_version", supported)
+            .in_db(path)?;
+        tx.commit().in_db(path)?;
+        tracing::info!(
+            database = %path.display(),
+            from = version,
+            to = supported,
+            "migrated the database"
+        );
+        Ok(())
+    }
+
+    /// Creates a task with the next task ID. `init` is given that ID and
+    /// returns the task's branch, worktree and initial state, so that the
+    /// branch and worktree can be named after the ID.
+    ///
+    /// The worktree path is compared as it is given, so callers must build it
+    /// the same way every time, from [`NookDir::worktrees`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NonUtf8Path`] if the worktree path is not UTF-8,
+    /// [`Error::BranchInUse`] or [`Error::WorktreeInUse`] if a task that has
+    /// not been cleaned already uses the branch or the worktree, and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn create_task(&mut self, init: impl FnOnce(TaskId) -> TaskCreated) -> Result<Task, Error> {
+        let path = &self.path;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .in_db(path)?;
+        let id: TaskId = tx
+            .query_row(
+                "SELECT COALESCE(MAX(task_id), 0) + 1 FROM events",
+                [],
+                |row| row.get(0),
+            )
+            .in_db(path)?;
+        let created = init(id);
+        if created.worktree.to_str().is_none() {
+            return Err(Error::NonUtf8Path {
+                path: created.worktree,
+            });
+        }
+        ensure_not_in_use(&tx, path, &created.branch, &created.worktree)?;
+        append(&tx, id, &Event::TaskCreated(created)).in_db(path)?;
+        let task = written_task(&tx, path, id)?;
+        tx.commit().in_db(path)?;
+        Ok(task)
+    }
+
+    /// Moves a task from `change.from` to `change.to`.
+    ///
+    /// The store does not judge whether the transition is allowed; it only
+    /// checks that the task is still in `change.from`, so that a change made
+    /// from an outdated view of the task is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task,
+    /// [`Error::TaskStateMismatch`] if the task is not in `change.from`,
+    /// [`Error::BranchInUse`] or [`Error::WorktreeInUse`] if a cleaned task
+    /// would become active while another active task uses its branch or
+    /// worktree, and [`Error::Database`] if SQLite fails.
+    pub fn change_state(&mut self, id: TaskId, change: StateChanged) -> Result<Task, Error> {
+        let path = &self.path;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .in_db(path)?;
+        let task = find_task(&tx, id)
+            .in_db(path)?
+            .ok_or(Error::TaskNotFound { id })?;
+        if task.state != change.from {
+            return Err(Error::TaskStateMismatch {
+                id,
+                expected: change.from,
+                actual: task.state,
+            });
+        }
+        if task.state == TaskState::Cleaned && change.to != TaskState::Cleaned {
+            ensure_not_in_use(&tx, path, &task.branch, &task.worktree)?;
+        }
+        append(&tx, id, &Event::StateChanged(change)).in_db(path)?;
+        let task = written_task(&tx, path, id)?;
+        tx.commit().in_db(path)?;
+        Ok(task)
+    }
+
+    /// Records the result of a check.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn record_check(&mut self, id: TaskId, result: CheckResult) -> Result<(), Error> {
+        self.record(id, &Event::CheckResult(result))
+    }
+
+    /// Records the commit that holds the changes of a task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn record_commit(&mut self, id: TaskId, commit: CommitRecorded) -> Result<(), Error> {
+        self.record(id, &Event::CommitRecorded(commit))
+    }
+
+    /// Records the changes of a task against its base.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn record_diff_summary(&mut self, id: TaskId, summary: DiffSummary) -> Result<(), Error> {
+        self.record(id, &Event::DiffSummaryRecorded(summary))
+    }
+
+    /// Appends an event that does not change the state of the task.
+    fn record(&mut self, id: TaskId, event: &Event) -> Result<(), Error> {
+        let path = &self.path;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .in_db(path)?;
+        if find_task(&tx, id).in_db(path)?.is_none() {
+            return Err(Error::TaskNotFound { id });
+        }
+        append(&tx, id, event).in_db(path)?;
+        tx.commit().in_db(path)
+    }
+
+    /// The current state of a task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn task(&self, id: TaskId) -> Result<Task, Error> {
+        find_task(&self.conn, id)
+            .in_db(&self.path)?
+            .ok_or(Error::TaskNotFound { id })
+    }
+
+    /// The current state of every task, ordered by ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Database`] if SQLite fails.
+    pub fn tasks(&self) -> Result<Vec<Task>, Error> {
+        self.conn
+            .prepare(&format!("SELECT {TASK_COLUMNS} FROM tasks ORDER BY id"))
+            .and_then(|mut statement| statement.query_map([], task_from_row)?.collect())
+            .in_db(&self.path)
+    }
+
+    /// The task that has not been cleaned and works on `branch`, if any.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Database`] if SQLite fails.
+    pub fn active_task_by_branch(&self, branch: &str) -> Result<Option<Task>, Error> {
+        active_task(&self.conn, "branch", branch).in_db(&self.path)
+    }
+
+    /// The task that has not been cleaned and uses the worktree directory
+    /// `worktree`, if any. A path that is not UTF-8 matches no task, since such
+    /// a path cannot be stored.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Database`] if SQLite fails.
+    pub fn active_task_by_worktree(&self, worktree: &Path) -> Result<Option<Task>, Error> {
+        let Some(worktree) = worktree.to_str() else {
+            return Ok(None);
+        };
+        active_task(&self.conn, "worktree", worktree).in_db(&self.path)
+    }
+
+    /// Every event of a task, oldest first. A task that does not exist has
+    /// no events.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidEvent`] if a stored event cannot be read and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn events(&self, id: TaskId) -> Result<Vec<RecordedEvent>, Error> {
+        read_events(&self.conn, &self.path, Some(id))
+    }
+
+    /// Rebuilds the `tasks` table from the events alone.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidEvent`] if a stored event cannot be read and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn rebuild(&mut self) -> Result<(), Error> {
+        let path = &self.path;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .in_db(path)?;
+        tx.execute("DELETE FROM tasks", []).in_db(path)?;
+        for recorded in read_events(&tx, path, None)? {
+            apply_to_tasks(
+                &tx,
+                recorded.task,
+                &recorded.event,
+                to_millis(recorded.recorded_at),
+            )
+            .in_db(path)?;
+        }
+        tx.commit().in_db(path)?;
+        tracing::info!(database = %path.display(), "rebuilt the tasks table");
+        Ok(())
+    }
+}
+
+/// Appends `event` to the events of task `id` and applies it to the `tasks`
+/// table.
+fn append(conn: &Connection, id: TaskId, event: &Event) -> rusqlite::Result<()> {
+    let recorded_at = to_millis(SystemTime::now());
+    let (kind, data) =
+        encode(event).map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))?;
+    conn.execute(
+        "INSERT INTO events (task_id, kind, data, recorded_at) VALUES (?1, ?2, ?3, ?4)",
+        params![id, kind, data, recorded_at],
+    )?;
+    apply_to_tasks(conn, id, event, recorded_at)
+}
+
+/// Applies one event to the `tasks` table. This is the only place that
+/// writes to it, so appending and rebuilding cannot disagree.
+fn apply_to_tasks(
+    conn: &Connection,
+    id: TaskId,
+    event: &Event,
+    recorded_at: i64,
+) -> rusqlite::Result<()> {
+    match event {
+        Event::TaskCreated(created) => {
+            conn.execute(
+                &format!("INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"),
+                params![
+                    id,
+                    created.branch,
+                    created.worktree.to_str(),
+                    created.state,
+                    created.reason,
+                    recorded_at,
+                ],
+            )?;
+        }
+        Event::StateChanged(change) => {
+            conn.execute(
+                "UPDATE tasks SET state = ?2, reason = ?3 WHERE id = ?1",
+                params![id, change.to, change.reason],
+            )?;
+        }
+        Event::CheckResult(_) | Event::CommitRecorded(_) | Event::DiffSummaryRecorded(_) => {}
+    }
+    Ok(())
+}
+
+/// Splits an event into its kind and its data as JSON text.
+fn encode(event: &Event) -> serde_json::Result<(String, String)> {
+    let Value::Object(mut object) = serde_json::to_value(event)? else {
+        unreachable!("events are adjacently tagged, so they serialize to objects");
+    };
+    let Some(Value::String(kind)) = object.remove("kind") else {
+        unreachable!("events are adjacently tagged, so they have a kind");
+    };
+    let data = object.remove("data").unwrap_or(Value::Null).to_string();
+    Ok((kind, data))
+}
+
+/// Joins a kind and its data back into an event.
+fn decode(kind: &str, data: &str) -> serde_json::Result<Event> {
+    let data: Value = serde_json::from_str(data)?;
+    serde_json::from_value(serde_json::json!({ "kind": kind, "data": data }))
+}
+
+/// Reads the events of task `id`, or of every task, oldest first.
+fn read_events(
+    conn: &Connection,
+    path: &Path,
+    id: Option<TaskId>,
+) -> Result<Vec<RecordedEvent>, Error> {
+    let sql = match id {
+        Some(_) => EVENTS_OF_TASK,
+        None => ALL_EVENTS,
+    };
+    let mut statement = conn.prepare(sql).in_db(path)?;
+    let rows = statement
+        .query_map(params_from_iter(id), |row| {
+            Ok((
+                row.get::<_, u64>(0)?,
+                row.get::<_, TaskId>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, i64>(4)?,
+            ))
+        })
+        .in_db(path)?;
+    let mut events = Vec::new();
+    for row in rows {
+        let (seq, task, kind, data, recorded_at) = row.in_db(path)?;
+        let event = decode(&kind, &data).map_err(|source| Error::InvalidEvent {
+            path: path.to_path_buf(),
+            seq,
+            source,
+        })?;
+        events.push(RecordedEvent {
+            seq,
+            task,
+            recorded_at: from_millis(recorded_at),
+            event,
+        });
+    }
+    Ok(events)
+}
+
+/// Fails if a task that has not been cleaned uses `branch` or `worktree`.
+fn ensure_not_in_use(
+    conn: &Connection,
+    path: &Path,
+    branch: &str,
+    worktree: &Path,
+) -> Result<(), Error> {
+    if let Some(task) = active_task(conn, "branch", branch).in_db(path)? {
+        return Err(Error::BranchInUse {
+            branch: branch.to_owned(),
+            task: task.id,
+        });
+    }
+    if let Some(worktree) = worktree.to_str()
+        && let Some(task) = active_task(conn, "worktree", worktree).in_db(path)?
+    {
+        return Err(Error::WorktreeInUse {
+            worktree: task.worktree,
+            task: task.id,
+        });
+    }
+    Ok(())
+}
+
+/// The task that has not been cleaned and has `value` in `column`.
+fn active_task(conn: &Connection, column: &str, value: &str) -> rusqlite::Result<Option<Task>> {
+    conn.query_row(
+        &format!("SELECT {TASK_COLUMNS} FROM tasks WHERE {column} = ?1 AND state <> 'cleaned'"),
+        [value],
+        task_from_row,
+    )
+    .optional()
+}
+
+/// Reads back a task written earlier in the same transaction.
+fn written_task(conn: &Connection, path: &Path, id: TaskId) -> Result<Task, Error> {
+    Ok(find_task(conn, id)
+        .in_db(path)?
+        .expect("the task was written in this transaction"))
+}
+
+fn find_task(conn: &Connection, id: TaskId) -> rusqlite::Result<Option<Task>> {
+    conn.query_row(
+        &format!("SELECT {TASK_COLUMNS} FROM tasks WHERE id = ?1"),
+        [id],
+        task_from_row,
+    )
+    .optional()
+}
+
+fn task_from_row(row: &Row<'_>) -> rusqlite::Result<Task> {
+    Ok(Task {
+        id: row.get(0)?,
+        branch: row.get(1)?,
+        worktree: PathBuf::from(row.get::<_, String>(2)?),
+        state: row.get::<_, TaskState>(3)?,
+        reason: row.get(4)?,
+        created_at: from_millis(row.get(5)?),
+    })
+}
+
+fn to_millis(time: SystemTime) -> i64 {
+    time.duration_since(UNIX_EPOCH).map_or(0, |since| {
+        i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
+    })
+}
+
+fn from_millis(millis: i64) -> SystemTime {
+    UNIX_EPOCH + Duration::from_millis(u64::try_from(millis).unwrap_or(0))
+}
+
+trait InDatabase<T> {
+    /// Attaches the database path to a SQLite error.
+    fn in_db(self, path: &Path) -> Result<T, Error>;
+}
+
+impl<T> InDatabase<T> for rusqlite::Result<T> {
+    fn in_db(self, path: &Path) -> Result<T, Error> {
+        self.map_err(|source| Error::Database {
+            path: path.to_path_buf(),
+            source,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::{Path, PathBuf};
+    use std::time::Duration;
+
+    use super::{EVENTS_OF_TASK, EventStore, MIGRATIONS};
+    use crate::Error;
+    use crate::event::{
+        CheckOutcome, CheckResult, CommitRecorded, DiffSummary, Event, FileChange, StateChanged,
+        TaskCreated,
+    };
+    use crate::paths::NookDir;
+    use crate::project::ProjectName;
+    use crate::task::{TaskId, TaskState};
+
+    struct Fixture {
+        _temp: tempfile::TempDir,
+        nook: NookDir,
+        project: ProjectName,
+    }
+
+    impl Fixture {
+        fn new() -> Self {
+            let temp = tempfile::tempdir().unwrap();
+            let nook = NookDir::new(temp.path().join("nook"));
+            Self {
+                _temp: temp,
+                nook,
+                project: "app".parse().unwrap(),
+            }
+        }
+
+        fn open(&self) -> EventStore {
+            EventStore::open(&self.nook, &self.project).unwrap()
+        }
+    }
+
+    fn created(branch: &str) -> TaskCreated {
+        TaskCreated {
+            branch: branch.to_owned(),
+            worktree: PathBuf::from("/n/worktrees/app").join(branch.replace('/', "-")),
+            state: TaskState::Preparing,
+            reason: "started".to_owned(),
+        }
+    }
+
+    fn change(from: TaskState, to: TaskState, reason: &str) -> StateChanged {
+        StateChanged {
+            from,
+            to,
+            reason: reason.to_owned(),
+        }
+    }
+
+    fn check(name: &str, outcome: CheckOutcome) -> CheckResult {
+        CheckResult {
+            name: name.to_owned(),
+            outcome,
+            exit_code: match outcome {
+                CheckOutcome::Passed => Some(0),
+                CheckOutcome::Failed => Some(1),
+                CheckOutcome::TimedOut => None,
+            },
+            duration: Duration::from_millis(1234),
+            commit: "c0ffee".to_owned(),
+            base_commit: "ba5e".to_owned(),
+            env_hash: "e1".to_owned(),
+        }
+    }
+
+    #[test]
+    fn task_ids_are_sequential_and_name_their_branches() {
+        let fixture = Fixture::new();
+        // Two connections, as the daemon and the CLI would have.
+        let spawn = |mut store: EventStore| {
+            std::thread::spawn(move || {
+                for _ in 0..10 {
+                    store
+                        .create_task(|id| created(&format!("nook/{id}")))
+                        .unwrap();
+                }
+                store
+            })
+        };
+        let first = spawn(fixture.open());
+        let second = spawn(fixture.open());
+        let store = first.join().unwrap();
+        second.join().unwrap();
+
+        let tasks = store.tasks().unwrap();
+        let ids: Vec<u64> = tasks.iter().map(|task| task.id.get()).collect();
+        assert_eq!(ids, (1..=20).collect::<Vec<_>>());
+        for task in tasks {
+            assert_eq!(task.branch, format!("nook/{}", task.id));
+            assert_eq!(
+                task.worktree,
+                PathBuf::from(format!("/n/worktrees/app/nook-{}", task.id))
+            );
+        }
+    }
+
+    #[test]
+    fn non_utf8_worktree_is_rejected() {
+        use std::ffi::OsStr;
+        use std::os::unix::ffi::OsStrExt;
+
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let mut bad = created("nook/1");
+        bad.worktree = PathBuf::from(OsStr::from_bytes(b"/n/\xff"));
+        let error = store.create_task(|_| bad).unwrap_err();
+        assert!(matches!(error, Error::NonUtf8Path { .. }), "{error:?}");
+        assert_eq!(store.tasks().unwrap(), []);
+    }
+
+    #[test]
+    fn task_maps_its_id_to_its_branch_and_worktree() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let task = store.create_task(|_| created("feature/login")).unwrap();
+        drop(store);
+
+        let store = fixture.open();
+        let found = store.task(task.id).unwrap();
+        assert_eq!(found, task);
+        assert_eq!(found.branch, "feature/login");
+        assert_eq!(
+            found.worktree,
+            PathBuf::from("/n/worktrees/app/feature-login")
+        );
+        assert_eq!(found.state, TaskState::Preparing);
+        assert_eq!(found.reason, "started");
+    }
+
+    #[test]
+    fn state_changes_update_the_current_state() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        store
+            .change_state(
+                id,
+                change(TaskState::Preparing, TaskState::Running, "ready"),
+            )
+            .unwrap();
+        let task = store
+            .change_state(
+                id,
+                change(TaskState::Running, TaskState::Error, "agent timed out"),
+            )
+            .unwrap();
+        assert_eq!(task.state, TaskState::Error);
+        assert_eq!(task.reason, "agent timed out");
+        assert_eq!(store.task(id).unwrap(), task);
+    }
+
+    #[test]
+    fn state_change_from_a_stale_state_is_rejected() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        let error = store
+            .change_state(
+                id,
+                change(TaskState::Running, TaskState::Verifying, "exited"),
+            )
+            .unwrap_err();
+        assert!(
+            matches!(
+                error,
+                Error::TaskStateMismatch {
+                    expected: TaskState::Running,
+                    actual: TaskState::Preparing,
+                    ..
+                }
+            ),
+            "{error:?}"
+        );
+        assert_eq!(store.events(id).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn events_for_a_missing_task_are_rejected() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let missing = TaskId::new(7).unwrap();
+        assert!(matches!(
+            store.change_state(
+                missing,
+                change(TaskState::Queued, TaskState::Preparing, "slot")
+            ),
+            Err(Error::TaskNotFound { .. })
+        ));
+        assert!(matches!(
+            store.record_check(missing, check("test", CheckOutcome::Passed)),
+            Err(Error::TaskNotFound { .. })
+        ));
+        assert!(matches!(
+            store.task(missing),
+            Err(Error::TaskNotFound { .. })
+        ));
+        assert_eq!(store.events(missing).unwrap(), []);
+    }
+
+    #[test]
+    fn active_branch_and_worktree_cannot_be_reused() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let first = store.create_task(|_| created("nook/x")).unwrap();
+
+        let error = store.create_task(|_| created("nook/x")).unwrap_err();
+        assert!(matches!(error, Error::BranchInUse { .. }), "{error:?}");
+        let mut same_dir = created("nook-x");
+        same_dir.worktree = first.worktree.clone();
+        let error = store.create_task(|_| same_dir.clone()).unwrap_err();
+        assert!(matches!(error, Error::WorktreeInUse { .. }), "{error:?}");
+    }
+
+    #[test]
+    fn cleaned_task_frees_its_branch_and_worktree() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let first = store.create_task(|_| created("nook/x")).unwrap();
+        store
+            .change_state(
+                first.id,
+                change(TaskState::Preparing, TaskState::Error, "setup failed"),
+            )
+            .unwrap();
+        store
+            .change_state(
+                first.id,
+                change(TaskState::Error, TaskState::Cleaned, "cleaned"),
+            )
+            .unwrap();
+        assert_eq!(store.active_task_by_branch("nook/x").unwrap(), None);
+        let second = store.create_task(|_| created("nook/x")).unwrap();
+        assert_eq!(second.id.get(), 2);
+        assert_eq!(second.worktree, first.worktree);
+        assert_eq!(
+            store.active_task_by_branch("nook/x").unwrap(),
+            Some(second.clone())
+        );
+        assert_eq!(
+            store.active_task_by_worktree(&first.worktree).unwrap(),
+            Some(second.clone())
+        );
+
+        // The cleaned task cannot become active while the branch is taken.
+        let error = store
+            .change_state(
+                first.id,
+                change(TaskState::Cleaned, TaskState::Queued, "retried"),
+            )
+            .unwrap_err();
+        assert!(matches!(error, Error::BranchInUse { .. }), "{error:?}");
+
+        // Replaying in order rebuilds both tasks despite the shared branch.
+        let before = store.tasks().unwrap();
+        store.rebuild().unwrap();
+        assert_eq!(store.tasks().unwrap(), before);
+    }
+
+    #[test]
+    fn unknown_event_kind_is_reported_as_invalid() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        store
+            .conn
+            .execute(
+                "INSERT INTO events (task_id, kind, data, recorded_at) \
+                 VALUES (1, 'future_thing', '{}', 0)",
+                [],
+            )
+            .unwrap();
+        for error in [store.events(id).unwrap_err(), store.rebuild().unwrap_err()] {
+            assert!(
+                matches!(error, Error::InvalidEvent { seq: 2, .. }),
+                "{error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn events_are_read_back_in_order() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        let other = store.create_task(|_| created("nook/2")).unwrap().id;
+        let commit = CommitRecorded {
+            commit: "c0ffee".to_owned(),
+            created: true,
+        };
+        let diff = DiffSummary {
+            base_commit: "ba5e".to_owned(),
+            files: vec![
+                FileChange {
+                    path: "src/lib.rs".to_owned(),
+                    added: Some(10),
+                    deleted: Some(2),
+                },
+                FileChange {
+                    path: "logo.png".to_owned(),
+                    added: None,
+                    deleted: None,
+                },
+            ],
+        };
+        store.record_commit(id, commit.clone()).unwrap();
+        store.record_diff_summary(id, diff.clone()).unwrap();
+        store
+            .record_check(id, check("test", CheckOutcome::Failed))
+            .unwrap();
+        store
+            .record_check(other, check("lint", CheckOutcome::Passed))
+            .unwrap();
+        store
+            .record_check(id, check("lint", CheckOutcome::TimedOut))
+            .unwrap();
+
+        let recorded = store.events(id).unwrap();
+        let events: Vec<Event> = recorded
+            .iter()
+            .map(|recorded| recorded.event.clone())
+            .collect();
+        assert_eq!(
+            events,
+            [
+                Event::TaskCreated(created("nook/1")),
+                Event::CommitRecorded(commit),
+                Event::DiffSummaryRecorded(diff),
+                Event::CheckResult(check("test", CheckOutcome::Failed)),
+                Event::CheckResult(check("lint", CheckOutcome::TimedOut)),
+            ]
+        );
+        let seqs: Vec<u64> = recorded.iter().map(|recorded| recorded.seq).collect();
+        assert_eq!(seqs, [1, 3, 4, 5, 7]);
+    }
+
+    #[test]
+    fn events_of_one_task_are_read_through_the_index() {
+        let fixture = Fixture::new();
+        let store = fixture.open();
+        let plan: String = store
+            .conn
+            .query_row(
+                &format!("EXPLAIN QUERY PLAN {EVENTS_OF_TASK}"),
+                [1],
+                |row| row.get(3),
+            )
+            .unwrap();
+        assert!(plan.contains("events_by_task"), "{plan}");
+    }
+
+    #[test]
+    fn events_are_stored_with_stable_kinds_and_fields() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        store
+            .record_check(id, check("test", CheckOutcome::TimedOut))
+            .unwrap();
+        let rows: Vec<(String, String)> = store
+            .conn
+            .prepare("SELECT kind, data FROM events ORDER BY seq")
+            .unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        let data =
+            |index: usize| -> serde_json::Value { serde_json::from_str(&rows[index].1).unwrap() };
+        assert_eq!(rows[0].0, "task_created");
+        assert_eq!(
+            data(0),
+            serde_json::json!({
+                "branch": "nook/1",
+                "worktree": "/n/worktrees/app/nook-1",
+                "state": "preparing",
+                "reason": "started",
+            })
+        );
+        assert_eq!(rows[1].0, "check_result");
+        assert_eq!(
+            data(1),
+            serde_json::json!({
+                "name": "test",
+                "outcome": "timed_out",
+                "exit_code": null,
+                "duration_ms": 1234,
+                "commit": "c0ffee",
+                "base_commit": "ba5e",
+                "env_hash": "e1",
+            })
+        );
+    }
+
+    #[test]
+    fn events_cannot_be_updated_or_deleted() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        store.create_task(|_| created("nook/1")).unwrap();
+        for sql in ["UPDATE events SET data = '{}'", "DELETE FROM events"] {
+            let error = store.conn.execute(sql, []).unwrap_err();
+            assert!(error.to_string().contains("append-only"), "{sql}: {error}");
+        }
+        assert_eq!(store.events(TaskId::new(1).unwrap()).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn tasks_are_rebuilt_from_events_alone() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let first = store.create_task(|_| created("nook/1")).unwrap().id;
+        let second = store.create_task(|_| created("nook/2")).unwrap().id;
+        store.create_task(|_| created("nook/3")).unwrap();
+        store
+            .change_state(
+                first,
+                change(TaskState::Preparing, TaskState::Running, "ready"),
+            )
+            .unwrap();
+        store
+            .change_state(
+                first,
+                change(TaskState::Running, TaskState::Verifying, "agent exited"),
+            )
+            .unwrap();
+        store
+            .record_check(first, check("test", CheckOutcome::Passed))
+            .unwrap();
+        store
+            .change_state(
+                first,
+                change(TaskState::Verifying, TaskState::Passed, "all checks passed"),
+            )
+            .unwrap();
+        store
+            .change_state(
+                second,
+                change(TaskState::Preparing, TaskState::Error, "setup failed"),
+            )
+            .unwrap();
+        let before = store.tasks().unwrap();
+
+        store.conn.execute("DELETE FROM tasks", []).unwrap();
+        assert_eq!(store.tasks().unwrap(), []);
+        store.rebuild().unwrap();
+        assert_eq!(store.tasks().unwrap(), before);
+
+        store
+            .conn
+            .execute("UPDATE tasks SET state = 'running', reason = 'wrong'", [])
+            .unwrap();
+        store.rebuild().unwrap();
+        assert_eq!(store.tasks().unwrap(), before);
+    }
+
+    #[test]
+    fn open_creates_a_private_database_and_migrates_it() {
+        let fixture = Fixture::new();
+        let store = fixture.open();
+        let version: usize = store
+            .conn
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, MIGRATIONS.len());
+        drop(store);
+
+        let path = fixture.nook.database(&fixture.project);
+        let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&path), 0o600);
+        assert_eq!(mode(&fixture.nook.project_dir(&fixture.project)), 0o700);
+
+        let mut store = fixture.open();
+        store.create_task(|_| created("nook/1")).unwrap();
+        drop(store);
+        assert_eq!(fixture.open().tasks().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn database_from_a_newer_nook_is_rejected() {
+        let fixture = Fixture::new();
+        let store = fixture.open();
+        store
+            .conn
+            .pragma_update(None, "user_version", MIGRATIONS.len() + 1)
+            .unwrap();
+        drop(store);
+
+        let error = EventStore::open(&fixture.nook, &fixture.project).unwrap_err();
+        assert!(matches!(error, Error::DatabaseTooNew { .. }), "{error:?}");
+        assert!(error.to_string().contains("upgrade nook"), "{error}");
+    }
+}

@@ -15,16 +15,17 @@ cargo test -p nook-platform-experiments --locked -- --include-ignored --nocaptur
 
 ## Versions
 
-| | macOS | Linux |
-| --- | --- | --- |
-| Where | developer machine (Apple silicon) | GitHub Actions `ubuntu-latest` |
-| OS | macOS 26.7.4 (Darwin 25.6.0) | LINUX_OS |
-| Git | 2.55.0 | LINUX_GIT |
-| zsh | `/bin/zsh` 5.9 | LINUX_ZSH |
-| bash | `/bin/bash` 3.2.57 | LINUX_BASH |
+The results below come from three runs of every experiment: on a developer
+machine, and in CI (#41) on GitHub Actions' `macos-latest` and `ubuntu-latest`.
 
-The macOS runner of GitHub Actions (`macos-latest`) runs the same tests in CI.
-Its versions are in the log of the **Platform experiments** step.
+| | macOS (developer machine) | macOS (CI, `macos-latest`) | Linux (CI, `ubuntu-latest`) |
+| --- | --- | --- | --- |
+| OS | macOS 26.7.4 (Darwin 25.6.0), Apple silicon | macOS 26.7.3 (Darwin 25.6.0), Apple silicon | Ubuntu 26.04.1 LTS (Linux 7.0.0-1020-azure), x86_64 |
+| Git | 2.55.0 | 2.56.1 | 2.56.1 |
+| zsh | `/bin/zsh` 5.9 | `/bin/zsh` 5.9 | `/bin/zsh` 5.9 (installed by CI) |
+| bash | `/bin/bash` 3.2.57 | `/bin/bash` 3.2.57 | `/bin/bash` 5.3.9 |
+
+Where the two macOS runs agree, the tables show one macOS column.
 
 ## 1. Process groups (#9, #18, #21)
 
@@ -34,6 +35,8 @@ A shell script runs in its own process group (`process_group(0)`) and starts
 children in seven ways. The test sends `SIGTERM` to the group, waits until only
 the child that ignores `SIGTERM` is left, sends `SIGKILL` to the group, and waits
 until the group is empty.
+
+Both macOS runs and the Linux run gave the same result.
 
 | How the child is started | macOS | Linux |
 | --- | --- | --- |
@@ -67,8 +70,8 @@ both platforms). The test checks that the lock is held, kills the process with
 
 | | macOS | Linux |
 | --- | --- | --- |
-| First `try_lock` after `SIGKILL` | succeeds (about 1 µs) | LINUX_LOCK |
-| Holder started a child in its own process group before it was killed | lock still free; the child keeps running | LINUX_LOCK_CHILD |
+| First `try_lock` after `SIGKILL` | succeeds (1 to 2 µs) | succeeds (about 2 µs) |
+| Holder started a child in its own process group before it was killed | lock still free; the child keeps running | same |
 
 The lock is released when the last file descriptor of the lock file closes. A
 child started with `std::process::Command` does not inherit the descriptor,
@@ -86,8 +89,8 @@ Test: `socket_path.rs`, `the_longest_socket_path_is_one_byte_less_than_sun_path`
 
 | | macOS | Linux |
 | --- | --- | --- |
-| Longest path that binds | 103 bytes | LINUX_SOCKET |
-| One byte more | `InvalidInput`, "path must be shorter than SUN_LEN", no OS error code | LINUX_SOCKET_ERROR |
+| Longest path that binds | 103 bytes | 107 bytes |
+| One byte more | `InvalidInput`, "path must be shorter than SUN_LEN", no OS error code | same |
 
 The limit is `sizeof(sockaddr_un.sun_path)` minus the terminating NUL: 104 − 1 on
 macOS, 108 − 1 on Linux. Rust's `UnixListener::bind` rejects a longer path
@@ -107,16 +110,19 @@ Tests: `login_shell.rs`. Each run uses a temporary `HOME` with a test-written
 and a new session made with Perl's `POSIX::setsid`, so the shell has no
 controlling terminal. The command is `printf 'NOOK_ENV_BEGIN\0'; env -0`.
 
-| Case (test) | macOS zsh 5.9 | macOS bash 3.2 | Linux zsh | Linux bash |
-| --- | --- | --- | --- | --- |
-| Clean profile: time over 10 runs (`a_clean_profile_loads_without_stdin_or_terminal`) | median 19 ms, max 20 ms | median 19 ms, max 20 ms | LINUX_ZSH_TIME | LINUX_BASH_TIME |
-| No terminal: `tty` prints | `not a tty` | `not a tty` | LINUX_ZSH_TTY | LINUX_BASH_TTY |
-| Profile prints text (`text_a_profile_prints_comes_before_the_environment`) | text comes before the marker on stdout | same | LINUX_SAME | LINUX_SAME |
-| Profile runs `read` on stdin (`a_profile_that_reads_stdin_or_the_terminal_does_not_wait`) | `read` gets EOF (status 1), the profile goes on | same | LINUX_SAME | LINUX_SAME |
-| Profile reads `/dev/tty` (same test) | fails at once: "device not configured", the profile goes on | same | LINUX_TTY_READ | LINUX_TTY_READ |
-| Profile runs `sleep 600` (`a_profile_that_hangs_needs_a_timeout`) | does not finish; killed after 2 s | same | LINUX_SAME | LINUX_SAME |
-| Profile runs `exit 3` (`a_profile_that_exits_with_an_error_prints_no_environment`) | exit status 3, no environment printed | same | LINUX_SAME | LINUX_SAME |
-| Profile runs `false` (`a_failing_command_in_a_profile_does_not_stop_it`) | exit status 0, the profile goes on | same | LINUX_SAME | LINUX_SAME |
+zsh and bash behaved the same in every case on both platforms, except for the
+time they took and the wording of one error.
+
+| Case (test) | macOS (zsh 5.9, bash 3.2) | Linux (zsh 5.9, bash 5.3) |
+| --- | --- | --- |
+| Clean profile: time over 10 runs (`a_clean_profile_loads_without_stdin_or_terminal`) | median 19 ms, max 20 ms on the developer machine; median 25 to 27 ms, max 40 ms in CI | zsh median 16 ms; bash median 26 ms; max 26 ms |
+| No terminal: `tty` prints | `not a tty` | `not a tty` |
+| Profile prints text (`text_a_profile_prints_comes_before_the_environment`) | the text comes before the marker on stdout | same |
+| Profile runs `read` on stdin (`a_profile_that_reads_stdin_or_the_terminal_does_not_wait`) | `read` gets EOF (status 1), the profile goes on | same |
+| Profile reads `/dev/tty` (same test) | fails at once with "Device not configured" (`ENXIO`), the profile goes on | fails at once with "No such device or address" (`ENXIO`), the profile goes on |
+| Profile runs `sleep 600` (`a_profile_that_hangs_needs_a_timeout`) | does not finish; killed after 2 s | same |
+| Profile runs `exit 3` (`a_profile_that_exits_with_an_error_prints_no_environment`) | exit status 3, no environment printed | same |
+| Profile runs `false` (`a_failing_command_in_a_profile_does_not_stop_it`) | exit status 0, the profile goes on | same |
 
 **Decisions for #17.**
 
@@ -126,7 +132,7 @@ controlling terminal. The command is `printf 'NOOK_ENV_BEGIN\0'; env -0`.
 - Run the shell with stdin closed, in a new session (so it has no terminal), as
   the leader of its own process group. A profile that asks for input then does
   not wait.
-- Give it a timeout. Loading takes about 20 ms, but a profile that runs a slow or
+- Give it a timeout. Loading takes 15 to 40 ms, but a profile that runs a slow or
   hanging command never finishes on its own. On timeout, kill the process group.
 - The open decision of #17 (what to do when the login shell fails or does not
   finish in time): **refuse to start the daemon**, with an error that names the
@@ -141,32 +147,40 @@ Tests: `git_concurrency.rs`. Each round uses a new repository, runs
 `git worktree add -b task-N` from N threads that start together, then runs
 `git worktree remove --force` on the worktrees that were added, again at once.
 
-| | macOS (Git 2.55.0) | Linux |
-| --- | --- | --- |
-| Unserialized, 32 at once, 20 rounds (`unserialized_worktree_operations_fail`) | 17 to 19 of 20 rounds failed (two runs) | LINUX_GIT_FAILED |
-| Errors by kind (one run) | add: "failed to read .git/worktrees/X/commondir" ×33; remove: same ×4, "Invalid path '.git/worktrees/X'" ×14 | LINUX_GIT_KINDS |
-| Errors that mention a lock file | none | LINUX_GIT_LOCK |
-| Rounds that left a stale worktree registered | 13 to 15 of 20 | LINUX_GIT_STALE |
-| Rounds failed at 2 / 4 / 8 / 16 / 32 at once (`smallest_parallelism_that_fails`) | 0 / 0 / 2–4 / 11–12 / 16–17 of 20 | LINUX_GIT_SWEEP |
-| Serialized, 32 threads, 20 rounds (`serialized_worktree_operations_never_fail`) | 0 errors, only the main worktree left | LINUX_GIT_SERIAL |
+| | macOS, developer machine (Git 2.55.0, two runs) | macOS, CI (Git 2.56.1) | Linux, CI (Git 2.56.1) |
+| --- | --- | --- | --- |
+| Unserialized, 32 at once, 20 rounds (`unserialized_worktree_operations_fail`) | 19 and 17 of 20 rounds failed | 18 of 20 | 10 of 20 |
+| Errors by kind (`worktree add`) | "failed to read .git/worktrees/X/commondir" ×45, ×33 | same ×35 | same ×7 |
+| Errors by kind (`worktree remove`) | same ×3, ×4; "Invalid path '.git/worktrees/X'" ×18, ×14 | ×6; ×36 | ×5; ×10 |
+| Errors that mention a lock file | none | none | none |
+| Rounds that left a stale worktree registered | 15 and 13 of 20 | 16 of 20 | 8 of 20 |
+| Rounds failed at 2 / 4 / 8 / 16 / 32 at once (`smallest_parallelism_that_fails`) | 0 / 0 / 4 / 11 / 16 and 0 / 0 / 2 / 12 / 17 | 0 / 1 / 5 / 13 / 18 | 0 / 1 / 5 / 4 / 13 |
+| Serialized, 32 threads, 20 rounds (`serialized_worktree_operations_never_fail`) | 0 errors, only the main worktree left | same | same |
 
 The race does not show as a lock-file error. While one `git worktree add`
 creates `.git/worktrees/X`, another reads every entry there and fails on the
 half-created one ("failed to read ... commondir"). `git worktree remove` fails
-the same way, or on an entry another `remove` deleted ("Invalid path"). Fewer
-than 8 operations at once did not fail in 20 rounds; 32 failed in most rounds.
+the same way, or on an entry another `remove` deleted ("Invalid path"). Two
+operations at once never failed, four failed in at most 1 of 20 rounds, and 32
+failed in about half the rounds on Linux and in 85 to 95% on macOS. 32 is the
+only tried number that failed in at least half the rounds on both platforms.
 
 **Decisions for #16.**
 
 - The unserialized run fails at least once in 20 rounds of 32 on both platforms,
-  and the test asserts that, so the race is reproducible in every CI run. With
-  about 85% of rounds failing, the five rounds of #16's stress test all pass
-  without the fix with a probability of about 0.15⁵ ≈ 0.008%.
+  and the test asserts that. With half the rounds failing on Linux, 20 rounds
+  all pass without serialization with a probability of about 0.5²⁰ ≈ 1 in a
+  million, so the race shows in every CI run.
+- **Five rounds are not enough for #16's stress test.** On Linux, five rounds of
+  32 all pass without serialization with a probability of about 0.5⁵ ≈ 3%. #16's
+  **Done when** should ask for 20 rounds instead of five. In CI, the three Git
+  experiments together (140 rounds) took 14 s on Linux and 64 s on macOS, so 20
+  rounds cost a few seconds.
 - In #16's **Done when**, "No operation fails" and "`git worktree list` lists
   only the main worktree" detect the race. "No error mentions a Git lock file"
-  would not detect it on its own, since no observed error does. #16's
-  **Done when** does not need to change, but its stress test must assert that
-  every operation succeeds, not only that no lock file is named.
+  would not detect it on its own, since no observed error does. The stress
+  test must assert that every operation succeeds, not only that no lock file is
+  named.
 - Serializing the operations with one lock per project removes every error.
 
 ## 6. Refs shared with worktrees (#34)
@@ -176,10 +190,10 @@ and `a_commit_on_main_from_a_worktree_moves_main_in_the_repository`.
 
 | From inside a task worktree | macOS | Linux |
 | --- | --- | --- |
-| `git update-ref refs/heads/main <commit>` | moves `main` in the repository; `for-each-ref` there shows it | LINUX_SAME |
-| `git tag agent-tag` | the tag appears in the repository's `for-each-ref` | LINUX_SAME |
-| `git checkout main` while the repository has `main` checked out | refused: "'main' is already used by worktree at ..." (exit 128) | LINUX_SAME |
-| `git checkout --ignore-other-worktrees main` and `git commit` | moves `main` in the repository | LINUX_SAME |
+| `git update-ref refs/heads/main <commit>` | moves `main` in the repository; `for-each-ref` there shows it | same |
+| `git tag agent-tag` | the tag appears in the repository's `for-each-ref` | same |
+| `git checkout main` while the repository has `main` checked out | refused: "'main' is already used by worktree at ..." (exit 128) | same |
+| `git checkout --ignore-other-worktrees main` and `git commit` | moves `main` in the repository | same |
 
 **Decision for #34.** Branches and tags are shared between a repository and all
 its worktrees, so comparing `git for-each-ref refs/heads refs/tags` in the

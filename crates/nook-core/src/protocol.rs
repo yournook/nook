@@ -1,0 +1,415 @@
+//! The wire protocol between a client (the CLI, later the TUI) and the daemon.
+//!
+//! Client and daemon exchange newline-delimited JSON over a Unix domain
+//! socket. The client sends one [`Request`] per line, and the daemon answers
+//! each with one [`Response`] line. A line is at most [`MAX_LINE_BYTES`] bytes
+//! long, not counting its newline.
+//!
+//! Every connection starts with a handshake: the client sends
+//! `{"type":"hello","protocol":1}` and the daemon answers with `welcome`. Any
+//! other command before that gets the `handshake_required` error. An error
+//! never closes the connection.
+//!
+//! The wire format is stable: the golden file
+//! `tests/golden/protocol.jsonl` fixes the JSON of every message, so changing
+//! it fails a test. Change [`PROTOCOL_VERSION`] when the change is not
+//! backward compatible.
+//!
+//! This module has no I/O. [`Session`] turns one line into one response, so
+//! the protocol is testable without a socket.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::VERSION;
+use crate::engine::{Command, Engine};
+
+/// The version of this protocol. The handshake fails if the two sides differ.
+pub const PROTOCOL_VERSION: u32 = 1;
+
+/// The longest line, in bytes without the newline, that the daemon reads. A
+/// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
+pub const MAX_LINE_BYTES: usize = 1024 * 1024;
+
+/// A message from a client to the daemon.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Request {
+    /// The handshake. It must be the first message of a connection.
+    Hello {
+        /// The protocol version the client speaks.
+        protocol: u32,
+    },
+    /// Asks whether the daemon is alive. It answers [`Response::Pong`].
+    Ping,
+}
+
+impl Request {
+    /// The `type` of every request, so an unknown `type` can be told apart
+    /// from a known one with the wrong fields.
+    const TYPES: [&'static str; 2] = ["hello", "ping"];
+}
+
+/// A message from the daemon to a client.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Response {
+    /// The answer to a successful handshake.
+    Welcome {
+        /// The protocol version the daemon speaks.
+        protocol: u32,
+        /// The version of nook the daemon runs.
+        version: String,
+    },
+    /// The answer to [`Request::Ping`].
+    Pong,
+    /// The request failed. The connection stays open.
+    Error {
+        /// What went wrong. Clients match on this and never on `message`.
+        #[serde(flatten)]
+        code: ErrorCode,
+        /// A sentence for a person. Its wording may change.
+        message: String,
+    },
+}
+
+impl Response {
+    /// An error response.
+    #[must_use]
+    pub fn error(code: ErrorCode, message: impl Into<String>) -> Self {
+        Self::Error {
+            code,
+            message: message.into(),
+        }
+    }
+
+    /// The answer to a line longer than [`MAX_LINE_BYTES`].
+    #[must_use]
+    pub fn line_too_long() -> Self {
+        Self::error(
+            ErrorCode::LineTooLong,
+            format!("a line may be at most {MAX_LINE_BYTES} bytes long"),
+        )
+    }
+}
+
+/// Why a request failed. The codes are part of the wire format and never
+/// change. On the wire the variant is the `code` field, and its data sits
+/// next to it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "code", rename_all = "snake_case")]
+pub enum ErrorCode {
+    /// The line is not valid JSON.
+    InvalidJson,
+    /// The line is JSON, but not a valid request: it has no `type`, or a
+    /// field is missing or has the wrong type.
+    InvalidRequest,
+    /// The `type` names no command.
+    UnknownCommand,
+    /// A command other than `hello` came before the handshake.
+    HandshakeRequired,
+    /// The line is longer than [`MAX_LINE_BYTES`].
+    LineTooLong,
+    /// The client speaks another protocol version than the daemon.
+    VersionMismatch {
+        /// The version the daemon speaks.
+        daemon_protocol: u32,
+        /// The version the client sent.
+        client_protocol: u32,
+    },
+}
+
+/// Parses one line, without its newline, into a request. The error is the
+/// response to send back.
+fn parse_request(line: &[u8]) -> Result<Request, Response> {
+    let value: Value = serde_json::from_slice(line)
+        .map_err(|error| Response::error(ErrorCode::InvalidJson, error.to_string()))?;
+    let Some(kind) = value.get("type").and_then(Value::as_str) else {
+        return Err(Response::error(
+            ErrorCode::InvalidRequest,
+            "a request is a JSON object with a string \"type\"",
+        ));
+    };
+    if !Request::TYPES.contains(&kind) {
+        return Err(Response::error(
+            ErrorCode::UnknownCommand,
+            format!("unknown command {kind:?}"),
+        ));
+    }
+    let kind = kind.to_owned();
+    serde_json::from_value(value).map_err(|error| {
+        Response::error(
+            ErrorCode::InvalidRequest,
+            format!("invalid {kind:?} request: {error}"),
+        )
+    })
+}
+
+/// The state of one connection: whether its handshake is done.
+///
+/// A session holds no I/O. Feed it the lines of a connection in order and
+/// write back the responses.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum Session {
+    /// Waiting for `hello`. Every other command is refused.
+    #[default]
+    AwaitingHello,
+    /// The handshake succeeded; commands go to the [`Engine`].
+    Ready,
+}
+
+impl Session {
+    /// A session for a new connection.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Handles one line, without its newline, and returns the response.
+    ///
+    /// A failed request changes nothing: the session stays as it was and
+    /// accepts the next line.
+    pub fn handle_line(&mut self, engine: &Engine, line: &[u8]) -> Response {
+        match parse_request(line) {
+            Err(response) => response,
+            Ok(Request::Hello { protocol }) => self.hello(protocol),
+            Ok(Request::Ping) => self.command(engine, Command::Ping),
+        }
+    }
+
+    /// Handles `hello`. A client that repeats it after a successful handshake
+    /// gets `welcome` again.
+    fn hello(&mut self, client_protocol: u32) -> Response {
+        if client_protocol != PROTOCOL_VERSION {
+            return Response::error(
+                ErrorCode::VersionMismatch {
+                    daemon_protocol: PROTOCOL_VERSION,
+                    client_protocol,
+                },
+                format!(
+                    "the daemon speaks protocol {PROTOCOL_VERSION}, \
+                     but the client speaks protocol {client_protocol}"
+                ),
+            );
+        }
+        *self = Self::Ready;
+        Response::Welcome {
+            protocol: PROTOCOL_VERSION,
+            version: VERSION.to_owned(),
+        }
+    }
+
+    /// Runs `command` on the engine, once the handshake is done.
+    fn command(self, engine: &Engine, command: Command) -> Response {
+        match self {
+            Self::Ready => engine.handle(command),
+            Self::AwaitingHello => Response::error(
+                ErrorCode::HandshakeRequired,
+                "send {\"type\":\"hello\",\"protocol\":N} before any other command",
+            ),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use nook_test_support::assert_golden;
+
+    use super::{ErrorCode, PROTOCOL_VERSION, Request, Response, Session, VERSION, parse_request};
+    use crate::engine::Engine;
+
+    /// One of every request. Add a sample when a variant is added.
+    fn sample_requests() -> Vec<Request> {
+        vec![
+            Request::Hello {
+                protocol: PROTOCOL_VERSION,
+            },
+            Request::Ping,
+        ]
+    }
+
+    /// One of every response, and one error per error code. Add a sample when
+    /// a variant is added.
+    fn sample_responses() -> Vec<Response> {
+        vec![
+            Response::Welcome {
+                protocol: PROTOCOL_VERSION,
+                version: "0.1.0".to_owned(),
+            },
+            Response::Pong,
+            Response::error(ErrorCode::InvalidJson, "expected value at line 1 column 1"),
+            Response::error(ErrorCode::InvalidRequest, "a request has a \"type\""),
+            Response::error(ErrorCode::UnknownCommand, "unknown command \"nope\""),
+            Response::error(ErrorCode::HandshakeRequired, "send hello first"),
+            Response::error(ErrorCode::LineTooLong, "the line is too long"),
+            Response::error(
+                ErrorCode::VersionMismatch {
+                    daemon_protocol: 1,
+                    client_protocol: 2,
+                },
+                "the daemon speaks protocol 1, but the client speaks protocol 2",
+            ),
+        ]
+    }
+
+    fn to_lines<T: serde::Serialize>(messages: &[T]) -> String {
+        messages
+            .iter()
+            .map(|message| serde_json::to_string(message).unwrap() + "\n")
+            .collect()
+    }
+
+    #[test]
+    fn the_wire_format_of_every_message_is_fixed() {
+        let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/protocol.jsonl");
+        let actual = format!(
+            "# requests\n{}# responses\n{}",
+            to_lines(&sample_requests()),
+            to_lines(&sample_responses())
+        );
+        assert_golden(golden, &actual);
+    }
+
+    #[test]
+    fn every_sample_survives_a_round_trip() {
+        for request in sample_requests() {
+            let line = serde_json::to_vec(&request).unwrap();
+            assert_eq!(parse_request(&line), Ok(request));
+        }
+        for response in sample_responses() {
+            let line = serde_json::to_vec(&response).unwrap();
+            assert_eq!(serde_json::from_slice::<Response>(&line).unwrap(), response);
+        }
+    }
+
+    #[test]
+    fn every_request_type_is_known() {
+        for request in sample_requests() {
+            let value = serde_json::to_value(&request).unwrap();
+            let kind = value["type"].as_str().unwrap();
+            assert!(Request::TYPES.contains(&kind), "{kind} is not in TYPES");
+        }
+        assert_eq!(Request::TYPES.len(), sample_requests().len());
+    }
+
+    fn handle(session: &mut Session, line: &str) -> Response {
+        session.handle_line(&Engine::new(), line.as_bytes())
+    }
+
+    fn error_code(response: &Response) -> &ErrorCode {
+        match response {
+            Response::Error { code, .. } => code,
+            other => panic!("expected an error, got {other:?}"),
+        }
+    }
+
+    fn hello_line(protocol: u32) -> String {
+        format!(r#"{{"type":"hello","protocol":{protocol}}}"#)
+    }
+
+    #[test]
+    fn a_handshake_with_the_right_version_makes_the_session_ready() {
+        let mut session = Session::new();
+
+        let response = handle(&mut session, &hello_line(PROTOCOL_VERSION));
+
+        assert_eq!(
+            response,
+            Response::Welcome {
+                protocol: PROTOCOL_VERSION,
+                version: VERSION.to_owned(),
+            }
+        );
+        assert_eq!(session, Session::Ready);
+        assert_eq!(handle(&mut session, r#"{"type":"ping"}"#), Response::Pong);
+    }
+
+    #[test]
+    fn a_command_before_the_handshake_is_refused_and_the_session_keeps_waiting() {
+        let mut session = Session::new();
+
+        let response = handle(&mut session, r#"{"type":"ping"}"#);
+
+        assert_eq!(error_code(&response), &ErrorCode::HandshakeRequired);
+        assert_eq!(session, Session::AwaitingHello);
+    }
+
+    #[test]
+    fn a_handshake_with_another_version_reports_both_versions() {
+        let mut session = Session::new();
+        let client = PROTOCOL_VERSION + 1;
+
+        let response = handle(&mut session, &hello_line(client));
+
+        assert_eq!(
+            error_code(&response),
+            &ErrorCode::VersionMismatch {
+                daemon_protocol: PROTOCOL_VERSION,
+                client_protocol: client,
+            }
+        );
+        let Response::Error { message, .. } = response else {
+            unreachable!()
+        };
+        assert!(message.contains(&PROTOCOL_VERSION.to_string()), "{message}");
+        assert!(message.contains(&client.to_string()), "{message}");
+        assert_eq!(session, Session::AwaitingHello);
+    }
+
+    #[test]
+    fn a_bad_line_gets_its_error_code_and_the_session_stays_usable() {
+        let cases: [(&str, ErrorCode); 8] = [
+            ("not json", ErrorCode::InvalidJson),
+            ("", ErrorCode::InvalidJson),
+            (r#"{"type":"nope"}"#, ErrorCode::UnknownCommand),
+            ("[1, 2]", ErrorCode::InvalidRequest),
+            (r#"{"protocol":1}"#, ErrorCode::InvalidRequest),
+            (r#"{"type":7}"#, ErrorCode::InvalidRequest),
+            (r#"{"type":"hello"}"#, ErrorCode::InvalidRequest),
+            (
+                r#"{"type":"hello","protocol":"one"}"#,
+                ErrorCode::InvalidRequest,
+            ),
+        ];
+        let mut session = Session::new();
+        for (line, code) in cases {
+            let response = handle(&mut session, line);
+            assert_eq!(error_code(&response), &code, "line {line:?}");
+        }
+
+        let response = handle(&mut session, &hello_line(PROTOCOL_VERSION));
+
+        assert!(matches!(response, Response::Welcome { .. }));
+    }
+
+    #[test]
+    fn a_line_that_is_not_utf8_is_invalid_json() {
+        let response = Session::new().handle_line(&Engine::new(), &[b'{', 0xff, 0xfe]);
+
+        assert_eq!(error_code(&response), &ErrorCode::InvalidJson);
+    }
+
+    #[test]
+    fn a_failed_handshake_after_a_good_one_keeps_the_session_ready() {
+        let mut session = Session::new();
+        handle(&mut session, &hello_line(PROTOCOL_VERSION));
+
+        let response = handle(&mut session, &hello_line(PROTOCOL_VERSION + 1));
+
+        assert!(matches!(
+            error_code(&response),
+            ErrorCode::VersionMismatch { .. }
+        ));
+        assert_eq!(session, Session::Ready);
+    }
+
+    #[test]
+    fn unknown_fields_are_ignored() {
+        assert_eq!(
+            parse_request(br#"{"type":"ping","extra":[1]}"#),
+            Ok(Request::Ping)
+        );
+    }
+}

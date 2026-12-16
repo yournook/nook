@@ -1,13 +1,16 @@
 //! Core library for nook.
 
 pub mod config;
+mod connection;
 pub mod daemon;
+pub mod engine;
 pub mod error;
 pub mod event;
 mod git;
 pub mod logging;
 pub mod paths;
 pub mod project;
+pub mod protocol;
 pub mod store;
 pub mod task;
 pub mod transition;

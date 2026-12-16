@@ -41,6 +41,24 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    /// The daemon's socket path is longer than a Unix domain socket allows.
+    #[error(
+        "the socket path {} is {len} bytes long, but the limit is {limit}; \
+         use a shorter home directory (set HOME to a shorter path)",
+        path.display()
+    )]
+    SocketPathTooLong {
+        path: PathBuf,
+        len: usize,
+        limit: usize,
+    },
+    /// The daemon's socket or its directory could not be set up.
+    #[error("could not set up the daemon socket {}", path.display())]
+    DaemonSocket {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
     /// The daemon is shutting down, so it starts no new process.
     #[error("the daemon is stopping and accepts no new processes")]
     DaemonStopping,

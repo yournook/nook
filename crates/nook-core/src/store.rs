@@ -581,6 +581,8 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::time::Duration;
 
+    use nook_test_support::TempHome;
+
     use super::{EVENTS_OF_TASK, EventStore, MIGRATIONS};
     use crate::Error;
     use crate::event::{
@@ -592,15 +594,15 @@ mod tests {
     use crate::task::{TaskId, TaskState};
 
     struct Fixture {
-        _temp: tempfile::TempDir,
+        _temp: TempHome,
         nook: NookDir,
         project: ProjectName,
     }
 
     impl Fixture {
         fn new() -> Self {
-            let temp = tempfile::tempdir().unwrap();
-            let nook = NookDir::new(temp.path().join("nook"));
+            let temp = TempHome::new();
+            let nook = NookDir::new(temp.nook_dir());
             Self {
                 _temp: temp,
                 nook,

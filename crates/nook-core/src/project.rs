@@ -358,17 +358,16 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
     use std::path::Path;
 
+    use nook_test_support::{TempHome, TestRepo, git};
+
     use super::{ProjectName, Registry, find_repository, register};
     use crate::Error;
-    use crate::git::test_support::git;
     use crate::paths::NookDir;
 
     fn init_repo(dir: &Path) {
-        std::fs::create_dir_all(dir).unwrap();
-        git(dir, &["init", "-b", "main"]);
-        std::fs::write(dir.join("README"), "hi").unwrap();
-        git(dir, &["add", "README"]);
-        git(dir, &["commit", "-m", "init"]);
+        let repo = TestRepo::init(dir);
+        repo.write("README", "hi");
+        repo.commit("init");
     }
 
     fn add_worktree(repo: &Path, worktree: &Path) {
@@ -416,8 +415,8 @@ mod tests {
 
     #[test]
     fn registered_projects_are_found_by_name_git_dir_and_subdirectory() {
-        let temp = tempfile::tempdir().unwrap();
-        let nook = NookDir::new(temp.path().join("nook"));
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
         let repo = temp.path().join("repo");
         init_repo(&repo);
         std::fs::create_dir(repo.join("src")).unwrap();
@@ -441,8 +440,8 @@ mod tests {
 
     #[test]
     fn linked_worktrees_resolve_to_the_same_project() {
-        let temp = tempfile::tempdir().unwrap();
-        let nook = NookDir::new(temp.path().join("nook"));
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
         let repo = temp.path().join("repo");
         init_repo(&repo);
         let worktree = temp.path().join("wt");
@@ -459,8 +458,8 @@ mod tests {
 
     #[test]
     fn separate_git_dir_resolves_from_every_worktree() {
-        let temp = tempfile::tempdir().unwrap();
-        let nook = NookDir::new(temp.path().join("nook"));
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
         let repo = temp.path().join("repo");
         let separate = temp.path().join("separate");
         std::fs::create_dir(&repo).unwrap();
@@ -478,8 +477,8 @@ mod tests {
 
     #[test]
     fn duplicate_name_is_rejected_with_the_existing_repository() {
-        let temp = tempfile::tempdir().unwrap();
-        let nook = NookDir::new(temp.path().join("nook"));
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
         let first = temp.path().join("first");
         let second = temp.path().join("second");
         init_repo(&first);
@@ -499,8 +498,8 @@ mod tests {
 
     #[test]
     fn same_repository_twice_is_rejected() {
-        let temp = tempfile::tempdir().unwrap();
-        let nook = NookDir::new(temp.path().join("nook"));
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
         let repo = temp.path().join("repo");
         init_repo(&repo);
 
@@ -515,8 +514,8 @@ mod tests {
 
     #[test]
     fn unregistered_repository_is_rejected() {
-        let temp = tempfile::tempdir().unwrap();
-        let nook = NookDir::new(temp.path().join("nook"));
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
         let repo = temp.path().join("repo");
         init_repo(&repo);
 
@@ -530,8 +529,8 @@ mod tests {
 
     #[test]
     fn non_repository_suggests_git_init() {
-        let temp = tempfile::tempdir().unwrap();
-        let nook = NookDir::new(temp.path().join("nook"));
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
         let plain = temp.path().join("plain");
         std::fs::create_dir(&plain).unwrap();
 
@@ -543,7 +542,7 @@ mod tests {
 
     #[test]
     fn missing_directory_is_reported_as_such() {
-        let temp = tempfile::tempdir().unwrap();
+        let temp = TempHome::new();
         assert!(matches!(
             find_repository(&temp.path().join("missing")),
             Err(Error::DirectoryNotFound { .. })
@@ -552,7 +551,7 @@ mod tests {
 
     #[test]
     fn worktree_of_a_moved_repository_does_not_suggest_git_init() {
-        let temp = tempfile::tempdir().unwrap();
+        let temp = TempHome::new();
         let repo = temp.path().join("repo");
         init_repo(&repo);
         let worktree = temp.path().join("wt");
@@ -565,7 +564,7 @@ mod tests {
 
     #[test]
     fn bare_repository_is_rejected() {
-        let temp = tempfile::tempdir().unwrap();
+        let temp = TempHome::new();
         let bare = temp.path().join("bare.git");
         std::fs::create_dir(&bare).unwrap();
         git(&bare, &["init", "--bare"]);
@@ -577,8 +576,8 @@ mod tests {
 
     #[test]
     fn registry_file_is_private_and_keeps_unknown_keys() {
-        let temp = tempfile::tempdir().unwrap();
-        let nook = NookDir::new(temp.path().join("nook"));
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
         nook.create().unwrap();
         std::fs::write(
             nook.projects_file(),
@@ -612,8 +611,8 @@ mod tests {
 
     #[test]
     fn missing_registry_is_empty() {
-        let temp = tempfile::tempdir().unwrap();
-        let nook = NookDir::new(temp.path().join("nook"));
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
         assert_eq!(Registry::load(&nook).unwrap().projects().count(), 0);
     }
 

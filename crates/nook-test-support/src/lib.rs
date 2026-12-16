@@ -1,0 +1,28 @@
+//! Helpers that make nook's tests deterministic.
+//!
+//! This crate is a dev-dependency only. It does not depend on `nook-core`, so
+//! the unit tests of `nook-core` can use it without linking a second copy of
+//! `nook-core`'s types.
+//!
+//! See the `README.md` of this crate for how to write a test with it.
+
+#![allow(
+    clippy::must_use_candidate,
+    reason = "tests call helpers such as `commit` for their effect and ignore the result"
+)]
+
+mod agent;
+mod git;
+mod golden;
+mod home;
+mod process;
+mod repo;
+mod wait;
+
+pub use agent::{AgentScript, FakeAgent, Step};
+pub use git::{git, isolate_git};
+pub use golden::assert_golden;
+pub use home::TempHome;
+pub use process::{kill_process_group, live_processes_in_group};
+pub use repo::TestRepo;
+pub use wait::wait_until;

@@ -1,0 +1,250 @@
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// One thing a fake agent does. A [`FakeAgent`] runs its steps in order.
+///
+/// File paths are relative to the agent's working directory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Step {
+    /// Records the arguments the script was started with.
+    RecordArgs,
+    /// Records the working directory, with symbolic links resolved.
+    RecordCwd,
+    /// Records the environment.
+    RecordEnv,
+    /// Writes a file, creating its parent directories. Replaces an existing
+    /// file, which is how an agent edits one.
+    Write { path: String, contents: String },
+    /// Deletes a file.
+    Delete { path: String },
+    /// Runs `git add -A` and `git commit` with `message`.
+    Commit { message: String },
+    /// Runs `git` with the arguments.
+    Git(Vec<String>),
+    /// Prints the text to standard output as it is, with no added newline.
+    Stdout(String),
+    /// Prints the text to standard error as it is, with no added newline.
+    Stderr(String),
+    /// Waits for the duration.
+    Sleep(Duration),
+    /// Runs the steps in a background process, records its pid, and goes on
+    /// without waiting. The process shares the agent's standard output and
+    /// standard error, so a caller that reads them to the end waits for it
+    /// too.
+    Background(Vec<Step>),
+    /// Ignores `SIGTERM` from here on. Background processes and programs
+    /// started later inherit this.
+    IgnoreSigterm,
+    /// Exits with the code.
+    Exit(i32),
+}
+
+/// Builds a shell script that behaves as its [`Step`]s say, standing in for a
+/// real coding agent.
+///
+/// The script runs with whatever environment its parent gives it. Spawn it
+/// with [`isolate_git`](crate::isolate_git) when it runs Git.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FakeAgent {
+    steps: Vec<Step>,
+}
+
+impl FakeAgent {
+    /// An agent with no steps, which exits with code 0.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Adds a step.
+    #[must_use]
+    pub fn step(mut self, step: Step) -> Self {
+        self.steps.push(step);
+        self
+    }
+
+    /// Adds a [`Step::Write`].
+    #[must_use]
+    pub fn write(self, path: &str, contents: &str) -> Self {
+        self.step(Step::Write {
+            path: path.to_owned(),
+            contents: contents.to_owned(),
+        })
+    }
+
+    /// Adds a [`Step::Commit`].
+    #[must_use]
+    pub fn commit(self, message: &str) -> Self {
+        self.step(Step::Commit {
+            message: message.to_owned(),
+        })
+    }
+
+    /// Adds a [`Step::Exit`].
+    #[must_use]
+    pub fn exit(self, code: i32) -> Self {
+        self.step(Step::Exit(code))
+    }
+
+    /// Writes the executable script `dir/agent.sh`, and creates the directory
+    /// `dir/agent-records/` where it records what it saw. Both are outside the
+    /// agent's working directory, so they never end up in a commit.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the files cannot be written.
+    #[must_use]
+    pub fn write_to(&self, dir: &Path) -> AgentScript {
+        let script = dir.join("agent.sh");
+        let records = dir.join("agent-records");
+        std::fs::create_dir_all(&records).expect("records directory should be created");
+
+        let mut text = String::from("#!/bin/sh\nset -eu\n");
+        let _ = writeln!(text, "records={}", quote(&records.to_string_lossy()));
+        for step in &self.steps {
+            render(step, &mut text);
+        }
+        std::fs::write(&script, text).expect("agent script should be written");
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))
+            .expect("agent script should be made executable");
+        AgentScript { script, records }
+    }
+}
+
+/// A script written by [`FakeAgent::write_to`], and what it recorded.
+#[derive(Debug, Clone)]
+pub struct AgentScript {
+    script: PathBuf,
+    records: PathBuf,
+}
+
+impl AgentScript {
+    /// The path of the executable script.
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        &self.script
+    }
+
+    /// The arguments recorded by [`Step::RecordArgs`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if the step has not run.
+    #[must_use]
+    pub fn args(&self) -> Vec<String> {
+        let bytes = self.read("args");
+        let mut args: Vec<&[u8]> = bytes.split(|&byte| byte == 0).collect();
+        args.pop();
+        args.into_iter()
+            .map(|arg| String::from_utf8_lossy(arg).into_owned())
+            .collect()
+    }
+
+    /// The working directory recorded by [`Step::RecordCwd`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if the step has not run.
+    #[must_use]
+    pub fn cwd(&self) -> PathBuf {
+        let text = String::from_utf8_lossy(&self.read("cwd")).into_owned();
+        PathBuf::from(text.trim_end_matches('\n'))
+    }
+
+    /// The environment recorded by [`Step::RecordEnv`]. A variable whose value
+    /// contains a newline is not recorded correctly.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the step has not run.
+    #[must_use]
+    pub fn env(&self) -> BTreeMap<String, String> {
+        String::from_utf8_lossy(&self.read("env"))
+            .lines()
+            .filter_map(|line| line.split_once('='))
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .collect()
+    }
+
+    /// The pids of the processes started by [`Step::Background`], in the order
+    /// they were started. Empty if none was started.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the record is damaged.
+    #[must_use]
+    pub fn children(&self) -> Vec<u32> {
+        std::fs::read_to_string(self.records.join("children"))
+            .unwrap_or_default()
+            .lines()
+            .map(|line| line.parse().expect("recorded pid should be a number"))
+            .collect()
+    }
+
+    fn read(&self, name: &str) -> Vec<u8> {
+        let path = self.records.join(name);
+        std::fs::read(&path).unwrap_or_else(|error| {
+            panic!("the agent has not recorded {}: {error}", path.display())
+        })
+    }
+}
+
+/// Quotes `text` as one word for a POSIX shell.
+fn quote(text: &str) -> String {
+    format!("'{}'", text.replace('\'', r"'\''"))
+}
+
+fn render(step: &Step, out: &mut String) {
+    match step {
+        Step::RecordArgs => out.push_str(
+            "if [ \"$#\" -gt 0 ]; then printf '%s\\0' \"$@\" > \"$records/args\"; else : > \"$records/args\"; fi\n",
+        ),
+        Step::RecordCwd => out.push_str("pwd -P > \"$records/cwd\"\n"),
+        Step::RecordEnv => out.push_str("env > \"$records/env\"\n"),
+        Step::Write { path, contents } => {
+            let path = quote(path);
+            let _ = writeln!(
+                out,
+                "mkdir -p -- \"$(dirname -- {path})\"\nprintf '%s' {} > {path}",
+                quote(contents)
+            );
+        }
+        Step::Delete { path } => {
+            let _ = writeln!(out, "rm -f -- {}", quote(path));
+        }
+        Step::Commit { message } => {
+            let _ = writeln!(out, "git add -A\ngit commit -q -m {}", quote(message));
+        }
+        Step::Git(args) => {
+            out.push_str("git");
+            for arg in args {
+                out.push(' ');
+                out.push_str(&quote(arg));
+            }
+            out.push('\n');
+        }
+        Step::Stdout(text) => {
+            let _ = writeln!(out, "printf '%s' {}", quote(text));
+        }
+        Step::Stderr(text) => {
+            let _ = writeln!(out, "printf '%s' {} >&2", quote(text));
+        }
+        Step::Sleep(duration) => {
+            let _ = writeln!(out, "sleep {:.3}", duration.as_secs_f64());
+        }
+        Step::Background(steps) => {
+            out.push_str("(\n:\n");
+            for step in steps {
+                render(step, out);
+            }
+            out.push_str(") &\necho \"$!\" >> \"$records/children\"\n");
+        }
+        Step::IgnoreSigterm => out.push_str("trap '' TERM\n"),
+        Step::Exit(code) => {
+            let _ = writeln!(out, "exit {code}");
+        }
+    }
+}

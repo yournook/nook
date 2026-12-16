@@ -1,23 +1,24 @@
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt;
-use std::process::Command;
 
-fn nook() -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_nook"));
-    command.env_remove("NOOK_LOG");
-    command
+use nook_test_support::TempHome;
+
+fn nook(home: &TempHome) -> std::process::Command {
+    home.command(env!("CARGO_BIN_EXE_nook"))
 }
 
 #[test]
 fn runs_without_nook_log() {
-    let output = nook().output().expect("nook should run");
+    let home = TempHome::new();
+    let output = nook(&home).output().expect("nook should run");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{stderr}");
 }
 
 #[test]
 fn invalid_nook_log_reports_the_value_and_its_cause() {
-    let output = nook()
+    let home = TempHome::new();
+    let output = nook(&home)
         .env("NOOK_LOG", "nook_core=nonsense")
         .output()
         .expect("nook should run");
@@ -33,7 +34,8 @@ fn invalid_nook_log_reports_the_value_and_its_cause() {
 
 #[test]
 fn non_utf8_nook_log_is_reported() {
-    let output = nook()
+    let home = TempHome::new();
+    let output = nook(&home)
         .env("NOOK_LOG", OsString::from_vec(vec![0xff]))
         .output()
         .expect("nook should run");

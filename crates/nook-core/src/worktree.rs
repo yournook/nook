@@ -9,15 +9,30 @@
 //!
 //! Only local refs are used and nothing is fetched, so creating a worktree
 //! works offline and never moves a branch.
+//!
+//! A new worktree then gets prepared, in this order: the files of
+//! `worktree.copy` are copied from the original repository, the directories of
+//! `worktree.shared` are symlinked to it, and `worktree.setup` runs in the
+//! worktree. A failed step stops the preparation and moves the task to Error.
 
-use std::fs::DirBuilder;
-use std::os::unix::fs::DirBuilderExt;
+use std::error::Error as _;
+use std::fs::{self, DirBuilder, File, OpenOptions};
+use std::io;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, symlink};
 use std::path::Path;
+use std::process::Stdio;
+
+use tokio::process::Command;
 
 use crate::Error;
 use crate::config::{self, Config};
+use crate::daemon::Supervisor;
+use crate::event::{ProcessGroupStarted, StateChanged};
 use crate::git::{git_line, run};
-use crate::task::{Task, TaskId};
+use crate::recovery::boot_id;
+use crate::store::EventStore;
+use crate::task::{Task, TaskId, TaskState};
+use crate::transition::Trigger;
 
 /// A valid name for the local branch of a task.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -147,6 +162,184 @@ pub fn create(repo: &Path, task: &Task, base: &str) -> Result<String, Error> {
     }
     tracing::debug!(branch = %task.branch, %base_commit, "created the worktree {}", task.worktree.display());
     Ok(base_commit)
+}
+
+/// Prepares the worktree of `task` after [`create`]: copies the files of
+/// `config.copy` from the repository, symlinks the directories of
+/// `config.shared` to it, and runs `config.setup` in the worktree with its
+/// standard output and error written to `setup.stdout` and `setup.stderr` in
+/// `logs`.
+///
+/// `repo` is the absolute root of the original repository's working tree, so
+/// the symlinks do not depend on the working directory. `logs` is the task's
+/// log directory, from [`NookDir::task_logs`](crate::paths::NookDir::task_logs).
+/// The setup command inherits the environment of this process.
+///
+/// If a step fails, the task, which must be Preparing, moves to Error with the
+/// failure as the reason, and the failure is returned. On success the state
+/// does not change; whoever starts the agent records that preparation
+/// succeeded.
+///
+/// # Errors
+///
+/// Returns [`Error::CopyFileMissing`] and [`Error::SharedDirMissing`] for an
+/// entry that is not in the repository, [`Error::PrepareWorktree`] if a file
+/// cannot be copied or a link cannot be made, [`Error::OpenTaskLog`] if a log
+/// cannot be opened, [`Error::SetupFailed`] if setup does not exit with
+/// success, and the errors of starting and recording the process. It also
+/// returns the errors of [`EventStore::change_state`].
+pub async fn prepare(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    repo: &Path,
+    task: &Task,
+    config: &config::Worktree,
+    logs: &Path,
+) -> Result<(), Error> {
+    let result = run_steps(supervisor, store, repo, task, config, logs).await;
+    if let Err(error) = &result {
+        let change = StateChanged::new(
+            TaskState::Preparing,
+            Trigger::PreparationFailed,
+            describe(error),
+        )?;
+        store.change_state(task.id, change)?;
+    }
+    result
+}
+
+/// The error and each of its sources, joined with ": ".
+fn describe(error: &Error) -> String {
+    let mut text = error.to_string();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        text.push_str(": ");
+        text.push_str(&cause.to_string());
+        source = cause.source();
+    }
+    text
+}
+
+async fn run_steps(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    repo: &Path,
+    task: &Task,
+    config: &config::Worktree,
+    logs: &Path,
+) -> Result<(), Error> {
+    for entry in &config.copy {
+        copy_file(repo, &task.worktree, entry)?;
+    }
+    for entry in &config.shared {
+        link_directory(repo, &task.worktree, entry)?;
+    }
+    if let Some(setup) = &config.setup {
+        run_setup(supervisor, store, task, setup, logs).await?;
+    }
+    Ok(())
+}
+
+fn copy_file(repo: &Path, worktree: &Path, entry: &Path) -> Result<(), Error> {
+    let source = repo.join(entry);
+    match fs::metadata(&source) {
+        Ok(_) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return Err(Error::CopyFileMissing {
+                path: entry.to_path_buf(),
+            });
+        }
+        Err(error) => return Err(prepare_error(entry, error)),
+    }
+    let destination = worktree.join(entry);
+    create_parent(&destination)
+        .and_then(|()| fs::copy(&source, &destination).map(drop))
+        .map_err(|error| prepare_error(entry, error))
+}
+
+fn link_directory(repo: &Path, worktree: &Path, entry: &Path) -> Result<(), Error> {
+    let target = repo.join(entry);
+    let is_dir = match fs::metadata(&target) {
+        Ok(metadata) => metadata.is_dir(),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => false,
+        Err(error) => return Err(prepare_error(entry, error)),
+    };
+    if !is_dir {
+        return Err(Error::SharedDirMissing {
+            path: entry.to_path_buf(),
+        });
+    }
+    let link = worktree.join(entry);
+    create_parent(&link)
+        .and_then(|()| symlink(&target, &link))
+        .map_err(|error| prepare_error(entry, error))
+}
+
+fn prepare_error(entry: &Path, source: io::Error) -> Error {
+    Error::PrepareWorktree {
+        path: entry.to_path_buf(),
+        source,
+    }
+}
+
+fn create_parent(path: &Path) -> io::Result<()> {
+    path.parent().map_or(Ok(()), |parent| {
+        DirBuilder::new().recursive(true).create(parent)
+    })
+}
+
+async fn run_setup(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    task: &Task,
+    setup: &str,
+    logs: &Path,
+) -> Result<(), Error> {
+    DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(logs)
+        .map_err(|source| Error::OpenTaskLog {
+            path: logs.to_path_buf(),
+            source,
+        })?;
+    let mut command = Command::new("/bin/sh");
+    command
+        .args(["-c", setup])
+        .current_dir(&task.worktree)
+        .stdout(open_log(&logs.join("setup.stdout"))?)
+        .stderr(open_log(&logs.join("setup.stderr"))?);
+    // Read before the process starts, so that no process runs unrecorded.
+    let boot_id = boot_id().map_err(Error::ReadBootId)?;
+    let spawned = supervisor.spawn(command)?;
+    store.record_process_group(
+        task.id,
+        ProcessGroupStarted {
+            pgid: spawned.pgid,
+            boot_id,
+        },
+    )?;
+    let status = spawned.wait().await?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(Error::SetupFailed { status })
+    }
+}
+
+/// Opens `path` for writing, owner only, replacing what an earlier run wrote.
+fn open_log(path: &Path) -> Result<Stdio, Error> {
+    let file: File = OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .write(true)
+        .mode(0o600)
+        .open(path)
+        .map_err(|source| Error::OpenTaskLog {
+            path: path.to_path_buf(),
+            source,
+        })?;
+    Ok(file.into())
 }
 
 #[cfg(test)]

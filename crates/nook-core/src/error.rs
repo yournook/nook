@@ -1,6 +1,8 @@
 //! Error type shared across nook.
 
+use std::os::unix::process::ExitStatusExt;
 use std::path::PathBuf;
+use std::process::ExitStatus;
 
 use tracing_subscriber::filter::ParseError;
 
@@ -69,6 +71,13 @@ pub enum Error {
     #[error("could not start {program:?}")]
     SpawnProcess {
         program: String,
+        #[source]
+        source: std::io::Error,
+    },
+    /// The exit of a supervised process could not be read.
+    #[error("could not wait for the process {pgid}")]
+    WaitProcess {
+        pgid: u32,
         #[source]
         source: std::io::Error,
     },
@@ -232,6 +241,41 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    /// A file listed in `worktree.copy` is not in the original repository.
+    #[error(
+        "{} is listed in worktree.copy but is missing from the repository",
+        path.display()
+    )]
+    CopyFileMissing { path: PathBuf },
+    /// A directory listed in `worktree.shared` is not in the original
+    /// repository.
+    #[error(
+        "{} is listed in worktree.shared but is not a directory in the repository",
+        path.display()
+    )]
+    SharedDirMissing { path: PathBuf },
+    /// A file could not be copied or a link could not be made in the task's
+    /// worktree.
+    #[error("could not prepare {} in the worktree", path.display())]
+    PrepareWorktree {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    /// A log file or directory of a task could not be created.
+    #[error("could not open the task log {}", path.display())]
+    OpenTaskLog {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    /// The ID of the current boot could not be read, so a process group could
+    /// not be recorded for crash recovery.
+    #[error("could not read the boot ID")]
+    ReadBootId(#[source] std::io::Error),
+    /// `worktree.setup` exited without success.
+    #[error("setup {}", describe_exit(*.status))]
+    SetupFailed { status: ExitStatus },
 }
 
 /// Names the state a transition starts from; `None` is a task not yet created.
@@ -239,6 +283,14 @@ fn describe_state(state: Option<TaskState>) -> String {
     match state {
         Some(state) => format!("a {state} task"),
         None => "a new task".to_owned(),
+    }
+}
+
+fn describe_exit(status: ExitStatus) -> String {
+    match (status.code(), status.signal()) {
+        (Some(code), _) => format!("exited with code {code}"),
+        (None, Some(signal)) => format!("was killed by signal {signal}"),
+        (None, None) => "did not succeed".to_owned(),
     }
 }
 

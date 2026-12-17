@@ -25,7 +25,7 @@ tempfile = "3"
 similar = "2"
 proptest = "1"
 rustix = { version = "1", features = ["process"] }
-tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt", "signal", "time"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

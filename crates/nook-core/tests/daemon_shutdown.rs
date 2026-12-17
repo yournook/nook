@@ -43,7 +43,8 @@ fn supervising_daemon_fixture() {
         let pgid = daemon
             .supervisor()
             .spawn(sleep)
-            .expect("sleep should start");
+            .expect("sleep should start")
+            .pgid;
         let mut stdout = std::io::stdout();
         writeln!(stdout, "pgid {pgid}").expect("stdout should be written");
         stdout.flush().expect("stdout should be flushed");

@@ -23,6 +23,7 @@ use std::path::{Path, PathBuf};
 
 use crate::Error;
 use crate::project::ProjectName;
+use crate::task::TaskId;
 use crate::worktree::BranchName;
 
 /// Returns the nook data directory, `~/.nook`, without creating it.
@@ -125,6 +126,12 @@ impl NookDir {
         self.project_dir(project).join("nook.db")
     }
 
+    /// The directory holding the log files of task `id` of `project`.
+    #[must_use]
+    pub fn task_logs(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project).join("logs").join(id.to_string())
+    }
+
     /// The directory holding the task worktrees of `project`.
     #[must_use]
     pub fn worktrees(&self, project: &ProjectName) -> PathBuf {
@@ -147,6 +154,7 @@ mod tests {
 
     use super::NookDir;
     use crate::project::ProjectName;
+    use crate::task::TaskId;
     use crate::worktree::BranchName;
 
     #[test]
@@ -160,6 +168,10 @@ mod tests {
         assert_eq!(
             nook.database(&project),
             Path::new("/n/projects/app/nook.db")
+        );
+        assert_eq!(
+            nook.task_logs(&project, TaskId::new(7).unwrap()),
+            Path::new("/n/projects/app/logs/7")
         );
         assert_eq!(nook.projects_lock(), Path::new("/n/projects.toml.lock"));
         assert_eq!(nook.worktrees(&project), Path::new("/n/worktrees/app"));

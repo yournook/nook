@@ -45,6 +45,9 @@ pub enum Trigger {
     CheckNotStarted,
     /// The user removed the worktree of a finished task.
     Clean,
+    /// The daemon stopped while the task was active, and the next daemon
+    /// found it so on startup.
+    DaemonCrashed,
 }
 
 impl Trigger {
@@ -67,6 +70,7 @@ impl Trigger {
             Self::CheckFailed => "check_failed",
             Self::CheckNotStarted => "check_not_started",
             Self::Clean => "clean",
+            Self::DaemonCrashed => "daemon_crashed",
         }
     }
 }
@@ -86,21 +90,24 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
     use TaskState::{Cleaned, Error, Failed, Passed, Preparing, Queued, Running, Verifying};
     use Trigger::{
         AgentFailed, AgentSucceeded, AgentTimedOut, Cancel, CheckFailed, CheckNotStarted,
-        ChecksPassed, Clean, CommitFailed, Interrupted, PreparationFailed, PreparationSucceeded,
-        Run, RunAtLimit, SlotFreed,
+        ChecksPassed, Clean, CommitFailed, DaemonCrashed, Interrupted, PreparationFailed,
+        PreparationSucceeded, Run, RunAtLimit, SlotFreed,
     };
 
     let accepted = match from {
         None => matches!(trigger, Run | RunAtLimit),
         Some(Queued) => matches!(trigger, SlotFreed | Cancel),
-        Some(Preparing) => matches!(trigger, PreparationSucceeded | PreparationFailed),
+        Some(Preparing) => matches!(
+            trigger,
+            PreparationSucceeded | PreparationFailed | DaemonCrashed
+        ),
         Some(Running) => matches!(
             trigger,
-            AgentSucceeded | AgentFailed | AgentTimedOut | Interrupted
+            AgentSucceeded | AgentFailed | AgentTimedOut | Interrupted | DaemonCrashed
         ),
         Some(Verifying) => matches!(
             trigger,
-            CommitFailed | ChecksPassed | CheckFailed | CheckNotStarted
+            CommitFailed | ChecksPassed | CheckFailed | CheckNotStarted | DaemonCrashed
         ),
         Some(Passed | Failed | Error) => trigger == Clean,
         Some(Cleaned) => false,
@@ -116,7 +123,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         ChecksPassed => Passed,
         CheckFailed => Failed,
         PreparationFailed | AgentFailed | AgentTimedOut | Interrupted | CommitFailed
-        | CheckNotStarted => Error,
+        | CheckNotStarted | DaemonCrashed => Error,
         Cancel | Clean => Cleaned,
     })
 }
@@ -192,7 +199,7 @@ mod tests {
         self, Cleaned, Error as Errored, Failed, Passed, Preparing, Queued, Running, Verifying,
     };
 
-    const TRIGGERS: [Trigger; 15] = [
+    const TRIGGERS: [Trigger; 16] = [
         Trigger::Run,
         Trigger::RunAtLimit,
         Trigger::SlotFreed,
@@ -208,10 +215,12 @@ mod tests {
         Trigger::CheckFailed,
         Trigger::CheckNotStarted,
         Trigger::Clean,
+        Trigger::DaemonCrashed,
     ];
 
-    /// The transition table of issue #8, row by row.
-    const TABLE: [(Option<TaskState>, Trigger, TaskState); 17] = [
+    /// The transition table of issue #8, row by row, with the crash recovery
+    /// rows of issue #12.
+    const TABLE: [(Option<TaskState>, Trigger, TaskState); 20] = [
         (None, Trigger::Run, Preparing),
         (None, Trigger::RunAtLimit, Queued),
         (Some(Queued), Trigger::SlotFreed, Preparing),
@@ -229,6 +238,9 @@ mod tests {
         (Some(Passed), Trigger::Clean, Cleaned),
         (Some(Failed), Trigger::Clean, Cleaned),
         (Some(Errored), Trigger::Clean, Cleaned),
+        (Some(Preparing), Trigger::DaemonCrashed, Errored),
+        (Some(Running), Trigger::DaemonCrashed, Errored),
+        (Some(Verifying), Trigger::DaemonCrashed, Errored),
     ];
 
     fn table_row(from: Option<TaskState>, trigger: Trigger) -> Option<TaskState> {

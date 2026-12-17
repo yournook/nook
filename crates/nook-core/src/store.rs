@@ -19,7 +19,8 @@ use serde_json::Value;
 
 use crate::Error;
 use crate::event::{
-    CheckResult, CommitRecorded, DiffSummary, Event, RecordedEvent, StateChanged, TaskCreated,
+    CheckResult, CommitRecorded, DiffSummary, Event, ProcessGroupStarted, RecordedEvent,
+    StateChanged, TaskCreated,
 };
 use crate::paths::NookDir;
 use crate::project::ProjectName;
@@ -32,7 +33,8 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 /// from `user_version` `n` to `n + 1`. Never edit or remove a migration that
 /// has been released; add a new one instead. A new kind of event needs a new
 /// migration too, even an empty one; see [`crate::event`].
-const MIGRATIONS: &[&str] = &[r"
+const MIGRATIONS: &[&str] = &[
+    r"
 CREATE TABLE events (
     seq INTEGER PRIMARY KEY,
     task_id INTEGER NOT NULL,
@@ -64,7 +66,10 @@ CREATE TABLE tasks (
 
 CREATE UNIQUE INDEX tasks_by_active_branch ON tasks (branch) WHERE state <> 'cleaned';
 CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree) WHERE state <> 'cleaned';
-"];
+",
+    // The `process_group_started` event.
+    "",
+];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
 /// `?1 IS NULL OR task_id = ?1` would keep SQLite from using `events_by_task`.
@@ -286,6 +291,20 @@ impl EventStore {
         self.record(id, &Event::DiffSummaryRecorded(summary))
     }
 
+    /// Records that a process group was started for a task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn record_process_group(
+        &mut self,
+        id: TaskId,
+        started: ProcessGroupStarted,
+    ) -> Result<(), Error> {
+        self.record(id, &Event::ProcessGroupStarted(started))
+    }
+
     /// Appends an event that does not change the state of the task.
     fn record(&mut self, id: TaskId, event: &Event) -> Result<(), Error> {
         let path = &self.path;
@@ -427,7 +446,10 @@ fn apply_to_tasks(
                 params![id, change.to, change.reason],
             )?;
         }
-        Event::CheckResult(_) | Event::CommitRecorded(_) | Event::DiffSummaryRecorded(_) => {}
+        Event::CheckResult(_)
+        | Event::CommitRecorded(_)
+        | Event::DiffSummaryRecorded(_)
+        | Event::ProcessGroupStarted(_) => {}
     }
     Ok(())
 }

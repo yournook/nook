@@ -25,6 +25,15 @@ impl Engine {
         Self
     }
 
+    /// The number of active tasks.
+    ///
+    /// No task runs yet, so this is always `0`. A later issue counts the tasks
+    /// in Preparing, Running, or Verifying.
+    #[must_use]
+    pub fn active_tasks(&self) -> u32 {
+        0
+    }
+
     /// Runs `command` and returns the response to send to the client.
     #[must_use]
     pub fn handle(&self, command: Command) -> Response {

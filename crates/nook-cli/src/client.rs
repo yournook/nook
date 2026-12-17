@@ -1,0 +1,233 @@
+//! The client side of the daemon protocol: connect to the daemon, starting it
+//! first when none runs.
+//!
+//! The functions block. The CLI runs one command and exits, so it needs no
+//! async runtime to talk to the daemon.
+
+use std::io::{self, BufRead, BufReader, Read, Write};
+use std::os::unix::net::UnixStream;
+use std::os::unix::process::CommandExt;
+use std::process::{Child, Command, Stdio};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, anyhow, bail};
+use nook_core::paths::NookDir;
+use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
+
+use crate::EXIT_ALREADY_RUNNING;
+
+/// How long [`connect`] waits for a daemon to come up, and how long a
+/// handshake may take.
+const START_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// How often [`connect`] tries the socket while it waits.
+const POLL_INTERVAL: Duration = Duration::from_millis(20);
+
+/// A connection to a daemon that has done its handshake.
+#[derive(Debug)]
+pub struct Connection {
+    reader: BufReader<UnixStream>,
+    /// The protocol version the daemon speaks.
+    pub protocol: u32,
+    /// The version of nook the daemon runs.
+    pub version: String,
+}
+
+impl Connection {
+    /// Sends `request` and returns the daemon's response.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the connection fails or the daemon answers with
+    /// something that is not a response.
+    pub fn request(&mut self, request: &Request) -> anyhow::Result<Response> {
+        exchange(&mut self.reader, request).context("could not talk to the daemon")
+    }
+}
+
+/// What one try at the socket found.
+enum Attempt {
+    /// A daemon of this protocol version answered the handshake.
+    Ready(Connection),
+    /// Nothing listens: the socket file is missing, or it is a leftover of a
+    /// daemon that died.
+    NotRunning,
+    /// A daemon of another protocol version has no active task and is
+    /// stopping, or the daemon went away during the handshake.
+    Stopping,
+    /// A daemon of another protocol version has active tasks and keeps
+    /// running.
+    Busy {
+        daemon_protocol: u32,
+        active_tasks: u32,
+    },
+}
+
+/// Sends one request line and reads one response line.
+fn exchange(reader: &mut BufReader<UnixStream>, request: &Request) -> io::Result<Response> {
+    let mut line = serde_json::to_vec(request).map_err(io::Error::other)?;
+    line.push(b'\n');
+    reader.get_mut().write_all(&line)?;
+    line.clear();
+    if reader.read_until(b'\n', &mut line)? == 0 {
+        return Err(io::ErrorKind::UnexpectedEof.into());
+    }
+    serde_json::from_slice(&line).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+}
+
+/// Connects to the socket and does the handshake once.
+fn attempt(nook: &NookDir) -> anyhow::Result<Attempt> {
+    let socket = nook.socket();
+    let stream = match UnixStream::connect(&socket) {
+        Ok(stream) => stream,
+        Err(error)
+            if matches!(
+                error.kind(),
+                io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
+            ) =>
+        {
+            return Ok(Attempt::NotRunning);
+        }
+        Err(error) => {
+            return Err(error)
+                .with_context(|| format!("could not connect to {}", socket.display()));
+        }
+    };
+    stream.set_read_timeout(Some(START_TIMEOUT))?;
+    let mut reader = BufReader::new(stream);
+    let hello = Request::Hello {
+        protocol: PROTOCOL_VERSION,
+    };
+    let response = match exchange(&mut reader, &hello) {
+        Ok(response) => response,
+        // A daemon that stops while it accepts us closes the connection
+        // without an answer.
+        Err(error)
+            if matches!(
+                error.kind(),
+                io::ErrorKind::UnexpectedEof
+                    | io::ErrorKind::ConnectionReset
+                    | io::ErrorKind::BrokenPipe
+            ) =>
+        {
+            return Ok(Attempt::Stopping);
+        }
+        Err(error) => return Err(error).context("the handshake with the daemon failed"),
+    };
+    if response.stops_the_daemon() {
+        return Ok(Attempt::Stopping);
+    }
+    match response {
+        Response::Welcome { protocol, version } => {
+            reader.get_ref().set_read_timeout(None)?;
+            Ok(Attempt::Ready(Connection {
+                reader,
+                protocol,
+                version,
+            }))
+        }
+        Response::Error {
+            code:
+                ErrorCode::VersionMismatch {
+                    daemon_protocol,
+                    active_tasks,
+                    ..
+                },
+            ..
+        } => Ok(Attempt::Busy {
+            daemon_protocol,
+            active_tasks,
+        }),
+        other => Err(anyhow!("the daemon answered the handshake with {other:?}")),
+    }
+}
+
+/// Starts `nook daemon run` in the background. It leads its own process
+/// group, so Ctrl-C in the user's terminal does not reach it, and it outlives
+/// this process.
+fn spawn_daemon() -> anyhow::Result<Child> {
+    let exe = std::env::current_exe().context("could not find the nook executable")?;
+    Command::new(exe)
+        .args(["daemon", "run"])
+        .current_dir("/")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .process_group(0)
+        .spawn()
+        .context("could not start the daemon")
+}
+
+/// Reads what an exited starter wrote to its standard error.
+fn stderr_of(child: &mut Child) -> String {
+    let mut stderr = String::new();
+    if let Some(mut pipe) = child.stderr.take() {
+        // Whatever cannot be read is left out of the message.
+        let _ = pipe.read_to_string(&mut stderr);
+    }
+    stderr.trim().to_owned()
+}
+
+/// Connects to the daemon of this protocol version, starting one if none is
+/// running.
+///
+/// A socket file with no listener, which a crash or a reboot leaves behind,
+/// counts as no daemon. This function never removes the file: the daemon
+/// removes a stale socket while it holds the lock, which is race-free. When
+/// two commands start a daemon at once, the lock lets one win, and the other
+/// starter exits with code 3. The loop then finds the winner's socket.
+///
+/// A daemon of another protocol version with no active task stops on its own
+/// after it answers, and this function starts a new one. One with active tasks
+/// is left alone.
+///
+/// # Errors
+///
+/// Returns an error if a daemon of another protocol version has active tasks,
+/// if the daemon cannot be started, or if none answers within ten seconds.
+pub fn connect(nook: &NookDir) -> anyhow::Result<Connection> {
+    let deadline = Instant::now() + START_TIMEOUT;
+    let mut starter: Option<Child> = None;
+    loop {
+        match attempt(nook)? {
+            Attempt::Ready(connection) => return Ok(connection),
+            Attempt::Busy {
+                daemon_protocol,
+                active_tasks,
+            } => bail!(
+                "the running daemon speaks protocol {daemon_protocol}, but this nook speaks \
+                 protocol {PROTOCOL_VERSION}, and the daemon has {active_tasks} active \
+                 task(s). Run `nook daemon stop` after they finish, then try again."
+            ),
+            Attempt::Stopping => {}
+            Attempt::NotRunning => match &mut starter {
+                None => starter = Some(spawn_daemon()?),
+                Some(child) => match child.try_wait()? {
+                    None => {}
+                    Some(status) if status.code() == Some(i32::from(EXIT_ALREADY_RUNNING)) => {
+                        starter = None;
+                    }
+                    Some(status) => bail!(
+                        "could not start the daemon ({status}): {}",
+                        stderr_of(child)
+                    ),
+                },
+            },
+        }
+        if Instant::now() >= deadline {
+            let mut reason = String::new();
+            if let Some(child) = &mut starter
+                && child.try_wait()?.is_some()
+            {
+                reason = format!(": {}", stderr_of(child));
+            }
+            bail!(
+                "the daemon did not answer on {} within {} seconds{reason}",
+                nook.socket().display(),
+                START_TIMEOUT.as_secs()
+            );
+        }
+        sleep(POLL_INTERVAL);
+    }
+}

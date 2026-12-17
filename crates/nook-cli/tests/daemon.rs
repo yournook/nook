@@ -257,7 +257,7 @@ fn each_bad_line_gets_its_error_code_and_a_new_connection_still_shakes_hands() {
 }
 
 #[test]
-fn a_handshake_with_another_protocol_version_reports_both_versions() {
+fn an_idle_daemon_reports_both_versions_to_another_protocol_version_and_stops() {
     let home = TempHome::new();
     let mut daemon = Daemon::start(&home);
     let mut client = daemon.connect(&home);
@@ -269,10 +269,12 @@ fn a_handshake_with_another_protocol_version_reports_both_versions() {
         ErrorCode::VersionMismatch {
             daemon_protocol: PROTOCOL_VERSION,
             client_protocol: PROTOCOL_VERSION + 1,
+            active_tasks: 0,
         }
     );
-    // The connection stays open: the client may try again.
-    client.shake_hands();
+    let status = wait_until(LONG, || daemon.0.try_wait().unwrap().ok_or("still running"));
+    assert!(status.success(), "{status}");
+    assert!(!socket_path(&home).exists());
 }
 
 #[test]

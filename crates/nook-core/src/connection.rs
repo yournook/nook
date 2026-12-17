@@ -67,27 +67,44 @@ async fn discard_rest_of_line<R: AsyncRead + Unpin>(reader: &mut BufReader<R>) -
     }
 }
 
+/// Why a connection ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Closed {
+    /// The client closed the connection.
+    ByClient,
+    /// The daemon sent a response for which
+    /// [`Response::stops_the_daemon`] holds, so the daemon stops.
+    ToStopDaemon,
+}
+
 /// Serves one connection until the client closes it: each line gets one
 /// response line. Errors in a request are answered and never end the
-/// connection.
+/// connection, except a version mismatch that stops the daemon: the response
+/// is written first, then the connection ends.
 ///
 /// # Errors
 ///
 /// Returns the I/O error of reading from or writing to `stream`.
-pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(stream: S, engine: &Engine) -> io::Result<()> {
+pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
+    stream: S,
+    engine: &Engine,
+) -> io::Result<Closed> {
     let (reader, mut writer) = split(stream);
     let mut reader = BufReader::new(reader);
     let mut session = Session::new();
     let mut buf = Vec::new();
     loop {
         let response = match read_line(&mut reader, &mut buf).await? {
-            Line::Eof => return Ok(()),
+            Line::Eof => return Ok(Closed::ByClient),
             Line::TooLong => Response::line_too_long(),
             Line::Complete => session.handle_line(engine, &buf),
         };
         let mut out = serde_json::to_vec(&response).map_err(io::Error::other)?;
         out.push(b'\n');
         writer.write_all(&out).await?;
+        if response.stops_the_daemon() {
+            return Ok(Closed::ToStopDaemon);
+        }
     }
 }
 
@@ -95,7 +112,7 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(stream: S, engine: &Engine)
 mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader, duplex};
 
-    use super::{Line, read_line, serve};
+    use super::{Closed, Line, read_line, serve};
     use crate::engine::Engine;
     use crate::protocol::{ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Response};
 
@@ -167,6 +184,11 @@ mod tests {
     /// Writes `input` to a connection served by the engine, closes it, and
     /// returns the response lines.
     async fn exchange(input: Vec<u8>) -> Vec<Response> {
+        exchange_until_closed(input).await.0
+    }
+
+    /// Like [`exchange`], and also returns why the connection ended.
+    async fn exchange_until_closed(input: Vec<u8>) -> (Vec<Response>, Closed) {
         let (client, server) = duplex(64 * 1024);
         let engine = Engine::new();
         let serving = serve(server, &engine);
@@ -184,10 +206,11 @@ mod tests {
             tokio::join!(writing, reading).1
         };
         let (result, out) = tokio::join!(serving, talking);
-        result.unwrap();
-        out.lines()
+        let responses = out
+            .lines()
             .map(|line| serde_json::from_str(line).unwrap())
-            .collect()
+            .collect();
+        (responses, result.unwrap())
     }
 
     fn code(response: &Response) -> &ErrorCode {
@@ -222,5 +245,38 @@ mod tests {
     #[tokio::test]
     async fn the_connection_ends_when_the_client_closes_it() {
         assert_eq!(exchange(Vec::new()).await, []);
+    }
+
+    #[tokio::test]
+    async fn the_connection_ends_right_after_a_mismatch_that_stops_the_daemon() {
+        let mut input = Vec::new();
+        input.extend_from_slice(
+            format!(
+                "{{\"type\":\"hello\",\"protocol\":{}}}\n",
+                PROTOCOL_VERSION + 1
+            )
+            .as_bytes(),
+        );
+        input.extend_from_slice(b"{\"type\":\"ping\"}\n");
+
+        let (responses, closed) = exchange_until_closed(input).await;
+
+        assert_eq!(closed, Closed::ToStopDaemon);
+        assert_eq!(responses.len(), 1, "{responses:?}");
+        assert_eq!(
+            code(&responses[0]),
+            &ErrorCode::VersionMismatch {
+                daemon_protocol: PROTOCOL_VERSION,
+                client_protocol: PROTOCOL_VERSION + 1,
+                active_tasks: 0,
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn a_client_that_closes_the_connection_ends_it_by_the_client() {
+        let (_, closed) = exchange_until_closed(Vec::new()).await;
+
+        assert_eq!(closed, Closed::ByClient);
     }
 }

@@ -14,12 +14,19 @@
 //! `worktree.copy` are copied from the original repository, the directories of
 //! `worktree.shared` are symlinked to it, and `worktree.setup` runs in the
 //! worktree. A failed step stops the preparation and moves the task to Error.
+//!
+//! [`clean`] ends a task: it cancels a queued one, and for a finished one it
+//! removes the worktree and deletes the branch only if it is merged into the
+//! base. The worktree is found through the stored task, never by name.
 
 use std::error::Error as _;
+use std::ffi::OsStr;
+use std::fmt;
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io;
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, symlink};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
 use tokio::process::Command;
@@ -28,7 +35,7 @@ use crate::Error;
 use crate::config::{self, Config};
 use crate::daemon::Supervisor;
 use crate::event::{ProcessGroupStarted, StateChanged};
-use crate::git::{git_line, run};
+use crate::git::{git, git_line, run};
 use crate::recovery::boot_id;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -206,6 +213,210 @@ pub async fn prepare(
         store.change_state(task.id, change)?;
     }
     result
+}
+
+/// What [`clean`] did to a task.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Cleaned {
+    /// The task after it became Cleaned.
+    pub task: Task,
+    /// What happened to its worktree and branch.
+    pub outcome: Outcome,
+}
+
+/// What [`clean`] did to the worktree and branch of a task.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome {
+    /// The task was queued, so it was cancelled. Nothing existed in git.
+    Cancelled,
+    /// The worktree was removed, and so was the branch, which was merged.
+    BranchDeleted,
+    /// The branch was kept, with the reason.
+    BranchKept(KeptBecause),
+    /// The task has no worktree and no branch to remove.
+    NothingFound,
+}
+
+/// Why [`clean`] kept a branch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum KeptBecause {
+    /// The branch has commits that are not in the local branch `base`. The
+    /// worktree was removed.
+    Unmerged { base: String },
+    /// No worktree of the task was found, so nothing was removed and the
+    /// branch may not be the task's own.
+    WorktreeNotFound,
+}
+
+impl fmt::Display for Outcome {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Cancelled => f.write_str("cancelled while queued"),
+            Self::BranchDeleted => {
+                f.write_str("removed the worktree and deleted the merged branch")
+            }
+            Self::BranchKept(KeptBecause::Unmerged { base }) => write!(
+                f,
+                "removed the worktree and kept the branch because it has commits not merged into {base}"
+            ),
+            Self::BranchKept(KeptBecause::WorktreeNotFound) => {
+                f.write_str("kept the branch because the task's worktree was not found")
+            }
+            Self::NothingFound => f.write_str("found no worktree or branch to remove"),
+        }
+    }
+}
+
+/// Cleans `task`: cancels it if it is queued, otherwise removes its worktree
+/// and, if the branch is merged into the local branch `base`, deletes the
+/// branch.
+///
+/// A queued task has nothing in git, so only its state changes. For a Passed,
+/// Failed, or Error task, the worktree is the entry of `git worktree list`
+/// that has both the task's branch and the task's stored path; the name of the
+/// directory is never used. A worktree with uncommitted changes, untracked
+/// files included, is not removed. The branch is deleted only by its exact
+/// name and only if it still points to the commit that was checked as merged;
+/// otherwise it is kept, and so is a branch whose worktree was not found,
+/// because it may not be the task's own. Nothing is forced, and nothing is
+/// changed until every check has passed.
+///
+/// `repo` is any path inside the repository.
+///
+/// # Errors
+///
+/// Returns [`Error::TaskNotFound`] if there is no such task,
+/// [`Error::InvalidTransition`] if the task is Preparing, Running, Verifying,
+/// or already Cleaned, [`Error::WorktreeDirty`] if the worktree has
+/// uncommitted changes, [`Error::BranchNotFound`] if `base` is not a local
+/// branch, and [`Error::Git`] if git cannot be run or a git command fails. It
+/// also returns the errors of [`EventStore::change_state`].
+pub fn clean(
+    store: &mut EventStore,
+    repo: &Path,
+    id: TaskId,
+    base: &str,
+) -> Result<Cleaned, Error> {
+    let task = store.task(id)?;
+    let trigger = if task.state == TaskState::Queued {
+        Trigger::Cancel
+    } else {
+        Trigger::Clean
+    };
+    // Fails for a state that cannot be cleaned, before git is touched.
+    StateChanged::new(task.state, trigger, "checking".to_owned())?;
+
+    let outcome = if task.state == TaskState::Queued {
+        Outcome::Cancelled
+    } else {
+        remove_worktree_and_branch(repo, &task, base)?
+    };
+    let change = StateChanged::new(task.state, trigger, outcome.to_string())?;
+    let task = store.change_state(id, change)?;
+    Ok(Cleaned { task, outcome })
+}
+
+fn remove_worktree_and_branch(repo: &Path, task: &Task, base: &str) -> Result<Outcome, Error> {
+    let branch_commit = branch_commit(repo, &task.branch)?;
+    if !has_worktree(repo, task)? {
+        return Ok(if branch_commit.is_some() {
+            Outcome::BranchKept(KeptBecause::WorktreeNotFound)
+        } else {
+            Outcome::NothingFound
+        });
+    }
+    if task.worktree.exists() {
+        let changes = run_git(&task.worktree, &["status", "--porcelain"])?;
+        if !changes.trim().is_empty() {
+            return Err(Error::WorktreeDirty {
+                path: task.worktree.clone(),
+                changes: changes.trim_end().to_owned(),
+            });
+        }
+    }
+    let base_commit = config::resolve_branch(repo, base)?;
+    let branch_commit = branch_commit.ok_or_else(|| Error::BranchNotFound {
+        branch: task.branch.clone(),
+    })?;
+    let merged = git(
+        repo,
+        &["merge-base", "--is-ancestor", &branch_commit, &base_commit],
+    )?
+    .is_some();
+
+    let worktree = task.worktree.to_str().ok_or_else(|| Error::NonUtf8Path {
+        path: task.worktree.clone(),
+    })?;
+    run_git(repo, &["worktree", "remove", worktree])?;
+    if !merged {
+        return Ok(Outcome::BranchKept(KeptBecause::Unmerged {
+            base: base.to_owned(),
+        }));
+    }
+    let branch_ref = format!("refs/heads/{}", task.branch);
+    run_git(repo, &["update-ref", "-d", &branch_ref, &branch_commit])?;
+    Ok(Outcome::BranchDeleted)
+}
+
+/// The commit of the local branch `branch`, or `None` if it does not exist.
+fn branch_commit(repo: &Path, branch: &str) -> Result<Option<String>, Error> {
+    match config::resolve_branch(repo, branch) {
+        Ok(commit) => Ok(Some(commit)),
+        Err(Error::BranchNotFound { .. }) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// Whether `git worktree list` has an entry with the task's branch and the
+/// task's stored worktree path.
+fn has_worktree(repo: &Path, task: &Task) -> Result<bool, Error> {
+    let args = ["worktree", "list", "--porcelain", "-z"];
+    let output = run(repo, &args)?;
+    if !output.status.success() {
+        return Err(git_failure(&args, &output.stderr));
+    }
+    let expected_branch = format!("refs/heads/{}", task.branch);
+    let wanted = canonical(&task.worktree);
+    // In each entry, the `worktree` field comes before the `branch` field.
+    let mut listed: Option<PathBuf> = None;
+    for field in output.stdout.split(|&byte| byte == 0) {
+        if let Some(path) = field.strip_prefix(b"worktree ") {
+            listed = Some(canonical(Path::new(OsStr::from_bytes(path))));
+        } else if field.strip_prefix(b"branch ") == Some(expected_branch.as_bytes())
+            && listed.as_ref() == Some(&wanted)
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// The canonical form of `path`, which git prints for worktrees. If `path` no
+/// longer exists, its parent is canonicalized instead.
+fn canonical(path: &Path) -> PathBuf {
+    path.canonicalize()
+        .or_else(|error| match (path.parent(), path.file_name()) {
+            (Some(parent), Some(name)) => parent.canonicalize().map(|parent| parent.join(name)),
+            _ => Err(error),
+        })
+        .unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// Runs git in `dir` and returns its standard output.
+fn run_git(dir: &Path, args: &[&str]) -> Result<String, Error> {
+    let output = run(dir, args)?;
+    if output.status.success() {
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    } else {
+        Err(git_failure(args, &output.stderr))
+    }
+}
+
+fn git_failure(args: &[&str], stderr: &[u8]) -> Error {
+    Error::Git {
+        command: args.join(" "),
+        detail: String::from_utf8_lossy(stderr).trim().to_owned(),
+    }
 }
 
 /// The error and each of its sources, joined with ": ".

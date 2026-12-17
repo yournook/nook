@@ -4,6 +4,7 @@ pub mod config;
 mod connection;
 pub mod daemon;
 pub mod engine;
+pub mod environment;
 pub mod error;
 pub mod event;
 mod git;

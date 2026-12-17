@@ -125,7 +125,11 @@ impl FakeAgent {
 /// fork in the meantime, and its child would hold the descriptor until it
 /// execs, so running the script could fail. Only the `sh` child opens it here,
 /// and that child starts no process while the file is open.
-fn write_executable(path: &Path, text: &str) {
+///
+/// # Panics
+///
+/// Panics if the file cannot be written.
+pub fn write_executable(path: &Path, text: &str) {
     let mut writer = Command::new("sh")
         .args(["-c", r#"cat > "$1" && chmod 755 "$1""#, "sh"])
         .arg(path)

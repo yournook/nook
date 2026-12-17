@@ -14,5 +14,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A daemon of another protocol version, for example after an upgrade, stops when it has no active task, and the command starts a new one. When tasks are active, the command exits with an error that tells the user to run `nook daemon stop` after they finish.
 - A daemon that starts after a crash marks the tasks left in Preparing, Running, or Verifying as Error with the reason "daemon stopped unexpectedly", and first stops the processes those tasks left running. Queued tasks stay queued.
 - Creating and removing task worktrees and branches takes a lock per project, so these operations run one at a time in a project and in parallel across projects. Commits inside a worktree do not take the lock.
+- The daemon loads the environment for agents and checks from the user's login shell (`$SHELL -l`) when it starts, so the result does not depend on the shell that started the daemon. `[env]` in `nook.toml` overrides it, and every process of a task gets `NOOK_TASK_ID`, `NOOK_WORKTREE`, `NOOK_PROJECT`, and `NOOK_BRANCH`. If the login shell fails or takes longer than 5 seconds, the daemon does not start, and the error names the shell, the reason, and its stderr.
 
 [Unreleased]: https://github.com/yournook/nook/commits/main

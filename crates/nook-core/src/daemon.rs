@@ -36,6 +36,7 @@ use tokio::time::{Instant, sleep};
 use crate::Error;
 use crate::connection::{Closed, serve};
 use crate::engine::Engine;
+use crate::environment::Environment;
 use crate::paths::NookDir;
 use crate::recovery::recover;
 
@@ -409,6 +410,7 @@ pub struct Daemon {
     supervisor: Supervisor,
     signals: (SignalStream, SignalStream),
     engine: Arc<Engine>,
+    environment: Environment,
     listener: UnixListener,
     socket: PathBuf,
 }
@@ -423,8 +425,10 @@ impl Daemon {
     /// the lock is held cannot hit the default action and kill the process
     /// without a graceful shutdown.
     ///
-    /// With the lock held, the daemon recovers the tasks that an earlier daemon
-    /// left active (see [`crate::recovery`]) before it binds the socket, so no
+    /// With the lock held, the daemon loads the environment of the user's
+    /// login shell (see [`crate::environment`]) and refuses to start if that
+    /// fails. Then it recovers the tasks that an earlier daemon left active
+    /// (see [`crate::recovery`]) before it binds the socket, so no
     /// client sees them in a state that no daemon is driving. Then the data
     /// directory gets mode `0700`, a stale socket file is removed, and the new
     /// socket is bound with mode `0600`. Clients can connect once this
@@ -434,8 +438,8 @@ impl Daemon {
     ///
     /// Returns [`Error::InstallSignalHandler`] if a handler cannot be
     /// installed, the errors of [`DaemonLock::acquire`], among them
-    /// [`Error::DaemonAlreadyRunning`], the errors of reading the project
-    /// registry, [`Error::SocketPathTooLong`] if the socket path is too long
+    /// [`Error::DaemonAlreadyRunning`], [`Error::LoginShell`], the errors of
+    /// reading the project registry, [`Error::SocketPathTooLong`] if the socket path is too long
     /// to bind, and [`Error::DaemonSocket`] if the directory or the socket
     /// cannot be set up.
     pub async fn start(nook: &NookDir) -> Result<Self, Error> {
@@ -445,6 +449,7 @@ impl Daemon {
             install(SignalKind::interrupt())?,
         );
         let lock = DaemonLock::acquire(nook)?;
+        let environment = Environment::from_login_shell().await?;
         recover(nook).await?;
         let listener = bind_socket(nook)?;
         tracing::info!(
@@ -457,9 +462,17 @@ impl Daemon {
             supervisor: Supervisor::new(),
             signals,
             engine: Arc::new(Engine::new()),
+            environment,
             listener,
             socket: nook.socket(),
         })
+    }
+
+    /// The environment loaded from the login shell at start, before a
+    /// project's `[env]` and the task variables are applied.
+    #[must_use]
+    pub fn environment(&self) -> &Environment {
+        &self.environment
     }
 
     /// The supervisor that starts and stops this daemon's processes.

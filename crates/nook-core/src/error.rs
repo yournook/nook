@@ -43,6 +43,13 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    /// The lock file of a project could not be created or locked.
+    #[error("could not lock {}", path.display())]
+    ProjectLock {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
     /// The daemon's socket path is longer than a Unix domain socket allows.
     #[error(
         "the socket path {} is {len} bytes long, but the limit is {limit}; \

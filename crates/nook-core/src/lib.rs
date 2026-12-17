@@ -7,6 +7,7 @@ pub mod engine;
 pub mod error;
 pub mod event;
 mod git;
+pub mod lock;
 pub mod logging;
 pub mod paths;
 pub mod project;

@@ -231,6 +231,12 @@ pub enum Error {
     /// Something already exists where the task's worktree would be created.
     #[error("{} already exists, so the task was not started", path.display())]
     WorktreeExists { path: PathBuf },
+    /// The task's worktree has uncommitted changes, so it was not removed.
+    #[error(
+        "the worktree {} has uncommitted changes and was not removed:\n{changes}",
+        path.display()
+    )]
+    WorktreeDirty { path: PathBuf, changes: String },
     /// A local branch of the task's name already exists.
     #[error("the branch {branch:?} already exists, so the task was not started")]
     BranchExists { branch: String },

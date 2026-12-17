@@ -23,6 +23,7 @@ use std::path::{Path, PathBuf};
 
 use crate::Error;
 use crate::project::ProjectName;
+use crate::worktree::BranchName;
 
 /// Returns the nook data directory, `~/.nook`, without creating it.
 ///
@@ -129,6 +130,12 @@ impl NookDir {
     pub fn worktrees(&self, project: &ProjectName) -> PathBuf {
         self.root.join("worktrees").join(project.as_str())
     }
+
+    /// The worktree of the task working on `branch`.
+    #[must_use]
+    pub fn task_worktree(&self, project: &ProjectName, branch: &BranchName) -> PathBuf {
+        self.worktrees(project).join(branch.dir_name())
+    }
 }
 
 #[cfg(test)]
@@ -136,10 +143,11 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
     use std::path::Path;
 
-    use nook_test_support::TempHome;
+    use nook_test_support::{TempHome, TestRepo};
 
     use super::NookDir;
     use crate::project::ProjectName;
+    use crate::worktree::BranchName;
 
     #[test]
     fn paths_follow_the_layout() {
@@ -155,6 +163,13 @@ mod tests {
         );
         assert_eq!(nook.projects_lock(), Path::new("/n/projects.toml.lock"));
         assert_eq!(nook.worktrees(&project), Path::new("/n/worktrees/app"));
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        let branch = BranchName::parse(repo.path(), "feature/login").unwrap();
+        assert_eq!(
+            nook.task_worktree(&project, &branch),
+            Path::new("/n/worktrees/app/feature-login")
+        );
     }
 
     #[test]

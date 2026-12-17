@@ -18,6 +18,11 @@
 //! [`clean`] ends a task: it cancels a queued one, and for a finished one it
 //! removes the worktree and deletes the branch only if it is merged into the
 //! base. The worktree is found through the stored task, never by name.
+//!
+//! [`create`] and [`clean`] change the repository's metadata, so each holds the
+//! [`ProjectLock`] of the project while it works: they run one at a time per
+//! project and in parallel across projects. `prepare` and everything that
+//! happens inside a worktree do not take it.
 
 use std::error::Error as _;
 use std::ffi::OsStr;
@@ -36,6 +41,7 @@ use crate::config::{self, Config};
 use crate::daemon::Supervisor;
 use crate::event::{ProcessGroupStarted, StateChanged};
 use crate::git::{git, git_line, run};
+use crate::lock::ProjectLock;
 use crate::recovery::boot_id;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -112,17 +118,21 @@ pub fn base_branch(repo: &Path, config: &Config) -> Result<String, Error> {
 ///
 /// The branch and the directory are taken from the stored task. Nothing is
 /// fetched, and an existing branch or directory is never reused or replaced.
-/// `repo` is any path inside the repository.
+/// `repo` is any path inside the repository. The whole function holds the
+/// [`ProjectLock`] of the project, so it waits for another operation that
+/// changes the repository's metadata.
 ///
 /// # Errors
 ///
-/// Returns [`Error::BranchNotFound`] if `base` is not a local branch,
+/// Returns [`Error::ProjectLock`] if the project lock cannot be taken,
+/// [`Error::BranchNotFound`] if `base` is not a local branch,
 /// [`Error::WorktreeExists`] if anything exists at the worktree path,
 /// [`Error::BranchExists`] if the task's branch exists,
 /// [`Error::NonUtf8Path`] if the worktree path is not UTF-8,
 /// [`Error::CreateWorktreeDir`] if the parent directory cannot be created,
 /// and [`Error::Git`] if git cannot be run or `git worktree add` fails.
 pub fn create(repo: &Path, task: &Task, base: &str) -> Result<String, Error> {
+    let _lock = ProjectLock::acquire(repo)?;
     let base_commit = config::resolve_branch(repo, base)?;
     // `symlink_metadata` so that a dangling symlink counts as taken.
     if std::fs::symlink_metadata(&task.worktree).is_ok() {
@@ -281,11 +291,15 @@ impl fmt::Display for Outcome {
 /// because it may not be the task's own. Nothing is forced, and nothing is
 /// changed until every check has passed.
 ///
-/// `repo` is any path inside the repository.
+/// `repo` is any path inside the repository. Removing the worktree and the
+/// branch holds the [`ProjectLock`] of the project, so it waits for another
+/// operation that changes the repository's metadata. Cancelling a queued task
+/// does not take it.
 ///
 /// # Errors
 ///
-/// Returns [`Error::TaskNotFound`] if there is no such task,
+/// Returns [`Error::ProjectLock`] if the project lock cannot be taken,
+/// [`Error::TaskNotFound`] if there is no such task,
 /// [`Error::InvalidTransition`] if the task is Preparing, Running, Verifying,
 /// or already Cleaned, [`Error::WorktreeDirty`] if the worktree has
 /// uncommitted changes, [`Error::BranchNotFound`] if `base` is not a local
@@ -317,6 +331,9 @@ pub fn clean(
 }
 
 fn remove_worktree_and_branch(repo: &Path, task: &Task, base: &str) -> Result<Outcome, Error> {
+    // Held to the end, because listing the worktrees fails while another
+    // operation has half written `.git/worktrees`, just as removing does.
+    let _lock = ProjectLock::acquire(repo)?;
     let branch_commit = branch_commit(repo, &task.branch)?;
     if !has_worktree(repo, task)? {
         return Ok(if branch_commit.is_some() {

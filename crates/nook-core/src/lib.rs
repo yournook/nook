@@ -15,6 +15,7 @@ pub mod recovery;
 pub mod store;
 pub mod task;
 pub mod transition;
+pub mod worktree;
 
 pub use error::Error;
 

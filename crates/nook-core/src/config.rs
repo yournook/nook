@@ -176,7 +176,7 @@ pub fn default_branch(repo: &Path) -> Result<String, Error> {
 }
 
 /// Resolves the local branch `branch` to the full hash of its commit.
-fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error> {
+pub(crate) fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error> {
     let not_found = || Error::BranchNotFound {
         branch: branch.to_owned(),
     };

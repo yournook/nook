@@ -216,6 +216,22 @@ pub enum Error {
     /// The worktree directory belongs to a task that has not been cleaned.
     #[error("the worktree {} is already used by task {task}", worktree.display())]
     WorktreeInUse { worktree: PathBuf, task: TaskId },
+    /// The text is not usable as the name of a task's branch.
+    #[error("{branch:?} is not a valid branch name")]
+    InvalidBranchName { branch: String },
+    /// Something already exists where the task's worktree would be created.
+    #[error("{} already exists, so the task was not started", path.display())]
+    WorktreeExists { path: PathBuf },
+    /// A local branch of the task's name already exists.
+    #[error("the branch {branch:?} already exists, so the task was not started")]
+    BranchExists { branch: String },
+    /// The directory that holds the task's worktree could not be created.
+    #[error("could not create {}", path.display())]
+    CreateWorktreeDir {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
 }
 
 /// Names the state a transition starts from; `None` is a task not yet created.

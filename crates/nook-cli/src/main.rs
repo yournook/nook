@@ -96,6 +96,6 @@ fn run_daemon() -> anyhow::Result<()> {
         .enable_all()
         .build()
         .context("could not start the async runtime")?;
-    runtime.block_on(async { Daemon::start(&nook)?.run().await })?;
+    runtime.block_on(async { Daemon::start(&nook).await?.run().await })?;
     Ok(())
 }

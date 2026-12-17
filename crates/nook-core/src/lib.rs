@@ -11,6 +11,7 @@ pub mod logging;
 pub mod paths;
 pub mod project;
 pub mod protocol;
+pub mod recovery;
 pub mod store;
 pub mod task;
 pub mod transition;

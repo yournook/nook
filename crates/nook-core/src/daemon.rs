@@ -36,10 +36,11 @@ use crate::Error;
 use crate::connection::{Closed, serve};
 use crate::engine::Engine;
 use crate::paths::NookDir;
+use crate::recovery::recover;
 
 /// How long a process group gets to leave after `SIGTERM` before it is sent
 /// `SIGKILL`.
-const GRACE: Duration = Duration::from_secs(5);
+pub(crate) const GRACE: Duration = Duration::from_secs(5);
 
 /// How long to wait for a group to be gone after `SIGKILL`.
 const KILL_DEADLINE: Duration = Duration::from_secs(5);
@@ -116,11 +117,12 @@ impl DaemonLock {
     }
 }
 
-/// A supervised child that leads its own process group, so its group ID is
-/// its process ID.
+/// A process group to stop: one whose leader this daemon started, so its
+/// group ID is the leader's process ID, or one that an earlier daemon left
+/// behind, whose leader this daemon cannot wait for.
 #[derive(Debug)]
 pub(crate) struct ProcessGroup {
-    child: Child,
+    child: Option<Child>,
     pgid: Pid,
 }
 
@@ -147,10 +149,20 @@ impl ProcessGroup {
             .and_then(|id| i32::try_from(id).ok())
             .and_then(Pid::from_raw)
             .ok_or_else(|| spawn_error(io::Error::other("the process has no valid process ID")))?;
-        Ok(Self { child, pgid })
+        Ok(Self {
+            child: Some(child),
+            pgid,
+        })
     }
 
-    fn id(&self) -> u32 {
+    /// The group `pgid` that an earlier daemon started, or `None` for an ID
+    /// that names no process group.
+    pub(crate) fn orphan(pgid: u32) -> Option<Self> {
+        let pgid = Pid::from_raw(i32::try_from(pgid).ok()?)?;
+        Some(Self { child: None, pgid })
+    }
+
+    pub(crate) fn id(&self) -> u32 {
         self.pgid.as_raw_nonzero().get().cast_unsigned()
     }
 
@@ -164,11 +176,15 @@ impl ProcessGroup {
         }
     }
 
-    /// Whether the leader is reaped and no process is left in the group.
+    /// Whether the leader, if this daemon started it, is reaped and no process
+    /// is left in the group.
     fn is_gone(&mut self) -> bool {
         // An error from `try_wait` means the leader cannot be waited for, so
         // only the group check can tell.
-        let leader_reaped = !matches!(self.child.try_wait(), Ok(None));
+        let leader_reaped = self
+            .child
+            .as_mut()
+            .is_none_or(|child| !matches!(child.try_wait(), Ok(None)));
         leader_reaped && test_kill_process_group(self.pgid) == Err(Errno::SRCH)
     }
 }
@@ -363,24 +379,29 @@ impl Daemon {
     /// the lock is held cannot hit the default action and kill the process
     /// without a graceful shutdown.
     ///
-    /// With the lock held, the data directory gets mode `0700`, a stale socket
-    /// file is removed, and the new socket is bound with mode `0600`. Clients
-    /// can connect once this returns.
+    /// With the lock held, the daemon recovers the tasks that an earlier daemon
+    /// left active (see [`crate::recovery`]) before it binds the socket, so no
+    /// client sees them in a state that no daemon is driving. Then the data
+    /// directory gets mode `0700`, a stale socket file is removed, and the new
+    /// socket is bound with mode `0600`. Clients can connect once this
+    /// returns.
     ///
     /// # Errors
     ///
     /// Returns [`Error::InstallSignalHandler`] if a handler cannot be
     /// installed, the errors of [`DaemonLock::acquire`], among them
-    /// [`Error::DaemonAlreadyRunning`], [`Error::SocketPathTooLong`] if the
-    /// socket path is too long to bind, and [`Error::DaemonSocket`] if the
-    /// directory or the socket cannot be set up.
-    pub fn start(nook: &NookDir) -> Result<Self, Error> {
+    /// [`Error::DaemonAlreadyRunning`], the errors of reading the project
+    /// registry, [`Error::SocketPathTooLong`] if the socket path is too long
+    /// to bind, and [`Error::DaemonSocket`] if the directory or the socket
+    /// cannot be set up.
+    pub async fn start(nook: &NookDir) -> Result<Self, Error> {
         let install = |kind| signal(kind).map_err(Error::InstallSignalHandler);
         let signals = (
             install(SignalKind::terminate())?,
             install(SignalKind::interrupt())?,
         );
         let lock = DaemonLock::acquire(nook)?;
+        recover(nook).await?;
         let listener = bind_socket(nook)?;
         tracing::info!(
             dir = %nook.root().display(),
@@ -543,10 +564,10 @@ mod tests {
     async fn a_second_daemon_on_the_same_directory_is_refused() {
         let home = TempHome::new();
         let nook = NookDir::new(home.nook_dir());
-        let first = Daemon::start(&nook).unwrap();
+        let first = Daemon::start(&nook).await.unwrap();
 
         assert!(matches!(
-            Daemon::start(&nook),
+            Daemon::start(&nook).await,
             Err(Error::DaemonAlreadyRunning { .. })
         ));
 
@@ -578,7 +599,7 @@ mod tests {
         let home = TempHome::new();
         let nook = NookDir::new(home.path().join("n".repeat(SOCKET_PATH_LIMIT)));
 
-        let error = Daemon::start(&nook).unwrap_err();
+        let error = Daemon::start(&nook).await.unwrap_err();
 
         let socket = nook.socket();
         let Error::SocketPathTooLong { path, len, limit } = &error else {

@@ -12,5 +12,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `nook daemon run` runs the daemon in the foreground. Only one daemon runs per data directory, and `SIGTERM` or `SIGINT` stops it together with the processes it supervises.
 - `nook daemon start` makes sure a daemon runs. It starts one in the background when none runs, also over a socket file that a crash or a reboot left behind, and two commands that start at once end up with one daemon. Later commands will start the daemon the same way.
 - A daemon of another protocol version, for example after an upgrade, stops when it has no active task, and the command starts a new one. When tasks are active, the command exits with an error that tells the user to run `nook daemon stop` after they finish.
+- A daemon that starts after a crash marks the tasks left in Preparing, Running, or Verifying as Error with the reason "daemon stopped unexpectedly", and first stops the processes those tasks left running. Queued tasks stay queued.
 
 [Unreleased]: https://github.com/yournook/nook/commits/main

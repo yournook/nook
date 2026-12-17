@@ -36,6 +36,7 @@ fn supervising_daemon_fixture() {
         .expect("the runtime should start");
     runtime.block_on(async {
         let daemon = Daemon::start(&NookDir::new(std::path::Path::new(&home).join(".nook")))
+            .await
             .expect("the daemon should start");
         let mut sleep = tokio::process::Command::new("sleep");
         sleep.arg("600").stdout(Stdio::null()).stderr(Stdio::null());

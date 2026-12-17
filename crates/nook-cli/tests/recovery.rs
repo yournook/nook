@@ -208,7 +208,8 @@ fn crashing_daemon_fixture() {
         let pgid = daemon
             .supervisor()
             .spawn(command)
-            .expect("the agent should start");
+            .expect("the agent should start")
+            .pgid;
         store
             .record_process_group(
                 task.id,

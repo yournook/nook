@@ -20,15 +20,16 @@ use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{FileTypeExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{ExitStatus, Stdio};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use rustix::io::Errno;
 use rustix::process::{Pid, Signal, kill_process_group, test_kill_process_group};
 use tokio::net::UnixListener;
-use tokio::process::{Child, Command};
+use tokio::process::Command;
 use tokio::signal::unix::{Signal as SignalStream, SignalKind, signal};
+use tokio::sync::oneshot;
 use tokio::task::JoinSet;
 use tokio::time::{Instant, sleep};
 
@@ -119,17 +120,53 @@ impl DaemonLock {
 
 /// A process group to stop: one whose leader this daemon started, so its
 /// group ID is the leader's process ID, or one that an earlier daemon left
-/// behind, whose leader this daemon cannot wait for.
+/// behind.
+///
+/// A group is gone once no process is left in it. A leader that has exited but
+/// is not yet reaped still counts, so the task that waits for the leader (see
+/// [`ProcessGroup::spawn`]) must get to run before a group can be gone.
 #[derive(Debug)]
 pub(crate) struct ProcessGroup {
-    child: Option<Child>,
     pgid: Pid,
+}
+
+/// A process that a [`Supervisor`] started as the leader of its own process
+/// group.
+#[derive(Debug)]
+pub struct Spawned {
+    /// The ID of the process group, which is the ID of the process.
+    pub pgid: u32,
+    exit: oneshot::Receiver<io::Result<ExitStatus>>,
+}
+
+impl Spawned {
+    /// Waits until the process exits. Processes it left in the group are not
+    /// waited for.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::WaitProcess`] if the exit status cannot be read.
+    pub async fn wait(self) -> Result<ExitStatus, Error> {
+        let pgid = self.pgid;
+        let wait_error = |source| Error::WaitProcess { pgid, source };
+        self.exit
+            .await
+            .map_err(|_| {
+                wait_error(io::Error::other(
+                    "the task that waits for the process ended",
+                ))
+            })?
+            .map_err(wait_error)
+    }
 }
 
 impl ProcessGroup {
     /// Starts `command` as the leader of a new process group. Its standard
     /// input is closed.
-    fn spawn(mut command: Command) -> Result<Self, Error> {
+    ///
+    /// A task reaps the leader as soon as it exits, whether or not anyone
+    /// waits on the returned [`Spawned`].
+    fn spawn(mut command: Command) -> Result<(Self, Spawned), Error> {
         command
             .process_group(0)
             .kill_on_drop(false)
@@ -143,23 +180,30 @@ impl ProcessGroup {
             program: program.clone(),
             source,
         };
-        let child = command.spawn().map_err(spawn_error)?;
+        let mut child = command.spawn().map_err(spawn_error)?;
         let pgid = child
             .id()
             .and_then(|id| i32::try_from(id).ok())
             .and_then(Pid::from_raw)
             .ok_or_else(|| spawn_error(io::Error::other("the process has no valid process ID")))?;
-        Ok(Self {
-            child: Some(child),
-            pgid,
-        })
+        let (sender, exit) = oneshot::channel();
+        tokio::spawn(async move {
+            // The receiver is gone when nobody waits for the process.
+            let _ = sender.send(child.wait().await);
+        });
+        let group = Self { pgid };
+        let spawned = Spawned {
+            pgid: group.id(),
+            exit,
+        };
+        Ok((group, spawned))
     }
 
     /// The group `pgid` that an earlier daemon started, or `None` for an ID
     /// that names no process group.
     pub(crate) fn orphan(pgid: u32) -> Option<Self> {
         let pgid = Pid::from_raw(i32::try_from(pgid).ok()?)?;
-        Some(Self { child: None, pgid })
+        Some(Self { pgid })
     }
 
     pub(crate) fn id(&self) -> u32 {
@@ -176,16 +220,9 @@ impl ProcessGroup {
         }
     }
 
-    /// Whether the leader, if this daemon started it, is reaped and no process
-    /// is left in the group.
-    fn is_gone(&mut self) -> bool {
-        // An error from `try_wait` means the leader cannot be waited for, so
-        // only the group check can tell.
-        let leader_reaped = self
-            .child
-            .as_mut()
-            .is_none_or(|child| !matches!(child.try_wait(), Ok(None)));
-        leader_reaped && test_kill_process_group(self.pgid) == Err(Errno::SRCH)
+    /// Whether no process is left in the group.
+    fn is_gone(&self) -> bool {
+        test_kill_process_group(self.pgid) == Err(Errno::SRCH)
     }
 }
 
@@ -228,7 +265,7 @@ pub(crate) async fn terminate(mut groups: Vec<ProcessGroup>, grace: Duration) ->
 async fn wait_until_gone(groups: &mut Vec<ProcessGroup>, timeout: Duration) {
     let deadline = Instant::now() + timeout;
     loop {
-        groups.retain_mut(|group| !group.is_gone());
+        groups.retain(|group| !group.is_gone());
         if groups.is_empty() || Instant::now() >= deadline {
             return;
         }
@@ -252,8 +289,17 @@ pub struct Supervisor {
     state: Mutex<State>,
 }
 
+impl Default for Supervisor {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Supervisor {
-    fn new() -> Self {
+    /// A supervisor that has started nothing. A [`Daemon`] has one; tests and
+    /// callers that run without a daemon can make their own.
+    #[must_use]
+    pub fn new() -> Self {
         Self {
             state: Mutex::new(State::Accepting(Vec::new())),
         }
@@ -265,22 +311,20 @@ impl Supervisor {
     }
 
     /// Starts `command` as the leader of a new process group, with its
-    /// standard input closed, and returns the group ID. Must be called inside
-    /// a Tokio runtime.
+    /// standard input closed. Must be called inside a Tokio runtime.
     ///
     /// # Errors
     ///
     /// Returns [`Error::DaemonStopping`] once shutdown has begun, and
     /// [`Error::SpawnProcess`] if the process cannot be started.
-    pub fn spawn(&self, command: Command) -> Result<u32, Error> {
+    pub fn spawn(&self, command: Command) -> Result<Spawned, Error> {
         let mut state = self.lock();
         let State::Accepting(groups) = &mut *state else {
             return Err(Error::DaemonStopping);
         };
-        let group = ProcessGroup::spawn(command)?;
-        let pgid = group.id();
+        let (group, spawned) = ProcessGroup::spawn(command)?;
         groups.push(group);
-        Ok(pgid)
+        Ok(spawned)
     }
 
     /// Stops accepting new processes, then terminates every process group
@@ -517,7 +561,7 @@ mod tests {
     #[tokio::test]
     async fn spawn_after_shutdown_is_refused() {
         let supervisor = Supervisor::new();
-        let pgid = supervisor.spawn(sleep_command()).unwrap();
+        let pgid = supervisor.spawn(sleep_command()).unwrap().pgid;
         let _cleanup = KillGroup(pgid);
 
         supervisor.shutdown().await.unwrap();
@@ -540,7 +584,7 @@ mod tests {
         command
             .args(["-c", r#"trap "" TERM; : > "$1"; sleep 600 & wait"#, "sh"])
             .arg(&ready);
-        let group = ProcessGroup::spawn(command).unwrap();
+        let (group, _spawned) = ProcessGroup::spawn(command).unwrap();
         let pgid = group.id();
         let _cleanup = KillGroup(pgid);
         wait_until(LONG, || {

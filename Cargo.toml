@@ -25,6 +25,7 @@ tempfile = "3"
 similar = "2"
 proptest = "1"
 rustix = { version = "1", features = ["process"] }
+sha2 = "0.10"
 tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }
 
 [workspace.lints.rust]

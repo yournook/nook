@@ -19,7 +19,7 @@ mod process;
 mod repo;
 mod wait;
 
-pub use agent::{AgentScript, FakeAgent, Step};
+pub use agent::{AgentScript, FakeAgent, Step, write_executable};
 pub use git::{git, isolate_git};
 pub use golden::assert_golden;
 pub use home::TempHome;

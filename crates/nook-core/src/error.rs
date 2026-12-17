@@ -289,6 +289,18 @@ pub enum Error {
     /// `worktree.setup` exited without success.
     #[error("setup {}", describe_exit(*.status))]
     SetupFailed { status: ExitStatus },
+    /// The login shell gave no environment, so the daemon does not start.
+    #[error(
+        "could not load the environment from the login shell {}: {reason}; \
+         fix the shell's profile so `{} -l -c env` succeeds quickly (stderr: {stderr:?})",
+        shell.display(),
+        shell.display()
+    )]
+    LoginShell {
+        shell: PathBuf,
+        reason: String,
+        stderr: String,
+    },
 }
 
 /// Names the state a transition starts from; `None` is a task not yet created.
@@ -299,7 +311,7 @@ fn describe_state(state: Option<TaskState>) -> String {
     }
 }
 
-fn describe_exit(status: ExitStatus) -> String {
+pub(crate) fn describe_exit(status: ExitStatus) -> String {
     match (status.code(), status.signal()) {
         (Some(code), _) => format!("exited with code {code}"),
         (None, Some(signal)) => format!("was killed by signal {signal}"),

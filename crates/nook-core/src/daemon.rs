@@ -8,6 +8,9 @@
 //! leads its own process group, and shutdown stops it with `SIGTERM`, then
 //! `SIGKILL`, and waits until the group is empty.
 //!
+//! A client of another protocol version that finds the daemon idle makes it
+//! stop, so the client can start a daemon of its own version.
+//!
 //! The socket lives in the data directory, which only its owner can enter. The
 //! single-instance lock is taken first, so the daemon that holds it may
 //! remove a socket file that an earlier daemon left behind.
@@ -30,7 +33,7 @@ use tokio::task::JoinSet;
 use tokio::time::{Instant, sleep};
 
 use crate::Error;
-use crate::connection::serve;
+use crate::connection::{Closed, serve};
 use crate::engine::Engine;
 use crate::paths::NookDir;
 
@@ -379,7 +382,11 @@ impl Daemon {
         );
         let lock = DaemonLock::acquire(nook)?;
         let listener = bind_socket(nook)?;
-        tracing::info!(dir = %nook.root().display(), "daemon started");
+        tracing::info!(
+            dir = %nook.root().display(),
+            pid = std::process::id(),
+            "daemon started"
+        );
         Ok(Self {
             _lock: lock,
             supervisor: Supervisor::new(),
@@ -396,9 +403,11 @@ impl Daemon {
         &self.supervisor
     }
 
-    /// Serves clients until `SIGTERM` or `SIGINT`, then removes the socket,
-    /// shuts the supervisor down, and returns. Open connections end when it
-    /// returns. The lock is released when the daemon is dropped on return.
+    /// Serves clients until `SIGTERM` or `SIGINT`, or until a client of
+    /// another protocol version meets a daemon with no active task. Then it
+    /// removes the socket, shuts the supervisor down, and returns. Open
+    /// connections end when it returns. The lock is released when the daemon
+    /// is dropped on return.
     ///
     /// # Errors
     ///
@@ -421,9 +430,10 @@ impl Daemon {
                     Ok((stream, _)) => {
                         let engine = Arc::clone(&self.engine);
                         connections.spawn(async move {
-                            if let Err(error) = serve(stream, &engine).await {
+                            serve(stream, &engine).await.unwrap_or_else(|error| {
                                 tracing::debug!(%error, "a connection ended with an error");
-                            }
+                                Closed::ByClient
+                            })
                         });
                     }
                     Err(error) => {
@@ -433,7 +443,14 @@ impl Daemon {
                 },
                 // Collect finished connections. With none open this branch is
                 // disabled for the iteration.
-                Some(_) = connections.join_next() => {}
+                Some(closed) = connections.join_next() => {
+                    if matches!(closed, Ok(Closed::ToStopDaemon)) {
+                        tracing::info!(
+                            "a client of another protocol version asked an idle daemon to stop"
+                        );
+                        break;
+                    }
+                }
             }
         }
         match fs::remove_file(&self.socket) {

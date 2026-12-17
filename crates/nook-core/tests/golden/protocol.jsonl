@@ -9,4 +9,4 @@
 {"type":"error","code":"unknown_command","message":"unknown command \"nope\""}
 {"type":"error","code":"handshake_required","message":"send hello first"}
 {"type":"error","code":"line_too_long","message":"the line is too long"}
-{"type":"error","code":"version_mismatch","daemon_protocol":1,"client_protocol":2,"message":"the daemon speaks protocol 1, but the client speaks protocol 2"}
+{"type":"error","code":"version_mismatch","daemon_protocol":1,"client_protocol":2,"active_tasks":0,"message":"the daemon speaks protocol 1, but the client speaks protocol 2"}

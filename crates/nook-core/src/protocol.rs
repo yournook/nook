@@ -10,6 +10,11 @@
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection.
 //!
+//! The handshake messages (`hello`, `welcome` and the `version_mismatch`
+//! error) must stay readable by every protocol version, because they are what
+//! two versions use to find out that they differ. Change them never. Change
+//! [`PROTOCOL_VERSION`] for everything else.
+//!
 //! The wire format is stable: the golden file
 //! `tests/golden/protocol.jsonl` fixes the JSON of every message, so changing
 //! it fails a test. Change [`PROTOCOL_VERSION`] when the change is not
@@ -83,6 +88,24 @@ impl Response {
         }
     }
 
+    /// Whether the daemon stops after it sends this response.
+    ///
+    /// A daemon with no active task stops after it answers a version
+    /// mismatch, so a client of another version can start its own.
+    #[must_use]
+    pub fn stops_the_daemon(&self) -> bool {
+        matches!(
+            self,
+            Self::Error {
+                code: ErrorCode::VersionMismatch {
+                    active_tasks: 0,
+                    ..
+                },
+                ..
+            }
+        )
+    }
+
     /// The answer to a line longer than [`MAX_LINE_BYTES`].
     #[must_use]
     pub fn line_too_long() -> Self {
@@ -116,6 +139,9 @@ pub enum ErrorCode {
         daemon_protocol: u32,
         /// The version the client sent.
         client_protocol: u32,
+        /// The number of active tasks (Preparing, Running, or Verifying).
+        /// With none, the daemon stops after it sends this error.
+        active_tasks: u32,
     },
 }
 
@@ -172,19 +198,20 @@ impl Session {
     pub fn handle_line(&mut self, engine: &Engine, line: &[u8]) -> Response {
         match parse_request(line) {
             Err(response) => response,
-            Ok(Request::Hello { protocol }) => self.hello(protocol),
+            Ok(Request::Hello { protocol }) => self.hello(engine, protocol),
             Ok(Request::Ping) => self.command(engine, Command::Ping),
         }
     }
 
     /// Handles `hello`. A client that repeats it after a successful handshake
     /// gets `welcome` again.
-    fn hello(&mut self, client_protocol: u32) -> Response {
+    fn hello(&mut self, engine: &Engine, client_protocol: u32) -> Response {
         if client_protocol != PROTOCOL_VERSION {
             return Response::error(
                 ErrorCode::VersionMismatch {
                     daemon_protocol: PROTOCOL_VERSION,
                     client_protocol,
+                    active_tasks: engine.active_tasks(),
                 },
                 format!(
                     "the daemon speaks protocol {PROTOCOL_VERSION}, \
@@ -248,6 +275,7 @@ mod tests {
                 ErrorCode::VersionMismatch {
                     daemon_protocol: 1,
                     client_protocol: 2,
+                    active_tasks: 0,
                 },
                 "the daemon speaks protocol 1, but the client speaks protocol 2",
             ),
@@ -348,6 +376,7 @@ mod tests {
             &ErrorCode::VersionMismatch {
                 daemon_protocol: PROTOCOL_VERSION,
                 client_protocol: client,
+                active_tasks: 0,
             }
         );
         let Response::Error { message, .. } = response else {
@@ -356,6 +385,28 @@ mod tests {
         assert!(message.contains(&PROTOCOL_VERSION.to_string()), "{message}");
         assert!(message.contains(&client.to_string()), "{message}");
         assert_eq!(session, Session::AwaitingHello);
+    }
+
+    #[test]
+    fn only_a_version_mismatch_with_no_active_task_stops_the_daemon() {
+        let mismatch = |active_tasks| {
+            Response::error(
+                ErrorCode::VersionMismatch {
+                    daemon_protocol: 1,
+                    client_protocol: 2,
+                    active_tasks,
+                },
+                "versions differ",
+            )
+        };
+
+        assert!(mismatch(0).stops_the_daemon());
+        assert!(!mismatch(1).stops_the_daemon());
+        let stopping = sample_responses()
+            .into_iter()
+            .filter(Response::stops_the_daemon)
+            .count();
+        assert_eq!(stopping, 1, "only the sample idle mismatch stops it");
     }
 
     #[test]

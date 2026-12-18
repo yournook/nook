@@ -38,6 +38,9 @@ pub enum Event {
     /// A process group was started for the task: its setup, agent, or check.
     #[serde(rename = "process_group_started")]
     ProcessGroupStarted(ProcessGroupStarted),
+    /// Nook put files and links in the task's worktree. The last one counts.
+    #[serde(rename = "worktree_prepared")]
+    WorktreePrepared(WorktreePrepared),
 }
 
 /// The data of [`Event::TaskCreated`].
@@ -142,6 +145,34 @@ pub struct ProcessGroupStarted {
     /// The ID of the boot the group was started in, from
     /// [`crate::recovery::boot_id`].
     pub boot_id: String,
+}
+
+/// The data of [`Event::WorktreePrepared`]: what nook put in the worktree, so
+/// that cleaning the task can tell it from the work of the agent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorktreePrepared {
+    /// The files copied for `worktree.copy`.
+    pub copied: Vec<CopiedFile>,
+    /// The symlinks made for `worktree.shared`.
+    pub shared: Vec<SharedLink>,
+}
+
+/// One copied file in [`WorktreePrepared`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CopiedFile {
+    /// The path of the file, relative to the worktree.
+    pub path: PathBuf,
+    /// The SHA-256 of its content when the preparation ended, in hexadecimal.
+    pub sha256: String,
+}
+
+/// One symlink in [`WorktreePrepared`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SharedLink {
+    /// The path of the link, relative to the worktree.
+    pub path: PathBuf,
+    /// The directory it points to.
+    pub target: PathBuf,
 }
 
 /// An event as stored.

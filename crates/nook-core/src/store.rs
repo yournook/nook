@@ -21,7 +21,7 @@ use serde_json::Value;
 use crate::Error;
 use crate::event::{
     CheckResult, CommitRecorded, DiffSummary, Event, ProcessGroupStarted, RecordedEvent,
-    StateChanged, TaskCreated,
+    StateChanged, TaskCreated, WorktreePrepared,
 };
 use crate::paths::NookDir;
 use crate::project::ProjectName;
@@ -70,6 +70,8 @@ CREATE UNIQUE INDEX tasks_by_active_branch ON tasks (branch) WHERE state <> 'cle
 CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree) WHERE state <> 'cleaned';
 ",
     // The `process_group_started` event.
+    "",
+    // The `worktree_prepared` event.
     "",
 ];
 
@@ -376,6 +378,16 @@ impl EventStore {
         self.record(id, &Event::ProcessGroupStarted(started))
     }
 
+    /// Records what nook put in the worktree of a task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn record_prepared(&mut self, id: TaskId, prepared: WorktreePrepared) -> Result<(), Error> {
+        self.record(id, &Event::WorktreePrepared(prepared))
+    }
+
     /// Appends an event that does not change the state of the task.
     fn record(&mut self, id: TaskId, event: &Event) -> Result<(), Error> {
         let path = &self.path;
@@ -545,7 +557,8 @@ fn apply_to_tasks(
         Event::CheckResult(_)
         | Event::CommitRecorded(_)
         | Event::DiffSummaryRecorded(_)
-        | Event::ProcessGroupStarted(_) => {}
+        | Event::ProcessGroupStarted(_)
+        | Event::WorktreePrepared(_) => {}
     }
     Ok(())
 }
@@ -725,8 +738,8 @@ mod tests {
     use super::{EVENTS_OF_TASK, EventStore, MIGRATIONS};
     use crate::Error;
     use crate::event::{
-        CheckOutcome, CheckResult, CommitRecorded, DiffSummary, Event, FileChange, StateChanged,
-        TaskCreated,
+        CheckOutcome, CheckResult, CommitRecorded, CopiedFile, DiffSummary, Event, FileChange,
+        SharedLink, StateChanged, TaskCreated, WorktreePrepared,
     };
     use crate::paths::NookDir;
     use crate::project::ProjectName;
@@ -1081,6 +1094,17 @@ mod tests {
         store
             .record_check(id, check("test", CheckOutcome::TimedOut))
             .unwrap();
+        let prepared = WorktreePrepared {
+            copied: vec![CopiedFile {
+                path: ".env".into(),
+                sha256: "5ec2e7".to_owned(),
+            }],
+            shared: vec![SharedLink {
+                path: "target".into(),
+                target: "/repo/target".into(),
+            }],
+        };
+        store.record_prepared(id, prepared).unwrap();
         let rows: Vec<(String, String)> = store
             .conn
             .prepare("SELECT kind, data FROM events ORDER BY seq")
@@ -1112,6 +1136,14 @@ mod tests {
                 "commit": "c0ffee",
                 "base_commit": "ba5e",
                 "env_hash": "e1",
+            })
+        );
+        assert_eq!(rows[2].0, "worktree_prepared");
+        assert_eq!(
+            data(2),
+            serde_json::json!({
+                "copied": [{ "path": ".env", "sha256": "5ec2e7" }],
+                "shared": [{ "path": "target", "target": "/repo/target" }],
             })
         );
     }

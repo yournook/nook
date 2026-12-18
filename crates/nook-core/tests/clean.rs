@@ -337,9 +337,9 @@ fn a_running_task_cannot_be_cleaned() {
     assert!(
         matches!(
             error,
-            Error::InvalidTransition {
-                from: Some(TaskState::Running),
-                trigger: Trigger::Clean
+            Error::NotCleanable {
+                state: TaskState::Running,
+                ..
             }
         ),
         "got {error:?}"
@@ -456,10 +456,7 @@ fn a_cleaned_task_cannot_be_cleaned_again() {
 
     let error = fixture.clean(&task).unwrap_err();
 
-    assert!(
-        matches!(error, Error::InvalidTransition { .. }),
-        "got {error:?}"
-    );
+    assert!(matches!(error, Error::NotCleanable { .. }), "got {error:?}");
 }
 
 #[test]

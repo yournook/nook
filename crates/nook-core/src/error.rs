@@ -231,6 +231,9 @@ pub enum Error {
         from: Option<TaskState>,
         trigger: Trigger,
     },
+    /// The task is active or was cleaned before.
+    #[error("task {id} is {state}; only a queued, passed, failed, or error task can be cleaned")]
+    NotCleanable { id: TaskId, state: TaskState },
     /// A transition was given an empty reason.
     #[error("the trigger {trigger} for {} needs a reason", describe_state(*.from))]
     MissingReason {

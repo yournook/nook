@@ -1,18 +1,24 @@
 # requests
-{"type":"hello","protocol":3}
+{"type":"hello","protocol":4}
 {"type":"ping"}
 {"type":"run","project":"app","branch":"feature/x","prompt":"fix \"it\"\nnow"}
 {"type":"wait","project":"app","task":7}
 {"type":"interrupt","project":"app","task":7}
 {"type":"list_tasks","project":"app"}
 {"type":"show_task","project":"app","task":7}
+{"type":"clean_task","project":"app","task":7}
 # responses
-{"type":"welcome","protocol":3,"version":"0.1.0"}
+{"type":"welcome","protocol":4,"version":"0.1.0"}
 {"type":"pong"}
 {"type":"task","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1"}
 {"type":"interrupt_requested"}
 {"type":"tasks","tasks":[{"id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1"}]}
 {"type":"task_details","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1","worktree":"/n/worktrees/app/nook-7","commit":"c0ffee","checks":[{"step":"check-1","name":"test","outcome":"failed","exit_code":1,"duration_ms":1234,"commit":"c0ffee","base_commit":"ba5e","env_hash":"e1"}],"diff":{"base_commit":"ba5e","files":[{"path":"src/lib.rs","added":10,"deleted":2}]},"logs":[{"step":"check-1","stdout":"/n/projects/app/logs/7/check-1.stdout","stderr":"/n/projects/app/logs/7/check-1.stderr"}]}
+{"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"cancelled while queued"},"worktree":"/n/worktrees/app/nook-7","outcome":"cancelled"}
+{"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"removed the worktree and deleted the merged branch"},"worktree":"/n/worktrees/app/nook-7","outcome":"branch_deleted"}
+{"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"removed the worktree and kept the branch because it has commits not merged into main"},"worktree":"/n/worktrees/app/nook-7","outcome":{"branch_kept":{"unmerged":{"base":"main"}}}}
+{"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"kept the branch because the task's worktree was not found"},"worktree":"/n/worktrees/app/nook-7","outcome":{"branch_kept":"worktree_not_found"}}
+{"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"found no worktree or branch to remove"},"worktree":"/n/worktrees/app/nook-7","outcome":"nothing_found"}
 {"type":"error","code":"request_failed","message":"no task 7"}
 {"type":"error","code":"invalid_json","message":"expected value at line 1 column 1"}
 {"type":"error","code":"invalid_request","message":"a request has a \"type\""}

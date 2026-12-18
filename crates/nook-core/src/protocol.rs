@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":3}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":4}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection.
 //!
@@ -27,6 +27,8 @@
 //! This module has no I/O. [`Session`] turns one line into one response, so
 //! the protocol is testable without a socket.
 
+use std::path::PathBuf;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -35,9 +37,10 @@ use crate::engine::{Command, Engine};
 use crate::project::ProjectName;
 use crate::status::{TaskDetails, TaskReport};
 use crate::task::{Task, TaskId};
+use crate::worktree::{Cleaned, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 3;
+pub const PROTOCOL_VERSION: u32 = 4;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -91,12 +94,20 @@ pub enum Request {
         /// The ID of the task.
         task: TaskId,
     },
+    /// Removes the worktree of a finished task, and its branch if that is
+    /// merged, or cancels a queued task. It answers [`Response::TaskCleaned`].
+    CleanTask {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+    },
 }
 
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 7] = [
+    const TYPES: [&'static str; 8] = [
         "hello",
         "ping",
         "run",
@@ -104,6 +115,7 @@ impl Request {
         "interrupt",
         "list_tasks",
         "show_task",
+        "clean_task",
     ];
 }
 
@@ -132,6 +144,15 @@ pub enum Response {
     },
     /// The answer to [`Request::ShowTask`].
     TaskDetails(Box<TaskDetails>),
+    /// The answer to [`Request::CleanTask`].
+    TaskCleaned {
+        /// The task after it became Cleaned.
+        task: TaskReport,
+        /// The worktree directory that was recorded for the task.
+        worktree: PathBuf,
+        /// What happened to the worktree and the branch.
+        outcome: Outcome,
+    },
     /// The request failed. The connection stays open.
     Error {
         /// What went wrong. Clients match on this and never on `message`.
@@ -145,6 +166,16 @@ pub enum Response {
 impl From<Task> for Response {
     fn from(task: Task) -> Self {
         Self::Task(task.into())
+    }
+}
+
+impl From<Cleaned> for Response {
+    fn from(cleaned: Cleaned) -> Self {
+        Self::TaskCleaned {
+            worktree: cleaned.task.worktree.clone(),
+            task: cleaned.task.into(),
+            outcome: cleaned.outcome,
+        }
     }
 }
 
@@ -298,6 +329,10 @@ impl Session {
                 self.command(engine, Command::ShowTask { project, task })
                     .await
             }
+            Ok(Request::CleanTask { project, task }) => {
+                self.command(engine, Command::CleanTask { project, task })
+                    .await
+            }
         }
     }
 
@@ -351,6 +386,7 @@ mod tests {
     use crate::event::{CheckOutcome, CheckResult, DiffSummary, FileChange};
     use crate::status::{CheckReport, StepLog};
     use crate::task::TaskState;
+    use crate::worktree::{KeptBecause, Outcome};
 
     /// One of every request. Add a sample when a variant is added.
     fn sample_requests() -> Vec<Request> {
@@ -379,6 +415,10 @@ mod tests {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
             },
+            Request::CleanTask {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+            },
         ]
     }
 
@@ -388,6 +428,18 @@ mod tests {
             branch: "nook/7".to_owned(),
             state: TaskState::Failed,
             reason: "checks failed: \"test\" exited with code 1".to_owned(),
+        }
+    }
+
+    fn sample_cleaned(outcome: Outcome) -> Response {
+        Response::TaskCleaned {
+            task: TaskReport {
+                state: TaskState::Cleaned,
+                reason: outcome.to_string(),
+                ..sample_task()
+            },
+            worktree: "/n/worktrees/app/nook-7".into(),
+            outcome,
         }
     }
 
@@ -424,8 +476,8 @@ mod tests {
         }
     }
 
-    /// One of every response, and one error per error code. Add a sample when
-    /// a variant is added.
+    /// One of every response, with every outcome of a cleaning and every error
+    /// code. Add a sample when a variant is added.
     fn sample_responses() -> Vec<Response> {
         vec![
             Response::Welcome {
@@ -439,6 +491,13 @@ mod tests {
                 tasks: vec![sample_task()],
             },
             Response::TaskDetails(Box::new(sample_details())),
+            sample_cleaned(Outcome::Cancelled),
+            sample_cleaned(Outcome::BranchDeleted),
+            sample_cleaned(Outcome::BranchKept(KeptBecause::Unmerged {
+                base: "main".to_owned(),
+            })),
+            sample_cleaned(Outcome::BranchKept(KeptBecause::WorktreeNotFound)),
+            sample_cleaned(Outcome::NothingFound),
             Response::error(ErrorCode::RequestFailed, "no task 7"),
             Response::error(ErrorCode::InvalidJson, "expected value at line 1 column 1"),
             Response::error(ErrorCode::InvalidRequest, "a request has a \"type\""),

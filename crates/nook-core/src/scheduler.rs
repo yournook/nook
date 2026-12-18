@@ -36,7 +36,7 @@ use crate::status::{self, TaskDetails};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
-use crate::worktree::{self, BranchName};
+use crate::worktree::{self, BranchName, Cleaned};
 
 /// Runs the tasks of every project. Clones share the same tasks.
 #[derive(Debug, Clone)]
@@ -272,6 +272,36 @@ impl Scheduler {
             self.0.ended.send_replace(());
         }
         Ok(())
+    }
+
+    /// Cleans a task as [`worktree::clean`] does: removes the worktree of a
+    /// finished one, and its branch if that is merged into the base branch of
+    /// the project, and cancels a queued one.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ProjectNotFound`] if there is no such project, and the
+    /// errors of [`config::load`] and [`worktree::clean`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if cleaning the task panics.
+    pub async fn clean(&self, project: ProjectName, id: TaskId) -> Result<Cleaned, Error> {
+        let this = self.clone();
+        spawn_blocking(move || this.clean_now(&project, id))
+            .await
+            .expect("cleaning a task does not panic")
+    }
+
+    fn clean_now(&self, project: &ProjectName, id: TaskId) -> Result<Cleaned, Error> {
+        let (registered, loaded) = load(&self.0.nook, project)?;
+        let base = worktree::base_branch(&registered.git_dir, &loaded.config)?;
+        let mut store = EventStore::open(&self.0.nook, project)?;
+        // `running` is not locked: git may take long, and if a queued task
+        // starts meanwhile, the store refuses to cancel it.
+        let cleaned = worktree::clean(&mut store, &registered.git_dir, id, &base)?;
+        self.0.ended.send_replace(());
+        Ok(cleaned)
     }
 
     /// Starts the queued tasks of every project, as far as slots are free. A

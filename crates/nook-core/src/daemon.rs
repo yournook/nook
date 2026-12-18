@@ -16,7 +16,7 @@
 //! remove a socket file that an earlier daemon left behind.
 
 use std::fs::{self, File, OpenOptions, Permissions, TryLockError};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{FileTypeExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
@@ -83,8 +83,9 @@ pub struct DaemonLock(
 
 impl DaemonLock {
     /// Creates the data directory and takes the lock. The holder's process ID
-    /// is written to the lock file, so a person or a test can see who holds
-    /// it. The ID is informational: the lock itself is the truth.
+    /// is written to the lock file, so that [`LockHolder::find`] can tell who
+    /// holds it. The ID means nothing while the lock is free: the lock itself
+    /// is the truth.
     ///
     /// # Errors
     ///
@@ -120,6 +121,49 @@ impl DaemonLock {
             .and_then(|()| writeln!(file, "{}", std::process::id()))
             .map_err(lock_error)?;
         Ok(Self(file))
+    }
+}
+
+/// Who holds the lock of a data directory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LockHolder {
+    /// No daemon runs.
+    Nobody,
+    /// A daemon runs, or is starting or stopping. Its process ID is `None` in
+    /// the moment between taking the lock and writing the ID.
+    Daemon(Option<Pid>),
+}
+
+impl LockHolder {
+    /// Finds out who holds the lock of `nook`, without creating anything.
+    ///
+    /// Takes the lock for a moment if it is free. A daemon that starts in that
+    /// moment exits as if another one were running.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::DaemonLock`] if the lock file cannot be read or locked.
+    pub fn find(nook: &NookDir) -> Result<Self, Error> {
+        let path = nook.daemon_lock();
+        let lock_error = |source| Error::DaemonLock {
+            path: path.clone(),
+            source,
+        };
+        let mut file = match File::open(&path) {
+            Ok(file) => file,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Self::Nobody),
+            Err(error) => return Err(lock_error(error)),
+        };
+        match file.try_lock_shared() {
+            Ok(()) => return Ok(Self::Nobody),
+            Err(TryLockError::WouldBlock) => {}
+            Err(TryLockError::Error(source)) => return Err(lock_error(source)),
+        }
+        let mut content = String::new();
+        file.read_to_string(&mut content).map_err(lock_error)?;
+        Ok(Self::Daemon(
+            content.trim().parse().ok().and_then(Pid::from_raw),
+        ))
     }
 }
 

@@ -36,6 +36,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, symlink};
 use std::path::{Path, PathBuf};
 
+use serde::{Deserialize, Serialize};
 use tokio::process::Command;
 
 use crate::Error;
@@ -245,7 +246,10 @@ pub struct Cleaned {
 }
 
 /// What [`clean`] did to the worktree and branch of a task.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Part of the wire format of [`crate::protocol`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Outcome {
     /// The task was queued, so it was cancelled. Nothing existed in git.
     Cancelled,
@@ -258,7 +262,8 @@ pub enum Outcome {
 }
 
 /// Why [`clean`] kept a branch.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum KeptBecause {
     /// The branch has commits that are not in the local branch `base`. The
     /// worktree was removed.
@@ -314,7 +319,7 @@ impl fmt::Display for Outcome {
 ///
 /// Returns [`Error::ProjectLock`] if the project lock cannot be taken,
 /// [`Error::TaskNotFound`] if there is no such task,
-/// [`Error::InvalidTransition`] if the task is Preparing, Running, Verifying,
+/// [`Error::NotCleanable`] if the task is Preparing, Running, Verifying,
 /// or already Cleaned, [`Error::WorktreeDirty`] if the worktree has
 /// uncommitted changes, [`Error::RemovePrepared`] if a prepared file cannot be
 /// removed, [`Error::BranchNotFound`] if `base` is not a local branch, and
@@ -333,7 +338,12 @@ pub fn clean(
         Trigger::Clean
     };
     // Fails for a state that cannot be cleaned, before git is touched.
-    StateChanged::new(task.state, trigger, "checking".to_owned())?;
+    StateChanged::new(task.state, trigger, "checking".to_owned()).map_err(|_| {
+        Error::NotCleanable {
+            id,
+            state: task.state,
+        }
+    })?;
 
     let _lock;
     let outcome = if task.state == TaskState::Queued {

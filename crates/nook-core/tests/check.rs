@@ -1,5 +1,6 @@
 //! Running the checks of a task and deciding its verdict (#21).
 
+use std::path::PathBuf;
 use std::time::Duration;
 
 use nook_core::check::{self, CheckRun};
@@ -25,6 +26,7 @@ struct Fixture {
     store: EventStore,
     task: Task,
     environment: Environment,
+    logs: PathBuf,
 }
 
 impl Fixture {
@@ -45,6 +47,7 @@ impl Fixture {
             let change = StateChanged::new(task.state, trigger, "test".to_owned()).unwrap();
             task = store.change_state(task.id, change).unwrap();
         }
+        let logs = home.path().join("logs");
         Self {
             _home: home,
             supervisor: Supervisor::new(),
@@ -52,6 +55,7 @@ impl Fixture {
             store,
             task,
             environment: [("PATH", "/usr/bin:/bin")].into_iter().collect(),
+            logs,
         }
     }
 
@@ -63,6 +67,7 @@ impl Fixture {
             commit: "the commit",
             base_commit: "the base commit",
             environment: &self.environment,
+            logs: &self.logs,
         };
         let returned = check::run(&self.supervisor, &mut self.store, run)
             .await
@@ -259,6 +264,31 @@ async fn a_missing_worktree_moves_the_task_to_error() {
 }
 
 #[tokio::test]
+async fn a_check_whose_log_cannot_be_opened_moves_the_task_to_error() {
+    let mut fixture = Fixture::new();
+    std::fs::write(&fixture.logs, "not a directory").unwrap();
+
+    let task = fixture.run(&[check("lint", "true")]).await;
+
+    assert_eq!(task.state, TaskState::Error);
+    assert!(task.reason.contains("task log"), "{}", task.reason);
+    assert_eq!(fixture.results(), []);
+}
+
+/// On Linux, opening `/dev/stdout` opens the log file again, as this check does
+/// by its path on every platform.
+#[tokio::test]
+async fn output_through_a_reopened_log_overwrites_nothing() {
+    let mut fixture = Fixture::new();
+    let log = fixture.logs.join("check-1.stdout");
+
+    let command = format!("echo one; echo two >> '{}'; echo three", log.display());
+    fixture.run(&[check("reopens", &command)]).await;
+
+    assert_eq!(std::fs::read_to_string(log).unwrap(), "one\ntwo\nthree\n");
+}
+
+#[tokio::test]
 async fn a_check_that_reads_its_input_gets_the_end_of_it() {
     let mut fixture = Fixture::new();
 
@@ -303,6 +333,7 @@ async fn a_shutdown_during_a_check_moves_the_task_to_error() {
             commit: "the commit",
             base_commit: "the base commit",
             environment: &fixture.environment,
+            logs: &fixture.logs,
         };
         let shutdown = async {
             while !ready.exists() {

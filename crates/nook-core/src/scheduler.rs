@@ -247,6 +247,7 @@ impl Scheduler {
             agent: &config.agent,
             prompt: &prompt,
             environment: &environment,
+            logs: &logs,
         };
         let task = agent::run(supervisor, store, run, std::future::pending()).await?;
         if task.state == TaskState::Verifying {
@@ -258,6 +259,7 @@ impl Scheduler {
                 commit: &recorded.commit,
                 base_commit: &loaded.base_commit,
                 environment: &environment,
+                logs: &logs,
             };
             check::run(supervisor, store, run).await?;
         }

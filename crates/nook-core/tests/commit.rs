@@ -106,6 +106,7 @@ impl Fixture {
             agent: &agent,
             prompt: "a prompt",
             environment: &environment,
+            logs: &logs,
         };
         let task = agent::run(&supervisor, &mut self.store, run, std::future::pending())
             .await

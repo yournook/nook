@@ -1,10 +1,10 @@
 //! The environment that agents and checks run with (#17).
 //!
-//! No check or agent runner exists yet (#18, #21), so these tests start a
-//! check and an agent the way those runners must: with
-//! [`Environment::apply`]. The first test runs this very test binary again as
-//! the daemon, so that the daemon starts with a `PATH` and a `SHELL` of the
-//! test's choosing, as `daemon_shutdown.rs` does.
+//! No check runner exists yet (#21), so these tests start a check the way that
+//! runner must, with [`Environment::apply`]. They start an agent the same way;
+//! the agent runner has its own tests in `agent.rs`. The first test runs this
+//! very test binary again as the daemon, so that the daemon starts with a
+//! `PATH` and a `SHELL` of the test's choosing, as `daemon_shutdown.rs` does.
 
 use std::collections::BTreeMap;
 use std::fs::File;

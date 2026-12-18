@@ -29,7 +29,8 @@ pub enum Trigger {
     PreparationFailed,
     /// The agent exited with code 0.
     AgentSucceeded,
-    /// The agent exited with a non-zero code.
+    /// The agent could not be started, exited with a non-zero code, or was
+    /// killed by a signal.
     AgentFailed,
     /// The agent ran longer than its timeout.
     AgentTimedOut,

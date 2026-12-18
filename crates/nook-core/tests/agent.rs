@@ -1,0 +1,257 @@
+//! Running the agent of a task (#18), with shell scripts as fake agents.
+
+use std::path::PathBuf;
+use std::time::Duration;
+
+use nook_core::agent::{self, AgentRun};
+use nook_core::config;
+use nook_core::daemon::Supervisor;
+use nook_core::environment::Environment;
+use nook_core::event::{Event, TaskCreated};
+use nook_core::paths::NookDir;
+use nook_core::project::ProjectName;
+use nook_core::store::EventStore;
+use nook_core::task::{Task, TaskState};
+use nook_core::transition::Trigger;
+use nook_test_support::{
+    AgentScript, FakeAgent, Step, TempHome, kill_process_group, live_processes_in_group,
+};
+
+/// Longer than any test should take, so an agent that is not stopped for
+/// another reason ends with a timeout and fails the test.
+const LONG: Duration = Duration::from_secs(60);
+
+/// Longer than [`LONG`], for a process that only ends when it is killed.
+const FOREVER: Duration = Duration::from_secs(600);
+
+struct Fixture {
+    home: TempHome,
+    supervisor: Supervisor,
+    project: ProjectName,
+    store: EventStore,
+    task: Task,
+    script: AgentScript,
+    agent: config::Agent,
+}
+
+impl Fixture {
+    /// A Preparing task with an empty directory as its worktree, and `agent`
+    /// as `agent.sh`, which only the `PATH` of the agent's environment finds.
+    fn new(agent: &FakeAgent) -> Self {
+        let home = TempHome::new();
+        let script = agent.write_to(home.path());
+        let worktree = home.path().join("worktree");
+        std::fs::create_dir(&worktree).unwrap();
+        let project: ProjectName = "app".parse().unwrap();
+        let mut store = EventStore::open(&NookDir::new(home.nook_dir()), &project).unwrap();
+        let task = store
+            .create_task(|id| {
+                TaskCreated::new(
+                    Trigger::Run,
+                    format!("nook/{id}"),
+                    worktree,
+                    "run".to_owned(),
+                )
+                .unwrap()
+            })
+            .unwrap();
+        Self {
+            home,
+            supervisor: Supervisor::new(),
+            project,
+            store,
+            task,
+            script,
+            agent: config::Agent {
+                command: "agent.sh".to_owned(),
+                args: Vec::new(),
+                timeout: LONG,
+            },
+        }
+    }
+
+    async fn run(&mut self, prompt: &str, cancel: impl Future<Output = ()>) -> Task {
+        let path = format!("{}:/usr/bin:/bin", self.home.path().display());
+        let environment: Environment = [("PATH", path)].into_iter().collect();
+        let returned = agent::run(
+            &self.supervisor,
+            &mut self.store,
+            AgentRun {
+                task: &self.task,
+                project: &self.project,
+                agent: &self.agent,
+                prompt,
+                environment: &environment,
+            },
+            cancel,
+        )
+        .await
+        .unwrap();
+        assert_eq!(self.store.task(self.task.id).unwrap(), returned);
+        returned
+    }
+
+    /// Runs the agent with no cancel request.
+    async fn run_to_end(&mut self) -> Task {
+        self.run("a prompt", std::future::pending()).await
+    }
+
+    /// The process group recorded for the agent.
+    fn pgid(&self) -> u32 {
+        self.store
+            .events(self.task.id)
+            .unwrap()
+            .into_iter()
+            .find_map(|recorded| match recorded.event {
+                Event::ProcessGroupStarted(started) => Some(started.pgid),
+                _ => None,
+            })
+            .expect("the process group should be recorded")
+    }
+
+    /// Asserts that no process of the agent's group is left, and kills what is.
+    fn assert_group_is_gone(&self) {
+        let pgid = self.pgid();
+        let left = live_processes_in_group(pgid);
+        kill_process_group(pgid);
+        assert_eq!(left, Vec::<u32>::new());
+    }
+}
+
+#[tokio::test]
+async fn the_prompt_reaches_the_agent_unchanged_in_each_argument() {
+    let mut fixture = Fixture::new(&FakeAgent::new().step(Step::RecordArgs));
+    fixture.agent.args = ["-p", "{prompt}", "--title={prompt}!", "two words", ""]
+        .map(str::to_owned)
+        .to_vec();
+    let prompt = "fix \"it\" and 'that' $(touch pwned) `id` $HOME {prompt} \\\nsecond  line";
+
+    fixture.run(prompt, std::future::pending()).await;
+
+    assert_eq!(
+        fixture.script.args(),
+        ["-p", prompt, &format!("--title={prompt}!"), "two words", ""]
+    );
+}
+
+#[tokio::test]
+async fn the_agent_runs_in_the_worktree_with_the_task_variables() {
+    let agent = FakeAgent::new().step(Step::RecordCwd).step(Step::RecordEnv);
+    let mut fixture = Fixture::new(&agent);
+
+    fixture.run_to_end().await;
+
+    let worktree = &fixture.task.worktree;
+    assert_eq!(fixture.script.cwd(), worktree.canonicalize().unwrap());
+    let env = fixture.script.env();
+    assert_eq!(env["NOOK_TASK_ID"], "1");
+    assert_eq!(PathBuf::from(&env["NOOK_WORKTREE"]), *worktree);
+    assert_eq!(env["NOOK_PROJECT"], "app");
+    assert_eq!(env["NOOK_BRANCH"], "nook/1");
+}
+
+#[tokio::test]
+async fn exit_code_0_moves_the_task_to_verifying() {
+    let mut fixture = Fixture::new(&FakeAgent::new().exit(0));
+
+    let task = fixture.run_to_end().await;
+
+    assert_eq!(task.state, TaskState::Verifying);
+    let states: Vec<(TaskState, TaskState)> = fixture
+        .store
+        .events(task.id)
+        .unwrap()
+        .into_iter()
+        .filter_map(|recorded| match recorded.event {
+            Event::StateChanged(change) => Some((change.from, change.to)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        states,
+        [
+            (TaskState::Preparing, TaskState::Running),
+            (TaskState::Running, TaskState::Verifying),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn another_exit_code_moves_the_task_to_error_with_the_code() {
+    let mut fixture = Fixture::new(&FakeAgent::new().exit(7));
+
+    let task = fixture.run_to_end().await;
+
+    assert_eq!(task.state, TaskState::Error);
+    assert!(task.reason.contains("code 7"), "{}", task.reason);
+}
+
+#[tokio::test]
+async fn an_agent_that_cannot_be_started_moves_the_task_to_error() {
+    let mut fixture = Fixture::new(&FakeAgent::new());
+    fixture.agent.command = "no-such-agent".to_owned();
+
+    let task = fixture.run_to_end().await;
+
+    assert_eq!(task.state, TaskState::Error);
+    assert!(task.reason.contains("no-such-agent"), "{}", task.reason);
+}
+
+#[tokio::test]
+async fn a_process_the_agent_leaves_behind_is_stopped_before_verifying() {
+    let agent = FakeAgent::new()
+        .step(Step::Background(vec![Step::Sleep(FOREVER)]))
+        .exit(0);
+    let mut fixture = Fixture::new(&agent);
+
+    let task = fixture.run_to_end().await;
+
+    assert_eq!(task.state, TaskState::Verifying);
+    assert_eq!(fixture.script.children().len(), 1);
+    fixture.assert_group_is_gone();
+}
+
+/// An agent that ignores `SIGTERM`, as do its two background children, and
+/// creates the file `ready` in its worktree once both are started.
+fn stubborn_agent() -> FakeAgent {
+    FakeAgent::new()
+        .step(Step::IgnoreSigterm)
+        .step(Step::Background(vec![Step::Sleep(FOREVER)]))
+        .step(Step::Background(vec![Step::Sleep(FOREVER)]))
+        .write("ready", "")
+        .step(Step::Sleep(FOREVER))
+}
+
+#[tokio::test]
+async fn a_timeout_stops_the_whole_group_and_moves_the_task_to_error() {
+    let mut fixture = Fixture::new(&stubborn_agent());
+    fixture.agent.timeout = Duration::from_secs(1);
+
+    let task = fixture.run_to_end().await;
+
+    assert_eq!(task.state, TaskState::Error);
+    assert!(
+        task.reason.contains("timed out after 1s"),
+        "{}",
+        task.reason
+    );
+    fixture.assert_group_is_gone();
+}
+
+#[tokio::test]
+async fn a_cancel_request_stops_the_whole_group_and_moves_the_task_to_error() {
+    let mut fixture = Fixture::new(&stubborn_agent());
+    let ready = fixture.task.worktree.join("ready");
+    let cancel = async {
+        while !ready.exists() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+
+    let task = fixture.run("a prompt", cancel).await;
+
+    assert_eq!(task.state, TaskState::Error);
+    assert!(task.reason.contains("interrupted"), "{}", task.reason);
+    assert_eq!(fixture.script.children().len(), 2);
+    fixture.assert_group_is_gone();
+}

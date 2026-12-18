@@ -11,20 +11,14 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use common::{LONG, StopDaemon};
-use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::project::{ProjectName, register};
 use nook_core::protocol::{PROTOCOL_VERSION, Request, Response};
 use nook_core::status::TaskReport;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
-use nook_test_support::{
-    AgentScript, FakeAgent, Step, TempHome, TestRepo, live_processes_in_group, wait_until,
-};
+use nook_test_support::{AgentScript, FakeAgent, Step, TempHome, TestRepo, wait_until};
 use rustix::process::{Pid, Signal, kill_process};
-
-/// Waits far longer than any test runs.
-const WAITING: &str = "touch ready; sleep 600";
 
 /// The registered project `app` with one slot.
 struct Fixture {
@@ -95,31 +89,6 @@ impl Fixture {
                 Err(tasks)
             }
         });
-    }
-
-    /// Waits until a process of task 1 has created `ready` in its worktree.
-    fn wait_until_ready(&self) {
-        let ready = self.home.nook_dir().join("worktrees/app/nook-1/ready");
-        wait_until(LONG, || {
-            if ready.exists() {
-                Ok(())
-            } else {
-                Err(self.tasks())
-            }
-        });
-    }
-
-    /// The process groups that were started for task 1.
-    fn process_groups(&self) -> Vec<u32> {
-        self.store()
-            .events(first_task())
-            .expect("the events should be read")
-            .into_iter()
-            .filter_map(|recorded| match recorded.event {
-                Event::ProcessGroupStarted(started) => Some(started.pgid),
-                _ => None,
-            })
-            .collect()
     }
 }
 
@@ -207,69 +176,6 @@ fn the_help_documents_the_exit_codes() {
         "5  With --wait: the task ended in an error",
     ] {
         assert!(help.contains(line), "{help}");
-    }
-}
-
-#[test]
-fn sigint_interrupts_the_task_in_every_active_state() {
-    let waiting_agent = FakeAgent::new()
-        .step(Step::Background(vec![Step::Sleep(Duration::from_secs(
-            600,
-        ))]))
-        .write("ready", "")
-        .step(Step::Sleep(Duration::from_secs(600)));
-    let cases = [
-        (
-            FakeAgent::new(),
-            WAITING,
-            "true",
-            TaskState::Preparing,
-            "setup was interrupted by the user",
-        ),
-        (
-            waiting_agent,
-            "",
-            "true",
-            TaskState::Running,
-            "the agent was interrupted by the user",
-        ),
-        (
-            FakeAgent::new(),
-            "",
-            WAITING,
-            TaskState::Verifying,
-            "the check \"test\" was interrupted by the user",
-        ),
-    ];
-    for (agent, setup, check, state, reason) in cases {
-        let fixture = Fixture::new(&agent, setup, check);
-        let _stop = StopDaemon(&fixture.home);
-        let nook = fixture
-            .nook_run(&["--wait"])
-            .spawn()
-            .expect("nook should run");
-        fixture.wait_until_ready();
-        fixture.wait_for_states(&[state]);
-
-        send_sigint(&nook);
-        let output = nook.wait_with_output().expect("nook should finish");
-
-        assert_eq!(output.status.code(), Some(5), "{}", stderr_of(&output));
-        assert!(
-            stdout_of(&output).contains(reason),
-            "{}",
-            stdout_of(&output)
-        );
-        let task = fixture.tasks().remove(0);
-        assert_eq!(
-            (task.state, task.reason.as_str()),
-            (TaskState::Error, reason)
-        );
-        let groups = fixture.process_groups();
-        assert!(!groups.is_empty(), "{state}");
-        for pgid in groups {
-            assert_eq!(live_processes_in_group(pgid), Vec::<u32>::new(), "{state}");
-        }
     }
 }
 

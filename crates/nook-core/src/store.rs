@@ -10,6 +10,7 @@
 //! applies the migrations the database has not seen yet.
 
 use std::fs::{DirBuilder, OpenOptions};
+use std::io;
 use std::num::NonZeroUsize;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
@@ -114,16 +115,21 @@ impl EventStore {
             .map_err(|source| Error::CreateDatabase { path: dir, source })?;
         let path = nook.database(project);
         // Create the file first so that SQLite does not create it with the
-        // permissions of the umask.
-        OpenOptions::new()
-            .create(true)
-            .append(true)
+        // permissions of the umask. Never open an existing one: closing any
+        // descriptor of a file drops all POSIX locks that this process holds on
+        // it, so SQLite would lose the locks of the other open stores, and
+        // another process could then corrupt the database.
+        match OpenOptions::new()
+            .create_new(true)
+            .write(true)
             .mode(0o600)
             .open(&path)
-            .map_err(|source| Error::CreateDatabase {
-                path: path.clone(),
-                source,
-            })?;
+        {
+            Err(source) if source.kind() != io::ErrorKind::AlreadyExists => {
+                return Err(Error::CreateDatabase { path, source });
+            }
+            _ => {}
+        }
         let conn = Connection::open(&path).in_db(&path)?;
         let mut store = Self { conn, path };
         store.configure().in_db(&store.path)?;

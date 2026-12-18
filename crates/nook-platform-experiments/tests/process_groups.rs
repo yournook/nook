@@ -24,7 +24,6 @@ sh -c 'trap "" TERM; echo $$ > "$1/ignores_term_shell"; sleep 600 & echo $! > "$
 nohup sleep 600 > /dev/null 2>&1 & echo $! > "$dir/nohup"
 perl -e 'use POSIX; POSIX::setsid() or die; exec "sleep", "600"' & echo $! > "$dir/setsid"
 perl -e 'setpgrp(0, 0) or die; exec "sleep", "600"' & echo $! > "$dir/setpgid"
-touch "$dir/ready"
 wait
 "#;
 
@@ -64,9 +63,16 @@ const WAYS: [Way; 7] = [
     },
 ];
 
+/// Waits until the PID file `name` is written. The background children write
+/// theirs in any order, and a file exists for a moment before it has its PID.
 fn read_pid(dir: &Path, name: &str) -> u32 {
-    let text = fs::read_to_string(dir.join(name)).expect("the PID file should exist");
-    text.trim().parse().expect("the PID file should hold a PID")
+    wait_until(DEADLINE, || {
+        let text =
+            fs::read_to_string(dir.join(name)).map_err(|error| format!("{name}: {error}"))?;
+        text.trim()
+            .parse()
+            .map_err(|error| format!("{name}: {error}: {text:?}"))
+    })
 }
 
 #[test]
@@ -86,13 +92,6 @@ fn term_then_kill_to_the_group_leaves_only_processes_that_left_it() {
         pids: Vec::new(),
     };
 
-    wait_until(DEADLINE, || {
-        if dir.path().join("ready").exists() {
-            Ok(())
-        } else {
-            Err("the leader has not started its children")
-        }
-    });
     let pids: BTreeMap<&str, u32> = WAYS
         .iter()
         .map(|way| (way.name, read_pid(dir.path(), way.name)))

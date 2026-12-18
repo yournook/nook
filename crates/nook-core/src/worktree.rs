@@ -24,7 +24,6 @@
 //! project and in parallel across projects. `prepare` and everything that
 //! happens inside a worktree do not take it.
 
-use std::error::Error as _;
 use std::ffi::OsStr;
 use std::fmt;
 use std::fs::{self, DirBuilder, File, OpenOptions};
@@ -39,10 +38,10 @@ use tokio::process::Command;
 use crate::Error;
 use crate::config::{self, Config};
 use crate::daemon::Supervisor;
-use crate::event::{ProcessGroupStarted, StateChanged};
+use crate::error::describe;
+use crate::event::StateChanged;
 use crate::git::{git, git_line, run};
 use crate::lock::ProjectLock;
-use crate::recovery::boot_id;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
@@ -436,18 +435,6 @@ fn git_failure(args: &[&str], stderr: &[u8]) -> Error {
     }
 }
 
-/// The error and each of its sources, joined with ": ".
-fn describe(error: &Error) -> String {
-    let mut text = error.to_string();
-    let mut source = error.source();
-    while let Some(cause) = source {
-        text.push_str(": ");
-        text.push_str(&cause.to_string());
-        source = cause.source();
-    }
-    text
-}
-
 async fn run_steps(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -537,17 +524,11 @@ async fn run_setup(
         .current_dir(&task.worktree)
         .stdout(open_log(&logs.join("setup.stdout"))?)
         .stderr(open_log(&logs.join("setup.stderr"))?);
-    // Read before the process starts, so that no process runs unrecorded.
-    let boot_id = boot_id().map_err(Error::ReadBootId)?;
-    let spawned = supervisor.spawn(command)?;
-    store.record_process_group(
-        task.id,
-        ProcessGroupStarted {
-            pgid: spawned.pgid,
-            boot_id,
-        },
-    )?;
-    let status = spawned.wait().await?;
+    let status = supervisor
+        .spawn_for_task(store, task.id, command)
+        .await?
+        .wait()
+        .await?;
     if status.success() {
         Ok(())
     } else {

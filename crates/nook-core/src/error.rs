@@ -1,5 +1,6 @@
 //! Error type shared across nook.
 
+use std::error::Error as _;
 use std::os::unix::process::ExitStatusExt;
 use std::path::PathBuf;
 use std::process::ExitStatus;
@@ -309,6 +310,18 @@ fn describe_state(state: Option<TaskState>) -> String {
         Some(state) => format!("a {state} task"),
         None => "a new task".to_owned(),
     }
+}
+
+/// The error and each of its sources, joined with ": ".
+pub(crate) fn describe(error: &Error) -> String {
+    let mut text = error.to_string();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        text.push_str(": ");
+        text.push_str(&cause.to_string());
+        source = cause.source();
+    }
+    text
 }
 
 pub(crate) fn describe_exit(status: ExitStatus) -> String {

@@ -37,8 +37,11 @@ use crate::Error;
 use crate::connection::{Closed, serve};
 use crate::engine::Engine;
 use crate::environment::Environment;
+use crate::event::ProcessGroupStarted;
 use crate::paths::NookDir;
-use crate::recovery::recover;
+use crate::recovery::{boot_id, recover};
+use crate::store::EventStore;
+use crate::task::TaskId;
 
 /// How long a process group gets to leave after `SIGTERM` before it is sent
 /// `SIGKILL`.
@@ -126,7 +129,7 @@ impl DaemonLock {
 /// A group is gone once no process is left in it. A leader that has exited but
 /// is not yet reaped still counts, so the task that waits for the leader (see
 /// [`ProcessGroup::spawn`]) must get to run before a group can be gone.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct ProcessGroup {
     pgid: Pid,
 }
@@ -230,8 +233,6 @@ impl ProcessGroup {
 /// Stops `groups`: `SIGTERM` to every group, then `SIGKILL` to the groups still
 /// alive after `grace`, then a wait of up to [`KILL_DEADLINE`].
 ///
-/// The agent timeouts of a later issue stop their processes the same way.
-///
 /// # Errors
 ///
 /// Returns [`Error::ProcessGroupSurvived`] if a group still has a process
@@ -326,6 +327,60 @@ impl Supervisor {
         let (group, spawned) = ProcessGroup::spawn(command)?;
         groups.push(group);
         Ok(spawned)
+    }
+
+    /// Starts `command` like [`Supervisor::spawn`] and records its process
+    /// group for `task`, so that the next daemon can stop it after a crash. If
+    /// the group cannot be recorded, it is stopped again.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ReadBootId`] if the boot ID cannot be read, and the
+    /// errors of [`Supervisor::spawn`] and
+    /// [`EventStore::record_process_group`].
+    pub async fn spawn_for_task(
+        &self,
+        store: &mut EventStore,
+        task: TaskId,
+        command: Command,
+    ) -> Result<Spawned, Error> {
+        // Read before the process starts, so that a failure leaves no process.
+        let boot_id = boot_id().map_err(Error::ReadBootId)?;
+        let spawned = self.spawn(command)?;
+        let started = ProcessGroupStarted {
+            pgid: spawned.pgid,
+            boot_id,
+        };
+        if let Err(error) = store.record_process_group(task, started) {
+            if let Err(error) = self.stop(spawned.pgid).await {
+                tracing::error!(%error, "could not stop a process group that was not recorded");
+            }
+            return Err(error);
+        }
+        Ok(spawned)
+    }
+
+    /// Terminates the process group `pgid`, which this supervisor started, and
+    /// waits until no process is left in it. A group that [`Supervisor::shutdown`]
+    /// has taken over is left to it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ProcessGroupSurvived`] if the group still has a
+    /// process after `SIGKILL`. Shutdown then tries again.
+    pub async fn stop(&self, pgid: u32) -> Result<(), Error> {
+        let group = match &*self.lock() {
+            State::Accepting(groups) => groups.iter().find(|group| group.id() == pgid).cloned(),
+            State::Stopping => None,
+        };
+        let Some(group) = group else {
+            return Ok(());
+        };
+        terminate(vec![group], GRACE).await?;
+        if let State::Accepting(groups) = &mut *self.lock() {
+            groups.retain(|group| group.id() != pgid);
+        }
+        Ok(())
     }
 
     /// Stops accepting new processes, then terminates every process group

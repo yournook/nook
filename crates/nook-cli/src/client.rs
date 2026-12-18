@@ -12,11 +12,14 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, anyhow, bail};
+use nook_core::daemon::LockHolder;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
 use nook_core::status::{TaskDetails, TaskReport};
 use nook_core::task::TaskId;
+use rustix::io::Errno;
+use rustix::process::{Pid, Signal, kill_process};
 
 use crate::EXIT_ALREADY_RUNNING;
 
@@ -24,7 +27,12 @@ use crate::EXIT_ALREADY_RUNNING;
 /// handshake may take.
 const START_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// How often [`connect`] tries the socket while it waits.
+/// How long [`stop_daemon`] waits. A daemon may first have to finish starting,
+/// and each step that ends process groups gives them several seconds.
+const STOP_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// How often [`connect`] tries the socket, and [`stop_daemon`] the lock, while
+/// they wait.
 const POLL_INTERVAL: Duration = Duration::from_millis(20);
 
 /// A connection to a daemon that has done its handshake.
@@ -106,7 +114,7 @@ impl Connection {
 }
 
 /// The error for a response that is not the answer to the request.
-fn unexpected(response: Response) -> anyhow::Error {
+pub fn unexpected(response: Response) -> anyhow::Error {
     match response {
         Response::Error { message, .. } => anyhow!(message),
         other => anyhow!("the daemon gave an unexpected answer: {other:?}"),
@@ -293,6 +301,48 @@ pub fn connect(nook: &NookDir) -> anyhow::Result<Connection> {
                 "the daemon did not answer on {} within {} seconds{reason}",
                 nook.socket().display(),
                 START_TIMEOUT.as_secs()
+            );
+        }
+        sleep(POLL_INTERVAL);
+    }
+}
+
+/// Stops the daemon of `nook` and waits until it has released its lock, which
+/// it does after it has stopped its tasks. Returns whether a daemon ran.
+///
+/// It sends `SIGTERM` instead of a request, so it also stops a daemon of
+/// another protocol version, and one that has not opened its socket yet.
+///
+/// # Errors
+///
+/// Returns an error if the lock cannot be read, if the daemon cannot be
+/// signaled, or if it still runs after a minute.
+pub fn stop_daemon(nook: &NookDir) -> anyhow::Result<bool> {
+    let deadline = Instant::now() + STOP_TIMEOUT;
+    let mut found = false;
+    let mut signaled: Option<Pid> = None;
+    loop {
+        match (LockHolder::find(nook)?, signaled) {
+            (LockHolder::Nobody, _) => return Ok(found),
+            // Another command has already started the next daemon.
+            (LockHolder::Daemon(Some(pid)), Some(stopped)) if pid != stopped => return Ok(true),
+            (LockHolder::Daemon(Some(pid)), None) => match kill_process(pid, Signal::TERM) {
+                Ok(()) => signaled = Some(pid),
+                // It has exited since the lock was read.
+                Err(Errno::SRCH) => {}
+                Err(error) => {
+                    return Err(error)
+                        .with_context(|| format!("could not stop the daemon (process {pid})"));
+                }
+            },
+            (LockHolder::Daemon(_), _) => {}
+        }
+        found = true;
+        if Instant::now() >= deadline {
+            bail!(
+                "the daemon did not stop within {} seconds; see {}",
+                STOP_TIMEOUT.as_secs(),
+                nook.daemon_log().display()
             );
         }
         sleep(POLL_INTERVAL);

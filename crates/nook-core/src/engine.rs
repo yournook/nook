@@ -31,6 +31,8 @@ pub enum Command {
     ListTasks { project: ProjectName },
     /// Shows a task, as [`Scheduler::task_details`] does.
     ShowTask { project: ProjectName, task: TaskId },
+    /// Cleans a task, as [`Scheduler::clean`] does.
+    CleanTask { project: ProjectName, task: TaskId },
 }
 
 /// Runs commands and returns their responses.
@@ -99,6 +101,11 @@ impl Engine {
                 .task_details(&project, task)
                 .await
                 .map(|details| Response::TaskDetails(Box::new(details))),
+            Command::CleanTask { project, task } => self
+                .scheduler
+                .clean(project, task)
+                .await
+                .map(Response::from),
         };
         result.unwrap_or_else(|error| Response::error(ErrorCode::RequestFailed, describe(&error)))
     }

@@ -3,6 +3,7 @@
 mod client;
 mod run;
 mod status;
+mod task;
 
 use std::io::{self, Write};
 use std::process::ExitCode;
@@ -86,10 +87,29 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Manage the tasks of the current project.
+    Task {
+        #[command(subcommand)]
+        action: TaskCommand,
+    },
     /// Manage the nook daemon.
     Daemon {
         #[command(subcommand)]
         action: DaemonCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum TaskCommand {
+    /// Remove the worktree of a finished task, or cancel a queued task.
+    ///
+    /// The branch is deleted only if it is merged into the base branch. A
+    /// worktree with uncommitted changes is not removed, and an active task
+    /// cannot be cleaned. The logs of the task are kept.
+    Clean {
+        /// The ID of the task to clean.
+        #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+        task_id: TaskId,
     },
 }
 
@@ -104,6 +124,11 @@ enum DaemonCommand {
     Run,
     /// Make sure a daemon of this version runs, and start one if none does.
     Start,
+    /// Stop the daemon and wait until it has stopped.
+    ///
+    /// Active tasks are stopped and end in an error. Queued tasks stay queued
+    /// and start with the next daemon. Also stops a daemon of another version.
+    Stop,
 }
 
 fn main() -> ExitCode {
@@ -130,12 +155,18 @@ fn run() -> anyhow::Result<ExitCode> {
             wait,
         }) => return run::run(prompt, branch, wait),
         Some(Command::Status { task_id, json }) => status::status(task_id, json)?,
+        Some(Command::Task {
+            action: TaskCommand::Clean { task_id },
+        }) => task::clean(task_id)?,
         Some(Command::Daemon {
             action: DaemonCommand::Run,
         }) => run_daemon()?,
         Some(Command::Daemon {
             action: DaemonCommand::Start,
         }) => start_daemon()?,
+        Some(Command::Daemon {
+            action: DaemonCommand::Stop,
+        }) => stop_daemon()?,
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -192,6 +223,16 @@ fn start_daemon() -> anyhow::Result<()> {
         "the nook daemon is running (version {}, protocol {})",
         connection.version, connection.protocol
     );
+    Ok(())
+}
+
+/// Stops the daemon if one runs, and says whether one did.
+fn stop_daemon() -> anyhow::Result<()> {
+    if client::stop_daemon(&NookDir::from_home()?)? {
+        println!("stopped the nook daemon");
+    } else {
+        println!("no nook daemon was running");
+    }
     Ok(())
 }
 

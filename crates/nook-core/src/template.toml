@@ -3,21 +3,22 @@
 
 [agent]
 command = "claude"
-# The agent may edit files in its worktree and run `cargo test`. Claude Code
-# refuses anything else that needs permission, and ignores your own settings
-# files. This is not a sandbox: the tests run whatever code the agent writes.
+# The agent may edit files in its worktree and run the commands of the checks
+# below. Claude Code refuses anything else that needs permission, and ignores
+# your own settings files. This is not a sandbox: the tests run whatever code
+# the agent writes.
 args = [
     "--print",
     "--restricted",
     "--tools", "Read,Glob,Grep,Edit,Write,Bash",
     "--permission-mode", "acceptEdits",
-    "--allowedTools", "Bash(cargo test *)",
+    "--allowedTools", "Bash(cargo test *)", "Bash(cargo clippy *)",
     "--", "{prompt}",
 ]
 timeout = "1h"
 
 # A task passes only if every check exits with code 0. Replace these with the
-# commands of your project, and the test command in `args` as well.
+# commands of your project, and the commands in `args` as well.
 [[gate.check]]
 name = "test"
 command = "cargo test"

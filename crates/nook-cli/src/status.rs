@@ -1,0 +1,211 @@
+//! `nook status`: show the tasks of a project, as text or as JSON.
+
+use std::fmt::Write as _;
+use std::io::{self, Write as _};
+
+use anyhow::Context;
+use nook_core::event::{CheckOutcome, CheckResult, DiffSummary, FileChange};
+use nook_core::paths::NookDir;
+use nook_core::project::ProjectName;
+use nook_core::status::{StepLog, TaskDetails, TaskReport};
+use nook_core::task::{TaskId, TaskState};
+use serde::Serialize;
+
+use crate::{client, current_project};
+
+/// The `version` of the JSON output. Raise it when a field is removed, renamed,
+/// or changes its meaning, and describe the new shape in `docs/status-json.md`.
+const JSON_VERSION: u32 = 1;
+
+/// What `--json` prints.
+#[derive(Debug, Serialize)]
+struct Output<'a, T> {
+    version: u32,
+    project: &'a ProjectName,
+    #[serde(flatten)]
+    content: T,
+}
+
+#[derive(Debug, Serialize)]
+struct List {
+    tasks: Vec<TaskReport>,
+}
+
+#[derive(Debug, Serialize)]
+struct One {
+    task: TaskDetails,
+}
+
+/// Prints the tasks of the project of the current directory, or the details of
+/// the task `id`.
+pub fn status(id: Option<TaskId>, json: bool) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&nook)?;
+    let mut connection = client::connect(&nook)?;
+    let text = if let Some(id) = id {
+        let task = connection.task_details(project.clone(), id)?;
+        if json {
+            to_json(&project, One { task })?
+        } else {
+            details(&task)
+        }
+    } else {
+        let tasks = connection.tasks(project.clone())?;
+        if json {
+            to_json(&project, List { tasks })?
+        } else {
+            list(&project, &tasks)
+        }
+    };
+    match io::stdout().write_all(text.as_bytes()) {
+        // The reader, such as `head`, has seen enough.
+        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        result => result.context("could not print the status"),
+    }
+}
+
+fn to_json(project: &ProjectName, content: impl Serialize) -> anyhow::Result<String> {
+    let output = Output {
+        version: JSON_VERSION,
+        project,
+        content,
+    };
+    let json = serde_json::to_string_pretty(&output).context("could not write the JSON")?;
+    Ok(json + "\n")
+}
+
+/// Aligns the columns of `rows`, except for the last one.
+fn table<const N: usize>(indent: &str, rows: &[[String; N]]) -> String {
+    let mut widths = [0; N];
+    for row in rows {
+        for (width, cell) in widths.iter_mut().zip(row) {
+            *width = cell.chars().count().max(*width);
+        }
+    }
+    widths[N - 1] = 0;
+    let mut text = String::new();
+    for row in rows {
+        text += indent;
+        for (column, (cell, width)) in row.iter().zip(widths).enumerate() {
+            let gap = if column == 0 { "" } else { "  " };
+            let _ = write!(text, "{gap}{cell:width$}");
+        }
+        text.push('\n');
+    }
+    text
+}
+
+/// `text` on one line. File names and messages can come from the agent, so
+/// control characters are escaped: they could rewrite what the terminal shows.
+fn one_line(text: &str) -> String {
+    let mut line = String::new();
+    for char in text.trim_end().chars() {
+        match char {
+            '\n' => line.push(' '),
+            char if char.is_control() => line.extend(char.escape_default()),
+            char => line.push(char),
+        }
+    }
+    line
+}
+
+fn list(project: &ProjectName, tasks: &[TaskReport]) -> String {
+    if tasks.is_empty() {
+        return format!("the project \"{project}\" has no tasks\n");
+    }
+    let header = ["ID", "STATE", "BRANCH", "REASON"].map(str::to_owned);
+    let rows = tasks.iter().map(|task| {
+        [
+            task.id.to_string(),
+            task.state.to_string(),
+            one_line(&task.branch),
+            one_line(&task.reason),
+        ]
+    });
+    table("", &[header].into_iter().chain(rows).collect::<Vec<_>>())
+}
+
+fn details(details: &TaskDetails) -> String {
+    let TaskDetails {
+        task,
+        worktree,
+        commit,
+        checks,
+        diff,
+        logs,
+    } = details;
+    let mut facts = vec![["reason", &task.reason], ["branch", &task.branch]];
+    let worktree = worktree.to_string_lossy();
+    if !matches!(task.state, TaskState::Queued | TaskState::Cleaned) {
+        facts.push(["worktree", &worktree]);
+    }
+    if let Some(commit) = commit {
+        facts.push(["commit", commit]);
+    }
+    let facts: Vec<_> = facts.iter().map(|fact| fact.map(one_line)).collect();
+    let mut text = format!("task {} {}\n{}", task.id, task.state, table("  ", &facts));
+
+    if !checks.is_empty() {
+        let rows: Vec<_> = checks
+            .iter()
+            .map(|check| [one_line(&check.result.name), check_outcome(&check.result)])
+            .collect();
+        let _ = write!(text, "\nchecks\n{}", table("  ", &rows));
+    }
+    if let Some(diff) = diff {
+        let _ = write!(text, "\n{}", changes(diff));
+    }
+    if !logs.is_empty() {
+        let rows: Vec<_> = logs
+            .iter()
+            .map(|log| {
+                let check = checks.iter().find(|check| check.step == log.step);
+                let name = check.map_or(&log.step, |check| &check.result.name);
+                [one_line(name), log_files(log)]
+            })
+            .collect();
+        let _ = write!(text, "\nlogs\n{}", table("  ", &rows));
+    }
+    text
+}
+
+fn check_outcome(result: &CheckResult) -> String {
+    let seconds = result.duration.as_secs_f64();
+    match (result.outcome, result.exit_code) {
+        (CheckOutcome::Passed, _) => format!("passed in {seconds:.1}s"),
+        (CheckOutcome::Failed, Some(code)) => {
+            format!("failed with exit code {code} after {seconds:.1}s")
+        }
+        (CheckOutcome::Failed, None) => format!("killed by a signal after {seconds:.1}s"),
+        (CheckOutcome::TimedOut, _) => format!("timed out after {seconds:.1}s"),
+    }
+}
+
+fn changes(diff: &DiffSummary) -> String {
+    if diff.files.is_empty() {
+        return "no changed files\n".to_owned();
+    }
+    let rows: Vec<_> = diff
+        .files
+        .iter()
+        .map(|file| [line_counts(file), one_line(&file.path)])
+        .collect();
+    format!(
+        "changed files ({})\n{}",
+        diff.files.len(),
+        table("  ", &rows)
+    )
+}
+
+fn line_counts(file: &FileChange) -> String {
+    match (file.added, file.deleted) {
+        (Some(added), Some(deleted)) => format!("+{added} -{deleted}"),
+        _ => "binary".to_owned(),
+    }
+}
+
+/// Both files of `log`, as a pattern that a shell expands.
+fn log_files(log: &StepLog) -> String {
+    let stem = log.stdout.with_extension("");
+    format!("{}.{{stdout,stderr}}", stem.display())
+}

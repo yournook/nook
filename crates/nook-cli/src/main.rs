@@ -2,20 +2,22 @@
 
 mod client;
 mod run;
+mod status;
 
 use std::io::{self, Write};
 use std::process::ExitCode;
 
 use anyhow::Context;
-use clap::builder::NonEmptyStringValueParser;
-use clap::{Parser, Subcommand};
+use clap::builder::{NonEmptyStringValueParser, TypedValueParser};
+use clap::{Parser, Subcommand, value_parser};
 use nook_core::Error;
 use nook_core::config;
 use nook_core::daemon::Daemon;
 use nook_core::logging::{self, LogSink};
 use nook_core::paths::NookDir;
-use nook_core::project::{self, ProjectName};
+use nook_core::project::{self, ProjectName, Registry};
 use nook_core::protocol::{Request, Response};
+use nook_core::task::TaskId;
 
 /// The exit code of `nook daemon run` when another daemon holds the lock.
 const EXIT_ALREADY_RUNNING: u8 = 3;
@@ -69,6 +71,21 @@ enum Command {
         #[arg(long)]
         wait: bool,
     },
+    /// Show the tasks of the current project.
+    ///
+    /// Lists every task with its state, its branch, and the reason for the
+    /// state. With a task ID, shows the check results, the changed files, and
+    /// the log files of that task.
+    ///
+    /// The exit code does not depend on the state of a task.
+    Status {
+        /// The ID of the task to show.
+        #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+        task_id: Option<TaskId>,
+        /// Print JSON, in the shape that docs/status-json.md describes.
+        #[arg(long)]
+        json: bool,
+    },
     /// Manage the nook daemon.
     Daemon {
         #[command(subcommand)]
@@ -112,6 +129,7 @@ fn run() -> anyhow::Result<ExitCode> {
             branch,
             wait,
         }) => return run::run(prompt, branch, wait),
+        Some(Command::Status { task_id, json }) => status::status(task_id, json)?,
         Some(Command::Daemon {
             action: DaemonCommand::Run,
         }) => run_daemon()?,
@@ -120,6 +138,12 @@ fn run() -> anyhow::Result<ExitCode> {
         }) => start_daemon()?,
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// The project of the current directory.
+fn current_project(nook: &NookDir) -> anyhow::Result<ProjectName> {
+    let dir = std::env::current_dir().context("could not find the current directory")?;
+    Ok(Registry::load(nook)?.resolve(&dir)?.name)
 }
 
 /// Registers the current repository and creates its `nook.toml` if missing.

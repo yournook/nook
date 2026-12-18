@@ -9,6 +9,7 @@ use crate::error::describe;
 use crate::project::ProjectName;
 use crate::protocol::{ErrorCode, Response};
 use crate::scheduler::Scheduler;
+use crate::status::TaskReport;
 use crate::task::TaskId;
 
 /// A command that the engine runs once a client has done its handshake.
@@ -26,6 +27,10 @@ pub enum Command {
     Wait { project: ProjectName, task: TaskId },
     /// Interrupts a task, as [`Scheduler::interrupt`] does.
     Interrupt { project: ProjectName, task: TaskId },
+    /// Lists the tasks of a project, as [`Scheduler::tasks`] does.
+    ListTasks { project: ProjectName },
+    /// Shows a task, as [`Scheduler::task_details`] does.
+    ShowTask { project: ProjectName, task: TaskId },
 }
 
 /// Runs commands and returns their responses.
@@ -81,6 +86,19 @@ impl Engine {
                 .interrupt(project, task)
                 .await
                 .map(|()| Response::InterruptRequested),
+            Command::ListTasks { project } => {
+                self.scheduler
+                    .tasks(&project)
+                    .await
+                    .map(|tasks| Response::Tasks {
+                        tasks: tasks.into_iter().map(TaskReport::from).collect(),
+                    })
+            }
+            Command::ShowTask { project, task } => self
+                .scheduler
+                .task_details(&project, task)
+                .await
+                .map(|details| Response::TaskDetails(Box::new(details))),
         };
         result.unwrap_or_else(|error| Response::error(ErrorCode::RequestFailed, describe(&error)))
     }

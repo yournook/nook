@@ -198,7 +198,7 @@ fn command(run: &CheckRun<'_>, number: usize, check: &config::Check) -> Result<C
     command
         .args(["-c", &check.command])
         .current_dir(&run.task.worktree);
-    task_log::redirect(&mut command, run.logs, &format!("check-{number}"))?;
+    task_log::redirect(&mut command, run.logs, &task_log::check_step(number))?;
     run.environment.apply(
         &mut command,
         &TaskVariables {

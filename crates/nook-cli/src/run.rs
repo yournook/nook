@@ -4,21 +4,21 @@ use std::process::ExitCode;
 
 use anyhow::{Context, bail};
 use nook_core::paths::NookDir;
-use nook_core::project::{ProjectName, Registry};
-use nook_core::protocol::{Request, TaskReport};
+use nook_core::project::ProjectName;
+use nook_core::protocol::Request;
+use nook_core::status::TaskReport;
 use nook_core::task::TaskState;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::task::spawn_blocking;
 
 use crate::client::{self, Connection};
-use crate::{EXIT_TASK_ERROR, EXIT_TASK_FAILED};
+use crate::{EXIT_TASK_ERROR, EXIT_TASK_FAILED, current_project};
 
 /// Creates a task in the project of the current directory and prints its ID.
 /// With `wait`, also waits for its end and returns the exit code for it.
 pub fn run(prompt: String, branch: Option<String>, wait: bool) -> anyhow::Result<ExitCode> {
     let nook = NookDir::from_home()?;
-    let dir = std::env::current_dir().context("could not find the current directory")?;
-    let project = Registry::load(&nook)?.resolve(&dir)?.name;
+    let project = current_project(&nook)?;
     let connection = client::connect(&nook)?;
     let request = Request::Run {
         project: project.clone(),

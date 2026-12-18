@@ -20,6 +20,7 @@ pub mod protocol;
 pub mod recovery;
 mod refs;
 pub mod scheduler;
+pub mod status;
 pub mod store;
 pub mod task;
 mod task_log;

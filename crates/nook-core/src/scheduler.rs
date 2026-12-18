@@ -32,6 +32,7 @@ use crate::event::{StateChanged, TaskCreated};
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
 use crate::refs;
+use crate::status::{self, TaskDetails};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
@@ -193,6 +194,42 @@ impl Scheduler {
                 .await
                 .expect("the scheduler keeps the sender");
         }
+    }
+
+    /// The current state of every task of `project`, ordered by ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ProjectNotFound`] if there is no such project, and the
+    /// errors of reading the event store.
+    ///
+    /// # Panics
+    ///
+    /// Panics if reading the event store panics.
+    pub async fn tasks(&self, project: &ProjectName) -> Result<Vec<Task>, Error> {
+        Registry::load(&self.0.nook)?.find_by_name(project)?;
+        self.with_store(project, EventStore::tasks).await
+    }
+
+    /// Everything that was recorded about the result of a task so far.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there
+    /// is no such project or task, and the errors of reading the event store.
+    ///
+    /// # Panics
+    ///
+    /// Panics if reading the event store panics.
+    pub async fn task_details(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+    ) -> Result<TaskDetails, Error> {
+        Registry::load(&self.0.nook)?.find_by_name(project)?;
+        let logs = self.0.nook.task_logs(project, id);
+        self.with_store(project, move |store| status::details(store, &logs, id))
+            .await
     }
 
     /// Interrupts a task and returns without waiting for its end. An active

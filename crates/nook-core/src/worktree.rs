@@ -40,7 +40,7 @@ use crate::config::{self, Config};
 use crate::daemon::Supervisor;
 use crate::error::describe;
 use crate::event::StateChanged;
-use crate::git::{git, git_line, run};
+use crate::git::{failure, git, git_line, run, run_git};
 use crate::lock::ProjectLock;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -389,7 +389,7 @@ fn has_worktree(repo: &Path, task: &Task) -> Result<bool, Error> {
     let args = ["worktree", "list", "--porcelain", "-z"];
     let output = run(repo, &args)?;
     if !output.status.success() {
-        return Err(git_failure(&args, &output.stderr));
+        return Err(failure(&args, &output.stderr));
     }
     let expected_branch = format!("refs/heads/{}", task.branch);
     let wanted = canonical(&task.worktree);
@@ -430,23 +430,6 @@ pub(crate) fn main_worktree(git_dir: &Path) -> Result<PathBuf, Error> {
             command: "worktree list".to_owned(),
             detail: "unexpected output".to_owned(),
         })
-}
-
-/// Runs git in `dir` and returns its standard output.
-fn run_git(dir: &Path, args: &[&str]) -> Result<String, Error> {
-    let output = run(dir, args)?;
-    if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-    } else {
-        Err(git_failure(args, &output.stderr))
-    }
-}
-
-fn git_failure(args: &[&str], stderr: &[u8]) -> Error {
-    Error::Git {
-        command: args.join(" "),
-        detail: String::from_utf8_lossy(stderr).trim().to_owned(),
-    }
 }
 
 async fn run_steps(

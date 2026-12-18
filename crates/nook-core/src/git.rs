@@ -51,10 +51,7 @@ pub(crate) fn git(repo: &Path, args: &[&str]) -> Result<Option<Vec<u8>>, Error> 
     } else if output.status.code() == Some(1) {
         Ok(None)
     } else {
-        Err(Error::Git {
-            command: args.join(" "),
-            detail: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
-        })
+        Err(failure(args, &output.stderr))
     }
 }
 
@@ -63,4 +60,21 @@ pub(crate) fn git_line(repo: &Path, args: &[&str]) -> Result<Option<String>, Err
     Ok(git(repo, args)?
         .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_owned())
         .filter(|line| !line.is_empty()))
+}
+
+/// Runs git in `dir` and returns its standard output.
+pub(crate) fn run_git(dir: &Path, args: &[&str]) -> Result<String, Error> {
+    let output = run(dir, args)?;
+    if output.status.success() {
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    } else {
+        Err(failure(args, &output.stderr))
+    }
+}
+
+pub(crate) fn failure(args: &[&str], stderr: &[u8]) -> Error {
+    Error::Git {
+        command: args.join(" "),
+        detail: String::from_utf8_lossy(stderr).trim().to_owned(),
+    }
 }

@@ -251,6 +251,15 @@ pub enum Error {
     /// A local branch of the task's name already exists.
     #[error("the branch {branch:?} already exists, so the task was not started")]
     BranchExists { branch: String },
+    /// The agent left the worktree on another branch, or on none.
+    #[error(
+        "the worktree is on {}, not on the task's branch {branch:?}",
+        .head.as_deref().unwrap_or("a detached HEAD")
+    )]
+    NotOnTaskBranch {
+        branch: String,
+        head: Option<String>,
+    },
     /// The directory that holds the task's worktree could not be created.
     #[error("could not create {}", path.display())]
     CreateWorktreeDir {

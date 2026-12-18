@@ -9,7 +9,7 @@ use std::time::Duration;
 use nook_core::Error;
 use nook_core::daemon::Supervisor;
 use nook_core::environment::Environment;
-use nook_core::event::{Event, RecordedEvent, StateChanged, TaskCreated};
+use nook_core::event::{CommitRecorded, Event, RecordedEvent, StateChanged, TaskCreated};
 use nook_core::paths::NookDir;
 use nook_core::project::{ProjectName, register};
 use nook_core::scheduler::Scheduler;
@@ -201,6 +201,41 @@ async fn a_raised_limit_applies_to_the_tasks_that_already_wait() {
     fixture.open_gate();
     fixture.wait_for(&[Error; 4]).await;
     assert_eq!(fixture.history(), (vec![1, 2, 3, 4], 3));
+}
+
+#[tokio::test]
+async fn the_changes_of_a_successful_agent_are_committed_before_the_task_ends() {
+    let fixture = Fixture::new(1);
+    fixture.repo.git(&["config", "user.name", "Dev"]);
+    fixture
+        .repo
+        .git(&["config", "user.email", "dev@example.com"]);
+    let _ = FakeAgent::new()
+        .write("added", "x\n")
+        .write_to(fixture.home.path());
+
+    let task = fixture.request().await;
+    fixture.wait_for(&[TaskState::Error]).await;
+
+    let commits: Vec<CommitRecorded> = fixture
+        .store
+        .events(task.id)
+        .unwrap()
+        .into_iter()
+        .filter_map(|recorded| match recorded.event {
+            Event::CommitRecorded(commit) => Some(commit),
+            _ => None,
+        })
+        .collect();
+    let commit = fixture.repo.git(&["rev-parse", "refs/heads/nook/1"]);
+    assert_ne!(commit, fixture.repo.head());
+    assert_eq!(
+        commits,
+        [CommitRecorded {
+            commit,
+            created: true
+        }]
+    );
 }
 
 #[test]

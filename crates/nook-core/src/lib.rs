@@ -1,6 +1,7 @@
 //! Core library for nook.
 
 pub mod agent;
+pub mod check;
 pub mod commit;
 pub mod config;
 mod connection;

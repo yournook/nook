@@ -1,0 +1,183 @@
+//! Running the checks of a task and deciding whether it passed.
+//!
+//! The checks run one after another in the task's worktree, in the order of
+//! `nook.toml`, each as the leader of its own process group. All of them run
+//! even if one fails. Only their exit codes and timeouts decide the verdict,
+//! never what the agent said.
+//!
+//! However a check ends, its whole process group is stopped before the next
+//! one starts, so that a process it left behind cannot affect another check.
+//!
+//! Each result is recorded with what it ran against: the commit, the commit
+//! that the configuration was read from, and the hash of the environment.
+
+use std::process::Stdio;
+
+use tokio::process::Command;
+use tokio::time::{Instant, sleep};
+
+use crate::Error;
+use crate::config;
+use crate::daemon::Supervisor;
+use crate::environment::{Environment, TaskVariables};
+use crate::error::{describe, describe_exit};
+use crate::event::{CheckOutcome, CheckResult, StateChanged};
+use crate::project::ProjectName;
+use crate::store::EventStore;
+use crate::task::{Task, TaskState};
+use crate::transition::Trigger;
+
+/// One run of the checks of a task.
+#[derive(Debug, Clone, Copy)]
+pub struct CheckRun<'a> {
+    /// The task, which must be Verifying.
+    pub task: &'a Task,
+    /// The project of the task.
+    pub project: &'a ProjectName,
+    /// The checks to run, in order. Never empty.
+    pub checks: &'a [config::Check],
+    /// The commit to verify, which the worktree has checked out.
+    pub commit: &'a str,
+    /// The commit that the configuration was read from.
+    pub base_commit: &'a str,
+    /// The environment of the project, with its `[env]` applied.
+    pub environment: &'a Environment,
+}
+
+/// Runs every check of a Verifying task and returns the task, which is then
+/// Passed, Failed, or Error.
+///
+/// Each command runs with `/bin/sh -c` in the worktree, with its standard input
+/// closed and its output discarded. A check passes if it exits with code 0. It
+/// fails if it exits in any other way or runs longer than its timeout. The task
+/// is Passed if every check passed, and Failed otherwise.
+///
+/// The task moves to Error, and the remaining checks do not run, if a check
+/// cannot be started, its process group cannot be stopped, its result cannot be
+/// recorded, or the supervisor shuts down while it runs.
+///
+/// # Errors
+///
+/// Returns the errors of [`EventStore::change_state`], among them
+/// [`Error::TaskStateMismatch`] if the task is not Verifying. A failure of a
+/// check is not an error here: the returned task tells it.
+pub async fn run(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    run: CheckRun<'_>,
+) -> Result<Task, Error> {
+    let id = run.task.id;
+    let (trigger, reason) = verdict(supervisor, store, &run).await;
+    tracing::info!(task = %id, %trigger, reason, "the checks ended");
+    let change = StateChanged::new(TaskState::Verifying, trigger, reason)?;
+    store.change_state(id, change)
+}
+
+/// Runs the checks and returns what they decide and why.
+async fn verdict(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    run: &CheckRun<'_>,
+) -> (Trigger, String) {
+    let mut failures = Vec::new();
+    for check in run.checks {
+        match run_one(supervisor, store, run, check).await {
+            Ok(None) => {}
+            Ok(Some(failure)) => failures.push(format!("{:?} {failure}", check.name)),
+            Err(error) => {
+                return (
+                    Trigger::CheckNotStarted,
+                    format!(
+                        "could not run the check {:?}: {}",
+                        check.name,
+                        describe(&error)
+                    ),
+                );
+            }
+        }
+    }
+    if failures.is_empty() {
+        (Trigger::ChecksPassed, "every check passed".to_owned())
+    } else {
+        (
+            Trigger::CheckFailed,
+            format!("checks failed: {}", failures.join(", ")),
+        )
+    }
+}
+
+/// Runs `check` to its end, stops what is left of its process group, and
+/// records the result. Returns how the check failed, or `None` if it passed.
+async fn run_one(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    run: &CheckRun<'_>,
+    check: &config::Check,
+) -> Result<Option<String>, Error> {
+    let spawned = supervisor
+        .spawn_for_task(store, run.task.id, command(run, check))
+        .await?;
+    let pgid = spawned.pgid;
+    let started = Instant::now();
+    let exit = tokio::select! {
+        // A check that has exited is judged by its exit code, even if the
+        // timeout passes at the same moment.
+        biased;
+        exit = spawned.wait() => Some(exit),
+        () = sleep(check.timeout) => None,
+    };
+    let duration = started.elapsed();
+    // The shutdown signals the check, so how it ended says nothing about the
+    // commit.
+    if supervisor.is_stopping() {
+        return Err(Error::DaemonStopping);
+    }
+    supervisor.stop(pgid).await?;
+
+    let (outcome, exit_code, failure) = match exit.transpose()? {
+        Some(status) if status.success() => (CheckOutcome::Passed, status.code(), None),
+        Some(status) => (
+            CheckOutcome::Failed,
+            status.code(),
+            Some(describe_exit(status)),
+        ),
+        None => (
+            CheckOutcome::TimedOut,
+            None,
+            Some(format!("timed out after {:?}", check.timeout)),
+        ),
+    };
+    tracing::info!(task = %run.task.id, check = check.name, ?outcome, ?duration, "a check ended");
+    store.record_check(
+        run.task.id,
+        CheckResult {
+            name: check.name.clone(),
+            outcome,
+            exit_code,
+            duration,
+            commit: run.commit.to_owned(),
+            base_commit: run.base_commit.to_owned(),
+            env_hash: run.environment.hash().to_string(),
+        },
+    )?;
+    Ok(failure)
+}
+
+fn command(run: &CheckRun<'_>, check: &config::Check) -> Command {
+    let mut command = Command::new("/bin/sh");
+    command
+        .args(["-c", &check.command])
+        .current_dir(&run.task.worktree)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    run.environment.apply(
+        &mut command,
+        &TaskVariables {
+            id: run.task.id,
+            worktree: &run.task.worktree,
+            project: run.project,
+            branch: &run.task.branch,
+        },
+    );
+    command
+}

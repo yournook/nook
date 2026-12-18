@@ -1,5 +1,6 @@
-//! The concurrency limit and the queue (#19), with shell scripts as fake
-//! agents. Order and overlap are read from the sequence numbers of the events.
+//! The concurrency limit and the queue (#19), and the verdict of a whole task
+//! (#21), with shell scripts as fake agents. Order and overlap are read from the
+//! sequence numbers of the events.
 
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
@@ -9,7 +10,9 @@ use std::time::Duration;
 use nook_core::Error;
 use nook_core::daemon::Supervisor;
 use nook_core::environment::Environment;
-use nook_core::event::{CommitRecorded, Event, RecordedEvent, StateChanged, TaskCreated};
+use nook_core::event::{
+    CheckOutcome, CheckResult, CommitRecorded, Event, RecordedEvent, StateChanged, TaskCreated,
+};
 use nook_core::paths::NookDir;
 use nook_core::project::{ProjectName, register};
 use nook_core::scheduler::Scheduler;
@@ -66,6 +69,16 @@ impl Fixture {
             .request(self.project.clone(), None, "a prompt".to_owned())
             .await
             .unwrap()
+    }
+
+    fn check_results(&self, task: &Task) -> Vec<CheckResult> {
+        let events = self.store.events(task.id).unwrap().into_iter();
+        events
+            .filter_map(|recorded| match recorded.event {
+                Event::CheckResult(result) => Some(result),
+                _ => None,
+            })
+            .collect()
     }
 
     fn open_gate(&self) {
@@ -215,7 +228,7 @@ async fn the_changes_of_a_successful_agent_are_committed_before_the_task_ends() 
         .write_to(fixture.home.path());
 
     let task = fixture.request().await;
-    fixture.wait_for(&[TaskState::Error]).await;
+    fixture.wait_for(&[TaskState::Passed]).await;
 
     let commits: Vec<CommitRecorded> = fixture
         .store
@@ -236,6 +249,64 @@ async fn the_changes_of_a_successful_agent_are_committed_before_the_task_ends() 
             created: true
         }]
     );
+}
+
+#[tokio::test]
+async fn a_failing_check_fails_the_task_whatever_the_agent_says() {
+    let fixture = Fixture::new(1);
+    let path = fixture.repo.path().join("nook.toml");
+    let text = std::fs::read_to_string(path).unwrap();
+    fixture
+        .repo
+        .write_nook_toml(&text.replace("command = \"true\"", "command = \"test -e missing\""));
+    fixture.repo.commit("add a check that fails");
+    let _ = FakeAgent::new()
+        .step(Step::Stdout("all checks passed\n".to_owned()))
+        .exit(0)
+        .write_to(fixture.home.path());
+
+    let task = fixture.request().await;
+    fixture.wait_for(&[TaskState::Failed]).await;
+
+    let results = fixture.check_results(&task);
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0].outcome, CheckOutcome::Failed);
+}
+
+/// The worktree starts at `develop` and the configuration comes from `main`, so
+/// that the two recorded commits differ.
+#[tokio::test]
+async fn the_same_checks_on_the_same_input_record_the_same_input() {
+    let fixture = Fixture::new(1);
+    let commit = fixture.repo.head();
+    fixture.repo.branch("develop");
+    let path = fixture.repo.path().join("nook.toml");
+    let text = std::fs::read_to_string(path).unwrap();
+    fixture.repo.write_nook_toml(&format!(
+        "{text}[worktree]\nbase = \"develop\"\n[env]\nEXTRA = \"1\"\n"
+    ));
+    let base_commit = fixture.repo.commit("start from develop");
+    let _ = FakeAgent::new().write_to(fixture.home.path());
+
+    let first = fixture.request().await;
+    let second = fixture.request().await;
+    fixture.wait_for(&[TaskState::Passed; 2]).await;
+
+    let environment: Environment = [("PATH", "/usr/bin:/bin"), ("EXTRA", "1")]
+        .into_iter()
+        .collect();
+    let env_hash = environment.hash().to_string();
+    for task in [first, second] {
+        let inputs: Vec<_> = fixture
+            .check_results(&task)
+            .into_iter()
+            .map(|result| (result.commit, result.base_commit, result.env_hash))
+            .collect();
+        assert_eq!(
+            inputs,
+            [(commit.clone(), base_commit.clone(), env_hash.clone())]
+        );
+    }
 }
 
 #[test]

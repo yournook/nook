@@ -42,7 +42,7 @@ pub enum Trigger {
     ChecksPassed,
     /// A check failed or timed out.
     CheckFailed,
-    /// A check command could not be started.
+    /// A check could not be started, or it ended without a usable result.
     CheckNotStarted,
     /// The user removed the worktree of a finished task.
     Clean,

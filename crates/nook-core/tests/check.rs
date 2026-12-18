@@ -1,0 +1,323 @@
+//! Running the checks of a task and deciding its verdict (#21).
+
+use std::time::Duration;
+
+use nook_core::check::{self, CheckRun};
+use nook_core::config;
+use nook_core::daemon::Supervisor;
+use nook_core::environment::Environment;
+use nook_core::event::{CheckOutcome, CheckResult, Event, StateChanged, TaskCreated};
+use nook_core::paths::NookDir;
+use nook_core::project::ProjectName;
+use nook_core::store::EventStore;
+use nook_core::task::{Task, TaskState};
+use nook_core::transition::Trigger;
+use nook_test_support::{TempHome, kill_process_group, live_processes_in_group};
+
+/// Longer than any test should take, so a check that hangs ends with a timeout
+/// and fails the test.
+const LONG: Duration = Duration::from_secs(60);
+
+struct Fixture {
+    _home: TempHome,
+    supervisor: Supervisor,
+    project: ProjectName,
+    store: EventStore,
+    task: Task,
+    environment: Environment,
+}
+
+impl Fixture {
+    /// A Verifying task with an empty directory as its worktree.
+    fn new() -> Self {
+        let home = TempHome::new();
+        let worktree = home.path().join("worktree");
+        std::fs::create_dir(&worktree).unwrap();
+        let project: ProjectName = "app".parse().unwrap();
+        let mut store = EventStore::open(&NookDir::new(home.nook_dir()), &project).unwrap();
+        let mut task = store
+            .create_task(|id| {
+                let branch = format!("nook/{id}");
+                TaskCreated::new(Trigger::Run, branch, worktree, "run".to_owned()).unwrap()
+            })
+            .unwrap();
+        for trigger in [Trigger::PreparationSucceeded, Trigger::AgentSucceeded] {
+            let change = StateChanged::new(task.state, trigger, "test".to_owned()).unwrap();
+            task = store.change_state(task.id, change).unwrap();
+        }
+        Self {
+            _home: home,
+            supervisor: Supervisor::new(),
+            project,
+            store,
+            task,
+            environment: [("PATH", "/usr/bin:/bin")].into_iter().collect(),
+        }
+    }
+
+    async fn run(&mut self, checks: &[config::Check]) -> Task {
+        let run = CheckRun {
+            task: &self.task,
+            project: &self.project,
+            checks,
+            commit: "the commit",
+            base_commit: "the base commit",
+            environment: &self.environment,
+        };
+        let returned = check::run(&self.supervisor, &mut self.store, run)
+            .await
+            .unwrap();
+        assert_eq!(self.store.task(self.task.id).unwrap(), returned);
+        returned
+    }
+
+    fn results(&self) -> Vec<CheckResult> {
+        let events = self.store.events(self.task.id).unwrap().into_iter();
+        events
+            .filter_map(|recorded| match recorded.event {
+                Event::CheckResult(result) => Some(result),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The name, outcome, and exit code of each recorded result.
+    fn outcomes(&self) -> Vec<(String, CheckOutcome, Option<i32>)> {
+        self.results()
+            .into_iter()
+            .map(|result| (result.name, result.outcome, result.exit_code))
+            .collect()
+    }
+
+    /// Asserts that `count` process groups were recorded and that no process of
+    /// them is left, and kills what is.
+    fn assert_groups_are_gone(&self, count: usize) {
+        let events = self.store.events(self.task.id).unwrap().into_iter();
+        let pgids: Vec<u32> = events
+            .filter_map(|recorded| match recorded.event {
+                Event::ProcessGroupStarted(started) => Some(started.pgid),
+                _ => None,
+            })
+            .collect();
+        let left: Vec<u32> = pgids
+            .iter()
+            .flat_map(|&pgid| live_processes_in_group(pgid))
+            .collect();
+        for &pgid in &pgids {
+            kill_process_group(pgid);
+        }
+        assert_eq!((pgids.len(), left), (count, Vec::new()));
+    }
+
+    /// What the checks wrote to the file `log` in the worktree.
+    fn log(&self) -> String {
+        std::fs::read_to_string(self.task.worktree.join("log")).unwrap()
+    }
+}
+
+fn check(name: &str, command: &str) -> config::Check {
+    config::Check {
+        name: name.to_owned(),
+        command: command.to_owned(),
+        timeout: LONG,
+    }
+}
+
+#[tokio::test]
+async fn every_check_runs_in_order_even_after_one_fails() {
+    let mut fixture = Fixture::new();
+
+    let task = fixture
+        .run(&[
+            check("first", "echo first >> log"),
+            check("second", "echo second >> log; exit 3"),
+            check("third", "echo third >> log"),
+        ])
+        .await;
+
+    assert_eq!(task.state, TaskState::Failed);
+    assert!(
+        task.reason.contains("\"second\" exited with code 3"),
+        "{}",
+        task.reason
+    );
+    assert_eq!(fixture.log(), "first\nsecond\nthird\n");
+    assert_eq!(
+        fixture.outcomes(),
+        [
+            ("first".to_owned(), CheckOutcome::Passed, Some(0)),
+            ("second".to_owned(), CheckOutcome::Failed, Some(3)),
+            ("third".to_owned(), CheckOutcome::Passed, Some(0)),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn the_task_passes_when_every_check_passes() {
+    let mut fixture = Fixture::new();
+
+    let task = fixture
+        .run(&[check("a", "true"), check("b", "exit 0")])
+        .await;
+
+    assert_eq!(task.state, TaskState::Passed);
+}
+
+#[tokio::test]
+async fn a_result_records_what_it_ran_against_and_how_long_it_took() {
+    let mut fixture = Fixture::new();
+
+    fixture.run(&[check("slow", "sleep 0.2")]).await;
+
+    let results = fixture.results();
+    let duration = results[0].duration;
+    assert!(duration >= Duration::from_millis(200), "{duration:?}");
+    assert_eq!(
+        results,
+        [CheckResult {
+            name: "slow".to_owned(),
+            outcome: CheckOutcome::Passed,
+            exit_code: Some(0),
+            duration,
+            commit: "the commit".to_owned(),
+            base_commit: "the base commit".to_owned(),
+            env_hash: fixture.environment.hash().to_string(),
+        }]
+    );
+}
+
+#[tokio::test]
+async fn a_check_past_its_timeout_is_stopped_and_the_next_one_runs() {
+    let mut fixture = Fixture::new();
+    let mut slow = check("slow", "sleep 600 & sleep 600");
+    slow.timeout = Duration::from_secs(1);
+
+    let task = fixture.run(&[slow, check("next", "true")]).await;
+
+    assert_eq!(task.state, TaskState::Failed);
+    assert!(
+        task.reason.contains("\"slow\" timed out after 1s"),
+        "{}",
+        task.reason
+    );
+    assert_eq!(
+        fixture.outcomes(),
+        [
+            ("slow".to_owned(), CheckOutcome::TimedOut, None),
+            ("next".to_owned(), CheckOutcome::Passed, Some(0)),
+        ]
+    );
+    fixture.assert_groups_are_gone(2);
+}
+
+#[tokio::test]
+async fn a_process_that_a_check_leaves_behind_is_stopped() {
+    let mut fixture = Fixture::new();
+
+    let task = fixture.run(&[check("leaves", "sleep 600 &")]).await;
+
+    assert_eq!(task.state, TaskState::Passed);
+    fixture.assert_groups_are_gone(1);
+}
+
+#[tokio::test]
+async fn a_check_killed_by_a_signal_fails_without_an_exit_code() {
+    let mut fixture = Fixture::new();
+
+    let task = fixture.run(&[check("killed", "kill -KILL $$")]).await;
+
+    assert_eq!(task.state, TaskState::Failed);
+    assert_eq!(
+        fixture.outcomes(),
+        [("killed".to_owned(), CheckOutcome::Failed, None)]
+    );
+}
+
+#[tokio::test]
+async fn a_command_that_the_shell_cannot_find_fails() {
+    let mut fixture = Fixture::new();
+
+    let task = fixture.run(&[check("typo", "no-such-command")]).await;
+
+    assert_eq!(task.state, TaskState::Failed);
+    assert_eq!(
+        fixture.outcomes(),
+        [("typo".to_owned(), CheckOutcome::Failed, Some(127))]
+    );
+}
+
+#[tokio::test]
+async fn a_missing_worktree_moves_the_task_to_error() {
+    let mut fixture = Fixture::new();
+    std::fs::remove_dir(&fixture.task.worktree).unwrap();
+
+    let task = fixture.run(&[check("lint", "true")]).await;
+
+    assert_eq!(task.state, TaskState::Error);
+    assert!(task.reason.contains("\"lint\""), "{}", task.reason);
+    assert_eq!(fixture.results(), []);
+}
+
+#[tokio::test]
+async fn a_check_that_reads_its_input_gets_the_end_of_it() {
+    let mut fixture = Fixture::new();
+
+    let task = fixture.run(&[check("reads", "cat > log")]).await;
+
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    assert_eq!(fixture.log(), "");
+}
+
+#[tokio::test]
+async fn a_check_has_the_task_variables() {
+    let mut fixture = Fixture::new();
+
+    fixture
+        .run(&[check(
+            "env",
+            "echo $NOOK_TASK_ID $NOOK_PROJECT $NOOK_BRANCH > log",
+        )])
+        .await;
+
+    assert_eq!(fixture.log(), "1 app nook/1\n");
+}
+
+/// The shutdown ends the check, which says nothing about the commit, so the
+/// check must not count as failed, or as passed if it exits with code 0.
+///
+/// No long-running process is forked after `ready`: one that is being forked
+/// while the group is signaled can miss `SIGTERM` and run until `SIGKILL`.
+#[tokio::test]
+async fn a_shutdown_during_a_check_moves_the_task_to_error() {
+    for command in [
+        ": > ready; exec sleep 600",
+        "trap 'exit 0' TERM; : > ready; while :; do sleep 0.01; done",
+    ] {
+        let mut fixture = Fixture::new();
+        let ready = fixture.task.worktree.join("ready");
+        let checks = [check("interrupted", command)];
+        let run = CheckRun {
+            task: &fixture.task,
+            project: &fixture.project,
+            checks: &checks,
+            commit: "the commit",
+            base_commit: "the base commit",
+            environment: &fixture.environment,
+        };
+        let shutdown = async {
+            while !ready.exists() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            fixture.supervisor.shutdown().await.unwrap();
+        };
+
+        let (task, ()) = tokio::join!(
+            check::run(&fixture.supervisor, &mut fixture.store, run),
+            shutdown
+        );
+
+        let task = task.unwrap();
+        assert_eq!(task.state, TaskState::Error, "{command}: {}", task.reason);
+        assert_eq!(fixture.results(), [], "{command}");
+    }
+}

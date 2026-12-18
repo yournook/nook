@@ -16,8 +16,9 @@ use tokio::task::{JoinSet, spawn_blocking};
 
 use crate::Error;
 use crate::agent::{self, AgentRun};
+use crate::check::{self, CheckRun};
 use crate::commit;
-use crate::config::{self, Config};
+use crate::config::{self, LoadedConfig};
 use crate::daemon::Supervisor;
 use crate::environment::Environment;
 use crate::error::describe;
@@ -87,7 +88,7 @@ impl Scheduler {
         branch: Option<BranchName>,
         prompt: String,
     ) -> Result<Task, Error> {
-        let limit = load(&self.0.nook, &project)?.1.max_parallel;
+        let limit = load(&self.0.nook, &project)?.1.config.max_parallel;
         let mut store = EventStore::open(&self.0.nook, &project)?;
         let mut running = self.running();
         let running = running.as_mut().ok_or(Error::DaemonStopping)?;
@@ -157,7 +158,7 @@ impl Scheduler {
         if !store.has_queued()? {
             return Ok(());
         }
-        let limit = load(&self.0.nook, project)?.1.max_parallel;
+        let limit = load(&self.0.nook, project)?.1.config.max_parallel;
         match self.running().as_mut() {
             Some(running) => self.fill(running, &mut store, project, limit),
             None => Ok(()),
@@ -222,18 +223,20 @@ impl Scheduler {
         task: &Task,
     ) -> Result<(), Error> {
         let prompt = store.prompt(task.id)?;
-        let (repo, config, base_commit) = {
+        let (repo, loaded, base_commit) = {
             let (nook, name, task) = (self.0.nook.clone(), project.clone(), task.clone());
             spawn_blocking(move || {
-                let (project, config) = load(&nook, &name)?;
-                let base = worktree::base_branch(&project.git_dir, &config)?;
+                let (project, loaded) = load(&nook, &name)?;
+                let base = worktree::base_branch(&project.git_dir, &loaded.config)?;
                 let base_commit = worktree::create(&project.git_dir, &task, &base)?;
                 let repo = worktree::main_worktree(&project.git_dir)?;
-                Ok::<_, Error>((repo, config, base_commit))
+                Ok::<_, Error>((repo, loaded, base_commit))
             })
             .await
             .expect("creating a worktree does not panic")?
         };
+        let config = &loaded.config;
+        let environment = self.0.environment.with_overrides(&config.env);
         let logs = self.0.nook.task_logs(project, task.id);
         let supervisor = &*self.0.supervisor;
         worktree::prepare(supervisor, store, &repo, task, &config.worktree, &logs).await?;
@@ -243,18 +246,20 @@ impl Scheduler {
             project,
             agent: &config.agent,
             prompt: &prompt,
-            environment: &self.0.environment.with_overrides(&config.env),
+            environment: &environment,
         };
         let task = agent::run(supervisor, store, run, std::future::pending()).await?;
         if task.state == TaskState::Verifying {
-            commit::run(store, &task, &base_commit, &config.worktree).await?;
-            // Without checks nothing may pass, and the slot must not stay taken.
-            let change = StateChanged::new(
-                task.state,
-                Trigger::CheckNotStarted,
-                "this version of nook cannot run checks yet".to_owned(),
-            )?;
-            store.change_state(task.id, change)?;
+            let recorded = commit::run(store, &task, &base_commit, &config.worktree).await?;
+            let run = CheckRun {
+                task: &task,
+                project,
+                checks: &config.checks,
+                commit: &recorded.commit,
+                base_commit: &loaded.base_commit,
+                environment: &environment,
+            };
+            check::run(supervisor, store, run).await?;
         }
         Ok(())
     }
@@ -284,9 +289,9 @@ impl Scheduler {
 
 /// The project `name` and its configuration, as committed on the default
 /// branch of its repository.
-fn load(nook: &NookDir, name: &ProjectName) -> Result<(Project, Config), Error> {
+fn load(nook: &NookDir, name: &ProjectName) -> Result<(Project, LoadedConfig), Error> {
     let project = Registry::load(nook)?.find_by_name(name)?;
     let branch = config::default_branch(&project.git_dir)?;
-    let config = config::load(&project.git_dir, &branch)?.config;
-    Ok((project, config))
+    let loaded = config::load(&project.git_dir, &branch)?;
+    Ok((project, loaded))
 }

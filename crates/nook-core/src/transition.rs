@@ -54,6 +54,26 @@ pub enum Trigger {
 }
 
 impl Trigger {
+    pub(crate) const ALL: [Self; 17] = [
+        Self::Run,
+        Self::RunAtLimit,
+        Self::SlotFreed,
+        Self::Cancel,
+        Self::PreparationSucceeded,
+        Self::PreparationFailed,
+        Self::AgentSucceeded,
+        Self::AgentFailed,
+        Self::AgentTimedOut,
+        Self::Interrupted,
+        Self::RefsChanged,
+        Self::CommitFailed,
+        Self::ChecksPassed,
+        Self::CheckFailed,
+        Self::CheckNotStarted,
+        Self::Clean,
+        Self::DaemonCrashed,
+    ];
+
     /// The name of the trigger, as shown in errors.
     #[must_use]
     pub fn as_str(self) -> &'static str {
@@ -138,6 +158,17 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
     })
 }
 
+/// Every row of the transition table: the state a task is in, where `None` is a
+/// task not yet created, the trigger, and the state it moves the task to.
+pub fn transitions() -> impl Iterator<Item = (Option<TaskState>, Trigger, TaskState)> {
+    let origins = std::iter::once(None).chain(TaskState::ALL.into_iter().map(Some));
+    origins.flat_map(|from| {
+        Trigger::ALL
+            .into_iter()
+            .filter_map(move |trigger| Some((from, trigger, next(from, trigger).ok()?)))
+    })
+}
+
 /// Checks that `reason` says something, for the error of a transition.
 fn require_reason(
     from: Option<TaskState>,
@@ -219,26 +250,6 @@ mod tests {
         self, Cleaned, Error as Errored, Failed, Passed, Preparing, Queued, Running, Verifying,
     };
 
-    const TRIGGERS: [Trigger; 17] = [
-        Trigger::Run,
-        Trigger::RunAtLimit,
-        Trigger::SlotFreed,
-        Trigger::Cancel,
-        Trigger::PreparationSucceeded,
-        Trigger::PreparationFailed,
-        Trigger::AgentSucceeded,
-        Trigger::AgentFailed,
-        Trigger::AgentTimedOut,
-        Trigger::Interrupted,
-        Trigger::RefsChanged,
-        Trigger::CommitFailed,
-        Trigger::ChecksPassed,
-        Trigger::CheckFailed,
-        Trigger::CheckNotStarted,
-        Trigger::Clean,
-        Trigger::DaemonCrashed,
-    ];
-
     /// The transition table of issue #8, row by row, with the crash recovery
     /// rows of issue #12, the ref change of issue #34, and the interruption of
     /// every active state of issue #24.
@@ -300,7 +311,7 @@ mod tests {
     fn every_pair_outside_the_table_is_rejected_naming_state_and_trigger() {
         let mut rejected = 0;
         for from in origins() {
-            for trigger in TRIGGERS {
+            for trigger in Trigger::ALL {
                 if table_row(from, trigger).is_some() {
                     continue;
                 }
@@ -316,12 +327,12 @@ mod tests {
                 assert!(message.contains(trigger.as_str()), "{message}");
             }
         }
-        assert_eq!(rejected, 9 * TRIGGERS.len() - TABLE.len());
+        assert_eq!(rejected, 9 * Trigger::ALL.len() - TABLE.len());
     }
 
     #[test]
     fn a_task_starts_only_in_queued_or_preparing() {
-        let starts: HashSet<TaskState> = TRIGGERS
+        let starts: HashSet<TaskState> = Trigger::ALL
             .into_iter()
             .filter_map(|trigger| apply(None, trigger).ok())
             .collect();
@@ -337,7 +348,7 @@ mod tests {
     #[test]
     fn no_state_moves_to_itself() {
         for state in TaskState::ALL {
-            for trigger in TRIGGERS {
+            for trigger in Trigger::ALL {
                 if let Ok(to) = apply(Some(state), trigger) {
                     assert_ne!(to, state, "{state} on {trigger}");
                 }
@@ -430,7 +441,7 @@ mod tests {
         #[test]
         fn random_triggers_follow_the_table(
             start in select(vec![Trigger::Run, Trigger::RunAtLimit]),
-            triggers in prop::collection::vec(select(TRIGGERS.to_vec()), 0..40),
+            triggers in prop::collection::vec(select(Trigger::ALL.to_vec()), 0..40),
         ) {
             let mut state = apply(None, start).unwrap();
             for trigger in triggers {

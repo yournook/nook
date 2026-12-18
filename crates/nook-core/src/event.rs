@@ -51,6 +51,9 @@ pub struct TaskCreated {
     pub state: TaskState,
     /// Why the task starts in that state.
     pub reason: String,
+    /// What the agent is asked to do. `None` in events older than this field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt: Option<String>,
 }
 
 /// The data of [`Event::StateChanged`].

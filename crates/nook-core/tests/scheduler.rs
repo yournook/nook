@@ -1,0 +1,292 @@
+//! The concurrency limit and the queue (#19), with shell scripts as fake
+//! agents. Order and overlap are read from the sequence numbers of the events.
+
+use std::num::NonZeroUsize;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use nook_core::Error;
+use nook_core::daemon::Supervisor;
+use nook_core::environment::Environment;
+use nook_core::event::{Event, RecordedEvent, StateChanged, TaskCreated};
+use nook_core::paths::NookDir;
+use nook_core::project::{ProjectName, register};
+use nook_core::scheduler::Scheduler;
+use nook_core::store::EventStore;
+use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::transition::Trigger;
+use nook_core::worktree::{self, Outcome};
+use nook_test_support::{FakeAgent, Step, TempHome, TestRepo};
+
+const LONG: Duration = Duration::from_secs(60);
+
+/// The project `app`, whose agents wait until the gate opens and then exit
+/// with code 1.
+struct Fixture {
+    home: TempHome,
+    repo: TestRepo,
+    project: ProjectName,
+    store: EventStore,
+    scheduler: Scheduler,
+}
+
+impl Fixture {
+    fn new(max_parallel: usize) -> Self {
+        let home = TempHome::new();
+        let agent = FakeAgent::new()
+            .step(Step::WaitForFile(home.path().join("gate")))
+            .exit(1)
+            .write_to(home.path());
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write_nook_toml(&format!(
+            "max_parallel = {max_parallel}\n\
+             [agent]\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
+             [[gate.check]]\nname = \"test\"\ncommand = \"true\"\n",
+            agent.path().display()
+        ));
+        repo.commit("initial commit");
+        let nook = NookDir::new(home.nook_dir());
+        let project: ProjectName = "app".parse().unwrap();
+        register(&nook, project.clone(), repo.path()).unwrap();
+        let store = EventStore::open(&nook, &project).unwrap();
+        let environment: Environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let scheduler = Scheduler::new(nook, Arc::new(Supervisor::new()), environment);
+        Self {
+            home,
+            repo,
+            project,
+            store,
+            scheduler,
+        }
+    }
+
+    async fn request(&self) -> Task {
+        self.scheduler
+            .request(self.project.clone(), None, "a prompt".to_owned())
+            .await
+            .unwrap()
+    }
+
+    fn open_gate(&self) {
+        std::fs::write(self.home.path().join("gate"), "").unwrap();
+    }
+
+    fn states(&self) -> Vec<TaskState> {
+        let tasks = self.store.tasks().unwrap();
+        tasks.into_iter().map(|task| task.state).collect()
+    }
+
+    /// Waits until the states of all tasks, in ID order, are `expected`.
+    async fn wait_for(&self, expected: &[TaskState]) {
+        let wait = async {
+            while self.states() != expected {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        let in_time = tokio::time::timeout(LONG, wait).await.is_ok();
+        assert!(
+            in_time,
+            "expected {expected:?}, last saw {:?}",
+            self.store.tasks().unwrap()
+        );
+    }
+
+    /// The order in which tasks became active, and the largest number that
+    /// were active at once.
+    fn history(&self) -> (Vec<u64>, usize) {
+        let mut events: Vec<RecordedEvent> = Vec::new();
+        for task in self.store.tasks().unwrap() {
+            events.extend(self.store.events(task.id).unwrap());
+        }
+        events.sort_by_key(|recorded| recorded.seq);
+        let mut started = Vec::new();
+        let mut active: Vec<TaskId> = Vec::new();
+        let mut most = 0;
+        for recorded in events {
+            let to = match recorded.event {
+                Event::TaskCreated(created) => created.state,
+                Event::StateChanged(change) => change.to,
+                _ => continue,
+            };
+            match to {
+                TaskState::Preparing => {
+                    started.push(recorded.task.get());
+                    active.push(recorded.task);
+                }
+                TaskState::Running | TaskState::Verifying => {}
+                _ => active.retain(|&id| id != recorded.task),
+            }
+            most = most.max(active.len());
+        }
+        (started, most)
+    }
+}
+
+impl Drop for Fixture {
+    /// Lets agents that still wait exit, even when the test panics.
+    fn drop(&mut self) {
+        let _ = std::fs::write(self.home.path().join("gate"), "");
+    }
+}
+
+#[tokio::test]
+async fn with_one_slot_three_tasks_run_one_after_another_in_request_order() {
+    use TaskState::{Error, Queued, Running};
+    let fixture = Fixture::new(1);
+
+    assert_eq!(fixture.request().await.state, TaskState::Preparing);
+    assert_eq!(fixture.request().await.state, Queued);
+    assert_eq!(fixture.request().await.state, Queued);
+    fixture.wait_for(&[Running, Queued, Queued]).await;
+    fixture.open_gate();
+    fixture.wait_for(&[Error; 3]).await;
+
+    assert_eq!(fixture.history(), (vec![1, 2, 3], 1));
+}
+
+#[tokio::test]
+async fn with_two_slots_five_tasks_start_in_request_order_two_at_a_time() {
+    use TaskState::{Error, Queued, Running};
+    let fixture = Fixture::new(2);
+
+    for _ in 0..5 {
+        fixture.request().await;
+    }
+    fixture
+        .wait_for(&[Running, Running, Queued, Queued, Queued])
+        .await;
+    fixture.open_gate();
+    fixture.wait_for(&[Error; 5]).await;
+
+    assert_eq!(fixture.history(), (vec![1, 2, 3, 4, 5], 2));
+}
+
+#[tokio::test]
+async fn a_cancelled_task_never_starts_and_the_next_one_takes_the_slot() {
+    use TaskState::{Cleaned, Error, Queued, Running};
+    let mut fixture = Fixture::new(1);
+    fixture.request().await;
+    let second = fixture.request().await;
+    fixture.request().await;
+    fixture.wait_for(&[Running, Queued, Queued]).await;
+
+    let repo = fixture.repo.path();
+    let cleaned = worktree::clean(&mut fixture.store, repo, second.id, "main").unwrap();
+    assert_eq!(cleaned.outcome, Outcome::Cancelled);
+    fixture.open_gate();
+    fixture.wait_for(&[Error, Cleaned, Error]).await;
+
+    assert_eq!(fixture.history(), (vec![1, 3], 1));
+}
+
+#[tokio::test]
+async fn a_raised_limit_applies_to_the_tasks_that_already_wait() {
+    use TaskState::{Error, Queued, Running};
+    let fixture = Fixture::new(1);
+    for _ in 0..3 {
+        fixture.request().await;
+    }
+    fixture.wait_for(&[Running, Queued, Queued]).await;
+
+    let path = fixture.repo.path().join("nook.toml");
+    let text = std::fs::read_to_string(path).unwrap();
+    fixture
+        .repo
+        .write_nook_toml(&text.replace("max_parallel = 1", "max_parallel = 3"));
+    fixture.repo.commit("raise the limit");
+    fixture.request().await;
+
+    fixture.wait_for(&[Running, Running, Running, Queued]).await;
+    fixture.open_gate();
+    fixture.wait_for(&[Error; 4]).await;
+    assert_eq!(fixture.history(), (vec![1, 2, 3, 4], 3));
+}
+
+#[test]
+fn a_slot_is_taken_until_the_task_is_passed_failed_or_error() {
+    use Trigger::{AgentFailed, AgentSucceeded, CheckFailed, ChecksPassed, PreparationSucceeded};
+    let cases: [(&[Trigger], TaskState); 3] = [
+        (
+            &[PreparationSucceeded, AgentSucceeded, ChecksPassed],
+            TaskState::Passed,
+        ),
+        (
+            &[PreparationSucceeded, AgentSucceeded, CheckFailed],
+            TaskState::Failed,
+        ),
+        (&[PreparationSucceeded, AgentFailed], TaskState::Error),
+    ];
+    let limit = NonZeroUsize::MIN;
+    for (triggers, end) in cases {
+        let home = TempHome::new();
+        let nook = NookDir::new(home.nook_dir());
+        let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+        let mut request = || {
+            store
+                .request_task(limit, |id, trigger| {
+                    TaskCreated::new(
+                        trigger,
+                        format!("nook/{id}"),
+                        PathBuf::from(format!("/w/{id}")),
+                        "requested".to_owned(),
+                    )
+                })
+                .unwrap()
+        };
+        let mut first = request();
+        let second = request();
+        assert_eq!(
+            (first.state, second.state),
+            (TaskState::Preparing, TaskState::Queued)
+        );
+
+        for &trigger in triggers {
+            assert_eq!(store.start_next(limit).unwrap(), None, "{}", first.state);
+            let change = StateChanged::new(first.state, trigger, "test".to_owned()).unwrap();
+            first = store.change_state(first.id, change).unwrap();
+        }
+
+        assert_eq!(first.state, end);
+        let started = store.start_next(limit).unwrap().expect("the slot is free");
+        assert_eq!(
+            (started.id, started.state),
+            (second.id, TaskState::Preparing)
+        );
+    }
+}
+
+#[test]
+fn a_new_task_does_not_overtake_a_queued_one() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.nook_dir());
+    let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+    let created = |id: TaskId, trigger| {
+        TaskCreated::new(
+            trigger,
+            format!("nook/{id}"),
+            PathBuf::from(format!("/w/{id}")),
+            "requested".to_owned(),
+        )
+    };
+    store
+        .create_task(|id| created(id, Trigger::RunAtLimit).unwrap())
+        .unwrap();
+
+    let task = store.request_task(NonZeroUsize::MIN, created).unwrap();
+
+    assert_eq!(task.state, TaskState::Queued);
+}
+
+#[tokio::test]
+async fn a_request_for_an_unknown_project_is_refused() {
+    let fixture = Fixture::new(1);
+
+    let error = fixture
+        .scheduler
+        .request("other".parse().unwrap(), None, "a prompt".to_owned())
+        .await
+        .unwrap_err();
+
+    assert!(matches!(error, Error::ProjectNotFound { .. }), "{error:?}");
+}

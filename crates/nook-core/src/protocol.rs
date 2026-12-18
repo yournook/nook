@@ -323,7 +323,7 @@ mod tests {
     }
 
     fn handle(session: &mut Session, line: &str) -> Response {
-        session.handle_line(&Engine::new(), line.as_bytes())
+        session.handle_line(&Engine::idle(), line.as_bytes())
     }
 
     fn error_code(response: &Response) -> &ErrorCode {
@@ -437,7 +437,7 @@ mod tests {
 
     #[test]
     fn a_line_that_is_not_utf8_is_invalid_json() {
-        let response = Session::new().handle_line(&Engine::new(), &[b'{', 0xff, 0xfe]);
+        let response = Session::new().handle_line(&Engine::idle(), &[b'{', 0xff, 0xfe]);
 
         assert_eq!(error_code(&response), &ErrorCode::InvalidJson);
     }

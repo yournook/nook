@@ -31,7 +31,7 @@ use tokio::process::Command;
 use tokio::signal::unix::{Signal as SignalStream, SignalKind, signal};
 use tokio::sync::oneshot;
 use tokio::task::JoinSet;
-use tokio::time::{Instant, sleep};
+use tokio::time::{Instant, sleep, timeout};
 
 use crate::Error;
 use crate::connection::{Closed, serve};
@@ -40,6 +40,7 @@ use crate::environment::Environment;
 use crate::event::ProcessGroupStarted;
 use crate::paths::NookDir;
 use crate::recovery::{boot_id, recover};
+use crate::scheduler::Scheduler;
 use crate::store::EventStore;
 use crate::task::TaskId;
 
@@ -462,7 +463,8 @@ fn bind_socket(nook: &NookDir) -> Result<UnixListener, Error> {
 #[derive(Debug)]
 pub struct Daemon {
     _lock: DaemonLock,
-    supervisor: Supervisor,
+    supervisor: Arc<Supervisor>,
+    scheduler: Scheduler,
     signals: (SignalStream, SignalStream),
     engine: Arc<Engine>,
     environment: Environment,
@@ -512,11 +514,14 @@ impl Daemon {
             pid = std::process::id(),
             "daemon started"
         );
+        let supervisor = Arc::new(Supervisor::new());
+        let scheduler = Scheduler::new(nook.clone(), Arc::clone(&supervisor), environment.clone());
         Ok(Self {
             _lock: lock,
-            supervisor: Supervisor::new(),
+            supervisor,
+            scheduler: scheduler.clone(),
             signals,
-            engine: Arc::new(Engine::new()),
+            engine: Arc::new(Engine::new(scheduler)),
             environment,
             listener,
             socket: nook.socket(),
@@ -536,9 +541,11 @@ impl Daemon {
         &self.supervisor
     }
 
-    /// Serves clients until `SIGTERM` or `SIGINT`, or until a client of
-    /// another protocol version meets a daemon with no active task. Then it
-    /// removes the socket, shuts the supervisor down, and returns. Open
+    /// Starts the queued tasks that an earlier daemon left, as far as slots are
+    /// free, then serves clients until `SIGTERM` or `SIGINT`, or until a client
+    /// of another protocol version meets a daemon with no active task. Then it
+    /// removes the socket, starts no more queued tasks, shuts the supervisor
+    /// down, lets the tasks it stopped record how they ended, and returns. Open
     /// connections end when it returns. The lock is released when the daemon
     /// is dropped on return.
     ///
@@ -546,6 +553,7 @@ impl Daemon {
     ///
     /// Returns the error of [`Supervisor::shutdown`].
     pub async fn run(mut self) -> Result<(), Error> {
+        self.scheduler.start_queued().await;
         let (terminate, interrupt) = &mut self.signals;
         // Dropping the set aborts the connections that are still open.
         let mut connections = JoinSet::new();
@@ -591,7 +599,15 @@ impl Daemon {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => tracing::warn!(%error, "could not remove the socket"),
         }
-        self.supervisor.shutdown().await
+        // Closed first, or a task that ends in the shutdown would hand its slot
+        // to a queued one.
+        let mut running = self.scheduler.close();
+        let result = self.supervisor.shutdown().await;
+        let ended = async { while running.join_next().await.is_some() {} };
+        if timeout(GRACE, ended).await.is_err() {
+            tracing::warn!("tasks did not end in time; the next daemon marks them as error");
+        }
+        result
     }
 }
 

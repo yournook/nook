@@ -160,7 +160,17 @@ impl TaskCreated {
             worktree,
             state,
             reason: require_reason(None, trigger, reason)?,
+            prompt: None,
         })
+    }
+
+    /// This task with `prompt` as what its agent is asked to do.
+    #[must_use]
+    pub fn with_prompt(self, prompt: String) -> Self {
+        Self {
+            prompt: Some(prompt),
+            ..self
+        }
     }
 }
 

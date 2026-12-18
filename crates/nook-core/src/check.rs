@@ -134,11 +134,13 @@ async fn run_one(
     check: &config::Check,
     cancel: Pin<&mut impl Future<Output = ()>>,
 ) -> Result<Option<String>, Error> {
+    // Taken before the process starts, because recording its group takes time
+    // in which the check already runs.
+    let started = Instant::now();
     let spawned = supervisor
         .spawn_for_task(store, run.task.id, command(run, number, check)?)
         .await?;
     let pgid = spawned.pgid;
-    let started = Instant::now();
     let mut interrupted = false;
     let exit = tokio::select! {
         // A check that has exited is judged by its exit code, even if the

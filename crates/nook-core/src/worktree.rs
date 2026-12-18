@@ -27,6 +27,7 @@
 //! project and in parallel across projects. `prepare` and everything that
 //! happens inside a worktree do not take it.
 
+use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fmt;
 use std::fs::{self, DirBuilder, File, OpenOptions};
@@ -398,9 +399,10 @@ fn check_no_changes(
     worktree: &Path,
     prepared: Option<&WorktreePrepared>,
 ) -> Result<Vec<PathBuf>, Error> {
-    let unchanged = prepared
-        .map(|prepared| prepared::unchanged(prepared, worktree))
-        .unwrap_or_default();
+    let unchanged: HashSet<PathBuf> = prepared
+        .into_iter()
+        .flat_map(|prepared| prepared::unchanged(prepared, worktree))
+        .collect();
     // Every untracked file by itself, not only the directory it is in. With
     // `--no-renames`, every record is a status and one path.
     let args = [

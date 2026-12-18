@@ -7,6 +7,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
+use std::fs::OpenOptions;
+use std::io::{self, Write};
 use std::num::NonZeroUsize;
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
@@ -17,6 +19,7 @@ use crate::Error;
 use crate::git::{git, git_line};
 
 const CONFIG_FILE: &str = "nook.toml";
+const TEMPLATE: &str = include_str!("template.toml");
 const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
 const DEFAULT_AGENT_TIMEOUT: Duration = Duration::from_hours(1);
 const DEFAULT_CHECK_TIMEOUT: Duration = Duration::from_mins(10);
@@ -139,6 +142,29 @@ pub fn load(repo: &Path, branch: &str) -> Result<LoadedConfig, Error> {
         config,
         base_commit,
     })
+}
+
+/// Creates a template `nook.toml` in `root`, the root of a working tree.
+///
+/// Returns `false`, and changes nothing, if something of that name exists.
+///
+/// # Errors
+///
+/// Returns [`Error::CreateConfig`] if the file cannot be written.
+pub fn create_template(root: &Path) -> Result<bool, Error> {
+    let path = root.join(CONFIG_FILE);
+    // `create_new` never opens an existing file, not even one that appears
+    // at the same moment.
+    let created = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+        .and_then(|mut file| file.write_all(TEMPLATE.as_bytes()));
+    match created {
+        Ok(()) => Ok(true),
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(false),
+        Err(source) => Err(Error::CreateConfig { path, source }),
+    }
 }
 
 /// Returns the name of the repository's default branch.

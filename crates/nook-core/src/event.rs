@@ -9,6 +9,7 @@
 //! changes no table. An older nook then refuses the database as too new
 //! instead of failing on an event it cannot read.
 
+use std::fmt;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
@@ -41,6 +42,9 @@ pub enum Event {
     /// Nook put files and links in the task's worktree. The last one counts.
     #[serde(rename = "worktree_prepared")]
     WorktreePrepared(WorktreePrepared),
+    /// Refs other than the task branch changed while the agent ran.
+    #[serde(rename = "refs_changed")]
+    RefsChanged(RefsChanged),
 }
 
 /// The data of [`Event::TaskCreated`].
@@ -173,6 +177,40 @@ pub struct SharedLink {
     pub path: PathBuf,
     /// The directory it points to.
     pub target: PathBuf,
+}
+
+/// The data of [`Event::RefsChanged`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RefsChanged {
+    /// Every changed ref, ordered by name. Never empty.
+    pub changes: Vec<RefChange>,
+}
+
+/// One branch or tag in [`RefsChanged`].
+///
+/// A ref holds the hash of a commit, or of the tag object for an annotated tag.
+/// A symbolic ref holds `ref: ` and the name of the ref it points to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RefChange {
+    /// The full name, such as `refs/heads/main`.
+    pub name: String,
+    /// What the ref held before the agent started, or `None` if it did not
+    /// exist.
+    pub old: Option<String>,
+    /// What the ref held after the agent ended, or `None` if it was deleted.
+    pub new: Option<String>,
+}
+
+impl fmt::Display for RefChange {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = &self.name;
+        match (&self.old, &self.new) {
+            (Some(old), Some(new)) => write!(f, "{name} moved from {old} to {new}"),
+            (None, Some(new)) => write!(f, "{name} was created at {new}"),
+            (Some(old), None) => write!(f, "{name} was deleted at {old}"),
+            (None, None) => write!(f, "{name} did not change"),
+        }
+    }
 }
 
 /// An event as stored.

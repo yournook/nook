@@ -332,9 +332,15 @@ pub fn clean(
     // Fails for a state that cannot be cleaned, before git is touched.
     StateChanged::new(task.state, trigger, "checking".to_owned())?;
 
+    let _lock;
     let outcome = if task.state == TaskState::Queued {
         Outcome::Cancelled
     } else {
+        // Held until the new state is recorded, so that whoever compares the
+        // refs under the lock never sees the branch gone and the task not yet
+        // Cleaned. Listing the worktrees needs it too: that fails while another
+        // operation has half written `.git/worktrees`, just as removing does.
+        _lock = ProjectLock::acquire(repo)?;
         let prepared = last_prepared(store, id)?;
         remove_worktree_and_branch(repo, &task, base, prepared.as_ref())?
     };
@@ -343,15 +349,13 @@ pub fn clean(
     Ok(Cleaned { task, outcome })
 }
 
+/// The caller holds the [`ProjectLock`].
 fn remove_worktree_and_branch(
     repo: &Path,
     task: &Task,
     base: &str,
     prepared: Option<&WorktreePrepared>,
 ) -> Result<Outcome, Error> {
-    // Held to the end, because listing the worktrees fails while another
-    // operation has half written `.git/worktrees`, just as removing does.
-    let _lock = ProjectLock::acquire(repo)?;
     let branch_commit = branch_commit(repo, &task.branch)?;
     if !has_worktree(repo, task)? {
         return Ok(if branch_commit.is_some() {

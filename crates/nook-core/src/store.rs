@@ -21,7 +21,7 @@ use serde_json::Value;
 use crate::Error;
 use crate::event::{
     CheckResult, CommitRecorded, DiffSummary, Event, ProcessGroupStarted, RecordedEvent,
-    StateChanged, TaskCreated, WorktreePrepared,
+    RefsChanged, StateChanged, TaskCreated, WorktreePrepared,
 };
 use crate::paths::NookDir;
 use crate::project::ProjectName;
@@ -72,6 +72,8 @@ CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree) WHERE state <> 
     // The `process_group_started` event.
     "",
     // The `worktree_prepared` event.
+    "",
+    // The `refs_changed` event.
     "",
 ];
 
@@ -388,6 +390,17 @@ impl EventStore {
         self.record(id, &Event::WorktreePrepared(prepared))
     }
 
+    /// Records that refs other than the task branch changed while the agent of
+    /// a task ran.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn record_refs_changed(&mut self, id: TaskId, changed: RefsChanged) -> Result<(), Error> {
+        self.record(id, &Event::RefsChanged(changed))
+    }
+
     /// Appends an event that does not change the state of the task.
     fn record(&mut self, id: TaskId, event: &Event) -> Result<(), Error> {
         let path = &self.path;
@@ -558,7 +571,8 @@ fn apply_to_tasks(
         | Event::CommitRecorded(_)
         | Event::DiffSummaryRecorded(_)
         | Event::ProcessGroupStarted(_)
-        | Event::WorktreePrepared(_) => {}
+        | Event::WorktreePrepared(_)
+        | Event::RefsChanged(_) => {}
     }
     Ok(())
 }
@@ -739,7 +753,7 @@ mod tests {
     use crate::Error;
     use crate::event::{
         CheckOutcome, CheckResult, CommitRecorded, CopiedFile, DiffSummary, Event, FileChange,
-        SharedLink, StateChanged, TaskCreated, WorktreePrepared,
+        RefChange, RefsChanged, SharedLink, StateChanged, TaskCreated, WorktreePrepared,
     };
     use crate::paths::NookDir;
     use crate::project::ProjectName;
@@ -1105,6 +1119,14 @@ mod tests {
             }],
         };
         store.record_prepared(id, prepared).unwrap();
+        let changed = RefsChanged {
+            changes: vec![RefChange {
+                name: "refs/heads/main".to_owned(),
+                old: Some("ba5e".to_owned()),
+                new: None,
+            }],
+        };
+        store.record_refs_changed(id, changed).unwrap();
         let rows: Vec<(String, String)> = store
             .conn
             .prepare("SELECT kind, data FROM events ORDER BY seq")
@@ -1144,6 +1166,13 @@ mod tests {
             serde_json::json!({
                 "copied": [{ "path": ".env", "sha256": "5ec2e7" }],
                 "shared": [{ "path": "target", "target": "/repo/target" }],
+            })
+        );
+        assert_eq!(rows[3].0, "refs_changed");
+        assert_eq!(
+            data(3),
+            serde_json::json!({
+                "changes": [{ "name": "refs/heads/main", "old": "ba5e", "new": null }],
             })
         );
     }

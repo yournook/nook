@@ -25,6 +25,7 @@ use crate::error::describe;
 use crate::event::{StateChanged, TaskCreated};
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
+use crate::refs;
 use crate::store::EventStore;
 use crate::task::{Task, TaskState};
 use crate::transition::Trigger;
@@ -223,14 +224,14 @@ impl Scheduler {
         task: &Task,
     ) -> Result<(), Error> {
         let prompt = store.prompt(task.id)?;
-        let (repo, loaded, base_commit) = {
+        let (git_dir, repo, loaded, base_commit) = {
             let (nook, name, task) = (self.0.nook.clone(), project.clone(), task.clone());
             spawn_blocking(move || {
                 let (project, loaded) = load(&nook, &name)?;
                 let base = worktree::base_branch(&project.git_dir, &loaded.config)?;
                 let base_commit = worktree::create(&project.git_dir, &task, &base)?;
                 let repo = worktree::main_worktree(&project.git_dir)?;
-                Ok::<_, Error>((repo, loaded, base_commit))
+                Ok::<_, Error>((project.git_dir, repo, loaded, base_commit))
             })
             .await
             .expect("creating a worktree does not panic")?
@@ -241,6 +242,12 @@ impl Scheduler {
         let supervisor = &*self.0.supervisor;
         worktree::prepare(supervisor, store, &repo, task, &config.worktree, &logs).await?;
 
+        let before = self
+            .with_store(project, {
+                let git_dir = git_dir.clone();
+                move |store| refs::Snapshot::take(store, &git_dir)
+            })
+            .await?;
         let run = AgentRun {
             task,
             project,
@@ -250,6 +257,17 @@ impl Scheduler {
             logs: &logs,
         };
         let task = agent::run(supervisor, store, run, std::future::pending()).await?;
+        let changes = self
+            .with_store(project, move |store| before.changes(store, &git_dir))
+            .await
+            .inspect_err(|error| {
+                tracing::error!(
+                    task = %task.id,
+                    error = describe(error),
+                    "could not compare the refs"
+                );
+            })?;
+        let task = refs::record(store, task, changes)?;
         if task.state == TaskState::Verifying {
             let recorded = commit::run(store, &task, &base_commit, &config.worktree).await?;
             let run = CheckRun {
@@ -264,6 +282,18 @@ impl Scheduler {
             check::run(supervisor, store, run).await?;
         }
         Ok(())
+    }
+
+    /// Runs `work` with the store of `project` where it may block.
+    async fn with_store<T: Send + 'static>(
+        &self,
+        project: &ProjectName,
+        work: impl FnOnce(&EventStore) -> Result<T, Error> + Send + 'static,
+    ) -> Result<T, Error> {
+        let (nook, project) = (self.0.nook.clone(), project.clone());
+        spawn_blocking(move || work(&EventStore::open(&nook, &project)?))
+            .await
+            .expect("reading the refs does not panic")
     }
 
     /// The number of tasks that are running, over all projects.

@@ -2,11 +2,11 @@
 //!
 //! Client and daemon exchange newline-delimited JSON over a Unix domain
 //! socket. The client sends one [`Request`] per line, and the daemon answers
-//! each with one [`Response`] line. A line is at most [`MAX_LINE_BYTES`] bytes
-//! long, not counting its newline.
+//! each with one [`Response`] line. A request is at most [`MAX_LINE_BYTES`]
+//! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":2}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":3}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection.
 //!
@@ -33,10 +33,11 @@ use serde_json::Value;
 use crate::VERSION;
 use crate::engine::{Command, Engine};
 use crate::project::ProjectName;
-use crate::task::{Task, TaskId, TaskState};
+use crate::status::{TaskDetails, TaskReport};
+use crate::task::{Task, TaskId};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 2;
+pub const PROTOCOL_VERSION: u32 = 3;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -78,25 +79,32 @@ pub enum Request {
         /// The ID of the task.
         task: TaskId,
     },
+    /// Lists the tasks of a project. It answers [`Response::Tasks`].
+    ListTasks {
+        /// The project of the tasks.
+        project: ProjectName,
+    },
+    /// Asks for the results of a task. It answers [`Response::TaskDetails`].
+    ShowTask {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+    },
 }
 
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 5] = ["hello", "ping", "run", "wait", "interrupt"];
-}
-
-/// A task as a client sees it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TaskReport {
-    /// The ID of the task.
-    pub id: TaskId,
-    /// The branch of the task.
-    pub branch: String,
-    /// The state of the task.
-    pub state: TaskState,
-    /// Why the task is in that state.
-    pub reason: String,
+    const TYPES: [&'static str; 7] = [
+        "hello",
+        "ping",
+        "run",
+        "wait",
+        "interrupt",
+        "list_tasks",
+        "show_task",
+    ];
 }
 
 /// A message from the daemon to a client.
@@ -117,6 +125,13 @@ pub enum Response {
     /// The answer to [`Request::Interrupt`]. The task may still be stopping, or
     /// may have ended before the request.
     InterruptRequested,
+    /// The answer to [`Request::ListTasks`].
+    Tasks {
+        /// Every task of the project, ordered by ID.
+        tasks: Vec<TaskReport>,
+    },
+    /// The answer to [`Request::ShowTask`].
+    TaskDetails(Box<TaskDetails>),
     /// The request failed. The connection stays open.
     Error {
         /// What went wrong. Clients match on this and never on `message`.
@@ -129,12 +144,7 @@ pub enum Response {
 
 impl From<Task> for Response {
     fn from(task: Task) -> Self {
-        Self::Task(TaskReport {
-            id: task.id,
-            branch: task.branch,
-            state: task.state,
-            reason: task.reason,
-        })
+        Self::Task(task.into())
     }
 }
 
@@ -281,6 +291,13 @@ impl Session {
                 self.command(engine, Command::Interrupt { project, task })
                     .await
             }
+            Ok(Request::ListTasks { project }) => {
+                self.command(engine, Command::ListTasks { project }).await
+            }
+            Ok(Request::ShowTask { project, task }) => {
+                self.command(engine, Command::ShowTask { project, task })
+                    .await
+            }
         }
     }
 
@@ -322,14 +339,18 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+    use std::time::Duration;
 
     use nook_test_support::assert_golden;
 
     use super::{
-        ErrorCode, PROTOCOL_VERSION, Request, Response, Session, TaskId, TaskReport, TaskState,
+        ErrorCode, PROTOCOL_VERSION, Request, Response, Session, TaskDetails, TaskId, TaskReport,
         VERSION, parse_request,
     };
     use crate::engine::Engine;
+    use crate::event::{CheckOutcome, CheckResult, DiffSummary, FileChange};
+    use crate::status::{CheckReport, StepLog};
+    use crate::task::TaskState;
 
     /// One of every request. Add a sample when a variant is added.
     fn sample_requests() -> Vec<Request> {
@@ -351,7 +372,56 @@ mod tests {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
             },
+            Request::ListTasks {
+                project: "app".parse().unwrap(),
+            },
+            Request::ShowTask {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+            },
         ]
+    }
+
+    fn sample_task() -> TaskReport {
+        TaskReport {
+            id: TaskId::new(7).unwrap(),
+            branch: "nook/7".to_owned(),
+            state: TaskState::Failed,
+            reason: "checks failed: \"test\" exited with code 1".to_owned(),
+        }
+    }
+
+    fn sample_details() -> TaskDetails {
+        TaskDetails {
+            task: sample_task(),
+            worktree: "/n/worktrees/app/nook-7".into(),
+            commit: Some("c0ffee".to_owned()),
+            checks: vec![CheckReport {
+                step: "check-1".to_owned(),
+                result: CheckResult {
+                    name: "test".to_owned(),
+                    outcome: CheckOutcome::Failed,
+                    exit_code: Some(1),
+                    duration: Duration::from_millis(1234),
+                    commit: "c0ffee".to_owned(),
+                    base_commit: "ba5e".to_owned(),
+                    env_hash: "e1".to_owned(),
+                },
+            }],
+            diff: Some(DiffSummary {
+                base_commit: "ba5e".to_owned(),
+                files: vec![FileChange {
+                    path: "src/lib.rs".to_owned(),
+                    added: Some(10),
+                    deleted: Some(2),
+                }],
+            }),
+            logs: vec![StepLog {
+                step: "check-1".to_owned(),
+                stdout: "/n/projects/app/logs/7/check-1.stdout".into(),
+                stderr: "/n/projects/app/logs/7/check-1.stderr".into(),
+            }],
+        }
     }
 
     /// One of every response, and one error per error code. Add a sample when
@@ -363,13 +433,12 @@ mod tests {
                 version: "0.1.0".to_owned(),
             },
             Response::Pong,
-            Response::Task(TaskReport {
-                id: TaskId::new(7).unwrap(),
-                branch: "nook/7".to_owned(),
-                state: TaskState::Failed,
-                reason: "checks failed: \"test\" exited with code 1".to_owned(),
-            }),
+            Response::Task(sample_task()),
             Response::InterruptRequested,
+            Response::Tasks {
+                tasks: vec![sample_task()],
+            },
+            Response::TaskDetails(Box::new(sample_details())),
             Response::error(ErrorCode::RequestFailed, "no task 7"),
             Response::error(ErrorCode::InvalidJson, "expected value at line 1 column 1"),
             Response::error(ErrorCode::InvalidRequest, "a request has a \"type\""),

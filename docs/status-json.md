@@ -1,0 +1,154 @@
+# JSON output of `nook status`
+
+`nook status --json` prints the tasks of the current project as one JSON object. `nook status <task-id> --json` prints one task with its results. The tests in `crates/nook-cli/tests/status.rs` compare the examples on this page with the real output.
+
+## Version
+
+`version` is the version of the shape, now 1. It is raised when a field is removed, is renamed, or changes its meaning. New fields, and new values of `state` and `outcome`, can appear without a new version, so ignore fields that you do not know.
+
+## Errors
+
+If the command fails, for example because the task does not exist, it prints nothing to standard output, prints a message to standard error, and exits with a non-zero code. The exit code does not depend on the state of a task.
+
+## All tasks
+
+```json
+{
+  "version": 1,
+  "project": "app",
+  "tasks": [
+    {
+      "id": 1,
+      "branch": "nook/1",
+      "state": "failed",
+      "reason": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s"
+    },
+    {
+      "id": 2,
+      "branch": "feature/login",
+      "state": "running",
+      "reason": "the worktree is ready"
+    }
+  ]
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `version` | number | The version of the shape. |
+| `project` | string | The name of the project. |
+| `tasks` | array | Every task of the project, ordered by ID. Cleaned tasks are included. |
+| `id` | number | The ID of the task. |
+| `branch` | string | The branch of the task. |
+| `state` | string | `queued`, `preparing`, `running`, `verifying`, `passed`, `failed`, `error`, or `cleaned`. |
+| `reason` | string | Why the task is in that state. The wording can change. |
+
+## One task
+
+```json
+{
+  "version": 1,
+  "project": "app",
+  "task": {
+    "id": 1,
+    "branch": "nook/1",
+    "state": "failed",
+    "reason": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
+    "worktree": "/home/dev/.nook/worktrees/app/nook-1",
+    "commit": "c0ffee",
+    "checks": [
+      {
+        "step": "check-1",
+        "name": "test",
+        "outcome": "failed",
+        "exit_code": 101,
+        "duration_ms": 12340,
+        "commit": "c0ffee",
+        "base_commit": "ba5e",
+        "env_hash": "e1"
+      },
+      {
+        "step": "check-2",
+        "name": "e2e",
+        "outcome": "timed_out",
+        "exit_code": null,
+        "duration_ms": 600000,
+        "commit": "c0ffee",
+        "base_commit": "ba5e",
+        "env_hash": "e1"
+      }
+    ],
+    "diff": {
+      "base_commit": "ba5e",
+      "files": [
+        {
+          "path": "src/lib.rs",
+          "added": 10,
+          "deleted": 2
+        },
+        {
+          "path": "logo.png",
+          "added": null,
+          "deleted": null
+        }
+      ]
+    },
+    "logs": [
+      {
+        "step": "agent",
+        "stdout": "/home/dev/.nook/projects/app/logs/1/agent.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/1/agent.stderr"
+      },
+      {
+        "step": "check-1",
+        "stdout": "/home/dev/.nook/projects/app/logs/1/check-1.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/1/check-1.stderr"
+      },
+      {
+        "step": "check-2",
+        "stdout": "/home/dev/.nook/projects/app/logs/1/check-2.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/1/check-2.stderr"
+      }
+    ]
+  }
+}
+```
+
+`task` has the fields `id`, `branch`, `state`, and `reason` from the list, and these fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `worktree` | string | The worktree directory. It does not exist before the task has started or after the task was cleaned. |
+| `commit` | string or null | The commit that the checks verify, or null before it is recorded. |
+| `checks` | array | The checks that have ended, in the order they ran. |
+| `diff` | object or null | The changes of the task, or null before they are recorded. |
+| `logs` | array | The logs that exist, in the order the steps ran. |
+
+Each item of `checks`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `step` | string | The step that ran the check. The item of `logs` with the same `step` holds its output. |
+| `name` | string | The name of the check in `nook.toml`. |
+| `outcome` | string | `passed`, `failed`, or `timed_out`. |
+| `exit_code` | number or null | The exit code, or null if the check timed out or was killed by a signal. |
+| `duration_ms` | number | How long the check ran, in milliseconds. |
+| `commit` | string | The commit that the check ran against. |
+| `base_commit` | string | The commit that `nook.toml` was read from. |
+| `env_hash` | string | A hash of the environment that the check ran with. |
+
+`diff`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `base_commit` | string | The commit that the changes are counted against. |
+| `files` | array | Every changed file. |
+| `path` | string | The path of the file, relative to the root of the repository. |
+| `added`, `deleted` | number or null | The number of added and deleted lines, or null for a binary file. |
+
+Each item of `logs`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `step` | string | `setup`, `agent`, or `check-<number>`, counted from 1. |
+| `stdout`, `stderr` | string | The files that hold the output of the step. |

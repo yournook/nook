@@ -14,7 +14,8 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, anyhow, bail};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response, TaskReport};
+use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
+use nook_core::status::{TaskDetails, TaskReport};
 use nook_core::task::TaskId;
 
 use crate::EXIT_ALREADY_RUNNING;
@@ -56,6 +57,36 @@ impl Connection {
     pub fn request_task(&mut self, request: &Request) -> anyhow::Result<TaskReport> {
         match self.request(request)? {
             Response::Task(task) => Ok(task),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// Returns every task of `project`, ordered by ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Connection::request`] and the error that the
+    /// daemon answers with.
+    pub fn tasks(&mut self, project: ProjectName) -> anyhow::Result<Vec<TaskReport>> {
+        match self.request(&Request::ListTasks { project })? {
+            Response::Tasks { tasks } => Ok(tasks),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// Returns the details of the task `id` of `project`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Connection::request`] and the error that the
+    /// daemon answers with.
+    pub fn task_details(
+        &mut self,
+        project: ProjectName,
+        id: TaskId,
+    ) -> anyhow::Result<TaskDetails> {
+        match self.request(&Request::ShowTask { project, task: id })? {
+            Response::TaskDetails(details) => Ok(*details),
             other => Err(unexpected(other)),
         }
     }

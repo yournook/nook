@@ -7,11 +7,38 @@
 use std::fs::{DirBuilder, File, OpenOptions};
 use std::io;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use tokio::process::Command;
 
 use crate::Error;
+use crate::status::StepLog;
+
+/// The name of the logs of the `number`th check, from 1.
+pub(crate) fn check_step(number: usize) -> String {
+    format!("check-{number}")
+}
+
+fn stream(logs: &Path, name: &str, stream: &str) -> PathBuf {
+    logs.join(format!("{name}.{stream}"))
+}
+
+/// The logs that exist in `logs`, in the order the steps of a task run.
+pub(crate) fn existing(logs: &Path) -> Vec<StepLog> {
+    let log_of = |step: String| StepLog {
+        stdout: stream(logs, &step, "stdout"),
+        stderr: stream(logs, &step, "stderr"),
+        step,
+    };
+    let before_checks = ["setup", "agent"]
+        .map(|step| log_of(step.to_owned()))
+        .into_iter()
+        .filter(|log| log.stdout.exists());
+    let checks = (1..)
+        .map(|number| log_of(check_step(number)))
+        .take_while(|log| log.stdout.exists());
+    before_checks.chain(checks).collect()
+}
 
 /// Sends the standard output and error of `command` to `<name>.stdout` and
 /// `<name>.stderr` in `logs`, replacing what an earlier run wrote. The directory
@@ -29,8 +56,8 @@ pub(crate) fn redirect(command: &mut Command, logs: &Path, name: &str) -> Result
             path: logs.to_path_buf(),
             source,
         })?;
-    let open = |stream: &str| {
-        let path = logs.join(format!("{name}.{stream}"));
+    let open = |kind: &str| {
+        let path = stream(logs, name, kind);
         open(&path).map_err(|source| Error::OpenTaskLog { path, source })
     };
     command.stdout(open("stdout")?).stderr(open("stderr")?);

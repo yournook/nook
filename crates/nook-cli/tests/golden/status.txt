@@ -1,0 +1,117 @@
+$ nook status
+ID  STATE      BRANCH         REASON
+1   queued     nook/1         waiting for one of 3 slots
+2   preparing  nook/2         a slot was free
+3   running    feature/login  the worktree is ready
+4   verifying  nook/4         the agent exited with code 0
+5   passed     nook/5         every check passed
+6   failed     nook/6         checks failed: "test" exited with code 101, "lint" was killed by signal 9, "e2e" timed out after 600s
+7   error      nook/7         setup exited with code 1: no \u{1b}[31mlockfile
+8   cleaned    nook/8         cleaned by the user
+
+$ nook status 1
+task 1 queued
+  reason  waiting for one of 3 slots
+  branch  nook/1
+
+$ nook status 2
+task 2 preparing
+  reason    a slot was free
+  branch    nook/2
+  worktree  /home/dev/.nook/worktrees/app/nook-2
+
+logs
+  setup  /home/dev/.nook/projects/app/logs/2/setup.{stdout,stderr}
+
+$ nook status 3
+task 3 running
+  reason    the worktree is ready
+  branch    feature/login
+  worktree  /home/dev/.nook/worktrees/app/feature-login
+
+logs
+  setup  /home/dev/.nook/projects/app/logs/3/setup.{stdout,stderr}
+  agent  /home/dev/.nook/projects/app/logs/3/agent.{stdout,stderr}
+
+$ nook status 4
+task 4 verifying
+  reason    the agent exited with code 0
+  branch    nook/4
+  worktree  /home/dev/.nook/worktrees/app/nook-4
+  commit    c0ffee
+
+checks
+  fmt  passed in 0.3s
+
+changed files (2)
+  +10 -2  src/lib.rs
+  binary  logo.png
+
+logs
+  agent    /home/dev/.nook/projects/app/logs/4/agent.{stdout,stderr}
+  fmt      /home/dev/.nook/projects/app/logs/4/check-1.{stdout,stderr}
+  check-2  /home/dev/.nook/projects/app/logs/4/check-2.{stdout,stderr}
+
+$ nook status 5
+task 5 passed
+  reason    every check passed
+  branch    nook/5
+  worktree  /home/dev/.nook/worktrees/app/nook-5
+  commit    c0ffee
+
+checks
+  fmt  passed in 0.3s
+
+no changed files
+
+logs
+  agent  /home/dev/.nook/projects/app/logs/5/agent.{stdout,stderr}
+  fmt    /home/dev/.nook/projects/app/logs/5/check-1.{stdout,stderr}
+
+$ nook status 6
+task 6 failed
+  reason    checks failed: "test" exited with code 101, "lint" was killed by signal 9, "e2e" timed out after 600s
+  branch    nook/6
+  worktree  /home/dev/.nook/worktrees/app/nook-6
+  commit    c0ffee
+
+checks
+  fmt   passed in 0.3s
+  test  failed with exit code 101 after 12.3s
+  lint  killed by a signal after 0.1s
+  e2e   timed out after 600.0s
+
+changed files (2)
+  +10 -2  src/lib.rs
+  binary  logo.png
+
+logs
+  setup  /home/dev/.nook/projects/app/logs/6/setup.{stdout,stderr}
+  agent  /home/dev/.nook/projects/app/logs/6/agent.{stdout,stderr}
+  fmt    /home/dev/.nook/projects/app/logs/6/check-1.{stdout,stderr}
+  test   /home/dev/.nook/projects/app/logs/6/check-2.{stdout,stderr}
+  lint   /home/dev/.nook/projects/app/logs/6/check-3.{stdout,stderr}
+  e2e    /home/dev/.nook/projects/app/logs/6/check-4.{stdout,stderr}
+
+$ nook status 7
+task 7 error
+  reason    setup exited with code 1: no \u{1b}[31mlockfile
+  branch    nook/7
+  worktree  /home/dev/.nook/worktrees/app/nook-7
+
+logs
+  setup  /home/dev/.nook/projects/app/logs/7/setup.{stdout,stderr}
+
+$ nook status 8
+task 8 cleaned
+  reason  cleaned by the user
+  branch  nook/8
+  commit  c0ffee
+
+changed files (2)
+  +10 -2  src/lib.rs
+  binary  logo.png
+
+logs
+  agent  /home/dev/.nook/projects/app/logs/8/agent.{stdout,stderr}
+

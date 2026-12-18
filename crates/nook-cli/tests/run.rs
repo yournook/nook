@@ -14,7 +14,8 @@ use common::{LONG, StopDaemon};
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::project::{ProjectName, register};
-use nook_core::protocol::{PROTOCOL_VERSION, Request, Response, TaskReport};
+use nook_core::protocol::{PROTOCOL_VERSION, Request, Response};
+use nook_core::status::TaskReport;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_test_support::{

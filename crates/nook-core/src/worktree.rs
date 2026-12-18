@@ -202,7 +202,8 @@ pub fn create(repo: &Path, task: &Task, base: &str) -> Result<String, Error> {
 /// If a step fails, the task, which must be Preparing, moves to Error with the
 /// failure as the reason, and the failure is returned. On success the state
 /// does not change; whoever starts the agent records that preparation
-/// succeeded.
+/// succeeded. Setup that still runs when `cancel` completes is stopped with its
+/// whole process group, and the task moves to Error as interrupted.
 ///
 /// # Errors
 ///
@@ -210,8 +211,9 @@ pub fn create(repo: &Path, task: &Task, base: &str) -> Result<String, Error> {
 /// entry that is not in the repository, [`Error::PrepareWorktree`] if a file
 /// cannot be copied or a link cannot be made, [`Error::OpenTaskLog`] if a log
 /// cannot be opened, [`Error::SetupFailed`] if setup does not exit with
-/// success, and the errors of starting and recording the process. It also
-/// returns the errors of [`EventStore::change_state`].
+/// success, [`Error::Interrupted`] if `cancel` stopped it, and the errors of
+/// starting and recording the process. It also returns the errors of
+/// [`EventStore::change_state`].
 pub async fn prepare(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -219,14 +221,15 @@ pub async fn prepare(
     task: &Task,
     config: &config::Worktree,
     logs: &Path,
+    cancel: impl Future<Output = ()>,
 ) -> Result<(), Error> {
-    let result = run_steps(supervisor, store, repo, task, config, logs).await;
+    let result = run_steps(supervisor, store, repo, task, config, logs, cancel).await;
     if let Err(error) = &result {
-        let change = StateChanged::new(
-            TaskState::Preparing,
-            Trigger::PreparationFailed,
-            describe(error),
-        )?;
+        let trigger = match error {
+            Error::Interrupted { .. } => Trigger::Interrupted,
+            _ => Trigger::PreparationFailed,
+        };
+        let change = StateChanged::new(TaskState::Preparing, trigger, describe(error))?;
         store.change_state(task.id, change)?;
     }
     result
@@ -522,6 +525,7 @@ async fn run_steps(
     task: &Task,
     config: &config::Worktree,
     logs: &Path,
+    cancel: impl Future<Output = ()>,
 ) -> Result<(), Error> {
     let placed = place_files(repo, &task.worktree, config);
     // Also after a failure, because the entries before it are in place.
@@ -531,7 +535,7 @@ async fn run_steps(
     }
     placed?;
     if let Some(setup) = &config.setup {
-        let result = run_setup(supervisor, store, task, setup, logs).await;
+        let result = run_setup(supervisor, store, task, setup, logs, cancel).await;
         // Setup may fill in a copied file, and that is not the agent's work.
         let after = prepared::scan(repo, &task.worktree, config);
         if after != before {
@@ -606,15 +610,23 @@ async fn run_setup(
     task: &Task,
     setup: &str,
     logs: &Path,
+    cancel: impl Future<Output = ()>,
 ) -> Result<(), Error> {
     let mut command = Command::new("/bin/sh");
     command.args(["-c", setup]).current_dir(&task.worktree);
     task_log::redirect(&mut command, logs, "setup")?;
-    let status = supervisor
-        .spawn_for_task(store, task.id, command)
-        .await?
-        .wait()
-        .await?;
+    let spawned = supervisor.spawn_for_task(store, task.id, command).await?;
+    let pgid = spawned.pgid;
+    let status = tokio::select! {
+        biased;
+        exit = spawned.wait() => exit?,
+        () = cancel => {
+            supervisor.stop(pgid).await?;
+            return Err(Error::Interrupted {
+                step: "setup".to_owned(),
+            });
+        }
+    };
     if status.success() {
         Ok(())
     } else {

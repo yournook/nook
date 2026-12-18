@@ -89,6 +89,7 @@ impl Fixture {
             &self.task,
             &self.config,
             &logs,
+            std::future::pending(),
         )
         .await
         .unwrap();

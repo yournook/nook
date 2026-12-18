@@ -69,9 +69,14 @@ impl Fixture {
             environment: &self.environment,
             logs: &self.logs,
         };
-        let returned = check::run(&self.supervisor, &mut self.store, run)
-            .await
-            .unwrap();
+        let returned = check::run(
+            &self.supervisor,
+            &mut self.store,
+            run,
+            std::future::pending(),
+        )
+        .await
+        .unwrap();
         assert_eq!(self.store.task(self.task.id).unwrap(), returned);
         returned
     }
@@ -343,7 +348,12 @@ async fn a_shutdown_during_a_check_moves_the_task_to_error() {
         };
 
         let (task, ()) = tokio::join!(
-            check::run(&fixture.supervisor, &mut fixture.store, run),
+            check::run(
+                &fixture.supervisor,
+                &mut fixture.store,
+                run,
+                std::future::pending()
+            ),
             shutdown
         );
 

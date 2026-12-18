@@ -1,11 +1,13 @@
 //! Command-line interface for nook.
 
 mod client;
+mod run;
 
 use std::io::{self, Write};
 use std::process::ExitCode;
 
 use anyhow::Context;
+use clap::builder::NonEmptyStringValueParser;
 use clap::{Parser, Subcommand};
 use nook_core::Error;
 use nook_core::config;
@@ -17,6 +19,19 @@ use nook_core::protocol::{Request, Response};
 
 /// The exit code of `nook daemon run` when another daemon holds the lock.
 const EXIT_ALREADY_RUNNING: u8 = 3;
+
+// The exit codes of `nook run --wait`, which `RUN_EXIT_CODES` documents. They
+// differ from 1 (any other error), 2 (wrong usage), and 3.
+const EXIT_TASK_FAILED: u8 = 4;
+const EXIT_TASK_ERROR: u8 = 5;
+
+const RUN_EXIT_CODES: &str = "\
+Exit codes:
+  0  The task passed. Without --wait: the task was created.
+  1  Nook could not create the task or wait for it.
+  2  The command line is not valid.
+  4  With --wait: the task failed, because a check failed or timed out.
+  5  With --wait: the task ended in an error, or it was interrupted.";
 
 #[derive(Debug, Parser)]
 #[command(name = "nook", version = nook_core::VERSION, about)]
@@ -34,6 +49,25 @@ enum Command {
     Init {
         /// The name of the project: lowercase letters, digits, '-', '_' and '.'.
         project_name: ProjectName,
+    },
+    /// Run a coding agent on a task in the current project.
+    ///
+    /// Prints the ID of the task and returns at once. The daemon runs the agent
+    /// and then the checks, on a branch and in a worktree of their own.
+    #[command(after_help = RUN_EXIT_CODES)]
+    Run {
+        /// What the agent is asked to do.
+        #[arg(value_parser = NonEmptyStringValueParser::new())]
+        prompt: String,
+        /// The name of the branch to create for the task [default: nook/<task-id>].
+        #[arg(long, value_name = "NAME")]
+        branch: Option<String>,
+        /// Wait until the task ends and print the result.
+        ///
+        /// Ctrl-C interrupts the task, or cancels it if it is still queued. A
+        /// second Ctrl-C stops waiting for it to end.
+        #[arg(long)]
+        wait: bool,
     },
     /// Manage the nook daemon.
     Daemon {
@@ -56,8 +90,9 @@ enum DaemonCommand {
 }
 
 fn main() -> ExitCode {
-    let Err(error) = run() else {
-        return ExitCode::SUCCESS;
+    let error = match run() {
+        Ok(code) => return code,
+        Err(error) => error,
     };
     // The standard error of a daemon that runs in the background may be
     // closed, and `eprintln!` would panic on that.
@@ -68,17 +103,23 @@ fn main() -> ExitCode {
     }
 }
 
-fn run() -> anyhow::Result<()> {
+fn run() -> anyhow::Result<ExitCode> {
     match Cli::parse().command {
-        None => Ok(logging::init(LogSink::Stderr)?),
-        Some(Command::Init { project_name }) => init(&project_name),
+        None => logging::init(LogSink::Stderr)?,
+        Some(Command::Init { project_name }) => init(&project_name)?,
+        Some(Command::Run {
+            prompt,
+            branch,
+            wait,
+        }) => return run::run(prompt, branch, wait),
         Some(Command::Daemon {
             action: DaemonCommand::Run,
-        }) => run_daemon(),
+        }) => run_daemon()?,
         Some(Command::Daemon {
             action: DaemonCommand::Start,
-        }) => start_daemon(),
+        }) => start_daemon()?,
     }
+    Ok(ExitCode::SUCCESS)
 }
 
 /// Registers the current repository and creates its `nook.toml` if missing.

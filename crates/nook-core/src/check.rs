@@ -12,6 +12,7 @@
 //! that the configuration was read from, and the hash of the environment.
 
 use std::path::Path;
+use std::pin::{Pin, pin};
 
 use tokio::process::Command;
 use tokio::time::{Instant, sleep};
@@ -64,8 +65,8 @@ pub struct CheckRun<'a> {
 ///
 /// The task moves to Error, and the remaining checks do not run, if a log of a
 /// check cannot be opened, the check cannot be started, its process group cannot
-/// be stopped, its result cannot be recorded, or the supervisor shuts down while
-/// it runs.
+/// be stopped, its result cannot be recorded, or the supervisor shuts down or
+/// `cancel` completes while it runs.
 ///
 /// # Errors
 ///
@@ -76,9 +77,10 @@ pub async fn run(
     supervisor: &Supervisor,
     store: &mut EventStore,
     run: CheckRun<'_>,
+    cancel: impl Future<Output = ()>,
 ) -> Result<Task, Error> {
     let id = run.task.id;
-    let (trigger, reason) = verdict(supervisor, store, &run).await;
+    let (trigger, reason) = verdict(supervisor, store, &run, pin!(cancel)).await;
     tracing::info!(task = %id, %trigger, reason, "the checks ended");
     let change = StateChanged::new(TaskState::Verifying, trigger, reason)?;
     store.change_state(id, change)
@@ -89,12 +91,16 @@ async fn verdict(
     supervisor: &Supervisor,
     store: &mut EventStore,
     run: &CheckRun<'_>,
+    mut cancel: Pin<&mut impl Future<Output = ()>>,
 ) -> (Trigger, String) {
     let mut failures = Vec::new();
     for (number, check) in (1..).zip(run.checks) {
-        match run_one(supervisor, store, run, number, check).await {
+        match run_one(supervisor, store, run, number, check, cancel.as_mut()).await {
             Ok(None) => {}
             Ok(Some(failure)) => failures.push(format!("{:?} {failure}", check.name)),
+            Err(error @ Error::Interrupted { .. }) => {
+                return (Trigger::Interrupted, describe(&error));
+            }
             Err(error) => {
                 return (
                     Trigger::CheckNotStarted,
@@ -126,17 +132,23 @@ async fn run_one(
     run: &CheckRun<'_>,
     number: usize,
     check: &config::Check,
+    cancel: Pin<&mut impl Future<Output = ()>>,
 ) -> Result<Option<String>, Error> {
     let spawned = supervisor
         .spawn_for_task(store, run.task.id, command(run, number, check)?)
         .await?;
     let pgid = spawned.pgid;
     let started = Instant::now();
+    let mut interrupted = false;
     let exit = tokio::select! {
         // A check that has exited is judged by its exit code, even if the
-        // timeout passes at the same moment.
+        // timeout or a cancel request arrives at the same moment.
         biased;
         exit = spawned.wait() => Some(exit),
+        () = cancel => {
+            interrupted = true;
+            None
+        }
         () = sleep(check.timeout) => None,
     };
     let duration = started.elapsed();
@@ -146,6 +158,11 @@ async fn run_one(
         return Err(Error::DaemonStopping);
     }
     supervisor.stop(pgid).await?;
+    if interrupted {
+        return Err(Error::Interrupted {
+            step: format!("the check {:?}", check.name),
+        });
+    }
 
     let (outcome, exit_code, failure) = match exit.transpose()? {
         Some(status) if status.success() => (CheckOutcome::Passed, status.code(), None),

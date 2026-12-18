@@ -34,7 +34,7 @@ pub enum Trigger {
     AgentFailed,
     /// The agent ran longer than its timeout.
     AgentTimedOut,
-    /// The user interrupted the agent.
+    /// The user interrupted the task while it was active.
     Interrupted,
     /// A ref other than the task branch changed while the agent ran.
     RefsChanged,
@@ -103,7 +103,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         Some(Queued) => matches!(trigger, SlotFreed | Cancel),
         Some(Preparing) => matches!(
             trigger,
-            PreparationSucceeded | PreparationFailed | DaemonCrashed
+            PreparationSucceeded | PreparationFailed | Interrupted | DaemonCrashed
         ),
         Some(Running) => matches!(
             trigger,
@@ -116,6 +116,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
                 | ChecksPassed
                 | CheckFailed
                 | CheckNotStarted
+                | Interrupted
                 | DaemonCrashed
         ),
         Some(Passed | Failed | Error) => trigger == Clean,
@@ -239,8 +240,9 @@ mod tests {
     ];
 
     /// The transition table of issue #8, row by row, with the crash recovery
-    /// rows of issue #12 and the ref change of issue #34.
-    const TABLE: [(Option<TaskState>, Trigger, TaskState); 21] = [
+    /// rows of issue #12, the ref change of issue #34, and the interruption of
+    /// every active state of issue #24.
+    const TABLE: [(Option<TaskState>, Trigger, TaskState); 23] = [
         (None, Trigger::Run, Preparing),
         (None, Trigger::RunAtLimit, Queued),
         (Some(Queued), Trigger::SlotFreed, Preparing),
@@ -262,6 +264,8 @@ mod tests {
         (Some(Preparing), Trigger::DaemonCrashed, Errored),
         (Some(Running), Trigger::DaemonCrashed, Errored),
         (Some(Verifying), Trigger::DaemonCrashed, Errored),
+        (Some(Preparing), Trigger::Interrupted, Errored),
+        (Some(Verifying), Trigger::Interrupted, Errored),
     ];
 
     fn table_row(from: Option<TaskState>, trigger: Trigger) -> Option<TaskState> {

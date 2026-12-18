@@ -116,6 +116,7 @@ impl Fixture {
                 &task,
                 &config,
                 &logs,
+                std::future::pending(),
             ))
             .unwrap();
         self.advance(task.id, &TO_FAILED)

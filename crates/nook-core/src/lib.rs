@@ -18,6 +18,7 @@ mod prepared;
 pub mod project;
 pub mod protocol;
 pub mod recovery;
+mod refs;
 pub mod scheduler;
 pub mod store;
 pub mod task;

@@ -36,6 +36,8 @@ pub enum Trigger {
     AgentTimedOut,
     /// The user interrupted the agent.
     Interrupted,
+    /// A ref other than the task branch changed while the agent ran.
+    RefsChanged,
     /// Committing the agent's changes failed.
     CommitFailed,
     /// Every check passed.
@@ -66,6 +68,7 @@ impl Trigger {
             Self::AgentFailed => "agent_failed",
             Self::AgentTimedOut => "agent_timed_out",
             Self::Interrupted => "interrupted",
+            Self::RefsChanged => "refs_changed",
             Self::CommitFailed => "commit_failed",
             Self::ChecksPassed => "checks_passed",
             Self::CheckFailed => "check_failed",
@@ -92,7 +95,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
     use Trigger::{
         AgentFailed, AgentSucceeded, AgentTimedOut, Cancel, CheckFailed, CheckNotStarted,
         ChecksPassed, Clean, CommitFailed, DaemonCrashed, Interrupted, PreparationFailed,
-        PreparationSucceeded, Run, RunAtLimit, SlotFreed,
+        PreparationSucceeded, RefsChanged, Run, RunAtLimit, SlotFreed,
     };
 
     let accepted = match from {
@@ -108,7 +111,12 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         ),
         Some(Verifying) => matches!(
             trigger,
-            CommitFailed | ChecksPassed | CheckFailed | CheckNotStarted | DaemonCrashed
+            RefsChanged
+                | CommitFailed
+                | ChecksPassed
+                | CheckFailed
+                | CheckNotStarted
+                | DaemonCrashed
         ),
         Some(Passed | Failed | Error) => trigger == Clean,
         Some(Cleaned) => false,
@@ -123,8 +131,8 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         AgentSucceeded => Verifying,
         ChecksPassed => Passed,
         CheckFailed => Failed,
-        PreparationFailed | AgentFailed | AgentTimedOut | Interrupted | CommitFailed
-        | CheckNotStarted | DaemonCrashed => Error,
+        PreparationFailed | AgentFailed | AgentTimedOut | Interrupted | RefsChanged
+        | CommitFailed | CheckNotStarted | DaemonCrashed => Error,
         Cancel | Clean => Cleaned,
     })
 }
@@ -210,7 +218,7 @@ mod tests {
         self, Cleaned, Error as Errored, Failed, Passed, Preparing, Queued, Running, Verifying,
     };
 
-    const TRIGGERS: [Trigger; 16] = [
+    const TRIGGERS: [Trigger; 17] = [
         Trigger::Run,
         Trigger::RunAtLimit,
         Trigger::SlotFreed,
@@ -221,6 +229,7 @@ mod tests {
         Trigger::AgentFailed,
         Trigger::AgentTimedOut,
         Trigger::Interrupted,
+        Trigger::RefsChanged,
         Trigger::CommitFailed,
         Trigger::ChecksPassed,
         Trigger::CheckFailed,
@@ -230,8 +239,8 @@ mod tests {
     ];
 
     /// The transition table of issue #8, row by row, with the crash recovery
-    /// rows of issue #12.
-    const TABLE: [(Option<TaskState>, Trigger, TaskState); 20] = [
+    /// rows of issue #12 and the ref change of issue #34.
+    const TABLE: [(Option<TaskState>, Trigger, TaskState); 21] = [
         (None, Trigger::Run, Preparing),
         (None, Trigger::RunAtLimit, Queued),
         (Some(Queued), Trigger::SlotFreed, Preparing),
@@ -242,6 +251,7 @@ mod tests {
         (Some(Running), Trigger::AgentFailed, Errored),
         (Some(Running), Trigger::AgentTimedOut, Errored),
         (Some(Running), Trigger::Interrupted, Errored),
+        (Some(Verifying), Trigger::RefsChanged, Errored),
         (Some(Verifying), Trigger::CommitFailed, Errored),
         (Some(Verifying), Trigger::ChecksPassed, Passed),
         (Some(Verifying), Trigger::CheckFailed, Failed),

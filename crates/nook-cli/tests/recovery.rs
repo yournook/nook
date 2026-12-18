@@ -301,6 +301,8 @@ fn queue_tasks(home: &TempHome, agent: &FakeAgent, count: usize) -> EventStore {
     let nook = register_project(home.path());
     let script = agent.write_to(home.path());
     let repo = TestRepo::init(home.path().join("repo"));
+    repo.git(&["config", "user.name", "Dev"]);
+    repo.git(&["config", "user.email", "dev@example.com"]);
     repo.write_nook_toml(&format!(
         "max_parallel = 1\n\
          [agent]\ncommand = \"{}\"\n\
@@ -344,7 +346,7 @@ fn queued_tasks_start_in_request_order_when_the_daemon_starts() {
     let store = queue_tasks(&home, &FakeAgent::new().write("ran", ""), 3);
 
     let _daemon = start_daemon(&home);
-    wait_for_states(&store, &[TaskState::Error; 3]);
+    wait_for_states(&store, &[TaskState::Passed; 3]);
 
     let mut started = Vec::new();
     for task in store.tasks().expect("the tasks should be read") {

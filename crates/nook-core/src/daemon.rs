@@ -384,6 +384,13 @@ impl Supervisor {
         Ok(())
     }
 
+    /// Whether [`Supervisor::shutdown`] has begun. It is set before the first
+    /// process is signaled, so a process that the shutdown ended is always seen
+    /// as such.
+    pub(crate) fn is_stopping(&self) -> bool {
+        matches!(*self.lock(), State::Stopping)
+    }
+
     /// Stops accepting new processes, then terminates every process group
     /// started so far. A second call finds nothing left to stop.
     ///

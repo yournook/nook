@@ -30,12 +30,11 @@
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fmt;
-use std::fs::{self, DirBuilder, File, OpenOptions};
+use std::fs::{self, DirBuilder};
 use std::io;
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, symlink};
+use std::os::unix::fs::{DirBuilderExt, symlink};
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 
 use tokio::process::Command;
 
@@ -49,6 +48,7 @@ use crate::lock::ProjectLock;
 use crate::prepared::{self, SetAside};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
+use crate::task_log;
 use crate::transition::Trigger;
 
 /// A valid name for the local branch of a task.
@@ -299,7 +299,8 @@ impl fmt::Display for Outcome {
 /// deleted only by its exact name and only if it still points to the commit
 /// that was checked as merged; otherwise it is kept, and so is a branch whose
 /// worktree was not found, because it may not be the task's own. Nothing is
-/// forced, and nothing is changed until every check has passed.
+/// forced, and nothing is changed until every check has passed. The logs of the
+/// task are kept.
 ///
 /// `repo` is any path inside the repository. Removing the worktree and the
 /// branch holds the [`ProjectLock`] of the project, so it waits for another
@@ -602,20 +603,9 @@ async fn run_setup(
     setup: &str,
     logs: &Path,
 ) -> Result<(), Error> {
-    DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(logs)
-        .map_err(|source| Error::OpenTaskLog {
-            path: logs.to_path_buf(),
-            source,
-        })?;
     let mut command = Command::new("/bin/sh");
-    command
-        .args(["-c", setup])
-        .current_dir(&task.worktree)
-        .stdout(open_log(&logs.join("setup.stdout"))?)
-        .stderr(open_log(&logs.join("setup.stderr"))?);
+    command.args(["-c", setup]).current_dir(&task.worktree);
+    task_log::redirect(&mut command, logs, "setup")?;
     let status = supervisor
         .spawn_for_task(store, task.id, command)
         .await?
@@ -626,21 +616,6 @@ async fn run_setup(
     } else {
         Err(Error::SetupFailed { status })
     }
-}
-
-/// Opens `path` for writing, owner only, replacing what an earlier run wrote.
-fn open_log(path: &Path) -> Result<Stdio, Error> {
-    let file: File = OpenOptions::new()
-        .create(true)
-        .truncate(true)
-        .write(true)
-        .mode(0o600)
-        .open(path)
-        .map_err(|source| Error::OpenTaskLog {
-            path: path.to_path_buf(),
-            source,
-        })?;
-    Ok(file.into())
 }
 
 #[cfg(test)]

@@ -12,7 +12,8 @@
 //! ├── projects.toml.lock                # held while projects.toml is rewritten
 //! ├── projects/<project>/
 //! │   ├── nook.db
-//! │   └── logs/<task-id>/
+//! │   └── logs/<task-id>/               # setup, agent, check-1, check-2, …
+//! │                                    # each as <name>.stdout, <name>.stderr
 //! └── worktrees/<project>/<dir-name>/
 //! ```
 

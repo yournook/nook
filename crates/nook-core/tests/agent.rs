@@ -32,6 +32,7 @@ struct Fixture {
     task: Task,
     script: AgentScript,
     agent: config::Agent,
+    logs: PathBuf,
 }
 
 impl Fixture {
@@ -55,6 +56,7 @@ impl Fixture {
                 .unwrap()
             })
             .unwrap();
+        let logs = home.path().join("logs");
         Self {
             home,
             supervisor: Supervisor::new(),
@@ -67,6 +69,7 @@ impl Fixture {
                 args: Vec::new(),
                 timeout: LONG,
             },
+            logs,
         }
     }
 
@@ -82,6 +85,7 @@ impl Fixture {
                 agent: &self.agent,
                 prompt,
                 environment: &environment,
+                logs: &self.logs,
             },
             cancel,
         )
@@ -195,6 +199,18 @@ async fn an_agent_that_cannot_be_started_moves_the_task_to_error() {
 
     assert_eq!(task.state, TaskState::Error);
     assert!(task.reason.contains("no-such-agent"), "{}", task.reason);
+}
+
+#[tokio::test]
+async fn an_agent_whose_log_cannot_be_opened_does_not_start() {
+    let mut fixture = Fixture::new(&FakeAgent::new().write("started", ""));
+    std::fs::write(&fixture.logs, "not a directory").unwrap();
+
+    let task = fixture.run_to_end().await;
+
+    assert_eq!(task.state, TaskState::Error);
+    assert!(task.reason.contains("task log"), "{}", task.reason);
+    assert!(!task.worktree.join("started").exists());
 }
 
 #[tokio::test]

@@ -21,6 +21,7 @@ pub mod recovery;
 pub mod scheduler;
 pub mod store;
 pub mod task;
+mod task_log;
 pub mod transition;
 pub mod worktree;
 

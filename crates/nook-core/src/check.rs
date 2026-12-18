@@ -11,7 +11,7 @@
 //! Each result is recorded with what it ran against: the commit, the commit
 //! that the configuration was read from, and the hash of the environment.
 
-use std::process::Stdio;
+use std::path::Path;
 
 use tokio::process::Command;
 use tokio::time::{Instant, sleep};
@@ -25,6 +25,7 @@ use crate::event::{CheckOutcome, CheckResult, StateChanged};
 use crate::project::ProjectName;
 use crate::store::EventStore;
 use crate::task::{Task, TaskState};
+use crate::task_log;
 use crate::transition::Trigger;
 
 /// One run of the checks of a task.
@@ -42,19 +43,29 @@ pub struct CheckRun<'a> {
     pub base_commit: &'a str,
     /// The environment of the project, with its `[env]` applied.
     pub environment: &'a Environment,
+    /// The log directory of the task, from
+    /// [`NookDir::task_logs`](crate::paths::NookDir::task_logs).
+    pub logs: &'a Path,
 }
 
 /// Runs every check of a Verifying task and returns the task, which is then
 /// Passed, Failed, or Error.
 ///
 /// Each command runs with `/bin/sh -c` in the worktree, with its standard input
-/// closed and its output discarded. A check passes if it exits with code 0. It
-/// fails if it exits in any other way or runs longer than its timeout. The task
-/// is Passed if every check passed, and Failed otherwise.
+/// closed. A check passes if it exits with code 0. It fails if it exits in any
+/// other way or runs longer than its timeout. The task is Passed if every check
+/// passed, and Failed otherwise.
 ///
-/// The task moves to Error, and the remaining checks do not run, if a check
-/// cannot be started, its process group cannot be stopped, its result cannot be
-/// recorded, or the supervisor shuts down while it runs.
+/// The output of the first check goes to `check-1.stdout` and `check-1.stderr`
+/// in the log directory, that of the second to `check-2.stdout` and
+/// `check-2.stderr`, and so on. The files are numbered because the name of a
+/// check can hold characters that a file name cannot. The recorded results of
+/// the task are in the same order.
+///
+/// The task moves to Error, and the remaining checks do not run, if a log of a
+/// check cannot be opened, the check cannot be started, its process group cannot
+/// be stopped, its result cannot be recorded, or the supervisor shuts down while
+/// it runs.
 ///
 /// # Errors
 ///
@@ -80,8 +91,8 @@ async fn verdict(
     run: &CheckRun<'_>,
 ) -> (Trigger, String) {
     let mut failures = Vec::new();
-    for check in run.checks {
-        match run_one(supervisor, store, run, check).await {
+    for (number, check) in (1..).zip(run.checks) {
+        match run_one(supervisor, store, run, number, check).await {
             Ok(None) => {}
             Ok(Some(failure)) => failures.push(format!("{:?} {failure}", check.name)),
             Err(error) => {
@@ -106,16 +117,18 @@ async fn verdict(
     }
 }
 
-/// Runs `check` to its end, stops what is left of its process group, and
-/// records the result. Returns how the check failed, or `None` if it passed.
+/// Runs `check`, the `number`th from 1, to its end, stops what is left of its
+/// process group, and records the result. Returns how the check failed, or
+/// `None` if it passed.
 async fn run_one(
     supervisor: &Supervisor,
     store: &mut EventStore,
     run: &CheckRun<'_>,
+    number: usize,
     check: &config::Check,
 ) -> Result<Option<String>, Error> {
     let spawned = supervisor
-        .spawn_for_task(store, run.task.id, command(run, check))
+        .spawn_for_task(store, run.task.id, command(run, number, check)?)
         .await?;
     let pgid = spawned.pgid;
     let started = Instant::now();
@@ -163,13 +176,12 @@ async fn run_one(
     Ok(failure)
 }
 
-fn command(run: &CheckRun<'_>, check: &config::Check) -> Command {
+fn command(run: &CheckRun<'_>, number: usize, check: &config::Check) -> Result<Command, Error> {
     let mut command = Command::new("/bin/sh");
     command
         .args(["-c", &check.command])
-        .current_dir(&run.task.worktree)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
+        .current_dir(&run.task.worktree);
+    task_log::redirect(&mut command, run.logs, &format!("check-{number}"))?;
     run.environment.apply(
         &mut command,
         &TaskVariables {
@@ -179,5 +191,5 @@ fn command(run: &CheckRun<'_>, check: &config::Check) -> Command {
             branch: &run.task.branch,
         },
     );
-    command
+    Ok(command)
 }

@@ -27,4 +27,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `nook task clean <task-id>` removes the worktree of a finished task and prints what it did. The branch is deleted only if it is merged into the base branch. A queued task is cancelled, and an active one is refused.
 - `nook daemon stop` stops the daemon and the processes it supervises, and waits until it has stopped. It also stops a daemon of another protocol version, and it starts none if none runs.
 
+### Fixed
+
+- A task no longer stays active when the daemon cannot write to the event store, for example because the disk is full. The daemon tries again every second until the store works, marks the task as Error with the reason, and starts the next queued task. `nook run --wait` keeps waiting meanwhile.
+
 [Unreleased]: https://github.com/yournook/nook/commits/main

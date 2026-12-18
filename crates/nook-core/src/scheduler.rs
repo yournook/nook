@@ -12,13 +12,19 @@
 //! A client can wait until a task has ended and can interrupt one. The state in
 //! the event store decides both; the scheduler only wakes the waiting clients
 //! and passes the interruption to the step that runs.
+//!
+//! The event store can fail for a while, for example on a full disk. The end of
+//! a task and the start of the next one are then tried again until the store
+//! works, and a waiting client keeps waiting.
 
 use std::collections::HashMap;
 use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use tokio::sync::watch;
 use tokio::task::{JoinSet, spawn_blocking};
+use tokio::time::sleep;
 
 use crate::Error;
 use crate::agent::{self, AgentRun};
@@ -37,6 +43,9 @@ use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
 use crate::worktree::{self, BranchName, Cleaned};
+
+/// How long to wait before the event store is tried again after it failed.
+const STORE_RETRY: Duration = Duration::from_secs(1);
 
 /// Runs the tasks of every project. Clones share the same tasks.
 #[derive(Debug, Clone)]
@@ -168,12 +177,14 @@ impl Scheduler {
     }
 
     /// Waits until the task has ended, that is until it is Passed, Failed,
-    /// Error, or Cleaned, and returns it.
+    /// Error, or Cleaned, and returns it. Keeps waiting while the event store
+    /// cannot be read.
     ///
     /// # Errors
     ///
     /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there
-    /// is no such project or task, and the errors of reading the event store.
+    /// is no such project or task, and [`Error::DatabaseTooNew`] if a newer
+    /// nook has migrated the event store.
     ///
     /// # Panics
     ///
@@ -183,8 +194,13 @@ impl Scheduler {
         // Subscribed before the state is read, so that no end is missed.
         let mut ended = self.0.ended.subscribe();
         loop {
+            let name = project.clone();
             let task = self
-                .with_store(project, move |store| store.task(id))
+                .until_store_works(
+                    id,
+                    "could not read a task that a client waits for",
+                    move |this| EventStore::open(&this.0.nook, &name)?.task(id),
+                )
                 .await?;
             if task.state.is_finished() {
                 return Ok(task);
@@ -335,6 +351,10 @@ impl Scheduler {
     }
 
     fn try_start_queued_of(&self, project: &ProjectName) -> Result<(), Error> {
+        // Checked first, so that a broken store does not delay the shutdown.
+        if self.running().is_none() {
+            return Ok(());
+        }
         let mut store = EventStore::open(&self.0.nook, project)?;
         if !store.has_queued()? {
             return Ok(());
@@ -375,35 +395,43 @@ impl Scheduler {
             running.interrupts.remove(&(project.clone(), task.id));
         }
         self.0.ended.send_replace(());
-        self.start_queued_of(project).await;
+        let started = self.until_store_works(
+            task.id,
+            "could not start the queued tasks of the project",
+            {
+                let project = project.clone();
+                move |this| this.try_start_queued_of(&project)
+            },
+        );
+        if let Err(error) = started.await {
+            tracing::error!(
+                project = project.as_str(),
+                error = describe(&error),
+                "could not start the queued tasks of the project"
+            );
+        }
     }
 
-    /// Runs `task` and makes sure that it is not active afterwards.
+    /// Runs `task` and makes sure that it is not active afterwards. If the
+    /// event store fails, this takes until the store works again.
     async fn run_to_end(
         &self,
         project: &ProjectName,
         task: &Task,
         interrupted: &watch::Receiver<bool>,
     ) -> Result<(), Error> {
-        let mut store = EventStore::open(&self.0.nook, project)?;
-        let Err(error) = self.run_steps(&mut store, project, task, interrupted).await else {
+        let steps = async {
+            let mut store = EventStore::open(&self.0.nook, project)?;
+            self.run_steps(&mut store, project, task, interrupted).await
+        };
+        let Err(error) = steps.await else {
             return Ok(());
         };
-        let state = store.task(task.id)?.state;
-        let trigger = match state {
-            TaskState::Preparing => Trigger::PreparationFailed,
-            TaskState::Running => Trigger::AgentFailed,
-            TaskState::Verifying => Trigger::CheckNotStarted,
-            // The step that failed has recorded it.
-            TaskState::Queued
-            | TaskState::Passed
-            | TaskState::Failed
-            | TaskState::Error
-            | TaskState::Cleaned => return Ok(()),
-        };
-        let change = StateChanged::new(state, trigger, describe(&error))?;
-        store.change_state(task.id, change)?;
-        Ok(())
+        let (project, id, reason) = (project.clone(), task.id, describe(&error));
+        self.until_store_works(id, "could not record how the task ended", move |this| {
+            record_error(&this.0.nook, &project, id, reason.clone())
+        })
+        .await
     }
 
     async fn run_steps(
@@ -496,6 +524,38 @@ impl Scheduler {
             .expect("reading the store and the refs does not panic")
     }
 
+    /// Repeats `work` where it may block until it ends in anything but a failure
+    /// of the event store, and returns that. The log names `task` and says with
+    /// `failure` what did not work.
+    async fn until_store_works<T: Send + 'static>(
+        &self,
+        task: TaskId,
+        failure: &str,
+        work: impl Fn(&Self) -> Result<T, Error> + Clone + Send + 'static,
+    ) -> Result<T, Error> {
+        let mut logged = false;
+        loop {
+            let (this, work) = (self.clone(), work.clone());
+            let result = spawn_blocking(move || work(&this))
+                .await
+                .expect("using the event store does not panic");
+            let error = match result {
+                Err(error @ (Error::CreateDatabase { .. } | Error::Database { .. })) => error,
+                result => return result,
+            };
+            // Once only, because the log may be on the same full disk.
+            if !logged {
+                tracing::error!(
+                    %task,
+                    error = describe(&error),
+                    "{failure}; trying again until the event store works"
+                );
+                logged = true;
+            }
+            sleep(STORE_RETRY).await;
+        }
+    }
+
     /// The number of tasks that are running, over all projects.
     pub(crate) fn active_tasks(&self) -> u32 {
         self.running().as_mut().map_or(0, |running| {
@@ -519,6 +579,30 @@ impl Scheduler {
     }
 }
 
+/// Moves the task to Error because of `reason`, unless it is not active.
+fn record_error(
+    nook: &NookDir,
+    project: &ProjectName,
+    id: TaskId,
+    reason: String,
+) -> Result<(), Error> {
+    let mut store = EventStore::open(nook, project)?;
+    let state = store.task(id)?.state;
+    let trigger = match state {
+        TaskState::Preparing => Trigger::PreparationFailed,
+        TaskState::Running => Trigger::AgentFailed,
+        TaskState::Verifying => Trigger::CheckNotStarted,
+        // The step that failed has recorded it.
+        TaskState::Queued
+        | TaskState::Passed
+        | TaskState::Failed
+        | TaskState::Error
+        | TaskState::Cleaned => return Ok(()),
+    };
+    store.change_state(id, StateChanged::new(state, trigger, reason)?)?;
+    Ok(())
+}
+
 /// The project `name` and its configuration, as committed on the default
 /// branch of its repository.
 fn load(nook: &NookDir, name: &ProjectName) -> Result<(Project, LoadedConfig), Error> {
@@ -526,4 +610,77 @@ fn load(nook: &NookDir, name: &ProjectName) -> Result<(Project, LoadedConfig), E
     let branch = config::default_branch(&project.git_dir)?;
     let loaded = config::load(&project.git_dir, &branch)?;
     Ok((project, loaded))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::num::NonZeroUsize;
+    use std::sync::Arc;
+
+    use nook_test_support::{TempHome, TestRepo};
+    use tokio::time::{resume, timeout};
+
+    use super::{STORE_RETRY, Scheduler};
+    use crate::daemon::Supervisor;
+    use crate::event::TaskCreated;
+    use crate::paths::NookDir;
+    use crate::project::{ProjectName, register};
+    use crate::store::EventStore;
+    use crate::task::TaskState;
+    use crate::worktree::BranchName;
+
+    /// The paused clock moves on only when every task is idle and no blocking
+    /// work runs. The timeout therefore passes exactly when both the scheduler
+    /// and the waiting client have met the broken store and wait to try again.
+    #[tokio::test(start_paused = true)]
+    async fn a_task_whose_store_cannot_be_opened_ends_once_it_can() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write_nook_toml(
+            "max_parallel = 1\n[agent]\ncommand = \"true\"\nargs = [\"{prompt}\"]\n\
+             [[gate.check]]\nname = \"test\"\ncommand = \"true\"\n",
+        );
+        repo.commit("initial commit");
+        let nook = NookDir::new(home.nook_dir());
+        let project: ProjectName = "app".parse().unwrap();
+        register(&nook, project.clone(), repo.path()).unwrap();
+        let mut store = EventStore::open(&nook, &project).unwrap();
+        let mut request = || {
+            let created = store.request_task(NonZeroUsize::MIN, |id, trigger| {
+                let branch = BranchName::for_task(id);
+                let worktree = nook.task_worktree(&project, &branch);
+                let branch = branch.as_str().to_owned();
+                TaskCreated::new(trigger, branch, worktree, "requested".to_owned())
+                    .map(|created| created.with_prompt("a prompt".to_owned()))
+            });
+            created.unwrap()
+        };
+        let (first, second) = (request(), request());
+        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
+
+        // A file where the directory of the database should be.
+        let dir = nook.project_dir(&project);
+        let aside = home.path().join("aside");
+        fs::rename(&dir, &aside).unwrap();
+        fs::write(&dir, "").unwrap();
+        let id = first.id;
+        let running = scheduler.running().as_mut().map(|running| {
+            running.start(&scheduler, &project, first);
+        });
+        assert!(running.is_some(), "the scheduler is open");
+        let early = timeout(STORE_RETRY / 2, scheduler.wait(&project, id)).await;
+        assert!(early.is_err(), "the client should still wait: {early:?}");
+
+        fs::remove_file(&dir).unwrap();
+        fs::rename(&aside, &dir).unwrap();
+        resume();
+
+        let first = scheduler.wait(&project, id).await.unwrap();
+        assert_eq!(first.state, TaskState::Error);
+        assert!(first.reason.contains("could not create"), "{first:?}");
+        let second = scheduler.wait(&project, second.id).await.unwrap();
+        assert_eq!(second.state, TaskState::Passed, "{second:?}");
+    }
 }

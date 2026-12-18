@@ -5,6 +5,8 @@
 //! and `every_transition_is_caused_by_a_test` fails if a row has none. Each
 //! test asserts the final state and reason with `nook status --json`, and
 //! [`Fixture::assert_caused`] compares its rows with the recorded events.
+//!
+//! The last tests make the event store refuse a transition for a while.
 
 mod common;
 
@@ -568,4 +570,124 @@ fn the_daemon_crashes_during_a_check() {
         CHECK_WAITS,
         Verifying,
     );
+}
+
+/// Makes the event store of the project refuse every transition from a state
+/// until [`Refusal::end`].
+struct Refusal(rusqlite::Connection);
+
+impl Refusal {
+    fn of_transitions_from(fixture: &Fixture, state: TaskState) -> Self {
+        let nook = NookDir::new(fixture.home.nook_dir());
+        // Creates the database if no daemon has done so yet.
+        drop(EventStore::open(&nook, &project()).expect("the store should open"));
+        let connection = rusqlite::Connection::open(nook.database(&project()))
+            .expect("the database should open");
+        connection
+            .execute_batch(&format!(
+                "CREATE TRIGGER refusal BEFORE INSERT ON events
+                 WHEN NEW.kind = 'state_changed' AND NEW.data ->> 'from' = '{state}'
+                 BEGIN SELECT RAISE(ABORT, 'refused by the test'); END"
+            ))
+            .expect("the trigger should be created");
+        Self(connection)
+    }
+
+    fn end(self) {
+        self.0
+            .execute_batch("DROP TRIGGER refusal")
+            .expect("the trigger should be dropped");
+    }
+}
+
+/// Waits until the daemon has logged `message`.
+fn wait_for_log(fixture: &Fixture, message: &str) {
+    let path = NookDir::new(fixture.home.nook_dir()).daemon_log();
+    wait_until(LONG, || {
+        let log = fs::read_to_string(&path).unwrap_or_default();
+        if log.contains(message) {
+            Ok(())
+        } else {
+            Err(log)
+        }
+    });
+}
+
+/// Makes the store refuse to record that task 1 leaves `state`, so neither the
+/// next state nor Error can be recorded, and then lets it work again.
+fn assert_ends_once_the_store_works(state: TaskState) {
+    // Every step leaves a process behind.
+    let agent = FakeAgent::new().step(Step::Background(vec![Step::WaitForFile(PathBuf::from(
+        "never",
+    ))]));
+    let config = "[worktree]\nsetup = \"true\"\n\
+                  [[gate.check]]\nname = \"test\"\ncommand = \"sleep 600 &\"\n";
+    let fixture = Fixture::new(&agent, config);
+    let _stop = StopDaemon(&fixture.home);
+    let refusal = Refusal::of_transitions_from(&fixture, state);
+    let mut waiting = fixture
+        .command(&["run", "a prompt", "--wait"])
+        .spawn()
+        .expect("nook should run");
+    wait_for_log(&fixture, "could not record how the task ended");
+    fixture.nook(&["run", "a prompt"], 0);
+    assert_eq!(fixture.status(1).0, state.as_str());
+    fixture.assert_status(2, Queued, "waiting for one of 1 slots");
+    let exited = waiting.try_wait().expect("nook should be a child");
+    assert_eq!(exited, None, "the client should still wait");
+    let daemon = pid_in_lock(&fixture.home);
+
+    refusal.end();
+
+    wait_until(LONG, || {
+        let exited = waiting.try_wait().expect("nook should be a child");
+        exited.ok_or("the client still waits")
+    });
+    let output = waiting.wait_with_output().expect("nook should finish");
+    assert_eq!(output.status.code(), Some(5), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("refused by the test"), "{stdout}");
+    let (ended, reason) = fixture.status(1);
+    assert_eq!(ended, Error.as_str());
+    assert!(reason.contains("refused by the test"), "{reason}");
+    fixture.wait_for_state(2, Passed);
+    fixture.assert_no_process_left();
+    assert_eq!(pid_in_lock(&fixture.home), daemon);
+}
+
+#[test]
+fn a_preparing_task_ends_once_the_store_works() {
+    assert_ends_once_the_store_works(Preparing);
+}
+
+#[test]
+fn a_running_task_ends_once_the_store_works() {
+    assert_ends_once_the_store_works(Running);
+}
+
+#[test]
+fn a_verifying_task_ends_once_the_store_works() {
+    assert_ends_once_the_store_works(Verifying);
+}
+
+#[test]
+fn a_queued_task_starts_once_the_store_works() {
+    let agent = FakeAgent::new()
+        .write("ready", "")
+        .step(Step::WaitForFile(PathBuf::from("go")));
+    let fixture = Fixture::new(&agent, PASSING);
+    let _stop = StopDaemon(&fixture.home);
+    for _ in 0..2 {
+        fixture.nook(&["run", "a prompt"], 0);
+    }
+    fixture.wait_until_ready(1);
+    let refusal = Refusal::of_transitions_from(&fixture, Queued);
+    fs::write(fixture.worktree(1).join("go"), "").expect("the gate should open");
+    wait_for_log(&fixture, "could not start the queued tasks of the project");
+    fixture.assert_status(1, Passed, "every check passed");
+    fixture.assert_status(2, Queued, "waiting for one of 1 slots");
+
+    refusal.end();
+
+    fixture.wait_until_ready(2);
 }

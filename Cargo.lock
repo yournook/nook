@@ -450,6 +450,7 @@ dependencies = [
  "clap",
  "nook-core",
  "nook-test-support",
+ "rusqlite",
  "rustix",
  "serde",
  "serde_json",

@@ -16,6 +16,7 @@ use tokio::task::{JoinSet, spawn_blocking};
 
 use crate::Error;
 use crate::agent::{self, AgentRun};
+use crate::commit;
 use crate::config::{self, Config};
 use crate::daemon::Supervisor;
 use crate::environment::Environment;
@@ -221,13 +222,14 @@ impl Scheduler {
         task: &Task,
     ) -> Result<(), Error> {
         let prompt = store.prompt(task.id)?;
-        let (repo, config) = {
+        let (repo, config, base_commit) = {
             let (nook, name, task) = (self.0.nook.clone(), project.clone(), task.clone());
             spawn_blocking(move || {
                 let (project, config) = load(&nook, &name)?;
                 let base = worktree::base_branch(&project.git_dir, &config)?;
-                worktree::create(&project.git_dir, &task, &base)?;
-                Ok::<_, Error>((worktree::main_worktree(&project.git_dir)?, config))
+                let base_commit = worktree::create(&project.git_dir, &task, &base)?;
+                let repo = worktree::main_worktree(&project.git_dir)?;
+                Ok::<_, Error>((repo, config, base_commit))
             })
             .await
             .expect("creating a worktree does not panic")?
@@ -245,6 +247,7 @@ impl Scheduler {
         };
         let task = agent::run(supervisor, store, run, std::future::pending()).await?;
         if task.state == TaskState::Verifying {
+            commit::run(store, &task, &base_commit, &config.worktree).await?;
             // Without checks nothing may pass, and the slot must not stay taken.
             let change = StateChanged::new(
                 task.state,

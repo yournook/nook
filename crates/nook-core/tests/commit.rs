@@ -1,0 +1,405 @@
+//! Committing what the agent changed (#20), with shell scripts as fake agents
+//! in the worktrees of real repositories.
+
+use std::path::Path;
+use std::time::Duration;
+
+use nook_core::Error;
+use nook_core::agent::{self, AgentRun};
+use nook_core::commit;
+use nook_core::config;
+use nook_core::daemon::Supervisor;
+use nook_core::environment::Environment;
+use nook_core::event::{CommitRecorded, DiffSummary, Event, FileChange, TaskCreated};
+use nook_core::paths::NookDir;
+use nook_core::project::ProjectName;
+use nook_core::store::EventStore;
+use nook_core::task::{Task, TaskState};
+use nook_core::transition::Trigger;
+use nook_core::worktree::{self, BranchName};
+use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git, write_executable};
+
+const LONG: Duration = Duration::from_secs(60);
+
+struct Fixture {
+    home: TempHome,
+    repo: TestRepo,
+    nook: NookDir,
+    project: ProjectName,
+    store: EventStore,
+    task: Task,
+    base: String,
+    config: config::Worktree,
+}
+
+impl Fixture {
+    /// A Preparing task whose worktree starts at a commit with `files`.
+    fn new(files: &[(&str, &[u8])]) -> Self {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.git(&["config", "user.name", "Dev"]);
+        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.write("README", "readme\n");
+        for (path, contents) in files {
+            repo.write(path, contents);
+        }
+        repo.commit("initial commit");
+        let nook = NookDir::new(home.nook_dir());
+        let project: ProjectName = "app".parse().unwrap();
+        let mut store = EventStore::open(&nook, &project).unwrap();
+        let task = store
+            .create_task(|id| {
+                let branch = BranchName::for_task(id);
+                let worktree = nook.task_worktree(&project, &branch);
+                TaskCreated::new(
+                    Trigger::Run,
+                    branch.as_str().to_owned(),
+                    worktree,
+                    "run".to_owned(),
+                )
+                .unwrap()
+            })
+            .unwrap();
+        let base = worktree::create(repo.path(), &task, "main").unwrap();
+        Self {
+            home,
+            repo,
+            nook,
+            project,
+            store,
+            task,
+            base,
+            config: config::Worktree {
+                base: None,
+                setup: None,
+                copy: Vec::new(),
+                shared: Vec::new(),
+            },
+        }
+    }
+
+    /// Prepares the worktree, runs `agent` in it, and commits what it left.
+    async fn run(&mut self, agent: FakeAgent) -> Result<CommitRecorded, Error> {
+        let supervisor = Supervisor::new();
+        let logs = self.nook.task_logs(&self.project, self.task.id);
+        worktree::prepare(
+            &supervisor,
+            &mut self.store,
+            self.repo.path(),
+            &self.task,
+            &self.config,
+            &logs,
+        )
+        .await
+        .unwrap();
+        let script = agent.write_to(self.home.path());
+        let path = std::env::var("PATH").unwrap();
+        let environment: Environment = [("PATH", path)].into_iter().collect();
+        let agent = config::Agent {
+            command: script.path().to_str().unwrap().to_owned(),
+            args: Vec::new(),
+            timeout: LONG,
+        };
+        let run = AgentRun {
+            task: &self.task,
+            project: &self.project,
+            agent: &agent,
+            prompt: "a prompt",
+            environment: &environment,
+        };
+        let task = agent::run(&supervisor, &mut self.store, run, std::future::pending())
+            .await
+            .unwrap();
+        assert_eq!(task.state, TaskState::Verifying, "{}", task.reason);
+        commit::run(&mut self.store, &task, &self.base, &self.config).await
+    }
+
+    fn worktree(&self) -> &Path {
+        &self.task.worktree
+    }
+
+    /// The commit the task branch points to.
+    fn branch_head(&self) -> String {
+        self.repo
+            .git(&["rev-parse", &format!("refs/heads/{}", self.task.branch)])
+    }
+
+    /// How many commits the task branch has on top of the base commit.
+    fn commits_on_top(&self) -> String {
+        let range = format!("{}..{}", self.base, self.branch_head());
+        self.repo.git(&["rev-list", "--count", &range])
+    }
+
+    fn status(&self) -> String {
+        git(self.worktree(), &["status", "--porcelain"])
+    }
+
+    /// The name and status of each file that the last commit changed.
+    fn changes_of_last_commit(&self) -> String {
+        git(
+            self.worktree(),
+            &["show", "--format=", "--name-status", "--no-renames", "HEAD"],
+        )
+    }
+
+    fn recorded_commits(&self) -> Vec<CommitRecorded> {
+        let events = self.store.events(self.task.id).unwrap().into_iter();
+        events
+            .filter_map(|recorded| match recorded.event {
+                Event::CommitRecorded(commit) => Some(commit),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn recorded_summaries(&self) -> Vec<DiffSummary> {
+        let events = self.store.events(self.task.id).unwrap().into_iter();
+        events
+            .filter_map(|recorded| match recorded.event {
+                Event::DiffSummaryRecorded(summary) => Some(summary),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+fn delete(path: &str) -> Step {
+    Step::Delete {
+        path: path.to_owned(),
+    }
+}
+
+fn run_git(args: &[&str]) -> Step {
+    Step::Git(args.iter().map(|&arg| arg.to_owned()).collect())
+}
+
+#[tokio::test]
+async fn an_added_an_edited_and_a_deleted_file_go_into_one_commit() {
+    let mut fixture = Fixture::new(&[("edited", b"old\n"), ("deleted", b"gone\n")]);
+    let agent = FakeAgent::new()
+        .write("dir/added", "new\n")
+        .write("edited", "new\n")
+        .step(delete("deleted"));
+
+    let recorded = fixture.run(agent).await.unwrap();
+
+    assert_eq!(
+        fixture.changes_of_last_commit(),
+        "D\tdeleted\nA\tdir/added\nM\tedited"
+    );
+    assert_eq!(fixture.commits_on_top(), "1");
+    assert_eq!(fixture.status(), "");
+    let commit = fixture.branch_head();
+    let expected = CommitRecorded {
+        commit,
+        created: true,
+    };
+    assert_eq!(recorded, expected);
+    assert_eq!(fixture.recorded_commits(), [expected]);
+    let task = fixture.store.task(fixture.task.id).unwrap();
+    assert_eq!(task.state, TaskState::Verifying);
+}
+
+#[tokio::test]
+async fn a_change_left_after_the_agents_own_commit_goes_into_one_commit_on_top() {
+    let mut fixture = Fixture::new(&[]);
+    let agent = FakeAgent::new()
+        .write("first", "1\n")
+        .commit("by the agent")
+        .write("second", "2\n");
+
+    fixture.run(agent).await.unwrap();
+
+    assert_eq!(fixture.commits_on_top(), "2");
+    assert_eq!(fixture.changes_of_last_commit(), "A\tsecond");
+    let parent = git(fixture.worktree(), &["log", "-1", "--format=%s", "HEAD^"]);
+    assert_eq!(parent, "by the agent");
+    let commit = fixture.branch_head();
+    assert_eq!(
+        fixture.recorded_commits(),
+        [CommitRecorded {
+            commit,
+            created: true
+        }]
+    );
+}
+
+#[tokio::test]
+async fn the_agents_own_commit_is_recorded_when_nothing_is_left() {
+    let mut fixture = Fixture::new(&[]);
+    let agent = FakeAgent::new()
+        .write("first", "1\n")
+        .commit("by the agent");
+
+    fixture.run(agent).await.unwrap();
+
+    assert_eq!(fixture.commits_on_top(), "1");
+    let subject = git(fixture.worktree(), &["log", "-1", "--format=%s"]);
+    assert_eq!(subject, "by the agent");
+    let commit = fixture.branch_head();
+    assert_eq!(
+        fixture.recorded_commits(),
+        [CommitRecorded {
+            commit,
+            created: false
+        }]
+    );
+}
+
+#[tokio::test]
+async fn the_base_commit_is_recorded_when_the_agent_changes_nothing() {
+    let mut fixture = Fixture::new(&[]);
+
+    fixture.run(FakeAgent::new()).await.unwrap();
+
+    let base_commit = fixture.base.clone();
+    assert_eq!(fixture.branch_head(), base_commit);
+    assert_eq!(
+        fixture.recorded_commits(),
+        [CommitRecorded {
+            commit: base_commit.clone(),
+            created: false
+        }]
+    );
+    assert_eq!(
+        fixture.recorded_summaries(),
+        [DiffSummary {
+            base_commit,
+            files: Vec::new()
+        }]
+    );
+}
+
+#[tokio::test]
+async fn an_ignored_file_is_not_committed() {
+    let mut fixture = Fixture::new(&[(".gitignore", b"*.log\n")]);
+    let agent = FakeAgent::new().write("debug.log", "x").write("kept", "x");
+
+    fixture.run(agent).await.unwrap();
+
+    assert_eq!(fixture.changes_of_last_commit(), "A\tkept");
+    assert!(fixture.worktree().join("debug.log").exists());
+}
+
+#[tokio::test]
+async fn the_diff_summary_counts_the_lines_of_every_file_against_the_base() {
+    let mut fixture = Fixture::new(&[
+        ("edited", b"1\n2\n3\n"),
+        ("deleted", b"1\n2\n"),
+        ("image", b"\x00\x01\x02"),
+    ]);
+    let agent = FakeAgent::new()
+        .write("committed", "1\n2\n3\n")
+        .commit("by the agent")
+        .write("edited", "1\ntwo\n3\n4\n")
+        .write("with space \u{e9}", "1\n")
+        .step(delete("deleted"))
+        .step(delete("image"));
+
+    fixture.run(agent).await.unwrap();
+
+    let file = |path: &str, added, deleted| FileChange {
+        path: path.to_owned(),
+        added,
+        deleted,
+    };
+    assert_eq!(
+        fixture.recorded_summaries(),
+        [DiffSummary {
+            base_commit: fixture.base.clone(),
+            files: vec![
+                file("committed", Some(3), Some(0)),
+                file("deleted", Some(0), Some(2)),
+                file("edited", Some(2), Some(1)),
+                file("image", None, None),
+                file("with space \u{e9}", Some(1), Some(0)),
+            ],
+        }]
+    );
+}
+
+#[tokio::test]
+async fn copied_files_and_shared_links_are_left_out_even_if_the_agent_staged_them() {
+    let mut fixture = Fixture::new(&[(".gitignore", b"target/\nignored.env\n")]);
+    fixture.repo.write(".env", "SECRET=1\n");
+    fixture.repo.write("ignored.env", "SECRET=2\n");
+    fixture.repo.write("target/output", "x");
+    fixture.config.copy = vec!["./.env".into(), "ignored.env".into()];
+    fixture.config.shared = vec!["target".into()];
+    let agent = FakeAgent::new()
+        .write("added", "x\n")
+        .step(run_git(&["add", "--all"]));
+
+    fixture.run(agent).await.unwrap();
+
+    assert_eq!(fixture.changes_of_last_commit(), "A\tadded");
+    assert_eq!(fixture.status(), "?? .env\n?? target");
+}
+
+#[tokio::test]
+async fn a_worktree_with_only_prepared_files_has_nothing_to_commit() {
+    let mut fixture = Fixture::new(&[]);
+    fixture.repo.write(".env", "SECRET=1\n");
+    fixture.config.copy = vec![".env".into()];
+
+    let recorded = fixture.run(FakeAgent::new()).await.unwrap();
+
+    assert!(!recorded.created);
+    assert_eq!(recorded.commit, fixture.base);
+}
+
+#[tokio::test]
+async fn a_change_to_a_copied_file_that_is_tracked_is_committed() {
+    let mut fixture = Fixture::new(&[("settings", b"old\n")]);
+    fixture.config.copy = vec!["settings".into()];
+
+    fixture
+        .run(FakeAgent::new().write("settings", "new\n"))
+        .await
+        .unwrap();
+
+    assert_eq!(fixture.changes_of_last_commit(), "M\tsettings");
+    assert_eq!(fixture.status(), "");
+}
+
+#[tokio::test]
+async fn the_commit_has_the_configured_author_and_runs_no_hook_and_no_signing() {
+    let mut fixture = Fixture::new(&[]);
+    for hook in ["pre-commit", "commit-msg", "prepare-commit-msg"] {
+        let path = fixture.repo.path().join(".git/hooks").join(hook);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        write_executable(&path, "#!/bin/sh\nexit 1\n");
+    }
+    fixture.repo.git(&["config", "commit.gpgSign", "true"]);
+    fixture.repo.git(&["config", "gpg.program", "false"]);
+
+    fixture
+        .run(FakeAgent::new().write("added", "x\n"))
+        .await
+        .unwrap();
+
+    assert_eq!(
+        git(fixture.worktree(), &["log", "-1", "--format=%an <%ae>%n%B"]),
+        "Dev <dev@example.com>\nnook: commit the changes of task 1"
+    );
+}
+
+#[tokio::test]
+async fn an_agent_that_leaves_the_task_branch_moves_the_task_to_error() {
+    for (switch, head) in [
+        (["switch", "--create", "other"], "refs/heads/other"),
+        (["switch", "--detach", "HEAD"], "a detached HEAD"),
+    ] {
+        let mut fixture = Fixture::new(&[]);
+        let agent = FakeAgent::new().step(run_git(&switch)).write("added", "x");
+
+        let error = fixture.run(agent).await.unwrap_err();
+
+        assert!(matches!(error, Error::NotOnTaskBranch { .. }), "{error:?}");
+        let task = fixture.store.task(fixture.task.id).unwrap();
+        assert_eq!(task.state, TaskState::Error);
+        assert!(task.reason.contains(head), "{}", task.reason);
+        assert_eq!(fixture.branch_head(), fixture.base);
+        assert_eq!(fixture.recorded_commits(), []);
+    }
+}

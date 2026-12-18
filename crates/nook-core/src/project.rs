@@ -25,6 +25,7 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
+use serde::{Deserialize, Serialize};
 use toml::{Table, Value};
 
 use crate::Error;
@@ -41,7 +42,8 @@ const GIT_DIR_KEY: &str = "git_dir";
 /// and is at most 64 bytes long. Uppercase is not allowed because names that
 /// differ only in case would share a directory on a case-insensitive file
 /// system.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub struct ProjectName(String);
 
 impl ProjectName {
@@ -78,6 +80,20 @@ impl FromStr for ProjectName {
             return Err(invalid("it must start with a letter or a digit"));
         }
         Ok(Self(name.to_owned()))
+    }
+}
+
+impl TryFrom<String> for ProjectName {
+    type Error = Error;
+
+    fn try_from(name: String) -> Result<Self, Error> {
+        name.parse()
+    }
+}
+
+impl From<ProjectName> for String {
+    fn from(name: ProjectName) -> Self {
+        name.0
     }
 }
 

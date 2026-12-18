@@ -6,9 +6,13 @@
 //! long, not counting its newline.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":1}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":2}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection.
+//!
+//! The answer to `wait` comes only when the task has ended, and the daemon
+//! reads no other line of that connection until then. A client that wants to
+//! interrupt the task meanwhile does so on a second connection.
 //!
 //! The handshake messages (`hello`, `welcome` and the `version_mismatch`
 //! error) must stay readable by every protocol version, because they are what
@@ -28,9 +32,11 @@ use serde_json::Value;
 
 use crate::VERSION;
 use crate::engine::{Command, Engine};
+use crate::project::ProjectName;
+use crate::task::{Task, TaskId, TaskState};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -47,12 +53,50 @@ pub enum Request {
     },
     /// Asks whether the daemon is alive. It answers [`Response::Pong`].
     Ping,
+    /// Creates a task. It answers [`Response::Task`] without waiting for it.
+    Run {
+        /// The project to run the task in.
+        project: ProjectName,
+        /// The branch to create for the task, or the default one if missing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        branch: Option<String>,
+        /// What the agent is asked to do.
+        prompt: String,
+    },
+    /// Waits until a task has ended. It answers [`Response::Task`] then.
+    Wait {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+    },
+    /// Interrupts an active task and cancels a queued one. It answers
+    /// [`Response::InterruptRequested`].
+    Interrupt {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+    },
 }
 
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 2] = ["hello", "ping"];
+    const TYPES: [&'static str; 5] = ["hello", "ping", "run", "wait", "interrupt"];
+}
+
+/// A task as a client sees it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TaskReport {
+    /// The ID of the task.
+    pub id: TaskId,
+    /// The branch of the task.
+    pub branch: String,
+    /// The state of the task.
+    pub state: TaskState,
+    /// Why the task is in that state.
+    pub reason: String,
 }
 
 /// A message from the daemon to a client.
@@ -68,6 +112,11 @@ pub enum Response {
     },
     /// The answer to [`Request::Ping`].
     Pong,
+    /// The task that [`Request::Run`] created or [`Request::Wait`] waited for.
+    Task(TaskReport),
+    /// The answer to [`Request::Interrupt`]. The task may still be stopping, or
+    /// may have ended before the request.
+    InterruptRequested,
     /// The request failed. The connection stays open.
     Error {
         /// What went wrong. Clients match on this and never on `message`.
@@ -76,6 +125,17 @@ pub enum Response {
         /// A sentence for a person. Its wording may change.
         message: String,
     },
+}
+
+impl From<Task> for Response {
+    fn from(task: Task) -> Self {
+        Self::Task(TaskReport {
+            id: task.id,
+            branch: task.branch,
+            state: task.state,
+            reason: task.reason,
+        })
+    }
 }
 
 impl Response {
@@ -133,6 +193,8 @@ pub enum ErrorCode {
     HandshakeRequired,
     /// The line is longer than [`MAX_LINE_BYTES`].
     LineTooLong,
+    /// The request is valid, but the daemon could not do what it asks.
+    RequestFailed,
     /// The client speaks another protocol version than the daemon.
     VersionMismatch {
         /// The version the daemon speaks.
@@ -195,11 +257,30 @@ impl Session {
     ///
     /// A failed request changes nothing: the session stays as it was and
     /// accepts the next line.
-    pub fn handle_line(&mut self, engine: &Engine, line: &[u8]) -> Response {
+    pub async fn handle_line(&mut self, engine: &Engine, line: &[u8]) -> Response {
         match parse_request(line) {
             Err(response) => response,
             Ok(Request::Hello { protocol }) => self.hello(engine, protocol),
-            Ok(Request::Ping) => self.command(engine, Command::Ping),
+            Ok(Request::Ping) => self.command(engine, Command::Ping).await,
+            Ok(Request::Run {
+                project,
+                branch,
+                prompt,
+            }) => {
+                let command = Command::Run {
+                    project,
+                    branch,
+                    prompt,
+                };
+                self.command(engine, command).await
+            }
+            Ok(Request::Wait { project, task }) => {
+                self.command(engine, Command::Wait { project, task }).await
+            }
+            Ok(Request::Interrupt { project, task }) => {
+                self.command(engine, Command::Interrupt { project, task })
+                    .await
+            }
         }
     }
 
@@ -227,9 +308,9 @@ impl Session {
     }
 
     /// Runs `command` on the engine, once the handshake is done.
-    fn command(self, engine: &Engine, command: Command) -> Response {
+    async fn command(self, engine: &Engine, command: Command) -> Response {
         match self {
-            Self::Ready => engine.handle(command),
+            Self::Ready => engine.handle(command).await,
             Self::AwaitingHello => Response::error(
                 ErrorCode::HandshakeRequired,
                 "send {\"type\":\"hello\",\"protocol\":N} before any other command",
@@ -244,7 +325,10 @@ mod tests {
 
     use nook_test_support::assert_golden;
 
-    use super::{ErrorCode, PROTOCOL_VERSION, Request, Response, Session, VERSION, parse_request};
+    use super::{
+        ErrorCode, PROTOCOL_VERSION, Request, Response, Session, TaskId, TaskReport, TaskState,
+        VERSION, parse_request,
+    };
     use crate::engine::Engine;
 
     /// One of every request. Add a sample when a variant is added.
@@ -254,6 +338,19 @@ mod tests {
                 protocol: PROTOCOL_VERSION,
             },
             Request::Ping,
+            Request::Run {
+                project: "app".parse().unwrap(),
+                branch: Some("feature/x".to_owned()),
+                prompt: "fix \"it\"\nnow".to_owned(),
+            },
+            Request::Wait {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+            },
+            Request::Interrupt {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+            },
         ]
     }
 
@@ -266,6 +363,14 @@ mod tests {
                 version: "0.1.0".to_owned(),
             },
             Response::Pong,
+            Response::Task(TaskReport {
+                id: TaskId::new(7).unwrap(),
+                branch: "nook/7".to_owned(),
+                state: TaskState::Failed,
+                reason: "checks failed: \"test\" exited with code 1".to_owned(),
+            }),
+            Response::InterruptRequested,
+            Response::error(ErrorCode::RequestFailed, "no task 7"),
             Response::error(ErrorCode::InvalidJson, "expected value at line 1 column 1"),
             Response::error(ErrorCode::InvalidRequest, "a request has a \"type\""),
             Response::error(ErrorCode::UnknownCommand, "unknown command \"nope\""),
@@ -323,7 +428,14 @@ mod tests {
     }
 
     fn handle(session: &mut Session, line: &str) -> Response {
-        session.handle_line(&Engine::idle(), line.as_bytes())
+        handle_bytes(session, line.as_bytes())
+    }
+
+    fn handle_bytes(session: &mut Session, line: &[u8]) -> Response {
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap()
+            .block_on(session.handle_line(&Engine::idle(), line))
     }
 
     fn error_code(response: &Response) -> &ErrorCode {
@@ -411,7 +523,7 @@ mod tests {
 
     #[test]
     fn a_bad_line_gets_its_error_code_and_the_session_stays_usable() {
-        let cases: [(&str, ErrorCode); 8] = [
+        let cases: [(&str, ErrorCode); 10] = [
             ("not json", ErrorCode::InvalidJson),
             ("", ErrorCode::InvalidJson),
             (r#"{"type":"nope"}"#, ErrorCode::UnknownCommand),
@@ -421,6 +533,14 @@ mod tests {
             (r#"{"type":"hello"}"#, ErrorCode::InvalidRequest),
             (
                 r#"{"type":"hello","protocol":"one"}"#,
+                ErrorCode::InvalidRequest,
+            ),
+            (
+                r#"{"type":"run","project":"../x","prompt":"p"}"#,
+                ErrorCode::InvalidRequest,
+            ),
+            (
+                r#"{"type":"wait","project":"app","task":0}"#,
                 ErrorCode::InvalidRequest,
             ),
         ];
@@ -437,7 +557,7 @@ mod tests {
 
     #[test]
     fn a_line_that_is_not_utf8_is_invalid_json() {
-        let response = Session::new().handle_line(&Engine::idle(), &[b'{', 0xff, 0xfe]);
+        let response = handle_bytes(&mut Session::new(), &[b'{', 0xff, 0xfe]);
 
         assert_eq!(error_code(&response), &ErrorCode::InvalidJson);
     }

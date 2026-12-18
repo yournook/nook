@@ -1,8 +1,8 @@
 //! Tests of what `nook daemon run` does on startup with the tasks that an
 //! earlier daemon left active or queued, and what it leaves when it stops.
 //!
-//! No command starts a task yet: that comes with `nook run` (#24). So the tests
-//! write the tasks into the event store themselves, and the crash test runs
+//! The tests write the tasks into the event store themselves, so that each is in
+//! exactly the state the test needs. The crash test runs
 //! this very test binary as the daemon that starts an agent and is killed: the
 //! `crashing_daemon_fixture` test below starts a daemon, moves a task to
 //! Running, starts a sleeping fake agent for it, and runs until it is killed.

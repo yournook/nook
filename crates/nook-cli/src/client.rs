@@ -13,7 +13,9 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, anyhow, bail};
 use nook_core::paths::NookDir;
-use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
+use nook_core::project::ProjectName;
+use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response, TaskReport};
+use nook_core::task::TaskId;
 
 use crate::EXIT_ALREADY_RUNNING;
 
@@ -43,6 +45,40 @@ impl Connection {
     /// something that is not a response.
     pub fn request(&mut self, request: &Request) -> anyhow::Result<Response> {
         exchange(&mut self.reader, request).context("could not talk to the daemon")
+    }
+
+    /// Sends a request that is answered with a task, and returns that task.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Connection::request`] and the error that the
+    /// daemon answers with.
+    pub fn request_task(&mut self, request: &Request) -> anyhow::Result<TaskReport> {
+        match self.request(request)? {
+            Response::Task(task) => Ok(task),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// Asks the daemon to interrupt the task `id` of `project`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Connection::request`] and the error that the
+    /// daemon answers with.
+    pub fn interrupt(&mut self, project: ProjectName, id: TaskId) -> anyhow::Result<()> {
+        match self.request(&Request::Interrupt { project, task: id })? {
+            Response::InterruptRequested => Ok(()),
+            other => Err(unexpected(other)),
+        }
+    }
+}
+
+/// The error for a response that is not the answer to the request.
+fn unexpected(response: Response) -> anyhow::Error {
+    match response {
+        Response::Error { message, .. } => anyhow!(message),
+        other => anyhow!("the daemon gave an unexpected answer: {other:?}"),
     }
 }
 

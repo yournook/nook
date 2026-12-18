@@ -5,14 +5,27 @@
 //! reaches it through [`crate::protocol::Session`], and the TUI of a later
 //! phase can call it directly.
 
-use crate::protocol::Response;
+use crate::error::describe;
+use crate::project::ProjectName;
+use crate::protocol::{ErrorCode, Response};
 use crate::scheduler::Scheduler;
+use crate::task::TaskId;
 
 /// A command that the engine runs once a client has done its handshake.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     /// Asks whether the engine is alive.
     Ping,
+    /// Creates a task, as [`Scheduler::request`] does.
+    Run {
+        project: ProjectName,
+        branch: Option<String>,
+        prompt: String,
+    },
+    /// Waits for the end of a task, as [`Scheduler::wait`] does.
+    Wait { project: ProjectName, task: TaskId },
+    /// Interrupts a task, as [`Scheduler::interrupt`] does.
+    Interrupt { project: ProjectName, task: TaskId },
 }
 
 /// Runs commands and returns their responses.
@@ -46,11 +59,30 @@ impl Engine {
     }
 
     /// Runs `command` and returns the response to send to the client.
-    #[must_use]
-    pub fn handle(&self, command: Command) -> Response {
-        match command {
-            Command::Ping => Response::Pong,
-        }
+    pub async fn handle(&self, command: Command) -> Response {
+        let result = match command {
+            Command::Ping => Ok(Response::Pong),
+            Command::Run {
+                project,
+                branch,
+                prompt,
+            } => self
+                .scheduler
+                .request(project, branch, prompt)
+                .await
+                .map(Response::from),
+            Command::Wait { project, task } => self
+                .scheduler
+                .wait(&project, task)
+                .await
+                .map(Response::from),
+            Command::Interrupt { project, task } => self
+                .scheduler
+                .interrupt(project, task)
+                .await
+                .map(|()| Response::InterruptRequested),
+        };
+        result.unwrap_or_else(|error| Response::error(ErrorCode::RequestFailed, describe(&error)))
     }
 }
 
@@ -59,8 +91,8 @@ mod tests {
     use super::{Command, Engine};
     use crate::protocol::Response;
 
-    #[test]
-    fn ping_returns_pong_without_a_socket() {
-        assert_eq!(Engine::idle().handle(Command::Ping), Response::Pong);
+    #[tokio::test]
+    async fn ping_returns_pong_without_a_socket() {
+        assert_eq!(Engine::idle().handle(Command::Ping).await, Response::Pong);
     }
 }

@@ -9,7 +9,8 @@ use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, Value
 use serde::{Deserialize, Serialize};
 
 /// The ID of a task, a sequential number per project starting at 1.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(try_from = "u64", into = "u64")]
 pub struct TaskId(u64);
 
 impl TaskId {
@@ -23,6 +24,20 @@ impl TaskId {
     #[must_use]
     pub fn get(self) -> u64 {
         self.0
+    }
+}
+
+impl TryFrom<u64> for TaskId {
+    type Error = &'static str;
+
+    fn try_from(id: u64) -> Result<Self, Self::Error> {
+        Self::new(id).ok_or("0 is not a task ID")
+    }
+}
+
+impl From<TaskId> for u64 {
+    fn from(id: TaskId) -> Self {
+        id.get()
     }
 }
 
@@ -83,6 +98,16 @@ impl TaskState {
         Self::Error,
         Self::Cleaned,
     ];
+
+    /// Whether the task has ended, so that nothing more happens to it unless
+    /// the user cleans it.
+    #[must_use]
+    pub fn is_finished(self) -> bool {
+        match self {
+            Self::Queued | Self::Preparing | Self::Running | Self::Verifying => false,
+            Self::Passed | Self::Failed | Self::Error | Self::Cleaned => true,
+        }
+    }
 
     /// The stored name of the state.
     #[must_use]

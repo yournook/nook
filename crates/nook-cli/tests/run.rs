@@ -1,0 +1,422 @@
+//! Tests of `nook run`, through the binary and the daemon that it starts.
+
+mod common;
+
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixListener;
+use std::path::PathBuf;
+use std::process::{Child, Command, Output, Stdio};
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use common::{LONG, StopDaemon};
+use nook_core::event::Event;
+use nook_core::paths::NookDir;
+use nook_core::project::{ProjectName, register};
+use nook_core::protocol::{PROTOCOL_VERSION, Request, Response, TaskReport};
+use nook_core::store::EventStore;
+use nook_core::task::{Task, TaskId, TaskState};
+use nook_test_support::{
+    AgentScript, FakeAgent, Step, TempHome, TestRepo, live_processes_in_group, wait_until,
+};
+use rustix::process::{Pid, Signal, kill_process};
+
+/// Waits far longer than any test runs.
+const WAITING: &str = "touch ready; sleep 600";
+
+/// The registered project `app` with one slot.
+struct Fixture {
+    home: TempHome,
+    repo: TestRepo,
+    agent: AgentScript,
+}
+
+impl Fixture {
+    /// The checks are the command `check`, and `setup` runs before the agent
+    /// unless it is empty.
+    fn new(agent: &FakeAgent, setup: &str, check: &str) -> Self {
+        let home = TempHome::new();
+        let agent = agent.write_to(home.path());
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.git(&["config", "user.name", "Dev"]);
+        repo.git(&["config", "user.email", "dev@example.com"]);
+        let setup = match setup {
+            "" => String::new(),
+            setup => format!("[worktree]\nsetup = \"{setup}\"\n"),
+        };
+        repo.write_nook_toml(&format!(
+            "max_parallel = 1\n\
+             [agent]\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
+             {setup}\
+             [[gate.check]]\nname = \"test\"\ncommand = \"{check}\"\n",
+            agent.path().display()
+        ));
+        repo.commit("initial commit");
+        register(&NookDir::new(home.nook_dir()), project(), repo.path())
+            .expect("the project should be registered");
+        Self { home, repo, agent }
+    }
+
+    /// `nook run "a prompt"` with `args`, in the repository.
+    fn nook_run(&self, args: &[&str]) -> Command {
+        let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
+        command
+            .args(["run", "a prompt"])
+            .args(args)
+            .current_dir(self.repo.path())
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        command
+    }
+
+    fn output(&self, args: &[&str]) -> Output {
+        self.nook_run(args).output().expect("nook should run")
+    }
+
+    fn store(&self) -> EventStore {
+        EventStore::open(&NookDir::new(self.home.nook_dir()), &project())
+            .expect("the store should open")
+    }
+
+    fn tasks(&self) -> Vec<Task> {
+        self.store().tasks().expect("the tasks should be read")
+    }
+
+    fn wait_for_states(&self, expected: &[TaskState]) {
+        wait_until(LONG, || {
+            let tasks = self.tasks();
+            let states = tasks.iter().map(|task| task.state);
+            if states.eq(expected.iter().copied()) {
+                Ok(())
+            } else {
+                Err(tasks)
+            }
+        });
+    }
+
+    /// Waits until a process of task 1 has created `ready` in its worktree.
+    fn wait_until_ready(&self) {
+        let ready = self.home.nook_dir().join("worktrees/app/nook-1/ready");
+        wait_until(LONG, || {
+            if ready.exists() {
+                Ok(())
+            } else {
+                Err(self.tasks())
+            }
+        });
+    }
+
+    /// The process groups that were started for task 1.
+    fn process_groups(&self) -> Vec<u32> {
+        self.store()
+            .events(first_task())
+            .expect("the events should be read")
+            .into_iter()
+            .filter_map(|recorded| match recorded.event {
+                Event::ProcessGroupStarted(started) => Some(started.pgid),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+fn project() -> ProjectName {
+    "app".parse().expect("the name is valid")
+}
+
+fn first_task() -> TaskId {
+    TaskId::new(1).expect("1 is a task ID")
+}
+
+fn send_sigint(nook: &Child) {
+    let pid = Pid::from_raw(nook.id().cast_signed()).expect("the pid is valid");
+    kill_process(pid, Signal::INT).expect("SIGINT should be sent");
+}
+
+fn stdout_of(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+fn stderr_of(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+#[test]
+fn without_wait_it_returns_while_the_agent_still_sleeps() {
+    let agent = FakeAgent::new().step(Step::Sleep(Duration::from_secs(60)));
+    let fixture = Fixture::new(&agent, "", "true");
+    let _stop = StopDaemon(&fixture.home);
+
+    let started = Instant::now();
+    let output = fixture.output(&[]);
+    let elapsed = started.elapsed();
+
+    assert!(output.status.success(), "{}", stderr_of(&output));
+    assert_eq!(stdout_of(&output), "started task 1 on the branch nook/1\n");
+    assert!(elapsed < Duration::from_secs(5), "{elapsed:?}");
+    fixture.wait_for_states(&[TaskState::Running]);
+}
+
+#[test]
+fn with_wait_the_exit_code_tells_the_outcome() {
+    let cases = [
+        (0, "true", 0, "task 1 passed: every check passed\n"),
+        (
+            0,
+            "exit 9",
+            4,
+            "task 1 failed: checks failed: \"test\" exited with code 9\n",
+        ),
+        (
+            7,
+            "true",
+            5,
+            "task 1 ended in an error: the agent exited with code 7\n",
+        ),
+    ];
+    for (agent_code, check, code, result) in cases {
+        let fixture = Fixture::new(&FakeAgent::new().exit(agent_code), "", check);
+        let _stop = StopDaemon(&fixture.home);
+
+        let output = fixture.output(&["--wait"]);
+
+        assert_eq!(output.status.code(), Some(code), "{}", stderr_of(&output));
+        assert_eq!(
+            stdout_of(&output),
+            format!("started task 1 on the branch nook/1\n{result}")
+        );
+    }
+}
+
+#[test]
+fn the_help_documents_the_exit_codes() {
+    let home = TempHome::new();
+    let output = home
+        .command(env!("CARGO_BIN_EXE_nook"))
+        .args(["run", "--help"])
+        .output()
+        .expect("nook should run");
+
+    let help = stdout_of(&output);
+    for line in [
+        "0  The task passed",
+        "4  With --wait: the task failed",
+        "5  With --wait: the task ended in an error",
+    ] {
+        assert!(help.contains(line), "{help}");
+    }
+}
+
+#[test]
+fn sigint_interrupts_the_task_in_every_active_state() {
+    let waiting_agent = FakeAgent::new()
+        .step(Step::Background(vec![Step::Sleep(Duration::from_secs(
+            600,
+        ))]))
+        .write("ready", "")
+        .step(Step::Sleep(Duration::from_secs(600)));
+    let cases = [
+        (
+            FakeAgent::new(),
+            WAITING,
+            "true",
+            TaskState::Preparing,
+            "setup was interrupted by the user",
+        ),
+        (
+            waiting_agent,
+            "",
+            "true",
+            TaskState::Running,
+            "the agent was interrupted by the user",
+        ),
+        (
+            FakeAgent::new(),
+            "",
+            WAITING,
+            TaskState::Verifying,
+            "the check \"test\" was interrupted by the user",
+        ),
+    ];
+    for (agent, setup, check, state, reason) in cases {
+        let fixture = Fixture::new(&agent, setup, check);
+        let _stop = StopDaemon(&fixture.home);
+        let nook = fixture
+            .nook_run(&["--wait"])
+            .spawn()
+            .expect("nook should run");
+        fixture.wait_until_ready();
+        fixture.wait_for_states(&[state]);
+
+        send_sigint(&nook);
+        let output = nook.wait_with_output().expect("nook should finish");
+
+        assert_eq!(output.status.code(), Some(5), "{}", stderr_of(&output));
+        assert!(
+            stdout_of(&output).contains(reason),
+            "{}",
+            stdout_of(&output)
+        );
+        let task = fixture.tasks().remove(0);
+        assert_eq!(
+            (task.state, task.reason.as_str()),
+            (TaskState::Error, reason)
+        );
+        let groups = fixture.process_groups();
+        assert!(!groups.is_empty(), "{state}");
+        for pgid in groups {
+            assert_eq!(live_processes_in_group(pgid), Vec::<u32>::new(), "{state}");
+        }
+    }
+}
+
+#[test]
+fn sigint_cancels_a_queued_task_and_leaves_the_running_one() {
+    let agent = FakeAgent::new().step(Step::Sleep(Duration::from_secs(600)));
+    let fixture = Fixture::new(&agent, "", "true");
+    let _stop = StopDaemon(&fixture.home);
+    let first = fixture.output(&[]);
+    assert!(first.status.success(), "{}", stderr_of(&first));
+    let nook = fixture
+        .nook_run(&["--wait"])
+        .spawn()
+        .expect("nook should run");
+    fixture.wait_for_states(&[TaskState::Running, TaskState::Queued]);
+
+    send_sigint(&nook);
+    let output = nook.wait_with_output().expect("nook should finish");
+
+    assert_eq!(output.status.code(), Some(5), "{}", stderr_of(&output));
+    assert_eq!(
+        stdout_of(&output),
+        "queued task 2 on the branch nook/2\n\
+         task 2 was removed: cancelled by the user while queued\n"
+    );
+    fixture.wait_for_states(&[TaskState::Running, TaskState::Cleaned]);
+}
+
+/// A daemon that accepts a task and its interruption but never says that the
+/// task has ended. It names each request that it received.
+fn daemon_that_never_finishes(socket: PathBuf) -> mpsc::Receiver<Request> {
+    let listener = UnixListener::bind(socket).expect("the socket should bind");
+    let (sender, requests) = mpsc::channel();
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut reader = BufReader::new(stream.expect("a client should connect"));
+            let sender = sender.clone();
+            thread::spawn(move || {
+                let mut line = String::new();
+                while reader.read_line(&mut line).is_ok_and(|read| read > 0) {
+                    let request: Request =
+                        serde_json::from_str(&line).expect("the request should be valid");
+                    line.clear();
+                    let response = match &request {
+                        Request::Hello { .. } => Some(Response::Welcome {
+                            protocol: PROTOCOL_VERSION,
+                            version: "test".to_owned(),
+                        }),
+                        Request::Run { .. } => Some(Response::Task(TaskReport {
+                            id: first_task(),
+                            branch: "nook/1".to_owned(),
+                            state: TaskState::Preparing,
+                            reason: "a slot was free".to_owned(),
+                        })),
+                        Request::Interrupt { .. } => Some(Response::InterruptRequested),
+                        _ => None,
+                    };
+                    if let Some(response) = response {
+                        let mut out = serde_json::to_vec(&response).expect("a response serializes");
+                        out.push(b'\n');
+                        reader
+                            .get_mut()
+                            .write_all(&out)
+                            .expect("the answer should be sent");
+                    }
+                    let _ = sender.send(request);
+                }
+            });
+        }
+    });
+    requests
+}
+
+#[test]
+fn a_second_sigint_stops_waiting() {
+    let fixture = Fixture::new(&FakeAgent::new(), "", "true");
+    let requests = daemon_that_never_finishes(fixture.home.nook_dir().join("daemon.sock"));
+    let next_is = |expected: fn(&Request) -> bool| {
+        while !expected(&requests.recv_timeout(LONG).expect("a request should come")) {}
+    };
+    let nook = fixture
+        .nook_run(&["--wait"])
+        .spawn()
+        .expect("nook should run");
+    next_is(|request| matches!(request, Request::Wait { .. }));
+
+    send_sigint(&nook);
+    next_is(|request| matches!(request, Request::Interrupt { .. }));
+    send_sigint(&nook);
+    let output = nook.wait_with_output().expect("nook should finish");
+
+    assert_eq!(output.status.code(), Some(1), "{}", stderr_of(&output));
+    assert!(
+        stderr_of(&output).contains("stopped waiting for task 1"),
+        "{}",
+        stderr_of(&output)
+    );
+}
+
+#[test]
+fn the_agent_gets_the_prompt_and_works_on_the_branch_that_was_asked_for() {
+    let agent = FakeAgent::new()
+        .step(Step::RecordArgs)
+        .write("added", "x\n");
+    let fixture = Fixture::new(&agent, "", "true");
+    let _stop = StopDaemon(&fixture.home);
+
+    let output = fixture.output(&["--branch", "feature/x", "--wait"]);
+
+    assert!(output.status.success(), "{}", stderr_of(&output));
+    assert_eq!(fixture.agent.args(), ["a prompt"]);
+    assert_eq!(fixture.tasks()[0].branch, "feature/x");
+    assert_eq!(fixture.repo.git(&["show", "feature/x:added"]), "x");
+}
+
+#[test]
+fn a_task_that_the_daemon_refuses_is_not_created() {
+    let fixture = Fixture::new(&FakeAgent::new(), "", "true");
+    let _stop = StopDaemon(&fixture.home);
+
+    let output = fixture.output(&["--branch", "a..b", "--wait"]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr_of(&output).contains("\"a..b\" is not a valid branch name"),
+        "{}",
+        stderr_of(&output)
+    );
+    assert_eq!(fixture.tasks(), []);
+}
+
+#[test]
+fn outside_a_project_it_fails_without_starting_a_daemon() {
+    let home = TempHome::new();
+    let repo = TestRepo::init(home.path().join("repo"));
+
+    let output = home
+        .command(env!("CARGO_BIN_EXE_nook"))
+        .args(["run", "a prompt"])
+        .current_dir(repo.path())
+        .output()
+        .expect("nook should run");
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr_of(&output).contains("run `nook init <project-name>`"),
+        "{}",
+        stderr_of(&output)
+    );
+    assert!(!home.nook_dir().join("daemon.lock").exists());
+}

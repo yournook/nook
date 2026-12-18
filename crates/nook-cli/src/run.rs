@@ -1,0 +1,110 @@
+//! `nook run`: hand a task to the daemon and, with `--wait`, stay until it ends.
+
+use std::process::ExitCode;
+
+use anyhow::{Context, bail};
+use nook_core::paths::NookDir;
+use nook_core::project::{ProjectName, Registry};
+use nook_core::protocol::{Request, TaskReport};
+use nook_core::task::TaskState;
+use tokio::signal::unix::{SignalKind, signal};
+use tokio::task::spawn_blocking;
+
+use crate::client::{self, Connection};
+use crate::{EXIT_TASK_ERROR, EXIT_TASK_FAILED};
+
+/// Creates a task in the project of the current directory and prints its ID.
+/// With `wait`, also waits for its end and returns the exit code for it.
+pub fn run(prompt: String, branch: Option<String>, wait: bool) -> anyhow::Result<ExitCode> {
+    let nook = NookDir::from_home()?;
+    let dir = std::env::current_dir().context("could not find the current directory")?;
+    let project = Registry::load(&nook)?.resolve(&dir)?.name;
+    let connection = client::connect(&nook)?;
+    let request = Request::Run {
+        project: project.clone(),
+        branch,
+        prompt,
+    };
+    if !wait {
+        create(connection, &request)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .context("could not start the async runtime")?;
+    let result = runtime.block_on(create_and_wait(&nook, project, connection, &request));
+    // Dropping the runtime would wait for the answer of the daemon, which does
+    // not come soon after a second Ctrl-C.
+    runtime.shutdown_background();
+    let task = result?;
+    println!("task {} {}: {}", task.id, outcome(task.state), task.reason);
+    Ok(exit_code(task.state))
+}
+
+fn create(
+    mut connection: Connection,
+    request: &Request,
+) -> anyhow::Result<(Connection, TaskReport)> {
+    let task = connection.request_task(request)?;
+    let verb = match task.state {
+        TaskState::Queued => "queued",
+        _ => "started",
+    };
+    println!("{verb} task {} on the branch {}", task.id, task.branch);
+    Ok((connection, task))
+}
+
+/// Creates the task and returns it once it has ended. The first Ctrl-C
+/// interrupts the task, and the second one gives up waiting.
+async fn create_and_wait(
+    nook: &NookDir,
+    project: ProjectName,
+    connection: Connection,
+    request: &Request,
+) -> anyhow::Result<TaskReport> {
+    // Installed before the task exists, so that no Ctrl-C leaves it running.
+    let mut interrupts =
+        signal(SignalKind::interrupt()).context("could not install a signal handler")?;
+    let (mut connection, created) = create(connection, request)?;
+    let id = created.id;
+    let wait = Request::Wait {
+        project: project.clone(),
+        task: id,
+    };
+    let mut ended = spawn_blocking(move || connection.request_task(&wait));
+    let mut interrupted = false;
+    loop {
+        tokio::select! {
+            biased;
+            result = &mut ended => {
+                return result?.with_context(|| format!("lost track of task {id}"));
+            }
+            _ = interrupts.recv() => {
+                if interrupted {
+                    bail!("stopped waiting for task {id}, which may still be stopping");
+                }
+                interrupted = true;
+                eprintln!("interrupting task {id}; press Ctrl-C again to stop waiting");
+                // The daemon answers nothing else on the waiting connection.
+                client::connect(nook)?.interrupt(project.clone(), id)?;
+            }
+        }
+    }
+}
+
+fn outcome(state: TaskState) -> &'static str {
+    match state {
+        TaskState::Error => "ended in an error",
+        TaskState::Cleaned => "was removed",
+        other => other.as_str(),
+    }
+}
+
+fn exit_code(state: TaskState) -> ExitCode {
+    match state {
+        TaskState::Passed => ExitCode::SUCCESS,
+        TaskState::Failed => ExitCode::from(EXIT_TASK_FAILED),
+        _ => ExitCode::from(EXIT_TASK_ERROR),
+    }
+}

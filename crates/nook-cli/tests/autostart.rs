@@ -1,6 +1,8 @@
 //! Tests that a command starts the daemon it needs, and what it does when a
 //! daemon of another protocol version is running.
 
+mod common;
+
 use std::fs::{DirBuilder, File, OpenOptions, TryLockError};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::DirBuilderExt;
@@ -10,13 +12,10 @@ use std::process::{Command, Output, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
 
+use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
 use nook_test_support::TempHome;
-use rustix::process::{Pid, Signal, kill_process, test_kill_process};
-
-const LONG: Duration = Duration::from_secs(30);
 
 fn nook_dir_of(home: &TempHome) -> PathBuf {
     home.nook_dir()
@@ -54,39 +53,6 @@ fn nook_start(home: &TempHome) -> Command {
 
 fn stderr_of(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
-}
-
-/// The pid that the lock file holds, if it holds one.
-fn pid_in_lock(home: &TempHome) -> Option<Pid> {
-    let content = std::fs::read_to_string(lock_of(home)).ok()?;
-    Pid::from_raw(content.trim().parse().ok()?)
-}
-
-fn is_alive(pid: Pid) -> bool {
-    test_kill_process(pid).is_ok()
-}
-
-/// Stops the daemon that a command started when the guard is dropped, so a
-/// failing test leaves none behind. The daemon is not the test's child, so
-/// the test finds it by the pid in its lock file.
-struct StopDaemon<'a>(&'a TempHome);
-
-impl Drop for StopDaemon<'_> {
-    fn drop(&mut self) {
-        let Some(pid) = pid_in_lock(self.0) else {
-            return;
-        };
-        let deadline = Instant::now() + LONG;
-        // An error means the daemon is already gone.
-        let _ = kill_process(pid, Signal::TERM);
-        while is_alive(pid) {
-            if Instant::now() >= deadline {
-                let _ = kill_process(pid, Signal::KILL);
-                return;
-            }
-            thread::sleep(Duration::from_millis(10));
-        }
-    }
 }
 
 /// A connection to a daemon.

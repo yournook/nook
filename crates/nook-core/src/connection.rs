@@ -97,7 +97,7 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
         let response = match read_line(&mut reader, &mut buf).await? {
             Line::Eof => return Ok(Closed::ByClient),
             Line::TooLong => Response::line_too_long(),
-            Line::Complete => session.handle_line(engine, &buf),
+            Line::Complete => session.handle_line(engine, &buf).await,
         };
         let mut out = serde_json::to_vec(&response).map_err(io::Error::other)?;
         out.push(b'\n');

@@ -1,9 +1,15 @@
 # requests
-{"type":"hello","protocol":1}
+{"type":"hello","protocol":2}
 {"type":"ping"}
+{"type":"run","project":"app","branch":"feature/x","prompt":"fix \"it\"\nnow"}
+{"type":"wait","project":"app","task":7}
+{"type":"interrupt","project":"app","task":7}
 # responses
-{"type":"welcome","protocol":1,"version":"0.1.0"}
+{"type":"welcome","protocol":2,"version":"0.1.0"}
 {"type":"pong"}
+{"type":"task","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1"}
+{"type":"interrupt_requested"}
+{"type":"error","code":"request_failed","message":"no task 7"}
 {"type":"error","code":"invalid_json","message":"expected value at line 1 column 1"}
 {"type":"error","code":"invalid_request","message":"a request has a \"type\""}
 {"type":"error","code":"unknown_command","message":"unknown command \"nope\""}

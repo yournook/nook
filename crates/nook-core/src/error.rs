@@ -314,6 +314,9 @@ pub enum Error {
     /// not be recorded for crash recovery.
     #[error("could not read the boot ID")]
     ReadBootId(#[source] std::io::Error),
+    /// The user interrupted a step of a task. `step` names it.
+    #[error("{step} was interrupted by the user")]
+    Interrupted { step: String },
     /// `worktree.setup` exited without success.
     #[error("setup {}", describe_exit(*.status))]
     SetupFailed { status: ExitStatus },

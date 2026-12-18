@@ -22,6 +22,7 @@ tracing-subscriber.workspace = true
 [dev-dependencies]
 nook-test-support.workspace = true
 proptest.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 
 [lints]
 workspace = true

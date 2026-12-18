@@ -13,6 +13,7 @@ mod git;
 pub mod lock;
 pub mod logging;
 pub mod paths;
+mod prepared;
 pub mod project;
 pub mod protocol;
 pub mod recovery;

@@ -14,10 +14,13 @@
 //! `worktree.copy` are copied from the original repository, the directories of
 //! `worktree.shared` are symlinked to it, and `worktree.setup` runs in the
 //! worktree. A failed step stops the preparation and moves the task to Error.
+//! What was copied and linked is recorded as an event of the task.
 //!
 //! [`clean`] ends a task: it cancels a queued one, and for a finished one it
 //! removes the worktree and deletes the branch only if it is merged into the
-//! base. The worktree is found through the stored task, never by name.
+//! base. The worktree is found through the stored task, never by name. The
+//! recorded copies and links do not count as changes while they are as
+//! prepared, so they go with the worktree.
 //!
 //! [`create`] and [`clean`] change the repository's metadata, so each holds the
 //! [`ProjectLock`] of the project while it works: they run one at a time per
@@ -39,9 +42,10 @@ use crate::Error;
 use crate::config::{self, Config};
 use crate::daemon::Supervisor;
 use crate::error::describe;
-use crate::event::StateChanged;
+use crate::event::{Event, StateChanged, WorktreePrepared};
 use crate::git::{failure, git, git_line, run, run_git};
 use crate::lock::ProjectLock;
+use crate::prepared::{self, SetAside};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
@@ -191,6 +195,9 @@ pub fn create(repo: &Path, task: &Task, base: &str) -> Result<String, Error> {
 /// log directory, from [`NookDir::task_logs`](crate::paths::NookDir::task_logs).
 /// The setup command inherits the environment of this process.
 ///
+/// The copies and links are recorded in `store` for [`clean`], before setup
+/// runs and again after it if setup changed them.
+///
 /// If a step fails, the task, which must be Preparing, moves to Error with the
 /// failure as the reason, and the failure is returned. On success the state
 /// does not change; whoever starts the agent records that preparation
@@ -284,11 +291,14 @@ impl fmt::Display for Outcome {
 /// Failed, or Error task, the worktree is the entry of `git worktree list`
 /// that has both the task's branch and the task's stored path; the name of the
 /// directory is never used. A worktree with uncommitted changes, untracked
-/// files included, is not removed. The branch is deleted only by its exact
-/// name and only if it still points to the commit that was checked as merged;
-/// otherwise it is kept, and so is a branch whose worktree was not found,
-/// because it may not be the task's own. Nothing is forced, and nothing is
-/// changed until every check has passed.
+/// files included, is not removed. The untracked copies and links that
+/// [`prepare`] recorded are no such change while they are as recorded, and they
+/// are removed with the worktree; a link is removed itself, never the directory
+/// it points to. A copy that was edited since is a change. The branch is
+/// deleted only by its exact name and only if it still points to the commit
+/// that was checked as merged; otherwise it is kept, and so is a branch whose
+/// worktree was not found, because it may not be the task's own. Nothing is
+/// forced, and nothing is changed until every check has passed.
 ///
 /// `repo` is any path inside the repository. Removing the worktree and the
 /// branch holds the [`ProjectLock`] of the project, so it waits for another
@@ -301,9 +311,10 @@ impl fmt::Display for Outcome {
 /// [`Error::TaskNotFound`] if there is no such task,
 /// [`Error::InvalidTransition`] if the task is Preparing, Running, Verifying,
 /// or already Cleaned, [`Error::WorktreeDirty`] if the worktree has
-/// uncommitted changes, [`Error::BranchNotFound`] if `base` is not a local
-/// branch, and [`Error::Git`] if git cannot be run or a git command fails. It
-/// also returns the errors of [`EventStore::change_state`].
+/// uncommitted changes, [`Error::RemovePrepared`] if a prepared file cannot be
+/// removed, [`Error::BranchNotFound`] if `base` is not a local branch, and
+/// [`Error::Git`] if git cannot be run or a git command fails. It also returns
+/// the errors of [`EventStore::change_state`].
 pub fn clean(
     store: &mut EventStore,
     repo: &Path,
@@ -322,14 +333,20 @@ pub fn clean(
     let outcome = if task.state == TaskState::Queued {
         Outcome::Cancelled
     } else {
-        remove_worktree_and_branch(repo, &task, base)?
+        let prepared = last_prepared(store, id)?;
+        remove_worktree_and_branch(repo, &task, base, prepared.as_ref())?
     };
     let change = StateChanged::new(task.state, trigger, outcome.to_string())?;
     let task = store.change_state(id, change)?;
     Ok(Cleaned { task, outcome })
 }
 
-fn remove_worktree_and_branch(repo: &Path, task: &Task, base: &str) -> Result<Outcome, Error> {
+fn remove_worktree_and_branch(
+    repo: &Path,
+    task: &Task,
+    base: &str,
+    prepared: Option<&WorktreePrepared>,
+) -> Result<Outcome, Error> {
     // Held to the end, because listing the worktrees fails while another
     // operation has half written `.git/worktrees`, just as removing does.
     let _lock = ProjectLock::acquire(repo)?;
@@ -341,15 +358,11 @@ fn remove_worktree_and_branch(repo: &Path, task: &Task, base: &str) -> Result<Ou
             Outcome::NothingFound
         });
     }
-    if task.worktree.exists() {
-        let changes = run_git(&task.worktree, &["status", "--porcelain"])?;
-        if !changes.trim().is_empty() {
-            return Err(Error::WorktreeDirty {
-                path: task.worktree.clone(),
-                changes: changes.trim_end().to_owned(),
-            });
-        }
-    }
+    let untracked_prepared = if task.worktree.exists() {
+        check_no_changes(&task.worktree, prepared)?
+    } else {
+        Vec::new()
+    };
     let base_commit = config::resolve_branch(repo, base)?;
     let branch_commit = branch_commit.ok_or_else(|| Error::BranchNotFound {
         branch: task.branch.clone(),
@@ -363,7 +376,12 @@ fn remove_worktree_and_branch(repo: &Path, task: &Task, base: &str) -> Result<Ou
     let worktree = task.worktree.to_str().ok_or_else(|| Error::NonUtf8Path {
         path: task.worktree.clone(),
     })?;
-    run_git(repo, &["worktree", "remove", worktree])?;
+    let aside = SetAside::new(&task.worktree, untracked_prepared)?;
+    if let Err(error) = run_git(repo, &["worktree", "remove", worktree]) {
+        aside.restore();
+        return Err(error);
+    }
+    aside.delete();
     if !merged {
         return Ok(Outcome::BranchKept(KeptBecause::Unmerged {
             base: base.to_owned(),
@@ -372,6 +390,64 @@ fn remove_worktree_and_branch(repo: &Path, task: &Task, base: &str) -> Result<Ou
     let branch_ref = format!("refs/heads/{}", task.branch);
     run_git(repo, &["update-ref", "-d", &branch_ref, &branch_commit])?;
     Ok(Outcome::BranchDeleted)
+}
+
+/// Fails if `worktree` has uncommitted changes other than untracked paths of
+/// `prepared` that are still as they were recorded, and returns those paths.
+fn check_no_changes(
+    worktree: &Path,
+    prepared: Option<&WorktreePrepared>,
+) -> Result<Vec<PathBuf>, Error> {
+    let unchanged = prepared
+        .map(|prepared| prepared::unchanged(prepared, worktree))
+        .unwrap_or_default();
+    // Every untracked file by itself, not only the directory it is in. With
+    // `--no-renames`, every record is a status and one path.
+    let args = [
+        "status",
+        "--porcelain",
+        "-z",
+        "--untracked-files=all",
+        "--no-renames",
+    ];
+    let status = run_git(worktree, &args)?;
+    let (ours, changes): (Vec<&str>, Vec<&str>) = status
+        .split_terminator('\0')
+        .partition(|record| untracked_path(record).is_some_and(|path| unchanged.contains(path)));
+    if changes.is_empty() {
+        Ok(ours
+            .into_iter()
+            .filter_map(untracked_path)
+            .map(Path::to_path_buf)
+            .collect())
+    } else {
+        Err(Error::WorktreeDirty {
+            path: worktree.to_path_buf(),
+            // A path may contain control characters, even a newline.
+            changes: changes
+                .iter()
+                .map(|record| record.replace(char::is_control, "?"))
+                .collect::<Vec<_>>()
+                .join("\n"),
+        })
+    }
+}
+
+/// The path in a record of `git status --porcelain -z`, if it is untracked.
+fn untracked_path(record: &str) -> Option<&Path> {
+    record.strip_prefix("?? ").map(Path::new)
+}
+
+/// The last record of what [`prepare`] put in the worktree of the task.
+fn last_prepared(store: &EventStore, id: TaskId) -> Result<Option<WorktreePrepared>, Error> {
+    let events = store.events(id)?;
+    Ok(events
+        .into_iter()
+        .rev()
+        .find_map(|recorded| match recorded.event {
+            Event::WorktreePrepared(prepared) => Some(prepared),
+            _ => None,
+        }))
 }
 
 /// The commit of the local branch `branch`, or `None` if it does not exist.
@@ -440,14 +516,31 @@ async fn run_steps(
     config: &config::Worktree,
     logs: &Path,
 ) -> Result<(), Error> {
+    let placed = place_files(repo, &task.worktree, config);
+    // Also after a failure, because the entries before it are in place.
+    let before = prepared::scan(repo, &task.worktree, config);
+    if !(before.copied.is_empty() && before.shared.is_empty()) {
+        store.record_prepared(task.id, before.clone())?;
+    }
+    placed?;
+    if let Some(setup) = &config.setup {
+        let result = run_setup(supervisor, store, task, setup, logs).await;
+        // Setup may fill in a copied file, and that is not the agent's work.
+        let after = prepared::scan(repo, &task.worktree, config);
+        if after != before {
+            store.record_prepared(task.id, after)?;
+        }
+        result?;
+    }
+    Ok(())
+}
+
+fn place_files(repo: &Path, worktree: &Path, config: &config::Worktree) -> Result<(), Error> {
     for entry in &config.copy {
-        copy_file(repo, &task.worktree, entry)?;
+        copy_file(repo, worktree, entry)?;
     }
     for entry in &config.shared {
-        link_directory(repo, &task.worktree, entry)?;
-    }
-    if let Some(setup) = &config.setup {
-        run_setup(supervisor, store, task, setup, logs).await?;
+        link_directory(repo, worktree, entry)?;
     }
     Ok(())
 }

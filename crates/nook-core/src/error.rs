@@ -288,6 +288,14 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    /// A file or link that nook put in the task's worktree could not be
+    /// removed, so the worktree was not removed either.
+    #[error("could not remove {}, so the worktree was not removed", path.display())]
+    RemovePrepared {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
     /// A log file or directory of a task could not be created.
     #[error("could not open the task log {}", path.display())]
     OpenTaskLog {

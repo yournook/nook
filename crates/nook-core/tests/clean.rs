@@ -4,7 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use nook_core::Error;
-use nook_core::config::default_branch;
+use nook_core::config::{self, default_branch};
+use nook_core::daemon::Supervisor;
 use nook_core::event::{StateChanged, TaskCreated};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
@@ -92,6 +93,47 @@ impl Fixture {
         self.advance(task.id, triggers)
     }
 
+    /// A Failed task on `nook/1` whose worktree was prepared with the `copy`
+    /// and `shared` entries and `setup`.
+    fn prepared_task(&mut self, copy: &[&str], shared: &[&str], setup: Option<&str>) -> Task {
+        let task = self.task_with_worktree("nook/1", &[]);
+        let config = config::Worktree {
+            base: None,
+            setup: setup.map(str::to_owned),
+            copy: copy.iter().map(PathBuf::from).collect(),
+            shared: shared.iter().map(PathBuf::from).collect(),
+        };
+        let supervisor = Supervisor::new();
+        let logs = self.nook.task_logs(&self.project, task.id);
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("the runtime should start")
+            .block_on(worktree::prepare(
+                &supervisor,
+                &mut self.store,
+                self.repo.path(),
+                &task,
+                &config,
+                &logs,
+            ))
+            .unwrap();
+        self.advance(task.id, &TO_FAILED)
+    }
+
+    /// Asserts that cleaning `task` fails because of exactly the `changes`,
+    /// and that the task, the branches, and the worktrees stay as they are.
+    fn assert_dirty(&mut self, task: &Task, changes: &str) {
+        let before = self.refs_and_worktrees();
+        let error = self.clean(task).unwrap_err();
+        assert!(
+            matches!(&error, Error::WorktreeDirty { changes: actual, .. } if actual == changes),
+            "got {error:?}"
+        );
+        assert_eq!(self.refs_and_worktrees(), before);
+        assert_eq!(&self.store.task(task.id).unwrap(), task);
+    }
+
     fn advance(&mut self, id: TaskId, triggers: &[Trigger]) -> Task {
         let mut task = self.store.task(id).unwrap();
         for &trigger in triggers {
@@ -129,6 +171,22 @@ impl Fixture {
             self.repo.git(&["worktree", "list", "--porcelain"]),
         )
     }
+}
+
+fn read(path: impl AsRef<Path>) -> String {
+    std::fs::read_to_string(path).unwrap()
+}
+
+/// Everything in the directory that holds the task's worktree.
+fn worktree_dirs(task: &Task) -> Vec<PathBuf> {
+    std::fs::read_dir(task.worktree.parent().unwrap())
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect()
+}
+
+fn is_symlink(path: impl AsRef<Path>) -> bool {
+    std::fs::symlink_metadata(path).unwrap().is_symlink()
 }
 
 fn worktree_paths(repo: &Path) -> Vec<PathBuf> {
@@ -418,4 +476,152 @@ fn a_missing_base_branch_changes_nothing() {
     );
     assert_eq!(fixture.refs_and_worktrees(), before);
     assert_eq!(fixture.store.task(task.id).unwrap(), task);
+}
+
+/// Cleans a task whose only untracked paths are prepared ones, in a
+/// repository with the given `.gitignore`.
+fn assert_prepared_files_go_with_the_worktree(gitignore: &str) {
+    let mut fixture = Fixture::new();
+    fixture.repo.write(".gitignore", gitignore);
+    fixture.repo.commit("add .gitignore");
+    fixture.repo.write(".env", "SECRET=1");
+    fixture.repo.write("config/local.toml", "local");
+    fixture.repo.write("target/debug/out", "built");
+    let task = fixture.prepared_task(&["./.env", "config/local.toml"], &["target"], None);
+    assert_eq!(
+        git(
+            &task.worktree,
+            &["status", "--porcelain", "--untracked-files=all"]
+        )
+        .lines()
+        .collect::<Vec<_>>(),
+        ["?? .env", "?? config/local.toml", "?? target"]
+    );
+
+    let cleaned = fixture.clean(&task).unwrap();
+
+    assert_eq!(cleaned.outcome, Outcome::BranchDeleted);
+    assert_eq!(cleaned.task.state, TaskState::Cleaned);
+    assert_eq!(worktree_dirs(&task), Vec::<PathBuf>::new());
+    assert!(!fixture.has_branch("nook/1"));
+    let repo = fixture.repo.path();
+    assert_eq!(read(repo.join(".env")), "SECRET=1");
+    assert_eq!(read(repo.join("config/local.toml")), "local");
+    assert_eq!(read(repo.join("target/debug/out")), "built");
+}
+
+#[test]
+fn untracked_prepared_files_are_removed_with_the_worktree() {
+    assert_prepared_files_go_with_the_worktree("");
+}
+
+#[test]
+fn a_shared_link_that_a_directory_pattern_does_not_ignore_is_removed() {
+    assert_prepared_files_go_with_the_worktree("target/\n");
+}
+
+#[test]
+fn another_untracked_file_keeps_the_prepared_files() {
+    let mut fixture = Fixture::new();
+    fixture.repo.write("config/local.toml", "local");
+    fixture.repo.write("target/out", "built");
+    let task = fixture.prepared_task(&["config/local.toml"], &["target"], None);
+    // In the directory of a prepared file, which git would report as a whole.
+    std::fs::write(task.worktree.join("config/new.txt"), "new").unwrap();
+
+    fixture.assert_dirty(&task, "?? config/new.txt");
+
+    assert_eq!(read(task.worktree.join("config/new.txt")), "new");
+    assert_eq!(read(task.worktree.join("config/local.toml")), "local");
+    assert!(is_symlink(task.worktree.join("target")));
+    assert_eq!(worktree_dirs(&task), std::slice::from_ref(&task.worktree));
+}
+
+#[test]
+fn a_changed_copy_that_the_branch_tracks_is_not_removed() {
+    let mut fixture = Fixture::new();
+    fixture.repo.write("settings.toml", "original");
+    fixture.repo.commit("track the settings");
+    let task = fixture.prepared_task(&["settings.toml"], &[], None);
+    std::fs::write(task.worktree.join("settings.toml"), "changed").unwrap();
+
+    fixture.assert_dirty(&task, " M settings.toml");
+
+    assert_eq!(read(task.worktree.join("settings.toml")), "changed");
+}
+
+#[test]
+fn a_directory_in_place_of_a_shared_link_is_not_removed() {
+    let mut fixture = Fixture::new();
+    fixture.repo.write("target/out", "built");
+    let task = fixture.prepared_task(&[], &["target"], None);
+    let target = task.worktree.join("target");
+    std::fs::remove_file(&target).unwrap();
+    std::fs::create_dir(&target).unwrap();
+    std::fs::write(target.join("work.txt"), "work").unwrap();
+
+    fixture.assert_dirty(&task, "?? target/work.txt");
+
+    assert_eq!(read(target.join("work.txt")), "work");
+}
+
+#[test]
+fn an_edited_untracked_copy_is_not_removed() {
+    let mut fixture = Fixture::new();
+    fixture.repo.write(".env", "SECRET=1");
+    let task = fixture.prepared_task(&[".env"], &[], None);
+    std::fs::write(task.worktree.join(".env"), "SECRET=2").unwrap();
+
+    fixture.assert_dirty(&task, "?? .env");
+
+    assert_eq!(read(task.worktree.join(".env")), "SECRET=2");
+}
+
+#[test]
+fn a_copy_stays_removable_when_the_original_changes() {
+    let mut fixture = Fixture::new();
+    fixture.repo.write(".env", "SECRET=1");
+    let task = fixture.prepared_task(&[".env"], &[], None);
+    fixture.repo.write(".env", "SECRET=2");
+
+    let cleaned = fixture.clean(&task).unwrap();
+
+    assert_eq!(cleaned.task.state, TaskState::Cleaned);
+    assert!(!task.worktree.exists());
+    assert_eq!(read(fixture.repo.path().join(".env")), "SECRET=2");
+}
+
+#[test]
+fn a_copy_that_setup_changed_is_removed() {
+    let mut fixture = Fixture::new();
+    fixture.repo.write(".env", "PORT=");
+    let task = fixture.prepared_task(&[".env"], &[], Some("echo 4001 >> .env"));
+    assert_eq!(read(task.worktree.join(".env")), "PORT=4001\n");
+
+    let cleaned = fixture.clean(&task).unwrap();
+
+    assert_eq!(cleaned.task.state, TaskState::Cleaned);
+    assert!(!task.worktree.exists());
+}
+
+#[test]
+fn prepared_files_are_put_back_when_git_refuses_to_remove_the_worktree() {
+    let mut fixture = Fixture::new();
+    fixture.repo.write(".env", "SECRET=1");
+    fixture.repo.write("target/out", "built");
+    let task = fixture.prepared_task(&[".env"], &["target"], None);
+    let worktree = task.worktree.to_str().unwrap();
+    fixture.repo.git(&["worktree", "lock", worktree]);
+
+    let error = fixture.clean(&task).unwrap_err();
+
+    assert!(matches!(error, Error::Git { .. }), "got {error:?}");
+    assert_eq!(fixture.store.task(task.id).unwrap(), task);
+    assert_eq!(read(task.worktree.join(".env")), "SECRET=1");
+    assert!(is_symlink(task.worktree.join("target")));
+    assert_eq!(worktree_dirs(&task), std::slice::from_ref(&task.worktree));
+
+    fixture.repo.git(&["worktree", "unlock", worktree]);
+    fixture.clean(&task).unwrap();
+    assert!(!task.worktree.exists());
 }

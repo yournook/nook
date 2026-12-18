@@ -113,6 +113,13 @@ pub enum Error {
     /// `nook.toml` is not valid. Holds every problem found.
     #[error("invalid nook.toml:\n{}", format_issues(.0))]
     InvalidConfig(Vec<ConfigIssue>),
+    /// The template `nook.toml` could not be created.
+    #[error("could not create {}", path.display())]
+    CreateConfig {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
     /// A project name is not valid.
     #[error("invalid project name {name:?}: {reason}")]
     InvalidProjectName { name: String, reason: &'static str },

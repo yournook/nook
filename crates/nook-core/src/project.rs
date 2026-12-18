@@ -353,6 +353,23 @@ pub fn find_repository(dir: &Path) -> Result<PathBuf, Error> {
         .map_err(|error| unexpected(format!("could not resolve {}: {error}", git_dir.display())))
 }
 
+/// Returns the root of the working tree that contains `dir`.
+///
+/// # Errors
+///
+/// Returns the errors of [`find_repository`], and [`Error::Git`] if `dir` is
+/// in a repository but not in a working tree, for example in `.git`.
+pub fn worktree_root(dir: &Path) -> Result<PathBuf, Error> {
+    find_repository(dir)?;
+    let args = ["rev-parse", "--show-toplevel"];
+    let output = git::run(dir, &args)?;
+    if !output.status.success() {
+        return Err(git::failure(&args, &output.stderr));
+    }
+    let root = output.stdout.strip_suffix(b"\n").unwrap_or(&output.stdout);
+    Ok(PathBuf::from(OsStr::from_bytes(root)))
+}
+
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::PermissionsExt;

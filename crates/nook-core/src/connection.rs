@@ -190,7 +190,7 @@ mod tests {
     /// Like [`exchange`], and also returns why the connection ended.
     async fn exchange_until_closed(input: Vec<u8>) -> (Vec<Response>, Closed) {
         let (client, server) = duplex(64 * 1024);
-        let engine = Engine::new();
+        let engine = Engine::idle();
         let serving = serve(server, &engine);
         let talking = async {
             let (read, mut write) = tokio::io::split(client);

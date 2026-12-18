@@ -1,0 +1,289 @@
+//! Starting tasks within the limit of their project.
+//!
+//! At most `max_parallel` tasks of a project are active, that is Preparing,
+//! Running, or Verifying. The rest wait in Queued and start in the order they
+//! were requested, which is the order of their IDs. The event store is the only
+//! record of the queue and of the slots, so a restarted daemon goes on from it.
+//!
+//! When a task ends, the scheduler starts queued tasks until the slots are
+//! full again. The limit is read from `nook.toml` on the default branch each
+//! time, so a committed change takes effect without a restart.
+
+use std::num::NonZeroUsize;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use tokio::task::{JoinSet, spawn_blocking};
+
+use crate::Error;
+use crate::agent::{self, AgentRun};
+use crate::config::{self, Config};
+use crate::daemon::Supervisor;
+use crate::environment::Environment;
+use crate::error::describe;
+use crate::event::{StateChanged, TaskCreated};
+use crate::paths::NookDir;
+use crate::project::{Project, ProjectName, Registry};
+use crate::store::EventStore;
+use crate::task::{Task, TaskState};
+use crate::transition::Trigger;
+use crate::worktree::{self, BranchName};
+
+/// Runs the tasks of every project. Clones share the same tasks.
+#[derive(Debug, Clone)]
+pub struct Scheduler(Arc<Inner>);
+
+#[derive(Debug)]
+struct Inner {
+    nook: NookDir,
+    supervisor: Arc<Supervisor>,
+    environment: Environment,
+    /// The tasks that are running, or `None` once closed. Locked while a task
+    /// is started, so that no task becomes active after the close.
+    running: Mutex<Option<JoinSet<()>>>,
+}
+
+impl Scheduler {
+    /// A scheduler that has started nothing. `environment` is the one that the
+    /// `[env]` of each project is applied to.
+    #[must_use]
+    pub fn new(nook: NookDir, supervisor: Arc<Supervisor>, environment: Environment) -> Self {
+        Self(Arc::new(Inner {
+            nook,
+            supervisor,
+            environment,
+            running: Mutex::new(Some(JoinSet::new())),
+        }))
+    }
+
+    /// Creates a task that asks the agent of `project` to do `prompt`, and
+    /// returns it without waiting for it: Preparing if a slot is free, and
+    /// Queued otherwise. `branch` defaults to [`BranchName::for_task`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
+    /// [`Error::ProjectNotFound`] if there is no such project, and the errors
+    /// of [`config::load`] and [`EventStore::request_task`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if creating the task panics.
+    pub async fn request(
+        &self,
+        project: ProjectName,
+        branch: Option<BranchName>,
+        prompt: String,
+    ) -> Result<Task, Error> {
+        let this = self.clone();
+        spawn_blocking(move || this.request_now(project, branch, prompt))
+            .await
+            .expect("creating a task does not panic")
+    }
+
+    fn request_now(
+        &self,
+        project: ProjectName,
+        branch: Option<BranchName>,
+        prompt: String,
+    ) -> Result<Task, Error> {
+        let limit = load(&self.0.nook, &project)?.1.max_parallel;
+        let mut store = EventStore::open(&self.0.nook, &project)?;
+        let mut running = self.running();
+        let running = running.as_mut().ok_or(Error::DaemonStopping)?;
+        let task = store.request_task(limit, |id, trigger| {
+            let branch = branch.unwrap_or_else(|| BranchName::for_task(id));
+            let reason = match trigger {
+                Trigger::Run => "a slot was free".to_owned(),
+                _ => format!("waiting for one of {limit} slots"),
+            };
+            let worktree = self.0.nook.task_worktree(&project, &branch);
+            TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)
+                .map(|created| created.with_prompt(prompt))
+        })?;
+        if task.state == TaskState::Preparing {
+            running.spawn(self.clone().run(project, task.clone()));
+            return Ok(task);
+        }
+        // Usually the slots are full and there is nothing to start. There is if
+        // the limit was raised or could not be read earlier, and the new task
+        // may then start too.
+        let current = self
+            .fill(running, &mut store, &project, limit)
+            .and_then(|()| store.task(task.id));
+        Ok(current.unwrap_or_else(|error| {
+            // The task is recorded, so the request did not fail.
+            tracing::error!(
+                project = project.as_str(),
+                error = describe(&error),
+                "could not start the queued tasks of the project"
+            );
+            task
+        }))
+    }
+
+    /// Starts the queued tasks of every project, as far as slots are free. A
+    /// project that cannot be read is logged and its tasks stay queued.
+    pub(crate) async fn start_queued(&self) {
+        match Registry::load(&self.0.nook) {
+            Ok(registry) => {
+                for project in registry.projects() {
+                    if self.0.nook.database(&project.name).exists() {
+                        self.start_queued_of(project.name).await;
+                    }
+                }
+            }
+            Err(error) => tracing::error!(%error, "could not start the queued tasks"),
+        }
+    }
+
+    async fn start_queued_of(&self, project: ProjectName) {
+        let this = self.clone();
+        // A panic is already reported by the panic hook.
+        let _ = spawn_blocking(move || {
+            if let Err(error) = this.try_start_queued_of(&project) {
+                tracing::error!(
+                    project = project.as_str(),
+                    error = describe(&error),
+                    "could not start the queued tasks of the project"
+                );
+            }
+        })
+        .await;
+    }
+
+    fn try_start_queued_of(&self, project: &ProjectName) -> Result<(), Error> {
+        let mut store = EventStore::open(&self.0.nook, project)?;
+        if !store.has_queued()? {
+            return Ok(());
+        }
+        let limit = load(&self.0.nook, project)?.1.max_parallel;
+        match self.running().as_mut() {
+            Some(running) => self.fill(running, &mut store, project, limit),
+            None => Ok(()),
+        }
+    }
+
+    /// Starts queued tasks of `project` until `limit` are active.
+    fn fill(
+        &self,
+        running: &mut JoinSet<()>,
+        store: &mut EventStore,
+        project: &ProjectName,
+        limit: NonZeroUsize,
+    ) -> Result<(), Error> {
+        while let Some(task) = store.start_next(limit)? {
+            running.spawn(self.clone().run(project.clone(), task));
+        }
+        Ok(())
+    }
+
+    /// Runs a Preparing task to its end, then gives its slot to the next.
+    async fn run(self, project: ProjectName, task: Task) {
+        tracing::info!(project = project.as_str(), task = %task.id, "started the task");
+        if let Err(error) = self.run_to_end(&project, &task).await {
+            tracing::error!(
+                project = project.as_str(),
+                task = %task.id,
+                error = describe(&error),
+                "could not record how the task ended"
+            );
+        }
+        self.start_queued_of(project).await;
+    }
+
+    /// Runs `task` and makes sure that it is not active afterwards.
+    async fn run_to_end(&self, project: &ProjectName, task: &Task) -> Result<(), Error> {
+        let mut store = EventStore::open(&self.0.nook, project)?;
+        let Err(error) = self.run_steps(&mut store, project, task).await else {
+            return Ok(());
+        };
+        let state = store.task(task.id)?.state;
+        let trigger = match state {
+            TaskState::Preparing => Trigger::PreparationFailed,
+            TaskState::Running => Trigger::AgentFailed,
+            TaskState::Verifying => Trigger::CheckNotStarted,
+            // The step that failed has recorded it.
+            TaskState::Queued
+            | TaskState::Passed
+            | TaskState::Failed
+            | TaskState::Error
+            | TaskState::Cleaned => return Ok(()),
+        };
+        let change = StateChanged::new(state, trigger, describe(&error))?;
+        store.change_state(task.id, change)?;
+        Ok(())
+    }
+
+    async fn run_steps(
+        &self,
+        store: &mut EventStore,
+        project: &ProjectName,
+        task: &Task,
+    ) -> Result<(), Error> {
+        let prompt = store.prompt(task.id)?;
+        let (repo, config) = {
+            let (nook, name, task) = (self.0.nook.clone(), project.clone(), task.clone());
+            spawn_blocking(move || {
+                let (project, config) = load(&nook, &name)?;
+                let base = worktree::base_branch(&project.git_dir, &config)?;
+                worktree::create(&project.git_dir, &task, &base)?;
+                Ok::<_, Error>((worktree::main_worktree(&project.git_dir)?, config))
+            })
+            .await
+            .expect("creating a worktree does not panic")?
+        };
+        let logs = self.0.nook.task_logs(project, task.id);
+        let supervisor = &*self.0.supervisor;
+        worktree::prepare(supervisor, store, &repo, task, &config.worktree, &logs).await?;
+
+        let run = AgentRun {
+            task,
+            project,
+            agent: &config.agent,
+            prompt: &prompt,
+            environment: &self.0.environment.with_overrides(&config.env),
+        };
+        let task = agent::run(supervisor, store, run, std::future::pending()).await?;
+        if task.state == TaskState::Verifying {
+            // Without checks nothing may pass, and the slot must not stay taken.
+            let change = StateChanged::new(
+                task.state,
+                Trigger::CheckNotStarted,
+                "this version of nook cannot run checks yet".to_owned(),
+            )?;
+            store.change_state(task.id, change)?;
+        }
+        Ok(())
+    }
+
+    /// The number of tasks that are running, over all projects.
+    pub(crate) fn active_tasks(&self) -> u32 {
+        self.running().as_mut().map_or(0, |running| {
+            while running.try_join_next().is_some() {}
+            u32::try_from(running.len()).unwrap_or(u32::MAX)
+        })
+    }
+
+    /// Starts no task from now on and returns the running ones. Dropping the
+    /// returned set aborts them.
+    pub(crate) fn close(&self) -> JoinSet<()> {
+        self.running().take().unwrap_or_default()
+    }
+
+    fn running(&self) -> MutexGuard<'_, Option<JoinSet<()>>> {
+        // The set stays valid when a holder panics.
+        self.0
+            .running
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// The project `name` and its configuration, as committed on the default
+/// branch of its repository.
+fn load(nook: &NookDir, name: &ProjectName) -> Result<(Project, Config), Error> {
+    let project = Registry::load(nook)?.find_by_name(name)?;
+    let branch = config::default_branch(&project.git_dir)?;
+    let config = config::load(&project.git_dir, &branch)?.config;
+    Ok((project, config))
+}

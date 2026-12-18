@@ -96,6 +96,8 @@ fn run_daemon() -> anyhow::Result<()> {
         .enable_all()
         .build()
         .context("could not start the async runtime")?;
-    runtime.block_on(async { Daemon::start(&nook).await?.run().await })?;
-    Ok(())
+    let result = runtime.block_on(async { Daemon::start(&nook).await?.run().await });
+    // Dropping the runtime would wait for a git command that hangs.
+    runtime.shutdown_background();
+    Ok(result?)
 }

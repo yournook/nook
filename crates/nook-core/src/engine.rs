@@ -6,6 +6,7 @@
 //! phase can call it directly.
 
 use crate::protocol::Response;
+use crate::scheduler::Scheduler;
 
 /// A command that the engine runs once a client has done its handshake.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,23 +16,33 @@ pub enum Command {
 }
 
 /// Runs commands and returns their responses.
-#[derive(Debug, Default)]
-pub struct Engine;
+#[derive(Debug)]
+pub struct Engine {
+    scheduler: Scheduler,
+}
 
 impl Engine {
-    /// A new engine.
+    /// An engine that runs its tasks with `scheduler`.
     #[must_use]
-    pub fn new() -> Self {
-        Self
+    pub fn new(scheduler: Scheduler) -> Self {
+        Self { scheduler }
     }
 
-    /// The number of active tasks.
-    ///
-    /// No task runs yet, so this is always `0`. A later issue counts the tasks
-    /// in Preparing, Running, or Verifying.
+    /// An engine that has no project and no task.
+    #[cfg(test)]
+    pub(crate) fn idle() -> Self {
+        Self::new(Scheduler::new(
+            crate::paths::NookDir::new("/nonexistent"),
+            std::sync::Arc::default(),
+            std::iter::empty::<(&str, &str)>().collect(),
+        ))
+    }
+
+    /// The number of active tasks of every project: those in Preparing,
+    /// Running, or Verifying.
     #[must_use]
     pub fn active_tasks(&self) -> u32 {
-        0
+        self.scheduler.active_tasks()
     }
 
     /// Runs `command` and returns the response to send to the client.
@@ -50,6 +61,6 @@ mod tests {
 
     #[test]
     fn ping_returns_pong_without_a_socket() {
-        assert_eq!(Engine::new().handle(Command::Ping), Response::Pong);
+        assert_eq!(Engine::idle().handle(Command::Ping), Response::Pong);
     }
 }

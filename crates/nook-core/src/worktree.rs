@@ -418,6 +418,20 @@ fn canonical(path: &Path) -> PathBuf {
         .unwrap_or_else(|_| path.to_path_buf())
 }
 
+/// The working tree that the repository with the Git directory `git_dir` was
+/// created with, which git lists first.
+pub(crate) fn main_worktree(git_dir: &Path) -> Result<PathBuf, Error> {
+    let list = run_git(git_dir, &["worktree", "list", "--porcelain", "-z"])?;
+    list.split('\0')
+        .next()
+        .and_then(|field| field.strip_prefix("worktree "))
+        .map(PathBuf::from)
+        .ok_or_else(|| Error::Git {
+            command: "worktree list".to_owned(),
+            detail: "unexpected output".to_owned(),
+        })
+}
+
 /// Runs git in `dir` and returns its standard output.
 fn run_git(dir: &Path, args: &[&str]) -> Result<String, Error> {
     let output = run(dir, args)?;

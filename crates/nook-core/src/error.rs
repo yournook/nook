@@ -208,6 +208,9 @@ pub enum Error {
     /// No task has the ID.
     #[error("no task {id}")]
     TaskNotFound { id: TaskId },
+    /// The task was recorded without a prompt, so its agent cannot run.
+    #[error("task {id} has no recorded prompt")]
+    PromptMissing { id: TaskId },
     /// The task is not in the state the change was made from.
     #[error("task {id} is {actual}, not {expected}")]
     TaskStateMismatch {

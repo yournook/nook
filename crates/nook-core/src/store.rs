@@ -10,6 +10,7 @@
 //! applies the migrations the database has not seen yet.
 
 use std::fs::{DirBuilder, OpenOptions};
+use std::num::NonZeroUsize;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -25,6 +26,7 @@ use crate::event::{
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::task::{Task, TaskId, TaskState};
+use crate::transition::Trigger;
 
 /// How long to wait for another connection to release the database.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -198,6 +200,75 @@ impl EventStore {
     /// not been cleaned already uses the branch or the worktree, and
     /// [`Error::Database`] if SQLite fails.
     pub fn create_task(&mut self, init: impl FnOnce(TaskId) -> TaskCreated) -> Result<Task, Error> {
+        self.create(|_, _, id| Ok(init(id)))
+    }
+
+    /// Creates a task like [`EventStore::create_task`], and decides in the same
+    /// transaction whether it may start. `init` is also given
+    /// [`Trigger::Run`] if fewer than `limit` tasks are active and none is
+    /// queued, and [`Trigger::RunAtLimit`] otherwise, so a new task never
+    /// overtakes a queued one.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of `init` and the errors of
+    /// [`EventStore::create_task`].
+    pub fn request_task(
+        &mut self,
+        limit: NonZeroUsize,
+        init: impl FnOnce(TaskId, Trigger) -> Result<TaskCreated, Error>,
+    ) -> Result<Task, Error> {
+        self.create(|tx, path, id| {
+            let starts =
+                has_free_slot(tx, limit).in_db(path)? && first_queued(tx).in_db(path)?.is_none();
+            init(
+                id,
+                if starts {
+                    Trigger::Run
+                } else {
+                    Trigger::RunAtLimit
+                },
+            )
+        })
+    }
+
+    /// Moves the queued task that was requested first to Preparing and returns
+    /// it, or returns `None` if `limit` tasks are active or none is queued.
+    ///
+    /// Both are decided in the transaction that changes the state, so callers
+    /// on other connections cannot exceed the limit together, and a task that
+    /// is cancelled meanwhile is not started.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Database`] if SQLite fails.
+    pub fn start_next(&mut self, limit: NonZeroUsize) -> Result<Option<Task>, Error> {
+        let path = &self.path;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .in_db(path)?;
+        if !has_free_slot(&tx, limit).in_db(path)? {
+            return Ok(None);
+        }
+        let Some(task) = first_queued(&tx).in_db(path)? else {
+            return Ok(None);
+        };
+        let change = StateChanged::new(
+            task.state,
+            Trigger::SlotFreed,
+            "a slot became free".to_owned(),
+        )?;
+        append(&tx, task.id, &Event::StateChanged(change)).in_db(path)?;
+        let task = written_task(&tx, path, task.id)?;
+        tx.commit().in_db(path)?;
+        Ok(Some(task))
+    }
+
+    fn create(
+        &mut self,
+        init: impl FnOnce(&Connection, &Path, TaskId) -> Result<TaskCreated, Error>,
+    ) -> Result<Task, Error> {
         let path = &self.path;
         let tx = self
             .conn
@@ -210,7 +281,7 @@ impl EventStore {
                 |row| row.get(0),
             )
             .in_db(path)?;
-        let created = init(id);
+        let created = init(&tx, path, id)?;
         if created.worktree.to_str().is_none() {
             return Err(Error::NonUtf8Path {
                 path: created.worktree,
@@ -329,6 +400,31 @@ impl EventStore {
         find_task(&self.conn, id)
             .in_db(&self.path)?
             .ok_or(Error::TaskNotFound { id })
+    }
+
+    /// What the agent of a task is asked to do.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::PromptMissing`] if the task was recorded without a
+    /// prompt or does not exist, and the errors of [`EventStore::events`].
+    pub fn prompt(&self, id: TaskId) -> Result<String, Error> {
+        self.events(id)?
+            .into_iter()
+            .find_map(|recorded| match recorded.event {
+                Event::TaskCreated(created) => created.prompt,
+                _ => None,
+            })
+            .ok_or(Error::PromptMissing { id })
+    }
+
+    /// Whether a task is queued.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Database`] if SQLite fails.
+    pub fn has_queued(&self) -> Result<bool, Error> {
+        Ok(first_queued(&self.conn).in_db(&self.path)?.is_some())
     }
 
     /// The current state of every task, ordered by ID.
@@ -546,6 +642,27 @@ fn active_task(conn: &Connection, column: &str, value: &str) -> rusqlite::Result
     .optional()
 }
 
+/// Whether fewer than `limit` tasks are Preparing, Running, or Verifying.
+fn has_free_slot(conn: &Connection, limit: NonZeroUsize) -> rusqlite::Result<bool> {
+    let active: usize = conn.query_row(
+        "SELECT COUNT(*) FROM tasks WHERE state IN ('preparing', 'running', 'verifying')",
+        [],
+        |row| row.get(0),
+    )?;
+    Ok(active < limit.get())
+}
+
+/// The queued task that was requested first, which is the one with the lowest
+/// ID.
+fn first_queued(conn: &Connection) -> rusqlite::Result<Option<Task>> {
+    conn.query_row(
+        &format!("SELECT {TASK_COLUMNS} FROM tasks WHERE state = 'queued' ORDER BY id LIMIT 1"),
+        [],
+        task_from_row,
+    )
+    .optional()
+}
+
 /// Reads back a task written earlier in the same transaction.
 fn written_task(conn: &Connection, path: &Path, id: TaskId) -> Result<Task, Error> {
     Ok(find_task(conn, id)
@@ -643,6 +760,7 @@ mod tests {
             worktree: PathBuf::from("/n/worktrees/app").join(branch.replace('/', "-")),
             state: TaskState::Preparing,
             reason: "started".to_owned(),
+            prompt: None,
         }
     }
 

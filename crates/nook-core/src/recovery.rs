@@ -6,7 +6,7 @@
 //! daemon that stopped without finishing it. Its process group may still run
 //! without a supervisor (`docs/platform-behavior.md`, section 1), so recovery
 //! stops the group first and then marks the task Error. Queued tasks are left
-//! as they are, for the scheduler to start.
+//! as they are, for the [`Scheduler`](crate::scheduler::Scheduler) to start.
 
 use std::io;
 

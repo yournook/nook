@@ -1,12 +1,11 @@
 //! Tests of what `nook daemon run` does on startup with the tasks that an
-//! earlier daemon left active.
+//! earlier daemon left active or queued, and what it leaves when it stops.
 //!
-//! No command starts a task yet: that comes with the agent runner (#18) and
-//! `nook run` (#24). So the tests write the tasks into the event store
-//! themselves, and the crash test runs this very test binary as the daemon
-//! that starts an agent and is killed: the `crashing_daemon_fixture` test
-//! below starts a daemon, moves a task to Running, starts a sleeping fake
-//! agent for it as #18 will, and runs until it is killed.
+//! No command starts a task yet: that comes with `nook run` (#24). So the tests
+//! write the tasks into the event store themselves, and the crash test runs
+//! this very test binary as the daemon that starts an agent and is killed: the
+//! `crashing_daemon_fixture` test below starts a daemon, moves a task to
+//! Running, starts a sleeping fake agent for it, and runs until it is killed.
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
@@ -16,9 +15,10 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use nook_core::daemon::Daemon;
-use nook_core::event::{ProcessGroupStarted, StateChanged, TaskCreated};
+use nook_core::event::{Event, ProcessGroupStarted, StateChanged, TaskCreated};
 use nook_core::paths::NookDir;
 use nook_core::project::{ProjectName, register};
+use nook_core::protocol::PROTOCOL_VERSION;
 use nook_core::recovery::{REASON, boot_id};
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskState};
@@ -26,6 +26,7 @@ use nook_core::transition::Trigger;
 use nook_test_support::{
     FakeAgent, Step, TempHome, TestRepo, kill_process_group, live_processes_in_group, wait_until,
 };
+use rustix::process::{Pid, Signal, kill_process};
 
 const HOME_VAR: &str = "NOOK_RECOVERY_FIXTURE_HOME";
 const FIXTURE: &str = "crashing_daemon_fixture";
@@ -162,6 +163,8 @@ fn only_tasks_left_preparing_running_or_verifying_become_error() {
     );
     drop(store);
 
+    // The repository has no `nook.toml`, so the limit is unknown and the queued
+    // task stays queued.
     let _daemon = start_daemon(&home);
 
     let after = EventStore::open(&nook, &project())
@@ -290,4 +293,113 @@ fn a_killed_daemon_leaves_its_running_task_to_the_next_one() {
         [(running[0].id, TaskState::Error, REASON)]
     );
     assert_eq!(live_processes_in_group(pgid), Vec::<u32>::new());
+}
+
+/// Commits a `nook.toml` with one slot and `agent`, and leaves `count` queued
+/// tasks in the event store.
+fn queue_tasks(home: &TempHome, agent: &FakeAgent, count: usize) -> EventStore {
+    let nook = register_project(home.path());
+    let script = agent.write_to(home.path());
+    let repo = TestRepo::init(home.path().join("repo"));
+    repo.write_nook_toml(&format!(
+        "max_parallel = 1\n\
+         [agent]\ncommand = \"{}\"\n\
+         [[gate.check]]\nname = \"test\"\ncommand = \"true\"\n",
+        script.path().display()
+    ));
+    repo.commit("initial commit");
+    let mut store = EventStore::open(&nook, &project()).expect("the store should open");
+    for _ in 0..count {
+        store
+            .create_task(|id| {
+                let branch = format!("nook/{id}");
+                let worktree = home.path().join(format!("worktree-{id}"));
+                TaskCreated::new(Trigger::RunAtLimit, branch, worktree, "queued".to_owned())
+                    .expect("the task can start so")
+                    .with_prompt("a prompt".to_owned())
+            })
+            .expect("the task should be created");
+    }
+    store
+}
+
+fn wait_for_states(store: &EventStore, expected: &[TaskState]) {
+    wait_until(LONG, || {
+        let tasks = store.tasks().expect("the tasks should be read");
+        if tasks
+            .iter()
+            .map(|task| task.state)
+            .eq(expected.iter().copied())
+        {
+            Ok(())
+        } else {
+            Err(tasks)
+        }
+    });
+}
+
+#[test]
+fn queued_tasks_start_in_request_order_when_the_daemon_starts() {
+    let home = TempHome::new();
+    let store = queue_tasks(&home, &FakeAgent::new().write("ran", ""), 3);
+
+    let _daemon = start_daemon(&home);
+    wait_for_states(&store, &[TaskState::Error; 3]);
+
+    let mut started = Vec::new();
+    for task in store.tasks().expect("the tasks should be read") {
+        assert!(
+            task.worktree.join("ran").exists(),
+            "the agent of task {} should have run: {}",
+            task.id,
+            task.reason
+        );
+        for recorded in store.events(task.id).expect("the events should be read") {
+            if let Event::StateChanged(change) = recorded.event
+                && change.from == TaskState::Queued
+            {
+                started.push((recorded.seq, task.id.get()));
+            }
+        }
+    }
+    started.sort_unstable();
+    let order: Vec<u64> = started.into_iter().map(|(_, id)| id).collect();
+    assert_eq!(order, [1, 2, 3]);
+}
+
+#[test]
+fn a_stopping_daemon_ends_the_running_task_and_keeps_the_queue() {
+    let home = TempHome::new();
+    let agent = FakeAgent::new().step(Step::Sleep(Duration::from_secs(600)));
+    let store = queue_tasks(&home, &agent, 2);
+    let mut daemon = start_daemon(&home);
+    wait_for_states(&store, &[TaskState::Running, TaskState::Queued]);
+
+    // A client of another version must see that the daemon is not idle.
+    let mut client =
+        UnixStream::connect(home.nook_dir().join("daemon.sock")).expect("the daemon should accept");
+    client
+        .set_read_timeout(Some(LONG))
+        .expect("the timeout should be set");
+    writeln!(
+        client,
+        r#"{{"type":"hello","protocol":{}}}"#,
+        PROTOCOL_VERSION + 1
+    )
+    .expect("hello should be sent");
+    let mut answer = String::new();
+    BufReader::new(client)
+        .read_line(&mut answer)
+        .expect("the daemon should answer");
+    assert!(answer.contains(r#""active_tasks":1"#), "{answer}");
+
+    let pid = Pid::from_raw(daemon.process.id().cast_signed()).expect("the pid is valid");
+    kill_process(pid, Signal::TERM).expect("SIGTERM should be sent");
+    let status = wait_until(LONG, || {
+        let status = daemon.process.try_wait().expect("the daemon is a child");
+        status.ok_or("the daemon is still running")
+    });
+
+    assert!(status.success(), "{status}");
+    wait_for_states(&store, &[TaskState::Error, TaskState::Queued]);
 }

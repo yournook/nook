@@ -85,6 +85,7 @@ If the command fails, for example because the task does not exist, it prints not
       }
     ],
     "signals": [],
+    "decision": null,
     "diff": {
       "base_commit": "ba5e",
       "files": [
@@ -138,6 +139,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. |
 | `checks` | array | The checks that have ended, in the order they ran. |
 | `signals` | array | Why a person has to look at the task although every check passed. Empty if nothing was found, if a check did not pass, or if the checks have not ended. |
+| `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is cleaned. |
 | `diff` | object or null | The changes of the task, or null before they are recorded. |
 | `logs` | array | The logs that exist, in the order the steps ran. Empty after `nook task delete-logs`. |
 
@@ -171,6 +173,15 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 | `ref` | `name`, the full name of a branch, a tag, or a Git setting. `old` and `new`, what it held before and after, or null if it did not exist. |
 
 `nothing_changed` has no subject. No other kind exists yet, so the types are listed for the kinds that follow.
+
+`decision`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `verdict` | string | `approved` or `rejected`. |
+| `by` | string | Who decided. `user`: the person who runs Nook. |
+| `reason` | string or null | Why. Always a string for `rejected`. Null for `approved` if the person gave none. |
+| `commit` | string | The commit that was decided about: the one the checks ran against, which is `commit` of the task. |
 
 `diff`:
 

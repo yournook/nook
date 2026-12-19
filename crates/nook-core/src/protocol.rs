@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":9}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":10}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
@@ -58,7 +58,7 @@ use serde_json::Value;
 
 use crate::VERSION;
 use crate::engine::{Command, Engine};
-use crate::event::RecordedEvent;
+use crate::event::{RecordedEvent, Verdict};
 use crate::project::ProjectName;
 use crate::status::{TaskDetails, TaskReport};
 use crate::subscription::{Slots, Subscription, TaskOverview};
@@ -66,7 +66,7 @@ use crate::task::{Task, TaskId};
 use crate::worktree::{Cleaned, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 9;
+pub const PROTOCOL_VERSION: u32 = 10;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -131,6 +131,16 @@ pub enum Request {
         /// The ID of the task.
         task: TaskId,
     },
+    /// Approves or rejects a task that needs review. It answers
+    /// [`Response::Task`] with the task as it is then.
+    DecideTask {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+        /// What the person decided.
+        verdict: Verdict,
+    },
     /// Follows the events of a project and takes over the connection. It
     /// answers with the messages described in the module documentation, or
     /// with an error if it is refused.
@@ -157,7 +167,7 @@ pub enum Request {
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 10] = [
+    const TYPES: [&'static str; 11] = [
         "hello",
         "ping",
         "run",
@@ -166,6 +176,7 @@ impl Request {
         "list_tasks",
         "show_task",
         "clean_task",
+        "decide_task",
         "subscribe",
         "delete_logs",
     ];
@@ -184,7 +195,8 @@ pub enum Response {
     },
     /// The answer to [`Request::Ping`].
     Pong,
-    /// The task that [`Request::Run`] created or [`Request::Wait`] waited for.
+    /// The task that [`Request::Run`] created, [`Request::Wait`] waited for, or
+    /// [`Request::DecideTask`] decided about.
     Task(TaskReport),
     /// The answer to [`Request::Interrupt`]. The task may still be stopping, or
     /// may have ended before the request.
@@ -406,6 +418,15 @@ impl Session {
             Request::ListTasks { project } => Command::ListTasks { project },
             Request::ShowTask { project, task } => Command::ShowTask { project, task },
             Request::CleanTask { project, task } => Command::CleanTask { project, task },
+            Request::DecideTask {
+                project,
+                task,
+                verdict,
+            } => Command::DecideTask {
+                project,
+                task,
+                verdict,
+            },
             Request::DeleteLogs { project, task } => Command::DeleteLogs { project, task },
         };
         Reply::One(self.command(engine, command).await)
@@ -477,9 +498,9 @@ mod tests {
     use crate::engine::Engine;
     use crate::event::{
         AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile,
-        DiffSummary, Event, FileChange, ProcessGroupStarted, RecordedEvent, RefChange, RefsChanged,
-        SharedLink, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated,
-        WorktreePrepared,
+        Decider, Decision, DiffSummary, Event, FileChange, ProcessGroupStarted, RecordedEvent,
+        RefChange, RefsChanged, SharedLink, Signal, SignalKind, SignalsFound, StateChanged,
+        Subject, TaskCreated, Verdict, WorktreePrepared,
     };
     use crate::status::{CheckReport, StepLog};
     use crate::subscription::{Slots, TaskOverview};
@@ -517,6 +538,25 @@ mod tests {
             Request::CleanTask {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
+            },
+            Request::DecideTask {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+                verdict: Verdict::Approved { reason: None },
+            },
+            Request::DecideTask {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+                verdict: Verdict::Approved {
+                    reason: Some("the empty change is intended".to_owned()),
+                },
+            },
+            Request::DecideTask {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+                verdict: Verdict::Rejected {
+                    reason: "the change is wrong".to_owned(),
+                },
             },
             Request::Subscribe {
                 project: "app".parse().unwrap(),
@@ -609,6 +649,13 @@ mod tests {
                 },
             }],
             signals: sample_signals(),
+            decision: Some(Decision {
+                by: Decider::User,
+                commit: "c0ffee".to_owned(),
+                verdict: Verdict::Rejected {
+                    reason: "the change is wrong".to_owned(),
+                },
+            }),
             diff: Some(DiffSummary {
                 base_commit: "ba5e".to_owned(),
                 files: vec![FileChange {
@@ -651,6 +698,7 @@ mod tests {
                 from: TaskState::Queued,
                 to: TaskState::Preparing,
                 reason: "a slot became free".to_owned(),
+                decision: None,
             }),
             Event::CheckStarted(CheckStarted {
                 name: "test".to_owned(),
@@ -690,6 +738,18 @@ mod tests {
             }),
             Event::SignalsFound(SignalsFound {
                 signals: sample_signals(),
+            }),
+            Event::StateChanged(StateChanged {
+                from: TaskState::NeedsReview,
+                to: TaskState::Passed,
+                reason: "the empty change is intended".to_owned(),
+                decision: Some(Decision {
+                    by: Decider::User,
+                    commit: "c0ffee".to_owned(),
+                    verdict: Verdict::Approved {
+                        reason: Some("the empty change is intended".to_owned()),
+                    },
+                }),
             }),
         ];
         (1..)

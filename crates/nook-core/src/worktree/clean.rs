@@ -115,19 +115,7 @@ pub fn clean(
     id: TaskId,
     base: &str,
 ) -> Result<Cleaned, Error> {
-    let task = store.task(id)?;
-    let trigger = if task.state == TaskState::Queued {
-        Trigger::Cancel
-    } else {
-        Trigger::Clean
-    };
-    // Fails for a state that cannot be cleaned, before git is touched.
-    StateChanged::new(task.state, trigger, "checking".to_owned()).map_err(|_| {
-        Error::NotCleanable {
-            id,
-            state: task.state,
-        }
-    })?;
+    let (mut task, mut trigger) = cleanable(store, id)?;
 
     let _lock;
     let outcome = if task.state == TaskState::Queued {
@@ -138,12 +126,33 @@ pub fn clean(
         // Cleaned. Listing the worktrees needs it too: that fails while another
         // operation has half written `.git/worktrees`, just as removing does.
         _lock = ProjectLock::acquire(lock)?;
+        // A decision or another clean may have changed the task while this
+        // waited, and the new state must not be recorded from an old one.
+        (task, trigger) = cleanable(store, id)?;
         let prepared = last_prepared(store, id)?;
         remove_worktree_and_branch(repo, &task, base, prepared.as_ref())?
     };
     let change = StateChanged::new(task.state, trigger, outcome.to_string())?;
     let task = store.change_state(id, change)?;
     Ok(Cleaned { task, outcome })
+}
+
+/// Reads task `id` and the trigger that cleans it, or fails if its state cannot
+/// be cleaned.
+fn cleanable(store: &EventStore, id: TaskId) -> Result<(Task, Trigger), Error> {
+    let task = store.task(id)?;
+    let trigger = if task.state == TaskState::Queued {
+        Trigger::Cancel
+    } else {
+        Trigger::Clean
+    };
+    StateChanged::new(task.state, trigger, "checking".to_owned()).map_err(|_| {
+        Error::NotCleanable {
+            id,
+            state: task.state,
+        }
+    })?;
+    Ok((task, trigger))
 }
 
 /// The caller holds the [`ProjectLock`].

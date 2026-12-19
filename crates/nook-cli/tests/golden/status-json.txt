@@ -57,6 +57,18 @@ $ nook status --json
       "branch": "nook/9",
       "state": "needs_review",
       "reason": "every check passed, but nothing changed compared to the base commit ba5e"
+    },
+    {
+      "id": 10,
+      "branch": "nook/10",
+      "state": "passed",
+      "reason": "the empty change is intended"
+    },
+    {
+      "id": 11,
+      "branch": "nook/11",
+      "state": "failed",
+      "reason": "not wanted:\n\u001b[31mred"
     }
   ]
 }
@@ -78,6 +90,7 @@ $ nook status 1 --json
     "commit": null,
     "checks": [],
     "signals": [],
+    "decision": null,
     "diff": null,
     "logs": []
   }
@@ -100,6 +113,7 @@ $ nook status 2 --json
     "commit": null,
     "checks": [],
     "signals": [],
+    "decision": null,
     "diff": null,
     "logs": [
       {
@@ -130,6 +144,7 @@ $ nook status 3 --json
     "commit": null,
     "checks": [],
     "signals": [],
+    "decision": null,
     "diff": null,
     "logs": [
       {
@@ -178,6 +193,7 @@ $ nook status 4 --json
       }
     ],
     "signals": [],
+    "decision": null,
     "diff": {
       "base_commit": "ba5e",
       "files": [
@@ -247,6 +263,7 @@ $ nook status 5 --json
       }
     ],
     "signals": [],
+    "decision": null,
     "diff": {
       "base_commit": "ba5e",
       "files": []
@@ -328,6 +345,7 @@ $ nook status 6 --json
       }
     ],
     "signals": [],
+    "decision": null,
     "diff": {
       "base_commit": "ba5e",
       "files": [
@@ -407,6 +425,7 @@ $ nook status 7 --json
     "commit": null,
     "checks": [],
     "signals": [],
+    "decision": null,
     "diff": null,
     "logs": [
       {
@@ -437,6 +456,7 @@ $ nook status 8 --json
     "commit": "c0ffee",
     "checks": [],
     "signals": [],
+    "decision": null,
     "diff": {
       "base_commit": "ba5e",
       "files": [
@@ -532,6 +552,7 @@ $ nook status 9 --json
         "detail": "about a ref"
       }
     ],
+    "decision": null,
     "diff": {
       "base_commit": "ba5e",
       "files": []
@@ -550,6 +571,200 @@ $ nook status 9 --json
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/9/check-1.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/9/check-1.stderr"
+      }
+    ]
+  }
+}
+
+$ nook status 10 --json
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 10,
+    "branch": "nook/10",
+    "state": "passed",
+    "reason": "the empty change is intended",
+    "worktree": "/home/dev/.nook/worktrees/app/nook-10",
+    "agent": null,
+    "prompt": null,
+    "agent_prompt": null,
+    "commit": "c0ffee",
+    "checks": [
+      {
+        "step": "check-1",
+        "name": "fmt",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 340,
+        "commit": "c0ffee",
+        "config_commit": "c0f1",
+        "env_hash": "e1"
+      }
+    ],
+    "signals": [
+      {
+        "kind": "nothing_changed",
+        "detail": "nothing changed compared to the base commit ba5e"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "file",
+          "path": "src/lib.rs"
+        },
+        "detail": "about a file"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "file",
+          "path": "src/lib.rs",
+          "line": 12
+        },
+        "detail": "about a line"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "check",
+          "name": "fmt"
+        },
+        "detail": "about a check"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "ref",
+          "name": "refs/heads/‮x",
+          "old": "ba5e",
+          "new": null
+        },
+        "detail": "about a ref"
+      }
+    ],
+    "decision": {
+      "by": "user",
+      "commit": "c0ffee",
+      "verdict": "approved",
+      "reason": "the empty change is intended"
+    },
+    "diff": {
+      "base_commit": "ba5e",
+      "files": []
+    },
+    "logs": [
+      {
+        "step": "agent",
+        "name": "agent",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/10/agent.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/10/agent.stderr"
+      },
+      {
+        "step": "check-1",
+        "name": "fmt",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/10/check-1.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/10/check-1.stderr"
+      }
+    ]
+  }
+}
+
+$ nook status 11 --json
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 11,
+    "branch": "nook/11",
+    "state": "failed",
+    "reason": "not wanted:\n\u001b[31mred",
+    "worktree": "/home/dev/.nook/worktrees/app/nook-11",
+    "agent": null,
+    "prompt": null,
+    "agent_prompt": null,
+    "commit": "c0ffee",
+    "checks": [
+      {
+        "step": "check-1",
+        "name": "fmt",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 340,
+        "commit": "c0ffee",
+        "config_commit": "c0f1",
+        "env_hash": "e1"
+      }
+    ],
+    "signals": [
+      {
+        "kind": "nothing_changed",
+        "detail": "nothing changed compared to the base commit ba5e"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "file",
+          "path": "src/lib.rs"
+        },
+        "detail": "about a file"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "file",
+          "path": "src/lib.rs",
+          "line": 12
+        },
+        "detail": "about a line"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "check",
+          "name": "fmt"
+        },
+        "detail": "about a check"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "ref",
+          "name": "refs/heads/‮x",
+          "old": "ba5e",
+          "new": null
+        },
+        "detail": "about a ref"
+      }
+    ],
+    "decision": {
+      "by": "user",
+      "commit": "c0ffee",
+      "verdict": "rejected",
+      "reason": "not wanted:\n\u001b[31mred"
+    },
+    "diff": {
+      "base_commit": "ba5e",
+      "files": []
+    },
+    "logs": [
+      {
+        "step": "agent",
+        "name": "agent",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/11/agent.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/11/agent.stderr"
+      },
+      {
+        "step": "check-1",
+        "name": "fmt",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/11/check-1.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/11/check-1.stderr"
       }
     ]
   }

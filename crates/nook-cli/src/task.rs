@@ -1,15 +1,134 @@
 //! `nook task`: manage the tasks of a project.
 
+use std::fs::File;
+use std::io::Read;
 use std::path::Path;
+use std::thread::sleep;
+use std::time::Duration;
+
+use anyhow::{Context, bail};
 
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
 use nook_core::protocol::{Request, Response};
-use nook_core::status::TaskReport;
+use nook_core::status::{StepLog, TaskReport};
 use nook_core::task::TaskId;
+use nook_core::task_log::SETTLED;
 use nook_core::worktree::{KeptBecause, Outcome};
 
-use crate::{client, current_project};
+use crate::terminal::{self, Copier, one_line};
+use crate::{client, current_project, status};
+
+/// How often [`log`] looks for new output while it follows a step.
+const FOLLOW_INTERVAL: Duration = Duration::from_millis(200);
+
+/// Which log [`log`] prints, and how.
+pub struct LogChoice {
+    /// The name of the step, or its ID such as `check-1`.
+    pub step: String,
+    pub stderr: bool,
+    /// Whether to go on until the step ends.
+    pub follow: bool,
+}
+
+/// Prints a log of the task `id` of the project of the current directory, or
+/// without `choice` the steps that have one.
+pub fn log(id: TaskId, choice: Option<LogChoice>) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let mut connection = client::connect(&nook)?;
+    let logs = connection.task_details(project.clone(), id)?.logs;
+    let Some(choice) = choice else {
+        if logs.is_empty() {
+            return terminal::print(&format!("task {id} has no logs\n"));
+        }
+        let lines: String = logs.iter().map(|log| label(log) + "\n").collect();
+        return terminal::print(&lines);
+    };
+    let Some(log) = find(&logs, &choice.step) else {
+        let step = choice.step;
+        if logs.is_empty() {
+            bail!("task {id} has no log of {step:?}: no step of it has a log");
+        }
+        let existing: Vec<_> = logs.iter().map(label).collect();
+        bail!(
+            "task {id} has no log of {step:?}; the steps with a log are: {}",
+            existing.join(", ")
+        );
+    };
+    let path = if choice.stderr {
+        &log.stderr
+    } else {
+        &log.stdout
+    };
+    let mut file = open(path)?;
+    let mut copier = Copier::new();
+    if choice.follow {
+        let mut settled = file.by_ref().take(SETTLED);
+        // Asked before each copy, so that the last one gets everything.
+        while connection
+            .task_details(project.clone(), id)
+            .with_context(|| format!("lost track of task {id}"))?
+            .logs
+            .iter()
+            .any(|now| now.step == log.step && !now.ended)
+        {
+            if copier.copy(&mut settled)?.is_break() {
+                return Ok(());
+            }
+            sleep(FOLLOW_INTERVAL);
+        }
+    }
+    if copier.copy(&file)?.is_break() {
+        return Ok(());
+    }
+    copier.finish()
+}
+
+/// The log of the step called `step`. A name comes before an ID, because a check
+/// can be called `check-2` and not be the second one.
+fn find<'a>(logs: &'a [StepLog], step: &str) -> Option<&'a StepLog> {
+    logs.iter()
+        .find(|log| log.name == step)
+        .or_else(|| logs.iter().find(|log| log.step == step))
+}
+
+/// The name of the step, with its ID if that differs.
+fn label(log: &StepLog) -> String {
+    let name = one_line(&log.name);
+    if log.name == log.step {
+        name
+    } else {
+        format!("{name} ({})", log.step)
+    }
+}
+
+/// Prints the diff of the task `id` of the project of the current directory, or
+/// with `stat` its changed files.
+pub fn diff(id: TaskId, stat: bool) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let details = client::connect(&nook)?.task_details(project.clone(), id)?;
+    let Some(summary) = details.diff else {
+        bail!(
+            "task {id} is {} and has no diff; Nook records it after the agent has exited with code 0",
+            details.task.state
+        );
+    };
+    if stat {
+        return terminal::print(&status::changes(&summary));
+    }
+    let file = open(&nook.task_diff(&project, id))?;
+    let mut copier = Copier::new();
+    if copier.copy(file)?.is_break() {
+        return Ok(());
+    }
+    copier.finish()
+}
+
+fn open(path: &Path) -> anyhow::Result<File> {
+    File::open(path).with_context(|| format!("could not open {}", path.display()))
+}
 
 /// Cleans the task `id` of the project of the current directory and prints
 /// what that did.

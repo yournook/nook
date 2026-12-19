@@ -12,7 +12,7 @@ use crate::Error;
 use crate::event::{CheckResult, DiffSummary, Event, Signal};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
-use crate::task_log;
+use crate::task_log::{self, LogFiles, Step};
 
 /// A task in short.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -81,6 +81,11 @@ pub struct CheckReport {
 pub struct StepLog {
     /// `setup`, `agent`, or `check-<number>`.
     pub step: String,
+    /// What a person calls the step: the name of the check, or the same as
+    /// `step` for setup, the agent, and a check whose name was not recorded.
+    pub name: String,
+    /// Whether the step has ended, so that its files no longer change.
+    pub ended: bool,
     /// The file that holds the standard output.
     pub stdout: PathBuf,
     /// The file that holds the standard error.
@@ -100,16 +105,21 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     let (mut agent, mut prompt, mut agent_prompt) = (None, None, None);
     let mut commit = None;
     let mut diff = None;
-    let mut checks = Vec::new();
+    let mut checks: Vec<CheckReport> = Vec::new();
+    let mut running_check = None;
     let mut signals = Vec::new();
     for recorded in store.events(id)? {
         match recorded.event {
             Event::CommitRecorded(recorded) => commit = Some(recorded.commit),
             Event::DiffSummaryRecorded(summary) => diff = Some(summary),
-            Event::CheckResult(result) => checks.push(CheckReport {
-                step: task_log::check_step(checks.len() + 1),
-                result,
-            }),
+            Event::CheckStarted(started) => running_check = Some(started.name),
+            Event::CheckResult(result) => {
+                running_check = None;
+                checks.push(CheckReport {
+                    step: task_log::check_step(checks.len() + 1),
+                    result,
+                });
+            }
             Event::SignalsFound(found) => signals = found.signals,
             Event::TaskCreated(created) => (agent, prompt) = (created.agent, created.prompt),
             Event::AgentPrompted(prompted) => {
@@ -117,12 +127,15 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
                 agent_prompt = Some(prompted.prompt);
             }
             Event::StateChanged(_)
-            | Event::CheckStarted(_)
             | Event::ProcessGroupStarted(_)
             | Event::WorktreePrepared(_)
             | Event::RefsChanged(_) => {}
         }
     }
+    let logs = task_log::existing(logs)
+        .into_iter()
+        .map(|files| step_log(files, task.state, &checks, running_check.as_deref()))
+        .collect();
     Ok(TaskDetails {
         worktree: task.worktree.clone(),
         task: task.into(),
@@ -133,6 +146,45 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
         checks,
         signals,
         diff,
-        logs: task_log::existing(logs),
+        logs,
     })
+}
+
+/// Describes the log `files` of a step. `checks` are the ones that have ended,
+/// and `running_check` is the name of the one that was started after them.
+fn step_log(
+    files: LogFiles,
+    state: TaskState,
+    checks: &[CheckReport],
+    running_check: Option<&str>,
+) -> StepLog {
+    use TaskState::{Preparing, Queued, Running, Verifying};
+
+    let LogFiles {
+        step,
+        stdout,
+        stderr,
+    } = files;
+    // A log can be newer than `state`, so a step has ended only if the task is
+    // past it, not merely somewhere else.
+    let (name, ended) = match step {
+        Step::Setup => (None, !matches!(state, Queued | Preparing)),
+        Step::Agent => (None, !matches!(state, Queued | Preparing | Running)),
+        Step::Check(number) => {
+            let ended = checks.get(number - 1).map(|check| &*check.result.name);
+            let is_next = number == checks.len() + 1;
+            (
+                ended.or(running_check.filter(|_| is_next)),
+                ended.is_some() || !matches!(state, Queued | Preparing | Running | Verifying),
+            )
+        }
+    };
+    let step = step.id();
+    StepLog {
+        name: name.map_or_else(|| step.clone(), str::to_owned),
+        ended,
+        step,
+        stdout,
+        stderr,
+    }
 }

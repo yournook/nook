@@ -104,6 +104,8 @@ $ nook status 2 --json
     "logs": [
       {
         "step": "setup",
+        "name": "setup",
+        "ended": false,
         "stdout": "/home/dev/.nook/projects/app/logs/2/setup.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/2/setup.stderr"
       }
@@ -132,11 +134,15 @@ $ nook status 3 --json
     "logs": [
       {
         "step": "setup",
+        "name": "setup",
+        "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/3/setup.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/3/setup.stderr"
       },
       {
         "step": "agent",
+        "name": "agent",
+        "ended": false,
         "stdout": "/home/dev/.nook/projects/app/logs/3/agent.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/3/agent.stderr"
       }
@@ -190,16 +196,22 @@ $ nook status 4 --json
     "logs": [
       {
         "step": "agent",
+        "name": "agent",
+        "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/4/agent.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/4/agent.stderr"
       },
       {
         "step": "check-1",
+        "name": "fmt",
+        "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/4/check-1.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/4/check-1.stderr"
       },
       {
         "step": "check-2",
+        "name": "check-2",
+        "ended": false,
         "stdout": "/home/dev/.nook/projects/app/logs/4/check-2.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/4/check-2.stderr"
       }
@@ -242,11 +254,15 @@ $ nook status 5 --json
     "logs": [
       {
         "step": "agent",
+        "name": "agent",
+        "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/5/agent.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/5/agent.stderr"
       },
       {
         "step": "check-1",
+        "name": "fmt",
+        "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/5/check-1.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/5/check-1.stderr"
       }
@@ -330,31 +346,43 @@ $ nook status 6 --json
     "logs": [
       {
         "step": "setup",
+        "name": "setup",
+        "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/6/setup.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/6/setup.stderr"
       },
       {
         "step": "agent",
+        "name": "agent",
+        "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/6/agent.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/6/agent.stderr"
       },
       {
         "step": "check-1",
+        "name": "fmt",
+        "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/6/check-1.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/6/check-1.stderr"
       },
       {
         "step": "check-2",
+        "name": "test",
+        "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/6/check-2.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/6/check-2.stderr"
       },
       {
         "step": "check-3",
+        "name": "lint",
+        "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/6/check-3.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/6/check-3.stderr"
       },
       {
         "step": "check-4",
+        "name": "e2e",
+        "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/6/check-4.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/6/check-4.stderr"
       }
@@ -383,6 +411,8 @@ $ nook status 7 --json
     "logs": [
       {
         "step": "setup",
+        "name": "setup",
+        "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/7/setup.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/7/setup.stderr"
       }
@@ -425,6 +455,8 @@ $ nook status 8 --json
     "logs": [
       {
         "step": "agent",
+        "name": "agent",
+        "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/8/agent.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/8/agent.stderr"
       }
@@ -507,11 +539,15 @@ $ nook status 9 --json
     "logs": [
       {
         "step": "agent",
+        "name": "agent",
+        "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/9/agent.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/9/agent.stderr"
       },
       {
         "step": "check-1",
+        "name": "fmt",
+        "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/9/check-1.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/9/check-1.stderr"
       }

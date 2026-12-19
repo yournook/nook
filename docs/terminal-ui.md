@@ -50,6 +50,8 @@ A card shows the mark and the number of the task, how long it has been in its st
 | `i` | Opens [the conversation](#talking-with-the-agent) with the agent of the chosen task, if it has one |
 | `n`, `N` after `/` | Goes to the next or the previous task that was found. `esc` ends the search, and `n` starts a new task again |
 | `a`, `r`, `s`, `t`, `c`, `p`, `D` | [Does something with the chosen task](#what-you-can-do-with-a-task) |
+| `o` | Shows [what was asked](#tasks-from-an-issue) in the details of the chosen task |
+| `O` | Opens the pull request of the chosen task on GitHub, or else its issue |
 | `space` | Lists what you can do here, with the keys |
 | `:` | Takes [a command](#commands) |
 
@@ -71,6 +73,8 @@ The details open over the board. The list has everything there is to look at, an
 | `n` | Starts a new task |
 | `i` | Opens [the conversation](#talking-with-the-agent) with the agent, if the task has one |
 | `a`, `r`, `s`, `t`, `c`, `p`, `D` | [Does something with the task](#what-you-can-do-with-a-task) |
+| `o` | Chooses what was asked, with the whole text that the agent got |
+| `O` | Opens the pull request of the task on GitHub, or its issue if it has no pull request or while what was asked is chosen |
 | `e` | Shows the standard error of a log instead of its standard output, and back |
 | `tab`, `shift+tab` | Opens the next or the previous task that needs you |
 | `space`, `:` | As on the board |
@@ -110,7 +114,8 @@ Each key opens a dialog, and nothing happens before you confirm it with `enter`.
 |---|---|
 | `enter` | Confirms |
 | `esc`, or a click on `✕` | Closes the dialog without doing anything. A request that was already sent is not taken back |
-| `tab`, `shift+tab` | Goes to the next or the previous row |
+| `tab` | Goes to the next row |
+| `shift+tab` | Goes to the previous row. For a new task, switches between writing it and the [open issues](#tasks-from-an-issue) |
 | `left`, `right` | Chooses another agent, in its row |
 | `space` | Chooses whether you talk with the agent, or turns the draft on or off, in its row |
 | `up`, `down` | Scrolls the reasons, or the text of a pull request, if they do not fit |
@@ -118,6 +123,18 @@ Each key opens a dialog, and nothing happens before you confirm it with `enter`.
 A click outside closes a dialog too, but not one in which you wrote something.
 
 `space` lists what you can do on the screen that you see. Press the key of an entry, choose it with `up`, `down`, and `enter`, or click it. `esc`, `space`, or a click outside closes the list.
+
+## Tasks from an issue
+
+In the dialog for a new task, `shift+tab` or a click on `From a GitHub issue` lists the open issues of the repository, the newest first. Type to find one by its number, its title, or a label, choose it with `up` and `down`, and press `enter`. Its title and text are then in the field for the prompt. Read them, and change or add what you like, before `enter` starts the task.
+
+- What you wrote in one tab is still there when you come back to it. `shift+tab` from the text of an issue goes back to the list.
+- An issue that a task was started from has the number of that task at the right, and `enter` opens the task. After the task was cleaned, you can start another one.
+- Nook records the issue as you read it. If it changes on GitHub later, the task still shows the text from then, and below it the whole text that the agent got. `o` shows both.
+- Anyone can write an issue in a public repository. Nook removes escape sequences and other control characters from its text, and the agent gets it as one text. If the title begins with a character such as `-` or `/`, which could be an option or a command for the agent, the text begins with `Issue #52: ` instead.
+- The comments of an issue are not read.
+- The newest 1,000 entries are listed, and GitHub counts pull requests among them.
+- It needs the same as [a pull request](#pull-requests). If something is missing, the tab says what, `enter` tries again, and you can still write a task in the other tab.
 
 ## Talking with the agent
 
@@ -133,7 +150,7 @@ Every key and everything you paste goes to the agent, also `ctrl+c` and `esc`. O
 | `f` | Ends the session. Nook commits the changes and runs the gates |
 | `q`, `esc` | Goes back to the details. The agent goes on |
 | `j`, `k`, `down`, `up`, `ctrl+d`, `ctrl+u` | Scrolls back to what the agent printed before, and forward again |
-| `s`, `n`, `space`, `:` | As in the details |
+| `s`, `n`, `o`, `O`, `space`, `:` | As in the details |
 
 The line above the screen of the agent says where the conversation stands:
 
@@ -155,6 +172,7 @@ The line above the screen of the agent says where the conversation stands:
 `p` asks GitHub and then shows the repository, the branch, the number of commits, and the text that Nook writes: your prompt, the gates, and who approved the task. You can change the title, and open the pull request as a draft. `enter` pushes the branch and opens it. Nook never merges and never forces a push.
 
 - It needs a remote `origin` on github.com and the [GitHub CLI](https://cli.github.com) with a login (`gh auth login`). If something is missing, the dialog says what, and `enter` tries again.
+- For a task from an issue, the text begins with `Closes #52.`, so that GitHub closes the issue when the pull request is merged into the default branch. The text of the issue is left out, and what you added to it follows. If you changed the text of the issue itself, your whole prompt follows.
 - Only the commit that the gates ran on is pushed. If the branch has moved since, nothing is pushed.
 - If the branch already has an open pull request, the commits go to that one, and its title and text stay.
 - Commits that are on your base branch but not on GitHub are pushed too, because the branch contains them. The dialog says how many there are.

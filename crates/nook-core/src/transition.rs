@@ -68,10 +68,16 @@ pub enum Trigger {
     /// The user asked for the agent of a task that has ended to run again, at the
     /// concurrency limit.
     RetryAtLimit,
+    /// The user started a conversation with the agent of a task that has ended,
+    /// with or without a free slot.
+    Talk,
+    /// A conversation that was started on a Passed task ended and changed nothing.
+    /// The caller knows where it was started; the table does not.
+    NothingChanged,
 }
 
 impl Trigger {
-    pub(crate) const ALL: [Self; 23] = [
+    pub(crate) const ALL: [Self; 25] = [
         Self::Run,
         Self::RunAtLimit,
         Self::SlotFreed,
@@ -95,6 +101,8 @@ impl Trigger {
         Self::Recheck,
         Self::Retry,
         Self::RetryAtLimit,
+        Self::Talk,
+        Self::NothingChanged,
     ];
 
     /// The name of the trigger, as shown in errors.
@@ -124,6 +132,8 @@ impl Trigger {
             Self::Recheck => "recheck",
             Self::Retry => "retry",
             Self::RetryAtLimit => "retry_at_limit",
+            Self::Talk => "talk",
+            Self::NothingChanged => "nothing_changed",
         }
     }
 }
@@ -145,9 +155,9 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
     };
     use Trigger::{
         AgentFailed, AgentSucceeded, AgentTimedOut, Approve, Cancel, CheckFailed, CheckNotStarted,
-        ChecksPassed, Clean, CommitFailed, DaemonCrashed, Interrupted, PreparationFailed,
-        PreparationSucceeded, Recheck, Reject, Retry, RetryAtLimit, Run, RunAtLimit,
-        SettingsChanged, SignalsFound, SlotFreed,
+        ChecksPassed, Clean, CommitFailed, DaemonCrashed, Interrupted, NothingChanged,
+        PreparationFailed, PreparationSucceeded, Recheck, Reject, Retry, RetryAtLimit, Run,
+        RunAtLimit, SettingsChanged, SignalsFound, SlotFreed, Talk,
     };
 
     let accepted = match from {
@@ -159,7 +169,12 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         ),
         Some(Running) => matches!(
             trigger,
-            AgentSucceeded | AgentFailed | AgentTimedOut | Interrupted | DaemonCrashed
+            AgentSucceeded
+                | AgentFailed
+                | AgentTimedOut
+                | Interrupted
+                | DaemonCrashed
+                | NothingChanged
         ),
         Some(Verifying) => matches!(
             trigger,
@@ -172,9 +187,9 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
                 | Interrupted
                 | DaemonCrashed
         ),
-        Some(NeedsReview) => matches!(trigger, Approve | Reject | Clean | Recheck),
-        Some(Passed) => trigger == Clean,
-        Some(Failed | Error) => matches!(trigger, Clean | Recheck | Retry | RetryAtLimit),
+        Some(NeedsReview) => matches!(trigger, Approve | Reject | Clean | Recheck | Talk),
+        Some(Passed) => matches!(trigger, Clean | Talk),
+        Some(Failed | Error) => matches!(trigger, Clean | Recheck | Retry | RetryAtLimit | Talk),
         Some(Cleaned) => false,
     };
     if !accepted {
@@ -183,9 +198,9 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
     Ok(match trigger {
         Run | Retry | SlotFreed => Preparing,
         RunAtLimit | RetryAtLimit => Queued,
-        PreparationSucceeded => Running,
+        PreparationSucceeded | Talk => Running,
         AgentSucceeded | Recheck => Verifying,
-        ChecksPassed | Approve => Passed,
+        ChecksPassed | Approve | NothingChanged => Passed,
         SignalsFound => NeedsReview,
         CheckFailed | Reject => Failed,
         PreparationFailed | AgentFailed | AgentTimedOut | Interrupted | SettingsChanged
@@ -354,8 +369,8 @@ mod tests {
     /// The transition table of issue #8, row by row, with the crash recovery
     /// rows of issue #12, the changed settings of issue #34, and the interruption of
     /// every active state of issue #24, Needs review of issue #69, the recheck of
-    /// issue #79, and the retry of issue #80.
-    const TABLE: [(Option<TaskState>, Trigger, TaskState); 34] = [
+    /// issue #79, the retry of issue #80, and the conversation of issue #108.
+    const TABLE: [(Option<TaskState>, Trigger, TaskState); 39] = [
         (None, Trigger::Run, Preparing),
         (None, Trigger::RunAtLimit, Queued),
         (Some(Queued), Trigger::SlotFreed, Preparing),
@@ -390,6 +405,11 @@ mod tests {
         (Some(Errored), Trigger::Retry, Preparing),
         (Some(Failed), Trigger::RetryAtLimit, Queued),
         (Some(Errored), Trigger::RetryAtLimit, Queued),
+        (Some(NeedsReview), Trigger::Talk, Running),
+        (Some(Passed), Trigger::Talk, Running),
+        (Some(Failed), Trigger::Talk, Running),
+        (Some(Errored), Trigger::Talk, Running),
+        (Some(Running), Trigger::NothingChanged, Passed),
     ];
 
     fn table_row(from: Option<TaskState>, trigger: Trigger) -> Option<TaskState> {

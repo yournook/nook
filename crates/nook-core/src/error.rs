@@ -392,6 +392,15 @@ pub enum Error {
     /// A task whose agent cannot run again was to be retried.
     #[error("task {id} is {state}; only a task that failed or ended in an error can be retried")]
     NotRetryable { id: TaskId, state: TaskState },
+    /// A conversation was to start about a task that has not stopped, or is cleaned.
+    #[error("task {id} is {state}; {}", describe_no_conversation(*.state))]
+    NoConversation { id: TaskId, state: TaskState },
+    /// A conversation was to start about a task whose worktree was never ready.
+    #[error(
+        "the worktree of task {id} was never ready, so there is nothing to talk about yet; retry \
+         the task instead"
+    )]
+    NeverPrepared { id: TaskId },
     /// The worktree of a task that was to run again is gone, or is no longer one of
     /// the repository.
     #[error(
@@ -597,6 +606,14 @@ pub(crate) fn describe_exit(status: ExitStatus) -> String {
     }
 }
 
+/// How a check ended that has this recorded exit code.
+pub(crate) fn describe_exit_code(code: Option<i32>) -> String {
+    code.map_or_else(
+        || "was killed".to_owned(),
+        |code| format!("exited with code {code}"),
+    )
+}
+
 fn format_pgids(pgids: &[u32]) -> String {
     pgids
         .iter()
@@ -626,6 +643,14 @@ fn describe_not_stoppable(id: TaskId, state: TaskState) -> String {
         format!("it has not started, so cancel it with `nook task clean {id}`")
     } else {
         "only a preparing, running, or verifying task can be stopped".to_owned()
+    }
+}
+
+fn describe_no_conversation(state: TaskState) -> &'static str {
+    match state {
+        TaskState::Queued => "its agent has not started yet",
+        TaskState::Cleaned => "its worktree is gone",
+        _ => "a conversation starts only about a task that has stopped",
     }
 }
 

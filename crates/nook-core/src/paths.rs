@@ -14,8 +14,9 @@
 //! │   ├── nook.db
 //! │   ├── git.lock                  # held while worktrees or branches change
 //! │   ├── index-<task-id>           # the files of an active task, for git
-//! │   └── logs/<task-id>/               # setup, agent, check-1, check-2, …
+//! │   ├── logs/<task-id>/               # setup, agent, check-1, check-2, …
 //! │                                    # each as <name>.stdout, <name>.stderr
+//! │   └── diffs/<task-id>.diff          # what the task changed
 //! └── worktrees/<project>/<dir-name>/
 //! ```
 //!
@@ -152,6 +153,14 @@ impl NookDir {
         self.project_dir(project).join("logs").join(id.to_string())
     }
 
+    /// The file holding the diff of task `id` of `project`.
+    #[must_use]
+    pub fn task_diff(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project)
+            .join("diffs")
+            .join(format!("{id}.diff"))
+    }
+
     /// The directory holding the task worktrees of `project`.
     #[must_use]
     pub fn worktrees(&self, project: &ProjectName) -> PathBuf {
@@ -192,6 +201,10 @@ mod tests {
         assert_eq!(
             nook.task_logs(&project, TaskId::new(7).unwrap()),
             Path::new("/n/projects/app/logs/7")
+        );
+        assert_eq!(
+            nook.task_diff(&project, TaskId::new(7).unwrap()),
+            Path::new("/n/projects/app/diffs/7.diff")
         );
         assert_eq!(
             nook.project_lock(&project),

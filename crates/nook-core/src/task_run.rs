@@ -167,7 +167,8 @@ impl<'a> TaskRun<'a> {
         before: &Before,
     ) -> Result<CommitRecorded, Error> {
         let config = &self.loaded.config.worktree;
-        commit::run(store, task, base_commit, config, &before.git).await
+        let diff = self.diff(task);
+        commit::run(store, task, base_commit, config, &before.git, &diff).await
     }
 
     /// Runs every check on `commit`, which the worktree of the Verifying `task`
@@ -190,6 +191,7 @@ impl<'a> TaskRun<'a> {
             prepared: &config.worktree,
             environment: &self.environment,
             logs: &self.logs(task),
+            diff: &self.diff(task),
         };
         let changes = self.changed_refs(task, before);
         check::run(self.supervisor, store, run, changes, self.interruption()).await?;
@@ -214,6 +216,10 @@ impl<'a> TaskRun<'a> {
 
     fn logs(&self, task: &Task) -> PathBuf {
         self.nook.task_logs(self.project, task.id)
+    }
+
+    fn diff(&self, task: &Task) -> PathBuf {
+        self.nook.task_diff(self.project, task.id)
     }
 
     fn interruption(&self) -> impl Future<Output = ()> + use<> {

@@ -5,7 +5,7 @@ mod common;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::mpsc;
 use std::thread;
@@ -252,6 +252,79 @@ fn with_wait_the_exit_code_tells_the_outcome() {
             format!("started task 1 on the branch nook/1\n{result}")
         );
     }
+}
+
+#[test]
+fn a_check_can_read_the_diff_of_the_task() {
+    let agent = FakeAgent::new().write("added", "new\n");
+    let fixture = Fixture::new(&agent, "", "echo $NOOK_DIFF; cat $NOOK_DIFF");
+    let _stop = StopDaemon(&fixture.home);
+
+    let output = fixture.output(&["--wait"]);
+
+    assert_eq!(output.status.code(), Some(0), "{}", stderr_of(&output));
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let log = nook
+        .task_logs(&project(), first_task())
+        .join("check-1.stdout");
+    let log = std::fs::read_to_string(log).expect("the log should be read");
+    let (path, diff) = log.split_once('\n').expect("the check prints the path");
+    let path = Path::new(path);
+    assert!(path.is_absolute(), "{log}");
+    assert!(!path.starts_with(fixture.repo.path()), "{log}");
+    assert!(!path.starts_with(&fixture.tasks()[0].worktree), "{log}");
+    assert!(diff.contains("+++ b/added\n@@ -0,0 +1 @@\n+new\n"), "{log}");
+}
+
+/// The first task runs without any configuration of the user, the second with
+/// settings that change what Git prints.
+#[test]
+fn the_diff_does_not_depend_on_the_git_configuration_of_the_user() {
+    let agent = FakeAgent::new()
+        .write("edited", "1\n\ntwo\n")
+        .write("\u{e9}", "x\n");
+    let fixture = Fixture::new(&agent, "", "true");
+    fixture.repo.write("edited", "1\n\n2\n");
+    fixture.repo.commit("add a file to edit");
+    let _stop = StopDaemon(&fixture.home);
+    let config = fixture.home.path().join(".gitconfig");
+    let run = || {
+        let output = fixture
+            .nook_run(&["--wait"])
+            .env("GIT_CONFIG_GLOBAL", &config)
+            .output()
+            .expect("nook should run");
+        assert_eq!(output.status.code(), Some(0), "{}", stderr_of(&output));
+    };
+
+    run();
+    let attributes = fixture.home.path().join("attributes");
+    std::fs::write(&attributes, "edited -diff\n").expect("the file should be written");
+    std::fs::write(
+        &config,
+        format!(
+            "[diff]\n\
+             noprefix = true\n\
+             mnemonicPrefix = true\n\
+             external = false\n\
+             suppressBlankEmpty = true\n\
+             [core]\n\
+             abbrev = 10\n\
+             quotePath = false\n\
+             attributesFile = {}\n",
+            attributes.display()
+        ),
+    )
+    .expect("the file should be written");
+    run();
+
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let [first, second] = [1, 2].map(|id| {
+        let id = TaskId::new(id).expect("the ID is valid");
+        std::fs::read_to_string(nook.task_diff(&project(), id)).expect("the diff should be read")
+    });
+    assert!(first.contains("\n-2\n+two\n"), "{first}");
+    assert_eq!(first, second);
 }
 
 #[test]

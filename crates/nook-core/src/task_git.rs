@@ -77,6 +77,40 @@ impl TaskGit {
             .map(|output| output.map(|bytes| String::from_utf8_lossy(&bytes).into_owned()))
     }
 
+    /// What changed between `base_commit` and `commit`, as a patch that
+    /// `git apply` accepts on `base_commit`. It is empty if nothing changed. A
+    /// binary file is in it as a Git binary patch, which is text. A renamed file
+    /// is a deleted and an added one.
+    ///
+    /// `diff-tree` ignores most of the user's configuration, and the options
+    /// undo the rest. The attributes, which decide what counts as binary, come
+    /// from `base_commit`, so that the agent cannot hide the lines of a file.
+    /// Git before 2.41 reads them from the worktree instead.
+    pub(crate) fn diff(&self, base_commit: &str, commit: &str) -> Result<Vec<u8>, Error> {
+        let args = [
+            "-c",
+            "core.quotePath=true",
+            "-c",
+            "core.attributesFile=/dev/null",
+            "-c",
+            "diff.suppressBlankEmpty=false",
+            "diff-tree",
+            "-r",
+            "--patch",
+            "--binary",
+            "--full-index",
+            "--no-renames",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--ignore-submodules=none",
+            base_commit,
+            commit,
+        ];
+        let mut command = self.command(&self.worktree, &self.index, &args);
+        command.env("GIT_ATTR_SOURCE", base_commit);
+        git::bytes_of(&args, command)
+    }
+
     /// Fills the index with `commit`. Entries that stay the same keep what is
     /// known about their files.
     pub(crate) fn read(&self, commit: &str) -> Result<(), Error> {

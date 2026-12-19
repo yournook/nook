@@ -305,6 +305,13 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    /// The file with the diff of a task could not be written.
+    #[error("could not write the diff {}", path.display())]
+    WriteTaskDiff {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
     /// The log directory of a task could not be deleted.
     #[error("could not delete the task logs {}", path.display())]
     DeleteTaskLogs {

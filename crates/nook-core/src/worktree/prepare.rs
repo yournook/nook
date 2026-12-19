@@ -187,6 +187,7 @@ async fn run_setup(
         project: preparation.project,
         environment: preparation.environment,
         logs: preparation.logs,
+        diff: None,
     };
     let command = surroundings.apply(command, "setup")?;
     let ended = step::run(supervisor, store, task.id, command, timeout, cancel).await?;

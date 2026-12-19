@@ -4,7 +4,7 @@
 //! So the daemon loads the environment once, at start, from the user's login
 //! shell, which it starts with a fixed environment of its own. A project's
 //! `[env]` table overrides that environment, and each process of a task also
-//! gets the four task variables ([`TASK_VARIABLES`]).
+//! gets the task variables ([`TASK_VARIABLES`]).
 //!
 //! The facts behind the loading come from `docs/platform-behavior.md`,
 //! section 4: text that a profile prints comes before the marker and is
@@ -29,11 +29,12 @@ use crate::task::TaskId;
 
 /// The variables that differ between tasks by design, so they are left out
 /// of the [`EnvHash`].
-pub const TASK_VARIABLES: [&str; 4] = [
+pub const TASK_VARIABLES: [&str; 5] = [
     "NOOK_TASK_ID",
     "NOOK_WORKTREE",
     "NOOK_PROJECT",
     "NOOK_BRANCH",
+    "NOOK_DIFF",
 ];
 
 /// How long the login shell may take. Profiles took 10 to 47 ms in the
@@ -72,6 +73,9 @@ pub struct TaskVariables<'a> {
     pub project: &'a ProjectName,
     /// `NOOK_BRANCH`.
     pub branch: &'a str,
+    /// `NOOK_DIFF`, the absolute path of the task's diff. `None` for setup and
+    /// the agent, which run before there is one.
+    pub diff: Option<&'a Path>,
 }
 
 /// A set of environment variables, sorted by name.
@@ -229,16 +233,21 @@ impl Environment {
     }
 
     /// Makes `command` run with exactly this environment and the variables of
-    /// `task`, which win over a variable of the same name.
+    /// `task`, which win over a variable of the same name. `NOOK_DIFF` is unset
+    /// if the task has no diff yet.
     pub fn apply<'c>(&self, command: &'c mut Command, task: &TaskVariables<'_>) -> &'c mut Command {
-        let [id, worktree, project, branch] = TASK_VARIABLES;
+        let [id, worktree, project, branch, diff] = TASK_VARIABLES;
         command
             .env_clear()
             .envs(&self.0)
             .env(id, task.id.to_string())
             .env(worktree, task.worktree)
             .env(project, task.project.as_str())
-            .env(branch, task.branch)
+            .env(branch, task.branch);
+        match task.diff {
+            Some(path) => command.env(diff, path),
+            None => command.env_remove(diff),
+        }
     }
 }
 

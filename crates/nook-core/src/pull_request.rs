@@ -411,7 +411,7 @@ impl GitHub<'_> {
         if input.is_some() {
             gh.args(["--method", "POST", "--input", "-"]);
         }
-        let input = input.map(Value::to_string).unwrap_or_default();
+        let input = input.map_or_else(String::new, Value::to_string);
         let output = run(gh, input.as_bytes(), ANSWER_TIMEOUT).map_err(|error| {
             if error.kind() == io::ErrorKind::NotFound {
                 Error::GitHubCliMissing

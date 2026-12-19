@@ -30,6 +30,8 @@ pub enum Command {
     Wait { project: ProjectName, task: TaskId },
     /// Interrupts a task, as [`Scheduler::interrupt`] does.
     Interrupt { project: ProjectName, task: TaskId },
+    /// Stops an active task, as [`Scheduler::stop`] does.
+    StopTask { project: ProjectName, task: TaskId },
     /// Lists the tasks of a project, as [`Scheduler::tasks`] does.
     ListTasks { project: ProjectName },
     /// Shows a task, as [`Scheduler::task_details`] does.
@@ -124,6 +126,11 @@ impl Engine {
                 .interrupt(project, task)
                 .await
                 .map(|()| Response::InterruptRequested),
+            Command::StopTask { project, task } => self
+                .scheduler
+                .stop(&project, task)
+                .await
+                .map(Response::from),
             Command::ListTasks { project } => {
                 self.scheduler
                     .tasks(&project)

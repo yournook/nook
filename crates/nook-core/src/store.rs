@@ -14,15 +14,21 @@ use std::io;
 use std::num::NonZeroUsize;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime};
 
-use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params, params_from_iter};
+use rusqlite::types::Type;
+use rusqlite::{
+    Connection, ErrorCode, OptionalExtension, Params, Row, TransactionBehavior, params,
+};
 use serde_json::Value;
+use tokio::sync::watch;
 
 use crate::Error;
 use crate::event::{
-    CheckResult, CommitRecorded, DiffSummary, Event, ProcessGroupStarted, RecordedEvent,
-    RefsChanged, StateChanged, TaskCreated, WorktreePrepared,
+    CheckResult, CheckStarted, CommitRecorded, DiffSummary, Event, ProcessGroupStarted,
+    RecordedEvent, RefsChanged, StateChanged, TaskCreated, WorktreePrepared, from_millis,
+    to_millis,
 };
 use crate::paths::NookDir;
 use crate::project::ProjectName;
@@ -31,6 +37,10 @@ use crate::transition::Trigger;
 
 /// How long to wait for another connection to release the database.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// How long to wait before the switch to WAL mode is tried again after another
+/// connection held it up.
+const WAL_RETRY: Duration = Duration::from_millis(5);
 
 /// The schema migrations, in order. Migration `n` (from 0) takes the database
 /// from `user_version` `n` to `n + 1`. Never edit or remove a migration that
@@ -76,6 +86,25 @@ CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree) WHERE state <> 
     "",
     // The `refs_changed` event.
     "",
+    // The `check_started` event, and what a client that follows the project
+    // shows: the prompt, when the state began, and the check that runs.
+    r"
+ALTER TABLE tasks ADD COLUMN prompt TEXT;
+ALTER TABLE tasks ADD COLUMN state_since INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN running_check TEXT;
+
+UPDATE tasks SET
+    prompt = (
+        SELECT json_extract(data, '$.prompt') FROM events
+        WHERE task_id = tasks.id AND kind = 'task_created'
+        ORDER BY seq DESC LIMIT 1
+    ),
+    state_since = COALESCE((
+        SELECT recorded_at FROM events
+        WHERE task_id = tasks.id AND kind IN ('task_created', 'state_changed')
+        ORDER BY seq DESC LIMIT 1
+    ), 0);
+",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -83,16 +112,30 @@ CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree) WHERE state <> 
 const EVENTS_OF_TASK: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
                               WHERE task_id = ?1 ORDER BY seq";
 const ALL_EVENTS: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events ORDER BY seq";
+const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
+                            WHERE seq > ?1 ORDER BY seq LIMIT ?2";
 
 /// The columns of the tasks table, in the order `task_from_row` reads them and
 /// `apply_to_tasks` binds them.
-const TASK_COLUMNS: &str = "id, branch, worktree, state, reason, created_at";
+const TASK_COLUMNS: &str =
+    "id, branch, worktree, state, reason, created_at, prompt, state_since, running_check";
+
+/// The tasks of a project and the last event they are derived from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Snapshot {
+    /// The sequence number of the last event, or 0 if there is none.
+    pub seq: u64,
+    /// The current state of every task, ordered by ID.
+    pub tasks: Vec<Task>,
+}
 
 /// The event store of one project.
 #[derive(Debug)]
 pub struct EventStore {
     conn: Connection,
     path: PathBuf,
+    /// Signaled after every commit that appended an event.
+    recorded: watch::Sender<()>,
 }
 
 impl EventStore {
@@ -107,6 +150,21 @@ impl EventStore {
     /// created, [`Error::DatabaseTooNew`] if a newer nook has migrated the
     /// database, and [`Error::Database`] if SQLite fails.
     pub fn open(nook: &NookDir, project: &ProjectName) -> Result<Self, Error> {
+        Self::open_signaling(nook, project, watch::Sender::new(()))
+    }
+
+    /// Opens the database as [`EventStore::open`] does, and signals `recorded`
+    /// after every commit that appends an event, never before it. The
+    /// receivers of the channel can then read what is new from the store.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`EventStore::open`].
+    pub fn open_signaling(
+        nook: &NookDir,
+        project: &ProjectName,
+        recorded: watch::Sender<()>,
+    ) -> Result<Self, Error> {
         let dir = nook.project_dir(project);
         DirBuilder::new()
             .recursive(true)
@@ -131,7 +189,11 @@ impl EventStore {
             _ => {}
         }
         let conn = Connection::open(&path).in_db(&path)?;
-        let mut store = Self { conn, path };
+        let mut store = Self {
+            conn,
+            path,
+            recorded,
+        };
         store.configure().in_db(&store.path)?;
         store.migrate()?;
         Ok(store)
@@ -139,9 +201,24 @@ impl EventStore {
 
     fn configure(&self) -> rusqlite::Result<()> {
         self.conn.busy_timeout(BUSY_TIMEOUT)?;
-        let mode: String =
-            self.conn
-                .pragma_update_and_check(None, "journal_mode", "wal", |row| row.get(0))?;
+        // SQLite does not call the busy handler when another connection is
+        // setting up the WAL, which it does whenever the last connection of a
+        // database has closed and a new one opens. Opens at the same moment,
+        // such as a subscription's and the scheduler's, would then fail.
+        let deadline = Instant::now() + BUSY_TIMEOUT;
+        let mode: String = loop {
+            let switched = self
+                .conn
+                .pragma_update_and_check(None, "journal_mode", "wal", |row| row.get(0));
+            match switched {
+                Err(rusqlite::Error::SqliteFailure(error, _))
+                    if error.code == ErrorCode::DatabaseBusy && Instant::now() < deadline =>
+                {
+                    thread::sleep(WAL_RETRY);
+                }
+                other => break other?,
+            }
+        };
         if mode != "wal" {
             tracing::warn!(
                 database = %self.path.display(),
@@ -272,6 +349,7 @@ impl EventStore {
         append(&tx, task.id, &Event::StateChanged(change)).in_db(path)?;
         let task = written_task(&tx, path, task.id)?;
         tx.commit().in_db(path)?;
+        self.recorded.send_replace(());
         Ok(Some(task))
     }
 
@@ -301,6 +379,7 @@ impl EventStore {
         append(&tx, id, &Event::TaskCreated(created)).in_db(path)?;
         let task = written_task(&tx, path, id)?;
         tx.commit().in_db(path)?;
+        self.recorded.send_replace(());
         Ok(task)
     }
 
@@ -339,7 +418,18 @@ impl EventStore {
         append(&tx, id, &Event::StateChanged(change)).in_db(path)?;
         let task = written_task(&tx, path, id)?;
         tx.commit().in_db(path)?;
+        self.recorded.send_replace(());
         Ok(task)
+    }
+
+    /// Records that a check is about to run.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn record_check_started(&mut self, id: TaskId, started: CheckStarted) -> Result<(), Error> {
+        self.record(id, &Event::CheckStarted(started))
     }
 
     /// Records the result of a check.
@@ -426,7 +516,9 @@ impl EventStore {
             return Err(Error::TaskNotFound { id });
         }
         append(&tx, id, event).in_db(path)?;
-        tx.commit().in_db(path)
+        tx.commit().in_db(path)?;
+        self.recorded.send_replace(());
+        Ok(())
     }
 
     /// The current state of a task.
@@ -472,10 +564,7 @@ impl EventStore {
     ///
     /// Returns [`Error::Database`] if SQLite fails.
     pub fn tasks(&self) -> Result<Vec<Task>, Error> {
-        self.conn
-            .prepare(&format!("SELECT {TASK_COLUMNS} FROM tasks ORDER BY id"))
-            .and_then(|mut statement| statement.query_map([], task_from_row)?.collect())
-            .in_db(&self.path)
+        all_tasks(&self.conn).in_db(&self.path)
     }
 
     /// Every event of a task, oldest first. A task that does not exist has
@@ -486,7 +575,52 @@ impl EventStore {
     /// Returns [`Error::InvalidEvent`] if a stored event cannot be read and
     /// [`Error::Database`] if SQLite fails.
     pub fn events(&self, id: TaskId) -> Result<Vec<RecordedEvent>, Error> {
-        read_events(&self.conn, &self.path, Some(id))
+        read_events(&self.conn, &self.path, EVENTS_OF_TASK, [id])
+    }
+
+    /// At most `limit` events of the project that come after the event `seq`,
+    /// oldest first. Use 0 for `seq` to start at the first event.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidEvent`] if a stored event cannot be read and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn events_after(&self, seq: u64, limit: usize) -> Result<Vec<RecordedEvent>, Error> {
+        read_events(&self.conn, &self.path, EVENTS_AFTER, params![seq, limit])
+    }
+
+    /// The sequence number of the last event, or 0 if there is none.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Database`] if SQLite fails.
+    pub fn last_seq(&self) -> Result<u64, Error> {
+        last_seq(&self.conn).in_db(&self.path)
+    }
+
+    /// The last event and every task as of it, read in one transaction, so
+    /// that no event is in the tasks without being counted in the sequence
+    /// number.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Database`] if SQLite fails.
+    pub fn snapshot(&self) -> Result<Snapshot, Error> {
+        let path = &self.path;
+        let tx = self.conn.unchecked_transaction().in_db(path)?;
+        let seq = last_seq(&tx).in_db(path)?;
+        let tasks = all_tasks(&tx).in_db(path)?;
+        Ok(Snapshot { seq, tasks })
+    }
+
+    /// The number of tasks in Preparing, Running, or Verifying.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Database`] if SQLite fails.
+    pub fn active_tasks(&self) -> Result<u32, Error> {
+        let active = count_active(&self.conn).in_db(&self.path)?;
+        Ok(u32::try_from(active).unwrap_or(u32::MAX))
     }
 
     /// Rebuilds the `tasks` table from the events alone.
@@ -502,7 +636,7 @@ impl EventStore {
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .in_db(path)?;
         tx.execute("DELETE FROM tasks", []).in_db(path)?;
-        for recorded in read_events(&tx, path, None)? {
+        for recorded in read_events(&tx, path, ALL_EVENTS, [])? {
             apply_to_tasks(
                 &tx,
                 recorded.task,
@@ -541,7 +675,9 @@ fn apply_to_tasks(
     match event {
         Event::TaskCreated(created) => {
             conn.execute(
-                &format!("INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"),
+                &format!(
+                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL)"
+                ),
                 params![
                     id,
                     created.branch,
@@ -549,17 +685,32 @@ fn apply_to_tasks(
                     created.state,
                     created.reason,
                     recorded_at,
+                    created.prompt,
                 ],
             )?;
         }
         Event::StateChanged(change) => {
             conn.execute(
-                "UPDATE tasks SET state = ?2, reason = ?3 WHERE id = ?1",
-                params![id, change.to, change.reason],
+                "UPDATE tasks SET state = ?2, reason = ?3, state_since = ?4, running_check = NULL \
+                 WHERE id = ?1",
+                params![id, change.to, change.reason, recorded_at],
             )?;
         }
-        Event::CheckResult(_)
-        | Event::CommitRecorded(_)
+        Event::CheckStarted(started) => {
+            let started = serde_json::to_string(started)
+                .map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))?;
+            conn.execute(
+                "UPDATE tasks SET running_check = ?2 WHERE id = ?1",
+                params![id, started],
+            )?;
+        }
+        Event::CheckResult(_) => {
+            conn.execute(
+                "UPDATE tasks SET running_check = NULL WHERE id = ?1",
+                params![id],
+            )?;
+        }
+        Event::CommitRecorded(_)
         | Event::DiffSummaryRecorded(_)
         | Event::ProcessGroupStarted(_)
         | Event::WorktreePrepared(_)
@@ -586,19 +737,17 @@ fn decode(kind: &str, data: &str) -> serde_json::Result<Event> {
     serde_json::from_value(serde_json::json!({ "kind": kind, "data": data }))
 }
 
-/// Reads the events of task `id`, or of every task, oldest first.
+/// Reads the events that the query `sql` selects with `params`, in the order
+/// the query gives them, which is the order of their sequence numbers.
 fn read_events(
     conn: &Connection,
     path: &Path,
-    id: Option<TaskId>,
+    sql: &str,
+    params: impl Params,
 ) -> Result<Vec<RecordedEvent>, Error> {
-    let sql = match id {
-        Some(_) => EVENTS_OF_TASK,
-        None => ALL_EVENTS,
-    };
     let mut statement = conn.prepare(sql).in_db(path)?;
     let rows = statement
-        .query_map(params_from_iter(id), |row| {
+        .query_map(params, |row| {
             Ok((
                 row.get::<_, u64>(0)?,
                 row.get::<_, TaskId>(1)?,
@@ -660,14 +809,29 @@ fn active_task(conn: &Connection, column: &str, value: &str) -> rusqlite::Result
     .optional()
 }
 
-/// Whether fewer than `limit` tasks are Preparing, Running, or Verifying.
-fn has_free_slot(conn: &Connection, limit: NonZeroUsize) -> rusqlite::Result<bool> {
-    let active: usize = conn.query_row(
+/// The number of tasks that are Preparing, Running, or Verifying.
+fn count_active(conn: &Connection) -> rusqlite::Result<usize> {
+    conn.query_row(
         "SELECT COUNT(*) FROM tasks WHERE state IN ('preparing', 'running', 'verifying')",
         [],
         |row| row.get(0),
-    )?;
-    Ok(active < limit.get())
+    )
+}
+
+/// Whether fewer than `limit` tasks are Preparing, Running, or Verifying.
+fn has_free_slot(conn: &Connection, limit: NonZeroUsize) -> rusqlite::Result<bool> {
+    Ok(count_active(conn)? < limit.get())
+}
+
+fn last_seq(conn: &Connection) -> rusqlite::Result<u64> {
+    conn.query_row("SELECT COALESCE(MAX(seq), 0) FROM events", [], |row| {
+        row.get(0)
+    })
+}
+
+fn all_tasks(conn: &Connection) -> rusqlite::Result<Vec<Task>> {
+    conn.prepare(&format!("SELECT {TASK_COLUMNS} FROM tasks ORDER BY id"))
+        .and_then(|mut statement| statement.query_map([], task_from_row)?.collect())
 }
 
 /// The queued task that was requested first, which is the one with the lowest
@@ -705,17 +869,16 @@ fn task_from_row(row: &Row<'_>) -> rusqlite::Result<Task> {
         state: row.get::<_, TaskState>(3)?,
         reason: row.get(4)?,
         created_at: from_millis(row.get(5)?),
+        prompt: row.get(6)?,
+        state_since: from_millis(row.get(7)?),
+        running_check: row
+            .get::<_, Option<String>>(8)?
+            .map(|text| serde_json::from_str(&text))
+            .transpose()
+            .map_err(|error| {
+                rusqlite::Error::FromSqlConversionFailure(8, Type::Text, error.into())
+            })?,
     })
-}
-
-fn to_millis(time: SystemTime) -> i64 {
-    time.duration_since(UNIX_EPOCH).map_or(0, |since| {
-        i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
-    })
-}
-
-fn from_millis(millis: i64) -> SystemTime {
-    UNIX_EPOCH + Duration::from_millis(u64::try_from(millis).unwrap_or(0))
 }
 
 trait InDatabase<T> {
@@ -739,12 +902,15 @@ mod tests {
     use std::time::Duration;
 
     use nook_test_support::TempHome;
+    use rusqlite::Connection;
+    use tokio::sync::watch;
 
     use super::{EVENTS_OF_TASK, EventStore, MIGRATIONS, active_task};
     use crate::Error;
     use crate::event::{
-        CheckOutcome, CheckResult, CommitRecorded, CopiedFile, DiffSummary, Event, FileChange,
-        RefChange, RefsChanged, SharedLink, StateChanged, TaskCreated, WorktreePrepared,
+        CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile, DiffSummary, Event,
+        FileChange, RefChange, RefsChanged, SharedLink, StateChanged, TaskCreated,
+        WorktreePrepared, from_millis,
     };
     use crate::paths::NookDir;
     use crate::project::ProjectName;
@@ -803,6 +969,14 @@ mod tests {
             commit: "c0ffee".to_owned(),
             config_commit: "ba5e".to_owned(),
             env_hash: "e1".to_owned(),
+        }
+    }
+
+    fn started(name: &str, number: u32, total: u32) -> CheckStarted {
+        CheckStarted {
+            name: name.to_owned(),
+            number,
+            total,
         }
     }
 
@@ -1118,6 +1292,9 @@ mod tests {
             }],
         };
         store.record_refs_changed(id, changed).unwrap();
+        store
+            .record_check_started(id, started("test", 1, 2))
+            .unwrap();
         let rows: Vec<(String, String)> = store
             .conn
             .prepare("SELECT kind, data FROM events ORDER BY seq")
@@ -1166,6 +1343,11 @@ mod tests {
                 "changes": [{ "name": "refs/heads/main", "old": "ba5e", "new": null }],
             })
         );
+        assert_eq!(rows[4].0, "check_started");
+        assert_eq!(
+            data(4),
+            serde_json::json!({ "name": "test", "number": 1, "total": 2 })
+        );
     }
 
     #[test]
@@ -1186,7 +1368,13 @@ mod tests {
         let mut store = fixture.open();
         let first = store.create_task(|_| created("nook/1")).unwrap().id;
         let second = store.create_task(|_| created("nook/2")).unwrap().id;
-        store.create_task(|_| created("nook/3")).unwrap();
+        let third = store
+            .create_task(|_| TaskCreated {
+                prompt: Some("a prompt".to_owned()),
+                ..created("nook/3")
+            })
+            .unwrap()
+            .id;
         store
             .change_state(
                 first,
@@ -1200,7 +1388,21 @@ mod tests {
             )
             .unwrap();
         store
+            .record_check_started(first, started("test", 1, 1))
+            .unwrap();
+        store
             .record_check(first, check("test", CheckOutcome::Passed))
+            .unwrap();
+        for (from, to) in [
+            (TaskState::Preparing, TaskState::Running),
+            (TaskState::Running, TaskState::Verifying),
+        ] {
+            store
+                .change_state(third, change(from, to, "moved"))
+                .unwrap();
+        }
+        store
+            .record_check_started(third, started("lint", 2, 3))
             .unwrap();
         store
             .change_state(
@@ -1215,6 +1417,9 @@ mod tests {
             )
             .unwrap();
         let before = store.tasks().unwrap();
+        assert_eq!(before[0].running_check, None, "the result ended the check");
+        assert_eq!(before[2].running_check, Some(started("lint", 2, 3)));
+        assert_eq!(before[2].prompt.as_deref(), Some("a prompt"));
 
         store.conn.execute("DELETE FROM tasks", []).unwrap();
         assert_eq!(store.tasks().unwrap(), []);
@@ -1227,6 +1432,180 @@ mod tests {
             .unwrap();
         store.rebuild().unwrap();
         assert_eq!(store.tasks().unwrap(), before);
+    }
+
+    #[test]
+    fn a_database_at_the_previous_schema_version_gets_the_prompt_and_the_state_start() {
+        let fixture = Fixture::new();
+        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
+        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
+        for migration in &MIGRATIONS[..4] {
+            old.execute_batch(migration).unwrap();
+        }
+        old.pragma_update(None, "user_version", 4).unwrap();
+        let insert_event = |task: u64, kind: &str, data: &str, recorded_at: i64| {
+            old.execute(
+                "INSERT INTO events (task_id, kind, data, recorded_at) VALUES (?1, ?2, ?3, ?4)",
+                rusqlite::params![task, kind, data, recorded_at],
+            )
+            .unwrap();
+        };
+        let created = |id: u64, state: &str, prompt: &str| {
+            format!(
+                r#"{{"branch":"b{id}","worktree":"/w{id}","state":"{state}","reason":"r"{prompt}}}"#
+            )
+        };
+        insert_event(
+            1,
+            "task_created",
+            &created(1, "preparing", r#","prompt":"do it""#),
+            1000,
+        );
+        insert_event(
+            1,
+            "commit_recorded",
+            r#"{"commit":"c0ffee","created":true}"#,
+            1500,
+        );
+        insert_event(
+            1,
+            "state_changed",
+            r#"{"from":"preparing","to":"running","reason":"ready"}"#,
+            2000,
+        );
+        insert_event(2, "task_created", &created(2, "queued", ""), 3000);
+        for (id, state, reason, created_at) in
+            [(1, "running", "ready", 1000), (2, "queued", "r", 3000)]
+        {
+            old.execute(
+                "INSERT INTO tasks (id, branch, worktree, state, reason, created_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                rusqlite::params![
+                    id,
+                    format!("b{id}"),
+                    format!("/w{id}"),
+                    state,
+                    reason,
+                    created_at
+                ],
+            )
+            .unwrap();
+        }
+        drop(old);
+
+        let mut store = fixture.open();
+
+        let tasks = store.tasks().unwrap();
+        assert_eq!(tasks[0].prompt.as_deref(), Some("do it"));
+        assert_eq!(tasks[0].state_since, from_millis(2000));
+        assert_eq!(tasks[0].running_check, None);
+        assert_eq!(tasks[1].prompt, None);
+        assert_eq!(tasks[1].state_since, from_millis(3000));
+        // The migrated rows are what replaying the events gives.
+        store.rebuild().unwrap();
+        let rebuilt = store.tasks().unwrap();
+        assert_eq!(rebuilt[0].prompt, tasks[0].prompt);
+        assert_eq!(rebuilt[0].state_since, tasks[0].state_since);
+        assert_eq!(rebuilt[1].state_since, tasks[1].state_since);
+    }
+
+    #[test]
+    fn events_after_gives_the_next_events_oldest_first_up_to_the_limit() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let first = store.create_task(|_| created("nook/1")).unwrap().id;
+        let second = store.create_task(|_| created("nook/2")).unwrap().id;
+        for id in [first, second, first, second] {
+            store
+                .record_check(id, check("test", CheckOutcome::Passed))
+                .unwrap();
+        }
+        let seqs = |events: Vec<crate::event::RecordedEvent>| -> Vec<u64> {
+            events.iter().map(|recorded| recorded.seq).collect()
+        };
+
+        assert_eq!(store.last_seq().unwrap(), 6);
+        assert_eq!(
+            seqs(store.events_after(0, 100).unwrap()),
+            [1, 2, 3, 4, 5, 6]
+        );
+        assert_eq!(seqs(store.events_after(0, 2).unwrap()), [1, 2]);
+        assert_eq!(seqs(store.events_after(2, 3).unwrap()), [3, 4, 5]);
+        assert_eq!(seqs(store.events_after(5, 100).unwrap()), [6]);
+        assert_eq!(store.events_after(6, 100).unwrap(), vec![]);
+        let all = store.events_after(0, 100).unwrap();
+        let by_task: Vec<_> = [first, second]
+            .into_iter()
+            .flat_map(|id| store.events(id).unwrap())
+            .collect();
+        assert_eq!(all.len(), by_task.len());
+        for recorded in by_task {
+            assert!(all.contains(&recorded), "{recorded:?}");
+        }
+    }
+
+    #[test]
+    fn a_snapshot_has_the_last_event_and_the_tasks_as_of_it() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let empty = store.snapshot().unwrap();
+        assert_eq!((empty.seq, empty.tasks), (0, vec![]));
+
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        store
+            .change_state(
+                id,
+                change(TaskState::Preparing, TaskState::Running, "ready"),
+            )
+            .unwrap();
+        store.create_task(|_| created("nook/2")).unwrap();
+
+        let snapshot = store.snapshot().unwrap();
+
+        assert_eq!(snapshot.seq, 3);
+        assert_eq!(snapshot.tasks, store.tasks().unwrap());
+        assert_eq!(store.active_tasks().unwrap(), 2);
+    }
+
+    #[test]
+    fn every_committed_event_signals_and_a_failed_change_does_not() {
+        let fixture = Fixture::new();
+        let (sender, mut recorded) = {
+            let sender = watch::Sender::new(());
+            let receiver = sender.subscribe();
+            (sender, receiver)
+        };
+        let mut store =
+            EventStore::open_signaling(&fixture.nook, &fixture.project, sender).unwrap();
+        assert!(!recorded.has_changed().unwrap(), "opening records nothing");
+        let signalled = |recorded: &mut watch::Receiver<()>| {
+            let changed = recorded.has_changed().unwrap();
+            recorded.borrow_and_update();
+            changed
+        };
+
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        assert!(signalled(&mut recorded), "a created task");
+        store
+            .change_state(
+                id,
+                change(TaskState::Preparing, TaskState::Running, "ready"),
+            )
+            .unwrap();
+        assert!(signalled(&mut recorded), "a changed state");
+        store
+            .record_check(id, check("test", CheckOutcome::Passed))
+            .unwrap();
+        assert!(signalled(&mut recorded), "a recorded event");
+        store
+            .change_state(
+                id,
+                change(TaskState::Preparing, TaskState::Error, "outdated"),
+            )
+            .unwrap_err();
+        assert!(!signalled(&mut recorded), "a refused change");
+        assert_eq!(store.start_next(std::num::NonZeroUsize::MIN).unwrap(), None);
+        assert!(!signalled(&mut recorded), "no task to start");
     }
 
     #[test]

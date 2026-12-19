@@ -216,6 +216,13 @@ pub enum Error {
     /// No task has the ID.
     #[error("no task {id}")]
     TaskNotFound { id: TaskId },
+    /// A client asked to continue after an event that the project does not
+    /// have.
+    #[error(
+        "cannot continue after event {seq}: the last event of the project is {last}, \
+         so the event store is not the one that the client followed"
+    )]
+    EventNotFound { seq: u64, last: u64 },
     /// The task was recorded without a prompt, so its agent cannot run.
     #[error("task {id} has no recorded prompt")]
     PromptMissing { id: TaskId },

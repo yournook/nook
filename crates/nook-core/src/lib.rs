@@ -24,6 +24,7 @@ pub mod scheduler;
 pub mod status;
 mod step;
 pub mod store;
+pub mod subscription;
 pub mod supervisor;
 pub mod task;
 pub mod task_git;

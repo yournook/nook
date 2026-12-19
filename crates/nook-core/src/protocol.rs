@@ -6,13 +6,37 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":4}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":5}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
-//! never closes the connection.
+//! never closes the connection, except one that ends a subscription.
 //!
 //! The answer to `wait` comes only when the task has ended, and the daemon
 //! reads no other line of that connection until then. A client that wants to
 //! interrupt the task meanwhile does so on a second connection.
+//!
+//! `subscribe` follows the events of one project. A refused one, for a project
+//! that does not exist or an `after` that is past the last event, gets an
+//! error like any request, and the connection stays usable. An accepted one
+//! takes over the connection: the daemon sends messages and reads no further
+//! request, and the connection ends when the client closes it or the daemon
+//! stops. A client that wants a request answered meanwhile, or another
+//! project, uses another connection. The messages come in this order.
+//!
+//! 1. Without `after`, a `snapshot` with the sequence number of the last event
+//!    and every task as of it.
+//! 2. Every `event` after that sequence number, or after `after`, in order. Each
+//!    carries its own sequence number, so none is missed or repeated.
+//! 3. A `slots` message after the snapshot and after each batch of events that
+//!    changed the slots. With `after` and no event to catch up on, it comes
+//!    first. The `used` of a `slots` message can be ahead of the events that
+//!    came before it, and a new `max_parallel` shows with the next event.
+//!
+//! The daemon keeps nothing for a client, so a client that reads slowly delays
+//! only its own connection. One that lost the connection subscribes again with
+//! `after` set to the last sequence number it received and gets exactly the
+//! events it missed. If the daemon cannot read the events, it sends one
+//! `request_failed` error and closes the connection, and the client resumes
+//! the same way.
 //!
 //! The handshake messages (`hello`, `welcome` and the `version_mismatch`
 //! error) must stay readable by every protocol version, because they are what
@@ -24,7 +48,7 @@
 //! it fails a test. Change [`PROTOCOL_VERSION`] when the change is not
 //! backward compatible.
 //!
-//! This module has no I/O. [`Session`] turns one line into one response, so
+//! This module has no I/O. [`Session`] turns one line into one [`Reply`], so
 //! the protocol is testable without a socket.
 
 use std::path::PathBuf;
@@ -34,13 +58,15 @@ use serde_json::Value;
 
 use crate::VERSION;
 use crate::engine::{Command, Engine};
+use crate::event::RecordedEvent;
 use crate::project::ProjectName;
 use crate::status::{TaskDetails, TaskReport};
+use crate::subscription::{Slots, Subscription, TaskOverview};
 use crate::task::{Task, TaskId};
 use crate::worktree::{Cleaned, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 4;
+pub const PROTOCOL_VERSION: u32 = 5;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -102,12 +128,24 @@ pub enum Request {
         /// The ID of the task.
         task: TaskId,
     },
+    /// Follows the events of a project and takes over the connection. It
+    /// answers with the messages described in the module documentation, or
+    /// with an error if it is refused.
+    Subscribe {
+        /// The project to follow.
+        project: ProjectName,
+        /// The sequence number of the last event the client has. The first
+        /// message is then the next event, and there is no snapshot. Without
+        /// it, the first message is the snapshot.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after: Option<u64>,
+    },
 }
 
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 8] = [
+    const TYPES: [&'static str; 9] = [
         "hello",
         "ping",
         "run",
@@ -116,6 +154,7 @@ impl Request {
         "list_tasks",
         "show_task",
         "clean_task",
+        "subscribe",
     ];
 }
 
@@ -153,7 +192,20 @@ pub enum Response {
         /// What happened to the worktree and the branch.
         outcome: Outcome,
     },
-    /// The request failed. The connection stays open.
+    /// The first message of a subscription that starts without `after`.
+    Snapshot {
+        /// The sequence number of the last event the tasks are derived from,
+        /// or 0 if there is none. The events that follow come after it.
+        seq: u64,
+        /// Every task of the project, ordered by ID.
+        tasks: Vec<TaskOverview>,
+    },
+    /// An event of a subscription.
+    Event(Box<RecordedEvent>),
+    /// The slots of the project, in a subscription.
+    Slots(Slots),
+    /// The request failed. The connection stays open, unless a subscription
+    /// failed.
     Error {
         /// What went wrong. Clients match on this and never on `message`.
         #[serde(flatten)]
@@ -274,10 +326,20 @@ fn parse_request(line: &[u8]) -> Result<Request, Response> {
     })
 }
 
+/// What to do about one line of a connection.
+#[derive(Debug)]
+pub enum Reply {
+    /// Write this response and read the next line.
+    One(Response),
+    /// Send the messages of this subscription from now on, and read no more
+    /// requests.
+    Subscription(Subscription),
+}
+
 /// The state of one connection: whether its handshake is done.
 ///
 /// A session holds no I/O. Feed it the lines of a connection in order and
-/// write back the responses.
+/// act on the replies.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum Session {
     /// Waiting for `hello`. Every other command is refused.
@@ -294,46 +356,37 @@ impl Session {
         Self::default()
     }
 
-    /// Handles one line, without its newline, and returns the response.
+    /// Handles one line, without its newline, and returns the reply.
     ///
     /// A failed request changes nothing: the session stays as it was and
     /// accepts the next line.
-    pub async fn handle_line(&mut self, engine: &Engine, line: &[u8]) -> Response {
-        match parse_request(line) {
-            Err(response) => response,
-            Ok(Request::Hello { protocol }) => self.hello(engine, protocol),
-            Ok(Request::Ping) => self.command(engine, Command::Ping).await,
-            Ok(Request::Run {
+    pub async fn handle_line(&mut self, engine: &Engine, line: &[u8]) -> Reply {
+        let request = match parse_request(line) {
+            Ok(request) => request,
+            Err(response) => return Reply::One(response),
+        };
+        let command = match request {
+            Request::Hello { protocol } => return Reply::One(self.hello(engine, protocol)),
+            Request::Subscribe { project, after } => {
+                return self.subscribe(engine, project, after).await;
+            }
+            Request::Ping => Command::Ping,
+            Request::Run {
                 project,
                 branch,
                 prompt,
-            }) => {
-                let command = Command::Run {
-                    project,
-                    branch,
-                    prompt,
-                };
-                self.command(engine, command).await
-            }
-            Ok(Request::Wait { project, task }) => {
-                self.command(engine, Command::Wait { project, task }).await
-            }
-            Ok(Request::Interrupt { project, task }) => {
-                self.command(engine, Command::Interrupt { project, task })
-                    .await
-            }
-            Ok(Request::ListTasks { project }) => {
-                self.command(engine, Command::ListTasks { project }).await
-            }
-            Ok(Request::ShowTask { project, task }) => {
-                self.command(engine, Command::ShowTask { project, task })
-                    .await
-            }
-            Ok(Request::CleanTask { project, task }) => {
-                self.command(engine, Command::CleanTask { project, task })
-                    .await
-            }
-        }
+            } => Command::Run {
+                project,
+                branch,
+                prompt,
+            },
+            Request::Wait { project, task } => Command::Wait { project, task },
+            Request::Interrupt { project, task } => Command::Interrupt { project, task },
+            Request::ListTasks { project } => Command::ListTasks { project },
+            Request::ShowTask { project, task } => Command::ShowTask { project, task },
+            Request::CleanTask { project, task } => Command::CleanTask { project, task },
+        };
+        Reply::One(self.command(engine, command).await)
     }
 
     /// Handles `hello`. A client that repeats it after a successful handshake
@@ -363,28 +416,49 @@ impl Session {
     async fn command(self, engine: &Engine, command: Command) -> Response {
         match self {
             Self::Ready => engine.handle(command).await,
-            Self::AwaitingHello => Response::error(
-                ErrorCode::HandshakeRequired,
-                "send {\"type\":\"hello\",\"protocol\":N} before any other command",
-            ),
+            Self::AwaitingHello => handshake_required(),
+        }
+    }
+
+    /// Starts a subscription, once the handshake is done.
+    async fn subscribe(self, engine: &Engine, project: ProjectName, after: Option<u64>) -> Reply {
+        match self {
+            Self::Ready => match engine.subscribe(project, after).await {
+                Ok(subscription) => Reply::Subscription(subscription),
+                Err(response) => Reply::One(response),
+            },
+            Self::AwaitingHello => Reply::One(handshake_required()),
         }
     }
 }
 
+fn handshake_required() -> Response {
+    Response::error(
+        ErrorCode::HandshakeRequired,
+        "send {\"type\":\"hello\",\"protocol\":N} before any other command",
+    )
+}
+
 #[cfg(test)]
 mod tests {
+    use std::num::NonZeroUsize;
     use std::path::Path;
-    use std::time::Duration;
+    use std::time::{Duration, UNIX_EPOCH};
 
     use nook_test_support::assert_golden;
 
     use super::{
-        ErrorCode, PROTOCOL_VERSION, Request, Response, Session, TaskDetails, TaskId, TaskReport,
-        VERSION, parse_request,
+        ErrorCode, PROTOCOL_VERSION, Reply, Request, Response, Session, TaskDetails, TaskId,
+        TaskReport, VERSION, parse_request,
     };
     use crate::engine::Engine;
-    use crate::event::{CheckOutcome, CheckResult, DiffSummary, FileChange};
+    use crate::event::{
+        CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile, DiffSummary, Event,
+        FileChange, ProcessGroupStarted, RecordedEvent, RefChange, RefsChanged, SharedLink,
+        StateChanged, TaskCreated, WorktreePrepared,
+    };
     use crate::status::{CheckReport, StepLog};
+    use crate::subscription::{Slots, TaskOverview};
     use crate::task::TaskState;
     use crate::worktree::{KeptBecause, Outcome};
 
@@ -418,6 +492,14 @@ mod tests {
             Request::CleanTask {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
+            },
+            Request::Subscribe {
+                project: "app".parse().unwrap(),
+                after: None,
+            },
+            Request::Subscribe {
+                project: "app".parse().unwrap(),
+                after: Some(41),
             },
         ]
     }
@@ -476,10 +558,82 @@ mod tests {
         }
     }
 
+    fn sample_recorded(seq: u64, event: Event) -> Response {
+        Response::Event(Box::new(RecordedEvent {
+            seq,
+            task: TaskId::new(7).unwrap(),
+            recorded_at: UNIX_EPOCH + Duration::from_millis(1_700_000_000_000 + seq),
+            event,
+        }))
+    }
+
+    /// One of every kind of event. Add a sample when a kind is added.
+    fn sample_events() -> Vec<Response> {
+        let events = [
+            Event::TaskCreated(TaskCreated {
+                branch: "nook/7".to_owned(),
+                worktree: "/n/worktrees/app/nook-7".into(),
+                state: TaskState::Queued,
+                reason: "waiting for one of 1 slots".to_owned(),
+                prompt: Some("fix \"it\"".to_owned()),
+            }),
+            Event::StateChanged(StateChanged {
+                from: TaskState::Queued,
+                to: TaskState::Preparing,
+                reason: "a slot became free".to_owned(),
+            }),
+            Event::CheckStarted(CheckStarted {
+                name: "test".to_owned(),
+                number: 1,
+                total: 2,
+            }),
+            Event::CheckResult(sample_details().checks.remove(0).result),
+            Event::CommitRecorded(CommitRecorded {
+                commit: "c0ffee".to_owned(),
+                created: true,
+            }),
+            Event::DiffSummaryRecorded(sample_details().diff.unwrap()),
+            Event::ProcessGroupStarted(ProcessGroupStarted {
+                pgid: 4242,
+                boot_id: "b007".to_owned(),
+            }),
+            Event::WorktreePrepared(WorktreePrepared {
+                copied: vec![CopiedFile {
+                    path: ".env".into(),
+                    sha256: "5ec2e7".to_owned(),
+                }],
+                shared: vec![SharedLink {
+                    path: "target".into(),
+                    target: "/repo/target".into(),
+                }],
+            }),
+            Event::RefsChanged(RefsChanged {
+                changes: vec![RefChange {
+                    name: "refs/heads/main".to_owned(),
+                    old: Some("ba5e".to_owned()),
+                    new: None,
+                }],
+            }),
+        ];
+        (1..)
+            .zip(events)
+            .map(|(seq, event)| sample_recorded(seq, event))
+            .collect()
+    }
+
+    fn sample_overview(running_check: Option<CheckStarted>) -> TaskOverview {
+        TaskOverview {
+            task: sample_task(),
+            prompt: Some("fix \"it\"\nnow".to_owned()),
+            state_since: UNIX_EPOCH + Duration::from_millis(1_700_000_000_123),
+            running_check,
+        }
+    }
+
     /// One of every response, with every outcome of a cleaning and every error
     /// code. Add a sample when a variant is added.
     fn sample_responses() -> Vec<Response> {
-        vec![
+        let mut responses = vec![
             Response::Welcome {
                 protocol: PROTOCOL_VERSION,
                 version: "0.1.0".to_owned(),
@@ -498,6 +652,39 @@ mod tests {
             })),
             sample_cleaned(Outcome::BranchKept(KeptBecause::WorktreeNotFound)),
             sample_cleaned(Outcome::NothingFound),
+            Response::Snapshot {
+                seq: 41,
+                tasks: vec![
+                    TaskOverview {
+                        task: TaskReport {
+                            state: TaskState::Verifying,
+                            reason: "the agent exited".to_owned(),
+                            ..sample_task()
+                        },
+                        ..sample_overview(Some(CheckStarted {
+                            name: "test".to_owned(),
+                            number: 2,
+                            total: 3,
+                        }))
+                    },
+                    TaskOverview {
+                        prompt: None,
+                        ..sample_overview(None)
+                    },
+                ],
+            },
+            Response::Snapshot {
+                seq: 0,
+                tasks: Vec::new(),
+            },
+            Response::Slots(Slots {
+                max_parallel: NonZeroUsize::new(3),
+                used: 1,
+            }),
+            Response::Slots(Slots {
+                max_parallel: None,
+                used: 0,
+            }),
             Response::error(ErrorCode::RequestFailed, "no task 7"),
             Response::error(ErrorCode::InvalidJson, "expected value at line 1 column 1"),
             Response::error(ErrorCode::InvalidRequest, "a request has a \"type\""),
@@ -512,7 +699,9 @@ mod tests {
                 },
                 "the daemon speaks protocol 1, but the client speaks protocol 2",
             ),
-        ]
+        ];
+        responses.extend(sample_events());
+        responses
     }
 
     fn to_lines<T: serde::Serialize>(messages: &[T]) -> String {
@@ -547,12 +736,17 @@ mod tests {
 
     #[test]
     fn every_request_type_is_known() {
+        let mut sampled = std::collections::BTreeSet::new();
         for request in sample_requests() {
             let value = serde_json::to_value(&request).unwrap();
-            let kind = value["type"].as_str().unwrap();
-            assert!(Request::TYPES.contains(&kind), "{kind} is not in TYPES");
+            let kind = value["type"].as_str().unwrap().to_owned();
+            assert!(
+                Request::TYPES.contains(&kind.as_str()),
+                "{kind} is not in TYPES"
+            );
+            sampled.insert(kind);
         }
-        assert_eq!(Request::TYPES.len(), sample_requests().len());
+        assert_eq!(Request::TYPES.len(), sampled.len());
     }
 
     fn handle(session: &mut Session, line: &str) -> Response {
@@ -560,10 +754,14 @@ mod tests {
     }
 
     fn handle_bytes(session: &mut Session, line: &[u8]) -> Response {
-        tokio::runtime::Builder::new_current_thread()
+        let reply = tokio::runtime::Builder::new_current_thread()
             .build()
             .unwrap()
-            .block_on(session.handle_line(&Engine::idle(), line))
+            .block_on(session.handle_line(&Engine::idle(), line));
+        match reply {
+            Reply::One(response) => response,
+            Reply::Subscription(_) => panic!("expected a response, got a subscription"),
+        }
     }
 
     fn error_code(response: &Response) -> &ErrorCode {

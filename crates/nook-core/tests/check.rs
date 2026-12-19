@@ -186,6 +186,43 @@ async fn every_check_runs_in_order_even_after_one_fails() {
 }
 
 #[tokio::test]
+async fn each_check_is_recorded_as_started_just_before_its_result() {
+    let mut fixture = Fixture::new();
+
+    fixture
+        .run(&[check("first", "true"), check("second", "exit 1")])
+        .await;
+
+    let steps: Vec<String> = fixture
+        .store
+        .events(fixture.task.id)
+        .unwrap()
+        .into_iter()
+        .filter_map(|recorded| match recorded.event {
+            Event::CheckStarted(started) => Some(format!(
+                "started {} {} of {}",
+                started.name, started.number, started.total
+            )),
+            Event::CheckResult(result) => Some(format!("ended {}", result.name)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        steps,
+        [
+            "started first 1 of 2",
+            "ended first",
+            "started second 2 of 2",
+            "ended second",
+        ]
+    );
+    assert_eq!(
+        fixture.store.task(fixture.task.id).unwrap().running_check,
+        None
+    );
+}
+
+#[tokio::test]
 async fn the_task_passes_when_every_check_passes() {
     let mut fixture = Fixture::new();
 

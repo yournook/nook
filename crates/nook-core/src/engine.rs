@@ -10,6 +10,7 @@ use crate::project::ProjectName;
 use crate::protocol::{ErrorCode, Response};
 use crate::scheduler::Scheduler;
 use crate::status::TaskReport;
+use crate::subscription::Subscription;
 use crate::task::TaskId;
 
 /// A command that the engine runs once a client has done its handshake.
@@ -63,6 +64,24 @@ impl Engine {
     #[must_use]
     pub fn active_tasks(&self) -> u32 {
         self.scheduler.active_tasks()
+    }
+
+    /// Starts following the events of `project`, as [`Scheduler::subscribe`]
+    /// does.
+    ///
+    /// # Errors
+    ///
+    /// Returns the response to send to the client if the subscription is
+    /// refused.
+    pub async fn subscribe(
+        &self,
+        project: ProjectName,
+        after: Option<u64>,
+    ) -> Result<Subscription, Response> {
+        self.scheduler
+            .subscribe(project, after)
+            .await
+            .map_err(|error| Response::error(ErrorCode::RequestFailed, describe(&error)))
     }
 
     /// Runs `command` and returns the response to send to the client.

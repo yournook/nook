@@ -100,6 +100,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
             }),
             Event::TaskCreated(_)
             | Event::StateChanged(_)
+            | Event::CheckStarted(_)
             | Event::ProcessGroupStarted(_)
             | Event::WorktreePrepared(_)
             | Event::RefsChanged(_) => {}

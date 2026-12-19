@@ -11,8 +11,10 @@
 //! earlier check may have changed it, and the result would then belong to
 //! something that no commit has.
 //!
-//! Each result is recorded with what it ran against: the commit, the commit
-//! that the configuration was read from, and the hash of the environment.
+//! Each check is recorded as started just before it runs, so that a client
+//! can show which one runs. Each result is recorded with what it ran against:
+//! the commit, the commit that the configuration was read from, and the hash of
+//! the environment.
 
 use std::path::{Path, PathBuf};
 use std::pin::{Pin, pin};
@@ -25,7 +27,7 @@ use crate::Error;
 use crate::config;
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
-use crate::event::{CheckOutcome, CheckResult, RefChange, StateChanged};
+use crate::event::{CheckOutcome, CheckResult, CheckStarted, RefChange, StateChanged};
 use crate::prepared;
 use crate::project::ProjectName;
 use crate::refs;
@@ -166,6 +168,14 @@ async fn run_one(
         .await
         .expect("comparing the worktree does not panic")?;
     let command = command(run, number, check)?;
+    store.record_check_started(
+        run.task.id,
+        CheckStarted {
+            name: check.name.clone(),
+            number: u32::try_from(number).unwrap_or(u32::MAX),
+            total: u32::try_from(run.checks.len()).unwrap_or(u32::MAX),
+        },
+    )?;
     let ended = step::run(
         supervisor,
         store,

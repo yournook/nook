@@ -7,7 +7,7 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 ## What Nook trusts
 
 - You, and the other programs that run as your user, apart from the agent and what it starts.
-- The `nook.toml` that is committed to the default branch, and the commit that a task starts from.
+- The `nook.toml` that is committed to the default branch, `~/.nook/nook.toml`, and the commit that a task starts from.
 - The environment of your login shell and your personal Git configuration.
 - The repository as it is when a task starts, including its Git configuration and hooks. `worktree.setup` belongs to this: it runs before the agent.
 
@@ -20,12 +20,14 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 
 ## What Nook protects
 
-**The verdict belongs to the commit.** A task is Passed only if every check from the trusted `nook.toml` passed, and the worktree held the recorded commit when each of them started. If something speaks against trusting that result, the task is Needs review instead. So far, this is only a task that changed nothing.
+**The verdict belongs to the commit.** A task is Passed only if there is at least one check, every check from the trusted settings passed, and the worktree held the recorded commit when each of them started. If something speaks against trusting that result, the task is Needs review instead. So far, this is a task that changed nothing or that has no check.
 
 - Nook finds the Git directory of the worktree before the agent starts, and keeps using it. It compares files through an index of its own.
 - If a file differs from the commit, or is neither in it nor ignored, no further check starts, and the task is an Error.
 - The diff that checks get in `NOOK_DIFF` is made the same way. Which files count as binary in it is decided by the `.gitattributes` of the commit that the task started from. This needs Git 2.41 or later.
 - A repository inside the worktree is refused unless the base branch has a submodule there. The files of a submodule must match the commit that the task branch names.
+
+**A task keeps its settings.** Nook reads both `nook.toml` files when a task leaves the queue and records the result with the task. A later change of either file does not reach the task.
 
 **Later tasks keep their configuration.** The task is an Error if any of the following changes while the agent or the checks run. The reason names what changed, and Nook does not change it back.
 
@@ -42,7 +44,7 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 
 ## What Nook does not protect against
 
-- **An agent that attacks your account.** It can change `~/.nook`, the `nook` program, your shell profile, your personal Git configuration, or files outside the worktree. Restrict the agent itself, for example with the `args` in `nook.toml`.
+- **An agent that attacks your account.** It can change `~/.nook`, including the `nook.toml` there that later tasks use, the `nook` program, your shell profile, your personal Git configuration, or files outside the worktree. Restrict the agent itself, for example with the `args` in `nook.toml`.
 - **Files that are not in the commit but that a check reads.** This includes ignored files, such as build output, copied files, shared directories, and files outside the worktree. An agent can change them, or add a pattern to `.gitignore`. Run the checks again on a fresh clone, for example in CI, if this matters.
 - **Weak tests.** The agent may change the tests that a check runs. Read what `nook task diff <task-id>` prints.
 - **Damaged Git objects.** Nook relies on the object database of the repository. An agent that overwrites an object makes the repository corrupt, which `git fsck` reports.

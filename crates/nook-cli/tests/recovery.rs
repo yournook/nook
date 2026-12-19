@@ -168,8 +168,8 @@ fn only_tasks_left_preparing_running_or_verifying_become_error() {
     );
     drop(store);
 
-    // The repository has no `nook.toml`, so the limit is unknown and the queued
-    // task stays queued.
+    // The repository has no commit and so no default branch. The limit is then
+    // unknown, and the queued task stays queued.
     let _daemon = start_daemon(&home);
 
     let after = EventStore::open(&nook, &project())

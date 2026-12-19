@@ -63,13 +63,12 @@ impl From<Task> for TaskOverview {
 ///
 /// `used` is counted when the message is made. It can be ahead of the events
 /// that the client has received, which then show the same tasks becoming
-/// active or ending. A new `max_parallel` that was committed shows with the
-/// next event, because nothing else makes the subscription read `nook.toml`
-/// again.
+/// active or ending. A new `max_parallel` in a `nook.toml` shows with the
+/// next event, because nothing else makes the subscription read the files again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Slots {
-    /// The limit from `nook.toml` on the default branch, or `None` if it
-    /// could not be read.
+    /// The limit from the settings of the project, or `None` if they could not be
+    /// read.
     pub max_parallel: Option<NonZeroUsize>,
     /// The number of tasks that are Preparing, Running, or Verifying.
     pub used: u32,

@@ -13,7 +13,7 @@ use std::process::{Command as StdCommand, Stdio};
 use std::time::{Duration, Instant};
 
 use nook_core::Error;
-use nook_core::config::Config;
+use nook_core::config::{Config, ConfigFile, Settings};
 use nook_core::daemon::Daemon;
 use nook_core::environment::{Environment, TASK_VARIABLES, TaskVariables};
 use nook_core::paths::NookDir;
@@ -184,21 +184,9 @@ async fn output_of(environment: &Environment, task: &TaskVariables<'_>, script: 
 async fn an_env_override_wins_over_the_login_shell() {
     let home = TempHome::new();
     let shell = stand_in_shell(home.path(), PROFILE);
-    let config = Config::parse(
-        r#"
-            [[agent]]
-            name = "fake"
-            command = "agent"
-
-            [[gate]]
-            name = "test"
-            command = "true"
-
-            [env]
-            SHARED = "from-config"
-        "#,
-    )
-    .unwrap();
+    let settings =
+        Settings::parse(ConfigFile::Project, "[env]\nSHARED = \"from-config\"\n").unwrap();
+    let config = Config::merge(Settings::default(), settings);
     let login = Environment::from_shell(&shell, DEADLINE).await.unwrap();
     let project: ProjectName = "demo".parse().unwrap();
     let task = TaskVariables {

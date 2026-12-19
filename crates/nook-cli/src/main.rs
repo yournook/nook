@@ -42,7 +42,7 @@ Exit codes:
   2  The command line is not valid.
   4  With --wait: the task failed, because a check failed or timed out.
   5  With --wait: the task ended in an error, or it was interrupted.
-  6  With --wait: every check passed, but the task needs review.";
+  6  With --wait: no check failed, but the task needs review.";
 
 #[derive(Debug, Parser)]
 #[command(name = "nook", version = nook_core::VERSION, about)]
@@ -56,7 +56,9 @@ enum Command {
     /// Register the current repository as a project.
     ///
     /// Creates a template nook.toml at the root of the working tree if there
-    /// is none. An existing one is never changed.
+    /// is none. An existing one is never changed. No template is created if
+    /// ~/.nook/nook.toml, which applies to every project, already has an agent
+    /// and a gate.
     ///
     /// The project is shown under the name of the folder unless you give a
     /// name. The name can be changed later with `nook project rename`.
@@ -79,7 +81,8 @@ enum Command {
         /// The name of the branch to create for the task [default: nook/<task-id>].
         #[arg(long, value_name = "NAME")]
         branch: Option<String>,
-        /// The name of the agent in nook.toml [default: the first one there].
+        /// The name of an agent in nook.toml or ~/.nook/nook.toml [default: the
+        /// first one in nook.toml, or else the first one in ~/.nook/nook.toml].
         #[arg(long, value_name = "NAME")]
         agent: Option<String>,
         /// Wait until the task ends and print the result.
@@ -299,14 +302,18 @@ fn current_project(registry: &Registry) -> anyhow::Result<Project> {
     Ok(registry.resolve(&dir)?)
 }
 
-/// Registers the current repository and creates its `nook.toml` if missing.
+/// Registers the current repository and creates its `nook.toml` if it is missing
+/// and `~/.nook/nook.toml` does not already have an agent and a gate. The
+/// template would replace those.
 ///
 /// Running it again succeeds if it gives no name or the name that the project
 /// has, so that a run that stopped between the two steps can be completed.
 fn init(name: Option<DisplayName>) -> anyhow::Result<()> {
     let dir = std::env::current_dir().context("could not find the current directory")?;
     let root = project::worktree_root(&dir)?;
-    match project::register(&NookDir::from_home()?, &dir, name.clone())? {
+    let nook = NookDir::from_home()?;
+    let home = config::home_settings(&nook)?;
+    match project::register(&nook, &dir, name.clone())? {
         Registration::Added(project) => println!(
             "registered {} as the project \"{}\"",
             one_line(&project.git_dir.to_string_lossy()),
@@ -328,14 +335,20 @@ fn init(name: Option<DisplayName>) -> anyhow::Result<()> {
             );
         }
     }
-    if config::create_template(&root)? {
+    let path = root.join("nook.toml");
+    if home.has_agent_and_gate() && path.symlink_metadata().is_err() {
+        println!(
+            "created no nook.toml, because ~/.nook/nook.toml has an agent and a gate\n\
+             To change a setting for this project, commit a nook.toml to the default branch."
+        );
+    } else if config::create_template(&root)? {
         println!(
             "created {}\n\
              Review it, then commit it to the default branch. Nook reads it only from there.",
-            root.join("nook.toml").display()
+            path.display()
         );
     } else {
-        println!("kept the existing {}", root.join("nook.toml").display());
+        println!("kept the existing {}", path.display());
     }
     Ok(())
 }

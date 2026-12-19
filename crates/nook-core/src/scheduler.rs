@@ -6,8 +6,8 @@
 //! record of the queue and of the slots, so a restarted daemon goes on from it.
 //!
 //! When a task ends, the scheduler starts queued tasks until the slots are
-//! full again. The limit is read from `nook.toml` on the default branch each
-//! time, so a committed change takes effect without a restart.
+//! full again. The limit is read from both `nook.toml` files each time, so a
+//! change takes effect without a restart.
 //!
 //! A client can wait until a task has ended and can interrupt one. The state in
 //! the event store decides both; the scheduler only wakes the waiting clients
@@ -106,8 +106,8 @@ impl Scheduler {
     /// Creates a task that asks an agent of `project` to do `prompt`, and
     /// returns it without waiting for it: Preparing if a slot is free, and
     /// Queued otherwise. `branch` is the name of the branch to create and
-    /// defaults to [`BranchName::for_task`]. `agent` is the name of an agent in
-    /// `nook.toml` and defaults to the first one there.
+    /// defaults to [`BranchName::for_task`]. `agent` is the name of a configured
+    /// agent and defaults to the first one.
     ///
     /// # Errors
     ///
@@ -530,8 +530,7 @@ impl Scheduler {
         .await
     }
 
-    /// The limit of active tasks of `project`, as committed on its default
-    /// branch, or `None` if it cannot be read.
+    /// The limit of active tasks of `project`, as configured now, or `None` if it cannot be read.
     pub(crate) async fn max_parallel(&self, project: &ProjectName) -> Option<NonZeroUsize> {
         let (nook, name) = (self.0.nook.clone(), project.clone());
         let loaded = spawn_blocking(move || load(&nook, &name))

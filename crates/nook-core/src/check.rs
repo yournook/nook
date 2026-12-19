@@ -1,7 +1,7 @@
 //! Running the checks of a task and deciding whether it passed.
 //!
 //! The checks run one after another in the task's worktree, in the order of
-//! `nook.toml`, each as the leader of its own process group. All of them run
+//! the settings, each as the leader of its own process group. All of them run
 //! even if one fails. Only their exit codes and timeouts decide whether the task
 //! failed, never what the agent said. If all of them passed, the signals decide
 //! whether the task is Passed or needs review.

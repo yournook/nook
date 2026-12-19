@@ -180,6 +180,7 @@ fn check(name: &str, command: &str) -> config::Gate {
         name: name.to_owned(),
         command: command.to_owned(),
         timeout: LONG,
+        file: config::ConfigFile::Project,
     }
 }
 

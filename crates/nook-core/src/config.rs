@@ -1,26 +1,33 @@
 //! Loading and validation of `nook.toml`.
 //!
-//! The file is always read from a commit of the repository, never from a
-//! working tree, so an agent cannot weaken the checks by editing it in its
-//! own worktree. The text is parsed once, here, into [`Config`]. Everything
-//! downstream trusts that type.
+//! Two files of the same format can configure a task: `~/.nook/nook.toml`
+//! holds what applies to every project, and the `nook.toml` of a repository
+//! what applies to that project. Both are optional. The file of the repository
+//! is always read from a commit, never from a working tree, so an agent cannot
+//! weaken the checks by editing it in its own worktree.
+//!
+//! Each text is parsed once, here, into [`Settings`], and [`Config::merge`]
+//! makes one [`Config`] of them. Everything downstream trusts that type.
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::fs::OpenOptions;
+use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use reader::Reader;
-use toml::Table;
+use serde::{Deserialize, Serialize};
+pub use settings::Settings;
 
 use crate::Error;
 use crate::branch::resolve_branch;
+use crate::event::millis;
 use crate::git::{git, git_line};
+use crate::paths::NookDir;
 
 mod reader;
+mod settings;
 
 const CONFIG_FILE: &str = "nook.toml";
 const TEMPLATE: &str = include_str!("template.toml");
@@ -30,14 +37,39 @@ pub(crate) const PROMPT: &str = "{prompt}";
 /// Replaced in [`Agent::prompt`] by what the user wrote.
 const TASK: &str = "{task}";
 
-/// The validated contents of `nook.toml`.
+/// One of the two files that configure a task.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConfigFile {
+    /// `~/.nook/nook.toml`, which applies to every project.
+    Home,
+    /// The `nook.toml` of the repository.
+    Project,
+}
+
+impl fmt::Display for ConfigFile {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Home => "~/.nook/nook.toml",
+            Self::Project => "the nook.toml of the repository",
+        })
+    }
+}
+
+/// The settings that apply to a project, merged from both files.
+///
+/// [`Agent`], [`Gate`], and [`Worktree`] are stored with each task in
+/// [`ConfigRecorded`](crate::event::ConfigRecorded), so the rules for fields in
+/// [`crate::event`] apply to them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     /// How many tasks may run at once.
     pub max_parallel: NonZeroUsize,
-    /// The coding agents, in file order. Never empty. The first is the default.
+    /// The coding agents, those of the project first and then in file order. The
+    /// first is the default. Empty if neither file has one.
     pub agents: Vec<Agent>,
-    /// The gates, in file order. Never empty.
+    /// The gates, in file order and all from one file. Empty if neither file has
+    /// one.
     pub gates: Vec<Gate>,
     /// How task worktrees are created and prepared.
     pub worktree: Worktree,
@@ -46,7 +78,7 @@ pub struct Config {
 }
 
 /// One `[[agent]]` entry.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Agent {
     /// The unique, non-empty name of the agent.
     pub name: String,
@@ -57,7 +89,10 @@ pub struct Agent {
     /// The text around `{task}`, which it always contains.
     pub prompt: String,
     /// How long one agent run may take.
+    #[serde(rename = "timeout_ms", with = "millis")]
     pub timeout: Duration,
+    /// The file that the entry is from.
+    pub file: ConfigFile,
 }
 
 impl Agent {
@@ -70,24 +105,28 @@ impl Agent {
 }
 
 /// One `[[gate]]` entry: a check with a name.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Gate {
     /// The unique, non-empty name of the gate.
     pub name: String,
     /// The shell command to run. Never empty.
     pub command: String,
     /// How long the check may take.
+    #[serde(rename = "timeout_ms", with = "millis")]
     pub timeout: Duration,
+    /// The file that the entry is from.
+    pub file: ConfigFile,
 }
 
 /// The `[worktree]` section.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Worktree {
     /// The branch task branches start from. `None` means the default branch.
     pub base: Option<String>,
     /// A shell command run once in each new worktree.
     pub setup: Option<String>,
     /// How long `setup` may take.
+    #[serde(rename = "setup_timeout_ms", with = "millis")]
     pub setup_timeout: Duration,
     /// Files copied from the original repository. Relative, without `..`.
     pub copy: Vec<PathBuf>,
@@ -95,12 +134,13 @@ pub struct Worktree {
     pub shared: Vec<PathBuf>,
 }
 
-/// A configuration that was read from a specific commit.
+/// A configuration whose project part was read from a specific commit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoadedConfig {
     /// The validated configuration.
     pub config: Config,
-    /// The full hash of the commit the configuration was read from.
+    /// The full hash of the commit that the `nook.toml` of the repository was
+    /// read from, or that has none.
     pub config_commit: String,
 }
 
@@ -119,7 +159,9 @@ impl fmt::Display for ConfigIssue {
     }
 }
 
-/// Reads and validates `nook.toml` as committed on the local branch `branch`.
+/// Reads and validates both files and merges them: `~/.nook/nook.toml` as it is
+/// now, and the `nook.toml` of `repo` as committed on the local branch `branch`.
+/// A file that does not exist has no settings.
 ///
 /// Only `refs/heads/<branch>` is consulted, so a tag or another ref with the
 /// same name cannot stand in for the branch. The branch is resolved to a
@@ -130,18 +172,45 @@ impl fmt::Display for ConfigIssue {
 /// # Errors
 ///
 /// Returns [`Error::BranchNotFound`] if `branch` is not a local branch,
-/// [`Error::ConfigNotFound`] if its commit has no `nook.toml` at its root,
-/// [`Error::InvalidConfig`] if the file is not a regular file or is not valid,
-/// and [`Error::Git`] if git cannot be run.
-pub fn load(repo: &Path, branch: &str) -> Result<LoadedConfig, Error> {
+/// [`Error::InvalidConfig`] if a file is not valid or the one of the repository
+/// is not a regular file, [`Error::ReadConfig`] if `~/.nook/nook.toml` cannot be
+/// read, and [`Error::Git`] if git cannot be run.
+pub fn load(nook: &NookDir, repo: &Path, branch: &str) -> Result<LoadedConfig, Error> {
     let config_commit = resolve_branch(repo, branch)?;
-    let entry = git_line(
-        repo,
-        &["ls-tree", "--full-tree", &config_commit, "--", CONFIG_FILE],
-    )?
-    .ok_or_else(|| Error::ConfigNotFound {
-        branch: branch.to_owned(),
-    })?;
+    let project = project_settings(repo, &config_commit)?;
+    let config = Config::merge(home_settings(nook)?, project);
+    tracing::debug!(%branch, %config_commit, "loaded the configuration");
+    Ok(LoadedConfig {
+        config,
+        config_commit,
+    })
+}
+
+/// Reads and validates `~/.nook/nook.toml`. Without that file, there are no
+/// settings for every project.
+///
+/// # Errors
+///
+/// Returns [`Error::ReadConfig`] if the file cannot be read, also if it is a
+/// symbolic link to nothing, and [`Error::InvalidConfig`] if it is not valid.
+pub fn home_settings(nook: &NookDir) -> Result<Settings, Error> {
+    let path = nook.config_file();
+    let bytes = match fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == io::ErrorKind::NotFound && !path.is_symlink() => {
+            return Ok(Settings::default());
+        }
+        Err(source) => return Err(Error::ReadConfig { path, source }),
+    };
+    parse_bytes(ConfigFile::Home, bytes)
+}
+
+/// Reads and validates the `nook.toml` at the root of `commit`, if it has one.
+fn project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
+    let Some(entry) = git_line(repo, &["ls-tree", "--full-tree", commit, "--", CONFIG_FILE])?
+    else {
+        return Ok(Settings::default());
+    };
     let mode = entry.split_whitespace().next().unwrap_or_default();
     if !matches!(mode, "100644" | "100755") {
         let found = match mode {
@@ -150,18 +219,18 @@ pub fn load(repo: &Path, branch: &str) -> Result<LoadedConfig, Error> {
             "160000" => "a submodule".to_owned(),
             _ => format!("an entry of mode {mode}"),
         };
-        return Err(file_issue(format!("must be a regular file, found {found}")));
+        let message = format!("must be a regular file, found {found}");
+        return Err(file_issue(ConfigFile::Project, message));
     }
-    let spec = format!("{config_commit}:{CONFIG_FILE}");
+    let spec = format!("{commit}:{CONFIG_FILE}");
     let bytes = git(repo, &["cat-file", "blob", &spec])?.unwrap_or_default();
+    parse_bytes(ConfigFile::Project, bytes)
+}
+
+fn parse_bytes(file: ConfigFile, bytes: Vec<u8>) -> Result<Settings, Error> {
     let text = String::from_utf8(bytes)
-        .map_err(|_| file_issue("the file is not valid UTF-8".to_owned()))?;
-    let config = Config::parse(&text)?;
-    tracing::debug!(%branch, %config_commit, "loaded {CONFIG_FILE}");
-    Ok(LoadedConfig {
-        config,
-        config_commit,
-    })
+        .map_err(|_| file_issue(file, "the file is not valid UTF-8".to_owned()))?;
+    Settings::parse(file, &text)
 }
 
 /// Creates a template `nook.toml` in `root`, the root of a working tree.
@@ -188,39 +257,16 @@ pub fn create_template(root: &Path) -> Result<bool, Error> {
 }
 
 impl Config {
-    /// Parses and validates the text of a `nook.toml`.
-    ///
-    /// Every problem found is reported, not just the first.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::InvalidConfig`] if the text is not valid TOML or does
-    /// not describe a valid configuration.
-    pub fn parse(text: &str) -> Result<Self, Error> {
-        let root: Table = text
-            .parse()
-            .map_err(|error: toml::de::Error| file_issue(error.to_string()))?;
-        let mut reader = Reader::default();
-        let config = reader.config(&root);
-        if reader.issues.is_empty() {
-            Ok(config)
-        } else {
-            Err(Error::InvalidConfig(reader.issues))
-        }
-    }
-
     /// The agent called `name`, or the default one without a name.
     ///
     /// # Errors
     ///
-    /// Returns [`Error::AgentNotFound`] if no agent has that name.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `agents` is empty, which it never is after [`Config::parse`].
+    /// Returns [`Error::NoAgent`] if there is no agent at all, and
+    /// [`Error::AgentNotFound`] if none has that name.
     pub fn agent(&self, name: Option<&str>) -> Result<&Agent, Error> {
+        let default = self.agents.first().ok_or(Error::NoAgent)?;
         let Some(name) = name else {
-            return Ok(&self.agents[0]);
+            return Ok(default);
         };
         self.agents
             .iter()
@@ -233,11 +279,14 @@ impl Config {
 }
 
 /// An error for a problem with the file as a whole rather than with one key.
-fn file_issue(message: String) -> Error {
-    Error::InvalidConfig(vec![ConfigIssue {
-        path: CONFIG_FILE.to_owned(),
-        message,
-    }])
+fn file_issue(file: ConfigFile, message: String) -> Error {
+    Error::InvalidConfig {
+        file,
+        issues: vec![ConfigIssue {
+            path: CONFIG_FILE.to_owned(),
+            message,
+        }],
+    }
 }
 
 #[cfg(test)]
@@ -249,8 +298,9 @@ mod tests {
     use nook_test_support::{TempHome, TestRepo, git};
 
     use super::reader::parse_duration;
-    use super::{Config, ConfigIssue, load};
+    use super::{Config, ConfigFile, ConfigIssue, LoadedConfig, Settings};
     use crate::Error;
+    use crate::paths::NookDir;
 
     const MINIMAL: &str = r#"
         [[agent]]
@@ -291,9 +341,24 @@ mod tests {
         RUSTC_WRAPPER = "sccache"
     "#;
 
+    fn project(text: &str) -> Result<Settings, Error> {
+        Settings::parse(ConfigFile::Project, text)
+    }
+
+    /// The configuration of a project without a `~/.nook/nook.toml`.
+    fn parse(text: &str) -> Result<Config, Error> {
+        project(text).map(|settings| Config::merge(Settings::default(), settings))
+    }
+
+    /// Loads the configuration of `repo` without a `~/.nook/nook.toml`.
+    fn load(repo: &Path, branch: &str) -> Result<LoadedConfig, Error> {
+        let home = TempHome::new();
+        super::load(&NookDir::new(home.nook_dir()), repo, branch)
+    }
+
     fn issues(text: &str) -> Vec<ConfigIssue> {
-        match Config::parse(text) {
-            Err(Error::InvalidConfig(issues)) => issues,
+        match parse(text) {
+            Err(Error::InvalidConfig { issues, .. }) => issues,
             other => panic!("expected invalid config, got {other:?}"),
         }
     }
@@ -304,7 +369,7 @@ mod tests {
 
     #[test]
     fn minimal_config_gets_all_defaults() {
-        let config = Config::parse(MINIMAL).expect("minimal config should be valid");
+        let config = parse(MINIMAL).expect("minimal config should be valid");
         assert_eq!(config.max_parallel.get(), 3);
         assert_eq!(config.agents[0].command, "claude");
         assert_eq!(config.agents[0].args, Vec::<String>::new());
@@ -324,7 +389,7 @@ mod tests {
 
     #[test]
     fn full_config_is_read_as_written() {
-        let config = Config::parse(FULL).expect("full config should be valid");
+        let config = parse(FULL).expect("full config should be valid");
         assert_eq!(config.max_parallel.get(), 5);
         assert_eq!(config.agents[0].args, ["-p", "{prompt}"]);
         assert_eq!(config.agents[0].timeout, Duration::from_mins(90));
@@ -403,7 +468,8 @@ mod tests {
 
     #[test]
     fn display_lists_every_issue_on_its_own_line() {
-        let error = Config::parse("max_parallel = 0\n[[agent]]\nname = \"a\"\n").unwrap_err();
+        let text = "max_parallel = 0\n[[agent]]\nname = \"a\"\n[[gate]]\nname = \"t\"\n";
+        let error = parse(text).unwrap_err();
         let message = error.to_string();
         assert!(
             message.contains("\nmax_parallel: must be at least 1\n"),
@@ -414,7 +480,7 @@ mod tests {
             "{message}"
         );
         assert!(
-            message.ends_with("gate: at least one [[gate]] entry is required"),
+            message.ends_with("\ngate[0].command: is required"),
             "{message}"
         );
     }
@@ -456,10 +522,178 @@ mod tests {
     }
 
     #[test]
-    fn at_least_one_agent_and_one_gate_are_required() {
+    fn a_file_needs_neither_an_agent_nor_a_gate() {
         for text in ["", "agent = []\ngate = []\n"] {
-            assert_eq!(issue_paths(text), ["agent", "gate"], "{text:?}");
+            let config = parse(text).expect("the file should be valid");
+            assert_eq!(config.agents, [], "{text:?}");
+            assert_eq!(config.gates, [], "{text:?}");
+            for name in [None, Some("claude")] {
+                let error = config.agent(name).unwrap_err();
+                assert!(matches!(error, Error::NoAgent), "{error:?}");
+            }
         }
+    }
+
+    /// A setting in `~/.nook/nook.toml`, the same setting in the `nook.toml` of
+    /// the project, how to print it, and what applies if it is in neither file,
+    /// only in the first, only in the second, and in both.
+    type Row<'a> = (&'a str, &'a str, fn(&Config) -> String, [&'a str; 4]);
+
+    fn assert_merged(rows: &[Row<'_>]) {
+        for &(home, project, print, expected) in rows {
+            let files = [("", ""), (home, ""), ("", project), (home, project)];
+            let found = files.map(|(home, project)| {
+                let home = Settings::parse(ConfigFile::Home, home).unwrap();
+                let project = Settings::parse(ConfigFile::Project, project).unwrap();
+                print(&Config::merge(home, project))
+            });
+            assert_eq!(found, expected, "{home}\n{project}");
+        }
+    }
+
+    #[test]
+    fn of_single_values_and_keys_the_one_of_the_project_is_used() {
+        assert_merged(&[
+            (
+                "max_parallel = 7",
+                "max_parallel = 8",
+                |config| config.max_parallel.to_string(),
+                ["3", "7", "8", "8"],
+            ),
+            (
+                "[worktree]\nbase = \"h\"",
+                "[worktree]\nbase = \"p\"",
+                |config| config.worktree.base.clone().unwrap_or_default(),
+                ["", "h", "p", "p"],
+            ),
+            (
+                "[worktree]\nsetup = \"h\"",
+                "[worktree]\nsetup = \"p\"",
+                |config| config.worktree.setup.clone().unwrap_or_default(),
+                ["", "h", "p", "p"],
+            ),
+            (
+                "[worktree]\nsetup_timeout = \"7s\"",
+                "[worktree]\nsetup_timeout = \"8s\"",
+                |config| format!("{:?}", config.worktree.setup_timeout),
+                ["600s", "7s", "8s", "8s"],
+            ),
+            (
+                "[worktree]\ncopy = [\"h\"]",
+                "[worktree]\ncopy = [\"p\"]",
+                |config| format!("{:?}", config.worktree.copy),
+                ["[]", r#"["h"]"#, r#"["p"]"#, r#"["p"]"#],
+            ),
+            // A project can turn a list off.
+            (
+                "[worktree]\nshared = [\"h\"]",
+                "[worktree]\nshared = []",
+                |config| format!("{:?}", config.worktree.shared),
+                ["[]", r#"["h"]"#, "[]", "[]"],
+            ),
+            // Another key of the same section does not count.
+            (
+                "[worktree]\nbase = \"h\"",
+                "[worktree]\nsetup = \"p\"",
+                |config| format!("{:?} {:?}", config.worktree.base, config.worktree.setup),
+                [
+                    "None None",
+                    r#"Some("h") None"#,
+                    r#"None Some("p")"#,
+                    r#"Some("h") Some("p")"#,
+                ],
+            ),
+            (
+                "[env]\nA = \"h\"\nB = \"h\"",
+                "[env]\nB = \"p\"\nC = \"p\"",
+                |config| format!("{:?}", config.env),
+                [
+                    "{}",
+                    r#"{"A": "h", "B": "h"}"#,
+                    r#"{"B": "p", "C": "p"}"#,
+                    r#"{"A": "h", "B": "p", "C": "p"}"#,
+                ],
+            ),
+        ]);
+    }
+
+    /// `[[key]]` entries with these names, whose command is `command`.
+    fn entries(key: &str, names: &[&str], command: &str) -> String {
+        let entry = |name| format!("[[{key}]]\nname = \"{name}\"\ncommand = \"{command}\"\n");
+        names.iter().map(entry).collect()
+    }
+
+    #[test]
+    fn agents_are_replaced_by_name_and_gates_all_together() {
+        assert_merged(&[
+            (
+                &entries("agent", &["a", "b"], "h"),
+                &entries("agent", &["c", "b"], "p"),
+                |config| {
+                    let agents = config.agents.iter();
+                    let lines =
+                        agents.map(|it| format!("{} {} {:?}", it.name, it.command, it.file));
+                    lines.collect::<Vec<_>>().join("; ")
+                },
+                [
+                    "",
+                    "a h Home; b h Home",
+                    "c p Project; b p Project",
+                    "c p Project; b p Project; a h Home",
+                ],
+            ),
+            (
+                &entries("agent", &["a"], "h"),
+                &entries("agent", &["b"], "p"),
+                |config| {
+                    let default = config.agent(None);
+                    default.map_or_else(|_| "no agent".to_owned(), |agent| agent.name.clone())
+                },
+                ["no agent", "a", "b", "b"],
+            ),
+            (
+                &entries("gate", &["a", "b"], "h"),
+                &entries("gate", &["b"], "p"),
+                |config| {
+                    let gates = config.gates.iter();
+                    let lines = gates.map(|it| format!("{} {} {:?}", it.name, it.command, it.file));
+                    lines.collect::<Vec<_>>().join("; ")
+                },
+                ["", "a h Home; b h Home", "b p Project", "b p Project"],
+            ),
+        ]);
+    }
+
+    #[test]
+    fn an_error_names_the_file_and_the_key_path() {
+        let dir = TempHome::new();
+        let nook = NookDir::new(dir.nook_dir());
+        let repo = dir.path().join("repo");
+        init_repo(&repo, Some("max_parallel = 0\n"));
+        let load = || super::load(&nook, &repo, "main").unwrap_err();
+        let error = load();
+        assert_eq!(
+            error.to_string(),
+            "the nook.toml of the repository is not valid:\nmax_parallel: must be at least 1"
+        );
+
+        git(&repo, &["rm", "-q", "nook.toml"]);
+        git(&repo, &["commit", "-q", "-m", "remove nook.toml"]);
+        std::fs::create_dir(nook.root()).unwrap();
+        std::fs::write(nook.config_file(), "[worktree]\nsetup = 1\n").unwrap();
+        assert_eq!(
+            load().to_string(),
+            "~/.nook/nook.toml is not valid:\nworktree.setup: expected a string, found integer"
+        );
+
+        // A link to nothing is a mistake, not a missing file.
+        std::fs::remove_file(nook.config_file()).unwrap();
+        std::os::unix::fs::symlink("nowhere", nook.config_file()).unwrap();
+        let error = load();
+        assert!(
+            matches!(&error, Error::ReadConfig { path, .. } if *path == nook.config_file()),
+            "{error:?}"
+        );
     }
 
     #[test]
@@ -503,19 +737,17 @@ mod tests {
     }
 
     #[test]
-    fn missing_file_tells_the_user_to_commit_one() {
+    fn a_file_that_is_not_committed_is_not_read() {
         let dir = TempHome::new();
         init_repo(dir.path(), None);
         std::fs::write(dir.path().join("nook.toml"), MINIMAL).unwrap();
 
-        let error = load(dir.path(), "main").unwrap_err();
-        assert!(
-            matches!(&error, Error::ConfigNotFound { branch } if branch == "main"),
-            "{error}"
+        let loaded = load(dir.path(), "main").unwrap();
+        assert_eq!(loaded.config, parse("").unwrap());
+        assert_eq!(
+            loaded.config_commit,
+            git(dir.path(), &["rev-parse", "main"])
         );
-        let message = error.to_string();
-        assert!(message.contains("commit one"), "{message}");
-        assert!(message.contains("\"main\""), "{message}");
     }
 
     #[test]
@@ -535,14 +767,14 @@ mod tests {
     #[test]
     fn invalid_committed_file_is_reported_with_all_issues() {
         let dir = TempHome::new();
-        init_repo(dir.path(), Some("max_parallel = 0\n"));
+        init_repo(dir.path(), Some("max_parallel = 0\ngate = 1\n"));
         let error = load(dir.path(), "main").unwrap_err();
-        let Error::InvalidConfig(found) = error else {
+        let Error::InvalidConfig { issues: found, .. } = error else {
             panic!("expected invalid config");
         };
         let mut paths: Vec<&str> = found.iter().map(|issue| issue.path.as_str()).collect();
         paths.sort_unstable();
-        assert_eq!(paths, ["agent", "gate", "max_parallel"], "{found:?}");
+        assert_eq!(paths, ["gate", "max_parallel"], "{found:?}");
     }
 
     #[test]
@@ -564,7 +796,7 @@ mod tests {
         std::fs::write(repo.join("nook.toml"), &weakened).unwrap();
 
         let loaded = load(&task, "main").unwrap();
-        assert_eq!(loaded.config, Config::parse(FULL).unwrap());
+        assert_eq!(loaded.config, parse(FULL).unwrap());
         assert_eq!(loaded.config_commit, head);
         assert_eq!(load(&repo, "main").unwrap(), loaded);
 
@@ -584,7 +816,7 @@ mod tests {
         git(dir.path(), &["commit", "-am", "full config"]);
 
         let loaded = load(dir.path(), "main").unwrap();
-        assert_eq!(loaded.config, Config::parse(FULL).unwrap());
+        assert_eq!(loaded.config, parse(FULL).unwrap());
         assert_eq!(
             loaded.config_commit,
             git(dir.path(), &["rev-parse", "refs/heads/main"])
@@ -624,7 +856,7 @@ mod tests {
 
     fn assert_not_a_regular_file(dir: &Path, found: &str) {
         match load(dir, "main") {
-            Err(Error::InvalidConfig(issues)) => {
+            Err(Error::InvalidConfig { issues, .. }) => {
                 assert_eq!(issues.len(), 1, "{issues:?}");
                 assert_eq!(issues[0].path, "nook.toml");
                 assert!(
@@ -711,7 +943,7 @@ mod tests {
             );
         }
         let text = format!("{MINIMAL}\n[worktree]\ncopy = [\"./.env\"]\n");
-        let config = Config::parse(&text).unwrap();
+        let config = parse(&text).unwrap();
         assert_eq!(config.worktree.copy, [Path::new("./.env")]);
     }
 
@@ -757,7 +989,7 @@ mod tests {
             [env]
             PAD = " x "
         "#;
-        let config = Config::parse(text).unwrap();
+        let config = parse(text).unwrap();
         assert_eq!(config.agents[0].command, "claude");
         assert_eq!(config.agents[0].args, [" -p "]);
         assert_eq!(config.gates[0].name, "t");
@@ -786,7 +1018,7 @@ mod tests {
 
     #[test]
     fn an_agent_is_chosen_by_name_and_the_first_is_the_default() {
-        let config = Config::parse(TWO_AGENTS).unwrap();
+        let config = parse(TWO_AGENTS).unwrap();
         assert_eq!(config.agent(None).unwrap().name, "pstack");
         assert_eq!(config.agent(Some("plain")).unwrap().name, "plain");
         let error = config.agent(Some("other")).unwrap_err();
@@ -803,13 +1035,13 @@ mod tests {
             "command = \"claude\"",
             "command = \"claude\"\nargs = [\"{prompt}\"]\nprompt = \"/skill {task} (be brief)\"",
         );
-        let config = Config::parse(&text).unwrap();
+        let config = parse(&text).unwrap();
         let task = " a {task} and a {prompt}, \"two\" 'quotes'\n\n\tmore lines \n";
         assert_eq!(
             config.agents[0].prompt_for(task),
             "/skill  a {task} and a {prompt}, \"two\" 'quotes'\n\n\tmore lines \n (be brief)"
         );
-        let plain = Config::parse(MINIMAL).unwrap();
+        let plain = parse(MINIMAL).unwrap();
         assert_eq!(plain.agents[0].prompt_for(task), task);
     }
 

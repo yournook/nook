@@ -1,4 +1,4 @@
-//! Deciding whether a task whose checks all passed can be trusted.
+//! Deciding whether a task without a failed check can be trusted.
 //!
 //! Checks that pass do not show that a change is right. What speaks against it
 //! is a [`Signal`]. A task without one is Passed, and a task with at least one is
@@ -10,11 +10,12 @@
 //! always give the same signals. A new kind is a new module, a line in that
 //! list, and a new [`SignalKind`](crate::event::SignalKind).
 
+mod no_gate;
 mod nothing_changed;
 
 use crate::Error;
 use crate::config::LoadedConfig;
-use crate::event::{CheckResult, DiffSummary, Signal, SignalsFound};
+use crate::event::{CheckResult, DiffSummary, Signal, SignalKind, SignalsFound};
 use crate::store::EventStore;
 use crate::task::TaskId;
 use crate::transition::Trigger;
@@ -33,7 +34,7 @@ pub struct Facts<'a> {
 /// Finds the signals of one kind.
 type Detector = fn(&Facts<'_>) -> Vec<Signal>;
 
-const DETECTORS: &[Detector] = &[nothing_changed::detect];
+const DETECTORS: &[Detector] = &[nothing_changed::detect, no_gate::detect];
 
 /// Every signal in `facts`, in the order of [`Signal`].
 #[must_use]
@@ -62,7 +63,15 @@ pub(crate) fn judge(
         return Ok((Trigger::ChecksPassed, "every check passed".to_owned()));
     }
     let details: Vec<&str> = signals.iter().map(|signal| &*signal.detail).collect();
-    let reason = format!("every check passed, but {}", details.join(", "));
+    let details = details.join(", ");
+    let reason = if signals
+        .iter()
+        .any(|signal| signal.kind == SignalKind::NoGate)
+    {
+        details
+    } else {
+        format!("every check passed, but {details}")
+    };
     store.record_signals(id, SignalsFound { signals })?;
     Ok((Trigger::SignalsFound, reason))
 }
@@ -154,6 +163,22 @@ mod tests {
             let signals = vec![in_line(9), in_line(10)];
             assert_eq!(events, [Event::SignalsFound(SignalsFound { signals })]);
         }
+    }
+
+    #[test]
+    fn the_reason_does_not_say_that_checks_passed_if_there_was_no_gate() {
+        let signal = |kind, detail: &str| Signal {
+            kind,
+            subject: None,
+            detail: detail.to_owned(),
+        };
+        let ((trigger, reason), _) = judged(vec![
+            signal(SignalKind::NothingChanged, "nothing changed"),
+            signal(SignalKind::NoGate, "nothing was checked"),
+        ]);
+
+        assert_eq!(trigger, Trigger::SignalsFound);
+        assert_eq!(reason, "nothing changed, nothing was checked");
     }
 
     #[test]

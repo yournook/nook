@@ -26,7 +26,7 @@ use tokio::sync::watch;
 
 use crate::Error;
 use crate::event::{
-    AgentPrompted, CheckResult, CheckStarted, CommitRecorded, DiffSummary, Event,
+    AgentPrompted, CheckResult, CheckStarted, CommitRecorded, ConfigRecorded, DiffSummary, Event,
     ProcessGroupStarted, RecordedEvent, RefsChanged, SignalsFound, StateChanged, TaskCreated,
     WorktreePrepared, from_millis, to_millis,
 };
@@ -110,6 +110,8 @@ UPDATE tasks SET
     // The `agent_prompted` event.
     "",
     // The `signals_found` event and the state `needs_review`.
+    "",
+    // The `config_recorded` event and the signal `no_gate`.
     "",
 ];
 
@@ -525,6 +527,20 @@ impl EventStore {
         self.record(id, &Event::AgentPrompted(prompted))
     }
 
+    /// Records the configuration that a task runs with.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub(crate) fn record_config(
+        &mut self,
+        id: TaskId,
+        config: ConfigRecorded,
+    ) -> Result<(), Error> {
+        self.record(id, &Event::ConfigRecorded(config))
+    }
+
     /// Records every signal that was found for a task.
     ///
     /// # Errors
@@ -746,7 +762,8 @@ fn apply_to_tasks(
         | Event::WorktreePrepared(_)
         | Event::RefsChanged(_)
         | Event::AgentPrompted(_)
-        | Event::SignalsFound(_) => {}
+        | Event::SignalsFound(_)
+        | Event::ConfigRecorded(_) => {}
     }
     Ok(())
 }

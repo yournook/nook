@@ -23,6 +23,7 @@ pub mod scheduler;
 pub mod status;
 pub mod store;
 pub mod task;
+pub mod task_git;
 mod task_log;
 pub mod transition;
 pub mod worktree;

@@ -1,0 +1,289 @@
+//! Git in the worktree of a task, without trusting what the worktree says.
+//!
+//! An agent can write to its worktree and to the Git directory, so it can make
+//! Git report something else than what is on disk: with flags in the index,
+//! with another repository in place of `.git`, or with a nested repository.
+//! [`TaskGit`] is opened before the agent starts. It keeps using the Git
+//! directory it found then, and an index of its own that it fills from the disk.
+//! The settings that the repository shares with the worktree are not covered
+//! here: [`refs`](crate::refs) compares them.
+
+use std::fs;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use crate::Error;
+use crate::git::{self, untracked_path};
+
+/// How many changed files an error names.
+const MAX_LISTED: usize = 10;
+
+/// The files in the Git directory of a worktree that say how it works: its own
+/// configuration, and where the repository is. Git looks for branches through
+/// the second one even if `GIT_COMMON_DIR` is set.
+const OWN_SETTINGS: [&str; 2] = ["config.worktree", "commondir"];
+
+/// The mode of an entry that names a commit of another repository.
+const GITLINK: &str = "160000";
+
+/// Runs git in one worktree. The index is deleted on drop.
+#[derive(Debug)]
+pub struct TaskGit {
+    worktree: PathBuf,
+    /// The Git directory of the worktree itself.
+    git_dir: PathBuf,
+    common_dir: PathBuf,
+    index: PathBuf,
+    /// What [`OWN_SETTINGS`] held when this was opened.
+    own_settings: [Option<Vec<u8>>; 2],
+}
+
+impl TaskGit {
+    /// Finds the repository of `worktree`, which no agent may have changed yet.
+    /// `index` is where to keep the index, from
+    /// [`NookDir::task_index`](crate::paths::NookDir::task_index).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Git`] if `worktree` is in no repository or a file of it
+    /// cannot be read.
+    pub fn open(worktree: &Path, index: PathBuf) -> Result<Self, Error> {
+        let dir = |which| {
+            let args = ["rev-parse", "--path-format=absolute", which];
+            git::run_git(worktree, &args).map(|path| PathBuf::from(path.trim_end_matches('\n')))
+        };
+        let mut git = Self {
+            worktree: worktree.to_path_buf(),
+            git_dir: dir("--git-dir")?,
+            common_dir: dir("--git-common-dir")?,
+            index,
+            own_settings: [None, None],
+        };
+        git.own_settings = git.read_own_settings()?;
+        // Left by a crash.
+        remove(&git.index)?;
+        Ok(git)
+    }
+
+    /// Runs git and returns its standard output.
+    pub(crate) fn run(&self, args: &[&str]) -> Result<String, Error> {
+        git::output_of(args, self.command(&self.worktree, &self.index, args))
+    }
+
+    /// Like [`run`](Self::run), but returns `None` when git exits with status 1.
+    pub(crate) fn find(&self, args: &[&str]) -> Result<Option<String>, Error> {
+        git::found(args, self.command(&self.worktree, &self.index, args))
+            .map(|output| output.map(|bytes| String::from_utf8_lossy(&bytes).into_owned()))
+    }
+
+    /// Fills the index with `commit`. Entries that stay the same keep what is
+    /// known about their files.
+    pub(crate) fn read(&self, commit: &str) -> Result<(), Error> {
+        if self.read_own_settings()? != self.own_settings {
+            return Err(Error::WorktreeConfigChanged);
+        }
+        self.run(&["read-tree", "--reset", commit]).map(drop)
+    }
+
+    /// Gives the worktree itself the index that was committed, so that Git
+    /// shows the files as committed there too.
+    pub(crate) fn publish_index(&self) -> Result<(), Error> {
+        // Renamed into place, so that a link in its place is not followed.
+        let new = self.git_dir.join("nook-index");
+        remove(&new)?;
+        fs::copy(&self.index, &new)
+            .and_then(|_| fs::rename(&new, self.git_dir.join("index")))
+            .map_err(|error| file_error(&new, &error))
+    }
+
+    /// Fails if a commit of another repository is in the index and not in
+    /// `base_commit`. The task branch would name it, but nothing would have it.
+    pub(crate) fn refuse_new_repositories(&self, base_commit: &str) -> Result<(), Error> {
+        let known = self.run(&["ls-tree", "-r", "-z", "--full-tree", base_commit])?;
+        let known: Vec<&str> = gitlinks(&known).map(|(path, _)| path).collect();
+        let entries = self.run(&["ls-files", "--stage", "-z"])?;
+        match gitlinks(&entries).find(|(path, _)| !known.contains(path)) {
+            Some((path, _)) => Err(Error::NestedRepository { path: path.into() }),
+            None => Ok(()),
+        }
+    }
+
+    /// Fails if the worktree holds something else than `commit`: another commit
+    /// is checked out, or a file differs from it or is not in it. Ignored files
+    /// do not count, and neither does what is untracked at or below `prepared`.
+    pub(crate) fn ensure_matches(&self, commit: &str, prepared: &[PathBuf]) -> Result<(), Error> {
+        self.read(commit)?;
+        let head = self.run(&["rev-parse", "HEAD"])?;
+        let mut changes = Vec::new();
+        if head.trim() == commit {
+            let status = self.run(&[
+                "status",
+                "--porcelain",
+                "-z",
+                "--untracked-files=all",
+                // Compared below. Git would run in them with their settings.
+                "--ignore-submodules=dirty",
+                "--no-renames",
+            ])?;
+            let is_prepared = |path: &Path| prepared.iter().any(|entry| path.starts_with(entry));
+            changes.extend(
+                status
+                    .split_terminator('\0')
+                    .filter(|record| !untracked_path(record).is_some_and(is_prepared))
+                    .map(str::to_owned),
+            );
+            let entries = self.run(&["ls-files", "--stage", "-z"])?;
+            for (path, commit) in gitlinks(&entries) {
+                self.compare_submodule(Path::new(path), commit, &mut changes)?;
+            }
+        } else {
+            changes.push(format!("HEAD is {}", head.trim()));
+        }
+        if changes.is_empty() {
+            return Ok(());
+        }
+        let hidden = changes.len().saturating_sub(MAX_LISTED);
+        changes.truncate(MAX_LISTED);
+        if hidden > 0 {
+            changes.push(format!("and {hidden} more"));
+        }
+        // A path may contain control characters, even a newline.
+        let changes: Vec<String> = changes
+            .iter()
+            .map(|change| change.replace(char::is_control, "?"))
+            .collect();
+        Err(Error::WorktreeChanged {
+            commit: commit.to_owned(),
+            changes: changes.join("\n"),
+        })
+    }
+
+    /// Adds to `changes` how the submodule at `path` differs from `commit`. Git
+    /// itself would ask the repository in there, which the agent controls. Only
+    /// its objects are used here. A submodule that is not filled in is empty.
+    fn compare_submodule(
+        &self,
+        path: &Path,
+        commit: &str,
+        changes: &mut Vec<String>,
+    ) -> Result<(), Error> {
+        let dir = self.worktree.join(path);
+        let mut entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(file_error(&dir, &error)),
+        };
+        if entries.next().is_none() {
+            return Ok(());
+        }
+        if fs::symlink_metadata(dir.join(".git")).is_err() {
+            changes.push(format!("?? {}/", path.display()));
+            return Ok(());
+        }
+        let args = [
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-path",
+            "objects",
+        ];
+        let objects = git::run_git(&dir, &args)?;
+        let index = self.index.with_extension("submodule");
+        let command = |args: &[&str]| {
+            let mut command = self.command(&dir, &index, args);
+            command.env(
+                "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+                objects.trim_end_matches('\n'),
+            );
+            command
+        };
+        let run = |args: &[&str]| git::output_of(args, command(args));
+        remove(&index)?;
+        let found = (|| {
+            run(&["read-tree", commit])?;
+            // Reads the files. Exits with status 1 if one of them differs.
+            let refresh = ["update-index", "-q", "--refresh"];
+            git::found(&refresh, command(&refresh))?;
+            let modified = run(&["diff-files", "--name-only", "-z"])?;
+            let untracked = run(&["ls-files", "--others", "--exclude-standard", "-z"])?;
+            let entries = run(&["ls-files", "--stage", "-z"])?;
+            Ok::<_, Error>((modified, untracked, entries))
+        })();
+        remove(&index)?;
+        let (modified, untracked, entries) = found?;
+        for (kind, paths) in [(" M", modified), ("??", untracked)] {
+            for changed in paths.split_terminator('\0') {
+                changes.push(format!("{kind} {}", path.join(changed).display()));
+            }
+        }
+        for (nested, commit) in gitlinks(&entries) {
+            self.compare_submodule(&path.join(nested), commit, changes)?;
+        }
+        Ok(())
+    }
+
+    fn command(&self, worktree: &Path, index: &Path, args: &[&str]) -> Command {
+        let mut command = git::command(worktree);
+        command
+            .env("GIT_DIR", &self.git_dir)
+            .env("GIT_COMMON_DIR", &self.common_dir)
+            .env("GIT_WORK_TREE", worktree)
+            .env("GIT_INDEX_FILE", index)
+            // The index must be one file, and the files must be read again if
+            // anything about them changed.
+            .args(["-c", "core.splitIndex=false"])
+            .args(["-c", "core.untrackedCache=false"])
+            .args(["-c", "core.trustctime=true"])
+            .args(["-c", "core.checkStat=default"])
+            .args(args);
+        command
+    }
+
+    fn read_own_settings(&self) -> Result<[Option<Vec<u8>>; 2], Error> {
+        let [config, common] = OWN_SETTINGS.map(|name| read_if_exists(&self.git_dir.join(name)));
+        Ok([config?, common?])
+    }
+}
+
+impl Drop for TaskGit {
+    fn drop(&mut self) {
+        if let Err(error) = remove(&self.index) {
+            tracing::warn!(%error, "could not delete the index of a task");
+        }
+    }
+}
+
+/// The paths and commits of other repositories in the output of `git ls-files
+/// --stage -z` or `git ls-tree -z`.
+fn gitlinks(entries: &str) -> impl Iterator<Item = (&str, &str)> {
+    entries.split_terminator('\0').filter_map(|entry| {
+        let (fields, path) = entry.split_once('\t')?;
+        let mut fields = fields.split(' ');
+        let mode = fields.next()?;
+        let commit = fields.find(|field| *field != "commit")?;
+        (mode == GITLINK).then_some((path, commit))
+    })
+}
+
+/// The content of the file at `path`, or `None` if there is none.
+pub(crate) fn read_if_exists(path: &Path) -> Result<Option<Vec<u8>>, Error> {
+    match fs::read(path) {
+        Ok(content) => Ok(Some(content)),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(file_error(path, &error)),
+    }
+}
+
+fn remove(path: &Path) -> Result<(), Error> {
+    match fs::remove_file(path) {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(file_error(path, &error)),
+        _ => Ok(()),
+    }
+}
+
+pub(crate) fn file_error(path: &Path, error: &std::io::Error) -> Error {
+    Error::GitFile {
+        path: path.to_path_buf(),
+        detail: error.to_string(),
+    }
+}

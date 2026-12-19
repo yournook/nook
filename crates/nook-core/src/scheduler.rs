@@ -41,6 +41,7 @@ use crate::refs;
 use crate::status::{self, TaskDetails};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
+use crate::task_git::TaskGit;
 use crate::transition::Trigger;
 use crate::worktree::{self, BranchName, Cleaned, Preparation};
 
@@ -472,12 +473,29 @@ impl Scheduler {
         worktree::prepare(supervisor, store, preparation, cancel()).await?;
 
         let lock = self.0.nook.project_lock(project);
-        let before = self
+        let index = self.0.nook.task_index(project, task.id);
+        let (before, git) = self
             .with_store(project, {
-                let (lock, git_dir) = (lock.clone(), git_dir.clone());
-                move |store| refs::Snapshot::take(store, &lock, &git_dir)
+                let (lock, git_dir, worktree) =
+                    (lock.clone(), git_dir.clone(), task.worktree.clone());
+                move |store| {
+                    let before = refs::Snapshot::take(store, &lock, &git_dir)?;
+                    Ok((Arc::new(before), Arc::new(TaskGit::open(&worktree, index)?)))
+                }
             })
             .await?;
+        let changes = async || {
+            let (before, lock, git_dir) = (before.clone(), lock.clone(), git_dir.clone());
+            self.with_store(project, move |store| before.changes(store, &lock, &git_dir))
+                .await
+                .inspect_err(|error| {
+                    tracing::error!(
+                        task = %task.id,
+                        error = describe(error),
+                        "could not compare the refs"
+                    );
+                })
+        };
         let run = AgentRun {
             task,
             project,
@@ -487,30 +505,21 @@ impl Scheduler {
             logs: &logs,
         };
         let task = agent::run(supervisor, store, run, cancel()).await?;
-        let changes = self
-            .with_store(project, move |store| before.changes(store, &lock, &git_dir))
-            .await
-            .inspect_err(|error| {
-                tracing::error!(
-                    task = %task.id,
-                    error = describe(error),
-                    "could not compare the refs"
-                );
-            })?;
-        let task = refs::record(store, task, changes)?;
+        let task = refs::record(store, task, changes().await?)?;
         if task.state == TaskState::Verifying {
-            let recorded = commit::run(store, &task, &base_commit, &config.worktree).await?;
+            let recorded = commit::run(store, &task, &base_commit, &config.worktree, &git).await?;
             let run = CheckRun {
                 task: &task,
                 project,
                 checks: &config.checks,
                 commit: &recorded.commit,
                 base_commit: &loaded.base_commit,
+                git: &git,
                 prepared: &config.worktree,
                 environment: &environment,
                 logs: &logs,
             };
-            check::run(supervisor, store, run, cancel()).await?;
+            check::run(supervisor, store, run, changes(), cancel()).await?;
         }
         Ok(())
     }

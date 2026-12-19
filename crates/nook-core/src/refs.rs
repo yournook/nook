@@ -1,4 +1,5 @@
-//! Detecting branches and tags that changed while the agent of a task ran.
+//! Detecting branches, tags, and Git settings that changed while the agent or
+//! the checks of a task ran.
 //!
 //! A task worktree shares its refs with the original repository, so an agent
 //! can move any branch or tag from inside it (`docs/platform-behavior.md`,
@@ -7,20 +8,31 @@
 //! after the agent, and a task during which another ref changed is an Error.
 //! Who changed the ref is not known: it may have been a person.
 //!
+//! The settings are compared in the same way, because a worktree shares them
+//! too: the configuration, the hooks, the files in `info`, and which branch is
+//! the default one. They decide what Git commits and reports, and what runs in
+//! the worktrees of later tasks.
+//!
 //! Tasks run in parallel, so the branches of other tasks change too. A change
 //! to a branch is expected if the task that owns it was active or was cleaned
 //! in the meantime. The branch of a task that had already finished is compared
 //! like any other.
 
 use std::collections::{BTreeMap, HashMap};
+use std::fs;
+use std::io::ErrorKind;
 use std::path::Path;
 
+use sha2::{Digest, Sha256};
+
 use crate::Error;
+use crate::config::default_branch;
 use crate::event::{RefChange, RefsChanged, StateChanged};
 use crate::git::{failure, run_git};
 use crate::lock::ProjectLock;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
+use crate::task_git::{file_error, read_if_exists};
 use crate::transition::Trigger;
 
 /// The branches and tags of a repository, and the states of the tasks that may
@@ -118,7 +130,7 @@ pub(crate) fn record(
     }
     let listed: Vec<String> = changes.iter().map(ToString::to_string).collect();
     let reason = format!(
-        "refs outside the task branch changed while the agent ran: {}",
+        "refs or Git settings outside the task branch changed while the task ran: {}",
         listed.join(", ")
     );
     tracing::warn!(task = %task.id, reason, "refs changed");
@@ -130,8 +142,15 @@ pub(crate) fn record(
     store.change_state(task.id, change)
 }
 
-/// Every branch and tag of `repo` with what it holds, as in [`RefChange`].
+/// Every branch, tag, and setting of `repo` with what it holds, as in
+/// [`RefChange`].
 fn read(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
+    let mut all = read_refs(repo)?;
+    all.extend(read_settings(repo)?);
+    Ok(all)
+}
+
+fn read_refs(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
     let args = [
         "for-each-ref",
         "--format=%(refname) %(objectname) %(symref)",
@@ -155,4 +174,76 @@ fn read(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
         })
         .collect::<Option<_>>()
         .ok_or_else(|| failure(&args, b"unexpected output"))
+}
+
+/// The settings of `repo` that its worktrees share, with a hash of each value.
+fn read_settings(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
+    let mut settings = BTreeMap::new();
+    let common = run_git(
+        repo,
+        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    )?;
+    let common = Path::new(common.trim_end_matches('\n'));
+    for file in ["config", "config.worktree"] {
+        let path = common.join(file);
+        if !path.exists() {
+            continue;
+        }
+        let name = path
+            .to_str()
+            .ok_or_else(|| Error::NonUtf8Path { path: path.clone() })?;
+        let args = ["config", "--file", name, "--includes", "--null", "--list"];
+        let mut values: BTreeMap<String, String> = BTreeMap::new();
+        for entry in run_git(repo, &args)?.split_terminator('\0') {
+            let key = entry.lines().next().unwrap_or_default();
+            // Git writes this section itself when it creates, pushes, or deletes
+            // a branch, and nothing in it changes what is committed or run.
+            if !key.starts_with("branch.") {
+                let value = values.entry(format!("{file} {key}")).or_default();
+                value.push_str(entry);
+                value.push('\0');
+            }
+        }
+        settings.extend(
+            values
+                .into_iter()
+                .map(|(key, value)| (key, hash(value.as_bytes()))),
+        );
+    }
+    for file in ["info/attributes", "info/exclude"] {
+        if let Some(content) = read_if_exists(&common.join(file))? {
+            settings.insert(file.to_owned(), hash(&content));
+        }
+    }
+    let hooks = common.join("hooks");
+    match fs::read_dir(&hooks) {
+        Ok(entries) => {
+            for entry in entries {
+                let entry = entry.map_err(|error| file_error(&hooks, &error))?;
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if name.ends_with(".sample") || entry.path().is_dir() {
+                    continue;
+                }
+                if let Some(content) = read_if_exists(&entry.path())? {
+                    settings.insert(format!("hooks/{name}"), hash(&content));
+                }
+            }
+        }
+        Err(error) if error.kind() == ErrorKind::NotFound => {}
+        Err(error) => return Err(file_error(&hooks, &error)),
+    }
+    // Depends on more than the settings above, and decides which `nook.toml`
+    // later tasks use.
+    match default_branch(repo) {
+        Ok(branch) => {
+            settings.insert("the default branch".to_owned(), branch);
+        }
+        Err(Error::DefaultBranchNotFound) => {}
+        Err(error) => return Err(error),
+    }
+    Ok(settings)
+}
+
+fn hash(content: &[u8]) -> String {
+    format!("sha256:{:x}", Sha256::digest(content))
 }

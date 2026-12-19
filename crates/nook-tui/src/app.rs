@@ -1,6 +1,7 @@
 //! The state of the UI. It does no I/O: messages and keys go in, and a drawing
 //! reads what it needs.
 
+use std::collections::BTreeSet;
 use std::time::SystemTime;
 
 use nook_core::project::ProjectName;
@@ -303,6 +304,9 @@ pub(crate) struct App {
     /// behind it.
     pub(crate) talk: Option<Talk>,
     pub(crate) decided: Decided,
+    /// The tasks about which the daemon was asked to start a conversation, until it
+    /// answers.
+    pub(crate) starting: BTreeSet<TaskId>,
     /// What has to be done to the terminal of the agent, until it is done.
     pub(crate) to_session: Vec<Command>,
     /// The dialog that asks before something is done, over everything else.
@@ -359,6 +363,7 @@ impl App {
             asks: Vec::new(),
             follow: None,
             follow_talks: false,
+            starting: BTreeSet::new(),
             last_number: 0,
             bottom: Bottom::Keys,
             later: None,

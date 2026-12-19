@@ -47,7 +47,7 @@ A card shows the mark and the number of the task, how long it has been in its st
 | `enter` | Opens the details of the chosen task |
 | `/` | Finds a task by its number, its prompt, its reason, or its branch |
 | `n` | Starts a new task |
-| `i` | Opens [the conversation](#talking-with-the-agent) with the agent of the chosen task, if it has one |
+| `i` | [Talks with the agent](#talking-with-the-agent) of the chosen task: goes on with the conversation, or starts one about a task that has stopped |
 | `n`, `N` after `/` | Goes to the next or the previous task that was found. `esc` ends the search, and `n` starts a new task again |
 | `a`, `r`, `s`, `t`, `c`, `p`, `D` | [Does something with the chosen task](#what-you-can-do-with-a-task) |
 | `v` | Lists [the closed tasks](#the-closed-tasks), as a click on their number in the first row does |
@@ -70,7 +70,7 @@ The details open over the board. The list has everything there is to look at, an
 | `/` | Finds something in the text, also from the list |
 | `n`, `N` after `/` | Goes to the next or the previous line that has it, until `esc` ends the search |
 | `n` | Starts a new task |
-| `i` | Opens [the conversation](#talking-with-the-agent) with the agent, if the task has one |
+| `i` | [Talks with the agent](#talking-with-the-agent): goes on with the conversation, or starts one about a task that has stopped |
 | `a`, `r`, `s`, `t`, `c`, `p`, `D` | [Does something with the task](#what-you-can-do-with-a-task) |
 | `e` | Shows the standard error of a log instead of its standard output, and back |
 | `tab`, `shift+tab` | Opens the next or the previous task that needs you |
@@ -79,8 +79,8 @@ The details open over the board. The list has everything there is to look at, an
 
 A click on an item chooses it, a click on the text gives it the keys, and a click on `✕` or outside closes the details. The wheel moves what is under the pointer.
 
-- A signal with `●` is one that you have not looked at, and `○` marks one that you have. Nook remembers it until you leave `nook`. The signals of a new commit, of a recheck, or of a retry have to be looked at again.
-- After a recheck or a retry, the gates of the last run are shown first, and those of the earlier runs at the end. What was asked is that of the last run.
+- A signal with `●` is one that you have not looked at, and `○` marks one that you have. Nook remembers it until you leave `nook`. The signals of a new commit, of a recheck, of a retry, or after a conversation have to be looked at again.
+- After a recheck, a retry, or a conversation, the gates of the last run are shown first, and those of the earlier runs at the end. If a conversation about a Passed task changed nothing, no gate ran, so the gates of the run before are first. What was asked is that of the last run.
 - `▸` in front of a line of the text marks the line that was found, or the one that the chosen signal is about.
 - If a log has only a standard error, that is shown.
 - The log of a step that runs is followed while its end is in view. Scroll up to stay at a place, and press `G` to follow it again.
@@ -102,7 +102,7 @@ A click on the chosen task opens it, and one outside closes the list. A cleaned 
 
 ## What you can do with a task
 
-Each key opens a dialog, and nothing happens before you confirm it with `enter`. The last row of the board and of the details shows only the keys that the state of the task allows. Another one says why it does nothing.
+Each key but `i` opens a dialog, and nothing happens before you confirm it with `enter`. The last row of the board and of the details shows only the keys that the state of the task allows. Another one says why it does nothing.
 
 | Key | What it does | When | The same as |
 |---|---|---|---|
@@ -110,6 +110,7 @@ Each key opens a dialog, and nothing happens before you confirm it with `enter`.
 | `a` | Approves the task, with a note if you write one | Needs review | `nook task approve` |
 | `r` | Rejects the task. It needs a reason | Needs review | `nook task reject` |
 | `s` | Stops the setup, the agent, or the gates | Working | `nook task stop` |
+| `i` | Starts [a conversation](#a-conversation-about-a-task-that-has-stopped) with the agent about the task, at once | Needs review, Failed, Error, or Passed | |
 | `t` | Runs the agent again in the same worktree, with a prompt that you can change. A dropped task gets a new worktree from its branch | Failed, Error, or Dropped | `nook task retry` |
 | `c` | Runs the gates again on the same commit | Needs review, Failed, or Error, if there is a commit and you did not reject the task | `nook task recheck` |
 | `p` | Pushes the task and opens a [pull request](#pull-requests) | Passed, if it has commits that its pull request lacks | |
@@ -138,6 +139,21 @@ A click outside closes a dialog too, but not one in which you wrote something.
 ## Talking with the agent
 
 In the dialog for a new task, go to `Talk with the agent` with `tab` and press `space`. Then the agent does not work alone: its own screen opens in the terminal UI, and you type to it as in any terminal. A prompt is optional. This is the same as `nook run --interactive`, and the agent needs `interactive_args` in `nook.toml`. `i` comes back to a conversation that goes on, also to one that was started by `nook run --interactive`.
+
+### A conversation about a task that has stopped
+
+`i` also starts a new conversation about a task that is Needs review, Failed, Error, or Passed. It opens at once, without a dialog.
+
+- **The agent** is that of the last run, in the same worktree and on the same branch, so everything that it changed is there. It is a new session, which does not remember the one before, and it needs `interactive_args` with `{prompt}` in `nook.toml`.
+- **What it is told.** Nook gives it what you asked for, why the task stopped, the gates that did not pass and where their output is, the signals, and the reason if you rejected the task. It is asked to read that and to wait for you. `asked` in the details shows the whole text.
+- **No slot is needed.** It starts also if `max_parallel` tasks run. No other task starts until fewer than `max_parallel` run again.
+- **The end** is that of every conversation: Nook commits the changes and runs the gates, and compares with the commit that the task started from. An approval from before does not count for the new commit.
+- **Nothing changed.** A Passed task is Passed again at once, with the decision it had, and no gate runs. Every other task goes through the gates again.
+- `t` lets the agent work alone again, if the task was started so.
+
+A task whose worktree was never ready, for example because the setup failed, has nothing to talk about. Run it again with `t`.
+
+### The keys
 
 Every key and everything you paste goes to the agent, also `ctrl+c` and `esc`. Only `ctrl+g` belongs to Nook. It stops typing, and then these keys work:
 

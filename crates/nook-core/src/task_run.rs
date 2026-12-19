@@ -3,8 +3,9 @@
 //!
 //! [`TaskRun`] holds what all steps need. Each step is a method of its own that
 //! takes what it needs from the step before, so a run can also start later than
-//! at the first one: a retry goes on in the worktree of the earlier runs, and a
-//! recheck runs only the checks, on the commit that an earlier run verified.
+//! at the first one: a retry goes on in the worktree of the earlier runs, a
+//! conversation begins with the agent, and a recheck runs only the checks, on the
+//! commit that an earlier run verified.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -18,12 +19,15 @@ use crate::branch::base_branch;
 use crate::check::{self, CheckRun};
 use crate::commit;
 use crate::config::{self, LoadedConfig, load_project};
+use crate::conversation;
+use crate::decision::last_commit;
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{CommitRecorded, DiffSummary, RefChange, WorktreeCreated};
 use crate::judgment::EarlierCheck;
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
+use crate::prepared;
 use crate::project::{Project, ProjectName};
 use crate::recheck::Recheck;
 use crate::refs;
@@ -38,7 +42,8 @@ use crate::worktree::{self, Preparation};
 
 /// One run of a task, with the configuration as it was when the run started. A
 /// later change of a `nook.toml` does not reach it. The first run and a retry start
-/// a task in Preparing, and a recheck starts one in Verifying.
+/// a task in Preparing, a conversation starts one in Running, and a recheck in
+/// Verifying.
 #[derive(Debug)]
 pub(crate) struct TaskRun<'a> {
     nook: &'a NookDir,
@@ -103,9 +108,9 @@ impl<'a> TaskRun<'a> {
         })
     }
 
-    /// Runs `task` to its end: from its first step if it is Preparing, and as a
-    /// recheck if it is Verifying. If it is interactive, its agent runs on the
-    /// terminal of `host`, which is taken then.
+    /// Runs `task` to its end: from its first step if it is Preparing, from the agent
+    /// if it is Running, and as a recheck if it is Verifying. If it is interactive, its
+    /// agent runs on the terminal of `host`, which is taken then.
     pub(crate) async fn run(
         &self,
         store: &mut EventStore,
@@ -117,7 +122,8 @@ impl<'a> TaskRun<'a> {
             *host = None;
             return self.recheck(store, task).await;
         }
-        let history = Arc::new(History::read(&store.events(task.id)?));
+        let events = store.events(task.id)?;
+        let history = Arc::new(History::read(&events));
         let loaded = history.settings(&self.loaded);
         store.record_config(task.id, (&loaded).into())?;
         if history.prompt.is_none() && !history.interactive {
@@ -125,14 +131,34 @@ impl<'a> TaskRun<'a> {
         }
         let agent = loaded.config.agent(history.agent.as_deref())?;
         let base_commit = self.open_worktree(store, task, &history).await?;
-        if !history.prepared {
+        if !history.is_ready() {
             self.prepare(store, task, &history).await?;
         }
         let before = self.look_before(task).await?;
         let host = host.take_if(|_| history.interactive);
-        let task = self
-            .run_agent(store, task, &history, agent, host, &before)
-            .await?;
+        let opening =
+            conversation::opening(task, &self.nook.task_logs(self.project, task.id), &events);
+        // The commit that holds everything there is, if the task was Passed.
+        let passed = history
+            .conversation_from
+            .filter(|&from| from == TaskState::Passed)
+            .and_then(|_| last_commit(&events));
+        let prepared = prepared::paths(&loaded.config.worktree).collect();
+        let unchanged = async {
+            match passed {
+                Some(commit) => self.is_unchanged(task, commit, prepared, &before).await,
+                None => false,
+            }
+        };
+        let run = AgentRun {
+            task,
+            project: self.project,
+            agent,
+            prompt: opening.as_deref().or(history.prompt.as_deref()),
+            environment: &self.environment,
+            logs: &self.logs(task, history.run),
+        };
+        let task = self.run_agent(store, run, host, &before, unchanged).await?;
         if task.state == TaskState::Verifying {
             let (recorded, changes) = self
                 .commit(store, &task, &base_commit, &loaded.config.worktree, &before)
@@ -248,31 +274,55 @@ impl<'a> TaskRun<'a> {
     }
 
     /// Runs the agent in the prepared worktree. The returned task is Verifying
-    /// or Error.
+    /// or Error, or Passed if `unchanged` gave true after a conversation.
     async fn run_agent(
         &self,
         store: &mut EventStore,
-        task: &Task,
-        history: &History,
-        agent: &config::Agent,
+        run: AgentRun<'_>,
         host: Option<Host>,
         before: &Before,
+        unchanged: impl Future<Output = bool>,
     ) -> Result<Task, Error> {
-        let run = AgentRun {
-            task,
-            project: self.project,
-            agent,
-            prompt: history.prompt.as_deref(),
-            environment: &self.environment,
-            logs: &self.logs(task, history.run),
-        };
         let cancel = self.interruption();
         let task = match host {
-            Some(host) => agent::converse(self.supervisor, store, run, host, cancel).await?,
+            Some(host) => {
+                agent::converse(self.supervisor, store, run, host, cancel, unchanged).await?
+            }
             None => agent::run(self.supervisor, store, run, cancel).await?,
         };
         let changes = self.changed_refs(&task, before).await?;
         refs::record(store, task, changes)
+    }
+
+    /// Whether the worktree of `task` is on its branch and holds exactly `commit`, and
+    /// no ref or setting of the repository changed since `before`. What cannot be
+    /// found out counts as a change.
+    async fn is_unchanged(
+        &self,
+        task: &Task,
+        commit: String,
+        prepared: Vec<PathBuf>,
+        before: &Before,
+    ) -> bool {
+        // Logged there if it fails.
+        if !self
+            .changed_refs(task, before)
+            .await
+            .is_ok_and(|changes| changes.is_empty())
+        {
+            return false;
+        }
+        let (git, branch) = (before.git.clone(), task.branch.clone());
+        let compared = spawn_blocking(move || {
+            git.ensure_on_branch(&branch)?;
+            git.ensure_matches(&commit, &prepared)
+        })
+        .await
+        .expect("comparing the worktree does not panic");
+        if let Err(error) = &compared {
+            tracing::info!(task = %task.id, error = describe(error), "the task changed");
+        }
+        compared.is_ok()
     }
 
     /// Commits what the agent of the Verifying `task` left. `base_commit` is

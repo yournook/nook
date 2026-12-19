@@ -23,6 +23,7 @@ use crate::fixtures::{
     render, results, talking_like_the_design, tell, text_like_the_design, verifying,
 };
 use crate::parts::control;
+use crate::reader::Source;
 use crate::session::What;
 use crate::text::width;
 use crate::theme::Scheme;
@@ -184,6 +185,20 @@ fn write_pictures() {
                 ),
                 ("keys", after(board(scheme, size), " ")),
                 ("keys-details", after(details(scheme, size), " ")),
+                ("details-failed", {
+                    let mut app = chosen(scheme, size, 17);
+                    let overview = app.selected_task().unwrap().clone();
+                    let results = changed(
+                        results(&overview),
+                        &["Export the customer list"],
+                        &[("src/export.rs", Some((48, 3)))],
+                    );
+                    let results = checked(results, "lint", 0, OnFail::Fail);
+                    let log = "running 12 tests\ntest export::quotes_a_comma ... FAILED\n";
+                    let read = |_: &Source| [log.to_owned(), String::new()];
+                    open(&mut app, checked(results, "test", 101, OnFail::Fail), &read);
+                    app
+                }),
                 ("recheck", after(board(scheme, size), "c")),
                 ("drop", after(board(scheme, size), "D")),
                 ("closed", after(board(scheme, size), "v")),

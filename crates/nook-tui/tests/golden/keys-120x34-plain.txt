@@ -24,14 +24,14 @@
 │  enter     open                      h l       column                    tab       next that needs you         │
 │  a         approve all 5 reasons     j k       card                      shift+tab the one before              │
 │  r         reject                    gg G      first, last card          n         new task                    │
-│  c         run the gates again       ctrl+d/u  3 cards down, up          /         find a task                 │─────╮
-│  D         drop                                                          :         type a command              │     │
-│                                                                          v         closed tasks                │     │
+│  i         talk to the agent         ctrl+d/u  3 cards down, up          /         find a task                 │─────╮
+│  c         run the gates again                                           :         type a command              │     │
+│  D         drop                                                          v         closed tasks                │     │
 │                                                                          q q       leave nook                  │les  │
 │                                                                                                                │     │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │─────╯
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   a approve   r reject   c recheck   D drop   n new                      h j k l move  / find
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new             h j k l move  / find
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -285,6 +285,7 @@
 27:75-75 bold
 27:113-113 bold
 28:0-0 bold
+28:3-3 bold
 28:75-75 bold
 28:113-113 bold
 29:0-0 bold
@@ -312,8 +313,9 @@
 33:28-28 bold
 33:40-40 bold
 33:51-51 bold
-33:63-63 bold
+33:60-60 bold
 33:72-72 bold
+33:81-81 bold
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

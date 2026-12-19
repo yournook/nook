@@ -21,7 +21,7 @@
   │                                                                          │
   │  enter push and open   esc cancel   tab next                             │
   ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   p pull request   D drop   n new    j k move  / find
+  space keys   enter open   p pull request   i talk   D drop   n new   j k move
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -251,14 +251,14 @@
 23:52-52 on panel
 23:53-53 on surface
 23:54-54 yellow on surface bold
-23:55-59 on surface
-23:60-62 on panel
-23:63-63 dim on panel
-23:64-64 on panel
-23:65-65 dim on panel
-23:66-66 on panel
-23:67-70 dim on panel
-23:71-72 on panel
+23:55-60 on surface
+23:61-61 on panel
+23:62-62 on surface
+23:63-63 yellow on surface bold
+23:64-68 on surface
+23:69-70 on panel
+23:71-71 dim on panel
+23:72-72 on panel
 23:73-73 dim on panel
 23:74-74 on panel
 23:75-78 dim on panel

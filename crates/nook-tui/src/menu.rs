@@ -8,7 +8,7 @@ use crate::app::{App, Group, Layout};
 use crate::canvas::{Canvas, THIN};
 use crate::details::{Details, Pane};
 use crate::parts::{control, row_ground, titled};
-use crate::talk::is_open;
+use crate::talk::{can_start, is_open, place_among};
 use crate::text::fit;
 use crate::theme::Hue;
 
@@ -92,7 +92,9 @@ impl App {
                 }
                 _ => {}
             }
-            for action in Action::offered(overview) {
+            let actions = Action::offered(overview);
+            let talk_at = entries.len() + place_among(&actions);
+            for action in actions {
                 let name = match action {
                     Action::Approve => match self.reasons() {
                         Some(count) if count > 1 => format!("approve all {count} reasons"),
@@ -108,6 +110,9 @@ impl App {
                     Action::Reject | Action::Stop | Action::Drop => action.name().to_owned(),
                 };
                 entries.push(does(action.label(), KeyCode::Char(action.key()), name));
+            }
+            if can_start(overview) {
+                entries.insert(talk_at, does("i", KeyCode::Char('i'), "talk to the agent"));
             }
             if !entries.is_empty() {
                 all.push(Section {

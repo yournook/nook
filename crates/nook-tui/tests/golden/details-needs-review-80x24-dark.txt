@@ -1,6 +1,6 @@
  nook app                           4 need you  3/4 running  1 queued  1 closed
  ┏━ 1 of 4  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, reject ends it ┃
+ ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
  ┃ ? undecided  4 reasons, 3 not looked at                                    ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked                                                                    │┃
@@ -19,9 +19,9 @@
  ┃│ -the old line                                                            │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-4 of 5 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   a approve   r reject   c recheck   D drop          ┃
+ ┃  space keys   q close   a approve   r reject   i talk   c recheck          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   c recheck   D drop   n new
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -79,9 +79,9 @@
 2:46-52 dim
 2:54-57 dim
 2:59-61 dim
-2:63-68 dim
-2:70-73 dim
-2:75-76 dim
+2:63-66 dim
+2:68-71 dim
+2:73-76 dim
 2:78-78 yellow
 2:79-79 on #252536
 3:1-1 yellow
@@ -225,11 +225,11 @@
 21:48-48 on panel
 21:49-49 on surface
 21:50-50 yellow on surface bold
-21:51-59 on surface
-21:60-60 on panel
-21:61-61 on surface
-21:62-62 yellow on surface bold
-21:63-68 on surface
+21:51-56 on surface
+21:57-57 on panel
+21:58-58 on surface
+21:59-59 yellow on surface bold
+21:60-68 on surface
 21:69-77 on panel
 21:78-78 yellow
 22:1-78 yellow
@@ -261,18 +261,18 @@
 23:50-50 on #252536
 23:51-51 #6b635b on #252536 bold
 23:52-52 on #252536
-23:53-59 #5b5e73 on #252536
-23:60-60 on #252536
-23:61-61 on #1c1c2b
-23:62-62 on #252536
-23:63-63 #6b635b on #252536 bold
-23:64-64 on #252536
-23:65-68 #5b5e73 on #252536
+23:53-56 #5b5e73 on #252536
+23:57-57 on #252536
+23:58-58 on #1c1c2b
+23:59-59 on #252536
+23:60-60 #6b635b on #252536 bold
+23:61-61 on #252536
+23:62-68 #5b5e73 on #252536
 23:69-69 on #252536
 23:70-70 on #1c1c2b
 23:71-71 on #252536
 23:72-72 #6b635b on #252536 bold
 23:73-73 on #252536
-23:74-76 #5b5e73 on #252536
-23:77-77 on #252536
-23:78-79 on #1c1c2b
+23:74-77 #5b5e73 on #252536
+23:78-78 on #252536
+23:79-79 on #1c1c2b

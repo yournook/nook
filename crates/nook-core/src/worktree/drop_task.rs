@@ -14,7 +14,7 @@ use crate::event::{StateChanged, WorktreeCreated};
 use crate::git::untracked_path;
 use crate::lock::ProjectLock;
 use crate::prepared;
-use crate::retry::{Found, History};
+use crate::retry::{Found, History, Readiness};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
@@ -143,7 +143,7 @@ fn close_worktree(
         remove_worktree(place.repo, &task.worktree, Vec::new())?;
         return Ok(DropOutcome::WorktreeRemoved { saved: None });
     }
-    if history.removed && !is_listed {
+    if history.readiness == Readiness::Removed && !is_listed {
         // What is there now is not of this task.
         return Ok(DropOutcome::NoWorktree);
     }

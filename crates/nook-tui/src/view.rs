@@ -15,7 +15,7 @@ use crate::action::Action;
 use crate::app::{App, Board, Bottom, Group, Hits, Layout, LeaveKey, Link};
 use crate::canvas::{Canvas, THIN};
 use crate::card::{self, CARD_HEIGHT, age, hue_of, mark, reason, text_styles, title};
-use crate::details::{about_of, kind_of, was_looked_at};
+use crate::details::{about_of, checked_run, kind_of, was_looked_at};
 use crate::parts::{Button, Look, buttons, columns, foot, message, row_ground, titled};
 use crate::reader::Results;
 use crate::text::{fit, fit_end, width, wrap};
@@ -486,7 +486,7 @@ fn gates(
     let ended = details
         .checks
         .iter()
-        .filter(|check| check.run == details.runs)
+        .filter(|check| check.run == checked_run(details))
         .map(|check| match check.result.outcome {
             CheckOutcome::Passed => ("✓", &*check.result.name, Hue::Green),
             CheckOutcome::Failed | CheckOutcome::TimedOut => ("✗", &*check.result.name, Hue::Red),
@@ -687,10 +687,8 @@ fn buttons_of(app: &App, board: &Board) -> Vec<Button> {
         all.push(Button::new(KeyCode::Enter, "enter", "open"));
     }
     if let Some(overview) = app.selected_task() {
-        if talk::is_open(overview) {
-            all.push(Button::new(KeyCode::Char('i'), "i", "go on talking"));
-        }
-        all.extend(Action::offered(overview).into_iter().map(Action::button));
+        let actions = Action::offered(overview);
+        all.extend(talk::buttons_with(talk::button(overview), &actions));
     }
     all.push(if app.search.is_some() {
         Button::new(KeyCode::Char('n'), "n", "next match")
@@ -913,7 +911,7 @@ mod tests {
         let mut failed = app(Scheme::Plain, vec![task(1, TaskState::Failed, "", 1)]);
         let line = bottom(&mut failed, 100);
         assert!(
-            line.contains("enter open   t retry   c recheck   D drop   n new"),
+            line.contains("enter open   i talk   t retry   c recheck   D drop   n new"),
             "{line:?}"
         );
 

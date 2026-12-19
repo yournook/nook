@@ -31,7 +31,7 @@
 │ Ad┃  space keys   q close   enter open   t retry                                                j k move  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   a approve   r reject   c recheck   D drop   n new                      h j k l move  / find
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new             h j k l move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -212,11 +212,13 @@
 33:40-40 dim
 33:42-47 dim
 33:51-51 dim
-33:53-59 dim
-33:63-63 dim
-33:65-68 dim
+33:53-56 dim
+33:60-60 dim
+33:62-68 dim
 33:72-72 dim
-33:74-76 dim
+33:74-77 dim
+33:81-81 dim
+33:83-85 dim
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

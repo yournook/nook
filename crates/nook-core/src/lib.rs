@@ -8,6 +8,7 @@ pub mod commit;
 pub mod commits;
 pub mod config;
 mod connection;
+mod conversation;
 pub mod daemon;
 pub mod decision;
 pub mod engine;

@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   t retry   c recheck   D drop   n new       j k move
+  space keys   enter open   i talk   t retry   c recheck   D drop   n new
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -175,9 +175,7 @@
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold
-23:38-38 bold
-23:50-50 bold
+23:37-37 bold
+23:47-47 bold
 23:59-59 bold
-23:71-71 dim
-23:73-73 dim
-23:75-78 dim
+23:68-68 bold

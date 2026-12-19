@@ -1218,6 +1218,7 @@ mod tests {
                 "Char('D')",
                 "Char('c')",
                 "Char('e')",
+                "Char('i')",
                 "Char('n')",
                 "Char('q')",
                 "Char('t')",

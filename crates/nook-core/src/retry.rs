@@ -26,8 +26,14 @@ use crate::worktree::has_worktree;
 pub(crate) struct History {
     /// The run that the events end in, counted from 1.
     pub(crate) run: u32,
-    /// Whether the user talks to the agent on a terminal.
+    /// Whether the user talks to the agent on a terminal in the last run.
     pub(crate) interactive: bool,
+    /// Whether the task was created for that. A retry runs as the task was created,
+    /// also after a conversation.
+    pub(crate) created_interactive: bool,
+    /// The state in which the user started a conversation, if the run that the events
+    /// end in is one.
+    pub(crate) conversation_from: Option<TaskState>,
     /// What the user wrote when they created the task.
     pub(crate) first_prompt: Option<String>,
     /// What the user wrote for the last run of the agent.
@@ -37,17 +43,27 @@ pub(crate) struct History {
     /// The commit that the task branch started at. `None` if nook has not
     /// created the branch, or created it before this was recorded.
     pub(crate) base_commit: Option<String>,
-    /// Whether the worktree is ready, because the last preparation succeeded.
-    pub(crate) prepared: bool,
-    /// Whether dropping the task removed its worktree, and no run has made a new
-    /// one from its branch since.
-    pub(crate) removed: bool,
+    /// How far the worktree is.
+    pub(crate) readiness: Readiness,
     /// The settings of the worktree in the last run that recorded them.
     worktree: Option<Worktree>,
     /// What nook put in the worktree.
     pub(crate) placed: Option<WorktreePrepared>,
     /// Every check that ended in an earlier run.
     pub(crate) earlier: Vec<EarlierCheck>,
+}
+
+/// How far the worktree of a task is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Readiness {
+    /// No preparation has succeeded, and the worktree may not exist.
+    #[default]
+    Unprepared,
+    /// The last preparation succeeded.
+    Ready,
+    /// Dropping the task removed the worktree, and no run has made a new one from
+    /// the branch since.
+    Removed,
 }
 
 /// What a run starts from in the repository.
@@ -79,28 +95,43 @@ impl History {
             match &recorded.event {
                 Event::TaskCreated(created) => {
                     history.interactive = created.interactive;
+                    history.created_interactive = created.interactive;
                     history.first_prompt.clone_from(&created.prompt);
                     history.prompt.clone_from(&created.prompt);
                     history.agent.clone_from(&created.agent);
                 }
                 Event::StateChanged(change) => {
+                    history.interactive = change.interactive().unwrap_or(history.interactive);
+                    if change.starts_run() {
+                        history.conversation_from =
+                            change.starts_conversation().then_some(change.from);
+                    }
                     if let Some(retry) = &change.retry {
                         history.prompt.clone_from(&retry.prompt);
                         history.agent = Some(retry.agent.clone());
                     }
                     if change.from == TaskState::Preparing {
-                        history.prepared = change.to == TaskState::Running;
+                        history.readiness = match history.readiness {
+                            _ if change.to == TaskState::Running => Readiness::Ready,
+                            Readiness::Removed => Readiness::Removed,
+                            Readiness::Unprepared | Readiness::Ready => Readiness::Unprepared,
+                        };
                     }
                     if change.to == TaskState::Dropped {
-                        history.prepared = false;
                         history.placed = None;
-                        history.removed = history.base_commit.is_some();
+                        history.readiness = if history.base_commit.is_some() {
+                            Readiness::Removed
+                        } else {
+                            Readiness::Unprepared
+                        };
                     }
                 }
                 Event::AgentPrompted(prompted) => history.agent = Some(prompted.agent.clone()),
                 Event::WorktreeCreated(created) => {
                     history.base_commit = Some(created.base_commit.clone());
-                    history.removed = false;
+                    if history.readiness == Readiness::Removed {
+                        history.readiness = Readiness::Unprepared;
+                    }
                 }
                 // A task from before the event above has at least this one if its
                 // agent ended well.
@@ -117,13 +148,18 @@ impl History {
         history
     }
 
+    /// Whether the worktree can be used as it is.
+    pub(crate) fn is_ready(&self) -> bool {
+        self.readiness == Readiness::Ready
+    }
+
     /// `loaded` with the settings that say what is in the worktree: those that it
     /// was prepared with, or else those of `loaded` with the files and links that
     /// an unfinished preparation left. Those must not be committed either.
     pub(crate) fn settings(&self, loaded: &LoadedConfig) -> LoadedConfig {
         let mut loaded = loaded.clone();
         let current = &mut loaded.config.worktree;
-        if self.prepared {
+        if self.is_ready() {
             if let Some(worktree) = &self.worktree {
                 current.clone_from(worktree);
             }
@@ -155,7 +191,7 @@ impl History {
     ) -> Result<Found, Error> {
         let is_listed = has_worktree(repo, task)?;
         if let Some(base_commit) = &self.base_commit
-            && self.removed
+            && self.readiness == Readiness::Removed
             && !is_listed
         {
             return match resolve_branch(repo, &task.branch) {
@@ -169,7 +205,7 @@ impl History {
                 Err(error) => Err(error),
             };
         }
-        if !(self.base_commit.is_some() || self.prepared || is_listed) {
+        if !(self.base_commit.is_some() || self.is_ready() || is_listed) {
             return Ok(Found::Nothing);
         }
         TaskGit::reopen(task.id, repo, &task.worktree, index)?.ensure_on_branch(&task.branch)?;

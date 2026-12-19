@@ -15,10 +15,13 @@ use std::path::PathBuf;
 use std::process::{Child, Command, Output, Stdio};
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
+use nook_client::Attempt;
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
+use nook_core::protocol::Request;
 use nook_core::store::EventStore;
+use nook_core::task::TaskId;
 use nook_core::task::TaskState::{
     self, Cleaned, Dropped, Error, Failed, NeedsReview, Passed, Preparing, Queued, Running,
     Verifying,
@@ -33,7 +36,7 @@ use serde_json::Value;
 type Row = (Option<TaskState>, Trigger, &'static str, &'static str);
 
 #[rustfmt::skip]
-const CAUSED_BY: [Row; 41] = [
+const CAUSED_BY: [Row; 46] = [
     (None, Trigger::Run, "a slot was free", "a_task_passes"),
     (None, Trigger::RunAtLimit, "waiting for one of 1 slots", "queued_tasks_start_or_are_cancelled"),
     (Some(Queued), Trigger::SlotFreed, "a slot became free", "queued_tasks_start_or_are_cancelled"),
@@ -68,6 +71,11 @@ const CAUSED_BY: [Row; 41] = [
     (Some(Error), Trigger::Retry, "the user asked for a retry", "a_task_that_ended_in_an_error_is_retried"),
     (Some(Failed), Trigger::RetryAtLimit, "the user asked for a retry, which waits for one of 1 slots", "retries_wait_for_a_slot"),
     (Some(Error), Trigger::RetryAtLimit, "the user asked for a retry, which waits for one of 1 slots", "retries_wait_for_a_slot"),
+    (Some(NeedsReview), Trigger::Talk, "the user started a conversation", "every_stopped_task_is_talked_about"),
+    (Some(Passed), Trigger::Talk, "the user started a conversation", "every_stopped_task_is_talked_about"),
+    (Some(Failed), Trigger::Talk, "the user started a conversation", "every_stopped_task_is_talked_about"),
+    (Some(Error), Trigger::Talk, "the user started a conversation", "every_stopped_task_is_talked_about"),
+    (Some(Running), Trigger::NothingChanged, "nothing changed in the conversation", "every_stopped_task_is_talked_about"),
     (Some(Queued), Trigger::Drop, "dropped by the user", "tasks_are_dropped_and_run_again"),
     (Some(NeedsReview), Trigger::Drop, "note 3", "tasks_are_dropped_and_run_again"),
     (Some(Passed), Trigger::Drop, "note 1", "tasks_are_dropped_and_run_again"),
@@ -614,6 +622,35 @@ fn retries_wait_for_a_slot() {
     fixture.wait_for_state(2, Passed);
     fixture.assert_status(1, Failed, "checks failed: \"test\" exited with code 1");
     fixture.assert_caused("retries_wait_for_a_slot");
+}
+
+#[test]
+fn every_stopped_task_is_talked_about() {
+    let config = "interactive_args = [\"{prompt}\"]\n\
+                  [[agent]]\nname = \"broken\"\ncommand = \"false\"\n\
+                  args = [\"{prompt}\"]\ninteractive_args = [\"{prompt}\"]\n\
+                  [[gate]]\nname = \"test\"\ncommand = \"test $NOOK_TASK_ID != 2\"\n";
+    let fixture = Fixture::new(&FakeAgent::new().write("added", "x\n"), config);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "a prompt", "--wait"], 0);
+    fixture.nook(&["run", "a prompt", "--wait"], 4);
+    fixture.nook(&["run", "a prompt", "--wait", "--scope", "src/**"], 6);
+    fixture.nook(&["run", "a prompt", "--wait", "--agent", "broken"], 5);
+
+    // The agent does the same again, which changes nothing.
+    for (id, state) in [(1, Passed), (2, Failed), (3, NeedsReview), (4, Error)] {
+        let nook = NookDir::new(fixture.home.nook_dir());
+        let Ok(Attempt::Ready(mut connection)) = nook_client::attempt(&nook) else {
+            panic!("the daemon should answer");
+        };
+        let (project, task) = (project(), TaskId::new(id).expect("the ID is valid"));
+        let request = Request::StartConversation { project, task };
+        let started = connection.request_task(&request);
+        assert_eq!(started.expect("it starts").state, Running);
+        fixture.wait_for_state(id, state);
+    }
+
+    fixture.assert_caused("every_stopped_task_is_talked_about");
 }
 
 #[test]

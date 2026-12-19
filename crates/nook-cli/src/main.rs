@@ -198,7 +198,10 @@ enum ProjectCommand {
 
 #[derive(Debug, Subcommand)]
 enum TaskCommand {
-    /// Talk to the agent of a task that `nook run --interactive` started.
+    /// Talk to the agent of a task that runs interactively.
+    ///
+    /// `nook run --interactive` starts one, and so does a conversation in the
+    /// terminal UI.
     ///
     /// Shows the terminal of the agent as it is now. Several terminals can be
     /// attached to one task. All show the same, each can type, and the agent gets

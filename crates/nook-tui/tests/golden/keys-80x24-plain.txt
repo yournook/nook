@@ -6,22 +6,22 @@
   ? 12  Delete accounts never confirmed   every check passed, but high ris…  2h
   ✗ 17  Export the customer list as CSV   test: exit code 101               25m
   ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
- Working 4
-╭─ what you can do here ───────────────────────────────────────────────────╮ 0s
-│ task 18                             go                                   │21m
-│  enter     open                      tab       next that needs you       │ 8m
-│  a         approve all 5 reasons     shift+tab the one before            │ 1m
-│  r         reject                    n         new task                  │
-│  c         run the gates again       /         find a task               │ 1m
-│  D         drop                      :         type a command            │
-│ move                                 v         closed tasks              │ 5h
-│  j k       card                      q q       leave nook                │ 1d
+╭─ what you can do here ───────────────────────────────────────────────────╮
+│ task 18                             go                                   │ 0s
+│  enter     open                      tab       next that needs you       │21m
+│  a         approve all 5 reasons     shift+tab the one before            │ 8m
+│  r         reject                    n         new task                  │ 1m
+│  i         talk to the agent         /         find a task               │
+│  c         run the gates again       :         type a command            │ 1m
+│  D         drop                      v         closed tasks              │
+│ move                                 q q       leave nook                │ 5h
+│  j k       card                                                          │ 1d
 │  gg G      first, last card                                              │
 │  ctrl+d/u  3 cards down, up                                              │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   a approve   r reject   c recheck   D drop   n new
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -91,31 +91,33 @@
 7:30-30 bold
 7:32-40 bold
 7:77-78 dim
-8:1-7 bold
-8:9-9 dim
-9:0-1 bold
-9:3-6 bold
-9:8-10 bold
-9:12-14 bold
-9:16-17 bold
-9:19-22 bold
-9:24-75 bold
+8:0-1 bold
+8:3-6 bold
+8:8-10 bold
+8:12-14 bold
+8:16-17 bold
+8:19-22 bold
+8:24-75 bold
+9:0-0 bold
+9:2-5 bold
+9:7-8 bold
+9:38-39 bold
+9:75-75 bold
 9:77-78 dim
 10:0-0 bold
-10:2-5 bold
-10:7-8 bold
-10:38-39 bold
+10:3-7 bold
+10:13-16 bold
+10:39-41 bold
 10:75-75 bold
 10:76-78 dim
 11:0-0 bold
-11:3-7 bold
-11:13-16 bold
-11:39-41 bold
+11:3-3 bold
+11:39-47 bold
 11:75-75 bold
 11:77-78 dim
 12:0-0 bold
 12:3-3 bold
-12:39-47 bold
+12:39-39 bold
 12:75-75 bold
 12:77-78 dim
 13:0-0 bold
@@ -134,14 +136,13 @@
 16:0-0 bold
 16:2-5 bold
 16:39-39 bold
+16:41-41 bold
 16:75-75 bold
 16:77-78 dim
 17:0-0 bold
 17:3-3 bold
 17:5-5 bold
 17:13-16 dim
-17:39-39 bold
-17:41-41 bold
 17:75-75 bold
 17:77-78 dim
 18:0-0 bold
@@ -178,5 +179,5 @@
 23:28-28 bold
 23:40-40 bold
 23:51-51 bold
-23:63-63 bold
+23:60-60 bold
 23:72-72 bold

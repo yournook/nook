@@ -1,7 +1,7 @@
  nook app                                                                   4 need you  3/4 running  1 queued  1 closed
 
  Que┏━ 3 of 4  Task number 22 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 22 · 1h ━ ✕ ━┓ 1
- ───┃ ! agent ─ · gates ─ ? you ─ · PR                                                        retry runs the agent ┃──
+ ───┃ ! agent ─ · gates ─ ? you ─ · PR                                                  run again and talk go back ┃──
 ╭─ ·┃ ! stopped  agent: exit code 1                                                                 tab next task  ┃ ─╮
 │ Ta┃╭─ task ─────────────────────────────────────╮ ╭─ why it stopped ────────────────────────────────────────────╮┃  │
 │ wa┃│ asked                                      │ │ agent: exit code 1                                          │┃  │
@@ -26,12 +26,12 @@
     ┃│                                            │ │                                                             │┃
 ╭─ 2┃│                                            │ │                                                             │┃───╮
 │ ag┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-│   ┃  t Run again                                                                                                 ┃   │
+│   ┃  t Run again   i Talk to the agent                                                                           ┃   │
 │ ga┃                                                                                                              ┃t  │
 │ Ta┃  space keys   q close   c recheck   D drop   tab next                 j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   t retry   c recheck   D drop   n new                                   h j k l move  / find
+  space keys   enter open   i talk   t retry   c recheck   D drop   n new                          h j k l move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -74,10 +74,12 @@
 3:32-32 dim
 3:34-34 dim
 3:36-37 dim
-3:94-98 dim
-3:100-103 dim
-3:105-107 dim
-3:109-113 dim
+3:88-90 dim
+3:92-96 dim
+3:98-100 dim
+3:102-105 dim
+3:107-108 dim
+3:110-113 dim
 3:115-115 bold
 3:116-117 dim
 4:0-1 dim
@@ -238,6 +240,17 @@
 28:12-12 reversed
 28:13-17 bold | reversed
 28:18-18 reversed
+28:20-20 reversed
+28:21-21 bold | reversed
+28:22-22 reversed
+28:23-26 bold | reversed
+28:27-27 reversed
+28:28-29 bold | reversed
+28:30-30 reversed
+28:31-33 bold | reversed
+28:34-34 reversed
+28:35-39 bold | reversed
+28:40-40 reversed
 28:115-115 bold
 28:119-119 dim
 29:0-0 dim
@@ -272,13 +285,15 @@
 33:15-19 dim
 33:21-24 dim
 33:28-28 dim
-33:30-34 dim
-33:38-38 dim
-33:40-46 dim
-33:50-50 dim
-33:52-55 dim
+33:30-33 dim
+33:37-37 dim
+33:39-43 dim
+33:47-47 dim
+33:49-55 dim
 33:59-59 dim
-33:61-63 dim
+33:61-64 dim
+33:68-68 dim
+33:70-72 dim
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

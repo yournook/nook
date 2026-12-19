@@ -3,26 +3,32 @@
 //! The state is that of this UI. The daemon knows the agent and its terminal, and it
 //! decides when the session is over. That a conversation is decided is a note of the
 //! user, which no rule looks at.
+//!
+//! The conversation is with an agent that runs, or it is a new one about a task that
+//! has stopped, which the daemon is asked to start.
 
 use std::collections::BTreeSet;
 use std::num::NonZeroU16;
 use std::time::{Duration, SystemTime};
 
+use nook_client::text::one_line;
 use nook_core::protocol::{Request, Response};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
+use nook_core::transition::Trigger;
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::{Position, Rect};
 use vt100::Parser;
 
+use crate::action::{Action, allows};
 use crate::app::{App, Bottom};
 use crate::asker::Ask;
 use crate::encode;
 use crate::input::LETTER_HINT;
-use crate::parts::control;
+use crate::parts::{Button, control};
 use crate::session::{Command, Update, What};
 
 /// How many rows can be scrolled back to.
@@ -109,6 +115,48 @@ pub(crate) fn is_talking(overview: &TaskOverview) -> bool {
     overview.interactive && overview.task.state == TaskState::Running
 }
 
+/// Whether the user can start a conversation about the task. One whose worktree was
+/// never ready has nothing to talk about.
+pub(crate) fn can_start(overview: &TaskOverview) -> bool {
+    let state = overview.task.state;
+    let is_bare =
+        state == TaskState::Error && overview.previous_state == Some(TaskState::Preparing);
+    allows(state, &[Trigger::Talk]) && !is_bare
+}
+
+/// A small button that opens the conversation of the task or starts one.
+pub(crate) fn button(overview: &TaskOverview) -> Option<Button> {
+    let name = if is_open(overview) {
+        "go on talking"
+    } else if can_start(overview) {
+        "talk"
+    } else {
+        return None;
+    };
+    Some(Button::new(KeyCode::Char('i'), "i", name))
+}
+
+/// The place of the conversation among `actions`: after the decisions and the pull
+/// request.
+pub(crate) fn place_among(actions: &[Action]) -> usize {
+    let decides = |action: &&Action| {
+        matches!(
+            action,
+            Action::Approve | Action::Reject | Action::PullRequest
+        )
+    };
+    actions.iter().take_while(decides).count()
+}
+
+/// Small buttons for `actions`, with `talk` among them.
+pub(crate) fn buttons_with(talk: Option<Button>, actions: &[Action]) -> Vec<Button> {
+    let mut all: Vec<Button> = actions.iter().copied().map(Action::button).collect();
+    if let Some(talk) = talk {
+        all.insert(place_among(actions), talk);
+    }
+    all
+}
+
 impl Talk {
     fn new(number: u64, task: TaskId, now: SystemTime) -> Self {
         let TerminalSize { rows, cols } = TerminalSize::DEFAULT;
@@ -182,7 +230,8 @@ impl App {
             && !matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_))
     }
 
-    /// Opens the conversation of the current task, or says why there is none.
+    /// Opens the conversation of the current task, or asks the daemon to start one, or
+    /// says why there is none.
     pub(crate) fn talk_to_current(&mut self) {
         let Some(overview) = self.current().and_then(|id| self.live.task(id)) else {
             self.bottom = Bottom::Wrong("There is no task here.".to_owned());
@@ -191,12 +240,65 @@ impl App {
         let (id, state) = (overview.task.id, overview.task.state);
         if is_open(overview) {
             self.open_talk(id);
+        } else if can_start(overview) {
+            self.start_talk(id);
         } else {
-            self.bottom = Bottom::Wrong(if overview.interactive {
-                format!("Task {id} is {state}, so its conversation has ended.")
-            } else {
-                format!("The agent of task {id} works alone.")
+            self.bottom = Bottom::Wrong(match state {
+                TaskState::Error => {
+                    format!("The worktree of task {id} was never ready. t runs it again.")
+                }
+                TaskState::Cleaned => format!("Task {id} is {state}, so its worktree is gone."),
+                TaskState::Dropped => {
+                    format!("Task {id} is {state}, so its worktree is gone. t runs it again.")
+                }
+                _ if overview.interactive => {
+                    format!("Task {id} is {state}, so its conversation has ended.")
+                }
+                _ => format!("The agent of task {id} works alone."),
             });
+        }
+    }
+
+    /// Asks the daemon to start a conversation about task `id`, unless it was asked
+    /// and has not answered.
+    fn start_talk(&mut self, id: TaskId) {
+        if let Err(why) = self.ensure_same_version() {
+            self.bottom = Bottom::Wrong(why);
+            return;
+        }
+        if !self.starting.insert(id) {
+            return;
+        }
+        self.bottom = Bottom::Message(format!("Starting a conversation about task {id}."));
+        self.asks.push(Ask::Talk {
+            task: id,
+            request: Request::StartConversation {
+                project: self.project.clone(),
+                task: id,
+            },
+        });
+    }
+
+    /// Takes in whether the daemon started a conversation about task `id`. It opens
+    /// unless the user went on to something else.
+    pub(crate) fn talk_started(&mut self, id: TaskId, result: Result<(), String>) {
+        self.starting.remove(&id);
+        let is_elsewhere = self.form.is_some()
+            || self.menu.is_some()
+            || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_))
+            || self.current() != Some(id);
+        match result {
+            Err(error) => self.tell(Bottom::Wrong(format!(
+                "No conversation about task {id}: {}",
+                one_line(&error)
+            ))),
+            Ok(()) if is_elsewhere => self.tell(Bottom::Message(format!(
+                "The agent of task {id} waits for you. i opens the conversation."
+            ))),
+            Ok(()) => {
+                self.bottom = Bottom::Keys;
+                self.open_talk(id);
+            }
         }
     }
 
@@ -509,6 +611,7 @@ mod tests {
     use nook_core::subscription::TaskOverview;
     use nook_core::task::{TaskId, TaskState};
     use nook_core::terminal::TerminalSize;
+    use nook_core::transition::{Trigger, transitions};
     use ratatui::crossterm::event::{
         Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
         MouseEventKind,
@@ -516,9 +619,9 @@ mod tests {
 
     use super::{ECHO, Phase, QUIET, control};
     use crate::app::{App, Bottom};
-    use crate::asker::Ask;
+    use crate::asker::{Answer, Ask};
     use crate::fixtures::{
-        app, give_results, now, put, render, render_at, results, talk_to, task, tell, text,
+        app, give_results, now, put, render, render_at, results, states, talk_to, task, tell, text,
         verifying,
     };
     use crate::session::{Command, Update, What};
@@ -887,6 +990,8 @@ mod tests {
         give_results(&mut app, results(&failed));
         let shown = text(&render(&mut app, SIZE.0, SIZE.1));
         assert!(shown.contains("✗ failed  lint: exit code 1"), "{shown}");
+        press(&mut app, KeyCode::Char('i'));
+        assert_eq!(started(&mut app), [id(5)], "another one can follow");
         press(&mut app, KeyCode::Char('q'));
         assert!(app.talk.is_none() && app.details.is_some());
         assert_eq!(app.bottom, Bottom::Keys);
@@ -902,15 +1007,133 @@ mod tests {
         assert_eq!(typed(&mut app), b"");
     }
 
+    /// The tasks about which the daemon was asked to start a conversation.
+    fn started(app: &mut App) -> Vec<TaskId> {
+        let asks = app.asks.drain(..);
+        let tasks = asks.filter_map(|ask| match ask {
+            Ask::Talk { task, request } => {
+                let project = "app".parse().unwrap();
+                assert_eq!(request, Request::StartConversation { project, task });
+                Some(task)
+            }
+            _ => None,
+        });
+        tasks.collect()
+    }
+
     #[test]
-    fn only_a_task_with_an_interactive_agent_has_a_conversation() {
+    fn a_conversation_starts_about_each_stopped_task_and_about_no_other() {
+        for state in states() {
+            let stopped = transitions().any(|row| (row.0, row.1) == (Some(state), Trigger::Talk));
+            // Cleaned tasks are not on the board, so their details are opened before.
+            let mut app = app(Scheme::Plain, vec![task(6, TaskState::Running, "", 1)]);
+            for size in [SIZE, (80, 24)] {
+                render(&mut app, size.0, size.1);
+                app.open_details();
+                put(&mut app, task(6, state, "why", 60));
+                render(&mut app, size.0, size.1);
+                let has_button = app
+                    .hits
+                    .buttons
+                    .iter()
+                    .any(|(_, key)| *key == KeyCode::Char('i').into());
+                assert_eq!(has_button, stopped, "{state} at {size:?}");
+            }
+
+            press(&mut app, KeyCode::Char('i'));
+
+            let asked: &[TaskId] = if stopped { &[id(6)] } else { &[] };
+            assert_eq!(started(&mut app), asked, "{state}");
+            assert_eq!(matches!(app.bottom, Bottom::Wrong(_)), !stopped, "{state}");
+            assert!(app.talk.is_none());
+        }
+    }
+
+    #[test]
+    fn the_conversation_opens_once_the_daemon_has_started_it() {
+        let mut app = board();
+        app.select(id(6));
+        press(&mut app, KeyCode::Char('i'));
+        press(&mut app, KeyCode::Char('i'));
+        assert_eq!(started(&mut app), [id(6)], "once is enough");
+
+        app.answered(Answer::Started {
+            task: id(6),
+            result: Ok(()),
+        });
+
+        assert_eq!(app.talk.as_ref().map(|talk| talk.task), Some(id(6)));
+        put(&mut app, interactive(task(6, TaskState::Running, "", 0)));
+        render(&mut app, SIZE.0, SIZE.1);
+        let opened = app
+            .to_session
+            .drain(..)
+            .any(|command| matches!(command, Command::Open { task, .. } if task == id(6)));
+        assert!(opened);
+    }
+
+    #[test]
+    fn a_refused_conversation_says_why_and_can_be_asked_for_again() {
         let mut app = board();
         app.select(id(6));
         press(&mut app, KeyCode::Char('i'));
 
+        app.answered(Answer::Started {
+            task: id(6),
+            result: Err("add `interactive_args`".to_owned()),
+        });
+
         assert!(app.talk.is_none());
-        let said = "The agent of task 6 works alone.";
+        let said = "No conversation about task 6: add `interactive_args`";
         assert_eq!(app.bottom, Bottom::Wrong(said.to_owned()));
+        started(&mut app);
+        press(&mut app, KeyCode::Char('i'));
+        assert_eq!(started(&mut app), [id(6)]);
+    }
+
+    #[test]
+    fn a_conversation_does_not_open_over_what_the_user_does_meanwhile() {
+        let start = |app: &mut App| {
+            app.select(id(6));
+            press(app, KeyCode::Char('i'));
+        };
+        let accept = |app: &mut App| {
+            app.answered(Answer::Started {
+                task: id(6),
+                result: Ok(()),
+            });
+        };
+        let said = "The agent of task 6 waits for you. i opens the conversation.";
+        let said = Bottom::Message(said.to_owned());
+
+        let mut app = board();
+        start(&mut app);
+        app.select(id(5));
+        accept(&mut app);
+        assert!(app.talk.is_none());
+        assert_eq!(app.bottom, said);
+
+        let mut app = board();
+        start(&mut app);
+        press(&mut app, KeyCode::Char('n'));
+        accept(&mut app);
+        assert!(app.talk.is_none() && app.form.is_some());
+        assert_eq!(app.later, Some(said));
+    }
+
+    #[test]
+    fn a_task_whose_worktree_was_never_ready_has_nothing_to_talk_about() {
+        let bare = TaskOverview {
+            previous_state: Some(TaskState::Preparing),
+            ..task(6, TaskState::Error, "setup: exit code 1", 60)
+        };
+        let mut app = app(Scheme::Plain, vec![bare]);
+        render(&mut app, SIZE.0, SIZE.1);
+
+        press(&mut app, KeyCode::Char('i'));
+
+        assert_eq!(started(&mut app), []);
+        assert!(matches!(&app.bottom, Bottom::Wrong(why) if why.contains("never ready")));
     }
 
     fn mouse(app: &mut App, kind: MouseEventKind, (column, row): (u16, u16)) {

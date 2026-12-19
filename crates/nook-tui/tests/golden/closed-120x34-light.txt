@@ -31,7 +31,7 @@
 │ Ad┃  space keys   q close   enter open   t retry                                                j k move  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   a approve   r reject   c recheck   D drop   n new                      h j k l move  / find
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new             h j k l move  / find
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -287,21 +287,27 @@
 33:50-50 on #e3e5ec
 33:51-51 #cdbc9f on #e3e5ec bold
 33:52-52 on #e3e5ec
-33:53-59 #b0b3be on #e3e5ec
-33:60-60 on #e3e5ec
-33:61-61 on #eceef3
-33:62-62 on #e3e5ec
-33:63-63 #cdbc9f on #e3e5ec bold
-33:64-64 on #e3e5ec
-33:65-68 #b0b3be on #e3e5ec
+33:53-56 #b0b3be on #e3e5ec
+33:57-57 on #e3e5ec
+33:58-58 on #eceef3
+33:59-59 on #e3e5ec
+33:60-60 #cdbc9f on #e3e5ec bold
+33:61-61 on #e3e5ec
+33:62-68 #b0b3be on #e3e5ec
 33:69-69 on #e3e5ec
 33:70-70 on #eceef3
 33:71-71 on #e3e5ec
 33:72-72 #cdbc9f on #e3e5ec bold
 33:73-73 on #e3e5ec
-33:74-76 #b0b3be on #e3e5ec
-33:77-77 on #e3e5ec
-33:78-98 on #eceef3
+33:74-77 #b0b3be on #e3e5ec
+33:78-78 on #e3e5ec
+33:79-79 on #eceef3
+33:80-80 on #e3e5ec
+33:81-81 #cdbc9f on #e3e5ec bold
+33:82-82 on #e3e5ec
+33:83-85 #b0b3be on #e3e5ec
+33:86-86 on #e3e5ec
+33:87-98 on #eceef3
 33:99-99 #c1c4ce on #eceef3
 33:100-100 on #eceef3
 33:101-101 #c1c4ce on #eceef3

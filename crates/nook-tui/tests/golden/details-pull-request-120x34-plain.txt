@@ -25,13 +25,13 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
 ╭─ 1┃│                                            │ │                                                             │┃───╮
-│ PR┃│                                            │ │                                                             │┃   │
-│   ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+│ PR┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+│   ┃  i Talk to the agent                                                                                         ┃   │
 │ ga┃                                                                                                              ┃e  │
 │ Ta┃  space keys   q close   D drop   tab next                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   D drop   n new                                                         h j k l move  / find
+  space keys   enter open   i talk   D drop   n new                                                h j k l move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -227,15 +227,23 @@
 26:116-119 dim
 27:0-0 dim
 27:2-3 dim
-27:4-5 bold
-27:50-50 bold
-27:52-52 dim
-27:114-114 dim
+27:4-50 bold
+27:52-114 dim
 27:115-115 bold
 27:119-119 dim
 28:0-0 dim
-28:4-50 bold
-28:52-114 dim
+28:4-4 bold
+28:6-6 reversed
+28:7-7 bold | reversed
+28:8-8 reversed
+28:9-12 bold | reversed
+28:13-13 reversed
+28:14-15 bold | reversed
+28:16-16 reversed
+28:17-19 bold | reversed
+28:20-20 reversed
+28:21-25 bold | reversed
+28:26-26 reversed
 28:115-115 bold
 28:119-119 dim
 29:0-0 dim
@@ -271,7 +279,9 @@
 33:28-28 dim
 33:30-33 dim
 33:37-37 dim
-33:39-41 dim
+33:39-42 dim
+33:46-46 dim
+33:48-50 dim
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

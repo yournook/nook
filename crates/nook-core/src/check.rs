@@ -7,6 +7,9 @@
 //!
 //! However a check ends, its whole process group is stopped before the next
 //! one starts, so that a process it left behind cannot affect another check.
+//! Before each check, the worktree must still hold the commit to verify. An
+//! earlier check may have changed it, and the result would then belong to
+//! something that no commit has.
 //!
 //! Each result is recorded with what it ran against: the commit, the commit
 //! that the configuration was read from, and the hash of the environment.
@@ -15,9 +18,11 @@ use std::path::Path;
 use std::pin::{Pin, pin};
 
 use tokio::process::Command;
+use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep};
 
 use crate::Error;
+use crate::commit;
 use crate::config;
 use crate::daemon::Supervisor;
 use crate::environment::{Environment, TaskVariables};
@@ -42,6 +47,8 @@ pub struct CheckRun<'a> {
     pub commit: &'a str,
     /// The commit that the configuration was read from.
     pub base_commit: &'a str,
+    /// The configuration that the worktree was prepared with.
+    pub prepared: &'a config::Worktree,
     /// The environment of the project, with its `[env]` applied.
     pub environment: &'a Environment,
     /// The log directory of the task, from
@@ -63,8 +70,9 @@ pub struct CheckRun<'a> {
 /// check can hold characters that a file name cannot. The recorded results of
 /// the task are in the same order.
 ///
-/// The task moves to Error, and the remaining checks do not run, if a log of a
-/// check cannot be opened, the check cannot be started, its process group cannot
+/// The task moves to Error, and the remaining checks do not run, if the worktree
+/// does not match the commit when a check is about to start, a log of the check
+/// cannot be opened, the check cannot be started, its process group cannot
 /// be stopped, its result cannot be recorded, or the supervisor shuts down or
 /// `cancel` completes while it runs.
 ///
@@ -134,6 +142,14 @@ async fn run_one(
     check: &config::Check,
     cancel: Pin<&mut impl Future<Output = ()>>,
 ) -> Result<Option<String>, Error> {
+    let (worktree, commit, prepared) = (
+        run.task.worktree.clone(),
+        run.commit.to_owned(),
+        run.prepared.clone(),
+    );
+    spawn_blocking(move || commit::ensure_matches(&worktree, &commit, &prepared))
+        .await
+        .expect("comparing the worktree does not panic")?;
     // Taken before the process starts, because recording its group takes time
     // in which the check already runs.
     let started = Instant::now();

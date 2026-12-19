@@ -16,6 +16,7 @@ use std::thread::{self, JoinHandle};
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
 use nook_test_support::TempHome;
+use rustix::process::getsid;
 
 fn nook_dir_of(home: &TempHome) -> PathBuf {
     home.nook_dir()
@@ -283,4 +284,17 @@ fn a_busy_daemon_of_another_protocol_is_left_running() {
     );
     assert_lock_is_held(&home);
     assert_eq!(daemons_started(&home), 0, "no daemon should have started");
+}
+
+/// A process without a terminal of its own cannot read from the user's.
+#[test]
+fn a_daemon_started_by_a_command_leads_a_session_of_its_own() {
+    let home = TempHome::new();
+    let _stop = StopDaemon(&home);
+
+    let output = nook_start(&home).output().expect("nook should run");
+
+    assert!(output.status.success(), "{}", stderr_of(&output));
+    let pid = pid_in_lock(&home).expect("the lock file should hold a pid");
+    assert_eq!(getsid(Some(pid)).unwrap(), pid);
 }

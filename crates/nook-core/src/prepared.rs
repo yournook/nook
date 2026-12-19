@@ -55,6 +55,15 @@ pub(crate) fn unchanged(prepared: &WorktreePrepared, worktree: &Path) -> HashSet
     copied.chain(shared).collect()
 }
 
+/// The paths of the copies and links of `config`, the way git prints them.
+pub(crate) fn paths(config: &config::Worktree) -> impl Iterator<Item = PathBuf> {
+    config
+        .copy
+        .iter()
+        .chain(&config.shared)
+        .map(|entry| normalized(entry))
+}
+
 /// `entry` the way git prints it, without `.` components.
 fn normalized(entry: &Path) -> PathBuf {
     entry

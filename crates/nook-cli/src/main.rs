@@ -19,6 +19,7 @@ use nook_core::paths::NookDir;
 use nook_core::project::{self, ProjectName, Registry};
 use nook_core::protocol::{Request, Response};
 use nook_core::task::TaskId;
+use rustix::process::setsid;
 
 /// The exit code of `nook daemon run` when another daemon holds the lock.
 const EXIT_ALREADY_RUNNING: u8 = 3;
@@ -121,7 +122,11 @@ enum DaemonCommand {
     /// start it in the background when none runs.
     ///
     /// Exits with code 3 when another daemon already runs.
-    Run,
+    Run {
+        /// Leave the terminal: move to a session of its own.
+        #[arg(long, hide = true)]
+        new_session: bool,
+    },
     /// Make sure a daemon of this version runs, and start one if none does.
     Start,
     /// Stop the daemon and wait until it has stopped.
@@ -159,8 +164,8 @@ fn run() -> anyhow::Result<ExitCode> {
             action: TaskCommand::Clean { task_id },
         }) => task::clean(task_id)?,
         Some(Command::Daemon {
-            action: DaemonCommand::Run,
-        }) => run_daemon()?,
+            action: DaemonCommand::Run { new_session },
+        }) => run_daemon(new_session)?,
         Some(Command::Daemon {
             action: DaemonCommand::Start,
         }) => start_daemon()?,
@@ -202,7 +207,7 @@ fn init(name: &ProjectName) -> anyhow::Result<()> {
     if config::create_template(&root)? {
         println!(
             "created {}\n\
-             Review it, then commit it to the base branch. Nook reads it only from there.",
+             Review it, then commit it to the default branch. Nook reads it only from there.",
             root.join("nook.toml").display()
         );
     } else {
@@ -237,8 +242,12 @@ fn stop_daemon() -> anyhow::Result<()> {
 }
 
 /// Runs the daemon in the foreground, logging to `daemon.log` in the data
-/// directory.
-fn run_daemon() -> anyhow::Result<()> {
+/// directory. With `new_session`, it first leaves the terminal it was started
+/// from, so that no login shell, agent, or check can read from it.
+fn run_daemon(new_session: bool) -> anyhow::Result<()> {
+    if new_session {
+        setsid().context("could not start a new session")?;
+    }
     let nook = NookDir::from_home()?;
     nook.create()
         .with_context(|| format!("could not create {}", nook.root().display()))?;

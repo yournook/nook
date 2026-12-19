@@ -13,7 +13,7 @@ use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskState};
 use nook_core::transition::Trigger;
-use nook_test_support::{TempHome, kill_process_group, live_processes_in_group};
+use nook_test_support::{TempHome, TestRepo, git, kill_process_group, live_processes_in_group};
 
 /// Longer than any test should take, so a check that hangs ends with a timeout
 /// and fails the test.
@@ -27,14 +27,21 @@ struct Fixture {
     task: Task,
     environment: Environment,
     logs: PathBuf,
+    commit: String,
+    prepared: config::Worktree,
 }
 
 impl Fixture {
-    /// A Verifying task with an empty directory as its worktree.
+    /// A Verifying task. Its worktree is a repository of its own with one
+    /// commit, which ignores the files that the checks of these tests write.
     fn new() -> Self {
         let home = TempHome::new();
         let worktree = home.path().join("worktree");
-        std::fs::create_dir(&worktree).unwrap();
+        let repo = TestRepo::init(&worktree);
+        repo.write(".gitignore", "/log\n/ready\n");
+        repo.write("tracked", "committed\n");
+        repo.commit("the commit to verify");
+        let commit = repo.git(&["rev-parse", "HEAD"]);
         let project: ProjectName = "app".parse().unwrap();
         let mut store = EventStore::open(&NookDir::new(home.nook_dir()), &project).unwrap();
         let mut task = store
@@ -56,6 +63,14 @@ impl Fixture {
             task,
             environment: [("PATH", "/usr/bin:/bin")].into_iter().collect(),
             logs,
+            commit,
+            prepared: config::Worktree {
+                base: None,
+                setup: None,
+                setup_timeout: LONG,
+                copy: Vec::new(),
+                shared: Vec::new(),
+            },
         }
     }
 
@@ -64,8 +79,9 @@ impl Fixture {
             task: &self.task,
             project: &self.project,
             checks,
-            commit: "the commit",
+            commit: &self.commit,
             base_commit: "the base commit",
+            prepared: &self.prepared,
             environment: &self.environment,
             logs: &self.logs,
         };
@@ -189,7 +205,7 @@ async fn a_result_records_what_it_ran_against_and_how_long_it_took() {
             outcome: CheckOutcome::Passed,
             exit_code: Some(0),
             duration,
-            commit: "the commit".to_owned(),
+            commit: fixture.commit.clone(),
             base_commit: "the base commit".to_owned(),
             env_hash: fixture.environment.hash().to_string(),
         }]
@@ -259,7 +275,7 @@ async fn a_command_that_the_shell_cannot_find_fails() {
 #[tokio::test]
 async fn a_missing_worktree_moves_the_task_to_error() {
     let mut fixture = Fixture::new();
-    std::fs::remove_dir(&fixture.task.worktree).unwrap();
+    std::fs::remove_dir_all(&fixture.task.worktree).unwrap();
 
     let task = fixture.run(&[check("lint", "true")]).await;
 
@@ -335,8 +351,9 @@ async fn a_shutdown_during_a_check_moves_the_task_to_error() {
             task: &fixture.task,
             project: &fixture.project,
             checks: &checks,
-            commit: "the commit",
+            commit: &fixture.commit,
             base_commit: "the base commit",
+            prepared: &fixture.prepared,
             environment: &fixture.environment,
             logs: &fixture.logs,
         };
@@ -361,4 +378,79 @@ async fn a_shutdown_during_a_check_moves_the_task_to_error() {
         assert_eq!(task.state, TaskState::Error, "{command}: {}", task.reason);
         assert_eq!(fixture.results(), [], "{command}");
     }
+}
+
+/// Each command leaves the worktree different from the commit and exits with
+/// code 0. The next check would pass or fail on something that no commit has.
+#[tokio::test]
+async fn a_check_does_not_start_once_an_earlier_one_changed_the_worktree() {
+    for (command, change) in [
+        ("echo changed > tracked", " M tracked"),
+        ("rm tracked", " D tracked"),
+        ("echo staged > tracked; git add tracked", "M  tracked"),
+        ("mkdir new; echo new > new/file", "?? new/file"),
+        (
+            "git -c user.name=x -c user.email=x commit -q --allow-empty -m x",
+            "HEAD is ",
+        ),
+    ] {
+        let mut fixture = Fixture::new();
+
+        let task = fixture
+            .run(&[check("changes", command), check("next", "true")])
+            .await;
+
+        assert_eq!(task.state, TaskState::Error, "{command}: {}", task.reason);
+        assert!(task.reason.contains("\"next\""), "{}", task.reason);
+        assert!(task.reason.contains(&fixture.commit), "{}", task.reason);
+        assert!(task.reason.contains(change), "{}", task.reason);
+        assert_eq!(
+            fixture.outcomes(),
+            [("changes".to_owned(), CheckOutcome::Passed, Some(0))],
+            "{command}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn no_check_starts_in_a_worktree_that_does_not_match_the_commit() {
+    let mut fixture = Fixture::new();
+    std::fs::write(fixture.task.worktree.join("tracked"), "changed\n").unwrap();
+
+    let task = fixture.run(&[check("first", "true")]).await;
+
+    assert_eq!(task.state, TaskState::Error);
+    assert_eq!(fixture.results(), []);
+}
+
+#[tokio::test]
+async fn ignored_and_prepared_files_do_not_keep_a_check_from_starting() {
+    let mut fixture = Fixture::new();
+    fixture.prepared.copy = vec!["./config/local.toml".into()];
+    fixture.prepared.shared = vec!["cache".into()];
+    let worktree = &fixture.task.worktree;
+    std::fs::create_dir(worktree.join("config")).unwrap();
+    std::fs::write(worktree.join("config/local.toml"), "copied\n").unwrap();
+    std::fs::create_dir(worktree.join("cache")).unwrap();
+    std::fs::write(worktree.join("cache/entry"), "built\n").unwrap();
+    let untracked = git(worktree, &["status", "--porcelain"]);
+    assert_eq!(untracked, "?? cache/\n?? config/");
+
+    let task = fixture
+        .run(&[check("writes", "echo ignored > log"), check("next", "true")])
+        .await;
+
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+}
+
+#[tokio::test]
+async fn an_error_about_many_changes_names_only_some() {
+    let mut fixture = Fixture::new();
+
+    let many = "for i in 1 2 3 4 5 6 7 8 9 10 11 12; do : > new-$i; done";
+    let task = fixture
+        .run(&[check("changes", many), check("next", "true")])
+        .await;
+
+    assert!(task.reason.ends_with("and 2 more"), "{}", task.reason);
 }

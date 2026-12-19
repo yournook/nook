@@ -2,7 +2,7 @@
 //!
 //! A task worktree shares its refs with the original repository, so an agent
 //! can move any branch or tag from inside it (`docs/platform-behavior.md`,
-//! section 6). Moving the base branch would change the `nook.toml`, and with it
+//! section 6). Moving the default branch would change the `nook.toml`, and with it
 //! the checks, of every later task. Nook compares the refs from before and
 //! after the agent, and a task during which another ref changed is an Error.
 //! Who changed the ref is not known: it may have been a person.
@@ -37,10 +37,11 @@ impl Snapshot {
     ///
     /// `repo` is the Git directory of the original repository. A worktree
     /// would not do, because the agent can point it to another repository.
-    pub(crate) fn take(store: &EventStore, repo: &Path) -> Result<Self, Error> {
+    /// `lock` is the lock file of the project.
+    pub(crate) fn take(store: &EventStore, lock: &Path, repo: &Path) -> Result<Self, Error> {
         // Cleaning a task deletes its branch and records that as one step
         // under the lock.
-        let _lock = ProjectLock::acquire(repo)?;
+        let _lock = ProjectLock::acquire(lock)?;
         // The states come first here and last in `changes`, so that a task
         // that changed its branch in between was active in one of them.
         let tasks = store.tasks()?;
@@ -51,8 +52,13 @@ impl Snapshot {
 
     /// The refs that differ from this snapshot, ordered by name, without the
     /// branches that tasks were expected to change.
-    pub(crate) fn changes(&self, store: &EventStore, repo: &Path) -> Result<Vec<RefChange>, Error> {
-        let _lock = ProjectLock::acquire(repo)?;
+    pub(crate) fn changes(
+        &self,
+        store: &EventStore,
+        lock: &Path,
+        repo: &Path,
+    ) -> Result<Vec<RefChange>, Error> {
+        let _lock = ProjectLock::acquire(lock)?;
         let now = read(repo)?;
         let tasks = store.tasks()?;
         let mut changes = Vec::new();

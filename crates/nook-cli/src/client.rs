@@ -6,7 +6,6 @@
 
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
-use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -218,18 +217,18 @@ fn attempt(nook: &NookDir) -> anyhow::Result<Attempt> {
     }
 }
 
-/// Starts `nook daemon run` in the background. It leads its own process
-/// group, so Ctrl-C in the user's terminal does not reach it, and it outlives
-/// this process.
+/// Starts `nook daemon run` in the background. It moves to a session of its
+/// own, so Ctrl-C in the user's terminal does not reach it, and neither it nor
+/// anything it starts can use that terminal. It outlives this process.
 fn spawn_daemon() -> anyhow::Result<Child> {
     let exe = std::env::current_exe().context("could not find the nook executable")?;
     Command::new(exe)
-        .args(["daemon", "run"])
+        // Not the leader of a process group, which could not start a session.
+        .args(["daemon", "run", "--new-session"])
         .current_dir("/")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
-        .process_group(0)
         .spawn()
         .context("could not start the daemon")
 }

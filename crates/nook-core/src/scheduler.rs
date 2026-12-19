@@ -42,7 +42,7 @@ use crate::status::{self, TaskDetails};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
-use crate::worktree::{self, BranchName, Cleaned};
+use crate::worktree::{self, BranchName, Cleaned, Preparation};
 
 /// How long to wait before the event store is tried again after it failed.
 const STORE_RETRY: Duration = Duration::from_secs(1);
@@ -315,7 +315,8 @@ impl Scheduler {
         let mut store = EventStore::open(&self.0.nook, project)?;
         // `running` is not locked: git may take long, and if a queued task
         // starts meanwhile, the store refuses to cancel it.
-        let cleaned = worktree::clean(&mut store, &registered.git_dir, id, &base)?;
+        let lock = self.0.nook.project_lock(project);
+        let cleaned = worktree::clean(&mut store, &lock, &registered.git_dir, id, &base)?;
         self.0.ended.send_replace(());
         Ok(cleaned)
     }
@@ -448,7 +449,8 @@ impl Scheduler {
             spawn_blocking(move || {
                 let (project, loaded) = load(&nook, &name)?;
                 let base = worktree::base_branch(&project.git_dir, &loaded.config)?;
-                let base_commit = worktree::create(&project.git_dir, &task, &base)?;
+                let lock = nook.project_lock(&name);
+                let base_commit = worktree::create(&lock, &project.git_dir, &task, &base)?;
                 let repo = worktree::main_worktree(&project.git_dir)?;
                 Ok::<_, Error>((project.git_dir, repo, loaded, base_commit))
             })
@@ -459,21 +461,21 @@ impl Scheduler {
         let environment = self.0.environment.with_overrides(&config.env);
         let logs = self.0.nook.task_logs(project, task.id);
         let supervisor = &*self.0.supervisor;
-        worktree::prepare(
-            supervisor,
-            store,
-            &repo,
+        let preparation = Preparation {
             task,
-            &config.worktree,
-            &logs,
-            cancel(),
-        )
-        .await?;
+            project,
+            repo: &repo,
+            config: &config.worktree,
+            environment: &environment,
+            logs: &logs,
+        };
+        worktree::prepare(supervisor, store, preparation, cancel()).await?;
 
+        let lock = self.0.nook.project_lock(project);
         let before = self
             .with_store(project, {
-                let git_dir = git_dir.clone();
-                move |store| refs::Snapshot::take(store, &git_dir)
+                let (lock, git_dir) = (lock.clone(), git_dir.clone());
+                move |store| refs::Snapshot::take(store, &lock, &git_dir)
             })
             .await?;
         let run = AgentRun {
@@ -486,7 +488,7 @@ impl Scheduler {
         };
         let task = agent::run(supervisor, store, run, cancel()).await?;
         let changes = self
-            .with_store(project, move |store| before.changes(store, &git_dir))
+            .with_store(project, move |store| before.changes(store, &lock, &git_dir))
             .await
             .inspect_err(|error| {
                 tracing::error!(
@@ -504,6 +506,7 @@ impl Scheduler {
                 checks: &config.checks,
                 commit: &recorded.commit,
                 base_commit: &loaded.base_commit,
+                prepared: &config.worktree,
                 environment: &environment,
                 logs: &logs,
             };

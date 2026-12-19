@@ -8,24 +8,22 @@
 //! add or remove worktrees and branches take a [`ProjectLock`] first and run
 //! one at a time per project.
 //!
-//! The lock is one exclusive `flock` on the file `nook.lock` in the
-//! repository's Git common directory. Every path inside the repository or any
-//! of its worktrees maps to the same file, so the lock is per project: two
+//! The lock is one exclusive `flock` on the file
+//! [`NookDir::project_lock`](crate::paths::NookDir::project_lock), outside the
+//! repository, because nook writes nothing of its own there. A repository is
+//! registered as one project only, so the lock is per repository, and two
 //! projects never wait for each other. Operations inside a single worktree,
 //! such as commits, do not take it.
 //!
 //! Because it is a file lock, it also holds across processes, and the OS
 //! releases it when the holder dies, so a crash leaves no stale lock.
 
-use std::fs::{File, OpenOptions, TryLockError};
-use std::os::unix::fs::OpenOptionsExt;
-use std::path::{Path, PathBuf};
+use std::fs::{DirBuilder, File, OpenOptions, TryLockError};
+use std::io;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::path::Path;
 
 use crate::Error;
-use crate::project::find_repository;
-
-/// The name of the lock file inside the Git common directory.
-const LOCK_FILE: &str = "nook.lock";
 
 /// Exclusive access to the repository metadata of one project, held until the
 /// guard is dropped, or until the process dies for any reason.
@@ -43,20 +41,17 @@ pub struct ProjectLock(
 );
 
 impl ProjectLock {
-    /// Takes the lock of the project that contains `repo`, waiting until
-    /// whoever holds it releases it. `repo` is any path inside the repository
-    /// or one of its worktrees.
+    /// Takes the lock on the file `path`, which is the
+    /// [`NookDir::project_lock`](crate::paths::NookDir::project_lock) of the
+    /// project, waiting until whoever holds it releases it.
     ///
     /// # Errors
     ///
-    /// Returns the errors of [`find_repository`], and [`Error::ProjectLock`]
-    /// if the lock file cannot be created or locked.
-    pub fn acquire(repo: &Path) -> Result<Self, Error> {
-        let (file, path) = open(repo)?;
-        file.lock().map_err(|source| Error::ProjectLock {
-            path: path.clone(),
-            source,
-        })?;
+    /// Returns [`Error::ProjectLock`] if the lock file cannot be created or
+    /// locked.
+    pub fn acquire(path: &Path) -> Result<Self, Error> {
+        let file = open(path)?;
+        file.lock().map_err(lock_error(path))?;
         Ok(Self(file))
     }
 
@@ -66,29 +61,38 @@ impl ProjectLock {
     /// # Errors
     ///
     /// Returns the errors of [`acquire`](Self::acquire).
-    pub fn try_acquire(repo: &Path) -> Result<Option<Self>, Error> {
-        let (file, path) = open(repo)?;
+    pub fn try_acquire(path: &Path) -> Result<Option<Self>, Error> {
+        let file = open(path)?;
         match file.try_lock() {
             Ok(()) => Ok(Some(Self(file))),
             Err(TryLockError::WouldBlock) => Ok(None),
-            Err(TryLockError::Error(source)) => Err(Error::ProjectLock { path, source }),
+            Err(TryLockError::Error(source)) => Err(lock_error(path)(source)),
         }
     }
 }
 
-/// Opens the lock file of the project that contains `repo`, creating it.
-fn open(repo: &Path) -> Result<(File, PathBuf), Error> {
-    let path = find_repository(repo)?.join(LOCK_FILE);
+/// Opens the lock file `path`, creating it and its directory.
+fn open(path: &Path) -> Result<File, Error> {
+    if let Some(dir) = path.parent() {
+        DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(dir)
+            .map_err(lock_error(path))?;
+    }
     // No truncation: the file is never read or written, only locked.
-    let file = OpenOptions::new()
+    OpenOptions::new()
         .create(true)
         .write(true)
         .truncate(false)
         .mode(0o600)
-        .open(&path)
-        .map_err(|source| Error::ProjectLock {
-            path: path.clone(),
-            source,
-        })?;
-    Ok((file, path))
+        .open(path)
+        .map_err(lock_error(path))
+}
+
+fn lock_error(path: &Path) -> impl Fn(io::Error) -> Error {
+    move |source| Error::ProjectLock {
+        path: path.to_path_buf(),
+        source,
+    }
 }

@@ -16,7 +16,7 @@ use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskState};
 use nook_core::transition::Trigger;
-use nook_core::worktree::{self, BranchName};
+use nook_core::worktree::{self, BranchName, Preparation};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git, write_executable};
 
 const LONG: Duration = Duration::from_secs(60);
@@ -60,7 +60,8 @@ impl Fixture {
                 .unwrap()
             })
             .unwrap();
-        let base = worktree::create(repo.path(), &task, "main").unwrap();
+        let base =
+            worktree::create(&nook.project_lock(&project), repo.path(), &task, "main").unwrap();
         Self {
             home,
             repo,
@@ -72,6 +73,7 @@ impl Fixture {
             config: config::Worktree {
                 base: None,
                 setup: None,
+                setup_timeout: LONG,
                 copy: Vec::new(),
                 shared: Vec::new(),
             },
@@ -82,20 +84,21 @@ impl Fixture {
     async fn run(&mut self, agent: FakeAgent) -> Result<CommitRecorded, Error> {
         let supervisor = Supervisor::new();
         let logs = self.nook.task_logs(&self.project, self.task.id);
-        worktree::prepare(
-            &supervisor,
-            &mut self.store,
-            self.repo.path(),
-            &self.task,
-            &self.config,
-            &logs,
-            std::future::pending(),
-        )
-        .await
-        .unwrap();
-        let script = agent.write_to(self.home.path());
         let path = std::env::var("PATH").unwrap();
         let environment: Environment = [("PATH", path)].into_iter().collect();
+        let preparation = Preparation {
+            task: &self.task,
+            project: &self.project,
+            repo: self.repo.path(),
+            config: &self.config,
+            environment: &environment,
+            logs: &logs,
+        };
+        let cancel = std::future::pending();
+        worktree::prepare(&supervisor, &mut self.store, preparation, cancel)
+            .await
+            .unwrap();
+        let script = agent.write_to(self.home.path());
         let agent = config::Agent {
             command: script.path().to_str().unwrap().to_owned(),
             args: Vec::new(),

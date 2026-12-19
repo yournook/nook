@@ -3,18 +3,20 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use nook_core::Error;
 use nook_core::config::{self, default_branch};
 use nook_core::daemon::Supervisor;
+use nook_core::environment::Environment;
 use nook_core::event::{Event, TaskCreated};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
-use nook_core::worktree::{self, BranchName};
-use nook_test_support::{TempHome, TestRepo};
+use nook_core::worktree::{self, BranchName, Preparation};
+use nook_test_support::{TempHome, TestRepo, kill_process_group, live_processes_in_group};
 
 const MINIMAL: &str = r#"
 [agent]
@@ -32,6 +34,7 @@ struct Fixture {
     project: ProjectName,
     store: EventStore,
     config: config::Worktree,
+    environment: Environment,
     task: Task,
 }
 
@@ -62,7 +65,7 @@ impl Fixture {
             })
             .unwrap();
         let base = worktree::base_branch(repo.path(), &loaded.config).unwrap();
-        worktree::create(repo.path(), &task, &base).unwrap();
+        worktree::create(&nook.project_lock(&project), repo.path(), &task, &base).unwrap();
         Self {
             home,
             repo,
@@ -70,6 +73,7 @@ impl Fixture {
             project,
             store,
             config: loaded.config.worktree,
+            environment: [("PATH", "/usr/bin:/bin")].into_iter().collect(),
             task,
         }
     }
@@ -88,10 +92,14 @@ impl Fixture {
             .block_on(worktree::prepare(
                 &supervisor,
                 &mut self.store,
-                self.repo.path(),
-                &self.task,
-                &self.config,
-                &logs,
+                Preparation {
+                    task: &self.task,
+                    project: &self.project,
+                    repo: self.repo.path(),
+                    config: &self.config,
+                    environment: &self.environment,
+                    logs: &logs,
+                },
                 std::future::pending(),
             ))
     }
@@ -99,6 +107,26 @@ impl Fixture {
     /// The task as the store has it now.
     fn stored_task(&self) -> Task {
         self.store.task(self.task.id).unwrap()
+    }
+
+    fn process_groups(&self) -> Vec<u32> {
+        let events = self.store.events(self.task.id).unwrap().into_iter();
+        events
+            .filter_map(|recorded| match recorded.event {
+                Event::ProcessGroupStarted(started) => Some(started.pgid),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Asserts that setup started one process group and that no process of it
+    /// is left, and kills what is.
+    fn assert_no_process_left(&self) {
+        let groups = self.process_groups();
+        assert_eq!(groups.len(), 1);
+        let left = live_processes_in_group(groups[0]);
+        kill_process_group(groups[0]);
+        assert_eq!(left, Vec::<u32>::new());
     }
 
     /// A path outside the worktree and the repository.
@@ -205,14 +233,7 @@ fn setup_runs_in_the_worktree_after_the_copy() {
     assert!(copied.exists());
     assert_eq!(fixture.stored_task().state, TaskState::Preparing);
     // Crash recovery finds the setup process through this event.
-    let groups = fixture
-        .store
-        .events(fixture.task.id)
-        .unwrap()
-        .into_iter()
-        .filter(|recorded| matches!(recorded.event, Event::ProcessGroupStarted(_)))
-        .count();
-    assert_eq!(groups, 1);
+    assert_eq!(fixture.process_groups().len(), 1);
 }
 
 #[test]
@@ -237,4 +258,68 @@ fn a_failing_setup_writes_its_logs_and_stops_the_task() {
     assert_eq!(mode(&logs), 0o700);
     assert_eq!(mode(&logs.join("setup.stdout")), 0o600);
     assert_eq!(mode(&logs.join("setup.stderr")), 0o600);
+}
+
+/// The environment of the test process, which stands for the daemon, has more
+/// variables than these.
+#[test]
+fn setup_has_the_environment_of_the_project_and_the_task_variables() {
+    let mut fixture = Fixture::new("");
+    fixture.environment = [("PATH", "/usr/bin:/bin"), ("FROM_CONFIG", "yes")]
+        .into_iter()
+        .collect();
+    fixture.config.setup = Some("env".to_owned());
+
+    fixture.prepare().unwrap();
+
+    let output = fs::read_to_string(fixture.logs().join("setup.stdout")).unwrap();
+    let mut variables: Vec<&str> = output
+        .lines()
+        // The shell sets these itself.
+        .filter(|line| {
+            !["PWD=", "SHLVL=", "_=", "OLDPWD="]
+                .iter()
+                .any(|own| line.starts_with(own))
+        })
+        .collect();
+    variables.sort_unstable();
+    let worktree = format!("NOOK_WORKTREE={}", fixture.task.worktree.display());
+    assert_eq!(
+        variables,
+        [
+            "FROM_CONFIG=yes",
+            "NOOK_BRANCH=nook/1",
+            "NOOK_PROJECT=app",
+            "NOOK_TASK_ID=1",
+            &worktree,
+            "PATH=/usr/bin:/bin",
+        ]
+    );
+}
+
+#[test]
+fn a_setup_past_its_timeout_is_stopped_and_stops_the_task() {
+    let mut fixture = Fixture::new("");
+    fixture.config.setup = Some("sleep 600 & sleep 600".to_owned());
+    fixture.config.setup_timeout = Duration::from_secs(1);
+
+    let error = fixture.prepare().unwrap_err();
+
+    assert!(matches!(&error, Error::SetupTimedOut { .. }), "{error:?}");
+    let task = fixture.stored_task();
+    assert_eq!(task.state, TaskState::Error);
+    assert_eq!(task.reason, "setup timed out after 1s");
+    fixture.assert_no_process_left();
+}
+
+#[test]
+fn a_process_that_setup_leaves_behind_is_stopped() {
+    for (setup, succeeds) in [("sleep 600 &", true), ("sleep 600 & exit 3", false)] {
+        let mut fixture = Fixture::new("");
+        fixture.config.setup = Some(setup.to_owned());
+
+        assert_eq!(fixture.prepare().is_ok(), succeeds, "{setup}");
+
+        fixture.assert_no_process_left();
+    }
 }

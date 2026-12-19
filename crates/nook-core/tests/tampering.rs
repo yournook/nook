@@ -261,7 +261,8 @@ async fn settings_of_the_worktree_alone_cannot_change_during_the_task() {
 /// A value can be a secret, such as a token in a header.
 #[tokio::test]
 async fn the_last_check_cannot_change_a_setting_and_its_value_is_not_shown() {
-    let fixture = Fixture::new(&["git config http.extraHeader secret-token"]);
+    // The command is recorded as it is written, so it must not hold the value.
+    let fixture = Fixture::new(&["git config http.extraHeader secret-$(echo token)"]);
 
     let task = fixture.run("true").await;
 

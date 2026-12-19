@@ -221,7 +221,7 @@ fn the_template_is_a_valid_config_once_committed() {
     succeed(&init(&home, repo.path(), &[]));
     repo.commit("add nook.toml");
 
-    let config = config::load(repo.path(), "main")
+    let config = config::load(&NookDir::new(home.nook_dir()), repo.path(), "main")
         .expect("the template should be valid")
         .config;
     let checks: Vec<&str> = config
@@ -238,6 +238,51 @@ fn the_template_is_a_valid_config_once_committed() {
         "{:?}",
         config.agents[0].args
     );
+}
+
+const AGENT: &str = "[[agent]]\nname = \"a\"\ncommand = \"a\"\n";
+const GATE: &str = "[[gate]]\nname = \"g\"\ncommand = \"g\"\n";
+
+fn write_home_config(home: &TempHome, text: &str) {
+    std::fs::create_dir_all(home.nook_dir()).expect("the directory should be created");
+    std::fs::write(home.nook_dir().join("nook.toml"), text).expect("the file should be written");
+}
+
+#[test]
+fn the_template_is_left_out_only_if_the_home_config_has_an_agent_and_a_gate() {
+    for (text, created) in [
+        (format!("{AGENT}{GATE}"), false),
+        (AGENT.to_owned(), true),
+        (GATE.to_owned(), true),
+    ] {
+        let home = TempHome::new();
+        let repo = repo(&home, "repo");
+        write_home_config(&home, &text);
+
+        let stdout = succeed(&init(&home, repo.path(), &[]));
+
+        assert_eq!(repo.path().join("nook.toml").exists(), created, "{stdout}");
+        assert_eq!(
+            stdout.contains("created no nook.toml"),
+            !created,
+            "{stdout}"
+        );
+        assert_eq!(only_project(&home).git_dir, repo.path().join(".git"));
+    }
+}
+
+#[test]
+fn a_broken_home_config_is_reported_before_anything_is_registered() {
+    let home = TempHome::new();
+    let repo = repo(&home, "repo");
+    write_home_config(&home, "max_parallel = 0\n");
+
+    let stderr = fail(&init(&home, repo.path(), &[]));
+
+    assert!(stderr.contains("~/.nook/nook.toml"), "{stderr}");
+    assert!(stderr.contains("max_parallel: "), "{stderr}");
+    assert_eq!(projects(&home), []);
+    assert!(!repo.path().join("nook.toml").exists());
 }
 
 #[test]

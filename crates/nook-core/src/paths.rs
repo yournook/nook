@@ -8,6 +8,7 @@
 //! ├── daemon.sock
 //! ├── daemon.lock                       # held by the running daemon
 //! ├── daemon.log
+//! ├── nook.toml                        # the user's settings for every project
 //! ├── projects.toml                     # internal project name → repository
 //! ├── projects.toml.lock                # held while projects.toml is rewritten
 //! ├── projects/<project>/
@@ -110,6 +111,12 @@ impl NookDir {
         self.root.join("daemon.log")
     }
 
+    /// The settings for every project, which the user writes.
+    #[must_use]
+    pub fn config_file(&self) -> PathBuf {
+        self.root.join("nook.toml")
+    }
+
     /// The project registry.
     #[must_use]
     pub(crate) fn projects_file(&self) -> PathBuf {
@@ -193,6 +200,7 @@ mod tests {
         assert_eq!(nook.socket(), Path::new("/n/daemon.sock"));
         assert_eq!(nook.daemon_lock(), Path::new("/n/daemon.lock"));
         assert_eq!(nook.daemon_log(), Path::new("/n/daemon.log"));
+        assert_eq!(nook.config_file(), Path::new("/n/nook.toml"));
         assert_eq!(nook.projects_file(), Path::new("/n/projects.toml"));
         assert_eq!(
             nook.database(&project),

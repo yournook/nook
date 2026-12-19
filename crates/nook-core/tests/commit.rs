@@ -125,6 +125,7 @@ impl Fixture {
             command: script.path().to_str().unwrap().to_owned(),
             args: Vec::new(),
             timeout: LONG,
+            file: config::ConfigFile::Project,
         };
         let run = AgentRun {
             task: &self.task,

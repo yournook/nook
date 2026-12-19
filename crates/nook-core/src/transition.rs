@@ -43,7 +43,7 @@ pub enum Trigger {
     CommitFailed,
     /// Every check passed and no signal was found.
     ChecksPassed,
-    /// Every check passed, but at least one signal was found.
+    /// No check failed, but at least one signal was found.
     SignalsFound,
     /// A check failed or timed out.
     CheckFailed,

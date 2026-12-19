@@ -1,0 +1,116 @@
+//! What one `nook.toml` says, and how two of them become a [`Config`].
+
+use std::collections::BTreeMap;
+use std::num::NonZeroUsize;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use toml::Table;
+
+use super::reader::Reader;
+use super::{Agent, Config, ConfigFile, Gate, Worktree, file_issue};
+use crate::Error;
+
+const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
+const DEFAULT_SETUP_TIMEOUT: Duration = Duration::from_mins(10);
+
+/// The validated contents of one `nook.toml`. A setting that the file leaves
+/// out is `None` or empty, so that the other file can give it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Settings {
+    pub(super) max_parallel: Option<NonZeroUsize>,
+    pub(super) agents: Vec<Agent>,
+    pub(super) gates: Vec<Gate>,
+    pub(super) worktree: WorktreeSettings,
+    pub(super) env: BTreeMap<String, String>,
+}
+
+/// The `[worktree]` section of one file.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct WorktreeSettings {
+    pub(super) base: Option<String>,
+    pub(super) setup: Option<String>,
+    pub(super) setup_timeout: Option<Duration>,
+    pub(super) copy: Option<Vec<PathBuf>>,
+    pub(super) shared: Option<Vec<PathBuf>>,
+}
+
+impl Settings {
+    /// Parses and validates `text`, the contents of `file`.
+    ///
+    /// Every problem found is reported, not just the first.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidConfig`] if the text is not valid TOML or has a
+    /// setting that is not valid.
+    pub fn parse(file: ConfigFile, text: &str) -> Result<Self, Error> {
+        let root: Table = text
+            .parse()
+            .map_err(|error: toml::de::Error| file_issue(file, error.to_string()))?;
+        let mut reader = Reader::new(file);
+        let settings = reader.settings(&root);
+        if reader.issues.is_empty() {
+            Ok(settings)
+        } else {
+            Err(Error::InvalidConfig {
+                file,
+                issues: reader.issues,
+            })
+        }
+    }
+
+    /// Whether a task can run and be checked with these settings alone.
+    #[must_use]
+    pub fn has_agent_and_gate(&self) -> bool {
+        !self.agents.is_empty() && !self.gates.is_empty()
+    }
+}
+
+impl Config {
+    /// Merges the settings for every project with those of one project, and
+    /// fills in the defaults. Where both say something, `project` wins:
+    ///
+    /// - Single values and the keys of `[worktree]` and `[env]` are taken one by
+    ///   one.
+    /// - An agent of `project` replaces the one with the same name. The agents
+    ///   of `project` come first, so its first one is the default.
+    /// - The gates are those of `project` if it has any, and otherwise those of
+    ///   `home`, so that one file shows which gates run.
+    #[must_use]
+    pub fn merge(home: Settings, project: Settings) -> Self {
+        let mut agents = project.agents;
+        for agent in home.agents {
+            if agents.iter().all(|other| other.name != agent.name) {
+                agents.push(agent);
+            }
+        }
+        let gates = if project.gates.is_empty() {
+            home.gates
+        } else {
+            project.gates
+        };
+        let mut env = home.env;
+        env.extend(project.env);
+        let (ours, theirs) = (project.worktree, home.worktree);
+        Self {
+            max_parallel: project
+                .max_parallel
+                .or(home.max_parallel)
+                .unwrap_or(DEFAULT_MAX_PARALLEL),
+            agents,
+            gates,
+            worktree: Worktree {
+                base: ours.base.or(theirs.base),
+                setup: ours.setup.or(theirs.setup),
+                setup_timeout: ours
+                    .setup_timeout
+                    .or(theirs.setup_timeout)
+                    .unwrap_or(DEFAULT_SETUP_TIMEOUT),
+                copy: ours.copy.or(theirs.copy).unwrap_or_default(),
+                shared: ours.shared.or(theirs.shared).unwrap_or_default(),
+            },
+            env,
+        }
+    }
+}

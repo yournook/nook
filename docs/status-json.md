@@ -133,12 +133,12 @@ If the command fails, for example because the task does not exist, it prints not
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `worktree` | string | The worktree directory. It does not exist before the task has started or after the task was cleaned. |
-| `agent` | string or null | The name of the agent in `nook.toml`, or null if the task was created before Nook recorded it and has not started since. |
+| `agent` | string or null | The name of the agent in `nook.toml` or `~/.nook/nook.toml`, or null if the task was created before Nook recorded it and has not started since. |
 | `prompt` | string or null | What the user wrote, or null if the task was created before Nook recorded it. |
-| `agent_prompt` | string or null | The whole text that the agent got: the `prompt` of the agent in `nook.toml` with what the user wrote in place of `{task}`. Null before the agent starts, and for a task that ran before Nook recorded it. |
+| `agent_prompt` | string or null | The whole text that the agent got: the `prompt` of the agent with what the user wrote in place of `{task}`. Null before the agent starts, and for a task that ran before Nook recorded it. |
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. |
 | `checks` | array | The checks that have ended, in the order they ran. |
-| `signals` | array | Why a person has to look at the task although every check passed. Empty if nothing was found, if a check did not pass, or if the checks have not ended. |
+| `signals` | array | Why a person has to look at the task although no check failed. Empty if nothing was found, if a check did not pass, or if the checks have not ended. |
 | `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is cleaned. |
 | `diff` | object or null | The changes of the task, or null before they are recorded. |
 | `logs` | array | The logs that exist, in the order the steps ran. Empty after `nook task delete-logs`. |
@@ -148,19 +148,19 @@ Each item of `checks`:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `step` | string | The step that ran the check. The item of `logs` with the same `step`, if it exists, holds its output. |
-| `name` | string | The name of the gate in `nook.toml`. |
+| `name` | string | The name of the gate in `nook.toml` or `~/.nook/nook.toml`. |
 | `outcome` | string | `passed`, `failed`, or `timed_out`. |
 | `exit_code` | number or null | The exit code, or null if the check timed out or was killed by a signal. |
 | `duration_ms` | number | How long the check ran, in milliseconds. |
 | `commit` | string | The commit that the check ran against. |
-| `config_commit` | string | The commit that `nook.toml` was read from. It can differ from `base_commit` of `diff`, for example when `worktree.base` is set. |
+| `config_commit` | string | The commit that the `nook.toml` of the repository was read from, or that has none. `~/.nook/nook.toml` is in no commit. It can differ from `base_commit` of `diff`, for example when `worktree.base` is set. |
 | `env_hash` | string | A hash of the environment that the check ran with. |
 
 Each item of `signals`. They are ordered by kind, then by subject, and then by detail:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `kind` | string | What was found. `nothing_changed`: the task has the same files as its base commit. |
+| `kind` | string | What was found. `nothing_changed`: the task has the same files as its base commit. `no_gate`: neither `nook.toml` nor `~/.nook/nook.toml` has a gate, so nothing was checked. |
 | `subject` | object, or missing | What the signal is about. Missing if it is about the whole task. |
 | `detail` | string | What was found, for a person. The wording can change. |
 
@@ -169,10 +169,10 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 | `type` | Fields |
 | --- | --- |
 | `file` | `path`, the path of a file that the task changed, relative to the root of the repository. `line`, the number of a line from 1, or missing if the signal is not about one line. |
-| `check` | `name`, the name of the gate in `nook.toml`. |
+| `check` | `name`, the name of the gate. |
 | `ref` | `name`, the full name of a branch, a tag, or a Git setting. `old` and `new`, what it held before and after, or null if it did not exist. |
 
-`nothing_changed` has no subject. No other kind exists yet, so the types are listed for the kinds that follow.
+`nothing_changed` and `no_gate` have no subject. No other kind exists yet, so the types are listed for the kinds that follow.
 
 `decision`:
 
@@ -197,6 +197,6 @@ Each item of `logs`:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `step` | string | `setup`, `agent`, or `check-<number>`, counted from 1. |
-| `name` | string | The name of the gate in `nook.toml` for a check. Otherwise the same as `step`, also for a check that an older Nook ran and that has no result. |
+| `name` | string | The name of the gate for a check. Otherwise the same as `step`, also for a check that an older Nook ran and that has no result. |
 | `ended` | boolean | Whether the step has ended, so that its files no longer change. |
 | `stdout`, `stderr` | string | The files that hold the output of the step, at most 64 MiB each. A file that was cut off there ends with the line `[nook: output over the limit of 64 MiB was cut off here]`. |

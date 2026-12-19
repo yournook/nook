@@ -1,7 +1,11 @@
 # Nook reads this file from the default branch, never from a working tree.
 # Changes take effect once they are committed there.
+#
+# Settings for every project go into ~/.nook/nook.toml, in the same format. Where
+# both files say something, this one is used. An [[agent]] here replaces the one
+# with the same name there, and with any [[gate]] here, only the gates here run.
 
-# The first agent is the default. `nook run --agent <name>` chooses another one.
+# The first agent here is the default. `nook run --agent <name>` chooses another one.
 [[agent]]
 name = "claude"
 command = "claude"

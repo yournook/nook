@@ -1,4 +1,4 @@
-//! Turning the TOML of a `nook.toml` into a [`Config`], or into a list of every
+//! Turning the TOML of a `nook.toml` into [`Settings`], or into a list of every
 //! problem in it.
 
 use std::collections::{BTreeMap, HashMap};
@@ -8,12 +8,11 @@ use std::time::Duration;
 
 use toml::{Table, Value};
 
-use super::{Agent, Config, ConfigIssue, Gate, PROMPT, TASK, Worktree};
+use super::settings::{Settings, WorktreeSettings};
+use super::{Agent, ConfigFile, ConfigIssue, Gate, PROMPT, TASK};
 
-const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
 const DEFAULT_AGENT_TIMEOUT: Duration = Duration::from_hours(1);
 const DEFAULT_CHECK_TIMEOUT: Duration = Duration::from_mins(10);
-const DEFAULT_SETUP_TIMEOUT: Duration = Duration::from_mins(10);
 const MAX_DURATION: Duration = Duration::from_hours(168);
 
 // The sections of Phase 1 are not read anymore. These say how to write them now.
@@ -63,10 +62,10 @@ pub(super) fn parse_duration(text: &str) -> Result<Duration, String> {
 }
 
 /// Walks the parsed TOML and collects every problem, instead of stopping at
-/// the first one. Each reader returns a usable default after recording an
-/// issue, and the caller discards the result if any issue was recorded.
-#[derive(Default)]
+/// the first one. Each reader returns a placeholder or nothing after recording
+/// an issue, and the caller discards the result if any issue was recorded.
 pub(super) struct Reader {
+    file: ConfigFile,
     pub(super) issues: Vec<ConfigIssue>,
 }
 
@@ -79,6 +78,13 @@ struct NamedEntry<'a> {
 }
 
 impl Reader {
+    pub(super) fn new(file: ConfigFile) -> Self {
+        Self {
+            file,
+            issues: Vec::new(),
+        }
+    }
+
     fn issue(&mut self, path: impl Into<String>, message: impl Into<String>) {
         self.issues.push(ConfigIssue {
             path: path.into(),
@@ -86,13 +92,13 @@ impl Reader {
         });
     }
 
-    pub(super) fn config(&mut self, root: &Table) -> Config {
+    pub(super) fn settings(&mut self, root: &Table) -> Settings {
         self.unknown_keys(
             Some(root),
             "",
             &["max_parallel", "agent", "gate", "worktree", "env"],
         );
-        Config {
+        Settings {
             max_parallel: self.max_parallel(root),
             agents: self.agents(root),
             gates: self.gates(root),
@@ -101,23 +107,19 @@ impl Reader {
         }
     }
 
-    fn max_parallel(&mut self, root: &Table) -> NonZeroUsize {
-        let Some(count) = self.get(
+    fn max_parallel(&mut self, root: &Table) -> Option<NonZeroUsize> {
+        let count = self.get(
             Some(root),
             "",
             "max_parallel",
             "an integer",
             Value::as_integer,
-        ) else {
-            return DEFAULT_MAX_PARALLEL;
-        };
-        usize::try_from(count)
-            .ok()
-            .and_then(NonZeroUsize::new)
-            .unwrap_or_else(|| {
-                self.issue("max_parallel", "must be at least 1");
-                DEFAULT_MAX_PARALLEL
-            })
+        )?;
+        let limit = usize::try_from(count).ok().and_then(NonZeroUsize::new);
+        if limit.is_none() {
+            self.issue("max_parallel", "must be at least 1");
+        }
+        limit
     }
 
     fn agents(&mut self, root: &Table) -> Vec<Agent> {
@@ -135,6 +137,7 @@ impl Reader {
                 }
                 let args: Vec<String> = self
                     .strings(table, path, "args")
+                    .unwrap_or_default()
                     .into_iter()
                     .map(|(_, arg)| arg)
                     .collect();
@@ -149,7 +152,10 @@ impl Reader {
                     command: self.required_text(table, path, "command"),
                     args,
                     prompt: prompt.unwrap_or_else(|| TASK.to_owned()),
-                    timeout: self.duration(table, path, "timeout", DEFAULT_AGENT_TIMEOUT),
+                    timeout: self
+                        .duration(table, path, "timeout")
+                        .unwrap_or(DEFAULT_AGENT_TIMEOUT),
+                    file: self.file,
                 }
             })
             .collect()
@@ -172,15 +178,18 @@ impl Reader {
                 Gate {
                     name: entry.name,
                     command: self.required_text(table, path, "command"),
-                    timeout: self.duration(table, path, "timeout", DEFAULT_CHECK_TIMEOUT),
+                    timeout: self
+                        .duration(table, path, "timeout")
+                        .unwrap_or(DEFAULT_CHECK_TIMEOUT),
+                    file: self.file,
                 }
             })
             .collect()
     }
 
-    /// Reads `[[key]]`, a list that needs at least one entry and whose entries
-    /// have a unique `name` and no keys but `known`. A table in its place is the
-    /// format of Phase 1, and `hint` says how to write it now.
+    /// Reads `[[key]]`, a list whose entries have a unique `name` and no keys but
+    /// `known`. A table in its place is the format of Phase 1, and `hint` says how
+    /// to write it now.
     fn named_list<'a>(
         &mut self,
         root: &'a Table,
@@ -193,10 +202,6 @@ impl Reader {
             return Vec::new();
         }
         let list = self.get(Some(root), "", key, "an array of tables", Value::as_array);
-        if list.map_or(!root.contains_key(key), Vec::is_empty) {
-            self.issue(key, format!("at least one [[{key}]] entry is required"));
-        }
-
         let mut entries = Vec::new();
         let mut first_seen: HashMap<String, usize> = HashMap::new();
         for (index, entry) in list.into_iter().flatten().enumerate() {
@@ -232,17 +237,17 @@ impl Reader {
         entries
     }
 
-    fn worktree(&mut self, root: &Table) -> Worktree {
+    fn worktree(&mut self, root: &Table) -> WorktreeSettings {
         let table = self.table(Some(root), "", "worktree");
         self.unknown_keys(
             table,
             "worktree",
             &["base", "setup", "setup_timeout", "copy", "shared"],
         );
-        Worktree {
+        WorktreeSettings {
             base: self.text(table, "worktree", "base"),
             setup: self.text(table, "worktree", "setup"),
-            setup_timeout: self.duration(table, "worktree", "setup_timeout", DEFAULT_SETUP_TIMEOUT),
+            setup_timeout: self.duration(table, "worktree", "setup_timeout"),
             copy: self.relative_paths(table, "worktree", "copy"),
             shared: self.relative_paths(table, "worktree", "shared"),
         }
@@ -334,16 +339,17 @@ impl Reader {
         self.text(table, path, key).unwrap_or_default()
     }
 
-    /// An array of strings, each paired with the key path of its element.
-    fn strings(&mut self, table: Option<&Table>, path: &str, key: &str) -> Vec<(String, String)> {
+    /// An optional array of strings, each paired with the key path of its element.
+    fn strings(
+        &mut self,
+        table: Option<&Table>,
+        path: &str,
+        key: &str,
+    ) -> Option<Vec<(String, String)>> {
         let list_path = join(path, key);
         let mut strings = Vec::new();
-        for (index, item) in self
-            .get(table, path, key, "an array", Value::as_array)
-            .into_iter()
-            .flatten()
-            .enumerate()
-        {
+        let list = self.get(table, path, key, "an array", Value::as_array)?;
+        for (index, item) in list.iter().enumerate() {
             let item_path = format!("{list_path}[{index}]");
             match item.as_str() {
                 Some(text) => strings.push((item_path, text.to_owned())),
@@ -353,13 +359,18 @@ impl Reader {
                 ),
             }
         }
-        strings
+        Some(strings)
     }
 
-    /// An array of paths that must stay inside the repository.
-    fn relative_paths(&mut self, table: Option<&Table>, path: &str, key: &str) -> Vec<PathBuf> {
+    /// An optional array of paths that must stay inside the repository.
+    fn relative_paths(
+        &mut self,
+        table: Option<&Table>,
+        path: &str,
+        key: &str,
+    ) -> Option<Vec<PathBuf>> {
         let mut paths = Vec::new();
-        for (item_path, text) in self.strings(table, path, key) {
+        for (item_path, text) in self.strings(table, path, key)? {
             let candidate = Path::new(&text);
             let first_bad = candidate.components().find(|part| {
                 matches!(
@@ -385,23 +396,13 @@ impl Reader {
                 paths.push(candidate.to_path_buf());
             }
         }
-        paths
+        Some(paths)
     }
 
-    fn duration(
-        &mut self,
-        table: Option<&Table>,
-        path: &str,
-        key: &str,
-        default: Duration,
-    ) -> Duration {
-        let Some(text) = self.get(table, path, key, "a string such as \"10m\"", Value::as_str)
-        else {
-            return default;
-        };
-        parse_duration(text).unwrap_or_else(|message| {
-            self.issue(join(path, key), message);
-            default
-        })
+    fn duration(&mut self, table: Option<&Table>, path: &str, key: &str) -> Option<Duration> {
+        let text = self.get(table, path, key, "a string such as \"10m\"", Value::as_str)?;
+        parse_duration(text)
+            .map_err(|message| self.issue(join(path, key), message))
+            .ok()
     }
 }

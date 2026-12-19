@@ -1,0 +1,296 @@
+ nook app                           6 need you  4/4 running  1 queued  3 closed
+ ┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━ task 18 · 12m ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, reject ends it ┃
+ ┃ ? undecided  5 reasons, 4 not looked at                                    ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│   Add rate limiting to the login endpoint                         claude │┃
+ ┃│ why it needs you                                                         │┃
+ ┃│ ▸ protected file changed  Specs are approved by humans                   │┃
+ ┃│   docs/spec/auth.md:20                                                   │┃
+ ┃│ ● protected file changed  Tests are not deleted                          │┃
+ ┃│   tests/legacy_login.rs                                                  │┃
+ ┃╰────────────────────────────────────────────────────────────── ↓ 25 more ─╯┃
+ ┃╭─ docs/spec/auth.md ──────────────────────────────────────────────────────╮┃
+ ┃│ protected file changed: Specs are approved by humans                     │┃
+ ┃│▸+After 10 failed attempts in a minute, further attempts are refused for  │┃
+ ┃│ a minute.                                                                │┃
+ ┃│                                                                          │┃
+ ┃│  The answer never says whether the email address exists.                 │┃
+ ┃╰────────────────────────────────────────────────────────────── 6-8 of 11 ─╯┃
+ ┃                                                                            ┃
+ ┃  q close   enter to the text   tab next     j k move  ctrl+d ctrl+u scroll ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  enter open   tab next that needs you   q leave               j k move  / find
+--- styles
+0:0-0 on #eceef3
+0:1-4 #c6adea on #eceef3 bold
+0:5-5 on #eceef3
+0:6-8 #b0b3be on #eceef3 bold
+0:9-35 on #eceef3
+0:36-36 #cdbc9f on #eceef3 bold
+0:37-37 on #eceef3
+0:38-41 #cdbc9f on #eceef3 bold
+0:42-42 on #eceef3
+0:43-45 #cdbc9f on #eceef3 bold
+0:46-47 on #eceef3
+0:48-50 #c1c4ce on #eceef3
+0:51-51 on #eceef3
+0:52-58 #c1c4ce on #eceef3
+0:59-60 on #eceef3
+0:61-61 #c1c4ce on #eceef3
+0:62-62 on #eceef3
+0:63-68 #c1c4ce on #eceef3
+0:69-70 on #eceef3
+0:71-71 #c1c4ce on #eceef3
+0:72-72 on #eceef3
+0:73-78 #c1c4ce on #eceef3
+0:79-79 on #eceef3
+1:1-2 yellow
+1:4-4 yellow bold
+1:6-7 yellow bold
+1:9-9 yellow bold
+1:12-14 yellow bold
+1:16-19 yellow bold
+1:21-28 yellow bold
+1:30-31 yellow bold
+1:33-35 yellow bold
+1:37-41 yellow bold
+1:43-50 yellow bold
+1:52-57 yellow
+1:59-62 dim
+1:64-65 dim
+1:67-67 dim
+1:69-71 dim
+1:73-73 yellow
+1:74-74 on surface
+1:75-75 on surface bold
+1:76-76 on surface
+1:77-78 yellow
+2:0-0 on #e3e5ec
+2:1-1 yellow
+2:3-3 green
+2:5-9 green
+2:11-11 line
+2:13-13 green
+2:15-19 green
+2:21-21 line
+2:23-23 yellow bold
+2:25-27 yellow bold
+2:29-29 line
+2:31-31 dim
+2:33-34 dim
+2:46-52 dim
+2:54-57 dim
+2:59-61 dim
+2:63-68 dim
+2:70-73 dim
+2:75-76 dim
+2:78-78 yellow
+2:79-79 on #e3e5ec
+3:1-1 yellow
+3:2-2 on panel
+3:3-3 yellow on panel bold
+3:4-4 on panel
+3:5-13 yellow on panel bold
+3:14-77 on panel
+3:78-78 yellow
+4:1-3 yellow
+4:5-8 yellow bold
+4:10-78 yellow
+5:1-2 yellow
+5:4-8 blue bold
+5:77-78 yellow
+6:1-2 yellow
+6:70-75 dim
+6:77-78 yellow
+7:1-2 yellow
+7:4-6 yellow bold
+7:8-9 yellow bold
+7:11-15 yellow bold
+7:17-19 yellow bold
+7:77-78 yellow
+8:1-2 yellow
+8:3-3 on surface
+8:4-4 yellow on surface
+8:5-5 on surface
+8:6-14 yellow on surface bold
+8:15-15 on surface
+8:16-19 yellow on surface bold
+8:20-20 on surface
+8:21-27 yellow on surface bold
+8:28-29 on surface
+8:30-34 dim on surface
+8:35-35 on surface
+8:36-38 dim on surface
+8:39-39 on surface
+8:40-47 dim on surface
+8:48-48 on surface
+8:49-50 dim on surface
+8:51-51 on surface
+8:52-57 dim on surface
+8:58-76 on surface
+8:77-78 yellow
+9:1-2 yellow
+9:3-76 on surface
+9:77-78 yellow
+10:1-2 yellow
+10:4-4 yellow
+10:6-14 yellow bold
+10:16-19 yellow bold
+10:21-27 yellow bold
+10:30-34 dim
+10:36-38 dim
+10:40-42 dim
+10:44-50 dim
+10:77-78 yellow
+11:1-2 yellow
+11:77-78 yellow
+12:1-64 yellow
+12:66-66 dim
+12:68-69 dim
+12:71-74 dim
+12:76-78 yellow
+13:1-1 yellow
+13:2-3 line
+13:5-21 blue bold
+13:23-77 line
+13:78-78 yellow
+14:1-1 yellow
+14:2-2 line
+14:3-3 on note
+14:4-12 yellow on note bold
+14:13-13 on note
+14:14-17 yellow on note bold
+14:18-18 on note
+14:19-26 yellow on note bold
+14:27-27 on note
+14:28-32 yellow on note bold
+14:33-33 on note
+14:34-36 yellow on note bold
+14:37-37 on note
+14:38-45 yellow on note bold
+14:46-46 on note
+14:47-48 yellow on note bold
+14:49-49 on note
+14:50-55 yellow on note bold
+14:56-76 on note
+14:77-77 line
+14:78-78 yellow
+15:1-1 yellow
+15:2-2 line
+15:3-3 yellow bold
+15:4-9 green on added
+15:10-10 on added
+15:11-12 green on added
+15:13-13 on added
+15:14-19 green on added
+15:20-20 on added
+15:21-28 green on added
+15:29-29 on added
+15:30-31 green on added
+15:32-32 on added
+15:33-33 green on added
+15:34-34 on added
+15:35-41 green on added
+15:42-42 on added
+15:43-49 green on added
+15:50-50 on added
+15:51-58 green on added
+15:59-59 on added
+15:60-62 green on added
+15:63-63 on added
+15:64-70 green on added
+15:71-71 on added
+15:72-74 green on added
+15:75-75 on added
+15:77-77 line
+15:78-78 yellow
+16:1-1 yellow
+16:2-2 line
+16:4-4 green on added
+16:5-5 on added
+16:6-12 green on added
+16:13-75 on added
+16:77-77 line
+16:78-78 yellow
+17:1-1 yellow
+17:2-2 line
+17:77-77 line
+17:78-78 yellow
+18:1-1 yellow
+18:2-2 line
+18:77-77 line
+18:78-78 yellow
+19:1-1 yellow
+19:2-64 line
+19:66-68 dim
+19:70-71 dim
+19:73-74 dim
+19:76-77 line
+19:78-78 yellow
+20:1-1 yellow
+20:78-78 yellow
+21:1-1 yellow
+21:2-2 on panel
+21:3-3 on surface
+21:4-4 yellow on surface bold
+21:5-11 on surface
+21:12-12 on panel
+21:13-13 on surface
+21:14-18 yellow on surface bold
+21:19-31 on surface
+21:32-32 on panel
+21:33-33 on surface
+21:34-36 yellow on surface bold
+21:37-42 on surface
+21:43-46 on panel
+21:47-47 dim on panel
+21:48-48 on panel
+21:49-49 dim on panel
+21:50-50 on panel
+21:51-54 dim on panel
+21:55-56 on panel
+21:57-62 dim on panel
+21:63-63 on panel
+21:64-69 dim on panel
+21:70-70 on panel
+21:71-76 dim on panel
+21:77-77 on panel
+21:78-78 yellow
+22:1-78 yellow
+23:0-0 on #eceef3
+23:1-1 on #e3e5ec
+23:2-6 #cdbc9f on #e3e5ec bold
+23:7-7 on #e3e5ec
+23:8-11 #b0b3be on #e3e5ec
+23:12-12 on #e3e5ec
+23:13-13 on #eceef3
+23:14-14 on #e3e5ec
+23:15-17 #cdbc9f on #e3e5ec bold
+23:18-18 on #e3e5ec
+23:19-22 #b0b3be on #e3e5ec
+23:23-23 on #e3e5ec
+23:24-27 #b0b3be on #e3e5ec
+23:28-28 on #e3e5ec
+23:29-33 #b0b3be on #e3e5ec
+23:34-34 on #e3e5ec
+23:35-37 #b0b3be on #e3e5ec
+23:38-38 on #e3e5ec
+23:39-39 on #eceef3
+23:40-40 on #e3e5ec
+23:41-41 #cdbc9f on #e3e5ec bold
+23:42-42 on #e3e5ec
+23:43-47 #b0b3be on #e3e5ec
+23:48-48 on #e3e5ec
+23:49-62 on #eceef3
+23:63-63 #c1c4ce on #eceef3
+23:64-64 on #eceef3
+23:65-65 #c1c4ce on #eceef3
+23:66-66 on #eceef3
+23:67-70 #c1c4ce on #eceef3
+23:71-72 on #eceef3
+23:73-73 #c1c4ce on #eceef3
+23:74-74 on #eceef3
+23:75-78 #c1c4ce on #eceef3
+23:79-79 on #eceef3

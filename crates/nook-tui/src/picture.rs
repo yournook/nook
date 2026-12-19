@@ -1,0 +1,146 @@
+//! Pictures of screens, to compare them with those of the design. No test needs
+//! them. This writes them into the directory of the build:
+//!
+//! ```text
+//! cargo test -p nook-tui write_pictures -- --ignored --nocapture
+//! ```
+
+use std::fmt::Write as _;
+use std::path::Path;
+
+use ratatui::buffer::Buffer;
+use ratatui::style::{Color, Modifier};
+
+use crate::app::App;
+use crate::fixtures::{app, give_results, like_the_design, open, render, text_like_the_design};
+use crate::text::width;
+use crate::theme::Scheme;
+
+/// The size of a cell, and the space around the screen.
+const CELL: (u16, u16) = (9, 20);
+const MARGIN: (u16, u16) = (18, 14);
+
+/// The screen as an SVG. A color of the terminal itself, which a screen without
+/// colors has, is `ink` or `paper`.
+fn svg(buffer: &Buffer, ink: &str, paper: &str) -> String {
+    let area = buffer.area;
+    let (w, h) = (
+        area.width * CELL.0 + 2 * MARGIN.0,
+        area.height * CELL.1 + 2 * MARGIN.1,
+    );
+    let color = |color: Color, default: &str| match color {
+        Color::Rgb(red, green, blue) => format!("#{red:02x}{green:02x}{blue:02x}"),
+        _ => default.to_owned(),
+    };
+    let around = color(buffer[(0, 1)].bg, paper);
+    let mut out = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" \
+         font-family=\"JetBrains Mono, Menlo, monospace\" font-size=\"15\">\n\
+         <rect width=\"{w}\" height=\"{h}\" fill=\"{around}\"/>\n"
+    );
+    // The backgrounds first, so that they cover no part of a character.
+    let mut texts = String::new();
+    for y in 0..area.height {
+        let top = MARGIN.1 + y * CELL.1;
+        for x in 0..area.width {
+            let cell = &buffer[(x, y)];
+            let left = MARGIN.0 + x * CELL.0;
+            let (mut fg, mut bg) = (color(cell.fg, ink), color(cell.bg, paper));
+            if cell.modifier.contains(Modifier::REVERSED) {
+                std::mem::swap(&mut fg, &mut bg);
+            }
+            if bg != around {
+                // A little wider than the cell, so that no line is left between two.
+                let wide = f32::from(CELL.0) + if x + 1 < area.width { 0.5 } else { 0.0 };
+                let _ = writeln!(
+                    out,
+                    "<rect x=\"{left}\" y=\"{top}\" width=\"{wide}\" height=\"{}\" fill=\"{bg}\"/>",
+                    CELL.1
+                );
+            }
+            let symbol = cell.symbol();
+            if symbol.trim().is_empty() || width(symbol) == 0 {
+                continue;
+            }
+            let symbol = symbol
+                .replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;");
+            let bold = if cell.modifier.contains(Modifier::BOLD) {
+                " font-weight=\"bold\""
+            } else {
+                ""
+            };
+            let dim = if cell.modifier.contains(Modifier::DIM) {
+                " opacity=\"0.55\""
+            } else {
+                ""
+            };
+            let _ = writeln!(
+                texts,
+                "<text x=\"{left}\" y=\"{}\" fill=\"{fg}\"{bold}{dim}>{symbol}</text>",
+                top + 15
+            );
+        }
+    }
+    out + &texts + "</svg>\n"
+}
+
+/// The board with task 18 chosen, as in the pictures of the design.
+fn board(scheme: Scheme, size: (u16, u16)) -> App {
+    let (tasks, results) = like_the_design();
+    let chosen = results.details.task.id;
+    let mut app = app(scheme, tasks);
+    app.select(chosen);
+    app.settle_details();
+    render(&mut app, size.0, size.1);
+    give_results(&mut app, results);
+    app
+}
+
+fn details(scheme: Scheme, size: (u16, u16)) -> App {
+    let mut app = board(scheme, size);
+    let (_, results) = like_the_design();
+    open(&mut app, results, &text_like_the_design);
+    app
+}
+
+#[test]
+#[ignore = "it writes pictures and checks nothing"]
+fn write_pictures() {
+    let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/pictures");
+    std::fs::create_dir_all(&target).unwrap();
+    for (scheme, ink, paper) in [
+        (Scheme::Dark, "", ""),
+        (Scheme::Light, "", ""),
+        (Scheme::Plain, "#dddddd", "#000000"),
+    ] {
+        for size in [(120, 34), (80, 24)] {
+            for (name, mut app) in [
+                ("board", board(scheme, size)),
+                ("details", details(scheme, size)),
+            ] {
+                let scheme = format!("{scheme:?}").to_lowercase();
+                let file = target.join(format!("{name}-{}-{scheme}.svg", size.0));
+                let picture = svg(&render(&mut app, size.0, size.1), ink, paper);
+                std::fs::write(&file, picture).unwrap();
+                println!("{}", file.display());
+            }
+        }
+    }
+}
+
+#[test]
+fn a_picture_has_the_colors_and_the_text_of_the_screen() {
+    let buffer = render(&mut board(Scheme::Dark, (80, 24)), 80, 24);
+
+    let picture = svg(&buffer, "", "");
+
+    // The background, the one of the first row, and the first letter of `nook`.
+    assert!(picture.contains("height=\"508\" fill=\"#1e1e2e\""));
+    assert!(
+        picture.contains("<rect x=\"18\" y=\"14\" width=\"9.5\" height=\"20\" fill=\"#181825\"")
+    );
+    let letter = "<text x=\"27\" y=\"29\" fill=\"#cba6f7\" font-weight=\"bold\">n</text>";
+    assert!(picture.contains(letter), "{picture}");
+}

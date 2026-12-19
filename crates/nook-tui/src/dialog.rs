@@ -3,19 +3,31 @@
 use std::time::SystemTime;
 
 use nook_core::subscription::TaskOverview;
+use nook_core::task::TaskState;
+use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::Style;
+use unicode_segmentation::UnicodeSegmentation;
 
-use crate::app::{App, Group, Layout, Link};
+use crate::app::{App, Bottom, Group, Layout, Link};
 use crate::canvas::{Canvas, THICK, THIN};
-use crate::card::{Progress, age, mark, mark_style, title};
+use crate::card::{Progress, age, mark, state_hue, title};
 use crate::details::{Details, Item, Looked, Pane, Status, TextState, Tone};
-use crate::doc::LineKind;
+use crate::doc::{LineKind, Row as TextRow};
+use crate::parts::{
+    Button, ButtonHits, Look, buttons_at_the_right, columns, edge_hint, foot, row_ground, titled,
+};
 use crate::text::{fit, fit_end, width, wrap};
-use crate::theme::Theme;
+use crate::theme::{Hue, Theme};
 
 /// What closes the dialog.
 const CROSS: &str = " ✕ ";
+
+/// How wide the list is beside the text.
+const LIST_WIDTH: u16 = 46;
+
+/// How tall the list is above the text.
+const LIST_HEIGHT: u16 = 9;
 
 /// Where the parts of the dialog were drawn the last time, for the mouse.
 #[derive(Debug, Default)]
@@ -37,37 +49,28 @@ impl DialogHits {
     }
 }
 
-pub(crate) fn tone(theme: &Theme, tone: Tone) -> Style {
-    match tone {
-        Tone::Dim => theme.dim,
-        Tone::Waits => theme.waits,
-        Tone::Bad => theme.bad,
-        Tone::Good => theme.good,
-        Tone::Busy => theme.busy,
-    }
-}
-
-/// Draws the details of `app` over `screen`, which is everything but the bottom
-/// line. Draws nothing if no details are open.
-pub(crate) fn draw(app: &mut App, now: SystemTime, canvas: &mut Canvas<'_>, screen: Rect) {
-    let theme = app.theme;
+/// Draws the details of `app` over the faded `screen`. Returns the last row in the
+/// frame, with an empty one above it for a message. Draws nothing if there is no
+/// room or no details are open.
+pub(crate) fn draw(
+    app: &mut App,
+    now: SystemTime,
+    canvas: &mut Canvas<'_>,
+    screen: Rect,
+) -> Option<Rect> {
+    let look = app.look();
+    let theme = look.theme;
     let board = app.board();
     let narrow = app.layout == Layout::List;
-    let Some(details) = &mut app.details else {
-        return;
-    };
-    let Some(overview) = app.live.task(details.task) else {
-        return;
-    };
-    canvas.fade(screen, theme.dim);
+    let details = app.details.as_mut()?;
+    let overview = app.live.task(details.task)?;
     // The notice under the head stays in view.
     let notice = !matches!(app.link, Link::Connecting | Link::Live);
-    let (left, top) = match (narrow, notice) {
-        (true, false) => (1, 1),
-        (true, true) => (1, 2),
-        (false, _) => (4, 2),
+    let (left, top, bottom) = if narrow {
+        (1, 1 + u16::from(notice), 1)
+    } else {
+        (4, 2, 2)
     };
-    let bottom = u16::from(!narrow);
     let frame = Rect {
         x: screen.x + left,
         y: screen.y + top,
@@ -75,23 +78,23 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, canvas: &mut Canvas<'_>, scre
         height: screen.height.saturating_sub(top + bottom),
     };
     if frame.width < 4 || frame.height < 4 {
-        return;
+        return None;
     }
     let mut hits = DialogHits {
         frame,
         ..DialogHits::default()
     };
-    canvas.clear(frame);
+    canvas.fill(frame, theme.ground(Hue::Ground));
     let mut canvas = canvas.within(frame);
-    let edge = mark_style(&theme, overview.task.state);
-    canvas.frame(frame, &THICK, edge);
+    let hue = state_hue(overview.task.state);
+    canvas.frame(frame, &THICK, theme.edge(hue));
 
     let waiting = board.column(Group::NeedsYou);
     let place = match waiting.iter().position(|&id| id == overview.task.id) {
         Some(at) => format!("{} of {}", at + 1, waiting.len()),
         None => mark(overview.task.state).to_owned(),
     };
-    hits.cross = top_line(&mut canvas, frame, overview, &place, now, &theme);
+    hits.cross = top_line(&mut canvas, frame, overview, &place, now, look);
 
     let inner = Rect {
         x: frame.x + 1,
@@ -99,48 +102,109 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, canvas: &mut Canvas<'_>, scre
         width: frame.width - 2,
         height: frame.height - 2,
     };
-    let columns = usize::from(inner.width).saturating_sub(2);
-    let progress = Progress::of(overview).text(columns);
-    canvas.put(inner.x + 1, inner.y, &progress, theme.dim);
-    let others_wait = waiting.iter().any(|&id| id != overview.task.id);
-    let status = Status::of(overview, details, &app.looked, others_wait);
-    let status_area = Rect {
-        y: inner.y + 1,
+    let mut canvas = canvas.within(inner);
+    let row = |y| Rect {
+        y,
         height: 1,
         ..inner
     };
-    status_line(&mut canvas, status_area, &status, &theme);
+    let status = Status::of(overview, details, &app.looked);
+    steps_line(&mut canvas, row(inner.y), overview, status.next, theme);
+    let others_wait = waiting.iter().any(|&id| id != overview.task.id);
+    let buttons: &[Button] = if others_wait && overview.task.state != TaskState::NeedsReview {
+        &[Button::new(KeyCode::Tab, "tab", "next task")]
+    } else {
+        &[]
+    };
+    let status_row = row(inner.y + 1);
+    let button_hits = &mut app.hits.buttons;
+    status_line(
+        &mut canvas,
+        status_row,
+        &status,
+        (hue, buttons),
+        look,
+        button_hits,
+    );
 
+    // The last row, and the one above it for a message.
+    let foot_row = row(inner.bottom() - 1);
     let body = Rect {
         y: inner.y + 2,
-        height: inner.height.saturating_sub(2),
+        height: inner.height.saturating_sub(4),
         ..inner
     };
-    let (list, text) = if narrow {
-        let height = body.height / 2;
-        (
-            Rect { height, ..body },
-            Rect {
-                y: body.y + height,
-                height: body.height - height,
-                ..body
-            },
-        )
-    } else {
-        let width = (body.width * 2 / 5).min(50);
-        (
-            Rect { width, ..body },
-            Rect {
-                x: body.x + width + 1,
-                width: body.width - width - 1,
-                ..body
-            },
-        )
-    };
+    let (list, text) = areas(body, narrow);
     (hits.list, hits.text) = (list, text);
-    draw_list(&mut canvas, list, details, &app.looked, &theme, &mut hits);
-    draw_text(&mut canvas, text, details, &theme);
+    draw_list(
+        &mut canvas,
+        list,
+        details,
+        &app.looked,
+        hue,
+        look,
+        &mut hits,
+    );
+    draw_text(&mut canvas, text, details, theme);
+    if inner.height > 2 && !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
+        let (all, moves) = keys_of(details, others_wait);
+        foot(&mut canvas, look, foot_row, &all, moves, button_hits);
+    }
     app.hits.dialog = Some(hits);
+    Some(foot_row)
+}
+
+/// Where the list and the text are.
+fn areas(body: Rect, narrow: bool) -> (Rect, Rect) {
+    if narrow {
+        let height = LIST_HEIGHT.min(body.height / 2 + 1).min(body.height);
+        let text = Rect {
+            y: body.y + height,
+            height: body.height - height,
+            ..body
+        };
+        (Rect { height, ..body }, text)
+    } else {
+        let width = LIST_WIDTH.min(body.width / 2);
+        let text = Rect {
+            x: body.x + width + 1,
+            width: body.width.saturating_sub(width + 1),
+            ..body
+        };
+        (Rect { width, ..body }, text)
+    }
+}
+
+/// What can be done in the details, and the keys that only move.
+fn keys_of(details: &Details, others_wait: bool) -> (Vec<Button>, &'static str) {
+    let (mut all, moves) = match details.pane {
+        Pane::List => (
+            vec![
+                Button::new(KeyCode::Char('q'), "q", "close"),
+                Button::new(KeyCode::Enter, "enter", "to the text"),
+            ],
+            "j k move  ctrl+d ctrl+u scroll  / find",
+        ),
+        Pane::Text => (
+            vec![Button::new(KeyCode::Char('q'), "q", "back")],
+            "j k scroll  g G first, last  / find",
+        ),
+    };
+    if others_wait {
+        all.push(Button::new(KeyCode::Tab, "tab", "next"));
+    }
+    if details.has_other_stream() {
+        let other = if details.shows_stderr() {
+            "stdout"
+        } else {
+            "stderr"
+        };
+        all.push(Button::new(KeyCode::Char('e'), "e", other));
+    }
+    if details.search.is_some() {
+        all.push(Button::new(KeyCode::Char('n'), "n", "next match"));
+    }
+    (all, moves)
 }
 
 /// The title, the number and the age of the task, and the cross. Returns where
@@ -151,8 +215,9 @@ fn top_line(
     overview: &TaskOverview,
     place: &str,
     now: SystemTime,
-    theme: &Theme,
+    look: Look,
 ) -> Rect {
+    let theme = look.theme;
     let y = frame.y;
     let cross = Rect {
         x: frame.right().saturating_sub(5).max(frame.x),
@@ -160,82 +225,89 @@ fn top_line(
         width: 3,
         height: 1,
     };
-    canvas.put(cross.x, y, CROSS, theme.chosen);
+    let (ground, style) = if look.is_over(cross) {
+        (theme.filled(Hue::Red), theme.filled(Hue::Red))
+    } else {
+        (theme.ground(Hue::Surface), theme.bold(Hue::Text))
+    };
+    canvas.fill(cross, ground);
+    canvas.put(cross.x, y, CROSS, style);
     let age = age(overview.state_since, now);
     let right = format!(" task {} · {age} ", overview.task.id);
-    let columns = usize::from(frame.width);
-    let right_width = width(&right);
-    let room = columns.saturating_sub(right_width + 12);
-    if room >= 10 {
-        let at = cross.x - 1 - u16::try_from(right_width).unwrap_or(0);
-        canvas.put(at, y, &right, theme.dim);
-    }
+    let whole = usize::from(frame.width);
+    let room = whole.saturating_sub(width(&right) + 12);
     let room = if room >= 10 {
+        let at = cross.x - 1 - columns(&right);
+        canvas.put(at, y, &right, theme.fg(Hue::Dim));
         room
     } else {
-        columns.saturating_sub(9)
+        whole.saturating_sub(9)
     };
     if room > 0 {
         let heading = fit(&format!("{place}  {}", title(overview)), room);
-        canvas.put(frame.x + 2, y, &format!(" {heading} "), theme.chosen);
+        let style = theme.bold(state_hue(overview.task.state));
+        canvas.put(frame.x + 2, y, &format!(" {heading} "), style);
     }
     cross
 }
 
-fn status_line(canvas: &mut Canvas<'_>, area: Rect, status: &Status, theme: &Theme) {
-    let columns = usize::from(area.width).saturating_sub(2);
+/// The steps of the task, and what comes next.
+fn steps_line(
+    canvas: &mut Canvas<'_>,
+    row: Rect,
+    overview: &TaskOverview,
+    next: &str,
+    theme: Theme,
+) {
+    let mut x = row.x + 1;
+    for (at, (step, style)) in Progress::of(overview).steps(theme, " ").iter().enumerate() {
+        if at > 0 {
+            x += canvas.put(x, row.y, " ─ ", theme.fg(Hue::Line));
+        }
+        x += canvas.put(x, row.y, step, *style);
+    }
+    let at = row.right().saturating_sub(1 + columns(next));
+    if at >= x + 2 {
+        canvas.put(at, row.y, next, theme.fg(Hue::Dim));
+    }
+}
+
+fn status_line(
+    canvas: &mut Canvas<'_>,
+    row: Rect,
+    status: &Status,
+    (hue, buttons): (Hue, &[Button]),
+    look: Look,
+    hits: &mut ButtonHits,
+) {
+    let theme = look.theme;
+    canvas.fill(row, theme.ground(Hue::Panel));
     let name = format!("{} {}", status.mark, status.name);
-    let mut x = area.x + 1;
-    let style = tone(theme, status.tone).patch(theme.chosen);
-    x += canvas.put(x, area.y, &fit(&name, columns), style);
-    let keys: Vec<String> = status
-        .keys
-        .iter()
-        .map(|(key, meaning)| format!("{key} {meaning}"))
-        .collect();
-    let keys = keys.join("   ");
-    let left = columns.saturating_sub(width(&name) + 2);
-    // What is the matter is more important than the keys.
-    let with_keys = left.checked_sub(width(&keys) + 3);
-    let wanted = width(&status.more).min(20);
-    let room = with_keys.filter(|&room| !keys.is_empty() && room >= wanted);
-    canvas.put(
-        x + 2,
-        area.y,
-        &fit(&status.more, room.unwrap_or(left)),
-        theme.normal,
-    );
-    if room.is_some() {
-        let at = area
-            .right()
-            .saturating_sub(1 + u16::try_from(width(&keys)).unwrap_or(0));
-        canvas.put(at, area.y, &keys, theme.dim);
-    }
+    let inner = Rect {
+        x: row.x + 1,
+        width: row.width.saturating_sub(1),
+        ..row
+    };
+    // Where the task stands is more important than the buttons.
+    let wanted = columns(&name) + 2 + columns(&status.more).min(20);
+    let side = Rect {
+        x: inner.x + wanted.min(inner.width),
+        width: inner.width.saturating_sub(wanted),
+        ..row
+    };
+    let left = buttons_at_the_right(canvas, look, side, buttons, hits);
+    let room = usize::from((wanted + left).min(inner.width).saturating_sub(1));
+    let used = canvas.put(inner.x, row.y, &fit(&name, room), theme.bold(hue));
+    let more = fit(&status.more, room.saturating_sub(usize::from(used) + 2));
+    canvas.put(inner.x + used + 2, row.y, &more, theme.fg(Hue::Text));
 }
 
-/// The heading of a box in its upper edge.
-fn box_title(canvas: &mut Canvas<'_>, area: Rect, title: &str, style: Style) {
-    let room = usize::from(area.width).saturating_sub(6);
-    if room > 0 {
-        let title = format!(" {} ", fit_end(title, room));
-        canvas.put(area.x + 2, area.y, &title, style);
-    }
-}
-
-/// A hint at the right end of the lower edge of a box.
-fn box_hint(canvas: &mut Canvas<'_>, area: Rect, hint: &str, style: Style) {
-    let columns = u16::try_from(width(hint)).unwrap_or(u16::MAX);
-    if columns.saturating_add(6) <= area.width {
-        let x = area.right() - 4 - columns;
-        canvas.put(x, area.bottom() - 1, &format!(" {hint} "), style);
-    }
-}
-
-fn pane_border(theme: &Theme, has_the_keys: bool) -> Style {
+/// The border of a part, which has a color while the part has the keys.
+fn pane_border(theme: Theme, has_the_keys: bool, hue: Hue) -> Style {
     if has_the_keys {
-        theme.chosen
+        theme.edge(hue)
     } else {
-        theme.border
+        theme.fg(Hue::Line)
     }
 }
 
@@ -253,14 +325,16 @@ fn draw_list(
     area: Rect,
     details: &mut Details,
     looked: &Looked,
-    theme: &Theme,
+    hue: Hue,
+    look: Look,
     hits: &mut DialogHits,
 ) {
-    canvas.frame(area, &THIN, pane_border(theme, details.pane == Pane::List));
-    box_title(canvas, area, "task", theme.chosen);
+    let theme = look.theme;
+    let border = pane_border(theme, details.pane == Pane::List, hue);
+    titled(canvas, area, &THIN, border, ("task", theme.bold(hue)));
     let height = usize::from(area.height).saturating_sub(2);
-    let columns = usize::from(area.width).saturating_sub(4);
-    if height == 0 || columns < 4 {
+    let room = usize::from(area.width).saturating_sub(4);
+    if height == 0 || room < 4 {
         return;
     }
     let chosen = details.at();
@@ -292,39 +366,37 @@ fn draw_list(
     }
 
     let x = area.x + 2;
-    for (slot, row) in rows.iter().skip(first).take(height).enumerate() {
-        let y = area.y + 1 + u16::try_from(slot).unwrap_or(0);
-        let (at, style) = match row {
-            Row::Heading(title, heading) => {
-                let style = tone(theme, *heading).patch(theme.chosen);
-                canvas.put(x, y, &fit(title, columns), style);
-                continue;
-            }
-            Row::Item(at, _) | Row::About(at, _) if chosen == Some(*at) => (*at, theme.chosen),
-            Row::Item(at, _) | Row::About(at, _) => (*at, theme.normal),
-        };
+    for (row, y) in rows.iter().skip(first).take(height).zip(area.y + 1..) {
         let row_area = Rect {
             x: area.x + 1,
             y,
             width: area.width - 2,
             height: 1,
         };
-        hits.items.push((row_area, at));
-        if chosen == Some(at) {
-            canvas.put(area.x + 1, y, "▌", theme.bar);
+        match row {
+            Row::Heading(title, tone) => {
+                canvas.put(x, y, &fit(title, room), theme.bold(tone.hue()));
+                continue;
+            }
+            Row::Item(at, _) | Row::About(at, _) => hits.items.push((row_area, *at)),
         }
+        row_ground(canvas, look, row_area, is_chosen(row));
         match row {
             Row::Heading(..) => {}
             Row::About(_, about) => {
-                canvas.put(x + 2, y, &fit_end(about, columns - 2), style);
+                let style = theme.fg(Hue::Text);
+                canvas.put(x + 2, y, &fit_end(about, room - 2), style);
             }
             Row::Item(_, item) => {
-                let mark = match item.signal() {
-                    Some(signal) if details.was_looked_at(signal, looked) => Some(("○", Tone::Dim)),
-                    Some(_) => Some(("●", Tone::Waits)),
-                    None => item.mark,
+                let pointer = match item.signal() {
+                    _ if is_chosen(row) && item.signal().is_some() => ("▸", Hue::Yellow),
+                    _ if is_chosen(row) => ("▸", Hue::Blue),
+                    Some(signal) if details.was_looked_at(signal, looked) => ("○", Hue::Dim),
+                    Some(_) => ("●", Hue::Yellow),
+                    None => (" ", Hue::Dim),
                 };
-                item_line(canvas, (x, y, columns), item, mark, style, theme);
+                canvas.put(x, y, pointer.0, theme.fg(pointer.1));
+                item_line(canvas, (x + 2, y, room - 2), item, is_chosen(row), theme);
             }
         }
     }
@@ -335,59 +407,73 @@ fn draw_list(
         (0, below) => format!("↓ {below} more"),
         (above, below) => format!("↑ {above}  ↓ {below} more"),
     };
-    if !hint.is_empty() {
-        box_hint(canvas, area, &hint, theme.dim);
-    }
+    edge_hint(canvas, area, &hint, theme);
     if rows.is_empty() {
         let text = details.failure.as_ref().map_or_else(
             || "Reading the results…".to_owned(),
             |failure| format!("Could not read the results: {failure}"),
         );
-        for (line, y) in wrap(&text, columns, height).iter().zip(area.y + 1..) {
-            canvas.put(x, y, line, theme.dim);
+        for (line, y) in wrap(&text, room, height).iter().zip(area.y + 1..) {
+            canvas.put(x, y, line, theme.fg(Hue::Dim));
         }
     }
     details.scroll = first;
 }
 
-/// The line of an item from (`x`, `y`) on, with `columns` columns.
+/// The line of an item from (`x`, `y`) on, with `room` columns.
 fn item_line(
     canvas: &mut Canvas<'_>,
-    (x, y, columns): (u16, u16, usize),
+    (mut x, y, mut room): (u16, u16, usize),
     item: &Item,
-    mark: Option<(&str, Tone)>,
-    style: Style,
-    theme: &Theme,
+    chosen: bool,
+    theme: Theme,
 ) {
-    if let Some((mark, meaning)) = mark {
-        canvas.put(x, y, mark, tone(theme, meaning));
+    let mut style = match item.signal() {
+        Some(_) => theme.bold(Hue::Yellow),
+        None if chosen => theme.bold(Hue::Text),
+        None => theme.fg(Hue::Text),
+    };
+    if let Some((mark, tone)) = item.mark {
+        canvas.put(x, y, mark, theme.bold(tone.hue()));
+        if tone == Tone::Bad {
+            style = style.patch(theme.fg(Hue::Red));
+        }
+        (x, room) = (x + 2, room.saturating_sub(2));
     }
-    let right = fit(&item.right, columns / 3);
+    let dim = theme.fg(Hue::Dim);
+    let right = fit(&item.right, room / 3);
     let used = width(&right);
-    let room = columns.saturating_sub(2 + used + usize::from(used > 0) * 2);
+    let end = x + u16::try_from(room - used).unwrap_or(0);
+    canvas.put(end, y, &right, dim);
+    let room = room.saturating_sub(used + usize::from(used > 0) * 2);
     let text = if item.is_path() {
         fit_end(&item.text, room)
     } else {
         fit(&item.text, room)
     };
-    canvas.put(x + 2, y, &text, style);
-    let at = x + u16::try_from(columns - used).unwrap_or(0);
-    canvas.put(at, y, &right, theme.dim);
-}
-
-fn line_style(theme: &Theme, kind: LineKind) -> Style {
-    match kind {
-        LineKind::Plain => theme.normal,
-        LineKind::Added => theme.good,
-        LineKind::Removed => theme.bad,
-        LineKind::Hunk => theme.busy,
-        LineKind::File => theme.chosen,
+    let used = canvas.put(x, y, &text, style);
+    if let Some(signal) = item.signal() {
+        let room = room.saturating_sub(usize::from(used) + 2);
+        canvas.put(x + used + 2, y, &fit(&signal.detail, room), dim);
     }
 }
 
-fn draw_text(canvas: &mut Canvas<'_>, area: Rect, details: &mut Details, theme: &Theme) {
-    canvas.frame(area, &THIN, pane_border(theme, details.pane == Pane::Text));
+/// The style of a line, and its background if it has one.
+fn line_style(theme: Theme, kind: LineKind) -> (Style, Option<Hue>) {
+    match kind {
+        LineKind::Plain => (theme.fg(Hue::Text), None),
+        LineKind::Added => (theme.fg(Hue::Green), Some(Hue::Added)),
+        LineKind::Removed => (theme.fg(Hue::Red), Some(Hue::Removed)),
+        LineKind::Hunk => (theme.fg(Hue::Cyan), None),
+        LineKind::File => (theme.bold(Hue::Blue), None),
+        LineKind::Failure => (theme.fg(Hue::Red), None),
+    }
+}
+
+fn draw_text(canvas: &mut Canvas<'_>, area: Rect, details: &mut Details, theme: Theme) {
+    let border = pane_border(theme, details.pane == Pane::Text, Hue::Blue);
     let Some(item) = details.current() else {
+        canvas.frame(area, &THIN, border);
         return;
     };
     let stderr = details.shows_stderr();
@@ -396,22 +482,25 @@ fn draw_text(canvas: &mut Canvas<'_>, area: Rect, details: &mut Details, theme: 
         (true, false) => ", standard output",
         (true, true) => ", standard error",
     };
-    box_title(
-        canvas,
-        area,
-        &format!("{}{stream}", item.title),
-        theme.chosen,
-    );
+    let title = format!("{}{stream}", item.title);
+    titled(canvas, area, &THIN, border, (&title, theme.bold(Hue::Blue)));
     let height = usize::from(area.height).saturating_sub(2);
-    let columns = usize::from(area.width).saturating_sub(4);
-    if height == 0 || columns == 0 {
+    let room = usize::from(area.width).saturating_sub(4);
+    if height == 0 || room == 0 {
         return;
     }
     let (x, mut y) = (area.x + 2, area.y + 1);
     let note = item.note.as_deref().unwrap_or_default();
-    let note = wrap(note, columns, height / 2);
+    let note = wrap(note, room, height / 2);
     for line in &note {
-        canvas.put(x, y, line, theme.waits);
+        let row = Rect {
+            x: area.x + 1,
+            y,
+            width: area.width - 2,
+            height: 1,
+        };
+        canvas.fill(row, theme.ground(Hue::Note));
+        canvas.put(x, y, line, theme.bold(Hue::Yellow));
         y += 1;
     }
     let height = height - note.len();
@@ -430,24 +519,58 @@ fn draw_text(canvas: &mut Canvas<'_>, area: Rect, details: &mut Details, theme: 
         }
     };
     if !said.is_empty() {
-        for (line, y) in wrap(&said, columns, height).iter().zip(y..) {
-            canvas.put(x, y, line, theme.dim);
+        for (line, y) in wrap(&said, room, height).iter().zip(y..) {
+            canvas.put(x, y, line, theme.fg(Hue::Dim));
         }
         return;
     }
+    let search = details.search.clone();
     let Some(pager) = details.pager() else {
         return;
     };
-    let rows = pager.view(columns, height);
+    let rows = pager.view(room, height, search.as_deref());
+    let mut last = None;
     for (row, y) in rows.iter().zip(y..) {
-        let style = line_style(theme, pager.doc.line_kind(row.line));
-        canvas.put(x, y, &row.text, style);
+        let (style, ground) = line_style(theme, pager.doc.line_kind(row.line));
+        if let Some(ground) = ground {
+            let area = Rect {
+                x,
+                y,
+                width: area.width - 4,
+                height: 1,
+            };
+            canvas.fill(area, theme.ground(ground));
+        }
+        if pager.points_at(row.line) && last != Some(row.line) {
+            canvas.put(x - 1, y, "▸", theme.bold(Hue::Yellow));
+        }
+        last = Some(row.line);
+        text_row(canvas, (x, y), row, style, theme);
     }
     let total = pager.doc.len();
     if let (Some(first), Some(last)) = (rows.first(), rows.last())
         && (first.line > 0 || last.line + 1 < total)
     {
         let hint = format!("{}-{} of {total}", first.line + 1, last.line + 1);
-        box_hint(canvas, area, &hint, theme.dim);
+        edge_hint(canvas, area, &hint, theme);
+    }
+}
+
+/// A row of the text, with what was found in it.
+fn text_row(
+    canvas: &mut Canvas<'_>,
+    (mut x, y): (u16, u16),
+    row: &TextRow,
+    style: Style,
+    theme: Theme,
+) {
+    for (at, grapheme) in row.text.graphemes(true).enumerate() {
+        let found = row.found.iter().any(|range| range.contains(&at));
+        let style = if found {
+            theme.filled(Hue::Yellow)
+        } else {
+            style
+        };
+        x += canvas.put(x, y, grapheme, style);
     }
 }

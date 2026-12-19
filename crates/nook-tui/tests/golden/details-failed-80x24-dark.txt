@@ -1,145 +1,241 @@
  nook app                           4 need you  3/4 running  1 queued  1 closed
  ┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ✕ ━┓
- ┃ ✓agent ✗gates ?you ·PR                                                     ┃
- ┃ ✗ failed  test: exit code 101                                tab next task ┃m
-▌┃╭─ task ───────────────────────────────────────────────────────────────────╮┃m
- ┃│ asked                                                                    │┃m
- ┃│   Task number 21                                                  claude │┃h
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR            a recheck runs the gates again ┃
+ ┃ ✗ failed  test: exit code 101                               tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│   Task number 21                                                  claude │┃
  ┃│ why it stopped                                                           │┃
- ┃│   test: exit code 101                                                    │┃m
- ┃│ gates                                                                    │┃m
- ┃│ ✗ lint  exit code 1                                                 2.3s │┃s
- ┃│▌✗ test  exit code 101                                               2.3s │┃
- ┃╰─────────────────────────────────────────────────────────────── ↓ 7 more ─╯┃s
+ ┃│   test: exit code 101                                                    │┃
+ ┃│ gates                                                                    │┃
+ ┃│   ✗ lint  exit code 1                                               2.3s │┃
+ ┃│ ▸ ✗ test  exit code 101                                             2.3s │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 7 more ─╯┃
  ┃╭─ log of test, standard output ───────────────────────────────────────────╮┃
- ┃│ the output in /logs/check-2.stdout                                       │┃h
- ┃│                                                                          │┃
- ┃│                                                                          │┃
+ ┃│ the output in /logs/check-2.stdout                                       │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  q close   enter to the text   tab next   e stderr                j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- j k move   l to the text   e stderr   tab next task   q back   ctrl+d ctrl+u s…
+  enter open   tab next that needs you   q leave               j k move  / find
 --- styles
-0:1-8 fg=245
-0:36-45 fg=245
-0:48-58 fg=245
-0:61-68 fg=245
-0:71-78 fg=245
-1:1-2 fg=203
-1:4-9 bold
-1:12-25 bold
-1:27-57 fg=203
-1:59-71 fg=245
-1:73-73 fg=203
-1:75-75 bold
-1:77-78 fg=203
-2:1-1 fg=203
-2:3-24 fg=245
-2:78-78 fg=203
-3:1-1 fg=203
-3:3-10 fg=203 bold
-3:64-76 fg=245
-3:78-78 fg=203
-3:79-79 fg=245
-4:0-0 fg=245
-4:1-1 fg=203
-4:2-77 bold
-4:78-78 fg=203
-4:79-79 fg=245
-5:1-1 fg=203
-5:2-2 bold
-5:4-8 fg=75 bold
-5:77-77 bold
-5:78-78 fg=203
-5:79-79 fg=245
-6:1-1 fg=203
-6:2-2 bold
-6:70-75 fg=245
-6:77-77 bold
-6:78-78 fg=203
-6:79-79 fg=245
-7:1-1 fg=203
-7:2-2 bold
-7:4-17 fg=203 bold
-7:77-77 bold
-7:78-78 fg=203
-8:1-1 fg=203
-8:2-2 bold
-8:77-77 bold
-8:78-78 fg=203
-8:79-79 fg=245
-9:1-1 fg=203
-9:2-2 bold
-9:4-8 fg=75 bold
-9:77-77 bold
-9:78-78 fg=203
-9:79-79 fg=245
-10:1-1 fg=203
-10:2-2 bold
-10:4-4 fg=203
-10:72-75 fg=245
-10:77-77 bold
-10:78-78 fg=203
-10:79-79 fg=245
-11:1-1 fg=203
-11:2-2 bold
-11:3-3 fg=220
-11:4-4 fg=203
-11:6-9 bold
-11:12-24 bold
-11:72-75 fg=245
-11:77-77 bold
-11:78-78 fg=203
-12:1-1 fg=203
-12:2-65 bold
-12:67-74 fg=245
-12:76-77 bold
-12:78-78 fg=203
-12:79-79 fg=245
-13:1-1 fg=203
-13:2-3 fg=240
-13:5-32 bold
-13:34-77 fg=240
-13:78-78 fg=203
-14:1-1 fg=203
-14:2-2 fg=240
-14:77-77 fg=240
-14:78-78 fg=203
-14:79-79 fg=245
-15:1-1 fg=203
-15:2-2 fg=240
-15:77-77 fg=240
-15:78-78 fg=203
-16:1-1 fg=203
-16:2-2 fg=240
-16:77-77 fg=240
-16:78-78 fg=203
-17:1-1 fg=203
-17:2-2 fg=240
-17:77-77 fg=240
-17:78-78 fg=203
-18:1-1 fg=203
-18:2-2 fg=240
-18:77-77 fg=240
-18:78-78 fg=203
-19:1-1 fg=203
-19:2-2 fg=240
-19:77-77 fg=240
-19:78-78 fg=203
-20:1-1 fg=203
-20:2-2 fg=240
-20:77-77 fg=240
-20:78-78 fg=203
-21:1-1 fg=203
-21:2-77 fg=240
-21:78-78 fg=203
-22:1-78 fg=203
-23:5-8 fg=245
-23:14-24 fg=245
-23:30-35 fg=245
-23:43-51 fg=245
-23:57-60 fg=245
-23:78-79 fg=245
+0:0-0 on #1c1c2b
+0:1-4 #5b4e74 on #1c1c2b bold
+0:5-5 on #1c1c2b
+0:6-8 #5b5e73 on #1c1c2b bold
+0:9-35 on #1c1c2b
+0:36-36 #6b635b on #1c1c2b bold
+0:37-37 on #1c1c2b
+0:38-41 #6b635b on #1c1c2b bold
+0:42-42 on #1c1c2b
+0:43-45 #6b635b on #1c1c2b bold
+0:46-47 on #1c1c2b
+0:48-50 hover on #1c1c2b
+0:51-51 on #1c1c2b
+0:52-58 hover on #1c1c2b
+0:59-60 on #1c1c2b
+0:61-61 hover on #1c1c2b
+0:62-62 on #1c1c2b
+0:63-68 hover on #1c1c2b
+0:69-70 on #1c1c2b
+0:71-71 hover on #1c1c2b
+0:72-72 on #1c1c2b
+0:73-78 hover on #1c1c2b
+0:79-79 on #1c1c2b
+1:1-2 red
+1:4-4 red bold
+1:6-7 red bold
+1:9-9 red bold
+1:12-15 red bold
+1:17-22 red bold
+1:24-25 red bold
+1:27-57 red
+1:59-62 dim
+1:64-65 dim
+1:67-67 dim
+1:69-71 dim
+1:73-73 red
+1:74-74 on surface
+1:75-75 on surface bold
+1:76-76 on surface
+1:77-78 red
+2:1-1 red
+2:3-3 green
+2:5-9 green
+2:11-11 line
+2:13-13 red bold
+2:15-19 red bold
+2:21-21 line
+2:23-23 yellow bold
+2:25-27 yellow bold
+2:29-29 line
+2:31-31 dim
+2:33-34 dim
+2:47-47 dim
+2:49-55 dim
+2:57-60 dim
+2:62-64 dim
+2:66-70 dim
+2:72-76 dim
+2:78-78 red
+3:0-0 on #252536
+3:1-1 red
+3:2-2 on panel
+3:3-3 red on panel bold
+3:4-4 on panel
+3:5-10 red on panel bold
+3:11-61 on panel
+3:62-62 on surface
+3:63-65 yellow on surface bold
+3:66-76 on surface
+3:77-77 on panel
+3:78-78 red
+3:79-79 on #252536
+4:1-3 red
+4:5-8 red bold
+4:10-78 red
+5:1-2 red
+5:4-8 blue bold
+5:77-78 red
+6:1-2 red
+6:70-75 dim
+6:77-78 red
+7:1-2 red
+7:4-6 red bold
+7:8-9 red bold
+7:11-17 red bold
+7:77-78 red
+8:1-2 red
+8:77-78 red
+9:1-2 red
+9:4-8 blue bold
+9:77-78 red
+10:1-2 red
+10:6-6 red bold
+10:8-11 red
+10:14-17 red
+10:19-22 red
+10:24-24 red
+10:72-75 dim
+10:77-78 red
+11:1-2 red
+11:3-3 on surface
+11:4-4 blue on surface
+11:5-5 on surface
+11:6-6 red on surface bold
+11:7-7 on surface
+11:8-11 red on surface bold
+11:12-13 on surface
+11:14-17 red on surface bold
+11:18-18 on surface
+11:19-22 red on surface bold
+11:23-23 on surface
+11:24-26 red on surface bold
+11:27-71 on surface
+11:72-75 dim on surface
+11:76-76 on surface
+11:77-78 red
+12:1-65 red
+12:67-67 dim
+12:69-69 dim
+12:71-74 dim
+12:76-78 red
+13:1-1 red
+13:2-3 line
+13:5-7 blue bold
+13:9-10 blue bold
+13:12-16 blue bold
+13:18-25 blue bold
+13:27-32 blue bold
+13:34-77 line
+13:78-78 red
+14:1-1 red
+14:2-2 line
+14:77-77 line
+14:78-78 red
+15:1-1 red
+15:2-2 line
+15:77-77 line
+15:78-78 red
+16:1-1 red
+16:2-2 line
+16:77-77 line
+16:78-78 red
+17:1-1 red
+17:2-2 line
+17:77-77 line
+17:78-78 red
+18:1-1 red
+18:2-2 line
+18:77-77 line
+18:78-78 red
+19:1-1 red
+19:2-77 line
+19:78-78 red
+20:1-1 red
+20:78-78 red
+21:1-1 red
+21:2-2 on panel
+21:3-3 on surface
+21:4-4 yellow on surface bold
+21:5-11 on surface
+21:12-12 on panel
+21:13-13 on surface
+21:14-18 yellow on surface bold
+21:19-31 on surface
+21:32-32 on panel
+21:33-33 on surface
+21:34-36 yellow on surface bold
+21:37-42 on surface
+21:43-43 on panel
+21:44-44 on surface
+21:45-45 yellow on surface bold
+21:46-53 on surface
+21:54-68 on panel
+21:69-69 dim on panel
+21:70-70 on panel
+21:71-71 dim on panel
+21:72-72 on panel
+21:73-76 dim on panel
+21:77-77 on panel
+21:78-78 red
+22:1-78 red
+23:0-0 on #1c1c2b
+23:1-1 on #252536
+23:2-6 #6b635b on #252536 bold
+23:7-7 on #252536
+23:8-11 #5b5e73 on #252536
+23:12-12 on #252536
+23:13-13 on #1c1c2b
+23:14-14 on #252536
+23:15-17 #6b635b on #252536 bold
+23:18-18 on #252536
+23:19-22 #5b5e73 on #252536
+23:23-23 on #252536
+23:24-27 #5b5e73 on #252536
+23:28-28 on #252536
+23:29-33 #5b5e73 on #252536
+23:34-34 on #252536
+23:35-37 #5b5e73 on #252536
+23:38-38 on #252536
+23:39-39 on #1c1c2b
+23:40-40 on #252536
+23:41-41 #6b635b on #252536 bold
+23:42-42 on #252536
+23:43-47 #5b5e73 on #252536
+23:48-48 on #252536
+23:49-62 on #1c1c2b
+23:63-63 hover on #1c1c2b
+23:64-64 on #1c1c2b
+23:65-65 hover on #1c1c2b
+23:66-66 on #1c1c2b
+23:67-70 hover on #1c1c2b
+23:71-72 on #1c1c2b
+23:73-73 hover on #1c1c2b
+23:74-74 on #1c1c2b
+23:75-78 hover on #1c1c2b
+23:79-79 on #1c1c2b

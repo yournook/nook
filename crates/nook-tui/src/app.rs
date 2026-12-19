@@ -4,16 +4,17 @@
 use nook_core::protocol::Response;
 use nook_core::subscription::{LiveTasks, TaskOverview};
 use nook_core::task::{TaskId, TaskState};
-use ratatui::layout::Rect;
+use ratatui::layout::{Position, Rect};
 
 use crate::card::reason;
 use crate::details::{Details, Looked};
 use crate::dialog::DialogHits;
 use crate::field::Field;
-use crate::reader::{Read, Wanted};
+use crate::parts::{ButtonHits, Look};
+use crate::reader::{Read, Results, Wanted};
 use crate::terminal::Keyboard;
 use crate::text::fold;
-use crate::theme::{Scheme, Theme};
+use crate::theme::{Hue, Theme};
 
 /// The width from which the board has four columns. Below it, there is one
 /// list.
@@ -78,6 +79,15 @@ impl Group {
             Self::Working => "Working",
             Self::NeedsYou => "Needs you",
             Self::Ready => "Ready",
+        }
+    }
+
+    pub(crate) fn hue(self) -> Hue {
+        match self {
+            Self::Queued => Hue::Dim,
+            Self::Working => Hue::Blue,
+            Self::NeedsYou => Hue::Yellow,
+            Self::Ready => Hue::Green,
         }
     }
 
@@ -186,16 +196,18 @@ pub(crate) enum LeaveKey {
     CtrlC,
 }
 
-/// What the bottom line shows. It is one thing at a time.
+/// What the end of the screen shows. It is one thing at a time.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Bottom {
     /// The keys that work now.
     Keys,
     /// A message, until the next key.
     Message(String),
+    /// What went wrong, until the next key.
+    Wrong(String),
     /// The question whether to leave, which the same key answers.
     Leave(LeaveKey),
-    /// The field for finding a task.
+    /// The field for finding a task, or something in the text of the details.
     Find(Field),
     /// The field for a command.
     Command(Field),
@@ -227,8 +239,21 @@ pub(crate) struct Hits {
     pub(crate) columns: Vec<(Rect, Group)>,
     /// The area of the list.
     pub(crate) list: Option<Rect>,
+    /// The buttons, with their keys.
+    pub(crate) buttons: ButtonHits,
     /// The details, if they are open.
     pub(crate) dialog: Option<DialogHits>,
+}
+
+/// The results of the selected task, which the box under the board shows. They are
+/// read for this one task, so nothing has to be sent for all the others.
+#[derive(Debug)]
+struct Glance {
+    task: TaskId,
+    /// Another number when they have to be read again.
+    revision: u64,
+    /// What was read last, if anything was.
+    results: Option<Results>,
 }
 
 #[derive(Debug)]
@@ -245,6 +270,7 @@ pub(crate) struct App {
     pub(crate) scroll: [usize; 4],
     /// The first row that is shown of the list.
     pub(crate) list_scroll: usize,
+    glance: Option<Glance>,
     /// The details that are open over the board.
     pub(crate) details: Option<Details>,
     pub(crate) looked: Looked,
@@ -258,10 +284,12 @@ pub(crate) struct App {
     pub(crate) leave: bool,
     pub(crate) theme: Theme,
     pub(crate) keyboard: Keyboard,
+    /// Where the pointer of the mouse is, once it was seen.
+    pub(crate) pointer: Option<Position>,
 }
 
 impl App {
-    pub(crate) fn new(label: &str, scheme: Scheme) -> Self {
+    pub(crate) fn new(label: &str, theme: Theme) -> Self {
         Self {
             label: label.to_owned(),
             link: Link::Connecting,
@@ -270,6 +298,7 @@ impl App {
             anchor: None,
             scroll: [0; 4],
             list_scroll: 0,
+            glance: None,
             details: None,
             looked: Looked::new(),
             last_number: 0,
@@ -278,8 +307,9 @@ impl App {
             layout: Layout::Columns,
             hits: Hits::default(),
             leave: false,
-            theme: Theme::new(scheme),
+            theme,
             keyboard: Keyboard::Plain,
+            pointer: None,
         }
     }
 
@@ -295,6 +325,14 @@ impl App {
         Field::lines(self.keyboard)
     }
 
+    /// How things are drawn that are behind no other.
+    pub(crate) fn look(&self) -> Look {
+        Look {
+            theme: self.theme,
+            pointer: self.pointer,
+        }
+    }
+
     pub(crate) fn board(&self) -> Board {
         Board::new(&self.live)
     }
@@ -304,19 +342,24 @@ impl App {
         match update {
             Update::Message(Response::Error { message, .. }) => self.link = Link::Lost(message),
             Update::Message(message) => {
-                let about = match &message {
-                    Response::Snapshot { .. } => {
-                        self.link = Link::Live;
-                        self.details.as_ref().map(|details| details.task)
-                    }
-                    Response::Event(recorded) => Some(recorded.task),
-                    _ => None,
+                if matches!(message, Response::Snapshot { .. }) {
+                    self.link = Link::Live;
+                }
+                let is_about = |task| match &message {
+                    Response::Snapshot { .. } => true,
+                    Response::Event(recorded) => recorded.task == task,
+                    _ => false,
                 };
                 let number = self.next_number();
                 if let Some(details) = &mut self.details
-                    && about == Some(details.task)
+                    && is_about(details.task)
                 {
                     details.outdated(number);
+                }
+                if let Some(glance) = &mut self.glance
+                    && is_about(glance.task)
+                {
+                    glance.revision = number;
                 }
                 self.live.apply(message);
             }
@@ -328,6 +371,15 @@ impl App {
 
     /// Takes in what the reader has read.
     pub(crate) fn read(&mut self, read: Read) {
+        if let Read::Results {
+            task,
+            results: Ok(results),
+        } = &read
+            && let Some(glance) = &mut self.glance
+            && glance.task == *task
+        {
+            glance.results = Some((**results).clone());
+        }
         if let Some(details) = &mut self.details {
             match read {
                 Read::Results { task, results } if task == details.task => {
@@ -340,9 +392,42 @@ impl App {
         self.settle_details();
     }
 
-    /// What the reader has to read for the open details.
+    /// What the reader has to read: for the open details, or else for the box under
+    /// the board, which the list does not have.
     pub(crate) fn wanted(&self) -> Option<Wanted> {
-        self.details.as_ref().map(Details::wanted)
+        if let Some(details) = &self.details {
+            return Some(details.wanted());
+        }
+        let glance = self.glance.as_ref();
+        glance
+            .filter(|_| self.layout == Layout::Columns)
+            .map(|glance| Wanted {
+                task: glance.task,
+                revision: glance.revision,
+                reading: 0,
+                source: None,
+                grows: false,
+            })
+    }
+
+    /// The results of the selected task, once they were read.
+    pub(crate) fn glance(&self) -> Option<&Results> {
+        self.glance
+            .as_ref()
+            .filter(|glance| self.selected == Some(glance.task))
+            .and_then(|glance| glance.results.as_ref())
+    }
+
+    /// Makes the glance that of the selected task.
+    fn look_at_selected(&mut self) {
+        if self.glance.as_ref().map(|glance| glance.task) != self.selected {
+            let revision = self.next_number();
+            self.glance = self.selected.map(|task| Glance {
+                task,
+                revision,
+                results: None,
+            });
+        }
     }
 
     fn next_number(&mut self) -> u64 {
@@ -357,12 +442,26 @@ impl App {
         };
         if self.details.as_ref().is_none_or(|open| open.task != id) {
             let number = self.next_number();
-            self.details = Some(Details::new(id, number));
+            let read = self.glance.as_ref().filter(|glance| glance.task == id);
+            self.details = Some(match read {
+                // Nothing that is there already is read again.
+                Some(Glance {
+                    revision,
+                    results: Some(results),
+                    ..
+                }) => {
+                    let mut details = Details::new(id, *revision);
+                    details.take_results(Ok(Box::new(results.clone())));
+                    details
+                }
+                _ => Details::new(id, number),
+            });
         }
     }
 
     /// Makes the open details fit what was read and what is chosen.
     pub(crate) fn settle_details(&mut self) {
+        self.look_at_selected();
         let number = self.next_number();
         if let Some(details) = &mut self.details {
             details.settle(number);
@@ -379,6 +478,11 @@ impl App {
         {
             self.details = None;
         }
+        self.keep_a_selection();
+        self.look_at_selected();
+    }
+
+    fn keep_a_selection(&mut self) {
         let board = self.board();
         if let Some(position) = self.selected.and_then(|id| board.position(id)) {
             self.anchor = Some(position);
@@ -500,7 +604,7 @@ impl App {
         match found {
             Some(id) => self.select(id),
             None => {
-                self.bottom = Bottom::Message(format!("No task has \"{text}\" in it."));
+                self.bottom = Bottom::Wrong(format!("No task has \"{text}\" in it."));
             }
         }
     }

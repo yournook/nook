@@ -20,7 +20,7 @@ use ratatui::buffer::Buffer;
 use crate::app::{App, Update};
 use crate::reader::{Piece, Read, Results, Source};
 use crate::text::width;
-use crate::theme::Scheme;
+use crate::theme::{Depth, Scheme, Theme};
 use crate::view::draw;
 
 /// Text that is hard to draw, cut, and edit, by the name of its language. Its
@@ -84,7 +84,7 @@ pub(crate) fn verifying(id: u64, gate: (u32, u32, &str), seconds: u64) -> TaskOv
 
 /// An app that has the `tasks`, as after a snapshot.
 pub(crate) fn app(scheme: Scheme, tasks: Vec<TaskOverview>) -> App {
-    let mut app = App::new("app", scheme);
+    let mut app = App::new("app", Theme::new(scheme, Depth::Exact));
     app.daemon(Update::Message(Response::Snapshot { seq: 1, tasks }));
     app.daemon(Update::Message(Response::Slots(Slots {
         max_parallel: std::num::NonZeroUsize::new(4),
@@ -325,4 +325,199 @@ pub(crate) fn several_signals() -> (TaskOverview, Results) {
         signal(SignalKind::NoGate, None, "The task has no gate"),
     ];
     (overview, results)
+}
+
+/// Tasks like those in the pictures of `docs/terminal-ui-design.md`, so that the
+/// two can be compared, and the results of task 18 among them.
+pub(crate) fn like_the_design() -> (Vec<TaskOverview>, Results) {
+    let tasks = tasks_like_the_design();
+    let chosen = tasks.iter().find(|task| task.task.id.get() == 18);
+    let results = results_like_the_design(chosen.unwrap());
+    (tasks, results)
+}
+
+fn tasks_like_the_design() -> Vec<TaskOverview> {
+    use TaskState::{Error, Failed, NeedsReview, Passed, Preparing, Queued, Running};
+    let (spec, risk, lint) = (
+        "every check passed, but Specs are approved by humans",
+        "every check passed, but high risk: deletes data",
+        "every check passed, but lint: passed before, exit code 1 now",
+    );
+    let login = "Add rate limiting to the login endpoint\n\n\
+                 An attacker can try passwords as fast as the server answers.";
+    let api = "Regenerate the API client from the schema";
+    let config = "Fix the crash when the config file is empty";
+    // With the minutes since the state began.
+    let rows = [
+        (
+            10,
+            Passed,
+            "Remove the unused feature flags",
+            "every check passed",
+            1440,
+        ),
+        (
+            11,
+            Passed,
+            "Use the new logger in the mailer",
+            "every check passed",
+            300,
+        ),
+        (
+            12,
+            NeedsReview,
+            "Delete accounts never confirmed",
+            risk,
+            120,
+        ),
+        (14, NeedsReview, config, "the task changed nothing", 60),
+        (
+            15,
+            Error,
+            "Move image uploads to a background job",
+            "agent: exit code 1",
+            60,
+        ),
+        (16, NeedsReview, api, lint, 50),
+        (
+            17,
+            Failed,
+            "Export the customer list as CSV",
+            "test: exit code 101",
+            25,
+        ),
+        (18, NeedsReview, login, spec, 12),
+        (
+            20,
+            Running,
+            "Sort the search results by newest first",
+            "setup finished",
+            8,
+        ),
+        (
+            21,
+            Running,
+            "Rework the settings page",
+            "setup finished",
+            21,
+        ),
+        (
+            22,
+            Preparing,
+            "Show unread messages in the sidebar",
+            "a slot became free",
+            0,
+        ),
+        (
+            23,
+            Queued,
+            "Update the changelog for 0.4.0",
+            "waits for a slot",
+            1,
+        ),
+    ];
+    let mut tasks: Vec<TaskOverview> = rows
+        .into_iter()
+        .map(|(id, state, prompt, reason, minutes)| TaskOverview {
+            prompt: Some(prompt.to_owned()),
+            previous_state: match state {
+                Error => Some(Running),
+                NeedsReview | Failed | Passed => Some(TaskState::Verifying),
+                _ => None,
+            },
+            ..task(id, state, reason, minutes * 60)
+        })
+        .collect();
+    tasks.extend((7..10).map(|id| task(id, TaskState::Cleaned, "removed", 0)));
+    tasks.push(TaskOverview {
+        prompt: Some("Replace the hand-written date parser".to_owned()),
+        ..verifying(19, (2, 4, "lint"), 60)
+    });
+    tasks.sort_by_key(|overview| overview.task.id);
+    tasks
+}
+
+fn results_like_the_design(chosen: &TaskOverview) -> Results {
+    let results = changed(
+        results(chosen),
+        &[
+            "Limit the login attempts per email address",
+            "Update the spec to 10 attempts a minute",
+            "Remove the old login form",
+        ],
+        &[
+            ("docs/spec/auth.md", Some((2, 2))),
+            ("src/auth/limit.rs", Some((84, 0))),
+            ("src/auth/login.rs", Some((12, 5))),
+            ("Cargo.lock", Some((9, 0))),
+            ("tests/login.rs", Some((31, 8))),
+            ("tests/legacy_login.rs", Some((0, 46))),
+        ],
+    );
+    let results = checked(results, "format", 0, OnFail::Fail);
+    let results = checked(results, "lint", 0, OnFail::Fail);
+    let results = checked(results, "test", 0, OnFail::Fail);
+    let mut results = checked(results, "mutation", 2, OnFail::Review);
+    let check = |name: &str| {
+        Some(Subject::Check {
+            name: name.to_owned(),
+        })
+    };
+    let spec = Subject::File {
+        path: "docs/spec/auth.md".to_owned(),
+        line: Some(20),
+    };
+    results.details.signals = vec![
+        signal(
+            SignalKind::ProtectedFileChanged,
+            Some(spec),
+            "Specs are approved by humans",
+        ),
+        signal(
+            SignalKind::ProtectedFileChanged,
+            Some(file("tests/legacy_login.rs")),
+            "Tests are not deleted",
+        ),
+        signal(
+            SignalKind::HighRisk,
+            Some(file("Cargo.lock")),
+            "A dependency changed",
+        ),
+        signal(
+            SignalKind::GateNotPassed,
+            check("mutation"),
+            "mutation: exit code 2",
+        ),
+        signal(
+            SignalKind::ResultChanged,
+            check("test"),
+            "test: exit code 101 before, passed now",
+        ),
+    ];
+    results
+}
+
+/// The texts of the results of [`like_the_design`].
+pub(crate) fn text_like_the_design(source: &Source) -> [String; 2] {
+    let text = match source {
+        Source::File { .. } => {
+            "file docs/spec/auth.md\n\
+             @@ -18,9 +18,9 @@ ## Login\n \
+             A login needs an email address and a password.\n \n\
+             -After 5 failed attempts the account is locked for 15 minutes, and an email is sent.\n\
+             +After 10 failed attempts in a minute, further attempts are refused for a minute.\n \n \
+             The answer never says whether the email address exists.\n \n\
+             -Example: the sixth attempt with a correct password is refused.\n\
+             +Example: the eleventh attempt within a minute is refused.\n"
+        }
+        Source::Log { .. } => {
+            "running 3 tests\n\
+             test login_is_limited ... ok\n\
+             test export_has_a_header ... FAILED\n\
+             test login_works ... ok\n\n\
+             error: test failed, to rerun pass `--lib`\n"
+        }
+        Source::Commit { .. } => return named(source),
+    };
+    [text.to_owned(), String::new()]
 }

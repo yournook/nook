@@ -4,10 +4,11 @@ use std::num::NonZeroU16;
 
 use ratatui::buffer::{Buffer, CellDiffOption};
 use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
+use ratatui::style::Style;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::text;
+use crate::theme::Theme;
 
 /// The corners and lines of a frame.
 pub(crate) struct Border {
@@ -60,7 +61,8 @@ impl<'a> Canvas<'a> {
     }
 
     /// Writes `text`, which has no line break, from the cell (`x`, `y`) on, as
-    /// far as it lies inside the clip. Returns the columns that it took.
+    /// far as it lies inside the clip. The background stays, unless `style` has
+    /// one. Returns the columns that it took.
     pub(crate) fn put(&mut self, x: u16, y: u16, text: &str, style: Style) -> u16 {
         if y < self.clip.top() || y >= self.clip.bottom() {
             return 0;
@@ -80,16 +82,18 @@ impl<'a> Canvas<'a> {
                 column = end;
                 continue;
             }
+            for at in column..end {
+                let cell = &mut self.buffer[(at, y)];
+                let ground = cell.bg;
+                cell.reset();
+                cell.set_bg(ground).set_style(style);
+            }
             let cell = &mut self.buffer[(column, y)];
-            cell.reset();
-            cell.set_symbol(grapheme).set_style(style);
+            cell.set_symbol(grapheme);
             // Ratatui measures some clusters wider, and would not draw the cell
             // after them.
             if let Some(width) = NonZeroU16::new(width) {
                 cell.set_diff_option(CellDiffOption::ForcedWidth(width));
-            }
-            for covered in column + 1..end {
-                self.buffer[(covered, y)].reset();
             }
             column = end;
         }
@@ -123,27 +127,30 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// Gives everything that was drawn in `area` one style.
-    pub(crate) fn fade(&mut self, area: Rect, style: Style) {
-        let area = self.clip.intersection(area);
-        for position in area.positions() {
-            let cell = &mut self.buffer[position];
-            cell.modifier = Modifier::empty();
-            cell.set_style(style);
+    /// Fades everything that was drawn.
+    pub(crate) fn fade(&mut self, theme: Theme) {
+        for position in self.clip.positions() {
+            theme.fade(&mut self.buffer[position]);
         }
     }
 
-    /// Empties `area`, with the characters that reach into it from the left.
-    pub(crate) fn clear(&mut self, area: Rect) {
+    /// Leaves only colors that the terminal has. Nothing can be drawn after it.
+    pub(crate) fn fit(self, theme: Theme) {
+        theme.fit(&mut self.buffer.content);
+    }
+
+    /// Empties `area`, with the characters that reach into it from the left, and
+    /// gives it a background.
+    pub(crate) fn fill(&mut self, area: Rect, ground: Style) {
         let area = self.clip.intersection(area);
         for y in area.top()..area.bottom() {
             for back in 1..=3.min(area.x) {
                 let cell = &mut self.buffer[(area.x - back, y)];
                 if text::width(cell.symbol()) > usize::from(back) {
-                    cell.reset();
+                    cell.set_symbol(" ").set_diff_option(CellDiffOption::None);
                 }
             }
-            self.repeat(area.x, y, " ", area.width, Style::new());
+            self.repeat(area.x, y, " ", area.width, ground);
         }
     }
 }

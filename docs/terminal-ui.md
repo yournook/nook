@@ -9,7 +9,7 @@
 - In a repository that is not registered, `nook` asks whether to add it. Yes does the same as `nook init`.
 - When the input or the output is not a terminal, `nook` prints the help instead.
 - Leave with `q` pressed twice, `ctrl+c` pressed twice, or `:q`. The tasks keep running.
-- When the connection to the daemon is lost, a line below the head says so and the tasks may be out of date. The terminal UI connects again when the daemon is back, but does not start one. After an update of `nook`, leave it and open it again.
+- When the connection to the daemon is lost, a line below the first row says so and the tasks may be out of date. The terminal UI connects again when the daemon is back, but does not start one. After an update of `nook`, leave it and open it again.
 
 ## The board
 
@@ -22,7 +22,7 @@ The tasks are in four groups.
 | Needs you | Nothing moves until you decide: Needs review, Failed, or Error | Needs review, then Failed, then Error, each with the newest first |
 | Ready | Passed | The newest first |
 
-From 100 columns on, the groups are columns, and a box below them says more about the chosen task if there are enough rows. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was cleaned is not on the board. The head counts it as closed.
+From 100 columns on, the groups are columns. If there are enough rows, a box below them shows the signals of the chosen task, its gates, how many commits and files it has, and its prompt. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was cleaned is not on the board. The first row counts it as closed.
 
 A card shows the mark and the number of the task, how long it has been in its state, the first line of its prompt, what it is doing or why it stopped, and how far it is.
 
@@ -41,13 +41,15 @@ Nook does not open pull requests yet, so `PR` is always `·`.
 | Key | What it does |
 |---|---|
 | `h`, `j`, `k`, `l`, the arrows | Moves between the cards. In the list, only up and down |
+| `gg`, `G`, `home`, `end` | Goes to the first or the last card of the column, or of the list |
+| `ctrl+d`, `ctrl+u` | Moves down or up by three cards |
 | `tab`, `shift+tab` | Goes to the next or the previous task that needs you |
 | `enter` | Opens the details of the chosen task |
 | `/` | Finds a task by its number, its prompt, its reason, or its branch |
 | `n`, `N` | Goes to the next or the previous task that was found |
 | `:` | Takes a command: `q` or `quit` |
 
-A click chooses a card, and a click on the chosen card opens its details. The wheel moves through the column under the pointer.
+A click chooses a card, and a click on the chosen card opens its details. The wheel moves through the column under the pointer. The buttons in the last row, also those of the details, do the same as their keys when you click them.
 
 ## The details of a task
 
@@ -60,6 +62,8 @@ The details open over the board. The list has everything there is to look at, an
 | `h`, `left` | Gives the keys back to the list |
 | `g`, `G`, `home`, `end` | Goes to the first or the last item or line |
 | `ctrl+d`, `ctrl+u` | Scrolls the text by half of its height, also from the list |
+| `/` | Finds something in the text, also from the list |
+| `n`, `N` | Goes to the next or the previous line that has it |
 | `e` | Shows the standard error of a log instead of its standard output, and back |
 | `tab`, `shift+tab` | Opens the next or the previous task that needs you |
 | `:` | Takes a command, as on the board |
@@ -69,6 +73,7 @@ A click on an item chooses it, a click on the text gives it the keys, and a clic
 
 - A signal with `●` is one that you have not looked at, and `○` marks one that you have. Nook remembers it until you leave `nook`. The signals of a new commit or of a recheck have to be looked at again.
 - After a recheck, the gates of the last run are shown first, and those of the earlier runs at the end.
+- `▸` in front of a line of the text marks the line that was found, or the one that the chosen signal is about.
 - If a log has only a standard error, that is shown.
 - The log of a step that runs is followed while its end is in view. Scroll up to stay at a place, and press `G` to follow it again.
 - Of a patch over 64 MiB, only the beginning is shown.
@@ -101,11 +106,11 @@ The fields for finding and for a command have one line. Fields of several lines 
 
 ## Keys outside a text field
 
-The keys are English letters. Full-width letters and the full-width space work too, so you do not have to turn off an input method that types them. For a letter of another script, the bottom line asks you to switch.
+The keys are English letters. Full-width letters and the full-width space work too, so you do not have to turn off an input method that types them. For a letter of another script, a message asks you to switch.
 
 ## What depends on the terminal
 
-- **Colors.** Nook asks the terminal for its background and takes colors for a dark or a light one. A terminal that does not answer gets those for a dark one. With `NO_COLOR` set, or with `TERM=dumb`, no color is used. Nothing is said by color alone.
+- **Colors.** Nook asks the terminal for its background and takes colors for a dark or a light one. A terminal that does not answer gets those for a dark one. With `COLORTERM` set to `truecolor` or `24bit`, it uses the exact colors, and otherwise the nearest ones of a terminal with 256 colors. It paints the background too, so a transparent terminal does not show through. With `NO_COLOR` set, or with `TERM=dumb`, no color is used. Nothing is said by color alone.
 - **`shift+enter`.** A terminal without the [kitty keyboard protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol/) sends the same for `shift+enter` as for `enter`, so it sends the text. The field names the key that begins a line in your terminal: `shift+enter` with the protocol, and `ctrl+j` without it. `alt+enter` needs a terminal that sends `alt` (on macOS, often a setting for the option key).
 - **`ctrl+backspace`.** Without that protocol, many terminals send the same for it as for `backspace` or `ctrl+h`, and it deletes one character. `ctrl+w` works everywhere.
 - **Shortcuts on other layouts.** With that protocol, a terminal can report `ctrl+c` on a Russian layout, for example, as `ctrl` with the Cyrillic letter. Switch to English letters for shortcuts. `esc` closes a field on every layout.

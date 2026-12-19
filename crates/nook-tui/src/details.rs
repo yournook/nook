@@ -14,15 +14,27 @@ use crate::card::{mark, reason};
 use crate::doc::{Doc, Kind, Pager};
 use crate::patch::counts_of;
 use crate::reader::{Piece, Results, Source, Wanted};
+use crate::text::fold;
+use crate::theme::Hue;
 
 /// What a thing means, which decides its color.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Tone {
-    Dim,
     Waits,
     Bad,
     Good,
     Busy,
+}
+
+impl Tone {
+    pub(crate) fn hue(self) -> Hue {
+        match self {
+            Self::Waits => Hue::Yellow,
+            Self::Bad => Hue::Red,
+            Self::Good => Hue::Green,
+            Self::Busy => Hue::Blue,
+        }
+    }
 }
 
 /// The signals that the user has looked at, each with the task, the run, and the
@@ -70,6 +82,29 @@ pub(crate) struct Item {
     grows: bool,
 }
 
+/// Whether the user has looked at `signal` of the task.
+pub(crate) fn was_looked_at(details: &TaskDetails, signal: &Signal, looked: &Looked) -> bool {
+    looked.contains(&looked_key(details, signal))
+}
+
+fn looked_key(details: &TaskDetails, signal: &Signal) -> LookedAt {
+    let commit = details.commit.clone();
+    (details.task.id, details.runs, commit, signal.clone())
+}
+
+/// What a signal is about, in the fewest words.
+pub(crate) fn about_of(signal: &Signal) -> Option<String> {
+    signal.subject.as_ref().map(|subject| match subject {
+        Subject::Check { name } => name.clone(),
+        Subject::File { .. } | Subject::Ref { .. } => subject.to_string(),
+    })
+}
+
+/// The name of the kind of a signal.
+pub(crate) fn kind_of(signal: &Signal) -> String {
+    signal.kind.as_str().replace('_', " ")
+}
+
 impl Item {
     fn new(id: ItemId, text: impl Into<String>, show: Show) -> Self {
         let text = text.into();
@@ -89,6 +124,14 @@ impl Item {
     pub(crate) fn signal(&self) -> Option<&Signal> {
         match &self.id {
             ItemId::Signal(signal) => Some(signal),
+            _ => None,
+        }
+    }
+
+    /// The line of the file that it is about, from 1.
+    fn line(&self) -> Option<u32> {
+        match &self.signal()?.subject {
+            Some(Subject::File { line, .. }) => *line,
             _ => None,
         }
     }
@@ -159,6 +202,8 @@ pub(crate) struct Details {
     text: Option<Text>,
     /// The first row of the list that is shown.
     pub(crate) scroll: usize,
+    /// What was looked for in the text, in the form that [`fold`] gives.
+    pub(crate) search: Option<String>,
 }
 
 impl Details {
@@ -175,6 +220,7 @@ impl Details {
             pane: Pane::List,
             text: None,
             scroll: 0,
+            search: None,
         }
     }
 
@@ -209,6 +255,7 @@ impl Details {
     }
 
     pub(crate) fn take_text(&mut self, reading: u64, pieces: Result<[Piece; 2], String>) {
+        let about = self.current().and_then(Item::line);
         let Some(text) = self.text.as_mut().filter(|text| text.id == reading) else {
             return;
         };
@@ -220,7 +267,7 @@ impl Details {
             }
         };
         let is_log = matches!(text.show, Show::Read(Source::Log { .. }));
-        let kind = if is_log { Kind::Plain } else { Kind::Patch };
+        let kind = if is_log { Kind::Log } else { Kind::Patch };
         let empty = || Pager::new(Doc::new(kind), is_log);
         if !matches!(text.state, TextState::Ready(_)) {
             text.state = TextState::Ready(Box::new([empty(), empty()]));
@@ -231,6 +278,9 @@ impl Details {
                     *pager = empty();
                 }
                 pager.doc.push(&piece.bytes);
+            }
+            if let Some(line) = about {
+                pagers[0].lead_to(line);
             }
         }
     }
@@ -397,10 +447,23 @@ impl Details {
         }
     }
 
-    fn looked_key(&self, signal: &Signal) -> Option<LookedAt> {
-        let details = &self.results.as_ref()?.details;
-        let commit = details.commit.clone();
-        Some((self.task, details.runs, commit, signal.clone()))
+    /// Looks for `text` in the text from the beginning of what is in view on.
+    /// Returns whether it is there.
+    pub(crate) fn find(&mut self, text: &str) -> bool {
+        self.search = Some(fold(text));
+        if let Some(pager) = self.pager() {
+            pager.forget_found();
+        }
+        self.find_again(true)
+    }
+
+    /// Goes to the next or the previous line that has what was looked for.
+    pub(crate) fn find_again(&mut self, forward: bool) -> bool {
+        let Some(needle) = self.search.clone() else {
+            return true;
+        };
+        self.pager()
+            .is_some_and(|pager| pager.find(&needle, forward))
     }
 
     /// Notes that the chosen signal was looked at, if what it is about is shown.
@@ -408,13 +471,18 @@ impl Details {
         if matches!(self.text(), Some(TextState::Ready(_)))
             && let Some(signal) = self.current().and_then(Item::signal)
         {
-            looked.extend(self.looked_key(signal));
+            looked.extend(
+                self.results
+                    .as_ref()
+                    .map(|results| looked_key(&results.details, signal)),
+            );
         }
     }
 
     pub(crate) fn was_looked_at(&self, signal: &Signal, looked: &Looked) -> bool {
-        self.looked_key(signal)
-            .is_some_and(|key| looked.contains(&key))
+        self.results
+            .as_ref()
+            .is_some_and(|results| was_looked_at(&results.details, signal, looked))
     }
 
     /// How many signals there are, and how many the user has not looked at.
@@ -422,6 +490,11 @@ impl Details {
         let signals = || self.items().filter_map(Item::signal);
         let left = signals().filter(|signal| !self.was_looked_at(signal, looked));
         (signals().count(), left.count())
+    }
+
+    fn has_commit(&self) -> bool {
+        let results = self.results.as_ref();
+        results.is_some_and(|results| results.details.commit.is_some())
     }
 
     /// `approved by you`, with the reason if one was given.
@@ -443,28 +516,21 @@ impl Details {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Status {
     pub(crate) mark: &'static str,
-    pub(crate) tone: Tone,
     pub(crate) name: &'static str,
     pub(crate) more: String,
-    /// The keys that come next.
-    pub(crate) keys: Vec<(&'static str, &'static str)>,
+    /// What comes next.
+    pub(crate) next: &'static str,
 }
 
 impl Status {
-    /// `others_wait` says whether another task needs the user.
-    pub(crate) fn of(
-        overview: &TaskOverview,
-        details: &Details,
-        looked: &Looked,
-        others_wait: bool,
-    ) -> Self {
+    pub(crate) fn of(overview: &TaskOverview, details: &Details, looked: &Looked) -> Self {
         let state = overview.task.state;
         let reviewed = overview.previous_state == Some(TaskState::NeedsReview);
         let (total, left) = details.signals(looked);
-        let (tone, name, more) = match state {
-            TaskState::Queued => (Tone::Dim, "queued", reason(overview)),
-            TaskState::Preparing | TaskState::Running => (Tone::Busy, "working", reason(overview)),
-            TaskState::Verifying => (Tone::Busy, "the gates run", reason(overview)),
+        let (name, more) = match state {
+            TaskState::Queued => ("queued", reason(overview)),
+            TaskState::Preparing | TaskState::Running => ("working", reason(overview)),
+            TaskState::Verifying => ("the gates run", reason(overview)),
             TaskState::NeedsReview => {
                 let plural = if total == 1 { "" } else { "s" };
                 let more = match (total, left) {
@@ -473,28 +539,31 @@ impl Status {
                     (_, 0) => format!("{total} reason{plural}, all looked at"),
                     _ => format!("{total} reason{plural}, {left} not looked at"),
                 };
-                (Tone::Waits, "undecided", more)
+                ("undecided", more)
             }
-            TaskState::Passed if reviewed => (Tone::Good, "ready", details.approval()),
-            TaskState::Passed => (Tone::Good, "ready", reason(overview)),
-            TaskState::Failed if reviewed => (Tone::Bad, "rejected by you", reason(overview)),
-            TaskState::Failed => (Tone::Bad, "failed", reason(overview)),
-            TaskState::Error => (Tone::Bad, "stopped", reason(overview)),
-            TaskState::Cleaned => (Tone::Dim, "cleaned", reason(overview)),
+            TaskState::Passed if reviewed => ("ready", details.approval()),
+            TaskState::Passed => ("ready", reason(overview)),
+            TaskState::Failed if reviewed => ("rejected by you", reason(overview)),
+            TaskState::Failed => ("failed", reason(overview)),
+            TaskState::Error => ("stopped", reason(overview)),
+            TaskState::Cleaned => ("cleaned", reason(overview)),
         };
-        let mut keys = Vec::new();
-        if state == TaskState::NeedsReview && left > 0 && total > 1 {
-            keys.push(("j", "next reason"));
-        }
-        if others_wait {
-            keys.push(("tab", "next task"));
-        }
+        let next = match state {
+            TaskState::Queued => "next: the agent",
+            TaskState::Preparing | TaskState::Running => "next: the gates",
+            TaskState::Verifying => "next: you, if anything is found",
+            TaskState::NeedsReview => "approve goes on, reject ends it",
+            TaskState::Failed | TaskState::Error if details.has_commit() => {
+                "a recheck runs the gates again"
+            }
+            TaskState::Passed => "next: a pull request",
+            TaskState::Failed | TaskState::Error | TaskState::Cleaned => "",
+        };
         Self {
             mark: mark(state),
-            tone,
             name,
             more,
-            keys,
+            next,
         }
     }
 }
@@ -681,19 +750,16 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
         }
         Some(Subject::File { .. } | Subject::Check { .. }) | None => {
             let text = Show::Text(signal.detail.clone());
-            (signal.kind.as_str().replace('_', " "), text)
+            (kind_of(signal), text)
         }
     };
-    let about = signal.subject.as_ref().map(ToString::to_string);
+    let about = about_of(signal);
     Item {
-        note: (show != Show::Text(signal.detail.clone())).then(|| signal.detail.clone()),
+        note: (show != Show::Text(signal.detail.clone()))
+            .then(|| format!("{}: {}", kind_of(signal), signal.detail)),
         title,
         about,
-        ..Item::new(
-            ItemId::Signal(signal.clone()),
-            signal.kind.as_str().replace('_', " "),
-            show,
-        )
+        ..Item::new(ItemId::Signal(signal.clone()), kind_of(signal), show)
     }
 }
 
@@ -1258,5 +1324,68 @@ mod tests {
             let times = screen.matches("the_name_at_the_end.rs").count();
             assert!(times >= 2, "in the list and over the text:\n{screen}");
         }
+    }
+
+    #[test]
+    fn slash_finds_in_the_text_and_n_and_shift_n_go_on_from_either_part() {
+        let overview = task(1, TaskState::Running, "setup finished", 60);
+        let mut running = results(&overview);
+        running.details.logs = vec![log("agent", "agent", false)];
+        let read = |_: &Source| {
+            let lines = (0..200).map(|line| format!("line {line}.\n"));
+            [lines.collect::<String>(), String::new()]
+        };
+        for pane in ['h', 'l'] {
+            let mut app = opened(overview.clone(), running.clone(), &read);
+            press(&mut app, KeyCode::Char(pane));
+            let before = screen(&mut app);
+            press(&mut app, KeyCode::Char('n'));
+            press(&mut app, KeyCode::Char('N'));
+            assert_eq!(screen(&mut app), before, "nothing was looked for yet");
+
+            let find = |app: &mut App, text: &str| {
+                press(app, KeyCode::Char('/'));
+                app.event(Event::Paste(text.to_owned()));
+                press(app, KeyCode::Enter);
+                screen(app)
+            };
+            // The end of the log is in view, so the search goes round.
+            let mut shown = find(&mut app, "LINE 15");
+            for (key, line) in [
+                ('n', 15),
+                ('n', 150),
+                ('n', 151),
+                ('N', 152),
+                ('N', 151),
+                ('N', 150),
+                ('N', 15),
+                ('n', 159),
+                ('n', 15),
+            ] {
+                assert!(shown.contains(&format!("▸line {line}.")), "{line}: {shown}");
+                press(&mut app, KeyCode::Char(key));
+                shown = screen(&mut app);
+            }
+
+            let nothing = find(&mut app, "not there");
+            assert!(nothing.contains("This text does not have it."), "{nothing}");
+        }
+    }
+
+    #[test]
+    fn the_new_keys_do_nothing_in_the_details_before_anything_was_read() {
+        let overview = task(1, TaskState::Running, "setup finished", 60);
+        let mut app = app(Scheme::Plain, vec![overview]);
+        screen(&mut app);
+        press(&mut app, KeyCode::Enter);
+
+        for key in ['g', 'G', 'n', 'N'] {
+            press(&mut app, KeyCode::Char(key));
+            assert!(screen(&mut app).contains("Reading the results"));
+        }
+        press(&mut app, KeyCode::Char('/'));
+        app.event(Event::Paste("a".to_owned()));
+        press(&mut app, KeyCode::Enter);
+        assert!(screen(&mut app).contains("Reading the results"));
     }
 }

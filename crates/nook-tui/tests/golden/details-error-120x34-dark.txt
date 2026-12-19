@@ -1,0 +1,352 @@
+ nook app                                                                   4 need you  3/4 running  1 queued  1 closed
+
+ Que┏━ 3 of 4  Task number 22 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 22 · 1h ━ ✕ ━┓ 1
+ ───┃ ! agent ─ · gates ─ ? you ─ · PR                                                                             ┃──
+╭─ ·┃ ! stopped  agent: exit code 1                                                                 tab next task  ┃ ─╮
+│ Ta┃╭─ task ─────────────────────────────────────╮ ╭─ why it stopped ────────────────────────────────────────────╮┃  │
+│ wa┃│ asked                                      │ │ agent: exit code 1                                          │┃  │
+╰───┃│   Task number 22                    claude │ │                                                             │┃──╯
+    ┃│ why it stopped                             │ │                                                             │┃
+    ┃│ ▸ agent: exit code 1                       │ │                                                             │┃
+    ┃│ logs                                       │ │                                                             │┃
+    ┃│   setup                                    │ │                                                             │┃
+    ┃│   agent                                    │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+╭─ 2┃│                                            │ │                                                             │┃───╮
+│ ag┃│                                            │ │                                                             │┃   │
+│   ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+│ ga┃                                                                                                              ┃t  │
+│ Ta┃  q close   enter to the text   tab next                               j k move  ctrl+d ctrl+u scroll  / find ┃   │
+╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+
+  enter open   tab next that needs you   q leave                                                   h j k l move  / find
+--- styles
+0:0-0 on #1c1c2b
+0:1-4 #5b4e74 on #1c1c2b bold
+0:5-5 on #1c1c2b
+0:6-8 #5b5e73 on #1c1c2b bold
+0:9-75 on #1c1c2b
+0:76-76 #6b635b on #1c1c2b bold
+0:77-77 on #1c1c2b
+0:78-81 #6b635b on #1c1c2b bold
+0:82-82 on #1c1c2b
+0:83-85 #6b635b on #1c1c2b bold
+0:86-87 on #1c1c2b
+0:88-90 hover on #1c1c2b
+0:91-91 on #1c1c2b
+0:92-98 hover on #1c1c2b
+0:99-100 on #1c1c2b
+0:101-101 hover on #1c1c2b
+0:102-102 on #1c1c2b
+0:103-108 hover on #1c1c2b
+0:109-110 on #1c1c2b
+0:111-111 hover on #1c1c2b
+0:112-112 on #1c1c2b
+0:113-118 hover on #1c1c2b
+0:119-119 on #1c1c2b
+2:1-3 hover bold
+2:4-5 red
+2:7-7 red bold
+2:9-10 red bold
+2:12-12 red bold
+2:15-18 red bold
+2:20-25 red bold
+2:27-28 red bold
+2:30-95 red
+2:97-100 dim
+2:102-103 dim
+2:105-105 dim
+2:107-108 dim
+2:110-110 red
+2:111-111 on surface
+2:112-112 on surface bold
+2:113-113 on surface
+2:114-115 red
+2:117-117 #4e6356 bold
+3:1-3 hover
+3:4-4 red
+3:6-6 red bold
+3:8-12 red bold
+3:14-14 line
+3:16-16 dim
+3:18-22 dim
+3:24-24 line
+3:26-26 yellow bold
+3:28-30 yellow bold
+3:32-32 line
+3:34-34 dim
+3:36-37 dim
+3:115-115 red
+3:116-117 #4e6356
+4:0-1 #323345
+4:3-3 hover bold
+4:4-4 red
+4:5-5 on panel
+4:6-6 red on panel bold
+4:7-7 on panel
+4:8-14 red on panel bold
+4:15-98 on panel
+4:99-99 on surface
+4:100-102 yellow on surface bold
+4:103-113 on surface
+4:114-114 on panel
+4:115-115 red
+4:117-118 #323345
+5:0-0 #323345
+5:2-3 #5b5e73
+5:4-6 red
+5:8-11 red bold
+5:13-50 red
+5:52-53 line
+5:55-57 blue bold
+5:59-60 blue bold
+5:62-68 blue bold
+5:70-114 line
+5:115-115 red
+5:118-118 #323345
+6:0-0 #323345
+6:2-3 hover
+6:4-5 red
+6:7-11 blue bold
+6:50-50 red
+6:52-52 line
+6:114-114 line
+6:115-115 red
+6:118-118 #323345
+7:0-3 #323345
+7:4-5 red
+7:43-48 dim
+7:50-50 red
+7:52-52 line
+7:114-114 line
+7:115-115 red
+7:116-118 #323345
+8:4-5 red
+8:7-9 red bold
+8:11-12 red bold
+8:14-20 red bold
+8:50-50 red
+8:52-52 line
+8:114-114 line
+8:115-115 red
+9:4-5 red
+9:6-6 on surface
+9:7-7 blue on surface
+9:8-8 on surface
+9:9-14 on surface bold
+9:15-15 on surface
+9:16-19 on surface bold
+9:20-20 on surface
+9:21-24 on surface bold
+9:25-25 on surface
+9:26-26 on surface bold
+9:27-49 on surface
+9:50-50 red
+9:52-52 line
+9:114-114 line
+9:115-115 red
+10:4-5 red
+10:7-10 blue bold
+10:50-50 red
+10:52-52 line
+10:114-114 line
+10:115-115 red
+11:4-5 red
+11:50-50 red
+11:52-52 line
+11:114-114 line
+11:115-115 red
+12:4-5 red
+12:50-50 red
+12:52-52 line
+12:114-114 line
+12:115-115 red
+13:4-5 red
+13:50-50 red
+13:52-52 line
+13:114-114 line
+13:115-115 red
+14:4-5 red
+14:50-50 red
+14:52-52 line
+14:114-114 line
+14:115-115 red
+15:4-5 red
+15:50-50 red
+15:52-52 line
+15:114-114 line
+15:115-115 red
+16:4-5 red
+16:50-50 red
+16:52-52 line
+16:114-114 line
+16:115-115 red
+17:4-5 red
+17:50-50 red
+17:52-52 line
+17:114-114 line
+17:115-115 red
+18:4-5 red
+18:50-50 red
+18:52-52 line
+18:114-114 line
+18:115-115 red
+19:4-5 red
+19:50-50 red
+19:52-52 line
+19:114-114 line
+19:115-115 red
+20:4-5 red
+20:50-50 red
+20:52-52 line
+20:114-114 line
+20:115-115 red
+21:4-5 red
+21:50-50 red
+21:52-52 line
+21:114-114 line
+21:115-115 red
+22:4-5 red
+22:50-50 red
+22:52-52 line
+22:114-114 line
+22:115-115 red
+23:4-5 red
+23:50-50 red
+23:52-52 line
+23:114-114 line
+23:115-115 red
+24:4-5 red
+24:50-50 red
+24:52-52 line
+24:114-114 line
+24:115-115 red
+25:4-5 red
+25:50-50 red
+25:52-52 line
+25:114-114 line
+25:115-115 red
+26:0-1 #694459 on #1c1c2b
+26:2-2 on #1c1c2b
+26:3-3 #694459 on #1c1c2b bold
+26:4-5 red
+26:50-50 red
+26:52-52 line
+26:114-114 line
+26:115-115 red
+26:116-119 #694459 on #1c1c2b
+27:0-0 #694459 on #1c1c2b
+27:1-1 on #1c1c2b
+27:2-3 #694459 on #1c1c2b
+27:4-5 red
+27:50-50 red
+27:52-52 line
+27:114-114 line
+27:115-115 red
+27:116-118 on #1c1c2b
+27:119-119 #694459 on #1c1c2b
+28:0-0 #694459 on #1c1c2b
+28:1-3 on #1c1c2b
+28:4-50 red
+28:52-114 line
+28:115-115 red
+28:116-118 on #1c1c2b
+28:119-119 #694459 on #1c1c2b
+29:0-0 #694459 on #1c1c2b
+29:1-1 on #1c1c2b
+29:2-3 hover on #1c1c2b
+29:4-4 red
+29:115-115 red
+29:116-116 hover on #1c1c2b
+29:117-118 on #1c1c2b
+29:119-119 #694459 on #1c1c2b
+30:0-0 #694459 on #1c1c2b
+30:1-1 on #1c1c2b
+30:2-3 hover on #1c1c2b
+30:4-4 red
+30:5-5 on panel
+30:6-6 on surface
+30:7-7 yellow on surface bold
+30:8-14 on surface
+30:15-15 on panel
+30:16-16 on surface
+30:17-21 yellow on surface bold
+30:22-34 on surface
+30:35-35 on panel
+30:36-36 on surface
+30:37-39 yellow on surface bold
+30:40-45 on surface
+30:46-75 on panel
+30:76-76 dim on panel
+30:77-77 on panel
+30:78-78 dim on panel
+30:79-79 on panel
+30:80-83 dim on panel
+30:84-85 on panel
+30:86-91 dim on panel
+30:92-92 on panel
+30:93-98 dim on panel
+30:99-99 on panel
+30:100-105 dim on panel
+30:106-107 on panel
+30:108-108 dim on panel
+30:109-109 on panel
+30:110-113 dim on panel
+30:114-114 on panel
+30:115-115 red
+30:116-118 on #1c1c2b
+30:119-119 #694459 on #1c1c2b
+31:0-3 #694459 on #1c1c2b
+31:4-115 red
+31:116-119 #694459 on #1c1c2b
+33:0-0 on #1c1c2b
+33:1-1 on #252536
+33:2-6 #6b635b on #252536 bold
+33:7-7 on #252536
+33:8-11 #5b5e73 on #252536
+33:12-12 on #252536
+33:13-13 on #1c1c2b
+33:14-14 on #252536
+33:15-17 #6b635b on #252536 bold
+33:18-18 on #252536
+33:19-22 #5b5e73 on #252536
+33:23-23 on #252536
+33:24-27 #5b5e73 on #252536
+33:28-28 on #252536
+33:29-33 #5b5e73 on #252536
+33:34-34 on #252536
+33:35-37 #5b5e73 on #252536
+33:38-38 on #252536
+33:39-39 on #1c1c2b
+33:40-40 on #252536
+33:41-41 #6b635b on #252536 bold
+33:42-42 on #252536
+33:43-47 #5b5e73 on #252536
+33:48-48 on #252536
+33:49-98 on #1c1c2b
+33:99-99 hover on #1c1c2b
+33:100-100 on #1c1c2b
+33:101-101 hover on #1c1c2b
+33:102-102 on #1c1c2b
+33:103-103 hover on #1c1c2b
+33:104-104 on #1c1c2b
+33:105-105 hover on #1c1c2b
+33:106-106 on #1c1c2b
+33:107-110 hover on #1c1c2b
+33:111-112 on #1c1c2b
+33:113-113 hover on #1c1c2b
+33:114-114 on #1c1c2b
+33:115-118 hover on #1c1c2b
+33:119-119 on #1c1c2b

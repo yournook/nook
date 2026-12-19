@@ -260,6 +260,21 @@ fn open_gate(gate: &Path) {
 }
 
 #[test]
+fn the_box_below_shows_the_gates_and_the_changes_of_the_chosen_task() {
+    let fixture = Fixture::new(&FakeAgent::new().write("change.txt", "changed\n"));
+    let _stop = fixture.daemon();
+    fixture.nook(&["run", "change a file"]);
+    let terminal = fixture.board(&size(30, 120));
+
+    // The board is open while the task runs, so the results are read again.
+    terminal.wait_for(LONG, |screen| {
+        let text = screen.contents();
+        (text.contains("gates  ✓ test") && text.contains("1 commit, 1 file")).then_some(())
+    });
+    leave(&terminal);
+}
+
+#[test]
 fn the_board_says_that_the_daemon_is_lost_and_shows_the_tasks_after_it_returns() {
     let fixture = Fixture::new(&FakeAgent::new().write("change.txt", "changed\n"));
     let _stop = fixture.daemon();
@@ -366,7 +381,7 @@ fn the_colors_follow_the_background_of_the_terminal_and_the_environment() {
             (0..rows)
                 .flat_map(|row| (0..cols).map(move |col| (row, col)))
                 .filter_map(|(row, col)| screen.cell(row, col))
-                .any(|cell| cell.fgcolor() != vt100::Color::Default)
+                .any(|cell| [cell.fgcolor(), cell.bgcolor()] != [vt100::Color::Default; 2])
         });
         leave(&terminal);
         (found, asked, any_color)
@@ -375,19 +390,23 @@ fn the_colors_follow_the_background_of_the_terminal_and_the_environment() {
 
     let (dark, asked, _) = colors(size(30, 100).background(Some([0, 0, 0])));
     assert!(asked);
-    assert!(dark.contains(&("✗".to_owned(), indexed(203))), "{dark:?}");
-    assert!(dark.contains(&("✓".to_owned(), indexed(77))), "{dark:?}");
+    assert!(dark.contains(&("✗".to_owned(), indexed(211))), "{dark:?}");
+    assert!(dark.contains(&("✓".to_owned(), indexed(151))), "{dark:?}");
 
     let (light, _, _) = colors(size(30, 100).background(Some([255, 255, 255])));
-    assert!(light.contains(&("✗".to_owned(), indexed(160))), "{light:?}");
+    assert!(light.contains(&("✗".to_owned(), indexed(125))), "{light:?}");
     assert!(light.contains(&("✓".to_owned(), indexed(28))), "{light:?}");
 
     let (silent, asked, _) = colors(size(30, 100).background(None));
     assert!(asked);
     assert!(
-        silent.contains(&("✗".to_owned(), indexed(203))),
+        silent.contains(&("✗".to_owned(), indexed(211))),
         "dark without an answer: {silent:?}"
     );
+
+    let (exact, _, _) = colors(size(30, 100).background(None).env("COLORTERM", "truecolor"));
+    let red = vt100::Color::Rgb(0xf3, 0x8b, 0xa8);
+    assert!(exact.contains(&("✗".to_owned(), red)), "{exact:?}");
 
     let (plain, asked, any_color) = colors(
         size(30, 100)

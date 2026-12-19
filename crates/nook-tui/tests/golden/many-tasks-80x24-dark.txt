@@ -1,95 +1,259 @@
  nook app                                    16 need you  8/4 running  8 queued
-
  Needs you 16
- ✗ 40  Task number 40                   because of the test                   1h
- ✗ 35  Task number 35                   because of the test                  56m
- ✗ 30  Task number 30                   because of the test                  48m
- ✗ 25  Task number 25                   because of the test                  40m
- ✗ 20  Task number 20                   because of the test                  32m
- ✗ 15  Task number 15                   because of the test                  24m
- ✗ 10  Task number 10                   because of the test                  16m
-▌✗  5  Task number 5                    because of the test                   8m
- ! 39  Task number 39                   because of the test                   1h
- ! 34  Task number 34                   because of the test                  54m
- ! 29  Task number 29                   because of the test                  46m
- ! 24  Task number 24                   because of the test                  38m
- ! 19  Task number 19                   because of the test                  30m
- ! 14  Task number 14                   because of the test                  22m
- !  9  Task number 9                    because of the test                  14m
- !  4  Task number 4                    because of the test                   6m
+  ✗ 40  Task number 40                    because of the test                1h
+  ✗ 35  Task number 35                    because of the test               56m
+  ✗ 30  Task number 30                    because of the test               48m
+  ✗ 25  Task number 25                    because of the test               40m
+  ✗ 20  Task number 20                    because of the test               32m
+  ✗ 15  Task number 15                    because of the test               24m
+  ✗ 10  Task number 10                    because of the test               16m
+ ▌✗  5  Task number 5                     because of the test                8m
+  ! 39  Task number 39                    because of the test                1h
+  ! 34  Task number 34                    because of the test               54m
+  ! 29  Task number 29                    because of the test               46m
+  ! 24  Task number 24                    because of the test               38m
+  ! 19  Task number 19                    because of the test               30m
+  ! 14  Task number 14                    because of the test               22m
+  !  9  Task number 9                     because of the test               14m
+  !  4  Task number 4                     because of the test                6m
  Working 8
- ▸ 36  Task number 36                   the agent works                      58m
- ▸ 31  Task number 31                   the agent works                      50m
+  ▸ 36  Task number 36                    the agent works                   58m
+  ▸ 31  Task number 31                    the agent works                   50m
  ↓ 22 more
- j k move   enter open   tab next that needs you   / find   q leave
+
+  enter open   tab next that needs you   q leave               j k move  / find
 --- styles
-0:1-4 bold
-0:45-55 fg=220
-0:58-68 fg=245
-0:71-78 fg=245
-2:1-9 fg=220
-2:11-12 fg=245
-3:1-1 fg=203
-3:3-4 fg=245
-3:78-79 fg=245
-4:1-1 fg=203
-4:3-4 fg=245
-4:77-79 fg=245
-5:1-1 fg=203
-5:3-4 fg=245
-5:77-79 fg=245
-6:1-1 fg=203
-6:3-4 fg=245
-6:77-79 fg=245
-7:1-1 fg=203
-7:3-4 fg=245
-7:77-79 fg=245
-8:1-1 fg=203
-8:3-4 fg=245
-8:77-79 fg=245
-9:1-1 fg=203
-9:3-4 fg=245
-9:77-79 fg=245
-10:0-0 fg=220
-10:1-1 fg=203
-10:4-4 fg=245
-10:7-19 bold
-10:78-79 fg=245
-11:1-1 fg=203
-11:3-4 fg=245
-11:78-79 fg=245
-12:1-1 fg=203
-12:3-4 fg=245
-12:77-79 fg=245
-13:1-1 fg=203
-13:3-4 fg=245
-13:77-79 fg=245
-14:1-1 fg=203
-14:3-4 fg=245
-14:77-79 fg=245
-15:1-1 fg=203
-15:3-4 fg=245
-15:77-79 fg=245
-16:1-1 fg=203
-16:3-4 fg=245
-16:77-79 fg=245
-17:1-1 fg=203
-17:4-4 fg=245
-17:77-79 fg=245
-18:1-1 fg=203
-18:4-4 fg=245
-18:78-79 fg=245
-19:1-7 bold
-19:9-9 fg=245
-20:1-1 fg=75
-20:3-4 fg=245
-20:77-79 fg=245
-21:1-1 fg=75
-21:3-4 fg=245
-21:77-79 fg=245
-22:1-9 fg=245
-23:5-8 fg=245
-23:18-21 fg=245
-23:29-47 fg=245
-23:53-56 fg=245
-23:62-66 fg=245
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-44 on panel
+0:45-46 yellow on panel bold
+0:47-47 on panel
+0:48-51 yellow on panel bold
+0:52-52 on panel
+0:53-55 yellow on panel bold
+0:56-57 on panel
+0:58-60 dim on panel
+0:61-61 on panel
+0:62-68 dim on panel
+0:69-70 on panel
+0:71-71 dim on panel
+0:72-72 on panel
+0:73-78 dim on panel
+0:79-79 on panel
+1:1-5 yellow bold
+1:7-9 yellow bold
+1:11-12 dim
+2:2-2 red bold
+2:4-5 dim
+2:8-11 bold
+2:13-18 bold
+2:20-21 bold
+2:42-48 red
+2:50-51 red
+2:53-55 red
+2:57-60 red
+2:77-78 dim
+3:2-2 red bold
+3:4-5 dim
+3:8-11 bold
+3:13-18 bold
+3:20-21 bold
+3:42-48 red
+3:50-51 red
+3:53-55 red
+3:57-60 red
+3:76-78 dim
+4:2-2 red bold
+4:4-5 dim
+4:8-11 bold
+4:13-18 bold
+4:20-21 bold
+4:42-48 red
+4:50-51 red
+4:53-55 red
+4:57-60 red
+4:76-78 dim
+5:2-2 red bold
+5:4-5 dim
+5:8-11 bold
+5:13-18 bold
+5:20-21 bold
+5:42-48 red
+5:50-51 red
+5:53-55 red
+5:57-60 red
+5:76-78 dim
+6:2-2 red bold
+6:4-5 dim
+6:8-11 bold
+6:13-18 bold
+6:20-21 bold
+6:42-48 red
+6:50-51 red
+6:53-55 red
+6:57-60 red
+6:76-78 dim
+7:2-2 red bold
+7:4-5 dim
+7:8-11 bold
+7:13-18 bold
+7:20-21 bold
+7:42-48 red
+7:50-51 red
+7:53-55 red
+7:57-60 red
+7:76-78 dim
+8:2-2 red bold
+8:4-5 dim
+8:8-11 bold
+8:13-18 bold
+8:20-21 bold
+8:42-48 red
+8:50-51 red
+8:53-55 red
+8:57-60 red
+8:76-78 dim
+9:0-0 on surface
+9:1-1 red on surface
+9:2-2 red on surface bold
+9:3-4 on surface
+9:5-5 dim on surface
+9:6-7 on surface
+9:8-11 on surface bold
+9:12-12 on surface
+9:13-18 on surface bold
+9:19-19 on surface
+9:20-20 on surface bold
+9:21-41 on surface
+9:42-48 red on surface
+9:49-49 on surface
+9:50-51 red on surface
+9:52-52 on surface
+9:53-55 red on surface
+9:56-56 on surface
+9:57-60 red on surface
+9:61-76 on surface
+9:77-78 dim on surface
+9:79-79 on surface
+10:2-2 red bold
+10:4-5 dim
+10:8-11 bold
+10:13-18 bold
+10:20-21 bold
+10:42-48 red
+10:50-51 red
+10:53-55 red
+10:57-60 red
+10:77-78 dim
+11:2-2 red bold
+11:4-5 dim
+11:8-11 bold
+11:13-18 bold
+11:20-21 bold
+11:42-48 red
+11:50-51 red
+11:53-55 red
+11:57-60 red
+11:76-78 dim
+12:2-2 red bold
+12:4-5 dim
+12:8-11 bold
+12:13-18 bold
+12:20-21 bold
+12:42-48 red
+12:50-51 red
+12:53-55 red
+12:57-60 red
+12:76-78 dim
+13:2-2 red bold
+13:4-5 dim
+13:8-11 bold
+13:13-18 bold
+13:20-21 bold
+13:42-48 red
+13:50-51 red
+13:53-55 red
+13:57-60 red
+13:76-78 dim
+14:2-2 red bold
+14:4-5 dim
+14:8-11 bold
+14:13-18 bold
+14:20-21 bold
+14:42-48 red
+14:50-51 red
+14:53-55 red
+14:57-60 red
+14:76-78 dim
+15:2-2 red bold
+15:4-5 dim
+15:8-11 bold
+15:13-18 bold
+15:20-21 bold
+15:42-48 red
+15:50-51 red
+15:53-55 red
+15:57-60 red
+15:76-78 dim
+16:2-2 red bold
+16:5-5 dim
+16:8-11 bold
+16:13-18 bold
+16:20-20 bold
+16:42-48 red
+16:50-51 red
+16:53-55 red
+16:57-60 red
+16:76-78 dim
+17:2-2 red bold
+17:5-5 dim
+17:8-11 bold
+17:13-18 bold
+17:20-20 bold
+17:42-48 red
+17:50-51 red
+17:53-55 red
+17:57-60 red
+17:77-78 dim
+18:1-7 blue bold
+18:9-9 dim
+19:2-2 blue bold
+19:4-5 dim
+19:42-44 dim
+19:46-50 dim
+19:52-56 dim
+19:76-78 dim
+20:2-2 blue bold
+20:4-5 dim
+20:42-44 dim
+20:46-50 dim
+20:52-56 dim
+20:76-78 dim
+21:1-1 dim
+21:3-4 dim
+21:6-9 dim
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-17 yellow on surface bold
+23:18-38 on surface
+23:39-39 on panel
+23:40-40 on surface
+23:41-41 yellow on surface bold
+23:42-48 on surface
+23:49-62 on panel
+23:63-63 dim on panel
+23:64-64 on panel
+23:65-65 dim on panel
+23:66-66 on panel
+23:67-70 dim on panel
+23:71-72 on panel
+23:73-73 dim on panel
+23:74-74 on panel
+23:75-78 dim on panel
+23:79-79 on panel

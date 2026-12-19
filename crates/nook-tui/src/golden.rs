@@ -1,5 +1,5 @@
-//! The screen at three sizes, in the dark and plain themes and in the light
-//! one, as text and as the spans of cells that have a style. Run with
+//! The screen at two sizes, in dark and light colors, in 256 colors, and without
+//! color, as text and as the spans of cells with their colors. Run with
 //! `UPDATE_GOLDEN=1` to write the files again.
 
 use std::fmt::Write as _;
@@ -9,21 +9,21 @@ use nook_core::event::{Decider, Decision, Verdict};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskState;
 use nook_test_support::assert_golden;
-use ratatui::buffer::Buffer;
+use ratatui::buffer::{Buffer, Cell};
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::app::App;
 use crate::canvas::Canvas;
 use crate::fixtures::{
-    LANGUAGES, app, changed, checked, named, open, render, results, several_signals, task, text,
-    verifying,
+    LANGUAGES, app, changed, checked, give_results, like_the_design, named, open, render, results,
+    several_signals, task, text, text_like_the_design, verifying,
 };
 use crate::reader::Results;
-use crate::theme::{Scheme, Theme};
+use crate::theme::{Depth, Hue, Scheme, Theme};
 
-const SIZES: [(u16, u16); 3] = [(80, 24), (100, 30), (132, 40)];
+const SIZES: [(u16, u16); 2] = [(80, 24), (120, 34)];
 
 /// One task in each state.
 fn each_state() -> Vec<TaskOverview> {
@@ -65,106 +65,161 @@ fn many() -> Vec<TaskOverview> {
         .collect()
 }
 
-/// The text of the screen, and the spans of cells that have a style.
-fn describe(buffer: &Buffer) -> String {
+/// The four ways a terminal can show the colors.
+const THEMES: [(&str, Scheme, Depth); 4] = [
+    ("dark", Scheme::Dark, Depth::Exact),
+    ("light", Scheme::Light, Depth::Exact),
+    ("256", Scheme::Dark, Depth::Fixed),
+    ("plain", Scheme::Plain, Depth::Exact),
+];
+
+/// The text of the screen, and the spans of cells that do not look like text on
+/// the ground, with the names of their colors.
+fn describe(buffer: &Buffer, theme: Theme) -> String {
+    let mut usual = [Cell::EMPTY];
+    usual[0].set_style(theme.ground(Hue::Ground));
+    theme.fit(&mut usual);
+    let [usual] = usual;
+    let look_of = |cell: &Cell| {
+        let mut look = Vec::new();
+        // The color of a blank cell cannot be seen.
+        if cell.symbol() != " " && cell.fg != usual.fg {
+            look.push(theme.name(cell.fg));
+        }
+        if cell.bg != usual.bg {
+            look.push(format!("on {}", theme.name(cell.bg)));
+        }
+        let modifier = if cell.symbol() == " " {
+            cell.modifier & Modifier::REVERSED
+        } else {
+            cell.modifier
+        };
+        if !modifier.is_empty() {
+            look.push(format!("{modifier:?}").to_lowercase());
+        }
+        look.join(" ")
+    };
     let mut out = text(buffer);
     out.push_str("\n--- styles\n");
     for y in 0..buffer.area.height {
-        let mut run: Option<(u16, u16, String)> = None;
-        let flush = |run: &mut Option<(u16, u16, String)>, out: &mut String| {
-            if let Some((from, to, style)) = run.take() {
-                let _ = writeln!(out, "{y}:{from}-{to} {style}");
-            }
-        };
+        let mut spans: Vec<(u16, u16, String)> = Vec::new();
         for x in 0..buffer.area.width {
-            let cell = &buffer[(x, y)];
-            let mut style = String::new();
-            let visible = cell.symbol() != " "
-                || cell.bg != Color::Reset
-                || cell.modifier.contains(Modifier::REVERSED);
-            if visible {
-                match cell.fg {
-                    Color::Reset => {}
-                    Color::Indexed(index) => {
-                        let _ = write!(style, "fg={index} ");
-                    }
-                    other => {
-                        let _ = write!(style, "fg={other:?} ");
-                    }
-                }
-                if cell.bg != Color::Reset {
-                    let _ = write!(style, "bg={:?} ", cell.bg);
-                }
-                let modifiers = format!("{:?}", cell.modifier);
-                if !cell.modifier.is_empty() {
-                    let _ = write!(style, "{}", modifiers.to_lowercase());
-                }
-            }
-            let style = style.trim().to_owned();
-            if !visible {
-                continue;
-            }
-            // A run goes on over one blank cell, as between two words.
-            match &mut run {
-                Some((_, to, current)) if *current == style && x - *to <= 2 => *to = x,
-                _ => {
-                    flush(&mut run, &mut out);
-                    if !style.is_empty() {
-                        run = Some((x, x, style));
-                    }
-                }
+            let look = look_of(&buffer[(x, y)]);
+            match spans.last_mut() {
+                Some((_, to, last)) if *last == look => *to = x,
+                _ => spans.push((x, x, look)),
             }
         }
-        flush(&mut run, &mut out);
+        for (from, to, look) in spans {
+            if !look.is_empty() {
+                let _ = writeln!(out, "{y}:{from}-{to} {look}");
+            }
+        }
     }
     out
 }
 
-fn golden(name: &str, scheme: Scheme, tasks: &[TaskOverview], moves: usize, size: (u16, u16)) {
-    let mut app = app(scheme, tasks.to_vec());
-    // The first drawing tells the app how it is laid out.
-    render(&mut app, size.0, size.1);
-    app.step(isize::try_from(moves).unwrap());
-    golden_of(name, scheme, &mut app, size);
+fn golden(name: &str, themes: &[&str], tasks: &[TaskOverview], moves: usize, size: (u16, u16)) {
+    golden_of(name, themes, size, || {
+        let mut app = app(Scheme::Dark, tasks.to_vec());
+        // The first drawing tells the app how it is laid out.
+        render(&mut app, size.0, size.1);
+        app.step(isize::try_from(moves).unwrap());
+        app
+    });
 }
 
-fn golden_of(name: &str, scheme: Scheme, app: &mut App, size: (u16, u16)) {
-    let buffer = render(app, size.0, size.1);
-    let theme = format!("{scheme:?}").to_lowercase();
-    let file = format!(
-        "{}/tests/golden/{name}-{}x{}-{theme}.txt",
-        env!("CARGO_MANIFEST_DIR"),
-        size.0,
-        size.1
-    );
-    assert_golden(&file, &describe(&buffer));
+/// The screen of the app that `make` gives, in some of the [`THEMES`].
+fn golden_of(name: &str, themes: &[&str], size: (u16, u16), make: impl Fn() -> App) {
+    for (theme_name, scheme, depth) in THEMES {
+        if !themes.contains(&theme_name) {
+            continue;
+        }
+        let mut app = make();
+        app.theme = Theme::new(scheme, depth);
+        let buffer = render(&mut app, size.0, size.1);
+        let file = format!(
+            "{}/tests/golden/{name}-{}x{}-{theme_name}.txt",
+            env!("CARGO_MANIFEST_DIR"),
+            size.0,
+            size.1
+        );
+        assert_golden(&file, &describe(&buffer, app.theme));
+    }
 }
+
+/// What has to be looked at in every theme, and what in one with colors and in the
+/// one without.
+const ALL: [&str; 4] = ["dark", "light", "256", "plain"];
+const TWO: [&str; 2] = ["dark", "plain"];
 
 #[test]
 fn a_board_with_no_task_says_how_to_start_one() {
-    for scheme in [Scheme::Dark, Scheme::Plain] {
-        for size in SIZES {
-            golden("no-task", scheme, &[], 0, size);
-        }
+    for size in SIZES {
+        golden("no-task", &TWO, &[], 0, size);
     }
 }
 
 #[test]
 fn a_task_in_each_state_is_in_its_group_with_its_mark() {
-    for scheme in [Scheme::Dark, Scheme::Plain] {
-        for size in SIZES {
-            golden("each-state", scheme, &each_state(), 0, size);
-        }
+    for size in SIZES {
+        golden("each-state", &ALL, &each_state(), 0, size);
     }
-    golden("each-state", Scheme::Light, &each_state(), 0, (100, 30));
 }
 
 #[test]
 fn more_tasks_than_rows_scroll_to_the_chosen_one_and_count_the_rest() {
-    for scheme in [Scheme::Dark, Scheme::Plain] {
-        for size in SIZES {
-            golden("many-tasks", scheme, &many(), 7, size);
-        }
+    for size in SIZES {
+        golden("many-tasks", &TWO, &many(), 7, size);
+    }
+}
+
+/// The board that the pictures show, with the results of the chosen task.
+fn like_the_pictures(size: (u16, u16)) -> App {
+    let (tasks, results) = like_the_design();
+    let mut app = app(Scheme::Dark, tasks);
+    app.select(results.details.task.id);
+    app.settle_details();
+    render(&mut app, size.0, size.1);
+    give_results(&mut app, results);
+    app
+}
+
+#[test]
+fn the_board_of_the_pictures_has_the_results_of_the_chosen_task_below() {
+    for size in SIZES {
+        golden_of("like-the-design", &ALL, size, || like_the_pictures(size));
+    }
+}
+
+#[test]
+fn the_details_of_the_pictures_point_at_the_line_that_matters() {
+    for size in SIZES {
+        golden_of("details-like-the-design", &ALL, size, || {
+            let mut app = like_the_pictures(size);
+            let (_, results) = like_the_design();
+            open(&mut app, results, &text_like_the_design);
+            app
+        });
+    }
+}
+
+#[test]
+fn a_log_shows_failures_and_what_was_found() {
+    let overview = TaskOverview {
+        previous_state: Some(TaskState::Verifying),
+        ..task(17, TaskState::Failed, "test: exit code 101", 25 * 60)
+    };
+    let results = checked(results(&overview), "test", 101, OnFail::Fail);
+    for size in SIZES {
+        golden_of("details-log-search", &ALL, size, || {
+            let mut app = app(Scheme::Dark, vec![overview.clone()]);
+            render(&mut app, size.0, size.1);
+            open(&mut app, results.clone(), &text_like_the_design);
+            render(&mut app, size.0, size.1);
+            assert!(app.details.as_mut().unwrap().find("LOGIN"));
+            app
+        });
     }
 }
 
@@ -183,36 +238,36 @@ fn languages() -> Vec<TaskOverview> {
 #[test]
 fn text_of_every_language_is_cut_and_wrapped_on_the_board() {
     for size in SIZES {
-        golden("languages", Scheme::Plain, &languages(), 0, size);
+        golden("languages", &["plain"], &languages(), 0, size);
     }
     // The box under the board wraps the prompt of the chosen task. The newest
     // task, which has the last language, is the first.
     for (moves, (language, _)) in LANGUAGES.iter().rev().enumerate() {
         let name = format!("wrapped-{}", language.to_lowercase().replace(' ', "-"));
-        golden(&name, Scheme::Plain, &languages(), moves, (100, 24));
+        golden(&name, &["plain"], &languages(), moves, (100, 24));
     }
 }
 
 /// The details of one task at each size, over a board with other tasks.
-fn details_golden(name: &str, overview: &TaskOverview, results: &Results) {
-    for scheme in [Scheme::Dark, Scheme::Plain] {
-        for size in SIZES {
+fn details_golden(name: &str, themes: &[&str], overview: &TaskOverview, results: &Results) {
+    for size in SIZES {
+        golden_of(name, themes, size, || {
             let mut tasks = each_state();
             tasks.retain(|other| other.task.id != overview.task.id);
             tasks.push(overview.clone());
-            let mut app = app(scheme, tasks);
+            let mut app = app(Scheme::Dark, tasks);
             render(&mut app, size.0, size.1);
             app.select(overview.task.id);
             open(&mut app, results.clone(), &named);
-            golden_of(name, scheme, &mut app, size);
-        }
+            app
+        });
     }
 }
 
 #[test]
 fn the_details_of_a_task_that_needs_review_begin_with_its_first_signal() {
     let (overview, results) = several_signals();
-    details_golden("details-needs-review", &overview, &results);
+    details_golden("details-needs-review", &ALL, &overview, &results);
 }
 
 #[test]
@@ -228,7 +283,7 @@ fn the_details_of_a_failed_task_begin_with_the_log_of_the_gate() {
     );
     let results = checked(results, "lint", 1, OnFail::Review);
     let results = checked(results, "test", 101, OnFail::Fail);
-    details_golden("details-failed", &overview, &results);
+    details_golden("details-failed", &ALL, &overview, &results);
 }
 
 #[test]
@@ -237,7 +292,7 @@ fn the_details_of_a_task_that_stopped_begin_with_the_reason() {
         previous_state: Some(TaskState::Running),
         ..task(22, TaskState::Error, "agent: exit code 1", 3700)
     };
-    details_golden("details-error", &overview, &results(&overview));
+    details_golden("details-error", &TWO, &overview, &results(&overview));
 }
 
 #[test]
@@ -254,7 +309,7 @@ fn the_details_of_an_approved_task_show_the_decision() {
             reason: Some("The tests were wrong".to_owned()),
         },
     });
-    details_golden("details-approved", &overview, &results);
+    details_golden("details-approved", &TWO, &overview, &results);
 }
 
 #[test]
@@ -312,7 +367,7 @@ fn field(text: &str, width: u16, height: u16) -> Buffer {
     let mut field = app(Scheme::Plain, vec![]).lines_field();
     field.insert(text);
     let area = Rect::new(1, 0, width - 2, height);
-    field.draw(&mut canvas, area, &Theme::new(Scheme::Plain));
+    field.draw(&mut canvas, area, &Theme::new(Scheme::Plain, Depth::Exact));
     buffer
 }
 

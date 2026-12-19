@@ -107,3 +107,21 @@ fn an_unregistered_repository_is_told_to_run_init() {
     assert!(stderr.contains("run `nook init` in it"), "{stderr}");
     assert!(!home.nook_dir().join("projects.toml").exists());
 }
+
+#[test]
+fn a_name_cannot_change_the_direction_of_the_text_around_it() {
+    let home = TempHome::new();
+    let repo = repo(&home, "repo");
+    home.register_project("app", repo.path());
+
+    let stdout = succeed(&nook(
+        &home,
+        repo.path(),
+        &["project", "rename", "Shop\u{202e}API"],
+    ));
+
+    assert_eq!(
+        stdout,
+        "renamed the project \"app\" to \"Shop\\u{202e}API\"\n"
+    );
+}

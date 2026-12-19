@@ -5,6 +5,7 @@ mod rename;
 mod run;
 mod status;
 mod task;
+mod terminal;
 
 use std::io::{self, Write};
 use std::process::ExitCode;
@@ -21,6 +22,8 @@ use nook_core::project::{self, DisplayName, Project, Registration, Registry};
 use nook_core::protocol::{Request, Response};
 use nook_core::task::TaskId;
 use rustix::process::setsid;
+
+use crate::terminal::one_line;
 
 /// The exit code of `nook daemon run` when another daemon holds the lock.
 const EXIT_ALREADY_RUNNING: u8 = 3;
@@ -168,7 +171,11 @@ fn main() -> ExitCode {
     };
     // The standard error of a daemon that runs in the background may be
     // closed, and `eprintln!` would panic on that.
-    let _ = writeln!(io::stderr(), "Error: {error:?}");
+    let _ = writeln!(
+        io::stderr(),
+        "Error: {}",
+        terminal::lines(&format!("{error:?}"))
+    );
     match error.downcast_ref::<Error>() {
         Some(Error::DaemonAlreadyRunning { .. }) => ExitCode::from(EXIT_ALREADY_RUNNING),
         _ => ExitCode::FAILURE,
@@ -220,8 +227,8 @@ fn init(name: Option<DisplayName>) -> anyhow::Result<()> {
     match project::register(&NookDir::from_home()?, &dir, name.clone())? {
         Registration::Added(project) => println!(
             "registered {} as the project \"{}\"",
-            project.git_dir.display(),
-            project.display_name
+            one_line(&project.git_dir.to_string_lossy()),
+            one_line(project.display_name.as_str())
         ),
         Registration::AlreadyRegistered(project) => {
             if name.is_some_and(|name| name != project.display_name) {
@@ -234,8 +241,8 @@ fn init(name: Option<DisplayName>) -> anyhow::Result<()> {
             }
             println!(
                 "{} is already registered as the project \"{}\"",
-                project.git_dir.display(),
-                project.display_name
+                one_line(&project.git_dir.to_string_lossy()),
+                one_line(project.display_name.as_str())
             );
         }
     }

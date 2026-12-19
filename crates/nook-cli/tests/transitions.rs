@@ -46,7 +46,7 @@ const CAUSED_BY: [Row; 23] = [
     (Some(Running), Trigger::AgentTimedOut, "the agent timed out", "the_agent_times_out"),
     (Some(Running), Trigger::Interrupted, "the agent was interrupted", "the_agent_is_interrupted"),
     (Some(Running), Trigger::DaemonCrashed, "daemon stopped", "the_daemon_crashes_while_the_agent_runs"),
-    (Some(Verifying), Trigger::RefsChanged, "refs outside the task branch", "the_agent_creates_another_branch"),
+    (Some(Verifying), Trigger::RefsChanged, "refs or Git settings outside the task branch", "the_agent_creates_another_branch"),
     (Some(Verifying), Trigger::CommitFailed, "could not commit", "the_agent_leaves_the_task_branch"),
     (Some(Verifying), Trigger::ChecksPassed, "every check passed", "a_task_passes"),
     (Some(Verifying), Trigger::CheckFailed, "checks failed", "checks_fail"),
@@ -367,12 +367,28 @@ fn the_agent_creates_another_branch() {
         1,
         Error,
         &format!(
-            "refs outside the task branch changed while the agent ran: \
+            "refs or Git settings outside the task branch changed while the task ran: \
              refs/heads/other was created at {}",
             fixture.repo.head()
         ),
     );
     fixture.assert_caused("the_agent_creates_another_branch");
+}
+
+/// The name shows as `gpj.exe` in a terminal that follows the character.
+#[test]
+fn a_name_that_the_agent_chose_cannot_control_the_terminal() {
+    let branch = vec!["branch".to_owned(), "\u{202e}exe.jpg".to_owned()];
+    let fixture = Fixture::new(&FakeAgent::new().step(Step::Git(branch)), PASSING);
+    let _stop = StopDaemon(&fixture.home);
+
+    let waited = fixture.nook(&["run", "a prompt", "--wait"], 5);
+    let listed = fixture.nook(&["status"], 0);
+
+    for output in [waited, listed] {
+        let text = String::from_utf8(output.stdout).expect("the output is UTF-8");
+        assert!(text.contains("refs/heads/\\u{202e}exe.jpg"), "{text}");
+    }
 }
 
 #[test]
@@ -404,8 +420,9 @@ fn a_check_cannot_be_started() {
     fixture.nook(&["run", "a prompt", "--wait"], 5);
 
     let reason = format!(
-        "could not run the check \"test\": git rev-parse HEAD failed: \
+        "could not run the check \"test\": git read-tree --reset {} failed: \
          fatal: cannot change to '{}': No such file or directory",
+        fixture.repo.head(),
         fixture.worktree(1).display()
     );
     fixture.assert_status(1, Error, &reason);

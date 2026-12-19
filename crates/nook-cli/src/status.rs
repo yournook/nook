@@ -11,6 +11,7 @@ use nook_core::status::{StepLog, TaskDetails, TaskReport};
 use nook_core::task::{TaskId, TaskState};
 use serde::Serialize;
 
+use crate::terminal::one_line;
 use crate::{client, current_project};
 
 /// The `version` of the JSON output. Raise it when a field is removed, renamed,
@@ -100,23 +101,9 @@ fn table<const N: usize>(indent: &str, rows: &[[String; N]]) -> String {
     text
 }
 
-/// `text` on one line. File names and messages can come from the agent, so
-/// control characters are escaped: they could rewrite what the terminal shows.
-fn one_line(text: &str) -> String {
-    let mut line = String::new();
-    for char in text.trim_end().chars() {
-        match char {
-            '\n' => line.push(' '),
-            char if char.is_control() => line.extend(char.escape_default()),
-            char => line.push(char),
-        }
-    }
-    line
-}
-
 fn list(project: &str, tasks: &[TaskReport]) -> String {
     if tasks.is_empty() {
-        return format!("the project \"{project}\" has no tasks\n");
+        return format!("the project \"{}\" has no tasks\n", one_line(project));
     }
     let header = ["ID", "STATE", "BRANCH", "REASON"].map(str::to_owned);
     let rows = tasks.iter().map(|task| {

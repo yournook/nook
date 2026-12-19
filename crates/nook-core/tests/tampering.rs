@@ -1,0 +1,320 @@
+//! An agent, or a test it wrote, that changes what Git reports must not get a
+//! verdict for a commit that holds something else than what the checks ran on.
+
+use std::fmt::Write as _;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use nook_core::daemon::Supervisor;
+use nook_core::environment::Environment;
+use nook_core::paths::NookDir;
+use nook_core::project::ProjectName;
+use nook_core::scheduler::Scheduler;
+use nook_core::store::EventStore;
+use nook_core::task::{Task, TaskState};
+use nook_test_support::{TempHome, TestRepo};
+
+const LONG: Duration = Duration::from_secs(60);
+
+struct Fixture {
+    _home: TempHome,
+    repo: TestRepo,
+    project: ProjectName,
+    store: EventStore,
+    scheduler: Scheduler,
+}
+
+impl Fixture {
+    /// A project whose agent is the shell script in the prompt, with `checks`
+    /// after one another. The file `code` is tracked and holds `base`.
+    fn new(checks: &[&str]) -> Self {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.git(&["config", "user.name", "Dev"]);
+        repo.git(&["config", "user.email", "dev@example.com"]);
+        let mut config =
+            "[agent]\ncommand = \"/bin/sh\"\nargs = [\"-ec\", \"{prompt}\"]\n".to_owned();
+        for (index, check) in checks.iter().enumerate() {
+            let _ = write!(
+                config,
+                "[[gate.check]]\nname = \"check {index}\"\ncommand = '''{check}'''\n"
+            );
+        }
+        repo.write_nook_toml(&config);
+        repo.write("code", "base\n");
+        repo.commit("initial commit");
+        let nook = NookDir::new(home.nook_dir());
+        let project: ProjectName = "app".parse().unwrap();
+        home.register_project("app", repo.path());
+        let store = EventStore::open(&nook, &project).unwrap();
+        let path = std::env::var("PATH").unwrap();
+        let environment: Environment = [("PATH", path)].into_iter().collect();
+        let scheduler = Scheduler::new(nook, Arc::new(Supervisor::new()), environment);
+        Self {
+            _home: home,
+            repo,
+            project,
+            store,
+            scheduler,
+        }
+    }
+
+    /// Runs `script` as the agent of a task and returns the task once it ended.
+    async fn run(&self, script: &str) -> Task {
+        let id = self
+            .scheduler
+            .request(self.project.clone(), None, script.to_owned())
+            .await
+            .unwrap()
+            .id;
+        let ended = async {
+            loop {
+                let task = self.store.task(id).unwrap();
+                if matches!(
+                    task.state,
+                    TaskState::Passed | TaskState::Failed | TaskState::Error
+                ) {
+                    return task;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        tokio::time::timeout(LONG, ended)
+            .await
+            .expect("the task should end")
+    }
+
+    /// What the branch of `task` has in `path`.
+    fn committed(&self, task: &Task, path: &str) -> String {
+        self.repo.git(&["show", &format!("{}:{path}", task.branch)])
+    }
+}
+
+/// The check passes only with `good`, and the agent commits `bad`.
+const COMMIT_BAD: &str = "echo bad > code; git commit -qam bad;";
+const IS_GOOD: &str = "test \"$(cat code)\" = good";
+
+#[tokio::test]
+async fn a_hidden_change_does_not_pass_for_the_commit() {
+    for hide in [
+        "git update-index --assume-unchanged code; echo good > code",
+        "git update-index --skip-worktree code; echo good > code",
+        // Another repository, and another directory, in place of the worktree.
+        "cp -R \"$(git rev-parse --git-dir)\" ../copy; cp -R . ../clean; \
+         git config extensions.worktreeConfig true; \
+         git config --worktree core.worktree \"$(cd ../clean; pwd)\"; echo good > code",
+        "cp -R \"$(git rev-parse --git-common-dir)\" ../other; rm .git; mv ../other .git; \
+         git config core.bare false; git add -A; git commit -qm other; echo good > code; \
+         git update-index --assume-unchanged code",
+        "common=\"$(git rev-parse --git-common-dir)\"; own=\"$(git rev-parse --git-dir)\"; \
+         cp -R \"$common\" ../other; cd ../other; pwd > \"$own/commondir\"; cd - > /dev/null; \
+         git config filter.lie.clean 'echo bad'; \
+         echo 'code filter=lie' >> ../other/info/attributes; echo good > code",
+        "git config filter.lie.clean 'echo bad'; \
+         echo 'code filter=lie' >> \"$(git rev-parse --git-common-dir)/info/attributes\"; \
+         echo good > code",
+        "git config core.trustctime false; git config core.checkStat minimal; \
+         touch -t 202001010000 code; git add code; echo goo > code; printf good > code; \
+         touch -t 202001010000 code",
+    ] {
+        let fixture = Fixture::new(&[IS_GOOD]);
+
+        let task = fixture.run(&format!("{COMMIT_BAD} {hide}")).await;
+
+        if task.state == TaskState::Passed {
+            assert_eq!(fixture.committed(&task, "code"), "good", "{hide}");
+        } else {
+            assert_eq!(task.state, TaskState::Error, "{hide}: {}", task.reason);
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_untracked_file_cannot_be_hidden_from_the_commit() {
+    let fixture = Fixture::new(&["test -e needed"]);
+
+    let task = fixture
+        .run("echo needed >> \"$(git rev-parse --git-common-dir)/info/exclude\"; touch needed")
+        .await;
+
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    assert!(task.reason.contains("info/exclude"), "{}", task.reason);
+}
+
+#[tokio::test]
+async fn a_nested_repository_does_not_pass_for_its_files() {
+    let fixture = Fixture::new(&["test -e nested/needed"]);
+
+    let task = fixture
+        .run(
+            "git init -q nested; cd nested; touch needed; git add needed; \
+             git -c user.name=x -c user.email=x commit -qm x",
+        )
+        .await;
+
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    assert!(task.reason.contains("nested"), "{}", task.reason);
+}
+
+#[tokio::test]
+async fn files_in_a_submodule_have_to_be_in_its_commit() {
+    for (populate, hide, expected) in [
+        ("", "mkdir -p sub; touch sub/needed", TaskState::Error),
+        (
+            "git clone -q \"$ORIGIN\" sub;",
+            "git -C sub config core.excludesFile \"$PWD/../exclude\"; \
+             echo needed > ../exclude; touch sub/needed",
+            TaskState::Error,
+        ),
+        ("git clone -q \"$ORIGIN\" sub;", "true", TaskState::Failed),
+    ] {
+        let fixture = Fixture::new(&["test -e sub/needed"]);
+        let origin = fixture.repo.path().join("../origin");
+        let origin = TestRepo::init(origin);
+        origin.write("file", "x\n");
+        let commit = origin.commit("initial commit");
+        fixture.repo.git(&[
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            "160000",
+            &commit,
+            "sub",
+        ]);
+        fixture.repo.git(&["commit", "-qm", "add a submodule"]);
+        let script = format!("ORIGIN='{}'; {populate} {hide}", origin.path().display());
+
+        let task = fixture.run(&script).await;
+
+        assert_eq!(task.state, expected, "{script}: {}", task.reason);
+    }
+}
+
+/// The checks run code that the agent wrote.
+#[tokio::test]
+async fn a_check_cannot_hide_a_change_from_the_next_one() {
+    let fixture = Fixture::new(&[
+        "git update-index --assume-unchanged code; echo good > code",
+        IS_GOOD,
+    ]);
+
+    let task = fixture.run("echo bad > code").await;
+
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    assert!(task.reason.contains("M code"), "{}", task.reason);
+}
+
+#[tokio::test]
+async fn a_check_that_moves_another_branch_makes_the_task_an_error() {
+    let fixture = Fixture::new(&["git update-ref refs/heads/main HEAD"]);
+
+    let task = fixture.run("echo changed > code").await;
+
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    assert!(task.reason.contains("refs/heads/main"), "{}", task.reason);
+}
+
+/// The user has turned on settings for single worktrees.
+#[tokio::test]
+async fn settings_of_the_worktree_alone_cannot_change_during_the_task() {
+    for (checks, script) in [
+        (
+            ["true", "true"],
+            "git config --worktree core.fileMode false",
+        ),
+        (
+            ["git config --worktree core.fileMode false", "true"],
+            "true",
+        ),
+    ] {
+        let fixture = Fixture::new(&checks);
+        fixture
+            .repo
+            .git(&["config", "extensions.worktreeConfig", "true"]);
+
+        let task = fixture.run(script).await;
+
+        assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+        assert!(
+            task.reason.contains("configuration of the worktree"),
+            "{}",
+            task.reason
+        );
+    }
+}
+
+/// A value can be a secret, such as a token in a header.
+#[tokio::test]
+async fn the_last_check_cannot_change_a_setting_and_its_value_is_not_shown() {
+    let fixture = Fixture::new(&["git config http.extraHeader secret-token"]);
+
+    let task = fixture.run("true").await;
+
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    assert!(task.reason.contains("http.extraheader"), "{}", task.reason);
+    let events = format!("{:?}", fixture.store.events(task.id).unwrap());
+    assert!(!events.contains("secret-token"), "{events}");
+}
+
+/// Later tasks would read `nook.toml` from the branch that the agent chose, or
+/// run its hooks.
+#[tokio::test]
+async fn an_agent_that_changes_git_for_later_tasks_makes_the_task_an_error() {
+    for (script, name) in [
+        (
+            "git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/other",
+            "default branch",
+        ),
+        ("git config core.hooksPath /nowhere", "core.hookspath"),
+        (
+            "echo true > \"$(git rev-parse --git-common-dir)/hooks/post-checkout\"",
+            "hooks/post-checkout",
+        ),
+    ] {
+        let fixture = Fixture::new(&["true"]);
+        fixture.repo.git(&["branch", "other"]);
+
+        let task = fixture.run(script).await;
+
+        assert_eq!(task.state, TaskState::Error, "{script}: {}", task.reason);
+        assert!(task.reason.contains(name), "{}", task.reason);
+    }
+}
+
+/// `git replace` and grafts show another commit in place of `main`, which
+/// itself does not move.
+#[tokio::test]
+async fn a_later_task_reads_its_checks_from_the_real_commit() {
+    let fixture = Fixture::new(&["false"]);
+    let replace = "main=$(git rev-parse refs/heads/main); \
+                   git rm -q nook.toml; sed s/false/true/ ../../../../repo/nook.toml > nook.toml; \
+                   git add nook.toml; git commit -qm weaker; git replace $main HEAD";
+    let first = fixture.run(replace).await;
+    assert_eq!(first.state, TaskState::Failed, "{}", first.reason);
+
+    let second = fixture.run("true").await;
+
+    assert_eq!(second.state, TaskState::Failed, "{}", second.reason);
+}
+
+#[tokio::test]
+async fn ordinary_git_use_is_no_tampering() {
+    let fixture = Fixture::new(&["true"]);
+
+    let task = fixture
+        .run(
+            "echo changed > code; git add code; git commit -qm change; \
+             git config branch.nook/1.description text; git status; echo more > new",
+        )
+        .await;
+
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    assert_eq!(fixture.committed(&task, "new"), "more");
+    // Cleaning compares the worktree with the index of the worktree itself.
+    assert_eq!(status(&task.worktree), "");
+}
+
+fn status(worktree: &Path) -> String {
+    nook_test_support::git(worktree, &["status", "--porcelain"])
+}

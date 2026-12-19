@@ -13,6 +13,7 @@
 //! ├── projects/<project>/
 //! │   ├── nook.db
 //! │   ├── git.lock                  # held while worktrees or branches change
+//! │   ├── index-<task-id>           # the files of an active task, for git
 //! │   └── logs/<task-id>/               # setup, agent, check-1, check-2, …
 //! │                                    # each as <name>.stdout, <name>.stderr
 //! └── worktrees/<project>/<dir-name>/
@@ -136,6 +137,13 @@ impl NookDir {
     #[must_use]
     pub fn project_lock(&self, project: &ProjectName) -> PathBuf {
         self.project_dir(project).join("git.lock")
+    }
+
+    /// The git index that nook uses for task `id` while its agent and its checks
+    /// run.
+    #[must_use]
+    pub fn task_index(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project).join(format!("index-{id}"))
     }
 
     /// The directory holding the log files of task `id` of `project`.

@@ -485,7 +485,7 @@ mod tests {
                     exit_code: Some(1),
                     duration: Duration::from_millis(1234),
                     commit: "c0ffee".to_owned(),
-                    base_commit: "ba5e".to_owned(),
+                    config_commit: "ba5e".to_owned(),
                     env_hash: "e1".to_owned(),
                 },
             }],

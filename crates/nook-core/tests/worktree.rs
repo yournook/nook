@@ -5,15 +5,16 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use nook_core::Error;
-use nook_core::config::{self, default_branch};
+use nook_core::branch::{BranchName, base_branch, default_branch};
+use nook_core::config::{self};
 use nook_core::event::{StateChanged, TaskCreated};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
-use nook_core::worktree::{self, BranchName};
-use nook_test_support::{TempHome, TestRepo, git};
+use nook_core::worktree::{self};
+use nook_test_support::{TempHome, TestRepo, git, worktree_paths};
 
 const MINIMAL: &str = r#"
 [agent]
@@ -58,7 +59,7 @@ impl Fixture {
     fn base(&self) -> String {
         let loaded =
             config::load(self.repo.path(), &default_branch(self.repo.path()).unwrap()).unwrap();
-        worktree::base_branch(self.repo.path(), &loaded.config).unwrap()
+        base_branch(self.repo.path(), &loaded.config).unwrap()
     }
 
     fn task(&mut self, branch: &BranchName) -> Result<Task, Error> {
@@ -89,14 +90,6 @@ impl Fixture {
             self.repo.git(&["worktree", "list", "--porcelain"]),
         )
     }
-}
-
-fn worktree_paths(repo: &Path) -> Vec<PathBuf> {
-    git(repo, &["worktree", "list", "--porcelain"])
-        .lines()
-        .filter_map(|line| line.strip_prefix("worktree "))
-        .map(|path| Path::new(path).canonicalize().unwrap())
-        .collect()
 }
 
 #[test]

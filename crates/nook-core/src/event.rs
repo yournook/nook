@@ -90,7 +90,8 @@ pub struct CheckResult {
     /// The commit the check ran against.
     pub commit: String,
     /// The commit the configuration was read from.
-    pub base_commit: String,
+    #[serde(rename = "base_commit")]
+    pub config_commit: String,
     /// A hash of the environment the check ran with.
     pub env_hash: String,
 }

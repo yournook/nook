@@ -6,16 +6,17 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use nook_core::Error;
-use nook_core::config::{self, default_branch};
-use nook_core::daemon::Supervisor;
+use nook_core::branch::{BranchName, base_branch, default_branch};
+use nook_core::config::{self};
 use nook_core::environment::Environment;
 use nook_core::event::{Event, TaskCreated};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
+use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
-use nook_core::worktree::{self, BranchName, Preparation};
+use nook_core::worktree::{self, Preparation};
 use nook_test_support::{TempHome, TestRepo, kill_process_group, live_processes_in_group};
 
 const MINIMAL: &str = r#"
@@ -64,7 +65,7 @@ impl Fixture {
                 .unwrap()
             })
             .unwrap();
-        let base = worktree::base_branch(repo.path(), &loaded.config).unwrap();
+        let base = base_branch(repo.path(), &loaded.config).unwrap();
         worktree::create(&nook.project_lock(&project), repo.path(), &task, &base).unwrap();
         Self {
             home,

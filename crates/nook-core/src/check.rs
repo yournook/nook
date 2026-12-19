@@ -20,21 +20,21 @@ use std::sync::Arc;
 
 use tokio::process::Command;
 use tokio::task::spawn_blocking;
-use tokio::time::{Instant, sleep};
 
 use crate::Error;
 use crate::config;
-use crate::daemon::Supervisor;
-use crate::environment::{Environment, TaskVariables};
+use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::event::{CheckOutcome, CheckResult, RefChange, StateChanged};
 use crate::prepared;
 use crate::project::ProjectName;
 use crate::refs;
+use crate::step::{self, End, StepCommand, Surroundings};
 use crate::store::EventStore;
+use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
-use crate::task_log::{self, Trimmer};
+use crate::task_log;
 use crate::transition::Trigger;
 
 /// One run of the checks of a task.
@@ -49,7 +49,7 @@ pub struct CheckRun<'a> {
     /// The commit to verify, which the worktree has checked out.
     pub commit: &'a str,
     /// The commit that the configuration was read from.
-    pub base_commit: &'a str,
+    pub config_commit: &'a str,
     /// Git in the worktree, opened before the agent started.
     pub git: &'a Arc<TaskGit>,
     /// The configuration that the worktree was prepared with.
@@ -165,55 +165,39 @@ async fn run_one(
     spawn_blocking(move || git.ensure_matches(&commit, &prepared))
         .await
         .expect("comparing the worktree does not panic")?;
-    // Taken before the process starts, because recording its group takes time
-    // in which the check already runs.
-    let started = Instant::now();
-    let (command, trimmer) = command(run, number, check)?;
-    let spawned = supervisor
-        .spawn_for_task(store, run.task.id, command)
-        .await?;
-    let pgid = spawned.pgid;
-    let mut interrupted = false;
-    let exit = tokio::select! {
-        // A check that has exited is judged by its exit code, even if the
-        // timeout or a cancel request arrives at the same moment.
-        biased;
-        exit = spawned.wait() => Some(exit),
-        () = cancel => {
-            interrupted = true;
-            None
-        }
-        () = sleep(check.timeout) => None,
-    };
-    let duration = started.elapsed();
-    // The shutdown signals the check, so how it ended says nothing about the
-    // commit.
-    let stopping = supervisor.is_stopping();
-    let stopped = supervisor.stop(pgid).await;
-    trimmer.finish().await;
-    if stopping {
+    let command = command(run, number, check)?;
+    let ended = step::run(
+        supervisor,
+        store,
+        run.task.id,
+        command,
+        check.timeout,
+        cancel,
+    )
+    .await?;
+    if ended.daemon_stopping {
         return Err(Error::DaemonStopping);
     }
-    stopped?;
-    if interrupted {
-        return Err(Error::Interrupted {
-            step: format!("the check {:?}", check.name),
-        });
-    }
-
-    let (outcome, exit_code, failure) = match exit.transpose()? {
-        Some(status) if status.success() => (CheckOutcome::Passed, status.code(), None),
-        Some(status) => (
+    ended.stopped?;
+    let (outcome, exit_code, failure) = match ended.end? {
+        End::Exited(status) if status.success() => (CheckOutcome::Passed, status.code(), None),
+        End::Exited(status) => (
             CheckOutcome::Failed,
             status.code(),
             Some(describe_exit(status)),
         ),
-        None => (
+        End::TimedOut => (
             CheckOutcome::TimedOut,
             None,
             Some(format!("timed out after {:?}", check.timeout)),
         ),
+        End::Interrupted => {
+            return Err(Error::Interrupted {
+                step: format!("the check {:?}", check.name),
+            });
+        }
     };
+    let duration = ended.duration;
     tracing::info!(task = %run.task.id, check = check.name, ?outcome, ?duration, "a check ended");
     store.record_check(
         run.task.id,
@@ -223,31 +207,21 @@ async fn run_one(
             exit_code,
             duration,
             commit: run.commit.to_owned(),
-            base_commit: run.base_commit.to_owned(),
+            config_commit: run.config_commit.to_owned(),
             env_hash: run.environment.hash().to_string(),
         },
     )?;
     Ok(failure)
 }
 
-fn command(
-    run: &CheckRun<'_>,
-    number: usize,
-    check: &config::Check,
-) -> Result<(Command, Trimmer), Error> {
+fn command(run: &CheckRun<'_>, number: usize, check: &config::Check) -> Result<StepCommand, Error> {
     let mut command = Command::new("/bin/sh");
-    command
-        .args(["-c", &check.command])
-        .current_dir(&run.task.worktree);
-    let trimmer = task_log::redirect(&mut command, run.logs, &task_log::check_step(number))?;
-    run.environment.apply(
-        &mut command,
-        &TaskVariables {
-            id: run.task.id,
-            worktree: &run.task.worktree,
-            project: run.project,
-            branch: &run.task.branch,
-        },
-    );
-    Ok((command, trimmer))
+    command.args(["-c", &check.command]);
+    let surroundings = Surroundings {
+        task: run.task,
+        project: run.project,
+        environment: run.environment,
+        logs: run.logs,
+    };
+    surroundings.apply(command, &task_log::check_step(number))
 }

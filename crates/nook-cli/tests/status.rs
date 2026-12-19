@@ -17,7 +17,7 @@ use nook_core::paths::NookDir;
 use nook_core::project::{ProjectName, register};
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
-use nook_test_support::{FakeAgent, TempHome, TestRepo, assert_golden};
+use nook_test_support::{FakeAgent, TempHome, TestRepo, assert_golden, stderr_of, stdout_of};
 use serde_json::Value;
 
 /// The registered project `app`.
@@ -190,7 +190,7 @@ fn check(name: &str, outcome: CheckOutcome, exit_code: Option<i32>, millis: u64)
         exit_code,
         duration: Duration::from_millis(millis),
         commit: "c0ffee".to_owned(),
-        base_commit: "ba5e".to_owned(),
+        config_commit: "ba5e".to_owned(),
         env_hash: "e1".to_owned(),
     }
 }
@@ -218,14 +218,6 @@ fn golden(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/golden")
         .join(name)
-}
-
-fn stdout_of(output: &Output) -> String {
-    String::from_utf8_lossy(&output.stdout).into_owned()
-}
-
-fn stderr_of(output: &Output) -> String {
-    String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
 #[test]

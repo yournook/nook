@@ -405,15 +405,44 @@ fn ignoring_sigterm_is_inherited_by_background_children() {
     wait_for_file(&repo.path().join("child-survived.txt"));
 }
 
+/// A test that is killed cannot stop its agents.
+#[test]
+fn an_agent_that_waits_for_a_file_ends_when_the_test_is_gone() {
+    if let Some(dir) = std::env::var_os("NOOK_WAITING_AGENT_DIR") {
+        let gate = Path::new(&dir).join("never");
+        let script = FakeAgent::new()
+            .step(Step::Background(vec![Step::WaitForFile(gate)]))
+            .write_to(Path::new(&dir));
+        let status = Command::new(script.path()).status().unwrap();
+        assert!(status.success(), "{status}");
+        let pid = script.children()[0].to_string();
+        std::fs::write(Path::new(&dir).join("pid"), pid).unwrap();
+        return;
+    }
+    let home = TempHome::new();
+    let name = "an_agent_that_waits_for_a_file_ends_when_the_test_is_gone";
+    let status = Command::new(std::env::current_exe().unwrap())
+        .args([name, "--exact"])
+        .env("NOOK_WAITING_AGENT_DIR", home.path())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .unwrap();
+    assert!(status.success(), "{status}");
+
+    let pid = std::fs::read_to_string(home.path().join("pid")).unwrap();
+    wait_until(LONG, || {
+        let alive = Command::new("ps").args(["-p", &pid]).output().unwrap();
+        (!alive.status.success())
+            .then_some(())
+            .ok_or("still waiting")
+    });
+}
+
 /// Linux refuses to exec a file that any process has open for writing
-/// (`ETXTBSY`). While one thread writes a script, another may fork, and the
-/// child holds a copy of the descriptor until it execs. Many threads that
-/// write and run scripts at once make that window likely, so this fails
-/// whenever a forked child can hold a script open for writing.
-///
-/// Linux only: macOS does not return `ETXTBSY` here, and it checks every new
-/// executable on its first run, which makes 800 new scripts take minutes.
-#[cfg(target_os = "linux")]
+/// (`ETXTBSY`), also if a forked child holds it open. Many threads that write and
+/// run scripts at once make that likely. On macOS this takes minutes if each
+/// script is a new executable, because macOS checks those one at a time.
 #[test]
 fn scripts_written_and_run_from_many_threads_start() {
     const THREADS: usize = 8;

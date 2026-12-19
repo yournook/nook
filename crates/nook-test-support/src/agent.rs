@@ -1,8 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::io::Write as _;
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::time::Duration;
 
 /// One thing a fake agent does. A [`FakeAgent`] runs its steps in order.
@@ -34,7 +33,8 @@ pub enum Step {
     /// Waits until a file exists at the path. A test uses it as a gate: it
     /// sees the agent waiting, acts on it, then creates the file to let the
     /// agent go on. A gate that is never created keeps the agent waiting
-    /// until it is killed.
+    /// until it is killed, or until the process that wrote the script is gone.
+    /// So a test that is killed leaves no agent behind.
     WaitForFile(PathBuf),
     /// Runs the steps in a background process, records its pid, and goes on
     /// without waiting. The process shares the agent's standard output and
@@ -118,32 +118,34 @@ impl FakeAgent {
     }
 }
 
-/// Writes `text` to an executable file at `path` from a child process.
+/// The executable behind every script that [`write_executable`] writes. It runs
+/// the file `<its own path>.body`.
+const LAUNCHER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/launcher.sh");
+
+/// Makes `path` an executable that runs `text`, a `#!/bin/sh` script.
 ///
-/// Linux refuses to exec a file that any process holds open for writing
-/// (`ETXTBSY`). Had this process opened the script, another test thread could
-/// fork in the meantime, and its child would hold the descriptor until it
-/// execs, so running the script could fail. Only the `sh` child opens it here,
-/// and that child starts no process while the file is open.
+/// The text is in `<path>.body`, and `path` is a symbolic link to the one
+/// launcher of this crate. Two systems make it slow or unsafe to run a file that
+/// was just written:
+///
+/// - macOS checks an executable on its first run, one at a time for the whole
+///   machine. A check takes about 0.3 s, so tests that run in parallel wait for
+///   each other.
+/// - Linux refuses to exec a file that any process holds open for writing
+///   (`ETXTBSY`), and a child that another test thread forks holds it open until
+///   it execs.
 ///
 /// # Panics
 ///
-/// Panics if the file cannot be written.
+/// Panics if the files cannot be written, or if `text` is for another shell.
 pub fn write_executable(path: &Path, text: &str) {
-    let mut writer = Command::new("sh")
-        .args(["-c", r#"cat > "$1" && chmod 755 "$1""#, "sh"])
-        .arg(path)
-        .stdin(Stdio::piped())
-        .spawn()
-        .expect("sh should start");
-    writer
-        .stdin
-        .take()
-        .expect("stdin is piped")
-        .write_all(text.as_bytes())
-        .expect("agent script should be written");
-    let status = writer.wait().expect("sh should be waited for");
-    assert!(status.success(), "agent script should be written: {status}");
+    assert!(text.starts_with("#!/bin/sh\n"), "not a sh script: {text}");
+    let mut body = path.as_os_str().to_owned();
+    body.push(".body");
+    std::fs::write(body, text).expect("script should be written");
+    // If an earlier script cannot be removed, the link cannot be made.
+    let _ = std::fs::remove_file(path);
+    symlink(LAUNCHER, path).expect("script should be linked to the launcher");
 }
 
 /// A script written by [`FakeAgent::write_to`], and what it recorded.
@@ -270,8 +272,9 @@ fn render(step: &Step, out: &mut String) {
         Step::WaitForFile(path) => {
             let _ = writeln!(
                 out,
-                "while [ ! -e {} ]; do sleep 0.01; done",
-                quote(&path.to_string_lossy())
+                "while [ ! -e {} ]; do kill -0 {} 2>/dev/null || exit 1; sleep 0.01; done",
+                quote(&path.to_string_lossy()),
+                std::process::id()
             );
         }
         Step::Background(steps) => {

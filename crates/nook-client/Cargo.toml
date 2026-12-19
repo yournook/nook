@@ -1,0 +1,17 @@
+[package]
+name = "nook-client"
+description = "The client side of the nook daemon protocol, shared by the CLI and the TUI."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+nook-core.workspace = true
+anyhow.workspace = true
+rustix.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -12,6 +12,7 @@ name = "nook"
 path = "src/main.rs"
 
 [dependencies]
+nook-client.workspace = true
 nook-core.workspace = true
 clap.workspace = true
 anyhow.workspace = true

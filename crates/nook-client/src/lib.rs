@@ -1,8 +1,9 @@
 //! The client side of the daemon protocol: connect to the daemon, starting it
-//! first when none runs.
+//! first when none runs, and follow a project.
 //!
-//! The functions block. The CLI runs one command and exits, so it needs no
-//! async runtime to talk to the daemon.
+//! The functions block. A client needs no async runtime to talk to the daemon.
+
+pub mod text;
 
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
@@ -20,7 +21,8 @@ use nook_core::task::TaskId;
 use rustix::io::Errno;
 use rustix::process::{Pid, Signal, kill_process};
 
-use crate::EXIT_ALREADY_RUNNING;
+/// The exit code of `nook daemon run` when another daemon holds the lock.
+pub const EXIT_ALREADY_RUNNING: u8 = 3;
 
 /// How long [`connect`] waits for a daemon to come up, and how long a
 /// handshake may take.
@@ -98,6 +100,27 @@ impl Connection {
         }
     }
 
+    /// Follows `project`: asks for its tasks and then for every event that is
+    /// recorded. The connection is used up.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request cannot be sent. A refusal of the daemon
+    /// is the first message of the subscription.
+    pub fn subscribe(mut self, project: ProjectName) -> anyhow::Result<Subscription> {
+        send(
+            &mut self.reader,
+            &Request::Subscribe {
+                project,
+                after: None,
+            },
+        )
+        .context("could not talk to the daemon")?;
+        Ok(Subscription {
+            reader: self.reader,
+        })
+    }
+
     /// Asks the daemon to interrupt the task `id` of `project`.
     ///
     /// # Errors
@@ -112,7 +135,31 @@ impl Connection {
     }
 }
 
+/// The messages of a project that a client follows. See
+/// [`nook_core::protocol`] for their order.
+#[derive(Debug)]
+pub struct Subscription {
+    reader: BufReader<UnixStream>,
+}
+
+impl Subscription {
+    /// Waits for the next message.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the connection ends or the daemon sends something
+    /// that is not a response. A subscription that failed once is lost.
+    #[expect(
+        clippy::should_implement_trait,
+        reason = "it can fail, and it is not an iterator"
+    )]
+    pub fn next(&mut self) -> io::Result<Response> {
+        receive(&mut self.reader)
+    }
+}
+
 /// The error for a response that is not the answer to the request.
+#[must_use]
 pub fn unexpected(response: Response) -> anyhow::Error {
     match response {
         Response::Error { message, .. } => anyhow!(message),
@@ -121,37 +168,54 @@ pub fn unexpected(response: Response) -> anyhow::Error {
 }
 
 /// What one try at the socket found.
-enum Attempt {
+#[derive(Debug)]
+pub enum Attempt {
     /// A daemon of this protocol version answered the handshake.
     Ready(Connection),
     /// Nothing listens: the socket file is missing, or it is a leftover of a
     /// daemon that died.
     NotRunning,
-    /// A daemon of another protocol version has no active task and is
-    /// stopping, or the daemon went away during the handshake.
+    /// The daemon went away during the handshake.
     Stopping,
-    /// A daemon of another protocol version has active tasks and keeps
-    /// running.
-    Busy {
+    /// A daemon of another protocol version answered. With no active task it
+    /// stops after it answers.
+    OtherVersion {
+        /// The protocol version the daemon speaks.
         daemon_protocol: u32,
+        /// How many tasks of the daemon are active. With none, the daemon
+        /// stops, and with some it keeps running.
         active_tasks: u32,
     },
 }
 
 /// Sends one request line and reads one response line.
 fn exchange(reader: &mut BufReader<UnixStream>, request: &Request) -> io::Result<Response> {
+    send(reader, request)?;
+    receive(reader)
+}
+
+fn send(reader: &mut BufReader<UnixStream>, request: &Request) -> io::Result<()> {
     let mut line = serde_json::to_vec(request).map_err(io::Error::other)?;
     line.push(b'\n');
-    reader.get_mut().write_all(&line)?;
-    line.clear();
+    reader.get_mut().write_all(&line)
+}
+
+fn receive(reader: &mut BufReader<UnixStream>) -> io::Result<Response> {
+    let mut line = Vec::new();
     if reader.read_until(b'\n', &mut line)? == 0 {
         return Err(io::ErrorKind::UnexpectedEof.into());
     }
     serde_json::from_slice(&line).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
 }
 
-/// Connects to the socket and does the handshake once.
-fn attempt(nook: &NookDir) -> anyhow::Result<Attempt> {
+/// Connects to the socket and does the handshake once. It never starts a
+/// daemon.
+///
+/// # Errors
+///
+/// Returns an error if the socket cannot be used for another reason than that
+/// nothing listens, or if the handshake fails otherwise.
+pub fn attempt(nook: &NookDir) -> anyhow::Result<Attempt> {
     let socket = nook.socket();
     let stream = match UnixStream::connect(&socket) {
         Ok(stream) => stream,
@@ -189,9 +253,6 @@ fn attempt(nook: &NookDir) -> anyhow::Result<Attempt> {
         }
         Err(error) => return Err(error).context("the handshake with the daemon failed"),
     };
-    if response.stops_the_daemon() {
-        return Ok(Attempt::Stopping);
-    }
     match response {
         Response::Welcome { protocol, version } => {
             reader.get_ref().set_read_timeout(None)?;
@@ -209,7 +270,7 @@ fn attempt(nook: &NookDir) -> anyhow::Result<Attempt> {
                     ..
                 },
             ..
-        } => Ok(Attempt::Busy {
+        } => Ok(Attempt::OtherVersion {
             daemon_protocol,
             active_tasks,
         }),
@@ -266,15 +327,15 @@ pub fn connect(nook: &NookDir) -> anyhow::Result<Connection> {
     loop {
         match attempt(nook)? {
             Attempt::Ready(connection) => return Ok(connection),
-            Attempt::Busy {
+            Attempt::OtherVersion {
                 daemon_protocol,
                 active_tasks,
-            } => bail!(
+            } if active_tasks > 0 => bail!(
                 "the running daemon speaks protocol {daemon_protocol}, but this nook speaks \
                  protocol {PROTOCOL_VERSION}, and the daemon has {active_tasks} active \
                  task(s). Run `nook daemon stop` after they finish, then try again."
             ),
-            Attempt::Stopping => {}
+            Attempt::OtherVersion { .. } | Attempt::Stopping => {}
             Attempt::NotRunning => match &mut starter {
                 None => starter = Some(spawn_daemon()?),
                 Some(child) => match child.try_wait()? {

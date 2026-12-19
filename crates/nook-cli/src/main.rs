@@ -1,6 +1,5 @@
 //! Command-line interface for nook.
 
-mod client;
 mod rename;
 mod run;
 mod status;
@@ -13,6 +12,8 @@ use std::process::ExitCode;
 use anyhow::Context;
 use clap::builder::{NonEmptyStringValueParser, TypedValueParser};
 use clap::{ArgGroup, Parser, Subcommand, value_parser};
+use nook_client::text::{lines, one_line};
+use nook_client::{self as client, EXIT_ALREADY_RUNNING};
 use nook_core::Error;
 use nook_core::config;
 use nook_core::daemon::Daemon;
@@ -24,10 +25,6 @@ use nook_core::task::TaskId;
 use rustix::process::setsid;
 
 use crate::task::LogChoice;
-use crate::terminal::one_line;
-
-/// The exit code of `nook daemon run` when another daemon holds the lock.
-const EXIT_ALREADY_RUNNING: u8 = 3;
 
 // The exit codes of `nook run --wait`, which `RUN_EXIT_CODES` documents. They
 // differ from 1 (any other error), 2 (wrong usage), and 3.
@@ -229,11 +226,7 @@ fn main() -> ExitCode {
     };
     // The standard error of a daemon that runs in the background may be
     // closed, and `eprintln!` would panic on that.
-    let _ = writeln!(
-        io::stderr(),
-        "Error: {}",
-        terminal::lines(&format!("{error:?}"))
-    );
+    let _ = writeln!(io::stderr(), "Error: {}", lines(&format!("{error:?}")));
     match error.downcast_ref::<Error>() {
         Some(Error::DaemonAlreadyRunning { .. }) => ExitCode::from(EXIT_ALREADY_RUNNING),
         _ => ExitCode::FAILURE,

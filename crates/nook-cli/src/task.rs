@@ -16,8 +16,11 @@ use nook_core::task::TaskId;
 use nook_core::task_log::SETTLED;
 use nook_core::worktree::{KeptBecause, Outcome};
 
-use crate::terminal::{self, Copier, one_line};
-use crate::{client, current_project, status};
+use nook_client as client;
+use nook_client::text::one_line;
+
+use crate::terminal::{self, Copier};
+use crate::{current_project, status};
 
 /// How often [`log`] looks for new output while it follows a step.
 const FOLLOW_INTERVAL: Duration = Duration::from_millis(200);

@@ -466,6 +466,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "nook-client",
  "nook-core",
  "nook-test-support",
  "rusqlite",
@@ -473,6 +474,16 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "nook-client"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "nook-core",
+ "rustix",
+ "serde_json",
 ]
 
 [[package]]

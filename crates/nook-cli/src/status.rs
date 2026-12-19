@@ -10,8 +10,10 @@ use nook_core::status::{StepLog, TaskDetails, TaskReport};
 use nook_core::task::{TaskId, TaskState};
 use serde::Serialize;
 
-use crate::terminal::{self, one_line};
-use crate::{client, current_project};
+use nook_client as client;
+use nook_client::text::one_line;
+
+use crate::{current_project, terminal};
 
 /// The `version` of the JSON output. Raise it when a field is removed, renamed,
 /// or changes its meaning, and describe the new shape in `docs/status-json.md`.

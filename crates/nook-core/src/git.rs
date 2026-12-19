@@ -26,26 +26,49 @@ const GIT_LOCATION_VARS: [&str; 7] = [
 ///
 /// Returns [`Error::Git`] only if git cannot be started.
 pub(crate) fn run(repo: &Path, args: &[&str]) -> Result<Output, Error> {
+    let mut command = command(repo);
+    command.args(args);
+    start(args, command)
+}
+
+/// Git in `dir`, without its arguments.
+pub(crate) fn command(dir: &Path) -> Command {
     let mut command = Command::new("git");
     for var in GIT_LOCATION_VARS {
         command.env_remove(var);
     }
     command
         .env("LC_ALL", "C")
+        // Objects are what their hash says, whatever `refs/replace` and
+        // `info/grafts` put in their place.
+        .env("GIT_NO_REPLACE_OBJECTS", "1")
+        .env("GIT_GRAFT_FILE", "/dev/null")
         .arg("-C")
-        .arg(repo)
-        .args(args)
-        .output()
-        .map_err(|error| Error::Git {
-            command: args.join(" "),
-            detail: error.to_string(),
-        })
+        .arg(dir)
+        // A program from the configuration of the repository, which would run
+        // outside the process group of any task.
+        .args(["-c", "core.fsmonitor=false"]);
+    command
+}
+
+fn start(args: &[&str], mut command: Command) -> Result<Output, Error> {
+    command.output().map_err(|error| Error::Git {
+        command: args.join(" "),
+        detail: error.to_string(),
+    })
 }
 
 /// Runs git in `repo`. Returns `None` when git exits with status 1, which the
 /// commands used here reserve for "not found".
 pub(crate) fn git(repo: &Path, args: &[&str]) -> Result<Option<Vec<u8>>, Error> {
-    let output = run(repo, args)?;
+    let mut command = command(repo);
+    command.args(args);
+    found(args, command)
+}
+
+/// Runs `command`, which is git with `args`, with the result of [`git`].
+pub(crate) fn found(args: &[&str], command: Command) -> Result<Option<Vec<u8>>, Error> {
+    let output = start(args, command)?;
     if output.status.success() {
         Ok(Some(output.stdout))
     } else if output.status.code() == Some(1) {
@@ -64,7 +87,14 @@ pub(crate) fn git_line(repo: &Path, args: &[&str]) -> Result<Option<String>, Err
 
 /// Runs git in `dir` and returns its standard output.
 pub(crate) fn run_git(dir: &Path, args: &[&str]) -> Result<String, Error> {
-    let output = run(dir, args)?;
+    let mut command = command(dir);
+    command.args(args);
+    output_of(args, command)
+}
+
+/// Runs `command`, which is git with `args`, with the result of [`run_git`].
+pub(crate) fn output_of(args: &[&str], command: Command) -> Result<String, Error> {
+    let output = start(args, command)?;
     if output.status.success() {
         Ok(String::from_utf8_lossy(&output.stdout).into_owned())
     } else {

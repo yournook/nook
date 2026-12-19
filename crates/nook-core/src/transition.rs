@@ -36,7 +36,8 @@ pub enum Trigger {
     AgentTimedOut,
     /// The user interrupted the task while it was active.
     Interrupted,
-    /// A ref other than the task branch changed while the agent ran.
+    /// A ref other than the task branch, or a shared Git setting, changed while
+    /// the agent or the checks ran.
     RefsChanged,
     /// Committing the agent's changes failed.
     CommitFailed,

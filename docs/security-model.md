@@ -1,0 +1,49 @@
+# Security model
+
+This document says what Nook protects, what it trusts, and what it does not protect against. Report a problem that breaks a promise made here as [SECURITY.md](../SECURITY.md) describes.
+
+Nook is not a sandbox. The agent and the checks run as your user. They can do what you can do, unless the agent's own settings or another tool restrict them.
+
+## What Nook trusts
+
+- You, and the other programs that run as your user, apart from the agent and what it starts.
+- The `nook.toml` that is committed to the default branch, and the commit that a task starts from.
+- The environment of your login shell and your personal Git configuration.
+- The repository as it is when a task starts, including its Git configuration and hooks. `worktree.setup` belongs to this: it runs before the agent.
+
+## What Nook does not trust
+
+- What the agent prints or claims. Only the exit codes of the checks decide.
+- Everything the agent writes: files, file names, commits, and the Git directory it shares with your repository.
+- The checks, as far as they run code that the agent wrote, such as tests.
+- Other users of the machine.
+
+## What Nook protects
+
+**The verdict belongs to the commit.** A task is Passed only if every check from the trusted `nook.toml` passed, and the worktree held the recorded commit when each of them started.
+
+- Nook finds the Git directory of the worktree before the agent starts, and keeps using it. It compares files through an index of its own.
+- If a file differs from the commit, or is neither in it nor ignored, no further check starts, and the task is an Error.
+- A repository inside the worktree is refused unless the base branch has a submodule there. The files of a submodule must match the commit that the task branch names.
+
+**Later tasks keep their configuration.** The task is an Error if any of the following changes while the agent or the checks run. The reason names what changed, and Nook does not change it back.
+
+- A branch or tag, other than the branches of tasks.
+- The Git configuration of the repository, apart from the `branch` sections.
+- The files in its `hooks` directory, `info/attributes`, and `info/exclude`.
+- Which branch is the default branch.
+
+**Other users cannot reach the daemon or its data.** The directory `~/.nook` and its socket are open only to you. Nook creates its logs and its worktree directory for you only. If `~/.nook` exists with wider permissions, the daemon narrows them when it starts.
+
+**Processes end with their step.** When setup, the agent, or a check ends, Nook stops every process left in its process group, also after a crash of the daemon.
+
+**Output cannot control your terminal.** Nook escapes control characters, and characters that change the direction of text, in what it prints for people. Log files and `--json` hold the original text. `--json` escapes control characters as JSON requires.
+
+## What Nook does not protect against
+
+- **An agent that attacks your account.** It can change `~/.nook`, the `nook` program, your shell profile, your personal Git configuration, or files outside the worktree. Restrict the agent itself, for example with the `args` in `nook.toml`.
+- **Files that are not in the commit but that a check reads.** This includes ignored files, such as build output, copied files, shared directories, and files outside the worktree. An agent can change them, or add a pattern to `.gitignore`. Run the checks again on a fresh clone, for example in CI, if this matters.
+- **Weak tests.** The agent may change the tests that a check runs. Read the changed files that `nook status <task-id>` lists.
+- **Damaged Git objects.** Nook relies on the object database of the repository. An agent that overwrites an object makes the repository corrupt, which `git fsck` reports.
+- **Processes that leave their process group.** A program that starts a new session outlives its step.
+- **A changed ref or setting that stays.** Nook reports it once. Until you repair it, later tasks start from the changed state.

@@ -12,6 +12,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use tokio::task::spawn_blocking;
 
 use crate::client::{self, Connection};
+use crate::terminal::one_line;
 use crate::{EXIT_TASK_ERROR, EXIT_TASK_FAILED, current_project};
 
 /// Creates a task in the project of the current directory and prints its ID.
@@ -44,7 +45,12 @@ pub fn run(
     // not come soon after a second Ctrl-C.
     runtime.shutdown_background();
     let task = result?;
-    println!("task {} {}: {}", task.id, outcome(task.state), task.reason);
+    println!(
+        "task {} {}: {}",
+        task.id,
+        outcome(task.state),
+        one_line(&task.reason)
+    );
     Ok(exit_code(task.state))
 }
 

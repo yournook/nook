@@ -2,6 +2,7 @@
 //! in the worktrees of real repositories.
 
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 use nook_core::Error;
@@ -15,6 +16,7 @@ use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskState};
+use nook_core::task_git::TaskGit;
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, BranchName, Preparation};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git, write_executable};
@@ -98,6 +100,8 @@ impl Fixture {
         worktree::prepare(&supervisor, &mut self.store, preparation, cancel)
             .await
             .unwrap();
+        let index = self.nook.task_index(&self.project, self.task.id);
+        let git = Arc::new(TaskGit::open(self.worktree(), index).unwrap());
         let script = agent.write_to(self.home.path());
         let agent = config::Agent {
             name: "fake".to_owned(),
@@ -118,7 +122,7 @@ impl Fixture {
             .await
             .unwrap();
         assert_eq!(task.state, TaskState::Verifying, "{}", task.reason);
-        commit::run(&mut self.store, &task, &self.base, &self.config).await
+        commit::run(&mut self.store, &task, &self.base, &self.config, &git).await
     }
 
     fn worktree(&self) -> &Path {

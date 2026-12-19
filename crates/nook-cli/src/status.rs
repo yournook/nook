@@ -11,6 +11,7 @@ use nook_core::status::{StepLog, TaskDetails, TaskReport};
 use nook_core::task::{TaskId, TaskState};
 use serde::Serialize;
 
+use crate::terminal::one_line;
 use crate::{client, current_project};
 
 /// The `version` of the JSON output. Raise it when a field is removed, renamed,
@@ -93,20 +94,6 @@ fn table<const N: usize>(indent: &str, rows: &[[String; N]]) -> String {
         text.push('\n');
     }
     text
-}
-
-/// `text` on one line. File names and messages can come from the agent, so
-/// control characters are escaped: they could rewrite what the terminal shows.
-fn one_line(text: &str) -> String {
-    let mut line = String::new();
-    for char in text.trim_end().chars() {
-        match char {
-            '\n' => line.push(' '),
-            char if char.is_control() => line.extend(char.escape_default()),
-            char => line.push(char),
-        }
-    }
-    line
 }
 
 /// Every line of `text`, indented, with control characters escaped.

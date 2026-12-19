@@ -1,6 +1,7 @@
 //! Running the checks of a task and deciding its verdict (#21).
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use nook_core::check::{self, CheckRun};
@@ -12,6 +13,7 @@ use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskState};
+use nook_core::task_git::TaskGit;
 use nook_core::transition::Trigger;
 use nook_test_support::{TempHome, TestRepo, git, kill_process_group, live_processes_in_group};
 
@@ -28,6 +30,7 @@ struct Fixture {
     environment: Environment,
     logs: PathBuf,
     commit: String,
+    git: Arc<TaskGit>,
     prepared: config::Worktree,
 }
 
@@ -42,6 +45,7 @@ impl Fixture {
         repo.write("tracked", "committed\n");
         repo.commit("the commit to verify");
         let commit = repo.git(&["rev-parse", "HEAD"]);
+        let git = Arc::new(TaskGit::open(&worktree, home.path().join("index")).unwrap());
         let project: ProjectName = "app".parse().unwrap();
         let mut store = EventStore::open(&NookDir::new(home.nook_dir()), &project).unwrap();
         let mut task = store
@@ -64,6 +68,7 @@ impl Fixture {
             environment: [("PATH", "/usr/bin:/bin")].into_iter().collect(),
             logs,
             commit,
+            git,
             prepared: config::Worktree {
                 base: None,
                 setup: None,
@@ -81,6 +86,7 @@ impl Fixture {
             checks,
             commit: &self.commit,
             base_commit: "the base commit",
+            git: &self.git,
             prepared: &self.prepared,
             environment: &self.environment,
             logs: &self.logs,
@@ -89,6 +95,7 @@ impl Fixture {
             &self.supervisor,
             &mut self.store,
             run,
+            async { Ok(Vec::new()) },
             std::future::pending(),
         )
         .await
@@ -353,6 +360,7 @@ async fn a_shutdown_during_a_check_moves_the_task_to_error() {
             checks: &checks,
             commit: &fixture.commit,
             base_commit: "the base commit",
+            git: &fixture.git,
             prepared: &fixture.prepared,
             environment: &fixture.environment,
             logs: &fixture.logs,
@@ -369,6 +377,7 @@ async fn a_shutdown_during_a_check_moves_the_task_to_error() {
                 &fixture.supervisor,
                 &mut fixture.store,
                 run,
+                async { Ok(Vec::new()) },
                 std::future::pending()
             ),
             shutdown
@@ -387,7 +396,7 @@ async fn a_check_does_not_start_once_an_earlier_one_changed_the_worktree() {
     for (command, change) in [
         ("echo changed > tracked", " M tracked"),
         ("rm tracked", " D tracked"),
-        ("echo staged > tracked; git add tracked", "M  tracked"),
+        ("echo staged > tracked; git add tracked", " M tracked"),
         ("mkdir new; echo new > new/file", "?? new/file"),
         (
             "git -c user.name=x -c user.email=x commit -q --allow-empty -m x",

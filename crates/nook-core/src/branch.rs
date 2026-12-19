@@ -122,6 +122,33 @@ pub(crate) fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error>
     git_line(repo, &["rev-parse", "--verify", "--quiet", &spec])?.ok_or_else(not_found)
 }
 
+/// Fails unless the local branch `branch` of task `id` still points to the
+/// commit `checked`. `action` is what the failure refuses, such as `approved`.
+///
+/// # Errors
+///
+/// Returns [`Error::BranchNotFound`] if the branch is gone, [`Error::BranchMoved`]
+/// if it points elsewhere, and [`Error::Git`] if git cannot be run.
+pub(crate) fn ensure_at(
+    repo: &Path,
+    id: TaskId,
+    branch: &str,
+    checked: &str,
+    action: &'static str,
+) -> Result<(), Error> {
+    let current = resolve_branch(repo, branch)?;
+    if current == checked {
+        return Ok(());
+    }
+    Err(Error::BranchMoved {
+        id,
+        branch: branch.to_owned(),
+        checked: checked.to_owned(),
+        current,
+        action,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::Path;

@@ -55,27 +55,33 @@ pub struct TaskDetails {
     pub agent_prompt: Option<String>,
     /// The commit to verify, once the agent has ended.
     pub commit: Option<String>,
-    /// The checks that have ended, in the order they ran.
+    /// How many runs the task has had, counting the one that runs: 1, and one
+    /// more for each time its checks started again.
+    pub runs: u32,
+    /// The checks that have ended in every run, in the order they ran.
     pub checks: Vec<CheckReport>,
-    /// The risk of the changes, once every check has ended and none failed the
-    /// task. `None` for a task that was checked before this field.
+    /// The risk of the changes, once every check of the last run has ended and
+    /// none failed the task. `None` for a task that was checked before this field.
     pub risk: Option<Risk>,
     /// Why a person has to look at the task although no check failed, in
-    /// order. They stay when the person has decided.
+    /// order, as found in the last run. They stay when the person has decided.
     pub signals: Vec<Signal>,
     /// What a person decided about the task, if they did.
     pub decision: Option<Decision>,
     /// The changes against the base, once the agent has ended.
     pub diff: Option<DiffSummary>,
-    /// The logs that exist, in the order the steps ran.
+    /// The logs that exist in every run, in the order the steps ran.
     pub logs: Vec<StepLog>,
 }
 
 /// A check that has ended.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckReport {
-    /// The step of the check, which its [`StepLog`] has too.
+    /// The step of the check, which its [`StepLog`] has too. Unique among the
+    /// steps of the task.
     pub step: String,
+    /// The run that the check belongs to, counted from 1.
+    pub run: u32,
     /// The recorded result.
     #[serde(flatten)]
     pub result: CheckResult,
@@ -84,8 +90,12 @@ pub struct CheckReport {
 /// Where the output of one step of a task is stored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StepLog {
-    /// `setup`, `agent`, or `check-<number>`.
+    /// `setup`, `agent`, or `check-<number>` in the first run, and
+    /// `run-<run>/check-<number>` in a later one. Unique among the steps of the
+    /// task.
     pub step: String,
+    /// The run that the step belongs to, counted from 1.
+    pub run: u32,
     /// What a person calls the step: the name of the check, or the same as
     /// `step` for setup, the agent, and a check whose name was not recorded.
     pub name: String,
@@ -95,6 +105,17 @@ pub struct StepLog {
     pub stdout: PathBuf,
     /// The file that holds the standard error.
     pub stderr: PathBuf,
+}
+
+/// What the events say about the checks of one run.
+#[derive(Debug, Default)]
+struct RunChecks {
+    /// The checks that have ended.
+    ended: Vec<CheckResult>,
+    /// The name of the check that was started and has no result, if there is
+    /// one. It stays when the run was cut short, so that the log still has its
+    /// name.
+    running: Option<String>,
 }
 
 /// Reads the details of task `id`, whose log directory is `logs`.
@@ -110,22 +131,19 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     let (mut agent, mut prompt, mut agent_prompt) = (None, None, None);
     let mut commit = None;
     let mut diff = None;
-    let mut checks: Vec<CheckReport> = Vec::new();
-    let mut running_check = None;
+    let mut runs = vec![RunChecks::default()];
     let mut risk = None;
     let mut signals = Vec::new();
     let mut decision = None;
     for recorded in store.events(id)? {
+        let run = runs.last_mut().expect("there is a run");
         match recorded.event {
             Event::CommitRecorded(recorded) => commit = Some(recorded.commit),
             Event::DiffSummaryRecorded(summary) => diff = Some(summary),
-            Event::CheckStarted(started) => running_check = Some(started.name),
+            Event::CheckStarted(started) => run.running = Some(started.name),
             Event::CheckResult(result) => {
-                running_check = None;
-                checks.push(CheckReport {
-                    step: task_log::check_step(checks.len() + 1),
-                    result,
-                });
+                run.running = None;
+                run.ended.push(result);
             }
             Event::RiskJudged(judged) => risk = Some(judged),
             Event::SignalsFound(found) => signals = found.signals,
@@ -134,17 +152,39 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
                 agent = Some(prompted.agent);
                 agent_prompt = Some(prompted.prompt);
             }
-            Event::StateChanged(change) => decision = change.decision.or(decision),
+            Event::StateChanged(change) => {
+                if change.starts_run() {
+                    risk = None;
+                    signals.clear();
+                    runs.push(RunChecks::default());
+                }
+                decision = change.decision.or(decision);
+            }
             Event::ProcessGroupStarted(_)
             | Event::WorktreePrepared(_)
             | Event::RefsChanged(_)
             | Event::ConfigRecorded(_) => {}
         }
     }
-    let logs = task_log::existing(logs)
-        .into_iter()
-        .map(|files| step_log(files, task.state, &checks, running_check.as_deref()))
-        .collect();
+    let mut checks = Vec::new();
+    let mut step_logs = Vec::new();
+    for (index, run_checks) in runs.iter().enumerate() {
+        let run = u32::try_from(index + 1).unwrap_or(u32::MAX);
+        let ended = run_checks.ended.iter().zip(1..);
+        checks.extend(ended.map(|(result, number)| CheckReport {
+            step: task_log::step_id(run, &task_log::check_step(number)),
+            run,
+            result: result.clone(),
+        }));
+        // Only the last run can still be going on.
+        let state = (index + 1 == runs.len()).then_some(task.state);
+        let files = task_log::existing(&task_log::run_dir(logs, run));
+        step_logs.extend(
+            files
+                .into_iter()
+                .map(|files| step_log(files, run, run_checks, state)),
+        );
+    }
     Ok(TaskDetails {
         worktree: task.worktree.clone(),
         task: task.into(),
@@ -152,23 +192,20 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
         prompt,
         agent_prompt,
         commit,
+        runs: u32::try_from(runs.len()).unwrap_or(u32::MAX),
         checks,
         risk,
         signals,
         decision,
         diff,
-        logs,
+        logs: step_logs,
     })
 }
 
-/// Describes the log `files` of a step. `checks` are the ones that have ended,
-/// and `running_check` is the name of the one that was started after them.
-fn step_log(
-    files: LogFiles,
-    state: TaskState,
-    checks: &[CheckReport],
-    running_check: Option<&str>,
-) -> StepLog {
+/// Describes the log `files` of a step of run `run`. `checks` are what the
+/// events say about the checks of that run, and `state` is the state of the
+/// task if the run is the last one, and `None` if it is over.
+fn step_log(files: LogFiles, run: u32, checks: &RunChecks, state: Option<TaskState>) -> StepLog {
     use TaskState::{Preparing, Queued, Running, Verifying};
 
     let LogFiles {
@@ -178,24 +215,221 @@ fn step_log(
     } = files;
     // A log can be newer than `state`, so a step has ended only if the task is
     // past it, not merely somewhere else.
+    let past = |active: &[TaskState]| state.is_none_or(|state| !active.contains(&state));
     let (name, ended) = match step {
-        Step::Setup => (None, !matches!(state, Queued | Preparing)),
-        Step::Agent => (None, !matches!(state, Queued | Preparing | Running)),
+        Step::Setup => (None, past(&[Queued, Preparing])),
+        Step::Agent => (None, past(&[Queued, Preparing, Running])),
         Step::Check(number) => {
-            let ended = checks.get(number - 1).map(|check| &*check.result.name);
-            let is_next = number == checks.len() + 1;
+            let ended = checks.ended.get(number - 1).map(|check| &*check.name);
+            let is_next = number == checks.ended.len() + 1;
             (
-                ended.or(running_check.filter(|_| is_next)),
-                ended.is_some() || !matches!(state, Queued | Preparing | Running | Verifying),
+                ended.or(checks.running.as_deref().filter(|_| is_next)),
+                ended.is_some() || past(&[Queued, Preparing, Running, Verifying]),
             )
         }
     };
-    let step = step.id();
+    let step = task_log::step_id(run, &step.id());
     StepLog {
         name: name.map_or_else(|| step.clone(), str::to_owned),
+        run,
         ended,
         step,
         stdout,
         stderr,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+    use std::time::Duration;
+
+    use nook_test_support::TempHome;
+
+    use super::{TaskDetails, details};
+    use crate::config::{OnFail, RiskLevel};
+    use crate::event::{CheckOutcome, CheckResult, CheckStarted, Signal, SignalKind, SignalsFound};
+    use crate::event::{Risk, StateChanged, TaskCreated};
+    use crate::paths::NookDir;
+    use crate::store::EventStore;
+    use crate::task::{Task, TaskState};
+    use crate::task_log;
+    use crate::transition::Trigger;
+
+    /// A task in the project `app` whose events and log files are written step
+    /// by step.
+    struct Fixture {
+        _home: TempHome,
+        store: EventStore,
+        task: Task,
+        logs: PathBuf,
+    }
+
+    impl Fixture {
+        fn new() -> Self {
+            let home = TempHome::new();
+            let nook = NookDir::new(home.nook_dir());
+            let project = "app".parse().unwrap();
+            let mut store = EventStore::open(&nook, &project).unwrap();
+            let created = TaskCreated::new(
+                Trigger::Run,
+                "nook/1".to_owned(),
+                PathBuf::from("/w"),
+                "run".to_owned(),
+            );
+            let task = store.create_task(|_| created.unwrap()).unwrap();
+            let logs = nook.task_logs(&project, task.id);
+            Self {
+                _home: home,
+                store,
+                task,
+                logs,
+            }
+        }
+
+        fn change(&mut self, trigger: Trigger) {
+            let change = StateChanged::new(self.task.state, trigger, "test".to_owned());
+            self.task = self
+                .store
+                .change_state(self.task.id, change.unwrap())
+                .unwrap();
+        }
+
+        /// Starts check `number` of `total` called `name` and, unless `ends` is
+        /// `None`, ends it, and writes its logs in the directory of `run`.
+        fn check(&mut self, run: u32, number: u32, name: &str, ends: Option<CheckOutcome>) {
+            let started = CheckStarted {
+                name: name.to_owned(),
+                number,
+                total: 2,
+            };
+            self.store
+                .record_check_started(self.task.id, started)
+                .unwrap();
+            if let Some(outcome) = ends {
+                let result = CheckResult {
+                    name: name.to_owned(),
+                    on_fail: OnFail::Fail,
+                    outcome,
+                    exit_code: Some(0),
+                    duration: Duration::ZERO,
+                    commit: "c0ffee".to_owned(),
+                    config_commit: "c0f1".to_owned(),
+                    env_hash: "e1".to_owned(),
+                };
+                self.store.record_check(self.task.id, result).unwrap();
+            }
+            let dir = task_log::run_dir(&self.logs, run);
+            fs::create_dir_all(&dir).unwrap();
+            let step = task_log::check_step(number as usize);
+            for stream in ["stdout", "stderr"] {
+                fs::write(dir.join(format!("{step}.{stream}")), "").unwrap();
+            }
+        }
+
+        fn signal(&mut self, detail: &str) {
+            let signals = vec![Signal {
+                kind: SignalKind::NoGate,
+                subject: None,
+                detail: detail.to_owned(),
+            }];
+            let found = SignalsFound { signals };
+            self.store.record_signals(self.task.id, found).unwrap();
+        }
+
+        fn details(&self) -> TaskDetails {
+            details(&self.store, &self.logs, self.task.id).unwrap()
+        }
+    }
+
+    /// The step, run, name, and whether it has ended, of each log.
+    fn logs(details: &TaskDetails) -> Vec<(&str, u32, &str, bool)> {
+        let logs = details.logs.iter();
+        logs.map(|log| (&*log.step, log.run, &*log.name, log.ended))
+            .collect()
+    }
+
+    #[test]
+    fn the_checks_logs_risk_and_signals_of_several_runs_are_told_apart() {
+        use CheckOutcome::Passed;
+
+        let mut fixture = Fixture::new();
+        fixture.change(Trigger::PreparationSucceeded);
+        fixture.change(Trigger::AgentSucceeded);
+        fixture.check(1, 1, "fmt", Some(Passed));
+        fixture.check(1, 2, "test", Some(Passed));
+        let risk = Risk {
+            level: RiskLevel::Medium,
+            rules: Vec::new(),
+        };
+        fixture
+            .store
+            .record_risk(fixture.task.id, risk.clone())
+            .unwrap();
+        fixture.signal("first");
+        fixture.change(Trigger::SignalsFound);
+        let details = fixture.details();
+        assert_eq!(details.runs, 1);
+        assert_eq!(details.signals.len(), 1);
+        assert_eq!(details.risk, Some(risk));
+
+        // The second run is cut short while its second check runs.
+        fixture.change(Trigger::Recheck);
+        fixture.check(2, 1, "fmt", Some(Passed));
+        fixture.check(2, 2, "test", None);
+        let details = fixture.details();
+        assert_eq!(details.runs, 2);
+        assert_eq!(details.signals, []);
+        assert_eq!(details.risk, None);
+        assert_eq!(
+            logs(&details),
+            [
+                ("check-1", 1, "fmt", true),
+                ("check-2", 1, "test", true),
+                ("run-2/check-1", 2, "fmt", true),
+                ("run-2/check-2", 2, "test", false),
+            ]
+        );
+
+        fixture.change(Trigger::Interrupted);
+        fixture.change(Trigger::Recheck);
+        fixture.check(3, 1, "fmt", Some(Passed));
+        fixture.check(3, 2, "test", Some(Passed));
+        fixture.signal("third");
+        fixture.change(Trigger::SignalsFound);
+        let details = fixture.details();
+
+        assert_eq!(details.runs, 3);
+        let steps: Vec<(&str, u32)> = details
+            .checks
+            .iter()
+            .map(|check| (&*check.step, check.run))
+            .collect();
+        assert_eq!(
+            steps,
+            [
+                ("check-1", 1),
+                ("check-2", 1),
+                ("run-2/check-1", 2),
+                ("run-3/check-1", 3),
+                ("run-3/check-2", 3),
+            ]
+        );
+        let details_signals: Vec<&str> = details.signals.iter().map(|s| &*s.detail).collect();
+        assert_eq!(details_signals, ["third"]);
+        // The check that was cut short keeps its name, and its log has ended.
+        assert_eq!(
+            logs(&details),
+            [
+                ("check-1", 1, "fmt", true),
+                ("check-2", 1, "test", true),
+                ("run-2/check-1", 2, "fmt", true),
+                ("run-2/check-2", 2, "test", true),
+                ("run-3/check-1", 3, "fmt", true),
+                ("run-3/check-2", 3, "test", true),
+            ]
+        );
+        assert_eq!(details.task.state, TaskState::NeedsReview);
     }
 }

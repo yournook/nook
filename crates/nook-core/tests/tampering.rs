@@ -241,6 +241,11 @@ async fn settings_of_the_worktree_alone_cannot_change_during_the_task() {
             ["git config --worktree core.fileMode false", "true"],
             "true",
         ),
+        // No check follows, but a recheck would trust what the last one left.
+        (
+            ["true", "git config --worktree core.fileMode false"],
+            "true",
+        ),
     ] {
         let fixture = Fixture::new(&checks);
         fixture

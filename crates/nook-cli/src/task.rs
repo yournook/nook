@@ -28,7 +28,7 @@ const FOLLOW_INTERVAL: Duration = Duration::from_millis(200);
 
 /// Which log [`log`] prints, and how.
 pub struct LogChoice {
-    /// The name of the step, or its ID such as `check-1`.
+    /// The name of the step, or its ID such as `check-1` or `run-2/check-1`.
     pub step: String,
     pub stderr: bool,
     /// Whether to go on until the step ends.
@@ -89,11 +89,12 @@ pub fn log(id: TaskId, choice: Option<LogChoice>) -> anyhow::Result<()> {
     copier.finish()
 }
 
-/// The log of the step called `step`. A name comes before an ID, because a check
-/// can be called `check-2` and not be the second one.
+/// The log of the step called `step`: the latest one with that name, or else the
+/// one with that ID. A name comes before an ID, because a check can be called
+/// `check-2` and not be the second one.
 fn find<'a>(logs: &'a [StepLog], step: &str) -> Option<&'a StepLog> {
     logs.iter()
-        .find(|log| log.name == step)
+        .rfind(|log| log.name == step)
         .or_else(|| logs.iter().find(|log| log.step == step))
 }
 
@@ -165,6 +166,16 @@ pub fn stop(id: TaskId) -> anyhow::Result<()> {
         );
     }
     println!("stopped task {id}: {}", one_line(&task.reason));
+    Ok(())
+}
+
+/// Runs the checks of the task `id` of the project of the current directory
+/// again and says so, without waiting for them.
+pub fn recheck(id: TaskId) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    client::connect(&nook)?.request_task(&Request::RecheckTask { project, task: id })?;
+    println!("rechecking task {id}");
     Ok(())
 }
 

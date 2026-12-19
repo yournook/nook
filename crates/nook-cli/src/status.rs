@@ -9,7 +9,7 @@ use nook_core::event::{
 };
 use nook_core::paths::NookDir;
 use nook_core::project::{DisplayName, Project, ProjectName, Registry};
-use nook_core::status::{StepLog, TaskDetails, TaskReport};
+use nook_core::status::{CheckReport, StepLog, TaskDetails, TaskReport};
 use nook_core::task::{TaskId, TaskState};
 use serde::Serialize;
 
@@ -132,6 +132,7 @@ fn details(details: &TaskDetails) -> String {
         prompt,
         agent_prompt,
         commit,
+        runs,
         checks,
         risk,
         signals,
@@ -150,6 +151,10 @@ fn details(details: &TaskDetails) -> String {
     if let Some(commit) = commit {
         facts.push(["commit", commit]);
     }
+    let runs_text = runs.to_string();
+    if *runs > 1 {
+        facts.push(["runs", &runs_text]);
+    }
     let facts: Vec<_> = facts.iter().map(|fact| fact.map(one_line)).collect();
     let mut text = format!("task {} {}\n{}", task.id, task.state, table("  ", &facts));
 
@@ -162,13 +167,7 @@ fn details(details: &TaskDetails) -> String {
     {
         let _ = write!(text, "\nwhole text for the agent\n{}", indented(whole));
     }
-    if !checks.is_empty() {
-        let rows: Vec<_> = checks
-            .iter()
-            .map(|check| [one_line(&check.result.name), check_outcome(&check.result)])
-            .collect();
-        let _ = write!(text, "\nchecks\n{}", table("  ", &rows));
-    }
+    text.push_str(&check_sections(checks, *runs));
     if let Some(risk) = risk {
         let _ = write!(text, "\n{}", risk_rules(risk));
     }
@@ -212,9 +211,40 @@ fn details(details: &TaskDetails) -> String {
     if !logs.is_empty() {
         let rows: Vec<_> = logs
             .iter()
-            .map(|log| [one_line(&log.name), log_files(log)])
+            .map(|log| {
+                let name = one_line(&log.name);
+                let name = if log.run > 1 {
+                    format!("{name} (run {})", log.run)
+                } else {
+                    name
+                };
+                [name, log_files(log)]
+            })
             .collect();
         let _ = write!(text, "\nlogs\n{}", table("  ", &rows));
+    }
+    text
+}
+
+/// The results of the checks, as one section for a task that ran once and one
+/// for each run that has results otherwise.
+fn check_sections(checks: &[CheckReport], runs: u32) -> String {
+    let mut text = String::new();
+    for run in 1..=runs {
+        let rows: Vec<_> = checks
+            .iter()
+            .filter(|check| check.run == run)
+            .map(|check| [one_line(&check.result.name), check_outcome(&check.result)])
+            .collect();
+        if rows.is_empty() {
+            continue;
+        }
+        let title = if runs > 1 {
+            format!("checks of run {run}")
+        } else {
+            "checks".to_owned()
+        };
+        let _ = write!(text, "\n{title}\n{}", table("  ", &rows));
     }
     text
 }
@@ -233,12 +263,12 @@ fn risk_rules(risk: &Risk) -> String {
     format!("risk {}\n{}", risk.level, table("  ", &rows))
 }
 
-/// The log of the check `name`, if it still exists.
+/// The log of the latest check called `name`, if it still exists.
 fn check_log<'a>(details: &'a TaskDetails, name: &str) -> Option<&'a StepLog> {
     let check = details
         .checks
         .iter()
-        .find(|check| check.result.name == name)?;
+        .rfind(|check| check.result.name == name)?;
     details.logs.iter().find(|log| log.step == check.step)
 }
 

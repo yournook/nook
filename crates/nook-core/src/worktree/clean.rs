@@ -269,7 +269,7 @@ fn branch_commit(repo: &Path, branch: &str) -> Result<Option<String>, Error> {
 
 /// Whether `git worktree list` has an entry with the task's branch and the
 /// task's stored worktree path.
-fn has_worktree(repo: &Path, task: &Task) -> Result<bool, Error> {
+pub(crate) fn has_worktree(repo: &Path, task: &Task) -> Result<bool, Error> {
     let args = ["worktree", "list", "--porcelain", "-z"];
     let output = run(repo, &args)?;
     if !output.status.success() {

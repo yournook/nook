@@ -14,7 +14,13 @@
 //! one starts, so that a process it left behind cannot affect another check.
 //! Before each check, the worktree must still hold the commit to verify. An
 //! earlier check may have changed it, and the result would then belong to
-//! something that no commit has.
+//! something that no commit has. The settings of the worktree itself are
+//! compared once more after the last check, because a later run trusts them.
+//!
+//! A run can be a recheck, which runs the checks again on the commit that an
+//! earlier run verified. A check whose result then differs from an earlier one
+//! on the same code is a signal, so that running checks until they pass does not
+//! hide a flaky test.
 //!
 //! Each check is recorded as started just before it runs, so that a client
 //! can show which one runs. Each result is recorded with what it ran against:
@@ -33,7 +39,7 @@ use crate::config::{self, LoadedConfig, OnFail};
 use crate::environment::{CheckVariables, Environment};
 use crate::error::{describe, describe_exit};
 use crate::event::{CheckOutcome, CheckResult, CheckStarted, DiffSummary, RefChange, StateChanged};
-use crate::judgment::{self, EndedCheck, Facts};
+use crate::judgment::{self, EarlierCheck, EndedCheck, Facts};
 use crate::prepared;
 use crate::project::ProjectName;
 use crate::refs;
@@ -52,16 +58,19 @@ pub struct CheckRun<'a> {
     pub task: &'a Task,
     /// The project of the task.
     pub project: &'a ProjectName,
-    /// The configuration of the task. Its gates are the checks to run, and the
-    /// worktree was prepared with it.
+    /// The configuration of the run. Its gates are the checks to run. Its
+    /// `worktree` is the one that the worktree was prepared with, which a
+    /// recheck takes from the events and not from the files.
     pub config: &'a LoadedConfig,
     /// The commit to verify, which the worktree has checked out.
     pub commit: &'a str,
-    /// Git in the worktree, opened before the agent started.
+    /// Git in the worktree, opened before the agent started, or for a recheck
+    /// opened by [`TaskGit::reopen`].
     pub git: &'a Arc<TaskGit>,
     /// The environment of the project, with its `[env]` applied.
     pub environment: &'a Environment,
-    /// The log directory of the task, from
+    /// The log directory of this run, from
+    /// [`task_log::run_dir`] applied to
     /// [`NookDir::task_logs`](crate::paths::NookDir::task_logs).
     pub logs: &'a Path,
     /// The file with the diff of the task, which every check gets as
@@ -69,6 +78,8 @@ pub struct CheckRun<'a> {
     pub diff: &'a Path,
     /// What the task changed, in which the signals are looked for.
     pub changes: &'a DiffSummary,
+    /// The checks of earlier runs, oldest first. Empty for the first run.
+    pub earlier: &'a [EarlierCheck],
 }
 
 /// Runs every check of a Verifying task and returns the task, which is then
@@ -93,6 +104,9 @@ pub struct CheckRun<'a> {
 /// cannot be opened, its directory cannot be created, the check cannot be started,
 /// its process group cannot be stopped, its result cannot be recorded, or the
 /// supervisor shuts down or `cancel` completes while it runs.
+///
+/// The settings of the worktree are compared once more after the last check,
+/// and a change moves the task to Error in the same way.
 ///
 /// The checks run code that the agent wrote, so `changed_refs` is awaited after
 /// the last one, and the refs it returns move the task to Error.
@@ -136,6 +150,7 @@ pub async fn run(
             checks: &checks,
             config: run.config,
             risk: &risk,
+            earlier: run.earlier,
         });
         judgment::judge(store, id, risk, signals)?
     } else {
@@ -181,6 +196,19 @@ async fn run_all(
                 ));
             }
         }
+    }
+    let git = run.git.clone();
+    let unchanged = spawn_blocking(move || git.ensure_settings_unchanged())
+        .await
+        .expect("comparing the settings does not panic");
+    if let Err(error) = unchanged {
+        return Err((
+            Trigger::CheckNotStarted,
+            format!(
+                "could not verify the worktree after the last check: {}",
+                describe(&error)
+            ),
+        ));
     }
     Ok(ended)
 }

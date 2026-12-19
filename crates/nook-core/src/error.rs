@@ -1,6 +1,7 @@
 //! Error type shared across nook.
 
 use std::error::Error as _;
+use std::num::NonZeroUsize;
 use std::os::unix::process::ExitStatusExt;
 use std::path::PathBuf;
 use std::process::ExitStatus;
@@ -290,14 +291,39 @@ pub enum Error {
     /// The branch of a task no longer points to the commit that was checked.
     #[error(
         "the branch {branch:?} of task {id} points to {current}, but the commit that was checked is \
-         {checked}, so the task was not approved"
+         {checked}, so the task was not {action}"
     )]
     BranchMoved {
         id: TaskId,
         branch: String,
         checked: String,
         current: String,
+        /// What was refused, in the past tense: `approved` or `rechecked`.
+        action: &'static str,
     },
+    /// A task that cannot be checked again was to be rechecked.
+    #[error(
+        "task {id} is {state}; only a task that needs review, failed, or ended in an error can be \
+         rechecked"
+    )]
+    NotRecheckable { id: TaskId, state: TaskState },
+    /// A person rejected the task, so it is not checked again.
+    #[error("task {id} was rejected by the user, so it is not rechecked")]
+    RejectedTask { id: TaskId },
+    /// The worktree of a task that was to be rechecked is gone, or is no longer
+    /// one of the repository.
+    #[error(
+        "the worktree {} of task {id} is gone, or is no longer a worktree of this repository, so \
+         the task was not rechecked",
+        path.display()
+    )]
+    WorktreeGone { id: TaskId, path: PathBuf },
+    /// Every slot of the project is taken, so a task was not rechecked.
+    #[error(
+        "all {limit} slots of the project are in use, so the task was not rechecked; try again \
+         when a task has ended"
+    )]
+    NoFreeSlot { limit: NonZeroUsize },
     /// A task that is not active was to be stopped.
     #[error("task {id} is {state}; {}", describe_not_stoppable(*.id, *.state))]
     NotStoppable { id: TaskId, state: TaskState },

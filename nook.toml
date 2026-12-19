@@ -1,0 +1,74 @@
+# How Nook develops Nook. docs/develop-nook-with-nook.md describes the steps.
+
+[[agent]]
+name = "claude"
+command = "claude"
+# Like the template of `nook init`, with the commands of the gates below. This is
+# not a sandbox: the tests run whatever code the agent writes.
+args = [
+    "--print",
+    "--restricted",
+    "--tools", "Read,Glob,Grep,Edit,Write,Bash",
+    "--permission-mode", "acceptEdits",
+    "--allowedTools",
+    "Bash(cargo fmt *)", "Bash(cargo clippy *)", "Bash(cargo test *)",
+    "Bash(scripts/test-with-unwritable-home.sh *)",
+    "--", "{prompt}",
+]
+interactive_args = ["--", "{prompt}"]
+timeout = "1h"
+
+# The gates that fail a task are the commands of .github/workflows/ci.yml. A test
+# compares them.
+[[gate]]
+name = "fmt"
+command = "cargo fmt --all --check"
+timeout = "2m"
+
+[[gate]]
+name = "clippy"
+command = "cargo clippy --workspace --all-targets --locked -- -D warnings"
+timeout = "10m"
+
+[[gate]]
+name = "test"
+command = "scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments"
+timeout = "30m"
+
+# Needs https://mutants.rs. --no-config ignores a .cargo/mutants.toml, with which
+# an agent could leave out its own code. --test-package adds the tests of the
+# other packages, because tests in nook-cli cover much of nook-core.
+[[gate]]
+name = "mutants"
+command = 'cargo mutants --no-config --jobs 2 --test-package nook-cli,nook-client,nook-core,nook-tui --in-diff "$NOOK_DIFF" --output "$NOOK_CHECK_DIR"'
+timeout = "1h"
+on_fail = "review"
+
+[[protect]]
+paths = [".github/**", "scripts/**", "rustfmt.toml", "crates/nook-tui/clippy.toml"]
+reason = "Decides whether a change is accepted"
+
+[[risk.rule]]
+paths = ["Cargo.lock", "Cargo.toml", "crates/*/Cargo.toml"]
+level = "high"
+reason = "Dependency or lint change"
+
+[[risk.rule]]
+paths = ["crates/nook-core/src/transition.rs"]
+level = "high"
+reason = "The transition table decides which states a task can reach"
+
+[[risk.rule]]
+paths = ["crates/nook-core/src/store.rs"]
+level = "high"
+reason = "The migrations change the databases that people already have"
+
+[[risk.rule]]
+paths = ["crates/nook-core/src/supervisor.rs", "crates/nook-core/src/recovery.rs"]
+level = "high"
+reason = "Stops processes"
+
+[[risk.rule]]
+paths = ["crates/nook-core/src/worktree/clean.rs", "crates/nook-core/src/prepared.rs"]
+level = "high"
+reason = "Deletes worktrees"

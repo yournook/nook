@@ -1,0 +1,71 @@
+//! The `nook.toml` of this repository, with which Nook is developed.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use nook_core::config::{Config, ConfigFile, OnFail, Settings};
+use nook_test_support::git;
+
+/// The commands that only CI runs.
+const ONLY_IN_CI: [&str; 3] = [
+    // The gate "mutants" needs an installed cargo-mutants, and CI tests it.
+    "cargo install cargo-mutants --version \"=$CARGO_MUTANTS_VERSION\" --locked",
+    "cargo test -p nook-cli --test mutants --locked -- --ignored",
+    // Needs the oldest supported toolchain.
+    "cargo check --workspace --all-targets --locked",
+];
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn config() -> Config {
+    let text = fs::read_to_string(root().join("nook.toml")).expect("there is a nook.toml");
+    let settings = Settings::parse(ConfigFile::Project, &text).expect("the nook.toml is valid");
+    Config::merge(Settings::default(), settings)
+}
+
+#[test]
+fn every_protected_or_risky_path_matches_a_tracked_file() {
+    // `cargo mutants` runs the tests in a copy of the files without Git.
+    if !root().join(".git").exists() {
+        return;
+    }
+    let files = git(&root(), &["ls-files", "-z"]);
+    let config = config();
+    let protected = config.protect.iter().flat_map(|rule| &rule.paths);
+    let risky = config.risk.iter().flat_map(|rule| &rule.paths);
+    let patterns: Vec<_> = protected.chain(risky).collect();
+    assert_ne!(patterns.len(), 0, "no path is protected or risky");
+    for pattern in patterns {
+        assert!(
+            files.split('\0').any(|file| pattern.matches(file)),
+            "{pattern} matches no tracked file"
+        );
+    }
+}
+
+#[test]
+fn the_gates_that_fail_a_task_are_the_commands_of_ci() {
+    let workflow = fs::read_to_string(root().join(".github/workflows/ci.yml")).expect("CI exists");
+    let mut in_ci: Vec<&str> = workflow
+        .lines()
+        .filter_map(|line| {
+            line.trim_start()
+                .trim_start_matches("- ")
+                .strip_prefix("run: ")
+        })
+        .collect();
+    let config = config();
+    let gates = config
+        .gates
+        .iter()
+        .filter(|gate| gate.on_fail == OnFail::Fail);
+    let mut expected: Vec<&str> = gates
+        .map(|gate| gate.command.as_str())
+        .chain(ONLY_IN_CI)
+        .collect();
+    in_ci.sort_unstable();
+    expected.sort_unstable();
+    assert_eq!(in_ci, expected);
+}

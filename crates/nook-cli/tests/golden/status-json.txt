@@ -2,6 +2,7 @@ $ nook status --json
 {
   "version": 2,
   "project": "app",
+  "project_name": "app",
   "tasks": [
     {
       "id": 1,
@@ -58,6 +59,7 @@ $ nook status 1 --json
 {
   "version": 2,
   "project": "app",
+  "project_name": "app",
   "task": {
     "id": 1,
     "branch": "nook/1",
@@ -75,6 +77,7 @@ $ nook status 2 --json
 {
   "version": 2,
   "project": "app",
+  "project_name": "app",
   "task": {
     "id": 2,
     "branch": "nook/2",
@@ -98,6 +101,7 @@ $ nook status 3 --json
 {
   "version": 2,
   "project": "app",
+  "project_name": "app",
   "task": {
     "id": 3,
     "branch": "feature/login",
@@ -126,6 +130,7 @@ $ nook status 4 --json
 {
   "version": 2,
   "project": "app",
+  "project_name": "app",
   "task": {
     "id": 4,
     "branch": "nook/4",
@@ -184,6 +189,7 @@ $ nook status 5 --json
 {
   "version": 2,
   "project": "app",
+  "project_name": "app",
   "task": {
     "id": 5,
     "branch": "nook/5",
@@ -226,6 +232,7 @@ $ nook status 6 --json
 {
   "version": 2,
   "project": "app",
+  "project_name": "app",
   "task": {
     "id": 6,
     "branch": "nook/6",
@@ -329,6 +336,7 @@ $ nook status 7 --json
 {
   "version": 2,
   "project": "app",
+  "project_name": "app",
   "task": {
     "id": 7,
     "branch": "nook/7",
@@ -352,6 +360,7 @@ $ nook status 8 --json
 {
   "version": 2,
   "project": "app",
+  "project_name": "app",
   "task": {
     "id": 8,
     "branch": "nook/8",

@@ -121,9 +121,12 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
-    /// A project name is not valid.
+    /// An internal project name is not valid.
     #[error("invalid project name {name:?}: {reason}")]
     InvalidProjectName { name: String, reason: &'static str },
+    /// A name to show for a project is not valid.
+    #[error("invalid project name {name:?}: {reason}")]
+    InvalidDisplayName { name: String, reason: &'static str },
     /// The path does not name a directory.
     #[error("{} is not a directory", path.display())]
     DirectoryNotFound { path: PathBuf },
@@ -139,27 +142,12 @@ pub enum Error {
     /// The path cannot be stored because it is not valid UTF-8.
     #[error("the path {} is not valid UTF-8", path.display())]
     NonUtf8Path { path: PathBuf },
-    /// Another repository is already registered under the name.
-    #[error(
-        "a project named \"{name}\" is already registered for {}; choose another name",
-        repository.display()
-    )]
-    ProjectNameTaken {
-        name: ProjectName,
-        repository: PathBuf,
-    },
-    /// The repository is already registered.
-    #[error("{} is already registered as the project \"{name}\"", repository.display())]
-    RepositoryAlreadyRegistered {
-        repository: PathBuf,
-        name: ProjectName,
-    },
     /// No project is registered under the name.
     #[error("no project named \"{name}\" is registered")]
     ProjectNotFound { name: ProjectName },
     /// The repository is not registered as a project.
     #[error(
-        "the repository {} is not registered with nook; run `nook init <project-name>` in it",
+        "the repository {} is not registered with nook; run `nook init` in it",
         repository.display()
     )]
     ProjectNotRegistered { repository: PathBuf },

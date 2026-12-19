@@ -4,7 +4,7 @@ use std::process::ExitCode;
 
 use anyhow::{Context, bail};
 use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
+use nook_core::project::{ProjectName, Registry};
 use nook_core::protocol::Request;
 use nook_core::status::TaskReport;
 use nook_core::task::TaskState;
@@ -19,7 +19,7 @@ use crate::{EXIT_TASK_ERROR, EXIT_TASK_FAILED, current_project};
 /// With `wait`, also waits for its end and returns the exit code for it.
 pub fn run(prompt: String, branch: Option<String>, wait: bool) -> anyhow::Result<ExitCode> {
     let nook = NookDir::from_home()?;
-    let project = current_project(&nook)?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
     let connection = client::connect(&nook)?;
     let request = Request::Run {
         project: project.clone(),

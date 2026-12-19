@@ -42,7 +42,8 @@ pub enum Event {
     /// Nook put files and links in the task's worktree. The last one counts.
     #[serde(rename = "worktree_prepared")]
     WorktreePrepared(WorktreePrepared),
-    /// Refs other than the task branch changed while the agent ran.
+    /// Refs other than the task branch, or shared Git settings, changed while the
+    /// agent or the checks ran.
     #[serde(rename = "refs_changed")]
     RefsChanged(RefsChanged),
 }
@@ -186,13 +187,16 @@ pub struct RefsChanged {
     pub changes: Vec<RefChange>,
 }
 
-/// One branch or tag in [`RefsChanged`].
+/// One branch or tag in [`RefsChanged`], or one Git setting that every task of
+/// the repository shares.
 ///
 /// A ref holds the hash of a commit, or of the tag object for an annotated tag.
-/// A symbolic ref holds `ref: ` and the name of the ref it points to.
+/// A symbolic ref holds `ref: ` and the name of the ref it points to. A setting
+/// holds a hash of its value, because the value can be a secret.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RefChange {
-    /// The full name, such as `refs/heads/main`.
+    /// The full name, such as `refs/heads/main`. The name of a setting does not
+    /// start with `refs/`.
     pub name: String,
     /// What the ref held before the agent started, or `None` if it did not
     /// exist.
@@ -205,6 +209,7 @@ impl fmt::Display for RefChange {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = &self.name;
         match (&self.old, &self.new) {
+            _ if !name.starts_with("refs/") => write!(f, "{name} changed"),
             (Some(old), Some(new)) => write!(f, "{name} moved from {old} to {new}"),
             (None, Some(new)) => write!(f, "{name} was created at {new}"),
             (Some(old), None) => write!(f, "{name} was deleted at {old}"),

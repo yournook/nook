@@ -14,23 +14,26 @@
 //! Each result is recorded with what it ran against: the commit, the commit
 //! that the configuration was read from, and the hash of the environment.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::pin::{Pin, pin};
+use std::sync::Arc;
 
 use tokio::process::Command;
 use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep};
 
 use crate::Error;
-use crate::commit;
 use crate::config;
 use crate::daemon::Supervisor;
 use crate::environment::{Environment, TaskVariables};
 use crate::error::{describe, describe_exit};
-use crate::event::{CheckOutcome, CheckResult, StateChanged};
+use crate::event::{CheckOutcome, CheckResult, RefChange, StateChanged};
+use crate::prepared;
 use crate::project::ProjectName;
+use crate::refs;
 use crate::store::EventStore;
 use crate::task::{Task, TaskState};
+use crate::task_git::TaskGit;
 use crate::task_log;
 use crate::transition::Trigger;
 
@@ -47,6 +50,8 @@ pub struct CheckRun<'a> {
     pub commit: &'a str,
     /// The commit that the configuration was read from.
     pub base_commit: &'a str,
+    /// Git in the worktree, opened before the agent started.
+    pub git: &'a Arc<TaskGit>,
     /// The configuration that the worktree was prepared with.
     pub prepared: &'a config::Worktree,
     /// The environment of the project, with its `[env]` applied.
@@ -76,22 +81,35 @@ pub struct CheckRun<'a> {
 /// be stopped, its result cannot be recorded, or the supervisor shuts down or
 /// `cancel` completes while it runs.
 ///
+/// The checks run code that the agent wrote, so `changed_refs` is awaited after
+/// the last one, and the refs it returns move the task to Error.
+///
 /// # Errors
 ///
-/// Returns the errors of [`EventStore::change_state`], among them
+/// Returns the error of `changed_refs` and those of [`EventStore::change_state`], among them
 /// [`Error::TaskStateMismatch`] if the task is not Verifying. A failure of a
 /// check is not an error here: the returned task tells it.
 pub async fn run(
     supervisor: &Supervisor,
     store: &mut EventStore,
     run: CheckRun<'_>,
+    changed_refs: impl Future<Output = Result<Vec<RefChange>, Error>>,
     cancel: impl Future<Output = ()>,
 ) -> Result<Task, Error> {
     let id = run.task.id;
     let (trigger, reason) = verdict(supervisor, store, &run, pin!(cancel)).await;
     tracing::info!(task = %id, %trigger, reason, "the checks ended");
     let change = StateChanged::new(TaskState::Verifying, trigger, reason)?;
-    store.change_state(id, change)
+    if matches!(trigger, Trigger::ChecksPassed | Trigger::CheckFailed) {
+        let task = refs::record(store, run.task.clone(), changed_refs.await?)?;
+        if task.state != TaskState::Verifying {
+            return Ok(task);
+        }
+        store.change_state(id, change)
+    } else {
+        let task = store.change_state(id, change)?;
+        refs::record(store, task, changed_refs.await?)
+    }
 }
 
 /// Runs the checks and returns what they decide and why.
@@ -142,12 +160,9 @@ async fn run_one(
     check: &config::Check,
     cancel: Pin<&mut impl Future<Output = ()>>,
 ) -> Result<Option<String>, Error> {
-    let (worktree, commit, prepared) = (
-        run.task.worktree.clone(),
-        run.commit.to_owned(),
-        run.prepared.clone(),
-    );
-    spawn_blocking(move || commit::ensure_matches(&worktree, &commit, &prepared))
+    let (git, commit) = (run.git.clone(), run.commit.to_owned());
+    let prepared: Vec<PathBuf> = prepared::paths(run.prepared).collect();
+    spawn_blocking(move || git.ensure_matches(&commit, &prepared))
         .await
         .expect("comparing the worktree does not panic")?;
     // Taken before the process starts, because recording its group takes time

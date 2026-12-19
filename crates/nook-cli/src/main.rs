@@ -4,6 +4,7 @@ mod client;
 mod run;
 mod status;
 mod task;
+mod terminal;
 
 use std::io::{self, Write};
 use std::process::ExitCode;
@@ -143,7 +144,11 @@ fn main() -> ExitCode {
     };
     // The standard error of a daemon that runs in the background may be
     // closed, and `eprintln!` would panic on that.
-    let _ = writeln!(io::stderr(), "Error: {error:?}");
+    let _ = writeln!(
+        io::stderr(),
+        "Error: {}",
+        terminal::lines(&format!("{error:?}"))
+    );
     match error.downcast_ref::<Error>() {
         Some(Error::DaemonAlreadyRunning { .. }) => ExitCode::from(EXIT_ALREADY_RUNNING),
         _ => ExitCode::FAILURE,

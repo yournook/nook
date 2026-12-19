@@ -31,6 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- On macOS, a process that was being started at the moment Nook killed its process group could keep running. Nook now repeats the signal until the group is empty.
 - A task no longer stays active when the daemon cannot write to the event store, for example because the disk is full. The daemon tries again every second until the store works, marks the task as Error with the reason, and starts the next queued task. `nook run --wait` keeps waiting meanwhile.
 
 [Unreleased]: https://github.com/yournook/nook/commits/main

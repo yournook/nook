@@ -139,13 +139,12 @@ impl ProcessGroup {
     }
 }
 
-/// Stops `groups`: `SIGTERM` to every group, then `SIGKILL` to the groups still
-/// alive after `grace`, then a wait of up to [`KILL_DEADLINE`].
+/// Stops `groups`: `SIGTERM` to every group, then [`kill`] for the groups still
+/// alive after `grace`.
 ///
 /// # Errors
 ///
-/// Returns [`Error::ProcessGroupSurvived`] if a group still has a process
-/// after `SIGKILL` and the deadline.
+/// The errors of [`kill`].
 pub(crate) async fn terminate(mut groups: Vec<ProcessGroup>, grace: Duration) -> Result<(), Error> {
     for group in &groups {
         group.send(Signal::TERM);
@@ -158,16 +157,32 @@ pub(crate) async fn terminate(mut groups: Vec<ProcessGroup>, grace: Duration) ->
         pgids = ?groups.iter().map(ProcessGroup::id).collect::<Vec<_>>(),
         "process groups ignored SIGTERM; sending SIGKILL"
     );
-    for group in &groups {
-        group.send(Signal::KILL);
-    }
-    wait_until_gone(&mut groups, KILL_DEADLINE).await;
-    if groups.is_empty() {
-        Ok(())
-    } else {
-        Err(Error::ProcessGroupSurvived {
-            pgids: groups.iter().map(ProcessGroup::id).collect(),
-        })
+    kill(groups).await
+}
+
+/// Sends `SIGKILL` to `groups` until none has a process left. One signal is not
+/// enough: on macOS it can miss a process that is being forked at that moment.
+///
+/// # Errors
+///
+/// Returns [`Error::ProcessGroupSurvived`] if a group still has a process after
+/// [`KILL_DEADLINE`].
+pub(crate) async fn kill(mut groups: Vec<ProcessGroup>) -> Result<(), Error> {
+    let deadline = Instant::now() + KILL_DEADLINE;
+    loop {
+        for group in &groups {
+            group.send(Signal::KILL);
+        }
+        groups.retain(|group| !group.is_gone());
+        if groups.is_empty() {
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err(Error::ProcessGroupSurvived {
+                pgids: groups.iter().map(ProcessGroup::id).collect(),
+            });
+        }
+        sleep(POLL_INTERVAL).await;
     }
 }
 

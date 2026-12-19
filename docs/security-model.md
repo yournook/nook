@@ -20,9 +20,9 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 
 ## What Nook protects
 
-**The verdict belongs to the commit.** A task is Passed only if there is at least one check, every check from the trusted settings passed, and the worktree held the recorded commit when each of them started. If something speaks against trusting that result, the task is Needs review instead. So far, this is a task that changed nothing, that has no check, in which a check with `on_fail = "review"` did not pass, that changed a protected file, or whose risk is high. Only a person makes such a task Passed, with `nook task approve`. The approval is about the commit that was checked, and it is refused if the task branch no longer points to that commit. Nook records who decided, why, and about which commit.
+**The verdict belongs to the commit.** A task is Passed only if there is at least one check, every check from the trusted settings passed, and the worktree held the recorded commit when each of them started. If something speaks against trusting that result, the task is Needs review instead. So far, this is a task that changed nothing, that has no check, in which a check with `on_fail = "review"` did not pass, that changed a protected file, whose risk is high, or in which a check had another result in an earlier run on the same commit. Only a person makes such a task Passed, with `nook task approve`. The approval is about the commit that was checked, and it is refused if the task branch no longer points to that commit. Nook records who decided, why, and about which commit.
 
-- Nook finds the Git directory of the worktree before the agent starts, and keeps using it. It compares files through an index of its own.
+- Nook finds the Git directory of the worktree before the agent starts, and keeps using it. It compares files through an index of its own. It also compares the settings of the worktree itself once more after the last check, because a recheck would otherwise trust what that check left.
 - If a file differs from the commit, or is neither in it nor ignored, no further check starts, and the task is an Error.
 - The diff that checks get in `NOOK_DIFF` is made the same way. Which files count as binary in it is decided by the `.gitattributes` of the commit that the task started from. This needs Git 2.41 or later.
 - A repository inside the worktree is refused unless the base branch has a submodule there. The files of a submodule must match the commit that the task branch names.
@@ -31,7 +31,9 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 
 **A change with high risk needs a person.** If a task adds, changes, or deletes a file that a `[[risk.rule]]` with `level = "high"` matches, it cannot become Passed on its own either. These rules come from the settings of the task as well. A rule with `low` or `medium` only shows its level and reason in `nook status <task-id>`.
 
-**A task keeps its settings.** Nook reads both `nook.toml` files when a task leaves the queue and records the result with the task. A later change of either file does not reach the task.
+**A recheck does not hide a flaky check.** `nook task recheck` runs the checks again on the commit that was checked. A check that has another outcome than in an earlier run on the same commit, with the same command and the same environment, makes the task Needs review, so running checks until they pass does not make a task Passed. The name of the gate and the commit that `nook.toml` was read from do not count, so renaming a gate or moving the base branch does not hide it. A recheck reads both `nook.toml` files again, except for `[worktree]`, which the worktree was prepared with, and takes its refs and settings as they are then. Before it starts, Nook finds out again that the worktree is the one it created: its Git directory must be one of the `worktrees` of the repository, and point back to the worktree. A copy of the repository, or the Git directory of another worktree, in place of `.git` is refused, and so is a worktree that differs from the commit, or a branch that moved. A recheck never waits in the queue, because what was checked could change while it waits.
+
+**A task keeps its settings.** Nook reads both `nook.toml` files when a task leaves the queue and records the result with the task. A later change of either file does not reach the task, but it does reach a recheck, which reads them again and records them as a new run.
 
 **Later tasks keep their configuration.** The task is an Error if any of the following changes while the agent or the checks run. The reason names what changed, and Nook does not change it back.
 
@@ -54,4 +56,4 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 - **Weak tests.** The agent may change the tests that a check runs. A gate with `on_fail = "review"` that runs `cargo mutants` finds code that no test covers, but the agent can also exclude code from it, with `#[mutants::skip]` or in `.cargo/mutants.toml`. A `[[protect]]` rule shows you when such a file changed. Read what `nook task diff <task-id>` prints.
 - **Damaged Git objects.** Nook relies on the object database of the repository. An agent that overwrites an object makes the repository corrupt, which `git fsck` reports.
 - **Processes that leave their process group.** A program that starts a new session outlives its step.
-- **A changed ref or setting that stays.** Nook reports it once. Until you repair it, later tasks start from the changed state.
+- **A changed ref or setting that stays.** Nook reports it once. Until you repair it, later tasks start from the changed state, and so does a recheck, which takes the refs and settings as they are when it starts.

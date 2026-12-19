@@ -131,6 +131,7 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         prompt: overview.prompt.clone(),
         agent_prompt: overview.prompt.clone(),
         commit: None,
+        runs: 1,
         checks: Vec::new(),
         risk: None,
         signals: Vec::new(),
@@ -175,6 +176,7 @@ pub(crate) fn changed(
 pub(crate) fn log(step: &str, name: &str, ended: bool) -> StepLog {
     StepLog {
         step: step.to_owned(),
+        run: 1,
         name: name.to_owned(),
         ended,
         stdout: PathBuf::from(format!("/logs/{step}.stdout")),
@@ -188,6 +190,7 @@ pub(crate) fn checked(mut results: Results, name: &str, code: i32, on_fail: OnFa
     results.details.logs.push(log(&step, name, true));
     results.details.checks.push(CheckReport {
         step,
+        run: 1,
         result: CheckResult {
             name: name.to_owned(),
             on_fail,

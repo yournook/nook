@@ -58,10 +58,13 @@ pub enum Trigger {
     /// The daemon stopped while the task was active, and the next daemon
     /// found it so on startup.
     DaemonCrashed,
+    /// The user asked for the checks of a task that has ended to run again, with
+    /// a free slot.
+    Recheck,
 }
 
 impl Trigger {
-    pub(crate) const ALL: [Self; 20] = [
+    pub(crate) const ALL: [Self; 21] = [
         Self::Run,
         Self::RunAtLimit,
         Self::SlotFreed,
@@ -82,6 +85,7 @@ impl Trigger {
         Self::Reject,
         Self::Clean,
         Self::DaemonCrashed,
+        Self::Recheck,
     ];
 
     /// The name of the trigger, as shown in errors.
@@ -108,6 +112,7 @@ impl Trigger {
             Self::Reject => "reject",
             Self::Clean => "clean",
             Self::DaemonCrashed => "daemon_crashed",
+            Self::Recheck => "recheck",
         }
     }
 }
@@ -130,7 +135,8 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
     use Trigger::{
         AgentFailed, AgentSucceeded, AgentTimedOut, Approve, Cancel, CheckFailed, CheckNotStarted,
         ChecksPassed, Clean, CommitFailed, DaemonCrashed, Interrupted, PreparationFailed,
-        PreparationSucceeded, RefsChanged, Reject, Run, RunAtLimit, SignalsFound, SlotFreed,
+        PreparationSucceeded, Recheck, RefsChanged, Reject, Run, RunAtLimit, SignalsFound,
+        SlotFreed,
     };
 
     let accepted = match from {
@@ -155,8 +161,9 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
                 | Interrupted
                 | DaemonCrashed
         ),
-        Some(NeedsReview) => matches!(trigger, Approve | Reject | Clean),
-        Some(Passed | Failed | Error) => trigger == Clean,
+        Some(NeedsReview) => matches!(trigger, Approve | Reject | Clean | Recheck),
+        Some(Passed) => trigger == Clean,
+        Some(Failed | Error) => matches!(trigger, Clean | Recheck),
         Some(Cleaned) => false,
     };
     if !accepted {
@@ -166,7 +173,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         Run | SlotFreed => Preparing,
         RunAtLimit => Queued,
         PreparationSucceeded => Running,
-        AgentSucceeded => Verifying,
+        AgentSucceeded | Recheck => Verifying,
         ChecksPassed | Approve => Passed,
         SignalsFound => NeedsReview,
         CheckFailed | Reject => Failed,
@@ -308,8 +315,9 @@ mod tests {
 
     /// The transition table of issue #8, row by row, with the crash recovery
     /// rows of issue #12, the ref change of issue #34, and the interruption of
-    /// every active state of issue #24, and Needs review of issue #69.
-    const TABLE: [(Option<TaskState>, Trigger, TaskState); 27] = [
+    /// every active state of issue #24, Needs review of issue #69, and the
+    /// recheck of issue #79.
+    const TABLE: [(Option<TaskState>, Trigger, TaskState); 30] = [
         (None, Trigger::Run, Preparing),
         (None, Trigger::RunAtLimit, Queued),
         (Some(Queued), Trigger::SlotFreed, Preparing),
@@ -337,6 +345,9 @@ mod tests {
         (Some(NeedsReview), Trigger::Approve, Passed),
         (Some(NeedsReview), Trigger::Reject, Failed),
         (Some(NeedsReview), Trigger::Clean, Cleaned),
+        (Some(NeedsReview), Trigger::Recheck, Verifying),
+        (Some(Failed), Trigger::Recheck, Verifying),
+        (Some(Errored), Trigger::Recheck, Verifying),
     ];
 
     fn table_row(from: Option<TaskState>, trigger: Trigger) -> Option<TaskState> {

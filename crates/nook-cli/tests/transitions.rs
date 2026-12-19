@@ -32,7 +32,7 @@ use serde_json::Value;
 type Row = (Option<TaskState>, Trigger, &'static str, &'static str);
 
 #[rustfmt::skip]
-const CAUSED_BY: [Row; 27] = [
+const CAUSED_BY: [Row; 30] = [
     (None, Trigger::Run, "a slot was free", "a_task_passes"),
     (None, Trigger::RunAtLimit, "waiting for one of 1 slots", "queued_tasks_start_or_are_cancelled"),
     (Some(Queued), Trigger::SlotFreed, "a slot became free", "queued_tasks_start_or_are_cancelled"),
@@ -60,6 +60,9 @@ const CAUSED_BY: [Row; 27] = [
     (Some(Passed), Trigger::Clean, "removed the worktree", "a_task_passes"),
     (Some(Failed), Trigger::Clean, "removed the worktree", "checks_fail"),
     (Some(Error), Trigger::Clean, "removed the worktree", "the_agent_fails"),
+    (Some(NeedsReview), Trigger::Recheck, "the user asked for a recheck", "a_task_that_needs_review_is_rechecked"),
+    (Some(Failed), Trigger::Recheck, "the user asked for a recheck", "a_failed_task_is_rechecked"),
+    (Some(Error), Trigger::Recheck, "the user asked for a recheck", "a_task_that_ended_in_an_error_is_rechecked"),
 ];
 
 /// A check that passes.
@@ -434,6 +437,70 @@ fn checks_fail() {
         "removed the worktree and deleted the merged branch",
     );
     fixture.assert_caused("checks_fail");
+}
+
+#[test]
+fn a_task_that_needs_review_is_rechecked() {
+    let fixture = Fixture::new(&FakeAgent::new(), PASSING);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "a prompt", "--wait"], 6);
+
+    let output = fixture.nook(&["task", "recheck", "1"], 0);
+
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "rechecking task 1\n"
+    );
+    fixture.wait_for_state(1, NeedsReview);
+    let detail = format!(
+        "nothing changed compared to the base commit {}",
+        fixture.repo.head()
+    );
+    fixture.assert_status(1, NeedsReview, &format!("every check passed, but {detail}"));
+    fixture.assert_caused("a_task_that_needs_review_is_rechecked");
+}
+
+#[test]
+fn a_failed_task_is_rechecked() {
+    let fixture = Fixture::new(
+        &FakeAgent::new(),
+        "[[gate]]\nname = \"test\"\ncommand = \"exit 9\"\n",
+    );
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "a prompt", "--wait"], 4);
+
+    fixture.nook(&["task", "recheck", "1"], 0);
+
+    fixture.wait_for_state(1, Failed);
+    fixture.assert_status(1, Failed, "checks failed: \"test\" exited with code 9");
+    fixture.assert_caused("a_failed_task_is_rechecked");
+}
+
+#[test]
+fn a_task_that_ended_in_an_error_is_rechecked() {
+    // The check waits until it is stopped, and passes once `go` exists.
+    let go = |fixture: &Fixture| fixture.home.path().join("go");
+    let config = "[[gate]]\nname = \"test\"\n\
+                  command = 'test -e \"$HOME/go\" || { touch \"$NOOK_CHECK_DIR/ready\"; exec sleep 600; }'\n";
+    let fixture = Fixture::new(&FakeAgent::new().write("added", "x\n"), config);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "a prompt"], 0);
+    let ready = fixture
+        .home
+        .nook_dir()
+        .join("projects/app/logs/1/check-1.files/ready");
+    wait_until(LONG, || {
+        ready.exists().then_some(()).ok_or_else(|| fixture.events())
+    });
+    fixture.nook(&["task", "stop", "1"], 0);
+    fixture.assert_status(1, Error, "the check \"test\" was interrupted by the user");
+    fs::write(go(&fixture), "").expect("the file should be written");
+
+    fixture.nook(&["task", "recheck", "1"], 0);
+
+    fixture.wait_for_state(1, Passed);
+    fixture.assert_status(1, Passed, "every check passed");
+    fixture.assert_caused("a_task_that_ended_in_an_error_is_rechecked");
 }
 
 #[test]

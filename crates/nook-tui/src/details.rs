@@ -25,9 +25,11 @@ pub(crate) enum Tone {
     Busy,
 }
 
-/// The signals that the user has looked at, each with the task and the commit
-/// that it was found in.
-pub(crate) type Looked = BTreeSet<(TaskId, Option<String>, Signal)>;
+/// The signals that the user has looked at, each with the task, the run, and the
+/// commit that it was found in.
+pub(crate) type Looked = BTreeSet<LookedAt>;
+
+type LookedAt = (TaskId, u32, Option<String>, Signal);
 
 /// What tells an item from the others, also after the results have changed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -288,6 +290,7 @@ impl Details {
             let mut checks = details.checks.iter();
             checks.any(|check| {
                 check.step == step
+                    && check.run == details.runs
                     && check.result.outcome != CheckOutcome::Passed
                     && check.result.on_fail == OnFail::Fail
             })
@@ -394,9 +397,10 @@ impl Details {
         }
     }
 
-    fn looked_key(&self, signal: &Signal) -> Option<(TaskId, Option<String>, Signal)> {
-        let commit = self.results.as_ref()?.details.commit.clone();
-        Some((self.task, commit, signal.clone()))
+    fn looked_key(&self, signal: &Signal) -> Option<LookedAt> {
+        let details = &self.results.as_ref()?.details;
+        let commit = details.commit.clone();
+        Some((self.task, details.runs, commit, signal.clone()))
     }
 
     /// Notes that the chosen signal was looked at, if what it is about is shown.
@@ -519,29 +523,19 @@ fn sections(results: &Results) -> Vec<Section> {
         all.push(section("why it stopped", Tone::Bad, vec![item]));
     }
     all.extend(details.risk.as_ref().map(risk));
-    let (before, gates): (Vec<_>, Vec<_>) = details
-        .logs
-        .iter()
-        .partition(|log| matches!(&*log.step, "setup" | "agent"));
-    let checked = |log: &&&StepLog| details.checks.iter().all(|check| check.step != log.step);
-    let mut items: Vec<Item> = details
-        .checks
-        .iter()
-        .map(|check| gate(details, check))
-        .collect();
-    items.extend(gates.iter().filter(checked).map(|log| step(log)));
-    if !items.is_empty() {
-        all.push(section("gates", Tone::Busy, items));
-    }
+    all.extend(gates(details, details.runs));
     all.extend(decision(details));
     if let Some(diff) = &details.diff {
         all.push(commits(&results.commits, &diff.base_commit));
         all.push(changes(details, diff));
     }
+    let before = details.logs.iter().filter(|log| !is_gate(log));
+    let before: Vec<Item> = before.map(step).collect();
     if !before.is_empty() {
-        let items = before.iter().map(|log| step(log)).collect();
-        all.push(section("logs", Tone::Busy, items));
+        all.push(section("logs", Tone::Busy, before));
     }
+    let earlier = (1..details.runs).rev();
+    all.extend(earlier.filter_map(|run| gates(details, run)));
     all
 }
 
@@ -551,6 +545,28 @@ fn section(title: &str, tone: Tone, items: Vec<Item>) -> Section {
         tone,
         items,
     }
+}
+
+fn is_gate(log: &StepLog) -> bool {
+    !matches!(log.step.rsplit('/').next(), Some("setup" | "agent"))
+}
+
+/// The gates of one run of the task, if any has started.
+fn gates(details: &TaskDetails, run: u32) -> Option<Section> {
+    let checks = || details.checks.iter().filter(|check| check.run == run);
+    let unfinished = details.logs.iter().filter(|log| {
+        log.run == run && is_gate(log) && checks().all(|check| check.step != log.step)
+    });
+    let items: Vec<Item> = checks()
+        .map(|check| gate(details, check))
+        .chain(unfinished.map(step))
+        .collect();
+    let title = if details.runs == 1 {
+        "gates".to_owned()
+    } else {
+        format!("gates  run {run} of {}", details.runs)
+    };
+    (!items.is_empty()).then(|| section(&title, Tone::Busy, items))
 }
 
 fn risk(risk: &Risk) -> Section {
@@ -645,10 +661,8 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
         files.any(|file| file.path == path)
     };
     let checked = |name: &str| {
-        details
-            .checks
-            .iter()
-            .find(|check| check.result.name == name)
+        let mut checks = details.checks.iter();
+        checks.rfind(|check| check.run == details.runs && check.result.name == name)
     };
     let (title, show) = match &signal.subject {
         Some(Subject::File { path, .. }) if changed(path) => {
@@ -759,7 +773,7 @@ fn log_of(details: &TaskDetails, step: &str) -> Show {
 #[cfg(test)]
 mod tests {
     use nook_core::event::{SignalKind, Subject};
-    use nook_core::status::TaskDetails;
+    use nook_core::status::{CheckReport, StepLog, TaskDetails};
     use nook_core::subscription::TaskOverview;
     use nook_core::task::TaskState;
     use ratatui::crossterm::event::{
@@ -1104,6 +1118,53 @@ mod tests {
         press(&mut app, KeyCode::Char('h'));
         let wanted = app.wanted().unwrap();
         assert!(!wanted.grows || wanted.reading != reading);
+    }
+
+    #[test]
+    fn after_a_recheck_the_signal_shows_the_log_of_the_last_run() {
+        let (overview, first) = several_signals();
+        let mut again = first.clone();
+        again.details.runs = 2;
+        for check in first.details.checks {
+            let step = format!("run-2/{}", check.step);
+            again.details.logs.push(StepLog {
+                run: 2,
+                ..log(&step, &check.result.name, true)
+            });
+            again.details.checks.push(CheckReport {
+                step,
+                run: 2,
+                ..check
+            });
+        }
+        let lint = Subject::Check {
+            name: "lint".to_owned(),
+        };
+        again.details.signals = vec![signal(
+            SignalKind::ResultChanged,
+            Some(lint),
+            "lint: passed before, exit code 1 now",
+        )];
+        let mut app = opened(overview, again, &named);
+
+        let shown = screen(&mut app);
+        assert!(shown.contains("/logs/run-2/check-2.stdout"), "{shown}");
+        let (_, last) = place(&shown, "gates  run 2 of 2");
+        let (_, earlier) = place(&shown, "gates  run 1 of 2");
+        assert!(last < earlier, "{shown}");
+    }
+
+    #[test]
+    fn the_signals_of_another_run_have_to_be_looked_at_again() {
+        let (overview, mut results) = several_signals();
+        let mut app = opened(overview, results.clone(), &named);
+        press_and_read(&mut app, KeyCode::Char('j'));
+        assert!(screen(&mut app).contains("2 not looked at"));
+
+        results.details.runs = 2;
+        give_results(&mut app, results);
+
+        assert!(screen(&mut app).contains("3 not looked at"));
     }
 
     #[test]

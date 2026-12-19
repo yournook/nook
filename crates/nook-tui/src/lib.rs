@@ -18,6 +18,7 @@ mod daemon;
 mod details;
 mod dialog;
 mod doc;
+mod encode;
 mod field;
 mod form;
 mod form_view;
@@ -27,6 +28,9 @@ mod parts;
 mod patch;
 mod reader;
 mod screen;
+mod session;
+mod talk;
+mod talk_view;
 mod terminal;
 mod text;
 mod theme;
@@ -47,6 +51,7 @@ use signal_hook::iterator::Signals;
 use crate::app::{App, Update};
 use crate::asker::{Answer, Ask};
 use crate::reader::{Read, Wanted};
+use crate::session::{Line, Sessions};
 use crate::terminal::{Tui, is_taken, with_terminal};
 use crate::theme::Theme;
 
@@ -65,6 +70,10 @@ enum Message {
     Read(Read),
     /// What the user asked for was done, or was refused.
     Answer(Answer),
+    /// The way to the agent of the session with this number is open.
+    Attached(u64, Line),
+    /// Something came from the terminal of an agent.
+    Session(session::Update),
     /// The process was asked to end.
     Leave,
     /// A thread has ended.
@@ -123,10 +132,10 @@ pub fn run(
                 }
             }
         });
-        drop(sender);
+        let sessions = Sessions::new(nook.clone(), project.clone(), sender);
         let mut app = App::new(label, project, theme);
         app.keyboard = keyboard;
-        event_loop(terminal, app, &receiver, &asks, &todo)
+        event_loop(terminal, app, sessions, &receiver, &asks, &todo)
     })
 }
 
@@ -168,6 +177,7 @@ impl Drop for Ending {
 fn event_loop(
     terminal: &mut Tui,
     mut app: App,
+    mut sessions: Sessions,
     receiver: &Receiver<Message>,
     asks: &Sender<Option<Wanted>>,
     todo: &Sender<Ask>,
@@ -178,6 +188,8 @@ fn event_loop(
             bail!("the terminal was given back because a thread panicked");
         }
         terminal.draw(|frame| view::draw(&mut app, SystemTime::now(), frame))?;
+        app.settle_talk();
+        pass_on(&mut app, &mut sessions, todo);
         // Everything that is waiting is taken in before the next drawing.
         let mut messages = Vec::new();
         match receiver.recv_timeout(TICK) {
@@ -186,23 +198,28 @@ fn event_loop(
             Err(mpsc::RecvTimeoutError::Disconnected) => bail!("every thread of the UI ended"),
         }
         messages.extend(receiver.try_iter());
+        app.clock = SystemTime::now();
         for message in messages {
             match message {
                 Message::Terminal(event) => app.event(event),
                 Message::Daemon(update) => app.daemon(update),
                 Message::Read(read) => app.read(read),
                 Message::Answer(answer) => app.answered(answer),
-                Message::Leave => return Ok(()),
+                Message::Attached(number, line) => sessions.attached(number, line),
+                Message::Session(update) => {
+                    sessions.taken(update.number);
+                    app.session(update);
+                }
+                Message::Leave => app.leave = true,
                 Message::Ended(what) => bail!(what),
             }
             if app.leave {
+                // What was typed before still reaches the agent.
+                pass_on(&mut app, &mut sessions, todo);
                 return Ok(());
             }
         }
-        for ask in app.asks.drain(..) {
-            // A thread that has ended is reported as a message.
-            let _ = todo.send(ask);
-        }
+        pass_on(&mut app, &mut sessions, todo);
         let wanted = app.wanted();
         if wanted != asked {
             let _ = asks.send(wanted.clone());
@@ -217,3 +234,14 @@ mod fixtures;
 mod golden;
 #[cfg(test)]
 mod picture;
+
+/// Has the threads do what the app wants.
+fn pass_on(app: &mut App, sessions: &mut Sessions, todo: &Sender<Ask>) {
+    for command in app.to_session.drain(..) {
+        sessions.run(command);
+    }
+    for ask in app.asks.drain(..) {
+        // A thread that has ended is reported as a message.
+        let _ = todo.send(ask);
+    }
+}

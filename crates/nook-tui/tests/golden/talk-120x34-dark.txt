@@ -1,0 +1,300 @@
+ nook app                                                                   5 need you  5/4 running  1 queued  3 closed
+
+ Que┏━ ▸  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · run 2 · 4s ━ ✕ ━┓ 2
+ ───┃ ▸ agent ─ · gates ─ · you ─ · PR                                                 finish goes on to the gates ┃──
+╭─ ·┃ ? undecided  your turn, 3 files changed                                              ctrl+g a it is decided  ┃ ─╮
+│ Up┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃… │
+│ wa┃┃> Keep the limit at 5 attempts, as the spec says.                                                           ┃┃  │
+╰───┃┃                                                                                                            ┃┃──╯
+    ┃┃● Done. The limit is 5, as the spec says. I restored                                                        ┃┃
+    ┃┃  docs/spec/auth.md and both tests, and they pass.                                                          ┃┃ ─╮
+    ┃┃    Edit src/rate_limit.rs (+1 -1)                                                                          ┃┃… │
+    ┃┃    Restore docs/spec/auth.md, tests/legacy_login.rs                                                        ┃┃  │
+    ┃┃  The new dependency in Cargo.lock is still there. Is that fine?                                            ┃┃──╯
+    ┃┃                                                                                                            ┃┃
+    ┃┃────────────────────────────────────────────────────────────                                                ┃┃
+    ┃┃>                                                                                                           ┃┃
+    ┃┃                                                                                                            ┃┃
+    ┃┃                                                                                                            ┃┃
+    ┃┃                                                                                                            ┃┃
+    ┃┃                                                                                                            ┃┃
+    ┃┃                                                                                                            ┃┃
+    ┃┃                                                                                                            ┃┃
+    ┃┃                                                                                                            ┃┃
+    ┃┃                                                                                                            ┃┃
+    ┃┃                                                                                                            ┃┃
+    ┃┃                                                                                                            ┃┃
+╭─ 1┃┃                                                                                                            ┃┃───╮
+│ ta┃┃                                                                                                            ┃┃   │
+│   ┃┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛┃   │
+│   ┃                                                                                                              ┃   │
+│ Ad┃  ctrl+g stop typing   /exit finish and check                                      other keys go to the agent ┃   │
+╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+
+  space keys   enter open   i go on talking   s stop   n new                                       h j k l move  / find
+--- styles
+0:0-0 on #1c1c2b
+0:1-4 #5b4e74 on #1c1c2b bold
+0:5-5 on #1c1c2b
+0:6-8 #5b5e73 on #1c1c2b bold
+0:9-75 on #1c1c2b
+0:76-76 #6b635b on #1c1c2b bold
+0:77-77 on #1c1c2b
+0:78-81 #6b635b on #1c1c2b bold
+0:82-82 on #1c1c2b
+0:83-85 #6b635b on #1c1c2b bold
+0:86-87 on #1c1c2b
+0:88-90 hover on #1c1c2b
+0:91-91 on #1c1c2b
+0:92-98 hover on #1c1c2b
+0:99-100 on #1c1c2b
+0:101-101 hover on #1c1c2b
+0:102-102 on #1c1c2b
+0:103-108 hover on #1c1c2b
+0:109-110 on #1c1c2b
+0:111-111 hover on #1c1c2b
+0:112-112 on #1c1c2b
+0:113-118 hover on #1c1c2b
+0:119-119 on #1c1c2b
+2:1-3 hover bold
+2:4-5 mauve
+2:7-7 mauve bold
+2:10-12 mauve bold
+2:14-17 mauve bold
+2:19-26 mauve bold
+2:28-29 mauve bold
+2:31-33 mauve bold
+2:35-39 mauve bold
+2:41-48 mauve bold
+2:50-87 mauve
+2:89-92 dim
+2:94-95 dim
+2:97-97 dim
+2:99-101 dim
+2:103-103 dim
+2:105-105 dim
+2:107-108 dim
+2:110-110 mauve
+2:111-111 on surface
+2:112-112 on surface bold
+2:113-113 on surface
+2:114-115 mauve
+2:117-117 #4e6356 bold
+3:1-3 hover
+3:4-4 mauve
+3:6-6 blue bold
+3:8-12 blue bold
+3:14-14 line
+3:16-16 dim
+3:18-22 dim
+3:24-24 line
+3:26-26 dim
+3:28-30 dim
+3:32-32 line
+3:34-34 dim
+3:36-37 dim
+3:87-92 dim
+3:94-97 dim
+3:99-100 dim
+3:102-103 dim
+3:105-107 dim
+3:109-113 dim
+3:115-115 mauve
+3:116-117 #4e6356
+4:0-1 #323345
+4:3-3 hover bold
+4:4-4 mauve
+4:5-5 on panel
+4:6-6 yellow on panel bold
+4:7-7 on panel
+4:8-16 yellow on panel bold
+4:17-89 on panel
+4:90-90 on surface
+4:91-96 yellow on surface bold
+4:97-97 on surface
+4:98-98 yellow on surface bold
+4:99-113 on surface
+4:114-114 on panel
+4:115-115 mauve
+4:117-118 #323345
+5:0-0 #323345
+5:2-3 #5b5e73
+5:4-6 mauve
+5:8-10 mauve bold
+5:12-19 mauve bold
+5:21-22 mauve bold
+5:24-26 mauve bold
+5:28-32 mauve bold
+5:34-115 mauve
+5:116-116 #5b5e73
+5:118-118 #323345
+6:0-0 #323345
+6:2-3 hover
+6:4-5 mauve
+6:6-6 5
+6:8-11 dim
+6:13-15 dim
+6:17-21 dim
+6:23-24 dim
+6:26-26 dim
+6:28-36 dim
+6:38-39 dim
+6:41-43 dim
+6:45-48 dim
+6:50-54 dim
+6:114-115 mauve
+6:118-118 #323345
+7:0-3 #323345
+7:4-5 mauve
+7:114-115 mauve
+7:116-118 #323345
+8:4-5 mauve
+8:6-6 5
+8:114-115 mauve
+9:4-5 mauve
+9:114-115 mauve
+9:117-118 #323345
+10:4-5 mauve
+10:34-35 2
+10:37-38 1
+10:114-115 mauve
+10:116-116 #5b5e73
+10:118-118 #323345
+11:4-5 mauve
+11:114-115 mauve
+11:118-118 #323345
+12:4-5 mauve
+12:114-115 mauve
+12:116-118 #323345
+13:4-5 mauve
+13:114-115 mauve
+14:4-5 mauve
+14:6-65 8
+14:114-115 mauve
+15:4-5 mauve
+15:6-6 5 bold
+15:114-115 mauve
+16:4-5 mauve
+16:114-115 mauve
+17:4-5 mauve
+17:114-115 mauve
+18:4-5 mauve
+18:114-115 mauve
+19:4-5 mauve
+19:114-115 mauve
+20:4-5 mauve
+20:114-115 mauve
+21:4-5 mauve
+21:114-115 mauve
+22:4-5 mauve
+22:114-115 mauve
+23:4-5 mauve
+23:114-115 mauve
+24:4-5 mauve
+24:114-115 mauve
+25:4-5 mauve
+25:114-115 mauve
+26:0-1 #5b4e74 on #1c1c2b
+26:2-2 on #1c1c2b
+26:3-3 #5b4e74 on #1c1c2b bold
+26:4-5 mauve
+26:114-115 mauve
+26:116-119 #5b4e74 on #1c1c2b
+27:0-0 #5b4e74 on #1c1c2b
+27:1-1 on #1c1c2b
+27:2-3 hover on #1c1c2b
+27:4-5 mauve
+27:114-115 mauve
+27:116-118 on #1c1c2b
+27:119-119 #5b4e74 on #1c1c2b
+28:0-0 #5b4e74 on #1c1c2b
+28:1-3 on #1c1c2b
+28:4-115 mauve
+28:116-118 on #1c1c2b
+28:119-119 #5b4e74 on #1c1c2b
+29:0-0 #5b4e74 on #1c1c2b
+29:1-3 on #1c1c2b
+29:4-4 mauve
+29:115-115 mauve
+29:116-118 on #1c1c2b
+29:119-119 #5b4e74 on #1c1c2b
+30:0-0 #5b4e74 on #1c1c2b
+30:1-1 on #1c1c2b
+30:2-3 hover on #1c1c2b
+30:4-4 mauve
+30:5-5 on panel
+30:6-6 on surface
+30:7-12 yellow on surface bold
+30:13-25 on surface
+30:26-26 on panel
+30:27-27 on surface
+30:28-32 yellow on surface bold
+30:33-50 on surface
+30:51-87 on panel
+30:88-92 dim on panel
+30:93-93 on panel
+30:94-97 dim on panel
+30:98-98 on panel
+30:99-100 dim on panel
+30:101-101 on panel
+30:102-103 dim on panel
+30:104-104 on panel
+30:105-107 dim on panel
+30:108-108 on panel
+30:109-113 dim on panel
+30:114-114 on panel
+30:115-115 mauve
+30:116-118 on #1c1c2b
+30:119-119 #5b4e74 on #1c1c2b
+31:0-3 #5b4e74 on #1c1c2b
+31:4-115 mauve
+31:116-119 #5b4e74 on #1c1c2b
+33:0-0 on #1c1c2b
+33:1-1 on #252536
+33:2-6 #6b635b on #252536 bold
+33:7-7 on #252536
+33:8-11 #5b5e73 on #252536
+33:12-12 on #252536
+33:13-13 on #1c1c2b
+33:14-14 on #252536
+33:15-19 #6b635b on #252536 bold
+33:20-20 on #252536
+33:21-24 #5b5e73 on #252536
+33:25-25 on #252536
+33:26-26 on #1c1c2b
+33:27-27 on #252536
+33:28-28 #6b635b on #252536 bold
+33:29-29 on #252536
+33:30-31 #5b5e73 on #252536
+33:32-32 on #252536
+33:33-34 #5b5e73 on #252536
+33:35-35 on #252536
+33:36-42 #5b5e73 on #252536
+33:43-43 on #252536
+33:44-44 on #1c1c2b
+33:45-45 on #252536
+33:46-46 #6b635b on #252536 bold
+33:47-47 on #252536
+33:48-51 #5b5e73 on #252536
+33:52-52 on #252536
+33:53-53 on #1c1c2b
+33:54-54 on #252536
+33:55-55 #6b635b on #252536 bold
+33:56-56 on #252536
+33:57-59 #5b5e73 on #252536
+33:60-60 on #252536
+33:61-98 on #1c1c2b
+33:99-99 hover on #1c1c2b
+33:100-100 on #1c1c2b
+33:101-101 hover on #1c1c2b
+33:102-102 on #1c1c2b
+33:103-103 hover on #1c1c2b
+33:104-104 on #1c1c2b
+33:105-105 hover on #1c1c2b
+33:106-106 on #1c1c2b
+33:107-110 hover on #1c1c2b
+33:111-112 on #1c1c2b
+33:113-113 hover on #1c1c2b
+33:114-114 on #1c1c2b
+33:115-118 hover on #1c1c2b
+33:119-119 on #1c1c2b

@@ -8,20 +8,33 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
+use nook_core::protocol::Response;
+use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskId;
 use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::Event;
 use ratatui::style::{Color, Modifier};
 
 use crate::app::App;
 use crate::fixtures::{
-    app, give_results, like_the_design, open, press_keys, render, text_like_the_design,
+    app, give_results, like_the_design, open, press_keys, put, render, talking_like_the_design,
+    tell, text_like_the_design, verifying,
 };
+use crate::parts::control;
+use crate::session::What;
 use crate::text::width;
 use crate::theme::Scheme;
 
 /// The size of a cell, and the space around the screen.
 const CELL: (u16, u16) = (9, 20);
 const MARGIN: (u16, u16) = (18, 14);
+
+/// The first 8 colors of a terminal, which an agent in a picture can use, and the gray
+/// after them.
+const ANSI: [&str; 9] = [
+    "#45475a", "#e0607e", "#5fae5a", "#c79a3c", "#5b8def", "#b57bea", "#4fb3a6", "#a6adc8",
+    "#7f849c",
+];
 
 /// The screen as an SVG. A color of the terminal itself, which a screen without
 /// colors has, is `ink` or `paper`.
@@ -33,6 +46,8 @@ fn svg(buffer: &Buffer, ink: &str, paper: &str) -> String {
     );
     let color = |color: Color, default: &str| match color {
         Color::Rgb(red, green, blue) => format!("#{red:02x}{green:02x}{blue:02x}"),
+        // Some that a terminal could have.
+        Color::Indexed(index) => ANSI.get(usize::from(index)).unwrap_or(&default).to_string(),
         _ => default.to_owned(),
     };
     let around = color(buffer[(0, 1)].bg, paper);
@@ -153,6 +168,36 @@ fn write_pictures() {
                 ("retry", after(chosen(scheme, size, 17), "t")),
                 ("stop", after(chosen(scheme, size, 20), "s")),
                 ("no-task", app(scheme, vec![])),
+                ("talk", talking_like_the_design(scheme, size)),
+                ("talk-decided", {
+                    let mut app = talking_like_the_design(scheme, size);
+                    app.event(Event::Key(control('g')));
+                    after(app, "a")
+                }),
+                ("talk-keys", {
+                    let mut app = talking_like_the_design(scheme, size);
+                    app.event(Event::Key(control('g')));
+                    after(app, " ")
+                }),
+                ("talk-checks", {
+                    let mut app = talking_like_the_design(scheme, size);
+                    tell(&mut app, What::Message(Response::SessionEnded));
+                    let running = app.live.task(TaskId::new(18).unwrap()).unwrap();
+                    let checks = TaskOverview {
+                        prompt: running.prompt.clone(),
+                        interactive: true,
+                        ..verifying(18, (2, 4, "lint"), 4)
+                    };
+                    put(&mut app, checks);
+                    app
+                }),
+                (
+                    "new-task-talk",
+                    after(
+                        board(scheme, size),
+                        "nShow a warning when the trial ends in 3 days\t\t ",
+                    ),
+                ),
             ] {
                 let scheme = format!("{scheme:?}").to_lowercase();
                 let file = target.join(format!("{name}-{}-{scheme}.svg", size.0));

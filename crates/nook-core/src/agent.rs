@@ -95,7 +95,8 @@ pub async fn run(
 
 /// Like [`run`], but starts the agent with its `interactive_args` on a terminal.
 /// The clients of `host` see it and type on it, and the agent goes on while there
-/// is none.
+/// is none. A client can end it with [`Terminal::finish`](crate::terminal::Terminal),
+/// which counts as a success whatever the agent exits with.
 ///
 /// The `timeout` of the agent counts only the time without input and output. All
 /// that the terminal shows goes to `agent.stdout`. The session ends for the
@@ -194,6 +195,11 @@ fn judge(ended: Ended, waited: &str) -> (Trigger, String) {
         Ok(End::Interrupted) => (
             Trigger::Interrupted,
             "the agent was interrupted by the user".to_owned(),
+        ),
+        // Its exit code says only how it takes a signal.
+        Ok(End::Finished) => (
+            Trigger::AgentSucceeded,
+            "the user finished the conversation".to_owned(),
         ),
         Ok(End::TimedOut) => (
             Trigger::AgentTimedOut,

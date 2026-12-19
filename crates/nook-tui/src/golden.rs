@@ -6,11 +6,13 @@ use std::fmt::Write as _;
 
 use nook_core::config::OnFail;
 use nook_core::event::{Decider, Decision, Verdict};
+use nook_core::protocol::Response;
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::assert_golden;
 use ratatui::buffer::{Buffer, Cell};
-use ratatui::layout::Rect;
+use ratatui::crossterm::event::Event;
+use ratatui::layout::{Position, Rect};
 use ratatui::style::{Modifier, Style};
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -18,10 +20,13 @@ use crate::app::App;
 use crate::canvas::Canvas;
 use crate::field::Field;
 use crate::fixtures::{
-    LANGUAGES, app, changed, checked, give_results, like_the_design, named, open, press_keys,
-    render, results, several_signals, task, text, text_like_the_design, verifying,
+    LANGUAGES, app, changed, checked, give_results, like_the_design, named, now, open, press_keys,
+    put, render, render_at, results, several_signals, talk_to, talking_like_the_design, task, tell,
+    text, text_like_the_design, verifying,
 };
+use crate::parts::control;
 use crate::reader::Results;
+use crate::session::What;
 use crate::theme::{Depth, Hue, Scheme, Theme};
 
 const SIZES: [(u16, u16); 2] = [(80, 24), (120, 34)];
@@ -240,6 +245,67 @@ fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
     after_keys("stop", &TWO, with_chosen(20), "s");
     after_keys("retry", &TWO, with_chosen(17), "t");
     after_keys("cancel", &TWO, with_chosen(23), "D");
+}
+
+#[test]
+fn the_conversation_of_the_pictures_has_the_screen_of_the_agent_in_it() {
+    let talking = |size| talking_like_the_design(Scheme::Dark, size);
+    after_keys("talk", &ALL, talking, "");
+    for size in SIZES {
+        golden_of("talk-decided", &TWO, size, || {
+            let mut app = talking(size);
+            app.event(Event::Key(control('g')));
+            press_keys(&mut app, "a");
+            app
+        });
+        golden_of("talk-keys", &TWO, size, || {
+            let mut app = talking(size);
+            app.event(Event::Key(control('g')));
+            press_keys(&mut app, " ");
+            app
+        });
+        golden_of("talk-ended", &TWO, size, || {
+            let mut app = talking(size);
+            tell(&mut app, What::Message(Response::SessionEnded));
+            let checks = TaskOverview {
+                interactive: true,
+                ..verifying(18, (2, 4, "lint"), 4)
+            };
+            put(&mut app, checks);
+            app
+        });
+    }
+    after_keys("new-task-talk", &TWO, like_the_pictures, "nFix it\t\t ");
+}
+
+#[test]
+fn what_an_agent_draws_keeps_its_colors_its_wide_characters_and_its_place() {
+    // Colors of each kind, every attribute, wide characters, a cluster that is wider
+    // than the agent expects, and a cursor that was moved.
+    let output = "\x1b[2J\x1b[H\x1b[31mred\x1b[m \x1b[94mbright\x1b[m \x1b[38;5;208morange\x1b[m \
+                  \x1b[38;2;1;2;3;48;2;250;240;230mexact\x1b[m\
+                  \x1b[2;1H\x1b[1mbold\x1b[m \x1b[2mdim\x1b[m \x1b[3mitalic\x1b[m \
+                  \x1b[4munder\x1b[m \x1b[7mreversed\x1b[m \x1b[44m  \x1b[m\
+                  \x1b[3;5H検索結果, 한국어 and ｶﾞ\x1b[4;1H|👨\u{200d}👩\u{200d}👧|\
+                  \x1b[6;3Hdone\x1b[6;3H";
+    let running = TaskOverview {
+        interactive: true,
+        ..task(3, TaskState::Running, "setup finished", 480)
+    };
+    for size in SIZES {
+        let make = || {
+            let mut app = app(Scheme::Dark, vec![running.clone()]);
+            render(&mut app, size.0, size.1);
+            talk_to(&mut app, 3, size, output.as_bytes());
+            app
+        };
+        golden_of("talk-screen", &ALL, size, make);
+        let mut app = make();
+        let mut terminal = render_at(&mut app, now(), size);
+        let area = app.hits.talk.as_ref().unwrap().screen;
+        let cursor = Position::new(area.x + 2, area.y + 5);
+        terminal.backend_mut().assert_cursor_position(cursor);
+    }
 }
 
 #[test]

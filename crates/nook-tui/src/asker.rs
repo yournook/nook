@@ -27,6 +27,10 @@ pub(crate) enum Ask {
     },
     /// Read the names of the agents.
     Agents { form: u64 },
+    /// End the session of an open conversation, which has the number `talk`.
+    Finish { talk: u64, request: Request },
+    /// Count the files that the agent of an open conversation has changed.
+    Count { talk: u64, request: Request },
 }
 
 #[derive(Debug)]
@@ -41,6 +45,15 @@ pub(crate) enum Answer {
         form: u64,
         /// The first one is the default.
         agents: Result<Vec<String>, String>,
+    },
+    Finished {
+        talk: u64,
+        result: Result<(), String>,
+    },
+    Counted {
+        talk: u64,
+        /// `None` if they could not be counted.
+        files: Option<u64>,
     },
 }
 
@@ -72,6 +85,21 @@ pub(crate) fn serve(
                         .map(|(_, loaded)| loaded.config.agents)
                         .map(|agents| agents.into_iter().map(|agent| agent.name).collect())
                         .map_err(|error| format!("{:#}", anyhow::Error::from(error))),
+                },
+                Ask::Finish { talk, request } => Answer::Finished {
+                    talk,
+                    result: match send(&nook, &request) {
+                        Ok(Response::FinishRequested) => Ok(()),
+                        Ok(other) => Err(unexpected(other).to_string()),
+                        Err(error) => Err(format!("{error:#}")),
+                    },
+                },
+                Ask::Count { talk, request } => Answer::Counted {
+                    talk,
+                    files: match send(&nook, &request) {
+                        Ok(Response::ChangesCounted { files }) => Some(files),
+                        _ => None,
+                    },
                 },
             };
             // The UI may be gone.

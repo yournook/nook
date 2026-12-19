@@ -12,13 +12,14 @@ use unicode_segmentation::UnicodeSegmentation;
 use crate::action::Action;
 use crate::app::{App, Bottom, Group, Layout, Link};
 use crate::canvas::{Canvas, THICK, THIN};
-use crate::card::{Progress, age, mark, state_hue, title};
+use crate::card::{Progress, age, hue_of, mark, title};
 use crate::details::{Details, Item, Looked, Pane, Status, TextState, Tone};
 use crate::doc::{LineKind, Row as TextRow};
 use crate::parts::{
     Button, ButtonHits, Look, buttons, buttons_at_the_right, columns, cross, edge_hint, foot,
     row_ground, titled,
 };
+use crate::talk;
 use crate::text::{fit, fit_end, width, wrap};
 use crate::theme::{Hue, Theme};
 
@@ -76,7 +77,7 @@ pub(crate) fn draw(
     };
     canvas.fill(frame, theme.ground(Hue::Ground));
     let mut canvas = canvas.within(frame);
-    let hue = state_hue(overview.task.state);
+    let hue = hue_of(overview);
     canvas.frame(frame, &THICK, theme.edge(hue));
 
     let waiting = board.column(Group::NeedsYou);
@@ -84,7 +85,7 @@ pub(crate) fn draw(
         Some(at) => format!("{} of {}", at + 1, waiting.len()),
         None => mark(overview.task.state).to_owned(),
     };
-    hits.cross = top_line(&mut canvas, frame, overview, &place, now, look);
+    hits.cross = top_line(&mut canvas, frame, overview, (&place, hue, None), now, look);
 
     let inner = Rect {
         x: frame.x + 1,
@@ -124,11 +125,12 @@ pub(crate) fn draw(
         let is_small = matches!(action, Action::Recheck | Action::Clean);
         inner.height >= ROWS_FOR_ACTIONS && !is_small
     });
+    let is_open = talk::is_open(overview);
+    let talks_large = is_open && inner.height >= ROWS_FOR_ACTIONS;
+    let has_large = talks_large || !large.is_empty();
     let body = Rect {
         y: inner.y + 2,
-        height: inner
-            .height
-            .saturating_sub(4 + u16::from(!large.is_empty())),
+        height: inner.height.saturating_sub(4 + u16::from(has_large)),
         ..inner
     };
     let (list, text) = areas(body, narrow);
@@ -149,8 +151,12 @@ pub(crate) fn draw(
             ..foot_row
         };
         let reasons = details.signals(&app.looked).0;
-        large_buttons(&mut canvas, look, area, (&large, reasons), button_hits);
-        let (all, moves) = keys_of(details, &small, others_wait);
+        let large = (large.as_slice(), reasons, talks_large);
+        large_buttons(&mut canvas, look, area, large, button_hits);
+        let (mut all, moves) = keys_of(details, &small, others_wait);
+        if is_open && !talks_large {
+            all.insert(2, Button::new(KeyCode::Char('i'), "i", "go on talking"));
+        }
         foot(&mut canvas, look, foot_row, &all, moves, button_hits);
     }
     app.hits.dialog = Some(hits);
@@ -158,7 +164,7 @@ pub(crate) fn draw(
 }
 
 /// Where the details are.
-fn frame_in(screen: Rect, narrow: bool, link: &Link) -> Rect {
+pub(crate) fn frame_in(screen: Rect, narrow: bool, link: &Link) -> Rect {
     // The notice under the head stays in view.
     let notice = !matches!(link, Link::Connecting | Link::Live);
     let (left, top, bottom) = if narrow {
@@ -195,13 +201,13 @@ fn areas(body: Rect, narrow: bool) -> (Rect, Rect) {
     }
 }
 
-/// Draws `actions` as filled buttons in `row`. `reasons` is how many the task has for
-/// the user.
+/// Draws `actions` as filled buttons in `row`, after one for the conversation if the
+/// user `talks`. `reasons` is how many the task has for the user.
 fn large_buttons(
     canvas: &mut Canvas<'_>,
     look: Look,
     row: Rect,
-    (actions, reasons): (&[Action], usize),
+    (actions, reasons, talks): (&[Action], usize, bool),
     hits: &mut ButtonHits,
 ) {
     let name = |action| match action {
@@ -217,7 +223,9 @@ fn large_buttons(
         let key = KeyCode::Char(action.key());
         Button::new(key, action.label(), name(action)).filled(action.hue())
     };
-    let all: Vec<Button> = actions.iter().map(button).collect();
+    let talk = Button::new(KeyCode::Char('i'), "i", "Go on talking").filled(Hue::Mauve);
+    let talk = talks.then_some(talk).into_iter();
+    let all: Vec<Button> = talk.chain(actions.iter().map(button)).collect();
     let inner = Rect {
         x: row.x + 1,
         width: row.width.saturating_sub(2),
@@ -258,13 +266,13 @@ fn keys_of(
     (all, moves)
 }
 
-/// The title, the number and the age of the task, and the cross. Returns where
-/// the cross is.
-fn top_line(
+/// The title, the number, the run if it is given, and the age of the task, and the
+/// cross. Returns where the cross is.
+pub(crate) fn top_line(
     canvas: &mut Canvas<'_>,
     frame: Rect,
     overview: &TaskOverview,
-    place: &str,
+    (place, hue, run): (&str, Hue, Option<u32>),
     now: SystemTime,
     look: Look,
 ) -> Rect {
@@ -272,7 +280,8 @@ fn top_line(
     let y = frame.y;
     let cross = cross(canvas, look, frame);
     let age = age(overview.state_since, now);
-    let right = format!(" task {} · {age} ", overview.task.id);
+    let run = run.map_or(String::new(), |run| format!("run {run} · "));
+    let right = format!(" task {} · {run}{age} ", overview.task.id);
     let whole = usize::from(frame.width);
     let room = whole.saturating_sub(width(&right) + 12);
     let room = if room >= 10 {
@@ -284,14 +293,14 @@ fn top_line(
     };
     if room > 0 {
         let heading = fit(&format!("{place}  {}", title(overview)), room);
-        let style = theme.bold(state_hue(overview.task.state));
+        let style = theme.bold(hue);
         canvas.put(frame.x + 2, y, &format!(" {heading} "), style);
     }
     cross
 }
 
 /// The steps of the task, and what comes next.
-fn steps_line(
+pub(crate) fn steps_line(
     canvas: &mut Canvas<'_>,
     row: Rect,
     overview: &TaskOverview,
@@ -311,7 +320,7 @@ fn steps_line(
     }
 }
 
-fn status_line(
+pub(crate) fn status_line(
     canvas: &mut Canvas<'_>,
     row: Rect,
     status: &Status,
@@ -342,7 +351,7 @@ fn status_line(
 }
 
 /// The border of a part, which has a color while the part has the keys.
-fn pane_border(theme: Theme, has_the_keys: bool, hue: Hue) -> Style {
+pub(crate) fn pane_border(theme: Theme, has_the_keys: bool, hue: Hue) -> Style {
     if has_the_keys {
         theme.edge(hue)
     } else {

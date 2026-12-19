@@ -3,7 +3,7 @@
 
 use std::borrow::Cow;
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Modifier, Style};
 
@@ -28,7 +28,7 @@ impl Look {
 /// Something that can be done now. A click on it is the same as its key.
 #[derive(Debug, Clone)]
 pub(crate) struct Button {
-    key: KeyCode,
+    key: KeyEvent,
     /// How the key is called.
     label: &'static str,
     /// What it does.
@@ -39,13 +39,13 @@ pub(crate) struct Button {
 
 impl Button {
     pub(crate) fn new(
-        key: KeyCode,
+        key: impl Into<KeyEvent>,
         label: &'static str,
         name: impl Into<Cow<'static, str>>,
     ) -> Self {
         let name = name.into();
         Self {
-            key,
+            key: key.into(),
             label,
             name,
             fill: None,
@@ -63,6 +63,11 @@ impl Button {
     fn width(&self) -> u16 {
         columns(self.label) + columns(&self.name) + 3
     }
+}
+
+/// A letter that is pressed with ctrl.
+pub(crate) fn control(letter: char) -> KeyEvent {
+    KeyEvent::new(KeyCode::Char(letter), KeyModifiers::CONTROL)
 }
 
 /// Where the buttons were drawn, with their keys.
@@ -114,7 +119,7 @@ pub(crate) fn buttons(
         canvas.fill(area, ground);
         let label = canvas.put(area.x + 1, area.y, button.label, key);
         canvas.put(area.x + 2 + label, area.y, &button.name, name);
-        hits.push((area, KeyEvent::from(button.key)));
+        hits.push((area, button.key));
         used += width + 1;
     }
     used

@@ -544,6 +544,7 @@ impl Status {
         let (total, left) = details.signals(looked);
         let (name, more) = match state {
             TaskState::Queued => ("queued", reason(overview)),
+            TaskState::Running if overview.interactive => ("talking with you", String::new()),
             TaskState::Preparing | TaskState::Running => ("working", reason(overview)),
             TaskState::Verifying => ("the gates run", reason(overview)),
             TaskState::NeedsReview => {

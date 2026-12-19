@@ -22,11 +22,14 @@ const WHEEL_ROWS: isize = 3;
 const CARDS: isize = 3;
 
 /// What is said when a key of the board is a letter of another script.
-const LETTER_HINT: &str = "The keys are English letters. Switch the input to English.";
+pub(crate) const LETTER_HINT: &str = "The keys are English letters. Switch the input to English.";
 
 impl App {
     /// Does what an event of the terminal asks for.
     pub(crate) fn event(&mut self, event: Event) {
+        if self.talk_event(&event) {
+            return;
+        }
         match event {
             // An `enter` that is held does not confirm the dialog that it opened.
             Event::Key(key)
@@ -96,7 +99,15 @@ impl App {
                 let other_script = matches!(key.code, KeyCode::Char(char) if !char.is_ascii());
                 if modified && !other_script {
                     if key.modifiers == KeyModifiers::CONTROL {
-                        self.half_page(key.code);
+                        if self.talk.is_some() {
+                            self.talk_control(key.code);
+                        } else {
+                            self.half_page(key.code);
+                        }
+                    }
+                } else if self.talk.is_some() {
+                    if !self.talk_key(key.code) {
+                        self.common_key(key.code);
                     }
                 } else if self.details.is_some() {
                     self.details_key(key);
@@ -130,7 +141,7 @@ impl App {
         }
     }
 
-    /// The keys that do the same on the board and in the details.
+    /// The keys that do the same on the board, in the details, and in a conversation.
     fn common_key(&mut self, code: KeyCode) {
         let KeyCode::Char(char) = code else {
             return;
@@ -143,6 +154,7 @@ impl App {
                 self.command_for = self.current();
             }
             'n' => self.open_form(Purpose::New, "", ""),
+            'i' => self.talk_to_current(),
             _ if !char.is_ascii() => self.bottom = Bottom::Wrong(LETTER_HINT.to_owned()),
             _ => {
                 if let Some(action) = Action::ALL.into_iter().find(|it| it.key() == char) {
@@ -261,7 +273,7 @@ impl App {
         let (name, rest) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
         let (name, rest): (String, _) = (name.nfkc().collect(), rest.trim());
         let action = Action::ALL.into_iter().find(|it| it.name() == name);
-        if action.is_some() && self.command_for != self.current() {
+        if (action.is_some() || name == "talk") && self.command_for != self.current() {
             self.bottom = Bottom::Wrong(format!(
                 "Another task was chosen meanwhile. Nothing happened. Type :{name} again."
             ));
@@ -269,6 +281,7 @@ impl App {
         }
         match (name.as_str(), action) {
             ("q" | "quit", _) if rest.is_empty() => self.leave = true,
+            ("talk", _) if rest.is_empty() => self.talk_to_current(),
             ("new", _) => self.open_form(Purpose::New, "", rest),
             (_, Some(Action::Reject)) if !rest.is_empty() => {
                 self.act_at_once(Action::Reject, rest);
@@ -310,6 +323,10 @@ impl App {
         }
         if self.menu.is_some() {
             self.menu_mouse(mouse.kind, position);
+            return;
+        }
+        if self.talk.is_some() {
+            self.talk_mouse(mouse);
             return;
         }
         if self.details.is_some() {

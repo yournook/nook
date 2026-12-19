@@ -156,6 +156,13 @@ impl NookDir {
         self.project_dir(project).join(format!("index-{id}"))
     }
 
+    /// The git index with which nook counts what the agent of task `id` has changed
+    /// so far.
+    #[must_use]
+    pub fn changes_index(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project).join(format!("changes-{id}"))
+    }
+
     /// The directory holding the log files of task `id` of `project`.
     #[must_use]
     pub fn task_logs(&self, project: &ProjectName, id: TaskId) -> PathBuf {

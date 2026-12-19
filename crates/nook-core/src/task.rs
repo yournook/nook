@@ -186,6 +186,8 @@ pub struct Task {
     /// What the agent is asked to do. `None` for a task recorded without a
     /// prompt.
     pub prompt: Option<String>,
+    /// Whether the user talks to the agent on a terminal.
+    pub interactive: bool,
     /// When the task entered its current state.
     pub state_since: SystemTime,
     /// The state before the current one, or `None` for a task that has only

@@ -361,6 +361,9 @@ pub enum Error {
     /// A client asked for the terminal of an agent that no longer runs.
     #[error("task {id} is {state}; its session has ended")]
     SessionEnded { id: TaskId, state: TaskState },
+    /// A session was to be finished or looked at, but the agent does not run.
+    #[error("task {id} is {state}; no session runs")]
+    NoSession { id: TaskId, state: TaskState },
     /// The logs of a task that is not Cleaned were to be deleted.
     #[error("task {id} is {state}; only the logs of a cleaned task can be deleted")]
     NotCleaned { id: TaskId, state: TaskState },

@@ -161,8 +161,8 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
     open(&terminal, "n", "New task");
     terminal.wait_for_text(LONG, " waits ");
     terminal.send(format!("\x1b[200~{PROMPT}\x1b[201~").as_bytes());
-    // The agent, the branch, and the scope.
-    terminal.send(b"\t\x1b[C\t\tsrc/**");
+    // The agent, past the conversation and the branch, and the scope.
+    terminal.send(b"\t\x1b[C\t\t\tsrc/**");
     terminal.wait_for_text(LONG, "src/**");
     confirm(&terminal, "Created task 1.");
     fixture.wait_for(1, review, 1);

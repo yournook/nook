@@ -30,6 +30,8 @@ pub(crate) enum Row {
     /// The prompt, the reason, or the note.
     Text,
     Agent,
+    /// Whether the user talks with the agent.
+    Talk,
     Branch,
     Scope,
 }
@@ -51,6 +53,8 @@ pub(crate) struct Form {
     pub(crate) agents: Option<Result<Vec<String>, String>>,
     /// The agent that the user chose.
     chosen: Option<String>,
+    /// Whether a new task begins a conversation with its agent.
+    pub(crate) talks: bool,
     /// The first reason that is shown.
     pub(crate) scroll: usize,
     /// Which results the reasons that were drawn last are from.
@@ -93,6 +97,7 @@ impl Form {
             scope: Field::line(),
             agents: None,
             chosen: None,
+            talks: false,
             scroll: 0,
             shown: None,
             error: None,
@@ -112,7 +117,7 @@ impl Form {
 
     pub(crate) fn rows(&self) -> &'static [Row] {
         match self.purpose {
-            Purpose::New => &[Row::Text, Row::Agent, Row::Branch, Row::Scope],
+            Purpose::New => &[Row::Text, Row::Agent, Row::Talk, Row::Branch, Row::Scope],
             Purpose::Act(Action::Retry, _) => &[Row::Text, Row::Agent],
             Purpose::Act(Action::Approve | Action::Reject, _) => &[Row::Text],
             Purpose::Act(Action::Stop | Action::Recheck | Action::Clean, _) => &[],
@@ -132,7 +137,7 @@ impl Form {
             Row::Text => Some(&mut self.text),
             Row::Branch => Some(&mut self.branch),
             Row::Scope => Some(&mut self.scope),
-            Row::Agent => None,
+            Row::Agent | Row::Talk => None,
         }
     }
 
@@ -273,6 +278,11 @@ impl App {
                         let last = self.last_agent(&form);
                         form.turn(last.as_deref(), code == KeyCode::Right);
                     }
+                    KeyCode::Left | KeyCode::Right | KeyCode::Char(' ' | '\u{3000}')
+                        if form.row == Some(Row::Talk) =>
+                    {
+                        form.talks = !form.talks;
+                    }
                     // The drawing stops at the last reason.
                     KeyCode::Down if approves => form.scroll += 1,
                     KeyCode::Up if approves => form.scroll = form.scroll.saturating_sub(1),
@@ -328,18 +338,30 @@ impl App {
         let (action, task) = match form.purpose {
             Purpose::Act(action, task) => (action, task),
             Purpose::New => {
-                if is_empty {
+                if is_empty && !form.talks {
                     return Err("The prompt is empty.".to_owned());
                 }
                 let branch = form.branch.text().trim();
                 let scope = form.scope.text().split_whitespace();
                 let scope: Result<Vec<PathPattern>, _> = scope.map(str::parse).collect();
-                return Ok(Request::Run {
-                    project,
-                    branch: (!branch.is_empty()).then(|| branch.to_owned()),
-                    agent: agent(),
-                    scope: scope.map_err(|error| error.to_string())?,
-                    prompt: text.to_owned(),
+                let scope = scope.map_err(|error| error.to_string())?;
+                let branch = (!branch.is_empty()).then(|| branch.to_owned());
+                return Ok(if form.talks {
+                    Request::RunInteractive {
+                        project,
+                        branch,
+                        agent: agent(),
+                        scope,
+                        prompt: (!is_empty).then(|| text.to_owned()),
+                    }
+                } else {
+                    Request::Run {
+                        project,
+                        branch,
+                        agent: agent(),
+                        scope,
+                        prompt: text.to_owned(),
+                    }
                 });
             }
         };
@@ -446,16 +468,19 @@ impl App {
                 result: Ok(response),
             } => {
                 let closes = is_open(self, form);
-                let place = match &self.form {
-                    Some(open) if closes => open.place,
-                    _ => 0,
+                let (place, talks) = match &self.form {
+                    Some(open) if closes => (open.place, open.talks),
+                    _ => (0, false),
                 };
                 if closes {
                     self.form = None;
+                    self.follow_talks = talks;
                     self.go_on(purpose, &response, place);
                 }
                 self.tell(said(purpose, &response));
             }
+            Answer::Finished { talk, result } => self.finish_answered(talk, result),
+            Answer::Counted { talk, files } => self.counted(talk, files),
         }
         self.settle_details();
     }
@@ -469,6 +494,7 @@ impl App {
         };
         if purpose == Purpose::New {
             self.details = None;
+            self.close_talk();
             self.follow = Some(task.id);
             self.sync();
             return;
@@ -485,7 +511,7 @@ impl App {
     }
 
     /// Says `what`, or does so once the dialog or the field in the last row is closed.
-    fn tell(&mut self, what: Bottom) {
+    pub(crate) fn tell(&mut self, what: Bottom) {
         if self.form.is_some() || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_)) {
             self.later = Some(what);
         } else {
@@ -522,6 +548,7 @@ impl App {
                     let row = hits.rows.iter().find(|(area, _)| area.contains(position));
                     if let Some(&(_, row)) = row {
                         form.row = Some(row);
+                        form.talks ^= row == Row::Talk;
                     }
                     let agent = hits.agents.iter().find(|(area, _)| area.contains(position));
                     if let Some((_, agent)) = agent {
@@ -671,7 +698,7 @@ mod tests {
                 purpose,
                 request,
             } => Some((form, purpose, request)),
-            Ask::Agents { .. } => None,
+            Ask::Agents { .. } | Ask::Finish { .. } | Ask::Count { .. } => None,
         })
         .collect()
     }
@@ -755,7 +782,13 @@ mod tests {
 
     #[test]
     fn a_click_outside_does_not_close_a_dialog_with_text_and_escape_does() {
-        for (keys, row) in [("r", 0), ("n", 0), ("n\t\t", 2), ("n\t\t\t", 3), ("a", 0)] {
+        for (keys, row) in [
+            ("r", 0),
+            ("n", 0),
+            ("n\t\t\t", 3),
+            ("n\t\t\t\t", 4),
+            ("a", 0),
+        ] {
             let mut app = board(TaskState::NeedsReview, (120, 34));
             for key in keys.chars() {
                 let code = if key == '\t' {
@@ -917,6 +950,7 @@ mod tests {
         press(&mut app, KeyCode::Tab);
         press(&mut app, KeyCode::Right);
         press(&mut app, KeyCode::Tab);
+        press(&mut app, KeyCode::Tab);
         type_keys(&mut app, "fix/login");
         press(&mut app, KeyCode::Tab);
         type_keys(&mut app, "src/** docs/*.md");
@@ -945,6 +979,45 @@ mod tests {
     }
 
     #[test]
+    fn a_new_task_can_begin_a_conversation_and_then_needs_no_prompt() {
+        for by_mouse in [false, true] {
+            let mut app = board(TaskState::Passed, (120, 34));
+            press(&mut app, KeyCode::Char('n'));
+            give_agents(&mut app, &["claude"]);
+            if by_mouse {
+                render(&mut app, 120, 34);
+                let row = app.hits.form.as_ref().unwrap().rows[2].0;
+                click_on(&mut app, row);
+            } else {
+                for _ in 0..2 {
+                    press(&mut app, KeyCode::Tab);
+                }
+                press(&mut app, KeyCode::Char(' '));
+            }
+            assert!(screen(&mut app, (120, 34)).contains("[x] Talk with the agent"));
+            press(&mut app, KeyCode::Enter);
+
+            let asked = only_request(&mut app);
+            let expected = Request::RunInteractive {
+                project: "app".parse().unwrap(),
+                branch: None,
+                agent: Some("claude".to_owned()),
+                scope: Vec::new(),
+                prompt: None,
+            };
+            assert_eq!(asked.2, expected);
+
+            // The conversation opens as soon as the task is known.
+            let mut created = task(4, TaskState::Queued, "waits for a slot", 0);
+            created.interactive = true;
+            done(&mut app, asked, created.task.clone());
+            assert!(app.talk.is_none());
+            put(&mut app, created);
+            assert_eq!(app.talk.as_ref().map(|talk| talk.task), Some(id(4)));
+        }
+    }
+
+    #[test]
     fn a_click_chooses_an_agent_and_a_row() {
         let mut app = board(TaskState::Passed, (120, 34));
         press(&mut app, KeyCode::Char('n'));
@@ -952,7 +1025,7 @@ mod tests {
         type_keys(&mut app, "Fix it");
         render(&mut app, 120, 34);
         let hits = app.hits.form.as_ref().unwrap();
-        let (agent, branch) = (hits.agents[1].0, hits.rows[2].0);
+        let (agent, branch) = (hits.agents[1].0, hits.rows[3].0);
 
         click_on(&mut app, agent);
         click(&mut app, branch.x + 10, branch.y);

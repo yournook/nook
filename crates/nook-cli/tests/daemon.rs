@@ -183,6 +183,23 @@ fn a_second_daemon_exits_and_the_first_keeps_the_lock() {
     assert_lock_is_held(&home);
 }
 
+/// Otherwise a test would leave its daemon behind without a word.
+#[test]
+fn a_daemon_refuses_to_watch_something_that_is_not_a_pid() {
+    let home = TempHome::new();
+
+    let output = home
+        .command(env!("CARGO_BIN_EXE_nook"))
+        .args(["daemon", "run"])
+        .env("NOOK_STOP_WITH_PID", "test")
+        .output()
+        .expect("nook should run");
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert!(stderr.contains("NOOK_STOP_WITH_PID"), "{stderr}");
+}
+
 #[test]
 fn a_killed_daemon_leaves_no_stale_lock() {
     let home = TempHome::new();

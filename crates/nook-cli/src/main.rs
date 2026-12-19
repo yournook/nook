@@ -12,6 +12,8 @@ mod terminal;
 
 use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
+use std::thread;
+use std::time::Duration;
 
 use anyhow::Context;
 use clap::builder::{NonEmptyStringValueParser, TypedValueParser};
@@ -28,7 +30,7 @@ use nook_core::pattern::PathPattern;
 use nook_core::project::{self, DisplayName, Project, Registration, Registry};
 use nook_core::protocol::{Request, Response};
 use nook_core::task::TaskId;
-use rustix::process::setsid;
+use rustix::process::{Pid, Signal, getpid, kill_process, setsid, test_kill_process};
 
 use crate::task::LogChoice;
 
@@ -37,6 +39,13 @@ use crate::task::LogChoice;
 const EXIT_TASK_FAILED: u8 = 4;
 const EXIT_TASK_ERROR: u8 = 5;
 const EXIT_TASK_NEEDS_REVIEW: u8 = 6;
+
+/// Names a process that the daemon does not outlive. Only tests set it, so that a
+/// test that is killed leaves no daemon behind.
+const STOP_WITH_PID: &str = "NOOK_STOP_WITH_PID";
+
+/// How often the daemon checks whether the process of [`STOP_WITH_PID`] is there.
+const STOP_WITH_INTERVAL: Duration = Duration::from_millis(500);
 
 const RUN_EXIT_CODES: &str = "\
 Exit codes:
@@ -653,6 +662,27 @@ fn stop_daemon() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Sends this process `SIGTERM` once the process that [`STOP_WITH_PID`] names is
+/// gone. Does nothing if the variable is not set.
+fn stop_with_test() -> anyhow::Result<()> {
+    let Some(value) = std::env::var_os(STOP_WITH_PID) else {
+        return Ok(());
+    };
+    let test = value
+        .to_str()
+        .and_then(|value| value.parse().ok())
+        .and_then(Pid::from_raw)
+        .with_context(|| format!("{STOP_WITH_PID} is not a process ID: {}", value.display()))?;
+    thread::spawn(move || {
+        while test_kill_process(test).is_ok() {
+            thread::sleep(STOP_WITH_INTERVAL);
+        }
+        // A process can always signal itself.
+        let _ = kill_process(getpid(), Signal::TERM);
+    });
+    Ok(())
+}
+
 /// Runs the daemon in the foreground, logging to `daemon.log` in the data
 /// directory. With `new_session`, it first leaves the terminal it was started
 /// from, so that no login shell, agent, or check can read from it.
@@ -660,6 +690,7 @@ fn run_daemon(new_session: bool) -> anyhow::Result<()> {
     if new_session {
         setsid().context("could not start a new session")?;
     }
+    stop_with_test()?;
     let nook = NookDir::from_home()?;
     nook.create()
         .with_context(|| format!("could not create {}", nook.root().display()))?;

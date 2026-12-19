@@ -671,3 +671,32 @@ fn the_scope_of_the_task_applies_to_the_changes_of_every_run() {
     assert_eq!(details["signals"][0]["kind"], "high_risk");
     assert_eq!(details["signals"][0]["subject"]["path"], "outside");
 }
+
+#[test]
+fn a_retry_does_not_hide_what_changed_while_an_earlier_agent_ran() {
+    let git = |args: &[&str]| Step::Git(args.iter().map(|&arg| arg.to_owned()).collect());
+    let failing = FakeAgent::new()
+        .step(git(&["tag", "v1"]))
+        .step(git(&["config", "core.hooksPath", "/nowhere"]))
+        .exit(7);
+    let gate = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
+    let fixture = Fixture::new(&[failing, good()], gate);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.run(5);
+
+    let details = fixture.retry(&[]);
+
+    assert_eq!(details["state"], "needs_review", "{details}");
+    let signals = details["signals"].as_array().expect("an array");
+    let named: Vec<_> = signals
+        .iter()
+        .map(|signal| (&signal["kind"], &signal["subject"]["name"]))
+        .collect();
+    assert_eq!(
+        named,
+        [
+            (&json!("ref_changed"), &json!("config core.hookspath")),
+            (&json!("ref_changed"), &json!("refs/tags/v1")),
+        ]
+    );
+}

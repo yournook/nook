@@ -43,6 +43,7 @@ use crate::judgment::{self, EarlierCheck, EndedCheck, Facts};
 use crate::prepared;
 use crate::project::ProjectName;
 use crate::refs;
+use crate::rust_tests::{self, RustFile};
 use crate::step::{self, End, StepCommand, Surroundings};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
@@ -108,8 +109,12 @@ pub struct CheckRun<'a> {
 /// The settings of the worktree are compared once more after the last check,
 /// and a change moves the task to Error in the same way.
 ///
+/// The tests of the changed Rust files are read from Git after that. The task
+/// moves to Error too if Git cannot list the changes.
+///
 /// The checks run code that the agent wrote, so `changed_refs` is awaited after
-/// the last one, and the refs it returns move the task to Error.
+/// the last one. A changed setting among what it returns moves the task to Error,
+/// and a changed ref is a signal.
 ///
 /// # Errors
 ///
@@ -144,17 +149,27 @@ pub async fn run(
         .filter_map(|check| check.failure_with(OnFail::Fail))
         .collect();
     let (trigger, reason) = if failures.is_empty() {
+        let rust_files = match read_tests(&run).await {
+            Ok(files) => files,
+            Err(error) => {
+                let reason = format!("could not compare the tests: {}", describe(&error));
+                return store.change_state(id, end(Trigger::CheckNotStarted, reason)?);
+            }
+        };
         let risk = judgment::risk(
             run.changes,
             &run.config.config.risk,
             &store.created(id)?.scope,
         );
+        let ref_changes = refs::recorded(store.events(id)?);
         let signals = judgment::signals(&Facts {
             changes: run.changes,
             checks: &checks,
             config: run.config,
             risk: &risk,
             earlier: run.earlier,
+            rust_files: &rust_files,
+            ref_changes: &ref_changes,
         });
         judgment::judge(store, id, risk, signals)?
     } else {
@@ -162,6 +177,15 @@ pub async fn run(
         (Trigger::CheckFailed, reason)
     };
     store.change_state(id, end(trigger, reason)?)
+}
+
+/// Reads the tests of the changed Rust files from Git.
+async fn read_tests(run: &CheckRun<'_>) -> Result<Vec<RustFile>, Error> {
+    let (git, changes) = (run.git.clone(), run.changes.clone());
+    let commit = run.commit.to_owned();
+    spawn_blocking(move || rust_tests::read(&git, &changes, &commit))
+        .await
+        .expect("reading the tests does not panic")
 }
 
 /// Runs the checks and returns how each one ended, or what kept them from running

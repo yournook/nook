@@ -757,6 +757,7 @@ dependencies = [
  "glob",
  "nix",
  "nook-test-support",
+ "proc-macro2",
  "proptest",
  "pty-process",
  "rusqlite",

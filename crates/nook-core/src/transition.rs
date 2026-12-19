@@ -37,9 +37,9 @@ pub enum Trigger {
     AgentTimedOut,
     /// The user interrupted the task while it was active.
     Interrupted,
-    /// A ref other than the task branch, or a shared Git setting, changed while
-    /// the agent or the checks ran.
-    RefsChanged,
+    /// A shared Git setting changed while the agent or the checks ran, or a ref
+    /// became an alias of the task branch.
+    SettingsChanged,
     /// Committing the agent's changes failed.
     CommitFailed,
     /// Every check passed and no signal was found.
@@ -82,7 +82,7 @@ impl Trigger {
         Self::AgentFailed,
         Self::AgentTimedOut,
         Self::Interrupted,
-        Self::RefsChanged,
+        Self::SettingsChanged,
         Self::CommitFailed,
         Self::ChecksPassed,
         Self::SignalsFound,
@@ -111,7 +111,7 @@ impl Trigger {
             Self::AgentFailed => "agent_failed",
             Self::AgentTimedOut => "agent_timed_out",
             Self::Interrupted => "interrupted",
-            Self::RefsChanged => "refs_changed",
+            Self::SettingsChanged => "settings_changed",
             Self::CommitFailed => "commit_failed",
             Self::ChecksPassed => "checks_passed",
             Self::SignalsFound => "signals_found",
@@ -146,8 +146,8 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
     use Trigger::{
         AgentFailed, AgentSucceeded, AgentTimedOut, Approve, Cancel, CheckFailed, CheckNotStarted,
         ChecksPassed, Clean, CommitFailed, DaemonCrashed, Interrupted, PreparationFailed,
-        PreparationSucceeded, Recheck, RefsChanged, Reject, Retry, RetryAtLimit, Run, RunAtLimit,
-        SignalsFound, SlotFreed,
+        PreparationSucceeded, Recheck, Reject, Retry, RetryAtLimit, Run, RunAtLimit,
+        SettingsChanged, SignalsFound, SlotFreed,
     };
 
     let accepted = match from {
@@ -163,7 +163,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         ),
         Some(Verifying) => matches!(
             trigger,
-            RefsChanged
+            SettingsChanged
                 | CommitFailed
                 | ChecksPassed
                 | SignalsFound
@@ -188,7 +188,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         ChecksPassed | Approve => Passed,
         SignalsFound => NeedsReview,
         CheckFailed | Reject => Failed,
-        PreparationFailed | AgentFailed | AgentTimedOut | Interrupted | RefsChanged
+        PreparationFailed | AgentFailed | AgentTimedOut | Interrupted | SettingsChanged
         | CommitFailed | CheckNotStarted | DaemonCrashed => Error,
         Cancel | Clean => Cleaned,
     })
@@ -352,7 +352,7 @@ mod tests {
     };
 
     /// The transition table of issue #8, row by row, with the crash recovery
-    /// rows of issue #12, the ref change of issue #34, and the interruption of
+    /// rows of issue #12, the changed settings of issue #34, and the interruption of
     /// every active state of issue #24, Needs review of issue #69, the recheck of
     /// issue #79, and the retry of issue #80.
     const TABLE: [(Option<TaskState>, Trigger, TaskState); 34] = [
@@ -366,7 +366,7 @@ mod tests {
         (Some(Running), Trigger::AgentFailed, Errored),
         (Some(Running), Trigger::AgentTimedOut, Errored),
         (Some(Running), Trigger::Interrupted, Errored),
-        (Some(Verifying), Trigger::RefsChanged, Errored),
+        (Some(Verifying), Trigger::SettingsChanged, Errored),
         (Some(Verifying), Trigger::CommitFailed, Errored),
         (Some(Verifying), Trigger::ChecksPassed, Passed),
         (Some(Verifying), Trigger::CheckFailed, Failed),

@@ -66,7 +66,13 @@ impl Fixture {
 
     async fn request(&self) -> Task {
         self.scheduler
-            .request(self.project.clone(), None, None, "a prompt".to_owned())
+            .request(
+                self.project.clone(),
+                None,
+                None,
+                Vec::new(),
+                "a prompt".to_owned(),
+            )
             .await
             .unwrap()
     }
@@ -419,7 +425,13 @@ async fn a_request_for_an_unknown_project_is_refused() {
 
     let error = fixture
         .scheduler
-        .request("other".parse().unwrap(), None, None, "a prompt".to_owned())
+        .request(
+            "other".parse().unwrap(),
+            None,
+            None,
+            Vec::new(),
+            "a prompt".to_owned(),
+        )
         .await
         .unwrap_err();
 
@@ -493,10 +505,13 @@ async fn a_project_is_only_removed_once_every_task_has_ended() {
 async fn a_project_is_not_removed_while_a_task_is_being_created() {
     for delay in 0..10 {
         let fixture = Fixture::new(1);
-        let request =
-            fixture
-                .scheduler
-                .request(fixture.project.clone(), None, None, "a prompt".to_owned());
+        let request = fixture.scheduler.request(
+            fixture.project.clone(),
+            None,
+            None,
+            Vec::new(),
+            "a prompt".to_owned(),
+        );
         let remove = async {
             tokio::time::sleep(Duration::from_millis(delay * 4)).await;
             fixture

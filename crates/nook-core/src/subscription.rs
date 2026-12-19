@@ -345,6 +345,7 @@ mod tests {
                         reason: "waits".to_owned(),
                         prompt: prompt.clone(),
                         agent: None,
+                        scope: Vec::new(),
                         interactive: false,
                     })
                     .unwrap();

@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::event::{CheckResult, Decision, DiffSummary, Event, Risk, Signal};
+use crate::pattern::PathPattern;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_log::{self, LogFiles, Step};
@@ -54,6 +55,9 @@ pub struct TaskDetails {
     /// What the user wrote for the last run of the agent, or `None` for a task
     /// older than this field and for an interactive run without a prompt.
     pub prompt: Option<String>,
+    /// The files that the user expects the task to change, or empty if the user
+    /// gave no scope.
+    pub scope: Vec<PathPattern>,
     /// The whole text that the agent got in its last run, once it was started with
     /// one.
     pub agent_prompt: Option<String>,
@@ -95,6 +99,18 @@ pub struct AgentReport {
     pub prompt: Option<String>,
     /// The whole text that the agent got, once it was started with one.
     pub agent_prompt: Option<String>,
+}
+
+impl AgentReport {
+    /// A run whose agent has not started.
+    fn new(run: u32, agent: Option<String>, prompt: Option<String>) -> Self {
+        Self {
+            run,
+            agent,
+            prompt,
+            agent_prompt: None,
+        }
+    }
 }
 
 /// A check that has ended.
@@ -152,6 +168,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     // reported as ended without its last results.
     let task = store.task(id)?;
     let mut agent_runs: Vec<AgentReport> = Vec::new();
+    let mut scope = Vec::new();
     let mut interactive = false;
     let mut commit = None;
     let mut diff = None;
@@ -172,13 +189,9 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
             Event::RiskJudged(judged) => risk = Some(judged),
             Event::SignalsFound(found) => signals = found.signals,
             Event::TaskCreated(created) => {
+                scope = created.scope;
                 interactive = created.interactive;
-                agent_runs.push(AgentReport {
-                    run: 1,
-                    agent: created.agent,
-                    prompt: created.prompt,
-                    agent_prompt: None,
-                });
+                agent_runs.push(AgentReport::new(1, created.agent, created.prompt));
             }
             Event::AgentPrompted(prompted) => {
                 if let Some(last) = agent_runs.last_mut() {
@@ -195,12 +208,8 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
                 decision = change.decision.or(decision);
                 if let Some(retry) = change.retry {
                     (commit, diff, decision) = (None, None, None);
-                    agent_runs.push(AgentReport {
-                        run: u32::try_from(runs.len()).unwrap_or(u32::MAX),
-                        agent: Some(retry.agent),
-                        prompt: retry.prompt,
-                        agent_prompt: None,
-                    });
+                    let run = u32::try_from(runs.len()).unwrap_or(u32::MAX);
+                    agent_runs.push(AgentReport::new(run, Some(retry.agent), retry.prompt));
                 }
             }
             Event::ProcessGroupStarted(_)
@@ -239,6 +248,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
         agent,
         interactive,
         prompt,
+        scope,
         agent_prompt,
         agent_runs,
         commit,

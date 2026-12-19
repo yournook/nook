@@ -25,6 +25,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use crate::config::{Agent, Gate, LoadedConfig, OnFail, Protect, RiskLevel, RiskRule, Worktree};
+use crate::pattern::PathPattern;
 use crate::task::{TaskId, TaskState};
 
 /// Something that happened to a task.
@@ -97,6 +98,10 @@ pub struct TaskCreated {
     /// field, whose tasks run with the default agent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
+    /// The files that the user expects the task to change. Empty if the user gave
+    /// no scope, and in events older than this field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scope: Vec<PathPattern>,
     /// Whether the user talks to the agent on a terminal. Only then can a task
     /// that is newer than `prompt` have none.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -418,11 +423,13 @@ pub struct Risk {
     /// The highest level of the `rules`, or low without one.
     pub level: RiskLevel,
     /// Every rule that matches a changed file, the highest level first and
-    /// otherwise in the order of the settings.
+    /// otherwise in the order of the settings. Files outside the scope of the
+    /// task are in a high rule of their own, after those of the settings.
     pub rules: Vec<MatchedRiskRule>,
 }
 
-/// A [`RiskRule`] in [`Risk`] with the changed files that it matches.
+/// A [`RiskRule`], or the scope of the task, in [`Risk`] with the changed files
+/// that it makes risky.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MatchedRiskRule {
     /// The level of the rule.
@@ -512,7 +519,7 @@ pub enum SignalKind {
     /// [`Protect`] rule matches, or the `nook.toml`.
     ProtectedFileChanged,
     /// The task added, changed, or deleted a file that a [`RiskRule`] with
-    /// [`RiskLevel::High`] matches.
+    /// [`RiskLevel::High`] matches, or that is outside the scope of the task.
     HighRisk,
     /// A check had another outcome in an earlier run of the task, on the same
     /// commit, with the same command and the same environment.

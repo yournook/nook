@@ -143,6 +143,7 @@ impl Fixture {
             project: project(),
             branch: None,
             agent: None,
+            scope: Vec::new(),
             prompt: None,
         };
         match self.connection().request(&run) {
@@ -244,6 +245,21 @@ fn the_agent_reads_a_line_on_a_terminal_and_its_change_is_committed_and_checked(
     assert_eq!(args, "--task=fix it chat\n");
     let log = String::from_utf8(fixture.log()).expect("it is UTF-8");
     assert!(log.starts_with("say something: hello"), "{log:?}");
+}
+
+#[test]
+fn the_scope_also_applies_to_a_task_with_an_interactive_agent() {
+    let fixture = Fixture::new("touch added\n", &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+    let mut terminal = fixture.terminal(&["run", "--interactive", "--scope", "src/**"]);
+
+    terminal.wait_for_exit(LONG);
+
+    let reason = fixture.wait_for_end(TaskState::NeedsReview);
+    assert!(
+        reason.contains("added changed (outside the scope src/**)"),
+        "{reason}"
+    );
 }
 
 #[test]

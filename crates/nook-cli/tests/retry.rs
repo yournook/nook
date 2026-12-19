@@ -521,6 +521,7 @@ fn a_task_in_any_other_state_is_refused() {
                 prompt: Some("a prompt".to_owned()),
                 agent: Some("fake".to_owned()),
                 interactive: false,
+                scope: Vec::new(),
             }
         };
         let task = fixture.store().create_task(created);
@@ -655,4 +656,18 @@ fn a_retry_is_no_changed_ref_for_a_task_that_runs_meanwhile() {
     fixture.wait_until_ended(2);
     let second = fixture.task(2);
     assert_eq!(second.state, TaskState::Passed, "{}", second.reason);
+}
+
+#[test]
+fn the_scope_of_the_task_applies_to_the_changes_of_every_run() {
+    let first = bad().write("outside", "x\n");
+    let fixture = Fixture::new(&[first, good()], GOOD);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "a prompt", "--scope", "code", "--wait"], 4);
+
+    let details = fixture.retry(&[]);
+
+    assert_eq!(details["state"], "needs_review");
+    assert_eq!(details["signals"][0]["kind"], "high_risk");
+    assert_eq!(details["signals"][0]["subject"]["path"], "outside");
 }

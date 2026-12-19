@@ -144,7 +144,11 @@ pub async fn run(
         .filter_map(|check| check.failure_with(OnFail::Fail))
         .collect();
     let (trigger, reason) = if failures.is_empty() {
-        let risk = judgment::risk(run.changes, &run.config.config.risk);
+        let risk = judgment::risk(
+            run.changes,
+            &run.config.config.risk,
+            &store.created(id)?.scope,
+        );
         let signals = judgment::signals(&Facts {
             changes: run.changes,
             checks: &checks,

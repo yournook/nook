@@ -574,7 +574,7 @@ fn risk(risk: &Risk) -> Section {
         let level = rule.level.to_string();
         let files = rule.files.join("\n");
         let text = format!(
-            "{level} risk: {}\n\nThe rule matches these files:\n\n{files}\n",
+            "{level} risk: {}\n\nThese files changed:\n\n{files}\n",
             rule.reason
         );
         Item {

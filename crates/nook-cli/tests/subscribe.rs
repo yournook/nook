@@ -125,6 +125,7 @@ impl Client {
             project: project.clone(),
             branch: None,
             agent: None,
+            scope: Vec::new(),
             prompt: prompt.to_owned(),
         });
         let Response::Task(task) = response else {

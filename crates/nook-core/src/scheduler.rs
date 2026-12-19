@@ -48,6 +48,7 @@ use crate::error::describe;
 use crate::event::{Retry, StateChanged, TaskCreated, Verdict, current_run};
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
+use crate::pattern::PathPattern;
 use crate::prepared;
 use crate::project::{self, ProjectName, Registry};
 use crate::recheck::{self, Recheck};
@@ -179,7 +180,8 @@ impl Scheduler {
     /// returns it without waiting for it: Preparing if a slot is free, and
     /// Queued otherwise. `branch` is the name of the branch to create and
     /// defaults to [`BranchName::for_task`]. `agent` is the name of a configured
-    /// agent and defaults to the first one.
+    /// agent and defaults to the first one. `scope` are the files that the task is
+    /// expected to change, and empty if that is not to be judged.
     ///
     /// # Errors
     ///
@@ -197,9 +199,10 @@ impl Scheduler {
         project: ProjectName,
         branch: Option<String>,
         agent: Option<String>,
+        scope: Vec<PathPattern>,
         prompt: String,
     ) -> Result<Task, Error> {
-        self.request_work(project, branch, agent, Work::Prompt(prompt))
+        self.request_work(project, branch, agent, scope, Work::Prompt(prompt))
             .await
     }
 
@@ -221,9 +224,10 @@ impl Scheduler {
         project: ProjectName,
         branch: Option<String>,
         agent: Option<String>,
+        scope: Vec<PathPattern>,
         prompt: Option<String>,
     ) -> Result<Task, Error> {
-        self.request_work(project, branch, agent, Work::Conversation(prompt))
+        self.request_work(project, branch, agent, scope, Work::Conversation(prompt))
             .await
     }
 
@@ -232,10 +236,11 @@ impl Scheduler {
         project: ProjectName,
         branch: Option<String>,
         agent: Option<String>,
+        scope: Vec<PathPattern>,
         work: Work,
     ) -> Result<Task, Error> {
         let this = self.clone();
-        spawn_blocking(move || this.request_now(&project, branch, agent.as_deref(), work))
+        spawn_blocking(move || this.request_now(&project, branch, agent.as_deref(), scope, work))
             .await
             .expect("creating a task does not panic")
     }
@@ -245,6 +250,7 @@ impl Scheduler {
         project: &ProjectName,
         branch: Option<String>,
         agent: Option<&str>,
+        scope: Vec<PathPattern>,
         work: Work,
     ) -> Result<Task, Error> {
         let (registered, loaded) = load(&self.0.nook, project)?;
@@ -271,7 +277,8 @@ impl Scheduler {
             };
             let worktree = self.0.nook.task_worktree(project, &branch);
             let created = TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)?
-                .with_agent(agent);
+                .with_agent(agent)
+                .with_scope(scope);
             Ok(match work {
                 Work::Prompt(prompt) => created.with_prompt(prompt),
                 Work::Conversation(Some(prompt)) => created.with_prompt(prompt).interactive(),

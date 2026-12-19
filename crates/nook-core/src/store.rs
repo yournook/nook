@@ -135,6 +135,8 @@ UPDATE tasks SET previous_state = (
     // `interactive` in the `task_created` event, which an older nook would
     // ignore and run the agent without a terminal.
     "",
+    // The `scope` in the `task_created` event, which an older nook would ignore.
+    "",
     // The `worktree_created` event and `retry` in the `state_changed` event. An
     // older nook would create a worktree for a retry.
     "",
@@ -1112,6 +1114,7 @@ mod tests {
             reason: "started".to_owned(),
             prompt: None,
             agent: None,
+            scope: Vec::new(),
             interactive: false,
         }
     }

@@ -1,6 +1,7 @@
 //! Command-line interface for nook.
 
 mod client;
+mod rename;
 mod run;
 mod status;
 mod task;
@@ -16,7 +17,7 @@ use nook_core::config;
 use nook_core::daemon::Daemon;
 use nook_core::logging::{self, LogSink};
 use nook_core::paths::NookDir;
-use nook_core::project::{self, ProjectName, Registry};
+use nook_core::project::{self, DisplayName, Project, Registration, Registry};
 use nook_core::protocol::{Request, Response};
 use nook_core::task::TaskId;
 use rustix::process::setsid;
@@ -50,9 +51,15 @@ enum Command {
     ///
     /// Creates a template nook.toml at the root of the working tree if there
     /// is none. An existing one is never changed.
+    ///
+    /// The project is shown under the name of the folder unless you give a
+    /// name. The name can be changed later with `nook project rename`.
     Init {
-        /// The name of the project: lowercase letters, digits, '-', '_' and '.'.
-        project_name: ProjectName,
+        /// The name to show for the project [default: the name of the folder].
+        ///
+        /// It may be any text without control characters, and other projects
+        /// may have the same name.
+        name: Option<DisplayName>,
     },
     /// Run a coding agent on a task in the current project.
     ///
@@ -88,6 +95,11 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Manage the current project.
+    Project {
+        #[command(subcommand)]
+        action: ProjectCommand,
+    },
     /// Manage the tasks of the current project.
     Task {
         #[command(subcommand)]
@@ -97,6 +109,19 @@ enum Command {
     Daemon {
         #[command(subcommand)]
         action: DaemonCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum ProjectCommand {
+    /// Change the name that is shown for the project.
+    ///
+    /// Nothing else changes: a task that runs goes on, and its logs, worktree,
+    /// and database stay where they are.
+    Rename {
+        /// The new name. It may be any text without control characters, and
+        /// other projects may have the same name.
+        name: DisplayName,
     },
 }
 
@@ -153,13 +178,16 @@ fn main() -> ExitCode {
 fn run() -> anyhow::Result<ExitCode> {
     match Cli::parse().command {
         None => logging::init(LogSink::Stderr)?,
-        Some(Command::Init { project_name }) => init(&project_name)?,
+        Some(Command::Init { name }) => init(name)?,
         Some(Command::Run {
             prompt,
             branch,
             wait,
         }) => return run::run(prompt, branch, wait),
         Some(Command::Status { task_id, json }) => status::status(task_id, json)?,
+        Some(Command::Project {
+            action: ProjectCommand::Rename { name },
+        }) => rename::rename(name)?,
         Some(Command::Task {
             action: TaskCommand::Clean { task_id },
         }) => task::clean(task_id)?,
@@ -177,32 +205,39 @@ fn run() -> anyhow::Result<ExitCode> {
 }
 
 /// The project of the current directory.
-fn current_project(nook: &NookDir) -> anyhow::Result<ProjectName> {
+fn current_project(registry: &Registry) -> anyhow::Result<Project> {
     let dir = std::env::current_dir().context("could not find the current directory")?;
-    Ok(Registry::load(nook)?.resolve(&dir)?.name)
+    Ok(registry.resolve(&dir)?)
 }
 
 /// Registers the current repository and creates its `nook.toml` if missing.
 ///
-/// Running it again with the same name succeeds, so that a run that stopped
-/// between the two steps can be completed.
-fn init(name: &ProjectName) -> anyhow::Result<()> {
+/// Running it again succeeds if it gives no name or the name that the project
+/// has, so that a run that stopped between the two steps can be completed.
+fn init(name: Option<DisplayName>) -> anyhow::Result<()> {
     let dir = std::env::current_dir().context("could not find the current directory")?;
     let root = project::worktree_root(&dir)?;
-    match project::register(&NookDir::from_home()?, name.clone(), &dir) {
-        Ok(project) => println!(
+    match project::register(&NookDir::from_home()?, &dir, name.clone())? {
+        Registration::Added(project) => println!(
             "registered {} as the project \"{}\"",
             project.git_dir.display(),
-            project.name
+            project.display_name
         ),
-        Err(Error::RepositoryAlreadyRegistered {
-            repository,
-            name: existing,
-        }) if existing == *name => println!(
-            "{} is already registered as the project \"{name}\"",
-            repository.display()
-        ),
-        Err(error) => return Err(error.into()),
+        Registration::AlreadyRegistered(project) => {
+            if name.is_some_and(|name| name != project.display_name) {
+                anyhow::bail!(
+                    "{} is already registered as the project \"{}\"; \
+                     to change the name, run `nook project rename <name>`",
+                    project.git_dir.display(),
+                    project.display_name
+                );
+            }
+            println!(
+                "{} is already registered as the project \"{}\"",
+                project.git_dir.display(),
+                project.display_name
+            );
+        }
     }
     if config::create_template(&root)? {
         println!(

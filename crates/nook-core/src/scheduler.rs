@@ -628,7 +628,7 @@ mod tests {
     use crate::daemon::Supervisor;
     use crate::event::TaskCreated;
     use crate::paths::NookDir;
-    use crate::project::{ProjectName, register};
+    use crate::project::ProjectName;
     use crate::store::EventStore;
     use crate::task::TaskState;
     use crate::worktree::BranchName;
@@ -647,7 +647,7 @@ mod tests {
         repo.commit("initial commit");
         let nook = NookDir::new(home.nook_dir());
         let project: ProjectName = "app".parse().unwrap();
-        register(&nook, project.clone(), repo.path()).unwrap();
+        home.register_project("app", repo.path());
         let mut store = EventStore::open(&nook, &project).unwrap();
         let mut request = || {
             let created = store.request_task(NonZeroUsize::MIN, |id, trigger| {

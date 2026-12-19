@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use common::{LONG, StopDaemon};
 use nook_core::paths::NookDir;
-use nook_core::project::{ProjectName, register};
+use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, wait_until};
@@ -32,8 +32,7 @@ impl Fixture {
             agent.path().display()
         ));
         repo.commit("initial commit");
-        register(&NookDir::new(home.nook_dir()), project(), repo.path())
-            .expect("the project should be registered");
+        home.register_project("app", repo.path());
         Self { home, repo }
     }
 

@@ -16,6 +16,7 @@ If the command fails, for example because the task does not exist, it prints not
 {
   "version": 1,
   "project": "app",
+  "project_name": "Shop API",
   "tasks": [
     {
       "id": 1,
@@ -36,7 +37,8 @@ If the command fails, for example because the task does not exist, it prints not
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `version` | number | The version of the shape. |
-| `project` | string | The name of the project. |
+| `project` | string | The internal name of the project. It never changes, and it is the name of the project's directories under `~/.nook`. Use it to identify a project. |
+| `project_name` | string | The name that is shown for the project. It can change, and other projects may have the same one. |
 | `tasks` | array | Every task of the project, ordered by ID. Cleaned tasks are included. |
 | `id` | number | The ID of the task. |
 | `branch` | string | The branch of the task. |
@@ -49,6 +51,7 @@ If the command fails, for example because the task does not exist, it prints not
 {
   "version": 1,
   "project": "app",
+  "project_name": "Shop API",
   "task": {
     "id": 1,
     "branch": "nook/1",

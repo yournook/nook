@@ -9,7 +9,7 @@ use nook_core::daemon::Supervisor;
 use nook_core::environment::Environment;
 use nook_core::event::{Event, RefChange};
 use nook_core::paths::NookDir;
-use nook_core::project::{ProjectName, register};
+use nook_core::project::ProjectName;
 use nook_core::scheduler::Scheduler;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskState};
@@ -42,7 +42,7 @@ impl Fixture {
         repo.commit("initial commit");
         let nook = NookDir::new(home.nook_dir());
         let project: ProjectName = "app".parse().unwrap();
-        register(&nook, project.clone(), repo.path()).unwrap();
+        home.register_project("app", repo.path());
         let store = EventStore::open(&nook, &project).unwrap();
         let path = std::env::var("PATH").unwrap();
         let environment: Environment = [("PATH", path)].into_iter().collect();

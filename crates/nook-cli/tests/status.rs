@@ -14,7 +14,7 @@ use nook_core::event::{
     CheckOutcome, CheckResult, CommitRecorded, DiffSummary, FileChange, TaskCreated,
 };
 use nook_core::paths::NookDir;
-use nook_core::project::{ProjectName, register};
+use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{FakeAgent, TempHome, TestRepo, assert_golden};
@@ -32,8 +32,7 @@ impl Fixture {
         let repo = TestRepo::init(home.path().join("repo"));
         repo.git(&["config", "user.name", "Dev"]);
         repo.git(&["config", "user.email", "dev@example.com"]);
-        register(&NookDir::new(home.nook_dir()), project(), repo.path())
-            .expect("the project should be registered");
+        home.register_project("app", repo.path());
         Self { home, repo }
     }
 
@@ -268,6 +267,8 @@ fn the_documented_json_examples_are_the_real_output() {
     let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);
     fixture.stdout(&["daemon", "start"]);
+    // The documented project is shown under a name other than its internal one.
+    fixture.stdout(&["project", "rename", "Shop API"]);
     fixture.record(Recorded {
         files: Some(changed_files()),
         checks: vec![
@@ -402,4 +403,42 @@ fn a_project_without_tasks_says_so() {
         fixture.stdout(&["status"]),
         "the project \"app\" has no tasks\n"
     );
+}
+
+#[test]
+fn a_project_without_tasks_is_named_by_its_display_name() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    fixture.stdout(&["project", "rename", "Shop API"]);
+
+    assert_eq!(
+        fixture.stdout(&["status"]),
+        "the project \"Shop API\" has no tasks\n"
+    );
+}
+
+#[test]
+fn a_display_name_that_another_project_has_is_followed_by_the_folder() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let other = TestRepo::init(fixture.home.path().join("elsewhere/app"));
+    other.write("README", "hi").commit("init");
+    let init = fixture
+        .home
+        .command(env!("CARGO_BIN_EXE_nook"))
+        .arg("init")
+        .current_dir(other.path())
+        .output()
+        .expect("nook should run");
+    assert!(init.status.success(), "{}", stderr_of(&init));
+
+    assert_eq!(
+        fixture.stdout(&["status"]),
+        "the project \"app (/home/dev/repo)\" has no tasks\n"
+    );
+    // The JSON has the names, not the label.
+    let json: Value =
+        serde_json::from_str(&fixture.stdout(&["status", "--json"])).expect("the output is JSON");
+    assert_eq!(json["project"], "app");
+    assert_eq!(json["project_name"], "app");
 }

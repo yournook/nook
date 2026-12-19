@@ -11,7 +11,7 @@ use std::time::Duration;
 use nook_core::daemon::Supervisor;
 use nook_core::environment::Environment;
 use nook_core::paths::NookDir;
-use nook_core::project::{ProjectName, register};
+use nook_core::project::ProjectName;
 use nook_core::scheduler::Scheduler;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskState};
@@ -50,7 +50,7 @@ async fn run_task(files: &[(&str, &[u8])], setup: &str, agent: &str, checks: [&s
     repo.commit("initial commit");
     let nook = NookDir::new(home.nook_dir());
     let project: ProjectName = "app".parse().unwrap();
-    register(&nook, project.clone(), repo.path()).unwrap();
+    home.register_project("app", repo.path());
     let environment: Environment = [
         ("PATH", "/usr/bin:/bin"),
         ("FILES", files_dir.to_str().unwrap()),

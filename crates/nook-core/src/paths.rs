@@ -8,7 +8,7 @@
 //! ├── daemon.sock
 //! ├── daemon.lock                       # held by the running daemon
 //! ├── daemon.log
-//! ├── projects.toml                     # project name → repository
+//! ├── projects.toml                     # internal project name → repository
 //! ├── projects.toml.lock                # held while projects.toml is rewritten
 //! ├── projects/<project>/
 //! │   ├── nook.db
@@ -17,6 +17,10 @@
 //! │                                    # each as <name>.stdout, <name>.stderr
 //! └── worktrees/<project>/<dir-name>/
 //! ```
+//!
+//! `<project>` is the internal name of a project, the key in `projects.toml`.
+//! It never changes, so these paths stay where they are when the name that
+//! people see is changed.
 
 use std::fs::DirBuilder;
 use std::io;

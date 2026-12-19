@@ -111,9 +111,11 @@ impl Snapshot {
                 // A queued task has no branch yet.
                 TaskState::Queued => false,
                 TaskState::Preparing | TaskState::Running | TaskState::Verifying => true,
-                TaskState::Passed | TaskState::Failed | TaskState::Error | TaskState::Cleaned => {
-                    self.states.get(&task.id) != Some(&task.state)
-                }
+                TaskState::NeedsReview
+                | TaskState::Passed
+                | TaskState::Failed
+                | TaskState::Error
+                | TaskState::Cleaned => self.states.get(&task.id) != Some(&task.state),
             })
     }
 }

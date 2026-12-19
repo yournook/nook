@@ -13,6 +13,9 @@
 //! project receives them as they are recorded. A new kind of event therefore
 //! also raises [`crate::protocol::PROTOCOL_VERSION`], so that a client that
 //! does not know the kind never meets it.
+//!
+//! A new [`TaskState`] and a new [`SignalKind`] need both too, because an older
+//! nook cannot read an event that names one.
 
 use std::fmt;
 use std::path::PathBuf;
@@ -57,6 +60,9 @@ pub enum Event {
     /// A check is about to run.
     #[serde(rename = "check_started")]
     CheckStarted(CheckStarted),
+    /// Every check passed, but something speaks against trusting the result.
+    #[serde(rename = "signals_found")]
+    SignalsFound(SignalsFound),
 }
 
 /// The data of [`Event::TaskCreated`].
@@ -258,6 +264,89 @@ pub struct AgentPrompted {
     /// The whole text: the `prompt` of the agent with what the user wrote in
     /// place of `{task}`.
     pub prompt: String,
+}
+
+/// The data of [`Event::SignalsFound`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignalsFound {
+    /// Every signal of the task, in order. Never empty.
+    pub signals: Vec<Signal>,
+}
+
+/// A fact that keeps a task whose checks all passed from being Passed until a
+/// person has looked at it.
+///
+/// Signals are ordered by their kind, in the order of [`SignalKind`], then by
+/// their subject, and then by their detail.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Signal {
+    /// What was found.
+    pub kind: SignalKind,
+    /// What it is about, or `None` if that is the whole task.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<Subject>,
+    /// What a person has to know, in words that do not need the subject.
+    pub detail: String,
+}
+
+/// What a [`Signal`] is about, so that a client can lead there.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Subject {
+    /// A file that the task changed.
+    File {
+        /// The path of the file, relative to the repository root.
+        path: String,
+        /// The line, from 1, if the signal is about one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        line: Option<u32>,
+    },
+    /// A check that ran.
+    Check {
+        /// The name of the gate in `nook.toml`.
+        name: String,
+    },
+    /// A ref or a shared Git setting that changed, as in [`RefChange`].
+    Ref {
+        /// The full name.
+        name: String,
+        /// What it held before, or `None` if it did not exist.
+        old: Option<String>,
+        /// What it held after, or `None` if it was deleted.
+        new: Option<String>,
+    },
+}
+
+impl fmt::Display for Subject {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::File { path, line: None } => f.write_str(path),
+            Self::File {
+                path,
+                line: Some(line),
+            } => write!(f, "{path}:{line}"),
+            Self::Check { name } => write!(f, "check {name:?}"),
+            Self::Ref { name, .. } => f.write_str(name),
+        }
+    }
+}
+
+/// What a [`Signal`] says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SignalKind {
+    /// The task has the same files as its base commit.
+    NothingChanged,
+}
+
+impl SignalKind {
+    /// The stored name of the kind, which is also its serde name.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::NothingChanged => "nothing_changed",
+        }
+    }
 }
 
 /// An event as stored.

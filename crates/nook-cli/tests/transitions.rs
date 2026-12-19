@@ -20,7 +20,7 @@ use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::task::TaskState::{
-    self, Cleaned, Error, Failed, Passed, Preparing, Queued, Running, Verifying,
+    self, Cleaned, Error, Failed, NeedsReview, Passed, Preparing, Queued, Running, Verifying,
 };
 use nook_core::transition::{Trigger, transitions};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, live_processes_in_group, wait_until};
@@ -32,7 +32,7 @@ use serde_json::Value;
 type Row = (Option<TaskState>, Trigger, &'static str, &'static str);
 
 #[rustfmt::skip]
-const CAUSED_BY: [Row; 23] = [
+const CAUSED_BY: [Row; 25] = [
     (None, Trigger::Run, "a slot was free", "a_task_passes"),
     (None, Trigger::RunAtLimit, "waiting for one of 1 slots", "queued_tasks_start_or_are_cancelled"),
     (Some(Queued), Trigger::SlotFreed, "a slot became free", "queued_tasks_start_or_are_cancelled"),
@@ -49,13 +49,21 @@ const CAUSED_BY: [Row; 23] = [
     (Some(Verifying), Trigger::RefsChanged, "refs or Git settings outside the task branch", "the_agent_creates_another_branch"),
     (Some(Verifying), Trigger::CommitFailed, "could not commit", "the_agent_leaves_the_task_branch"),
     (Some(Verifying), Trigger::ChecksPassed, "every check passed", "a_task_passes"),
+    (Some(Verifying), Trigger::SignalsFound, "every check passed, but nothing changed", "a_task_that_changed_nothing_needs_review"),
     (Some(Verifying), Trigger::CheckFailed, "checks failed", "checks_fail"),
     (Some(Verifying), Trigger::CheckNotStarted, "could not run the check", "a_check_cannot_be_started"),
     (Some(Verifying), Trigger::Interrupted, "the check \"test\" was interrupted", "a_check_is_interrupted"),
     (Some(Verifying), Trigger::DaemonCrashed, "daemon stopped", "the_daemon_crashes_during_a_check"),
+    (Some(NeedsReview), Trigger::Clean, "removed the worktree", "a_task_that_changed_nothing_needs_review"),
     (Some(Passed), Trigger::Clean, "removed the worktree", "a_task_passes"),
     (Some(Failed), Trigger::Clean, "removed the worktree", "checks_fail"),
     (Some(Error), Trigger::Clean, "removed the worktree", "the_agent_fails"),
+];
+
+/// The rows that no command causes yet. The commands of issue #77 will.
+const WITHOUT_COMMAND: [(Option<TaskState>, Trigger); 2] = [
+    (Some(NeedsReview), Trigger::Approve),
+    (Some(NeedsReview), Trigger::Reject),
 ];
 
 /// A check that passes.
@@ -243,6 +251,9 @@ fn every_transition_is_caused_by_a_test() {
         .collect();
 
     for (from, trigger, _) in transitions() {
+        if WITHOUT_COMMAND.contains(&(from, trigger)) {
+            continue;
+        }
         assert!(
             CAUSED_BY
                 .iter()
@@ -250,7 +261,11 @@ fn every_transition_is_caused_by_a_test() {
             "no test causes {trigger} from {from:?}"
         );
     }
-    assert_eq!(CAUSED_BY.len(), transitions().count(), "a row is too many");
+    assert_eq!(
+        CAUSED_BY.len() + WITHOUT_COMMAND.len(),
+        transitions().count(),
+        "a row is too many"
+    );
 }
 
 #[test]
@@ -270,6 +285,46 @@ fn a_task_passes() {
         "removed the worktree and kept the branch because it has commits not merged into main",
     );
     fixture.assert_caused("a_task_passes");
+}
+
+#[test]
+fn a_task_that_changed_nothing_needs_review() {
+    let fixture = Fixture::new(&FakeAgent::new(), PASSING);
+    let _stop = StopDaemon(&fixture.home);
+    let detail = format!(
+        "nothing changed compared to the base commit {}",
+        fixture.repo.head()
+    );
+
+    fixture.nook(&["run", "a prompt", "--wait"], 6);
+
+    let reason = format!("every check passed, but {detail}");
+    fixture.assert_status(1, NeedsReview, &reason);
+    let signals = || {
+        let output = fixture.nook(&["status", "1", "--json"], 0);
+        let mut json: Value = serde_json::from_slice(&output.stdout).expect("the output is JSON");
+        json["task"]["signals"].take()
+    };
+    let expected = serde_json::json!([{ "kind": "nothing_changed", "detail": detail }]);
+    assert_eq!(signals(), expected);
+
+    // The next daemon finds the task as it was.
+    let daemon = pid_in_lock(&fixture.home).expect("a daemon should run");
+    kill_process(daemon, Signal::KILL).expect("SIGKILL should be sent");
+    wait_until(LONG, || {
+        (!is_alive(daemon)).then_some(()).ok_or("still alive")
+    });
+    fixture.assert_status(1, NeedsReview, &reason);
+    assert_ne!(pid_in_lock(&fixture.home), Some(daemon));
+    assert_eq!(signals(), expected);
+
+    fixture.nook(&["task", "clean", "1"], 0);
+    fixture.assert_status(
+        1,
+        Cleaned,
+        "removed the worktree and deleted the merged branch",
+    );
+    fixture.assert_caused("a_task_that_changed_nothing_needs_review");
 }
 
 #[test]
@@ -666,7 +721,7 @@ fn assert_ends_once_the_store_works(state: TaskState) {
     let (ended, reason) = fixture.status(1);
     assert_eq!(ended, Error.as_str());
     assert!(reason.contains("refused by the test"), "{reason}");
-    fixture.wait_for_state(2, Passed);
+    fixture.wait_for_state(2, NeedsReview);
     fixture.assert_no_process_left();
     assert_eq!(pid_in_lock(&fixture.home), daemon);
 }

@@ -39,9 +39,12 @@ async fn run_task(files: &[(&str, &[u8])], setup: &str, agent: &str, checks: [&s
         fs::write(files_dir.join(name), bytes).unwrap();
     }
     let repo = TestRepo::init(home.path().join("repo"));
+    repo.git(&["config", "user.name", "Dev"]);
+    repo.git(&["config", "user.email", "dev@example.com"]);
+    // The agent changes a file, because the task would need review otherwise.
     // Neither check name can be used as a file name as it is.
     repo.write_nook_toml(&format!(
-        "[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\nargs = [\"-c\", '{agent}']\n\
+        "[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\nargs = [\"-c\", 'echo x > added; {agent}']\n\
          [worktree]\nsetup = '{setup}'\n\
          [[gate]]\nname = \"../unit tests\"\ncommand = '{}'\n\
          [[gate]]\nname = \"lint/all\"\ncommand = '{}'\n",

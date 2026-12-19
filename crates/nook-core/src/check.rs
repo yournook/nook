@@ -2,8 +2,9 @@
 //!
 //! The checks run one after another in the task's worktree, in the order of
 //! `nook.toml`, each as the leader of its own process group. All of them run
-//! even if one fails. Only their exit codes and timeouts decide the verdict,
-//! never what the agent said.
+//! even if one fails. Only their exit codes and timeouts decide whether the task
+//! failed, never what the agent said. If all of them passed, the signals decide
+//! whether the task is Passed or needs review.
 //!
 //! However a check ends, its whole process group is stopped before the next
 //! one starts, so that a process it left behind cannot affect another check.
@@ -24,10 +25,11 @@ use tokio::process::Command;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
-use crate::config;
+use crate::config::{self, LoadedConfig};
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
-use crate::event::{CheckOutcome, CheckResult, CheckStarted, RefChange, StateChanged};
+use crate::event::{CheckOutcome, CheckResult, CheckStarted, DiffSummary, RefChange, StateChanged};
+use crate::judgment::{self, Facts};
 use crate::prepared;
 use crate::project::ProjectName;
 use crate::refs;
@@ -46,16 +48,13 @@ pub struct CheckRun<'a> {
     pub task: &'a Task,
     /// The project of the task.
     pub project: &'a ProjectName,
-    /// The checks to run, in order. Never empty.
-    pub checks: &'a [config::Gate],
+    /// The configuration of the task. Its gates are the checks to run, and the
+    /// worktree was prepared with it.
+    pub config: &'a LoadedConfig,
     /// The commit to verify, which the worktree has checked out.
     pub commit: &'a str,
-    /// The commit that the configuration was read from.
-    pub config_commit: &'a str,
     /// Git in the worktree, opened before the agent started.
     pub git: &'a Arc<TaskGit>,
-    /// The configuration that the worktree was prepared with.
-    pub prepared: &'a config::Worktree,
     /// The environment of the project, with its `[env]` applied.
     pub environment: &'a Environment,
     /// The log directory of the task, from
@@ -64,15 +63,18 @@ pub struct CheckRun<'a> {
     /// The file with the diff of the task, which every check gets as
     /// `NOOK_DIFF`. [`commit::run`](crate::commit::run) wrote it.
     pub diff: &'a Path,
+    /// What the task changed, in which the signals are looked for.
+    pub changes: &'a DiffSummary,
 }
 
 /// Runs every check of a Verifying task and returns the task, which is then
-/// Passed, Failed, or Error.
+/// Needs review, Passed, Failed, or Error.
 ///
 /// Each command runs with `/bin/sh -c` in the worktree, with its standard input
 /// closed. A check passes if it exits with code 0. It fails if it exits in any
-/// other way or runs longer than its timeout. The task is Passed if every check
-/// passed, and Failed otherwise.
+/// other way or runs longer than its timeout. The task is Failed if a check did
+/// not pass. Otherwise it is Needs review if there is a signal, and Passed if
+/// there is none.
 ///
 /// The output of the first check goes to `check-1.stdout` and `check-1.stderr`
 /// in the log directory, that of the second to `check-2.stdout` and
@@ -102,61 +104,72 @@ pub async fn run(
     cancel: impl Future<Output = ()>,
 ) -> Result<Task, Error> {
     let id = run.task.id;
-    let (trigger, reason) = verdict(supervisor, store, &run, pin!(cancel)).await;
-    tracing::info!(task = %id, %trigger, reason, "the checks ended");
-    let change = StateChanged::new(TaskState::Verifying, trigger, reason)?;
-    if matches!(trigger, Trigger::ChecksPassed | Trigger::CheckFailed) {
-        let task = refs::record(store, run.task.clone(), changed_refs.await?)?;
-        if task.state != TaskState::Verifying {
-            return Ok(task);
+    let end = |trigger: Trigger, reason: String| {
+        tracing::info!(task = %id, %trigger, reason, "the checks ended");
+        StateChanged::new(TaskState::Verifying, trigger, reason)
+    };
+    let (results, failures) = match run_all(supervisor, store, &run, pin!(cancel)).await {
+        Ok(ended) => ended,
+        Err((trigger, reason)) => {
+            let task = store.change_state(id, end(trigger, reason)?)?;
+            return refs::record(store, task, changed_refs.await?);
         }
-        store.change_state(id, change)
-    } else {
-        let task = store.change_state(id, change)?;
-        refs::record(store, task, changed_refs.await?)
+    };
+    let task = refs::record(store, run.task.clone(), changed_refs.await?)?;
+    if task.state != TaskState::Verifying {
+        return Ok(task);
     }
+    let (trigger, reason) = if failures.is_empty() {
+        let signals = judgment::signals(&Facts {
+            changes: run.changes,
+            checks: &results,
+            config: run.config,
+        });
+        judgment::judge(store, id, signals)?
+    } else {
+        let reason = format!("checks failed: {}", failures.join(", "));
+        (Trigger::CheckFailed, reason)
+    };
+    store.change_state(id, end(trigger, reason)?)
 }
 
-/// Runs the checks and returns what they decide and why.
-async fn verdict(
+/// Runs the checks and returns their results and how each one that did not pass
+/// failed, or what kept them from running to the end and why.
+async fn run_all(
     supervisor: &Supervisor,
     store: &mut EventStore,
     run: &CheckRun<'_>,
     mut cancel: Pin<&mut impl Future<Output = ()>>,
-) -> (Trigger, String) {
+) -> Result<(Vec<CheckResult>, Vec<String>), (Trigger, String)> {
+    let mut results = Vec::new();
     let mut failures = Vec::new();
-    for (number, check) in (1..).zip(run.checks) {
+    for (number, check) in (1..).zip(&run.config.config.gates) {
         match run_one(supervisor, store, run, number, check, cancel.as_mut()).await {
-            Ok(None) => {}
-            Ok(Some(failure)) => failures.push(format!("{:?} {failure}", check.name)),
+            Ok((result, failure)) => {
+                results.push(result);
+                failures.extend(failure.map(|failure| format!("{:?} {failure}", check.name)));
+            }
             Err(error @ Error::Interrupted { .. }) => {
-                return (Trigger::Interrupted, describe(&error));
+                return Err((Trigger::Interrupted, describe(&error)));
             }
             Err(error) => {
-                return (
+                return Err((
                     Trigger::CheckNotStarted,
                     format!(
                         "could not run the check {:?}: {}",
                         check.name,
                         describe(&error)
                     ),
-                );
+                ));
             }
         }
     }
-    if failures.is_empty() {
-        (Trigger::ChecksPassed, "every check passed".to_owned())
-    } else {
-        (
-            Trigger::CheckFailed,
-            format!("checks failed: {}", failures.join(", ")),
-        )
-    }
+    Ok((results, failures))
 }
 
 /// Runs `check`, the `number`th from 1, to its end, stops what is left of its
-/// process group, and records the result. Returns how the check failed, or
-/// `None` if it passed.
+/// process group, and records the result. Returns the result and how the check
+/// failed, or `None` if it passed.
 async fn run_one(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -164,9 +177,9 @@ async fn run_one(
     number: usize,
     check: &config::Gate,
     cancel: Pin<&mut impl Future<Output = ()>>,
-) -> Result<Option<String>, Error> {
+) -> Result<(CheckResult, Option<String>), Error> {
     let (git, commit) = (run.git.clone(), run.commit.to_owned());
-    let prepared: Vec<PathBuf> = prepared::paths(run.prepared).collect();
+    let prepared: Vec<PathBuf> = prepared::paths(&run.config.config.worktree).collect();
     spawn_blocking(move || git.ensure_matches(&commit, &prepared))
         .await
         .expect("comparing the worktree does not panic")?;
@@ -176,7 +189,7 @@ async fn run_one(
         CheckStarted {
             name: check.name.clone(),
             number: u32::try_from(number).unwrap_or(u32::MAX),
-            total: u32::try_from(run.checks.len()).unwrap_or(u32::MAX),
+            total: u32::try_from(run.config.config.gates.len()).unwrap_or(u32::MAX),
         },
     )?;
     let ended = step::run(
@@ -212,19 +225,17 @@ async fn run_one(
     };
     let duration = ended.duration;
     tracing::info!(task = %run.task.id, check = check.name, ?outcome, ?duration, "a check ended");
-    store.record_check(
-        run.task.id,
-        CheckResult {
-            name: check.name.clone(),
-            outcome,
-            exit_code,
-            duration,
-            commit: run.commit.to_owned(),
-            config_commit: run.config_commit.to_owned(),
-            env_hash: run.environment.hash().to_string(),
-        },
-    )?;
-    Ok(failure)
+    let result = CheckResult {
+        name: check.name.clone(),
+        outcome,
+        exit_code,
+        duration,
+        commit: run.commit.to_owned(),
+        config_commit: run.config.config_commit.clone(),
+        env_hash: run.environment.hash().to_string(),
+    };
+    store.record_check(run.task.id, result.clone())?;
+    Ok((result, failure))
 }
 
 fn command(run: &CheckRun<'_>, number: usize, check: &config::Gate) -> Result<StepCommand, Error> {

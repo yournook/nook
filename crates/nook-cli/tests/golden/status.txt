@@ -1,13 +1,14 @@
 $ nook status
-ID  STATE      BRANCH         REASON
-1   queued     nook/1         waiting for one of 3 slots
-2   preparing  nook/2         a slot was free
-3   running    feature/login  the worktree is ready
-4   verifying  nook/4         the agent exited with code 0
-5   passed     nook/5         every check passed
-6   failed     nook/6         checks failed: "test" exited with code 101, "lint" was killed by signal 9, "e2e" timed out after 600s
-7   error      nook/7         setup exited with code 1: no \u{1b}[31mlockfile
-8   cleaned    nook/8         cleaned by the user
+ID  STATE         BRANCH         REASON
+1   queued        nook/1         waiting for one of 3 slots
+2   preparing     nook/2         a slot was free
+3   running       feature/login  the worktree is ready
+4   verifying     nook/4         the agent exited with code 0
+5   passed        nook/5         every check passed
+6   failed        nook/6         checks failed: "test" exited with code 101, "lint" was killed by signal 9, "e2e" timed out after 600s
+7   error         nook/7         setup exited with code 1: no \u{1b}[31mlockfile
+8   cleaned       nook/8         cleaned by the user
+9   needs_review  nook/9         every check passed, but nothing changed compared to the base commit ba5e
 
 $ nook status 1
 task 1 queued
@@ -135,4 +136,27 @@ changed files (2)
 
 logs
   agent  /home/dev/.nook/projects/app/logs/8/agent.{stdout,stderr}
+
+$ nook status 9
+task 9 needs_review
+  reason    every check passed, but nothing changed compared to the base commit ba5e
+  branch    nook/9
+  worktree  /home/dev/.nook/worktrees/app/nook-9
+  commit    c0ffee
+
+checks
+  fmt  passed in 0.3s
+
+signals
+  nothing_changed  nothing changed compared to the base commit ba5e
+  nothing_changed  src/lib.rs: about a file
+  nothing_changed  src/lib.rs:12: about a line
+  nothing_changed  check "fmt": about a check
+  nothing_changed  refs/heads/\u{202e}x: about a ref
+
+no changed files
+
+logs
+  agent  /home/dev/.nook/projects/app/logs/9/agent.{stdout,stderr}
+  fmt    /home/dev/.nook/projects/app/logs/9/check-1.{stdout,stderr}
 

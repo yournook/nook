@@ -1,13 +1,18 @@
 //! Running the checks of a task and deciding its verdict (#21).
 
+use std::collections::BTreeMap;
+use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use nook_core::check::{self, CheckRun};
-use nook_core::config;
+use nook_core::config::{self, Config, LoadedConfig};
 use nook_core::environment::Environment;
-use nook_core::event::{CheckOutcome, CheckResult, Event, StateChanged, TaskCreated};
+use nook_core::event::{
+    CheckOutcome, CheckResult, DiffSummary, Event, FileChange, SignalKind, StateChanged,
+    TaskCreated,
+};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
@@ -30,9 +35,10 @@ struct Fixture {
     environment: Environment,
     logs: PathBuf,
     diff: PathBuf,
+    changes: DiffSummary,
     commit: String,
     git: Arc<TaskGit>,
-    prepared: config::Worktree,
+    config: LoadedConfig,
 }
 
 impl Fixture {
@@ -70,30 +76,47 @@ impl Fixture {
             environment: [("PATH", "/usr/bin:/bin")].into_iter().collect(),
             logs,
             diff,
+            changes: DiffSummary {
+                base_commit: "ba5e".to_owned(),
+                files: vec![FileChange {
+                    path: "tracked".to_owned(),
+                    added: Some(1),
+                    deleted: Some(0),
+                }],
+            },
             commit,
             git,
-            prepared: config::Worktree {
-                base: None,
-                setup: None,
-                setup_timeout: LONG,
-                copy: Vec::new(),
-                shared: Vec::new(),
+            config: LoadedConfig {
+                config: Config {
+                    max_parallel: NonZeroUsize::MIN,
+                    agents: Vec::new(),
+                    gates: Vec::new(),
+                    worktree: config::Worktree {
+                        base: None,
+                        setup: None,
+                        setup_timeout: LONG,
+                        copy: Vec::new(),
+                        shared: Vec::new(),
+                    },
+                    env: BTreeMap::new(),
+                },
+                config_commit: "the base commit".to_owned(),
             },
         }
     }
 
     async fn run(&mut self, checks: &[config::Gate]) -> Task {
+        self.config.config.gates = checks.to_vec();
         let run = CheckRun {
             task: &self.task,
             project: &self.project,
-            checks,
+            config: &self.config,
             commit: &self.commit,
-            config_commit: "the base commit",
             git: &self.git,
-            prepared: &self.prepared,
             environment: &self.environment,
             logs: &self.logs,
             diff: &self.diff,
+            changes: &self.changes,
         };
         let returned = check::run(
             &self.supervisor,
@@ -235,6 +258,36 @@ async fn the_task_passes_when_every_check_passes() {
         .await;
 
     assert_eq!(task.state, TaskState::Passed);
+}
+
+#[tokio::test]
+async fn a_task_that_changed_nothing_needs_review_only_if_every_check_passes() {
+    for (command, state, kinds) in [
+        (
+            "true",
+            TaskState::NeedsReview,
+            vec![SignalKind::NothingChanged],
+        ),
+        ("exit 1", TaskState::Failed, vec![]),
+    ] {
+        let mut fixture = Fixture::new();
+        fixture.changes.files.clear();
+
+        let task = fixture.run(&[check("test", command)]).await;
+
+        assert_eq!(task.state, state, "{}", task.reason);
+        let events = fixture.store.events(task.id).unwrap();
+        let found: Vec<SignalKind> = events
+            .into_iter()
+            .filter_map(|recorded| match recorded.event {
+                Event::SignalsFound(found) => Some(found.signals),
+                _ => None,
+            })
+            .flatten()
+            .map(|signal| signal.kind)
+            .collect();
+        assert_eq!(found, kinds, "{command}");
+    }
 }
 
 #[tokio::test]
@@ -395,18 +448,17 @@ async fn a_shutdown_during_a_check_moves_the_task_to_error() {
     ] {
         let mut fixture = Fixture::new();
         let ready = fixture.task.worktree.join("ready");
-        let checks = [check("interrupted", command)];
+        fixture.config.config.gates = vec![check("interrupted", command)];
         let run = CheckRun {
             task: &fixture.task,
             project: &fixture.project,
-            checks: &checks,
+            config: &fixture.config,
             commit: &fixture.commit,
-            config_commit: "the base commit",
             git: &fixture.git,
-            prepared: &fixture.prepared,
             environment: &fixture.environment,
             logs: &fixture.logs,
             diff: &fixture.diff,
+            changes: &fixture.changes,
         };
         let shutdown = async {
             while !ready.exists() {
@@ -478,8 +530,8 @@ async fn no_check_starts_in_a_worktree_that_does_not_match_the_commit() {
 #[tokio::test]
 async fn ignored_and_prepared_files_do_not_keep_a_check_from_starting() {
     let mut fixture = Fixture::new();
-    fixture.prepared.copy = vec!["./config/local.toml".into()];
-    fixture.prepared.shared = vec!["cache".into()];
+    fixture.config.config.worktree.copy = vec!["./config/local.toml".into()];
+    fixture.config.config.worktree.shared = vec!["cache".into()];
     let worktree = &fixture.task.worktree;
     std::fs::create_dir(worktree.join("config")).unwrap();
     std::fs::write(worktree.join("config/local.toml"), "copied\n").unwrap();

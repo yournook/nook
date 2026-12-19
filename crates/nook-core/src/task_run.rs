@@ -19,7 +19,7 @@ use crate::commit;
 use crate::config::{self, LoadedConfig};
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{CommitRecorded, RefChange};
+use crate::event::{CommitRecorded, DiffSummary, RefChange};
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
 use crate::refs;
@@ -87,8 +87,8 @@ impl<'a> TaskRun<'a> {
         let before = self.look_before_agent(task).await?;
         let task = self.run_agent(store, task, agent, &prompt, &before).await?;
         if task.state == TaskState::Verifying {
-            let recorded = self.commit(store, &task, &base_commit, &before).await?;
-            self.run_checks(store, &task, &recorded.commit, &before)
+            let (recorded, changes) = self.commit(store, &task, &base_commit, &before).await?;
+            self.run_checks(store, &task, &recorded.commit, &changes, &before)
                 .await?;
         }
         Ok(())
@@ -168,36 +168,42 @@ impl<'a> TaskRun<'a> {
         task: &Task,
         base_commit: &str,
         before: &Before,
-    ) -> Result<CommitRecorded, Error> {
+    ) -> Result<(CommitRecorded, DiffSummary), Error> {
         let config = &self.loaded.config.worktree;
         let diff = self.diff(task);
         commit::run(store, task, base_commit, config, &before.git, &diff).await
     }
 
     /// Runs every check on `commit`, which the worktree of the Verifying `task`
-    /// has to hold, and records the verdict.
+    /// has to hold, and records the verdict. `changes` is what the task changed.
     async fn run_checks(
         &self,
         store: &mut EventStore,
         task: &Task,
         commit: &str,
+        changes: &DiffSummary,
         before: &Before,
     ) -> Result<(), Error> {
-        let config = &self.loaded.config;
         let run = CheckRun {
             task,
             project: self.project,
-            checks: &config.gates,
+            config: &self.loaded,
             commit,
-            config_commit: &self.loaded.config_commit,
             git: &before.git,
-            prepared: &config.worktree,
             environment: &self.environment,
             logs: &self.logs(task),
             diff: &self.diff(task),
+            changes,
         };
-        let changes = self.changed_refs(task, before);
-        check::run(self.supervisor, store, run, changes, self.interruption()).await?;
+        let changed_refs = self.changed_refs(task, before);
+        check::run(
+            self.supervisor,
+            store,
+            run,
+            changed_refs,
+            self.interruption(),
+        )
+        .await?;
         Ok(())
     }
 

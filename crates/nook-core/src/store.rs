@@ -27,8 +27,8 @@ use tokio::sync::watch;
 use crate::Error;
 use crate::event::{
     AgentPrompted, CheckResult, CheckStarted, CommitRecorded, DiffSummary, Event,
-    ProcessGroupStarted, RecordedEvent, RefsChanged, StateChanged, TaskCreated, WorktreePrepared,
-    from_millis, to_millis,
+    ProcessGroupStarted, RecordedEvent, RefsChanged, SignalsFound, StateChanged, TaskCreated,
+    WorktreePrepared, from_millis, to_millis,
 };
 use crate::paths::NookDir;
 use crate::project::ProjectName;
@@ -108,6 +108,8 @@ UPDATE tasks SET
     ), 0);
 ",
     // The `agent_prompted` event.
+    "",
+    // The `signals_found` event and the state `needs_review`.
     "",
 ];
 
@@ -523,6 +525,16 @@ impl EventStore {
         self.record(id, &Event::AgentPrompted(prompted))
     }
 
+    /// Records every signal that was found for a task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn record_signals(&mut self, id: TaskId, found: SignalsFound) -> Result<(), Error> {
+        self.record(id, &Event::SignalsFound(found))
+    }
+
     /// Appends an event that does not change the state of the task.
     fn record(&mut self, id: TaskId, event: &Event) -> Result<(), Error> {
         let path = &self.path;
@@ -733,7 +745,8 @@ fn apply_to_tasks(
         | Event::ProcessGroupStarted(_)
         | Event::WorktreePrepared(_)
         | Event::RefsChanged(_)
-        | Event::AgentPrompted(_) => {}
+        | Event::AgentPrompted(_)
+        | Event::SignalsFound(_) => {}
     }
     Ok(())
 }
@@ -928,8 +941,8 @@ mod tests {
     use crate::Error;
     use crate::event::{
         AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile,
-        DiffSummary, Event, FileChange, RefChange, RefsChanged, SharedLink, StateChanged,
-        TaskCreated, WorktreePrepared, from_millis,
+        DiffSummary, Event, FileChange, RefChange, RefsChanged, SharedLink, Signal, SignalKind,
+        SignalsFound, StateChanged, Subject, TaskCreated, WorktreePrepared, from_millis,
     };
     use crate::paths::NookDir;
     use crate::project::ProjectName;
@@ -1381,6 +1394,64 @@ mod tests {
     }
 
     #[test]
+    fn signals_are_stored_with_stable_names() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        let signal = |subject| Signal {
+            kind: SignalKind::NothingChanged,
+            subject,
+            detail: "look".to_owned(),
+        };
+        let file = |line| Subject::File {
+            path: "a.rs".to_owned(),
+            line,
+        };
+        let found = SignalsFound {
+            signals: vec![
+                signal(None),
+                signal(Some(file(None))),
+                signal(Some(file(Some(7)))),
+                signal(Some(Subject::Check {
+                    name: "test".to_owned(),
+                })),
+                signal(Some(Subject::Ref {
+                    name: "refs/heads/main".to_owned(),
+                    old: Some("ba5e".to_owned()),
+                    new: None,
+                })),
+            ],
+        };
+        store.record_signals(id, found).unwrap();
+        let (kind, data): (String, String) = store
+            .conn
+            .query_row("SELECT kind, data FROM events WHERE seq = 2", [], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })
+            .unwrap();
+        assert_eq!(kind, "signals_found");
+        let signal = |subject: serde_json::Value| {
+            serde_json::json!({
+                "kind": "nothing_changed",
+                "subject": subject,
+                "detail": "look",
+            })
+        };
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&data).unwrap(),
+            serde_json::json!({ "signals": [
+                { "kind": "nothing_changed", "detail": "look" },
+                signal(serde_json::json!({ "type": "file", "path": "a.rs" })),
+                signal(serde_json::json!({ "type": "file", "path": "a.rs", "line": 7 })),
+                signal(serde_json::json!({ "type": "check", "name": "test" })),
+                signal(serde_json::json!({
+                    "type": "ref", "name": "refs/heads/main", "old": "ba5e", "new": null,
+                })),
+            ] })
+        );
+    }
+
+    #[test]
     fn a_check_result_with_the_old_name_of_the_config_commit_is_read() {
         let fixture = Fixture::new();
         let mut store = fixture.open();
@@ -1568,6 +1639,59 @@ mod tests {
         assert_eq!(rebuilt[0].prompt, tasks[0].prompt);
         assert_eq!(rebuilt[0].state_since, tasks[0].state_since);
         assert_eq!(rebuilt[1].state_since, tasks[1].state_since);
+    }
+
+    /// The task changed nothing and passed, which it would not do today.
+    #[test]
+    fn a_database_from_before_needs_review_keeps_its_tasks_and_events() {
+        let fixture = Fixture::new();
+        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
+        let path = fixture.nook.database(&fixture.project);
+        let old = Connection::open(&path).unwrap();
+        for migration in &MIGRATIONS[..7] {
+            old.execute_batch(migration).unwrap();
+        }
+        old.pragma_update(None, "user_version", 7).unwrap();
+        old.execute_batch(
+            r#"
+INSERT INTO events (task_id, kind, data, recorded_at) VALUES
+(1, 'task_created', '{"branch":"b1","worktree":"/w1","state":"preparing","reason":"r","prompt":"do it"}', 1000),
+(1, 'state_changed', '{"from":"preparing","to":"running","reason":"ready"}', 2000),
+(1, 'state_changed', '{"from":"running","to":"verifying","reason":"exited"}', 3000),
+(1, 'diff_summary_recorded', '{"base_commit":"ba5e","files":[]}', 4000),
+(1, 'state_changed', '{"from":"verifying","to":"passed","reason":"every check passed"}', 5000),
+(2, 'task_created', '{"branch":"b2","worktree":"/w2","state":"queued","reason":"full"}', 6000);
+INSERT INTO tasks VALUES
+(1, 'b1', '/w1', 'passed', 'every check passed', 1000, 'do it', 5000, NULL),
+(2, 'b2', '/w2', 'queued', 'full', 6000, NULL, 6000, NULL);
+"#,
+        )
+        .unwrap();
+        let rows = |conn: &Connection| -> Vec<Vec<rusqlite::types::Value>> {
+            ["events ORDER BY seq", "tasks ORDER BY id"]
+                .into_iter()
+                .flat_map(|table| {
+                    let mut statement = conn.prepare(&format!("SELECT * FROM {table}")).unwrap();
+                    let columns = statement.column_count();
+                    let rows = statement
+                        .query_map([], |row| (0..columns).map(|index| row.get(index)).collect())
+                        .unwrap();
+                    rows.collect::<Result<Vec<_>, _>>().unwrap()
+                })
+                .collect()
+        };
+        let before = rows(&old);
+        drop(old);
+
+        let mut store = fixture.open();
+
+        assert_eq!(rows(&store.conn), before);
+        let tasks = store.tasks().unwrap();
+        let states: Vec<TaskState> = tasks.iter().map(|task| task.state).collect();
+        assert_eq!(states, [TaskState::Passed, TaskState::Queued]);
+        assert_eq!(store.events(tasks[0].id).unwrap().len(), 5);
+        store.rebuild().unwrap();
+        assert_eq!(store.tasks().unwrap(), tasks);
     }
 
     #[test]

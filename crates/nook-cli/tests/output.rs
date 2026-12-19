@@ -185,7 +185,9 @@ fn assert_quiet_end(child: &mut Child) {
 
 #[test]
 fn a_log_is_printed_byte_for_byte_by_the_name_of_the_check() {
-    let agent = FakeAgent::new().step(Step::Stdout("from the agent".to_owned()));
+    let agent = FakeAgent::new()
+        .step(Step::Stdout("from the agent".to_owned()))
+        .write("added", "x\n");
     let fixture = Fixture::new(
         &agent,
         &[
@@ -370,7 +372,8 @@ fn the_diff_shows_what_the_agent_changed() {
 fn a_task_that_changed_nothing_has_an_empty_diff() {
     let fixture = Fixture::new(&FakeAgent::new(), &[("test", "true")]);
     let _stop = StopDaemon(&fixture.home);
-    fixture.bytes(&["run", "a prompt", "--wait"]);
+    fixture.nook(&["run", "a prompt", "--wait"]);
+    assert_eq!(fixture.state(), TaskState::NeedsReview);
 
     assert_eq!(fixture.text(&["task", "diff", "1"]), "");
     assert_eq!(

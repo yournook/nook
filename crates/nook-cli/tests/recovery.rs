@@ -123,7 +123,7 @@ fn start_daemon(home: &TempHome) -> Cleanup {
 fn only_tasks_left_preparing_running_or_verifying_become_error() {
     use Trigger::{
         AgentSucceeded, CheckFailed, ChecksPassed, Clean, PreparationFailed, PreparationSucceeded,
-        Run, RunAtLimit,
+        Run, RunAtLimit, SignalsFound,
     };
     let home = TempHome::new();
     let nook = register_project(&home);
@@ -145,6 +145,11 @@ fn only_tasks_left_preparing_running_or_verifying_become_error() {
         ),
         create_task(&mut store, Run, &[PreparationFailed]),
         create_task(&mut store, Run, &[PreparationFailed, Clean]),
+        create_task(
+            &mut store,
+            Run,
+            &[PreparationSucceeded, AgentSucceeded, SignalsFound],
+        ),
     ];
     let states: Vec<TaskState> = before.iter().map(|task| task.state).collect();
     assert_eq!(
@@ -158,6 +163,7 @@ fn only_tasks_left_preparing_running_or_verifying_become_error() {
             TaskState::Failed,
             TaskState::Error,
             TaskState::Cleaned,
+            TaskState::NeedsReview,
         ]
     );
     drop(store);

@@ -42,6 +42,7 @@ use tokio::time::sleep;
 
 use crate::Error;
 use crate::branch::{BranchName, base_branch, ensure_at};
+use crate::changes::Changes;
 use crate::config::load_project;
 use crate::decision;
 use crate::environment::Environment;
@@ -109,6 +110,8 @@ struct Controls {
     /// The terminal of the agent, which is never used if the task is not
     /// interactive.
     terminal: Terminal,
+    /// What the agent has changed so far, once a client asked for it.
+    changes: Arc<Mutex<Option<Changes>>>,
 }
 
 /// What the agent of a new task is started for.
@@ -183,6 +186,7 @@ impl Running {
         let controls = Controls {
             interrupt,
             terminal,
+            changes: Arc::default(),
         };
         self.controls.insert((project.clone(), task.id), controls);
         let run = scheduler
@@ -486,7 +490,8 @@ impl Scheduler {
         loop {
             let (state, interactive) = self
                 .with_store(&project, move |store| {
-                    Ok((store.task(id)?.state, store.created(id)?.interactive))
+                    let task = store.task(id)?;
+                    Ok((task.state, task.interactive))
                 })
                 .await?;
             if !interactive {
@@ -510,6 +515,91 @@ impl Scheduler {
                 .changed()
                 .await
                 .expect("the scheduler keeps the sender");
+        }
+    }
+
+    /// Ends the session of an interactive agent that runs, and returns without waiting
+    /// for that. The task goes on to Verifying, as if the agent had exited with code
+    /// 0. Nothing happens if the agent exits by itself meanwhile.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is
+    /// no such project or task, [`Error::NotInteractive`] if the task is not
+    /// interactive, [`Error::NoSession`] if its agent does not run,
+    /// [`Error::DaemonStopping`] once the scheduler is closed, and the errors of
+    /// reading the event store.
+    ///
+    /// # Panics
+    ///
+    /// Panics if reading the event store panics.
+    pub async fn finish_session(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
+        let this = self.clone();
+        spawn_blocking(move || {
+            this.in_session(&project, id, |_, _, controls| controls.terminal.finish())
+        })
+        .await
+        .expect("finishing a session does not panic")
+    }
+
+    /// Counts the files that an interactive agent that runs has changed since the
+    /// task branch was created, whether it committed them or not.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`finish_session`](Self::finish_session) and of
+    /// [`load_project`], [`Error::WorktreeGone`] if the agent moved the worktree to
+    /// another repository, and [`Error::Git`] if git fails.
+    ///
+    /// # Panics
+    ///
+    /// Panics if an earlier count panicked.
+    pub async fn count_changes(&self, project: ProjectName, id: TaskId) -> Result<u64, Error> {
+        let this = self.clone();
+        spawn_blocking(move || {
+            let (task, history, changes) =
+                this.in_session(&project, id, |task, history, controls| {
+                    (task, history, controls.changes.clone())
+                })?;
+            // Two clients that ask at the same time share one index.
+            let mut changes = changes.lock().expect("counting does not panic");
+            if changes.is_none() {
+                let (registered, loaded) = load_project(&this.0.nook, &project)?;
+                let repo = &registered.git_dir;
+                let base = base_branch(repo, &loaded.config)?;
+                let index = this.0.nook.changes_index(&project, id);
+                *changes = Some(Changes::open(&task, &history, repo, &base, index)?);
+            }
+            changes.as_ref().map_or(Ok(0), Changes::count)
+        })
+        .await
+        .expect("counting the changes does not panic")
+    }
+
+    /// Calls `with` with the interactive task `id`, whose agent has to run.
+    fn in_session<T>(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        with: impl FnOnce(Task, History, &Controls) -> T,
+    ) -> Result<T, Error> {
+        Registry::load(&self.0.nook)?.find_by_name(project)?;
+        let store = self.open_store(project)?;
+        let running = self.running();
+        let running = running.as_ref().ok_or(Error::DaemonStopping)?;
+        let task = store.task(id)?;
+        if !task.interactive {
+            return Err(Error::NotInteractive { id });
+        }
+        match running.controls.get(&(project.clone(), id)) {
+            Some(controls) if task.state == TaskState::Running => {
+                let history = History::read(&store.events(id)?);
+                Ok(with(task, history, controls))
+            }
+            _ => Err(Error::NoSession {
+                id,
+                state: task.state,
+            }),
         }
     }
 

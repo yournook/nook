@@ -12,6 +12,7 @@ use ratatui::style::Style;
 use crate::app::Group;
 use crate::canvas::{Canvas, THICK, THIN};
 use crate::parts::{Look, columns, row_ground};
+use crate::talk::is_talking;
 use crate::text::{fit, width};
 use crate::theme::{Hue, Theme};
 
@@ -44,6 +45,15 @@ pub(crate) fn state_hue(state: TaskState) -> Hue {
         TaskState::NeedsReview => Hue::Yellow,
         TaskState::Failed | TaskState::Error => Hue::Red,
         TaskState::Passed => Hue::Green,
+    }
+}
+
+/// The color of a task: that of its state, or of a conversation with the user.
+pub(crate) fn hue_of(overview: &TaskOverview) -> Hue {
+    if is_talking(overview) {
+        Hue::Mauve
+    } else {
+        state_hue(overview.task.state)
     }
 }
 
@@ -92,6 +102,7 @@ pub(crate) fn title(overview: &TaskOverview) -> &str {
 pub(crate) fn reason(overview: &TaskOverview) -> String {
     match overview.task.state {
         TaskState::Preparing => "setup".to_owned(),
+        TaskState::Running if overview.interactive => "talking with you".to_owned(),
         TaskState::Running => "the agent works".to_owned(),
         TaskState::Verifying => match &overview.running_check {
             Some(check) => format!("gate {} of {}: {}", check.number, check.total, check.name),
@@ -182,7 +193,7 @@ pub(crate) fn draw(
     }
     let theme = look.theme;
     let state = overview.task.state;
-    let hue = state_hue(state);
+    let hue = hue_of(overview);
     let (border, line) = match state {
         _ if chosen => (&THICK, theme.edge(hue)),
         TaskState::Failed | TaskState::Error => (&THIN, theme.fg(hue)),

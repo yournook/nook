@@ -42,6 +42,8 @@ pub struct TaskOverview {
     /// What the agent is asked to do. `None` for a task recorded without a
     /// prompt.
     pub prompt: Option<String>,
+    /// Whether the user talks to the agent on a terminal.
+    pub interactive: bool,
     /// When the task entered its current state, in milliseconds since the
     /// epoch.
     #[serde(rename = "state_since_ms", with = "unix_millis")]
@@ -78,6 +80,7 @@ impl From<Task> for TaskOverview {
     fn from(task: Task) -> Self {
         Self {
             prompt: task.prompt.clone(),
+            interactive: task.interactive,
             state_since: task.state_since,
             previous_state: task.previous_state,
             running_check: task.running_check.clone(),
@@ -132,6 +135,8 @@ impl LiveTasks {
             | Response::Pong
             | Response::Task(_)
             | Response::InterruptRequested
+            | Response::FinishRequested
+            | Response::ChangesCounted { .. }
             | Response::Tasks { .. }
             | Response::TaskDetails(_)
             | Response::TaskCleaned { .. }
@@ -180,6 +185,7 @@ impl LiveTasks {
                         reason: created.reason,
                     },
                     prompt: created.prompt,
+                    interactive: created.interactive,
                     state_since: recorded_at,
                     previous_state: None,
                     running_check: None,

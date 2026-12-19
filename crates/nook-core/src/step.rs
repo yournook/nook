@@ -103,6 +103,8 @@ pub(crate) enum End {
     Exited(ExitStatus),
     /// `cancel` completed first.
     Interrupted,
+    /// The user finished the session first. Only a step on a terminal can end so.
+    Finished,
     /// The timeout passed first.
     TimedOut,
 }
@@ -162,7 +164,7 @@ pub(crate) async fn run(
 
 /// Runs `command` for the task `id` on a terminal, which the clients of `host` see
 /// and type on, until it exits, nothing came from it or from a client for
-/// `timeout`, or `cancel` completes.
+/// `timeout`, a client finishes the session, or `cancel` completes.
 ///
 /// # Errors
 ///
@@ -185,6 +187,7 @@ pub(crate) async fn run_on_terminal(
         logs,
     } = command;
     let started = Instant::now();
+    let finished = host.finished();
     let prepared = host.prepare(logs, log)?;
     let (spawned, pty) = supervisor
         .spawn_on_terminal_for_task(store, id, command, prepared.size)
@@ -196,6 +199,7 @@ pub(crate) async fn run_on_terminal(
         biased;
         exit = spawned.wait() => exit.map(End::Exited),
         () = cancel => Ok(End::Interrupted),
+        () = finished => Ok(End::Finished),
         idle = screen.until_idle(timeout) => idle.map(|()| End::TimedOut),
     };
     let duration = started.elapsed();

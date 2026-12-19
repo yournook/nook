@@ -38,6 +38,12 @@ pub enum Command {
         scope: Vec<PathPattern>,
         prompt: Option<String>,
     },
+    /// Ends the session of an interactive task, as [`Scheduler::finish_session`]
+    /// does.
+    FinishSession { project: ProjectName, task: TaskId },
+    /// Counts what an interactive agent changed, as [`Scheduler::count_changes`]
+    /// does.
+    CountChanges { project: ProjectName, task: TaskId },
     /// Waits for the end of a task, as [`Scheduler::wait`] does.
     Wait { project: ProjectName, task: TaskId },
     /// Interrupts a task, as [`Scheduler::interrupt`] does.
@@ -156,6 +162,7 @@ impl Engine {
     /// Runs `command` and returns the response to send to the client.
     #[expect(clippy::too_many_lines, reason = "it has one arm for each command")]
     pub async fn handle(&self, command: Command) -> Response {
+        let scheduler = &self.scheduler;
         let result = match command {
             Command::Ping => Ok(Response::Pong),
             Command::Run {
@@ -164,8 +171,7 @@ impl Engine {
                 agent,
                 scope,
                 prompt,
-            } => self
-                .scheduler
+            } => scheduler
                 .request(project, branch, agent, scope, prompt)
                 .await
                 .map(Response::from),
@@ -175,70 +181,64 @@ impl Engine {
                 agent,
                 scope,
                 prompt,
-            } => self
-                .scheduler
+            } => scheduler
                 .request_interactive(project, branch, agent, scope, prompt)
                 .await
                 .map(Response::from),
-            Command::Wait { project, task } => self
-                .scheduler
-                .wait(&project, task)
+            Command::FinishSession { project, task } => scheduler
+                .finish_session(project, task)
                 .await
-                .map(Response::from),
-            Command::Interrupt { project, task } => self
-                .scheduler
+                .map(|()| Response::FinishRequested),
+            Command::CountChanges { project, task } => scheduler
+                .count_changes(project, task)
+                .await
+                .map(|files| Response::ChangesCounted { files }),
+            Command::Wait { project, task } => {
+                scheduler.wait(&project, task).await.map(Response::from)
+            }
+            Command::Interrupt { project, task } => scheduler
                 .interrupt(project, task)
                 .await
                 .map(|()| Response::InterruptRequested),
-            Command::StopTask { project, task } => self
-                .scheduler
-                .stop(&project, task)
-                .await
-                .map(Response::from),
+            Command::StopTask { project, task } => {
+                scheduler.stop(&project, task).await.map(Response::from)
+            }
             Command::ListTasks { project } => {
-                self.scheduler
+                scheduler
                     .tasks(&project)
                     .await
                     .map(|tasks| Response::Tasks {
                         tasks: tasks.into_iter().map(TaskReport::from).collect(),
                     })
             }
-            Command::ShowTask { project, task } => self
-                .scheduler
+            Command::ShowTask { project, task } => scheduler
                 .task_details(&project, task)
                 .await
                 .map(|details| Response::TaskDetails(Box::new(details))),
-            Command::CleanTask { project, task } => self
-                .scheduler
-                .clean(project, task)
-                .await
-                .map(Response::from),
+            Command::CleanTask { project, task } => {
+                scheduler.clean(project, task).await.map(Response::from)
+            }
             Command::DecideTask {
                 project,
                 task,
                 verdict,
-            } => self
-                .scheduler
+            } => scheduler
                 .decide(project, task, verdict)
                 .await
                 .map(Response::from),
-            Command::RecheckTask { project, task } => self
-                .scheduler
-                .recheck(project, task)
-                .await
-                .map(Response::from),
+            Command::RecheckTask { project, task } => {
+                scheduler.recheck(project, task).await.map(Response::from)
+            }
             Command::RetryTask {
                 project,
                 task,
                 prompt,
                 agent,
-            } => self
-                .scheduler
+            } => scheduler
                 .retry(project, task, prompt, agent)
                 .await
                 .map(Response::from),
-            Command::PlanPullRequest { project, task } => self
-                .scheduler
+            Command::PlanPullRequest { project, task } => scheduler
                 .plan_pull_request(project, task)
                 .await
                 .map(Response::from),
@@ -248,18 +248,15 @@ impl Engine {
                 target,
                 title,
                 draft,
-            } => self
-                .scheduler
+            } => scheduler
                 .open_pull_request(project, task, target, title, draft)
                 .await
                 .map(Response::from),
-            Command::DeleteLogs { project, task } => self
-                .scheduler
+            Command::DeleteLogs { project, task } => scheduler
                 .delete_logs(project, task)
                 .await
                 .map(|tasks| Response::LogsDeleted { tasks }),
-            Command::RemoveProject { project } => self
-                .scheduler
+            Command::RemoveProject { project } => scheduler
                 .remove_project(project)
                 .await
                 .map(|()| Response::ProjectRemoved),

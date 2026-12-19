@@ -155,6 +155,7 @@ mod tests {
             previous_state: None,
             commit: None,
             pull_request: None,
+            interactive: false,
         }
     }
 

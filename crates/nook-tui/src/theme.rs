@@ -165,6 +165,10 @@ impl Theme {
             .map(|palette| Color::from_u32(palette[hue as usize]))
     }
 
+    pub(crate) fn has_colors(self) -> bool {
+        self.palette.is_some()
+    }
+
     /// Text or lines in a color, on what is there.
     pub(crate) fn fg(self, hue: Hue) -> Style {
         match (self.color(hue), hue) {

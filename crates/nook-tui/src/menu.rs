@@ -1,13 +1,14 @@
 //! The list of everything that can be done on the screen, with its keys.
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 
 use crate::action::{Action, is_cancelled_by_cleaning};
 use crate::app::{App, Group, Layout};
 use crate::canvas::{Canvas, THIN};
 use crate::details::{Details, Pane};
-use crate::parts::{row_ground, titled};
+use crate::parts::{control, row_ground, titled};
+use crate::talk::is_open;
 use crate::text::fit;
 use crate::theme::Hue;
 
@@ -38,6 +39,14 @@ fn does(label: &'static str, code: KeyCode, name: impl Into<String>) -> Entry {
     }
 }
 
+fn leaves() -> Entry {
+    Entry {
+        label: "ctrl+c x2",
+        name: "leave nook".to_owned(),
+        key: Some(control('c')),
+    }
+}
+
 fn moves(label: &'static str, name: &str) -> Entry {
     Entry {
         label,
@@ -65,6 +74,24 @@ impl App {
             if self.details.is_none() {
                 entries.push(does("enter", KeyCode::Enter, "open"));
             }
+            match &self.talk {
+                None if is_open(overview) => {
+                    entries.push(does("i", KeyCode::Char('i'), "go on talking"));
+                }
+                Some(talk) if talk.is_open() => {
+                    let decided = if self.is_decided(overview) {
+                        "it is not decided"
+                    } else {
+                        "it is decided"
+                    };
+                    entries.extend([
+                        does("i", KeyCode::Char('i'), "type to the agent"),
+                        does("a", KeyCode::Char('a'), decided),
+                        does("f", KeyCode::Char('f'), "finish and check"),
+                    ]);
+                }
+                _ => {}
+            }
             for action in Action::offered(overview) {
                 let name = match action {
                     Action::Approve => match self.reasons() {
@@ -91,6 +118,10 @@ impl App {
             }
         }
         let entries = match &self.details {
+            Some(_) if self.talk.is_some() => vec![
+                moves("j k", "scroll the terminal"),
+                moves("ctrl+d/u", "by half of its height"),
+            ],
             Some(details) => moves_of(details),
             None if self.selected.is_none() => Vec::new(),
             None => {
@@ -121,6 +152,20 @@ impl App {
     /// Where the user can go from here.
     fn ways(&self) -> Vec<Entry> {
         let mut all = Vec::new();
+        if let Some(talk) = &self.talk {
+            all.push(does("q", KeyCode::Char('q'), "back to the details"));
+            if talk.is_open() {
+                all.push(Entry {
+                    label: "ctrl+g",
+                    name: "send ctrl+g, and type".to_owned(),
+                    key: Some(control('g')),
+                });
+            }
+            all.push(does("n", KeyCode::Char('n'), "new task"));
+            all.push(does(":", KeyCode::Char(':'), "type a command"));
+            all.push(leaves());
+            return all;
+        }
         let searched = match &self.details {
             Some(details) => {
                 let back = match details.pane {
@@ -151,12 +196,7 @@ impl App {
         all.push(does("/", KeyCode::Char('/'), find));
         all.push(does(":", KeyCode::Char(':'), "type a command"));
         if self.details.is_some() {
-            let key = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
-            all.push(Entry {
-                label: "ctrl+c x2",
-                name: "leave nook".to_owned(),
-                key: Some(key),
-            });
+            all.push(leaves());
         } else {
             all.push(does("q q", KeyCode::Char('q'), "leave nook"));
         }
@@ -331,12 +371,13 @@ mod tests {
     use ratatui::layout::Position;
 
     use crate::app::{App, Bottom};
-    use crate::fixtures::{app, checked, open, put, render, results, states, task, text};
+    use crate::fixtures::{app, checked, open, put, render, results, states, talk_to, task, text};
+    use crate::parts::control;
     use crate::reader::Source;
     use crate::theme::Scheme;
 
     /// Keys that are another way to do what an entry of the list does.
-    const SAME: [(KeyCode, &str); 9] = [
+    const SAME: [(KeyCode, &str); 10] = [
         (KeyCode::Left, "h"),
         (KeyCode::Right, "l"),
         (KeyCode::Up, "k"),
@@ -346,6 +387,7 @@ mod tests {
         (KeyCode::End, "G"),
         (KeyCode::Char('q'), "q q"),
         (KeyCode::Enter, "l"),
+        (KeyCode::Enter, "i"),
     ];
 
     fn press(app: &mut App, key: KeyEvent) {
@@ -423,6 +465,26 @@ mod tests {
             app
         };
         all.push(("a search in a text".to_owned(), Box::new(found)));
+        for keys in ["q", "", "a", "f"] {
+            let make = move || {
+                let mut app = board(TaskState::Failed, size);
+                let running = task(5, TaskState::Running, "why", 1);
+                put(
+                    &mut app,
+                    TaskOverview {
+                        interactive: true,
+                        ..running
+                    },
+                );
+                talk_to(&mut app, 5, size, b"ready");
+                press(&mut app, control('g'));
+                type_keys(&mut app, keys);
+                app.bottom = Bottom::Keys;
+                render(&mut app, size.0, size.1);
+                app
+            };
+            all.push((format!("a conversation {keys}"), Box::new(make)));
+        }
         for state in states() {
             if state != TaskState::Cleaned {
                 let make = move || board(state, size);
@@ -482,7 +544,6 @@ mod tests {
     }
 
     fn no_key_is_missing(name: &str, size: (u16, u16), make: &dyn Fn() -> App) {
-        let control = |char| KeyEvent::new(KeyCode::Char(char), KeyModifiers::CONTROL);
         let mut keys: Vec<KeyEvent> = (' '..='~').map(|char| KeyCode::Char(char).into()).collect();
         keys.extend(('a'..='z').map(control));
         let others = [

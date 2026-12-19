@@ -1,0 +1,251 @@
+//! Tests of conversations with an interactive agent in the terminal UI, on a
+//! pseudo-terminal, against a real daemon and fake agents.
+
+mod common;
+
+use std::fs;
+use std::path::PathBuf;
+use std::process::Command;
+
+use common::{LONG, StopDaemon};
+use nook_core::paths::NookDir;
+use nook_core::store::EventStore;
+use nook_core::task::{TaskId, TaskState};
+use nook_test_support::{
+    Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, TestRepo, wait_until,
+    write_executable,
+};
+
+/// The rows and the columns of the terminal of the user.
+const SIZE: (u16, u16) = (40, 132);
+
+/// The registered project `app` with an interactive agent and one gate, which waits
+/// until the record `checked` is there.
+struct Fixture {
+    home: TempHome,
+    repo: TestRepo,
+}
+
+impl Fixture {
+    /// `script` is what the agent runs. `$records` in it is a directory outside of
+    /// the worktree.
+    fn new(script: &str) -> Self {
+        let home = TempHome::new();
+        let agent = home.path().join("agent.sh");
+        let records = home.path().join("records");
+        fs::create_dir(&records).expect("the directory should be created");
+        let records = records.display();
+        let script = format!("#!/bin/sh\nset -eu\nrecords='{records}'\n{script}");
+        write_executable(&agent, &script);
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.git(&["config", "user.name", "Dev"]);
+        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.write_nook_toml(&format!(
+            "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\ninteractive_args = []\n\
+             [[gate]]\nname = \"test\"\n\
+             command = \"while [ ! -e {records}/checked ]; do sleep 0.02; done; test -e added\"\n",
+            agent.display()
+        ));
+        repo.commit("initial commit");
+        home.register_project("app", repo.path());
+        Self { home, repo }
+    }
+
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
+        command.args(args).current_dir(self.repo.path());
+        command
+    }
+
+    /// Starts the daemon.
+    fn daemon(&self) -> StopDaemon<'_> {
+        let output = self.command(&["daemon", "start"]).output();
+        let output = output.expect("nook should run");
+        assert!(output.status.success(), "{output:?}");
+        StopDaemon(&self.home)
+    }
+
+    /// Starts the terminal UI, and from there a task with a conversation.
+    fn talk(&self) -> Terminal {
+        let options = TerminalOptions::default().size(SIZE.0, SIZE.1);
+        let options = options.env("COLORTERM", "truecolor");
+        let terminal = Terminal::spawn(self.command(&[]), &options);
+        begin(&terminal);
+        terminal
+    }
+
+    fn state(&self) -> TaskState {
+        let nook = NookDir::new(self.home.nook_dir());
+        let project = "app".parse().expect("the name is valid");
+        let store = EventStore::open(&nook, &project).expect("the store should open");
+        let id = TaskId::new(1).expect("the ID is valid");
+        store.task(id).expect("the task should be read").state
+    }
+
+    fn record(&self, name: &str) -> PathBuf {
+        self.home.path().join("records").join(name)
+    }
+
+    /// Writes the record `name`, for which something waits.
+    fn release(&self, name: &str) {
+        fs::write(self.record(name), "").expect("the file is written");
+    }
+
+    /// The record `name`, once it is there.
+    fn recorded(&self, name: &str) -> Vec<u8> {
+        wait_until(LONG, || fs::read(self.record(name)))
+    }
+}
+
+/// Starts a task with a conversation in the dialog for a new task.
+fn begin(terminal: &Terminal) {
+    terminal.wait_for_text(LONG, "No open tasks.");
+    terminal.send(b"n");
+    terminal.wait_for_text(LONG, " fake ");
+    terminal.send(b"\t\t ");
+    terminal.wait_for_text(LONG, "[x] Talk with the agent");
+    terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "other keys go to the agent");
+}
+
+/// An agent that waits for the record `name`, as a line of its script.
+fn wait_for(name: &str) -> String {
+    format!("while [ ! -e \"$records/{name}\" ]; do sleep 0.01; done\n")
+}
+
+#[test]
+fn the_agent_draws_in_the_ui_and_gets_every_key_and_the_pasted_text() {
+    let keys = "\x1b[A\x1b[B\x1b[C\x1b[D\x03";
+    let paste = "\x1b[200~one\rtwo\x1b[201~";
+    let wanted = format!("{keys}{paste}\x1b");
+    let script = format!(
+        "stty raw -echo\n\
+         printf '\\033[2J\\033[?2004h\\033[3;5H\\033[38;2;1;2;3mred\\033[m 検索\\033[6;7H'\n\
+         head -c {} > \"$records/part\"\n\
+         mv \"$records/part\" \"$records/typed\"\n\
+         printf 'got it'\n{}",
+        wanted.len(),
+        wait_for("end")
+    );
+    let fixture = Fixture::new(&script);
+    let _stop = fixture.daemon();
+    let terminal = fixture.talk();
+
+    terminal.wait_for_text(LONG, "red 検索");
+    // The area of the agent begins in the cell (6, 6).
+    terminal.wait_for(LONG, |screen| {
+        let cell = screen.cell(6 + 2, 6 + 4)?;
+        let is_there = cell.contents() == "r" && cell.fgcolor() == vt100::Color::Rgb(1, 2, 3);
+        (is_there && screen.cursor_position() == (6 + 5, 6 + 6)).then_some(())
+    });
+    terminal.send(keys.as_bytes());
+    terminal.send(b"\x1b[200~one\ntwo\x1b[201~");
+    // Last, because anything after it would make it another key.
+    terminal.send(b"\x1b");
+
+    let received = fixture.recorded("typed");
+    assert_eq!(String::from_utf8_lossy(&received), wanted);
+    terminal.wait_for_text(LONG, "got it");
+    fixture.release("end");
+}
+
+#[test]
+fn the_agent_goes_on_while_the_user_is_in_the_list_and_both_meet_again() {
+    let script = format!(
+        "echo \"first from $$\"\necho a > added\n{}echo \"second from $$\"\nread -r line\n\
+         echo \"$line\" > \"$records/line\"\n",
+        wait_for("left")
+    );
+    let fixture = Fixture::new(&script);
+    let _stop = fixture.daemon();
+    let terminal = fixture.talk();
+    terminal.wait_for_text(LONG, "first from ");
+    terminal.wait_for_text(LONG, "your turn, 1 file changed");
+
+    terminal.send(b"\x07q");
+    terminal.wait_for_text(LONG, "The agent of task 1 is still there.");
+    terminal.send(b"q");
+    terminal.wait_for_text(LONG, "enter open");
+    assert_eq!(fixture.state(), TaskState::Running);
+    fixture.release("left");
+    terminal.send(b"i");
+    terminal.wait_for_text(LONG, "second from ");
+
+    let screen = terminal.screen_text();
+    let process = |text: &str| {
+        let (_, after) = screen.split_once(text).expect("it is on the screen");
+        after.split_whitespace().next().map(str::to_owned)
+    };
+    assert_eq!(process("first from "), process("second from "), "{screen}");
+    terminal.send(b"hello\r");
+    assert_eq!(fixture.recorded("line"), b"hello\n");
+}
+
+#[test]
+fn the_agent_has_the_size_of_its_area_in_the_ui() {
+    let script = "report() { echo \"size $(stty size)\"; }\n\
+                  trap report WINCH\nreport\n\
+                  while [ ! -e \"$records/end\" ]; do sleep 0.01; done\n";
+    let fixture = Fixture::new(script);
+    let _stop = fixture.daemon();
+    let terminal = fixture.talk();
+
+    // Its area is 12 columns narrower and 12 rows lower than the screen.
+    terminal.wait_for_text(LONG, "size 28 120");
+    terminal.resize(30, 104);
+    terminal.wait_for_text(LONG, "size 18 92");
+    // Below 100 columns the frame is larger.
+    terminal.resize(24, 80);
+    terminal.wait_for_text(LONG, "size 14 74");
+    fixture.release("end");
+}
+
+#[test]
+fn after_the_agent_exits_or_is_finished_the_checks_and_the_result_are_shown() {
+    for by_key in [false, true] {
+        let script = format!("echo a > added\necho ready\n{}", wait_for("exit"));
+        let fixture = Fixture::new(&script);
+        let _stop = fixture.daemon();
+        let terminal = fixture.talk();
+        terminal.wait_for_text(LONG, "ready");
+
+        if by_key {
+            terminal.send(b"\x07f");
+        } else {
+            fixture.release("exit");
+        }
+        terminal.wait_for_text(LONG, "the gates run  gate 1 of 1: test");
+        terminal.wait_for_text(LONG, "the conversation has ended");
+        assert_eq!(fixture.state(), TaskState::Verifying);
+        fixture.release("checked");
+        terminal.wait_for_text(LONG, "✓ ready");
+        assert_eq!(fixture.state(), TaskState::Passed);
+    }
+}
+
+#[test]
+fn an_agent_that_is_killed_with_a_changed_terminal_leaves_that_of_the_user_intact() {
+    let script = "stty raw -echo\n\
+                  printf '\\033[?1049h\\033[?1003h\\033[?1006h\\033[?2004h\\033[?1h\\033[?25l'\n\
+                  printf '\\033[2J\\033[Hbroken'\n\
+                  read -r line\nkill -KILL $$\n";
+    let fixture = Fixture::new(script);
+    let _stop = fixture.daemon();
+    let settings = SettingsRecord::new(&fixture.home.path().join("settings"));
+    let options = TerminalOptions::default().size(SIZE.0, SIZE.1);
+    let mut terminal = Terminal::spawn(settings.wrap(&fixture.command(&[])), &options);
+    begin(&terminal);
+    terminal.wait_for_text(LONG, "broken");
+
+    // In its raw mode, only this ends a line.
+    terminal.send(b"\x0a");
+    terminal.wait_for_text(LONG, "the conversation has ended");
+    terminal.wait_for_text(LONG, "! stopped");
+    terminal.send(b"\x03\x03");
+    terminal.wait_for_exit(LONG);
+
+    assert_eq!(settings.exit_code(), 0);
+    assert_eq!(settings.after(), settings.before());
+    assert_eq!(terminal.modes(), Modes::PLAIN);
+    assert_eq!(fixture.state(), TaskState::Error);
+}

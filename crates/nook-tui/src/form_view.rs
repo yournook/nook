@@ -55,7 +55,7 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) -> Opti
     let cursor = draw_form(app, &mut form, canvas, screen);
     // Without room for a dialog, nothing was shown.
     let task = form.task().filter(|_| app.hits.form.is_some());
-    form.plan_is_shown = task.is_some() && form.plan.is_some();
+    form.pull_request.is_shown = task.is_some() && form.pull_request.plan.is_some();
     form.shown = task
         .filter(|&task| matches!(app.known(task), Known::Results(_)))
         .and_then(|task| app.known_revision(task));
@@ -204,8 +204,8 @@ fn named_rows(
         };
         hits.rows.push((area, which));
         let name = match which {
-            Row::Text => "",
-            Row::Draft if form.draft => "[x] Open it as a draft",
+            Row::Text | Row::Talk => "",
+            Row::Draft if form.pull_request.draft => "[x] Open it as a draft",
             Row::Draft => "[ ] Open it as a draft",
             Row::Agent => "agent",
             Row::Branch => "branch",
@@ -233,6 +233,13 @@ fn named_rows(
                 field(canvas, theme, value, &mut form.scope, hint)
             }
             Row::Draft => None,
+            Row::Talk => {
+                let mark = if form.talks { "[x]" } else { "[ ]" };
+                let text = format!("{mark} Talk with the agent instead of letting it work alone");
+                let room = usize::from(area.width);
+                canvas.put(area.x, y, &fit(&text, room), style);
+                None
+            }
             Row::Text | Row::Agent => {
                 agents(app, form, canvas, look, value, hits);
                 None
@@ -276,7 +283,7 @@ fn main_button(app: &App, form: &Form) -> (Hue, &'static str) {
         Purpose::Act(action, task) => {
             let verb = match action {
                 Action::Retry => "run",
-                Action::PullRequest => match &form.plan {
+                Action::PullRequest => match &form.pull_request.plan {
                     Some(Err(_)) => "try again",
                     Some(Ok(plan)) if plan.target.pull_request.is_some() => "push",
                     _ => "push and open",
@@ -302,7 +309,7 @@ fn hint(app: &App, form: &Form) -> String {
     };
     match form.row {
         Some(Row::Agent) => format!("← → another agent  {next}"),
-        Some(Row::Draft) => format!("space changes it  {next}"),
+        Some(Row::Talk | Row::Draft) => format!("space changes it  {next}"),
         Some(Row::Text)
             if !matches!(
                 form.purpose,
@@ -479,7 +486,7 @@ fn pull_request(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
         title: format!("Open a pull request for task {task}?"),
         ..Says::default()
     };
-    let plan = match &form.plan {
+    let plan = match &form.pull_request.plan {
         None => {
             says.before.push(("Asking GitHub…".to_owned(), dim));
             return says;

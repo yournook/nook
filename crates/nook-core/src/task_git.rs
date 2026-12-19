@@ -197,6 +197,35 @@ impl TaskGit {
         self.run(&["read-tree", "--reset", commit]).map(drop)
     }
 
+    /// The paths of the files that are not as in `commit`, which the index has to
+    /// hold: those that differ, are gone, or are new and not ignored. As for
+    /// [`diff`](Self::diff), the attributes come from `commit`.
+    pub(crate) fn paths_that_differ(&self, commit: &str) -> Result<Vec<String>, Error> {
+        let command = |args: &[&str]| {
+            let mut command = self.command(&self.worktree, &self.index, args);
+            command.env("GIT_ATTR_SOURCE", commit);
+            command
+        };
+        // Reads the files. Exits with status 1 if one of them differs.
+        let refresh = ["update-index", "-q", "--refresh"];
+        git::found(&refresh, command(&refresh))?;
+        let differs = [
+            "diff-files",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            "--no-ext-diff",
+            "--ignore-submodules=dirty",
+        ];
+        let new = ["ls-files", "--others", "--exclude-standard", "-z"];
+        let mut paths = Vec::new();
+        for args in [&differs[..], &new[..]] {
+            let output = git::output_of(args, command(args))?;
+            paths.extend(output.split_terminator('\0').map(str::to_owned));
+        }
+        Ok(paths)
+    }
+
     /// Gives the worktree itself the index that was committed, so that Git
     /// shows the files as committed there too.
     pub(crate) fn publish_index(&self) -> Result<(), Error> {

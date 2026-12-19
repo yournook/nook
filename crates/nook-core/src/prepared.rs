@@ -122,6 +122,12 @@ pub(crate) fn paths(config: &config::Worktree) -> impl Iterator<Item = PathBuf> 
         .map(|entry| normalized(entry))
 }
 
+/// The paths of what nook put in a worktree, the way git prints them.
+pub(crate) fn placed_paths(placed: &WorktreePrepared) -> impl Iterator<Item = PathBuf> {
+    let copied = placed.copied.iter().map(|file| file.path.clone());
+    copied.chain(placed.shared.iter().map(|link| link.path.clone()))
+}
+
 /// `entry` the way git prints it, without `.` components.
 fn normalized(entry: &Path) -> PathBuf {
     entry

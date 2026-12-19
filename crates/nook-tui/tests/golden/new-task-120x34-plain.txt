@@ -17,13 +17,13 @@
                       │                                                                          │
                       │                                                                          │
                       │ agent    claude   codex   tests                                          │
+                      │ [ ] Talk with the agent instead of letting it work alone                 │
                       │ branch   nook/<id>, unless you name one                                  │
                       │ scope    any file, or patterns: src/** docs/*.md                         │
                       │                                                                          │
                       │                                                                          │
                       │  enter start   esc cancel   ctrl+j new line  tab next                    │
                       ╰──────────────────────────────────────────────────────────────────────────╯
-
 ╭─ 18 Add rate limiting to the login endpoint ─────────────────────────────────────────────────────────────────────────╮
 │ ● protected file changed docs/spec/auth.md:20   ● protected file changed tests/legacy_login.rs                       │
 │ ● high risk Cargo.lock   ● gate not passed mutation   ● result changed test                                          │
@@ -161,38 +161,40 @@
 18:39-39 reversed
 18:97-97 bold
 19:22-22 bold
-19:33-42 dim
-19:44-49 dim
-19:51-53 dim
-19:55-58 dim
-19:60-62 dim
 19:97-97 bold
 20:22-22 bold
-20:33-35 dim
-20:37-41 dim
-20:43-44 dim
-20:46-54 dim
-20:56-61 dim
-20:63-71 dim
+20:33-42 dim
+20:44-49 dim
+20:51-53 dim
+20:55-58 dim
+20:60-62 dim
 20:97-97 bold
 21:22-22 bold
+21:33-35 dim
+21:37-41 dim
+21:43-44 dim
+21:46-54 dim
+21:56-61 dim
+21:63-71 dim
 21:97-97 bold
 22:22-22 bold
 22:97-97 bold
 23:22-22 bold
-23:24-24 reversed
-23:25-29 bold | reversed
-23:30-30 reversed
-23:31-35 bold | reversed
-23:36-36 reversed
-23:39-41 bold
-23:52-57 dim
-23:59-61 dim
-23:63-66 dim
-23:69-71 dim
-23:73-76 dim
 23:97-97 bold
-24:22-97 bold
+24:22-22 bold
+24:24-24 reversed
+24:25-29 bold | reversed
+24:30-30 reversed
+24:31-35 bold | reversed
+24:36-36 reversed
+24:39-41 bold
+24:52-57 dim
+24:59-61 dim
+24:63-66 dim
+24:69-71 dim
+24:73-76 dim
+24:97-97 bold
+25:22-97 bold
 26:3-4 bold
 26:6-8 bold
 26:10-13 bold

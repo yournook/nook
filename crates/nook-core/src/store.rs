@@ -145,6 +145,17 @@ UPDATE tasks SET previous_state = (
     "",
     // The signal `ref_changed`.
     "",
+    // Whether the user talks to the agent, which a client that follows the project
+    // shows.
+    r"
+ALTER TABLE tasks ADD COLUMN interactive INTEGER NOT NULL DEFAULT 0;
+
+UPDATE tasks SET interactive = COALESCE((
+    SELECT json_extract(data, '$.interactive') FROM events
+    WHERE task_id = tasks.id AND kind = 'task_created'
+    ORDER BY seq DESC LIMIT 1
+), 0);
+",
     // The `pull_request_recorded` event, and what decides whether a pull request
     // can be opened. A last diff without files means that nothing changed.
     r"
@@ -177,7 +188,7 @@ const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM ev
 /// The columns of the tasks table, in the order `task_from_row` reads them and
 /// `apply_to_tasks` binds them.
 const TASK_COLUMNS: &str = "id, branch, worktree, state, reason, created_at, prompt, state_since, running_check, \
-     previous_state, commit_hash, pull_request";
+     previous_state, interactive, commit_hash, pull_request";
 
 /// The tasks of a project and the last event they are derived from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -864,7 +875,7 @@ fn apply_to_tasks(
         Event::TaskCreated(created) => {
             conn.execute(
                 &format!(
-                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL, NULL, NULL)"
+                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL, ?8, NULL, NULL)"
                 ),
                 params![
                     id,
@@ -874,6 +885,7 @@ fn apply_to_tasks(
                     created.reason,
                     recorded_at,
                     created.prompt,
+                    created.interactive,
                 ],
             )?;
         }
@@ -1096,8 +1108,9 @@ fn task_from_row(row: &Row<'_>) -> rusqlite::Result<Task> {
         state_since: from_millis(row.get(7)?),
         running_check: json_from_row(row, 8)?,
         previous_state: row.get(9)?,
-        commit: row.get(10)?,
-        pull_request: json_from_row(row, 11)?,
+        interactive: row.get(10)?,
+        commit: row.get(11)?,
+        pull_request: json_from_row(row, 12)?,
     })
 }
 
@@ -2003,7 +2016,7 @@ INSERT INTO tasks VALUES
     }
 
     #[test]
-    fn a_database_before_the_previous_state_gets_it_from_the_last_change_of_state() {
+    fn an_older_database_gets_the_previous_state_and_whether_the_user_talks_to_the_agent() {
         let fixture = Fixture::new();
         std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
         let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
@@ -2028,7 +2041,8 @@ INSERT INTO tasks VALUES
         insert_event(1, "state_changed", &moved("preparing", "running"));
         insert_event(1, "state_changed", &moved("running", "verifying"));
         insert_event(1, "state_changed", &moved("verifying", "error"));
-        insert_event(2, "task_created", &created(2));
+        let interactive = created(2).replace('}', r#","interactive":true}"#);
+        insert_event(2, "task_created", &interactive);
         for (id, state) in [(1, "error"), (2, "preparing")] {
             old.execute(
                 "INSERT INTO tasks (id, branch, worktree, state, reason, created_at) \
@@ -2044,10 +2058,15 @@ INSERT INTO tasks VALUES
         let tasks = store.tasks().unwrap();
         assert_eq!(tasks[0].previous_state, Some(TaskState::Verifying));
         assert_eq!(tasks[1].previous_state, None);
+        assert_eq!([tasks[0].interactive, tasks[1].interactive], [false, true]);
         store.rebuild().unwrap();
         let rebuilt = store.tasks().unwrap();
         assert_eq!(rebuilt[0].previous_state, tasks[0].previous_state);
         assert_eq!(rebuilt[1].previous_state, tasks[1].previous_state);
+        assert_eq!(
+            [rebuilt[0].interactive, rebuilt[1].interactive],
+            [false, true]
+        );
     }
 
     /// What tells whether a pull request can be opened, for a task with a commit, one

@@ -12,13 +12,13 @@
   │                                                                          │m
   │                                                                          │m
  Q│ agent    claude   codex   tests                                          │
-  │ branch   nook/<id>, unless you name one                                  │m
- R│ scope    any file, or patterns: src/** docs/*.md                         │
-  │                                                                          │h
+  │ [ ] Talk with the agent instead of letting it work alone                 │m
+ R│ branch   nook/<id>, unless you name one                                  │
+  │ scope    any file, or patterns: src/** docs/*.md                         │h
   │                                                                          │d
+  │                                                                          │
   │  enter start   esc cancel   ctrl+j new line  tab next                    │
   ╰──────────────────────────────────────────────────────────────────────────╯
-
 
 
   space keys   enter open   a approve   r reject   c recheck   D clean   n new
@@ -87,41 +87,43 @@
 13:19-19 reversed
 13:77-77 bold
 14:2-2 bold
-14:13-22 dim
-14:24-29 dim
-14:31-33 dim
-14:35-38 dim
-14:40-42 dim
 14:77-77 bold
 14:78-78 dim
 15:1-2 bold
-15:13-15 dim
-15:17-21 dim
-15:23-24 dim
-15:26-34 dim
-15:36-41 dim
-15:43-51 dim
+15:13-22 dim
+15:24-29 dim
+15:31-33 dim
+15:35-38 dim
+15:40-42 dim
 15:77-77 bold
 16:2-2 bold
+16:13-15 dim
+16:17-21 dim
+16:23-24 dim
+16:26-34 dim
+16:36-41 dim
+16:43-51 dim
 16:77-77 bold
 16:78-78 dim
 17:2-2 bold
 17:77-77 bold
 17:78-78 dim
 18:2-2 bold
-18:4-4 reversed
-18:5-9 bold | reversed
-18:10-10 reversed
-18:11-15 bold | reversed
-18:16-16 reversed
-18:19-21 bold
-18:32-37 dim
-18:39-41 dim
-18:43-46 dim
-18:49-51 dim
-18:53-56 dim
 18:77-77 bold
-19:2-77 bold
+19:2-2 bold
+19:4-4 reversed
+19:5-9 bold | reversed
+19:10-10 reversed
+19:11-15 bold | reversed
+19:16-16 reversed
+19:19-21 bold
+19:32-37 dim
+19:39-41 dim
+19:43-46 dim
+19:49-51 dim
+19:53-56 dim
+19:77-77 bold
+20:2-77 bold
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold

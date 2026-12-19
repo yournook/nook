@@ -17,11 +17,11 @@ terminal-colorsaurus.workspace = true
 unicode-normalization.workspace = true
 unicode-segmentation.workspace = true
 unicode-width.workspace = true
+vt100.workspace = true
 
 [dev-dependencies]
 nook-test-support.workspace = true
 proptest.workspace = true
-vt100.workspace = true
 
 [lints]
 workspace = true

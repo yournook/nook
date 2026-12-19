@@ -31,6 +31,10 @@ pub(crate) enum Ask {
     Agents { form: u64 },
     /// Ask the daemon what a pull request of `task` would be.
     Plan { form: u64, task: TaskId },
+    /// End the session of an open conversation, which has the number `talk`.
+    Finish { talk: u64, request: Request },
+    /// Count the files that the agent of an open conversation has changed.
+    Count { talk: u64, request: Request },
 }
 
 #[derive(Debug)]
@@ -50,6 +54,15 @@ pub(crate) enum Answer {
         form: u64,
         /// What would be done, or what is missing.
         plan: Result<Box<Plan>, String>,
+    },
+    Finished {
+        talk: u64,
+        result: Result<(), String>,
+    },
+    Counted {
+        talk: u64,
+        /// `None` if they could not be counted.
+        files: Option<u64>,
     },
 }
 
@@ -90,6 +103,21 @@ pub(crate) fn serve(
                             other => Err(unexpected(other)),
                         })
                         .map_err(|error| format!("{error:#}")),
+                },
+                Ask::Finish { talk, request } => Answer::Finished {
+                    talk,
+                    result: match send(&nook, &request) {
+                        Ok(Response::FinishRequested) => Ok(()),
+                        Ok(other) => Err(unexpected(other).to_string()),
+                        Err(error) => Err(format!("{error:#}")),
+                    },
+                },
+                Ask::Count { talk, request } => Answer::Counted {
+                    talk,
+                    files: match send(&nook, &request) {
+                        Ok(Response::ChangesCounted { files }) => Some(files),
+                        _ => None,
+                    },
                 },
             };
             // The UI may be gone.

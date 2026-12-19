@@ -23,7 +23,6 @@ use tokio::task::spawn_blocking;
 
 use crate::Error;
 use crate::config;
-use crate::daemon::Supervisor;
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::event::{CheckOutcome, CheckResult, RefChange, StateChanged};
@@ -32,6 +31,7 @@ use crate::project::ProjectName;
 use crate::refs;
 use crate::step::{self, End, Surroundings};
 use crate::store::EventStore;
+use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
 use crate::task_log;

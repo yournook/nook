@@ -27,7 +27,7 @@ use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::sleep;
 
 use crate::Error;
-use crate::daemon::Supervisor;
+use crate::branch::{BranchName, base_branch};
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{StateChanged, TaskCreated};
@@ -35,10 +35,11 @@ use crate::paths::NookDir;
 use crate::project::{ProjectName, Registry};
 use crate::status::{self, TaskDetails};
 use crate::store::EventStore;
+use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_run::{TaskRun, load, with_store};
 use crate::transition::Trigger;
-use crate::worktree::{self, BranchName, Cleaned};
+use crate::worktree::{self, Cleaned};
 
 /// How long to wait before the event store is tried again after it failed.
 const STORE_RETRY: Duration = Duration::from_secs(1);
@@ -101,7 +102,7 @@ impl Scheduler {
     ///
     /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
     /// [`Error::ProjectNotFound`] if there is no such project, and the errors
-    /// of [`config::load`], [`BranchName::parse`] and
+    /// of [`config::load`](crate::config::load), [`BranchName::parse`] and
     /// [`EventStore::request_task`].
     ///
     /// # Panics
@@ -287,7 +288,7 @@ impl Scheduler {
     /// # Errors
     ///
     /// Returns [`Error::ProjectNotFound`] if there is no such project, and the
-    /// errors of [`config::load`] and [`worktree::clean`].
+    /// errors of [`config::load`](crate::config::load) and [`worktree::clean`].
     ///
     /// # Panics
     ///
@@ -301,7 +302,7 @@ impl Scheduler {
 
     fn clean_now(&self, project: &ProjectName, id: TaskId) -> Result<Cleaned, Error> {
         let (registered, loaded) = load(&self.0.nook, project)?;
-        let base = worktree::base_branch(&registered.git_dir, &loaded.config)?;
+        let base = base_branch(&registered.git_dir, &loaded.config)?;
         let mut store = EventStore::open(&self.0.nook, project)?;
         // `running` is not locked: git may take long, and if a queued task
         // starts meanwhile, the store refuses to cancel it.
@@ -523,13 +524,13 @@ mod tests {
     use tokio::time::{resume, timeout};
 
     use super::{STORE_RETRY, Scheduler};
-    use crate::daemon::Supervisor;
+    use crate::branch::BranchName;
     use crate::event::TaskCreated;
     use crate::paths::NookDir;
     use crate::project::{ProjectName, register};
     use crate::store::EventStore;
+    use crate::supervisor::Supervisor;
     use crate::task::TaskState;
-    use crate::worktree::BranchName;
 
     /// The paused clock moves on only when every task is idle and no blocking
     /// work runs. The timeout therefore passes exactly when both the scheduler

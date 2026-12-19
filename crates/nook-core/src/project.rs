@@ -165,7 +165,7 @@ impl Registry {
     /// The project whose Git directory is `git_dir`, as returned by
     /// [`find_repository`].
     #[must_use]
-    pub fn find_by_git_dir(&self, git_dir: &Path) -> Option<Project> {
+    pub(crate) fn find_by_git_dir(&self, git_dir: &Path) -> Option<Project> {
         self.projects().find(|project| project.git_dir == git_dir)
     }
 

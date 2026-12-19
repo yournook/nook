@@ -20,9 +20,9 @@ mod repo;
 mod wait;
 
 pub use agent::{AgentScript, FakeAgent, Step, write_executable};
-pub use git::{git, isolate_git};
+pub use git::{git, isolate_git, worktree_paths};
 pub use golden::assert_golden;
 pub use home::TempHome;
-pub use process::{kill_process_group, live_processes_in_group};
+pub use process::{kill_process_group, live_processes_in_group, stderr_of, stdout_of};
 pub use repo::TestRepo;
 pub use wait::wait_until;

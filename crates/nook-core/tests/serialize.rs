@@ -8,6 +8,7 @@ use std::sync::Barrier;
 use std::thread;
 use std::time::Duration;
 
+use nook_core::branch::BranchName;
 use nook_core::event::{StateChanged, TaskCreated};
 use nook_core::lock::ProjectLock;
 use nook_core::paths::NookDir;
@@ -15,8 +16,8 @@ use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::task::Task;
 use nook_core::transition::Trigger;
-use nook_core::worktree::{self, BranchName, Outcome};
-use nook_test_support::{TempHome, TestRepo, git, wait_until};
+use nook_core::worktree::{self, Outcome};
+use nook_test_support::{TempHome, TestRepo, git, wait_until, worktree_paths};
 
 const BASE: &str = "main";
 const TO_PASSED: [Trigger; 3] = [
@@ -137,14 +138,6 @@ impl Drop for ReleaseOnDrop<'_> {
     fn drop(&mut self) {
         self.0.release();
     }
-}
-
-fn worktree_paths(repo: &Path) -> Vec<PathBuf> {
-    git(repo, &["worktree", "list", "--porcelain"])
-        .lines()
-        .filter_map(|line| line.strip_prefix("worktree "))
-        .map(|path| Path::new(path).canonicalize().unwrap())
-        .collect()
 }
 
 /// The sleep only gives a broken implementation the chance to show. The pass

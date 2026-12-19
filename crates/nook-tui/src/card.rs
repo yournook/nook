@@ -3,6 +3,7 @@
 
 use std::time::SystemTime;
 
+use nook_core::event::PullRequest;
 use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskState;
 use ratatui::layout::Rect;
@@ -109,11 +110,22 @@ pub(crate) fn reason(overview: &TaskOverview) -> String {
         },
         TaskState::Queued
         | TaskState::NeedsReview
-        | TaskState::Passed
         | TaskState::Failed
         | TaskState::Error
         | TaskState::Cleaned => overview.task.reason.clone(),
+        TaskState::Passed => match &overview.pull_request {
+            Some(open) if has_every_commit(open, overview) => format!("PR #{}", open.number),
+            Some(open) => format!("PR #{} lacks the last commit", open.number),
+            None => overview.task.reason.clone(),
+        },
     }
+}
+
+fn has_every_commit(open: &PullRequest, overview: &TaskOverview) -> bool {
+    overview
+        .commit
+        .as_ref()
+        .is_none_or(|commit| *commit == open.commit)
 }
 
 /// How far a task is: the agent, the gates, the user, and the pull request.
@@ -122,12 +134,15 @@ pub(crate) struct Progress([(&'static str, &'static str); 4]);
 
 impl Progress {
     pub(crate) fn of(overview: &TaskOverview) -> Self {
+        let open = overview.pull_request.as_ref();
+        let is_pushed = open.is_some_and(|open| has_every_commit(open, overview));
+        let pull_request = if is_pushed { "✓" } else { "·" };
         let with = |agent, gates, you| {
             Self([
                 (agent, "agent"),
                 (gates, "gates"),
                 (you, "you"),
-                ("·", "PR"),
+                (pull_request, "PR"),
             ])
         };
         let reviewed = overview.previous_state == Some(TaskState::NeedsReview);
@@ -227,7 +242,7 @@ mod tests {
     use nook_core::task::TaskState;
 
     use super::{Progress, age, reason, title};
-    use crate::fixtures::{now, task, verifying};
+    use crate::fixtures::{now, pull_request, task, verifying};
     use crate::theme::{Depth, Scheme, Theme};
 
     #[test]
@@ -289,6 +304,24 @@ mod tests {
             TaskState::Error,
         ] {
             assert_eq!(reason(&task(1, state, "recorded", 1)), "recorded");
+        }
+    }
+
+    #[test]
+    fn a_passed_task_names_its_pull_request_and_whether_that_has_the_last_commit() {
+        let theme = Theme::new(Scheme::Plain, Depth::Exact);
+        for (commit, says, step) in [
+            ("c0de", "PR #40", "✓PR"),
+            ("1a7e", "PR #40 lacks the last commit", "·PR"),
+        ] {
+            let overview = TaskOverview {
+                commit: Some(commit.to_owned()),
+                pull_request: Some(pull_request(1)),
+                ..task(1, TaskState::Passed, "recorded", 1)
+            };
+            assert_eq!(reason(&overview), says);
+            let steps = Progress::of(&overview).steps(theme, "");
+            assert_eq!(steps[3].0, step);
         }
     }
 

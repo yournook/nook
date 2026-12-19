@@ -25,6 +25,9 @@ const VALUE_AT: u16 = 8;
 /// How many rows an error can take.
 const ERROR_ROWS: usize = 3;
 
+/// How many rows there are for what a pull request lacks.
+const MISSING_ROWS: usize = 6;
+
 /// Where the parts of the dialog were drawn the last time, for the mouse.
 #[derive(Debug, Default)]
 pub(crate) struct FormHits {
@@ -52,6 +55,7 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) -> Opti
     let cursor = draw_form(app, &mut form, canvas, screen);
     // Without room for a dialog, nothing was shown.
     let task = form.task().filter(|_| app.hits.form.is_some());
+    form.pull_request.is_shown = task.is_some() && form.pull_request.plan.is_some();
     form.shown = task
         .filter(|&task| matches!(app.known(task), Known::Results(_)))
         .and_then(|task| app.known_revision(task));
@@ -67,7 +71,7 @@ fn draw_form(
 ) -> Option<(u16, u16)> {
     let look = app.look_on_top();
     let theme = look.theme;
-    let (hue, _) = main_button(app, form.purpose);
+    let (hue, _) = main_button(app, form);
     let frame_width = WIDTH.min(screen.width.saturating_sub(4));
     let room = usize::from(frame_width.saturating_sub(4));
     if room < 8 {
@@ -78,7 +82,7 @@ fn draw_form(
         Some(error) => wrap(error, room, ERROR_ROWS),
         None => vec![String::new()],
     };
-    let field_rows = field_rows(form.purpose);
+    let field_rows = field_rows(form);
     let more_rows = match form.rows().len() {
         0 | 1 => 0,
         all => u16::try_from(all).unwrap_or(0),
@@ -170,11 +174,12 @@ fn draw_form(
 }
 
 /// How many rows there are to type in, if the screen has room for them.
-fn field_rows(purpose: Purpose) -> u16 {
-    match purpose {
+fn field_rows(form: &Form) -> u16 {
+    match form.purpose {
         Purpose::New | Purpose::Act(Action::Retry, _) => 7,
         Purpose::Act(Action::Reject, _) => 3,
         Purpose::Act(Action::Approve, _) => 1,
+        Purpose::Act(Action::PullRequest, _) => u16::from(!form.rows().is_empty()),
         Purpose::Act(Action::Stop | Action::Recheck | Action::Clean, _) => 0,
     }
 }
@@ -200,6 +205,8 @@ fn named_rows(
         hits.rows.push((area, which));
         let name = match which {
             Row::Text | Row::Talk => "",
+            Row::Draft if form.pull_request.draft => "[x] Open it as a draft",
+            Row::Draft => "[ ] Open it as a draft",
             Row::Agent => "agent",
             Row::Branch => "branch",
             Row::Scope => "scope",
@@ -225,6 +232,7 @@ fn named_rows(
                 let hint = "any file, or patterns: src/** docs/*.md";
                 field(canvas, theme, value, &mut form.scope, hint)
             }
+            Row::Draft => None,
             Row::Talk => {
                 let mark = if form.talks { "[x]" } else { "[ ]" };
                 let text = format!("{mark} Talk with the agent instead of letting it work alone");
@@ -247,10 +255,11 @@ fn named_rows(
 /// Draws the buttons and the keys of the dialog, or that it waits for the daemon.
 fn last_row(app: &mut App, form: &Form, canvas: &mut Canvas<'_>, look: Look, last: Rect) {
     let theme = look.theme;
-    let (hue, verb) = main_button(app, form.purpose);
+    let (hue, verb) = main_button(app, form);
     if form.sending {
         let waits = match form.purpose {
             Purpose::Act(Action::Stop, _) => "Waiting until it has ended…",
+            Purpose::Act(Action::PullRequest, _) => "Pushing…",
             _ => "Asking the daemon…",
         };
         canvas.put(last.x, last.y, waits, theme.bold(hue));
@@ -268,12 +277,17 @@ fn last_row(app: &mut App, form: &Form, canvas: &mut Canvas<'_>, look: Look, las
 }
 
 /// The color of a dialog, and what its main button says.
-fn main_button(app: &App, purpose: Purpose) -> (Hue, &'static str) {
-    match purpose {
+fn main_button(app: &App, form: &Form) -> (Hue, &'static str) {
+    match form.purpose {
         Purpose::New => (Hue::Blue, "start"),
         Purpose::Act(action, task) => {
             let verb = match action {
                 Action::Retry => "run",
+                Action::PullRequest => match &form.pull_request.plan {
+                    Some(Err(_)) => "try again",
+                    Some(Ok(plan)) if plan.target.pull_request.is_some() => "push",
+                    _ => "push and open",
+                },
                 Action::Clean if is_cancelled(app, task) => "cancel it",
                 other => other.name(),
             };
@@ -295,8 +309,13 @@ fn hint(app: &App, form: &Form) -> String {
     };
     match form.row {
         Some(Row::Agent) => format!("← → another agent  {next}"),
-        Some(Row::Talk) => format!("space changes it  {next}"),
-        Some(Row::Text) if !matches!(form.purpose, Purpose::Act(Action::Approve, _)) => {
+        Some(Row::Talk | Row::Draft) => format!("space changes it  {next}"),
+        Some(Row::Text)
+            if !matches!(
+                form.purpose,
+                Purpose::Act(Action::Approve | Action::PullRequest, _)
+            ) =>
+        {
             format!("{} new line  {next}", app.keyboard.new_line())
         }
         _ => next.to_owned(),
@@ -397,6 +416,9 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
                 .push(("What should the agent do?".to_owned(), text));
             return says;
         }
+        Purpose::Act(Action::PullRequest, task) => {
+            return pull_request(form, task, theme, room);
+        }
         Purpose::Act(action, task) => (action, task),
     };
     let overview = app.live.task(task);
@@ -433,6 +455,7 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
             line("The gates run again on the same commit.", text);
             line("The agent does not run.", text);
         }
+        Action::PullRequest => {}
         Action::Clean if is_cancelled(app, task) => {
             says.title = format!("Cancel task {task}?");
             line(
@@ -453,6 +476,69 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
             );
         }
     }
+    says
+}
+
+/// What is pushed where, and what Nook writes into the pull request, or what is missing.
+fn pull_request(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
+    let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
+    let mut says = Says {
+        title: format!("Open a pull request for task {task}?"),
+        ..Says::default()
+    };
+    let plan = match &form.pull_request.plan {
+        None => {
+            says.before.push(("Asking GitHub…".to_owned(), dim));
+            return says;
+        }
+        Some(Err(missing)) => {
+            let lines = wrap(missing, room, MISSING_ROWS).into_iter();
+            says.before
+                .extend(lines.map(|line| (line, theme.bold(Hue::Red))));
+            let rest = "Nothing was pushed. Everything else in Nook works without it.";
+            says.before.push((fit(rest, room), dim));
+            return says;
+        }
+        Some(Ok(plan)) => plan,
+    };
+    let target = &plan.target;
+    let mut line = |line: &str, style: Style| says.before.push((fit(line, room), style));
+    let commits = match plan.commits {
+        0 => "which has every commit already".to_owned(),
+        1 => "1 commit".to_owned(),
+        count => format!("{count} commits"),
+    };
+    let repository = &target.repository;
+    line(
+        &format!("push      {} to {repository}, {commits}", plan.branch),
+        text,
+    );
+    match target.pull_request {
+        Some(number) => line(&format!("into      #{number} {}", plan.title), text),
+        None => line(&format!("into      {}", target.base), text),
+    }
+    if plan.from_base > 0 {
+        let (count, base) = (plan.from_base, &target.base);
+        let more = format!("{count} of them are not from the task. They are on your {base} only.");
+        line(&more, theme.bold(Hue::Yellow));
+    }
+    line("", text);
+    if let Some(number) = target.pull_request {
+        line("Nothing is forced, and nothing is merged.", dim);
+        says.title = format!("Push task {task} to pull request #{number}?");
+        return says;
+    }
+    line("Nook writes into it:", text);
+    for line in plan.body.trim_end().lines() {
+        let rows = wrap(line, room.saturating_sub(2), usize::from(u8::MAX));
+        if rows.is_empty() {
+            says.reasons.push((String::new(), dim));
+        }
+        let rows = rows.into_iter().map(|row| (format!("  {row}"), dim));
+        says.reasons.extend(rows);
+    }
+    says.after.push((String::new(), text));
+    says.after.push(("Title".to_owned(), text));
     says
 }
 

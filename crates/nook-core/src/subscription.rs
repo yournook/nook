@@ -21,9 +21,10 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 
 use crate::Error;
-use crate::event::{CheckStarted, Event, RecordedEvent, unix_millis};
+use crate::event::{CheckStarted, Event, PullRequest, RecordedEvent, unix_millis};
 use crate::project::ProjectName;
 use crate::protocol::Response;
+use crate::pull_request;
 use crate::scheduler::Scheduler;
 use crate::status::TaskReport;
 use crate::store::EventStore;
@@ -52,6 +53,27 @@ pub struct TaskOverview {
     pub previous_state: Option<TaskState>,
     /// The check that runs now, if one does.
     pub running_check: Option<CheckStarted>,
+    /// The commit with the changes of the task, or `None` as long as there is none
+    /// and if nothing changed.
+    pub commit: Option<String>,
+    /// The pull request that Nook opened for the task, if it did.
+    pub pull_request: Option<PullRequest>,
+}
+
+impl TaskOverview {
+    /// The commit that a pull request of the task lacks, as
+    /// [`pull_request::commit_to_push`] decides it.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`pull_request::commit_to_push`].
+    pub fn commit_to_push(&self) -> Result<&str, Error> {
+        pull_request::commit_to_push(
+            (self.task.id, self.task.state),
+            self.commit.as_deref(),
+            self.pull_request.as_ref(),
+        )
+    }
 }
 
 impl From<Task> for TaskOverview {
@@ -62,6 +84,8 @@ impl From<Task> for TaskOverview {
             state_since: task.state_since,
             previous_state: task.previous_state,
             running_check: task.running_check.clone(),
+            commit: task.commit.clone(),
+            pull_request: task.pull_request.clone(),
             task: task.into(),
         }
     }
@@ -116,6 +140,8 @@ impl LiveTasks {
             | Response::Tasks { .. }
             | Response::TaskDetails(_)
             | Response::TaskCleaned { .. }
+            | Response::PullRequestPlan(_)
+            | Response::PullRequest { .. }
             | Response::LogsDeleted { .. }
             | Response::ProjectRemoved
             | Response::SessionResized(_)
@@ -163,6 +189,8 @@ impl LiveTasks {
                     state_since: recorded_at,
                     previous_state: None,
                     running_check: None,
+                    commit: None,
+                    pull_request: None,
                 };
                 self.tasks.insert(id, overview);
             }
@@ -185,9 +213,24 @@ impl LiveTasks {
                     overview.running_check = None;
                 }
             }
-            Event::CommitRecorded(_)
-            | Event::DiffSummaryRecorded(_)
-            | Event::ProcessGroupStarted(_)
+            Event::CommitRecorded(recorded) => {
+                if let Some(overview) = self.tasks.get_mut(&id) {
+                    overview.commit = Some(recorded.commit);
+                }
+            }
+            Event::DiffSummaryRecorded(summary) => {
+                if let Some(overview) = self.tasks.get_mut(&id)
+                    && summary.files.is_empty()
+                {
+                    overview.commit = None;
+                }
+            }
+            Event::PullRequestRecorded(pull_request) => {
+                if let Some(overview) = self.tasks.get_mut(&id) {
+                    overview.pull_request = Some(pull_request);
+                }
+            }
+            Event::ProcessGroupStarted(_)
             | Event::WorktreeCreated(_)
             | Event::WorktreePrepared(_)
             | Event::RefsChanged(_)
@@ -308,7 +351,8 @@ mod tests {
 
     use super::{LiveTasks, Slots, TaskOverview};
     use crate::event::{
-        CheckOutcome, CheckResult, CheckStarted, CommitRecorded, StateChanged, TaskCreated,
+        CheckOutcome, CheckResult, CheckStarted, CommitRecorded, DiffSummary, FileChange,
+        PullRequest, StateChanged, TaskCreated,
     };
     use crate::paths::NookDir;
     use crate::protocol::Response;
@@ -324,6 +368,8 @@ mod tests {
         StartCheck { task: usize, number: u32 },
         EndCheck { task: usize },
         Commit { task: usize },
+        Diff { task: usize, files: usize },
+        OpenPullRequest { task: usize, number: u64 },
     }
 
     fn operation() -> impl Strategy<Value = Operation> {
@@ -335,6 +381,10 @@ mod tests {
                 .prop_map(|(task, number)| Operation::StartCheck { task, number }),
             2 => any::<usize>().prop_map(|task| Operation::EndCheck { task }),
             1 => any::<usize>().prop_map(|task| Operation::Commit { task }),
+            1 => (any::<usize>(), 0..2usize)
+                .prop_map(|(task, files)| Operation::Diff { task, files }),
+            1 => (any::<usize>(), 1..4u64)
+                .prop_map(|(task, number)| Operation::OpenPullRequest { task, number }),
         ]
     }
 
@@ -402,6 +452,31 @@ mod tests {
                         created: true,
                     };
                     store.record_commit(id, commit).unwrap();
+                }
+            }
+            Operation::Diff { task, files } => {
+                if let Some(id) = pick(*task) {
+                    let file = FileChange {
+                        path: "a".to_owned(),
+                        added: Some(1),
+                        deleted: Some(0),
+                    };
+                    let summary = DiffSummary {
+                        base_commit: "ba5e".to_owned(),
+                        files: vec![file; *files],
+                    };
+                    store.record_diff_summary(id, summary).unwrap();
+                }
+            }
+            Operation::OpenPullRequest { task, number } => {
+                if let Some(id) = pick(*task) {
+                    let pull_request = PullRequest {
+                        number: *number,
+                        url: format!("https://github.com/yournook/app/pull/{number}"),
+                        title: "Fix it".to_owned(),
+                        commit: "c0ffee".to_owned(),
+                    };
+                    store.record_pull_request(id, pull_request).unwrap();
                 }
             }
         }

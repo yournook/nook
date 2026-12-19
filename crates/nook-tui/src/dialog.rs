@@ -151,7 +151,8 @@ pub(crate) fn draw(
             ..foot_row
         };
         let reasons = details.signals(&app.looked).0;
-        let large = (large.as_slice(), reasons, talks_large);
+        let has_pull_request = overview.pull_request.is_some();
+        let large = (large.as_slice(), reasons, talks_large, has_pull_request);
         large_buttons(&mut canvas, look, area, large, button_hits);
         let (mut all, moves) = keys_of(details, &small, others_wait);
         if is_open && !talks_large {
@@ -202,15 +203,18 @@ fn areas(body: Rect, narrow: bool) -> (Rect, Rect) {
 }
 
 /// Draws `actions` as filled buttons in `row`, after one for the conversation if the
-/// user `talks`. `reasons` is how many the task has for the user.
+/// user `talks`. `reasons` is how many the task has for the user, and
+/// `has_pull_request` is whether Nook opened one.
 fn large_buttons(
     canvas: &mut Canvas<'_>,
     look: Look,
     row: Rect,
-    (actions, reasons, talks): (&[Action], usize, bool),
+    (actions, reasons, talks, has_pull_request): (&[Action], usize, bool, bool),
     hits: &mut ButtonHits,
 ) {
     let name = |action| match action {
+        Action::PullRequest if has_pull_request => "Push to the pull request".to_owned(),
+        Action::PullRequest => "Open a pull request".to_owned(),
         Action::Approve if reasons > 1 => format!("Approve all {reasons}"),
         Action::Approve => "Approve".to_owned(),
         Action::Reject => "Reject".to_owned(),

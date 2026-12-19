@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
-use nook_core::event::{CheckOutcome, DiffSummary, Risk, Signal, Subject, Verdict};
+use nook_core::event::{CheckOutcome, DiffSummary, PullRequest, Risk, Signal, Subject, Verdict};
 use nook_core::status::{CheckReport, StepLog, TaskDetails};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
@@ -50,6 +50,7 @@ enum ItemId {
     Signal(Signal),
     Reason,
     RiskRule(usize),
+    PullRequest,
     Decision,
     Commit(String),
     File(String),
@@ -362,6 +363,7 @@ impl Details {
         };
         let is_first = |item: &Item| match (details.task.state, &item.id) {
             (TaskState::NeedsReview, ItemId::Signal(_))
+            | (TaskState::Passed, ItemId::PullRequest)
             | (TaskState::Failed, ItemId::Decision)
             | (TaskState::Error, ItemId::Reason) => true,
             (TaskState::Failed, ItemId::Step(step)) => failed_the_task(step),
@@ -557,7 +559,9 @@ impl Status {
                 };
                 ("undecided", more)
             }
-            TaskState::Passed if reviewed => ("ready", details.approval()),
+            TaskState::Passed if reviewed && overview.pull_request.is_none() => {
+                ("ready", details.approval())
+            }
             TaskState::Passed => ("ready", reason(overview)),
             TaskState::Failed if reviewed => ("rejected by you", reason(overview)),
             TaskState::Failed => ("failed", reason(overview)),
@@ -573,7 +577,12 @@ impl Status {
                 "retry runs the agent, recheck the gates"
             }
             TaskState::Failed | TaskState::Error => "retry runs the agent",
-            TaskState::Passed => "next: a pull request",
+            TaskState::Passed => match overview.commit_to_push() {
+                Ok(_) if overview.pull_request.is_some() => "next: a push to the pull request",
+                Ok(_) => "next: a pull request",
+                Err(_) if overview.pull_request.is_some() => "merging stays with you",
+                Err(_) => "",
+            },
             TaskState::Cleaned => "",
         };
         Self {
@@ -608,6 +617,7 @@ fn sections(results: &Results) -> Vec<Section> {
         };
         all.push(section("why it stopped", Tone::Bad, vec![item]));
     }
+    all.extend(details.pull_request.as_ref().map(pull_request));
     all.extend(details.risk.as_ref().map(risk));
     all.extend(gates(details, details.runs));
     all.extend(decision(details));
@@ -653,6 +663,16 @@ fn gates(details: &TaskDetails, run: u32) -> Option<Section> {
         format!("gates  run {run} of {}", details.runs)
     };
     (!items.is_empty()).then(|| section(&title, Tone::Busy, items))
+}
+
+fn pull_request(open: &PullRequest) -> Section {
+    let name = format!("#{} {}", open.number, open.title);
+    let text = format!("{name}\n\n{}\n\npushed  {}\n", open.url, open.commit);
+    let item = Item {
+        title: format!("pull request #{}", open.number),
+        ..Item::new(ItemId::PullRequest, name, Show::Text(text))
+    };
+    section("pull request", Tone::Busy, vec![item])
 }
 
 fn risk(risk: &Risk) -> Section {

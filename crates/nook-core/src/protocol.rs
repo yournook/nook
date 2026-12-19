@@ -80,9 +80,10 @@ use serde_json::Value;
 
 use crate::VERSION;
 use crate::engine::{Command, Engine};
-use crate::event::{RecordedEvent, Verdict};
+use crate::event::{PullRequest, RecordedEvent, Verdict};
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
+use crate::pull_request::{Plan, Target};
 use crate::status::{TaskDetails, TaskReport};
 use crate::subscription::{Slots, Subscription, TaskOverview};
 use crate::task::{Task, TaskId};
@@ -90,7 +91,7 @@ use crate::terminal::{Attachment, TerminalSize};
 use crate::worktree::{Cleaned, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 21;
+pub const PROTOCOL_VERSION: u32 = 22;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -255,6 +256,31 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<String>,
     },
+    /// Asks what [`Request::OpenPullRequest`] would do for a task. Asks GitHub and
+    /// changes nothing. It answers [`Response::PullRequestPlan`], or with what is
+    /// missing.
+    PlanPullRequest {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+    },
+    /// Pushes the checked commit of a Passed task, and opens a pull request unless
+    /// the branch has an open one. Sent only after the user has confirmed `target`,
+    /// and refused if the push would go elsewhere by now. It answers
+    /// [`Response::PullRequest`]. After a failure it can be sent again.
+    OpenPullRequest {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+        /// What the user confirmed.
+        target: Target,
+        /// The title of a new pull request.
+        title: String,
+        /// Whether a new pull request is a draft.
+        draft: bool,
+    },
     /// Follows the events of a project and takes over the connection. It
     /// answers with the messages described in the module documentation, or
     /// with an error if it is refused.
@@ -288,7 +314,7 @@ pub enum Request {
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 19] = [
+    const TYPES: [&'static str; 21] = [
         "hello",
         "ping",
         "run",
@@ -305,6 +331,8 @@ impl Request {
         "decide_task",
         "recheck_task",
         "retry_task",
+        "plan_pull_request",
+        "open_pull_request",
         "subscribe",
         "delete_logs",
         "remove_project",
@@ -388,6 +416,15 @@ pub enum Response {
         /// What happened to the worktree and the branch.
         outcome: Outcome,
     },
+    /// The answer to [`Request::PlanPullRequest`].
+    PullRequestPlan(Box<Plan>),
+    /// The answer to [`Request::OpenPullRequest`].
+    PullRequest {
+        /// The task.
+        task: TaskReport,
+        /// The pull request that has its changes now.
+        pull_request: Box<PullRequest>,
+    },
     /// The answer to [`Request::DeleteLogs`].
     LogsDeleted {
         /// The tasks whose logs were deleted, ordered by ID. A task that had no
@@ -442,6 +479,21 @@ impl From<Cleaned> for Response {
             worktree: cleaned.task.worktree.clone(),
             task: cleaned.task.into(),
             outcome: cleaned.outcome,
+        }
+    }
+}
+
+impl From<Plan> for Response {
+    fn from(plan: Plan) -> Self {
+        Self::PullRequestPlan(Box::new(plan))
+    }
+}
+
+impl From<(Task, PullRequest)> for Response {
+    fn from((task, pull_request): (Task, PullRequest)) -> Self {
+        Self::PullRequest {
+            task: task.into(),
+            pull_request: Box::new(pull_request),
         }
     }
 }
@@ -648,6 +700,22 @@ impl Session {
                 prompt,
                 agent,
             },
+            Request::PlanPullRequest { project, task } => {
+                Command::PlanPullRequest { project, task }
+            }
+            Request::OpenPullRequest {
+                project,
+                task,
+                target,
+                title,
+                draft,
+            } => Command::OpenPullRequest {
+                project,
+                task,
+                target,
+                title,
+                draft,
+            },
             Request::DeleteLogs { project, task } => Command::DeleteLogs { project, task },
             Request::RemoveProject { project } => Command::RemoveProject { project },
         };
@@ -739,10 +807,11 @@ mod tests {
     use crate::event::{
         AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, ConfigRecorded,
         CopiedFile, Decider, Decision, DiffSummary, Event, FileChange, MatchedRiskRule,
-        ProcessGroupStarted, RecordedEvent, RefChange, RefsChanged, Retry, Risk, SharedLink,
-        Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
+        ProcessGroupStarted, PullRequest, RecordedEvent, RefChange, RefsChanged, Retry, Risk,
+        SharedLink, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
         WorktreeCreated, WorktreePrepared,
     };
+    use crate::pull_request::{Plan, Target};
     use crate::status::{AgentReport, CheckReport, StepLog};
     use crate::subscription::{Slots, TaskOverview};
     use crate::task::TaskState;
@@ -846,6 +915,17 @@ mod tests {
             },
             sample_retry(None, None),
             sample_retry(Some("fix the lint"), Some("plain")),
+            Request::PlanPullRequest {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+            },
+            Request::OpenPullRequest {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+                target: sample_target(None),
+                title: "Fix it".to_owned(),
+                draft: true,
+            },
             Request::Subscribe {
                 project: "app".parse().unwrap(),
                 after: None,
@@ -993,6 +1073,7 @@ mod tests {
                     deleted: Some(2),
                 }],
             }),
+            pull_request: Some(sample_pull_request()),
             logs: vec![
                 StepLog {
                     step: "check-1".to_owned(),
@@ -1165,6 +1246,7 @@ mod tests {
                     agent: "plain".to_owned(),
                 }),
             }),
+            Event::PullRequestRecorded(sample_pull_request()),
         ];
         (1..)
             .zip(events)
@@ -1180,6 +1262,26 @@ mod tests {
             state_since: UNIX_EPOCH + Duration::from_millis(1_700_000_000_123),
             previous_state: Some(TaskState::Running),
             running_check,
+            commit: Some("c0ffee".to_owned()),
+            pull_request: Some(sample_pull_request()),
+        }
+    }
+
+    fn sample_pull_request() -> PullRequest {
+        PullRequest {
+            number: 40,
+            url: "https://github.com/yournook/app/pull/40".to_owned(),
+            title: "Fix it".to_owned(),
+            commit: "c0ffee".to_owned(),
+        }
+    }
+
+    fn sample_target(pull_request: Option<u64>) -> Target {
+        Target {
+            repository: "yournook/app".to_owned(),
+            base: "main".to_owned(),
+            commit: "c0ffee".to_owned(),
+            pull_request,
         }
     }
 
@@ -1242,6 +1344,18 @@ mod tests {
             }),
             Response::LogsDeleted {
                 tasks: vec![TaskId::new(7).unwrap()],
+            },
+            Response::PullRequestPlan(Box::new(Plan {
+                target: sample_target(Some(40)),
+                branch: "nook/7".to_owned(),
+                commits: 3,
+                from_base: 1,
+                title: "Fix it".to_owned(),
+                body: "fix it\n".to_owned(),
+            })),
+            Response::PullRequest {
+                task: sample_task(),
+                pull_request: Box::new(sample_pull_request()),
             },
             Response::ProjectRemoved,
             Response::SessionResized(sample_size()),

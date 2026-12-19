@@ -242,6 +242,15 @@ impl Environment {
         EnvHash(hasher.finalize().into())
     }
 
+    /// Makes `command`, which does not belong to the run of a task, run with exactly
+    /// this environment.
+    pub(crate) fn apply_alone<'c>(
+        &self,
+        command: &'c mut std::process::Command,
+    ) -> &'c mut std::process::Command {
+        command.env_clear().envs(&self.0)
+    }
+
     /// Makes `command` run with exactly this environment and the variables of
     /// `task`, which win over a variable of the same name. Those of
     /// [`CheckVariables`] are unset if the command is not a check.

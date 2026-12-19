@@ -39,7 +39,7 @@ pub const TASK_VARIABLES: [&str; 4] = [
 /// How long the login shell may take. Profiles took 10 to 47 ms in the
 /// experiments; the client waits 10 seconds for a new daemon, so a timeout
 /// below that is reported by the daemon and not only as a client timeout.
-pub const LOGIN_SHELL_TIMEOUT: Duration = Duration::from_secs(5);
+pub(crate) const LOGIN_SHELL_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// The shell used when `SHELL` is not set.
 const FALLBACK_SHELL: &str = "/bin/sh";
@@ -106,7 +106,7 @@ impl Environment {
     /// # Errors
     ///
     /// The errors of [`Environment::from_shell`].
-    pub async fn from_login_shell() -> Result<Self, Error> {
+    pub(crate) async fn from_login_shell() -> Result<Self, Error> {
         let shell = std::env::var_os("SHELL")
             .filter(|shell| !shell.is_empty())
             .map_or_else(|| PathBuf::from(FALLBACK_SHELL), PathBuf::from);

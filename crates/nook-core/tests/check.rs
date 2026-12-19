@@ -6,12 +6,12 @@ use std::time::Duration;
 
 use nook_core::check::{self, CheckRun};
 use nook_core::config;
-use nook_core::daemon::Supervisor;
 use nook_core::environment::Environment;
 use nook_core::event::{CheckOutcome, CheckResult, Event, StateChanged, TaskCreated};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
+use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::task_git::TaskGit;
 use nook_core::transition::Trigger;

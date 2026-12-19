@@ -12,10 +12,10 @@ use tokio::process::Command;
 use tokio::time::{Instant, sleep};
 
 use crate::Error;
-use crate::daemon::Supervisor;
 use crate::environment::{Environment, TaskVariables};
 use crate::project::ProjectName;
 use crate::store::EventStore;
+use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId};
 use crate::task_log;
 

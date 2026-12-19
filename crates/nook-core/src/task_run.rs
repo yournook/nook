@@ -13,10 +13,10 @@ use tokio::task::spawn_blocking;
 
 use crate::Error;
 use crate::agent::{self, AgentRun};
+use crate::branch::{base_branch, default_branch};
 use crate::check::{self, CheckRun};
 use crate::commit;
 use crate::config::{self, LoadedConfig};
-use crate::daemon::Supervisor;
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{CommitRecorded, RefChange};
@@ -24,6 +24,7 @@ use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
 use crate::refs;
 use crate::store::EventStore;
+use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
 use crate::worktree::{self, Preparation};
@@ -98,7 +99,7 @@ impl<'a> TaskRun<'a> {
         let (git_dir, config) = (self.git_dir.clone(), self.loaded.config.clone());
         let task = task.clone();
         spawn_blocking(move || {
-            let base = worktree::base_branch(&git_dir, &config)?;
+            let base = base_branch(&git_dir, &config)?;
             worktree::create(&lock, &git_dir, &task, &base)
         })
         .await
@@ -236,7 +237,7 @@ pub(crate) async fn with_store<T: Send + 'static>(
 /// branch of its repository.
 pub(crate) fn load(nook: &NookDir, name: &ProjectName) -> Result<(Project, LoadedConfig), Error> {
     let project = Registry::load(nook)?.find_by_name(name)?;
-    let branch = config::default_branch(&project.git_dir)?;
+    let branch = default_branch(&project.git_dir)?;
     let loaded = config::load(&project.git_dir, &branch)?;
     Ok((project, loaded))
 }

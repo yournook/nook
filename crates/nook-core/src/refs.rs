@@ -26,7 +26,7 @@ use std::path::Path;
 use sha2::{Digest, Sha256};
 
 use crate::Error;
-use crate::config::default_branch;
+use crate::branch::default_branch;
 use crate::event::{RefChange, RefsChanged, StateChanged};
 use crate::git::{failure, run_git};
 use crate::lock::ProjectLock;

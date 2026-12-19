@@ -15,13 +15,13 @@ use tokio::process::Command;
 
 use crate::Error;
 use crate::config;
-use crate::daemon::Supervisor;
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::event::StateChanged;
 use crate::project::ProjectName;
 use crate::step::{self, End, Ended, Surroundings};
 use crate::store::EventStore;
+use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
 use crate::transition::Trigger;
 

@@ -1,4 +1,4 @@
-use std::process::Command;
+use std::process::{Command, Output};
 
 /// Returns the pids of the processes in process group `pgid` that are still
 /// alive. Zombies, which have exited and only wait to be reaped, are left out.
@@ -41,4 +41,16 @@ pub fn kill_process_group(pgid: u32) {
         .arg(format!("-{pgid}"))
         .output()
         .expect("kill should run");
+}
+
+/// The standard error of a command as text.
+#[must_use]
+pub fn stderr_of(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// The standard output of a command as text.
+#[must_use]
+pub fn stdout_of(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stdout).into_owned()
 }

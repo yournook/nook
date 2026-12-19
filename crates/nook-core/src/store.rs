@@ -392,7 +392,11 @@ impl EventStore {
     ///
     /// Returns [`Error::TaskNotFound`] if there is no such task and
     /// [`Error::Database`] if SQLite fails.
-    pub fn record_prepared(&mut self, id: TaskId, prepared: WorktreePrepared) -> Result<(), Error> {
+    pub(crate) fn record_prepared(
+        &mut self,
+        id: TaskId,
+        prepared: WorktreePrepared,
+    ) -> Result<(), Error> {
         self.record(id, &Event::WorktreePrepared(prepared))
     }
 
@@ -403,7 +407,11 @@ impl EventStore {
     ///
     /// Returns [`Error::TaskNotFound`] if there is no such task and
     /// [`Error::Database`] if SQLite fails.
-    pub fn record_refs_changed(&mut self, id: TaskId, changed: RefsChanged) -> Result<(), Error> {
+    pub(crate) fn record_refs_changed(
+        &mut self,
+        id: TaskId,
+        changed: RefsChanged,
+    ) -> Result<(), Error> {
         self.record(id, &Event::RefsChanged(changed))
     }
 
@@ -468,29 +476,6 @@ impl EventStore {
             .prepare(&format!("SELECT {TASK_COLUMNS} FROM tasks ORDER BY id"))
             .and_then(|mut statement| statement.query_map([], task_from_row)?.collect())
             .in_db(&self.path)
-    }
-
-    /// The task that has not been cleaned and works on `branch`, if any.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::Database`] if SQLite fails.
-    pub fn active_task_by_branch(&self, branch: &str) -> Result<Option<Task>, Error> {
-        active_task(&self.conn, "branch", branch).in_db(&self.path)
-    }
-
-    /// The task that has not been cleaned and uses the worktree directory
-    /// `worktree`, if any. A path that is not UTF-8 matches no task, since such
-    /// a path cannot be stored.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::Database`] if SQLite fails.
-    pub fn active_task_by_worktree(&self, worktree: &Path) -> Result<Option<Task>, Error> {
-        let Some(worktree) = worktree.to_str() else {
-            return Ok(None);
-        };
-        active_task(&self.conn, "worktree", worktree).in_db(&self.path)
     }
 
     /// Every event of a task, oldest first. A task that does not exist has
@@ -755,7 +740,7 @@ mod tests {
 
     use nook_test_support::TempHome;
 
-    use super::{EVENTS_OF_TASK, EventStore, MIGRATIONS};
+    use super::{EVENTS_OF_TASK, EventStore, MIGRATIONS, active_task};
     use crate::Error;
     use crate::event::{
         CheckOutcome, CheckResult, CommitRecorded, CopiedFile, DiffSummary, Event, FileChange,
@@ -986,16 +971,16 @@ mod tests {
                 change(TaskState::Error, TaskState::Cleaned, "cleaned"),
             )
             .unwrap();
-        assert_eq!(store.active_task_by_branch("nook/x").unwrap(), None);
+        assert_eq!(active_task(&store.conn, "branch", "nook/x").unwrap(), None);
         let second = store.create_task(|_| created("nook/x")).unwrap();
         assert_eq!(second.id.get(), 2);
         assert_eq!(second.worktree, first.worktree);
         assert_eq!(
-            store.active_task_by_branch("nook/x").unwrap(),
+            active_task(&store.conn, "branch", "nook/x").unwrap(),
             Some(second.clone())
         );
         assert_eq!(
-            store.active_task_by_worktree(&first.worktree).unwrap(),
+            active_task(&store.conn, "worktree", first.worktree.to_str().unwrap()).unwrap(),
             Some(second.clone())
         );
 

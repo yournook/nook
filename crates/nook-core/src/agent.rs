@@ -19,7 +19,7 @@ use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::event::{AgentPrompted, StateChanged};
 use crate::project::ProjectName;
-use crate::step::{self, End, Ended, Surroundings};
+use crate::step::{self, End, Ended, StepCommand, Surroundings};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
@@ -97,7 +97,7 @@ pub async fn run(
     store.change_state(id, change)
 }
 
-fn command(run: &AgentRun<'_>, prompt: &str) -> Result<Command, Error> {
+fn command(run: &AgentRun<'_>, prompt: &str) -> Result<StepCommand, Error> {
     let mut command = Command::new(&run.agent.command);
     command.args(run.agent.args.iter().map(|arg| arg.replace(PROMPT, prompt)));
     let surroundings = Surroundings {

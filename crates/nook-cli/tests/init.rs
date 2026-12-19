@@ -62,7 +62,10 @@ fn registers_the_repository_and_creates_a_template() {
     let repo = repo(&home, "repo");
 
     let stdout = succeed(&init(&home, repo.path(), "demo"));
-    assert!(stdout.contains("commit it to the base branch"), "{stdout}");
+    assert!(
+        stdout.contains("commit it to the default branch"),
+        "{stdout}"
+    );
     assert!(repo.path().join("nook.toml").is_file());
     assert_eq!(projects(&home), [entry("demo", &repo)]);
 }

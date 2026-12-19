@@ -14,7 +14,8 @@
 //! No hook runs and the commit is not signed: a hook could change or refuse the
 //! commit, and a signing program could wait for a passphrase that nobody types.
 
-use std::path::PathBuf;
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
 
 use tokio::task::spawn_blocking;
 
@@ -22,10 +23,14 @@ use crate::Error;
 use crate::config;
 use crate::error::describe;
 use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged};
-use crate::git::{git, git_line, run_git};
+use crate::git::{git, git_line, run_git, untracked_path};
+use crate::prepared;
 use crate::store::EventStore;
 use crate::task::{Task, TaskState};
 use crate::transition::Trigger;
+
+/// How many changed files an error names.
+const MAX_LISTED: usize = 10;
 
 /// Commits the changes left in the worktree of `task`, if there are any, and
 /// records the commit to verify and its diff summary against `base_commit`.
@@ -148,6 +153,54 @@ fn commit(task: &Task, prepared: Vec<PathBuf>) -> Result<CommitRecorded, Error> 
     }
     let commit = run_git(worktree, &["rev-parse", "HEAD"])?.trim().to_owned();
     Ok(CommitRecorded { commit, created })
+}
+
+/// Fails if `worktree` holds something else than `commit`: another commit is
+/// checked out, or a file differs from it or is not in it. Ignored files do not
+/// count, and neither does what is untracked at or below the paths that `config`
+/// prepares, because [`run`] leaves it out of the commit.
+pub(crate) fn ensure_matches(
+    worktree: &Path,
+    commit: &str,
+    config: &config::Worktree,
+) -> Result<(), Error> {
+    let mismatch = |changes: String| Error::WorktreeChanged {
+        commit: commit.to_owned(),
+        changes,
+    };
+    let head = run_git(worktree, &["rev-parse", "HEAD"])?;
+    if head.trim() != commit {
+        return Err(mismatch(format!("HEAD is {}", head.trim())));
+    }
+    let status = run_git(
+        worktree,
+        &[
+            "status",
+            "--porcelain",
+            "-z",
+            "--untracked-files=all",
+            "--ignore-submodules=none",
+            "--no-renames",
+        ],
+    )?;
+    let prepared: Vec<PathBuf> = prepared::paths(config).collect();
+    let changes: Vec<String> = status
+        .split_terminator('\0')
+        .filter(|record| {
+            !untracked_path(record)
+                .is_some_and(|path| prepared.iter().any(|entry| path.starts_with(entry)))
+        })
+        // A path may contain control characters, even a newline.
+        .map(|record| record.replace(char::is_control, "?"))
+        .collect();
+    if changes.is_empty() {
+        return Ok(());
+    }
+    let mut listed = changes[..changes.len().min(MAX_LISTED)].join("\n");
+    if changes.len() > MAX_LISTED {
+        let _ = write!(listed, "\nand {} more", changes.len() - MAX_LISTED);
+    }
+    Err(mismatch(listed))
 }
 
 /// What changed between `base_commit` and `commit`. A renamed file counts as a

@@ -2,6 +2,7 @@
 //! queued tasks, against real repositories.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use nook_core::Error;
 use nook_core::config::{self, default_branch};
@@ -12,7 +13,7 @@ use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
-use nook_core::worktree::{self, BranchName, KeptBecause, Outcome};
+use nook_core::worktree::{self, BranchName, KeptBecause, Outcome, Preparation};
 use nook_test_support::{TempHome, TestRepo, git};
 
 const MINIMAL: &str = r#"
@@ -63,6 +64,10 @@ impl Fixture {
         }
     }
 
+    fn lock(&self) -> PathBuf {
+        self.nook.project_lock(&self.project)
+    }
+
     fn base(&self) -> String {
         default_branch(self.repo.path()).unwrap()
     }
@@ -89,7 +94,7 @@ impl Fixture {
     fn task_with_worktree(&mut self, branch: &str, triggers: &[Trigger]) -> Task {
         let task = self.task(branch);
         let base = self.base();
-        worktree::create(self.repo.path(), &task, &base).unwrap();
+        worktree::create(&self.lock(), self.repo.path(), &task, &base).unwrap();
         self.advance(task.id, triggers)
     }
 
@@ -100,6 +105,7 @@ impl Fixture {
         let config = config::Worktree {
             base: None,
             setup: setup.map(str::to_owned),
+            setup_timeout: Duration::from_secs(60),
             copy: copy.iter().map(PathBuf::from).collect(),
             shared: shared.iter().map(PathBuf::from).collect(),
         };
@@ -112,10 +118,14 @@ impl Fixture {
             .block_on(worktree::prepare(
                 &supervisor,
                 &mut self.store,
-                self.repo.path(),
-                &task,
-                &config,
-                &logs,
+                Preparation {
+                    task: &task,
+                    project: &self.project,
+                    repo: self.repo.path(),
+                    config: &config,
+                    environment: &[("PATH", "/usr/bin:/bin")].into_iter().collect(),
+                    logs: &logs,
+                },
                 std::future::pending(),
             ))
             .unwrap();
@@ -146,7 +156,8 @@ impl Fixture {
 
     fn clean(&mut self, task: &Task) -> Result<worktree::Cleaned, Error> {
         let base = self.base();
-        worktree::clean(&mut self.store, self.repo.path(), task.id, &base)
+        let lock = self.lock();
+        worktree::clean(&mut self.store, &lock, self.repo.path(), task.id, &base)
     }
 
     fn branch_commit(&self, branch: &str) -> String {
@@ -395,7 +406,7 @@ fn a_branch_that_existed_before_the_task_is_kept() {
     let existing = fixture.branch_commit("feature/x");
     let task = fixture.task("feature/x");
     let base = fixture.base();
-    let error = worktree::create(fixture.repo.path(), &task, &base).unwrap_err();
+    let error = worktree::create(&fixture.lock(), fixture.repo.path(), &task, &base).unwrap_err();
     assert!(matches!(error, Error::BranchExists { .. }), "got {error:?}");
     let task = fixture.advance(task.id, &TO_ERROR);
     let before = fixture.refs_and_worktrees();
@@ -417,7 +428,7 @@ fn an_unrelated_worktree_at_the_task_path_is_not_removed() {
     let task = fixture.task("nook/1");
     std::fs::create_dir_all(&task.worktree).unwrap();
     let base = fixture.base();
-    let error = worktree::create(fixture.repo.path(), &task, &base).unwrap_err();
+    let error = worktree::create(&fixture.lock(), fixture.repo.path(), &task, &base).unwrap_err();
     assert!(
         matches!(error, Error::WorktreeExists { .. }),
         "got {error:?}"
@@ -465,8 +476,15 @@ fn a_missing_base_branch_changes_nothing() {
     let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
     let before = fixture.refs_and_worktrees();
 
-    let error =
-        worktree::clean(&mut fixture.store, fixture.repo.path(), task.id, "nope").unwrap_err();
+    let lock = fixture.lock();
+    let error = worktree::clean(
+        &mut fixture.store,
+        &lock,
+        fixture.repo.path(),
+        task.id,
+        "nope",
+    )
+    .unwrap_err();
 
     assert!(
         matches!(error, Error::BranchNotFound { .. }),

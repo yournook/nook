@@ -1,4 +1,4 @@
-# Nook reads this file from the base branch, never from a working tree.
+# Nook reads this file from the default branch, never from a working tree.
 # Changes take effect once they are committed there.
 
 [agent]

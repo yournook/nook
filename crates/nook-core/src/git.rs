@@ -78,3 +78,8 @@ pub(crate) fn failure(args: &[&str], stderr: &[u8]) -> Error {
         detail: String::from_utf8_lossy(stderr).trim().to_owned(),
     }
 }
+
+/// The path in a record of `git status --porcelain -z`, if it is untracked.
+pub(crate) fn untracked_path(record: &str) -> Option<&Path> {
+    record.strip_prefix("?? ").map(Path::new)
+}

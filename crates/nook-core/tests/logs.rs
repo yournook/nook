@@ -26,6 +26,7 @@ struct Ended {
     repo: TestRepo,
     store: EventStore,
     task: Task,
+    lock: PathBuf,
     logs: PathBuf,
 }
 
@@ -80,6 +81,7 @@ async fn run_task(files: &[(&str, &[u8])], setup: &str, agent: &str, checks: [&s
         .await
         .expect("the task should end");
     Ended {
+        lock: nook.project_lock(&project),
         logs: nook.task_logs(&project, id),
         home,
         repo,
@@ -195,8 +197,14 @@ async fn only_the_owner_can_access_the_logs() {
 async fn cleaning_a_task_keeps_its_logs() {
     let mut ended = run_printing_task(0, 1).await;
 
-    let cleaned =
-        worktree::clean(&mut ended.store, ended.repo.path(), ended.task.id, "main").unwrap();
+    let cleaned = worktree::clean(
+        &mut ended.store,
+        &ended.lock,
+        ended.repo.path(),
+        ended.task.id,
+        "main",
+    )
+    .unwrap();
 
     assert_eq!(cleaned.task.state, TaskState::Cleaned);
     assert!(!ended.task.worktree.exists());

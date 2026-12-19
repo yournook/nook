@@ -1,5 +1,7 @@
 //! Creating the branch and worktree of a task, against real repositories.
 
+use std::collections::BTreeSet;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use nook_core::Error;
@@ -47,6 +49,10 @@ impl Fixture {
             project,
             store,
         }
+    }
+
+    fn lock(&self) -> PathBuf {
+        self.nook.project_lock(&self.project)
     }
 
     fn base(&self) -> String {
@@ -100,7 +106,7 @@ fn the_default_branch_name_gives_nook_1() {
     let task = fixture.task(&branch).unwrap();
     let base = fixture.base();
 
-    let commit = worktree::create(fixture.repo.path(), &task, &base).unwrap();
+    let commit = worktree::create(&fixture.lock(), fixture.repo.path(), &task, &base).unwrap();
 
     assert_eq!(task.branch, "nook/1");
     assert_eq!(commit, fixture.repo.git(&["rev-parse", "main"]));
@@ -122,7 +128,7 @@ fn a_slashed_branch_gets_a_dashed_directory() {
     let task = fixture.task(&fixture.branch("feature/login")).unwrap();
     let base = fixture.base();
 
-    worktree::create(fixture.repo.path(), &task, &base).unwrap();
+    worktree::create(&fixture.lock(), fixture.repo.path(), &task, &base).unwrap();
 
     let expected = fixture.worktree_dir("feature-login");
     assert_eq!(task.worktree, expected);
@@ -137,7 +143,7 @@ fn a_directory_shared_by_two_branches_fails_in_the_store_and_leaves_git_alone() 
     let mut fixture = Fixture::new("");
     let base = fixture.base();
     let first = fixture.task(&fixture.branch("feature-login")).unwrap();
-    worktree::create(fixture.repo.path(), &first, &base).unwrap();
+    worktree::create(&fixture.lock(), fixture.repo.path(), &first, &base).unwrap();
     let before = fixture.refs_and_worktrees();
 
     let error = fixture.task(&fixture.branch("feature/login")).unwrap_err();
@@ -155,7 +161,7 @@ fn a_directory_shared_by_two_branches_fails_in_create_and_leaves_git_alone() {
     let mut fixture = Fixture::new("");
     let base = fixture.base();
     let first = fixture.task(&fixture.branch("feature-login")).unwrap();
-    worktree::create(fixture.repo.path(), &first, &base).unwrap();
+    worktree::create(&fixture.lock(), fixture.repo.path(), &first, &base).unwrap();
     // A cleaned task frees its name in the store while its directory may remain.
     for (from, trigger) in [
         (TaskState::Preparing, Trigger::PreparationFailed),
@@ -167,7 +173,7 @@ fn a_directory_shared_by_two_branches_fails_in_create_and_leaves_git_alone() {
     let second = fixture.task(&fixture.branch("feature/login")).unwrap();
     let before = fixture.refs_and_worktrees();
 
-    let error = worktree::create(fixture.repo.path(), &second, &base).unwrap_err();
+    let error = worktree::create(&fixture.lock(), fixture.repo.path(), &second, &base).unwrap_err();
 
     assert!(
         matches!(error, Error::WorktreeExists { .. }),
@@ -197,7 +203,7 @@ fn an_existing_branch_is_refused_and_left_alone() {
     let task = fixture.task(&fixture.branch("feature/x")).unwrap();
     let base = fixture.base();
 
-    let error = worktree::create(fixture.repo.path(), &task, &base).unwrap_err();
+    let error = worktree::create(&fixture.lock(), fixture.repo.path(), &task, &base).unwrap_err();
 
     assert!(matches!(error, Error::BranchExists { .. }), "got {error:?}");
     assert!(error.to_string().contains("feature/x"));
@@ -217,7 +223,7 @@ fn the_configured_base_branch_is_where_the_new_branch_starts() {
     let base = fixture.base();
     assert_eq!(base, "develop");
 
-    let commit = worktree::create(fixture.repo.path(), &task, &base).unwrap();
+    let commit = worktree::create(&fixture.lock(), fixture.repo.path(), &task, &base).unwrap();
 
     assert_eq!(commit, develop);
     assert_eq!(fixture.repo.git(&["rev-parse", "feature/x"]), develop);
@@ -236,7 +242,7 @@ fn without_a_configured_base_the_new_branch_starts_at_the_default_branch() {
     let base = fixture.base();
     assert_eq!(base, "main");
 
-    let commit = worktree::create(fixture.repo.path(), &task, &base).unwrap();
+    let commit = worktree::create(&fixture.lock(), fixture.repo.path(), &task, &base).unwrap();
 
     assert_eq!(commit, fixture.repo.git(&["rev-parse", "main"]));
     assert_eq!(fixture.repo.git(&["rev-parse", "feature/x"]), commit);
@@ -251,7 +257,7 @@ fn an_unreachable_remote_does_not_matter_because_nothing_is_fetched() {
     let task = fixture.task(&fixture.branch("feature/x")).unwrap();
     let base = fixture.base();
 
-    let commit = worktree::create(fixture.repo.path(), &task, &base).unwrap();
+    let commit = worktree::create(&fixture.lock(), fixture.repo.path(), &task, &base).unwrap();
 
     assert_eq!(fixture.repo.git(&["rev-parse", "feature/x"]), commit);
     assert!(task.worktree.is_dir());
@@ -274,7 +280,7 @@ fn nothing_is_created_inside_or_next_to_the_repository() {
     let status = || fixture.repo.git(&["status", "--porcelain", "--ignored"]);
     let (status_before, listing_before) = (status(), listing(&work));
 
-    worktree::create(fixture.repo.path(), &task, &base).unwrap();
+    worktree::create(&fixture.lock(), fixture.repo.path(), &task, &base).unwrap();
 
     assert_eq!(status(), status_before);
     assert_eq!(listing(&work), listing_before);
@@ -286,11 +292,31 @@ fn a_missing_base_branch_creates_nothing() {
     let mut fixture = Fixture::new("");
     let task = fixture.task(&fixture.branch("feature/x")).unwrap();
 
-    let error = worktree::create(fixture.repo.path(), &task, "nope").unwrap_err();
+    let error = worktree::create(&fixture.lock(), fixture.repo.path(), &task, "nope").unwrap_err();
 
     assert!(
         matches!(error, Error::BranchNotFound { .. }),
         "got {error:?}"
     );
     assert!(!task.worktree.exists());
+}
+
+/// The lock of the project is nook's own file, so it is not kept there.
+#[test]
+fn nook_adds_no_file_of_its_own_to_the_git_directory() {
+    let mut fixture = Fixture::new("");
+    let git_dir = fixture.repo.path().join(".git");
+    let entries = || -> BTreeSet<OsString> {
+        let entries = std::fs::read_dir(&git_dir).unwrap();
+        entries.map(|entry| entry.unwrap().file_name()).collect()
+    };
+    let before = entries();
+    let branch = fixture.branch("nook/1");
+    let task = fixture.task(&branch).unwrap();
+
+    worktree::create(&fixture.lock(), fixture.repo.path(), &task, &fixture.base()).unwrap();
+
+    let added: Vec<OsString> = entries().difference(&before).cloned().collect();
+    assert_eq!(added, ["worktrees"]);
+    assert!(fixture.lock().exists());
 }

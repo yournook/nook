@@ -129,9 +129,11 @@ time they took and the wording of one error.
 - Load the environment with `$SHELL -l -c "printf 'NOOK_ENV_BEGIN\0'; env -0"`,
   and parse only what follows the marker. Text a profile prints to stdout would
   otherwise be glued to the first variable.
-- Run the shell with stdin closed, in a new session (so it has no terminal), as
-  the leader of its own process group. A profile that asks for input then does
-  not wait.
+- Run the shell with stdin closed, as the leader of its own process group. The
+  daemon that a command starts has a session of its own, so it and its login
+  shell have no terminal, and a profile that asks for input does not wait.
+  `nook daemon run` keeps the terminal it was started from. A profile that reads
+  from that terminal waits there until the timeout.
 - Give it a timeout. Loading took 10 to 47 ms in every run, but a profile that runs a slow or
   hanging command never finishes on its own. On timeout, kill the process group.
 - The open decision of #17 (what to do when the login shell fails or does not
@@ -193,13 +195,13 @@ operations, and varies a lot between Linux runs of the same code: from 20% to
 - At the lowest rate seen (4 of 20 rounds, on Linux), 100 rounds of 32 all
   pass without serialization with a probability of about 0.8¹⁰⁰ ≈ 2 × 10⁻¹⁰.
   So the unserialized run fails in every CI run, and the test asserts it.
-- **Five rounds are not enough for #16's stress test.** At that rate, five
-  rounds of 32 all pass without serialization with a probability of about
-  0.8⁵ ≈ 33%. #16's **Done when** should ask for 100 rounds instead of five,
-  the number shown here to fail in every run. In CI, the three Git tests
-  together (100 + 120 + 20 rounds) took 25 s on Linux and 158 s on macOS. 64 operations at once fail more often, but with
-  only one Linux run of 20 rounds there, 32 operations and 100 rounds is the
-  setting with evidence behind it.
+- **Five rounds do not prove serialization.** At that rate, five rounds of 32
+  all pass without it with a probability of about 0.8⁵ ≈ 33%. So #16 proves it
+  with a test that holds one operation open and shows that a second one waits,
+  which depends on no rate. Its stress test of five rounds is an extra check.
+  100 rounds would have been enough evidence on their own, but the three Git
+  tests here together (100 + 120 + 20 rounds) took 25 s on Linux and 158 s on
+  macOS in CI.
 - In #16's **Done when**, "No operation fails" and "`git worktree list` lists
   only the main worktree" detect the race. "No error mentions a Git lock file"
   would not detect it on its own, since no observed error does. The stress

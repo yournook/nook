@@ -46,6 +46,10 @@ impl Fixture {
         }
     }
 
+    fn lock(&self) -> PathBuf {
+        self.nook.project_lock(&self.project)
+    }
+
     fn repo(&self, name: &str) -> TestRepo {
         let repo = TestRepo::init(self.home.path().join("work").join(name));
         repo.write("README.md", "hello\n");
@@ -149,6 +153,7 @@ fn worktree_paths(repo: &Path) -> Vec<PathBuf> {
 fn a_second_worktree_add_waits_while_the_first_is_held_in_the_same_project() {
     let mut fixture = Fixture::new();
     let repo = fixture.repo("repo");
+    let lock = fixture.lock();
     let gate = Gate::new(fixture.home.path());
     gate.install(&repo);
     let task_a = fixture.task(&repo, "nook/a");
@@ -156,14 +161,14 @@ fn a_second_worktree_add_waits_while_the_first_is_held_in_the_same_project() {
 
     thread::scope(|scope| {
         let _release = ReleaseOnDrop(&gate);
-        let a = scope.spawn(|| worktree::create(repo.path(), &task_a, BASE));
+        let a = scope.spawn(|| worktree::create(&lock, repo.path(), &task_a, BASE));
         gate.wait_entered(&task_a);
-        let b = scope.spawn(|| worktree::create(repo.path(), &task_b, BASE));
+        let b = scope.spawn(|| worktree::create(&lock, repo.path(), &task_b, BASE));
         thread::sleep(Duration::from_millis(300));
 
         assert!(!gate.entered(&task_b));
         assert!(!b.is_finished());
-        assert!(ProjectLock::try_acquire(repo.path()).unwrap().is_none());
+        assert!(ProjectLock::try_acquire(&lock).unwrap().is_none());
 
         gate.release();
         a.join().unwrap().unwrap();
@@ -181,6 +186,8 @@ fn a_worktree_add_in_another_project_does_not_wait() {
     let mut fixture = Fixture::new();
     let repo_a = fixture.repo("repo-a");
     let repo_b = fixture.repo("repo-b");
+    let lock = fixture.lock();
+    let lock_b = fixture.nook.project_lock(&"other".parse().unwrap());
     let gate = Gate::new(fixture.home.path());
     gate.install(&repo_a);
     gate.install(&repo_b);
@@ -189,9 +196,9 @@ fn a_worktree_add_in_another_project_does_not_wait() {
 
     thread::scope(|scope| {
         let _release = ReleaseOnDrop(&gate);
-        let a = scope.spawn(|| worktree::create(repo_a.path(), &task_a, BASE));
+        let a = scope.spawn(|| worktree::create(&lock, repo_a.path(), &task_a, BASE));
         gate.wait_entered(&task_a);
-        let b = scope.spawn(|| worktree::create(repo_b.path(), &task_b, BASE));
+        let b = scope.spawn(|| worktree::create(&lock_b, repo_b.path(), &task_b, BASE));
         gate.wait_entered(&task_b);
 
         assert!(!a.is_finished());
@@ -207,6 +214,7 @@ fn thirty_two_threads_create_and_clean_worktrees_without_a_failure() {
     const TASKS: usize = 32;
     let mut fixture = Fixture::new();
     let repo = fixture.repo("repo");
+    let lock = fixture.lock();
     let main_worktree = vec![repo.path().canonicalize().unwrap()];
 
     for round in 0..5 {
@@ -221,7 +229,7 @@ fn thirty_two_threads_create_and_clean_worktrees_without_a_failure() {
                 .map(|task| {
                     scope.spawn(|| {
                         barrier.wait();
-                        worktree::create(repo.path(), task, BASE)
+                        worktree::create(&lock, repo.path(), task, BASE)
                     })
                 })
                 .collect();
@@ -240,11 +248,11 @@ fn thirty_two_threads_create_and_clean_worktrees_without_a_failure() {
                 .iter()
                 .map(|task| {
                     let (nook, project) = (&fixture.nook, &fixture.project);
-                    let (barrier, repo) = (&barrier, &repo);
+                    let (barrier, repo, lock) = (&barrier, &repo, &lock);
                     scope.spawn(move || {
                         let mut store = EventStore::open(nook, project).unwrap();
                         barrier.wait();
-                        worktree::clean(&mut store, repo.path(), task.id, BASE)
+                        worktree::clean(&mut store, lock, repo.path(), task.id, BASE)
                     })
                 })
                 .collect();
@@ -261,15 +269,16 @@ fn thirty_two_threads_create_and_clean_worktrees_without_a_failure() {
 fn a_commit_in_a_worktree_completes_while_the_project_lock_is_held() {
     let mut fixture = Fixture::new();
     let repo = fixture.repo("repo");
+    let lock = fixture.lock();
     let task = fixture.task(&repo, "nook/1");
-    let base_commit = worktree::create(repo.path(), &task, BASE).unwrap();
+    let base_commit = worktree::create(&lock, repo.path(), &task, BASE).unwrap();
 
-    let _lock = ProjectLock::acquire(repo.path()).unwrap();
+    let _lock = ProjectLock::acquire(&lock).unwrap();
     fs::write(task.worktree.join("change.txt"), "change\n").unwrap();
     git(&task.worktree, &["add", "-A"]);
     git(&task.worktree, &["commit", "-q", "-m", "change"]);
 
-    assert!(ProjectLock::try_acquire(repo.path()).unwrap().is_none());
+    assert!(ProjectLock::try_acquire(&lock).unwrap().is_none());
     let moved = repo.git(&["rev-parse", "refs/heads/nook/1"]);
     assert_ne!(moved, base_commit);
     assert_eq!(moved, git(&task.worktree, &["rev-parse", "HEAD"]));

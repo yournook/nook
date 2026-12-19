@@ -396,7 +396,7 @@ fn the_agent_leaves_the_task_branch() {
 
 #[test]
 fn a_check_cannot_be_started() {
-    // The second check has no directory to start in.
+    // The second check has no worktree that could match the commit.
     let config = "[[gate.check]]\nname = \"remove\"\ncommand = 'rm -rf \"$PWD\"'\n\
                   [[gate.check]]\nname = \"test\"\ncommand = \"true\"\n";
     let fixture = Fixture::new(&FakeAgent::new(), config);
@@ -404,12 +404,12 @@ fn a_check_cannot_be_started() {
 
     fixture.nook(&["run", "a prompt", "--wait"], 5);
 
-    fixture.assert_status(
-        1,
-        Error,
-        "could not run the check \"test\": could not start \"/bin/sh\": \
-         No such file or directory (os error 2)",
+    let reason = format!(
+        "could not run the check \"test\": git rev-parse HEAD failed: \
+         fatal: cannot change to '{}': No such file or directory",
+        fixture.worktree(1).display()
     );
+    fixture.assert_status(1, Error, &reason);
     fixture.assert_caused("a_check_cannot_be_started");
 }
 

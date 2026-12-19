@@ -12,6 +12,7 @@
 //! ├── projects.toml.lock                # held while projects.toml is rewritten
 //! ├── projects/<project>/
 //! │   ├── nook.db
+//! │   ├── git.lock                  # held while worktrees or branches change
 //! │   └── logs/<task-id>/               # setup, agent, check-1, check-2, …
 //! │                                    # each as <name>.stdout, <name>.stderr
 //! └── worktrees/<project>/<dir-name>/
@@ -127,6 +128,12 @@ impl NookDir {
         self.project_dir(project).join("nook.db")
     }
 
+    /// The lock file held while the worktrees or branches of `project` change.
+    #[must_use]
+    pub fn project_lock(&self, project: &ProjectName) -> PathBuf {
+        self.project_dir(project).join("git.lock")
+    }
+
     /// The directory holding the log files of task `id` of `project`.
     #[must_use]
     pub fn task_logs(&self, project: &ProjectName, id: TaskId) -> PathBuf {
@@ -173,6 +180,10 @@ mod tests {
         assert_eq!(
             nook.task_logs(&project, TaskId::new(7).unwrap()),
             Path::new("/n/projects/app/logs/7")
+        );
+        assert_eq!(
+            nook.project_lock(&project),
+            Path::new("/n/projects/app/git.lock")
         );
         assert_eq!(nook.projects_lock(), Path::new("/n/projects.toml.lock"));
         assert_eq!(nook.worktrees(&project), Path::new("/n/worktrees/app"));

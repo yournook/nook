@@ -38,15 +38,18 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tokio::process::Command;
+use tokio::time::sleep;
 
 use crate::Error;
 use crate::config::{self, Config};
 use crate::daemon::Supervisor;
+use crate::environment::{Environment, TaskVariables};
 use crate::error::describe;
 use crate::event::{Event, StateChanged, WorktreePrepared};
-use crate::git::{failure, git, git_line, run, run_git};
+use crate::git::{failure, git, git_line, run, run_git, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, SetAside};
+use crate::project::ProjectName;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_log;
@@ -123,9 +126,10 @@ pub fn base_branch(repo: &Path, config: &Config) -> Result<String, Error> {
 ///
 /// The branch and the directory are taken from the stored task. Nothing is
 /// fetched, and an existing branch or directory is never reused or replaced.
-/// `repo` is any path inside the repository. The whole function holds the
-/// [`ProjectLock`] of the project, so it waits for another operation that
-/// changes the repository's metadata.
+/// `repo` is any path inside the repository, and `lock` the lock file of the
+/// project, from [`NookDir::project_lock`](crate::paths::NookDir::project_lock).
+/// The whole function holds the [`ProjectLock`], so it waits for another
+/// operation that changes the repository's metadata.
 ///
 /// # Errors
 ///
@@ -136,8 +140,8 @@ pub fn base_branch(repo: &Path, config: &Config) -> Result<String, Error> {
 /// [`Error::NonUtf8Path`] if the worktree path is not UTF-8,
 /// [`Error::CreateWorktreeDir`] if the parent directory cannot be created,
 /// and [`Error::Git`] if git cannot be run or `git worktree add` fails.
-pub fn create(repo: &Path, task: &Task, base: &str) -> Result<String, Error> {
-    let _lock = ProjectLock::acquire(repo)?;
+pub fn create(lock: &Path, repo: &Path, task: &Task, base: &str) -> Result<String, Error> {
+    let _lock = ProjectLock::acquire(lock)?;
     let base_commit = config::resolve_branch(repo, base)?;
     // `symlink_metadata` so that a dangling symlink counts as taken.
     if std::fs::symlink_metadata(&task.worktree).is_ok() {
@@ -186,25 +190,41 @@ pub fn create(repo: &Path, task: &Task, base: &str) -> Result<String, Error> {
     Ok(base_commit)
 }
 
-/// Prepares the worktree of `task` after [`create`]: copies the files of
-/// `config.copy` from the repository, symlinks the directories of
-/// `config.shared` to it, and runs `config.setup` in the worktree with its
-/// standard output and error written to `setup.stdout` and `setup.stderr` in
-/// `logs`.
-///
-/// `repo` is the absolute root of the original repository's working tree, so
-/// the symlinks do not depend on the working directory. `logs` is the task's
-/// log directory, from [`NookDir::task_logs`](crate::paths::NookDir::task_logs).
-/// The setup command inherits the environment of this process.
+/// One preparation of a worktree.
+#[derive(Debug, Clone, Copy)]
+pub struct Preparation<'a> {
+    /// The task, which must be Preparing and have the worktree that [`create`]
+    /// made.
+    pub task: &'a Task,
+    /// The project of the task.
+    pub project: &'a ProjectName,
+    /// The absolute root of the original repository's working tree, so that the
+    /// symlinks do not depend on the working directory.
+    pub repo: &'a Path,
+    /// What to prepare.
+    pub config: &'a config::Worktree,
+    /// The environment of the project, with its `[env]` applied.
+    pub environment: &'a Environment,
+    /// The log directory of the task, from
+    /// [`NookDir::task_logs`](crate::paths::NookDir::task_logs).
+    pub logs: &'a Path,
+}
+
+/// Prepares the worktree of a task after [`create`]: copies the files of
+/// `worktree.copy` from the repository, symlinks the directories of
+/// `worktree.shared` to it, and runs `worktree.setup` in the worktree with the
+/// same environment as the agent and the checks. The output of setup goes to
+/// `setup.stdout` and `setup.stderr` in the log directory.
 ///
 /// The copies and links are recorded in `store` for [`clean`], before setup
 /// runs and again after it if setup changed them.
 ///
-/// If a step fails, the task, which must be Preparing, moves to Error with the
-/// failure as the reason, and the failure is returned. On success the state
-/// does not change; whoever starts the agent records that preparation
-/// succeeded. Setup that still runs when `cancel` completes is stopped with its
-/// whole process group, and the task moves to Error as interrupted.
+/// If a step fails, the task moves to Error with the failure as the reason, and
+/// the failure is returned. On success the state does not change; whoever starts
+/// the agent records that preparation succeeded. If setup still runs when its
+/// timeout passes or `cancel` completes, the task moves to Error. However setup
+/// ends, its whole process group is stopped, so that a process it left behind
+/// cannot change the worktree later.
 ///
 /// # Errors
 ///
@@ -212,26 +232,24 @@ pub fn create(repo: &Path, task: &Task, base: &str) -> Result<String, Error> {
 /// entry that is not in the repository, [`Error::PrepareWorktree`] if a file
 /// cannot be copied or a link cannot be made, [`Error::OpenTaskLog`] if a log
 /// cannot be opened, [`Error::SetupFailed`] if setup does not exit with
-/// success, [`Error::Interrupted`] if `cancel` stopped it, and the errors of
-/// starting and recording the process. It also returns the errors of
+/// success, [`Error::SetupTimedOut`] if it takes too long,
+/// [`Error::Interrupted`] if `cancel` stopped it, and the errors of starting,
+/// recording, and stopping the process. It also returns the errors of
 /// [`EventStore::change_state`].
 pub async fn prepare(
     supervisor: &Supervisor,
     store: &mut EventStore,
-    repo: &Path,
-    task: &Task,
-    config: &config::Worktree,
-    logs: &Path,
+    preparation: Preparation<'_>,
     cancel: impl Future<Output = ()>,
 ) -> Result<(), Error> {
-    let result = run_steps(supervisor, store, repo, task, config, logs, cancel).await;
+    let result = run_steps(supervisor, store, &preparation, cancel).await;
     if let Err(error) = &result {
         let trigger = match error {
             Error::Interrupted { .. } => Trigger::Interrupted,
             _ => Trigger::PreparationFailed,
         };
         let change = StateChanged::new(TaskState::Preparing, trigger, describe(error))?;
-        store.change_state(task.id, change)?;
+        store.change_state(preparation.task.id, change)?;
     }
     result
 }
@@ -310,9 +328,10 @@ impl fmt::Display for Outcome {
 /// forced, and nothing is changed until every check has passed. The logs of the
 /// task are kept.
 ///
-/// `repo` is any path inside the repository. Removing the worktree and the
-/// branch holds the [`ProjectLock`] of the project, so it waits for another
-/// operation that changes the repository's metadata. Cancelling a queued task
+/// `repo` is any path inside the repository, and `lock` the lock file of the
+/// project, from [`NookDir::project_lock`](crate::paths::NookDir::project_lock).
+/// Removing the worktree and the branch holds the [`ProjectLock`], so it waits
+/// for another operation that changes the repository's metadata. Cancelling a queued task
 /// does not take it.
 ///
 /// # Errors
@@ -327,6 +346,7 @@ impl fmt::Display for Outcome {
 /// the errors of [`EventStore::change_state`].
 pub fn clean(
     store: &mut EventStore,
+    lock: &Path,
     repo: &Path,
     id: TaskId,
     base: &str,
@@ -353,7 +373,7 @@ pub fn clean(
         // refs under the lock never sees the branch gone and the task not yet
         // Cleaned. Listing the worktrees needs it too: that fails while another
         // operation has half written `.git/worktrees`, just as removing does.
-        _lock = ProjectLock::acquire(repo)?;
+        _lock = ProjectLock::acquire(lock)?;
         let prepared = last_prepared(store, id)?;
         remove_worktree_and_branch(repo, &task, base, prepared.as_ref())?
     };
@@ -453,11 +473,6 @@ fn check_no_changes(
     }
 }
 
-/// The path in a record of `git status --porcelain -z`, if it is untracked.
-fn untracked_path(record: &str) -> Option<&Path> {
-    record.strip_prefix("?? ").map(Path::new)
-}
-
 /// The last record of what [`prepare`] put in the worktree of the task.
 fn last_prepared(store: &EventStore, id: TaskId) -> Result<Option<WorktreePrepared>, Error> {
     let events = store.events(id)?;
@@ -531,12 +546,12 @@ pub(crate) fn main_worktree(git_dir: &Path) -> Result<PathBuf, Error> {
 async fn run_steps(
     supervisor: &Supervisor,
     store: &mut EventStore,
-    repo: &Path,
-    task: &Task,
-    config: &config::Worktree,
-    logs: &Path,
+    preparation: &Preparation<'_>,
     cancel: impl Future<Output = ()>,
 ) -> Result<(), Error> {
+    let Preparation {
+        task, repo, config, ..
+    } = *preparation;
     let placed = place_files(repo, &task.worktree, config);
     // Also after a failure, because the entries before it are in place.
     let before = prepared::scan(repo, &task.worktree, config);
@@ -545,7 +560,7 @@ async fn run_steps(
     }
     placed?;
     if let Some(setup) = &config.setup {
-        let result = run_setup(supervisor, store, task, setup, logs, cancel).await;
+        let result = run_setup(supervisor, store, preparation, setup, cancel).await;
         // Setup may fill in a copied file, and that is not the agent's work.
         let after = prepared::scan(repo, &task.worktree, config);
         if after != before {
@@ -617,31 +632,38 @@ fn create_parent(path: &Path) -> io::Result<()> {
 async fn run_setup(
     supervisor: &Supervisor,
     store: &mut EventStore,
-    task: &Task,
+    preparation: &Preparation<'_>,
     setup: &str,
-    logs: &Path,
     cancel: impl Future<Output = ()>,
 ) -> Result<(), Error> {
+    let task = preparation.task;
+    let timeout = preparation.config.setup_timeout;
     let mut command = Command::new("/bin/sh");
     command.args(["-c", setup]).current_dir(&task.worktree);
-    task_log::redirect(&mut command, logs, "setup")?;
+    task_log::redirect(&mut command, preparation.logs, "setup")?;
+    preparation.environment.apply(
+        &mut command,
+        &TaskVariables {
+            id: task.id,
+            worktree: &task.worktree,
+            project: preparation.project,
+            branch: &task.branch,
+        },
+    );
     let spawned = supervisor.spawn_for_task(store, task.id, command).await?;
     let pgid = spawned.pgid;
-    let status = tokio::select! {
+    let result = tokio::select! {
+        // Setup that has exited is judged by its exit code, even if the timeout
+        // or a cancel request arrives at the same moment.
         biased;
-        exit = spawned.wait() => exit?,
-        () = cancel => {
-            supervisor.stop(pgid).await?;
-            return Err(Error::Interrupted {
-                step: "setup".to_owned(),
-            });
-        }
+        exit = spawned.wait() => exit.and_then(|status| {
+            if status.success() { Ok(()) } else { Err(Error::SetupFailed { status }) }
+        }),
+        () = cancel => Err(Error::Interrupted { step: "setup".to_owned() }),
+        () = sleep(timeout) => Err(Error::SetupTimedOut { timeout }),
     };
-    if status.success() {
-        Ok(())
-    } else {
-        Err(Error::SetupFailed { status })
-    }
+    supervisor.stop(pgid).await?;
+    result
 }
 
 #[cfg(test)]

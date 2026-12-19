@@ -4,6 +4,7 @@ use std::error::Error as _;
 use std::os::unix::process::ExitStatusExt;
 use std::path::PathBuf;
 use std::process::ExitStatus;
+use std::time::Duration;
 
 use tracing_subscriber::filter::ParseError;
 
@@ -323,6 +324,15 @@ pub enum Error {
     /// `worktree.setup` exited without success.
     #[error("setup {}", describe_exit(*.status))]
     SetupFailed { status: ExitStatus },
+    /// The `worktree.setup` command ran longer than its timeout.
+    #[error("setup timed out after {timeout:?}")]
+    SetupTimedOut { timeout: Duration },
+    /// The worktree holds something else than the commit to verify.
+    #[error(
+        "the worktree does not match the commit {commit}, so a result would not \
+         belong to it (ignore the files that a check writes):\n{changes}"
+    )]
+    WorktreeChanged { commit: String, changes: String },
     /// The login shell gave no environment, so the daemon does not start.
     #[error(
         "could not load the environment from the login shell {}: {reason}; \

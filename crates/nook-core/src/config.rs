@@ -23,6 +23,7 @@ const TEMPLATE: &str = include_str!("template.toml");
 const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
 const DEFAULT_AGENT_TIMEOUT: Duration = Duration::from_hours(1);
 const DEFAULT_CHECK_TIMEOUT: Duration = Duration::from_mins(10);
+const DEFAULT_SETUP_TIMEOUT: Duration = Duration::from_mins(10);
 const MAX_DURATION: Duration = Duration::from_hours(168);
 
 /// The validated contents of `nook.toml`.
@@ -69,6 +70,8 @@ pub struct Worktree {
     pub base: Option<String>,
     /// A shell command run once in each new worktree.
     pub setup: Option<String>,
+    /// How long `setup` may take.
+    pub setup_timeout: Duration,
     /// Files copied from the original repository. Relative, without `..`.
     pub copy: Vec<PathBuf>,
     /// Directories symlinked from the original repository. Relative, without `..`.
@@ -408,10 +411,15 @@ impl Reader {
 
     fn worktree(&mut self, root: &Table) -> Worktree {
         let table = self.table(Some(root), "", "worktree");
-        self.unknown_keys(table, "worktree", &["base", "setup", "copy", "shared"]);
+        self.unknown_keys(
+            table,
+            "worktree",
+            &["base", "setup", "setup_timeout", "copy", "shared"],
+        );
         Worktree {
             base: self.text(table, "worktree", "base"),
             setup: self.text(table, "worktree", "setup"),
+            setup_timeout: self.duration(table, "worktree", "setup_timeout", DEFAULT_SETUP_TIMEOUT),
             copy: self.relative_paths(table, "worktree", "copy"),
             shared: self.relative_paths(table, "worktree", "shared"),
         }
@@ -615,6 +623,7 @@ mod tests {
         [worktree]
         base = "develop"
         setup = "cargo fetch"
+        setup_timeout = "20m"
         copy = [".env", "config/local.toml"]
         shared = ["target"]
 
@@ -646,6 +655,7 @@ mod tests {
         assert_eq!(config.checks[0].timeout, Duration::from_mins(10));
         assert_eq!(config.worktree.base, None);
         assert_eq!(config.worktree.setup, None);
+        assert_eq!(config.worktree.setup_timeout, Duration::from_mins(10));
         assert_eq!(config.worktree.copy, Vec::<PathBuf>::new());
         assert_eq!(config.worktree.shared, Vec::<PathBuf>::new());
         assert_eq!(config.env, BTreeMap::new());
@@ -665,6 +675,7 @@ mod tests {
         assert_eq!(checks, [("test", 15 * 60), ("lint", 10 * 60)]);
         assert_eq!(config.worktree.base.as_deref(), Some("develop"));
         assert_eq!(config.worktree.setup.as_deref(), Some("cargo fetch"));
+        assert_eq!(config.worktree.setup_timeout, Duration::from_mins(20));
         assert_eq!(
             config.worktree.copy,
             [Path::new(".env"), Path::new("config/local.toml")]

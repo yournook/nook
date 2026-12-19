@@ -19,9 +19,9 @@
  ┃│ -the old line                                                            │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-4 of 5 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   a approve   r reject   c recheck   D clean         ┃
+ ┃  space keys   q close   a approve   r reject   c recheck   D drop          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new
+  space keys   enter open   a approve   r reject   c recheck   D drop   n new
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -170,6 +170,6 @@
 23:51-51 dim
 23:53-59 dim
 23:63-63 dim
-23:65-69 dim
-23:73-73 dim
-23:75-77 dim
+23:65-68 dim
+23:72-72 dim
+23:74-76 dim

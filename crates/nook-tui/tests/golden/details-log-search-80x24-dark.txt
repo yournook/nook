@@ -19,9 +19,9 @@
  ┃│ error: test failed, to rerun pass `--lib`                                │┃
  ┃╰─────────────────────────────────────────────────────────────── 2-6 of 6 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   n next match   t retry   c recheck   D clean       ┃
+ ┃  space keys   q close   n next match   t retry   c recheck   D drop        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t retry   c recheck   D clean   n new      j k move
+  space keys   enter open   t retry   c recheck   D drop   n new       j k move
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -201,8 +201,8 @@
 21:62-62 on panel
 21:63-63 on surface
 21:64-64 yellow on surface bold
-21:65-71 on surface
-21:72-77 on panel
+21:65-70 on surface
+21:71-77 on panel
 21:78-78 red
 22:1-78 red
 23:0-0 on #1c1c2b
@@ -233,15 +233,15 @@
 23:49-49 on #252536
 23:50-50 #6b635b on #252536 bold
 23:51-51 on #252536
-23:52-56 #5b5e73 on #252536
-23:57-57 on #252536
-23:58-58 on #1c1c2b
-23:59-59 on #252536
-23:60-60 #6b635b on #252536 bold
-23:61-61 on #252536
-23:62-64 #5b5e73 on #252536
-23:65-65 on #252536
-23:66-70 on #1c1c2b
+23:52-55 #5b5e73 on #252536
+23:56-56 on #252536
+23:57-57 on #1c1c2b
+23:58-58 on #252536
+23:59-59 #6b635b on #252536 bold
+23:60-60 on #252536
+23:61-63 #5b5e73 on #252536
+23:64-64 on #252536
+23:65-70 on #1c1c2b
 23:71-71 hover on #1c1c2b
 23:72-72 on #1c1c2b
 23:73-73 hover on #1c1c2b

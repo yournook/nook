@@ -11,6 +11,7 @@ use ratatui::layout::{Position, Rect};
 
 use crate::asker::Ask;
 use crate::card::reason;
+use crate::closed::{Closed, ClosedHits, closed_tasks};
 use crate::details::{Details, Looked};
 use crate::dialog::DialogHits;
 use crate::field::Field;
@@ -77,7 +78,7 @@ impl Group {
             TaskState::Preparing | TaskState::Running | TaskState::Verifying => Some(Self::Working),
             TaskState::NeedsReview | TaskState::Failed | TaskState::Error => Some(Self::NeedsYou),
             TaskState::Passed => Some(Self::Ready),
-            TaskState::Cleaned => None,
+            TaskState::Cleaned | TaskState::Dropped => None,
         }
     }
 
@@ -113,7 +114,7 @@ impl Group {
 #[derive(Debug, Default)]
 pub(crate) struct Board {
     columns: [Vec<TaskId>; 4],
-    /// How many tasks are cleaned, so that they are not on the board.
+    /// How many tasks are closed, so that they are not on the board.
     pub(crate) closed: usize,
 }
 
@@ -249,6 +250,8 @@ pub(crate) struct Hits {
     pub(crate) list: Option<Rect>,
     /// The buttons, with their keys.
     pub(crate) buttons: ButtonHits,
+    /// The list of the closed tasks, if it is open.
+    pub(crate) closed: Option<ClosedHits>,
     /// The details, if they are open.
     pub(crate) dialog: Option<DialogHits>,
     /// The conversation, if one is open.
@@ -291,7 +294,9 @@ pub(crate) struct App {
     /// The first row that is shown of the list.
     pub(crate) list_scroll: usize,
     glance: Option<Glance>,
-    /// The details that are open over the board.
+    /// The list of the closed tasks, if it is open over the board.
+    pub(crate) closed: Option<Closed>,
+    /// The details that are open over the board, or over that list.
     pub(crate) details: Option<Details>,
     pub(crate) looked: Looked,
     /// The conversation that is open in place of the details of its task, which are
@@ -306,7 +311,8 @@ pub(crate) struct App {
     pub(crate) menu: Option<usize>,
     /// What the asking thread has to do, until it is given to it.
     pub(crate) asks: Vec<Ask>,
-    /// The task to choose once it is known, which the user has just created.
+    /// The task to choose once it is on the board, which the user has just created or
+    /// taken back.
     pub(crate) follow: Option<TaskId>,
     /// Whether the conversation of that task is to be opened.
     pub(crate) follow_talks: bool,
@@ -342,6 +348,7 @@ impl App {
             scroll: [0; 4],
             list_scroll: 0,
             glance: None,
+            closed: None,
             details: None,
             looked: Looked::new(),
             talk: None,
@@ -528,9 +535,9 @@ impl App {
         self.last_number
     }
 
-    /// Opens the details of the selected task, unless they are open.
+    /// Opens the details of the chosen task, unless they are open.
     pub(crate) fn open_details(&mut self) {
-        let Some(id) = self.selected else {
+        let Some(id) = self.chosen() else {
             return;
         };
         if self.details.as_ref().is_none_or(|open| open.task != id) {
@@ -574,7 +581,11 @@ impl App {
             self.details = None;
             self.close_talk();
         }
-        if let Some(id) = self.follow.filter(|&id| self.live.task(id).is_some()) {
+        let is_open = |id: &TaskId| {
+            let overview = self.live.task(*id);
+            overview.is_some_and(|overview| !overview.task.state.is_closed())
+        };
+        if let Some(id) = self.follow.filter(is_open) {
             self.follow = None;
             self.select(id);
             if std::mem::take(&mut self.follow_talks) {
@@ -582,6 +593,7 @@ impl App {
             }
         }
         self.keep_a_selection();
+        self.keep_a_closed_selection();
         self.look_at_selected();
     }
 
@@ -681,14 +693,21 @@ impl App {
         self.select(needs[target]);
     }
 
-    /// Selects the next task that has `text` in its number, its prompt, its
+    /// Selects the next task of the board, or of the list of the closed ones if that is
+    /// open, that has `text` in its number, its prompt, its
     /// reason, or its branch, after the selected one and going round. Says so
     /// if there is none. Forms of a text that [`fold`] makes the same match.
     pub(crate) fn find(&mut self, text: &str, forward: bool) {
         let needle = fold(text);
-        let order = self.board().in_list_order();
+        let order = match &self.closed {
+            Some(_) => {
+                let tasks = closed_tasks(&self.live).into_iter();
+                tasks.map(|overview| overview.task.id).collect()
+            }
+            None => self.board().in_list_order(),
+        };
         let from = self
-            .selected
+            .chosen()
             .and_then(|id| order.iter().position(|&o| o == id));
         let len = order.len();
         let found = (1..=len)
@@ -705,6 +724,7 @@ impl App {
                     .is_some_and(|overview| contains(overview, &needle))
             });
         match found {
+            Some(id) if self.closed.is_some() => self.select_closed(id),
             Some(id) => self.select(id),
             None => {
                 self.bottom = Bottom::Wrong(format!("No task has \"{text}\" in it."));

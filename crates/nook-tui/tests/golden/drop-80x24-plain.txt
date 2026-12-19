@@ -1,0 +1,137 @@
+ nook app                           6 need you  4/4 running  1 queued  3 closed
+ Needs you 6
+ ▌? 18  Add rate limiting to the login e… every check passed, but Specs ar… 12m
+  ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
+  ? 14  Fix the crash when the config fi… the task changed nothing           1h
+  ╭─ Drop task 18? ────────────────────────────────────────────────────── ✕ ─╮h
+  │ Add rate limiting to the login endpoint                                  │m
+  │                                                                          │h
+ W│ The worktree is removed. The branch and the logs are kept.               │
+  │ Uncommitted changes are committed to the branch.                         │s
+  │ Ignored files, such as build output, are deleted.                        │m
+  │                                                                          │m
+  │ Note, if you want to keep one                                            │m
+ Q│                                                                          │
+  │                                                                          │m
+ R│                                                                          │
+  │  enter drop   esc cancel                                                 │h
+  ╰──────────────────────────────────────────────────────────────────────────╯d
+
+
+
+
+
+  space keys   enter open   a approve   r reject   c recheck   D drop   n new
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:36-36 bold
+0:38-41 bold
+0:43-45 bold
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-5 bold
+1:7-9 bold
+1:11-11 dim
+2:2-2 bold
+2:4-5 dim
+2:8-10 bold
+2:12-15 bold
+2:17-24 bold
+2:26-27 bold
+2:29-31 bold
+2:33-37 bold
+2:39-40 bold
+2:76-78 dim
+3:2-2 bold
+3:4-5 dim
+3:8-17 bold
+3:19-21 bold
+3:23-25 bold
+3:27-32 bold
+3:34-37 bold
+3:39-40 bold
+3:76-78 dim
+4:2-2 bold
+4:4-5 dim
+4:8-10 bold
+4:12-14 bold
+4:16-20 bold
+4:22-25 bold
+4:27-29 bold
+4:31-36 bold
+4:38-40 bold
+4:77-78 dim
+5:2-3 bold
+5:5-8 bold
+5:10-13 bold
+5:15-17 bold
+5:19-72 bold
+5:74-74 bold
+5:76-77 bold
+5:78-78 dim
+6:2-2 bold
+6:4-6 bold
+6:8-11 bold
+6:13-20 bold
+6:22-23 bold
+6:25-27 bold
+6:29-33 bold
+6:35-42 bold
+6:77-77 bold
+6:78-78 dim
+7:2-2 bold
+7:77-77 bold
+7:78-78 dim
+8:1-2 bold
+8:77-77 bold
+9:2-2 bold
+9:77-77 bold
+9:78-78 dim
+10:2-2 bold
+10:4-10 dim
+10:12-17 dim
+10:19-22 dim
+10:24-25 dim
+10:27-31 dim
+10:33-39 dim
+10:41-43 dim
+10:45-52 dim
+10:77-77 bold
+10:78-78 dim
+11:2-2 bold
+11:77-77 bold
+11:78-78 dim
+12:2-2 bold
+12:77-77 bold
+12:78-78 dim
+13:1-1 bold | dim
+13:2-2 bold
+13:77-77 bold
+14:2-2 bold
+14:77-77 bold
+14:78-78 dim
+15:1-2 bold
+15:77-77 bold
+16:2-2 bold
+16:4-4 reversed
+16:5-9 bold | reversed
+16:10-10 reversed
+16:11-14 bold | reversed
+16:15-15 reversed
+16:18-20 bold
+16:77-77 bold
+16:78-78 dim
+17:2-77 bold
+17:78-78 dim
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:40-40 bold
+23:51-51 bold
+23:63-63 bold
+23:72-72 bold

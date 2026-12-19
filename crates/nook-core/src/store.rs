@@ -155,6 +155,15 @@ UPDATE tasks SET interactive = COALESCE((
     ORDER BY seq DESC LIMIT 1
 ), 0);
 ",
+    // The state `dropped`, whose tasks hold no branch and no worktree either.
+    r"
+DROP INDEX tasks_by_active_branch;
+DROP INDEX tasks_by_active_worktree;
+CREATE UNIQUE INDEX tasks_by_active_branch ON tasks (branch)
+    WHERE state NOT IN ('cleaned', 'dropped');
+CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree)
+    WHERE state NOT IN ('cleaned', 'dropped');
+",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -334,7 +343,7 @@ impl EventStore {
     ///
     /// Returns [`Error::NonUtf8Path`] if the worktree path is not UTF-8,
     /// [`Error::BranchInUse`] or [`Error::WorktreeInUse`] if a task that has
-    /// not been cleaned already uses the branch or the worktree, and
+    /// not been closed already uses the branch or the worktree, and
     /// [`Error::Database`] if SQLite fails.
     pub fn create_task(&mut self, init: impl FnOnce(TaskId) -> TaskCreated) -> Result<Task, Error> {
         self.create(|_, _, id| Ok(init(id)))
@@ -441,7 +450,7 @@ impl EventStore {
     ///
     /// Returns [`Error::TaskNotFound`] if there is no such task,
     /// [`Error::TaskStateMismatch`] if the task is not in `change.from`,
-    /// [`Error::BranchInUse`] or [`Error::WorktreeInUse`] if a cleaned task
+    /// [`Error::BranchInUse`] or [`Error::WorktreeInUse`] if a closed task
     /// would become active while another active task uses its branch or
     /// worktree, and [`Error::Database`] if SQLite fails.
     pub fn change_state(&mut self, id: TaskId, change: StateChanged) -> Result<Task, Error> {
@@ -515,7 +524,7 @@ impl EventStore {
                 actual: task.state,
             });
         }
-        if task.state == TaskState::Cleaned && change.to != TaskState::Cleaned {
+        if task.state.is_closed() && !change.to.is_closed() {
             ensure_not_in_use(&tx, path, &task.branch, &task.worktree)?;
         }
         append(&tx, id, &Event::StateChanged(change)).in_db(path)?;
@@ -946,7 +955,7 @@ fn read_events(
     Ok(events)
 }
 
-/// Fails if a task that has not been cleaned uses `branch` or `worktree`.
+/// Fails if a task that has not been closed uses `branch` or `worktree`.
 fn ensure_not_in_use(
     conn: &Connection,
     path: &Path,
@@ -970,10 +979,13 @@ fn ensure_not_in_use(
     Ok(())
 }
 
-/// The task that has not been cleaned and has `value` in `column`.
+/// The task that has not been closed and has `value` in `column`.
 fn active_task(conn: &Connection, column: &str, value: &str) -> rusqlite::Result<Option<Task>> {
     conn.query_row(
-        &format!("SELECT {TASK_COLUMNS} FROM tasks WHERE {column} = ?1 AND state <> 'cleaned'"),
+        &format!(
+            "SELECT {TASK_COLUMNS} FROM tasks \
+             WHERE {column} = ?1 AND state NOT IN ('cleaned', 'dropped')"
+        ),
         [value],
         task_from_row,
     )
@@ -1954,6 +1966,51 @@ INSERT INTO tasks VALUES
             Some(TaskState::Verifying),
             "an event that is not a change of state leaves it"
         );
+    }
+
+    #[test]
+    fn tasks_that_were_cleaned_before_tasks_could_be_dropped_are_still_closed() {
+        let fixture = Fixture::new();
+        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
+        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
+        let before = 20;
+        for migration in &MIGRATIONS[..before] {
+            old.execute_batch(migration).unwrap();
+        }
+        old.pragma_update(None, "user_version", before).unwrap();
+        old.execute_batch(
+            r#"
+INSERT INTO events (task_id, kind, data, recorded_at) VALUES
+(1, 'task_created', '{"branch":"b","worktree":"/n/worktrees/app/b","state":"queued","reason":"r"}', 1000),
+(1, 'state_changed', '{"from":"queued","to":"cleaned","reason":"cleaned by the user"}', 2000),
+(2, 'task_created', '{"branch":"b","worktree":"/n/worktrees/app/b","state":"queued","reason":"r"}', 3000);
+INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since) VALUES
+(1, 'b', '/n/worktrees/app/b', 'cleaned', 'cleaned by the user', 1000, 2000),
+(2, 'b', '/n/worktrees/app/b', 'queued', 'r', 3000, 3000);
+"#,
+        )
+        .unwrap();
+        drop(old);
+
+        let mut store = fixture.open();
+
+        let closed = |store: &EventStore| -> Vec<(u64, String)> {
+            let tasks = store.tasks().unwrap().into_iter();
+            tasks
+                .filter(|task| task.state.is_closed())
+                .map(|task| (task.id.get(), task.reason))
+                .collect()
+        };
+        let expected = [(1, "cleaned by the user".to_owned())];
+        assert_eq!(closed(&store), expected);
+        store.rebuild().unwrap();
+        assert_eq!(closed(&store), expected);
+        // A dropped task frees its branch, as a cleaned one does.
+        let dropped = change(TaskState::Queued, TaskState::Dropped, "no");
+        store
+            .change_state(TaskId::new(2).unwrap(), dropped)
+            .unwrap();
+        store.create_task(|_| created("b")).unwrap();
     }
 
     #[test]

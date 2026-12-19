@@ -13,15 +13,15 @@
 │  a         approve all 5 reasons     shift+tab the one before            │ 1m
 │  r         reject                    n         new task                  │
 │  c         run the gates again       /         find a task               │ 1m
-│  D         remove the worktree       :         type a command            │
-│ move                                 q q       leave nook                │ 5h
-│  j k       card                                                          │ 1d
+│  D         drop                      :         type a command            │
+│ move                                 v         closed tasks              │ 5h
+│  j k       card                      q q       leave nook                │ 1d
 │  gg G      first, last card                                              │
 │  ctrl+d/u  3 cards down, up                                              │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new
+  space keys   enter open   a approve   r reject   c recheck   D drop   n new
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -224,9 +224,7 @@
 16:2-5 blue on panel bold
 16:6-38 on panel
 16:39-39 yellow on panel bold
-16:40-40 on panel
-16:41-41 yellow on panel bold
-16:42-74 on panel
+16:40-74 on panel
 16:75-75 yellow on panel
 16:77-78 dim
 17:0-0 yellow on panel
@@ -236,7 +234,11 @@
 17:5-5 yellow on panel bold
 17:6-12 on panel
 17:13-16 dim on panel
-17:17-74 on panel
+17:17-38 on panel
+17:39-39 yellow on panel bold
+17:40-40 on panel
+17:41-41 yellow on panel bold
+17:42-74 on panel
 17:75-75 yellow on panel
 17:77-78 dim
 18:0-0 yellow on panel
@@ -315,9 +317,9 @@
 23:61-61 on panel
 23:62-62 on surface
 23:63-63 yellow on surface bold
-23:64-70 on surface
-23:71-71 on panel
-23:72-72 on surface
-23:73-73 yellow on surface bold
-23:74-78 on surface
-23:79-79 on panel
+23:64-69 on surface
+23:70-70 on panel
+23:71-71 on surface
+23:72-72 yellow on surface bold
+23:73-77 on surface
+23:78-79 on panel

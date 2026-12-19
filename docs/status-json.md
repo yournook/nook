@@ -39,11 +39,11 @@ If the command fails, for example because the task does not exist, it prints not
 | `version` | number | The version of the shape. |
 | `project` | string | The internal name of the project. It never changes, and it is the name of the project's directories under `~/.nook`. Use it to identify a project. |
 | `project_name` | string | The name that is shown for the project. It can change, and other projects may have the same one. |
-| `tasks` | array | Every task of the project, ordered by ID. Cleaned tasks are included. |
+| `tasks` | array | Every task of the project, ordered by ID. Cleaned and dropped tasks are included, although the list without `--json` only counts them. With `--closed`, only those. |
 | `id` | number | The ID of the task. |
 | `branch` | string | The branch of the task. |
-| `state` | string | `queued`, `preparing`, `running`, `verifying`, `needs_review`, `passed`, `failed`, `error`, or `cleaned`. |
-| `reason` | string | Why the task is in that state. For `needs_review`, it contains the `detail` of every signal. The wording can change. |
+| `state` | string | `queued`, `preparing`, `running`, `verifying`, `needs_review`, `passed`, `failed`, `error`, `cleaned`, or `dropped`. |
+| `reason` | string | Why the task is in that state. For `needs_review`, it contains the `detail` of every signal. For `dropped`, it is the note of the user, or that they dropped it, and the commit with the changes that were not committed before. The wording can change. |
 
 ## One task
 
@@ -151,7 +151,7 @@ If the command fails, for example because the task does not exist, it prints not
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `worktree` | string | The worktree directory. It does not exist before the task has started or after the task was cleaned. |
+| `worktree` | string | The worktree directory. It does not exist before the task has started or after the task was cleaned or dropped. |
 | `agent` | string or null | The name of the agent of its last run, in `nook.toml` or `~/.nook/nook.toml`, or null if the task was created before Nook recorded it and has not started since. |
 | `interactive` | boolean | Whether the user talks to the agent on a terminal, as with `nook run --interactive`. |
 | `prompt` | string or null | What the user wrote for the last run of the agent, or null if an interactive agent runs without a prompt, or if the task was created before Nook recorded it. |
@@ -163,7 +163,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `checks` | array | The checks that have ended in every run, ordered by run and then in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |
 | `risk` | object or null | How much harm the changes do if they are wrong. As judged in the last run. Null if a check with `on_fail` `fail` did not pass, if the checks have not ended, or if the task was checked before Nook recorded it. |
 | `signals` | array | Why a person has to look at the task although no check failed it, as found in the last run. A new run starts with none. Empty if nothing was found, if a check with `on_fail` `fail` did not pass, or if the checks have not ended. |
-| `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is cleaned. Null again after a retry, because it was about the earlier commit. |
+| `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is cleaned or dropped. Null again after a retry, because it was about the earlier commit. |
 | `diff` | object or null | The changes of all runs of the task, or null before they are recorded. Null again when a retry starts or is queued. |
 | `logs` | array | The logs that exist in every run, in the order the steps ran. Empty after `nook task delete-logs`. |
 

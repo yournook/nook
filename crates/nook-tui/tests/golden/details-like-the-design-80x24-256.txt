@@ -19,9 +19,9 @@
  ┃│  The answer never says whether the email address exists.                 │┃
  ┃╰────────────────────────────────────────────────────────────── 6-8 of 11 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   a approve   r reject   c recheck   D clean         ┃
+ ┃  space keys   q close   a approve   r reject   c recheck   D drop          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new
+  space keys   enter open   a approve   r reject   c recheck   D drop   n new
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -253,8 +253,8 @@
 21:60-60 on 234
 21:61-61 on 237
 21:62-62 223 on 237 bold
-21:63-69 on 237
-21:70-77 on 234
+21:63-68 on 237
+21:69-77 on 234
 21:78-78 223
 22:1-78 223
 23:0-0 on 234
@@ -274,8 +274,8 @@
 23:53-59 241
 23:61-61 on 234
 23:63-63 241 bold
-23:65-69 241
-23:71-71 on 234
-23:73-73 241 bold
-23:75-77 241
-23:79-79 on 234
+23:65-68 241
+23:70-70 on 234
+23:72-72 241 bold
+23:74-76 241
+23:78-79 on 234

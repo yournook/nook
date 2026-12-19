@@ -18,7 +18,7 @@ pub(crate) enum Action {
     Stop,
     Retry,
     Recheck,
-    Clean,
+    Drop,
 }
 
 impl Action {
@@ -29,7 +29,7 @@ impl Action {
         Self::Stop,
         Self::Retry,
         Self::Recheck,
-        Self::Clean,
+        Self::Drop,
     ];
 
     /// What it does to a task, as the transition table calls it.
@@ -40,7 +40,7 @@ impl Action {
             Self::Stop => &[Trigger::Interrupted],
             Self::Retry => &[Trigger::Retry],
             Self::Recheck => &[Trigger::Recheck],
-            Self::Clean => &[Trigger::Clean, Trigger::Cancel],
+            Self::Drop => &[Trigger::Drop],
         }
     }
 
@@ -69,7 +69,7 @@ impl Action {
             Self::Stop => "s",
             Self::Retry => "t",
             Self::Recheck => "c",
-            Self::Clean => "D",
+            Self::Drop => "D",
         }
     }
 
@@ -85,7 +85,7 @@ impl Action {
             Self::Stop => "stop",
             Self::Retry => "retry",
             Self::Recheck => "recheck",
-            Self::Clean => "clean",
+            Self::Drop => "drop",
         }
     }
 
@@ -102,7 +102,7 @@ impl Action {
             Self::Stop => "stopped",
             Self::Retry => "run again",
             Self::Recheck => "checked again",
-            Self::Clean => "cleaned",
+            Self::Drop => "dropped",
         }
     }
 
@@ -110,7 +110,7 @@ impl Action {
     pub(crate) fn hue(self) -> Hue {
         match self {
             Self::Approve => Hue::Green,
-            Self::Reject | Self::Stop | Self::Clean => Hue::Red,
+            Self::Reject | Self::Stop | Self::Drop => Hue::Red,
             Self::Retry | Self::Recheck => Hue::Blue,
         }
     }
@@ -122,9 +122,9 @@ pub(crate) fn was_rejected(overview: &TaskOverview) -> bool {
         && overview.previous_state == Some(TaskState::NeedsReview)
 }
 
-/// Whether cleaning the task only cancels it, because it has never run. One that
+/// Whether dropping the task only cancels it, because it has never run. One that
 /// waits to run again has a worktree.
-pub(crate) fn is_cancelled_by_cleaning(overview: &TaskOverview) -> bool {
+pub(crate) fn is_cancelled_by_dropping(overview: &TaskOverview) -> bool {
     overview.task.state == TaskState::Queued && overview.previous_state.is_none()
 }
 
@@ -148,7 +148,7 @@ mod tests {
         ('s', &[Trigger::Interrupted]),
         ('t', &[Trigger::Retry]),
         ('c', &[Trigger::Recheck]),
-        ('D', &[Trigger::Clean, Trigger::Cancel]),
+        ('D', &[Trigger::Drop]),
     ];
 
     /// The details of a task in `state`, also of one that is not on the board.

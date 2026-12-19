@@ -216,7 +216,7 @@ fn a_queued_task_is_refused_and_starts_when_the_running_one_is_stopped() {
     let output = fixture.nook(&["task", "stop", "2"], 1);
 
     let stderr = stderr_of(&output);
-    assert!(stderr.contains("`nook task clean 2`"), "{stderr}");
+    assert!(stderr.contains("`nook task drop 2`"), "{stderr}");
     assert_eq!(fixture.task(2).state, TaskState::Queued);
     assert_eq!(fixture.events(2), before);
 

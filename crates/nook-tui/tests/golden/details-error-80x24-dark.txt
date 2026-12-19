@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   t retry   c recheck   D clean   tab next  j k move ┃
+ ┃  space keys   q close   t retry   c recheck   D drop   tab next   j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t retry   c recheck   D clean   n new      j k move
+  space keys   enter open   t retry   c recheck   D drop   n new       j k move
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -180,12 +180,12 @@
 21:47-47 on panel
 21:48-48 on surface
 21:49-49 yellow on surface bold
-21:50-56 on surface
-21:57-57 on panel
-21:58-58 on surface
-21:59-61 yellow on surface bold
-21:62-67 on surface
-21:68-68 on panel
+21:50-55 on surface
+21:56-56 on panel
+21:57-57 on surface
+21:58-60 yellow on surface bold
+21:61-66 on surface
+21:67-68 on panel
 21:69-69 dim on panel
 21:70-70 on panel
 21:71-71 dim on panel
@@ -222,15 +222,15 @@
 23:49-49 on #252536
 23:50-50 #6b635b on #252536 bold
 23:51-51 on #252536
-23:52-56 #5b5e73 on #252536
-23:57-57 on #252536
-23:58-58 on #1c1c2b
-23:59-59 on #252536
-23:60-60 #6b635b on #252536 bold
-23:61-61 on #252536
-23:62-64 #5b5e73 on #252536
-23:65-65 on #252536
-23:66-70 on #1c1c2b
+23:52-55 #5b5e73 on #252536
+23:56-56 on #252536
+23:57-57 on #1c1c2b
+23:58-58 on #252536
+23:59-59 #6b635b on #252536 bold
+23:60-60 on #252536
+23:61-63 #5b5e73 on #252536
+23:64-64 on #252536
+23:65-70 on #1c1c2b
 23:71-71 hover on #1c1c2b
 23:72-72 on #1c1c2b
 23:73-73 hover on #1c1c2b

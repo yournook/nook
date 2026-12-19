@@ -21,7 +21,7 @@
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new
+  space keys   enter open   a approve   r reject   c recheck   D drop   n new
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -249,9 +249,9 @@
 23:61-61 on panel
 23:62-62 on surface
 23:63-63 yellow on surface bold
-23:64-70 on surface
-23:71-71 on panel
-23:72-72 on surface
-23:73-73 yellow on surface bold
-23:74-78 on surface
-23:79-79 on panel
+23:64-69 on surface
+23:70-70 on panel
+23:71-71 on surface
+23:72-72 yellow on surface bold
+23:73-77 on surface
+23:78-79 on panel

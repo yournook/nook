@@ -4,24 +4,24 @@
   ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
   ? 14  Fix the crash when the config fi… the task changed nothing           1h
   ? 12  Delete accounts never confirmed   every check passed, but high ris…  2h
-  ✗ 17  Export the customer list as CSV   test: exit code 101               25m
-  ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
- W╭─ Cancel task 23? ──────────────────────────────────────────────────── ✕ ─╮
-  │ Update the changelog for 0.4.0                                           │s
+  ╭─ Cancel task 23? ──────────────────────────────────────────────────── ✕ ─╮m
+  │ Update the changelog for 0.4.0                                           │h
+ W│                                                                          │
+  │ It waits for a slot and has never run, so there is nothing to remove.    │s
   │                                                                          │m
-  │ It waits for a slot and has never run, so there is nothing to remove.    │m
+  │ Note, if you want to keep one                                            │m
   │                                                                          │m
  Q│                                                                          │
- ▌│  enter cancel it   esc cancel                                            │m
- R╰──────────────────────────────────────────────────────────────────────────╯
-  ✓ 11  Use the new logger in the mailer  every check passed                 5h
+ ▌│                                                                          │m
+ R│  enter cancel it   esc cancel                                            │
+  ╰──────────────────────────────────────────────────────────────────────────╯h
   ✓ 10  Remove the unused feature flags   every check passed                 1d
 
 
 
 
 
-  space keys   enter open   D clean   n new                    j k move  / find
+  space keys   enter open   D drop   n new                     j k move  / find
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -107,58 +107,40 @@
 5:66-69 yellow
 5:71-74 yellow
 5:77-78 dim
-6:2-2 red bold
-6:4-5 dim
-6:8-13 bold
-6:15-17 bold
-6:19-26 bold
-6:28-31 bold
-6:33-34 bold
-6:36-38 bold
-6:42-46 red
-6:48-51 red
-6:53-56 red
-6:58-60 red
-6:76-78 dim
-7:2-2 red bold
-7:4-5 dim
-7:8-11 bold
-7:13-17 bold
-7:19-25 bold
-7:27-28 bold
-7:30-30 bold
-7:32-40 bold
-7:42-47 red
-7:49-52 red
-7:54-57 red
-7:59-59 red
-7:77-78 dim
+6:2-3 red on panel
+6:4-4 on panel
+6:5-10 red on panel bold
+6:11-11 on panel
+6:12-15 red on panel bold
+6:16-16 on panel
+6:17-19 red on panel bold
+6:20-20 on panel
+6:21-72 red on panel
+6:73-73 on surface
+6:74-74 on surface bold
+6:75-75 on surface
+6:76-77 red on panel
+6:78-78 dim
+7:2-2 red on panel
+7:3-3 on panel
+7:4-9 on panel bold
+7:10-10 on panel
+7:11-13 on panel bold
+7:14-14 on panel
+7:15-23 on panel bold
+7:24-24 on panel
+7:25-27 on panel bold
+7:28-28 on panel
+7:29-33 on panel bold
+7:34-76 on panel
+7:77-77 red on panel
+7:78-78 dim
 8:1-1 blue bold
-8:2-3 red on panel
-8:4-4 on panel
-8:5-10 red on panel bold
-8:11-11 on panel
-8:12-15 red on panel bold
-8:16-16 on panel
-8:17-19 red on panel bold
-8:20-20 on panel
-8:21-72 red on panel
-8:73-73 on surface
-8:74-74 on surface bold
-8:75-75 on surface
-8:76-77 red on panel
+8:2-2 red on panel
+8:3-76 on panel
+8:77-77 red on panel
 9:2-2 red on panel
-9:3-3 on panel
-9:4-9 on panel bold
-9:10-10 on panel
-9:11-13 on panel bold
-9:14-14 on panel
-9:15-23 on panel bold
-9:24-24 on panel
-9:25-27 on panel bold
-9:28-28 on panel
-9:29-33 on panel bold
-9:34-76 on panel
+9:3-76 on panel
 9:77-77 red on panel
 9:78-78 dim
 10:2-2 red on panel
@@ -170,7 +152,9 @@
 11:77-77 red on panel
 11:78-78 dim
 12:2-2 red on panel
-12:3-76 on panel
+12:3-3 on panel
+12:4-75 on surface
+12:76-76 on panel
 12:77-77 red on panel
 12:78-78 dim
 13:1-1 dim bold
@@ -180,30 +164,28 @@
 14:0-0 on surface
 14:1-1 dim on surface
 14:2-2 red on panel
-14:3-3 on panel
-14:4-4 on red
-14:5-9 ink on red bold
-14:10-10 on red
-14:11-16 ink on red bold
-14:17-17 on red
-14:18-19 ink on red bold
-14:20-20 on red
-14:21-21 on panel
-14:22-22 on surface
-14:23-25 yellow on surface bold
-14:26-33 on surface
-14:34-76 on panel
+14:3-76 on panel
 14:77-77 red on panel
 14:78-78 dim on surface
 14:79-79 on surface
 15:1-1 green bold
-15:2-77 red on panel
-16:2-2 green bold
-16:4-5 dim
-16:42-46 dim
-16:48-52 dim
-16:54-59 dim
-16:77-78 dim
+15:2-2 red on panel
+15:3-3 on panel
+15:4-4 on red
+15:5-9 ink on red bold
+15:10-10 on red
+15:11-16 ink on red bold
+15:17-17 on red
+15:18-19 ink on red bold
+15:20-20 on red
+15:21-21 on panel
+15:22-22 on surface
+15:23-25 yellow on surface bold
+15:26-33 on surface
+15:34-76 on panel
+15:77-77 red on panel
+16:2-77 red on panel
+16:78-78 dim
 17:2-2 green bold
 17:4-5 dim
 17:42-46 dim
@@ -221,12 +203,12 @@
 23:26-26 on panel
 23:27-27 on surface
 23:28-28 yellow on surface bold
-23:29-35 on surface
-23:36-36 on panel
-23:37-37 on surface
-23:38-38 yellow on surface bold
-23:39-43 on surface
-23:44-62 on panel
+23:29-34 on surface
+23:35-35 on panel
+23:36-36 on surface
+23:37-37 yellow on surface bold
+23:38-42 on surface
+23:43-62 on panel
 23:63-63 dim on panel
 23:64-64 on panel
 23:65-65 dim on panel

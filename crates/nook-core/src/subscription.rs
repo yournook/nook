@@ -116,6 +116,7 @@ impl LiveTasks {
             | Response::Tasks { .. }
             | Response::TaskDetails(_)
             | Response::TaskCleaned { .. }
+            | Response::TaskDropped { .. }
             | Response::LogsDeleted { .. }
             | Response::ProjectRemoved
             | Response::SessionResized(_)
@@ -366,7 +367,7 @@ mod tests {
                         decision: None,
                         retry: None,
                     };
-                    // Moving a task back from Cleaned may find its branch taken.
+                    // Moving a closed task back may find its branch taken.
                     let _ = store.change_state(id, change);
                 }
             }

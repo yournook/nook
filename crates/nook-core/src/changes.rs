@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use crate::Error;
 use crate::prepared;
-use crate::retry::History;
+use crate::retry::{Found, History};
 use crate::task::Task;
 use crate::task_git::TaskGit;
 
@@ -39,12 +39,15 @@ impl Changes {
     ) -> Result<Self, Error> {
         let base_commit = match &history.base_commit {
             Some(commit) => commit.clone(),
-            None => history
-                .find_worktree(repo, task, index.clone(), base)?
-                .ok_or_else(|| Error::WorktreeGone {
-                    id: task.id,
-                    path: task.worktree.clone(),
-                })?,
+            None => match history.find_worktree(repo, task, index.clone(), base)? {
+                Found::Worktree { base_commit } => base_commit,
+                Found::Nothing | Found::Branch { .. } => {
+                    return Err(Error::WorktreeGone {
+                        id: task.id,
+                        path: task.worktree.clone(),
+                    });
+                }
+            },
         };
         let placed = history.placed.iter();
         Ok(Self {

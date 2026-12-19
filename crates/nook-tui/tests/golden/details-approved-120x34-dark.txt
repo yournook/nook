@@ -28,10 +28,10 @@
 │ ● ┃│   ccccccc Fix the test                     │ │                                                             │┃   │
 │ ● ┃╰───────────────────────────────── ↓ 7 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
 │ ga┃                                                                                                              ┃s  │
-│ Ta┃  space keys   q close   D clean   tab next                            j k move  ctrl+d ctrl+u scroll  / find ┃   │
+│ Ta┃  space keys   q close   D drop   tab next                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   D clean   n new                                                        h j k l move  / find
+  space keys   enter open   D drop   n new                                                         h j k l move  / find
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -348,12 +348,12 @@
 30:28-28 on panel
 30:29-29 on surface
 30:30-30 yellow on surface bold
-30:31-37 on surface
-30:38-38 on panel
-30:39-39 on surface
-30:40-42 yellow on surface bold
-30:43-48 on surface
-30:49-75 on panel
+30:31-36 on surface
+30:37-37 on panel
+30:38-38 on surface
+30:39-41 yellow on surface bold
+30:42-47 on surface
+30:48-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
 30:78-78 dim on panel
@@ -392,15 +392,15 @@
 33:27-27 on #252536
 33:28-28 #6b635b on #252536 bold
 33:29-29 on #252536
-33:30-34 #5b5e73 on #252536
-33:35-35 on #252536
-33:36-36 on #1c1c2b
-33:37-37 on #252536
-33:38-38 #6b635b on #252536 bold
-33:39-39 on #252536
-33:40-42 #5b5e73 on #252536
-33:43-43 on #252536
-33:44-98 on #1c1c2b
+33:30-33 #5b5e73 on #252536
+33:34-34 on #252536
+33:35-35 on #1c1c2b
+33:36-36 on #252536
+33:37-37 #6b635b on #252536 bold
+33:38-38 on #252536
+33:39-41 #5b5e73 on #252536
+33:42-42 on #252536
+33:43-98 on #1c1c2b
 33:99-99 hover on #1c1c2b
 33:100-100 on #1c1c2b
 33:101-101 hover on #1c1c2b

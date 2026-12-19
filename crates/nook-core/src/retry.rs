@@ -3,6 +3,7 @@
 //! A retry runs the agent again in the worktree of the task, on top of what is
 //! there: the commits of earlier runs, and the changes that an agent or a person
 //! left. The worktree is prepared again only if no run has finished preparing it.
+//! A task that was dropped has only its branch, so it gets a new worktree from that.
 //! The first run of a task is read in the same way, and finds nothing.
 
 use std::path::{Path, PathBuf};
@@ -38,12 +39,32 @@ pub(crate) struct History {
     pub(crate) base_commit: Option<String>,
     /// Whether the worktree is ready, because the last preparation succeeded.
     pub(crate) prepared: bool,
+    /// Whether dropping the task removed its worktree, and no run has made a new
+    /// one from its branch since.
+    pub(crate) removed: bool,
     /// The settings of the worktree in the last run that recorded them.
     worktree: Option<Worktree>,
     /// What nook put in the worktree.
     pub(crate) placed: Option<WorktreePrepared>,
     /// Every check that ended in an earlier run.
     pub(crate) earlier: Vec<EarlierCheck>,
+}
+
+/// What a run starts from in the repository.
+#[derive(Debug)]
+pub(crate) enum Found {
+    /// No run has created a branch or a worktree yet.
+    Nothing,
+    /// The worktree that an earlier run left.
+    Worktree {
+        /// The commit that the branch started at.
+        base_commit: String,
+    },
+    /// Only the branch, because the worktree was removed when the task was dropped.
+    Branch {
+        /// The commit that the branch started at.
+        base_commit: String,
+    },
 }
 
 impl History {
@@ -70,10 +91,16 @@ impl History {
                     if change.from == TaskState::Preparing {
                         history.prepared = change.to == TaskState::Running;
                     }
+                    if change.to == TaskState::Dropped {
+                        history.prepared = false;
+                        history.placed = None;
+                        history.removed = history.base_commit.is_some();
+                    }
                 }
                 Event::AgentPrompted(prompted) => history.agent = Some(prompted.agent.clone()),
                 Event::WorktreeCreated(created) => {
                     history.base_commit = Some(created.base_commit.clone());
+                    history.removed = false;
                 }
                 // A task from before the event above has at least this one if its
                 // agent ended well.
@@ -106,9 +133,8 @@ impl History {
         loaded
     }
 
-    /// Finds the worktree that a run that is over left and returns the commit that its
-    /// branch started at. Returns `None` if there is none because nook has not
-    /// created it yet.
+    /// Finds what a run that is over left: the worktree, or only the branch if the
+    /// task was dropped since.
     ///
     /// `repo` is any path inside the repository, `index` as for [`TaskGit::open`],
     /// and `base` the branch that a task starts from now. The caller holds the
@@ -118,29 +144,46 @@ impl History {
     ///
     /// Returns the errors of [`TaskGit::reopen`], among them
     /// [`Error::WorktreeGone`], [`Error::NotOnTaskBranch`] if another branch or
-    /// none is checked out, and [`Error::BranchNotFound`] if the task branch is
-    /// gone.
+    /// none is checked out, and [`Error::BranchNotFound`] or
+    /// [`Error::DroppedBranchGone`] if the task branch is gone.
     pub(crate) fn find_worktree(
         &self,
         repo: &Path,
         task: &Task,
         index: PathBuf,
         base: &str,
-    ) -> Result<Option<String>, Error> {
-        let created = self.base_commit.is_some() || self.prepared || has_worktree(repo, task)?;
-        if !created {
-            return Ok(None);
+    ) -> Result<Found, Error> {
+        let is_listed = has_worktree(repo, task)?;
+        if let Some(base_commit) = &self.base_commit
+            && self.removed
+            && !is_listed
+        {
+            return match resolve_branch(repo, &task.branch) {
+                Ok(_) => Ok(Found::Branch {
+                    base_commit: base_commit.clone(),
+                }),
+                Err(Error::BranchNotFound { branch }) => Err(Error::DroppedBranchGone {
+                    id: task.id,
+                    branch,
+                }),
+                Err(error) => Err(error),
+            };
+        }
+        if !(self.base_commit.is_some() || self.prepared || is_listed) {
+            return Ok(Found::Nothing);
         }
         TaskGit::reopen(task.id, repo, &task.worktree, index)?.ensure_on_branch(&task.branch)?;
         let head = resolve_branch(repo, &task.branch)?;
         if let Some(commit) = &self.base_commit {
-            return Ok(Some(commit.clone()));
+            return Ok(Found::Worktree {
+                base_commit: commit.clone(),
+            });
         }
         // Not recorded, because the task is older or the daemon was killed right
         // after it had created the worktree.
         let base_head = resolve_branch(repo, base)?;
         git_line(repo, &["merge-base", &head, &base_head])?
-            .map(Some)
+            .map(|base_commit| Found::Worktree { base_commit })
             .ok_or_else(|| Error::Git {
                 command: format!("merge-base {head} {base_head}"),
                 detail: "the branches have no common commit".to_owned(),
@@ -148,15 +191,15 @@ impl History {
     }
 }
 
-/// Fails unless the agent of `task` may run again: the task failed, or ended in an
-/// error.
+/// Fails unless the agent of `task` may run again: the task failed, ended in an
+/// error, or was dropped.
 ///
 /// # Errors
 ///
 /// Returns [`Error::NotRetryable`].
 pub(crate) fn ensure_retryable(task: &Task) -> Result<(), Error> {
     match task.state {
-        TaskState::Failed | TaskState::Error => Ok(()),
+        TaskState::Failed | TaskState::Error | TaskState::Dropped => Ok(()),
         state => Err(Error::NotRetryable { id: task.id, state }),
     }
 }

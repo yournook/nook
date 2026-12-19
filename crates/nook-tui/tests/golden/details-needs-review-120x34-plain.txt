@@ -28,10 +28,10 @@
 │ ○ ┃╰───────────────────────────────── ↓ 5 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
 │ ● ┃  a Approve all 4   r Reject                                                                                  ┃   │
 │ ga┃                                                                                                              ┃s  │
-│ Ta┃  space keys   q close   c recheck   D clean   tab next                j k move  ctrl+d ctrl+u scroll  / find ┃   │
+│ Ta┃  space keys   q close   c recheck   D drop   tab next                 j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new                     h j k l move  / find
+  space keys   enter open   a approve   r reject   c recheck   D drop   n new                      h j k l move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -306,7 +306,7 @@
 30:20-20 bold
 30:30-30 bold
 30:42-42 bold
-30:52-54 bold
+30:51-53 bold
 30:76-76 dim
 30:78-78 dim
 30:80-83 dim
@@ -331,9 +331,9 @@
 33:51-51 dim
 33:53-59 dim
 33:63-63 dim
-33:65-69 dim
-33:73-73 dim
-33:75-77 dim
+33:65-68 dim
+33:72-72 dim
+33:74-76 dim
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

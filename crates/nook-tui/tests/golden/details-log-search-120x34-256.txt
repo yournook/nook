@@ -28,10 +28,10 @@
 │ te┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
 │   ┃  t Run again                                                                                                 ┃   │
 │ ga┃                                                                                                              ┃t  │
-│ Ta┃  space keys   q close   n next match   c recheck   D clean            j k move  ctrl+d ctrl+u scroll  / find ┃   │
+│ Ta┃  space keys   q close   n next match   c recheck   D drop             j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   t retry   c recheck   D clean   n new                                  h j k l move  / find
+  space keys   enter open   t retry   c recheck   D drop   n new                                   h j k l move  / find
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -301,8 +301,8 @@
 30:55-55 on 234
 30:56-56 on 237
 30:57-57 223 on 237 bold
-30:58-64 on 237
-30:65-75 on 234
+30:58-63 on 237
+30:64-75 on 234
 30:76-76 103 on 234
 30:77-77 on 234
 30:78-78 103 on 234
@@ -339,11 +339,11 @@
 33:40-46 241
 33:48-48 on 234
 33:50-50 241 bold
-33:52-56 241
-33:58-58 on 234
-33:60-60 241 bold
-33:62-64 241
-33:66-98 on 234
+33:52-55 241
+33:57-57 on 234
+33:59-59 241 bold
+33:61-63 241
+33:65-98 on 234
 33:99-99 239 on 234
 33:100-100 on 234
 33:101-101 239 on 234

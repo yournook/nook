@@ -184,9 +184,10 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
     terminal.wait_for_text(LONG, "You have ");
     terminal.send(b"Fine");
     confirm(&terminal, "Approved task 1.");
-    open(&terminal, "D", "Clean task 1?");
-    confirm(&terminal, "Cleaned task 1.");
-    fixture.wait_for(1, TaskState::Cleaned, 1);
+    open(&terminal, "D", "Drop task 1?");
+    terminal.send(b"Not worth it");
+    confirm(&terminal, "Dropped task 1.");
+    fixture.wait_for(1, TaskState::Dropped, 1);
 
     fixture.nook(&["run", PROMPT, "--agent", "fake", "--scope", "src/**"]);
     fixture.wait_for(2, review, 1);
@@ -197,12 +198,17 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
     fixture.nook(&["task", "retry", "2", "--prompt", &prompt, "--agent", "fake"]);
     fixture.wait_for(2, review, 3);
     fixture.nook(&["task", "approve", "2", "--reason", "Fine"]);
-    fixture.nook(&["task", "clean", "2"]);
+    fixture.nook(&["task", "drop", "2", "--note", "Not worth it"]);
     assert_eq!(fixture.comparable(1), fixture.comparable(2));
 
-    // An active task, from the board this time.
+    // The details of a dropped task are closed, and it is in the list of `v`.
+    terminal.wait_for_text(LONG, "No open tasks.");
+    open(&terminal, "v", "closed  2 tasks");
+    terminal.wait_for_text(LONG, "Not worth it");
     terminal.send(b"q");
     terminal.wait_for_text(LONG, "No open tasks.");
+
+    // An active task, from the board this time.
     fixture.nook(&["run", "wait"]);
     fixture.wait_for(3, TaskState::Running, 1);
     terminal.wait_for_text(LONG, "the agent works");

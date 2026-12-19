@@ -19,9 +19,9 @@
  ┃│  enter approve   esc cancel                                              │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   a approve   r reject   c recheck   D clean         ┃
+ ┃  space keys   q close   a approve   r reject   c recheck   D drop          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new
+  space keys   enter open   a approve   r reject   c recheck   D drop   n new
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -319,8 +319,8 @@
 21:60-60 on panel
 21:61-61 on surface
 21:62-62 yellow on surface bold
-21:63-69 on surface
-21:70-77 on panel
+21:63-68 on surface
+21:69-77 on panel
 21:78-78 yellow
 22:1-78 yellow
 23:0-0 on #1c1c2b
@@ -357,12 +357,12 @@
 23:62-62 on #252536
 23:63-63 #6b635b on #252536 bold
 23:64-64 on #252536
-23:65-69 #5b5e73 on #252536
-23:70-70 on #252536
-23:71-71 on #1c1c2b
-23:72-72 on #252536
-23:73-73 #6b635b on #252536 bold
-23:74-74 on #252536
-23:75-77 #5b5e73 on #252536
-23:78-78 on #252536
-23:79-79 on #1c1c2b
+23:65-68 #5b5e73 on #252536
+23:69-69 on #252536
+23:70-70 on #1c1c2b
+23:71-71 on #252536
+23:72-72 #6b635b on #252536 bold
+23:73-73 on #252536
+23:74-76 #5b5e73 on #252536
+23:77-77 on #252536
+23:78-79 on #1c1c2b

@@ -21,7 +21,7 @@
   ▸ 31  Task number 31                    the agent works                   50m
  ↓ 22 more
 
-  space keys   enter open   t retry   c recheck   D clean   n new      j k move
+  space keys   enter open   t retry   c recheck   D drop   n new       j k move
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -153,7 +153,7 @@
 23:28-28 bold
 23:38-38 bold
 23:50-50 bold
-23:60-60 bold
+23:59-59 bold
 23:71-71 dim
 23:73-73 dim
 23:75-78 dim

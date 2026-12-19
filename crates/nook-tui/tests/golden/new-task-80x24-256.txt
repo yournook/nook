@@ -21,7 +21,7 @@
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new
+  space keys   enter open   a approve   r reject   c recheck   D drop   n new
 --- styles
 0:0-0 on 234
 0:1-4 183 on 234 bold
@@ -249,9 +249,9 @@
 23:61-61 on 234
 23:62-62 on 237
 23:63-63 223 on 237 bold
-23:64-70 on 237
-23:71-71 on 234
-23:72-72 on 237
-23:73-73 223 on 237 bold
-23:74-78 on 237
-23:79-79 on 234
+23:64-69 on 237
+23:70-70 on 234
+23:71-71 on 237
+23:72-72 223 on 237 bold
+23:73-77 on 237
+23:78-79 on 234

@@ -19,19 +19,19 @@
 
                         ╭─ ▸ 19 ──────────────── 1m ─╮ ╭─ ? 12 ─────────────────────── 2h ─╮
                         │ Replace the hand-written … │ │ Delete accounts never confirmed   │
-                        │ gate 2 of 4: lint          │ │ every check passed, but high ris… │
 ╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
 │ task 18                             move                                go                                     │
 │  enter     open                      h l       column                    tab       next that needs you         │
 │  a         approve all 5 reasons     j k       card                      shift+tab the one before              │
-│  r         reject                    gg G      first, last card          n         new task                    │─────╮
-│  c         run the gates again       ctrl+d/u  3 cards down, up          /         find a task                 │     │
-│  D         remove the worktree                                           :         type a command              │     │
+│  r         reject                    gg G      first, last card          n         new task                    │
+│  c         run the gates again       ctrl+d/u  3 cards down, up          /         find a task                 │─────╮
+│  D         drop                                                          :         type a command              │     │
+│                                                                          v         closed tasks                │     │
 │                                                                          q q       leave nook                  │les  │
 │                                                                                                                │     │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │─────╯
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new                     h j k l move  / find
+  space keys   enter open   a approve   r reject   c recheck   D drop   n new                      h j k l move  / find
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -234,63 +234,57 @@
 20:73-77 bold
 20:79-87 bold
 20:91-91 dim
-21:24-24 dim
-21:26-29 dim
-21:31-31 dim
-21:33-34 dim
-21:36-37 dim
-21:39-42 dim
-21:53-53 dim
-21:55-55 dim
-21:91-91 dim
-22:0-1 bold
-22:3-6 bold
-22:8-10 bold
-22:12-14 bold
-22:16-17 bold
-22:19-22 bold
-22:24-113 bold
+21:0-1 bold
+21:3-6 bold
+21:8-10 bold
+21:12-14 bold
+21:16-17 bold
+21:19-22 bold
+21:24-113 bold
+22:0-0 bold
+22:2-5 bold
+22:7-8 bold
+22:38-41 bold
+22:74-75 bold
+22:113-113 bold
 23:0-0 bold
-23:2-5 bold
-23:7-8 bold
-23:38-41 bold
-23:74-75 bold
+23:3-7 bold
+23:13-16 bold
+23:39-39 bold
+23:41-41 bold
+23:49-54 dim
+23:75-77 bold
 23:113-113 bold
 24:0-0 bold
-24:3-7 bold
-24:13-16 bold
+24:3-3 bold
 24:39-39 bold
 24:41-41 bold
-24:49-54 dim
-24:75-77 bold
+24:49-52 dim
+24:75-83 bold
 24:113-113 bold
 25:0-0 bold
 25:3-3 bold
-25:39-39 bold
-25:41-41 bold
-25:49-52 dim
-25:75-83 bold
+25:39-40 bold
+25:42-42 bold
+25:49-54 dim
+25:56-59 dim
+25:61-64 dim
+25:75-75 bold
 25:113-113 bold
 26:0-0 bold
 26:3-3 bold
-26:39-40 bold
-26:42-42 bold
-26:49-54 dim
-26:56-59 dim
-26:61-64 dim
+26:39-46 bold
+26:49-49 dim
+26:51-55 dim
+26:57-61 dim
+26:63-64 dim
 26:75-75 bold
 26:113-113 bold
 27:0-0 bold
 27:3-3 bold
-27:39-46 bold
-27:49-49 dim
-27:51-55 dim
-27:57-61 dim
-27:63-64 dim
 27:75-75 bold
 27:113-113 bold
 28:0-0 bold
-28:3-3 bold
 28:75-75 bold
 28:113-113 bold
 29:0-0 bold
@@ -319,7 +313,7 @@
 33:40-40 bold
 33:51-51 bold
 33:63-63 bold
-33:73-73 bold
+33:72-72 bold
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

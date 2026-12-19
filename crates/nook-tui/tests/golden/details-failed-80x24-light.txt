@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   t retry   c recheck   D clean   tab next  j k move ┃
+ ┃  space keys   q close   t retry   c recheck   D drop   tab next   j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t retry   c recheck   D clean   n new      j k move
+  space keys   enter open   t retry   c recheck   D drop   n new       j k move
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -199,12 +199,12 @@
 21:47-47 on panel
 21:48-48 on surface
 21:49-49 yellow on surface bold
-21:50-56 on surface
-21:57-57 on panel
-21:58-58 on surface
-21:59-61 yellow on surface bold
-21:62-67 on surface
-21:68-68 on panel
+21:50-55 on surface
+21:56-56 on panel
+21:57-57 on surface
+21:58-60 yellow on surface bold
+21:61-66 on surface
+21:67-68 on panel
 21:69-69 dim on panel
 21:70-70 on panel
 21:71-71 dim on panel
@@ -241,15 +241,15 @@
 23:49-49 on #e3e5ec
 23:50-50 #cdbc9f on #e3e5ec bold
 23:51-51 on #e3e5ec
-23:52-56 #b0b3be on #e3e5ec
-23:57-57 on #e3e5ec
-23:58-58 on #eceef3
-23:59-59 on #e3e5ec
-23:60-60 #cdbc9f on #e3e5ec bold
-23:61-61 on #e3e5ec
-23:62-64 #b0b3be on #e3e5ec
-23:65-65 on #e3e5ec
-23:66-70 on #eceef3
+23:52-55 #b0b3be on #e3e5ec
+23:56-56 on #e3e5ec
+23:57-57 on #eceef3
+23:58-58 on #e3e5ec
+23:59-59 #cdbc9f on #e3e5ec bold
+23:60-60 on #e3e5ec
+23:61-63 #b0b3be on #e3e5ec
+23:64-64 on #e3e5ec
+23:65-70 on #eceef3
 23:71-71 #c1c4ce on #eceef3
 23:72-72 on #eceef3
 23:73-73 #c1c4ce on #eceef3

@@ -31,7 +31,7 @@
 │ Task number 9 with a second line                                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new                     h j k l move  / find
+  space keys   enter open   a approve   r reject   c recheck   D drop   n new                      h j k l move  / find
 --- styles
 0:0-0 on 234
 0:1-4 183 on 234 bold
@@ -312,12 +312,12 @@
 33:61-61 on 234
 33:62-62 on 237
 33:63-63 223 on 237 bold
-33:64-70 on 237
-33:71-71 on 234
-33:72-72 on 237
-33:73-73 223 on 237 bold
-33:74-78 on 237
-33:79-98 on 234
+33:64-69 on 237
+33:70-70 on 234
+33:71-71 on 237
+33:72-72 223 on 237 bold
+33:73-77 on 237
+33:78-98 on 234
 33:99-99 103 on 234
 33:100-100 on 234
 33:101-101 103 on 234

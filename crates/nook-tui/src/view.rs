@@ -20,7 +20,7 @@ use crate::parts::{Button, Look, buttons, columns, foot, message, row_ground, ti
 use crate::reader::Results;
 use crate::text::{fit, fit_end, width, wrap};
 use crate::theme::{Hue, Theme};
-use crate::{dialog, form_view, menu, talk, talk_view};
+use crate::{closed, dialog, form_view, menu, talk, talk_view};
 
 /// How tall the box under the board is, with its border.
 const BOX_HEIGHT: u16 = 6;
@@ -54,13 +54,17 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     let board = app.board();
     let theme = app.theme;
     let mut look = app.look();
-    if app.details.is_some() {
-        // The board behind an open task cannot be clicked.
+    let is_covered = app.details.is_some() || app.closed.is_some();
+    if is_covered {
+        // The board behind an open task or list cannot be clicked.
         look.pointer = None;
     }
     let mut canvas = Canvas::new(frame.buffer_mut());
     canvas.fill(area, theme.ground(Hue::Ground));
-    head(app, &board, &mut canvas, area);
+    if let Some(count) = head(app, &board, &mut canvas, area) {
+        let key = KeyCode::Char('v').into();
+        app.hits.buttons.push((count, key));
+    }
     if board.is_empty() {
         empty(app, &mut canvas, area, look);
     } else {
@@ -76,7 +80,7 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     };
     let mut last = row(1);
     let field_is_open = matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_));
-    if app.details.is_some() || !field_is_open {
+    if is_covered || !field_is_open {
         let all = buttons_of(app, &board);
         let moves = match app.layout {
             _ if board.is_empty() => "",
@@ -86,10 +90,14 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
         foot(&mut canvas, look, last, &all, moves, &mut app.hits.buttons);
     }
     let mut in_the_terminal = None;
-    if app.details.is_some() {
+    if is_covered {
         app.hits.buttons.clear();
         canvas.fade(theme);
-        if app.talk.is_some() {
+        if app.details.is_none() {
+            if let Some(inside) = closed::draw(app, now, &mut canvas, area) {
+                last = inside;
+            }
+        } else if app.talk.is_some() {
             if let Some(drawn) = talk_view::draw(app, now, &mut canvas, area) {
                 (last, in_the_terminal) = (drawn.last, drawn.cursor);
             }
@@ -113,8 +121,9 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     }
 }
 
-/// The first row.
-fn head(app: &App, board: &Board, canvas: &mut Canvas<'_>, area: Rect) {
+/// The first row. Returns where it says how many tasks are closed, which opens their
+/// list.
+fn head(app: &App, board: &Board, canvas: &mut Canvas<'_>, area: Rect) -> Option<Rect> {
     let theme = app.theme;
     let dim = theme.fg(Hue::Dim);
     let need = board.column(Group::NeedsYou).len();
@@ -161,12 +170,22 @@ fn head(app: &App, board: &Board, canvas: &mut Canvas<'_>, area: Rect) {
         theme.bold(Hue::Text),
     );
     let mut x = u16::try_from(whole.saturating_sub(counts + 1)).unwrap_or(0);
+    let mut closed = None;
     for (index, (text, style)) in parts.iter().enumerate() {
         if index > 0 {
             x += 2;
         }
-        x += canvas.put(area.x + x, area.y, text, *style);
+        let width = canvas.put(area.x + x, area.y, text, *style);
+        if text.ends_with(" closed") {
+            closed = Some(Rect {
+                x: area.x + x,
+                width,
+                ..row
+            });
+        }
+        x += width;
     }
+    closed
 }
 
 fn counts_width(parts: &[(String, Style)]) -> usize {
@@ -894,7 +913,7 @@ mod tests {
         let mut failed = app(Scheme::Plain, vec![task(1, TaskState::Failed, "", 1)]);
         let line = bottom(&mut failed, 100);
         assert!(
-            line.contains("enter open   t retry   c recheck   D clean   n new"),
+            line.contains("enter open   t retry   c recheck   D drop   n new"),
             "{line:?}"
         );
 

@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   t retry   c recheck   D clean   n new      j k move
+  space keys   enter open   t retry   c recheck   D drop   n new       j k move
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -215,12 +215,12 @@
 23:48-48 on panel
 23:49-49 on surface
 23:50-50 yellow on surface bold
-23:51-57 on surface
-23:58-58 on panel
-23:59-59 on surface
-23:60-60 yellow on surface bold
-23:61-65 on surface
-23:66-70 on panel
+23:51-56 on surface
+23:57-57 on panel
+23:58-58 on surface
+23:59-59 yellow on surface bold
+23:60-64 on surface
+23:65-70 on panel
 23:71-71 dim on panel
 23:72-72 on panel
 23:73-73 dim on panel

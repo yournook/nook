@@ -26,7 +26,7 @@ const WIDTH_FOR_STEPS: u16 = 27;
 pub(crate) fn mark(state: TaskState) -> &'static str {
     match state {
         TaskState::Queued => "·",
-        TaskState::Cleaned => "-",
+        TaskState::Cleaned | TaskState::Dropped => "-",
         TaskState::NeedsReview => "?",
         TaskState::Preparing | TaskState::Running | TaskState::Verifying => "▸",
         TaskState::Failed => "✗",
@@ -38,7 +38,7 @@ pub(crate) fn mark(state: TaskState) -> &'static str {
 /// The color of a state.
 pub(crate) fn state_hue(state: TaskState) -> Hue {
     match state {
-        TaskState::Queued | TaskState::Cleaned => Hue::Dim,
+        TaskState::Queued | TaskState::Cleaned | TaskState::Dropped => Hue::Dim,
         TaskState::Preparing | TaskState::Running => Hue::Blue,
         TaskState::Verifying => Hue::Cyan,
         TaskState::NeedsReview => Hue::Yellow,
@@ -112,7 +112,8 @@ pub(crate) fn reason(overview: &TaskOverview) -> String {
         | TaskState::Passed
         | TaskState::Failed
         | TaskState::Error
-        | TaskState::Cleaned => overview.task.reason.clone(),
+        | TaskState::Cleaned
+        | TaskState::Dropped => overview.task.reason.clone(),
     }
 }
 
@@ -132,7 +133,7 @@ impl Progress {
         };
         let reviewed = overview.previous_state == Some(TaskState::NeedsReview);
         match overview.task.state {
-            TaskState::Queued | TaskState::Cleaned => with("·", "·", "·"),
+            TaskState::Queued | TaskState::Cleaned | TaskState::Dropped => with("·", "·", "·"),
             TaskState::Preparing | TaskState::Running => with("▸", "·", "·"),
             TaskState::Verifying => with("✓", "▸", "·"),
             TaskState::NeedsReview => with("✓", "✓", "?"),

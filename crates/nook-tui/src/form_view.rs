@@ -1,11 +1,12 @@
 //! Drawing the dialogs that ask before something is done.
 
-use nook_core::task::TaskId;
+use nook_core::subscription::TaskOverview;
+use nook_core::task::{TaskId, TaskState};
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 
-use crate::action::{Action, is_cancelled_by_cleaning};
+use crate::action::{Action, is_cancelled_by_dropping};
 use crate::app::App;
 use crate::canvas::{Canvas, THIN};
 use crate::card::title;
@@ -169,13 +170,16 @@ fn draw_form(
     cursor
 }
 
+/// What is above the field for the note of a dropped task.
+const WHY: &str = "Why, if you want to keep a note";
+
 /// How many rows there are to type in, if the screen has room for them.
 fn field_rows(purpose: Purpose) -> u16 {
     match purpose {
         Purpose::New | Purpose::Act(Action::Retry, _) => 7,
         Purpose::Act(Action::Reject, _) => 3,
-        Purpose::Act(Action::Approve, _) => 1,
-        Purpose::Act(Action::Stop | Action::Recheck | Action::Clean, _) => 0,
+        Purpose::Act(Action::Approve | Action::Drop, _) => 1,
+        Purpose::Act(Action::Stop | Action::Recheck, _) => 0,
     }
 }
 
@@ -274,7 +278,7 @@ fn main_button(app: &App, purpose: Purpose) -> (Hue, &'static str) {
         Purpose::Act(action, task) => {
             let verb = match action {
                 Action::Retry => "run",
-                Action::Clean if is_cancelled(app, task) => "cancel it",
+                Action::Drop if is_cancelled(app, task) => "cancel it",
                 other => other.name(),
             };
             (action.hue(), verb)
@@ -283,7 +287,7 @@ fn main_button(app: &App, purpose: Purpose) -> (Hue, &'static str) {
 }
 
 fn is_cancelled(app: &App, task: TaskId) -> bool {
-    app.live.task(task).is_some_and(is_cancelled_by_cleaning)
+    app.live.task(task).is_some_and(is_cancelled_by_dropping)
 }
 
 /// The keys of the row that has them, after the buttons.
@@ -296,7 +300,7 @@ fn hint(app: &App, form: &Form) -> String {
     match form.row {
         Some(Row::Agent) => format!("← → another agent  {next}"),
         Some(Row::Talk) => format!("space changes it  {next}"),
-        Some(Row::Text) if !matches!(form.purpose, Purpose::Act(Action::Approve, _)) => {
+        Some(Row::Text) if !form.purpose.takes_a_note() => {
             format!("{} new line  {next}", app.keyboard.new_line())
         }
         _ => next.to_owned(),
@@ -426,34 +430,47 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
         }
         Action::Retry => {
             says.title = format!("Run task {task} again");
-            line("The prompt. The agent goes on from what is there.", text);
+            let is_dropped =
+                overview.is_some_and(|overview| overview.task.state == TaskState::Dropped);
+            if is_dropped {
+                let branch = branch(overview);
+                let from = format!("The prompt. The agent goes on from the branch {branch}.");
+                line(&from, text);
+            } else {
+                line("The prompt. The agent goes on from what is there.", text);
+            }
         }
         Action::Recheck => {
             says.title = format!("Check task {task} again?");
             line("The gates run again on the same commit.", text);
             line("The agent does not run.", text);
         }
-        Action::Clean if is_cancelled(app, task) => {
+        Action::Drop if is_cancelled(app, task) => {
             says.title = format!("Cancel task {task}?");
             line(
                 "It waits for a slot and has never run, so there is nothing to remove.",
                 text,
             );
+            line("", text);
+            line(WHY, text);
         }
-        Action::Clean => {
-            says.title = format!("Clean task {task}?");
-            line("Its worktree is removed.", text);
-            line(
-                "Its branch is deleted if it is merged, and stays otherwise.",
-                text,
-            );
-            line(
-                "It is refused while the worktree has uncommitted changes.",
-                dim,
-            );
+        Action::Drop => {
+            says.title = format!("Drop task {task}?");
+            line("The worktree is removed.", text);
+            let kept = format!("The branch {} and the logs are kept.", branch(overview));
+            line(&kept, text);
+            line("Uncommitted changes are committed to the branch.", text);
+            line("Ignored files, such as build output, are deleted.", dim);
+            line("", text);
+            line(WHY, text);
         }
     }
     says
+}
+
+/// The name of the branch, or nothing if the task is not known.
+fn branch(overview: Option<&TaskOverview>) -> &str {
+    overview.map_or("", |overview| &overview.task.branch)
 }
 
 /// Every reason why the task needs the user, and how many of them they have not

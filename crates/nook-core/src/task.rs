@@ -89,10 +89,13 @@ pub enum TaskState {
     Error,
     /// The worktree was removed by the user.
     Cleaned,
+    /// The user gave the task up. Its worktree is removed and its branch kept, so
+    /// that it can run again.
+    Dropped,
 }
 
 impl TaskState {
-    pub(crate) const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 10] = [
         Self::Queued,
         Self::Preparing,
         Self::Running,
@@ -102,16 +105,29 @@ impl TaskState {
         Self::Failed,
         Self::Error,
         Self::Cleaned,
+        Self::Dropped,
     ];
 
     /// Whether the task has ended, so that nothing more happens to it unless
-    /// the user decides about it, rechecks it, or cleans it.
+    /// the user decides about it, runs it or its checks again, or closes it.
     #[must_use]
     pub fn is_finished(self) -> bool {
         match self {
             Self::Queued | Self::Preparing | Self::Running | Self::Verifying => false,
-            Self::NeedsReview | Self::Passed | Self::Failed | Self::Error | Self::Cleaned => true,
+            Self::NeedsReview
+            | Self::Passed
+            | Self::Failed
+            | Self::Error
+            | Self::Cleaned
+            | Self::Dropped => true,
         }
+    }
+
+    /// Whether the user is done with the task, so that it no longer holds its
+    /// branch and its worktree.
+    #[must_use]
+    pub fn is_closed(self) -> bool {
+        matches!(self, Self::Cleaned | Self::Dropped)
     }
 
     /// The stored name of the state.
@@ -127,6 +143,7 @@ impl TaskState {
             Self::Failed => "failed",
             Self::Error => "error",
             Self::Cleaned => "cleaned",
+            Self::Dropped => "dropped",
         }
     }
 }

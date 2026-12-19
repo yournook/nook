@@ -19,9 +19,9 @@
  ┃│ -the old line                                                            │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-4 of 5 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   a approve   r reject   c recheck   D clean         ┃
+ ┃  space keys   q close   a approve   r reject   c recheck   D drop          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new
+  space keys   enter open   a approve   r reject   c recheck   D drop   n new
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -229,8 +229,8 @@
 21:60-60 on panel
 21:61-61 on surface
 21:62-62 yellow on surface bold
-21:63-69 on surface
-21:70-77 on panel
+21:63-68 on surface
+21:69-77 on panel
 21:78-78 yellow
 22:1-78 yellow
 23:0-0 on #eceef3
@@ -267,12 +267,12 @@
 23:62-62 on #e3e5ec
 23:63-63 #cdbc9f on #e3e5ec bold
 23:64-64 on #e3e5ec
-23:65-69 #b0b3be on #e3e5ec
-23:70-70 on #e3e5ec
-23:71-71 on #eceef3
-23:72-72 on #e3e5ec
-23:73-73 #cdbc9f on #e3e5ec bold
-23:74-74 on #e3e5ec
-23:75-77 #b0b3be on #e3e5ec
-23:78-78 on #e3e5ec
-23:79-79 on #eceef3
+23:65-68 #b0b3be on #e3e5ec
+23:69-69 on #e3e5ec
+23:70-70 on #eceef3
+23:71-71 on #e3e5ec
+23:72-72 #cdbc9f on #e3e5ec bold
+23:73-73 on #e3e5ec
+23:74-76 #b0b3be on #e3e5ec
+23:77-77 on #e3e5ec
+23:78-79 on #eceef3

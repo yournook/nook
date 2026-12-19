@@ -122,7 +122,7 @@ pub(crate) fn draw(
     let foot_row = row(inner.bottom() - 1);
     let actions = Action::offered(overview);
     let (large, small): (Vec<Action>, Vec<Action>) = actions.into_iter().partition(|action| {
-        let is_small = matches!(action, Action::Recheck | Action::Clean);
+        let is_small = matches!(action, Action::Recheck | Action::Drop);
         inner.height >= ROWS_FOR_ACTIONS && !is_small
     });
     let is_open = talk::is_open(overview);
@@ -217,7 +217,7 @@ fn large_buttons(
         Action::Stop => "Stop".to_owned(),
         Action::Retry => "Run again".to_owned(),
         Action::Recheck => "Check again".to_owned(),
-        Action::Clean => "Clean".to_owned(),
+        Action::Drop => "Drop".to_owned(),
     };
     let button = |&action: &Action| {
         let key = KeyCode::Char(action.key());

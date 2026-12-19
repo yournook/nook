@@ -1,25 +1,25 @@
  nook app                           6 need you  4/4 running  1 queued  3 closed
  Needs you 6
- ▌? 18  Add rate limiting to the login e… every check passed, but Specs ar… 12m
-  ╭─ New task ─────────────────────────────────────────────────────────── ✕ ─╮m
+ ▌╭─ New task ─────────────────────────────────────────────────────────── ✕ ─╮m
+  │  Write it   From a GitHub issue                                shift+tab │m
+  │                                                                          │h
   │ What should the agent do?                                                │h
-  │  Fix it                                                                  │h
-  │                                                                          │m
+  │  Fix it                                                                  │m
   │                                                                          │h
  W│                                                                          │
   │                                                                          │s
   │                                                                          │m
   │                                                                          │m
   │                                                                          │m
- Q│ agent    claude   codex   tests                                          │
-  │ [ ] Talk with the agent instead of letting it work alone                 │m
- R│ branch   nook/<id>, unless you name one                                  │
-  │ scope    any file, or patterns: src/** docs/*.md                         │h
-  │                                                                          │d
+ Q│                                                                          │
+  │ agent    claude   codex   tests                                          │m
+ R│ [ ] Talk with the agent instead of letting it work alone                 │
+  │ branch   nook/<id>, unless you name one                                  │h
+  │ scope    any file, or patterns: src/** docs/*.md                         │d
+  │                                                                          │
   │                                                                          │
   │  enter start   esc cancel   ctrl+j new line  tab next                    │
   ╰──────────────────────────────────────────────────────────────────────────╯
-
 
   space keys   enter open   a approve   r reject   i talk   c recheck   D drop
 --- styles
@@ -37,22 +37,21 @@
 1:1-5 bold
 1:7-9 bold
 1:11-11 dim
-2:2-2 bold
-2:4-5 dim
-2:8-10 bold
-2:12-15 bold
-2:17-24 bold
-2:26-27 bold
-2:29-31 bold
-2:33-37 bold
-2:39-40 bold
-2:76-78 dim
-3:2-3 bold
-3:5-7 bold
-3:9-12 bold
-3:14-72 bold
-3:74-74 bold
-3:76-77 bold
+2:2-3 bold
+2:5-7 bold
+2:9-12 bold
+2:14-72 bold
+2:74-74 bold
+2:76-77 bold
+2:78-78 dim
+3:2-2 bold
+3:4-4 reversed
+3:5-9 bold | reversed
+3:10-10 reversed
+3:11-12 bold | reversed
+3:13-13 reversed
+3:67-75 bold
+3:77-77 bold
 3:78-78 dim
 4:2-2 bold
 4:77-77 bold
@@ -82,48 +81,50 @@
 12:78-78 dim
 13:1-1 bold | dim
 13:2-2 bold
-13:12-12 reversed
-13:13-18 bold | reversed
-13:19-19 reversed
 13:77-77 bold
 14:2-2 bold
+14:12-12 reversed
+14:13-18 bold | reversed
+14:19-19 reversed
 14:77-77 bold
 14:78-78 dim
 15:1-2 bold
-15:13-22 dim
-15:24-29 dim
-15:31-33 dim
-15:35-38 dim
-15:40-42 dim
 15:77-77 bold
 16:2-2 bold
-16:13-15 dim
-16:17-21 dim
-16:23-24 dim
-16:26-34 dim
-16:36-41 dim
-16:43-51 dim
+16:13-22 dim
+16:24-29 dim
+16:31-33 dim
+16:35-38 dim
+16:40-42 dim
 16:77-77 bold
 16:78-78 dim
 17:2-2 bold
+17:13-15 dim
+17:17-21 dim
+17:23-24 dim
+17:26-34 dim
+17:36-41 dim
+17:43-51 dim
 17:77-77 bold
 17:78-78 dim
 18:2-2 bold
 18:77-77 bold
 19:2-2 bold
-19:4-4 reversed
-19:5-9 bold | reversed
-19:10-10 reversed
-19:11-15 bold | reversed
-19:16-16 reversed
-19:19-21 bold
-19:32-37 dim
-19:39-41 dim
-19:43-46 dim
-19:49-51 dim
-19:53-56 dim
 19:77-77 bold
-20:2-77 bold
+20:2-2 bold
+20:4-4 reversed
+20:5-9 bold | reversed
+20:10-10 reversed
+20:11-15 bold | reversed
+20:16-16 reversed
+20:19-21 bold
+20:32-37 dim
+20:39-41 dim
+20:43-46 dim
+20:49-51 dim
+20:53-56 dim
+20:77-77 bold
+21:2-77 bold
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold

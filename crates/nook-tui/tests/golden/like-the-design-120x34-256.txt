@@ -2,7 +2,7 @@
 
  Queued              1   Working                    4   Needs you                         6   Ready                  2
  ─────────────────────   ────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────
-╭─ · 23 ───────── 1m ─╮ ╭─ ▸ 22 ──────────────── 0s ─╮ ┏━ ? 18 ━━━━━━━━━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────── 5h ─╮
+╭─ · 23 ───────── 1m ─╮ ╭─ ▸ 22 ──────────────── 0s ─╮ ┏━ ? 18 · issue #52 ━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────── 5h ─╮
 │ Update the changel… │ │ Show unread messages in t… │ ┃ Add rate limiting to the login e… ┃ │ Use the new logger in… │
 │ waits for a slot    │ │ setup                      │ ┃ every check passed, but Specs ar… ┃ │ every check passed     │
 ╰─────────────────────╯ ╰ ▸agent ·gates ·you ·PR ────╯ ┗ ✓agent ✓gates ?you ·PR ━━━━━━━━━━━┛ ╰────────────────────────╯
@@ -12,12 +12,12 @@
                         │ the agent works            │ │ every check passed, but lint: pa… │ │ every check passed     │
                         ╰ ▸agent ·gates ·you ·PR ────╯ ╰ ✓agent ✓gates ?you ·PR ───────────╯ ╰────────────────────────╯
 
-                        ╭─ ▸ 20 ──────────────── 8m ─╮ ╭─ ? 14 ─────────────────────── 1h ─╮
+                        ╭─ ▸ 20 ──────────────── 8m ─╮ ╭─ ? 14 · issue #55 ─────────── 1h ─╮
                         │ Sort the search results b… │ │ Fix the crash when the config fi… │
                         │ the agent works            │ │ the task changed nothing          │
                         ╰ ▸agent ·gates ·you ·PR ────╯ ╰ ✓agent ✓gates ?you ·PR ───────────╯
 
-                        ╭─ ▸ 19 ──────────────── 1m ─╮ ╭─ ? 12 ─────────────────────── 2h ─╮
+                        ╭─ ▸ 19 ──────────────── 1m ─╮ ╭─ ? 12 · issue #47 ─────────── 2h ─╮
                         │ Replace the hand-written … │ │ Delete accounts never confirmed   │
                         │ gate 2 of 4: lint          │ │ every check passed, but high ris… │
                         ╰ ✓agent ▸gates ·you ·PR ────╯ ╰ ✓agent ✓gates ?you ·PR ───────────╯
@@ -28,10 +28,10 @@
 │ ● protected file changed docs/spec/auth.md:20   ● protected file changed tests/legacy_login.rs                       │
 │ ● high risk Cargo.lock   ● gate not passed mutation   ● result changed test                                          │
 │ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                                      3 commits, 6 files  │
-│ Add rate limiting to the login endpoint  An attacker can try passwords as fast as the server answers.                │
+│ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as the server answers.     │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new             h j k l move  / find
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task    h j k l move  / find
 --- styles
 0:0-0 on 234
 0:1-4 183 on 234 bold
@@ -87,7 +87,13 @@
 4:59-59 on 237
 4:60-61 103 on 237
 4:62-62 on 237
-4:63-84 223 on 237
+4:63-63 103 on 237
+4:64-64 on 237
+4:65-69 103 on 237
+4:70-70 on 237
+4:71-73 103 on 237
+4:74-74 on 237
+4:75-84 223 on 237
 4:85-85 on 237
 4:86-88 103 on 237
 4:89-89 on 237
@@ -239,7 +245,10 @@
 14:55-56 241
 14:58-58 223 bold
 14:60-61 103
-14:63-85 241
+14:63-63 103
+14:65-69 103
+14:71-73 103
+14:75-85 241
 14:87-88 103
 14:90-91 241
 15:24-24 241
@@ -285,7 +294,10 @@
 19:55-56 241
 19:58-58 223 bold
 19:60-61 103
-19:63-85 241
+19:63-63 103
+19:65-69 103
+19:71-73 103
+19:75-85 241
 19:87-88 103
 19:90-91 241
 20:24-24 241
@@ -428,42 +440,46 @@
 29:119-119 223 on 234
 30:0-0 223 on 234
 30:1-1 on 234
-30:2-4 103 on 234
-30:5-5 on 234
-30:6-9 103 on 234
-30:10-10 on 234
-30:11-18 103 on 234
-30:19-19 on 234
-30:20-21 103 on 234
-30:22-22 on 234
-30:23-25 103 on 234
-30:26-26 on 234
-30:27-31 103 on 234
-30:32-32 on 234
-30:33-40 103 on 234
-30:41-42 on 234
-30:43-44 103 on 234
-30:45-45 on 234
-30:46-53 103 on 234
-30:54-54 on 234
-30:55-57 103 on 234
-30:58-58 on 234
-30:59-61 103 on 234
-30:62-62 on 234
-30:63-71 103 on 234
-30:72-72 on 234
-30:73-74 103 on 234
-30:75-75 on 234
-30:76-79 103 on 234
-30:80-80 on 234
-30:81-82 103 on 234
+30:2-6 111 on 234
+30:7-7 on 234
+30:8-10 111 on 234
+30:11-12 on 234
+30:13-15 103 on 234
+30:16-16 on 234
+30:17-20 103 on 234
+30:21-21 on 234
+30:22-29 103 on 234
+30:30-30 on 234
+30:31-32 103 on 234
+30:33-33 on 234
+30:34-36 103 on 234
+30:37-37 on 234
+30:38-42 103 on 234
+30:43-43 on 234
+30:44-51 103 on 234
+30:52-53 on 234
+30:54-55 103 on 234
+30:56-56 on 234
+30:57-64 103 on 234
+30:65-65 on 234
+30:66-68 103 on 234
+30:69-69 on 234
+30:70-72 103 on 234
+30:73-73 on 234
+30:74-82 103 on 234
 30:83-83 on 234
-30:84-86 103 on 234
-30:87-87 on 234
-30:88-93 103 on 234
+30:84-85 103 on 234
+30:86-86 on 234
+30:87-90 103 on 234
+30:91-91 on 234
+30:92-93 103 on 234
 30:94-94 on 234
-30:95-102 103 on 234
-30:103-118 on 234
+30:95-97 103 on 234
+30:98-98 on 234
+30:99-104 103 on 234
+30:105-105 on 234
+30:106-113 103 on 234
+30:114-118 on 234
 30:119-119 223 on 234
 31:0-119 223 on 234
 33:0-0 on 234
@@ -498,7 +514,11 @@
 33:80-80 on 237
 33:81-81 223 on 237 bold
 33:82-86 on 237
-33:87-98 on 234
+33:87-87 on 234
+33:88-88 on 237
+33:89-89 223 on 237 bold
+33:90-95 on 237
+33:96-98 on 234
 33:99-99 103 on 234
 33:100-100 on 234
 33:101-101 103 on 234

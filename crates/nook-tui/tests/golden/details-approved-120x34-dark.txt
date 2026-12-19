@@ -31,7 +31,7 @@
 │ Ta┃  space keys   q close   D drop   tab next                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   p pull request   i talk   D drop   n new                               h j k l move  / find
+  space keys   enter open   p pull request   i talk   D drop   n new   o task                      h j k l move  / find
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -433,7 +433,13 @@
 33:64-64 on #252536
 33:65-67 #5b5e73 on #252536
 33:68-68 on #252536
-33:69-98 on #1c1c2b
+33:69-69 on #1c1c2b
+33:70-70 on #252536
+33:71-71 #6b635b on #252536 bold
+33:72-72 on #252536
+33:73-76 #5b5e73 on #252536
+33:77-77 on #252536
+33:78-98 on #1c1c2b
 33:99-99 hover on #1c1c2b
 33:100-100 on #1c1c2b
 33:101-101 hover on #1c1c2b

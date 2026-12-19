@@ -789,6 +789,7 @@ name = "nook-test-support"
 version = "0.1.0"
 dependencies = [
  "pty-process",
+ "serde_json",
  "similar",
  "tempfile",
  "vt100",

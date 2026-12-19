@@ -4,8 +4,8 @@
  ───┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
 ╭─ ·┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
 │ Up┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃… │
-│ wa┃│ asked                                      │ │ protected file changed: Specs are approved by humans        │┃  │
-╰───┃│   Add rate limiting to the login …  claude │ │ file docs/spec/auth.md                                      │┃──╯
+│ wa┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans        │┃  │
+╰───┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                      │┃──╯
     ┃│ why it needs yo╭─ Approve task 18 with all 5 reasons? ──────────────────────────────── ✕ ─╮                │┃
     ┃│ ▸ protected fil│ Add rate limiting to the login endpoint                                  │rd.             │┃ ─╮
     ┃│   docs/spec/aut│                                                                          │                │┃… │
@@ -28,10 +28,10 @@
 │ ○ ┃╰──────────────────────────────── ↓ 11 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
 │ ● ┃  a Approve all 5   r Reject   i Talk to the agent                                                            ┃   │
 │ ga┃                                                                                                              ┃s  │
-│ Ad┃  space keys   q close   c recheck   D drop   tab next                 j k move  ctrl+d ctrl+u scroll  / find ┃   │
+│ is┃  space keys   q close   c recheck   D drop   tab next   O GitHub      j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new             h j k l move  / find
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task    h j k l move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -104,6 +104,8 @@
 6:2-3 dim
 6:4-5 bold
 6:7-11 bold
+6:14-17 bold
+6:19-24 bold
 6:50-50 bold
 6:52-52 dim
 6:54-62 bold
@@ -344,6 +346,7 @@
 30:30-30 bold
 30:42-42 bold
 30:51-53 bold
+30:62-62 bold
 30:76-76 dim
 30:78-78 dim
 30:80-83 dim
@@ -373,6 +376,8 @@
 33:74-77 dim
 33:81-81 dim
 33:83-85 dim
+33:89-89 dim
+33:91-94 dim
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

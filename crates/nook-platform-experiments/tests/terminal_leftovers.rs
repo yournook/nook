@@ -104,7 +104,7 @@ async fn jobs_survive_the_group_and_the_terminal_but_are_found_by_session() {
         report(EXPERIMENT, &format!("alive after {when}: {LEFT:?}"));
     };
     wait_for_left("SIGTERM and SIGKILL to the agent's group");
-    assert_eq!(live_processes_in_group(sid), []);
+    assert_eq!(live_processes_in_group(sid), Vec::<u32>::new());
 
     session.close_terminal();
     wait_for_left("the terminal closed");

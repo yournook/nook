@@ -317,7 +317,7 @@ impl App {
     }
 
     /// Goes back to the details.
-    fn leave_talk(&mut self) {
+    pub(crate) fn leave_talk(&mut self) {
         let Some(talk) = self.close_talk() else {
             return;
         };

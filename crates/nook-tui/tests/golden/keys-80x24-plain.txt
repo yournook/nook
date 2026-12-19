@@ -4,17 +4,17 @@
   ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
   ? 14  Fix the crash when the config fi… the task changed nothing           1h
   ? 12  Delete accounts never confirmed   every check passed, but high ris…  2h
-  ✗ 17  Export the customer list as CSV   test: exit code 101               25m
-  ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
-╭─ what you can do here ───────────────────────────────────────────────────╮
-│ task 18                             go                                   │ 0s
-│  enter     open                      tab       next that needs you       │21m
-│  a         approve all 5 reasons     shift+tab the one before            │ 8m
-│  r         reject                    n         new task                  │ 1m
-│  i         talk to the agent         /         find a task               │
+╭─ what you can do here ───────────────────────────────────────────────────╮25m
+│ task 18                             go                                   │ 1h
+│  enter     open                      tab       next that needs you       │
+│  a         approve all 5 reasons     shift+tab the one before            │ 0s
+│  r         reject                    n         new task                  │21m
+│  i         talk to the agent         /         find a task               │ 8m
 │  c         run the gates again       :         type a command            │ 1m
 │  D         drop                      v         closed tasks              │
-│ move                                 q q       leave nook                │ 5h
+│  o         what was asked            q q       leave nook                │ 1m
+│  O         issue #52 on GitHub                                           │
+│ move                                                                     │ 5h
 │  j k       card                                                          │ 1d
 │  gg G      first, last card                                              │
 │  ctrl+d/u  3 cards down, up                                              │
@@ -73,46 +73,38 @@
 5:24-28 bold
 5:30-38 bold
 5:77-78 dim
-6:2-2 bold
-6:4-5 dim
-6:8-13 bold
-6:15-17 bold
-6:19-26 bold
-6:28-31 bold
-6:33-34 bold
-6:36-38 bold
+6:0-1 bold
+6:3-6 bold
+6:8-10 bold
+6:12-14 bold
+6:16-17 bold
+6:19-22 bold
+6:24-75 bold
 6:76-78 dim
-7:2-2 bold
-7:4-5 dim
-7:8-11 bold
-7:13-17 bold
-7:19-25 bold
-7:27-28 bold
-7:30-30 bold
-7:32-40 bold
+7:0-0 bold
+7:2-5 bold
+7:7-8 bold
+7:38-39 bold
+7:75-75 bold
 7:77-78 dim
-8:0-1 bold
-8:3-6 bold
-8:8-10 bold
-8:12-14 bold
-8:16-17 bold
-8:19-22 bold
-8:24-75 bold
+8:0-0 bold
+8:3-7 bold
+8:13-16 bold
+8:39-41 bold
+8:75-75 bold
 9:0-0 bold
-9:2-5 bold
-9:7-8 bold
-9:38-39 bold
+9:3-3 bold
+9:39-47 bold
 9:75-75 bold
 9:77-78 dim
 10:0-0 bold
-10:3-7 bold
-10:13-16 bold
-10:39-41 bold
+10:3-3 bold
+10:39-39 bold
 10:75-75 bold
 10:76-78 dim
 11:0-0 bold
 11:3-3 bold
-11:39-47 bold
+11:39-39 bold
 11:75-75 bold
 11:77-78 dim
 12:0-0 bold
@@ -127,16 +119,14 @@
 14:0-0 bold
 14:3-3 bold
 14:39-39 bold
+14:41-41 bold
 14:75-75 bold
 14:77-78 dim
 15:0-0 bold
 15:3-3 bold
-15:39-39 bold
 15:75-75 bold
 16:0-0 bold
 16:2-5 bold
-16:39-39 bold
-16:41-41 bold
 16:75-75 bold
 16:77-78 dim
 17:0-0 bold

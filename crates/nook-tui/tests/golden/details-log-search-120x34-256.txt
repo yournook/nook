@@ -31,7 +31,7 @@
 │ Ta┃  space keys   q close   n next match   c recheck   D drop             j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   i talk   t retry   c recheck   D drop   n new                          h j k l move  / find
+  space keys   enter open   i talk   t retry   c recheck   D drop   n new   o task                 h j k l move  / find
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -359,7 +359,10 @@
 33:66-66 on 234
 33:68-68 241 bold
 33:70-72 241
-33:74-98 on 234
+33:74-74 on 234
+33:76-76 241 bold
+33:78-81 241
+33:83-98 on 234
 33:99-99 239 on 234
 33:100-100 on 234
 33:101-101 239 on 234

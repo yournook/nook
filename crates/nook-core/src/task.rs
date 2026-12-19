@@ -9,6 +9,7 @@ use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, Value
 use serde::{Deserialize, Serialize};
 
 use crate::event::{CheckStarted, PullRequest};
+use crate::issue::Issue;
 
 /// The ID of a task, a sequential number per project starting at 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -217,6 +218,8 @@ pub struct Task {
     pub commit: Option<String>,
     /// The pull request that Nook opened for the task, if it did.
     pub pull_request: Option<PullRequest>,
+    /// The issue that the user started the task from, as they read it.
+    pub issue: Option<Issue>,
 }
 
 #[cfg(test)]

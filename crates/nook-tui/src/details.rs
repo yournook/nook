@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
 use nook_core::event::{CheckOutcome, DiffSummary, PullRequest, Risk, Signal, Subject, Verdict};
+use nook_core::issue::Issue;
 use nook_core::status::{CheckReport, StepLog, TaskDetails};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
@@ -388,6 +389,20 @@ impl Details {
         self.chosen = chosen;
     }
 
+    /// Chooses what was asked, also before it was read.
+    pub(crate) fn choose_asked(&mut self) {
+        self.chosen = Some(ItemId::Asked);
+    }
+
+    pub(crate) fn shows_asked(&self) -> bool {
+        self.current().is_some_and(|item| item.id == ItemId::Asked)
+    }
+
+    /// Whether something else than what was asked is chosen.
+    pub(crate) fn shows_another(&self) -> bool {
+        self.current().is_some_and(|item| item.id != ItemId::Asked)
+    }
+
     /// Moves the choice by `steps` items. It stops at the ends.
     pub(crate) fn step(&mut self, steps: isize) {
         if let Some(at) = self.at() {
@@ -604,7 +619,15 @@ impl Status {
 fn sections(results: &Results) -> Vec<Section> {
     let details = &results.details;
     let state = details.task.state;
-    let mut all = vec![section("asked", Tone::Busy, vec![asked(details)])];
+    let mut all = vec![section(
+        if details.issue.is_some() {
+            "asked  from GitHub"
+        } else {
+            "asked"
+        },
+        Tone::Busy,
+        vec![asked(details)],
+    )];
 
     if !details.signals.is_empty() {
         let title = if state == TaskState::NeedsReview {
@@ -766,7 +789,33 @@ fn changes(details: &TaskDetails, diff: &DiffSummary) -> Section {
     section(&title, Tone::Busy, files.collect())
 }
 
+/// The issue as it was when the user started the task, and what the agent got.
+fn asked_from(details: &TaskDetails, issue: &Issue) -> Item {
+    let name = format!("#{} {}", issue.number, issue.title);
+    let body = format!("{}\n\n{}", issue.url, issue.body);
+    let from = format!("{name}\n{}", body.trim_end());
+    let (heading, got) = match (&details.agent_prompt, &details.prompt) {
+        (Some(whole), _) => ("The whole text that the agent got:", Some(whole)),
+        (None, prompt) => ("The text for the agent:", prompt.as_ref()),
+    };
+    let text = match got {
+        Some(got) if *got == issue.text() => {
+            format!("{from}\n\n{heading}\n\nThe same, nothing added.")
+        }
+        Some(got) => format!("{from}\n\n{heading}\n\n{got}"),
+        None => from,
+    };
+    Item {
+        title: format!("issue #{}", issue.number),
+        right: details.agent.clone().unwrap_or_default(),
+        ..Item::new(ItemId::Asked, name, Show::Text(text))
+    }
+}
+
 fn asked(details: &TaskDetails) -> Item {
+    if let Some(issue) = &details.issue {
+        return asked_from(details, issue);
+    }
     let prompt = details.prompt.as_deref().unwrap_or("not recorded");
     let first = prompt.lines().map(str::trim).find(|line| !line.is_empty());
     let mut text = prompt.trim_end().to_owned();

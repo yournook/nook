@@ -13,12 +13,14 @@ use crate::card::title;
 use crate::details::{about_of, kind_of, was_looked_at};
 use crate::field::Field;
 use crate::form::{Form, Known, Purpose, Row};
+use crate::issues::Way;
+use crate::issues_view;
 use crate::parts::{Button, Look, buttons, columns, cross, titled};
 use crate::text::{fit, fit_end, width, wrap};
 use crate::theme::{Hue, Theme};
 
 /// How wide a dialog is at most.
-const WIDTH: u16 = 76;
+pub(crate) const WIDTH: u16 = 76;
 
 /// Where the value of a row with a name begins.
 const VALUE_AT: u16 = 8;
@@ -37,6 +39,10 @@ pub(crate) struct FormHits {
     pub(crate) rows: Vec<(Rect, Row)>,
     /// The agents that can be chosen, by name.
     pub(crate) agents: Vec<(Rect, String)>,
+    /// The tabs of a new task. The flag is whether it is the one with the issues.
+    pub(crate) tabs: Vec<(Rect, bool)>,
+    /// The issues, with their places among those that match.
+    pub(crate) issues: Vec<(Rect, usize)>,
 }
 
 /// What a dialog says above its field.
@@ -53,7 +59,11 @@ struct Says {
 /// cursor belongs, if it has a field.
 pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) -> Option<(u16, u16)> {
     let mut form = app.form.take()?;
-    let cursor = draw_form(app, &mut form, canvas, screen);
+    let cursor = if form.way == Way::Pick {
+        issues_view::draw(app, &mut form, canvas, screen)
+    } else {
+        draw_form(app, &mut form, canvas, screen)
+    };
     // Without room for a dialog, nothing was shown.
     let task = form.task().filter(|_| app.hits.form.is_some());
     form.pull_request.is_shown = task.is_some() && form.pull_request.plan.is_some();
@@ -134,14 +144,15 @@ fn draw_form(
             canvas.put(frame.x + 2, y, line, *style);
             y += 1;
         }
+        if form.purpose == Purpose::New {
+            let tabs = row(frame.y + 1, 1);
+            issues_view::tabs(&mut canvas, look, tabs, form.way != Way::Write, &mut hits);
+        }
         let hidden = says.reasons.len().saturating_sub(usize::from(shown));
         form.scroll = form.scroll.min(hidden);
         let visible = says.reasons.iter().skip(form.scroll);
-        for (line, style) in visible.take(usize::from(shown)) {
-            canvas.put(frame.x + 2, y, line, *style);
-            y += 1;
-        }
-        for (line, style) in &says.after {
+        let visible = visible.take(usize::from(shown));
+        for (line, style) in visible.chain(&says.after) {
             canvas.put(frame.x + 2, y, line, *style);
             y += 1;
         }
@@ -157,10 +168,8 @@ fn draw_form(
             ..row(y, 1)
         };
         cursor = named_rows(app, form, &mut canvas, look, below, &mut hits).or(cursor);
-        if form.scroll < hidden || form.scroll > 0 {
-            let below = hidden - form.scroll;
-            let hint = format!("↑ {}  ↓ {below} more", form.scroll);
-            crate::parts::edge_hint(&mut canvas.within(frame), frame, &hint, theme);
+        if hidden > 0 {
+            scroll_hint(&mut canvas.within(frame), frame, form.scroll, hidden, theme);
         }
     }
     for (line, y) in error.iter().zip(errors_at..) {
@@ -172,6 +181,12 @@ fn draw_form(
     }
     app.hits.form = Some(hits);
     cursor
+}
+
+/// Says in the lower edge how many of the `hidden` rows are above and below.
+fn scroll_hint(canvas: &mut Canvas<'_>, frame: Rect, above: usize, hidden: usize, theme: Theme) {
+    let hint = format!("↑ {above}  ↓ {} more", hidden - above);
+    crate::parts::edge_hint(canvas, frame, &hint, theme);
 }
 
 /// What is above the field for the note of a dropped task.
@@ -208,7 +223,7 @@ fn named_rows(
         };
         hits.rows.push((area, which));
         let name = match which {
-            Row::Text | Row::Talk => "",
+            Row::Text | Row::Talk | Row::Find => "",
             Row::Draft if form.pull_request.draft => "[x] Open it as a draft",
             Row::Draft => "[ ] Open it as a draft",
             Row::Agent => "agent",
@@ -244,7 +259,7 @@ fn named_rows(
                 canvas.put(area.x, y, &fit(&text, room), style);
                 None
             }
-            Row::Text | Row::Agent => {
+            Row::Text | Row::Agent | Row::Find => {
                 agents(app, form, canvas, look, value, hits);
                 None
             }
@@ -322,7 +337,7 @@ fn hint(app: &App, form: &Form) -> String {
 }
 
 /// A field on its own background, with `hint` in it while it is empty.
-fn field(
+pub(crate) fn field(
     canvas: &mut Canvas<'_>,
     theme: Theme,
     area: Rect,
@@ -410,9 +425,20 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
     let mut says = Says::default();
     let (action, task) = match form.purpose {
         Purpose::New => {
-            says.title.push_str("New task");
-            says.before
-                .push(("What should the agent do?".to_owned(), text));
+            let (title, ask) = match &form.way {
+                Way::Issue(issue) => (
+                    format!("New task for issue #{}", issue.number),
+                    format!("From issue #{}. Change the text as you like.", issue.number),
+                ),
+                Way::Write | Way::Pick => (
+                    "New task".to_owned(),
+                    "What should the agent do?".to_owned(),
+                ),
+            };
+            says.title = title;
+            // The tabs are in the first row.
+            let rows = [String::new(), String::new(), fit(&ask, room)];
+            says.before.extend(rows.map(|row| (row, text)));
             return says;
         }
         Purpose::Act(Action::PullRequest, task) => {

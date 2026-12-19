@@ -31,7 +31,7 @@
 │ Ta┃  ctrl+g stop typing   /exit finish and check                                      other keys go to the agent ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   i go on talking   s stop   n new                                       h j k l move  / find
+  space keys   enter open   i go on talking   s stop   n new   o task                              h j k l move  / find
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -255,7 +255,13 @@
 33:56-56 on #e3e5ec
 33:57-59 #b0b3be on #e3e5ec
 33:60-60 on #e3e5ec
-33:61-98 on #eceef3
+33:61-61 on #eceef3
+33:62-62 on #e3e5ec
+33:63-63 #cdbc9f on #e3e5ec bold
+33:64-64 on #e3e5ec
+33:65-68 #b0b3be on #e3e5ec
+33:69-69 on #e3e5ec
+33:70-98 on #eceef3
 33:99-99 #c1c4ce on #eceef3
 33:100-100 on #eceef3
 33:101-101 #c1c4ce on #eceef3

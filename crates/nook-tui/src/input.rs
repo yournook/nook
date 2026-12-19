@@ -160,6 +160,8 @@ impl App {
             }
             'n' => self.open_form(Purpose::New, "", ""),
             'i' => self.talk_to_current(),
+            'o' => self.show_asked(),
+            'O' => self.open_page(),
             _ if !char.is_ascii() => self.bottom = Bottom::Wrong(LETTER_HINT.to_owned()),
             _ => {
                 if let Some(action) = Action::ALL.into_iter().find(|it| it.key() == char) {
@@ -1216,10 +1218,12 @@ mod tests {
             [
                 "Char(' ')",
                 "Char('D')",
+                "Char('O')",
                 "Char('c')",
                 "Char('e')",
                 "Char('i')",
                 "Char('n')",
+                "Char('o')",
                 "Char('q')",
                 "Char('t')",
                 "Enter",

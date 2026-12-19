@@ -2,7 +2,7 @@
 
  Queued              1   Working                    4   Needs you                         6   Ready                  2
  ─────────────────────   ────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────
-┏━ · 23 ━━━━━━━━━ 1m ━┓ ╭─ ▸ 22 ──────────────── 0s ─╮ ╭─ ? 18 ────────────────────── 12m ─╮ ╭─ ✓ 11 ──────────── 5h ─╮
+┏━ · 23 ━━━━━━━━━ 1m ━┓ ╭─ ▸ 22 ──────────────── 0s ─╮ ╭─ ? 18 · issue #52 ────────── 12m ─╮ ╭─ ✓ 11 ──────────── 5h ─╮
 ┃ Update the changel… ┃ │ Show unread messages in t… │ │ Add rate limiting to the login e… │ │ Use the new logger in… │
 ┃ waits for a slot    ┃ │ setup                      │ │ every check passed, but Specs ar… │ │ every check passed     │
 ┗━━━━━━━━━━━━━━━━━━━━━┛ ╰ ▸agent ·gates ·you ·PR ────╯ ╰ ✓agent ✓gates ?you ·PR ───────────╯ ╰────────────────────────╯
@@ -31,7 +31,7 @@
 │ Update the changelog for 0.4.0                                                                                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   D drop   n new                                                         h j k l move  / find
+  space keys   enter open   D drop   n new   o task                                                h j k l move  / find
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -89,7 +89,10 @@
 4:55-56 line
 4:58-58 yellow bold
 4:60-61 dim
-4:63-84 line
+4:63-63 dim
+4:65-69 dim
+4:71-73 dim
+4:75-84 line
 4:86-88 dim
 4:90-91 line
 4:93-94 line
@@ -338,7 +341,11 @@
 33:36-36 on surface
 33:37-37 yellow on surface bold
 33:38-42 on surface
-33:43-98 on panel
+33:43-43 on panel
+33:44-44 on surface
+33:45-45 yellow on surface bold
+33:46-51 on surface
+33:52-98 on panel
 33:99-99 dim on panel
 33:100-100 on panel
 33:101-101 dim on panel

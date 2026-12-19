@@ -31,7 +31,7 @@
 │ Ta┃  ctrl+g stop typing   /exit finish and check                                      other keys go to the agent ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   i go on talking   s stop   n new                                       h j k l move  / find
+  space keys   enter open   i go on talking   s stop   n new   o task                              h j k l move  / find
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -238,7 +238,10 @@
 33:53-53 on 234
 33:55-55 241 bold
 33:57-59 241
-33:61-98 on 234
+33:61-61 on 234
+33:63-63 241 bold
+33:65-68 241
+33:70-98 on 234
 33:99-99 239 on 234
 33:100-100 on 234
 33:101-101 239 on 234

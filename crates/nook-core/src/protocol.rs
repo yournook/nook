@@ -81,6 +81,7 @@ use serde_json::Value;
 use crate::VERSION;
 use crate::engine::{Command, Engine};
 use crate::event::{PullRequest, RecordedEvent, Verdict};
+use crate::issue::{Issue, OpenIssues};
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::pull_request::{Plan, Target};
@@ -91,7 +92,7 @@ use crate::terminal::{Attachment, TerminalSize};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 24;
+pub const PROTOCOL_VERSION: u32 = 25;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -124,6 +125,9 @@ pub enum Request {
         scope: Vec<PathPattern>,
         /// What the user wrote.
         prompt: String,
+        /// The issue that the user started the task from, as they read it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        issue: Option<Issue>,
     },
     /// Creates a task whose agent the user talks to on a terminal. It answers
     /// [`Response::Task`] without waiting for it. [`Request::Attach`] gives access
@@ -143,6 +147,9 @@ pub enum Request {
         /// What the user wrote, or nothing if the agent starts without it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         prompt: Option<String>,
+        /// The issue that the user started the task from, as they read it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        issue: Option<Issue>,
     },
     /// Shows the terminal of an interactive agent and takes over the connection.
     /// It answers with the messages described in the module documentation, or with
@@ -268,6 +275,12 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<String>,
     },
+    /// Asks GitHub for the open issues of the repository. It answers
+    /// [`Response::OpenIssues`], or with what is missing.
+    ListIssues {
+        /// The project of the repository.
+        project: ProjectName,
+    },
     /// Starts a conversation with the agent about a task that has stopped, in the
     /// worktree of the task, also if every slot is in use. It answers
     /// [`Response::Task`] with the task, which is then Running, and
@@ -338,7 +351,7 @@ pub enum Request {
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 23] = [
+    const TYPES: [&'static str; 24] = [
         "hello",
         "ping",
         "run",
@@ -356,6 +369,7 @@ impl Request {
         "decide_task",
         "recheck_task",
         "retry_task",
+        "list_issues",
         "plan_pull_request",
         "open_pull_request",
         "start_conversation",
@@ -442,6 +456,8 @@ pub enum Response {
         /// What happened to the worktree and the branch.
         outcome: Outcome,
     },
+    /// The answer to [`Request::ListIssues`].
+    OpenIssues(OpenIssues),
     /// The answer to [`Request::DropTask`].
     TaskDropped {
         /// The task after it became Dropped.
@@ -697,12 +713,14 @@ impl Session {
                 agent,
                 scope,
                 prompt,
+                issue,
             } => Command::Run {
                 project,
                 branch,
                 agent,
                 scope,
                 prompt,
+                issue,
             },
             Request::RunInteractive {
                 project,
@@ -710,12 +728,14 @@ impl Session {
                 agent,
                 scope,
                 prompt,
+                issue,
             } => Command::RunInteractive {
                 project,
                 branch,
                 agent,
                 scope,
                 prompt,
+                issue,
             },
             Request::Wait { project, task } => Command::Wait { project, task },
             Request::FinishSession { project, task } => Command::FinishSession { project, task },
@@ -755,6 +775,7 @@ impl Session {
                 prompt,
                 agent,
             },
+            Request::ListIssues { project } => Command::ListIssues { project },
             Request::PlanPullRequest { project, task } => {
                 Command::PlanPullRequest { project, task }
             }
@@ -869,6 +890,7 @@ mod tests {
         SharedLink, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
         WorktreeCreated, WorktreePrepared,
     };
+    use crate::issue::{Issue, OpenIssue, OpenIssues};
     use crate::pull_request::{Plan, Target};
     use crate::status::{AgentReport, CheckReport, StepLog};
     use crate::subscription::{Slots, TaskOverview};
@@ -897,6 +919,7 @@ mod tests {
                 agent: Some("plain".to_owned()),
                 scope: vec!["src/**".parse().unwrap()],
                 prompt: "fix \"it\"\nnow".to_owned(),
+                issue: Some(sample_issue()),
             },
             Request::RunInteractive {
                 project: "app".parse().unwrap(),
@@ -904,6 +927,7 @@ mod tests {
                 agent: Some("plain".to_owned()),
                 scope: vec!["src/**".parse().unwrap()],
                 prompt: Some("fix it".to_owned()),
+                issue: Some(sample_issue()),
             },
             Request::RunInteractive {
                 project: "app".parse().unwrap(),
@@ -911,6 +935,7 @@ mod tests {
                 agent: None,
                 scope: Vec::new(),
                 prompt: None,
+                issue: None,
             },
             Request::Attach {
                 project: "app".parse().unwrap(),
@@ -983,6 +1008,9 @@ mod tests {
             },
             sample_retry(None, None),
             sample_retry(Some("fix the lint"), Some("plain")),
+            Request::ListIssues {
+                project: "app".parse().unwrap(),
+            },
             Request::PlanPullRequest {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
@@ -1158,6 +1186,7 @@ mod tests {
                 }],
             }),
             pull_request: Some(sample_pull_request()),
+            issue: Some(sample_issue()),
             logs: vec![
                 StepLog {
                     step: "check-1".to_owned(),
@@ -1255,6 +1284,7 @@ mod tests {
                 prompt: Some("fix \"it\"".to_owned()),
                 scope: vec!["src/**".parse().unwrap()],
                 interactive: true,
+                issue: Some(sample_issue()),
             }),
             Event::StateChanged(StateChanged {
                 from: TaskState::Queued,
@@ -1360,6 +1390,16 @@ mod tests {
             running_check,
             commit: Some("c0ffee".to_owned()),
             pull_request: Some(sample_pull_request()),
+            issue: Some(sample_issue()),
+        }
+    }
+
+    fn sample_issue() -> Issue {
+        Issue {
+            number: 52,
+            url: "https://github.com/yournook/app/issues/52".to_owned(),
+            title: "Fix it".to_owned(),
+            body: "Now.".to_owned(),
         }
     }
 
@@ -1378,6 +1418,16 @@ mod tests {
             base: "main".to_owned(),
             commit: "c0ffee".to_owned(),
             pull_request,
+        }
+    }
+
+    fn sample_open_issues() -> OpenIssues {
+        OpenIssues {
+            issues: vec![OpenIssue {
+                issue: sample_issue(),
+                labels: vec!["bug".to_owned()],
+            }],
+            has_more: true,
         }
     }
 
@@ -1447,6 +1497,7 @@ mod tests {
             Response::LogsDeleted {
                 tasks: vec![TaskId::new(7).unwrap()],
             },
+            Response::OpenIssues(sample_open_issues()),
             Response::PullRequestPlan(Box::new(Plan {
                 target: sample_target(Some(40)),
                 branch: "nook/7".to_owned(),

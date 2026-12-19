@@ -54,6 +54,7 @@ use crate::decision;
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{PullRequest, Retry, StateChanged, TaskCreated, Verdict, current_run};
+use crate::issue::{self, Issue, OpenIssues};
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
 use crate::pattern::PathPattern;
@@ -122,7 +123,7 @@ struct Controls {
 
 /// What the agent of a new task is started for.
 #[derive(Debug)]
-enum Work {
+pub(crate) enum Work {
     /// To do this on its own.
     Prompt(String),
     /// To talk to the user, perhaps about this first.
@@ -240,7 +241,7 @@ impl Scheduler {
         scope: Vec<PathPattern>,
         prompt: String,
     ) -> Result<Task, Error> {
-        self.request_work(project, branch, agent, scope, Work::Prompt(prompt))
+        self.request_from(project, branch, agent, scope, Work::Prompt(prompt), None)
             .await
     }
 
@@ -265,22 +266,34 @@ impl Scheduler {
         scope: Vec<PathPattern>,
         prompt: Option<String>,
     ) -> Result<Task, Error> {
-        self.request_work(project, branch, agent, scope, Work::Conversation(prompt))
-            .await
+        self.request_from(
+            project,
+            branch,
+            agent,
+            scope,
+            Work::Conversation(prompt),
+            None,
+        )
+        .await
     }
 
-    async fn request_work(
+    /// Creates a task for `work`, as [`Scheduler::request`] and
+    /// [`Scheduler::request_interactive`] do, from `issue` if there is one.
+    pub(crate) async fn request_from(
         &self,
         project: ProjectName,
         branch: Option<String>,
         agent: Option<String>,
         scope: Vec<PathPattern>,
         work: Work,
+        issue: Option<Issue>,
     ) -> Result<Task, Error> {
         let this = self.clone();
-        spawn_blocking(move || this.request_now(&project, branch, agent.as_deref(), scope, work))
-            .await
-            .expect("creating a task does not panic")
+        spawn_blocking(move || {
+            this.request_now(&project, branch, agent.as_deref(), scope, work, issue)
+        })
+        .await
+        .expect("creating a task does not panic")
     }
 
     fn request_now(
@@ -290,6 +303,7 @@ impl Scheduler {
         agent: Option<&str>,
         scope: Vec<PathPattern>,
         work: Work,
+        issue: Option<Issue>,
     ) -> Result<Task, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let limit = loaded.config.max_parallel;
@@ -316,7 +330,8 @@ impl Scheduler {
             let worktree = self.0.nook.task_worktree(project, &branch);
             let created = TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)?
                 .with_agent(agent)
-                .with_scope(scope);
+                .with_scope(scope)
+                .with_issue(issue);
             Ok(match work {
                 Work::Prompt(prompt) => created.with_prompt(prompt),
                 Work::Conversation(Some(prompt)) => created.with_prompt(prompt).interactive(),
@@ -835,6 +850,30 @@ impl Scheduler {
         let mut store = self.open_store(project)?;
         let lock = self.0.nook.project_lock(project);
         decision::decide(&mut store, &lock, &registered.git_dir, id, verdict)
+    }
+
+    /// Lists the open issues of the repository on GitHub that the project pushes to.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ProjectNotFound`] if there is no such project,
+    /// [`Error::NoRemote`], [`Error::SeveralPushUrls`], and [`Error::NotOnGitHub`] if it
+    /// has no repository on GitHub, and [`Error::GitHubCliMissing`],
+    /// [`Error::GitHubLoginMissing`], [`Error::NoAccessToRepository`], and
+    /// [`Error::GitHub`] if GitHub cannot be asked.
+    ///
+    /// # Panics
+    ///
+    /// Panics if listing the issues panics.
+    pub async fn open_issues(&self, project: ProjectName) -> Result<OpenIssues, Error> {
+        let this = self.clone();
+        spawn_blocking(move || {
+            let registry = Registry::load(&this.0.nook)?;
+            let repo = &registry.find_by_name(&project)?.git_dir;
+            issue::open_issues(repo, &this.0.environment)
+        })
+        .await
+        .expect("listing the issues does not panic")
     }
 
     /// Finds out what [`Scheduler::open_pull_request`] would do for a task. Asks

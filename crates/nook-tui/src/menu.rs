@@ -114,6 +114,15 @@ impl App {
             if can_start(overview) {
                 entries.insert(talk_at, does("i", KeyCode::Char('i'), "talk to the agent"));
             }
+            let details = self.details.as_ref().filter(|_| self.talk.is_none());
+            // Before the results were read, there is nothing to choose.
+            if details.is_none_or(Details::shows_another) {
+                entries.push(does("o", KeyCode::Char('o'), "what was asked"));
+            }
+            if let Some((name, _)) = self.page() {
+                let name = format!("{name} on GitHub");
+                entries.push(does("O", KeyCode::Char('O'), name));
+            }
             if !entries.is_empty() {
                 all.push(Section {
                     title: format!("task {}", overview.task.id),
@@ -387,7 +396,9 @@ mod tests {
     use ratatui::layout::Position;
 
     use crate::app::{App, Bottom};
-    use crate::fixtures::{app, checked, open, put, render, results, states, talk_to, task, text};
+    use crate::fixtures::{
+        app, checked, issue, open, put, render, results, states, talk_to, task, text,
+    };
     use crate::parts::control;
     use crate::reader::Source;
     use crate::theme::Scheme;
@@ -481,6 +492,23 @@ mod tests {
             app
         };
         all.push(("a search in a text".to_owned(), Box::new(found)));
+        for keys in ["", "o"] {
+            let make = move || {
+                let mut app = board(TaskState::Failed, size);
+                let from_issue = TaskOverview {
+                    issue: Some(issue(52)),
+                    ..task(5, TaskState::Failed, "why", 1)
+                };
+                put(&mut app, from_issue.clone());
+                open(&mut app, results(&from_issue), &|_| {
+                    [String::new(), String::new()]
+                });
+                type_keys(&mut app, keys);
+                render(&mut app, size.0, size.1);
+                app
+            };
+            all.push((format!("a task from an issue {keys}"), Box::new(make)));
+        }
         for keys in ["q", "", "a", "f"] {
             let make = move || {
                 let mut app = board(TaskState::Failed, size);

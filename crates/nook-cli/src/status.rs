@@ -172,6 +172,7 @@ fn details(details: &TaskDetails) -> String {
         agent,
         interactive,
         prompt: _,
+        issue,
         scope,
         agent_prompt: _,
         agent_runs,
@@ -193,6 +194,12 @@ fn details(details: &TaskDetails) -> String {
     }
     if let Some(agent) = &agent {
         facts.push(["agent", agent]);
+    }
+    let issue = issue
+        .as_ref()
+        .map(|issue| format!("#{} {}, {}", issue.number, issue.title, issue.url));
+    if let Some(issue) = &issue {
+        facts.push(["issue", issue]);
     }
     let patterns: Vec<_> = scope.iter().map(PathPattern::to_string).collect();
     let patterns = patterns.join(", ");

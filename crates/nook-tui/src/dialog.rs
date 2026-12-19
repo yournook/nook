@@ -65,6 +65,7 @@ pub(crate) fn draw(
     let theme = look.theme;
     let board = app.board();
     let narrow = app.layout == Layout::List;
+    let has_page = app.page().is_some();
     let details = app.details.as_mut()?;
     let overview = app.live.task(details.task)?;
     let frame = frame_in(screen, narrow, &app.link);
@@ -159,7 +160,7 @@ pub(crate) fn draw(
         };
         large_buttons(&mut canvas, look, area, large, button_hits);
         let small = talk::buttons_with(talk.filter(|_| !talks_large), &small);
-        let (all, moves) = keys_of(details, small, others_wait);
+        let (all, moves) = keys_of(details, small, others_wait, has_page);
         foot(&mut canvas, look, foot_row, &all, moves, button_hits);
     }
     app.hits.dialog = Some(hits);
@@ -267,6 +268,7 @@ fn keys_of(
     details: &Details,
     actions: Vec<Button>,
     others_wait: bool,
+    has_page: bool,
 ) -> (Vec<Button>, &'static str) {
     let (close, moves) = match details.pane {
         Pane::List => ("close", "j k move  ctrl+d ctrl+u scroll  / find"),
@@ -290,6 +292,9 @@ fn keys_of(
             "stderr"
         };
         all.push(Button::new(KeyCode::Char('e'), "e", other));
+    }
+    if has_page {
+        all.push(Button::new(KeyCode::Char('O'), "O", "GitHub"));
     }
     (all, moves)
 }

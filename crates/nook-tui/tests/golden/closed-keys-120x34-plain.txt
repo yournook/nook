@@ -25,13 +25,13 @@
 │ task 9                              move                                go                                     │ ┃
 │  enter     open                      j k       task                      q         back to the board           │ ┃
 │  t         run again                 gg G      first, last task          n         new task                    │ ┃───╮
-│                                      ctrl+d/u  by half of the list       /         find a task                 │ ┃   │
+│  o         what was asked            ctrl+d/u  by half of the list       /         find a task                 │ ┃   │
 │                                                                          :         type a command              │ ┃   │
 │                                                                          ctrl+c x2 leave nook                  │ ┃s  │
 │                                                                                                                │ ┃   │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │━┛───╯
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new             h j k l move  / find
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task    h j k l move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -195,6 +195,7 @@
 26:115-115 bold
 26:116-119 dim
 27:0-0 bold
+27:3-3 bold
 27:39-46 bold
 27:49-50 dim
 27:52-55 dim
@@ -251,6 +252,8 @@
 33:74-77 dim
 33:81-81 dim
 33:83-85 dim
+33:89-89 dim
+33:91-94 dim
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

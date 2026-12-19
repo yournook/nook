@@ -21,7 +21,7 @@
 │ खोज के परिणामों को नए क्रम में लगाएँ और फ़िल्टर जोड़ें खोज के परिणामों को नए क्रम में लगाएँ और फ़िल्टर जोड़ें खोज के …  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   i talk   t retry   c recheck   D drop   n new      h j k l move  / find
+  space keys   enter open   i talk   t retry   c recheck   D drop   n new   o task     h j k l move
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -179,10 +179,9 @@
 23:47-47 bold
 23:59-59 bold
 23:68-68 bold
-23:79-79 dim
-23:81-81 dim
-23:83-83 dim
-23:85-85 dim
-23:87-90 dim
+23:76-76 bold
+23:87-87 dim
+23:89-89 dim
+23:91-91 dim
 23:93-93 dim
 23:95-98 dim

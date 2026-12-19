@@ -423,7 +423,11 @@ fn box_below(app: &App, overview: &TaskOverview, canvas: &mut Canvas<'_>, area: 
     gates(overview, results, theme, &mut canvas, row);
     let asked = overview.prompt.as_deref().unwrap_or("not recorded");
     let dim = theme.fg(Hue::Dim);
-    canvas.put(inner.x, inner.y + 3, &fit(asked, room), dim);
+    let issue = overview.issue.as_ref();
+    let issue = issue.map_or(String::new(), |issue| format!("issue #{}  ", issue.number));
+    let used = canvas.put(inner.x, inner.y + 3, &issue, theme.fg(Hue::Blue));
+    let room = room.saturating_sub(usize::from(used));
+    canvas.put(inner.x + used, inner.y + 3, &fit(asked, room), dim);
 }
 
 /// The signals in two rows, with `…` at the end if there are more.
@@ -695,6 +699,9 @@ fn buttons_of(app: &App, board: &Board) -> Vec<Button> {
     } else {
         Button::new(KeyCode::Char('n'), "n", "new")
     });
+    if !board.is_empty() {
+        all.push(Button::new(KeyCode::Char('o'), "o", "task"));
+    }
     all
 }
 

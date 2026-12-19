@@ -28,10 +28,10 @@
 │ ● ┃                                                                                                              ┃   │
 │ ● ┃                                                                                                              ┃   │
 │ ga┃                                                                                                              ┃s  │
-│ Ad┃  space keys   q close   enter open   t retry                                                j k move  / find ┃   │
+│ is┃  space keys   q close   enter open   t retry                                                j k move  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new             h j k l move  / find
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task    h j k l move  / find
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -224,7 +224,7 @@
 29:119-119 #6b635b on #1c1c2b
 30:0-0 #6b635b on #1c1c2b
 30:1-1 on #1c1c2b
-30:2-3 hover on #1c1c2b
+30:2-3 #435375 on #1c1c2b
 30:4-4 blue
 30:5-5 on panel
 30:6-6 on surface
@@ -307,7 +307,13 @@
 33:82-82 on #252536
 33:83-85 #5b5e73 on #252536
 33:86-86 on #252536
-33:87-98 on #1c1c2b
+33:87-87 on #1c1c2b
+33:88-88 on #252536
+33:89-89 #6b635b on #252536 bold
+33:90-90 on #252536
+33:91-94 #5b5e73 on #252536
+33:95-95 on #252536
+33:96-98 on #1c1c2b
 33:99-99 hover on #1c1c2b
 33:100-100 on #1c1c2b
 33:101-101 hover on #1c1c2b

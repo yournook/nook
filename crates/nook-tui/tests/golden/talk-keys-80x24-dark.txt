@@ -7,21 +7,21 @@
  ┃│                                                                          │┃
  ┃│● Done. The limit is 5, as the spec says. I restored                      │┃
  ┃│  docs/spec/auth.md and both tests, and they pass.                        │┃
- ┃│    Edit src/rate_limit.rs (+1 -1)                                        │┃
- ┃│    Restore docs/spec/auth.md, tests/legacy_login.rs                      │┃
 ╭─ what you can do here ───────────────────────────────────────────────────╮ │┃
 │ task 18                             go                                   │ │┃
 │  i         type to the agent         q         back to the details       │ │┃
 │  a         it is decided             ctrl+g    send ctrl+g, and type     │ │┃
 │  f         finish and check          n         new task                  │ │┃
 │  s         stop                      :         type a command            │ │┃
-│ move                                 ctrl+c x2 leave nook                │ │┃
+│  o         what was asked            ctrl+c x2 leave nook                │ │┃
+│  O         issue #52 on GitHub                                           │ │┃
+│ move                                                                     │ │┃
 │  j k       scroll the terminal                                           │ │┃
 │  ctrl+d/u  by half of its height                                         │─╯┃
 │                                                                          │  ┃
 │  press a key, or ↑ ↓ and enter    esc  close                             │l ┃
 ╰──────────────────────────────────────────────────────────────────────────╯━━┛
-  space keys   enter open   i go on talking   s stop   n new   j k move  / find
+  space keys   enter open   i go on talking   s stop   n new   o task  j k move
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -138,57 +138,65 @@
 8:2-2 line
 8:77-77 line
 8:78-78 mauve
-9:1-1 mauve
-9:2-2 line
-9:31-32 2
-9:34-35 1
+9:0-1 yellow on panel
+9:2-2 on panel
+9:3-6 yellow on panel bold
+9:7-7 on panel
+9:8-10 yellow on panel bold
+9:11-11 on panel
+9:12-14 yellow on panel bold
+9:15-15 on panel
+9:16-17 yellow on panel bold
+9:18-18 on panel
+9:19-22 yellow on panel bold
+9:23-23 on panel
+9:24-75 yellow on panel
 9:77-77 line
 9:78-78 mauve
-10:1-1 mauve
-10:2-2 line
+10:0-0 yellow on panel
+10:1-1 on panel
+10:2-5 blue on panel bold
+10:6-6 on panel
+10:7-8 blue on panel bold
+10:9-37 on panel
+10:38-39 blue on panel bold
+10:40-74 on panel
+10:75-75 yellow on panel
 10:77-77 line
 10:78-78 mauve
-11:0-1 yellow on panel
-11:2-2 on panel
-11:3-6 yellow on panel bold
-11:7-7 on panel
-11:8-10 yellow on panel bold
-11:11-11 on panel
-11:12-14 yellow on panel bold
-11:15-15 on panel
-11:16-17 yellow on panel bold
-11:18-18 on panel
-11:19-22 yellow on panel bold
-11:23-23 on panel
-11:24-75 yellow on panel
+11:0-0 yellow on panel
+11:1-1 on panel
+11:2-2 on surface
+11:3-3 yellow on surface bold
+11:4-12 on surface
+11:13-16 on surface bold
+11:17-17 on surface
+11:18-19 on surface bold
+11:20-20 on surface
+11:21-23 on surface bold
+11:24-24 on surface
+11:25-29 on surface bold
+11:30-36 on surface
+11:37-38 on panel
+11:39-39 yellow on panel bold
+11:40-74 on panel
+11:75-75 yellow on panel
 11:77-77 line
 11:78-78 mauve
 12:0-0 yellow on panel
-12:1-1 on panel
-12:2-5 blue on panel bold
-12:6-6 on panel
-12:7-8 blue on panel bold
-12:9-37 on panel
-12:38-39 blue on panel bold
-12:40-74 on panel
+12:1-2 on panel
+12:3-3 yellow on panel bold
+12:4-38 on panel
+12:39-44 yellow on panel bold
+12:45-74 on panel
 12:75-75 yellow on panel
 12:77-77 line
 12:78-78 mauve
 12:79-79 on #252536
 13:0-0 yellow on panel
-13:1-1 on panel
-13:2-2 on surface
-13:3-3 yellow on surface bold
-13:4-12 on surface
-13:13-16 on surface bold
-13:17-17 on surface
-13:18-19 on surface bold
-13:20-20 on surface
-13:21-23 on surface bold
-13:24-24 on surface
-13:25-29 on surface bold
-13:30-36 on surface
-13:37-38 on panel
+13:1-2 on panel
+13:3-3 yellow on panel bold
+13:4-38 on panel
 13:39-39 yellow on panel bold
 13:40-74 on panel
 13:75-75 yellow on panel
@@ -198,8 +206,8 @@
 14:1-2 on panel
 14:3-3 yellow on panel bold
 14:4-38 on panel
-14:39-44 yellow on panel bold
-14:45-74 on panel
+14:39-39 yellow on panel bold
+14:40-74 on panel
 14:75-75 yellow on panel
 14:77-77 line
 14:78-78 mauve
@@ -207,28 +215,24 @@
 15:1-2 on panel
 15:3-3 yellow on panel bold
 15:4-38 on panel
-15:39-39 yellow on panel bold
-15:40-74 on panel
+15:39-44 yellow on panel bold
+15:45-45 on panel
+15:46-47 yellow on panel bold
+15:48-74 on panel
 15:75-75 yellow on panel
 15:77-77 line
 15:78-78 mauve
 16:0-0 yellow on panel
 16:1-2 on panel
 16:3-3 yellow on panel bold
-16:4-38 on panel
-16:39-39 yellow on panel bold
-16:40-74 on panel
+16:4-74 on panel
 16:75-75 yellow on panel
 16:77-77 line
 16:78-78 mauve
 17:0-0 yellow on panel
 17:1-1 on panel
 17:2-5 blue on panel bold
-17:6-38 on panel
-17:39-44 yellow on panel bold
-17:45-45 on panel
-17:46-47 yellow on panel bold
-17:48-74 on panel
+17:6-74 on panel
 17:75-75 yellow on panel
 17:77-77 line
 17:78-78 mauve
@@ -330,13 +334,15 @@
 23:56-56 on #252536
 23:57-59 #5b5e73 on #252536
 23:60-60 on #252536
-23:61-62 on #1c1c2b
-23:63-63 hover on #1c1c2b
-23:64-64 on #1c1c2b
-23:65-65 hover on #1c1c2b
-23:66-66 on #1c1c2b
-23:67-70 hover on #1c1c2b
-23:71-72 on #1c1c2b
+23:61-61 on #1c1c2b
+23:62-62 on #252536
+23:63-63 #6b635b on #252536 bold
+23:64-64 on #252536
+23:65-68 #5b5e73 on #252536
+23:69-69 on #252536
+23:70-70 on #1c1c2b
+23:71-71 hover on #1c1c2b
+23:72-72 on #1c1c2b
 23:73-73 hover on #1c1c2b
 23:74-74 on #1c1c2b
 23:75-78 hover on #1c1c2b

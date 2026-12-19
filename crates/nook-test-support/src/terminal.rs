@@ -26,6 +26,9 @@ pub struct TerminalOptions {
     /// Whether the terminal says that it has the kitty keyboard protocol. What
     /// is sent to the program is up to the test.
     pub exact_keys: bool,
+    /// Whether the terminal tells its device attributes when a program asks for
+    /// them. A program that waits for them waits in vain if not.
+    pub attributes: bool,
     /// Variables to set in the environment of the program, after `TERM` is
     /// set and `NO_COLOR` and `COLORTERM` are removed.
     pub env: Vec<(String, String)>,
@@ -40,6 +43,7 @@ impl Default for TerminalOptions {
             cols: 80,
             background: Some([0, 0, 0]),
             exact_keys: false,
+            attributes: true,
             env: Vec::new(),
         }
     }
@@ -129,6 +133,7 @@ struct Replies {
     pty: Arc<Pty>,
     background: Option<[u8; 3]>,
     has_exact_keys: bool,
+    has_attributes: bool,
     /// How many settings of the keyboard the program has put on the stack of
     /// the terminal.
     keyboard_settings: usize,
@@ -147,7 +152,7 @@ impl Callbacks for Replies {
             && first.is_none()
             && second.is_none()
             && matches!(params, [] | [[] | [0]]);
-        if asks_for_attributes {
+        if asks_for_attributes && self.has_attributes {
             self.reply(b"\x1b[?62;22c");
         }
         if final_byte == 'u' && self.has_exact_keys {
@@ -217,6 +222,7 @@ impl Terminal {
             pty: Arc::clone(&pty),
             background: options.background,
             has_exact_keys: options.exact_keys,
+            has_attributes: options.attributes,
             keyboard_settings: 0,
         };
         let screen = Arc::new(Mutex::new(Parser::new_with_callbacks(

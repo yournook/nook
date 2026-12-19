@@ -15,7 +15,7 @@ use nook_test_support::{
     FakeAgent, Modes, SettingsRecord, Step, TempHome, Terminal, TerminalOptions, TestRepo,
     child_processes, stderr_of, stdout_of, wait_until,
 };
-use rustix::process::{Pid, Signal, kill_process};
+use rustix::process::{Pid, Signal, kill_process, test_kill_process};
 use serde_json::Value;
 
 /// The registered project `app`.
@@ -498,5 +498,63 @@ fn an_unregistered_repository_is_left_alone_after_anything_but_yes() {
             "{answer:?}"
         );
         assert!(!home.nook_dir().join("daemon.lock").exists(), "{answer:?}");
+    }
+}
+
+/// Opens the board on a terminal that does not answer, prints the pid of the
+/// board, and ends without a drop, so the terminal is gone but not the board.
+#[test]
+#[ignore = "runs only as the process that `a_board_ends_if_its_terminal_is_closed_while_it_starts` starts"]
+fn closed_terminal_fixture() {
+    let board = Terminal::spawn(
+        Command::new(env!("CARGO_BIN_EXE_nook")),
+        &TerminalOptions {
+            attributes: false,
+            ..TerminalOptions::default()
+        },
+    );
+    wait_until(LONG, || {
+        let output = String::from_utf8_lossy(&board.output()).into_owned();
+        if output.contains("\x1b[?u") {
+            Ok(())
+        } else {
+            Err(output)
+        }
+    });
+    println!("\nboard {}", board.pid());
+    std::process::exit(0);
+}
+
+#[test]
+fn a_board_ends_if_its_terminal_is_closed_while_it_starts() {
+    let fixture = Fixture::new(&FakeAgent::new());
+    let _stop = fixture.daemon();
+    let output = fixture
+        .home
+        .command(std::env::current_exe().expect("the test binary has a path"))
+        .args([
+            "board::closed_terminal_fixture",
+            "--exact",
+            "--ignored",
+            "--nocapture",
+        ])
+        .current_dir(fixture.repo.path())
+        .output()
+        .expect("the fixture should run");
+    let stdout = stdout_of(&output);
+    let board = stdout
+        .lines()
+        .find_map(|line| Pid::from_raw(line.strip_prefix("board ")?.parse().ok()?))
+        .unwrap_or_else(|| panic!("no pid of a board: {stdout}{}", stderr_of(&output)));
+
+    let ended = std::panic::catch_unwind(|| {
+        wait_until(LONG, || match test_kill_process(board) {
+            Ok(()) => Err("the board still runs"),
+            Err(_) => Ok(()),
+        });
+    });
+    if let Err(failure) = ended {
+        let _ = kill_process(board, Signal::KILL);
+        std::panic::resume_unwind(failure);
     }
 }

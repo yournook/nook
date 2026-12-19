@@ -187,6 +187,18 @@ impl Trimmer {
 ///
 /// Returns [`Error::OpenTaskLog`] if the directory or a file cannot be created.
 pub(crate) fn redirect(command: &mut Command, logs: &Path, name: &str) -> Result<Trimmer, Error> {
+    let ([stdout, stderr], trimmer) = create(logs, name)?;
+    command.stdout(stdout).stderr(stderr);
+    Ok(trimmer)
+}
+
+/// Creates the log files of [`redirect`], for the standard output and error, and
+/// leaves it to the caller to write to them.
+///
+/// # Errors
+///
+/// Returns the errors of [`redirect`].
+pub(crate) fn create(logs: &Path, name: &str) -> Result<([File; 2], Trimmer), Error> {
     DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -206,8 +218,8 @@ pub(crate) fn redirect(command: &mut Command, logs: &Path, name: &str) -> Result
         })
     };
     let (stdout, stderr) = (open("stdout")?, open("stderr")?);
-    command.stdout(clone(&stdout)?).stderr(clone(&stderr)?);
-    Ok(Trimmer::start([stdout, stderr]))
+    let to_write = [clone(&stdout)?, clone(&stderr)?];
+    Ok((to_write, Trimmer::start([stdout, stderr])))
 }
 
 /// The directory in `logs` for the files that the check `step` writes. It is

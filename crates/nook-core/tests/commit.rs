@@ -124,6 +124,7 @@ impl Fixture {
             prompt: "{task}".to_owned(),
             command: script.path().to_str().unwrap().to_owned(),
             args: Vec::new(),
+            interactive_args: None,
             timeout: LONG,
             file: config::ConfigFile::Project,
         };
@@ -131,7 +132,7 @@ impl Fixture {
             task: &self.task,
             project: &self.project,
             agent: &agent,
-            prompt: "a prompt",
+            prompt: Some("a prompt"),
             environment: &environment,
             logs: &logs,
         };

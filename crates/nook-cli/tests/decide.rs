@@ -129,6 +129,7 @@ impl Fixture {
                 reason: "recorded by the test".to_owned(),
                 prompt: Some("a prompt".to_owned()),
                 agent: Some("fake".to_owned()),
+                interactive: false,
             }
         };
         let task = self.store().create_task(created);

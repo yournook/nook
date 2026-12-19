@@ -129,6 +129,7 @@ fn details(details: &TaskDetails) -> String {
         task,
         worktree,
         agent,
+        interactive,
         prompt,
         agent_prompt,
         commit,
@@ -138,12 +139,16 @@ fn details(details: &TaskDetails) -> String {
         diff,
         logs,
     } = details;
+    let agent = agent.as_ref().map(|agent| match interactive {
+        true => format!("{agent} (interactive)"),
+        false => agent.clone(),
+    });
     let mut facts = vec![["reason", &task.reason], ["branch", &task.branch]];
     let worktree = worktree.to_string_lossy();
     if !matches!(task.state, TaskState::Queued | TaskState::Cleaned) {
         facts.push(["worktree", &worktree]);
     }
-    if let Some(agent) = agent {
+    if let Some(agent) = &agent {
         facts.push(["agent", agent]);
     }
     if let Some(commit) = commit {

@@ -33,6 +33,7 @@ pub mod task;
 pub mod task_git;
 pub mod task_log;
 mod task_run;
+pub mod terminal;
 pub mod transition;
 pub mod worktree;
 

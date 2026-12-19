@@ -90,6 +90,15 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    /// The processes that an interactive agent may have left could not be found.
+    #[error("could not list the processes")]
+    ListProcesses(#[source] std::io::Error),
+    /// What the terminal of an interactive agent shows could not be stored.
+    #[error("could not record the session")]
+    RecordSession(#[source] std::io::Error),
+    /// An interactive agent printed more than Nook stores.
+    #[error("the agent printed more than the {} MiB that Nook records of a session", limit / (1024 * 1024))]
+    SessionTooLong { limit: u64 },
     /// Processes were left in these process groups after `SIGKILL`.
     #[error("processes are still alive in the process groups {}", format_pgids(.pgids))]
     ProcessGroupSurvived { pgids: Vec<u32> },
@@ -134,6 +143,22 @@ pub enum Error {
         format_names(.known)
     )]
     AgentNotFound { name: String, known: Vec<String> },
+    /// The agent has no arguments for an interactive run.
+    #[error(
+        "the agent {agent:?} cannot run interactively: add `interactive_args` to its [[agent]] \
+         in {file}, such as interactive_args = [\"{{prompt}}\"]{}",
+        match .file {
+            ConfigFile::Home => "",
+            ConfigFile::Project => ", and commit it to the default branch",
+        }
+    )]
+    NoInteractiveArgs { agent: String, file: ConfigFile },
+    /// A prompt was given for an interactive run that would not pass it on.
+    #[error(
+        "the agent {agent:?} does not get a prompt when it runs interactively: start it without \
+         one, or add \"{{prompt}}\" to its `interactive_args` in {file}"
+    )]
+    PromptNotPassed { agent: String, file: ConfigFile },
     /// The template `nook.toml` could not be created.
     #[error("could not create {}", path.display())]
     CreateConfig {
@@ -301,6 +326,12 @@ pub enum Error {
     /// A task that is not active was to be stopped.
     #[error("task {id} is {state}; {}", describe_not_stoppable(*.id, *.state))]
     NotStoppable { id: TaskId, state: TaskState },
+    /// A client asked for the terminal of an agent that does not run on one.
+    #[error("task {id} is not interactive, so there is no session to attach to")]
+    NotInteractive { id: TaskId },
+    /// A client asked for the terminal of an agent that no longer runs.
+    #[error("task {id} is {state}; its session has ended")]
+    SessionEnded { id: TaskId, state: TaskState },
     /// The logs of a task that is not Cleaned were to be deleted.
     #[error("task {id} is {state}; only the logs of a cleaned task can be deleted")]
     NotCleaned { id: TaskId, state: TaskState },

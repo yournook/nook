@@ -716,11 +716,13 @@ dependencies = [
  "nook-client",
  "nook-core",
  "nook-test-support",
+ "nook-tui",
  "rusqlite",
  "rustix",
  "serde",
  "serde_json",
  "tokio",
+ "vt100",
 ]
 
 [[package]]

@@ -14,6 +14,7 @@ path = "src/main.rs"
 [dependencies]
 nook-client.workspace = true
 nook-core.workspace = true
+nook-tui.workspace = true
 clap.workspace = true
 anyhow.workspace = true
 rustix.workspace = true
@@ -25,6 +26,7 @@ serde_json.workspace = true
 nook-test-support.workspace = true
 rusqlite.workspace = true
 rustix = { workspace = true, features = ["pty"] }
+vt100.workspace = true
 
 [lints]
 workspace = true

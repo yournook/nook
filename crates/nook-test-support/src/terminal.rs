@@ -133,13 +133,22 @@ impl Callbacks for Replies {
     }
 
     fn unhandled_osc(&mut self, _: &mut Screen, params: &[&[u8]]) {
-        if let (&[b"11", b"?"], Some([red, green, blue])) = (params, self.background) {
-            // Each channel is 16 bits wide, as xterm gives them.
-            let reply = format!(
-                "\x1b]11;rgb:{red:02x}{red:02x}/{green:02x}{green:02x}/{blue:02x}{blue:02x}\x1b\\"
-            );
-            self.reply(reply.as_bytes());
-        }
+        let (&[number @ (b"10" | b"11"), b"?"], Some(background)) = (params, self.background)
+        else {
+            return;
+        };
+        // The text has the opposite color of the background.
+        let [red, green, blue] = if number == b"11" {
+            background
+        } else {
+            background.map(|channel| 255 - channel)
+        };
+        // Each channel is 16 bits wide, as xterm gives them.
+        let reply = format!(
+            "\x1b]{};rgb:{red:02x}{red:02x}/{green:02x}{green:02x}/{blue:02x}{blue:02x}\x1b\\",
+            String::from_utf8_lossy(number)
+        );
+        self.reply(reply.as_bytes());
     }
 }
 
@@ -361,7 +370,12 @@ pub struct SettingsRecord {
 impl SettingsRecord {
     /// Records into the files `before`, `after` and `status` of `dir`.
     #[must_use]
+    ///
+    /// # Panics
+    ///
+    /// Panics if the directory cannot be created.
     pub fn new(dir: &Path) -> Self {
+        std::fs::create_dir_all(dir).expect("the directory should be created");
         Self {
             dir: dir.to_path_buf(),
         }

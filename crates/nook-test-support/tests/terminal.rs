@@ -62,6 +62,21 @@ fn the_terminal_answers_the_questions_of_the_program() {
 }
 
 #[test]
+fn the_foreground_that_the_terminal_tells_is_the_opposite_of_its_background() {
+    let script = "stty raw -echo; \
+        printf '\\033]10;?\\033\\\\'; \
+        reply=$(dd bs=1 count=25 2>/dev/null); \
+        stty sane; printf 'reply=%s\\n' \"$reply\" | tr -d '\\033'";
+    let terminal = Terminal::spawn(
+        sh(script),
+        &TerminalOptions::default().background(Some([0x10, 0x20, 0x30])),
+    );
+
+    terminal.wait_for_text(LONG, "reply=");
+    assert_eq!(terminal.screen_text(), "reply=]10;rgb:efef/dfdf/cfcf\\");
+}
+
+#[test]
 fn a_terminal_without_a_background_answers_only_the_device_attributes() {
     let script = "stty raw -echo; \
         printf '\\033]11;?\\033\\\\\\033[c'; \

@@ -1,0 +1,450 @@
+//! Tests of the board that `nook` opens, on a pseudo-terminal, against a real
+//! daemon and fake agents.
+
+mod common;
+
+use std::path::Path;
+use std::process::Command;
+
+use common::{LONG, StopDaemon};
+use nook_core::paths::NookDir;
+use nook_core::project::ProjectName;
+use nook_core::store::EventStore;
+use nook_core::task::TaskState;
+use nook_test_support::{
+    FakeAgent, Modes, SettingsRecord, Step, TempHome, Terminal, TerminalOptions, TestRepo,
+    child_processes, stderr_of, stdout_of, wait_until,
+};
+use rustix::process::{Pid, Signal, kill_process};
+use serde_json::Value;
+
+/// The registered project `app`.
+struct Fixture {
+    home: TempHome,
+    repo: TestRepo,
+}
+
+impl Fixture {
+    fn new(agent: &FakeAgent) -> Self {
+        Self::in_home(TempHome::new(), agent)
+    }
+
+    fn in_home(home: TempHome, agent: &FakeAgent) -> Self {
+        let agent = agent.write_to(home.path());
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.git(&["config", "user.name", "Dev"]);
+        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.write_nook_toml(&format!(
+            "max_parallel = 2\n\
+             [[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
+             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
+            agent.path().display()
+        ));
+        repo.commit("initial commit");
+        home.register_project("app", repo.path());
+        Self { home, repo }
+    }
+
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
+        command.args(args).current_dir(self.repo.path());
+        command
+    }
+
+    /// Runs `nook` with `args` and returns what it printed.
+    fn nook(&self, args: &[&str]) -> String {
+        let output = self.command(args).output().expect("nook should run");
+        assert!(output.status.success(), "{}", stderr_of(&output));
+        stdout_of(&output)
+    }
+
+    /// The board on a terminal of the size.
+    fn board(&self, options: &TerminalOptions) -> Terminal {
+        Terminal::spawn(self.command(&[]), options)
+    }
+
+    /// Starts the daemon, so that a board does not.
+    fn daemon(&self) -> StopDaemon<'_> {
+        self.nook(&["daemon", "start"]);
+        StopDaemon(&self.home)
+    }
+
+    fn status(&self) -> Vec<Value> {
+        let json = self.nook(&["status", "--json"]);
+        let mut output: Value = serde_json::from_str(&json).expect("the output is JSON");
+        match output["tasks"].take() {
+            Value::Array(tasks) => tasks,
+            other => panic!("{other}"),
+        }
+    }
+
+    fn wait_for_state(&self, id: u64, state: &str) {
+        wait_until(LONG, || {
+            let tasks = self.status();
+            match tasks.iter().find(|task| task["id"] == id) {
+                Some(task) if task["state"] == state => Ok(()),
+                _ => Err(tasks),
+            }
+        });
+    }
+
+    /// Records a task in `state` as the daemon would have. Call it while the
+    /// daemon runs: one that starts ends the active tasks.
+    fn record(&self, state: TaskState, reason: &str) {
+        let nook = NookDir::new(self.home.nook_dir());
+        let project: ProjectName = "app".parse().expect("the name is valid");
+        let mut store = EventStore::open(&nook, &project).expect("the store should open");
+        store
+            .create_task(|id| {
+                let branch = format!("nook/{id}");
+                nook_core::event::TaskCreated {
+                    worktree: nook.worktrees(&project).join(branch.replace('/', "-")),
+                    branch,
+                    state,
+                    reason: reason.to_owned(),
+                    prompt: None,
+                    agent: None,
+                }
+            })
+            .expect("the task should be created");
+    }
+}
+
+fn size(rows: u16, cols: u16) -> TerminalOptions {
+    TerminalOptions::default().size(rows, cols)
+}
+
+/// Waits until a board with a task that needs the user is drawn to its end. The
+/// screen arrives from top to bottom, so only its last line says that all of it
+/// is there.
+fn wait_for_tasks(terminal: &Terminal) {
+    terminal.wait_for_text(LONG, "next that needs you");
+}
+
+/// Presses `q` twice.
+fn leave(terminal: &Terminal) {
+    terminal.send(b"q");
+    terminal.wait_for_text(LONG, "Press q again to leave nook. The tasks keep running.");
+    terminal.send(b"q");
+}
+
+fn signal(pid: u32, signal: Signal) {
+    let pid = Pid::from_raw(pid.cast_signed()).expect("the pid is valid");
+    kill_process(pid, signal).expect("the signal should be sent");
+}
+
+/// The pid of the `nook` that the shell of a [`SettingsRecord`] runs.
+fn nook_under(shell: &Terminal) -> u32 {
+    wait_until(LONG, || match child_processes(shell.pid()).as_slice() {
+        [only] => Ok(*only),
+        other => Err(other.to_vec()),
+    })
+}
+
+#[test]
+fn the_board_shows_the_tasks_with_the_states_and_the_reasons_of_status_json() {
+    let fixture = Fixture::new(&FakeAgent::new());
+    let _stop = fixture.daemon();
+    for (state, reason) in [
+        (TaskState::Queued, "waiting for a slot"),
+        (TaskState::Preparing, "a slot was free"),
+        (TaskState::Running, "the agent started"),
+        (TaskState::Verifying, "the agent ended"),
+        (TaskState::Passed, "all checks passed"),
+        (TaskState::NeedsReview, "the task changed nothing"),
+        (TaskState::Failed, "test: exit code 101"),
+        (TaskState::Error, "agent: exit code 1"),
+        (TaskState::Cleaned, "the worktree was removed"),
+    ] {
+        fixture.record(state, reason);
+    }
+    let tasks = fixture.status();
+    assert_eq!(tasks.len(), 9, "{tasks:?}");
+
+    let terminal = fixture.board(&size(40, 200));
+
+    wait_for_tasks(&terminal);
+    let screen = terminal.screen_text();
+    for task in &tasks {
+        let id = task["id"].as_u64().expect("the ID is a number");
+        let state = task["state"].as_str().expect("the state is text");
+        let reason = task["reason"].as_str().expect("the reason is text");
+        let mark = match state {
+            "queued" => "·",
+            "preparing" | "running" | "verifying" => "▸",
+            "needs_review" => "?",
+            "failed" => "✗",
+            "error" => "!",
+            "passed" => "✓",
+            // A cleaned task is counted, not shown.
+            "cleaned" => {
+                assert!(!screen.contains(&format!("{id} ")), "{screen}");
+                continue;
+            }
+            other => panic!("{other}"),
+        };
+        assert!(
+            screen.contains(&format!("{mark} {id} ")),
+            "task {id} is not on the board:\n{screen}"
+        );
+        // The card of a task that works says what the task does, which the
+        // reason of the store does not.
+        if matches!(
+            state,
+            "queued" | "needs_review" | "passed" | "failed" | "error"
+        ) {
+            assert!(
+                screen.contains(reason),
+                "{reason:?} is not on the board:\n{screen}"
+            );
+        }
+    }
+    leave(&terminal);
+}
+
+#[test]
+fn q_twice_and_a_signal_give_the_terminal_back_as_it_was() {
+    for way_out in ["q q", "SIGTERM", "SIGHUP"] {
+        let fixture = Fixture::new(&FakeAgent::new());
+        let _stop = fixture.daemon();
+        let record = SettingsRecord::new(&fixture.home.path().join("settings"));
+        let mut terminal = Terminal::spawn(
+            record.wrap(&fixture.command(&[])),
+            &TerminalOptions::default(),
+        );
+        terminal.wait_for_text(LONG, "No open tasks. Start one with: nook run \"<prompt>\"");
+        assert!(terminal.modes().alternate_screen, "{way_out}");
+        assert!(terminal.modes().mouse, "{way_out}");
+        assert!(terminal.modes().bracketed_paste, "{way_out}");
+
+        match way_out {
+            "q q" => leave(&terminal),
+            "SIGTERM" => signal(nook_under(&terminal), Signal::TERM),
+            _ => signal(nook_under(&terminal), Signal::HUP),
+        }
+        terminal.wait_for_exit(LONG);
+
+        assert_eq!(record.exit_code(), 0, "{way_out}");
+        assert_eq!(record.before(), record.after(), "{way_out}: stty -g");
+        assert_eq!(terminal.modes(), Modes::PLAIN, "{way_out}");
+    }
+}
+
+#[test]
+fn a_task_goes_on_after_the_board_is_left_and_ends_passed() {
+    let home = TempHome::new();
+    let gate = home.path().join("gate");
+    let fixture = Fixture::in_home(
+        home,
+        &FakeAgent::new()
+            .step(Step::WaitForFile(gate.clone()))
+            .write("change.txt", "changed\n"),
+    );
+    let _stop = fixture.daemon();
+    fixture.nook(&["run", "wait at the gate"]);
+    let mut terminal = fixture.board(&size(30, 120));
+    terminal.wait_for_text(LONG, "the agent works");
+
+    leave(&terminal);
+    terminal.wait_for_exit(LONG);
+
+    let tasks = fixture.status();
+    assert_eq!(tasks[0]["state"], "running", "{tasks:?}");
+    open_gate(&gate);
+    fixture.wait_for_state(1, "passed");
+}
+
+fn open_gate(gate: &Path) {
+    std::fs::write(gate, "").expect("the gate should open");
+}
+
+#[test]
+fn the_board_says_that_the_daemon_is_lost_and_shows_the_tasks_after_it_returns() {
+    let fixture = Fixture::new(&FakeAgent::new().write("change.txt", "changed\n"));
+    let _stop = fixture.daemon();
+    fixture.nook(&["run", "the first"]);
+    fixture.wait_for_state(1, "passed");
+    let terminal = fixture.board(&size(30, 120));
+    terminal.wait_for_text(LONG, "✓ 1 ");
+
+    fixture.nook(&["daemon", "stop"]);
+    terminal.wait_for_text(LONG, "Connection lost");
+
+    // The next command starts a daemon, and with it a task.
+    fixture.nook(&["run", "the second"]);
+    terminal.wait_for(LONG, |screen| {
+        let text = screen.contents();
+        (!text.contains("Connection lost") && text.contains("✓ 1 ") && text.contains("2 "))
+            .then_some(())
+    });
+    fixture.wait_for_state(2, "passed");
+    terminal.wait_for_text(LONG, "✓ 2 ");
+    leave(&terminal);
+}
+
+#[test]
+fn another_key_takes_the_question_back_and_q_twice_leaves() {
+    let fixture = Fixture::new(&FakeAgent::new());
+    let _stop = fixture.daemon();
+    let mut terminal = fixture.board(&size(24, 80));
+    terminal.wait_for_text(LONG, "No open tasks");
+
+    terminal.send(b"q");
+    terminal.wait_for_text(LONG, "Press q again to leave nook.");
+    terminal.send(b"j");
+    terminal.wait_for(LONG, |screen| {
+        (!screen.contents().contains("Press q again")).then_some(())
+    });
+    // Still open: the question starts again.
+    terminal.send(b"q");
+    terminal.wait_for_text(LONG, "Press q again to leave nook.");
+    terminal.send(b"j");
+
+    terminal.send(b"\x1b");
+    terminal.wait_for_text(LONG, "Press q twice to leave nook.");
+    terminal.send(b":q\r");
+    terminal.wait_for_exit(LONG);
+}
+
+#[test]
+fn the_colors_follow_the_background_of_the_terminal_and_the_environment() {
+    // The mark of a task that failed and the mark of one that passed.
+    let colors = |options: TerminalOptions| {
+        let fixture = Fixture::new(&FakeAgent::new());
+        let _stop = fixture.daemon();
+        fixture.record(TaskState::Failed, "test: exit code 101");
+        fixture.record(TaskState::Passed, "all checks passed");
+        let terminal = fixture.board(&options);
+        wait_for_tasks(&terminal);
+        let found = terminal.with_screen(|screen| {
+            let (rows, cols) = screen.size();
+            let (rows, cols) = (rows.get(), cols.get());
+            let mut found = Vec::new();
+            for row in 0..rows {
+                for col in 0..cols {
+                    let Some(cell) = screen.cell(row, col) else {
+                        continue;
+                    };
+                    if ["✗", "✓"].contains(&cell.contents()) {
+                        found.push((cell.contents().to_owned(), cell.fgcolor()));
+                    }
+                }
+            }
+            found
+        });
+        let asked = String::from_utf8_lossy(&terminal.output()).contains("\x1b]11;?");
+        let any_color = terminal.with_screen(|screen| {
+            let (rows, cols) = screen.size();
+            let (rows, cols) = (rows.get(), cols.get());
+            (0..rows)
+                .flat_map(|row| (0..cols).map(move |col| (row, col)))
+                .filter_map(|(row, col)| screen.cell(row, col))
+                .any(|cell| cell.fgcolor() != vt100::Color::Default)
+        });
+        leave(&terminal);
+        (found, asked, any_color)
+    };
+    let indexed = |index| vt100::Color::Idx(index);
+
+    let (dark, asked, _) = colors(size(30, 100).background(Some([0, 0, 0])));
+    assert!(asked);
+    assert!(dark.contains(&("✗".to_owned(), indexed(203))), "{dark:?}");
+    assert!(dark.contains(&("✓".to_owned(), indexed(77))), "{dark:?}");
+
+    let (light, _, _) = colors(size(30, 100).background(Some([255, 255, 255])));
+    assert!(light.contains(&("✗".to_owned(), indexed(160))), "{light:?}");
+    assert!(light.contains(&("✓".to_owned(), indexed(28))), "{light:?}");
+
+    let (silent, asked, _) = colors(size(30, 100).background(None));
+    assert!(asked);
+    assert!(
+        silent.contains(&("✗".to_owned(), indexed(203))),
+        "dark without an answer: {silent:?}"
+    );
+
+    let (plain, asked, any_color) = colors(
+        size(30, 100)
+            .background(Some([255, 255, 255]))
+            .env("NO_COLOR", "1"),
+    );
+    assert!(!asked, "the terminal is not asked");
+    assert!(!any_color, "no color at all: {plain:?}");
+    assert!(plain.iter().any(|(mark, _)| mark == "✗"), "{plain:?}");
+    assert!(plain.iter().any(|(mark, _)| mark == "✓"), "{plain:?}");
+
+    let (dumb, asked, any_color) = colors(size(30, 100).env("TERM", "dumb"));
+    assert!(!asked, "the terminal is not asked");
+    assert!(!any_color, "no color at all: {dumb:?}");
+}
+
+#[test]
+fn nook_outside_a_repository_reports_the_error_as_other_commands_do() {
+    let home = TempHome::new();
+    let mut command = home.command(env!("CARGO_BIN_EXE_nook"));
+    command.current_dir(home.path());
+    let mut terminal = Terminal::spawn(command, &TerminalOptions::default());
+
+    let status = terminal.wait_for_exit(LONG);
+
+    assert!(!status.success());
+    let screen = terminal.screen_text();
+    assert!(
+        screen.contains("not in a Git repository") || screen.contains("not a git repository"),
+        "{screen}"
+    );
+    assert!(!home.nook_dir().join("projects.toml").exists());
+}
+
+/// A repository that no project is registered for.
+fn unregistered() -> (TempHome, TestRepo) {
+    let home = TempHome::new();
+    let repo = TestRepo::init(home.path().join("repo"));
+    repo.git(&["config", "user.name", "Dev"]);
+    repo.git(&["config", "user.email", "dev@example.com"]);
+    repo.write("README.md", "an app\n");
+    repo.commit("initial commit");
+    (home, repo)
+}
+
+fn in_repo(home: &TempHome, repo: &TestRepo) -> Command {
+    let mut command = home.command(env!("CARGO_BIN_EXE_nook"));
+    command.current_dir(repo.path());
+    command
+}
+
+#[test]
+fn an_unregistered_repository_is_registered_after_yes_and_the_board_opens() {
+    let (home, repo) = unregistered();
+    let _stop = StopDaemon(&home);
+    let terminal = Terminal::spawn(in_repo(&home, &repo), &TerminalOptions::default());
+
+    terminal.wait_for_text(LONG, "repo is not registered with nook. Add it? [y/N] ");
+    terminal.send(b"y\r");
+
+    terminal.wait_for_text(LONG, "No open tasks. Start one with: nook run \"<prompt>\"");
+    assert!(repo.path().join("nook.toml").exists());
+    let registry = std::fs::read_to_string(home.nook_dir().join("projects.toml"))
+        .expect("the project is registered");
+    assert!(registry.contains("repo"), "{registry}");
+    leave(&terminal);
+}
+
+#[test]
+fn an_unregistered_repository_is_left_alone_after_anything_but_yes() {
+    for answer in [&b"n\r"[..], b"\r", b"yes please\r", b"\x04"] {
+        let (home, repo) = unregistered();
+        let mut terminal = Terminal::spawn(in_repo(&home, &repo), &TerminalOptions::default());
+        terminal.wait_for_text(LONG, "repo is not registered with nook. Add it? [y/N] ");
+
+        terminal.send(answer);
+        let status = terminal.wait_for_exit(LONG);
+
+        assert!(status.success(), "{answer:?}: {}", terminal.screen_text());
+        assert!(!repo.path().join("nook.toml").exists(), "{answer:?}");
+        assert!(
+            !home.nook_dir().join("projects.toml").exists(),
+            "{answer:?}"
+        );
+        assert!(!home.nook_dir().join("daemon.lock").exists(), "{answer:?}");
+    }
+}

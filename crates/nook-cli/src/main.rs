@@ -1,17 +1,18 @@
 //! Command-line interface for nook.
 
+mod board;
 mod rename;
 mod run;
 mod status;
 mod task;
 mod terminal;
 
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
 
 use anyhow::Context;
 use clap::builder::{NonEmptyStringValueParser, TypedValueParser};
-use clap::{ArgGroup, Parser, Subcommand, value_parser};
+use clap::{ArgGroup, CommandFactory, Parser, Subcommand, value_parser};
 use nook_client::text::{lines, one_line};
 use nook_client::{self as client, EXIT_ALREADY_RUNNING};
 use nook_core::Error;
@@ -41,8 +42,12 @@ Exit codes:
   5  With --wait: the task ended in an error, or it was interrupted.
   6  With --wait: every check passed, but the task needs review.";
 
+const WITHOUT_COMMAND: &str = "\
+Without a command, nook opens the board of the project of the current directory.
+That needs a terminal for both input and output. Elsewhere it prints this help.";
+
 #[derive(Debug, Parser)]
-#[command(name = "nook", version = nook_core::VERSION, about)]
+#[command(name = "nook", version = nook_core::VERSION, about, after_help = WITHOUT_COMMAND)]
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
@@ -235,7 +240,7 @@ fn main() -> ExitCode {
 
 fn run() -> anyhow::Result<ExitCode> {
     match Cli::parse().command {
-        None => logging::init(LogSink::Stderr)?,
+        None => return open_board_or_help(),
         Some(Command::Init { name }) => init(name)?,
         Some(Command::Run {
             prompt,
@@ -282,6 +287,21 @@ fn run() -> anyhow::Result<ExitCode> {
         Some(Command::Daemon {
             action: DaemonCommand::Stop,
         }) => stop_daemon()?,
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Opens the board if input and output are a terminal, and prints the help
+/// otherwise, so a script that runs `nook` gets the commands and no screen.
+fn open_board_or_help() -> anyhow::Result<ExitCode> {
+    if io::stdin().is_terminal() && io::stdout().is_terminal() {
+        return board::open();
+    }
+    let help = Cli::command().render_help();
+    match write!(io::stdout(), "{help}") {
+        // The reader, such as `head`, has seen enough.
+        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => {}
+        result => result.context("could not print the help")?,
     }
     Ok(ExitCode::SUCCESS)
 }

@@ -307,6 +307,32 @@ fn another_key_takes_the_question_back_and_q_twice_leaves() {
 }
 
 #[test]
+fn typed_text_of_another_language_finds_a_task_and_the_cursor_follows_it() {
+    let fixture = Fixture::new(&FakeAgent::new());
+    let _stop = fixture.daemon();
+    fixture.record(TaskState::Failed, "ｶﾞｰﾄﾞの検査");
+    fixture.record(TaskState::Failed, "test: exit code 101");
+    let mut terminal = fixture.board(&size(24, 80));
+    wait_for_tasks(&terminal);
+    terminal.wait_for_text(LONG, "▌✗ 2");
+
+    terminal.send("/ガード".as_bytes());
+    // After the margin, the slash, and three wide characters.
+    terminal.wait_for(LONG, |screen| {
+        (screen.cursor_position() == (23, 8) && !screen.hide_cursor()).then_some(())
+    });
+    terminal.send(b"\x1b[D");
+    terminal.wait_for(LONG, |screen| {
+        (screen.cursor_position() == (23, 6)).then_some(())
+    });
+    terminal.send(b"\r");
+
+    terminal.wait_for_text(LONG, "▌✗ 1");
+    terminal.send("：ｑ\r".as_bytes());
+    terminal.wait_for_exit(LONG);
+}
+
+#[test]
 fn the_colors_follow_the_background_of_the_terminal_and_the_environment() {
     // The mark of a task that failed and the mark of one that passed.
     let colors = |options: TerminalOptions| {

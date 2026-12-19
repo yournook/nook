@@ -12,8 +12,35 @@ use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 
 use crate::app::{App, Update};
+use crate::text::width;
 use crate::theme::Scheme;
 use crate::view::draw;
+
+/// Text that is hard to draw, cut, and edit, by the name of its language. Its
+/// clusters are of one or several code points and up to 3 columns wide.
+pub(crate) const LANGUAGES: [(&str, &str); 9] = [
+    ("half-width katakana", "ｶﾞｰﾄﾞを直すﾊﾟｰﾄ, ﾍﾟｰｼﾞとﾀﾞｯｼｭ"),
+    (
+        "Japanese",
+        "検索結果を新しい順に並べ替える。カタカナとＡＢＣも混ざる",
+    ),
+    (
+        "Korean",
+        "검색 결과를 최신순으로 정렬하고 필터를 추가합니다",
+    ),
+    ("Chinese", "按时间倒序排列搜索结果，并添加筛选条件"),
+    ("Thai", "เรียงผลการค้นหาที่ใหม่ที่สุดไว้ก่อน และเพิ่มตัวกรองน้ำหนัก"),
+    ("Hindi", "खोज के परिणामों को नए क्रम में लगाएँ और फ़िल्टर जोड़ें"),
+    (
+        "split accents",
+        "Cafe\u{301} a\u{300} cre\u{300}me bru\u{302}le\u{301}e, カ\u{3099}ート\u{3099}",
+    ),
+    (
+        "a family",
+        "👨\u{200d}👩\u{200d}👧 and 👩\u{200d}👩\u{200d}👦\u{200d}👦👨\u{200d}👩\u{200d}👧 👍🏽",
+    ),
+    ("flags", "🇯🇵🇰🇷🇹🇭🇮🇳 from 🇯🇵 to 🇫🇷"),
+];
 
 /// The time of every drawing in the tests.
 pub(crate) fn now() -> SystemTime {
@@ -79,7 +106,7 @@ pub(crate) fn text(buffer: &Buffer) -> String {
                 continue;
             }
             let symbol = buffer[(x, y)].symbol();
-            covered = unicode_width::UnicodeWidthStr::width(symbol).saturating_sub(1);
+            covered = width(symbol).saturating_sub(1);
             line.push_str(symbol);
         }
         lines.push(line.trim_end().to_owned());

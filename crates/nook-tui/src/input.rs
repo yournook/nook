@@ -4,14 +4,16 @@ use ratatui::crossterm::event::{
     Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::Position;
+use unicode_normalization::UnicodeNormalization;
 
 use crate::app::{App, Bottom, Layout, LeaveKey};
+use crate::field::{Field, Typed};
 
 /// What is said when `esc` is pressed on the board.
 const ESCAPE_HINT: &str = "Press q twice to leave nook. The tasks keep running.";
 
-/// The most characters that a field takes.
-const FIELD_LIMIT: usize = 512;
+/// What is said when a key of the board is a letter of another script.
+const LETTER_HINT: &str = "The keys are English letters. Switch the input to English.";
 
 impl App {
     /// Does what an event of the terminal asks for.
@@ -26,10 +28,11 @@ impl App {
         }
     }
 
-    fn key(&mut self, key: KeyEvent) {
-        let modified = key
-            .modifiers
-            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+    fn key(&mut self, mut key: KeyEvent) {
+        if !matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_)) {
+            key.code = half_width(key.code);
+        }
+        let modified = !key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         let pressed = match key.code {
             KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 Some(LeaveKey::CtrlC)
@@ -52,7 +55,10 @@ impl App {
             Bottom::Find(_) | Bottom::Command(_) => self.field_key(key),
             Bottom::Keys | Bottom::Message(_) | Bottom::Leave(_) => {
                 self.bottom = Bottom::Keys;
-                if !modified {
+                // With exact keys, `ctrl+c` on a Russian keyboard is a letter of
+                // its script too.
+                let other_script = matches!(key.code, KeyCode::Char(char) if !char.is_ascii());
+                if !modified || other_script {
                     self.board_key(key);
                 }
             }
@@ -64,8 +70,8 @@ impl App {
         match key.code {
             KeyCode::Char('q') => self.bottom = Bottom::Leave(LeaveKey::Q),
             KeyCode::Esc => self.bottom = Bottom::Message(ESCAPE_HINT.to_owned()),
-            KeyCode::Char('/') => self.bottom = Bottom::Find(String::new()),
-            KeyCode::Char(':') => self.bottom = Bottom::Command(String::new()),
+            KeyCode::Char('/') => self.bottom = Bottom::Find(Field::line()),
+            KeyCode::Char(':') => self.bottom = Bottom::Command(Field::line()),
             KeyCode::Char('j') | KeyCode::Down => self.step(1),
             KeyCode::Char('k') | KeyCode::Up => self.step(-1),
             KeyCode::Char('h') | KeyCode::Left => self.sideways(false),
@@ -75,63 +81,56 @@ impl App {
             KeyCode::BackTab => self.next_that_needs_you(false),
             KeyCode::Char('n') => self.find_again(true),
             KeyCode::Char('N') => self.find_again(false),
+            KeyCode::Char(char) if !char.is_ascii() => {
+                self.bottom = Bottom::Message(LETTER_HINT.to_owned());
+            }
             _ => {}
         }
     }
 
     fn find_again(&mut self, forward: bool) {
-        if let Some(needle) = self.search.clone() {
-            self.find(&needle, forward);
+        if let Some(text) = self.search.clone() {
+            self.find(&text, forward);
         }
     }
 
     fn field_key(&mut self, key: KeyEvent) {
-        let (Bottom::Find(text) | Bottom::Command(text)) = &mut self.bottom else {
+        let (Bottom::Find(field) | Bottom::Command(field)) = &mut self.bottom else {
             return;
         };
-        match key.code {
-            KeyCode::Esc => self.bottom = Bottom::Keys,
-            KeyCode::Backspace => {
-                text.pop();
-            }
-            KeyCode::Char(typed) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
-                insert(text, [typed]);
-            }
-            KeyCode::Enter => {
-                let text = std::mem::take(text);
-                match self.bottom {
-                    Bottom::Find(_) => self.run_find(&text),
-                    _ => self.run_command(&text),
+        match field.key(key) {
+            Typed::Editing => {}
+            Typed::Close => self.bottom = Bottom::Keys,
+            Typed::Send => {
+                let text = field.text().trim().to_owned();
+                let finds = matches!(self.bottom, Bottom::Find(_));
+                self.bottom = Bottom::Keys;
+                if text.is_empty() {
+                    return;
+                }
+                if finds {
+                    self.find(&text, true);
+                    self.search = Some(text);
+                } else {
+                    self.run_command(&text);
                 }
             }
-            _ => {}
         }
     }
 
-    fn run_find(&mut self, text: &str) {
-        self.bottom = Bottom::Keys;
-        let needle = text.trim().to_lowercase();
-        if needle.is_empty() {
-            return;
-        }
-        self.search = Some(needle.clone());
-        self.find(&needle, true);
-    }
-
+    /// Full-width letters, which an input method for Japanese or Chinese
+    /// types, are the same command.
     fn run_command(&mut self, text: &str) {
-        self.bottom = Bottom::Keys;
-        match text.trim() {
-            "" => {}
+        match text.nfkc().collect::<String>().as_str() {
             "q" | "quit" => self.leave = true,
-            other => self.bottom = Bottom::Message(format!("Not a command: {other}")),
+            _ => self.bottom = Bottom::Message(format!("Not a command: {text}")),
         }
     }
 
-    /// Pasted text goes into an open field, without control characters, and
-    /// does nothing otherwise.
+    /// Pasted text goes into an open field and does nothing otherwise.
     fn paste(&mut self, pasted: &str) {
-        if let Bottom::Find(text) | Bottom::Command(text) = &mut self.bottom {
-            insert(text, pasted.chars().filter(|char| !char.is_control()));
+        if let Bottom::Find(field) | Bottom::Command(field) = &mut self.bottom {
+            field.insert(pasted);
         }
     }
 
@@ -190,14 +189,21 @@ impl App {
     }
 }
 
-/// Appends characters to what is typed in a field, up to its limit.
-fn insert(text: &mut String, chars: impl IntoIterator<Item = char>) {
-    for char in chars {
-        if text.chars().count() >= FIELD_LIMIT {
-            return;
+/// `code`, with a full-width character as the one of the keyboard that it is a
+/// form of.
+fn half_width(code: KeyCode) -> KeyCode {
+    let KeyCode::Char(char) = code else {
+        return code;
+    };
+    KeyCode::Char(match char {
+        '\u{3000}' => ' ',
+        '！'..='～' => {
+            // The block has the characters of ASCII in the same order.
+            let offset = u32::from(char) - u32::from('！');
+            char::from_u32(u32::from('!') + offset).unwrap_or(char)
         }
-        text.push(char);
-    }
+        _ => char,
+    })
 }
 
 #[cfg(test)]
@@ -240,6 +246,14 @@ mod tests {
     fn type_keys(app: &mut App, keys: &str) {
         for char in keys.chars() {
             press(app, KeyCode::Char(char));
+        }
+    }
+
+    /// What is in the open field.
+    fn typed(app: &App) -> &str {
+        match &app.bottom {
+            Bottom::Find(field) | Bottom::Command(field) => field.text(),
+            other => panic!("no field is open: {other:?}"),
         }
     }
 
@@ -336,7 +350,7 @@ mod tests {
 
         type_keys(&mut app, "/qq");
         assert!(!app.leave);
-        assert_eq!(app.bottom, Bottom::Find("qq".to_owned()));
+        assert_eq!(typed(&app), "qq");
 
         ctrl_c(&mut app);
         assert!(!app.leave);
@@ -412,7 +426,7 @@ mod tests {
         press(&mut app, KeyCode::Char('/'));
         app.event(Event::Paste("fo\u{1b}[2Jo\nbar\u{7}".to_owned()));
 
-        assert_eq!(app.bottom, Bottom::Find("fo[2Jobar".to_owned()));
+        assert_eq!(typed(&app), "foo bar");
     }
 
     #[test]
@@ -560,6 +574,88 @@ mod tests {
             assert_eq!(app.selected, Some(id(found)), "{text}");
             assert_eq!(app.bottom, Bottom::Keys, "{text}");
         }
+    }
+
+    #[test]
+    fn find_takes_the_forms_of_a_word_for_the_same() {
+        for (prompt, usual) in [
+            ("ｶﾞｰﾄﾞを直す", "ガード"),
+            ("カ\u{3099}ート\u{3099}を直す", "ガード"),
+            ("Fix the LOGIN", "login"),
+            ("Ouvrir le CAFE\u{301}", "café"),
+        ] {
+            let mut tasks = board();
+            tasks[0].prompt = Some(prompt.to_owned());
+            let mut app = app(Scheme::Dark, tasks);
+            render(&mut app, 132, 40);
+
+            type_keys(&mut app, &format!("/{usual}"));
+            press(&mut app, KeyCode::Enter);
+
+            assert_eq!(app.selected, Some(id(1)), "{usual} in {prompt}");
+        }
+    }
+
+    #[test]
+    fn full_width_letters_are_keys_and_commands() {
+        let mut half = drawn(132, 40);
+        let mut full = drawn(132, 40);
+        for (key, wide) in [('l', 'ｌ'), ('h', 'ｈ'), ('j', 'ｊ'), ('k', 'ｋ')] {
+            press(&mut half, KeyCode::Char(key));
+            press(&mut full, KeyCode::Char(wide));
+            assert_eq!(full.selected, half.selected, "{wide}");
+        }
+        press(&mut full, KeyCode::Char('\u{3000}'));
+        assert_eq!(full.bottom, Bottom::Keys, "the full-width space is a space");
+
+        type_keys(&mut full, "／ｑ");
+        assert_eq!(typed(&full), "ｑ", "in a field it is the letter itself");
+        press(&mut full, KeyCode::Esc);
+
+        type_keys(&mut full, "ｑｑ");
+        assert!(full.leave);
+        let mut command = drawn(132, 40);
+        type_keys(&mut command, "：ｑｕｉｔ");
+        press(&mut command, KeyCode::Enter);
+        assert!(command.leave);
+    }
+
+    #[test]
+    fn a_letter_of_another_script_says_that_the_keys_are_english_letters() {
+        for letter in ['й', 'あ', '検', 'ㅂ', 'ๆ', 'ش'] {
+            let mut app = drawn(132, 40);
+            let before = app.selected;
+
+            press(&mut app, KeyCode::Char(letter));
+            let after_the_letter = app.bottom.clone();
+            press(&mut app, KeyCode::Char('k'));
+            let control = KeyModifiers::CONTROL;
+            key(
+                &mut app,
+                KeyCode::Char(letter),
+                control,
+                KeyEventKind::Press,
+            );
+            assert_eq!(app.bottom, after_the_letter, "also with ctrl");
+
+            let Bottom::Message(message) = &app.bottom else {
+                panic!("{letter}: {:?}", app.bottom)
+            };
+            assert!(message.contains("English letters"), "{message}");
+            assert_eq!(app.selected, before);
+        }
+    }
+
+    #[test]
+    fn pasted_line_breaks_do_not_send_a_search() {
+        let mut app = drawn(132, 40);
+
+        press(&mut app, KeyCode::Char('/'));
+        app.event(Event::Paste("exit\rcode 1\r\n".to_owned()));
+
+        assert_eq!(typed(&app), "exit code 1 ");
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(app.selected, Some(id(5)));
     }
 
     #[test]

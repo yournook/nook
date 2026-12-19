@@ -1,10 +1,13 @@
 //! Writing text into the buffer of a frame, clipped to an area.
 
-use ratatui::buffer::Buffer;
+use std::num::NonZeroU16;
+
+use ratatui::buffer::{Buffer, CellDiffOption};
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::UnicodeWidthStr;
+
+use crate::text;
 
 /// A buffer that can be written to only inside `clip`, which lies inside it.
 /// Nothing that is drawn can reach outside, so no size of terminal can make a
@@ -36,7 +39,7 @@ impl<'a> Canvas<'a> {
         }
         let mut column = x;
         for grapheme in text.graphemes(true) {
-            let width = u16::try_from(UnicodeWidthStr::width(grapheme)).unwrap_or(u16::MAX);
+            let width = u16::try_from(text::width(grapheme)).unwrap_or(u16::MAX);
             if width == 0 {
                 continue;
             }
@@ -52,6 +55,11 @@ impl<'a> Canvas<'a> {
             let cell = &mut self.buffer[(column, y)];
             cell.reset();
             cell.set_symbol(grapheme).set_style(style);
+            // Ratatui measures some clusters wider, and would not draw the cell
+            // after them.
+            if let Some(width) = NonZeroU16::new(width) {
+                cell.set_diff_option(CellDiffOption::ForcedWidth(width));
+            }
             for covered in column + 1..end {
                 self.buffer[(covered, y)].reset();
             }

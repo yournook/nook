@@ -23,18 +23,23 @@ pub struct TerminalOptions {
     /// when a program asks for it. `None` makes the terminal ignore the
     /// question, as one that does not know it does.
     pub background: Option<[u8; 3]>,
+    /// Whether the terminal says that it has the kitty keyboard protocol. What
+    /// is sent to the program is up to the test.
+    pub exact_keys: bool,
     /// Variables to set in the environment of the program, after `TERM` is
     /// set and `NO_COLOR` and `COLORTERM` are removed.
     pub env: Vec<(String, String)>,
 }
 
 impl Default for TerminalOptions {
-    /// 24 rows and 80 columns, and a dark background.
+    /// 24 rows and 80 columns, a dark background, and no kitty keyboard
+    /// protocol.
     fn default() -> Self {
         Self {
             rows: 24,
             cols: 80,
             background: Some([0, 0, 0]),
+            exact_keys: false,
             env: Vec::new(),
         }
     }
@@ -54,6 +59,14 @@ impl TerminalOptions {
     #[must_use]
     pub fn background(mut self, background: Option<[u8; 3]>) -> Self {
         self.background = background;
+        self
+    }
+
+    /// Whether the terminal has the kitty keyboard protocol; see
+    /// [`TerminalOptions::exact_keys`].
+    #[must_use]
+    pub fn exact_keys(mut self, exact_keys: bool) -> Self {
+        self.exact_keys = exact_keys;
         self
     }
 
@@ -81,6 +94,8 @@ pub struct Modes {
     pub bracketed_paste: bool,
     /// Whether the cursor is hidden.
     pub cursor_hidden: bool,
+    /// Whether keys are reported by the kitty keyboard protocol.
+    pub exact_keys: bool,
 }
 
 impl Modes {
@@ -90,6 +105,7 @@ impl Modes {
         mouse: false,
         bracketed_paste: false,
         cursor_hidden: false,
+        exact_keys: false,
     };
 }
 
@@ -112,6 +128,10 @@ pub struct Terminal {
 struct Replies {
     pty: Arc<Pty>,
     background: Option<[u8; 3]>,
+    has_exact_keys: bool,
+    /// How many settings of the keyboard the program has put on the stack of
+    /// the terminal.
+    keyboard_settings: usize,
 }
 
 impl Callbacks for Replies {
@@ -129,6 +149,16 @@ impl Callbacks for Replies {
             && matches!(params, [] | [[] | [0]]);
         if asks_for_attributes {
             self.reply(b"\x1b[?62;22c");
+        }
+        if final_byte == 'u' && self.has_exact_keys {
+            match first {
+                Some(b'?') => self.reply(b"\x1b[?0u"),
+                Some(b'>') => self.keyboard_settings += 1,
+                Some(b'<') => {
+                    self.keyboard_settings = self.keyboard_settings.saturating_sub(1);
+                }
+                _ => {}
+            }
         }
     }
 
@@ -186,6 +216,8 @@ impl Terminal {
         let replies = Replies {
             pty: Arc::clone(&pty),
             background: options.background,
+            has_exact_keys: options.exact_keys,
+            keyboard_settings: 0,
         };
         let screen = Arc::new(Mutex::new(Parser::new_with_callbacks(
             size(options.rows),
@@ -282,12 +314,15 @@ impl Terminal {
     /// The modes of the terminal now.
     #[must_use]
     pub fn modes(&self) -> Modes {
-        self.with_screen(|screen| Modes {
+        let parser = self.parser();
+        let screen = parser.screen();
+        Modes {
             alternate_screen: screen.alternate_screen(),
             mouse: screen.mouse_protocol_mode() != MouseProtocolMode::None,
             bracketed_paste: screen.bracketed_paste(),
             cursor_hidden: screen.hide_cursor(),
-        })
+            exact_keys: parser.callbacks().keyboard_settings > 0,
+        }
     }
 
     /// Waits until `condition` holds for the screen, and returns what it

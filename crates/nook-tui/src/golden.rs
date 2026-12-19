@@ -8,10 +8,13 @@ use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskState;
 use nook_test_support::assert_golden;
 use ratatui::buffer::Buffer;
-use ratatui::style::{Color, Modifier};
+use ratatui::layout::Rect;
+use ratatui::style::{Color, Modifier, Style};
+use unicode_segmentation::UnicodeSegmentation;
 
-use crate::fixtures::{app, render, task, text, verifying};
-use crate::theme::Scheme;
+use crate::canvas::Canvas;
+use crate::fixtures::{LANGUAGES, app, render, task, text, verifying};
+use crate::theme::{Scheme, Theme};
 
 const SIZES: [(u16, u16); 3] = [(80, 24), (100, 30), (132, 40)];
 
@@ -150,6 +153,81 @@ fn more_tasks_than_rows_scroll_to_the_chosen_one_and_count_the_rest() {
     for scheme in [Scheme::Dark, Scheme::Plain] {
         for size in SIZES {
             golden("many-tasks", scheme, &many(), 7, size);
+        }
+    }
+}
+
+/// One task for each language, with its text as the prompt and the reason.
+fn languages() -> Vec<TaskOverview> {
+    LANGUAGES
+        .iter()
+        .zip(1..)
+        .map(|((_, text), id)| TaskOverview {
+            prompt: Some([*text; 4].join(" ")),
+            ..task(id, TaskState::Failed, text, 60)
+        })
+        .collect()
+}
+
+#[test]
+fn text_of_every_language_is_cut_and_wrapped_on_the_board() {
+    for size in SIZES {
+        golden("languages", Scheme::Plain, &languages(), 0, size);
+    }
+    // The box under the board wraps the prompt of the chosen task. The newest
+    // task, which has the last language, is the first.
+    for (moves, (language, _)) in LANGUAGES.iter().rev().enumerate() {
+        let name = format!("wrapped-{}", language.to_lowercase().replace(' ', "-"));
+        golden(&name, Scheme::Plain, &languages(), moves, (100, 24));
+    }
+}
+
+/// A field for several lines with `text` in it, in a border.
+fn field(text: &str, width: u16, height: u16) -> Buffer {
+    let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
+    let mut canvas = Canvas::new(&mut buffer);
+    for y in 0..height {
+        canvas.put(0, y, "│", Style::new());
+        canvas.put(width - 1, y, "│", Style::new());
+    }
+    let mut field = app(Scheme::Plain, vec![]).lines_field();
+    field.insert(text);
+    let area = Rect::new(1, 0, width - 2, height);
+    field.draw(&mut canvas, area, &Theme::new(Scheme::Plain));
+    buffer
+}
+
+#[test]
+fn a_field_wraps_every_language_inside_its_border() {
+    let all: Vec<&str> = LANGUAGES.iter().map(|(_, text)| *text).collect();
+    let file = format!(
+        "{}/tests/golden/field-30x32-plain.txt",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    assert_golden(&file, &text(&field(&all.join("\n"), 30, 32)));
+
+    for (language, text) in LANGUAGES {
+        for width in 6..40 {
+            let buffer = field(text, width, 40);
+            let mut drawn = String::new();
+            for y in 0..39 {
+                for x in [0, width - 1] {
+                    assert_eq!(buffer[(x, y)].symbol(), "│", "{language} in {width}");
+                }
+                let mut x = 1;
+                while x < width - 1 {
+                    let symbol = buffer[(x, y)].symbol();
+                    assert_eq!(symbol.graphemes(true).count(), 1, "{language} in {width}");
+                    drawn.push_str(symbol);
+                    x += u16::try_from(crate::text::width(symbol)).unwrap();
+                }
+            }
+            let without_spaces = |text: &str| text.replace(' ', "");
+            assert_eq!(
+                without_spaces(&drawn),
+                without_spaces(text),
+                "{language} in {width}"
+            );
         }
     }
 }

@@ -14,11 +14,13 @@ anyhow.workspace = true
 ratatui.workspace = true
 signal-hook.workspace = true
 terminal-colorsaurus.workspace = true
+unicode-normalization.workspace = true
 unicode-segmentation.workspace = true
 unicode-width.workspace = true
 
 [dev-dependencies]
 nook-test-support.workspace = true
+proptest.workspace = true
 vt100.workspace = true
 
 [lints]

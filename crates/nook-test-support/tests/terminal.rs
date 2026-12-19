@@ -89,6 +89,23 @@ fn a_terminal_without_a_background_answers_only_the_device_attributes() {
 }
 
 #[test]
+fn only_a_terminal_with_exact_keys_says_so_and_keeps_what_the_program_sets() {
+    let script = "stty raw -echo min 0 time 5; printf '\\033[?u\\033[>1u'; \
+        reply=$(dd bs=64 count=1 2>/dev/null | tr -d '\\033'); stty sane; \
+        printf 'reply=%s.' \"$reply\"; read -r line; printf '\\033[<1uoff'; read -r line";
+    for (exact_keys, reply) in [(true, "reply=[?0u."), (false, "reply=.")] {
+        let options = TerminalOptions::default().exact_keys(exact_keys);
+        let terminal = Terminal::spawn(sh(script), &options);
+
+        terminal.wait_for_text(LONG, reply);
+        assert_eq!(terminal.modes().exact_keys, exact_keys);
+        terminal.send(b"\r");
+        terminal.wait_for_text(LONG, "off");
+        assert_eq!(terminal.modes(), Modes::PLAIN);
+    }
+}
+
+#[test]
 fn the_modes_follow_what_the_program_sets_and_resets() {
     let script = "printf '\\033[?1049h\\033[?1002h\\033[?1006h\\033[?2004h\\033[?25lon'; \
         read -r line; \
@@ -103,6 +120,7 @@ fn the_modes_follow_what_the_program_sets_and_resets() {
             mouse: true,
             bracketed_paste: true,
             cursor_hidden: true,
+            exact_keys: false,
         }
     );
     terminal.send(b"\r");

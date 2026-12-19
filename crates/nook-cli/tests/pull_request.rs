@@ -33,7 +33,7 @@ struct Fixture {
 impl Fixture {
     fn new() -> Self {
         let home = TempHome::new();
-        let github = FakeGitHub::new(&home.path().join("github"));
+        let github = FakeGitHub::new(home.path());
         let agent = FakeAgent::new().write("added", "x\n").write_to(home.path());
         let repo = TestRepo::init(home.path().join("repo"));
         repo.git(&["config", "user.name", "Dev"]);
@@ -58,7 +58,7 @@ impl Fixture {
         let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
         command
             .args(args)
-            .env("SHELL", self.github.shell())
+            .env("SHELL", "/bin/sh")
             .current_dir(self.repo.path());
         command
     }
@@ -156,7 +156,7 @@ fn a_confirmed_task_is_pushed_and_gets_a_pull_request() {
     let _stop = fixture.passed();
     let terminal = fixture.terminal();
 
-    let dialog = open(&terminal, INTO);
+    open(&terminal, INTO);
     for line in [
         TITLE,
         "push      nook/1 to yournook/app, 1 commit",
@@ -165,7 +165,7 @@ fn a_confirmed_task_is_pushed_and_gets_a_pull_request() {
         "- approved: nothing needed a person",
         "[ ] Open it as a draft",
     ] {
-        assert!(dialog.contains(line), "{line}: {dialog}");
+        terminal.wait_for_text(LONG, line);
     }
     assert!(!fixture.github.a_push_arrived());
     terminal.send(b" again");
@@ -231,8 +231,7 @@ fn after_a_push_without_a_pull_request_a_second_try_opens_one_and_pushes_nothing
         &terminal,
         "nook/1 was pushed, but no pull request was opened",
     );
-    let screen = terminal.screen_text();
-    assert!(screen.contains("(HTTP 422) No"), "{screen}");
+    terminal.wait_for_text(LONG, "(HTTP 422) No");
     assert_eq!(fixture.recorded(), []);
     assert!(fixture.github.branch("nook/1").is_some());
 
@@ -398,12 +397,9 @@ fn later_commits_go_to_the_same_pull_request() {
     fixture.store().record_commit(id(), recorded).unwrap();
     let terminal = fixture.terminal();
     terminal.wait_for_text(LONG, "PR #1 lacks the last commit");
-    let dialog = open(&terminal, "Push task 1 to pull request #1?");
-    assert!(
-        dialog.contains("push      nook/1 to yournook/app, 1 commit"),
-        "{dialog}"
-    );
-    assert!(dialog.contains("into      #1 Add the file"), "{dialog}");
+    open(&terminal, "Push task 1 to pull request #1?");
+    terminal.wait_for_text(LONG, "push      nook/1 to yournook/app, 1 commit");
+    terminal.wait_for_text(LONG, "into      #1 Add the file");
     confirm(&terminal, "Task 1 is in pull request #1.");
 
     assert_eq!(fixture.github.branch("nook/1"), Some(commit.clone()));

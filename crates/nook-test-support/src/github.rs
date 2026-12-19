@@ -58,11 +58,9 @@ esac
 /// What stands in for `ssh`, with the host and the command as arguments.
 const SSH: &str = "#!/bin/sh\nexec \"${2%% *}\" '{dir}/app.git'\n";
 
-/// A login shell that puts the fakes first in `PATH`, whatever the profile of the
-/// machine does.
-const SHELL: &str = "#!/bin/sh\nPATH='{dir}/bin':$PATH\nGIT_SSH_COMMAND='{dir}/bin/ssh'\n\
-                     GIT_SSH_VARIANT=simple\nexport PATH GIT_SSH_COMMAND GIT_SSH_VARIANT\n\
-                     shift\nexec /bin/sh \"$@\"\n";
+/// What a login shell reads last, so that the fakes come first in `PATH`.
+const PROFILE: &str = "PATH='{dir}/bin':$PATH\nGIT_SSH_COMMAND='{dir}/bin/ssh'\n\
+                       GIT_SSH_VARIANT=simple\nexport PATH GIT_SSH_COMMAND GIT_SSH_VARIANT\n";
 
 /// Waits while a test holds pushes, and notes that one has arrived.
 const PRE_RECEIVE: &str = "#!/bin/sh\ntouch '{dir}/push-arrived'\n\
@@ -74,7 +72,8 @@ const POST_RECEIVE: &str = "#!/bin/sh\ncat >> '{dir}/pushes'\n";
 /// A repository `yournook/app` on a GitHub that is a directory, with a `gh` and an
 /// `ssh` that reach it. Nothing leaves the machine.
 ///
-/// Give a daemon [`FakeGitHub::shell`] as its `SHELL`, so that it finds both.
+/// A daemon finds both if its `SHELL` is `/bin/sh` and its `HOME` is the one given to
+/// [`FakeGitHub::new`].
 #[derive(Debug)]
 pub struct FakeGitHub {
     dir: PathBuf,
@@ -84,38 +83,33 @@ impl FakeGitHub {
     /// The URL of the repository, for a remote.
     pub const URL: &str = "git@github.com:yournook/app.git";
 
-    /// Creates the repository, which is empty, and the programs in `dir`.
+    /// Creates the repository, which is empty, and the programs in `home`, and
+    /// writes its `.profile`.
     ///
     /// # Panics
     ///
     /// Panics if the files cannot be written.
     #[must_use]
-    pub fn new(dir: &Path) -> Self {
+    pub fn new(home: &Path) -> Self {
+        let dir = home.join("github");
         for part in ["bin", "pulls"] {
             fs::create_dir_all(dir.join(part)).expect("the directory should be created");
         }
-        git(dir, &["init", "-q", "--bare", "-b", "main", "app.git"]);
+        git(&dir, &["init", "-q", "--bare", "-b", "main", "app.git"]);
         let hooks = dir.join("app.git/hooks");
         fs::create_dir_all(&hooks).expect("the directory should be created");
         let path = dir.to_str().expect("the path should be UTF-8");
         for (file, text) in [
             (dir.join("bin/gh"), GH),
             (dir.join("bin/ssh"), SSH),
-            (dir.join("shell"), SHELL),
             (hooks.join("pre-receive"), PRE_RECEIVE),
             (hooks.join("post-receive"), POST_RECEIVE),
         ] {
             write_executable(&file, &text.replace("{dir}", path));
         }
-        Self {
-            dir: dir.to_owned(),
-        }
-    }
-
-    /// The login shell for a daemon.
-    #[must_use]
-    pub fn shell(&self) -> PathBuf {
-        self.dir.join("shell")
+        let profile = PROFILE.replace("{dir}", path);
+        fs::write(home.join(".profile"), profile).expect("the profile should be written");
+        Self { dir }
     }
 
     /// The directory of the repository.

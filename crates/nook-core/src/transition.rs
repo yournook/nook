@@ -9,7 +9,7 @@ use std::fmt;
 use std::path::PathBuf;
 
 use crate::Error;
-use crate::event::{Decision, StateChanged, TaskCreated, Verdict};
+use crate::event::{Decision, Retry, StateChanged, TaskCreated, Verdict};
 use crate::pattern::PathPattern;
 use crate::task::TaskState;
 
@@ -62,10 +62,16 @@ pub enum Trigger {
     /// The user asked for the checks of a task that has ended to run again, with
     /// a free slot.
     Recheck,
+    /// The user asked for the agent of a task that has ended to run again, with a
+    /// free slot.
+    Retry,
+    /// The user asked for the agent of a task that has ended to run again, at the
+    /// concurrency limit.
+    RetryAtLimit,
 }
 
 impl Trigger {
-    pub(crate) const ALL: [Self; 21] = [
+    pub(crate) const ALL: [Self; 23] = [
         Self::Run,
         Self::RunAtLimit,
         Self::SlotFreed,
@@ -87,6 +93,8 @@ impl Trigger {
         Self::Clean,
         Self::DaemonCrashed,
         Self::Recheck,
+        Self::Retry,
+        Self::RetryAtLimit,
     ];
 
     /// The name of the trigger, as shown in errors.
@@ -114,6 +122,8 @@ impl Trigger {
             Self::Clean => "clean",
             Self::DaemonCrashed => "daemon_crashed",
             Self::Recheck => "recheck",
+            Self::Retry => "retry",
+            Self::RetryAtLimit => "retry_at_limit",
         }
     }
 }
@@ -136,8 +146,8 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
     use Trigger::{
         AgentFailed, AgentSucceeded, AgentTimedOut, Approve, Cancel, CheckFailed, CheckNotStarted,
         ChecksPassed, Clean, CommitFailed, DaemonCrashed, Interrupted, PreparationFailed,
-        PreparationSucceeded, Recheck, RefsChanged, Reject, Run, RunAtLimit, SignalsFound,
-        SlotFreed,
+        PreparationSucceeded, Recheck, RefsChanged, Reject, Retry, RetryAtLimit, Run, RunAtLimit,
+        SignalsFound, SlotFreed,
     };
 
     let accepted = match from {
@@ -164,15 +174,15 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         ),
         Some(NeedsReview) => matches!(trigger, Approve | Reject | Clean | Recheck),
         Some(Passed) => trigger == Clean,
-        Some(Failed | Error) => matches!(trigger, Clean | Recheck),
+        Some(Failed | Error) => matches!(trigger, Clean | Recheck | Retry | RetryAtLimit),
         Some(Cleaned) => false,
     };
     if !accepted {
         return Err(crate::Error::InvalidTransition { from, trigger });
     }
     Ok(match trigger {
-        Run | SlotFreed => Preparing,
-        RunAtLimit => Queued,
+        Run | Retry | SlotFreed => Preparing,
+        RunAtLimit | RetryAtLimit => Queued,
         PreparationSucceeded => Running,
         AgentSucceeded | Recheck => Verifying,
         ChecksPassed | Approve => Passed,
@@ -282,7 +292,17 @@ impl StateChanged {
             to,
             reason: require_reason(Some(from), trigger, reason)?,
             decision: None,
+            retry: None,
         })
+    }
+
+    /// This change with `retry` as what the agent runs with again.
+    #[must_use]
+    pub fn with_retry(self, retry: Retry) -> Self {
+        Self {
+            retry: Some(retry),
+            ..self
+        }
     }
 
     /// The change that the `decision` of a person makes to a task in `from`.
@@ -333,9 +353,9 @@ mod tests {
 
     /// The transition table of issue #8, row by row, with the crash recovery
     /// rows of issue #12, the ref change of issue #34, and the interruption of
-    /// every active state of issue #24, Needs review of issue #69, and the
-    /// recheck of issue #79.
-    const TABLE: [(Option<TaskState>, Trigger, TaskState); 30] = [
+    /// every active state of issue #24, Needs review of issue #69, the recheck of
+    /// issue #79, and the retry of issue #80.
+    const TABLE: [(Option<TaskState>, Trigger, TaskState); 34] = [
         (None, Trigger::Run, Preparing),
         (None, Trigger::RunAtLimit, Queued),
         (Some(Queued), Trigger::SlotFreed, Preparing),
@@ -366,6 +386,10 @@ mod tests {
         (Some(NeedsReview), Trigger::Recheck, Verifying),
         (Some(Failed), Trigger::Recheck, Verifying),
         (Some(Errored), Trigger::Recheck, Verifying),
+        (Some(Failed), Trigger::Retry, Preparing),
+        (Some(Errored), Trigger::Retry, Preparing),
+        (Some(Failed), Trigger::RetryAtLimit, Queued),
+        (Some(Errored), Trigger::RetryAtLimit, Queued),
     ];
 
     fn table_row(from: Option<TaskState>, trigger: Trigger) -> Option<TaskState> {

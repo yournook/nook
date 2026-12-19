@@ -22,6 +22,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
+use std::time::SystemTime;
 
 use sha2::{Digest, Sha256};
 
@@ -41,7 +42,9 @@ use crate::transition::Trigger;
 pub(crate) struct Snapshot {
     /// What each ref holds, by its full name.
     refs: BTreeMap<String, String>,
-    states: HashMap<TaskId, TaskState>,
+    /// The state of each task and since when, so that a task that ran in between
+    /// and ended in the same state is told apart from one that did not run.
+    states: HashMap<TaskId, (TaskState, SystemTime)>,
 }
 
 impl Snapshot {
@@ -57,7 +60,10 @@ impl Snapshot {
         // The states come first here and last in `changes`, so that a task
         // that changed its branch in between was active in one of them.
         let tasks = store.tasks()?;
-        let states = tasks.iter().map(|task| (task.id, task.state)).collect();
+        let states = tasks
+            .iter()
+            .map(|task| (task.id, (task.state, task.state_since)))
+            .collect();
         let refs = read(repo)?;
         Ok(Self { refs, states })
     }
@@ -98,8 +104,8 @@ impl Snapshot {
         Ok(changes)
     }
 
-    /// Whether `name` is the branch of one of `tasks` that was active or was
-    /// cleaned since this snapshot.
+    /// Whether `name` is the branch of one of `tasks` that is active, or that was
+    /// active or cleaned since this snapshot.
     fn is_expected(&self, name: &str, tasks: &[Task]) -> bool {
         let Some(branch) = name.strip_prefix("refs/heads/") else {
             return false;
@@ -107,15 +113,20 @@ impl Snapshot {
         tasks
             .iter()
             .filter(|task| task.branch == branch)
-            .any(|task| match task.state {
-                // A queued task has no branch yet.
-                TaskState::Queued => false,
-                TaskState::Preparing | TaskState::Running | TaskState::Verifying => true,
-                TaskState::NeedsReview
-                | TaskState::Passed
-                | TaskState::Failed
-                | TaskState::Error
-                | TaskState::Cleaned => self.states.get(&task.id) != Some(&task.state),
+            .any(|task| {
+                let before = self.states.get(&task.id);
+                let changed = before != Some(&(task.state, task.state_since));
+                match task.state {
+                    // A task that was queued since then has no branch yet, unless it was
+                    // known before and is queued for a retry.
+                    TaskState::Queued => before.is_some() && changed,
+                    TaskState::Preparing | TaskState::Running | TaskState::Verifying => true,
+                    TaskState::NeedsReview
+                    | TaskState::Passed
+                    | TaskState::Failed
+                    | TaskState::Error
+                    | TaskState::Cleaned => changed,
+                }
             })
     }
 }

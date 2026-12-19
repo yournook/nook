@@ -47,23 +47,27 @@ pub struct TaskDetails {
     pub task: TaskReport,
     /// The worktree directory. It exists only while the task has a worktree.
     pub worktree: PathBuf,
-    /// The name of the agent, or `None` for a task older than
+    /// The name of the agent of its last run, or `None` for a task older than
     /// this field.
     pub agent: Option<String>,
     /// Whether the user talks to the agent on a terminal.
     pub interactive: bool,
-    /// What the user wrote, or `None` for a task older than this field and for an
-    /// interactive one that was started without a prompt.
+    /// What the user wrote for the last run of the agent, or `None` for a task
+    /// older than this field and for an interactive run without a prompt.
     pub prompt: Option<String>,
     /// The files that the user expects the task to change, or empty if the user
     /// gave no scope.
     pub scope: Vec<PathPattern>,
-    /// The whole text that the agent got, once it was started with one.
+    /// The whole text that the agent got in its last run, once it was started with
+    /// one.
     pub agent_prompt: Option<String>,
-    /// The commit to verify, once the agent has ended.
+    /// Every run of the agent, in order. A recheck has none. The fields above are
+    /// those of the last one.
+    pub agent_runs: Vec<AgentReport>,
+    /// The commit to verify, once the agent has ended. A retry starts without one.
     pub commit: Option<String>,
-    /// How many runs the task has had, counting the one that runs: 1, and one
-    /// more for each time its checks started again.
+    /// How many runs the task has had, counting the one that runs or is queued: 1,
+    /// and one more for each recheck and each retry.
     pub runs: u32,
     /// The checks that have ended in every run, in the order they ran.
     pub checks: Vec<CheckReport>,
@@ -73,12 +77,40 @@ pub struct TaskDetails {
     /// Why a person has to look at the task although no check failed, in
     /// order, as found in the last run. They stay when the person has decided.
     pub signals: Vec<Signal>,
-    /// What a person decided about the task, if they did.
+    /// What a person decided about the task, if they did. A retry starts without a
+    /// decision.
     pub decision: Option<Decision>,
-    /// The changes against the base, once the agent has ended.
+    /// The changes of all runs against the base, once the agent has ended. A retry
+    /// starts without them.
     pub diff: Option<DiffSummary>,
     /// The logs that exist in every run, in the order the steps ran.
     pub logs: Vec<StepLog>,
+}
+
+/// One run of the agent, which may still be waiting to start.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentReport {
+    /// The run of the task, counted from 1.
+    pub run: u32,
+    /// The name of the agent, or `None` for a task older than this field.
+    pub agent: Option<String>,
+    /// What the user wrote, or `None` for a task older than this field and for an
+    /// interactive run without a prompt.
+    pub prompt: Option<String>,
+    /// The whole text that the agent got, once it was started with one.
+    pub agent_prompt: Option<String>,
+}
+
+impl AgentReport {
+    /// A run whose agent has not started.
+    fn new(run: u32, agent: Option<String>, prompt: Option<String>) -> Self {
+        Self {
+            run,
+            agent,
+            prompt,
+            agent_prompt: None,
+        }
+    }
 }
 
 /// A check that has ended.
@@ -97,14 +129,14 @@ pub struct CheckReport {
 /// Where the output of one step of a task is stored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StepLog {
-    /// `setup`, `agent`, or `check-<number>` in the first run, and
-    /// `run-<run>/check-<number>` in a later one. Unique among the steps of the
+    /// `setup`, `agent`, or `check-<number>` in the first run, and the same after
+    /// `run-<run>/` in a later one. Unique among the steps of the
     /// task.
     pub step: String,
     /// The run that the step belongs to, counted from 1.
     pub run: u32,
-    /// What a person calls the step: the name of the check, or the same as
-    /// `step` for setup, the agent, and a check whose name was not recorded.
+    /// What a person calls the step: the name of the check, `setup`, or `agent`.
+    /// The same as `step` for a check whose name was not recorded.
     pub name: String,
     /// Whether the step has ended, so that its files no longer change.
     pub ended: bool,
@@ -135,7 +167,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     // Read before the events, so that a task that ends meanwhile is never
     // reported as ended without its last results.
     let task = store.task(id)?;
-    let (mut agent, mut prompt, mut agent_prompt) = (None, None, None);
+    let mut agent_runs: Vec<AgentReport> = Vec::new();
     let mut scope = Vec::new();
     let mut interactive = false;
     let mut commit = None;
@@ -157,12 +189,15 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
             Event::RiskJudged(judged) => risk = Some(judged),
             Event::SignalsFound(found) => signals = found.signals,
             Event::TaskCreated(created) => {
-                (agent, prompt, scope) = (created.agent, created.prompt, created.scope);
+                scope = created.scope;
                 interactive = created.interactive;
+                agent_runs.push(AgentReport::new(1, created.agent, created.prompt));
             }
             Event::AgentPrompted(prompted) => {
-                agent = Some(prompted.agent);
-                agent_prompt = Some(prompted.prompt);
+                if let Some(last) = agent_runs.last_mut() {
+                    last.agent = Some(prompted.agent);
+                    last.agent_prompt = Some(prompted.prompt);
+                }
             }
             Event::StateChanged(change) => {
                 if change.starts_run() {
@@ -171,8 +206,14 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
                     runs.push(RunChecks::default());
                 }
                 decision = change.decision.or(decision);
+                if let Some(retry) = change.retry {
+                    (commit, diff, decision) = (None, None, None);
+                    let run = u32::try_from(runs.len()).unwrap_or(u32::MAX);
+                    agent_runs.push(AgentReport::new(run, Some(retry.agent), retry.prompt));
+                }
             }
             Event::ProcessGroupStarted(_)
+            | Event::WorktreeCreated(_)
             | Event::WorktreePrepared(_)
             | Event::RefsChanged(_)
             | Event::ConfigRecorded(_) => {}
@@ -197,6 +238,10 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
                 .map(|files| step_log(files, run, run_checks, state)),
         );
     }
+    let last = agent_runs.last().cloned();
+    let (agent, prompt, agent_prompt) = last.map_or((None, None, None), |last| {
+        (last.agent, last.prompt, last.agent_prompt)
+    });
     Ok(TaskDetails {
         worktree: task.worktree.clone(),
         task: task.into(),
@@ -205,6 +250,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
         prompt,
         scope,
         agent_prompt,
+        agent_runs,
         commit,
         runs: u32::try_from(runs.len()).unwrap_or(u32::MAX),
         checks,
@@ -231,8 +277,8 @@ fn step_log(files: LogFiles, run: u32, checks: &RunChecks, state: Option<TaskSta
     // past it, not merely somewhere else.
     let past = |active: &[TaskState]| state.is_none_or(|state| !active.contains(&state));
     let (name, ended) = match step {
-        Step::Setup => (None, past(&[Queued, Preparing])),
-        Step::Agent => (None, past(&[Queued, Preparing, Running])),
+        Step::Setup => (Some("setup"), past(&[Queued, Preparing])),
+        Step::Agent => (Some("agent"), past(&[Queued, Preparing, Running])),
         Step::Check(number) => {
             let ended = checks.ended.get(number - 1).map(|check| &*check.name);
             let is_next = number == checks.ended.len() + 1;

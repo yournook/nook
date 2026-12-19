@@ -268,7 +268,7 @@ enum TaskCommand {
     /// checks ran against.
     ///
     /// A rejected task is Failed and keeps its worktree and branch, until you
-    /// clean it.
+    /// retry or clean it.
     Reject {
         /// The ID of the task to reject.
         #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
@@ -316,7 +316,44 @@ enum TaskCommand {
         #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
         task_id: TaskId,
     },
+    /// Run the agent of a task again, on top of what it already did.
+    ///
+    /// The agent runs in the same worktree and on the same branch. Earlier
+    /// commits stay, and so do changes that the agent or you left there: what is
+    /// not committed is committed after the agent. Then every check runs as for a
+    /// new task, and the whole change since the task began is judged.
+    ///
+    /// Nook reads `nook.toml` and `~/.nook/nook.toml` again, except for
+    /// `[worktree]`, which the worktree was prepared with. If setup or another
+    /// part of the preparation failed, `[worktree]` is read again too and the
+    /// preparation runs again.
+    ///
+    /// Only a task that failed or ended in an error is retried. Reject one that
+    /// needs review first. It is refused, and nothing changes, if the branch or
+    /// the worktree of the task is gone, or if another branch is checked out in
+    /// it.
+    ///
+    /// Returns at once. If no slot is free, the task waits in the queue, and
+    /// `nook task clean` cancels it. Follow the task with `nook status`. A task
+    /// that `nook run --interactive` started is interactive again: talk to the
+    /// agent with `nook task attach`.
+    Retry {
+        /// The ID of the task to run again.
+        #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+        task_id: TaskId,
+        /// What the agent is asked to do this time [default: what you wrote for
+        /// `nook run`].
+        #[arg(long, value_name = "TEXT", value_parser = NonEmptyStringValueParser::new())]
+        prompt: Option<String>,
+        /// The name of an agent in nook.toml or ~/.nook/nook.toml [default: the
+        /// agent of the last run].
+        #[arg(long, value_name = "NAME")]
+        agent: Option<String>,
+    },
     /// Remove the worktree of a finished task, or cancel a queued task.
+    ///
+    /// A task that is queued for a retry is cancelled, and its worktree is
+    /// removed as for a finished one.
     ///
     /// The branch is deleted only if it is merged into the base branch. A
     /// worktree with uncommitted changes is not removed, and an active task
@@ -445,6 +482,14 @@ fn run() -> anyhow::Result<ExitCode> {
         Some(Command::Task {
             action: TaskCommand::Recheck { task_id },
         }) => task::recheck(task_id)?,
+        Some(Command::Task {
+            action:
+                TaskCommand::Retry {
+                    task_id,
+                    prompt,
+                    agent,
+                },
+        }) => task::retry(task_id, prompt, agent)?,
         Some(Command::Task {
             action: TaskCommand::Clean { task_id },
         }) => task::clean(task_id)?,

@@ -17,12 +17,64 @@ use crate::Error;
 use crate::config;
 use crate::event::{CopiedFile, SharedLink, WorktreePrepared};
 
-/// The entries of `config` as they are in `worktree` now. An entry that is
-/// missing, or is not what nook puts there, is left out.
-pub(crate) fn scan(repo: &Path, worktree: &Path, config: &config::Worktree) -> WorktreePrepared {
+/// What an `earlier` preparation of `worktree` left that another one with `config`
+/// does not replace: a copy that was edited or replaced since, which holds
+/// somebody's work, and everything that `config` no longer names.
+pub(crate) fn kept(
+    earlier: &WorktreePrepared,
+    worktree: &Path,
+    config: &config::Worktree,
+) -> WorktreePrepared {
+    let named = |entries: &[PathBuf], path: &Path| {
+        let mut entries = entries.iter().map(|entry| normalized(entry));
+        entries.any(|entry| entry == path)
+    };
+    let edited = |file: &CopiedFile| {
+        let path = worktree.join(&file.path);
+        fs::symlink_metadata(&path).is_ok() && file_hash(&path).as_ref() != Some(&file.sha256)
+    };
+    WorktreePrepared {
+        copied: earlier
+            .copied
+            .iter()
+            .filter(|file| edited(file) || !named(&config.copy, &file.path))
+            .cloned()
+            .collect(),
+        shared: earlier
+            .shared
+            .iter()
+            .filter(|link| !named(&config.shared, &link.path))
+            .cloned()
+            .collect(),
+    }
+}
+
+/// Adds the paths of `placed` to what `config` copies and shares.
+pub(crate) fn add_paths(config: &mut config::Worktree, placed: &WorktreePrepared) {
+    let known: HashSet<PathBuf> = paths(config).collect();
+    let copied = placed.copied.iter().map(|file| &file.path);
+    let shared = placed.shared.iter().map(|link| &link.path);
+    let new = |path: &&PathBuf| !known.contains(*path);
+    config.copy.extend(copied.filter(new).cloned());
+    config.shared.extend(shared.filter(new).cloned());
+}
+
+/// The entries of `config` as they are in `worktree` now, and what was `kept` as it
+/// was recorded. An entry that is missing, or is not what nook puts there, is left
+/// out.
+pub(crate) fn scan(
+    repo: &Path,
+    worktree: &Path,
+    config: &config::Worktree,
+    kept: &WorktreePrepared,
+) -> WorktreePrepared {
     let copied = config.copy.iter().filter_map(|entry| {
+        let path = normalized(entry);
+        if is_kept(kept, &path) {
+            return None;
+        }
         Some(CopiedFile {
-            path: normalized(entry),
+            path,
             sha256: file_hash(&worktree.join(entry))?,
         })
     });
@@ -34,9 +86,15 @@ pub(crate) fn scan(repo: &Path, worktree: &Path, config: &config::Worktree) -> W
         })
     });
     WorktreePrepared {
-        copied: copied.collect(),
-        shared: shared.collect(),
+        copied: kept.copied.iter().cloned().chain(copied).collect(),
+        shared: kept.shared.iter().cloned().chain(shared).collect(),
     }
+}
+
+/// Whether the copy at `entry` is one of those that were `kept`.
+pub(crate) fn is_kept(kept: &WorktreePrepared, entry: &Path) -> bool {
+    let entry = normalized(entry);
+    kept.copied.iter().any(|file| file.path == entry)
 }
 
 /// The paths of `prepared`, relative to `worktree`, that still are what was
@@ -83,7 +141,7 @@ fn file_hash(path: &Path) -> Option<String> {
     Some(format!("{:x}", hasher.finalize()))
 }
 
-fn is_link_to(path: &Path, target: &Path) -> bool {
+pub(crate) fn is_link_to(path: &Path, target: &Path) -> bool {
     fs::read_link(path).is_ok_and(|actual| actual == target)
 }
 

@@ -10,7 +10,7 @@ use nook_core::event::{
 use nook_core::paths::NookDir;
 use nook_core::pattern::PathPattern;
 use nook_core::project::{DisplayName, Project, ProjectName, Registry};
-use nook_core::status::{CheckReport, StepLog, TaskDetails, TaskReport};
+use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails, TaskReport};
 use nook_core::task::{TaskId, TaskState};
 use serde::Serialize;
 
@@ -136,9 +136,10 @@ fn details(details: &TaskDetails) -> String {
         worktree,
         agent,
         interactive,
-        prompt,
+        prompt: _,
         scope,
-        agent_prompt,
+        agent_prompt: _,
+        agent_runs,
         commit,
         runs,
         checks,
@@ -172,15 +173,7 @@ fn details(details: &TaskDetails) -> String {
     let facts: Vec<_> = facts.iter().map(|fact| fact.map(one_line)).collect();
     let mut text = format!("task {} {}\n{}", task.id, task.state, table("  ", &facts));
 
-    if let Some(prompt) = prompt {
-        let _ = write!(text, "\nprompt\n{}", indented(prompt));
-    }
-    if let Some(whole) = agent_prompt
-        .as_ref()
-        .filter(|whole| Some(*whole) != prompt.as_ref())
-    {
-        let _ = write!(text, "\nwhole text for the agent\n{}", indented(whole));
-    }
+    text.push_str(&agent_sections(agent_runs));
     text.push_str(&check_sections(checks, *runs));
     if let Some(risk) = risk {
         let _ = write!(text, "\n{}", risk_rules(risk));
@@ -224,6 +217,41 @@ fn details(details: &TaskDetails) -> String {
             })
             .collect();
         let _ = write!(text, "\nlogs\n{}", table("  ", &rows));
+    }
+    text
+}
+
+/// What the agent was asked to do, with the agent and the prompt of each run if it
+/// ran more than once. The whole text that it got is left out if it is what the user
+/// wrote.
+fn agent_sections(runs: &[AgentReport]) -> String {
+    let mut text = String::new();
+    let several = runs.len() > 1;
+    if several {
+        let rows: Vec<_> = runs
+            .iter()
+            .map(|run| {
+                let agent = run.agent.as_deref().unwrap_or("unknown");
+                [format!("run {}", run.run), one_line(agent)]
+            })
+            .collect();
+        let _ = write!(text, "\nagents\n{}", table("  ", &rows));
+    }
+    for run in runs {
+        let of_run = if several {
+            format!(" of run {}", run.run)
+        } else {
+            String::new()
+        };
+        if let Some(prompt) = &run.prompt {
+            let _ = write!(text, "\nprompt{of_run}\n{}", indented(prompt));
+        }
+        if run.agent_prompt != run.prompt
+            && let Some(whole) = &run.agent_prompt
+        {
+            let title = format!("whole text for the agent{of_run}");
+            let _ = write!(text, "\n{title}\n{}", indented(whole));
+        }
     }
     text
 }

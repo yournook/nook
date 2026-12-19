@@ -74,6 +74,10 @@ pub enum Event {
     /// No check failed the task, and the risk of its changes was judged.
     #[serde(rename = "risk_judged")]
     RiskJudged(Risk),
+    /// The branch and the worktree of the task were created. Recorded once, also
+    /// for a task that runs several times.
+    #[serde(rename = "worktree_created")]
+    WorktreeCreated(WorktreeCreated),
 }
 
 /// The data of [`Event::TaskCreated`].
@@ -116,11 +120,26 @@ pub struct StateChanged {
     /// The decision of a person that caused the change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decision: Option<Decision>,
+    /// What the agent runs with again, if the change starts or queues a retry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry: Option<Retry>,
+}
+
+/// What a person asked for when they retried a task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Retry {
+    /// What the agent is asked to do in this run: what the person wrote for the
+    /// retry, or else what they wrote for the task. `None` if that is nothing, as
+    /// an interactive task can be started without a prompt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt: Option<String>,
+    /// The name of the agent of this run.
+    pub agent: String,
 }
 
 impl StateChanged {
     /// Whether this change starts a new run of the task: a task that had ended
-    /// is active again.
+    /// is active again, or is queued to be.
     #[must_use]
     pub fn starts_run(&self) -> bool {
         self.from.is_finished() && !self.to.is_finished()
@@ -128,8 +147,8 @@ impl StateChanged {
 }
 
 /// The run that the last of `events` belongs to, counted from 1. A run starts
-/// with the task and with every change that makes a finished task active again,
-/// such as a recheck.
+/// with the task and with every change that makes a finished task active or queued
+/// again: a recheck or a retry.
 #[must_use]
 pub fn current_run(events: &[RecordedEvent]) -> u32 {
     let starts = events.iter().filter(
@@ -265,6 +284,14 @@ pub struct ProcessGroupStarted {
     pub boot_id: String,
 }
 
+/// The data of [`Event::WorktreeCreated`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorktreeCreated {
+    /// The commit that the task branch started at, which the changes of every run
+    /// are counted against.
+    pub base_commit: String,
+}
+
 /// The data of [`Event::WorktreePrepared`]: what nook put in the worktree, so
 /// that cleaning the task can tell it from the work of the agent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -366,7 +393,8 @@ pub struct ConfigRecorded {
     /// this field have none.
     #[serde(default)]
     pub risk: Vec<RiskRule>,
-    /// How the worktree is prepared.
+    /// How the worktree was prepared. After a retry that prepared it again, `copy`
+    /// and `shared` also name what an earlier run had put there.
     pub worktree: Worktree,
     /// The names of the variables in `[env]`, in order. Their values are left
     /// out, because they can be secrets.
@@ -599,7 +627,9 @@ mod tests {
 
     use super::{Event, RecordedEvent, StateChanged, current_run};
     use crate::task::TaskId;
-    use crate::task::TaskState::{self, Error, Failed, NeedsReview, Passed, Running, Verifying};
+    use crate::task::TaskState::{
+        self, Error, Failed, NeedsReview, Passed, Preparing, Queued, Running, Verifying,
+    };
 
     fn change(from: TaskState, to: TaskState) -> StateChanged {
         StateChanged {
@@ -607,6 +637,7 @@ mod tests {
             to,
             reason: "test".to_owned(),
             decision: None,
+            retry: None,
         }
     }
 
@@ -628,6 +659,9 @@ mod tests {
             (NeedsReview, Verifying, true),
             (Error, Verifying, true),
             (NeedsReview, Passed, false),
+            (Failed, Preparing, true),
+            (Error, Queued, true),
+            (Queued, Preparing, false),
         ] {
             assert_eq!(change(from, to).starts_run(), starts, "{from} to {to}");
         }

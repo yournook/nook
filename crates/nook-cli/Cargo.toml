@@ -26,6 +26,7 @@ vt100.workspace = true
 
 [dev-dependencies]
 nook-test-support.workspace = true
+proptest.workspace = true
 rusqlite.workspace = true
 rustix = { workspace = true, features = ["pty"] }
 

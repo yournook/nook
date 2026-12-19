@@ -729,6 +729,7 @@ dependencies = [
  "nook-core",
  "nook-test-support",
  "nook-tui",
+ "proptest",
  "rusqlite",
  "rustix",
  "serde",

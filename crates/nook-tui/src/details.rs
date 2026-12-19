@@ -719,13 +719,18 @@ fn gate(details: &TaskDetails, check: &CheckReport) -> Item {
 
 /// The item of a step that has only a log.
 fn step(log: &StepLog) -> Item {
+    let name = if log.run > 1 {
+        format!("{}  run {}", log.name, log.run)
+    } else {
+        log.name.clone()
+    };
     Item {
         mark: (!log.ended).then_some(("▸", Tone::Busy)),
-        title: format!("log of {}", log.name),
+        title: format!("log of {name}"),
         grows: !log.ended,
         ..Item::new(
             ItemId::Step(log.step.clone()),
-            &log.name,
+            name,
             Show::Read(Source::Log {
                 files: [log.stdout.clone(), log.stderr.clone()],
             }),
@@ -1118,6 +1123,20 @@ mod tests {
         press(&mut app, KeyCode::Char('h'));
         let wanted = app.wanted().unwrap();
         assert!(!wanted.grows || wanted.reading != reading);
+    }
+
+    #[test]
+    fn after_a_retry_the_logs_of_the_agent_say_which_run_they_are_of() {
+        let (overview, mut results) = several_signals();
+        results.details.runs = 2;
+        results.details.logs.push(StepLog {
+            run: 2,
+            ..log("run-2/agent", "agent", true)
+        });
+
+        let mut app = opened(overview, results, &named);
+
+        assert!(screen(&mut app).contains("agent  run 2"));
     }
 
     #[test]

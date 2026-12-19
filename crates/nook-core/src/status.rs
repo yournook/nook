@@ -115,8 +115,8 @@ pub struct StepLog {
     pub step: String,
     /// The run that the step belongs to, counted from 1.
     pub run: u32,
-    /// What a person calls the step: the name of the check, or the same as
-    /// `step` for setup, the agent, and a check whose name was not recorded.
+    /// What a person calls the step: the name of the check, `setup`, or `agent`.
+    /// The same as `step` for a check whose name was not recorded.
     pub name: String,
     /// Whether the step has ended, so that its files no longer change.
     pub ended: bool,
@@ -258,8 +258,8 @@ fn step_log(files: LogFiles, run: u32, checks: &RunChecks, state: Option<TaskSta
     // past it, not merely somewhere else.
     let past = |active: &[TaskState]| state.is_none_or(|state| !active.contains(&state));
     let (name, ended) = match step {
-        Step::Setup => (None, past(&[Queued, Preparing])),
-        Step::Agent => (None, past(&[Queued, Preparing, Running])),
+        Step::Setup => (Some("setup"), past(&[Queued, Preparing])),
+        Step::Agent => (Some("agent"), past(&[Queued, Preparing, Running])),
         Step::Check(number) => {
             let ended = checks.ended.get(number - 1).map(|check| &*check.name);
             let is_next = number == checks.ended.len() + 1;

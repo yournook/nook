@@ -227,7 +227,7 @@ enum TaskCommand {
     /// checks ran against.
     ///
     /// A rejected task is Failed and keeps its worktree and branch, until you
-    /// clean it.
+    /// retry or clean it.
     Reject {
         /// The ID of the task to reject.
         #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]

@@ -17,8 +17,8 @@
 | `tab`, `shift+tab` | Opens the next or the previous task that needs you |
 | `q`, `esc` | Goes one step back: from the text to the list, and from the list to the board |
 
-- A signal with `●` is one that you have not looked at, and `○` marks one that you have. Nook remembers it until you leave `nook`. The signals of a new commit or of a recheck have to be looked at again.
-- After a recheck, the gates of the last run are shown first, and those of the earlier runs at the end.
+- A signal with `●` is one that you have not looked at, and `○` marks one that you have. Nook remembers it until you leave `nook`. The signals of a new commit, of a recheck, or of a retry have to be looked at again.
+- After a recheck or a retry, the gates of the last run are shown first, and those of the earlier runs at the end. What was asked is that of the last run.
 - The log of a step that runs is followed while its end is in view. Scroll up to stay at a place, and press `G` to follow it again.
 - Of a patch over 64 MiB, only the beginning is shown.
 

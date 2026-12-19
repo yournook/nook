@@ -252,6 +252,7 @@ fn a_retry_that_fixes_the_check_passes_with_the_commits_of_both_runs() {
     );
     let text = stdout_of(&fixture.nook(&["status", "1"], 0));
     assert!(text.contains("\n  runs      2\n"), "{text}");
+    assert!(text.contains("\n  agent (run 2)  "), "{text}");
 }
 
 #[test]

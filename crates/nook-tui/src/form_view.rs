@@ -199,7 +199,7 @@ fn named_rows(
         };
         hits.rows.push((area, which));
         let name = match which {
-            Row::Text => "",
+            Row::Text | Row::Talk => "",
             Row::Agent => "agent",
             Row::Branch => "branch",
             Row::Scope => "scope",
@@ -224,6 +224,13 @@ fn named_rows(
             Row::Scope => {
                 let hint = "any file, or patterns: src/** docs/*.md";
                 field(canvas, theme, value, &mut form.scope, hint)
+            }
+            Row::Talk => {
+                let mark = if form.talks { "[x]" } else { "[ ]" };
+                let text = format!("{mark} Talk with the agent instead of letting it work alone");
+                let room = usize::from(area.width);
+                canvas.put(area.x, y, &fit(&text, room), style);
+                None
             }
             Row::Text | Row::Agent => {
                 agents(app, form, canvas, look, value, hits);
@@ -288,6 +295,7 @@ fn hint(app: &App, form: &Form) -> String {
     };
     match form.row {
         Some(Row::Agent) => format!("← → another agent  {next}"),
+        Some(Row::Talk) => format!("space changes it  {next}"),
         Some(Row::Text) if !matches!(form.purpose, Purpose::Act(Action::Approve, _)) => {
             format!("{} new line  {next}", app.keyboard.new_line())
         }

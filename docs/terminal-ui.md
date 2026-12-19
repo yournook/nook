@@ -47,6 +47,7 @@ Nook does not open pull requests yet, so `PR` is always `·`.
 | `enter` | Opens the details of the chosen task |
 | `/` | Finds a task by its number, its prompt, its reason, or its branch |
 | `n` | Starts a new task |
+| `i` | Opens [the conversation](#talking-with-the-agent) with the agent of the chosen task, if it has one |
 | `n`, `N` after `/` | Goes to the next or the previous task that was found. `esc` ends the search, and `n` starts a new task again |
 | `a`, `r`, `s`, `t`, `c`, `D` | [Does something with the chosen task](#what-you-can-do-with-a-task) |
 | `space` | Lists what you can do here, with the keys |
@@ -68,6 +69,7 @@ The details open over the board. The list has everything there is to look at, an
 | `/` | Finds something in the text, also from the list |
 | `n`, `N` after `/` | Goes to the next or the previous line that has it, until `esc` ends the search |
 | `n` | Starts a new task |
+| `i` | Opens [the conversation](#talking-with-the-agent) with the agent, if the task has one |
 | `a`, `r`, `s`, `t`, `c`, `D` | [Does something with the task](#what-you-can-do-with-a-task) |
 | `e` | Shows the standard error of a log instead of its standard output, and back |
 | `tab`, `shift+tab` | Opens the next or the previous task that needs you |
@@ -100,7 +102,7 @@ Each key opens a dialog, and nothing happens before you confirm it with `enter`.
 - **The daemon decides.** A dialog stays open until the daemon has answered. If the task has changed in the meantime and the daemon refuses, the dialog says why, and nothing else happens.
 - **Approve** lists every reason why the task needs you and says how many you have not looked at, also from the board. It can be confirmed once the reasons of the last run have been shown.
 - **Run again** starts with what you wrote for the task. After a rejection, your reason is added below it. The agent is that of the last run until you choose another one.
-- **New task** takes the prompt, and after `tab` the agent, the name of the branch, and the scope. Patterns of the scope are separated by spaces, so a pattern with a space in it needs `nook run --scope`.
+- **New task** takes the prompt, and after `tab` the agent, whether you [talk with it](#talking-with-the-agent), the name of the branch, and the scope. Patterns of the scope are separated by spaces, so a pattern with a space in it needs `nook run --scope`.
 - After an action in the details, they stay open and show the new state. On the board, the next task that needs you is chosen once this one does not need you anymore, and the new task after `n`.
 
 | Key in a dialog | What it does |
@@ -109,15 +111,47 @@ Each key opens a dialog, and nothing happens before you confirm it with `enter`.
 | `esc`, or a click on `✕` | Closes the dialog without doing anything. A request that was already sent is not taken back |
 | `tab`, `shift+tab` | Goes to the next or the previous row |
 | `left`, `right` | Chooses another agent, in its row |
+| `space` | Chooses whether you talk with the agent, in its row |
 | `up`, `down` | Scrolls the reasons, if they do not fit |
 
 A click outside closes a dialog too, but not one in which you wrote something.
 
 `space` lists what you can do on the screen that you see. Press the key of an entry, choose it with `up`, `down`, and `enter`, or click it. `esc`, `space`, or a click outside closes the list.
 
+## Talking with the agent
+
+In the dialog for a new task, go to `Talk with the agent` with `tab` and press `space`. Then the agent does not work alone: its own screen opens in the terminal UI, and you type to it as in any terminal. A prompt is optional. This is the same as `nook run --interactive`, and the agent needs `interactive_args` in `nook.toml`. `i` comes back to a conversation that goes on, also to one that was started by `nook run --interactive`.
+
+Every key and everything you paste goes to the agent, also `ctrl+c` and `esc`. Only `ctrl+g` belongs to Nook. It stops typing, and then these keys work:
+
+| Key | What it does |
+|---|---|
+| `i`, `enter` | Types to the agent again |
+| `ctrl+g` | Sends `ctrl+g` to the agent and types again |
+| `a` | Marks the conversation as decided, or takes that back |
+| `f` | Ends the session. Nook commits the changes and runs the gates |
+| `q`, `esc` | Goes back to the details. The agent goes on |
+| `j`, `k`, `down`, `up`, `ctrl+d`, `ctrl+u` | Scrolls back to what the agent printed before, and forward again |
+| `s`, `n`, `space`, `:` | As in the details |
+
+The line above the screen of the agent says where the conversation stands:
+
+| | What it means |
+|---|---|
+| `▸ working` | The agent got a message or prints something |
+| `? undecided` | The agent has been quiet for 2 seconds, so it is your turn. The number of files that differ from the start of the task follows |
+| `✓ decided` | You pressed `a` |
+
+- **Working or waiting** is a guess. An agent does not say whether it waits for you, so Nook goes by what it prints. One that thinks without moving anything on its screen looks as if it waited.
+- **Decided** is a note for yourself. Only you set it, and the next message that you send with `enter` takes it away. The gates run with or without it. Nook forgets it when you leave `nook`.
+- **The end.** When the agent exits by itself, for example after `/exit`, the same happens as after `f`. After `f`, the exit code of the agent does not matter. If it exits by itself with another code than 0, the task is Error. The screen stays open and shows the gate that runs and then the result. `s` stops the task without running the gates.
+- **The size.** The agent gets the size of its area and draws again when your window changes. If it is also open elsewhere, the last one that was opened or changed sets the size.
+- **The mouse.** The agent gets clicks and the wheel if it asks for them. Otherwise the wheel scrolls.
+- **Colors.** What the agent draws keeps its own colors. With `NO_COLOR`, only bold, underlined, and reversed text is left.
+
 ## Commands
 
-`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `retry`, `recheck`, or `clean`. It is always about the chosen task.
+`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `retry`, `recheck`, or `clean`. `:talk` does the same as `i`. It is always about the chosen task.
 
 - Text after `new`, `approve`, and `retry` is put into the dialog: `:new Fix the login`.
 - `:reject <reason>` rejects the task at once. If another task was chosen while you typed, nothing happens.

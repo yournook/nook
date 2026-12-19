@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":10}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":21}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
@@ -54,6 +54,10 @@
 //!   is not one ends the connection.
 //! - Closing the connection detaches the client. The agent goes on.
 //!
+//! `finish_session` ends a session as if the agent had exited well, and
+//! `count_changes` says how many files the agent has changed so far. Both are
+//! requests of their own, for a second connection.
+//!
 //! The bytes of a terminal need not be UTF-8, so they are sent as Base64.
 //!
 //! The handshake messages (`hello`, `welcome` and the `version_mismatch`
@@ -86,7 +90,7 @@ use crate::terminal::{Attachment, TerminalSize};
 use crate::worktree::{Cleaned, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 20;
+pub const PROTOCOL_VERSION: u32 = 21;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -150,6 +154,25 @@ pub enum Request {
         /// The size that the terminal gets.
         #[serde(flatten)]
         size: TerminalSize,
+    },
+    /// Ends the session of an interactive agent that runs. What the agent left is
+    /// committed and checked, as after an agent that exited with code 0. It answers
+    /// [`Response::FinishRequested`] without waiting for that, and is refused if no
+    /// session runs.
+    FinishSession {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+    },
+    /// Counts the files that an interactive agent that runs has changed, with and
+    /// without a commit, since the branch of the task was created. It answers
+    /// [`Response::ChangesCounted`], and is refused if no session runs.
+    CountChanges {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
     },
     /// Waits until a task has ended. It answers [`Response::Task`] then.
     Wait {
@@ -265,12 +288,14 @@ pub enum Request {
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 17] = [
+    const TYPES: [&'static str; 19] = [
         "hello",
         "ping",
         "run",
         "run_interactive",
         "attach",
+        "finish_session",
+        "count_changes",
         "wait",
         "interrupt",
         "stop_task",
@@ -340,6 +365,13 @@ pub enum Response {
     /// The answer to [`Request::Interrupt`]. The task may still be stopping, or
     /// may have ended before the request.
     InterruptRequested,
+    /// The answer to [`Request::FinishSession`]. The agent may still be stopping.
+    FinishRequested,
+    /// The answer to [`Request::CountChanges`].
+    ChangesCounted {
+        /// The number of files that were added, changed, or deleted.
+        files: u64,
+    },
     /// The answer to [`Request::ListTasks`].
     Tasks {
         /// Every task of the project, ordered by ID.
@@ -588,6 +620,8 @@ impl Session {
                 prompt,
             },
             Request::Wait { project, task } => Command::Wait { project, task },
+            Request::FinishSession { project, task } => Command::FinishSession { project, task },
+            Request::CountChanges { project, task } => Command::CountChanges { project, task },
             Request::Interrupt { project, task } => Command::Interrupt { project, task },
             Request::StopTask { project, task } => Command::StopTask { project, task },
             Request::ListTasks { project } => Command::ListTasks { project },
@@ -757,6 +791,14 @@ mod tests {
                 size: sample_size(),
             },
             Request::Wait {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+            },
+            Request::FinishSession {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+            },
+            Request::CountChanges {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
             },
@@ -1134,6 +1176,7 @@ mod tests {
         TaskOverview {
             task: sample_task(),
             prompt: Some("fix \"it\"\nnow".to_owned()),
+            interactive: true,
             state_since: UNIX_EPOCH + Duration::from_millis(1_700_000_000_123),
             previous_state: Some(TaskState::Running),
             running_check,
@@ -1151,6 +1194,8 @@ mod tests {
             Response::Pong,
             Response::Task(sample_task()),
             Response::InterruptRequested,
+            Response::FinishRequested,
+            Response::ChangesCounted { files: 3 },
             Response::Tasks {
                 tasks: vec![sample_task()],
             },

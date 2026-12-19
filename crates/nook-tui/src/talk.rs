@@ -1,0 +1,995 @@
+//! The conversation with an interactive agent: its screen, and who the keys are for.
+//!
+//! The state is that of this UI. The daemon knows the agent and its terminal, and it
+//! decides when the session is over. That a conversation is decided is a note of the
+//! user, which no rule looks at.
+
+use std::collections::BTreeSet;
+use std::num::NonZeroU16;
+use std::time::{Duration, SystemTime};
+
+use nook_core::protocol::{Request, Response};
+use nook_core::subscription::TaskOverview;
+use nook_core::task::{TaskId, TaskState};
+use nook_core::terminal::TerminalSize;
+use ratatui::crossterm::event::{
+    Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use ratatui::layout::{Position, Rect};
+use vt100::Parser;
+
+use crate::app::{App, Bottom};
+use crate::asker::Ask;
+use crate::encode;
+use crate::input::LETTER_HINT;
+use crate::parts::control;
+use crate::session::{Command, Update, What};
+
+/// How many rows can be scrolled back to.
+const SCROLLBACK: usize = 5000;
+
+/// How far the wheel moves the screen.
+const WHEEL_ROWS: usize = 3;
+
+/// An agent that has printed nothing for this long waits for the user. One that
+/// works moves something on its screen all the time.
+const QUIET: Duration = Duration::from_secs(2);
+
+/// What an agent that waited prints this soon after something was typed only shows
+/// what was typed.
+const ECHO: Duration = Duration::from_millis(500);
+
+/// The conversations that the user marked as decided, each with the task and the
+/// time at which its agent started.
+pub(crate) type Decided = BTreeSet<(TaskId, SystemTime)>;
+
+/// How far the session is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Phase {
+    /// The agent has not started.
+    Waiting,
+    /// The keys go to the agent.
+    Typing,
+    /// The agent runs, and the keys are those of the UI.
+    Beside,
+    /// The user asked for the end of the session.
+    Finishing,
+    Ended,
+}
+
+/// An open conversation.
+pub(crate) struct Talk {
+    /// What tells its messages from those of an earlier one.
+    pub(crate) number: u64,
+    pub(crate) task: TaskId,
+    pub(crate) phase: Phase,
+    pub(crate) parser: Parser,
+    /// The size that the agent was given last, once there was one to give.
+    size: Option<TerminalSize>,
+    /// When the agent last did something on its own, or got a message.
+    active_at: Option<SystemTime>,
+    /// When the agent was last given a reason to draw without working.
+    stirred_at: SystemTime,
+    /// The number of changed files, once it was counted.
+    pub(crate) changed: Option<u64>,
+    /// Whether the files have to be counted again.
+    is_outdated: bool,
+    /// Whether an answer about the files is awaited.
+    is_counting: bool,
+}
+
+impl std::fmt::Debug for Talk {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Talk")
+            .field("number", &self.number)
+            .field("task", &self.task)
+            .field("phase", &self.phase)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Where the parts of the conversation were drawn the last time, for the mouse.
+#[derive(Debug, Default)]
+pub(crate) struct TalkHits {
+    pub(crate) frame: Rect,
+    pub(crate) cross: Rect,
+    /// The screen of the agent, without its border.
+    pub(crate) screen: Rect,
+}
+
+/// Whether the user can talk to the agent of the task now.
+pub(crate) fn is_open(overview: &TaskOverview) -> bool {
+    let state = overview.task.state;
+    let is_before = matches!(state, TaskState::Queued | TaskState::Preparing);
+    overview.interactive && (is_before || state == TaskState::Running)
+}
+
+/// Whether the agent of the task runs and talks to the user.
+pub(crate) fn is_talking(overview: &TaskOverview) -> bool {
+    overview.interactive && overview.task.state == TaskState::Running
+}
+
+impl Talk {
+    fn new(number: u64, task: TaskId, now: SystemTime) -> Self {
+        let TerminalSize { rows, cols } = TerminalSize::DEFAULT;
+        Self {
+            number,
+            task,
+            phase: Phase::Waiting,
+            parser: Parser::new(rows, cols, SCROLLBACK),
+            size: None,
+            active_at: None,
+            stirred_at: now,
+            changed: None,
+            is_outdated: true,
+            is_counting: false,
+        }
+    }
+
+    /// Whether the user can go on talking.
+    pub(crate) fn is_open(&self) -> bool {
+        matches!(self.phase, Phase::Typing | Phase::Beside)
+    }
+
+    /// Whether the agent seems to work. It says nothing about that itself, so this
+    /// only looks at when it printed something.
+    pub(crate) fn works(&self, now: SystemTime) -> bool {
+        self.is_open() && is_within(self.active_at, QUIET, now)
+    }
+
+    /// Takes in that the agent printed something.
+    fn printed(&mut self, now: SystemTime) {
+        if self.works(now) || !is_within(Some(self.stirred_at), ECHO, now) {
+            self.active_at = Some(now);
+            self.is_outdated = true;
+        }
+    }
+
+    /// Shows `rows` more rows of what scrolled away, or fewer.
+    fn scroll(&mut self, rows: isize) {
+        let screen = self.parser.screen_mut();
+        let at = screen.scrollback().saturating_add_signed(rows);
+        screen.set_scrollback(at);
+    }
+
+    /// Moves the screen: an agent that has the whole screen gets arrows, as from
+    /// other terminals.
+    fn wheel(&mut self, up: bool) -> Option<Vec<u8>> {
+        let screen = self.parser.screen();
+        if screen.alternate_screen() {
+            let code = if up { KeyCode::Up } else { KeyCode::Down };
+            return Some(encode::key(code.into(), screen).repeat(WHEEL_ROWS));
+        }
+        let rows = isize::try_from(WHEEL_ROWS).unwrap_or(1);
+        self.scroll(if up { rows } else { -rows });
+        None
+    }
+}
+
+fn is_within(since: Option<SystemTime>, time: Duration, now: SystemTime) -> bool {
+    // A clock that was set back does not make it longer.
+    since.is_some_and(|since| now.duration_since(since).is_ok_and(|ago| ago < time))
+}
+
+impl App {
+    /// Whether the keys go to the agent now.
+    fn types_to_the_agent(&self) -> bool {
+        self.talk
+            .as_ref()
+            .is_some_and(|talk| talk.phase == Phase::Typing)
+            && self.form.is_none()
+            && self.menu.is_none()
+            && !matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_))
+    }
+
+    /// Opens the conversation of the current task, or says why there is none.
+    pub(crate) fn talk_to_current(&mut self) {
+        let Some(overview) = self.current().and_then(|id| self.live.task(id)) else {
+            self.bottom = Bottom::Wrong("There is no task here.".to_owned());
+            return;
+        };
+        let (id, state) = (overview.task.id, overview.task.state);
+        if is_open(overview) {
+            self.open_talk(id);
+        } else {
+            self.bottom = Bottom::Wrong(if overview.interactive {
+                format!("Task {id} is {state}, so its conversation has ended.")
+            } else {
+                format!("The agent of task {id} works alone.")
+            });
+        }
+    }
+
+    /// Opens the conversation of task `id` over its details.
+    pub(crate) fn open_talk(&mut self, id: TaskId) {
+        self.select(id);
+        self.open_details();
+        self.talk = Some(Talk::new(self.next_number(), id, self.clock));
+    }
+
+    /// Closes the conversation. An agent that runs goes on.
+    pub(crate) fn close_talk(&mut self) -> Option<Talk> {
+        let talk = self.talk.take()?;
+        self.to_session.push(Command::Close);
+        Some(talk)
+    }
+
+    /// Goes back to the details.
+    fn leave_talk(&mut self) {
+        let Some(talk) = self.close_talk() else {
+            return;
+        };
+        if talk.is_open() || talk.phase == Phase::Waiting {
+            self.bottom = Bottom::Message(format!(
+                "The agent of task {} is still there. i goes on talking.",
+                talk.task
+            ));
+        }
+    }
+
+    /// Whether the user marked the open conversation as decided.
+    pub(crate) fn is_decided(&self, overview: &TaskOverview) -> bool {
+        let session = (overview.task.id, overview.state_since);
+        is_talking(overview) && self.decided.contains(&session)
+    }
+
+    fn set_decided(&mut self, task: TaskId, decided: bool) {
+        let Some(overview) = self.live.task(task).filter(|it| is_talking(it)) else {
+            return;
+        };
+        let session = (task, overview.state_since);
+        if decided {
+            self.decided.insert(session);
+        } else {
+            self.decided.remove(&session);
+        }
+    }
+
+    /// Passes `bytes` to the agent. `is_message` is whether they end a message.
+    fn type_bytes(&mut self, bytes: Vec<u8>, is_message: bool) {
+        let now = self.clock;
+        let Some(talk) = self.talk.as_mut().filter(|_| !bytes.is_empty()) else {
+            return;
+        };
+        talk.parser.screen_mut().set_scrollback(0);
+        talk.stirred_at = now;
+        if is_message {
+            talk.active_at = Some(now);
+            talk.is_outdated = true;
+            let id = talk.task;
+            self.set_decided(id, false);
+        }
+        self.to_session.push(Command::Type(bytes));
+    }
+
+    /// Passes `event` to the agent if the user types to it. Returns whether that was
+    /// all.
+    pub(crate) fn talk_event(&mut self, event: &Event) -> bool {
+        if !self.types_to_the_agent() {
+            return false;
+        }
+        let Some(talk) = &mut self.talk else {
+            return false;
+        };
+        match event {
+            Event::Key(key) if key.kind != KeyEventKind::Release => {
+                self.bottom = Bottom::Keys;
+                if *key == control('g') {
+                    talk.phase = Phase::Beside;
+                    return true;
+                }
+                let is_control = key.modifiers.contains(KeyModifiers::CONTROL);
+                if is_control && matches!(key.code, KeyCode::Char(char) if !char.is_ascii()) {
+                    // With exact keys, `ctrl+g` on a Russian keyboard is a letter of
+                    // its script.
+                    self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
+                    return true;
+                }
+                if key.code == KeyCode::Char('c') && key.modifiers == KeyModifiers::CONTROL {
+                    let hint = "ctrl+c went to the agent. ctrl+g stops typing.";
+                    self.bottom = Bottom::Message(hint.to_owned());
+                }
+                let bytes = encode::key(*key, talk.parser.screen());
+                let is_message = key.code == KeyCode::Enter && key.modifiers.is_empty();
+                self.type_bytes(bytes, is_message);
+            }
+            Event::Paste(text) => {
+                self.bottom = Bottom::Keys;
+                let screen = talk.parser.screen();
+                let bytes = encode::paste(text, screen);
+                // Each line is sent at once if the agent does not know what a paste is.
+                let is_message = !screen.bracketed_paste() && bytes.contains(&b'\r');
+                self.type_bytes(bytes, is_message);
+            }
+            Event::Mouse(_) => return false,
+            Event::Key(_) | Event::FocusGained | Event::FocusLost | Event::Resize(..) => {}
+        }
+        true
+    }
+
+    /// Does what `ctrl` with `code` does in the conversation.
+    pub(crate) fn talk_control(&mut self, code: KeyCode) {
+        let Some(talk) = &mut self.talk else {
+            return;
+        };
+        let half = talk.size.map_or(0, |size| size.rows.get() / 2);
+        let half = isize::try_from(half).unwrap_or(1);
+        match code {
+            KeyCode::Char('u') => talk.scroll(half),
+            KeyCode::Char('d') => talk.scroll(-half),
+            // The button for it was clicked.
+            KeyCode::Char('g') if talk.phase == Phase::Typing => talk.phase = Phase::Beside,
+            KeyCode::Char('g') if talk.is_open() => {
+                talk.phase = Phase::Typing;
+                let bytes = encode::key(control('g'), talk.parser.screen());
+                self.type_bytes(bytes, false);
+                self.bottom = Bottom::Message("ctrl+g went to the agent.".to_owned());
+            }
+            _ => {}
+        }
+    }
+
+    /// Does what the key `code` does in the conversation. Returns whether that was
+    /// all.
+    pub(crate) fn talk_key(&mut self, code: KeyCode) -> bool {
+        let Some(talk) = &mut self.talk else {
+            return false;
+        };
+        let runs = talk.is_open();
+        match code {
+            KeyCode::Char('q') | KeyCode::Esc => self.leave_talk(),
+            KeyCode::Char('k') | KeyCode::Up => talk.scroll(1),
+            KeyCode::Char('j') | KeyCode::Down => talk.scroll(-1),
+            KeyCode::Char('i') | KeyCode::Enter if runs => talk.phase = Phase::Typing,
+            // It opens by itself.
+            KeyCode::Char('i') if talk.phase != Phase::Ended => {}
+            KeyCode::Char('a') if runs => {
+                let id = talk.task;
+                let overview = self.live.task(id);
+                let decided = overview.is_some_and(|it| self.is_decided(it));
+                self.set_decided(id, !decided);
+            }
+            KeyCode::Char('f') if runs => self.finish_talk(),
+            // There is no text to look through.
+            KeyCode::Char('/') => {}
+            KeyCode::Char(_) => return false,
+            _ => {}
+        }
+        true
+    }
+
+    /// Asks the daemon to end the session and to run the gates.
+    fn finish_talk(&mut self) {
+        let Some(talk) = self.talk.as_mut().filter(|talk| talk.is_open()) else {
+            return;
+        };
+        talk.phase = Phase::Finishing;
+        self.asks.push(Ask::Finish {
+            talk: talk.number,
+            request: Request::FinishSession {
+                project: self.project.clone(),
+                task: talk.task,
+            },
+        });
+    }
+
+    /// Takes in that the daemon was asked to end the session `number`.
+    pub(crate) fn finish_answered(&mut self, number: u64, result: Result<(), String>) {
+        let open = self.talk.as_mut().filter(|talk| talk.number == number);
+        if let Err(error) = result {
+            if let Some(talk) = open.filter(|talk| talk.phase == Phase::Finishing) {
+                talk.phase = Phase::Beside;
+            }
+            self.tell(Bottom::Wrong(format!("The session goes on: {error}")));
+        }
+    }
+
+    /// Takes in how many files the agent of the session `number` has changed, if that
+    /// could be counted.
+    pub(crate) fn counted(&mut self, number: u64, files: Option<u64>) {
+        if let Some(talk) = self.talk.as_mut().filter(|talk| talk.number == number) {
+            talk.is_counting = false;
+            talk.changed = files;
+        }
+    }
+
+    /// Takes in what comes from a session.
+    pub(crate) fn session(&mut self, update: Update) {
+        let now = self.clock;
+        let Some(talk) = &mut self.talk else {
+            return;
+        };
+        if talk.number != update.number {
+            return;
+        }
+        match update.what {
+            What::Message(Response::SessionResized(size)) => {
+                if talk.phase == Phase::Waiting {
+                    talk.phase = Phase::Typing;
+                    talk.stirred_at = now;
+                }
+                talk.parser.screen_mut().set_size(size.rows, size.cols);
+            }
+            What::Message(Response::SessionOutput { bytes }) => {
+                talk.parser.process(&bytes);
+                talk.printed(now);
+            }
+            What::Message(_) => talk.phase = Phase::Ended,
+            What::Lost(why) => {
+                talk.phase = Phase::Ended;
+                self.tell(Bottom::Wrong(format!("No way to the agent: {why}")));
+            }
+        }
+    }
+
+    /// Gives the agent the size of `area`, where its screen is drawn, and has the
+    /// changed files counted once the agent is quiet.
+    pub(crate) fn settle_talk(&mut self) {
+        let now = self.clock;
+        let Some(hits) = &self.hits.talk else {
+            return;
+        };
+        let Some(talk) = &mut self.talk else {
+            return;
+        };
+        let size = size_of(hits.screen).or(talk.size);
+        if let Some(size) = size.filter(|_| talk.size != size) {
+            match talk.size {
+                None => self.to_session.push(Command::Open {
+                    number: talk.number,
+                    task: talk.task,
+                    size,
+                }),
+                // The way to the agent may not be open before.
+                Some(_) if !talk.is_open() => return,
+                Some(_) => {
+                    talk.stirred_at = now;
+                    self.to_session.push(Command::Resize(size));
+                }
+            }
+            talk.size = Some(size);
+        }
+        if talk.is_open() && talk.is_outdated && !talk.is_counting && !talk.works(now) {
+            (talk.is_outdated, talk.is_counting) = (false, true);
+            self.asks.push(Ask::Count {
+                talk: talk.number,
+                request: Request::CountChanges {
+                    project: self.project.clone(),
+                    task: talk.task,
+                },
+            });
+        }
+    }
+
+    pub(crate) fn talk_mouse(&mut self, mouse: MouseEvent) {
+        let typing = self.types_to_the_agent();
+        let (Some(talk), Some(hits)) = (&mut self.talk, &self.hits.talk) else {
+            return;
+        };
+        let position = Position::new(mouse.column, mouse.row);
+        let is_click = mouse.kind == MouseEventKind::Down(MouseButton::Left);
+        if !hits.screen.contains(position) {
+            if is_click && (hits.cross.contains(position) || !hits.frame.contains(position)) {
+                self.leave_talk();
+            }
+            return;
+        }
+        if is_click && talk.is_open() {
+            talk.phase = Phase::Typing;
+        }
+        let at = (position.x - hits.screen.x, position.y - hits.screen.y);
+        let bytes = if typing {
+            encode::mouse(mouse.kind, mouse.modifiers, at, talk.parser.screen())
+        } else {
+            None
+        };
+        let bytes = bytes.or_else(|| match mouse.kind {
+            MouseEventKind::ScrollUp => talk.wheel(true),
+            MouseEventKind::ScrollDown => talk.wheel(false),
+            _ => None,
+        });
+        if let Some(bytes) = bytes.filter(|_| typing) {
+            self.type_bytes(bytes, false);
+        }
+    }
+}
+
+fn size_of(area: Rect) -> Option<TerminalSize> {
+    Some(TerminalSize {
+        rows: NonZeroU16::new(area.height)?,
+        cols: NonZeroU16::new(area.width)?,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, SystemTime};
+
+    use nook_core::protocol::{Request, Response};
+    use nook_core::subscription::TaskOverview;
+    use nook_core::task::{TaskId, TaskState};
+    use nook_core::terminal::TerminalSize;
+    use ratatui::crossterm::event::{
+        Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
+        MouseEventKind,
+    };
+
+    use super::{ECHO, Phase, QUIET, control};
+    use crate::app::{App, Bottom};
+    use crate::asker::Ask;
+    use crate::fixtures::{
+        app, give_results, now, put, render, render_at, results, talk_to, task, tell, text,
+        verifying,
+    };
+    use crate::session::{Command, Update, What};
+    use crate::theme::Scheme;
+
+    const SIZE: (u16, u16) = (120, 34);
+
+    fn id(number: u64) -> TaskId {
+        TaskId::new(number).unwrap()
+    }
+
+    fn interactive(overview: TaskOverview) -> TaskOverview {
+        TaskOverview {
+            interactive: true,
+            ..overview
+        }
+    }
+
+    /// The board with the interactive task 5, whose agent runs, and others.
+    fn board() -> App {
+        let running = interactive(task(5, TaskState::Running, "setup finished", 60));
+        let failed = task(6, TaskState::Failed, "test: exit code 101", 60);
+        let mut app = app(Scheme::Plain, vec![running, failed]);
+        render(&mut app, SIZE.0, SIZE.1);
+        app
+    }
+
+    /// The conversation of task 5, whose agent has printed `output`.
+    fn talk(output: &str) -> App {
+        let mut app = board();
+        talk_to(&mut app, 5, SIZE, output.as_bytes());
+        app
+    }
+
+    fn press(app: &mut App, key: impl Into<KeyEvent>) {
+        app.event(Event::Key(key.into()));
+    }
+
+    fn print(app: &mut App, output: &str) {
+        let bytes = output.as_bytes().to_vec();
+        tell(app, What::Message(Response::SessionOutput { bytes }));
+    }
+
+    /// What the agent was sent since the last call.
+    fn typed(app: &mut App) -> Vec<u8> {
+        let commands = app.to_session.drain(..);
+        let bytes = commands.filter_map(|command| match command {
+            Command::Type(bytes) => Some(bytes),
+            _ => None,
+        });
+        bytes.flatten().collect()
+    }
+
+    fn is_typing(app: &App) -> bool {
+        app.talk.as_ref().unwrap().phase == Phase::Typing
+    }
+
+    /// The row of the screen that says where the conversation stands, at the time
+    /// `at`.
+    fn status(app: &mut App, at: SystemTime) -> String {
+        let terminal = render_at(app, at, SIZE);
+        let screen = text(terminal.backend().buffer());
+        screen.lines().nth(4).unwrap().to_owned()
+    }
+
+    #[test]
+    fn every_key_reaches_the_agent_but_the_first_ctrl_g() {
+        let mut keys: Vec<KeyEvent> = (' '..='~').map(|char| KeyCode::Char(char).into()).collect();
+        keys.extend(('a'..='z').filter(|&letter| letter != 'g').map(control));
+        keys.extend(
+            [
+                KeyCode::Enter,
+                KeyCode::Esc,
+                KeyCode::Tab,
+                KeyCode::BackTab,
+                KeyCode::Backspace,
+                KeyCode::Delete,
+                KeyCode::Insert,
+                KeyCode::Up,
+                KeyCode::Down,
+                KeyCode::Left,
+                KeyCode::Right,
+                KeyCode::Home,
+                KeyCode::End,
+                KeyCode::PageUp,
+                KeyCode::PageDown,
+            ]
+            .map(KeyEvent::from),
+        );
+        keys.extend((1..=12).map(|number| KeyEvent::from(KeyCode::F(number))));
+        let mut app = talk("ready");
+        for key in keys {
+            // One that is held is sent again and again.
+            for kind in [KeyEventKind::Press, KeyEventKind::Repeat] {
+                press(&mut app, KeyEvent { kind, ..key });
+                assert!(!typed(&mut app).is_empty(), "{key:?}");
+                assert!(is_typing(&app) && !app.leave, "{key:?}");
+                assert!(app.form.is_none() && app.menu.is_none(), "{key:?}");
+            }
+        }
+
+        press(&mut app, control('g'));
+        assert_eq!(typed(&mut app), b"");
+        assert!(!is_typing(&app));
+        press(&mut app, control('g'));
+        assert_eq!(typed(&mut app), b"\x07");
+        assert!(is_typing(&app));
+    }
+
+    #[test]
+    fn ctrl_c_goes_to_the_agent_and_asks_to_leave_only_while_not_typing() {
+        let mut app = talk("ready");
+
+        press(&mut app, control('c'));
+        press(&mut app, control('c'));
+        assert_eq!(typed(&mut app), b"\x03\x03");
+        assert!(!app.leave);
+
+        press(&mut app, control('g'));
+        press(&mut app, control('c'));
+        assert!(matches!(app.bottom, Bottom::Leave(_)));
+        assert_eq!(typed(&mut app), b"");
+    }
+
+    #[test]
+    fn the_key_to_stop_typing_is_always_shown_while_typing() {
+        for size in [SIZE, (80, 24)] {
+            let mut app = board();
+            talk_to(&mut app, 5, size, b"ready");
+            press(&mut app, control('c'));
+            assert!(text(&render(&mut app, size.0, size.1)).contains("ctrl+g stop typing"));
+
+            press(&mut app, control('g'));
+            let shown = text(&render(&mut app, size.0, size.1));
+            assert!(
+                shown.contains("i type") && shown.contains("q back"),
+                "{shown}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_letter_of_another_script_with_ctrl_is_not_typed() {
+        let mut app = talk("ready");
+
+        // What a terminal with exact keys reports for `ctrl+g` on a Russian keyboard.
+        press(&mut app, control('п'));
+
+        assert_eq!(typed(&mut app), b"");
+        assert!(matches!(&app.bottom, Bottom::Wrong(hint) if hint.contains("English")));
+        // As text it is like any other.
+        press(&mut app, KeyCode::Char('п'));
+        assert_eq!(typed(&mut app), "п".as_bytes());
+    }
+
+    #[test]
+    fn a_new_message_makes_a_decided_conversation_undecided() {
+        let mut app = talk("ready");
+        let later = now() + Duration::from_mins(1);
+        assert!(status(&mut app, later).contains("? undecided"));
+
+        press(&mut app, control('g'));
+        press(&mut app, KeyCode::Char('a'));
+        assert!(status(&mut app, later).contains("✓ decided"));
+
+        // It stays so after leaving, and while something is typed but not sent.
+        press(&mut app, KeyCode::Char('q'));
+        talk_to(&mut app, 5, SIZE, b"ready");
+        press(&mut app, KeyCode::Char('x'));
+        assert!(status(&mut app, later).contains("✓ decided"));
+
+        press(&mut app, KeyCode::Enter);
+        assert!(status(&mut app, later).contains("▸ working"));
+        assert!(status(&mut app, later + QUIET).contains("? undecided"));
+    }
+
+    #[test]
+    fn the_user_can_take_back_that_it_is_decided_and_another_run_is_not() {
+        let mut app = talk("ready");
+        let later = now() + Duration::from_mins(1);
+        press(&mut app, control('g'));
+        press(&mut app, KeyCode::Char('a'));
+        press(&mut app, KeyCode::Char('a'));
+        assert!(status(&mut app, later).contains("? undecided"));
+
+        press(&mut app, KeyCode::Char('a'));
+        press(&mut app, KeyCode::Char('q'));
+        put(
+            &mut app,
+            interactive(task(5, TaskState::Running, "setup finished", 1)),
+        );
+        talk_to(&mut app, 5, SIZE, b"ready");
+        assert!(status(&mut app, later).contains("? undecided"));
+    }
+
+    #[test]
+    fn the_agent_works_from_a_message_until_it_is_quiet() {
+        let mut app = talk("ready");
+        let start = now() + Duration::from_mins(1);
+        assert!(status(&mut app, start).contains("? undecided"));
+
+        // The echo of what is typed is no work.
+        press(&mut app, KeyCode::Char('x'));
+        app.clock = start + ECHO / 2;
+        print(&mut app, "x");
+        assert!(status(&mut app, start + ECHO / 2).contains("? undecided"));
+
+        press(&mut app, KeyCode::Enter);
+        for step in 1..5 {
+            let at = start + QUIET / 2 * step;
+            assert!(status(&mut app, at).contains("▸ working"), "{step}");
+            print(&mut app, ".");
+        }
+        let quiet = start + QUIET / 2 * 4 + QUIET;
+        assert!(status(&mut app, quiet).contains("? undecided"));
+
+        // It can also begin by itself.
+        print(&mut app, "a job has ended");
+        assert!(status(&mut app, quiet).contains("▸ working"));
+    }
+
+    /// The numbers of the conversations whose changes are to be counted.
+    fn counts(app: &mut App) -> Vec<u64> {
+        let asks = app.asks.drain(..);
+        asks.filter_map(|ask| match ask {
+            Ask::Count { talk, request } => {
+                let expected = Request::CountChanges {
+                    project: "app".parse().unwrap(),
+                    task: id(5),
+                };
+                assert_eq!(request, expected);
+                Some(talk)
+            }
+            _ => None,
+        })
+        .collect()
+    }
+
+    #[test]
+    fn the_changed_files_are_counted_each_time_the_agent_gets_quiet() {
+        let mut app = talk("ready");
+        let number = app.talk.as_ref().unwrap().number;
+        let mut at = now() + Duration::from_mins(1);
+        for (files, said) in [
+            (Some(0), "your turn, nothing changed yet"),
+            (Some(1), "your turn, 1 file changed"),
+            (Some(3), "your turn, 3 files changed"),
+            (None, "your turn"),
+        ] {
+            status(&mut app, at);
+            assert_eq!(counts(&mut app), [number], "{said}");
+            // Once is enough until the agent does something.
+            status(&mut app, at + Duration::from_secs(9));
+            assert_eq!(counts(&mut app), [0; 0], "{said}");
+            app.counted(number, files);
+            let shown = status(&mut app, at + Duration::from_secs(9));
+            assert!(shown.contains(&format!("undecided  {said}  ")), "{shown}");
+            assert_eq!(counts(&mut app), [0; 0], "{said}");
+
+            at += Duration::from_mins(1);
+            app.clock = at;
+            print(&mut app, "more");
+            status(&mut app, at);
+            assert_eq!(counts(&mut app), [0; 0], "{said}: it works");
+            at += QUIET;
+        }
+    }
+
+    #[test]
+    fn leaving_closes_the_way_to_the_agent_and_going_back_opens_another() {
+        let mut app = talk("the first screen");
+        let first = app.talk.as_ref().unwrap().number;
+
+        press(&mut app, control('g'));
+        press(&mut app, KeyCode::Char('q'));
+
+        assert_eq!(app.to_session, [Command::Close]);
+        assert!(app.talk.is_none() && app.details.is_some());
+        let said = "The agent of task 5 is still there. i goes on talking.";
+        assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
+
+        press(&mut app, KeyCode::Char('i'));
+        talk_to(&mut app, 5, SIZE, b"the whole recording");
+        // What was still on its way from before does not count.
+        let what = What::Message(Response::SessionEnded);
+        app.session(Update {
+            number: first,
+            what,
+        });
+        assert!(is_typing(&app));
+        let shown = text(&render(&mut app, SIZE.0, SIZE.1));
+        assert!(shown.contains("the whole recording"));
+        assert!(!shown.contains("the first screen"));
+    }
+
+    #[test]
+    fn the_agent_gets_the_size_of_the_area_where_it_is_drawn() {
+        let mut app = talk("ready");
+        for size in [(80, 24), (200, 60), (200, 60)] {
+            render(&mut app, size.0, size.1);
+            let area = app.hits.talk.as_ref().unwrap().screen;
+            let expected = TerminalSize {
+                rows: area.height.try_into().unwrap(),
+                cols: area.width.try_into().unwrap(),
+            };
+            let given = std::mem::take(&mut app.to_session);
+            let is_new =
+                app.talk.as_ref().unwrap().parser.screen().size() != (expected.rows, expected.cols);
+            let wanted = is_new.then_some(Command::Resize(expected));
+            assert_eq!(given, Vec::from_iter(wanted), "{size:?}");
+            tell(&mut app, What::Message(Response::SessionResized(expected)));
+        }
+        // No size at all is not given to it.
+        render(&mut app, 3, 2);
+        assert_eq!(app.to_session, []);
+    }
+
+    #[test]
+    fn finishing_asks_the_daemon_once_and_says_why_it_was_refused() {
+        let mut app = talk("ready");
+        app.asks.clear();
+        press(&mut app, control('g'));
+        press(&mut app, KeyCode::Char('f'));
+        press(&mut app, KeyCode::Char('f'));
+
+        let number = app.talk.as_ref().unwrap().number;
+        let asks = std::mem::take(&mut app.asks);
+        let [Ask::Finish { talk, request }] = &asks[..] else {
+            panic!("{asks:?}");
+        };
+        assert_eq!(*talk, number);
+        let expected = Request::FinishSession {
+            project: "app".parse().unwrap(),
+            task: id(5),
+        };
+        assert_eq!(*request, expected);
+        assert!(status(&mut app, now()).contains("▸ the session ends"));
+
+        app.finish_answered(number, Err("the daemon does not run".to_owned()));
+        assert!(matches!(&app.bottom, Bottom::Wrong(why) if why.contains("does not run")));
+        press(&mut app, KeyCode::Char('f'));
+        assert!(app.asks.iter().any(|ask| matches!(ask, Ask::Finish { .. })));
+    }
+
+    #[test]
+    fn after_the_agent_has_exited_the_checks_and_the_result_are_shown() {
+        let mut app = talk("bye");
+        tell(&mut app, What::Message(Response::SessionEnded));
+        let shown = status(&mut app, now());
+        assert!(shown.contains("▸ the session ends"), "{shown}");
+        put(&mut app, interactive(verifying(5, (2, 4, "lint"), 1)));
+
+        let shown = text(&render(&mut app, SIZE.0, SIZE.1));
+        assert!(
+            shown.contains("▸ the gates run  gate 2 of 4: lint"),
+            "{shown}"
+        );
+        assert!(shown.contains("the conversation has ended"), "{shown}");
+        assert!(shown.contains("bye"), "what it printed last stays: {shown}");
+        press(&mut app, KeyCode::Char('i'));
+        assert!(matches!(&app.bottom, Bottom::Wrong(why) if why.contains("has ended")));
+        assert_eq!(typed(&mut app), b"");
+
+        let failed = interactive(task(5, TaskState::Failed, "lint: exit code 1", 1));
+        put(&mut app, failed.clone());
+        give_results(&mut app, results(&failed));
+        let shown = text(&render(&mut app, SIZE.0, SIZE.1));
+        assert!(shown.contains("✗ failed  lint: exit code 1"), "{shown}");
+        press(&mut app, KeyCode::Char('q'));
+        assert!(app.talk.is_none() && app.details.is_some());
+        assert_eq!(app.bottom, Bottom::Keys);
+    }
+
+    #[test]
+    fn a_lost_connection_is_said_and_takes_no_keys() {
+        let mut app = talk("ready");
+        tell(&mut app, What::Lost("the daemon does not run".to_owned()));
+
+        assert!(matches!(&app.bottom, Bottom::Wrong(why) if why.contains("does not run")));
+        press(&mut app, KeyCode::Char('x'));
+        assert_eq!(typed(&mut app), b"");
+    }
+
+    #[test]
+    fn only_a_task_with_an_interactive_agent_has_a_conversation() {
+        let mut app = board();
+        app.select(id(6));
+        press(&mut app, KeyCode::Char('i'));
+
+        assert!(app.talk.is_none());
+        let said = "The agent of task 6 works alone.";
+        assert_eq!(app.bottom, Bottom::Wrong(said.to_owned()));
+    }
+
+    fn mouse(app: &mut App, kind: MouseEventKind, (column, row): (u16, u16)) {
+        app.event(Event::Mouse(MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        }));
+    }
+
+    #[test]
+    fn the_mouse_goes_to_an_agent_that_asked_for_it_and_else_scrolls() {
+        let mut app = talk("");
+        render(&mut app, SIZE.0, SIZE.1);
+        let area = app.hits.talk.as_ref().unwrap().screen;
+        let at = (area.x + 2, area.y + 3);
+        let click = MouseEventKind::Down(MouseButton::Left);
+
+        // The oldest lines have scrolled away.
+        print(&mut app, &"line\r\n".repeat(200));
+        mouse(&mut app, MouseEventKind::ScrollUp, at);
+        assert_eq!(typed(&mut app), b"");
+        assert!(text(&render(&mut app, SIZE.0, SIZE.1)).contains("↓ 3 more"));
+        // Typing goes back to the end.
+        press(&mut app, KeyCode::Char('x'));
+        assert!(!text(&render(&mut app, SIZE.0, SIZE.1)).contains("↓ 3 more"));
+        typed(&mut app);
+
+        // With a screen of its own there is nothing to scroll.
+        print(&mut app, "\x1b[?1049h");
+        mouse(&mut app, MouseEventKind::ScrollDown, at);
+        assert_eq!(typed(&mut app), b"\x1b[B\x1b[B\x1b[B");
+
+        print(&mut app, "\x1b[?1000h\x1b[?1006h");
+        mouse(&mut app, click, at);
+        mouse(&mut app, MouseEventKind::ScrollUp, at);
+        assert_eq!(typed(&mut app), b"\x1b[<0;3;4M\x1b[<64;3;4M");
+
+        // While the user does not type, a click only begins to.
+        press(&mut app, control('g'));
+        mouse(&mut app, click, at);
+        assert_eq!(typed(&mut app), b"");
+        assert!(is_typing(&app));
+    }
+
+    #[test]
+    fn the_buttons_work_while_the_keys_go_to_the_agent() {
+        let mut app = talk("ready");
+        let click = |app: &mut App, key: KeyEvent| {
+            render(app, SIZE.0, SIZE.1);
+            let mut buttons = app.hits.buttons.iter();
+            let (area, _) = buttons.find(|(_, other)| *other == key).unwrap();
+            let at = (area.x, area.y);
+            mouse(app, MouseEventKind::Down(MouseButton::Left), at);
+        };
+
+        click(&mut app, KeyCode::Char('a').into());
+        let later = now() + Duration::from_mins(1);
+        assert!(status(&mut app, later).contains("✓ decided"));
+        assert!(is_typing(&app));
+        click(&mut app, control('g'));
+        assert!(!is_typing(&app));
+        assert_eq!(typed(&mut app), b"");
+    }
+
+    #[test]
+    fn a_dialog_over_the_conversation_has_the_keys() {
+        let mut app = talk("ready");
+        press(&mut app, control('g'));
+        press(&mut app, KeyCode::Char('s'));
+        assert!(app.form.is_some());
+
+        press(&mut app, control('g'));
+        press(&mut app, KeyCode::Char('x'));
+        app.event(Event::Paste("x".to_owned()));
+
+        assert_eq!(typed(&mut app), b"");
+        press(&mut app, KeyCode::Esc);
+        assert!(app.form.is_none() && app.talk.is_some());
+    }
+}

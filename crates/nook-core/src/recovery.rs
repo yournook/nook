@@ -116,6 +116,7 @@ pub(crate) async fn recover(nook: &NookDir) -> Result<(), Error> {
             task_log::trim_existing(&task_log::run_dir(&logs, run));
             // Usually gone already. A task that had none is no failure either.
             let _ = std::fs::remove_file(nook.task_index(&project, task.id));
+            let _ = std::fs::remove_file(nook.changes_index(&project, task.id));
             let marked = StateChanged::new(task.state, Trigger::DaemonCrashed, REASON.to_owned())
                 .and_then(|change| store.change_state(task.id, change));
             match marked {

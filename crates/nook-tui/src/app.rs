@@ -1,6 +1,8 @@
 //! The state of the UI. It does no I/O: messages and keys go in, and a drawing
 //! reads what it needs.
 
+use std::time::SystemTime;
+
 use nook_core::project::ProjectName;
 use nook_core::protocol::Response;
 use nook_core::subscription::{LiveTasks, TaskOverview};
@@ -16,6 +18,8 @@ use crate::form::Form;
 use crate::form_view::FormHits;
 use crate::parts::{ButtonHits, Look};
 use crate::reader::{Read, Results, Wanted};
+use crate::session::Command;
+use crate::talk::{Decided, Talk, TalkHits};
 use crate::terminal::Keyboard;
 use crate::text::fold;
 use crate::theme::{Hue, Theme};
@@ -247,6 +251,8 @@ pub(crate) struct Hits {
     pub(crate) buttons: ButtonHits,
     /// The details, if they are open.
     pub(crate) dialog: Option<DialogHits>,
+    /// The conversation, if one is open.
+    pub(crate) talk: Option<TalkHits>,
     /// The dialog that asks before something is done, if one is open.
     pub(crate) form: Option<FormHits>,
     /// The list of what can be done, if it is open: its frame, and the rows that
@@ -288,6 +294,12 @@ pub(crate) struct App {
     /// The details that are open over the board.
     pub(crate) details: Option<Details>,
     pub(crate) looked: Looked,
+    /// The conversation that is open in place of the details of its task, which are
+    /// behind it.
+    pub(crate) talk: Option<Talk>,
+    pub(crate) decided: Decided,
+    /// What has to be done to the terminal of the agent, until it is done.
+    pub(crate) to_session: Vec<Command>,
     /// The dialog that asks before something is done, over everything else.
     pub(crate) form: Option<Form>,
     /// The list of what can be done, with the place of the chosen entry.
@@ -296,6 +308,8 @@ pub(crate) struct App {
     pub(crate) asks: Vec<Ask>,
     /// The task to choose once it is known, which the user has just created.
     pub(crate) follow: Option<TaskId>,
+    /// Whether the conversation of that task is to be opened.
+    pub(crate) follow_talks: bool,
     /// The last number that was given to something that has to be read or asked.
     last_number: u64,
     pub(crate) bottom: Bottom,
@@ -312,6 +326,8 @@ pub(crate) struct App {
     pub(crate) keyboard: Keyboard,
     /// Where the pointer of the mouse is, once it was seen.
     pub(crate) pointer: Option<Position>,
+    /// The time of what happens now.
+    pub(crate) clock: SystemTime,
 }
 
 impl App {
@@ -328,10 +344,14 @@ impl App {
             glance: None,
             details: None,
             looked: Looked::new(),
+            talk: None,
+            decided: Decided::new(),
+            to_session: Vec::new(),
             form: None,
             menu: None,
             asks: Vec::new(),
             follow: None,
+            follow_talks: false,
             last_number: 0,
             bottom: Bottom::Keys,
             later: None,
@@ -343,6 +363,7 @@ impl App {
             theme,
             keyboard: Keyboard::Plain,
             pointer: None,
+            clock: SystemTime::now(),
         }
     }
 
@@ -440,7 +461,12 @@ impl App {
     /// the box under the board, which the list does not have.
     pub(crate) fn wanted(&self) -> Option<Wanted> {
         if let Some(details) = &self.details {
-            return Some(details.wanted());
+            let mut wanted = details.wanted();
+            if self.talk.is_some() {
+                // The text is not shown.
+                (wanted.source, wanted.grows) = (None, false);
+            }
+            return Some(wanted);
         }
         let glance = self.glance.as_ref();
         glance
@@ -546,10 +572,14 @@ impl App {
             && self.live.task(details.task).is_none()
         {
             self.details = None;
+            self.close_talk();
         }
         if let Some(id) = self.follow.filter(|&id| self.live.task(id).is_some()) {
             self.follow = None;
             self.select(id);
+            if std::mem::take(&mut self.follow_talks) {
+                self.open_talk(id);
+            }
         }
         self.keep_a_selection();
         self.look_at_selected();

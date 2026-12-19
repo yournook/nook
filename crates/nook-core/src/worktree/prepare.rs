@@ -219,7 +219,7 @@ async fn run_setup(
     match ended.end? {
         End::Exited(status) if status.success() => Ok(()),
         End::Exited(status) => Err(Error::SetupFailed { status }),
-        End::Interrupted => Err(Error::Interrupted {
+        End::Interrupted | End::Finished => Err(Error::Interrupted {
             step: "setup".to_owned(),
         }),
         End::TimedOut => Err(Error::SetupTimedOut { timeout }),

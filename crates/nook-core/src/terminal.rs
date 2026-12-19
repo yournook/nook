@@ -85,6 +85,8 @@ struct Recorded {
 pub(crate) struct Host {
     size: watch::Receiver<TerminalSize>,
     input: mpsc::Receiver<Vec<u8>>,
+    /// Set to true once the user is done.
+    finished: watch::Receiver<bool>,
     recorded: watch::Sender<Recorded>,
 }
 
@@ -92,6 +94,7 @@ pub(crate) struct Host {
 #[derive(Debug, Clone)]
 pub(crate) struct Terminal {
     keyboard: Keyboard,
+    finished: watch::Sender<bool>,
     recorded: watch::Receiver<Recorded>,
 }
 
@@ -106,14 +109,17 @@ pub(crate) struct Keyboard {
 pub(crate) fn channel() -> (Host, Terminal) {
     let (size, wanted_size) = watch::channel(TerminalSize::DEFAULT);
     let (input, typed) = mpsc::channel(WAITING_INPUT);
+    let (finish, finished) = watch::channel(false);
     let (recorded, recording) = watch::channel(Recorded::default());
     let host = Host {
         size: wanted_size,
         input: typed,
+        finished,
         recorded,
     };
     let terminal = Terminal {
         keyboard: Keyboard { size, input },
+        finished: finish,
         recorded: recording,
     };
     (host, terminal)
@@ -128,6 +134,11 @@ impl Terminal {
             recorded: self.recorded.clone(),
             sent: 0,
         }
+    }
+
+    /// Ends the session as the user wants it, without a failure of the agent.
+    pub(crate) fn finish(&self) {
+        self.finished.send_replace(true);
     }
 }
 
@@ -246,6 +257,17 @@ enum Activity {
 }
 
 impl Host {
+    /// Completes once the user has finished the session, also if it already was.
+    pub(crate) fn finished(&self) -> impl Future<Output = ()> + use<> {
+        let mut finished = self.finished.clone();
+        async move {
+            if finished.wait_for(|&yes| yes).await.is_err() {
+                // No client can finish it anymore.
+                pending::<()>().await;
+            }
+        }
+    }
+
     /// Starts the recording of an agent that is about to run, with the size of its
     /// terminal. `logs` is the directory for the recording, and
     /// `log` gets the output as it is.

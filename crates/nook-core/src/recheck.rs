@@ -153,6 +153,7 @@ mod tests {
             state_since: UNIX_EPOCH,
             running_check: None,
             previous_state: None,
+            interactive: false,
         }
     }
 

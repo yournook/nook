@@ -13,6 +13,7 @@ use nook_core::protocol::Response;
 use nook_core::status::{CheckReport, StepLog, TaskDetails, TaskReport};
 use nook_core::subscription::{Slots, TaskOverview};
 use nook_core::task::{TaskId, TaskState};
+use nook_core::terminal::TerminalSize;
 use nook_core::transition::transitions;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -22,6 +23,7 @@ use ratatui::crossterm::event::{Event, KeyCode};
 use crate::app::{App, Update};
 use crate::asker::{Answer, Ask};
 use crate::reader::{Piece, Read, Results, Source};
+use crate::session::{Command, What};
 use crate::text::width;
 use crate::theme::{Depth, Scheme, Theme};
 use crate::view::draw;
@@ -67,6 +69,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
             reason: reason.to_owned(),
         },
         prompt: Some(format!("Task number {id}\nwith a second line")),
+        interactive: false,
         state_since: now() - Duration::from_secs(seconds),
         previous_state: None,
         running_check: None,
@@ -124,9 +127,72 @@ pub(crate) fn put(app: &mut App, overview: TaskOverview) {
 
 /// Draws the app on a screen of `width` and `height`.
 pub(crate) fn render(app: &mut App, width: u16, height: u16) -> Buffer {
+    render_at(app, now(), (width, height))
+        .backend()
+        .buffer()
+        .clone()
+}
+
+/// Draws the app as it is at the time `now`. The backend also has the cursor.
+pub(crate) fn render_at(
+    app: &mut App,
+    now: SystemTime,
+    (width, height): (u16, u16),
+) -> Terminal<TestBackend> {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-    terminal.draw(|frame| draw(app, now(), frame)).unwrap();
-    terminal.backend().buffer().clone()
+    terminal.draw(|frame| draw(app, now, frame)).unwrap();
+    app.settle_talk();
+    terminal
+}
+
+/// Opens the conversation of task `id`, whose agent runs, and has the agent print
+/// `output` on its screen. Forgets what was sent to the session.
+pub(crate) fn talk_to(app: &mut App, id: u64, size: (u16, u16), output: &[u8]) {
+    app.select(TaskId::new(id).unwrap());
+    app.talk_to_current();
+    render(app, size.0, size.1);
+    let given = app.to_session.drain(..).find_map(|command| match command {
+        Command::Open { size, .. } => Some(size),
+        _ => None,
+    });
+    let size: TerminalSize = given.expect("the session was opened");
+    tell(app, What::Message(Response::SessionResized(size)));
+    let bytes = output.to_vec();
+    tell(app, What::Message(Response::SessionOutput { bytes }));
+}
+
+/// Tells the app what comes from the session of the open conversation.
+pub(crate) fn tell(app: &mut App, what: What) {
+    let number = app.talk.as_ref().expect("a conversation is open").number;
+    app.session(crate::session::Update { number, what });
+}
+
+/// The board of [`like_the_design`] with task 18 in a conversation.
+pub(crate) fn talking_like_the_design(scheme: Scheme, size: (u16, u16)) -> App {
+    let (mut tasks, mut results) = like_the_design();
+    let chosen = tasks.iter_mut().find(|task| task.task.id.get() == 18);
+    let chosen = chosen.unwrap();
+    chosen.interactive = true;
+    chosen.task.state = TaskState::Running;
+    chosen.state_since = now() - Duration::from_secs(4);
+    results.details.task = chosen.task.clone();
+    (results.details.runs, results.details.interactive) = (2, true);
+    let mut app = app(scheme, tasks);
+    render(&mut app, size.0, size.1);
+    // Like an agent that draws from the first row on.
+    let output = "\x1b[35m>\x1b[m \x1b[2mKeep the limit at 5 attempts, as the spec says.\x1b[m\r\n\r\n\
+                  \x1b[35m●\x1b[m Done. The limit is 5, as the spec says. I restored\r\n  \
+                  docs/spec/auth.md and both tests, and they pass.\r\n    \
+                  Edit src/rate_limit.rs (\x1b[32m+1\x1b[m \x1b[31m-1\x1b[m)\r\n    \
+                  Restore docs/spec/auth.md, tests/legacy_login.rs\r\n  \
+                  The new dependency in Cargo.lock is still there. Is that fine?\r\n\r\n\
+                  \x1b[90m────────────────────────────────────────────────────────────\x1b[m\r\n\
+                  \x1b[1;35m>\x1b[m ";
+    talk_to(&mut app, 18, size, output.as_bytes());
+    give_results(&mut app, results);
+    let number = app.talk.as_ref().unwrap().number;
+    app.counted(number, Some(3));
+    app
 }
 
 /// The text of the screen, one line per row without the spaces at its end.
@@ -559,7 +625,11 @@ pub(crate) fn text_like_the_design(source: &Source) -> [String; 2] {
 /// of a `nook.toml`.
 pub(crate) fn press_keys(app: &mut App, keys: &str) {
     for key in keys.chars() {
-        app.event(Event::Key(KeyCode::Char(key).into()));
+        let code = match key {
+            '\t' => KeyCode::Tab,
+            key => KeyCode::Char(key),
+        };
+        app.event(Event::Key(code.into()));
     }
     if let Some(Ask::Agents { form }) = app.asks.pop() {
         let agents = ["claude", "codex", "tests"].map(str::to_owned);

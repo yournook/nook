@@ -14,13 +14,13 @@ use ratatui::style::Style;
 use crate::action::Action;
 use crate::app::{App, Board, Bottom, Group, Hits, Layout, LeaveKey, Link};
 use crate::canvas::{Canvas, THIN};
-use crate::card::{self, CARD_HEIGHT, age, mark, reason, state_hue, text_styles, title};
+use crate::card::{self, CARD_HEIGHT, age, hue_of, mark, reason, text_styles, title};
 use crate::details::{about_of, kind_of, was_looked_at};
 use crate::parts::{Button, Look, buttons, columns, foot, message, row_ground, titled};
 use crate::reader::Results;
 use crate::text::{fit, fit_end, width, wrap};
 use crate::theme::{Hue, Theme};
-use crate::{dialog, form_view, menu};
+use crate::{dialog, form_view, menu, talk, talk_view};
 
 /// How tall the box under the board is, with its border.
 const BOX_HEIGHT: u16 = 6;
@@ -49,6 +49,7 @@ const ABOUT_WIDTH: usize = 34;
 pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     let area = frame.area();
     app.hits = Hits::default();
+    app.clock = now;
     app.layout = Layout::for_width(area.width);
     let board = app.board();
     let theme = app.theme;
@@ -84,20 +85,28 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
         };
         foot(&mut canvas, look, last, &all, moves, &mut app.hits.buttons);
     }
+    let mut in_the_terminal = None;
     if app.details.is_some() {
         app.hits.buttons.clear();
         canvas.fade(theme);
-        if let Some(inside) = dialog::draw(app, now, &mut canvas, area) {
+        if app.talk.is_some() {
+            if let Some(drawn) = talk_view::draw(app, now, &mut canvas, area) {
+                (last, in_the_terminal) = (drawn.last, drawn.cursor);
+            }
+        } else if let Some(inside) = dialog::draw(app, now, &mut canvas, area) {
             last = inside;
         }
     }
     notice(app, &mut canvas, area);
     if app.form.is_some() || app.menu.is_some() {
         app.hits.buttons.clear();
+        in_the_terminal = None;
     }
     let in_a_form = form_view::draw(app, &mut canvas, area);
     menu::draw(app, &mut canvas, area);
-    let cursor = bottom(app, &mut canvas, last).or(in_a_form);
+    let cursor = bottom(app, &mut canvas, last)
+        .or(in_a_form)
+        .or(in_the_terminal);
     canvas.fit(theme);
     if let Some((x, y)) = cursor {
         frame.set_cursor_position((x, y));
@@ -362,7 +371,7 @@ fn draw_column(
 fn box_below(app: &App, overview: &TaskOverview, canvas: &mut Canvas<'_>, area: Rect) {
     let theme = app.theme;
     let state = overview.task.state;
-    let hue = state_hue(state);
+    let hue = hue_of(overview);
     let mut canvas = canvas.within(area);
     canvas.fill(area, theme.ground(Hue::Panel));
     let room = usize::from(area.width).saturating_sub(6);
@@ -612,7 +621,7 @@ fn task_row(
 ) {
     let theme = look.theme;
     let state = overview.task.state;
-    let hue = state_hue(state);
+    let hue = hue_of(overview);
     let dim = theme.fg(Hue::Dim);
     let whole = usize::from(area.width);
     let (x, y) = (area.x, area.y);
@@ -659,6 +668,9 @@ fn buttons_of(app: &App, board: &Board) -> Vec<Button> {
         all.push(Button::new(KeyCode::Enter, "enter", "open"));
     }
     if let Some(overview) = app.selected_task() {
+        if talk::is_open(overview) {
+            all.push(Button::new(KeyCode::Char('i'), "i", "go on talking"));
+        }
         all.extend(Action::offered(overview).into_iter().map(Action::button));
     }
     all.push(if app.search.is_some() {

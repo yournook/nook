@@ -290,7 +290,7 @@ async fn run_one(
             None,
             Some(format!("timed out after {:?}", check.timeout)),
         ),
-        End::Interrupted => {
+        End::Interrupted | End::Finished => {
             return Err(Error::Interrupted {
                 step: format!("the check {:?}", check.name),
             });

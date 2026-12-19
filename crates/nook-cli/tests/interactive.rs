@@ -467,6 +467,98 @@ fn stopping_the_task_stops_every_process_of_the_session() {
 }
 
 #[test]
+fn finishing_a_session_stops_its_processes_and_goes_on_to_the_checks() {
+    // Exits with another code than 0 when it is told to end.
+    let script = format!("touch added\n{LEAVES_JOBS}");
+    let fixture = Fixture::new(&script, &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+    let mut terminal = fixture.terminal(&["run", "--interactive"]);
+    terminal.wait_for_text(LONG, "waiting");
+    let jobs = fixture.jobs();
+    let finish = || {
+        let finish = Request::FinishSession {
+            project: project(),
+            task: id(),
+        };
+        fixture.connection().request(&finish).expect("it answers")
+    };
+
+    assert_eq!(finish(), Response::FinishRequested);
+
+    fixture.wait_for_end(TaskState::Passed);
+    assert_all_gone(&jobs);
+    assert!(terminal.wait_for_exit(LONG).success());
+    let events = fixture.store().events(id()).expect("the events are read");
+    let reasons = events.iter().filter_map(|recorded| match &recorded.event {
+        Event::StateChanged(change) => Some(change.reason.as_str()),
+        _ => None,
+    });
+    let reasons: Vec<&str> = reasons.collect();
+    assert!(
+        reasons.contains(&"the user finished the conversation"),
+        "{reasons:?}"
+    );
+    let Response::Error { message, .. } = finish() else {
+        panic!("a session that has ended cannot be finished");
+    };
+    assert_eq!(message, "task 1 is passed; no session runs");
+}
+
+#[test]
+fn the_changes_of_an_agent_are_counted_while_it_runs_and_nothing_is_touched() {
+    // Does one thing for each line that it reads.
+    let script = "step() { echo \"$1 done\"; read -r line; }\n\
+                  step start\n\
+                  echo new > added; echo out > ignored; step write\n\
+                  git add added; git commit -q -m one; step commit\n\
+                  rm nook.toml; echo more >> added; mkdir d; echo 1 > d/a; echo 2 > d/b; step more\n\
+                  git checkout -q HEAD -- nook.toml; rm -r d; step less\n";
+    let fixture = Fixture::new(script, &format!("{INTERACTIVE}{PASSING}"));
+    fixture.repo.write(".gitignore", "ignored\n");
+    fixture.repo.commit("ignore a file");
+    let _stop = StopDaemon(&fixture.home);
+    fixture.start();
+    let (mut session, writer) = fixture
+        .connection()
+        .attach(project(), id(), size(24, 80))
+        .expect("the request is sent");
+    let git = |args: &[&str]| {
+        let mut command = Command::new("git");
+        let output = command.arg("-C").arg(fixture.worktree()).args(args);
+        output.output().expect("git should run").stdout
+    };
+    let index = || {
+        let path = String::from_utf8(git(&["rev-parse", "--absolute-git-dir"]));
+        fs::read(PathBuf::from(path.expect("it is UTF-8").trim()).join("index"))
+            .expect("the index is read")
+    };
+
+    for (step, files) in [
+        ("start", 0),
+        ("write", 1),
+        ("commit", 1),
+        ("more", 4),
+        ("less", 1),
+    ] {
+        read_until(&mut session, format!("{step} done").as_bytes());
+        let before = (index(), git(&["rev-parse", "HEAD"]));
+        // The second time, the index of the first one is used again.
+        for _ in 0..2 {
+            let count = Request::CountChanges {
+                project: project(),
+                task: id(),
+            };
+            let counted = fixture.connection().request(&count).expect("it answers");
+            assert_eq!(counted, Response::ChangesCounted { files }, "{step}");
+        }
+        assert_eq!((index(), git(&["rev-parse", "HEAD"])), before, "{step}");
+        writer.input(b"\r").expect("the input is sent");
+    }
+
+    fixture.wait_for_end(TaskState::Passed);
+}
+
+#[test]
 fn the_timeout_stops_every_process_of_the_session() {
     let config = format!("timeout = \"2s\"\n{INTERACTIVE}{PASSING}");
     let fixture = Fixture::new(LEAVES_JOBS, &config);

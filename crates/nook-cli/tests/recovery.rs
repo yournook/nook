@@ -172,12 +172,18 @@ fn only_tasks_left_preparing_running_or_verifying_become_error() {
         .expect("the tasks should be read");
     let expected: Vec<Task> = before
         .into_iter()
-        .map(|task| match task.state {
-            TaskState::Preparing | TaskState::Running | TaskState::Verifying => Task {
-                state: TaskState::Error,
-                reason: REASON.to_owned(),
-                ..task
-            },
+        .zip(&after)
+        .map(|(task, found)| match task.state {
+            TaskState::Preparing | TaskState::Running | TaskState::Verifying => {
+                // The state began when the daemon recorded the error.
+                assert!(found.state_since >= task.state_since);
+                Task {
+                    state: TaskState::Error,
+                    reason: REASON.to_owned(),
+                    state_since: found.state_since,
+                    ..task
+                }
+            }
             _ => task,
         })
         .collect();

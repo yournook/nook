@@ -112,6 +112,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
                 agent_prompt = Some(prompted.prompt);
             }
             Event::StateChanged(_)
+            | Event::CheckStarted(_)
             | Event::ProcessGroupStarted(_)
             | Event::WorktreePrepared(_)
             | Event::RefsChanged(_) => {}

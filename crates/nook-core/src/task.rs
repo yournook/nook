@@ -8,6 +8,8 @@ use std::time::SystemTime;
 use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, ValueRef};
 use serde::{Deserialize, Serialize};
 
+use crate::event::CheckStarted;
+
 /// The ID of a task, a sequential number per project starting at 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "u64", into = "u64")]
@@ -177,6 +179,13 @@ pub struct Task {
     pub reason: String,
     /// When the task was created.
     pub created_at: SystemTime,
+    /// What the agent is asked to do. `None` for a task recorded without a
+    /// prompt.
+    pub prompt: Option<String>,
+    /// When the task entered its current state.
+    pub state_since: SystemTime,
+    /// The check that runs now, if one does. Only a Verifying task has one.
+    pub running_check: Option<CheckStarted>,
 }
 
 #[cfg(test)]

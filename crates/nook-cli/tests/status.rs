@@ -475,7 +475,7 @@ fn the_tasks_of_a_phase_1_database_are_read_and_the_queued_one_runs() {
     let version: u32 = rusqlite::Connection::open(&database)
         .and_then(|db| db.pragma_query_value(None, "user_version", |row| row.get(0)))
         .expect("the version should be read");
-    assert!(version > 5, "{version}");
+    assert!(version > 6, "{version}");
 
     let queued = wait_until(LONG, || {
         let task = show("3");

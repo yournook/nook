@@ -8,10 +8,15 @@
 //! migration in [`crate::store`] that raises the schema version, even if it
 //! changes no table. An older nook then refuses the database as too new
 //! instead of failing on an event it cannot read.
+//!
+//! Events are also part of the wire protocol, where a client that follows a
+//! project receives them as they are recorded. A new kind of event therefore
+//! also raises [`crate::protocol::PROTOCOL_VERSION`], so that a client that
+//! does not know the kind never meets it.
 
 use std::fmt;
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
@@ -49,6 +54,9 @@ pub enum Event {
     /// The whole text for the agent was put together, right before its start.
     #[serde(rename = "agent_prompted")]
     AgentPrompted(AgentPrompted),
+    /// A check is about to run.
+    #[serde(rename = "check_started")]
+    CheckStarted(CheckStarted),
 }
 
 /// The data of [`Event::TaskCreated`].
@@ -102,6 +110,18 @@ pub struct CheckResult {
     pub config_commit: String,
     /// A hash of the environment the check ran with.
     pub env_hash: String,
+}
+
+/// The data of [`Event::CheckStarted`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CheckStarted {
+    /// The name of the check.
+    pub name: String,
+    /// The position of the check among the checks of the task, from 1, in the
+    /// order of `nook.toml`.
+    pub number: u32,
+    /// How many checks the task has.
+    pub total: u32,
 }
 
 /// How a check ended.
@@ -241,16 +261,56 @@ pub struct AgentPrompted {
 }
 
 /// An event as stored.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// On the wire it reads
+/// `{"seq":5,"task":1,"recorded_at_ms":1700000000000,"kind":"state_changed","data":{...}}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecordedEvent {
     /// The position of the event among all events of the project, from 1.
     pub seq: u64,
     /// The task the event belongs to.
     pub task: TaskId,
     /// When the event was recorded, to the millisecond.
+    #[serde(rename = "recorded_at_ms", with = "unix_millis")]
     pub recorded_at: SystemTime,
     /// The event.
+    #[serde(flatten)]
     pub event: Event,
+}
+
+/// The milliseconds since the epoch that stand for `time`, or 0 for a time
+/// before the epoch.
+pub(crate) fn to_millis(time: SystemTime) -> i64 {
+    time.duration_since(UNIX_EPOCH).map_or(0, |since| {
+        i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
+    })
+}
+
+/// The time that `millis` milliseconds since the epoch stand for.
+pub(crate) fn from_millis(millis: i64) -> SystemTime {
+    UNIX_EPOCH + Duration::from_millis(u64::try_from(millis).unwrap_or(0))
+}
+
+/// Stores a [`SystemTime`] as a whole number of milliseconds since the epoch.
+pub(crate) mod unix_millis {
+    use std::time::SystemTime;
+
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    use super::{from_millis, to_millis};
+
+    pub(crate) fn serialize<S: Serializer>(
+        time: &SystemTime,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.serialize_i64(to_millis(*time))
+    }
+
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<SystemTime, D::Error> {
+        i64::deserialize(deserializer).map(from_millis)
+    }
 }
 
 /// Stores a [`Duration`] as a whole number of milliseconds.

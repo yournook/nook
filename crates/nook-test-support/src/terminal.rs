@@ -1,0 +1,478 @@
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, ExitStatus};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use pty_process::Size;
+use pty_process::blocking::{Pty, open};
+use vt100::{Callbacks, MouseProtocolMode, Parser, Screen};
+
+use crate::wait_until;
+
+/// How a [`Terminal`] is set up.
+#[derive(Debug, Clone)]
+pub struct TerminalOptions {
+    /// The number of rows.
+    pub rows: u16,
+    /// The number of columns.
+    pub cols: u16,
+    /// The background color, as red, green and blue, that the terminal tells
+    /// when a program asks for it. `None` makes the terminal ignore the
+    /// question, as one that does not know it does.
+    pub background: Option<[u8; 3]>,
+    /// Variables to set in the environment of the program, after `TERM` is
+    /// set and `NO_COLOR` and `COLORTERM` are removed.
+    pub env: Vec<(String, String)>,
+}
+
+impl Default for TerminalOptions {
+    /// 24 rows and 80 columns, and a dark background.
+    fn default() -> Self {
+        Self {
+            rows: 24,
+            cols: 80,
+            background: Some([0, 0, 0]),
+            env: Vec::new(),
+        }
+    }
+}
+
+impl TerminalOptions {
+    /// The size of the terminal.
+    #[must_use]
+    pub fn size(mut self, rows: u16, cols: u16) -> Self {
+        self.rows = rows;
+        self.cols = cols;
+        self
+    }
+
+    /// The background color that the terminal tells; see
+    /// [`TerminalOptions::background`].
+    #[must_use]
+    pub fn background(mut self, background: Option<[u8; 3]>) -> Self {
+        self.background = background;
+        self
+    }
+
+    /// Sets a variable in the environment of the program.
+    #[must_use]
+    pub fn env(mut self, name: &str, value: &str) -> Self {
+        self.env.push((name.to_owned(), value.to_owned()));
+        self
+    }
+}
+
+/// The modes of a terminal that decide how it treats a program, which a
+/// program that uses the whole screen must undo before it ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one mode, and a test compares them all"
+)]
+pub struct Modes {
+    /// Whether the alternate screen is shown.
+    pub alternate_screen: bool,
+    /// Whether the terminal reports the mouse.
+    pub mouse: bool,
+    /// Whether pasted text comes between markers.
+    pub bracketed_paste: bool,
+    /// Whether the cursor is hidden.
+    pub cursor_hidden: bool,
+}
+
+impl Modes {
+    /// The modes of a terminal that no program has changed.
+    pub const PLAIN: Self = Self {
+        alternate_screen: false,
+        mouse: false,
+        bracketed_paste: false,
+        cursor_hidden: false,
+    };
+}
+
+/// A program that runs on a pseudo-terminal of a given size.
+///
+/// A thread reads everything that the program prints into a screen, and
+/// answers what a program asks a terminal as a real one does: the background
+/// color and the device attributes. The program is killed when the value is
+/// dropped.
+pub struct Terminal {
+    pty: Arc<Pty>,
+    child: Child,
+    screen: Arc<Mutex<Parser<Replies>>>,
+    output: Arc<Mutex<Vec<u8>>>,
+    /// Set when the reader has read everything that the program printed.
+    read_all: Arc<AtomicBool>,
+}
+
+/// Answers the questions of the program on the terminal it prints to.
+struct Replies {
+    pty: Arc<Pty>,
+    background: Option<[u8; 3]>,
+}
+
+impl Callbacks for Replies {
+    fn unhandled_csi(
+        &mut self,
+        _: &mut Screen,
+        first: Option<u8>,
+        second: Option<u8>,
+        params: &[&[u16]],
+        final_byte: char,
+    ) {
+        let asks_for_attributes = final_byte == 'c'
+            && first.is_none()
+            && second.is_none()
+            && matches!(params, [] | [[] | [0]]);
+        if asks_for_attributes {
+            self.reply(b"\x1b[?62;22c");
+        }
+    }
+
+    fn unhandled_osc(&mut self, _: &mut Screen, params: &[&[u8]]) {
+        let (&[number @ (b"10" | b"11"), b"?"], Some(background)) = (params, self.background)
+        else {
+            return;
+        };
+        // The text has the opposite color of the background.
+        let [red, green, blue] = if number == b"11" {
+            background
+        } else {
+            background.map(|channel| 255 - channel)
+        };
+        // Each channel is 16 bits wide, as xterm gives them.
+        let reply = format!(
+            "\x1b]{};rgb:{red:02x}{red:02x}/{green:02x}{green:02x}/{blue:02x}{blue:02x}\x1b\\",
+            String::from_utf8_lossy(number)
+        );
+        self.reply(reply.as_bytes());
+    }
+}
+
+impl Replies {
+    fn reply(&self, bytes: &[u8]) {
+        // A program that has ended no longer listens.
+        let _ = (&*self.pty).write_all(bytes);
+    }
+}
+
+impl Terminal {
+    /// Runs `command` on a new terminal with `TERM=xterm-256color` and
+    /// without `NO_COLOR` and `COLORTERM`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the terminal cannot be made or the program cannot start.
+    #[must_use]
+    pub fn spawn(mut command: Command, options: &TerminalOptions) -> Self {
+        command
+            .env("TERM", "xterm-256color")
+            .env_remove("NO_COLOR")
+            .env_remove("COLORTERM");
+        for (name, value) in &options.env {
+            command.env(name, value);
+        }
+        let (pty, pts) = open().expect("a terminal should open");
+        pty.resize(Size::new(options.rows, options.cols))
+            .expect("the terminal should be resized");
+        let child = pty_process::blocking::Command::from(command)
+            .spawn(pts)
+            .expect("the program should start on the terminal");
+        let pty = Arc::new(pty);
+        let size = |length| std::num::NonZeroU16::new(length).expect("a size is not 0");
+        let replies = Replies {
+            pty: Arc::clone(&pty),
+            background: options.background,
+        };
+        let screen = Arc::new(Mutex::new(Parser::new_with_callbacks(
+            size(options.rows),
+            size(options.cols),
+            0,
+            replies,
+        )));
+        let output = Arc::new(Mutex::new(Vec::new()));
+        let reader = Arc::clone(&pty);
+        let target = Arc::clone(&screen);
+        let recording = Arc::clone(&output);
+        let read_all = Arc::new(AtomicBool::new(false));
+        let finished = Arc::clone(&read_all);
+        thread::spawn(move || {
+            let mut chunk = [0; 4096];
+            // The read fails when the program and everything it started have
+            // closed the terminal.
+            while let Ok(read @ 1..) = (&*reader).read(&mut chunk) {
+                recording
+                    .lock()
+                    .expect("the output is not poisoned")
+                    .extend_from_slice(&chunk[..read]);
+                target
+                    .lock()
+                    .expect("the screen is not poisoned")
+                    .process(&chunk[..read]);
+            }
+            finished.store(true, Ordering::SeqCst);
+        });
+        Self {
+            pty,
+            child,
+            screen,
+            output,
+            read_all,
+        }
+    }
+
+    /// The process ID of the program.
+    #[must_use]
+    pub fn pid(&self) -> u32 {
+        self.child.id()
+    }
+
+    /// Sends bytes to the program, as typed keys would be.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the terminal cannot be written to.
+    pub fn send(&self, bytes: &[u8]) {
+        (&*self.pty)
+            .write_all(bytes)
+            .expect("the bytes should reach the program");
+    }
+
+    fn parser(&self) -> MutexGuard<'_, Parser<Replies>> {
+        self.screen.lock().expect("the screen is not poisoned")
+    }
+
+    /// Reads the screen that the program shows now.
+    pub fn with_screen<T>(&self, read: impl FnOnce(&Screen) -> T) -> T {
+        read(self.parser().screen())
+    }
+
+    /// The text of the screen, one line per row without the spaces at its end.
+    /// After the program has left the alternate screen, it is the screen
+    /// before it.
+    #[must_use]
+    pub fn screen_text(&self) -> String {
+        self.with_screen(|screen| {
+            screen
+                .rows(0, screen.size().1.get())
+                .map(|row| row.trim_end().to_owned())
+                .collect::<Vec<_>>()
+                .join("\n")
+                .trim_end()
+                .to_owned()
+        })
+    }
+
+    /// Everything that the program printed so far, as it was printed.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the thread that reads the terminal has panicked.
+    #[must_use]
+    pub fn output(&self) -> Vec<u8> {
+        self.output
+            .lock()
+            .expect("the output is not poisoned")
+            .clone()
+    }
+
+    /// The modes of the terminal now.
+    #[must_use]
+    pub fn modes(&self) -> Modes {
+        self.with_screen(|screen| Modes {
+            alternate_screen: screen.alternate_screen(),
+            mouse: screen.mouse_protocol_mode() != MouseProtocolMode::None,
+            bracketed_paste: screen.bracketed_paste(),
+            cursor_hidden: screen.hide_cursor(),
+        })
+    }
+
+    /// Waits until `condition` holds for the screen, and returns what it
+    /// returned.
+    ///
+    /// # Panics
+    ///
+    /// Panics if it has not held after `timeout`. The message shows the
+    /// screen.
+    #[track_caller]
+    pub fn wait_for<T>(
+        &self,
+        timeout: Duration,
+        mut condition: impl FnMut(&Screen) -> Option<T>,
+    ) -> T {
+        wait_until(timeout, || {
+            self.with_screen(&mut condition)
+                .ok_or_else(|| self.screen_text())
+        })
+    }
+
+    /// Waits until the screen shows `text`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if it does not within `timeout`.
+    #[track_caller]
+    pub fn wait_for_text(&self, timeout: Duration, text: &str) {
+        self.wait_for(timeout, |screen| {
+            screen.contents().contains(text).then_some(())
+        });
+    }
+
+    /// Waits until the program has ended and what it printed is on the
+    /// screen, and returns how it ended.
+    ///
+    /// # Panics
+    ///
+    /// Panics if it has not ended after `timeout`.
+    #[track_caller]
+    pub fn wait_for_exit(&mut self, timeout: Duration) -> ExitStatus {
+        let status = wait_until(timeout, || {
+            match self
+                .child
+                .try_wait()
+                .expect("the program can be waited for")
+            {
+                Some(status) => Ok(status),
+                None => Err(self.screen_text()),
+            }
+        });
+        // Something that the program started can keep the terminal open, and
+        // then its last output may be on the way. It does not hold this up.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !self.read_all.load(Ordering::SeqCst) && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(5));
+        }
+        status
+    }
+}
+
+impl Drop for Terminal {
+    fn drop(&mut self) {
+        // The program may have ended already.
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Saves the settings of the terminal before and after a program runs, so that
+/// a test can tell whether the program put them back.
+///
+/// The settings are what `stty -g` prints. A program that leaves the terminal
+/// in raw mode shows in the difference.
+#[derive(Debug)]
+pub struct SettingsRecord {
+    dir: PathBuf,
+}
+
+impl SettingsRecord {
+    /// Records into the files `before`, `after` and `status` of `dir`.
+    #[must_use]
+    ///
+    /// # Panics
+    ///
+    /// Panics if the directory cannot be created.
+    pub fn new(dir: &Path) -> Self {
+        std::fs::create_dir_all(dir).expect("the directory should be created");
+        Self {
+            dir: dir.to_path_buf(),
+        }
+    }
+
+    /// A command that runs `command` between two reads of the settings. It
+    /// has the working directory and the variables of `command`. Run it on a
+    /// [`Terminal`]; the program in it is a child of the wrapper, whose
+    /// process ID is [`Terminal::pid`].
+    #[must_use]
+    pub fn wrap(&self, command: &Command) -> Command {
+        let script = "dir=$1; shift; stty -g > \"$dir/before\"; \"$@\"; status=$?; \
+                      stty -g > \"$dir/after\"; echo \"$status\" > \"$dir/status\"";
+        let mut wrapper = Command::new("sh");
+        wrapper
+            .args(["-c", script, "sh"])
+            .arg(&self.dir)
+            .arg(command.get_program())
+            .args(command.get_args());
+        if let Some(dir) = command.get_current_dir() {
+            wrapper.current_dir(dir);
+        }
+        for (name, value) in command.get_envs() {
+            match value {
+                Some(value) => wrapper.env(name, value),
+                None => wrapper.env_remove(name),
+            };
+        }
+        wrapper
+    }
+
+    /// The settings before the program ran, without the flag that the kernel
+    /// sets on its own when a program leaves raw mode (`PENDIN`).
+    ///
+    /// # Panics
+    ///
+    /// Panics if they were not saved.
+    #[must_use]
+    pub fn before(&self) -> String {
+        without_pending_input(&self.read("before"))
+    }
+
+    /// The settings after the program ended, without `PENDIN`. Wait for the
+    /// wrapper to end first.
+    ///
+    /// # Panics
+    ///
+    /// Panics if they were not saved.
+    #[must_use]
+    pub fn after(&self) -> String {
+        without_pending_input(&self.read("after"))
+    }
+
+    /// The exit code of the program.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the program has not ended.
+    #[must_use]
+    pub fn exit_code(&self) -> i32 {
+        self.read("status").parse().expect("the status is a number")
+    }
+
+    fn read(&self, name: &str) -> String {
+        std::fs::read_to_string(self.dir.join(name))
+            .unwrap_or_else(|error| panic!("{name} was not saved: {error}"))
+            .trim()
+            .to_owned()
+    }
+}
+
+/// `settings` with the `PENDIN` flag of the local modes cleared. The kernel
+/// sets it when a program turns canonical mode back on, so that the input that
+/// is waiting is read again, and it is not a setting that the program chose.
+fn without_pending_input(settings: &str) -> String {
+    const PENDIN: u64 = 0x2000_0000;
+    const LINUX_PENDIN: u64 = 0x4000;
+    // The format of macOS: `gfmt1:cflag=4b00:iflag=2b02:lflag=200005cb:...`
+    if let Some(rest) = settings.strip_prefix("gfmt1:") {
+        let fields: Vec<String> = rest
+            .split(':')
+            .map(|field| match field.strip_prefix("lflag=") {
+                Some(value) => match u64::from_str_radix(value, 16) {
+                    Ok(flags) => format!("lflag={:x}", flags & !PENDIN),
+                    Err(_) => field.to_owned(),
+                },
+                None => field.to_owned(),
+            })
+            .collect();
+        return format!("gfmt1:{}", fields.join(":"));
+    }
+    // The format of Linux: `iflag:oflag:cflag:lflag:line:cc...`, in hexadecimal.
+    let mut fields: Vec<String> = settings.split(':').map(str::to_owned).collect();
+    if let Some(lflag) = fields.get_mut(3)
+        && let Ok(flags) = u64::from_str_radix(lflag, 16)
+    {
+        *lflag = format!("{:x}", flags & !LINUX_PENDIN);
+    }
+    fields.join(":")
+}

@@ -1,0 +1,3 @@
+disallowed-types = [
+    { path = "nook_core::store::EventStore", reason = "the UI is a client of the daemon and reads tasks only from its messages" },
+]

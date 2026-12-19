@@ -10,8 +10,10 @@ license = "Apache-2.0"
 repository = "https://github.com/yournook/nook"
 
 [workspace.dependencies]
+nook-client = { path = "crates/nook-client" }
 nook-core = { path = "crates/nook-core" }
 nook-test-support = { path = "crates/nook-test-support" }
+nook-tui = { path = "crates/nook-tui" }
 clap = { version = "4", features = ["derive"] }
 thiserror = "2"
 anyhow = "1"
@@ -31,6 +33,11 @@ rustix = { version = "1", features = ["process"] }
 sha2 = "0.10"
 tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }
 vt100 = "0.18"
+ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
+signal-hook = "0.3"
+terminal-colorsaurus = "1"
+unicode-segmentation = "1"
+unicode-width = "0.2"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

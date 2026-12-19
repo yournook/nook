@@ -11,8 +11,9 @@ use nook_core::task::TaskState;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::task::spawn_blocking;
 
-use crate::client::{self, Connection};
-use crate::terminal::one_line;
+use nook_client::text::one_line;
+use nook_client::{self as client, Connection};
+
 use crate::{EXIT_TASK_ERROR, EXIT_TASK_FAILED, EXIT_TASK_NEEDS_REVIEW, current_project};
 
 /// Creates a task in the project of the current directory and prints its ID.

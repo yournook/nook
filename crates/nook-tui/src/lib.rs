@@ -1,0 +1,171 @@
+//! The terminal UI of nook: a live board of the tasks of one project.
+//!
+//! The UI is a client of the daemon, like the CLI. It reads the tasks from the
+//! messages of a subscription and has no access to the event store, and it has
+//! no rule about states: what a state means stays in `nook-core`.
+//!
+//! One loop on the main thread owns the state. Everything that happens comes to
+//! it as a [`Message`] through one channel: what the terminal reports, what the
+//! daemon tells, and that the user wants to leave. A thread that ends is
+//! reported too, so that the UI ends with an error and does not hang.
+
+mod app;
+mod canvas;
+mod card;
+mod daemon;
+mod input;
+mod terminal;
+mod text;
+mod theme;
+mod view;
+
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread;
+use std::time::{Duration, SystemTime};
+
+use anyhow::{Context, bail};
+use nook_client::Connection;
+use nook_core::paths::NookDir;
+use nook_core::project::ProjectName;
+use ratatui::crossterm::event::{self, Event};
+use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+use signal_hook::iterator::Signals;
+
+use crate::app::{App, Update};
+use crate::terminal::{Tui, is_taken, with_terminal};
+use crate::theme::Scheme;
+
+/// How long the loop waits for a message before it draws again, so that the
+/// ages of the tasks move.
+const TICK: Duration = Duration::from_secs(1);
+
+/// Everything that makes the UI do something.
+#[derive(Debug)]
+enum Message {
+    /// Something happened in the terminal.
+    Terminal(Event),
+    /// The daemon told something.
+    Daemon(Update),
+    /// The process was asked to end.
+    Leave,
+    /// A thread has ended.
+    Ended(String),
+}
+
+/// Shows the tasks of `project` on the terminal until the user leaves. The
+/// tasks go on running.
+///
+/// `label` is the name of the project, and `connection` is a connection to the
+/// daemon.
+///
+/// # Errors
+///
+/// Returns an error if the terminal cannot be used, or if a thread of the UI
+/// ends. The terminal is restored in every case.
+pub fn run(
+    nook: &NookDir,
+    project: ProjectName,
+    label: &str,
+    connection: Connection,
+) -> anyhow::Result<()> {
+    let scheme = Scheme::detect(
+        std::env::var_os("NO_COLOR").as_deref(),
+        std::env::var_os("TERM").as_deref(),
+    );
+    let (sender, receiver) = mpsc::channel();
+    let mut signals =
+        Signals::new([SIGTERM, SIGHUP, SIGINT]).context("could not listen for signals")?;
+    spawn("signal", &sender, move |sender| {
+        signals
+            .forever()
+            .next()
+            .map(|_| sender.send(Message::Leave));
+    });
+    let nook = nook.clone();
+    spawn("daemon", &sender, move |sender| {
+        daemon::follow(&nook, &project, connection, &sender);
+    });
+    with_terminal(|terminal| {
+        spawn("input", &sender, |sender| {
+            while let Ok(event) = event::read() {
+                if sender.send(Message::Terminal(event)).is_err() {
+                    return;
+                }
+            }
+        });
+        drop(sender);
+        event_loop(terminal, App::new(label, scheme), &receiver)
+    })
+}
+
+/// Starts a thread that reports to `sender` when it ends, however it ends.
+fn spawn(
+    name: &'static str,
+    sender: &Sender<Message>,
+    work: impl FnOnce(Sender<Message>) + Send + 'static,
+) {
+    let sender = sender.clone();
+    thread::spawn(move || {
+        let _ending = Ending {
+            name,
+            sender: sender.clone(),
+        };
+        work(sender);
+    });
+}
+
+struct Ending {
+    name: &'static str,
+    sender: Sender<Message>,
+}
+
+impl Drop for Ending {
+    fn drop(&mut self) {
+        let how = if thread::panicking() {
+            "panicked"
+        } else {
+            "ended"
+        };
+        // The loop may be gone.
+        let _ = self
+            .sender
+            .send(Message::Ended(format!("the {} thread {how}", self.name)));
+    }
+}
+
+fn event_loop(
+    terminal: &mut Tui,
+    mut app: App,
+    receiver: &Receiver<Message>,
+) -> anyhow::Result<()> {
+    loop {
+        if !is_taken() {
+            bail!("the terminal was given back because a thread panicked");
+        }
+        terminal.draw(|frame| view::draw(&mut app, SystemTime::now(), frame))?;
+        // Everything that is waiting is taken in before the next drawing.
+        let mut messages = Vec::new();
+        match receiver.recv_timeout(TICK) {
+            Ok(message) => messages.push(message),
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => bail!("every thread of the UI ended"),
+        }
+        messages.extend(receiver.try_iter());
+        for message in messages {
+            match message {
+                Message::Terminal(event) => app.event(event),
+                Message::Daemon(update) => app.daemon(update),
+                Message::Leave => return Ok(()),
+                Message::Ended(what) => bail!(what),
+            }
+            if app.leave {
+                return Ok(());
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod fixtures;
+#[cfg(test)]
+mod golden;

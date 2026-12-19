@@ -1,0 +1,29 @@
+ nook app                                                           0/4 running
+
+
+ No open tasks. Start one with: nook run "<prompt>"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ q leave
+--- styles
+0:1-4 bold
+0:68-78 fg=245
+3:1-50 fg=245
+23:3-7 fg=245

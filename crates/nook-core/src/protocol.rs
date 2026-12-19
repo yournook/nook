@@ -703,6 +703,7 @@ mod tests {
             task: sample_task(),
             prompt: Some("fix \"it\"\nnow".to_owned()),
             state_since: UNIX_EPOCH + Duration::from_millis(1_700_000_000_123),
+            previous_state: Some(TaskState::Running),
             running_check,
         }
     }

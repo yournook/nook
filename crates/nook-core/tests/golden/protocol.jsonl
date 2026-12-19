@@ -23,7 +23,7 @@
 {"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"removed the worktree and kept the branch because it has commits not merged into main"},"worktree":"/n/worktrees/app/nook-7","outcome":{"branch_kept":{"unmerged":{"base":"main"}}}}
 {"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"kept the branch because the task's worktree was not found"},"worktree":"/n/worktrees/app/nook-7","outcome":{"branch_kept":"worktree_not_found"}}
 {"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"found no worktree or branch to remove"},"worktree":"/n/worktrees/app/nook-7","outcome":"nothing_found"}
-{"type":"snapshot","seq":41,"tasks":[{"id":7,"branch":"nook/7","state":"verifying","reason":"the agent exited","prompt":"fix \"it\"\nnow","state_since_ms":1700000000123,"running_check":{"name":"test","number":2,"total":3}},{"id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1","prompt":null,"state_since_ms":1700000000123,"running_check":null}]}
+{"type":"snapshot","seq":41,"tasks":[{"id":7,"branch":"nook/7","state":"verifying","reason":"the agent exited","prompt":"fix \"it\"\nnow","state_since_ms":1700000000123,"previous_state":"running","running_check":{"name":"test","number":2,"total":3}},{"id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1","prompt":null,"state_since_ms":1700000000123,"previous_state":"running","running_check":null}]}
 {"type":"snapshot","seq":0,"tasks":[]}
 {"type":"slots","max_parallel":3,"used":1}
 {"type":"slots","max_parallel":null,"used":0}

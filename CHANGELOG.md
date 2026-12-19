@@ -36,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `nook task clean <task-id>` removes the worktree of a finished task and prints what it did. The branch is deleted only if it is merged into the base branch. A queued task is cancelled, and an active one is refused.
 - `nook task delete-logs <task-id>` deletes the logs of a cleaned task, and `nook task delete-logs --all` those of every cleaned task in the project. The logs of a task that is not cleaned are refused, and the recorded results are kept.
 - `nook daemon stop` stops the daemon and the processes it supervises, and waits until it has stopped. It also stops a daemon of another protocol version, and it starts none if none runs.
+- `nook` without a command opens a live board of the current project in the terminal. It shows the tasks in four groups: Queued, Working, Needs you, and Ready. A task that needs you comes first, with the reason, and the board follows the daemon: when the daemon stops it says so, and it shows the current tasks again when the daemon is back. Move with `h`, `j`, `k`, `l`, the arrows, or the mouse, jump to the next task that needs you with `tab`, and find with `/`. Leave with `q` pressed twice, `ctrl+c` pressed twice, or `:q`. The tasks keep running. The colors fit a dark or a light background, and `NO_COLOR` turns them off. In a repository that is not registered, `nook` asks whether to add it. When input or output is not a terminal, `nook` prints the help and exits with 0.
 
 ### Fixed
 

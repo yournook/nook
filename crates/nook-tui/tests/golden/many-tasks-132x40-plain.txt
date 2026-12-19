@@ -1,0 +1,188 @@
+ nook app                                                                                        16 need you  8/4 running  8 queued
+
+ Queued                   8   Working                        8   Needs you                           16   Ready                   8
+──────────────────────────── ────────────────────────────────── ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ───────────────────────────
+╭─ · 3 ─────────────── 4m ─╮ ╭─ ▸ 36 ─────────────────── 58m ─╮ ╭─ ✗ 30 ───────────────────────── 48m ─╮ ╭─ ✓ 37 ──────────── 59m ─╮
+│ Task number 3            │ │ Task number 36                 │ │ Task number 30                       │ │ Task number 37          │
+│ because of the test      │ │ the agent works                │ │ because of the test                  │ │ because of the test     │
+╰ ·agent ·gates ·you ·PR ──╯ ╰ ▸agent ·gates ·you ·PR ────────╯ ╰ ✓agent ✗gates ?you ·PR ──────────────╯ ╰ ✓agent ✓gates -you ·PR ─╯
+╭─ · 8 ────────────── 12m ─╮ ╭─ ▸ 31 ─────────────────── 50m ─╮ ╭─ ✗ 25 ───────────────────────── 40m ─╮ ╭─ ✓ 32 ──────────── 51m ─╮
+│ Task number 8            │ │ Task number 31                 │ │ Task number 25                       │ │ Task number 32          │
+│ because of the test      │ │ the agent works                │ │ because of the test                  │ │ because of the test     │
+╰ ·agent ·gates ·you ·PR ──╯ ╰ ▸agent ·gates ·you ·PR ────────╯ ╰ ✓agent ✗gates ?you ·PR ──────────────╯ ╰ ✓agent ✓gates -you ·PR ─╯
+╭─ · 13 ───────────── 21m ─╮ ╭─ ▸ 26 ─────────────────── 42m ─╮ ╭─ ✗ 20 ───────────────────────── 32m ─╮ ╭─ ✓ 27 ──────────── 43m ─╮
+│ Task number 13           │ │ Task number 26                 │ │ Task number 20                       │ │ Task number 27          │
+│ because of the test      │ │ the agent works                │ │ because of the test                  │ │ because of the test     │
+╰ ·agent ·gates ·you ·PR ──╯ ╰ ▸agent ·gates ·you ·PR ────────╯ ╰ ✓agent ✗gates ?you ·PR ──────────────╯ ╰ ✓agent ✓gates -you ·PR ─╯
+╭─ · 18 ───────────── 29m ─╮ ╭─ ▸ 21 ─────────────────── 33m ─╮ ╭─ ✗ 15 ───────────────────────── 24m ─╮ ╭─ ✓ 22 ──────────── 35m ─╮
+│ Task number 18           │ │ Task number 21                 │ │ Task number 15                       │ │ Task number 22          │
+│ because of the test      │ │ the agent works                │ │ because of the test                  │ │ because of the test     │
+╰ ·agent ·gates ·you ·PR ──╯ ╰ ▸agent ·gates ·you ·PR ────────╯ ╰ ✓agent ✗gates ?you ·PR ──────────────╯ ╰ ✓agent ✓gates -you ·PR ─╯
+╭─ · 23 ───────────── 37m ─╮ ╭─ ▸ 16 ─────────────────── 25m ─╮ ╭─ ✗ 10 ───────────────────────── 16m ─╮ ╭─ ✓ 17 ──────────── 27m ─╮
+│ Task number 23           │ │ Task number 16                 │ │ Task number 10                       │ │ Task number 17          │
+│ because of the test      │ │ the agent works                │ │ because of the test                  │ │ because of the test     │
+╰ ·agent ·gates ·you ·PR ──╯ ╰ ▸agent ·gates ·you ·PR ────────╯ ╰ ✓agent ✗gates ?you ·PR ──────────────╯ ╰ ✓agent ✓gates -you ·PR ─╯
+╭─ · 28 ───────────── 45m ─╮ ╭─ ▸ 11 ─────────────────── 17m ─╮ ┏━ ✗ 5 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ 8m ━┓ ╭─ ✓ 12 ──────────── 19m ─╮
+│ Task number 28           │ │ Task number 11                 │ ┃ Task number 5                        ┃ │ Task number 12          │
+│ because of the test      │ │ the agent works                │ ┃ because of the test                  ┃ │ because of the test     │
+╰ ·agent ·gates ·you ·PR ──╯ ╰ ▸agent ·gates ·you ·PR ────────╯ ┗ ✓agent ✗gates ?you ·PR ━━━━━━━━━━━━━━┛ ╰ ✓agent ✓gates -you ·PR ─╯
+↓ 2 more                     ↓ 2 more                           ↑ 2  ↓ 8 more                            ↓ 2 more
+
+
+╭─ 5 Task number 5 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ✗ failed  8m  nook/5                                                                                                             │
+│ reason  because of the test                                                                                                      │
+│ asked   Task number 5 with a second line                                                                                         │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ h j k l move   tab next that needs you   / find   q leave
+--- styles
+0:1-4 bold
+0:97-107 bold
+0:110-120 dim
+0:123-130 dim
+2:1-6 bold
+2:26-26 dim
+2:30-36 bold
+2:61-61 dim
+2:65-73 bold
+2:101-102 dim
+2:106-110 bold
+2:130-130 dim
+3:0-131 dim
+4:0-30 dim
+4:34-65 dim
+4:67-67 bold
+4:69-106 dim
+4:110-131 dim
+5:0-0 dim
+5:27-29 dim
+5:62-64 dim
+5:103-105 dim
+5:131-131 dim
+6:0-0 dim
+6:27-29 dim
+6:62-64 dim
+6:103-105 dim
+6:131-131 dim
+7:0-131 dim
+8:0-30 dim
+8:34-65 dim
+8:67-67 bold
+8:69-106 dim
+8:110-131 dim
+9:0-0 dim
+9:27-29 dim
+9:62-64 dim
+9:103-105 dim
+9:131-131 dim
+10:0-0 dim
+10:27-29 dim
+10:62-64 dim
+10:103-105 dim
+10:131-131 dim
+11:0-131 dim
+12:0-30 dim
+12:34-65 dim
+12:67-67 bold
+12:69-106 dim
+12:110-131 dim
+13:0-0 dim
+13:27-29 dim
+13:62-64 dim
+13:103-105 dim
+13:131-131 dim
+14:0-0 dim
+14:27-29 dim
+14:62-64 dim
+14:103-105 dim
+14:131-131 dim
+15:0-131 dim
+16:0-30 dim
+16:34-65 dim
+16:67-67 bold
+16:69-106 dim
+16:110-131 dim
+17:0-0 dim
+17:27-29 dim
+17:62-64 dim
+17:103-105 dim
+17:131-131 dim
+18:0-0 dim
+18:27-29 dim
+18:62-64 dim
+18:103-105 dim
+18:131-131 dim
+19:0-131 dim
+20:0-30 dim
+20:34-65 dim
+20:67-67 bold
+20:69-106 dim
+20:110-131 dim
+21:0-0 dim
+21:27-29 dim
+21:62-64 dim
+21:103-105 dim
+21:131-131 dim
+22:0-0 dim
+22:27-29 dim
+22:62-64 dim
+22:103-105 dim
+22:131-131 dim
+23:0-131 dim
+24:0-30 dim
+24:34-62 dim
+24:64-67 bold
+24:69-69 dim
+24:71-97 bold
+24:99-100 dim
+24:102-103 bold
+24:105-106 dim
+24:110-131 dim
+25:0-0 dim
+25:27-29 dim
+25:62-62 dim
+25:64-78 bold
+25:103-103 bold
+25:105-105 dim
+25:131-131 dim
+26:0-0 dim
+26:27-29 dim
+26:62-62 dim
+26:64-64 bold
+26:103-103 bold
+26:105-105 dim
+26:131-131 dim
+27:0-62 dim
+27:64-64 bold
+27:66-87 dim
+27:89-103 bold
+27:105-131 dim
+28:0-7 dim
+28:29-36 dim
+28:64-66 dim
+28:69-76 dim
+28:105-112 dim
+31:0-1 dim
+31:3-17 bold
+31:19-131 dim
+32:0-0 dim
+32:2-2 bold
+32:131-131 dim
+33:0-7 dim
+33:131-131 dim
+34:0-6 dim
+34:131-131 dim
+35:0-0 dim
+35:131-131 dim
+36:0-0 dim
+36:131-131 dim
+37:0-0 dim
+37:131-131 dim
+38:0-131 dim
+39:9-12 dim
+39:20-38 dim
+39:44-47 dim
+39:53-57 dim

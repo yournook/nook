@@ -54,6 +54,36 @@ pub(crate) fn fit(raw: &str, columns: usize) -> String {
     fitted
 }
 
+/// Like [`fit`], but what does not fit is cut off at the beginning. The end of a
+/// path says more than its beginning.
+pub(crate) fn fit_end(raw: &str, columns: usize) -> String {
+    let limit = columns.saturating_add(1).saturating_mul(CHARS_PER_COLUMN);
+    let (tail, cut) = match raw.char_indices().rev().nth(limit - 1) {
+        Some((start, _)) if start > 0 => (&raw[start..], true),
+        _ => (raw, false),
+    };
+    let (cells, _) = cells(tail, columns);
+    let total: usize = cells.iter().map(|(_, width)| width).sum();
+    if total <= columns && !cut {
+        return cells.into_iter().map(|(grapheme, _)| grapheme).collect();
+    }
+    let Some(room) = columns.checked_sub(width(ELLIPSIS)) else {
+        return String::new();
+    };
+    let mut used = 0;
+    let kept = cells
+        .iter()
+        .rev()
+        .take_while(|(_, width)| {
+            used += width;
+            used <= room
+        })
+        .count();
+    let end = cells[cells.len() - kept..].iter();
+    let end: String = end.map(|(grapheme, _)| grapheme.as_str()).collect();
+    format!("{ELLIPSIS}{end}")
+}
+
 /// `raw` as at most `rows` lines of at most `columns` columns. If there is
 /// more, the last line ends with an ellipsis.
 pub(crate) fn wrap(raw: &str, columns: usize, rows: usize) -> Vec<String> {
@@ -201,7 +231,7 @@ pub(crate) fn fold(text: &str) -> String {
 mod tests {
     use unicode_segmentation::UnicodeSegmentation;
 
-    use super::{fit, fold, plain, width, wrap};
+    use super::{fit, fit_end, fold, plain, width, wrap};
     use crate::fixtures::LANGUAGES;
 
     #[test]
@@ -250,6 +280,19 @@ mod tests {
         let combining = "e".to_owned() + &"\u{301}".repeat(1 << 20);
         assert!(width(&fit(&combining, 10)) <= 10);
         assert_eq!(wrap(&text, 10, 2), ["xxxxxxxxxx", "xxxxxxxxx…"]);
+    }
+
+    #[test]
+    fn a_path_that_is_cut_keeps_its_end() {
+        assert_eq!(fit_end("src/auth/login.rs", 17), "src/auth/login.rs");
+        assert_eq!(fit_end("src/auth/login.rs", 10), "…/login.rs");
+        assert_eq!(fit_end("設計/検索結果.md", 8), "…結果.md");
+        assert_eq!(fit_end("a\u{1b}[2J", 5), "…}[2J");
+        assert_eq!(fit_end("abc", 1), "…");
+        assert_eq!(fit_end("abc", 0), "");
+        assert_eq!(fit_end("", 3), "");
+        let huge = format!("{}end.rs", "x/".repeat(1 << 20));
+        assert_eq!(fit_end(&huge, 8), "…/end.rs");
     }
 
     #[test]

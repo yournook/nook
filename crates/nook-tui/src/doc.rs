@@ -1,0 +1,387 @@
+//! Long text that is read in part: a log, a patch, or a prompt.
+//!
+//! The text is kept as the bytes that were read, with the place where each line
+//! begins. Only the lines that are drawn are turned into text, escaped, and
+//! wrapped, so a drawing costs the same for ten lines and for 100,000. A line
+//! that is very long is kept as several ones, so that it costs no more either.
+
+use std::cell::Cell;
+
+use crate::text::wrap;
+
+/// The most bytes of one line. What follows is shown as another line.
+const MAX_LINE: usize = 4096;
+
+/// What a tab is drawn as.
+const TAB: &str = "    ";
+
+/// How the lines of a [`Doc`] are to be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Kind {
+    Plain,
+    /// The output of [`patch`](crate::patch::readable).
+    Patch,
+}
+
+/// What a line of a patch is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LineKind {
+    Plain,
+    Added,
+    Removed,
+    Hunk,
+    File,
+}
+
+/// Bytes with an index of their lines.
+#[derive(Debug)]
+pub(crate) struct Doc {
+    kind: Kind,
+    bytes: Vec<u8>,
+    /// Where each line begins. The last one may be empty and not begun yet.
+    starts: Vec<usize>,
+    /// How many bytes were turned into text so far. A test checks with it that a
+    /// drawing does not read more than it shows.
+    formatted: Cell<usize>,
+}
+
+impl Doc {
+    pub(crate) fn new(kind: Kind) -> Self {
+        Self {
+            kind,
+            bytes: Vec::new(),
+            starts: vec![0],
+            formatted: Cell::new(0),
+        }
+    }
+
+    /// Adds what comes after the bytes it has.
+    pub(crate) fn push(&mut self, more: &[u8]) {
+        let mut from = self.bytes.len();
+        self.bytes.extend_from_slice(more);
+        loop {
+            let start = self.starts[self.starts.len() - 1];
+            let limit = start + MAX_LINE;
+            let end = limit.min(self.bytes.len());
+            let newline = self.bytes[from..end].iter().position(|&byte| byte == b'\n');
+            from = match newline {
+                Some(at) => from + at + 1,
+                None if self.bytes.len() > limit => {
+                    // Not inside a character, which has at most four bytes.
+                    let inside = |at: usize| self.bytes[at] & 0xc0 == 0x80;
+                    (limit - 3..=limit)
+                        .rev()
+                        .find(|&at| !inside(at))
+                        .unwrap_or(limit)
+                }
+                None => return,
+            };
+            self.starts.push(from);
+        }
+    }
+
+    /// How many lines there are.
+    pub(crate) fn len(&self) -> usize {
+        let last = self.starts[self.starts.len() - 1];
+        self.starts.len() - usize::from(last == self.bytes.len())
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.bytes.is_empty()
+    }
+
+    /// The rows of a line, at least one, each at most `columns` wide.
+    fn rows(&self, line: usize, columns: usize) -> Vec<String> {
+        let end = self.starts.get(line + 1).map_or(self.bytes.len(), |&at| at);
+        let bytes = &self.bytes[self.starts[line]..end];
+        self.formatted.set(self.formatted.get() + bytes.len());
+        let text = String::from_utf8_lossy(bytes).replace('\t', TAB);
+        let mut rows = wrap(&text, columns, usize::MAX);
+        if rows.is_empty() {
+            rows.push(String::new());
+        }
+        rows
+    }
+
+    /// What a line is. The rest of a very long line is what its beginning is.
+    pub(crate) fn line_kind(&self, mut line: usize) -> LineKind {
+        if self.kind == Kind::Plain {
+            return LineKind::Plain;
+        }
+        while line > 0 && self.bytes[self.starts[line] - 1] != b'\n' {
+            line -= 1;
+        }
+        let text = &self.bytes[self.starts[line]..];
+        match text.first() {
+            Some(b'+') => LineKind::Added,
+            Some(b'-') => LineKind::Removed,
+            Some(b'@') => LineKind::Hunk,
+            _ if text.starts_with(crate::patch::FILE.as_bytes()) => LineKind::File,
+            _ => LineKind::Plain,
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn take_formatted(&self) -> usize {
+        self.formatted.take()
+    }
+}
+
+/// A row of a wrapped line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Place {
+    line: usize,
+    row: usize,
+}
+
+/// What is at the top of the area that shows a [`Doc`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Top {
+    At(Place),
+    /// So far down that the end is in view, also when more text comes.
+    End,
+}
+
+/// A row to draw.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Row {
+    pub(crate) line: usize,
+    pub(crate) text: String,
+}
+
+/// A [`Doc`] and the part of it that is in view.
+#[derive(Debug)]
+pub(crate) struct Pager {
+    pub(crate) doc: Doc,
+    top: Top,
+    /// The columns and rows of the area it was drawn in the last time.
+    size: (usize, usize),
+}
+
+impl Pager {
+    /// Shows `doc` from its beginning, or from its end.
+    pub(crate) fn new(doc: Doc, at_the_end: bool) -> Self {
+        let mut pager = Self {
+            doc,
+            top: Top::End,
+            size: (1, 1),
+        };
+        if !at_the_end {
+            pager.go_to_start();
+        }
+        pager
+    }
+
+    pub(crate) fn go_to_start(&mut self) {
+        self.top = Top::At(Place { line: 0, row: 0 });
+    }
+
+    pub(crate) fn go_to_end(&mut self) {
+        self.top = Top::End;
+    }
+
+    /// The rows that an area of `columns` and `rows` shows.
+    pub(crate) fn view(&mut self, columns: usize, rows: usize) -> Vec<Row> {
+        self.size = (columns, rows);
+        let top = self.place();
+        let mut shown = Vec::new();
+        for line in top.line..self.doc.len() {
+            let skip = if line == top.line { top.row } else { 0 };
+            let wrapped = self.doc.rows(line, columns).into_iter().skip(skip);
+            shown.extend(
+                wrapped
+                    .take(rows - shown.len())
+                    .map(|text| Row { line, text }),
+            );
+            if shown.len() == rows {
+                break;
+            }
+        }
+        shown
+    }
+
+    /// The first place from which the end is in view.
+    fn last_place(&self) -> Place {
+        let (columns, rows) = self.size;
+        let mut left = rows;
+        for line in (0..self.doc.len()).rev() {
+            let height = self.doc.rows(line, columns).len();
+            if height >= left {
+                let row = height - left;
+                return Place { line, row };
+            }
+            left -= height;
+        }
+        Place { line: 0, row: 0 }
+    }
+
+    fn place(&self) -> Place {
+        let last = self.last_place();
+        match self.top {
+            Top::End => last,
+            Top::At(place) => place.min(last),
+        }
+    }
+
+    /// Moves by `by` rows. Moving to the end stays there when more text comes.
+    pub(crate) fn scroll(&mut self, by: isize) {
+        let (columns, last) = (self.size.0, self.last_place());
+        let mut place = self.place();
+        for _ in 0..by.unsigned_abs() {
+            if by > 0 {
+                if place >= last {
+                    break;
+                }
+                place.row += 1;
+                if place.row >= self.doc.rows(place.line, columns).len() {
+                    place = Place {
+                        line: place.line + 1,
+                        row: 0,
+                    };
+                }
+            } else if place.row > 0 {
+                place.row -= 1;
+            } else if place.line > 0 {
+                let line = place.line - 1;
+                let row = self.doc.rows(line, columns).len() - 1;
+                place = Place { line, row };
+            } else {
+                break;
+            }
+        }
+        self.top = if place >= last {
+            Top::End
+        } else {
+            Top::At(place)
+        };
+    }
+
+    /// Moves by half of the area, at least one row.
+    pub(crate) fn half_page(&mut self, down: bool) {
+        let half = isize::try_from(self.size.1 / 2).unwrap_or(1).max(1);
+        self.scroll(if down { half } else { -half });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Doc, Kind, LineKind, MAX_LINE, Pager};
+
+    fn doc(bytes: &[u8]) -> Doc {
+        let mut doc = Doc::new(Kind::Plain);
+        doc.push(bytes);
+        doc
+    }
+
+    fn view(pager: &mut Pager, columns: usize, rows: usize) -> Vec<String> {
+        let rows = pager.view(columns, rows).into_iter();
+        rows.map(|row| row.text).collect()
+    }
+
+    #[test]
+    fn bytes_in_pieces_have_the_same_lines_as_all_at_once() {
+        let mut bytes = "a\n\n検索結果\nb\r\n\t\u{1b}[2Jc\n".as_bytes().to_vec();
+        bytes.extend_from_slice(b"\xff\xfe no newline \xe5");
+        let all = view(&mut Pager::new(doc(&bytes), false), 40, 20);
+        assert_eq!(
+            all,
+            [
+                "a",
+                "",
+                "検索結果",
+                "b",
+                "    \\u{1b}[2Jc",
+                "\u{fffd}\u{fffd} no newline \u{fffd}",
+            ]
+        );
+
+        for size in 1..=bytes.len() {
+            let mut pieces = Doc::new(Kind::Plain);
+            for piece in bytes.chunks(size) {
+                pieces.push(piece);
+            }
+            assert_eq!(pieces.len(), 6, "pieces of {size}");
+            let shown = view(&mut Pager::new(pieces, false), 40, 20);
+            assert_eq!(shown, all, "pieces of {size}");
+        }
+    }
+
+    #[test]
+    fn a_very_long_line_is_shown_whole_and_costs_no_more_than_the_part_in_view() {
+        let long = "検".repeat(1_000_000);
+        let mut pager = Pager::new(doc(long.as_bytes()), false);
+
+        let top = view(&mut pager, 20, 4);
+        assert!(pager.doc.take_formatted() < 10 * MAX_LINE);
+        assert_eq!(top, vec!["検".repeat(10); 4]);
+
+        pager.go_to_end();
+        let end = view(&mut pager, 20, 4);
+        assert!(pager.doc.take_formatted() < 10 * MAX_LINE);
+        assert!(!end.concat().contains('\u{fffd}'), "{end:?}");
+
+        // Nothing is lost where the line is split.
+        let split = doc("検".repeat(MAX_LINE).as_bytes());
+        let mut count = 0;
+        for line in 0..split.len() {
+            count += split.rows(line, 20).concat().chars().count();
+        }
+        assert_eq!(count, MAX_LINE);
+    }
+
+    #[test]
+    fn scrolling_goes_row_by_row_and_stops_at_both_ends() {
+        let mut pager = Pager::new(doc(b"1\nabcdef\n3\n4\n5\n"), false);
+        assert_eq!(view(&mut pager, 3, 3), ["1", "abc", "def"]);
+
+        pager.scroll(2);
+        assert_eq!(view(&mut pager, 3, 3), ["def", "3", "4"]);
+        pager.scroll(100);
+        assert_eq!(view(&mut pager, 3, 3), ["3", "4", "5"]);
+        pager.scroll(-1);
+        assert_eq!(view(&mut pager, 3, 3), ["def", "3", "4"]);
+        pager.scroll(-100);
+        assert_eq!(view(&mut pager, 3, 3), ["1", "abc", "def"]);
+        pager.half_page(true);
+        assert_eq!(view(&mut pager, 3, 3), ["abc", "def", "3"]);
+    }
+
+    #[test]
+    fn the_end_stays_in_view_when_text_comes_unless_the_user_went_up() {
+        let mut pager = Pager::new(doc(b"1\n2\n3\n"), true);
+        assert_eq!(view(&mut pager, 5, 2), ["2", "3"]);
+        pager.doc.push(b"4\n");
+        assert_eq!(view(&mut pager, 5, 2), ["3", "4"]);
+
+        pager.scroll(-1);
+        pager.doc.push(b"5\n");
+        assert_eq!(view(&mut pager, 5, 2), ["2", "3"]);
+
+        pager.scroll(10);
+        pager.doc.push(b"6\n");
+        assert_eq!(view(&mut pager, 5, 2), ["5", "6"]);
+    }
+
+    #[test]
+    fn an_empty_text_and_an_area_without_room_show_nothing() {
+        assert_eq!(view(&mut Pager::new(doc(b""), true), 5, 2), [""; 0]);
+        assert_eq!(doc(b"").len(), 0);
+        let mut pager = Pager::new(doc("検\n".as_bytes()), true);
+        for (columns, rows) in [(0, 0), (0, 3), (3, 0), (1, 1)] {
+            view(&mut pager, columns, rows);
+            pager.scroll(1);
+            pager.scroll(-1);
+        }
+    }
+
+    #[test]
+    fn the_rest_of_a_long_line_is_of_the_same_kind_as_its_beginning() {
+        use LineKind::{Added, Hunk, Plain, Removed};
+        let mut patch = Doc::new(Kind::Patch);
+        patch.push(format!("@@ -1 +1 @@\n+{}\n-x\n y\n", "-".repeat(3 * MAX_LINE)).as_bytes());
+
+        let kinds: Vec<_> = (0..patch.len()).map(|line| patch.line_kind(line)).collect();
+
+        assert_eq!(kinds, [Hunk, Added, Added, Added, Added, Removed, Plain]);
+    }
+}

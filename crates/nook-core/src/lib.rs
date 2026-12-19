@@ -4,6 +4,7 @@ pub mod agent;
 pub mod branch;
 pub mod check;
 pub mod commit;
+pub mod commits;
 pub mod config;
 mod connection;
 pub mod daemon;

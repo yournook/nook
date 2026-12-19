@@ -4,6 +4,8 @@
 
 use std::fmt::Write as _;
 
+use nook_core::config::OnFail;
+use nook_core::event::{Decider, Decision, Verdict};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskState;
 use nook_test_support::assert_golden;
@@ -12,8 +14,13 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::app::App;
 use crate::canvas::Canvas;
-use crate::fixtures::{LANGUAGES, app, render, task, text, verifying};
+use crate::fixtures::{
+    LANGUAGES, app, changed, checked, named, open, render, results, several_signals, task, text,
+    verifying,
+};
+use crate::reader::Results;
 use crate::theme::{Scheme, Theme};
 
 const SIZES: [(u16, u16); 3] = [(80, 24), (100, 30), (132, 40)];
@@ -118,7 +125,11 @@ fn golden(name: &str, scheme: Scheme, tasks: &[TaskOverview], moves: usize, size
     // The first drawing tells the app how it is laid out.
     render(&mut app, size.0, size.1);
     app.step(isize::try_from(moves).unwrap());
-    let buffer = render(&mut app, size.0, size.1);
+    golden_of(name, scheme, &mut app, size);
+}
+
+fn golden_of(name: &str, scheme: Scheme, app: &mut App, size: (u16, u16)) {
+    let buffer = render(app, size.0, size.1);
     let theme = format!("{scheme:?}").to_lowercase();
     let file = format!(
         "{}/tests/golden/{name}-{}x{}-{theme}.txt",
@@ -180,6 +191,114 @@ fn text_of_every_language_is_cut_and_wrapped_on_the_board() {
         let name = format!("wrapped-{}", language.to_lowercase().replace(' ', "-"));
         golden(&name, Scheme::Plain, &languages(), moves, (100, 24));
     }
+}
+
+/// The details of one task at each size, over a board with other tasks.
+fn details_golden(name: &str, overview: &TaskOverview, results: &Results) {
+    for scheme in [Scheme::Dark, Scheme::Plain] {
+        for size in SIZES {
+            let mut tasks = each_state();
+            tasks.retain(|other| other.task.id != overview.task.id);
+            tasks.push(overview.clone());
+            let mut app = app(scheme, tasks);
+            render(&mut app, size.0, size.1);
+            app.select(overview.task.id);
+            open(&mut app, results.clone(), &named);
+            golden_of(name, scheme, &mut app, size);
+        }
+    }
+}
+
+#[test]
+fn the_details_of_a_task_that_needs_review_begin_with_its_first_signal() {
+    let (overview, results) = several_signals();
+    details_golden("details-needs-review", &overview, &results);
+}
+
+#[test]
+fn the_details_of_a_failed_task_begin_with_the_log_of_the_gate() {
+    let overview = TaskOverview {
+        previous_state: Some(TaskState::Verifying),
+        ..task(21, TaskState::Failed, "test: exit code 101", 25 * 60)
+    };
+    let results = changed(
+        results(&overview),
+        &["Sort the results"],
+        &[("src/search.rs", Some((12, 4)))],
+    );
+    let results = checked(results, "lint", 1, OnFail::Review);
+    let results = checked(results, "test", 101, OnFail::Fail);
+    details_golden("details-failed", &overview, &results);
+}
+
+#[test]
+fn the_details_of_a_task_that_stopped_begin_with_the_reason() {
+    let overview = TaskOverview {
+        previous_state: Some(TaskState::Running),
+        ..task(22, TaskState::Error, "agent: exit code 1", 3700)
+    };
+    details_golden("details-error", &overview, &results(&overview));
+}
+
+#[test]
+fn the_details_of_an_approved_task_show_the_decision() {
+    let (mut overview, mut results) = several_signals();
+    overview.task.state = TaskState::Passed;
+    overview.task.reason = "The tests were wrong".to_owned();
+    overview.previous_state = Some(TaskState::NeedsReview);
+    results.details.task = overview.task.clone();
+    results.details.decision = Some(Decision {
+        by: Decider::User,
+        commit: "c0de".to_owned(),
+        verdict: Verdict::Approved {
+            reason: Some("The tests were wrong".to_owned()),
+        },
+    });
+    details_golden("details-approved", &overview, &results);
+}
+
+#[test]
+fn the_state_line_names_each_state_and_the_keys_that_come_next() {
+    let (undecided, signals) = several_signals();
+    let rejected = TaskOverview {
+        previous_state: Some(TaskState::NeedsReview),
+        ..task(31, TaskState::Failed, "Keep the old limit", 60)
+    };
+    let approved = TaskOverview {
+        previous_state: Some(TaskState::NeedsReview),
+        ..task(32, TaskState::Passed, "approved by the user", 60)
+    };
+    let mut tasks = each_state();
+    tasks.retain(|task| task.task.state != TaskState::NeedsReview);
+    tasks.extend([undecided.clone(), rejected, approved]);
+    let mut lines = String::new();
+    for size in SIZES {
+        let _ = writeln!(lines, "--- {}x{}", size.0, size.1);
+        for overview in &tasks {
+            let mut app = app(
+                Scheme::Plain,
+                vec![task(90, TaskState::Failed, "", 1), overview.clone()],
+            );
+            render(&mut app, size.0, size.1);
+            app.select(overview.task.id);
+            let results = if overview.task.id == undecided.task.id {
+                signals.clone()
+            } else {
+                results(overview)
+            };
+            open(&mut app, results, &named);
+            let screen = text(&render(&mut app, size.0, size.1));
+            let top = app.hits.dialog.as_ref().unwrap().frame.y;
+            let line = screen.lines().nth(usize::from(top) + 2).unwrap();
+            let inside = line.split('┃').nth(1).unwrap().trim_end();
+            let _ = writeln!(lines, "{inside}");
+        }
+    }
+    let file = format!(
+        "{}/tests/golden/state-lines.txt",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    assert_golden(&file, lines.trim_end());
 }
 
 /// A field for several lines with `text` in it, in a border.

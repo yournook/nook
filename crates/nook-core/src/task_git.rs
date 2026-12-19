@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::Error;
-use crate::git::{self, untracked_path};
+use crate::git::{self, PATCH_OPTIONS, untracked_path};
 use crate::task::TaskId;
 
 /// How many changed files an error names.
@@ -152,7 +152,7 @@ impl TaskGit {
     /// from `base_commit`, so that the agent cannot hide the lines of a file.
     /// Git before 2.41 reads them from the worktree instead.
     pub(crate) fn diff(&self, base_commit: &str, commit: &str) -> Result<Vec<u8>, Error> {
-        let args = [
+        let mut args = vec![
             "-c",
             "core.quotePath=true",
             "-c",
@@ -160,17 +160,9 @@ impl TaskGit {
             "-c",
             "diff.suppressBlankEmpty=false",
             "diff-tree",
-            "-r",
-            "--patch",
-            "--binary",
-            "--full-index",
-            "--no-renames",
-            "--no-ext-diff",
-            "--no-textconv",
-            "--ignore-submodules=none",
-            base_commit,
-            commit,
         ];
+        args.extend(PATCH_OPTIONS);
+        args.extend(["--binary", "--full-index", base_commit, commit]);
         let mut command = self.command(&self.worktree, &self.index, &args);
         command.env("GIT_ATTR_SOURCE", base_commit);
         git::bytes_of(&args, command)

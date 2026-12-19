@@ -1,7 +1,8 @@
 //! Running git as a subprocess.
 
+use std::io::Read as _;
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 use crate::Error;
 
@@ -15,6 +16,18 @@ const GIT_LOCATION_VARS: [&str; 7] = [
     "GIT_OBJECT_DIRECTORY",
     "GIT_ALTERNATE_OBJECT_DIRECTORIES",
     "GIT_NAMESPACE",
+];
+
+/// Options with which `git diff-tree` prints a patch that does not depend on the
+/// settings of the user or the repository. A renamed file is a deleted and an
+/// added one.
+pub(crate) const PATCH_OPTIONS: [&str; 6] = [
+    "-r",
+    "--patch",
+    "--no-renames",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--ignore-submodules=none",
 ];
 
 /// Runs git in `repo` and returns its output whatever its exit status.
@@ -102,6 +115,38 @@ pub(crate) fn bytes_of(args: &[&str], command: Command) -> Result<Vec<u8>, Error
     let output = start(args, command)?;
     if output.status.success() {
         Ok(output.stdout)
+    } else {
+        Err(failure(args, &output.stderr))
+    }
+}
+
+/// Like [`bytes_of`], but reads at most `limit` bytes of the output. Git is
+/// stopped if it has more.
+pub(crate) fn bytes_up_to(
+    limit: usize,
+    args: &[&str],
+    mut command: Command,
+) -> Result<Vec<u8>, Error> {
+    let io_error = |error: std::io::Error| Error::Git {
+        command: args.join(" "),
+        detail: error.to_string(),
+    };
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(io_error)?;
+    let mut bytes = Vec::new();
+    let read = match child.stdout.take() {
+        // The pipe is closed afterwards, which ends a git that has more.
+        Some(stdout) => stdout.take(limit as u64).read_to_end(&mut bytes),
+        None => Ok(0),
+    };
+    let output = child.wait_with_output().map_err(io_error)?;
+    read.map_err(io_error)?;
+    if output.status.success() || bytes.len() == limit {
+        Ok(bytes)
     } else {
         Err(failure(args, &output.stderr))
     }

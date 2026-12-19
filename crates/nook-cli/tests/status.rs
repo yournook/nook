@@ -190,7 +190,7 @@ fn check(name: &str, outcome: CheckOutcome, exit_code: Option<i32>, millis: u64)
         exit_code,
         duration: Duration::from_millis(millis),
         commit: "c0ffee".to_owned(),
-        config_commit: "ba5e".to_owned(),
+        config_commit: "c0f1".to_owned(),
         env_hash: "e1".to_owned(),
     }
 }

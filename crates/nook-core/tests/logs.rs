@@ -211,3 +211,54 @@ async fn cleaning_a_task_keeps_its_logs() {
     assert_eq!(read_all(&ended.logs), expected(&ALL_LOGS));
     drop(ended.home);
 }
+
+/// The most that Nook stores of one stream.
+const LIMIT: usize = 64 * 1024 * 1024;
+const CUT: &str = "\n[nook: output over the limit of 64 MiB was cut off here]\n";
+
+#[tokio::test]
+async fn output_over_the_limit_is_cut_visibly_and_the_exit_code_decides() {
+    for (exit, state) in [(0, TaskState::Passed), (1, TaskState::Failed)] {
+        let print = format!("echo begin; yes | head -c {}; echo end", LIMIT * 3 / 2);
+        let check = format!("{print}; {{ {print}; }} >&2; exit {exit}");
+
+        let ended = run_task(&[], "true", "true", [&check, "echo next"]).await;
+
+        assert_eq!(ended.task.state, state, "{}", ended.task.reason);
+        let logs = read_all(&ended.logs);
+        let kept = "begin\n".bytes().chain("y\n".bytes().cycle());
+        let expected: Vec<u8> = kept.take(LIMIT - CUT.len()).chain(CUT.bytes()).collect();
+        for name in ["check-1.stdout", "check-1.stderr"] {
+            // Not `assert_eq`, which would print both contents.
+            assert!(logs[name] == expected, "{name} differs");
+        }
+        assert_eq!(logs["check-2.stdout"], b"next\n");
+    }
+}
+
+#[tokio::test]
+async fn output_of_exactly_the_limit_is_not_cut() {
+    let check = format!("yes | head -c {LIMIT}");
+
+    let ended = run_task(&[], "true", "true", [&check, "true"]).await;
+
+    let logs = read_all(&ended.logs);
+    let expected: Vec<u8> = "y\n".bytes().cycle().take(LIMIT).collect();
+    assert!(logs["check-1.stdout"] == expected, "check-1.stdout differs");
+}
+
+/// The file is trimmed while the process runs, not only at its end: the check
+/// passes only if it sees its own log shrink.
+#[tokio::test]
+async fn a_process_that_still_runs_cannot_fill_the_disk() {
+    let check = format!(
+        "yes | head -c {}; \
+         while [ \"$(wc -c < \"$FILES/../.nook/projects/app/logs/1/check-1.stdout\")\" \
+         -gt {LIMIT} ]; do sleep 0.01; done",
+        LIMIT * 3 / 2
+    );
+
+    let ended = run_task(&[], "true", "true", [&check, "true"]).await;
+
+    assert_eq!(ended.task.state, TaskState::Passed, "{}", ended.task.reason);
+}

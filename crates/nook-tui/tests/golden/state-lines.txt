@@ -1,0 +1,36 @@
+--- 80x24
+ · queued  waits for a slot                                   tab next task
+ ▸ working  setup                                             tab next task
+ ▸ working  the agent works                                   tab next task
+ ▸ the gates run  gate 2 of 4: lint                           tab next task
+ ✓ ready  all checks passed                                   tab next task
+ ✗ failed  test: exit code 101                                tab next task
+ ! stopped  agent: exit code 1                                tab next task
+ - cleaned  removed the worktree                              tab next task
+ ? undecided  4 reasons, 3 not looked at      j next reason   tab next task
+ ✗ rejected by you  Keep the old limit                        tab next task
+ ✓ ready  approved by you                                     tab next task
+--- 100x30
+ · queued  waits for a slot                                                 tab next task
+ ▸ working  setup                                                           tab next task
+ ▸ working  the agent works                                                 tab next task
+ ▸ the gates run  gate 2 of 4: lint                                         tab next task
+ ✓ ready  all checks passed                                                 tab next task
+ ✗ failed  test: exit code 101                                              tab next task
+ ! stopped  agent: exit code 1                                              tab next task
+ - cleaned  removed the worktree                                            tab next task
+ ? undecided  4 reasons, 3 not looked at                    j next reason   tab next task
+ ✗ rejected by you  Keep the old limit                                      tab next task
+ ✓ ready  approved by you                                                   tab next task
+--- 132x40
+ · queued  waits for a slot                                                                                 tab next task
+ ▸ working  setup                                                                                           tab next task
+ ▸ working  the agent works                                                                                 tab next task
+ ▸ the gates run  gate 2 of 4: lint                                                                         tab next task
+ ✓ ready  all checks passed                                                                                 tab next task
+ ✗ failed  test: exit code 101                                                                              tab next task
+ ! stopped  agent: exit code 1                                                                              tab next task
+ - cleaned  removed the worktree                                                                            tab next task
+ ? undecided  4 reasons, 3 not looked at                                                    j next reason   tab next task
+ ✗ rejected by you  Keep the old limit                                                                      tab next task
+ ✓ ready  approved by you                                                                                   tab next task

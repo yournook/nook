@@ -1,0 +1,1201 @@
+//! The state of the details of one task: the list of what there is to look at,
+//! what is chosen in it, and the text of that.
+
+use std::collections::BTreeSet;
+
+use nook_core::commits::TaskCommit;
+use nook_core::config::OnFail;
+use nook_core::event::{CheckOutcome, DiffSummary, Risk, Signal, Subject, Verdict};
+use nook_core::status::{CheckReport, StepLog, TaskDetails};
+use nook_core::subscription::TaskOverview;
+use nook_core::task::{TaskId, TaskState};
+
+use crate::card::{mark, reason};
+use crate::doc::{Doc, Kind, Pager};
+use crate::patch::counts_of;
+use crate::reader::{Piece, Results, Source, Wanted};
+
+/// What a thing means, which decides its color.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Tone {
+    Dim,
+    Waits,
+    Bad,
+    Good,
+    Busy,
+}
+
+/// The signals that the user has looked at, each with the task and the commit
+/// that it was found in.
+pub(crate) type Looked = BTreeSet<(TaskId, Option<String>, Signal)>;
+
+/// What tells an item from the others, also after the results have changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum ItemId {
+    Asked,
+    Signal(Signal),
+    Reason,
+    RiskRule(usize),
+    Decision,
+    Commit(String),
+    File(String),
+    Step(String),
+}
+
+/// What is shown of a chosen item.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Show {
+    Text(String),
+    Read(Source),
+}
+
+/// One thing to look at.
+#[derive(Debug)]
+pub(crate) struct Item {
+    id: ItemId,
+    pub(crate) mark: Option<(&'static str, Tone)>,
+    pub(crate) text: String,
+    /// What is at the right end of the line.
+    pub(crate) right: String,
+    /// What it is about, on a line of its own, such as a path.
+    pub(crate) about: Option<String>,
+    /// What is said above the text.
+    pub(crate) note: Option<String>,
+    /// The heading of the text.
+    pub(crate) title: String,
+    show: Show,
+    /// Whether the text is a log that still grows.
+    grows: bool,
+}
+
+impl Item {
+    fn new(id: ItemId, text: impl Into<String>, show: Show) -> Self {
+        let text = text.into();
+        Self {
+            id,
+            mark: None,
+            right: String::new(),
+            about: None,
+            note: None,
+            title: text.clone(),
+            text,
+            show,
+            grows: false,
+        }
+    }
+
+    pub(crate) fn signal(&self) -> Option<&Signal> {
+        match &self.id {
+            ItemId::Signal(signal) => Some(signal),
+            _ => None,
+        }
+    }
+
+    /// Whether it shows a log, which has two streams.
+    pub(crate) fn is_log(&self) -> bool {
+        matches!(self.show, Show::Read(Source::Log { .. }))
+    }
+
+    /// Whether its text is a path, whose end matters most.
+    pub(crate) fn is_path(&self) -> bool {
+        matches!(self.id, ItemId::File(_))
+    }
+
+    pub(crate) fn grows(&self) -> bool {
+        self.grows
+    }
+}
+
+/// Items with a heading.
+#[derive(Debug)]
+pub(crate) struct Section {
+    pub(crate) title: String,
+    pub(crate) tone: Tone,
+    pub(crate) items: Vec<Item>,
+}
+
+/// Which part of the details the keys move in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Pane {
+    List,
+    Text,
+}
+
+/// How far the text of the chosen item is.
+#[derive(Debug)]
+pub(crate) enum TextState {
+    Reading,
+    Failed(String),
+    /// The text, or the standard output and the standard error.
+    Ready(Box<[Pager; 2]>),
+}
+
+/// The text of the chosen item.
+#[derive(Debug)]
+struct Text {
+    /// The number that the reader answers with.
+    id: u64,
+    show: Show,
+    state: TextState,
+    /// Whether the user asked for the standard error, or for the standard
+    /// output. Without it, the standard output is shown unless it is empty.
+    stderr: Option<bool>,
+}
+
+#[derive(Debug)]
+pub(crate) struct Details {
+    pub(crate) task: TaskId,
+    revision: u64,
+    results: Option<Results>,
+    /// Why the results could not be read the last time.
+    pub(crate) failure: Option<String>,
+    pub(crate) sections: Vec<Section>,
+    /// What the user chose. Until then, the first thing to look at is chosen,
+    /// which can be another one when the task goes on.
+    chosen: Option<ItemId>,
+    pub(crate) pane: Pane,
+    text: Option<Text>,
+    /// The first row of the list that is shown.
+    pub(crate) scroll: usize,
+}
+
+impl Details {
+    /// The details of `task`, which have to be read. `number` is used for nothing
+    /// else.
+    pub(crate) fn new(task: TaskId, number: u64) -> Self {
+        Self {
+            task,
+            revision: number,
+            results: None,
+            failure: None,
+            sections: Vec::new(),
+            chosen: None,
+            pane: Pane::List,
+            text: None,
+            scroll: 0,
+        }
+    }
+
+    /// Something happened to the task, so its results have to be read again.
+    pub(crate) fn outdated(&mut self, number: u64) {
+        self.revision = number;
+    }
+
+    pub(crate) fn wanted(&self) -> Wanted {
+        let source = self.text.as_ref().and_then(|text| match &text.show {
+            Show::Read(source) => Some(source.clone()),
+            Show::Text(_) => None,
+        });
+        Wanted {
+            task: self.task,
+            revision: self.revision,
+            reading: self.text.as_ref().map_or(0, |text| text.id),
+            grows: source.is_some() && self.current().is_some_and(Item::grows),
+            source,
+        }
+    }
+
+    pub(crate) fn take_results(&mut self, results: Result<Box<Results>, String>) {
+        match results {
+            Ok(results) => {
+                self.failure = None;
+                self.sections = sections(&results);
+                self.results = Some(*results);
+            }
+            Err(error) => self.failure = Some(error),
+        }
+    }
+
+    pub(crate) fn take_text(&mut self, reading: u64, pieces: Result<[Piece; 2], String>) {
+        let Some(text) = self.text.as_mut().filter(|text| text.id == reading) else {
+            return;
+        };
+        let pieces = match pieces {
+            Ok(pieces) => pieces,
+            Err(error) => {
+                text.state = TextState::Failed(error);
+                return;
+            }
+        };
+        let is_log = matches!(text.show, Show::Read(Source::Log { .. }));
+        let kind = if is_log { Kind::Plain } else { Kind::Patch };
+        let empty = || Pager::new(Doc::new(kind), is_log);
+        if !matches!(text.state, TextState::Ready(_)) {
+            text.state = TextState::Ready(Box::new([empty(), empty()]));
+        }
+        if let TextState::Ready(pagers) = &mut text.state {
+            for (pager, piece) in pagers.iter_mut().zip(pieces) {
+                if piece.restarts {
+                    *pager = empty();
+                }
+                pager.doc.push(&piece.bytes);
+            }
+        }
+    }
+
+    /// Makes the text that of the chosen item. `number` was not used
+    /// before.
+    pub(crate) fn settle(&mut self, number: u64) {
+        let Some(item) = self.current() else {
+            self.text = None;
+            return;
+        };
+        if self
+            .text
+            .as_ref()
+            .is_some_and(|text| text.show == item.show)
+        {
+            return;
+        }
+        let show = item.show.clone();
+        let state = match &show {
+            Show::Read(_) => TextState::Reading,
+            Show::Text(text) => {
+                let mut doc = Doc::new(Kind::Plain);
+                doc.push(text.as_bytes());
+                let none = Pager::new(Doc::new(Kind::Plain), false);
+                TextState::Ready(Box::new([Pager::new(doc, false), none]))
+            }
+        };
+        self.text = Some(Text {
+            id: number,
+            show,
+            state,
+            stderr: None,
+        });
+    }
+
+    fn items(&self) -> impl Iterator<Item = &Item> {
+        self.sections.iter().flat_map(|section| &section.items)
+    }
+
+    /// The place of the chosen item among all of them.
+    pub(crate) fn at(&self) -> Option<usize> {
+        self.chosen
+            .as_ref()
+            .and_then(|id| self.items().position(|item| item.id == *id))
+            .or_else(|| self.first())
+    }
+
+    pub(crate) fn current(&self) -> Option<&Item> {
+        self.items().nth(self.at()?)
+    }
+
+    /// What to look at first.
+    fn first(&self) -> Option<usize> {
+        let details = &self.results.as_ref()?.details;
+        let failed_the_task = |step: &str| {
+            let mut checks = details.checks.iter();
+            checks.any(|check| {
+                check.step == step
+                    && check.result.outcome != CheckOutcome::Passed
+                    && check.result.on_fail == OnFail::Fail
+            })
+        };
+        let is_first = |item: &Item| match (details.task.state, &item.id) {
+            (TaskState::NeedsReview, ItemId::Signal(_))
+            | (TaskState::Failed, ItemId::Decision)
+            | (TaskState::Error, ItemId::Reason) => true,
+            (TaskState::Failed, ItemId::Step(step)) => failed_the_task(step),
+            (
+                TaskState::Queued
+                | TaskState::Preparing
+                | TaskState::Running
+                | TaskState::Verifying,
+                _,
+            ) => item.grows,
+            _ => false,
+        };
+        let found = self.items().position(is_first);
+        found.or_else(|| (!self.sections.is_empty()).then_some(0))
+    }
+
+    /// Chooses the item at `at`, or the last one.
+    pub(crate) fn choose(&mut self, at: usize) {
+        let last = self.items().count().saturating_sub(1);
+        let chosen = self.items().nth(at.min(last)).map(|item| item.id.clone());
+        self.chosen = chosen;
+    }
+
+    /// Moves the choice by `steps` items. It stops at the ends.
+    pub(crate) fn step(&mut self, steps: isize) {
+        if let Some(at) = self.at() {
+            self.choose(at.saturating_add_signed(steps));
+        }
+    }
+
+    /// Moves in the part that has the keys: by items, or by rows of the text.
+    pub(crate) fn move_by(&mut self, steps: isize) {
+        match self.pane {
+            Pane::List => self.step(steps),
+            Pane::Text => {
+                if let Some(pager) = self.pager() {
+                    pager.scroll(steps);
+                }
+            }
+        }
+    }
+
+    /// Moves to the last item or row, or else to the first.
+    pub(crate) fn move_to_end(&mut self, last: bool) {
+        match self.pane {
+            Pane::List => self.choose(if last { usize::MAX } else { 0 }),
+            Pane::Text => {
+                if let Some(pager) = self.pager() {
+                    if last {
+                        pager.go_to_end();
+                    } else {
+                        pager.go_to_start();
+                    }
+                }
+            }
+        }
+    }
+
+    pub(crate) fn text(&self) -> Option<&TextState> {
+        self.text.as_ref().map(|text| &text.state)
+    }
+
+    /// Whether the standard error is shown.
+    pub(crate) fn shows_stderr(&self) -> bool {
+        let Some(text) = &self.text else {
+            return false;
+        };
+        text.stderr.unwrap_or_else(|| match &text.state {
+            TextState::Ready(pagers) => pagers[0].doc.is_empty() && !pagers[1].doc.is_empty(),
+            TextState::Reading | TextState::Failed(_) => false,
+        })
+    }
+
+    /// Whether the one of the standard output and the standard error that is not
+    /// shown has something in it.
+    pub(crate) fn has_other_stream(&self) -> bool {
+        let other = usize::from(!self.shows_stderr());
+        self.current().is_some_and(Item::is_log)
+            && matches!(self.text(), Some(TextState::Ready(pagers)) if !pagers[other].doc.is_empty())
+    }
+
+    /// Shows the other one of the standard output and the standard error.
+    pub(crate) fn switch_stream(&mut self) {
+        let stderr = self.shows_stderr();
+        if self.current().is_some_and(Item::is_log)
+            && let Some(text) = &mut self.text
+        {
+            text.stderr = Some(!stderr);
+        }
+    }
+
+    /// The text in view, once it was read.
+    pub(crate) fn pager(&mut self) -> Option<&mut Pager> {
+        let at = usize::from(self.shows_stderr());
+        match &mut self.text.as_mut()?.state {
+            TextState::Ready(pagers) => Some(&mut pagers[at]),
+            TextState::Reading | TextState::Failed(_) => None,
+        }
+    }
+
+    fn looked_key(&self, signal: &Signal) -> Option<(TaskId, Option<String>, Signal)> {
+        let commit = self.results.as_ref()?.details.commit.clone();
+        Some((self.task, commit, signal.clone()))
+    }
+
+    /// Notes that the chosen signal was looked at, if what it is about is shown.
+    pub(crate) fn note_looked(&self, looked: &mut Looked) {
+        if matches!(self.text(), Some(TextState::Ready(_)))
+            && let Some(signal) = self.current().and_then(Item::signal)
+        {
+            looked.extend(self.looked_key(signal));
+        }
+    }
+
+    pub(crate) fn was_looked_at(&self, signal: &Signal, looked: &Looked) -> bool {
+        self.looked_key(signal)
+            .is_some_and(|key| looked.contains(&key))
+    }
+
+    /// How many signals there are, and how many the user has not looked at.
+    fn signals(&self, looked: &Looked) -> (usize, usize) {
+        let signals = || self.items().filter_map(Item::signal);
+        let left = signals().filter(|signal| !self.was_looked_at(signal, looked));
+        (signals().count(), left.count())
+    }
+
+    /// `approved by you`, with the reason if one was given.
+    fn approval(&self) -> String {
+        let decision = self
+            .results
+            .as_ref()
+            .and_then(|results| results.details.decision.as_ref());
+        match decision.map(|decision| &decision.verdict) {
+            Some(Verdict::Approved {
+                reason: Some(reason),
+            }) => format!("approved by you: {reason}"),
+            _ => "approved by you".to_owned(),
+        }
+    }
+}
+
+/// Where a task stands, on one line.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Status {
+    pub(crate) mark: &'static str,
+    pub(crate) tone: Tone,
+    pub(crate) name: &'static str,
+    pub(crate) more: String,
+    /// The keys that come next.
+    pub(crate) keys: Vec<(&'static str, &'static str)>,
+}
+
+impl Status {
+    /// `others_wait` says whether another task needs the user.
+    pub(crate) fn of(
+        overview: &TaskOverview,
+        details: &Details,
+        looked: &Looked,
+        others_wait: bool,
+    ) -> Self {
+        let state = overview.task.state;
+        let reviewed = overview.previous_state == Some(TaskState::NeedsReview);
+        let (total, left) = details.signals(looked);
+        let (tone, name, more) = match state {
+            TaskState::Queued => (Tone::Dim, "queued", reason(overview)),
+            TaskState::Preparing | TaskState::Running => (Tone::Busy, "working", reason(overview)),
+            TaskState::Verifying => (Tone::Busy, "the gates run", reason(overview)),
+            TaskState::NeedsReview => {
+                let plural = if total == 1 { "" } else { "s" };
+                let more = match (total, left) {
+                    // The results were not read yet.
+                    (0, _) => String::new(),
+                    (_, 0) => format!("{total} reason{plural}, all looked at"),
+                    _ => format!("{total} reason{plural}, {left} not looked at"),
+                };
+                (Tone::Waits, "undecided", more)
+            }
+            TaskState::Passed if reviewed => (Tone::Good, "ready", details.approval()),
+            TaskState::Passed => (Tone::Good, "ready", reason(overview)),
+            TaskState::Failed if reviewed => (Tone::Bad, "rejected by you", reason(overview)),
+            TaskState::Failed => (Tone::Bad, "failed", reason(overview)),
+            TaskState::Error => (Tone::Bad, "stopped", reason(overview)),
+            TaskState::Cleaned => (Tone::Dim, "cleaned", reason(overview)),
+        };
+        let mut keys = Vec::new();
+        if state == TaskState::NeedsReview && left > 0 && total > 1 {
+            keys.push(("j", "next reason"));
+        }
+        if others_wait {
+            keys.push(("tab", "next task"));
+        }
+        Self {
+            mark: mark(state),
+            tone,
+            name,
+            more,
+            keys,
+        }
+    }
+}
+
+/// Everything there is to look at, in the order in which a person needs it.
+fn sections(results: &Results) -> Vec<Section> {
+    let details = &results.details;
+    let state = details.task.state;
+    let mut all = vec![section("asked", Tone::Busy, vec![asked(details)])];
+
+    if !details.signals.is_empty() {
+        let title = if state == TaskState::NeedsReview {
+            "why it needs you"
+        } else {
+            "why it needed you"
+        };
+        let items = details.signals.iter().map(|found| signal(details, found));
+        all.push(section(title, Tone::Waits, items.collect()));
+    }
+    if matches!(state, TaskState::Failed | TaskState::Error) && details.decision.is_none() {
+        let reason = &details.task.reason;
+        let item = Item {
+            title: "why it stopped".to_owned(),
+            ..Item::new(ItemId::Reason, reason, Show::Text(reason.clone()))
+        };
+        all.push(section("why it stopped", Tone::Bad, vec![item]));
+    }
+    all.extend(details.risk.as_ref().map(risk));
+    let (before, gates): (Vec<_>, Vec<_>) = details
+        .logs
+        .iter()
+        .partition(|log| matches!(&*log.step, "setup" | "agent"));
+    let checked = |log: &&&StepLog| details.checks.iter().all(|check| check.step != log.step);
+    let mut items: Vec<Item> = details
+        .checks
+        .iter()
+        .map(|check| gate(details, check))
+        .collect();
+    items.extend(gates.iter().filter(checked).map(|log| step(log)));
+    if !items.is_empty() {
+        all.push(section("gates", Tone::Busy, items));
+    }
+    all.extend(decision(details));
+    if let Some(diff) = &details.diff {
+        all.push(commits(&results.commits, &diff.base_commit));
+        all.push(changes(details, diff));
+    }
+    if !before.is_empty() {
+        let items = before.iter().map(|log| step(log)).collect();
+        all.push(section("logs", Tone::Busy, items));
+    }
+    all
+}
+
+fn section(title: &str, tone: Tone, items: Vec<Item>) -> Section {
+    Section {
+        title: title.to_owned(),
+        tone,
+        items,
+    }
+}
+
+fn risk(risk: &Risk) -> Section {
+    let rules = risk.rules.iter().enumerate().map(|(at, rule)| {
+        let level = rule.level.to_string();
+        let files = rule.files.join("\n");
+        let text = format!(
+            "{level} risk: {}\n\nThe rule matches these files:\n\n{files}\n",
+            rule.reason
+        );
+        Item {
+            title: format!("{level} risk"),
+            right: level,
+            ..Item::new(ItemId::RiskRule(at), &rule.reason, Show::Text(text))
+        }
+    });
+    let title = if risk.rules.is_empty() {
+        format!("risk  {}, no rule matches", risk.level)
+    } else {
+        format!("risk  {}", risk.level)
+    };
+    section(&title, Tone::Busy, rules.collect())
+}
+
+fn commits(commits: &Result<Vec<TaskCommit>, String>, base: &str) -> Section {
+    let commits = match commits {
+        Ok(commits) => commits,
+        Err(error) => return section(&format!("commits  {error}"), Tone::Bad, Vec::new()),
+    };
+    let items = commits.iter().map(|commit| {
+        let short = commit.hash.get(..7).unwrap_or(&commit.hash);
+        let subject = commit.message.lines().next().unwrap_or_default();
+        let source = Source::Commit {
+            base: base.to_owned(),
+            commit: commit.clone(),
+        };
+        Item {
+            title: format!("commit {short}"),
+            ..Item::new(
+                ItemId::Commit(commit.hash.clone()),
+                format!("{short} {subject}"),
+                Show::Read(source),
+            )
+        }
+    });
+    let title = match commits.len() {
+        0 => "commits  none".to_owned(),
+        count => format!("commits  {count}"),
+    };
+    section(&title, Tone::Busy, items.collect())
+}
+
+fn changes(details: &TaskDetails, diff: &DiffSummary) -> Section {
+    let files = diff.files.iter().map(|file| Item {
+        right: counts_of(file.added, file.deleted),
+        ..Item::new(
+            ItemId::File(file.path.clone()),
+            &file.path,
+            patch_of(details, &file.path),
+        )
+    });
+    let title = match diff.files.len() {
+        0 => "changes  none".to_owned(),
+        1 => "changes  1 file".to_owned(),
+        count => format!("changes  {count} files"),
+    };
+    section(&title, Tone::Busy, files.collect())
+}
+
+fn asked(details: &TaskDetails) -> Item {
+    let prompt = details.prompt.as_deref().unwrap_or("not recorded");
+    let first = prompt.lines().map(str::trim).find(|line| !line.is_empty());
+    let mut text = prompt.trim_end().to_owned();
+    if let Some(whole) = &details.agent_prompt
+        && details.prompt.as_ref() != Some(whole)
+    {
+        text += "\n\nThe whole text that the agent got:\n\n";
+        text += whole;
+    }
+    Item {
+        title: "what was asked".to_owned(),
+        right: details.agent.clone().unwrap_or_default(),
+        ..Item::new(ItemId::Asked, first.unwrap_or("nothing"), Show::Text(text))
+    }
+}
+
+/// The item of a signal. It shows what the signal is about: the file in the
+/// diff, or the log of the check.
+fn signal(details: &TaskDetails, signal: &Signal) -> Item {
+    let changed = |path: &str| {
+        let mut files = details.diff.iter().flat_map(|diff| &diff.files);
+        files.any(|file| file.path == path)
+    };
+    let checked = |name: &str| {
+        details
+            .checks
+            .iter()
+            .find(|check| check.result.name == name)
+    };
+    let (title, show) = match &signal.subject {
+        Some(Subject::File { path, .. }) if changed(path) => {
+            (path.clone(), patch_of(details, path))
+        }
+        Some(Subject::Check { name }) if checked(name).is_some() => (
+            format!("log of {name}"),
+            checked(name).map_or(Show::Text(String::new()), |check| {
+                log_of(details, &check.step)
+            }),
+        ),
+        Some(Subject::Ref { name, old, new }) => {
+            let held = |value: &Option<String>| value.clone().unwrap_or("nothing".to_owned());
+            let text = format!("{name}\n\nbefore  {}\nafter   {}\n", held(old), held(new));
+            (name.clone(), Show::Text(text))
+        }
+        Some(Subject::File { .. } | Subject::Check { .. }) | None => {
+            let text = Show::Text(signal.detail.clone());
+            (signal.kind.as_str().replace('_', " "), text)
+        }
+    };
+    let about = signal.subject.as_ref().map(ToString::to_string);
+    Item {
+        note: (show != Show::Text(signal.detail.clone())).then(|| signal.detail.clone()),
+        title,
+        about,
+        ..Item::new(
+            ItemId::Signal(signal.clone()),
+            signal.kind.as_str().replace('_', " "),
+            show,
+        )
+    }
+}
+
+fn gate(details: &TaskDetails, check: &CheckReport) -> Item {
+    let result = &check.result;
+    let (mark, how) = match (result.outcome, result.exit_code) {
+        (CheckOutcome::Passed, _) => (("✓", Tone::Good), String::new()),
+        (CheckOutcome::Failed, Some(code)) => (("✗", Tone::Bad), format!("  exit code {code}")),
+        (CheckOutcome::Failed, None) => (("✗", Tone::Bad), "  killed".to_owned()),
+        (CheckOutcome::TimedOut, _) => (("✗", Tone::Bad), "  timed out".to_owned()),
+    };
+    Item {
+        mark: Some(mark),
+        right: format!("{:.1}s", result.duration.as_secs_f64()),
+        title: format!("log of {}", result.name),
+        ..Item::new(
+            ItemId::Step(check.step.clone()),
+            format!("{}{how}", result.name),
+            log_of(details, &check.step),
+        )
+    }
+}
+
+/// The item of a step that has only a log.
+fn step(log: &StepLog) -> Item {
+    Item {
+        mark: (!log.ended).then_some(("▸", Tone::Busy)),
+        title: format!("log of {}", log.name),
+        grows: !log.ended,
+        ..Item::new(
+            ItemId::Step(log.step.clone()),
+            &log.name,
+            Show::Read(Source::Log {
+                files: [log.stdout.clone(), log.stderr.clone()],
+            }),
+        )
+    }
+}
+
+fn decision(details: &TaskDetails) -> Option<Section> {
+    let decision = details.decision.as_ref()?;
+    let (mark, word, reason) = match &decision.verdict {
+        Verdict::Approved { reason } => (("✓", Tone::Good), "approved by you", reason.as_deref()),
+        Verdict::Rejected { reason } => (("✗", Tone::Bad), "rejected by you", Some(&**reason)),
+    };
+    let reason = reason.unwrap_or("No reason was given.");
+    let text = format!("{word}\n\n{reason}\n\ncommit {}\n", decision.commit);
+    let item = Item {
+        mark: Some(mark),
+        about: Some(reason.to_owned()),
+        title: "decision".to_owned(),
+        ..Item::new(ItemId::Decision, word, Show::Text(text))
+    };
+    Some(section("decision", Tone::Busy, vec![item]))
+}
+
+fn patch_of(details: &TaskDetails, path: &str) -> Show {
+    match (&details.diff, &details.commit) {
+        (Some(diff), Some(commit)) => Show::Read(Source::File {
+            base: diff.base_commit.clone(),
+            commit: commit.clone(),
+            path: path.to_owned(),
+        }),
+        _ => Show::Text("No commit was recorded.".to_owned()),
+    }
+}
+
+fn log_of(details: &TaskDetails, step: &str) -> Show {
+    match details.logs.iter().find(|log| log.step == step) {
+        Some(log) => Show::Read(Source::Log {
+            files: [log.stdout.clone(), log.stderr.clone()],
+        }),
+        None => Show::Text("The log was deleted.".to_owned()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use nook_core::event::{SignalKind, Subject};
+    use nook_core::status::TaskDetails;
+    use nook_core::subscription::TaskOverview;
+    use nook_core::task::TaskState;
+    use ratatui::crossterm::event::{
+        Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+    };
+
+    use super::Pane;
+    use crate::app::App;
+    use crate::fixtures::{
+        answer, app, changed, give_results, log, named, open, render, results, several_signals,
+        signal, task, text,
+    };
+    use crate::reader::{Piece, Read, Results, Source};
+    use crate::theme::Scheme;
+
+    const SIZE: (u16, u16) = (132, 40);
+
+    fn screen(app: &mut App) -> String {
+        text(&render(app, SIZE.0, SIZE.1))
+    }
+
+    /// Opens the only task.
+    fn opened(
+        overview: TaskOverview,
+        results: Results,
+        read: &dyn Fn(&Source) -> [String; 2],
+    ) -> App {
+        let mut app = app(Scheme::Plain, vec![overview]);
+        screen(&mut app);
+        open(&mut app, results, read);
+        app
+    }
+
+    fn press(app: &mut App, code: KeyCode) {
+        app.event(Event::Key(KeyEvent::new(code, KeyModifiers::NONE)));
+    }
+
+    /// Presses a key, and reads what is chosen then.
+    fn press_and_read(app: &mut App, code: KeyCode) -> String {
+        press(app, code);
+        answer(app, &named);
+        screen(app)
+    }
+
+    fn mouse(app: &mut App, kind: MouseEventKind, (column, row): (u16, u16)) {
+        app.event(Event::Mouse(MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        }));
+    }
+
+    fn click(app: &mut App, at: (u16, u16)) {
+        mouse(app, MouseEventKind::Down(MouseButton::Left), at);
+    }
+
+    /// The column and the row of `what` on the screen.
+    fn place(screen: &str, what: &str) -> (u16, u16) {
+        let found = screen.lines().zip(0..).find_map(|(line, row)| {
+            let (before, _) = line.split_once(what)?;
+            Some((u16::try_from(crate::text::width(before)).unwrap(), row))
+        });
+        found.unwrap_or_else(|| panic!("no {what:?} on:\n{screen}"))
+    }
+
+    #[test]
+    fn the_signal_of_a_file_shows_its_diff_and_that_of_a_gate_its_log() {
+        let (overview, results) = several_signals();
+        let mut app = opened(overview, results, &named);
+
+        let first = screen(&mut app);
+        assert!(first.contains("file tests/login.rs"), "{first}");
+        assert!(first.contains("+the new line"), "{first}");
+
+        press_and_read(&mut app, KeyCode::Char('j'));
+        let gate = press_and_read(&mut app, KeyCode::Char('j'));
+        assert!(gate.contains("log of lint, standard output"), "{gate}");
+        assert!(
+            gate.contains("the output in /logs/check-2.stdout"),
+            "{gate}"
+        );
+        let errors = press_and_read(&mut app, KeyCode::Char('e'));
+        assert!(
+            errors.contains("the output in /logs/check-2.stderr"),
+            "{errors}"
+        );
+    }
+
+    #[test]
+    fn looking_at_every_signal_leaves_none_that_was_not_looked_at() {
+        let (overview, results) = several_signals();
+        let mut app = opened(overview, results.clone(), &named);
+        let mut seen = vec![screen(&mut app)];
+        for _ in 0..3 {
+            seen.push(press_and_read(&mut app, KeyCode::Char('j')));
+        }
+        for (screen, left) in seen.iter().zip(["3 not", "2 not", "1 not", "all"]) {
+            let expected = format!("4 reasons, {left} looked at");
+            assert!(screen.contains(&expected), "{screen}");
+        }
+
+        // Closing it forgets nothing.
+        press(&mut app, KeyCode::Char('q'));
+        open(&mut app, results.clone(), &named);
+        assert!(screen(&mut app).contains("all looked at"));
+
+        // Another commit has to be looked at again.
+        let mut again = results;
+        again.details.commit = Some("another".to_owned());
+        give_results(&mut app, again);
+        answer(&mut app, &named);
+        assert!(screen(&mut app).contains("4 reasons, 3 not looked at"));
+    }
+
+    #[test]
+    fn a_signal_whose_evidence_is_not_shown_was_not_looked_at() {
+        let (overview, results) = several_signals();
+        let mut app = app(Scheme::Plain, vec![overview]);
+        screen(&mut app);
+        app.open_details();
+        app.settle_details();
+        give_results(&mut app, results);
+        assert!(screen(&mut app).contains("4 reasons, 4 not looked at"));
+
+        let reading = app.wanted().unwrap().reading;
+        app.read(Read::Text {
+            reading,
+            text: Err("git has ended".to_owned()),
+        });
+
+        let screen = screen(&mut app);
+        assert!(
+            screen.contains("Could not read it: git has ended"),
+            "{screen}"
+        );
+        assert!(screen.contains("4 reasons, 4 not looked at"), "{screen}");
+    }
+
+    #[test]
+    fn a_text_that_arrives_after_another_was_chosen_is_not_shown() {
+        let (overview, results) = several_signals();
+        let mut app = opened(overview, results, &named);
+        let old = app.wanted().unwrap().reading;
+        press(&mut app, KeyCode::Char('j'));
+
+        app.read(Read::Text {
+            reading: old,
+            text: Ok([
+                Piece {
+                    restarts: false,
+                    bytes: b"the late text".to_vec(),
+                },
+                Piece::default(),
+            ]),
+        });
+
+        let screen = screen(&mut app);
+        assert!(screen.contains("Reading…"), "{screen}");
+        assert!(!screen.contains("the late text"), "{screen}");
+    }
+
+    #[test]
+    fn a_commit_shows_only_what_it_changed() {
+        let overview = task(1, TaskState::Passed, "all checks passed", 60);
+        let messages = ["Add a", "Change b", "Drop c"];
+        let results = changed(results(&overview), &messages, &[("a", Some((1, 0)))]);
+        let mut app = opened(overview, results.clone(), &named);
+        for message in messages {
+            let at = place(&screen(&mut app), message);
+            click(&mut app, at);
+            answer(&mut app, &named);
+            let shown = screen(&mut app);
+            for other in messages {
+                // In the list, and in the text if it is the chosen one.
+                let times = 1 + usize::from(other == message);
+                assert_eq!(shown.matches(other).count(), times, "{message}: {shown}");
+            }
+        }
+    }
+
+    #[test]
+    fn drawing_a_long_diff_or_log_reads_no_more_than_the_screen_shows() {
+        let long = |source: &Source| match source {
+            Source::File { .. } => ["+a line of the diff\n".repeat(100_000), String::new()],
+            _ => ["a line of the log\n".repeat(100_000), String::new()],
+        };
+        let (overview, results) = several_signals();
+        let mut app = opened(overview, results, &long);
+        // Two screens of lines for each drawing and each key.
+        let limit = 2 * 2 * 40 * 20;
+        for of in ["diff", "log"] {
+            app.details
+                .as_mut()
+                .unwrap()
+                .pager()
+                .unwrap()
+                .doc
+                .take_formatted();
+            for code in ['l', 'G', 'k', 'g', 'j', 'h'] {
+                press(&mut app, KeyCode::Char(code));
+                let screen = screen(&mut app);
+                assert!(screen.contains(&format!("a line of the {of}")), "{screen}");
+                assert!(screen.contains(" of 100000"), "{screen}");
+                let pager = app.details.as_mut().unwrap().pager().unwrap();
+                let formatted = pager.doc.take_formatted();
+                assert!(formatted <= limit, "{of}, {code}: {formatted} bytes");
+            }
+            press(&mut app, KeyCode::Char('j'));
+            press(&mut app, KeyCode::Char('j'));
+            answer(&mut app, &long);
+        }
+    }
+
+    #[test]
+    fn escape_sequences_and_bytes_that_are_no_text_leave_the_screen_intact() {
+        let overview = TaskOverview {
+            prompt: Some("\u{1b}[2Jclear \u{202e}it".to_owned()),
+            ..task(1, TaskState::Failed, "\u{1b}]0;title\u{7}", 60)
+        };
+        let results = crate::fixtures::checked(
+            results(&overview),
+            "test",
+            1,
+            nook_core::config::OnFail::Fail,
+        );
+        let mut app = opened(overview, results, &|_| [String::new(), String::new()]);
+        let before = screen(&mut app);
+        let reading = app.wanted().unwrap().reading;
+        let bytes = b"\x1b[31mred\x1b[0m\x1b[2J\x1b[1;1H\r\xff\xfe\x00\tafter\x07\n".to_vec();
+        app.read(Read::Text {
+            reading,
+            text: Ok([
+                Piece {
+                    restarts: false,
+                    bytes,
+                },
+                Piece::default(),
+            ]),
+        });
+
+        let after = screen(&mut app);
+        assert!(after.contains("red"), "{after}");
+        assert!(after.contains("after"), "{after}");
+        assert!(!after.chars().any(|char| char.is_control() && char != '\n'));
+        // Only the rows of the text are others than before.
+        let others = before.lines().zip(after.lines()).filter(|(a, b)| a != b);
+        assert!(others.count() <= 2, "{after}");
+    }
+
+    #[test]
+    fn a_binary_file_a_deleted_file_and_no_change_at_all_are_said_in_words() {
+        let overview = task(1, TaskState::Passed, "all checks passed", 60);
+        let files = [("logo.png", None), ("old.rs", Some((0, 9)))];
+        let with_files = changed(results(&overview), &["Change them"], &files);
+        let read = |source: &Source| {
+            let Source::File { path, .. } = source else {
+                return named(source);
+            };
+            let what = match &**path {
+                "logo.png" => "Binary files a/logo.png and b/logo.png differ",
+                _ => "deleted file mode 100644\n@@ -1,9 +0,0 @@\n-fn old() {}",
+            };
+            [format!("file {path}\n{what}\n"), String::new()]
+        };
+        let mut app = opened(overview.clone(), with_files, &read);
+        press(&mut app, KeyCode::Char('G'));
+        for (name, count, text) in [
+            ("logo.png", "binary", "Binary files"),
+            ("old.rs", "+0 -9", "deleted file mode"),
+        ] {
+            let at = place(&screen(&mut app), name);
+            click(&mut app, at);
+            answer(&mut app, &read);
+            let screen = screen(&mut app);
+            assert!(screen.contains(count), "{screen}");
+            assert!(screen.contains(text), "{screen}");
+        }
+
+        let nothing = changed(results(&overview), &[], &[]);
+        let mut app = opened(overview, nothing, &named);
+        let screen = screen(&mut app);
+        assert!(screen.contains("changes  none"), "{screen}");
+        assert!(screen.contains("commits  none"), "{screen}");
+    }
+
+    #[test]
+    fn a_signal_without_evidence_shows_what_it_says() {
+        let overview = task(1, TaskState::NeedsReview, "nothing changed", 60);
+        let mut results = results(&overview);
+        let gone = Subject::Check {
+            name: "gone".to_owned(),
+        };
+        results.details.signals = vec![
+            signal(SignalKind::NothingChanged, None, "The task changed nothing"),
+            signal(SignalKind::GateNotPassed, Some(gone), "gone: exit code 1"),
+        ];
+        let mut app = opened(overview, results, &named);
+
+        assert!(screen(&mut app).contains("The task changed nothing"));
+        press(&mut app, KeyCode::Char('j'));
+        assert!(screen(&mut app).contains("gone: exit code 1"));
+    }
+
+    #[test]
+    fn a_log_is_followed_while_its_step_runs_until_the_user_scrolls_up() {
+        let overview = task(1, TaskState::Running, "setup finished", 60);
+        let running = |ended| {
+            let mut results = results(&overview);
+            results.details.logs = vec![log("setup", "setup", true), log("agent", "agent", ended)];
+            results
+        };
+        let lines = |from: u32, to: u32| {
+            let lines = (from..to).map(|number| format!("line {number}.\n"));
+            [lines.collect::<String>(), String::new()]
+        };
+        let mut app = opened(overview.clone(), running(false), &|_| lines(0, 100));
+        assert!(app.wanted().unwrap().grows);
+        assert!(screen(&mut app).contains("line 99."));
+
+        answer(&mut app, &|_| lines(100, 200));
+        assert!(screen(&mut app).contains("line 199."));
+
+        press(&mut app, KeyCode::Char('l'));
+        press(&mut app, KeyCode::Char('k'));
+        let before = screen(&mut app);
+        answer(&mut app, &|_| lines(200, 300));
+        let after = screen(&mut app);
+        assert!(before.contains("line 198.") && !before.contains("line 199."));
+        assert!(after.contains("line 198.") && !after.contains("line 199."));
+
+        // The end of the step changes what is wanted, but not the place.
+        let reading = app.wanted().unwrap().reading;
+        let ended: TaskDetails = running(true).details;
+        give_results(
+            &mut app,
+            Results {
+                details: ended,
+                commits: Ok(Vec::new()),
+            },
+        );
+        press(&mut app, KeyCode::Char('h'));
+        let wanted = app.wanted().unwrap();
+        assert!(!wanted.grows || wanted.reading != reading);
+    }
+
+    #[test]
+    fn q_goes_one_step_back_and_the_cross_and_a_click_outside_close() {
+        let (overview, results) = several_signals();
+        let mut app = opened(overview, results.clone(), &named);
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(app.details.as_ref().unwrap().pane, Pane::Text);
+        press(&mut app, KeyCode::Char('q'));
+        assert_eq!(app.details.as_ref().unwrap().pane, Pane::List);
+        press(&mut app, KeyCode::Char('q'));
+        assert!(app.details.is_none());
+        assert_eq!(app.bottom, crate::app::Bottom::Keys);
+
+        for size in [(80, 24), SIZE] {
+            for at in [None, Some((0, 5))] {
+                open(&mut app, results.clone(), &named);
+                let shown = text(&render(&mut app, size.0, size.1));
+                click(&mut app, at.unwrap_or_else(|| place(&shown, "✕")));
+                assert!(app.details.is_none(), "{size:?} {at:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_click_on_the_chosen_card_opens_it_and_the_wheel_moves_what_it_is_over() {
+        let (overview, results) = several_signals();
+        let long = |_: &Source| ["a line\n".repeat(500), String::new()];
+        let mut app = app(Scheme::Plain, vec![overview]);
+        let at = place(&screen(&mut app), "? 18");
+        click(&mut app, at);
+        assert!(app.details.is_some());
+        give_results(&mut app, results);
+        answer(&mut app, &long);
+
+        let shown = screen(&mut app);
+        mouse(
+            &mut app,
+            MouseEventKind::ScrollDown,
+            place(&shown, "a line"),
+        );
+        let scrolled = screen(&mut app);
+        assert!(scrolled.contains(" 4-"), "{scrolled}");
+        mouse(
+            &mut app,
+            MouseEventKind::ScrollDown,
+            place(&shown, "why it needs you"),
+        );
+        answer(&mut app, &long);
+        assert!(screen(&mut app).contains("2 not looked at"));
+    }
+
+    #[test]
+    fn tab_opens_the_next_task_that_needs_the_user() {
+        let (overview, results) = several_signals();
+        let other = task(3, TaskState::Failed, "test: exit code 1", 60);
+        let mut app = app(Scheme::Plain, vec![overview.clone(), other.clone()]);
+        screen(&mut app);
+        app.select(overview.task.id);
+        open(&mut app, results, &named);
+
+        press(&mut app, KeyCode::Tab);
+
+        assert_eq!(app.details.as_ref().unwrap().task, other.task.id);
+        assert_eq!(app.wanted().unwrap().task, other.task.id);
+        press(&mut app, KeyCode::BackTab);
+        assert_eq!(app.wanted().unwrap().task, overview.task.id);
+    }
+
+    #[test]
+    fn the_end_of_a_long_file_name_can_be_read_on_a_small_screen() {
+        let path = format!("{}the_name_at_the_end.rs", "a_long_directory/".repeat(8));
+        let overview = task(1, TaskState::NeedsReview, "protected", 60);
+        let mut results = changed(results(&overview), &["One"], &[(&path, Some((1, 1)))]);
+        let subject = Some(crate::fixtures::file(&path));
+        results.details.signals = vec![signal(
+            SignalKind::ProtectedFileChanged,
+            subject,
+            "Protected",
+        )];
+        let mut app = opened(overview, results, &named);
+
+        for at_the_end in [false, true] {
+            if at_the_end {
+                press(&mut app, KeyCode::Char('G'));
+                press(&mut app, KeyCode::Char('k'));
+                press(&mut app, KeyCode::Char('k'));
+                answer(&mut app, &named);
+            }
+            let screen = text(&render(&mut app, 80, 24));
+            let times = screen.matches("the_name_at_the_end.rs").count();
+            assert!(times >= 2, "in the list and over the text:\n{screen}");
+        }
+    }
+}

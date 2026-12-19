@@ -1,10 +1,16 @@
 //! Tasks and screens for the tests.
 
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use nook_core::event::CheckStarted;
+use nook_core::commits::TaskCommit;
+use nook_core::config::{OnFail, RiskLevel};
+use nook_core::event::{
+    CheckOutcome, CheckResult, CheckStarted, DiffSummary, FileChange, MatchedRiskRule, Risk,
+    Signal, SignalKind, Subject,
+};
 use nook_core::protocol::Response;
-use nook_core::status::TaskReport;
+use nook_core::status::{CheckReport, StepLog, TaskDetails, TaskReport};
 use nook_core::subscription::{Slots, TaskOverview};
 use nook_core::task::{TaskId, TaskState};
 use ratatui::Terminal;
@@ -12,6 +18,7 @@ use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 
 use crate::app::{App, Update};
+use crate::reader::{Piece, Read, Results, Source};
 use crate::text::width;
 use crate::theme::Scheme;
 use crate::view::draw;
@@ -112,4 +119,206 @@ pub(crate) fn text(buffer: &Buffer) -> String {
         lines.push(line.trim_end().to_owned());
     }
     lines.join("\n")
+}
+
+/// The results of `overview`, with nothing recorded but the logs of setup and the
+/// agent.
+pub(crate) fn results(overview: &TaskOverview) -> Results {
+    let details = TaskDetails {
+        task: overview.task.clone(),
+        worktree: PathBuf::from("/worktree"),
+        agent: Some("claude".to_owned()),
+        prompt: overview.prompt.clone(),
+        agent_prompt: overview.prompt.clone(),
+        commit: None,
+        checks: Vec::new(),
+        risk: None,
+        signals: Vec::new(),
+        decision: None,
+        diff: None,
+        logs: vec![log("setup", "setup", true), log("agent", "agent", true)],
+    };
+    Results {
+        details,
+        commits: Ok(Vec::new()),
+    }
+}
+
+/// `results` of a task whose agent has ended: with commits that have these
+/// messages and changes of these files, with the added and the deleted lines.
+pub(crate) fn changed(
+    mut results: Results,
+    messages: &[&str],
+    files: &[(&str, Option<(u64, u64)>)],
+) -> Results {
+    let commits = messages
+        .iter()
+        .zip(1..)
+        .map(|(message, number)| TaskCommit {
+            hash: format!("{number:040x}").replace('0', "c"),
+            message: (*message).to_owned(),
+        });
+    results.commits = Ok(commits.collect());
+    results.details.commit = Some("c0de".to_owned());
+    let files = files.iter().map(|&(path, lines)| FileChange {
+        path: path.to_owned(),
+        added: lines.map(|(added, _)| added),
+        deleted: lines.map(|(_, deleted)| deleted),
+    });
+    results.details.diff = Some(DiffSummary {
+        base_commit: "ba5e".to_owned(),
+        files: files.collect(),
+    });
+    results
+}
+
+pub(crate) fn log(step: &str, name: &str, ended: bool) -> StepLog {
+    StepLog {
+        step: step.to_owned(),
+        name: name.to_owned(),
+        ended,
+        stdout: PathBuf::from(format!("/logs/{step}.stdout")),
+        stderr: PathBuf::from(format!("/logs/{step}.stderr")),
+    }
+}
+
+/// Adds a check that ended with `code`, and its log.
+pub(crate) fn checked(mut results: Results, name: &str, code: i32, on_fail: OnFail) -> Results {
+    let step = format!("check-{}", results.details.checks.len() + 1);
+    results.details.logs.push(log(&step, name, true));
+    results.details.checks.push(CheckReport {
+        step,
+        result: CheckResult {
+            name: name.to_owned(),
+            on_fail,
+            outcome: if code == 0 {
+                CheckOutcome::Passed
+            } else {
+                CheckOutcome::Failed
+            },
+            exit_code: Some(code),
+            duration: Duration::from_millis(2300),
+            commit: "c0de".to_owned(),
+            config_commit: "ba5e".to_owned(),
+            env_hash: "hash".to_owned(),
+        },
+    });
+    results
+}
+
+pub(crate) fn signal(kind: SignalKind, subject: Option<Subject>, detail: &str) -> Signal {
+    Signal {
+        kind,
+        subject,
+        detail: detail.to_owned(),
+    }
+}
+
+pub(crate) fn file(path: &str) -> Subject {
+    Subject::File {
+        path: path.to_owned(),
+        line: None,
+    }
+}
+
+/// Opens the details of the selected task of `app` and answers with `results`
+/// and with the texts that `read` gives.
+pub(crate) fn open(app: &mut App, results: Results, read: &dyn Fn(&Source) -> [String; 2]) {
+    app.open_details();
+    app.settle_details();
+    give_results(app, results);
+    answer(app, read);
+}
+
+pub(crate) fn give_results(app: &mut App, results: Results) {
+    app.read(Read::Results {
+        task: results.details.task.id,
+        results: Ok(Box::new(results)),
+    });
+}
+
+/// Does what the reader does for a text that was not read yet.
+pub(crate) fn answer(app: &mut App, read: &dyn Fn(&Source) -> [String; 2]) {
+    let wanted = app.wanted().expect("the details are open");
+    if let Some(source) = &wanted.source {
+        let text = read(source).map(|text| Piece {
+            restarts: false,
+            bytes: text.into_bytes(),
+        });
+        app.read(Read::Text {
+            reading: wanted.reading,
+            text: Ok(text),
+        });
+    }
+}
+
+/// A text that names what was asked for, so that a test sees which one it is.
+pub(crate) fn named(source: &Source) -> [String; 2] {
+    match source {
+        Source::File { path, .. } => [
+            format!("file {path}\n@@ -1,3 +1,3 @@ fn a\n a line\n-the old line\n+the new line\n"),
+            String::new(),
+        ],
+        Source::Commit { commit, .. } => [
+            format!("    commit {}\n\n    {}\n", commit.hash, commit.message),
+            String::new(),
+        ],
+        Source::Log { files } => files
+            .each_ref()
+            .map(|path| format!("the output in {}\n", path.display())),
+    }
+}
+
+/// A task that needs a decision for four reasons, with its results.
+pub(crate) fn several_signals() -> (TaskOverview, Results) {
+    let overview = TaskOverview {
+        previous_state: Some(TaskState::Verifying),
+        ..task(
+            18,
+            TaskState::NeedsReview,
+            "protected file changed: the tests are protected",
+            12 * 60,
+        )
+    };
+    let login = "crates/server/src/authentication/session/login.rs";
+    let results = changed(
+        results(&overview),
+        &["Add the rate limit\n\nFive tries a minute.", "Fix the test"],
+        &[
+            (login, Some((41, 3))),
+            ("assets/logo.png", None),
+            ("tests/login.rs", Some((1, 20))),
+        ],
+    );
+    let results = checked(results, "test", 0, OnFail::Fail);
+    let mut results = checked(results, "lint", 1, OnFail::Review);
+    results.details.risk = Some(Risk {
+        level: RiskLevel::High,
+        rules: vec![
+            MatchedRiskRule {
+                level: RiskLevel::High,
+                reason: "Signing in".to_owned(),
+                files: vec![login.to_owned()],
+            },
+            MatchedRiskRule {
+                level: RiskLevel::Medium,
+                reason: "Pictures are seen by users".to_owned(),
+                files: vec!["assets/logo.png".to_owned()],
+            },
+        ],
+    });
+    let check = Subject::Check {
+        name: "lint".to_owned(),
+    };
+    results.details.signals = vec![
+        signal(
+            SignalKind::ProtectedFileChanged,
+            Some(file("tests/login.rs")),
+            "The tests are protected",
+        ),
+        signal(SignalKind::HighRisk, Some(file(login)), "Signing in"),
+        signal(SignalKind::GateNotPassed, Some(check), "lint: exit code 1"),
+        signal(SignalKind::NoGate, None, "The task has no gate"),
+    ];
+    (overview, results)
 }

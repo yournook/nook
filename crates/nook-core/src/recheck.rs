@@ -8,14 +8,14 @@
 use crate::Error;
 use crate::config::Worktree;
 use crate::decision::last_commit;
-use crate::event::{DiffSummary, Event, RecordedEvent, Verdict};
+use crate::event::{DiffSummary, Event, RecordedEvent, Verdict, current_run};
 use crate::judgment::EarlierCheck;
 use crate::task::{Task, TaskState};
 
 /// What was recorded about the runs of a task that has ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Recheck {
-    /// The commit that the last run verified.
+    /// The commit that the agent left in its last run.
     pub(crate) commit: String,
     /// What the task changed, as recorded after the agent ended.
     pub(crate) changes: DiffSummary,
@@ -34,47 +34,62 @@ impl Recheck {
     /// # Errors
     ///
     /// Returns [`Error::CommitMissing`] if no commit or no summary of the
-    /// changes was recorded, which is so if the agent did not end.
+    /// changes was recorded since the agent last started, which is so if it did not
+    /// end. The commit of an earlier run does not count then, because the agent may
+    /// have changed the worktree since.
     pub(crate) fn read(task: &Task, events: &[RecordedEvent]) -> Result<Self, Error> {
         let missing = || Error::CommitMissing { id: task.id };
-        let changes = events
+        let last_start = events.iter().rposition(
+            |recorded| matches!(&recorded.event, Event::StateChanged(change) if change.retry.is_some()),
+        );
+        let agent_run = &events[last_start.unwrap_or(0)..];
+        let changes = agent_run
             .iter()
             .rev()
             .find_map(|recorded| match &recorded.event {
                 Event::DiffSummaryRecorded(summary) => Some(summary.clone()),
                 _ => None,
             });
-        let (commit, changes) = last_commit(events).zip(changes).ok_or_else(missing)?;
-        let mut worktree = None;
-        let mut gates = Vec::new();
-        let mut earlier = Vec::new();
-        let mut run = 1;
-        for recorded in events {
-            match &recorded.event {
-                Event::ConfigRecorded(config) => {
-                    worktree = Some(config.worktree.clone());
-                    gates.clone_from(&config.gates);
-                }
-                Event::StateChanged(change) if change.starts_run() => run += 1,
-                Event::CheckResult(result) => earlier.push(EarlierCheck {
-                    run,
-                    command: gates
-                        .iter()
-                        .find(|gate| gate.name == result.name)
-                        .map(|gate| gate.command.clone()),
-                    result: result.clone(),
-                }),
-                _ => {}
-            }
-        }
+        let (commit, changes) = last_commit(agent_run).zip(changes).ok_or_else(missing)?;
+        let worktree = events
+            .iter()
+            .rev()
+            .find_map(|recorded| match &recorded.event {
+                Event::ConfigRecorded(config) => Some(config.worktree.clone()),
+                _ => None,
+            });
         Ok(Self {
             commit,
             changes,
             worktree,
-            earlier,
-            run,
+            earlier: earlier_checks(events),
+            run: current_run(events),
         })
     }
+}
+
+/// Every check that ended in `events`, which are those of one task, with its run
+/// and the command it ran.
+pub(crate) fn earlier_checks(events: &[RecordedEvent]) -> Vec<EarlierCheck> {
+    let mut gates = Vec::new();
+    let mut earlier = Vec::new();
+    let mut run = 1;
+    for recorded in events {
+        match &recorded.event {
+            Event::ConfigRecorded(config) => gates.clone_from(&config.gates),
+            Event::StateChanged(change) if change.starts_run() => run += 1,
+            Event::CheckResult(result) => earlier.push(EarlierCheck {
+                run,
+                command: gates
+                    .iter()
+                    .find(|gate| gate.name == result.name)
+                    .map(|gate| gate.command.clone()),
+                result: result.clone(),
+            }),
+            _ => {}
+        }
+    }
+    earlier
 }
 
 /// Fails unless the checks of `task` may run again: it needs review, failed, or

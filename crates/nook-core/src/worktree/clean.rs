@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::branch::resolve_branch;
-use crate::event::{Event, StateChanged, WorktreePrepared};
+use crate::event::{Event, StateChanged, WorktreePrepared, current_run};
 use crate::git::{failure, git, run, run_git, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, SetAside};
@@ -33,7 +33,8 @@ pub struct Cleaned {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Outcome {
-    /// The task was queued, so it was cancelled. Nothing existed in git.
+    /// The task was queued and had never run, so it was cancelled. Nothing existed
+    /// in git.
     Cancelled,
     /// The worktree was removed, and so was the branch, which was merged.
     BranchDeleted,
@@ -78,8 +79,9 @@ impl fmt::Display for Outcome {
 /// and, if the branch is merged into the local branch `base`, deletes the
 /// branch.
 ///
-/// A queued task has nothing in git, so only its state changes. For a Needs
-/// review, Passed, Failed, or Error task, the worktree is the entry of `git worktree list`
+/// A task that is queued for its first run has nothing in git, so only its state
+/// changes. One that is queued for a retry is treated like one that has ended. The
+/// caller makes sure that it does not start meanwhile. For these, the worktree is the entry of `git worktree list`
 /// that has both the task's branch and the task's stored path; the name of the
 /// directory is never used. A worktree with uncommitted changes, untracked
 /// files included, is not removed. The untracked copies and links that
@@ -95,8 +97,8 @@ impl fmt::Display for Outcome {
 /// `repo` is any path inside the repository, and `lock` the lock file of the
 /// project, from [`NookDir::project_lock`](crate::paths::NookDir::project_lock).
 /// Removing the worktree and the branch holds the [`ProjectLock`], so it waits
-/// for another operation that changes the repository's metadata. Cancelling a queued task
-/// does not take it.
+/// for another operation that changes the repository's metadata. Cancelling a
+/// task that has never run does not take it.
 ///
 /// # Errors
 ///
@@ -118,7 +120,8 @@ pub fn clean(
     let (mut task, mut trigger) = cleanable(store, id)?;
 
     let _lock;
-    let outcome = if task.state == TaskState::Queued {
+    let has_run = current_run(&store.events(id)?) > 1;
+    let outcome = if task.state == TaskState::Queued && !has_run {
         Outcome::Cancelled
     } else {
         // Held until the new state is recorded, so that whoever compares the

@@ -67,7 +67,7 @@ impl TaskGit {
         Ok(git)
     }
 
-    /// Finds the repository of `worktree` for a recheck, after an agent has had
+    /// Finds the repository of `worktree` for a later run, after an agent has had
     /// the chance to change what `.git` of the worktree points to. `repo` is any
     /// path inside the repository of the project, and `index` as for
     /// [`open`](Self::open).
@@ -78,7 +78,8 @@ impl TaskGit {
     /// directory of another worktree, does not do.
     ///
     /// The settings of the worktree itself are taken as they are. The checks of
-    /// the run that ended compared them once more after the last check.
+    /// a run compare them once more after the last one, but a run that ended
+    /// before that did not, and a retry takes what its agent left.
     ///
     /// # Errors
     ///
@@ -129,6 +130,20 @@ impl TaskGit {
             return Err(Error::WorktreeConfigChanged);
         }
         Ok(())
+    }
+
+    /// Fails unless `branch` is checked out in the worktree.
+    pub(crate) fn ensure_on_branch(&self, branch: &str) -> Result<(), Error> {
+        let head = self
+            .find(&["symbolic-ref", "--quiet", "HEAD"])?
+            .map(|head| head.trim().to_owned());
+        if head.as_deref() == Some(&format!("refs/heads/{branch}")) {
+            return Ok(());
+        }
+        Err(Error::NotOnTaskBranch {
+            branch: branch.to_owned(),
+            head,
+        })
     }
 
     /// Runs git and returns its standard output.

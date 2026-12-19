@@ -514,3 +514,28 @@ async fn a_project_is_not_removed_while_a_task_is_being_created() {
         }
     }
 }
+
+/// Interrupting it would end it as Cleaned and leave its worktree behind.
+#[tokio::test]
+async fn a_task_that_is_queued_for_a_retry_is_not_cancelled_by_an_interruption() {
+    use TaskState::{Error as Failed, Queued, Running};
+    let fixture = Fixture::new(1);
+    let first = fixture.request().await;
+    fixture.open_gate();
+    fixture.wait_for(&[Failed]).await;
+    std::fs::remove_file(fixture.home.path().join("gate")).unwrap();
+    fixture.request().await;
+    fixture.wait_for(&[Failed, Running]).await;
+    let (project, id) = (&fixture.project, first.id);
+    let retried = fixture.scheduler.retry(project.clone(), id, None, None);
+    assert_eq!(retried.await.unwrap().state, Queued);
+
+    let interrupted = fixture.scheduler.interrupt(project.clone(), id).await;
+
+    let error = interrupted.unwrap_err();
+    assert!(matches!(error, Error::NotStoppable { .. }), "{error:?}");
+    assert_eq!(fixture.states(), [Queued, Running]);
+    let cleaned = fixture.scheduler.clean(project.clone(), id).await.unwrap();
+    assert_eq!(cleaned.outcome, Outcome::BranchDeleted);
+    assert!(!first.worktree.exists());
+}

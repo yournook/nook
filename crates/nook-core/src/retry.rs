@@ -1,0 +1,159 @@
+//! What a retry of a task starts from: the runs that it already had.
+//!
+//! A retry runs the agent again in the worktree of the task, on top of what is
+//! there: the commits of earlier runs, and the changes that an agent or a person
+//! left. The worktree is prepared again only if no run has finished preparing it.
+//! The first run of a task is read in the same way, and finds nothing.
+
+use std::path::{Path, PathBuf};
+
+use crate::Error;
+use crate::branch::resolve_branch;
+use crate::config::{LoadedConfig, Worktree};
+use crate::event::{Event, RecordedEvent, WorktreePrepared, current_run};
+use crate::git::git_line;
+use crate::judgment::EarlierCheck;
+use crate::prepared;
+use crate::recheck::earlier_checks;
+use crate::task::{Task, TaskState};
+use crate::task_git::TaskGit;
+use crate::worktree::has_worktree;
+
+/// What was recorded about the runs of a task, up to the one that its events end
+/// in.
+#[derive(Debug, Default)]
+pub(crate) struct History {
+    /// The run that the events end in, counted from 1.
+    pub(crate) run: u32,
+    /// What the user wrote when they created the task.
+    pub(crate) first_prompt: Option<String>,
+    /// What the user wrote for the last run of the agent.
+    pub(crate) prompt: Option<String>,
+    /// The agent of the last run that has one.
+    pub(crate) agent: Option<String>,
+    /// The commit that the task branch started at. `None` if nook has not
+    /// created the branch, or created it before this was recorded.
+    pub(crate) base_commit: Option<String>,
+    /// Whether the worktree is ready, because the last preparation succeeded.
+    pub(crate) prepared: bool,
+    /// The settings of the worktree in the last run that recorded them.
+    worktree: Option<Worktree>,
+    /// What nook put in the worktree.
+    pub(crate) placed: Option<WorktreePrepared>,
+    /// Every check that ended in an earlier run.
+    pub(crate) earlier: Vec<EarlierCheck>,
+}
+
+impl History {
+    /// Reads `events`, which are those of one task.
+    pub(crate) fn read(events: &[RecordedEvent]) -> Self {
+        let mut history = Self {
+            run: current_run(events),
+            earlier: earlier_checks(events),
+            ..Self::default()
+        };
+        for recorded in events {
+            match &recorded.event {
+                Event::TaskCreated(created) => {
+                    history.first_prompt.clone_from(&created.prompt);
+                    history.prompt.clone_from(&created.prompt);
+                    history.agent.clone_from(&created.agent);
+                }
+                Event::StateChanged(change) => {
+                    if let Some(retry) = &change.retry {
+                        history.prompt = Some(retry.prompt.clone());
+                        history.agent = Some(retry.agent.clone());
+                    }
+                    if change.from == TaskState::Preparing {
+                        history.prepared = change.to == TaskState::Running;
+                    }
+                }
+                Event::AgentPrompted(prompted) => history.agent = Some(prompted.agent.clone()),
+                Event::WorktreeCreated(created) => {
+                    history.base_commit = Some(created.base_commit.clone());
+                }
+                // A task from before the event above has at least this one if its
+                // agent ended well.
+                Event::DiffSummaryRecorded(summary) => {
+                    history
+                        .base_commit
+                        .get_or_insert_with(|| summary.base_commit.clone());
+                }
+                Event::WorktreePrepared(placed) => history.placed = Some(placed.clone()),
+                Event::ConfigRecorded(config) => history.worktree = Some(config.worktree.clone()),
+                _ => {}
+            }
+        }
+        history
+    }
+
+    /// `loaded` with the settings that say what is in the worktree: those that it
+    /// was prepared with, or else those of `loaded` with the files and links that
+    /// an unfinished preparation left. Those must not be committed either.
+    pub(crate) fn settings(&self, loaded: &LoadedConfig) -> LoadedConfig {
+        let mut loaded = loaded.clone();
+        let current = &mut loaded.config.worktree;
+        if self.prepared {
+            if let Some(worktree) = &self.worktree {
+                current.clone_from(worktree);
+            }
+        } else if let Some(placed) = &self.placed {
+            prepared::add_paths(current, placed);
+        }
+        loaded
+    }
+
+    /// Finds the worktree that a run that is over left and returns the commit that its
+    /// branch started at. Returns `None` if there is none because nook has not
+    /// created it yet.
+    ///
+    /// `repo` is any path inside the repository, `index` as for [`TaskGit::open`],
+    /// and `base` the branch that a task starts from now. The caller holds the
+    /// [`ProjectLock`](crate::lock::ProjectLock).
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`TaskGit::reopen`], among them
+    /// [`Error::WorktreeGone`], [`Error::NotOnTaskBranch`] if another branch or
+    /// none is checked out, and [`Error::BranchNotFound`] if the task branch is
+    /// gone.
+    pub(crate) fn find_worktree(
+        &self,
+        repo: &Path,
+        task: &Task,
+        index: PathBuf,
+        base: &str,
+    ) -> Result<Option<String>, Error> {
+        let created = self.base_commit.is_some() || self.prepared || has_worktree(repo, task)?;
+        if !created {
+            return Ok(None);
+        }
+        TaskGit::reopen(task.id, repo, &task.worktree, index)?.ensure_on_branch(&task.branch)?;
+        let head = resolve_branch(repo, &task.branch)?;
+        if let Some(commit) = &self.base_commit {
+            return Ok(Some(commit.clone()));
+        }
+        // Not recorded, because the task is older or the daemon was killed right
+        // after it had created the worktree.
+        let base_head = resolve_branch(repo, base)?;
+        git_line(repo, &["merge-base", &head, &base_head])?
+            .map(Some)
+            .ok_or_else(|| Error::Git {
+                command: format!("merge-base {head} {base_head}"),
+                detail: "the branches have no common commit".to_owned(),
+            })
+    }
+}
+
+/// Fails unless the agent of `task` may run again: the task failed, or ended in an
+/// error.
+///
+/// # Errors
+///
+/// Returns [`Error::NotRetryable`].
+pub(crate) fn ensure_retryable(task: &Task) -> Result<(), Error> {
+    match task.state {
+        TaskState::Failed | TaskState::Error => Ok(()),
+        state => Err(Error::NotRetryable { id: task.id, state }),
+    }
+}

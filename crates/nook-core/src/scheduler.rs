@@ -2,8 +2,8 @@
 //!
 //! At most `max_parallel` tasks of a project are active, that is Preparing,
 //! Running, or Verifying. The rest wait in Queued and start in the order they
-//! were requested, which is the order of their IDs. The event store is the only
-//! record of the queue and of the slots, so a restarted daemon goes on from it.
+//! were requested. The event store is the only record of the queue and of the
+//! slots, so a restarted daemon goes on from it.
 //!
 //! When a task ends, the scheduler starts queued tasks until the slots are
 //! full again. The limit is read from both `nook.toml` files each time, so a
@@ -13,6 +13,10 @@
 //! new run of the task. A recheck never waits in Queued. Queued leads to
 //! Preparing, which creates a worktree, and what was verified could change
 //! while it waited.
+//!
+//! A task that failed or ended in an error can be retried: its agent runs again in
+//! the same worktree, as a new run of the task. A retry waits in Queued like a new
+//! task. Unlike a new one, it then already has a worktree and a branch.
 //!
 //! A client can wait until a task has ended and can interrupt one. The state in
 //! the event store decides both; the scheduler only wakes the waiting clients
@@ -41,12 +45,13 @@ use crate::branch::{BranchName, base_branch, ensure_at};
 use crate::decision;
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{StateChanged, TaskCreated, Verdict};
+use crate::event::{Retry, StateChanged, TaskCreated, Verdict, current_run};
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
 use crate::prepared;
 use crate::project::{self, ProjectName, Registry};
 use crate::recheck::{self, Recheck};
+use crate::retry::{self, History};
 use crate::status::{self, TaskDetails};
 use crate::store::EventStore;
 use crate::subscription::Subscription;
@@ -85,6 +90,37 @@ struct Running {
     tasks: JoinSet<()>,
     /// Set to true to interrupt the task.
     interrupts: HashMap<(ProjectName, TaskId), watch::Sender<bool>>,
+    /// The project of every clean that is going on. No queued task of it starts
+    /// meanwhile, because the clean may be removing its worktree.
+    cleaning: Vec<ProjectName>,
+}
+
+/// Keeps the queued tasks of a project from starting until it is dropped.
+struct QueuePause<'a> {
+    scheduler: &'a Scheduler,
+    project: &'a ProjectName,
+}
+
+impl<'a> QueuePause<'a> {
+    fn new(scheduler: &'a Scheduler, project: &'a ProjectName) -> Self {
+        if let Some(running) = scheduler.running().as_mut() {
+            running.cleaning.push(project.clone());
+        }
+        Self { scheduler, project }
+    }
+}
+
+impl Drop for QueuePause<'_> {
+    fn drop(&mut self) {
+        if let Some(running) = self.scheduler.running().as_mut()
+            && let Some(index) = running
+                .cleaning
+                .iter()
+                .position(|name| name == self.project)
+        {
+            running.cleaning.swap_remove(index);
+        }
+    }
 }
 
 impl Running {
@@ -173,17 +209,30 @@ impl Scheduler {
             TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)
                 .map(|created| created.with_agent(agent).with_prompt(prompt))
         })?;
+        Ok(self.start_requested(running, &mut store, project, limit, task))
+    }
+
+    /// Starts `task`, which was just recorded, if it is Preparing. Returns the task
+    /// as it is then.
+    fn start_requested(
+        &self,
+        running: &mut Running,
+        store: &mut EventStore,
+        project: &ProjectName,
+        limit: NonZeroUsize,
+        task: Task,
+    ) -> Task {
         if task.state == TaskState::Preparing {
             running.start(self, project, task.clone());
-            return Ok(task);
+            return task;
         }
         // Usually the slots are full and there is nothing to start. There is if
         // the limit was raised or could not be read earlier, and the new task
         // may then start too.
         let current = self
-            .fill(running, &mut store, project, limit)
+            .fill(running, store, project, limit)
             .and_then(|()| store.task(task.id));
-        Ok(current.unwrap_or_else(|error| {
+        current.unwrap_or_else(|error| {
             // The task is recorded, so the request did not fail.
             tracing::error!(
                 project = project.as_str(),
@@ -191,7 +240,7 @@ impl Scheduler {
                 "could not start the queued tasks of the project"
             );
             task
-        }))
+        })
     }
 
     /// Waits until the task has ended, that is until it is Needs review,
@@ -303,14 +352,16 @@ impl Scheduler {
 
     /// Interrupts a task and returns without waiting for its end. An active
     /// task stops what it runs and ends in Error. A queued one is cancelled,
-    /// so it ends in Cleaned without having started. One that has ended is left
-    /// as it is.
+    /// so it ends in Cleaned without having started, unless it is queued for a
+    /// retry: that one has a worktree, which [`clean`](Self::clean) removes. One
+    /// that has ended is left as it is.
     ///
     /// # Errors
     ///
     /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
     /// [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no
-    /// such project or task, and the errors of [`EventStore::change_state`].
+    /// such project or task, [`Error::NotStoppable`] if the task is queued for a
+    /// retry, and the errors of [`EventStore::change_state`].
     ///
     /// # Panics
     ///
@@ -332,6 +383,12 @@ impl Scheduler {
         if let Some(interrupt) = running.interrupts.get(&(project, id)) {
             interrupt.send_replace(true);
         } else if task.state == TaskState::Queued {
+            if current_run(&store.events(id)?) > 1 {
+                return Err(Error::NotStoppable {
+                    id,
+                    state: task.state,
+                });
+            }
             let change = StateChanged::new(
                 task.state,
                 Trigger::Cancel,
@@ -383,7 +440,9 @@ impl Scheduler {
 
     /// Cleans a task as [`worktree::clean`] does: removes the worktree of a
     /// finished one, and its branch if that is merged into the base branch of
-    /// the project, and cancels a queued one.
+    /// the project, and cancels a queued one. One that is queued for a retry is
+    /// cancelled and loses its worktree too. No queued task of the project starts
+    /// until this is over.
     ///
     /// # Errors
     ///
@@ -404,12 +463,22 @@ impl Scheduler {
         let (registered, loaded) = load(&self.0.nook, project)?;
         let base = base_branch(&registered.git_dir, &loaded.config)?;
         let mut store = self.open_store(project)?;
-        // `running` is not locked: git may take long, and if a queued task
-        // starts meanwhile, the store refuses to cancel it.
         let lock = self.0.nook.project_lock(project);
-        let cleaned = worktree::clean(&mut store, &lock, &registered.git_dir, id, &base)?;
+        let cleaned = {
+            // `running` is not locked meanwhile, because git may take long.
+            let _pause = QueuePause::new(self, project);
+            worktree::clean(&mut store, &lock, &registered.git_dir, id, &base)
+        };
         self.0.ended.send_replace(());
-        Ok(cleaned)
+        // A slot may have become free during the pause.
+        if let Err(error) = self.try_start_queued_of(project) {
+            tracing::error!(
+                project = project.as_str(),
+                error = describe(&error),
+                "could not start the queued tasks of the project"
+            );
+        }
+        cleaned
     }
 
     /// Records the decision of a person about a task that needs review, as
@@ -529,6 +598,88 @@ impl Scheduler {
         let task = store.change_state_in_slot(id, change, limit)?;
         running.start(self, project, task.clone());
         Ok(task)
+    }
+
+    /// Runs the agent of a task that has ended again, in the worktree of the task and
+    /// on top of what is there, as a new run of the task. Returns the task without
+    /// waiting for the agent: Preparing if a slot is free, and Queued otherwise.
+    ///
+    /// `prompt` defaults to what the user wrote when they created the task, and
+    /// `agent` to the agent of the last run. Both `nook.toml` files are read again
+    /// when the run starts. The worktree is not prepared again, and keeps the
+    /// settings that it was prepared with, unless no run has finished preparing it.
+    ///
+    /// A refusal changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
+    /// [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no such
+    /// project or task, [`Error::NotRetryable`] if the task is not Failed or Error,
+    /// [`Error::PromptMissing`] if there is no prompt to use, [`Error::WorktreeGone`]
+    /// if its worktree was removed or is not one of the repository,
+    /// [`Error::NotOnTaskBranch`] if the worktree is on another branch,
+    /// [`Error::BranchNotFound`] if the branch is gone, and the errors of
+    /// [`config::load`](crate::config::load),
+    /// [`Config::agent`](crate::config::Config::agent) and of the event store.
+    ///
+    /// # Panics
+    ///
+    /// Panics if retrying the task panics.
+    pub async fn retry(
+        &self,
+        project: ProjectName,
+        id: TaskId,
+        prompt: Option<String>,
+        agent: Option<String>,
+    ) -> Result<Task, Error> {
+        let this = self.clone();
+        spawn_blocking(move || this.retry_now(&project, id, prompt, agent.as_deref()))
+            .await
+            .expect("retrying a task does not panic")
+    }
+
+    fn retry_now(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        prompt: Option<String>,
+        agent: Option<&str>,
+    ) -> Result<Task, Error> {
+        let (registered, loaded) = load(&self.0.nook, project)?;
+        let limit = loaded.config.max_parallel;
+        let mut store = self.open_store(project)?;
+        // Held to the end. Taken before `running`, and never the other way
+        // round.
+        let _lock = ProjectLock::acquire(&self.0.nook.project_lock(project))?;
+        let task = store.task(id)?;
+        retry::ensure_retryable(&task)?;
+        let history = History::read(&store.events(id)?);
+        let prompt = prompt
+            .or_else(|| history.first_prompt.clone())
+            .ok_or(Error::PromptMissing { id })?;
+        let agent = agent.or(history.agent.as_deref());
+        let agent = loaded.config.agent(agent)?.name.clone();
+        self.wait_until_over(project, id)?;
+        // Found again when the run starts.
+        let repo = &registered.git_dir;
+        let index = self.0.nook.task_index(project, id);
+        let base = base_branch(repo, &loaded.config)?;
+        history.find_worktree(repo, &task, index, &base)?;
+
+        let mut running = self.running();
+        let running = running.as_mut().ok_or(Error::DaemonStopping)?;
+        // The project may have been removed while the configuration was read.
+        Registry::load(&self.0.nook)?.find_by_name(project)?;
+        let task = store.request_retry(id, limit, |trigger| {
+            let reason = match trigger {
+                Trigger::Retry => "the user asked for a retry".to_owned(),
+                _ => format!("the user asked for a retry, which waits for one of {limit} slots"),
+            };
+            StateChanged::new(task.state, trigger, reason)
+                .map(|change| change.with_retry(Retry { prompt, agent }))
+        })?;
+        Ok(self.start_requested(running, &mut store, project, limit, task))
     }
 
     /// Waits until the run of task `id` that ended has let go of everything: its
@@ -697,6 +848,9 @@ impl Scheduler {
         project: &ProjectName,
         limit: NonZeroUsize,
     ) -> Result<(), Error> {
+        if running.cleaning.contains(project) {
+            return Ok(());
+        }
         while let Some(task) = store.start_next(limit)? {
             running.start(self, project, task);
         }

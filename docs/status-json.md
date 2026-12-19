@@ -61,6 +61,14 @@ If the command fails, for example because the task does not exist, it prints not
     "agent": "pstack",
     "prompt": "Fix the login",
     "agent_prompt": "/pstack:poteto-mode Fix the login",
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "pstack",
+        "prompt": "Fix the login",
+        "agent_prompt": "/pstack:poteto-mode Fix the login"
+      }
+    ],
     "commit": "c0ffee",
     "runs": 1,
     "checks": [
@@ -142,17 +150,25 @@ If the command fails, for example because the task does not exist, it prints not
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `worktree` | string | The worktree directory. It does not exist before the task has started or after the task was cleaned. |
-| `agent` | string or null | The name of the agent in `nook.toml` or `~/.nook/nook.toml`, or null if the task was created before Nook recorded it and has not started since. |
-| `prompt` | string or null | What the user wrote, or null if the task was created before Nook recorded it. |
-| `agent_prompt` | string or null | The whole text that the agent got: the `prompt` of the agent with what the user wrote in place of `{task}`. Null before the agent starts, and for a task that ran before Nook recorded it. |
-| `commit` | string or null | The commit that the checks verify, or null before it is recorded. |
-| `runs` | number | How many times the task has run, counting the one that runs now. 1 at first, and one more each time `nook task recheck` runs the checks again. |
+| `agent` | string or null | The name of the agent of its last run, in `nook.toml` or `~/.nook/nook.toml`, or null if the task was created before Nook recorded it and has not started since. |
+| `prompt` | string or null | What the user wrote for the last run of the agent, or null if the task was created before Nook recorded it. |
+| `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`. Null before the agent starts, and for a task that ran before Nook recorded it. |
+| `agent_runs` | array | Every run of the agent, in order. A run that is a recheck has no item. `agent`, `prompt`, and `agent_prompt` above are those of the last item. |
+| `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry` starts or queues a new run. |
+| `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck` and each `nook task retry`. |
 | `checks` | array | The checks that have ended in every run, ordered by run and then in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |
 | `risk` | object or null | How much harm the changes do if they are wrong. As judged in the last run. Null if a check with `on_fail` `fail` did not pass, if the checks have not ended, or if the task was checked before Nook recorded it. |
 | `signals` | array | Why a person has to look at the task although no check failed it, as found in the last run. A new run starts with none. Empty if nothing was found, if a check with `on_fail` `fail` did not pass, or if the checks have not ended. |
-| `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is cleaned. |
-| `diff` | object or null | The changes of the task, or null before they are recorded. |
+| `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is cleaned. Null again after a retry, because it was about the earlier commit. |
+| `diff` | object or null | The changes of all runs of the task, or null before they are recorded. Null again when a retry starts or is queued. |
 | `logs` | array | The logs that exist in every run, in the order the steps ran. Empty after `nook task delete-logs`. |
+
+Each item of `agent_runs`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `run` | number | The run of the task, from 1. |
+| `agent`, `prompt`, `agent_prompt` | string or null | As the fields of `task` with the same names, for this run. |
 
 Each item of `checks`:
 
@@ -224,7 +240,7 @@ Each item of `logs`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `step` | string | `setup`, `agent`, or `check-<number>`, counted from 1, in the first run. In a later run, such as a recheck, `run-<run>/check-<number>`. It is unique among the steps of the task. |
+| `step` | string | `setup`, `agent`, or `check-<number>`, counted from 1, in the first run. In a later run, the same after `run-<run>/`, such as `run-2/agent`. A recheck has only checks, and a retry has `setup` only if it prepared the worktree again. It is unique among the steps of the task. |
 | `run` | number | The run that the step belongs to, from 1. |
 | `name` | string | The name of the gate for a check. Otherwise the same as `step`, also for a check that an older Nook ran and that has no result. |
 | `ended` | boolean | Whether the step has ended, so that its files no longer change. Every step of an earlier run has. |

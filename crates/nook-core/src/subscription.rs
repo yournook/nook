@@ -179,6 +179,7 @@ impl LiveTasks {
             Event::CommitRecorded(_)
             | Event::DiffSummaryRecorded(_)
             | Event::ProcessGroupStarted(_)
+            | Event::WorktreeCreated(_)
             | Event::WorktreePrepared(_)
             | Event::RefsChanged(_)
             | Event::AgentPrompted(_)
@@ -352,6 +353,7 @@ mod tests {
                         to: *to,
                         reason: format!("{from} to {to}"),
                         decision: None,
+                        retry: None,
                     };
                     // Moving a task back from Cleaned may find its branch taken.
                     let _ = store.change_state(id, change);

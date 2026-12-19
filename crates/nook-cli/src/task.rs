@@ -179,6 +179,24 @@ pub fn recheck(id: TaskId) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Runs the agent of the task `id` of the project of the current directory again
+/// and says whether it started or waits, without waiting for it.
+pub fn retry(id: TaskId, prompt: Option<String>, agent: Option<String>) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let task = client::connect(&nook)?.request_task(&Request::RetryTask {
+        project,
+        task: id,
+        prompt,
+        agent,
+    })?;
+    match task.state {
+        TaskState::Queued => println!("queued task {id} for a retry"),
+        _ => println!("retrying task {id}"),
+    }
+    Ok(())
+}
+
 /// Records the decision `verdict` about the task `id` of the project of the
 /// current directory and says which it was.
 pub fn decide(id: TaskId, verdict: Verdict) -> anyhow::Result<()> {

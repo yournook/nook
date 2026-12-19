@@ -32,7 +32,7 @@ use serde_json::Value;
 type Row = (Option<TaskState>, Trigger, &'static str, &'static str);
 
 #[rustfmt::skip]
-const CAUSED_BY: [Row; 30] = [
+const CAUSED_BY: [Row; 34] = [
     (None, Trigger::Run, "a slot was free", "a_task_passes"),
     (None, Trigger::RunAtLimit, "waiting for one of 1 slots", "queued_tasks_start_or_are_cancelled"),
     (Some(Queued), Trigger::SlotFreed, "a slot became free", "queued_tasks_start_or_are_cancelled"),
@@ -63,6 +63,10 @@ const CAUSED_BY: [Row; 30] = [
     (Some(NeedsReview), Trigger::Recheck, "the user asked for a recheck", "a_task_that_needs_review_is_rechecked"),
     (Some(Failed), Trigger::Recheck, "the user asked for a recheck", "a_failed_task_is_rechecked"),
     (Some(Error), Trigger::Recheck, "the user asked for a recheck", "a_task_that_ended_in_an_error_is_rechecked"),
+    (Some(Failed), Trigger::Retry, "the user asked for a retry", "a_failed_task_is_retried"),
+    (Some(Error), Trigger::Retry, "the user asked for a retry", "a_task_that_ended_in_an_error_is_retried"),
+    (Some(Failed), Trigger::RetryAtLimit, "the user asked for a retry, which waits for one of 1 slots", "retries_wait_for_a_slot"),
+    (Some(Error), Trigger::RetryAtLimit, "the user asked for a retry, which waits for one of 1 slots", "retries_wait_for_a_slot"),
 ];
 
 /// A check that passes.
@@ -501,6 +505,70 @@ fn a_task_that_ended_in_an_error_is_rechecked() {
     fixture.wait_for_state(1, Passed);
     fixture.assert_status(1, Passed, "every check passed");
     fixture.assert_caused("a_task_that_ended_in_an_error_is_rechecked");
+}
+
+#[test]
+fn a_failed_task_is_retried() {
+    let fixture = Fixture::new(
+        &FakeAgent::new().write("added", "x\n"),
+        "[[gate]]\nname = \"test\"\ncommand = \"exit 9\"\n",
+    );
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "a prompt", "--wait"], 4);
+
+    fixture.nook(&["task", "retry", "1"], 0);
+
+    fixture.wait_for_state(1, Failed);
+    fixture.assert_status(1, Failed, "checks failed: \"test\" exited with code 9");
+    fixture.assert_caused("a_failed_task_is_retried");
+}
+
+#[test]
+fn a_task_that_ended_in_an_error_is_retried() {
+    let fixture = Fixture::new(&FakeAgent::new().exit(7), PASSING);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "a prompt", "--wait"], 5);
+
+    fixture.nook(&["task", "retry", "1"], 0);
+
+    fixture.wait_for_state(1, Error);
+    fixture.assert_status(1, Error, "the agent exited with code 7");
+    fixture.assert_caused("a_task_that_ended_in_an_error_is_retried");
+}
+
+#[test]
+fn retries_wait_for_a_slot() {
+    // The third task waits, and the check of the first one fails.
+    let agent = FakeAgent::new()
+        .write("ready", "")
+        .step(Step::WaitForFile(PathBuf::from("go")));
+    let config = "[[gate]]\nname = \"test\"\ncommand = \"test ! -e bad\"\n";
+    let fixture = Fixture::new(&agent, config);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "a prompt"], 0);
+    fixture.wait_until_ready(1);
+    fs::write(fixture.worktree(1).join("bad"), "").expect("the file should be written");
+    fs::write(fixture.worktree(1).join("go"), "").expect("the gate should open");
+    fixture.wait_for_state(1, Failed);
+    fixture.nook(&["run", "a prompt"], 0);
+    fixture.wait_until_ready(2);
+    fixture.nook(&["task", "stop", "2"], 0);
+    fixture.nook(&["run", "a prompt"], 0);
+    fixture.wait_until_ready(3);
+
+    for id in ["1", "2"] {
+        fixture.nook(&["task", "retry", id], 0);
+    }
+
+    let reason = "the user asked for a retry, which waits for one of 1 slots";
+    fixture.assert_status(1, Queued, reason);
+    fixture.assert_status(2, Queued, reason);
+    for id in [3, 2] {
+        fs::write(fixture.worktree(id).join("go"), "").expect("the gate should open");
+    }
+    fixture.wait_for_state(2, Passed);
+    fixture.assert_status(1, Failed, "checks failed: \"test\" exited with code 1");
+    fixture.assert_caused("retries_wait_for_a_slot");
 }
 
 #[test]

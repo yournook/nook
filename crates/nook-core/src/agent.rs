@@ -29,15 +29,17 @@ use crate::transition::Trigger;
 /// One run of an agent.
 #[derive(Debug, Clone, Copy)]
 pub struct AgentRun<'a> {
-    /// The task, which must be Preparing and have a prepared worktree.
+    /// The task, which must have a prepared worktree. It is Preparing, or already
+    /// Running if the user started a conversation about it.
     pub task: &'a Task,
     /// The project of the task.
     pub project: &'a ProjectName,
     /// The agent to run.
     pub agent: &'a config::Agent,
     /// What the user wrote. The agent gets it inside its own
-    /// [`prompt`](config::Agent::prompt). Without it, the arguments that contain
-    /// `{prompt}` are left out.
+    /// [`prompt`](config::Agent::prompt). For a task that is already Running, it is
+    /// what Nook says about the task, and the agent gets it as it is. Without it, the
+    /// arguments that contain `{prompt}` are left out.
     pub prompt: Option<&'a str>,
     /// The environment of the project, with its `[env]` applied.
     pub environment: &'a Environment,
@@ -90,13 +92,17 @@ pub async fn run(
         Ok(command) => step::run(supervisor, store, id, command, timeout, cancel).await,
         Err(error) => Err(error),
     };
-    finish(store, id, ended, &format!("{timeout:?}"))
+    let (trigger, reason) = outcome(ended, &format!("{timeout:?}"));
+    finish(store, id, trigger, reason)
 }
 
 /// Like [`run`], but starts the agent with its `interactive_args` on a terminal.
 /// The clients of `host` see it and type on it, and the agent goes on while there
 /// is none. A client can also finish it, which is a success whatever the agent exits
 /// with.
+///
+/// `unchanged` is awaited once the agent has ended and no process of it is left. If it
+/// gives true, the task is Passed, however the agent ended.
 ///
 /// The `timeout` of the agent counts only the time without input and output. All
 /// that the terminal shows goes to `agent.stdout`. The session ends for the
@@ -111,6 +117,7 @@ pub(crate) async fn converse(
     run: AgentRun<'_>,
     mut host: Host,
     cancel: impl Future<Output = ()>,
+    unchanged: impl Future<Output = bool>,
 ) -> Result<Task, Error> {
     let prompt = begin(store, &run)?;
     let (id, timeout) = (run.task.id, run.agent.timeout);
@@ -124,21 +131,30 @@ pub(crate) async fn converse(
         }
         Err(error) => Err(error),
     };
-    let waited = format!("{timeout:?} without input or output");
-    finish(store, id, ended, &waited)
+    let is_over = ended.as_ref().map_or(true, |ended| ended.stopped.is_ok());
+    let (mut trigger, mut reason) = outcome(ended, &format!("{timeout:?} without input or output"));
+    if is_over && unchanged.await {
+        reason = format!("nothing changed in the conversation: {reason}");
+        trigger = Trigger::NothingChanged;
+    }
+    finish(store, id, trigger, reason)
 }
 
-/// Moves the task to Running and returns the whole text for the agent, which is
-/// recorded, if it gets one.
+/// Moves the task to Running, unless it already is, and returns the whole text for
+/// the agent, which is recorded, if it gets one.
 fn begin(store: &mut EventStore, run: &AgentRun<'_>) -> Result<Option<String>, Error> {
     let id = run.task.id;
-    let change = StateChanged::new(
-        TaskState::Preparing,
-        Trigger::PreparationSucceeded,
-        "the worktree is ready".to_owned(),
-    )?;
-    store.change_state(id, change)?;
-    let prompt = run.prompt.map(|prompt| run.agent.prompt_for(prompt));
+    let prompt = if run.task.state == TaskState::Running {
+        run.prompt.map(str::to_owned)
+    } else {
+        let change = StateChanged::new(
+            TaskState::Preparing,
+            Trigger::PreparationSucceeded,
+            "the worktree is ready".to_owned(),
+        )?;
+        store.change_state(id, change)?;
+        run.prompt.map(|prompt| run.agent.prompt_for(prompt))
+    };
     if let Some(prompt) = &prompt {
         let prompted = AgentPrompted {
             agent: run.agent.name.clone(),
@@ -149,18 +165,22 @@ fn begin(store: &mut EventStore, run: &AgentRun<'_>) -> Result<Option<String>, E
     Ok(prompt)
 }
 
-/// Moves the Running task `id` on. `waited` says how long an agent that timed out
-/// ran.
+/// What the end of the agent does to the task and why. `waited` says how long an
+/// agent that timed out ran.
+fn outcome(ended: Result<Ended, Error>, waited: &str) -> (Trigger, String) {
+    match ended {
+        Ok(ended) => judge(ended, waited),
+        Err(error) => (Trigger::AgentFailed, describe(&error)),
+    }
+}
+
+/// Moves the Running task `id` on.
 fn finish(
     store: &mut EventStore,
     id: TaskId,
-    ended: Result<Ended, Error>,
-    waited: &str,
+    trigger: Trigger,
+    reason: String,
 ) -> Result<Task, Error> {
-    let (trigger, reason) = match ended {
-        Ok(ended) => judge(ended, waited),
-        Err(error) => (Trigger::AgentFailed, describe(&error)),
-    };
     tracing::info!(task = %id, %trigger, reason, "the agent ended");
     let change = StateChanged::new(TaskState::Running, trigger, reason)?;
     store.change_state(id, change)

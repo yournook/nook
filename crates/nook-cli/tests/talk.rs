@@ -41,7 +41,7 @@ impl Fixture {
         repo.git(&["config", "user.name", "Dev"]);
         repo.git(&["config", "user.email", "dev@example.com"]);
         repo.write_nook_toml(&format!(
-            "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\ninteractive_args = []\n\
+            "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\ninteractive_args = [\"{{prompt}}\"]\n\
              [[gate]]\nname = \"test\"\n\
              command = \"while [ ! -e {records}/checked ]; do sleep 0.02; done; test -e added\"\n",
             agent.display()
@@ -106,6 +106,32 @@ fn begin(terminal: &Terminal) {
     terminal.wait_for_text(LONG, "[x] Talk with the agent");
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, "other keys go to the agent");
+}
+
+#[test]
+fn a_task_that_has_stopped_is_talked_about_again_with_i() {
+    let script = format!(
+        "if [ $# = 0 ]; then {}echo one > added; exit; fi\n\
+         echo \"$1\" > \"$records/part\"; mv \"$records/part\" \"$records/told\"\n\
+         echo 'I have read it'\nread -r line\necho \"$line\" > added\n",
+        wait_for("end")
+    );
+    let fixture = Fixture::new(&script);
+    fixture.release("checked");
+    let _stop = fixture.daemon();
+    let terminal = fixture.talk();
+    fixture.release("end");
+    terminal.wait_for_text(LONG, "✓ ready  every check passed");
+
+    terminal.send(b"i");
+
+    terminal.wait_for_text(LONG, "I have read it");
+    let told = String::from_utf8(fixture.recorded("told")).expect("it is UTF-8");
+    assert!(told.contains("passed: every check passed"), "{told}");
+    terminal.send(b"two\r");
+    terminal.wait_for_text(LONG, "✓ ready  every check passed");
+    let show = ["show", "nook/1:added"];
+    assert_eq!(fixture.repo.git(&show).trim(), "two");
 }
 
 /// An agent that waits for the record `name`, as a line of its script.

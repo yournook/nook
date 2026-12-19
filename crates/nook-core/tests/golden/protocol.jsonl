@@ -1,5 +1,5 @@
 # requests
-{"type":"hello","protocol":22}
+{"type":"hello","protocol":23}
 {"type":"ping"}
 {"type":"run","project":"app","branch":"feature/x","agent":"plain","scope":["src/**"],"prompt":"fix \"it\"\nnow"}
 {"type":"run_interactive","project":"app","branch":"feature/x","agent":"plain","scope":["src/**"],"prompt":"fix it"}
@@ -21,6 +21,7 @@
 {"type":"retry_task","project":"app","task":7,"prompt":"fix the lint","agent":"plain"}
 {"type":"plan_pull_request","project":"app","task":7}
 {"type":"open_pull_request","project":"app","task":7,"target":{"repository":"yournook/app","base":"main","commit":"c0ffee","pull_request":null},"title":"Fix it","draft":true}
+{"type":"start_conversation","project":"app","task":7}
 {"type":"subscribe","project":"app"}
 {"type":"subscribe","project":"app","after":41}
 {"type":"delete_logs","project":"app","task":7}
@@ -30,7 +31,7 @@
 {"type":"input","bytes":"/wAN"}
 {"type":"resize","rows":24,"cols":80}
 # responses
-{"type":"welcome","protocol":22,"version":"0.1.0"}
+{"type":"welcome","protocol":23,"version":"0.1.0"}
 {"type":"pong"}
 {"type":"task","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1"}
 {"type":"interrupt_requested"}
@@ -77,4 +78,5 @@
 {"type":"event","seq":14,"task":7,"recorded_at_ms":1700000000014,"kind":"risk_judged","data":{"level":"high","rules":[{"level":"high","reason":"dependency change","files":["Cargo.lock"]}]}}
 {"type":"event","seq":15,"task":7,"recorded_at_ms":1700000000015,"kind":"worktree_created","data":{"base_commit":"ba5e"}}
 {"type":"event","seq":16,"task":7,"recorded_at_ms":1700000000016,"kind":"state_changed","data":{"from":"failed","to":"preparing","reason":"the user asked for a retry","retry":{"prompt":"fix the lint","agent":"plain"}}}
-{"type":"event","seq":17,"task":7,"recorded_at_ms":1700000000017,"kind":"pull_request_recorded","data":{"number":40,"url":"https://github.com/yournook/app/pull/40","title":"Fix it","commit":"c0ffee"}}
+{"type":"event","seq":17,"task":7,"recorded_at_ms":1700000000017,"kind":"state_changed","data":{"from":"passed","to":"running","reason":"the user started a conversation","retry":{"agent":"plain","interactive":true}}}
+{"type":"event","seq":18,"task":7,"recorded_at_ms":1700000000018,"kind":"pull_request_recorded","data":{"number":40,"url":"https://github.com/yournook/app/pull/40","title":"Fix it","commit":"c0ffee"}}

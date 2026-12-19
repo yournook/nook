@@ -6,22 +6,22 @@
   ? 12  Delete accounts never confirmed   every check passed, but high ris…  2h
   ✗ 17  Export the customer list as CSV   test: exit code 101               25m
   ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
- Working 4
-╭─ what you can do here ───────────────────────────────────────────────────╮ 0s
-│ task 18                             go                                   │21m
-│  enter     open                      tab       next that needs you       │ 8m
-│  a         approve all 5 reasons     shift+tab the one before            │ 1m
-│  r         reject                    n         new task                  │
-│  c         run the gates again       /         find a task               │ 1m
-│  D         remove the worktree       :         type a command            │
-│ move                                 q q       leave nook                │ 5h
+╭─ what you can do here ───────────────────────────────────────────────────╮
+│ task 18                             go                                   │ 0s
+│  enter     open                      tab       next that needs you       │21m
+│  a         approve all 5 reasons     shift+tab the one before            │ 8m
+│  r         reject                    n         new task                  │ 1m
+│  i         talk to the agent         /         find a task               │
+│  c         run the gates again       :         type a command            │ 1m
+│  D         remove the worktree       q q       leave nook                │
+│ move                                                                     │ 5h
 │  j k       card                                                          │ 1d
 │  gg G      first, last card                                              │
 │  ctrl+d/u  3 cards down, up                                              │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new
+  space keys   enter open   a approve   r reject   i talk   c recheck  j k move
 --- styles
 0:0-0 on 234
 0:1-4 183 on 234 bold
@@ -151,50 +151,55 @@
 7:54-57 211
 7:59-59 211
 7:77-78 103
-8:1-7 111 bold
-8:9-9 103
-9:0-1 223 on 234
-9:2-2 on 234
-9:3-6 223 on 234 bold
-9:7-7 on 234
-9:8-10 223 on 234 bold
-9:11-11 on 234
-9:12-14 223 on 234 bold
-9:15-15 on 234
-9:16-17 223 on 234 bold
-9:18-18 on 234
-9:19-22 223 on 234 bold
-9:23-23 on 234
-9:24-75 223 on 234
+8:0-1 223 on 234
+8:2-2 on 234
+8:3-6 223 on 234 bold
+8:7-7 on 234
+8:8-10 223 on 234 bold
+8:11-11 on 234
+8:12-14 223 on 234 bold
+8:15-15 on 234
+8:16-17 223 on 234 bold
+8:18-18 on 234
+8:19-22 223 on 234 bold
+8:23-23 on 234
+8:24-75 223 on 234
+9:0-0 223 on 234
+9:1-1 on 234
+9:2-5 111 on 234 bold
+9:6-6 on 234
+9:7-8 111 on 234 bold
+9:9-37 on 234
+9:38-39 111 on 234 bold
+9:40-74 on 234
+9:75-75 223 on 234
 9:77-78 103
 10:0-0 223 on 234
 10:1-1 on 234
-10:2-5 111 on 234 bold
-10:6-6 on 234
-10:7-8 111 on 234 bold
-10:9-37 on 234
-10:38-39 111 on 234 bold
-10:40-74 on 234
+10:2-2 on 237
+10:3-7 223 on 237 bold
+10:8-12 on 237
+10:13-16 on 237 bold
+10:17-36 on 237
+10:37-38 on 234
+10:39-41 223 on 234 bold
+10:42-74 on 234
 10:75-75 223 on 234
 10:76-78 103
 11:0-0 223 on 234
-11:1-1 on 234
-11:2-2 on 237
-11:3-7 223 on 237 bold
-11:8-12 on 237
-11:13-16 on 237 bold
-11:17-36 on 237
-11:37-38 on 234
-11:39-41 223 on 234 bold
-11:42-74 on 234
+11:1-2 on 234
+11:3-3 223 on 234 bold
+11:4-38 on 234
+11:39-47 223 on 234 bold
+11:48-74 on 234
 11:75-75 223 on 234
 11:77-78 103
 12:0-0 223 on 234
 12:1-2 on 234
 12:3-3 223 on 234 bold
 12:4-38 on 234
-12:39-47 223 on 234 bold
-12:48-74 on 234
+12:39-39 223 on 234 bold
+12:40-74 on 234
 12:75-75 223 on 234
 12:77-78 103
 13:0-0 223 on 234
@@ -217,16 +222,14 @@
 15:3-3 223 on 234 bold
 15:4-38 on 234
 15:39-39 223 on 234 bold
-15:40-74 on 234
+15:40-40 on 234
+15:41-41 223 on 234 bold
+15:42-74 on 234
 15:75-75 223 on 234
 16:0-0 223 on 234
 16:1-1 on 234
 16:2-5 111 on 234 bold
-16:6-38 on 234
-16:39-39 223 on 234 bold
-16:40-40 on 234
-16:41-41 223 on 234 bold
-16:42-74 on 234
+16:6-74 on 234
 16:75-75 223 on 234
 16:77-78 103
 17:0-0 223 on 234
@@ -311,13 +314,15 @@
 23:49-49 on 234
 23:50-50 on 237
 23:51-51 223 on 237 bold
-23:52-60 on 237
-23:61-61 on 234
-23:62-62 on 237
-23:63-63 223 on 237 bold
-23:64-70 on 237
-23:71-71 on 234
-23:72-72 on 237
-23:73-73 223 on 237 bold
-23:74-78 on 237
+23:52-57 on 237
+23:58-58 on 234
+23:59-59 on 237
+23:60-60 223 on 237 bold
+23:61-69 on 237
+23:70-70 on 234
+23:71-71 103 on 234
+23:72-72 on 234
+23:73-73 103 on 234
+23:74-74 on 234
+23:75-78 103 on 234
 23:79-79 on 234

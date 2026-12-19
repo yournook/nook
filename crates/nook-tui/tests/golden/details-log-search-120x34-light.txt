@@ -1,7 +1,7 @@
  nook app                                                                                       1 need you  0/4 running
 
  Que┏━ 1 of 1  Task number 17 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 17 · 25m ━ ✕ ━┓ 0
- ───┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                        retry runs the agent ┃──
+ ───┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                  run again and talk go back ┃──
     ┃ ✗ failed  test: exit code 101                                                                                ┃
     ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃
     ┃│ asked                                      │ │ running 3 tests                                             │┃
@@ -26,12 +26,12 @@
     ┃│                                            │ │                                                             │┃
 ╭─ 1┃│                                            │ │                                                             │┃───╮
 │ te┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-│   ┃  t Run again                                                                                                 ┃   │
+│   ┃  t Run again   i Talk to the agent                                                                           ┃   │
 │ ga┃                                                                                                              ┃t  │
 │ Ta┃  space keys   q close   n next match   c recheck   D clean            j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   t retry   c recheck   D clean   n new                                  h j k l move  / find
+  space keys   enter open   i talk   t retry   c recheck   D clean   n new                         h j k l move  / find
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -80,10 +80,12 @@
 3:32-32 line
 3:34-34 dim
 3:36-37 dim
-3:94-98 dim
-3:100-103 dim
-3:105-107 dim
-3:109-113 dim
+3:88-90 dim
+3:92-96 dim
+3:98-100 dim
+3:102-105 dim
+3:107-108 dim
+3:110-113 dim
 3:115-115 red
 3:116-117 #aac7a9
 4:4-4 red
@@ -267,6 +269,17 @@
 28:12-12 on blue
 28:13-17 ink on blue bold
 28:18-18 on blue
+28:20-20 on mauve
+28:21-21 ink on mauve bold
+28:22-22 on mauve
+28:23-26 ink on mauve bold
+28:27-27 on mauve
+28:28-29 ink on mauve bold
+28:30-30 on mauve
+28:31-33 ink on mauve bold
+28:34-34 on mauve
+28:35-39 ink on mauve bold
+28:40-40 on mauve
 28:115-115 red
 28:116-118 on #eceef3
 28:119-119 #dfa1b2 on #eceef3
@@ -341,27 +354,33 @@
 33:27-27 on #e3e5ec
 33:28-28 #cdbc9f on #e3e5ec bold
 33:29-29 on #e3e5ec
-33:30-34 #b0b3be on #e3e5ec
-33:35-35 on #e3e5ec
-33:36-36 on #eceef3
-33:37-37 on #e3e5ec
-33:38-38 #cdbc9f on #e3e5ec bold
-33:39-39 on #e3e5ec
-33:40-46 #b0b3be on #e3e5ec
-33:47-47 on #e3e5ec
-33:48-48 on #eceef3
-33:49-49 on #e3e5ec
-33:50-50 #cdbc9f on #e3e5ec bold
-33:51-51 on #e3e5ec
-33:52-56 #b0b3be on #e3e5ec
-33:57-57 on #e3e5ec
-33:58-58 on #eceef3
-33:59-59 on #e3e5ec
-33:60-60 #cdbc9f on #e3e5ec bold
-33:61-61 on #e3e5ec
-33:62-64 #b0b3be on #e3e5ec
-33:65-65 on #e3e5ec
-33:66-98 on #eceef3
+33:30-33 #b0b3be on #e3e5ec
+33:34-34 on #e3e5ec
+33:35-35 on #eceef3
+33:36-36 on #e3e5ec
+33:37-37 #cdbc9f on #e3e5ec bold
+33:38-38 on #e3e5ec
+33:39-43 #b0b3be on #e3e5ec
+33:44-44 on #e3e5ec
+33:45-45 on #eceef3
+33:46-46 on #e3e5ec
+33:47-47 #cdbc9f on #e3e5ec bold
+33:48-48 on #e3e5ec
+33:49-55 #b0b3be on #e3e5ec
+33:56-56 on #e3e5ec
+33:57-57 on #eceef3
+33:58-58 on #e3e5ec
+33:59-59 #cdbc9f on #e3e5ec bold
+33:60-60 on #e3e5ec
+33:61-65 #b0b3be on #e3e5ec
+33:66-66 on #e3e5ec
+33:67-67 on #eceef3
+33:68-68 on #e3e5ec
+33:69-69 #cdbc9f on #e3e5ec bold
+33:70-70 on #e3e5ec
+33:71-73 #b0b3be on #e3e5ec
+33:74-74 on #e3e5ec
+33:75-98 on #eceef3
 33:99-99 #c1c4ce on #eceef3
 33:100-100 on #eceef3
 33:101-101 #c1c4ce on #eceef3

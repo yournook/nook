@@ -17,7 +17,7 @@ use crate::details::Status;
 use crate::dialog::{frame_in, pane_border, status_line, steps_line, top_line};
 use crate::form::Known;
 use crate::parts::{Button, control, edge_hint, foot, titled};
-use crate::talk::{Phase, Talk, TalkHits, is_talking};
+use crate::talk::{self, Phase, Talk, TalkHits, buttons_with, can_start, is_talking};
 use crate::text::width;
 use crate::theme::{Hue, Theme};
 
@@ -210,7 +210,8 @@ fn keys_of(app: &App, overview: &TaskOverview) -> (Vec<Button>, &'static str) {
         ]);
     }
     all.push(Button::new(KeyCode::Char('q'), "q", "back"));
-    all.extend(Action::offered(overview).into_iter().map(Action::button));
+    let start = talk::button(overview).filter(|_| can_start(overview));
+    all.extend(buttons_with(start, &Action::offered(overview)));
     (all, "j k scroll")
 }
 

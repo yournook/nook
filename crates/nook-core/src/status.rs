@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::event::{CheckResult, Decision, DiffSummary, Event, PullRequest, Risk, Signal};
+use crate::event::{
+    CheckResult, Decision, DiffSummary, Event, PullRequest, RecordedEvent, Risk, Signal,
+};
 use crate::pattern::PathPattern;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -170,27 +172,43 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     // Read before the events, so that a task that ends meanwhile is never
     // reported as ended without its last results.
     let task = store.task(id)?;
+    let events = store.events(id)?;
+    Ok(describe(task, logs, events))
+}
+
+/// What the checks and a person found about the changes of a task. A retry and a
+/// conversation start without any of it, because the agent may change them.
+#[derive(Debug, Default)]
+struct Found {
+    commit: Option<String>,
+    diff: Option<DiffSummary>,
+    risk: Option<Risk>,
+    signals: Vec<Signal>,
+    decision: Option<Decision>,
+}
+
+/// Describes `task`, whose log directory is `logs`, as of `events`, which are those
+/// of the task up to its state.
+pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> TaskDetails {
     let mut agent_runs: Vec<AgentReport> = Vec::new();
     let mut scope = Vec::new();
     let mut interactive = false;
-    let mut commit = None;
-    let mut diff = None;
     let mut runs = vec![RunChecks::default()];
-    let mut risk = None;
-    let mut signals = Vec::new();
-    let mut decision = None;
-    for recorded in store.events(id)? {
+    let mut found = Found::default();
+    // What holds again if a conversation ends and nothing changed.
+    let mut before_conversation = Found::default();
+    for recorded in events {
         let run = runs.last_mut().expect("there is a run");
         match recorded.event {
-            Event::CommitRecorded(recorded) => commit = Some(recorded.commit),
-            Event::DiffSummaryRecorded(summary) => diff = Some(summary),
+            Event::CommitRecorded(recorded) => found.commit = Some(recorded.commit),
+            Event::DiffSummaryRecorded(summary) => found.diff = Some(summary),
             Event::CheckStarted(started) => run.running = Some(started.name),
             Event::CheckResult(result) => {
                 run.running = None;
                 run.ended.push(result);
             }
-            Event::RiskJudged(judged) => risk = Some(judged),
-            Event::SignalsFound(found) => signals = found.signals,
+            Event::RiskJudged(judged) => found.risk = Some(judged),
+            Event::SignalsFound(signals) => found.signals = signals.signals,
             Event::TaskCreated(created) => {
                 scope = created.scope;
                 interactive = created.interactive;
@@ -203,14 +221,22 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
                 }
             }
             Event::StateChanged(change) => {
+                interactive = change.interactive().unwrap_or(interactive);
                 if change.starts_run() {
-                    risk = None;
-                    signals.clear();
                     runs.push(RunChecks::default());
+                    if change.starts_conversation() {
+                        before_conversation = std::mem::take(&mut found);
+                    }
+                    found.risk = None;
+                    found.signals.clear();
                 }
-                decision = change.decision.or(decision);
+                // Only a conversation that changed nothing leads from here to there.
+                if (change.from, change.to) == (TaskState::Running, TaskState::Passed) {
+                    found = std::mem::take(&mut before_conversation);
+                }
+                found.decision = change.decision.or(found.decision);
                 if let Some(retry) = change.retry {
-                    (commit, diff, decision) = (None, None, None);
+                    (found.commit, found.diff, found.decision) = (None, None, None);
                     let run = u32::try_from(runs.len()).unwrap_or(u32::MAX);
                     agent_runs.push(AgentReport::new(run, Some(retry.agent), retry.prompt));
                 }
@@ -223,30 +249,19 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
             | Event::ConfigRecorded(_) => {}
         }
     }
-    let mut checks = Vec::new();
-    let mut step_logs = Vec::new();
-    for (index, run_checks) in runs.iter().enumerate() {
-        let run = u32::try_from(index + 1).unwrap_or(u32::MAX);
-        let ended = run_checks.ended.iter().zip(1..);
-        checks.extend(ended.map(|(result, number)| CheckReport {
-            step: task_log::step_id(run, &task_log::check_step(number)),
-            run,
-            result: result.clone(),
-        }));
-        // Only the last run can still be going on.
-        let state = (index + 1 == runs.len()).then_some(task.state);
-        let files = task_log::existing(&task_log::run_dir(logs, run));
-        step_logs.extend(
-            files
-                .into_iter()
-                .map(|files| step_log(files, run, run_checks, state)),
-        );
-    }
+    let (checks, logs) = reports(&runs, logs, task.state);
     let last = agent_runs.last().cloned();
     let (agent, prompt, agent_prompt) = last.map_or((None, None, None), |last| {
         (last.agent, last.prompt, last.agent_prompt)
     });
-    Ok(TaskDetails {
+    let Found {
+        commit,
+        diff,
+        risk,
+        signals,
+        decision,
+    } = found;
+    TaskDetails {
         worktree: task.worktree.clone(),
         pull_request: task.pull_request.clone(),
         task: task.into(),
@@ -263,8 +278,33 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
         signals,
         decision,
         diff,
-        logs: step_logs,
-    })
+        logs,
+    }
+}
+
+/// The checks that have ended and the logs of every run. `logs` is the log directory
+/// of the task, and `state` its state.
+fn reports(runs: &[RunChecks], logs: &Path, state: TaskState) -> (Vec<CheckReport>, Vec<StepLog>) {
+    let mut checks = Vec::new();
+    let mut step_logs = Vec::new();
+    for (index, run_checks) in runs.iter().enumerate() {
+        let run = u32::try_from(index + 1).unwrap_or(u32::MAX);
+        let ended = run_checks.ended.iter().zip(1..);
+        checks.extend(ended.map(|(result, number)| CheckReport {
+            step: task_log::step_id(run, &task_log::check_step(number)),
+            run,
+            result: result.clone(),
+        }));
+        // Only the last run can still be going on.
+        let state = (index + 1 == runs.len()).then_some(state);
+        let files = task_log::existing(&task_log::run_dir(logs, run));
+        step_logs.extend(
+            files
+                .into_iter()
+                .map(|files| step_log(files, run, run_checks, state)),
+        );
+    }
+    (checks, step_logs)
 }
 
 /// Describes the log `files` of a step of run `run`. `checks` are what the

@@ -1,7 +1,7 @@
  nook app                                                                   4 need you  3/4 running  1 queued  1 closed
 
  Que┏━ 3 of 4  Task number 22 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 22 · 1h ━ ✕ ━┓ 1
- ───┃ ! agent ─ · gates ─ ? you ─ · PR                                                        retry runs the agent ┃──
+ ───┃ ! agent ─ · gates ─ ? you ─ · PR                                                  run again and talk go back ┃──
 ╭─ ·┃ ! stopped  agent: exit code 1                                                                 tab next task  ┃ ─╮
 │ Ta┃╭─ task ─────────────────────────────────────╮ ╭─ why it stopped ────────────────────────────────────────────╮┃  │
 │ wa┃│ asked                                      │ │ agent: exit code 1                                          │┃  │
@@ -26,12 +26,12 @@
     ┃│                                            │ │                                                             │┃
 ╭─ 2┃│                                            │ │                                                             │┃───╮
 │ ag┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-│   ┃  t Run again                                                                                                 ┃   │
+│   ┃  t Run again   i Talk to the agent                                                                           ┃   │
 │ ga┃                                                                                                              ┃t  │
 │ Ta┃  space keys   q close   c recheck   D clean   tab next                j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   t retry   c recheck   D clean   n new                                  h j k l move  / find
+  space keys   enter open   i talk   t retry   c recheck   D clean   n new                         h j k l move  / find
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -88,10 +88,12 @@
 3:32-32 line
 3:34-34 dim
 3:36-37 dim
-3:94-98 dim
-3:100-103 dim
-3:105-107 dim
-3:109-113 dim
+3:88-90 dim
+3:92-96 dim
+3:98-100 dim
+3:102-105 dim
+3:107-108 dim
+3:110-113 dim
 3:115-115 red
 3:116-117 #4e6356
 4:0-1 #323345
@@ -269,6 +271,17 @@
 28:12-12 on blue
 28:13-17 ink on blue bold
 28:18-18 on blue
+28:20-20 on mauve
+28:21-21 ink on mauve bold
+28:22-22 on mauve
+28:23-26 ink on mauve bold
+28:27-27 on mauve
+28:28-29 ink on mauve bold
+28:30-30 on mauve
+28:31-33 ink on mauve bold
+28:34-34 on mauve
+28:35-39 ink on mauve bold
+28:40-40 on mauve
 28:115-115 red
 28:116-118 on #1c1c2b
 28:119-119 #694459 on #1c1c2b
@@ -343,27 +356,33 @@
 33:27-27 on #252536
 33:28-28 #6b635b on #252536 bold
 33:29-29 on #252536
-33:30-34 #5b5e73 on #252536
-33:35-35 on #252536
-33:36-36 on #1c1c2b
-33:37-37 on #252536
-33:38-38 #6b635b on #252536 bold
-33:39-39 on #252536
-33:40-46 #5b5e73 on #252536
-33:47-47 on #252536
-33:48-48 on #1c1c2b
-33:49-49 on #252536
-33:50-50 #6b635b on #252536 bold
-33:51-51 on #252536
-33:52-56 #5b5e73 on #252536
-33:57-57 on #252536
-33:58-58 on #1c1c2b
-33:59-59 on #252536
-33:60-60 #6b635b on #252536 bold
-33:61-61 on #252536
-33:62-64 #5b5e73 on #252536
-33:65-65 on #252536
-33:66-98 on #1c1c2b
+33:30-33 #5b5e73 on #252536
+33:34-34 on #252536
+33:35-35 on #1c1c2b
+33:36-36 on #252536
+33:37-37 #6b635b on #252536 bold
+33:38-38 on #252536
+33:39-43 #5b5e73 on #252536
+33:44-44 on #252536
+33:45-45 on #1c1c2b
+33:46-46 on #252536
+33:47-47 #6b635b on #252536 bold
+33:48-48 on #252536
+33:49-55 #5b5e73 on #252536
+33:56-56 on #252536
+33:57-57 on #1c1c2b
+33:58-58 on #252536
+33:59-59 #6b635b on #252536 bold
+33:60-60 on #252536
+33:61-65 #5b5e73 on #252536
+33:66-66 on #252536
+33:67-67 on #1c1c2b
+33:68-68 on #252536
+33:69-69 #6b635b on #252536 bold
+33:70-70 on #252536
+33:71-73 #5b5e73 on #252536
+33:74-74 on #252536
+33:75-98 on #1c1c2b
 33:99-99 hover on #1c1c2b
 33:100-100 on #1c1c2b
 33:101-101 hover on #1c1c2b

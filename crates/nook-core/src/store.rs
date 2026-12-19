@@ -175,6 +175,10 @@ UPDATE tasks SET commit_hash = (
     ORDER BY last.seq DESC LIMIT 1
 );
 ",
+    // `interactive` in the `retry` of the `state_changed` event, and one that moves
+    // a task that has ended to Running. An older nook would not know that the user
+    // talks to the agent.
+    "",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -892,8 +896,15 @@ fn apply_to_tasks(
         Event::StateChanged(change) => {
             conn.execute(
                 "UPDATE tasks SET state = ?2, reason = ?3, state_since = ?4, running_check = NULL, \
-                 previous_state = ?5 WHERE id = ?1",
-                params![id, change.to, change.reason, recorded_at, change.from],
+                 previous_state = ?5, interactive = COALESCE(?6, interactive) WHERE id = ?1",
+                params![
+                    id,
+                    change.to,
+                    change.reason,
+                    recorded_at,
+                    change.from,
+                    change.interactive(),
+                ],
             )?;
         }
         Event::CheckStarted(started) => {

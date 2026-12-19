@@ -31,7 +31,7 @@
 │ Use the new logger in the mailer                                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   p pull request   D clean   n new                                       h j k l move  / find
+  space keys   enter open   p pull request   i talk   D clean   n new                              h j k l move  / find
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -374,12 +374,16 @@
 33:43-43 on panel
 33:44-44 on surface
 33:45-45 yellow on surface bold
-33:46-52 on surface
-33:53-53 on panel
-33:54-54 on surface
-33:55-55 yellow on surface bold
-33:56-60 on surface
-33:61-98 on panel
+33:46-51 on surface
+33:52-52 on panel
+33:53-53 on surface
+33:54-54 yellow on surface bold
+33:55-61 on surface
+33:62-62 on panel
+33:63-63 on surface
+33:64-64 yellow on surface bold
+33:65-69 on surface
+33:70-98 on panel
 33:99-99 dim on panel
 33:100-100 on panel
 33:101-101 dim on panel

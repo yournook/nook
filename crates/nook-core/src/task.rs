@@ -79,7 +79,7 @@ pub enum TaskState {
     Running,
     /// The agent has exited; committing changes and running checks.
     Verifying,
-    /// All checks passed, but a signal was found, so a person has to decide.
+    /// No check failed, but a signal was found, so a person has to decide.
     NeedsReview,
     /// All checks passed and no signal was found, or the user approved the task.
     Passed,

@@ -361,7 +361,7 @@ fn the_help_documents_the_exit_codes() {
         "0  The task passed",
         "4  With --wait: the task failed",
         "5  With --wait: the task ended in an error",
-        "6  With --wait: every check passed, but the task needs review",
+        "6  With --wait: no check failed, but the task needs review",
     ] {
         assert!(help.contains(line), "{help}");
     }

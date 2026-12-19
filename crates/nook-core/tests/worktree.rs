@@ -58,8 +58,8 @@ impl Fixture {
     }
 
     fn base(&self) -> String {
-        let loaded =
-            config::load(self.repo.path(), &default_branch(self.repo.path()).unwrap()).unwrap();
+        let branch = default_branch(self.repo.path()).unwrap();
+        let loaded = config::load(&self.nook, self.repo.path(), &branch).unwrap();
         base_branch(self.repo.path(), &loaded.config).unwrap()
     }
 

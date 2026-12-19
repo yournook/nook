@@ -18,11 +18,13 @@
 //! nook cannot read an event that names one.
 
 use std::fmt;
+use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+use crate::config::{Agent, Gate, LoadedConfig, Worktree};
 use crate::task::{TaskId, TaskState};
 
 /// Something that happened to a task.
@@ -60,9 +62,13 @@ pub enum Event {
     /// A check is about to run.
     #[serde(rename = "check_started")]
     CheckStarted(CheckStarted),
-    /// Every check passed, but something speaks against trusting the result.
+    /// No check failed, but something speaks against trusting the result.
     #[serde(rename = "signals_found")]
     SignalsFound(SignalsFound),
+    /// The configuration of the task was fixed, right after the task left the
+    /// queue.
+    #[serde(rename = "config_recorded")]
+    ConfigRecorded(ConfigRecorded),
 }
 
 /// The data of [`Event::TaskCreated`].
@@ -79,7 +85,7 @@ pub struct TaskCreated {
     /// What the user wrote. `None` in events older than this field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt: Option<String>,
-    /// The name of the agent in `nook.toml`. `None` in events older than this
+    /// The name of the agent. `None` in events older than this
     /// field, whose tasks run with the default agent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
@@ -144,8 +150,8 @@ pub struct CheckResult {
     pub duration: Duration,
     /// The commit the check ran against.
     pub commit: String,
-    /// The commit the configuration was read from. Older events call it
-    /// `base_commit`.
+    /// The commit that the `nook.toml` of the repository was read from, or that
+    /// has none. Older events call it `base_commit`.
     #[serde(alias = "base_commit")]
     pub config_commit: String,
     /// A hash of the environment the check ran with.
@@ -158,7 +164,7 @@ pub struct CheckStarted {
     /// The name of the check.
     pub name: String,
     /// The position of the check among the checks of the task, from 1, in the
-    /// order of `nook.toml`.
+    /// order of the settings.
     pub number: u32,
     /// How many checks the task has.
     pub total: u32,
@@ -289,15 +295,49 @@ impl fmt::Display for RefChange {
 
 /// The data of [`Event::AgentPrompted`].
 ///
-/// `nook.toml` can change while a task is queued, so the text is known only
+/// The settings can change while a task is queued, so the text is known only
 /// once the task has left the queue.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentPrompted {
-    /// The name of the agent in `nook.toml`.
+    /// The name of the agent.
     pub agent: String,
     /// The whole text: the `prompt` of the agent with what the user wrote in
     /// place of `{task}`.
     pub prompt: String,
+}
+
+/// The data of [`Event::ConfigRecorded`]: the settings of both files, merged, as
+/// the task runs with them. A later change of either file does not reach it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConfigRecorded {
+    /// The commit that the `nook.toml` of the repository was read from, or that
+    /// has none.
+    pub config_commit: String,
+    /// How many tasks of the project may run at once.
+    pub max_parallel: NonZeroUsize,
+    /// The agents, each with the file it is from. The first is the default.
+    pub agents: Vec<Agent>,
+    /// The gates, each with the file it is from.
+    pub gates: Vec<Gate>,
+    /// How the worktree is prepared.
+    pub worktree: Worktree,
+    /// The names of the variables in `[env]`, in order. Their values are left
+    /// out, because they can be secrets.
+    pub env: Vec<String>,
+}
+
+impl From<&LoadedConfig> for ConfigRecorded {
+    fn from(loaded: &LoadedConfig) -> Self {
+        let config = &loaded.config;
+        Self {
+            config_commit: loaded.config_commit.clone(),
+            max_parallel: config.max_parallel,
+            agents: config.agents.clone(),
+            gates: config.gates.clone(),
+            worktree: config.worktree.clone(),
+            env: config.env.keys().cloned().collect(),
+        }
+    }
 }
 
 /// The data of [`Event::SignalsFound`].
@@ -337,7 +377,7 @@ pub enum Subject {
     },
     /// A check that ran.
     Check {
-        /// The name of the gate in `nook.toml`.
+        /// The name of the gate.
         name: String,
     },
     /// A ref or a shared Git setting that changed, as in [`RefChange`].
@@ -371,6 +411,8 @@ impl fmt::Display for Subject {
 pub enum SignalKind {
     /// The task has the same files as its base commit.
     NothingChanged,
+    /// The task has no gate.
+    NoGate,
 }
 
 impl SignalKind {
@@ -379,6 +421,7 @@ impl SignalKind {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::NothingChanged => "nothing_changed",
+            Self::NoGate => "no_gate",
         }
     }
 }
@@ -437,19 +480,19 @@ pub(crate) mod unix_millis {
 }
 
 /// Stores a [`Duration`] as a whole number of milliseconds.
-mod millis {
+pub(crate) mod millis {
     use std::time::Duration;
 
     use serde::{Deserialize, Deserializer, Serializer};
 
-    pub(super) fn serialize<S: Serializer>(
+    pub(crate) fn serialize<S: Serializer>(
         duration: &Duration,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
         serializer.serialize_u64(u64::try_from(duration.as_millis()).unwrap_or(u64::MAX))
     }
 
-    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
         deserializer: D,
     ) -> Result<Duration, D::Error> {
         u64::deserialize(deserializer).map(Duration::from_millis)

@@ -66,7 +66,7 @@ use crate::task::{Task, TaskId};
 use crate::worktree::{Cleaned, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 10;
+pub const PROTOCOL_VERSION: u32 = 11;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -90,7 +90,7 @@ pub enum Request {
         /// The branch to create for the task, or the default one if missing.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         branch: Option<String>,
-        /// The name of the agent in `nook.toml`, or the default one if missing.
+        /// The name of a configured agent, or the default one if missing.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<String>,
         /// What the user wrote.
@@ -495,12 +495,13 @@ mod tests {
         ErrorCode, PROTOCOL_VERSION, Reply, Request, Response, Session, TaskDetails, TaskId,
         TaskReport, VERSION, parse_request,
     };
+    use crate::config::{Agent, ConfigFile, Gate, Worktree};
     use crate::engine::Engine;
     use crate::event::{
-        AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile,
-        Decider, Decision, DiffSummary, Event, FileChange, ProcessGroupStarted, RecordedEvent,
-        RefChange, RefsChanged, SharedLink, Signal, SignalKind, SignalsFound, StateChanged,
-        Subject, TaskCreated, Verdict, WorktreePrepared,
+        AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, ConfigRecorded,
+        CopiedFile, Decider, Decision, DiffSummary, Event, FileChange, ProcessGroupStarted,
+        RecordedEvent, RefChange, RefsChanged, SharedLink, Signal, SignalKind, SignalsFound,
+        StateChanged, Subject, TaskCreated, Verdict, WorktreePrepared,
     };
     use crate::status::{CheckReport, StepLog};
     use crate::subscription::{Slots, TaskOverview};
@@ -674,6 +675,35 @@ mod tests {
         }
     }
 
+    fn sample_config() -> ConfigRecorded {
+        ConfigRecorded {
+            config_commit: "c0f1".to_owned(),
+            max_parallel: NonZeroUsize::MIN,
+            agents: vec![Agent {
+                name: "plain".to_owned(),
+                command: "claude".to_owned(),
+                args: vec!["{prompt}".to_owned()],
+                prompt: "/skill {task}".to_owned(),
+                timeout: Duration::from_secs(60),
+                file: ConfigFile::Home,
+            }],
+            gates: vec![Gate {
+                name: "test".to_owned(),
+                command: "cargo test".to_owned(),
+                timeout: Duration::from_secs(30),
+                file: ConfigFile::Project,
+            }],
+            worktree: Worktree {
+                base: Some("main".to_owned()),
+                setup: None,
+                setup_timeout: Duration::from_secs(10),
+                copy: vec![".env".into()],
+                shared: vec!["target".into()],
+            },
+            env: vec!["API_KEY".to_owned()],
+        }
+    }
+
     fn sample_recorded(seq: u64, event: Event) -> Response {
         Response::Event(Box::new(RecordedEvent {
             seq,
@@ -751,6 +781,7 @@ mod tests {
                     },
                 }),
             }),
+            Event::ConfigRecorded(sample_config()),
         ];
         (1..)
             .zip(events)

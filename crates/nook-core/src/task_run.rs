@@ -29,7 +29,8 @@ use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
 use crate::worktree::{self, Preparation};
 
-/// One run of a task, with the configuration as it was when the run started.
+/// One run of a task, with the configuration as it was when the run started. A
+/// later change of a `nook.toml` does not reach it.
 #[derive(Debug)]
 pub(crate) struct TaskRun<'a> {
     nook: &'a NookDir,
@@ -51,7 +52,8 @@ struct Before {
 }
 
 impl<'a> TaskRun<'a> {
-    /// Reads the configuration of `project` from its default branch.
+    /// Reads the configuration of `project` from its default branch and from
+    /// `~/.nook/nook.toml`.
     /// `environment` is the one of the daemon.
     pub(crate) async fn load(
         nook: &'a NookDir,
@@ -79,6 +81,7 @@ impl<'a> TaskRun<'a> {
 
     /// Runs the Preparing `task` from its first step to its end.
     pub(crate) async fn run(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
+        store.record_config(task.id, (&self.loaded).into())?;
         let created = store.created(task.id)?;
         let prompt = created.prompt.ok_or(Error::PromptMissing { id: task.id })?;
         let agent = self.loaded.config.agent(created.agent.as_deref())?;
@@ -248,12 +251,12 @@ pub(crate) async fn with_store<T: Send + 'static>(
         .expect("reading the store and the refs does not panic")
 }
 
-/// The project `name` and its configuration, as committed on the default
-/// branch of its repository.
+/// The project `name` and its configuration, from the default branch of its
+/// repository and from `~/.nook/nook.toml`.
 pub(crate) fn load(nook: &NookDir, name: &ProjectName) -> Result<(Project, LoadedConfig), Error> {
     let project = Registry::load(nook)?.find_by_name(name)?;
     let branch = default_branch(&project.git_dir)?;
-    let loaded = config::load(&project.git_dir, &branch)?;
+    let loaded = config::load(nook, &project.git_dir, &branch)?;
     Ok((project, loaded))
 }
 

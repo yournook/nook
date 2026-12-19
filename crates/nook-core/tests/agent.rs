@@ -70,6 +70,7 @@ impl Fixture {
                 command: "agent.sh".to_owned(),
                 args: Vec::new(),
                 timeout: LONG,
+                file: config::ConfigFile::Project,
             },
             logs,
         }

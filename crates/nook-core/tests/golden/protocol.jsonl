@@ -1,5 +1,5 @@
 # requests
-{"type":"hello","protocol":10}
+{"type":"hello","protocol":11}
 {"type":"ping"}
 {"type":"run","project":"app","branch":"feature/x","agent":"plain","prompt":"fix \"it\"\nnow"}
 {"type":"wait","project":"app","task":7}
@@ -15,7 +15,7 @@
 {"type":"delete_logs","project":"app","task":7}
 {"type":"delete_logs","project":"app"}
 # responses
-{"type":"welcome","protocol":10,"version":"0.1.0"}
+{"type":"welcome","protocol":11,"version":"0.1.0"}
 {"type":"pong"}
 {"type":"task","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1"}
 {"type":"interrupt_requested"}
@@ -50,3 +50,4 @@
 {"type":"event","seq":10,"task":7,"recorded_at_ms":1700000000010,"kind":"agent_prompted","data":{"agent":"plain","prompt":"/skill fix \"it\""}}
 {"type":"event","seq":11,"task":7,"recorded_at_ms":1700000000011,"kind":"signals_found","data":{"signals":[{"kind":"nothing_changed","detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"file","path":"src/lib.rs","line":12},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"file","path":"src/lib.rs"},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"check","name":"test"},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"ref","name":"refs/heads/main","old":"ba5e","new":null},"detail":"nothing changed compared to the base commit ba5e"}]}}
 {"type":"event","seq":12,"task":7,"recorded_at_ms":1700000000012,"kind":"state_changed","data":{"from":"needs_review","to":"passed","reason":"the empty change is intended","decision":{"by":"user","commit":"c0ffee","verdict":"approved","reason":"the empty change is intended"}}}
+{"type":"event","seq":13,"task":7,"recorded_at_ms":1700000000013,"kind":"config_recorded","data":{"config_commit":"c0f1","max_parallel":1,"agents":[{"name":"plain","command":"claude","args":["{prompt}"],"prompt":"/skill {task}","timeout_ms":60000,"file":"home"}],"gates":[{"name":"test","command":"cargo test","timeout_ms":30000,"file":"project"}],"worktree":{"base":"main","setup":null,"setup_timeout_ms":10000,"copy":[".env"],"shared":["target"]},"env":["API_KEY"]}}

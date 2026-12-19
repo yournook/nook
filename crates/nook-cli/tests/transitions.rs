@@ -489,7 +489,7 @@ fn a_file_to_copy_is_missing() {
     fixture.assert_status(
         1,
         Error,
-        ".env is listed in worktree.copy but is missing from the repository",
+        ".env is listed in worktree.copy of nook.toml or ~/.nook/nook.toml but is missing from the repository",
     );
     assert_eq!(fixture.process_groups(), Vec::<u32>::new());
 }

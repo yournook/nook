@@ -46,7 +46,7 @@ pub struct TaskDetails {
     pub task: TaskReport,
     /// The worktree directory. It exists only while the task has a worktree.
     pub worktree: PathBuf,
-    /// The name of the agent in `nook.toml`, or `None` for a task older than
+    /// The name of the agent, or `None` for a task older than
     /// this field.
     pub agent: Option<String>,
     /// What the user wrote, or `None` for a task older than this field.
@@ -57,7 +57,7 @@ pub struct TaskDetails {
     pub commit: Option<String>,
     /// The checks that have ended, in the order they ran.
     pub checks: Vec<CheckReport>,
-    /// Why a person has to look at the task although every check passed, in
+    /// Why a person has to look at the task although no check failed, in
     /// order. They stay when the person has decided.
     pub signals: Vec<Signal>,
     /// What a person decided about the task, if they did.
@@ -130,7 +130,10 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
                 agent_prompt = Some(prompted.prompt);
             }
             Event::StateChanged(change) => decision = change.decision.or(decision),
-            Event::ProcessGroupStarted(_) | Event::WorktreePrepared(_) | Event::RefsChanged(_) => {}
+            Event::ProcessGroupStarted(_)
+            | Event::WorktreePrepared(_)
+            | Event::RefsChanged(_)
+            | Event::ConfigRecorded(_) => {}
         }
     }
     let logs = task_log::existing(logs)

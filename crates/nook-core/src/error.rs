@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use tracing_subscriber::filter::ParseError;
 
-use crate::config::ConfigIssue;
+use crate::config::{ConfigFile, ConfigIssue};
 use crate::project::ProjectName;
 use crate::task::{TaskId, TaskState};
 use crate::transition::Trigger;
@@ -97,7 +97,10 @@ pub enum Error {
     #[error("git {command} failed: {detail}")]
     Git { command: String, detail: String },
     /// A local branch does not exist in the repository.
-    #[error("the local branch {branch:?} does not exist in this repository")]
+    #[error(
+        "the local branch {branch:?} does not exist in this repository; if it is the \
+         worktree.base of nook.toml or ~/.nook/nook.toml, change it there"
+    )]
     BranchNotFound { branch: String },
     /// No default branch could be determined for the repository.
     #[error(
@@ -105,17 +108,31 @@ pub enum Error {
          init.defaultBranch, main or master exists as a local branch"
     )]
     DefaultBranchNotFound,
-    /// The branch has no `nook.toml` at the repository root.
+    /// `~/.nook/nook.toml` exists but could not be read.
+    #[error("could not read {}", path.display())]
+    ReadConfig {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    /// One of the two files is not valid. Holds every problem found in it.
+    #[error("{file} is not valid:\n{}", format_issues(.issues))]
+    InvalidConfig {
+        file: ConfigFile,
+        issues: Vec<ConfigIssue>,
+    },
+    /// Neither file has an agent.
     #[error(
-        "no nook.toml found at the root of {branch:?}; commit one to that branch \
+        "no agent is configured; add an [[agent]] to ~/.nook/nook.toml for every project, \
+         or to the nook.toml of this repository and commit that to the default branch \
          (nook reads it from there and never from a worktree)"
     )]
-    ConfigNotFound { branch: String },
-    /// `nook.toml` is not valid. Holds every problem found.
-    #[error("invalid nook.toml:\n{}", format_issues(.0))]
-    InvalidConfig(Vec<ConfigIssue>),
-    /// `nook.toml` has no agent of that name.
-    #[error("nook.toml has no agent named {name:?}, only {}", format_names(.known))]
+    NoAgent,
+    /// Neither file has an agent of that name.
+    #[error(
+        "no agent named {name:?}, only {}, in nook.toml and ~/.nook/nook.toml",
+        format_names(.known)
+    )]
     AgentNotFound { name: String, known: Vec<String> },
     /// The template `nook.toml` could not be created.
     #[error("could not create {}", path.display())]
@@ -298,14 +315,16 @@ pub enum Error {
     },
     /// A file listed in `worktree.copy` is not in the original repository.
     #[error(
-        "{} is listed in worktree.copy but is missing from the repository",
+        "{} is listed in worktree.copy of nook.toml or ~/.nook/nook.toml but is missing \
+         from the repository",
         path.display()
     )]
     CopyFileMissing { path: PathBuf },
     /// A directory listed in `worktree.shared` is not in the original
     /// repository.
     #[error(
-        "{} is listed in worktree.shared but is not a directory in the repository",
+        "{} is listed in worktree.shared of nook.toml or ~/.nook/nook.toml but is not a \
+         directory in the repository",
         path.display()
     )]
     SharedDirMissing { path: PathBuf },

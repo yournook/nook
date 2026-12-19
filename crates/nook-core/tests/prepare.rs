@@ -51,7 +51,8 @@ impl Fixture {
         let nook = NookDir::new(home.nook_dir());
         let project: ProjectName = "app".parse().unwrap();
         let mut store = EventStore::open(&nook, &project).unwrap();
-        let loaded = config::load(repo.path(), &default_branch(repo.path()).unwrap()).unwrap();
+        let loaded =
+            config::load(&nook, repo.path(), &default_branch(repo.path()).unwrap()).unwrap();
         // The first task of a new store has ID 1.
         let branch = BranchName::for_task(TaskId::new(1).unwrap());
         let worktree = nook.task_worktree(&project, &branch);

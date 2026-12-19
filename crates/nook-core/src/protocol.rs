@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":4}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":5}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection.
 //!
@@ -102,12 +102,21 @@ pub enum Request {
         /// The ID of the task.
         task: TaskId,
     },
+    /// Deletes the logs of one Cleaned task, or of all of them. It answers
+    /// [`Response::LogsDeleted`].
+    DeleteLogs {
+        /// The project of the tasks.
+        project: ProjectName,
+        /// The ID of the task, or every Cleaned task of the project if missing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        task: Option<TaskId>,
+    },
 }
 
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 8] = [
+    const TYPES: [&'static str; 9] = [
         "hello",
         "ping",
         "run",
@@ -116,6 +125,7 @@ impl Request {
         "list_tasks",
         "show_task",
         "clean_task",
+        "delete_logs",
     ];
 }
 
@@ -152,6 +162,12 @@ pub enum Response {
         worktree: PathBuf,
         /// What happened to the worktree and the branch.
         outcome: Outcome,
+    },
+    /// The answer to [`Request::DeleteLogs`].
+    LogsDeleted {
+        /// The tasks whose logs were deleted, ordered by ID. A task that had no
+        /// logs is not among them.
+        tasks: Vec<TaskId>,
     },
     /// The request failed. The connection stays open.
     Error {
@@ -333,6 +349,10 @@ impl Session {
                 self.command(engine, Command::CleanTask { project, task })
                     .await
             }
+            Ok(Request::DeleteLogs { project, task }) => {
+                self.command(engine, Command::DeleteLogs { project, task })
+                    .await
+            }
         }
     }
 
@@ -373,6 +393,7 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
     use std::path::Path;
     use std::time::Duration;
 
@@ -418,6 +439,14 @@ mod tests {
             Request::CleanTask {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
+            },
+            Request::DeleteLogs {
+                project: "app".parse().unwrap(),
+                task: Some(TaskId::new(7).unwrap()),
+            },
+            Request::DeleteLogs {
+                project: "app".parse().unwrap(),
+                task: None,
             },
         ]
     }
@@ -498,6 +527,9 @@ mod tests {
             })),
             sample_cleaned(Outcome::BranchKept(KeptBecause::WorktreeNotFound)),
             sample_cleaned(Outcome::NothingFound),
+            Response::LogsDeleted {
+                tasks: vec![TaskId::new(7).unwrap()],
+            },
             Response::error(ErrorCode::RequestFailed, "no task 7"),
             Response::error(ErrorCode::InvalidJson, "expected value at line 1 column 1"),
             Response::error(ErrorCode::InvalidRequest, "a request has a \"type\""),
@@ -547,12 +579,12 @@ mod tests {
 
     #[test]
     fn every_request_type_is_known() {
-        for request in sample_requests() {
-            let value = serde_json::to_value(&request).unwrap();
-            let kind = value["type"].as_str().unwrap();
-            assert!(Request::TYPES.contains(&kind), "{kind} is not in TYPES");
-        }
-        assert_eq!(Request::TYPES.len(), sample_requests().len());
+        let sampled: BTreeSet<String> = sample_requests()
+            .iter()
+            .map(|request| serde_json::to_value(request).unwrap()["type"].to_string())
+            .collect();
+        let known = Request::TYPES.map(|kind| format!("{kind:?}"));
+        assert_eq!(sampled, BTreeSet::from(known));
     }
 
     fn handle(session: &mut Session, line: &str) -> Response {

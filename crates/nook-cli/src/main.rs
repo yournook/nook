@@ -11,7 +11,7 @@ use std::process::ExitCode;
 
 use anyhow::Context;
 use clap::builder::{NonEmptyStringValueParser, TypedValueParser};
-use clap::{Parser, Subcommand, value_parser};
+use clap::{ArgGroup, Parser, Subcommand, value_parser};
 use nook_core::Error;
 use nook_core::config;
 use nook_core::daemon::Daemon;
@@ -107,11 +107,25 @@ enum TaskCommand {
     ///
     /// The branch is deleted only if it is merged into the base branch. A
     /// worktree with uncommitted changes is not removed, and an active task
-    /// cannot be cleaned. The logs of the task are kept.
+    /// cannot be cleaned. The logs of the task are kept until
+    /// `nook task delete-logs` deletes them.
     Clean {
         /// The ID of the task to clean.
         #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
         task_id: TaskId,
+    },
+    /// Delete the logs of a cleaned task, or of every cleaned task.
+    ///
+    /// The logs hold the output of setup, the agent, and the checks. What
+    /// `nook status` shows of the task besides them is kept.
+    #[command(group = ArgGroup::new("target").required(true).args(["task_id", "all"]))]
+    DeleteLogs {
+        /// The ID of the cleaned task.
+        #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+        task_id: Option<TaskId>,
+        /// Delete the logs of every cleaned task of the current project.
+        #[arg(long)]
+        all: bool,
     },
 }
 
@@ -168,6 +182,10 @@ fn run() -> anyhow::Result<ExitCode> {
         Some(Command::Task {
             action: TaskCommand::Clean { task_id },
         }) => task::clean(task_id)?,
+        // The parser makes sure that the ID is missing only with `--all`.
+        Some(Command::Task {
+            action: TaskCommand::DeleteLogs { task_id, all: _ },
+        }) => task::delete_logs(task_id)?,
         Some(Command::Daemon {
             action: DaemonCommand::Run { new_session },
         }) => run_daemon(new_session)?,

@@ -29,7 +29,7 @@ use crate::event::{CheckOutcome, CheckResult, RefChange, StateChanged};
 use crate::prepared;
 use crate::project::ProjectName;
 use crate::refs;
-use crate::step::{self, End, Surroundings};
+use crate::step::{self, End, StepCommand, Surroundings};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
@@ -214,7 +214,7 @@ async fn run_one(
     Ok(failure)
 }
 
-fn command(run: &CheckRun<'_>, number: usize, check: &config::Check) -> Result<Command, Error> {
+fn command(run: &CheckRun<'_>, number: usize, check: &config::Check) -> Result<StepCommand, Error> {
     let mut command = Command::new("/bin/sh");
     command.args(["-c", &check.command]);
     let surroundings = Surroundings {

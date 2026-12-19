@@ -11,8 +11,7 @@ use ratatui::layout::Rect;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::canvas::Canvas;
-use crate::terminal::Keyboard;
-use crate::text::{fit, plain, width};
+use crate::text::{plain, width};
 use crate::theme::{Hue, Theme};
 
 /// What a tab looks like in a field.
@@ -23,8 +22,8 @@ const TAB: &str = "    ";
 enum Kind {
     /// One line. A line break in pasted text becomes a space.
     Line,
-    /// Any number of lines. The keyboard decides which key is said to begin one.
-    Lines(Keyboard),
+    /// Any number of lines.
+    Lines,
 }
 
 /// What a key means for the one who opened the field.
@@ -61,8 +60,8 @@ impl Field {
     }
 
     /// An empty field for several lines.
-    pub(crate) fn lines(keyboard: Keyboard) -> Self {
-        Self::new(Kind::Lines(keyboard))
+    pub(crate) fn lines() -> Self {
+        Self::new(Kind::Lines)
     }
 
     fn new(kind: Kind) -> Self {
@@ -273,9 +272,8 @@ impl Field {
     }
 
     /// Draws the field into `area`, scrolled to the cursor, and returns where
-    /// the cursor belongs. A field of several lines says in its last row which
-    /// key begins a line. A field of one line
-    /// that is too long for its row shows the part that the cursor is in.
+    /// the cursor belongs. A field of one line that is too long for its row shows
+    /// the part that the cursor is in.
     pub(crate) fn draw(
         &mut self,
         canvas: &mut Canvas<'_>,
@@ -286,25 +284,16 @@ impl Field {
             return None;
         }
         let mut canvas = canvas.within(area);
-        let mut height = area.height;
-        if let Kind::Lines(keyboard) = self.kind
-            && height > 1
-        {
-            height -= 1;
-            let hint = format!("enter send   {} new line", keyboard.new_line());
-            let hint = fit(&hint, usize::from(area.width));
-            canvas.put(area.x, area.y + height, &hint, theme.fg(Hue::Dim));
-        }
         // The last column is for the cursor after a full row.
         self.columns = usize::from(area.width - 1);
         let rows = self.rows();
         let at = self.row_of_cursor(&rows);
-        let visible = usize::from(height);
+        let visible = usize::from(area.height);
         self.first = self
             .first
             .min(rows.len().saturating_sub(visible))
             .clamp((at + 1).saturating_sub(visible), at);
-        for (row, y) in rows.iter().skip(self.first).zip(area.y..area.y + height) {
+        for (row, y) in rows.iter().skip(self.first).zip(area.y..area.bottom()) {
             canvas.put(
                 area.x,
                 y,
@@ -337,18 +326,19 @@ mod tests {
     use ratatui::buffer::Buffer;
     use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyModifiers};
     use ratatui::layout::Rect;
+    use ratatui::style::Style;
     use unicode_segmentation::UnicodeSegmentation;
 
     use super::{Field, Typed};
     use crate::canvas::Canvas;
     use crate::fixtures::{LANGUAGES, text};
-    use crate::terminal::{Keyboard, with_terminal};
+    use crate::terminal::with_terminal;
     use crate::theme::{Depth, Scheme, Theme};
 
     const LONG: Duration = Duration::from_secs(60);
 
     fn lines(text: &str) -> Field {
-        let mut field = Field::lines(Keyboard::Plain);
+        let mut field = Field::lines();
         field.insert(text);
         field
     }
@@ -523,33 +513,33 @@ mod tests {
     fn up_and_down_go_by_the_rows_that_are_shown() {
         // Rows of 6 columns, and one for the cursor.
         let mut field = lines("検索結果を\nab");
-        let (screen, cursor) = draw(&mut field, 7, 4);
-        assert_eq!(screen, "検索結\n果を\nab\nenter …");
+        let (screen, cursor) = draw(&mut field, 7, 3);
+        assert_eq!(screen, "検索結\n果を\nab");
         assert_eq!(cursor, Some((2, 2)));
 
         plain(&mut field, KeyCode::Up);
-        assert_eq!(draw(&mut field, 7, 4).1, Some((2, 1)));
+        assert_eq!(draw(&mut field, 7, 3).1, Some((2, 1)));
         plain(&mut field, KeyCode::End);
         plain(&mut field, KeyCode::Up);
-        assert_eq!(draw(&mut field, 7, 4).1, Some((4, 0)));
+        assert_eq!(draw(&mut field, 7, 3).1, Some((4, 0)));
         plain(&mut field, KeyCode::Up);
-        assert_eq!(draw(&mut field, 7, 4).1, Some((4, 0)), "the top stops");
+        assert_eq!(draw(&mut field, 7, 3).1, Some((4, 0)), "the top stops");
         plain(&mut field, KeyCode::Down);
         plain(&mut field, KeyCode::Down);
-        assert_eq!(draw(&mut field, 7, 4).1, Some((2, 2)), "a shorter row");
+        assert_eq!(draw(&mut field, 7, 3).1, Some((2, 2)), "a shorter row");
         plain(&mut field, KeyCode::Down);
-        assert_eq!(draw(&mut field, 7, 4).1, Some((2, 2)), "the end stops");
+        assert_eq!(draw(&mut field, 7, 3).1, Some((2, 2)), "the end stops");
     }
 
     #[test]
     fn a_text_that_is_higher_than_the_field_scrolls_with_the_cursor() {
         let mut field = lines("1\n2\n3\n4\n5");
-        assert!(draw(&mut field, 40, 4).0.starts_with("3\n4\n5\n"));
+        assert!(draw(&mut field, 40, 3).0.starts_with("3\n4\n5"));
         for _ in 0..3 {
             plain(&mut field, KeyCode::Up);
         }
-        let (screen, cursor) = draw(&mut field, 40, 4);
-        assert!(screen.starts_with("2\n3\n4\n"), "{screen}");
+        let (screen, cursor) = draw(&mut field, 40, 3);
+        assert!(screen.starts_with("2\n3\n4"), "{screen}");
         assert_eq!(cursor, Some((1, 0)));
     }
 
@@ -598,12 +588,15 @@ mod tests {
             return;
         }
         let sent = with_terminal(|terminal, keyboard| {
-            let mut field = Field::lines(keyboard);
+            let mut field = Field::lines();
             loop {
                 terminal.draw(|frame| {
-                    let area = frame.area();
+                    let mut area = frame.area();
+                    area.height -= 1;
                     let theme = Theme::new(Scheme::Plain, Depth::Exact);
-                    let cursor = field.draw(&mut Canvas::new(frame.buffer_mut()), area, &theme);
+                    let mut canvas = Canvas::new(frame.buffer_mut());
+                    canvas.put(0, area.height, keyboard.new_line(), Style::new());
+                    let cursor = field.draw(&mut canvas, area, &theme);
                     frame.set_cursor_position(cursor.unwrap());
                 })?;
                 match event::read()? {
@@ -623,10 +616,10 @@ mod tests {
     #[test]
     fn the_keys_for_a_new_line_and_pasted_line_breaks_do_not_send_and_enter_does() {
         for (exact_keys, hint, keys) in [
-            (false, "ctrl+j new line", &["\x1b\r", "\n"][..]),
+            (false, "ctrl+j", &["\x1b\r", "\n"][..]),
             (
                 true,
-                "shift+enter new line",
+                "shift+enter",
                 &["\x1b[13;2u", "\x1b[13;3u", "\x1b[106;5u"],
             ),
         ] {
@@ -739,7 +732,7 @@ mod tests {
             let mut field = if one_line {
                 Field::line()
             } else {
-                Field::lines(Keyboard::Exact)
+                Field::lines()
             };
             for (code, modifiers, pasted) in edits {
                 for paste in [false, true] {

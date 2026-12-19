@@ -14,17 +14,17 @@ use tokio::task::spawn_blocking;
 
 use crate::Error;
 use crate::agent::{self, AgentRun};
-use crate::branch::{base_branch, default_branch};
+use crate::branch::base_branch;
 use crate::check::{self, CheckRun};
 use crate::commit;
-use crate::config::{self, LoadedConfig};
+use crate::config::{self, LoadedConfig, load_project};
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{CommitRecorded, DiffSummary, RefChange, WorktreeCreated};
 use crate::judgment::EarlierCheck;
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
-use crate::project::{Project, ProjectName, Registry};
+use crate::project::{Project, ProjectName};
 use crate::recheck::Recheck;
 use crate::refs;
 use crate::retry::History;
@@ -88,7 +88,7 @@ impl<'a> TaskRun<'a> {
     ) -> Result<Self, Error> {
         let (Project { git_dir, .. }, loaded) = {
             let (nook, name) = (nook.clone(), project.clone());
-            spawn_blocking(move || load(&nook, &name))
+            spawn_blocking(move || load_project(&nook, &name))
                 .await
                 .expect("reading the configuration does not panic")?
         };
@@ -357,15 +357,6 @@ pub(crate) async fn with_store<T: Send + 'static>(
     spawn_blocking(move || work(&EventStore::open(&nook, &project)?))
         .await
         .expect("reading the store and the refs does not panic")
-}
-
-/// The project `name` and its configuration, from the default branch of its
-/// repository and from `~/.nook/nook.toml`.
-pub(crate) fn load(nook: &NookDir, name: &ProjectName) -> Result<(Project, LoadedConfig), Error> {
-    let project = Registry::load(nook)?.find_by_name(name)?;
-    let branch = default_branch(&project.git_dir)?;
-    let loaded = config::load(nook, &project.git_dir, &branch)?;
-    Ok((project, loaded))
 }
 
 /// Completes when the task is interrupted, also if it already was.

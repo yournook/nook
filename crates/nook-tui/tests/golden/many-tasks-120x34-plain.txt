@@ -31,7 +31,7 @@
 │ Task number 5 with a second line                                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  enter open   tab next that needs you   q leave                                                   h j k l move  / find
+  space keys   enter open   t retry   c recheck   D clean   n new                                  h j k l move  / find
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -318,8 +318,11 @@
 30:23-28 dim
 30:30-33 dim
 33:2-6 bold
-33:15-17 bold
-33:41-41 bold
+33:15-19 bold
+33:28-28 bold
+33:38-38 bold
+33:50-50 bold
+33:60-60 bold
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

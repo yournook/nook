@@ -8,11 +8,14 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
+use nook_core::task::TaskId;
 use ratatui::buffer::Buffer;
 use ratatui::style::{Color, Modifier};
 
 use crate::app::App;
-use crate::fixtures::{app, give_results, like_the_design, open, render, text_like_the_design};
+use crate::fixtures::{
+    app, give_results, like_the_design, open, press_keys, render, text_like_the_design,
+};
 use crate::text::width;
 use crate::theme::Scheme;
 
@@ -105,6 +108,18 @@ fn details(scheme: Scheme, size: (u16, u16)) -> App {
     app
 }
 
+fn after(mut app: App, keys: &str) -> App {
+    press_keys(&mut app, keys);
+    app
+}
+
+/// The board with the task `id` chosen.
+fn chosen(scheme: Scheme, size: (u16, u16), id: u64) -> App {
+    let mut app = board(scheme, size);
+    app.select(TaskId::new(id).unwrap());
+    app
+}
+
 #[test]
 #[ignore = "it writes pictures and checks nothing"]
 fn write_pictures() {
@@ -116,9 +131,28 @@ fn write_pictures() {
         (Scheme::Plain, "#dddddd", "#000000"),
     ] {
         for size in [(120, 34), (80, 24)] {
-            for (name, mut app) in [
+            for (name, mut app) in vec![
                 ("board", board(scheme, size)),
                 ("details", details(scheme, size)),
+                ("approve", after(details(scheme, size), "a")),
+                (
+                    "reject",
+                    after(details(scheme, size), "rThe old limit has to stay."),
+                ),
+                (
+                    "new-task",
+                    after(
+                        board(scheme, size),
+                        "nShow a warning when the trial ends in 3 days",
+                    ),
+                ),
+                ("keys", after(board(scheme, size), " ")),
+                ("keys-details", after(details(scheme, size), " ")),
+                ("recheck", after(board(scheme, size), "c")),
+                ("clean", after(board(scheme, size), "D")),
+                ("retry", after(chosen(scheme, size, 17), "t")),
+                ("stop", after(chosen(scheme, size, 20), "s")),
+                ("no-task", app(scheme, vec![])),
             ] {
                 let scheme = format!("{scheme:?}").to_lowercase();
                 let file = target.join(format!("{name}-{}-{scheme}.svg", size.0));

@@ -1,15 +1,19 @@
 //! The state of the UI. It does no I/O: messages and keys go in, and a drawing
 //! reads what it needs.
 
+use nook_core::project::ProjectName;
 use nook_core::protocol::Response;
 use nook_core::subscription::{LiveTasks, TaskOverview};
 use nook_core::task::{TaskId, TaskState};
 use ratatui::layout::{Position, Rect};
 
+use crate::asker::Ask;
 use crate::card::reason;
 use crate::details::{Details, Looked};
 use crate::dialog::DialogHits;
 use crate::field::Field;
+use crate::form::Form;
+use crate::form_view::FormHits;
 use crate::parts::{ButtonHits, Look};
 use crate::reader::{Read, Results, Wanted};
 use crate::terminal::Keyboard;
@@ -243,6 +247,11 @@ pub(crate) struct Hits {
     pub(crate) buttons: ButtonHits,
     /// The details, if they are open.
     pub(crate) dialog: Option<DialogHits>,
+    /// The dialog that asks before something is done, if one is open.
+    pub(crate) form: Option<FormHits>,
+    /// The list of what can be done, if it is open: its frame, and the rows that
+    /// can be chosen, with their places among all of them.
+    pub(crate) menu: Option<(Rect, Vec<(Rect, usize)>)>,
 }
 
 /// The results of the selected task, which the box under the board shows. They are
@@ -254,12 +263,17 @@ struct Glance {
     revision: u64,
     /// What was read last, if anything was.
     results: Option<Results>,
+    /// Why the results could not be read the last time.
+    failure: Option<String>,
+    /// Whether the last event of the task is in what was read last.
+    is_current: bool,
 }
 
 #[derive(Debug)]
 pub(crate) struct App {
     /// The name of the project.
     pub(crate) label: String,
+    pub(crate) project: ProjectName,
     pub(crate) link: Link,
     pub(crate) live: LiveTasks,
     pub(crate) selected: Option<TaskId>,
@@ -274,9 +288,19 @@ pub(crate) struct App {
     /// The details that are open over the board.
     pub(crate) details: Option<Details>,
     pub(crate) looked: Looked,
-    /// The last number that was given to something that has to be read.
+    /// The dialog that asks before something is done, over everything else.
+    pub(crate) form: Option<Form>,
+    /// The list of what can be done, with the place of the chosen entry.
+    pub(crate) menu: Option<usize>,
+    /// What the asking thread has to do, until it is given to it.
+    pub(crate) asks: Vec<Ask>,
+    /// The task to choose once it is known, which the user has just created.
+    pub(crate) follow: Option<TaskId>,
+    /// The last number that was given to something that has to be read or asked.
     last_number: u64,
     pub(crate) bottom: Bottom,
+    /// What [`Self::bottom`] shows once no field is open there.
+    pub(crate) later: Option<Bottom>,
     /// What the last search looked for, as it was typed.
     pub(crate) search: Option<String>,
     pub(crate) layout: Layout,
@@ -289,9 +313,10 @@ pub(crate) struct App {
 }
 
 impl App {
-    pub(crate) fn new(label: &str, theme: Theme) -> Self {
+    pub(crate) fn new(label: &str, project: ProjectName, theme: Theme) -> Self {
         Self {
             label: label.to_owned(),
+            project,
             link: Link::Connecting,
             live: LiveTasks::default(),
             selected: None,
@@ -301,8 +326,13 @@ impl App {
             glance: None,
             details: None,
             looked: Looked::new(),
+            form: None,
+            menu: None,
+            asks: Vec::new(),
+            follow: None,
             last_number: 0,
             bottom: Bottom::Keys,
+            later: None,
             search: None,
             layout: Layout::Columns,
             hits: Hits::default(),
@@ -313,20 +343,18 @@ impl App {
         }
     }
 
-    /// An empty field for several lines.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the dialogs that ask for a prompt or a reason open it"
-        )
-    )]
-    pub(crate) fn lines_field(&self) -> Field {
-        Field::lines(self.keyboard)
+    /// How things are drawn that only a dialog or the list of keys can cover.
+    /// What is behind one of them cannot be clicked.
+    pub(crate) fn look(&self) -> Look {
+        let is_covered = self.form.is_some() || self.menu.is_some();
+        Look {
+            pointer: self.pointer.filter(|_| !is_covered),
+            ..self.look_on_top()
+        }
     }
 
-    /// How things are drawn that are behind no other.
-    pub(crate) fn look(&self) -> Look {
+    /// How things are drawn that nothing covers.
+    pub(crate) fn look_on_top(&self) -> Look {
         Look {
             theme: self.theme,
             pointer: self.pointer,
@@ -360,6 +388,7 @@ impl App {
                     && is_about(glance.task)
                 {
                     glance.revision = number;
+                    glance.is_current = false;
                 }
                 self.live.apply(message);
             }
@@ -373,17 +402,29 @@ impl App {
     pub(crate) fn read(&mut self, read: Read) {
         if let Read::Results {
             task,
-            results: Ok(results),
+            revision,
+            results,
         } = &read
             && let Some(glance) = &mut self.glance
             && glance.task == *task
         {
-            glance.results = Some((**results).clone());
+            match results {
+                Ok(results) => {
+                    glance.results = Some((**results).clone());
+                    glance.failure = None;
+                }
+                Err(failure) => glance.failure = Some(failure.clone()),
+            }
+            glance.is_current = *revision == glance.revision;
         }
         if let Some(details) = &mut self.details {
             match read {
-                Read::Results { task, results } if task == details.task => {
-                    details.take_results(results);
+                Read::Results {
+                    task,
+                    revision,
+                    results,
+                } if task == details.task => {
+                    details.take_results(revision, results);
                 }
                 Read::Results { .. } => {}
                 Read::Text { reading, text } => details.take_text(reading, text),
@@ -392,15 +433,15 @@ impl App {
         self.settle_details();
     }
 
-    /// What the reader has to read: for the open details, or else for the box under
-    /// the board, which the list does not have.
+    /// What the reader has to read: for the open details, or else for a dialog or
+    /// the box under the board, which the list does not have.
     pub(crate) fn wanted(&self) -> Option<Wanted> {
         if let Some(details) = &self.details {
             return Some(details.wanted());
         }
         let glance = self.glance.as_ref();
         glance
-            .filter(|_| self.layout == Layout::Columns)
+            .filter(|_| self.layout == Layout::Columns || self.form.is_some())
             .map(|glance| Wanted {
                 task: glance.task,
                 revision: glance.revision,
@@ -418,19 +459,34 @@ impl App {
             .and_then(|glance| glance.results.as_ref())
     }
 
-    /// Makes the glance that of the selected task.
+    /// The results of `task`, or why there are none, if they were read since its
+    /// last event.
+    pub(crate) fn known_at_a_glance(&self, task: TaskId) -> Option<Result<&Results, &str>> {
+        let glance = self.glance.as_ref();
+        let glance = glance.filter(|glance| glance.task == task && glance.is_current)?;
+        match (&glance.failure, &glance.results) {
+            (Some(failure), _) => Some(Err(failure)),
+            (None, results) => results.as_ref().map(Ok),
+        }
+    }
+
+    /// Makes the glance that of the task that a dialog is about, or else that of
+    /// the selected one.
     fn look_at_selected(&mut self) {
-        if self.glance.as_ref().map(|glance| glance.task) != self.selected {
+        let about = self.form.as_ref().and_then(Form::task).or(self.selected);
+        if self.glance.as_ref().map(|glance| glance.task) != about {
             let revision = self.next_number();
-            self.glance = self.selected.map(|task| Glance {
+            self.glance = about.map(|task| Glance {
                 task,
                 revision,
                 results: None,
+                failure: None,
+                is_current: false,
             });
         }
     }
 
-    fn next_number(&mut self) -> u64 {
+    pub(crate) fn next_number(&mut self) -> u64 {
         self.last_number += 1;
         self.last_number
     }
@@ -448,10 +504,11 @@ impl App {
                 Some(Glance {
                     revision,
                     results: Some(results),
+                    is_current: true,
                     ..
                 }) => {
                     let mut details = Details::new(id, *revision);
-                    details.take_results(Ok(Box::new(results.clone())));
+                    details.take_results(*revision, Ok(Box::new(results.clone())));
                     details
                 }
                 _ => Details::new(id, number),
@@ -477,6 +534,10 @@ impl App {
             && self.live.task(details.task).is_none()
         {
             self.details = None;
+        }
+        if let Some(id) = self.follow.filter(|&id| self.live.task(id).is_some()) {
+            self.follow = None;
+            self.select(id);
         }
         self.keep_a_selection();
         self.look_at_selected();

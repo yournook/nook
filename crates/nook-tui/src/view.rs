@@ -11,15 +11,16 @@ use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 
+use crate::action::Action;
 use crate::app::{App, Board, Bottom, Group, Hits, Layout, LeaveKey, Link};
 use crate::canvas::{Canvas, THIN};
 use crate::card::{self, CARD_HEIGHT, age, mark, reason, state_hue, text_styles, title};
 use crate::details::{about_of, kind_of, was_looked_at};
-use crate::dialog;
-use crate::parts::{Button, Look, columns, foot, message, row_ground, titled};
+use crate::parts::{Button, Look, buttons, columns, foot, message, row_ground, titled};
 use crate::reader::Results;
 use crate::text::{fit, fit_end, width, wrap};
 use crate::theme::{Hue, Theme};
+use crate::{dialog, form_view, menu};
 
 /// How tall the box under the board is, with its border.
 const BOX_HEIGHT: u16 = 6;
@@ -60,7 +61,7 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     canvas.fill(area, theme.ground(Hue::Ground));
     head(app, &board, &mut canvas, area);
     if board.is_empty() {
-        empty(app, &mut canvas, area);
+        empty(app, &mut canvas, area, look);
     } else {
         match app.layout {
             Layout::Columns => board_of(app, &board, now, &mut canvas, area, look),
@@ -91,7 +92,12 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
         }
     }
     notice(app, &mut canvas, area);
-    let cursor = bottom(app, &mut canvas, last);
+    if app.form.is_some() || app.menu.is_some() {
+        app.hits.buttons.clear();
+    }
+    let in_a_form = form_view::draw(app, &mut canvas, area);
+    menu::draw(app, &mut canvas, area);
+    let cursor = bottom(app, &mut canvas, last).or(in_a_form);
     canvas.fit(theme);
     if let Some((x, y)) = cursor {
         frame.set_cursor_position((x, y));
@@ -187,16 +193,29 @@ fn notice(app: &App, canvas: &mut Canvas<'_>, area: Rect) {
 }
 
 /// One line in the middle of a board without a task.
-fn empty(app: &App, canvas: &mut Canvas<'_>, area: Rect) {
+fn empty(app: &mut App, canvas: &mut Canvas<'_>, area: Rect, look: Look) {
     let text = match app.link {
         Link::Connecting => "Connecting to the nook daemon…",
-        Link::Live => "No open tasks. Start one with: nook run \"<prompt>\"",
+        Link::Live => "No open tasks.",
         Link::Lost(_) | Link::OtherVersion => return,
     };
     let text = fit(text, usize::from(area.width).saturating_sub(2));
     let x = area.x + (area.width - columns(&text)) / 2;
     let y = area.y + area.height / 2;
     canvas.put(x, y, &text, app.theme.bold(Hue::Text));
+    if app.link == Link::Live {
+        let button = [Button::new(KeyCode::Char('n'), "n", "new task")];
+        let width = columns(" n new task ").min(area.width);
+        let row = Rect {
+            x: area.x + (area.width - width) / 2,
+            y: y + 2,
+            width,
+            height: 1,
+        };
+        if row.y + 2 < area.bottom() {
+            buttons(canvas, look, row, &button, &mut app.hits.buttons);
+        }
+    }
 }
 
 /// The widths of the four columns. An empty column of queued tasks folds.
@@ -635,17 +654,18 @@ fn task_row(
 
 /// What can be done on the board.
 fn buttons_of(app: &App, board: &Board) -> Vec<Button> {
-    let mut all = Vec::new();
+    let mut all = vec![Button::new(KeyCode::Char(' '), "space", "keys")];
     if !board.is_empty() {
         all.push(Button::new(KeyCode::Enter, "enter", "open"));
-        if !board.column(Group::NeedsYou).is_empty() {
-            all.push(Button::new(KeyCode::Tab, "tab", "next that needs you"));
-        }
-        if app.search.is_some() {
-            all.push(Button::new(KeyCode::Char('n'), "n", "next match"));
-        }
     }
-    all.push(Button::new(KeyCode::Char('q'), "q", "leave"));
+    if let Some(overview) = app.selected_task() {
+        all.extend(Action::offered(overview).into_iter().map(Action::button));
+    }
+    all.push(if app.search.is_some() {
+        Button::new(KeyCode::Char('n'), "n", "next match")
+    } else {
+        Button::new(KeyCode::Char('n'), "n", "new")
+    });
     all
 }
 
@@ -746,7 +766,11 @@ mod tests {
 
     #[test]
     fn the_head_leaves_out_what_is_zero_but_not_the_running_and_says_4_running_without_a_limit() {
-        let mut app = App::new("app", Theme::new(Scheme::Plain, Depth::Exact));
+        let mut app = App::new(
+            "app",
+            "app".parse().unwrap(),
+            Theme::new(Scheme::Plain, Depth::Exact),
+        );
         app.daemon(Update::Message(Response::Snapshot {
             seq: 1,
             tasks: vec![task(1, TaskState::Passed, "ok", 1)],
@@ -759,7 +783,11 @@ mod tests {
         assert!(!head.contains("queued"), "{head:?}");
         assert!(!head.contains("closed"), "{head:?}");
 
-        let mut working = App::new("app", Theme::new(Scheme::Plain, Depth::Exact));
+        let mut working = App::new(
+            "app",
+            "app".parse().unwrap(),
+            Theme::new(Scheme::Plain, Depth::Exact),
+        );
         working.daemon(Update::Message(Response::Snapshot {
             seq: 1,
             tasks: vec![
@@ -815,7 +843,11 @@ mod tests {
 
     #[test]
     fn before_the_first_snapshot_the_board_says_it_connects_and_not_that_there_is_no_task() {
-        let mut app = App::new("app", Theme::new(Scheme::Plain, Depth::Exact));
+        let mut app = App::new(
+            "app",
+            "app".parse().unwrap(),
+            Theme::new(Scheme::Plain, Depth::Exact),
+        );
 
         let screen = lines(&mut app, 100, 10).join("\n");
 
@@ -830,7 +862,7 @@ mod tests {
         let screen = lines(&mut app, 100, 10).join("\n");
 
         assert!(
-            screen.contains("No open tasks. Start one with: nook run \"<prompt>\""),
+            screen.contains("No open tasks.") && screen.contains(" n new task"),
             "{screen}"
         );
     }
@@ -840,19 +872,22 @@ mod tests {
         let bottom = |app: &mut App, width| lines(app, width, 24).pop().unwrap();
 
         let mut empty = app(Scheme::Plain, vec![]);
-        assert_eq!(bottom(&mut empty, 100).trim(), "q leave");
+        assert_eq!(bottom(&mut empty, 100).trim(), "space keys   n new");
 
-        let mut none_need_you = app(Scheme::Plain, vec![task(1, TaskState::Running, "", 1)]);
-        let line = bottom(&mut none_need_you, 100);
+        let mut running = app(Scheme::Plain, vec![task(1, TaskState::Running, "", 1)]);
+        let line = bottom(&mut running, 100);
+        assert!(line.contains("enter open   s stop   n new"), "{line:?}");
         assert!(line.ends_with("h j k l move  / find"), "{line:?}");
-        assert!(!line.contains("tab"), "{line:?}");
 
-        let mut needs_you = app(Scheme::Plain, vec![task(1, TaskState::Failed, "", 1)]);
-        let line = bottom(&mut needs_you, 100);
-        assert!(line.contains("tab next that needs you"), "{line:?}");
+        let mut failed = app(Scheme::Plain, vec![task(1, TaskState::Failed, "", 1)]);
+        let line = bottom(&mut failed, 100);
+        assert!(
+            line.contains("enter open   t retry   c recheck   D clean   n new"),
+            "{line:?}"
+        );
 
-        let list = bottom(&mut needs_you, 80);
-        assert!(list.contains("j k move"), "{list:?}");
+        let list = bottom(&mut failed, 80);
+        assert!(list.contains("n new"), "{list:?}");
         assert!(!list.contains("h j k l"), "{list:?}");
     }
 

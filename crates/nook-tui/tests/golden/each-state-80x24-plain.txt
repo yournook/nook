@@ -21,7 +21,7 @@
 
 
 
-  enter open   tab next that needs you   q leave               j k move  / find
+  space keys   enter open   a approve   r reject   c recheck   D clean   n new
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -93,10 +93,9 @@
 12:53-58 dim
 12:77-78 dim
 23:2-6 bold
-23:15-17 bold
-23:41-41 bold
-23:63-63 dim
-23:65-65 dim
-23:67-70 dim
-23:73-73 dim
-23:75-78 dim
+23:15-19 bold
+23:28-28 bold
+23:40-40 bold
+23:51-51 bold
+23:63-63 bold
+23:73-73 bold

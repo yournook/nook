@@ -166,7 +166,7 @@ Below 100 columns, the list is above the text and has nine rows:
 
 ## Dialogs
 
-A dialog is in the middle of the screen, at most 76 cells wide, with the background `panel`. The border and the title have the color of its main button. `✕` is at the right of the top line. The last row has the main button with `enter`, then `esc cancel`, and then hints in `dim`. The row above them is for an error, in bold `red`. A text field has the background `surface`.
+A dialog is in the middle of the screen, at most 76 cells wide, with the background `panel`. The border and the title have the color of its main button. `✕` is at the right of the top line. The last row has the main button with `enter`, then `esc cancel`, and then hints in `dim`. The row above them is for an error, in bold `red`. A text field has the background `surface`. While the daemon is asked, the last row says so instead, and an answer that refuses is the error.
 
 Approve. The signals are listed, and the ones that were not looked at are `yellow`:
 
@@ -182,6 +182,10 @@ Start a task, written by hand or from an issue on GitHub. The chosen tab and the
 
 ![The open issues of the repository in the dialog for a new task](images/terminal-ui/new-task-from-an-issue.png)
 
+Below the agents are the branch and the scope, each a field of one row with its name before it and a hint in `dim` while it is empty. The row with the keys has its name in bold `yellow`.
+
+Run a task again: like a new task, in `blue`, with the prompt and the agents. Check it again: `blue`. Stop it, cancel it, or remove its worktree: `red`. These three have no field. They say in `text` what happens and in `dim` what is refused.
+
 Open a pull request:
 
 ![The dialog that shows what is pushed and what Nook writes into the pull request](images/terminal-ui/pull-request.png)
@@ -192,7 +196,7 @@ Drop a task:
 
 ## What you can do here
 
-`space` opens a list of everything that can be done on the screen, at the bottom left, with a `yellow` border on `panel`. The headings are bold `blue`, the keys bold `yellow`, and what only moves is `dim`.
+`space` opens a list of everything that can be done on the screen, at the bottom left, with a `yellow` border on `panel`. The headings are bold `blue`, the keys bold `yellow`, and what only moves is `dim`. The entry that `enter` takes has the background of a chosen row. Below 100 columns there are two columns.
 
 ![The list of the keys of the board, in three columns](images/terminal-ui/keys.png)
 

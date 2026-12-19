@@ -21,7 +21,7 @@
 │ 👨‍👩‍👧 and 👩‍👩‍👦‍👦👨‍👩‍👧 👍🏽 👨‍👩‍👧 and 👩‍👩‍👦‍👦👨‍👩‍👧 👍🏽 👨‍👩‍👧 and 👩‍👩‍👦‍👦👨‍👩‍👧 👍🏽 👨‍👩‍👧 and 👩‍👩‍👦‍👦👨‍👩‍👧 👍🏽                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  enter open   tab next that needs you   q leave                               h j k l move  / find
+  space keys   enter open   t retry   c recheck   D clean   n new              h j k l move  / find
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -131,8 +131,11 @@
 20:56-56 dim
 20:59-59 dim
 23:2-6 bold
-23:15-17 bold
-23:41-41 bold
+23:15-19 bold
+23:28-28 bold
+23:38-38 bold
+23:50-50 bold
+23:60-60 bold
 23:79-79 dim
 23:81-81 dim
 23:83-83 dim

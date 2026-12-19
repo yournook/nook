@@ -42,6 +42,7 @@ use tokio::time::sleep;
 
 use crate::Error;
 use crate::branch::{BranchName, base_branch, ensure_at};
+use crate::config::load_project;
 use crate::decision;
 use crate::environment::Environment;
 use crate::error::describe;
@@ -60,7 +61,7 @@ use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
 use crate::task_log;
-use crate::task_run::{TaskRun, load, with_store};
+use crate::task_run::{TaskRun, with_store};
 use crate::terminal::{self, Attachment, Host, Terminal, TerminalSize};
 use crate::transition::Trigger;
 use crate::worktree::{self, Cleaned, has_worktree};
@@ -253,7 +254,7 @@ impl Scheduler {
         scope: Vec<PathPattern>,
         work: Work,
     ) -> Result<Task, Error> {
-        let (registered, loaded) = load(&self.0.nook, project)?;
+        let (registered, loaded) = load_project(&self.0.nook, project)?;
         let limit = loaded.config.max_parallel;
         let agent = loaded.config.agent(agent)?;
         if let Work::Conversation(prompt) = &work {
@@ -592,7 +593,7 @@ impl Scheduler {
     }
 
     fn clean_now(&self, project: &ProjectName, id: TaskId) -> Result<Cleaned, Error> {
-        let (registered, loaded) = load(&self.0.nook, project)?;
+        let (registered, loaded) = load_project(&self.0.nook, project)?;
         let base = base_branch(&registered.git_dir, &loaded.config)?;
         let mut store = self.open_store(project)?;
         let lock = self.0.nook.project_lock(project);
@@ -686,7 +687,7 @@ impl Scheduler {
     }
 
     fn recheck_now(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
-        let (registered, loaded) = load(&self.0.nook, project)?;
+        let (registered, loaded) = load_project(&self.0.nook, project)?;
         let limit = loaded.config.max_parallel;
         let mut store = self.open_store(project)?;
         // Held to the end. Taken before `running`, and never the other way
@@ -782,7 +783,7 @@ impl Scheduler {
         prompt: Option<String>,
         agent: Option<&str>,
     ) -> Result<Task, Error> {
-        let (registered, loaded) = load(&self.0.nook, project)?;
+        let (registered, loaded) = load_project(&self.0.nook, project)?;
         let limit = loaded.config.max_parallel;
         let mut store = self.open_store(project)?;
         // Held to the end. Taken before `running`, and never the other way
@@ -973,7 +974,7 @@ impl Scheduler {
         if !store.has_queued()? {
             return Ok(());
         }
-        let limit = load(&self.0.nook, project)?.1.config.max_parallel;
+        let limit = load_project(&self.0.nook, project)?.1.config.max_parallel;
         match self.running().as_mut() {
             Some(running) => self.fill(running, &mut store, project, limit),
             None => Ok(()),
@@ -1073,7 +1074,7 @@ impl Scheduler {
     /// The limit of active tasks of `project`, as configured now, or `None` if it cannot be read.
     pub(crate) async fn max_parallel(&self, project: &ProjectName) -> Option<NonZeroUsize> {
         let (nook, name) = (self.0.nook.clone(), project.clone());
-        let loaded = spawn_blocking(move || load(&nook, &name))
+        let loaded = spawn_blocking(move || load_project(&nook, &name))
             .await
             .expect("loading the configuration does not panic");
         match loaded {

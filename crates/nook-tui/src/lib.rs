@@ -9,7 +9,9 @@
 //! daemon tells, and that the user wants to leave. A thread that ends is
 //! reported too, so that the UI ends with an error and does not hang.
 
+mod action;
 mod app;
+mod asker;
 mod canvas;
 mod card;
 mod daemon;
@@ -17,7 +19,10 @@ mod details;
 mod dialog;
 mod doc;
 mod field;
+mod form;
+mod form_view;
 mod input;
+mod menu;
 mod parts;
 mod patch;
 mod reader;
@@ -40,6 +45,7 @@ use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 
 use crate::app::{App, Update};
+use crate::asker::{Answer, Ask};
 use crate::reader::{Read, Wanted};
 use crate::terminal::{Tui, is_taken, with_terminal};
 use crate::theme::Theme;
@@ -57,6 +63,8 @@ enum Message {
     Daemon(Update),
     /// Something that the details show was read.
     Read(Read),
+    /// What the user asked for was done, or was refused.
+    Answer(Answer),
     /// The process was asked to end.
     Leave,
     /// A thread has ended.
@@ -98,9 +106,14 @@ pub fn run(
         let (nook, project) = (nook.clone(), project.clone());
         move |sender| reader::serve(&nook, &project, &asked, &sender)
     });
-    let nook = nook.clone();
-    spawn("daemon", &sender, move |sender| {
-        daemon::follow(&nook, &project, connection, &sender);
+    let (todo, work) = mpsc::channel();
+    spawn("asker", &sender, {
+        let (nook, project) = (nook.clone(), project.clone());
+        move |sender| asker::serve(&nook, &project, &work, &sender)
+    });
+    spawn("daemon", &sender, {
+        let (nook, project) = (nook.clone(), project.clone());
+        move |sender| daemon::follow(&nook, &project, connection, &sender)
     });
     with_terminal(|terminal, keyboard| {
         spawn("input", &sender, |sender| {
@@ -111,9 +124,9 @@ pub fn run(
             }
         });
         drop(sender);
-        let mut app = App::new(label, theme);
+        let mut app = App::new(label, project, theme);
         app.keyboard = keyboard;
-        event_loop(terminal, app, &receiver, &asks)
+        event_loop(terminal, app, &receiver, &asks, &todo)
     })
 }
 
@@ -157,6 +170,7 @@ fn event_loop(
     mut app: App,
     receiver: &Receiver<Message>,
     asks: &Sender<Option<Wanted>>,
+    todo: &Sender<Ask>,
 ) -> anyhow::Result<()> {
     let mut asked = None;
     loop {
@@ -177,6 +191,7 @@ fn event_loop(
                 Message::Terminal(event) => app.event(event),
                 Message::Daemon(update) => app.daemon(update),
                 Message::Read(read) => app.read(read),
+                Message::Answer(answer) => app.answered(answer),
                 Message::Leave => return Ok(()),
                 Message::Ended(what) => bail!(what),
             }
@@ -184,9 +199,12 @@ fn event_loop(
                 return Ok(());
             }
         }
+        for ask in app.asks.drain(..) {
+            // A thread that has ended is reported as a message.
+            let _ = todo.send(ask);
+        }
         let wanted = app.wanted();
         if wanted != asked {
-            // A reader that has ended is reported as a message.
             let _ = asks.send(wanted.clone());
             asked = wanted;
         }

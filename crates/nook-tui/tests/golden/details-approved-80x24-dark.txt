@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  q close   enter to the text   tab next     j k move  ctrl+d ctrl+u scroll ┃
+ ┃  space keys   q close   D clean   tab next  j k move  ctrl+d ctrl+u scroll ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  enter open   tab next that needs you   q leave               j k move  / find
+  space keys   enter open   D clean   n new                    j k move  / find
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -177,17 +177,21 @@
 21:1-1 green
 21:2-2 on panel
 21:3-3 on surface
-21:4-4 yellow on surface bold
-21:5-11 on surface
-21:12-12 on panel
-21:13-13 on surface
-21:14-18 yellow on surface bold
-21:19-31 on surface
-21:32-32 on panel
-21:33-33 on surface
-21:34-36 yellow on surface bold
-21:37-42 on surface
-21:43-46 on panel
+21:4-8 yellow on surface bold
+21:9-14 on surface
+21:15-15 on panel
+21:16-16 on surface
+21:17-17 yellow on surface bold
+21:18-24 on surface
+21:25-25 on panel
+21:26-26 on surface
+21:27-27 yellow on surface bold
+21:28-34 on surface
+21:35-35 on panel
+21:36-36 on surface
+21:37-39 yellow on surface bold
+21:40-45 on surface
+21:46-46 on panel
 21:47-47 dim on panel
 21:48-48 on panel
 21:49-49 dim on panel
@@ -210,23 +214,23 @@
 23:12-12 on #252536
 23:13-13 on #1c1c2b
 23:14-14 on #252536
-23:15-17 #6b635b on #252536 bold
-23:18-18 on #252536
-23:19-22 #5b5e73 on #252536
-23:23-23 on #252536
-23:24-27 #5b5e73 on #252536
-23:28-28 on #252536
-23:29-33 #5b5e73 on #252536
-23:34-34 on #252536
-23:35-37 #5b5e73 on #252536
-23:38-38 on #252536
-23:39-39 on #1c1c2b
-23:40-40 on #252536
-23:41-41 #6b635b on #252536 bold
-23:42-42 on #252536
-23:43-47 #5b5e73 on #252536
-23:48-48 on #252536
-23:49-62 on #1c1c2b
+23:15-19 #6b635b on #252536 bold
+23:20-20 on #252536
+23:21-24 #5b5e73 on #252536
+23:25-25 on #252536
+23:26-26 on #1c1c2b
+23:27-27 on #252536
+23:28-28 #6b635b on #252536 bold
+23:29-29 on #252536
+23:30-34 #5b5e73 on #252536
+23:35-35 on #252536
+23:36-36 on #1c1c2b
+23:37-37 on #252536
+23:38-38 #6b635b on #252536 bold
+23:39-39 on #252536
+23:40-42 #5b5e73 on #252536
+23:43-43 on #252536
+23:44-62 on #1c1c2b
 23:63-63 hover on #1c1c2b
 23:64-64 on #1c1c2b
 23:65-65 hover on #1c1c2b

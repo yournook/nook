@@ -191,6 +191,8 @@ struct Text {
 pub(crate) struct Details {
     pub(crate) task: TaskId,
     revision: u64,
+    /// Whether the last event of the task is in what was read last.
+    is_current: bool,
     results: Option<Results>,
     /// Why the results could not be read the last time.
     pub(crate) failure: Option<String>,
@@ -213,6 +215,7 @@ impl Details {
         Self {
             task,
             revision: number,
+            is_current: false,
             results: None,
             failure: None,
             sections: Vec::new(),
@@ -227,6 +230,17 @@ impl Details {
     /// Something happened to the task, so its results have to be read again.
     pub(crate) fn outdated(&mut self, number: u64) {
         self.revision = number;
+        self.is_current = false;
+    }
+
+    /// The results, or why there are none, if they were read since the last event
+    /// of the task.
+    pub(crate) fn known(&self) -> Option<Result<&Results, &str>> {
+        match (&self.failure, &self.results) {
+            _ if !self.is_current => None,
+            (Some(failure), _) => Some(Err(failure)),
+            (None, results) => results.as_ref().map(Ok),
+        }
     }
 
     pub(crate) fn wanted(&self) -> Wanted {
@@ -243,7 +257,8 @@ impl Details {
         }
     }
 
-    pub(crate) fn take_results(&mut self, results: Result<Box<Results>, String>) {
+    pub(crate) fn take_results(&mut self, revision: u64, results: Result<Box<Results>, String>) {
+        self.is_current = revision == self.revision;
         match results {
             Ok(results) => {
                 self.failure = None;
@@ -486,7 +501,7 @@ impl Details {
     }
 
     /// How many signals there are, and how many the user has not looked at.
-    fn signals(&self, looked: &Looked) -> (usize, usize) {
+    pub(crate) fn signals(&self, looked: &Looked) -> (usize, usize) {
         let signals = || self.items().filter_map(Item::signal);
         let left = signals().filter(|signal| !self.was_looked_at(signal, looked));
         (signals().count(), left.count())
@@ -1359,7 +1374,6 @@ mod tests {
             let mut app = opened(overview.clone(), running.clone(), &read);
             press(&mut app, KeyCode::Char(pane));
             let before = screen(&mut app);
-            press(&mut app, KeyCode::Char('n'));
             press(&mut app, KeyCode::Char('N'));
             assert_eq!(screen(&mut app), before, "nothing was looked for yet");
 
@@ -1399,7 +1413,7 @@ mod tests {
         screen(&mut app);
         press(&mut app, KeyCode::Enter);
 
-        for key in ['g', 'G', 'n', 'N'] {
+        for key in ['g', 'G', 'N'] {
             press(&mut app, KeyCode::Char(key));
             assert!(screen(&mut app).contains("Reading the results"));
         }

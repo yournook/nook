@@ -10,7 +10,9 @@
 
 
 
-               No open tasks. Start one with: nook run "<prompt>"
+                                 No open tasks.
+
+                                   n new task
 
 
 
@@ -19,9 +21,7 @@
 
 
 
-
-
-  q leave
+  space keys   n new
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -38,17 +38,18 @@
 0:71-71 on panel
 0:72-78 dim on panel
 0:79-79 on panel
-12:15-16 bold
-12:18-21 bold
-12:23-28 bold
-12:30-34 bold
-12:36-38 bold
-12:40-44 bold
-12:46-49 bold
-12:51-53 bold
-12:55-64 bold
+12:33-34 bold
+12:36-39 bold
+12:41-46 bold
+14:34-34 on surface
+14:35-35 yellow on surface bold
+14:36-45 on surface
 23:0-0 on panel
 23:1-1 on surface
-23:2-2 yellow on surface bold
-23:3-9 on surface
-23:10-79 on panel
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-15 yellow on surface bold
+23:16-20 on surface
+23:21-79 on panel

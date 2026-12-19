@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use nook_core::config::OnFail;
 use nook_core::event::{Decider, Decision, Verdict};
 use nook_core::subscription::TaskOverview;
-use nook_core::task::TaskState;
+use nook_core::task::{TaskId, TaskState};
 use nook_test_support::assert_golden;
 use ratatui::buffer::{Buffer, Cell};
 use ratatui::layout::Rect;
@@ -16,9 +16,10 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use crate::app::App;
 use crate::canvas::Canvas;
+use crate::field::Field;
 use crate::fixtures::{
-    LANGUAGES, app, changed, checked, give_results, like_the_design, named, open, render, results,
-    several_signals, task, text, text_like_the_design, verifying,
+    LANGUAGES, app, changed, checked, give_results, like_the_design, named, open, press_keys,
+    render, results, several_signals, task, text, text_like_the_design, verifying,
 };
 use crate::reader::Results;
 use crate::theme::{Depth, Hue, Scheme, Theme};
@@ -204,6 +205,48 @@ fn the_details_of_the_pictures_point_at_the_line_that_matters() {
     }
 }
 
+/// The screen of `make` after `keys`, with the agents of a `nook.toml`.
+fn after_keys(name: &str, themes: &[&str], make: impl Fn((u16, u16)) -> App, keys: &str) {
+    for size in SIZES {
+        golden_of(name, themes, size, || {
+            let mut app = make(size);
+            press_keys(&mut app, keys);
+            app
+        });
+    }
+}
+
+#[test]
+fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
+    let open_task = |size| {
+        let mut app = like_the_pictures(size);
+        let (_, results) = like_the_design();
+        open(&mut app, results, &text_like_the_design);
+        app
+    };
+    let with_chosen = |id: u64| {
+        move |size| {
+            let mut app = like_the_pictures(size);
+            app.select(TaskId::new(id).unwrap());
+            app.settle_details();
+            app
+        }
+    };
+    after_keys("approve", &ALL, open_task, "a");
+    after_keys("reject", &TWO, open_task, "rKeep the limit");
+    after_keys("new-task", &ALL, like_the_pictures, "nFix it");
+    after_keys("recheck", &TWO, like_the_pictures, "c");
+    after_keys("clean", &TWO, like_the_pictures, "D");
+    after_keys("stop", &TWO, with_chosen(20), "s");
+    after_keys("retry", &TWO, with_chosen(17), "t");
+    after_keys("cancel", &TWO, with_chosen(23), "D");
+}
+
+#[test]
+fn the_list_of_keys_is_over_the_last_rows() {
+    after_keys("keys", &ALL, like_the_pictures, " ");
+}
+
 #[test]
 fn a_log_shows_failures_and_what_was_found() {
     let overview = TaskOverview {
@@ -364,7 +407,7 @@ fn field(text: &str, width: u16, height: u16) -> Buffer {
         canvas.put(0, y, "│", Style::new());
         canvas.put(width - 1, y, "│", Style::new());
     }
-    let mut field = app(Scheme::Plain, vec![]).lines_field();
+    let mut field = Field::lines();
     field.insert(text);
     let area = Rect::new(1, 0, width - 2, height);
     field.draw(&mut canvas, area, &Theme::new(Scheme::Plain, Depth::Exact));

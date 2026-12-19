@@ -336,8 +336,8 @@ fn what_is_missing_is_shown_and_enter_tries_again() {
 
     // The rest of Nook needs none of it.
     terminal.send(b"D");
-    terminal.wait_for_text(LONG, "Clean task 1?");
-    confirm(&terminal, "Cleaned task 1.");
+    terminal.wait_for_text(LONG, "Drop task 1?");
+    confirm(&terminal, "Dropped task 1.");
 }
 
 #[test]

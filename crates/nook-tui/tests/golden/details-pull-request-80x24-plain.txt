@@ -19,9 +19,9 @@
  ┃│ pushed  c0de                                                             │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   i talk   D clean   tab next               j k move ┃
+ ┃  space keys   q close   i talk   D drop   tab next                j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk   D clean   n new           j k move  / find
+  space keys   enter open   i talk   D drop   n new            j k move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -135,7 +135,7 @@
 21:17-17 bold
 21:27-27 bold
 21:36-36 bold
-21:46-48 bold
+21:45-47 bold
 21:69-69 dim
 21:71-71 dim
 21:73-76 dim
@@ -148,9 +148,9 @@
 23:28-28 dim
 23:30-33 dim
 23:37-37 dim
-23:39-43 dim
-23:47-47 dim
-23:49-51 dim
+23:39-42 dim
+23:46-46 dim
+23:48-50 dim
 23:63-63 dim
 23:65-65 dim
 23:67-70 dim

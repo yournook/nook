@@ -112,7 +112,7 @@ async fn commit_and_record(
 }
 
 /// Commits what is left in the worktree except the `prepared` paths.
-fn commit(
+pub(crate) fn commit(
     git: &TaskGit,
     task: &Task,
     base_commit: &str,

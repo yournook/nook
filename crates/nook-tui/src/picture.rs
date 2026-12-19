@@ -200,7 +200,11 @@ fn write_pictures() {
                     app
                 }),
                 ("recheck", after(board(scheme, size), "c")),
-                ("clean", after(board(scheme, size), "D")),
+                ("drop", after(board(scheme, size), "D")),
+                ("closed", after(board(scheme, size), "v")),
+                ("closed-keys", after(board(scheme, size), "v ")),
+                ("closed-retry", after(board(scheme, size), "vt")),
+                ("no-closed", after(app(scheme, vec![]), "v")),
                 ("retry", after(chosen(scheme, size, 17), "t")),
                 ("stop", after(chosen(scheme, size, 20), "s")),
                 ("pull-request", after(chosen(scheme, size, 11), "p")),

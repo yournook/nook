@@ -192,7 +192,7 @@ fn only_the_logs_of_cleaned_tasks_can_be_deleted() {
     let all = "deleted the logs of task 2\ndeleted the logs of task 3\n";
     assert_eq!(delete("--all"), all);
     assert_eq!(logged(), [4]);
-    assert_eq!(delete("--all"), "no cleaned task has logs\n");
+    assert_eq!(delete("--all"), "no closed task has logs\n");
 
     // Neither a missing nor an ambiguous target deletes anything.
     for args in [

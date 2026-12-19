@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   a approve   r reject   i talk   c recheck  j k move
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -245,9 +245,7 @@
 23:60-60 yellow on surface bold
 23:61-69 on surface
 23:70-70 on panel
-23:71-71 dim on panel
-23:72-72 on panel
-23:73-73 dim on panel
-23:74-74 on panel
-23:75-78 dim on panel
+23:71-71 on surface
+23:72-72 yellow on surface bold
+23:73-78 on surface
 23:79-79 on panel

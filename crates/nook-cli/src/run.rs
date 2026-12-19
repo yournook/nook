@@ -137,6 +137,7 @@ fn outcome(state: TaskState) -> &'static str {
         TaskState::NeedsReview => "needs review",
         TaskState::Error => "ended in an error",
         TaskState::Cleaned => "was removed",
+        TaskState::Dropped => "was dropped",
         other => other.as_str(),
     }
 }

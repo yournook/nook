@@ -56,6 +56,8 @@ pub enum Trigger {
     Reject,
     /// The user removed the worktree of a finished task.
     Clean,
+    /// The user gave up a task that is queued or has ended.
+    Drop,
     /// The daemon stopped while the task was active, and the next daemon
     /// found it so on startup.
     DaemonCrashed,
@@ -77,7 +79,7 @@ pub enum Trigger {
 }
 
 impl Trigger {
-    pub(crate) const ALL: [Self; 25] = [
+    pub(crate) const ALL: [Self; 26] = [
         Self::Run,
         Self::RunAtLimit,
         Self::SlotFreed,
@@ -97,6 +99,7 @@ impl Trigger {
         Self::Approve,
         Self::Reject,
         Self::Clean,
+        Self::Drop,
         Self::DaemonCrashed,
         Self::Recheck,
         Self::Retry,
@@ -128,6 +131,7 @@ impl Trigger {
             Self::Approve => "approve",
             Self::Reject => "reject",
             Self::Clean => "clean",
+            Self::Drop => "drop",
             Self::DaemonCrashed => "daemon_crashed",
             Self::Recheck => "recheck",
             Self::Retry => "retry",
@@ -151,18 +155,18 @@ impl fmt::Display for Trigger {
 /// until it has a place in the table.
 fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
     use TaskState::{
-        Cleaned, Error, Failed, NeedsReview, Passed, Preparing, Queued, Running, Verifying,
+        Cleaned, Dropped, Error, Failed, NeedsReview, Passed, Preparing, Queued, Running, Verifying,
     };
     use Trigger::{
         AgentFailed, AgentSucceeded, AgentTimedOut, Approve, Cancel, CheckFailed, CheckNotStarted,
-        ChecksPassed, Clean, CommitFailed, DaemonCrashed, Interrupted, NothingChanged,
+        ChecksPassed, Clean, CommitFailed, DaemonCrashed, Drop, Interrupted, NothingChanged,
         PreparationFailed, PreparationSucceeded, Recheck, Reject, Retry, RetryAtLimit, Run,
         RunAtLimit, SettingsChanged, SignalsFound, SlotFreed, Talk,
     };
 
     let accepted = match from {
         None => matches!(trigger, Run | RunAtLimit),
-        Some(Queued) => matches!(trigger, SlotFreed | Cancel),
+        Some(Queued) => matches!(trigger, SlotFreed | Cancel | Drop),
         Some(Preparing) => matches!(
             trigger,
             PreparationSucceeded | PreparationFailed | Interrupted | DaemonCrashed
@@ -187,10 +191,16 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
                 | Interrupted
                 | DaemonCrashed
         ),
-        Some(NeedsReview) => matches!(trigger, Approve | Reject | Clean | Recheck | Talk),
-        Some(Passed) => matches!(trigger, Clean | Talk),
-        Some(Failed | Error) => matches!(trigger, Clean | Recheck | Retry | RetryAtLimit | Talk),
+        Some(NeedsReview) => matches!(trigger, Approve | Reject | Clean | Drop | Recheck | Talk),
+        Some(Passed) => matches!(trigger, Clean | Drop | Talk),
+        Some(Failed | Error) => {
+            matches!(
+                trigger,
+                Clean | Drop | Recheck | Retry | RetryAtLimit | Talk
+            )
+        }
         Some(Cleaned) => false,
+        Some(Dropped) => matches!(trigger, Retry | RetryAtLimit),
     };
     if !accepted {
         return Err(crate::Error::InvalidTransition { from, trigger });
@@ -206,6 +216,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         PreparationFailed | AgentFailed | AgentTimedOut | Interrupted | SettingsChanged
         | CommitFailed | CheckNotStarted | DaemonCrashed => Error,
         Cancel | Clean => Cleaned,
+        Drop => Dropped,
     })
 }
 
@@ -362,15 +373,16 @@ mod tests {
     use crate::paths::NookDir;
     use crate::store::EventStore;
     use crate::task::TaskState::{
-        self, Cleaned, Error as Errored, Failed, NeedsReview, Passed, Preparing, Queued, Running,
-        Verifying,
+        self, Cleaned, Dropped, Error as Errored, Failed, NeedsReview, Passed, Preparing, Queued,
+        Running, Verifying,
     };
 
     /// The transition table of issue #8, row by row, with the crash recovery
     /// rows of issue #12, the changed settings of issue #34, and the interruption of
     /// every active state of issue #24, Needs review of issue #69, the recheck of
-    /// issue #79, the retry of issue #80, and the conversation of issue #108.
-    const TABLE: [(Option<TaskState>, Trigger, TaskState); 39] = [
+    /// issue #79, the retry of issue #80, the drop of issue #104, and the conversation
+    /// of issue #108.
+    const TABLE: [(Option<TaskState>, Trigger, TaskState); 46] = [
         (None, Trigger::Run, Preparing),
         (None, Trigger::RunAtLimit, Queued),
         (Some(Queued), Trigger::SlotFreed, Preparing),
@@ -410,6 +422,13 @@ mod tests {
         (Some(Failed), Trigger::Talk, Running),
         (Some(Errored), Trigger::Talk, Running),
         (Some(Running), Trigger::NothingChanged, Passed),
+        (Some(Queued), Trigger::Drop, Dropped),
+        (Some(NeedsReview), Trigger::Drop, Dropped),
+        (Some(Passed), Trigger::Drop, Dropped),
+        (Some(Failed), Trigger::Drop, Dropped),
+        (Some(Errored), Trigger::Drop, Dropped),
+        (Some(Dropped), Trigger::Retry, Preparing),
+        (Some(Dropped), Trigger::RetryAtLimit, Queued),
     ];
 
     fn table_row(from: Option<TaskState>, trigger: Trigger) -> Option<TaskState> {
@@ -460,7 +479,10 @@ mod tests {
                 assert!(message.contains(trigger.as_str()), "{message}");
             }
         }
-        assert_eq!(rejected, 10 * Trigger::ALL.len() - TABLE.len());
+        assert_eq!(
+            rejected,
+            origins().count() * Trigger::ALL.len() - TABLE.len()
+        );
     }
 
     #[test]

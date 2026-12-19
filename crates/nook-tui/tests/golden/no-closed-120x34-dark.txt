@@ -1,0 +1,143 @@
+ nook app                                                                                nothing needs you  0/4 running
+
+    ┏━ closed  0 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ✕ ━┓
+    ┃ No task is closed yet.                                                                                       ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃  space keys   q close                                                                                        ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+  space keys   n new
+--- styles
+0:0-0 on #1c1c2b
+0:1-4 #5b4e74 on #1c1c2b bold
+0:5-5 on #1c1c2b
+0:6-8 #5b5e73 on #1c1c2b bold
+0:9-88 on #1c1c2b
+0:89-95 hover on #1c1c2b
+0:96-96 on #1c1c2b
+0:97-101 hover on #1c1c2b
+0:102-102 on #1c1c2b
+0:103-105 hover on #1c1c2b
+0:106-107 on #1c1c2b
+0:108-110 hover on #1c1c2b
+0:111-111 on #1c1c2b
+0:112-118 hover on #1c1c2b
+0:119-119 on #1c1c2b
+2:4-5 blue
+2:7-12 blue bold
+2:15-15 blue bold
+2:17-21 blue bold
+2:23-110 blue
+2:111-111 on surface
+2:112-112 on surface bold
+2:113-113 on surface
+2:114-115 blue
+3:4-4 blue
+3:6-7 dim
+3:9-12 dim
+3:14-15 dim
+3:17-22 dim
+3:24-27 dim
+3:115-115 blue
+4:4-4 blue
+4:115-115 blue
+5:4-4 blue
+5:115-115 blue
+6:4-4 blue
+6:115-115 blue
+7:4-4 blue
+7:115-115 blue
+8:4-4 blue
+8:115-115 blue
+9:4-4 blue
+9:115-115 blue
+10:4-4 blue
+10:115-115 blue
+11:4-4 blue
+11:115-115 blue
+12:4-4 blue
+12:115-115 blue
+13:4-4 blue
+13:115-115 blue
+14:4-4 blue
+14:115-115 blue
+15:4-4 blue
+15:115-115 blue
+16:4-4 blue
+16:115-115 blue
+17:4-4 blue
+17:115-115 blue
+18:4-4 blue
+18:115-115 blue
+19:4-4 blue
+19:115-115 blue
+20:4-4 blue
+20:115-115 blue
+21:4-4 blue
+21:115-115 blue
+22:4-4 blue
+22:115-115 blue
+23:4-4 blue
+23:115-115 blue
+24:4-4 blue
+24:115-115 blue
+25:4-4 blue
+25:115-115 blue
+26:4-4 blue
+26:115-115 blue
+27:4-4 blue
+27:115-115 blue
+28:4-4 blue
+28:115-115 blue
+29:4-4 blue
+29:115-115 blue
+30:4-4 blue
+30:5-5 on panel
+30:6-6 on surface
+30:7-11 yellow on surface bold
+30:12-17 on surface
+30:18-18 on panel
+30:19-19 on surface
+30:20-20 yellow on surface bold
+30:21-27 on surface
+30:28-114 on panel
+30:115-115 blue
+31:4-115 blue
+33:0-0 on #1c1c2b
+33:1-1 on #252536
+33:2-6 #6b635b on #252536 bold
+33:7-7 on #252536
+33:8-11 #5b5e73 on #252536
+33:12-12 on #252536
+33:13-13 on #1c1c2b
+33:14-14 on #252536
+33:15-15 #6b635b on #252536 bold
+33:16-16 on #252536
+33:17-19 #5b5e73 on #252536
+33:20-20 on #252536
+33:21-119 on #1c1c2b

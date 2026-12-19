@@ -11,7 +11,7 @@ use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::Plan;
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
-use nook_core::worktree::{KeptBecause, Outcome};
+use nook_core::worktree::DropOutcome;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use ratatui::layout::Position;
 
@@ -25,6 +25,16 @@ use crate::field::Field;
 pub(crate) enum Purpose {
     New,
     Act(Action, TaskId),
+}
+
+impl Purpose {
+    /// Whether the text is a single line: a note or a title.
+    pub(crate) fn has_one_line(self) -> bool {
+        matches!(
+            self,
+            Self::Act(Action::Approve | Action::Drop | Action::PullRequest, _)
+        )
+    }
 }
 
 /// A part of a dialog that takes keys.
@@ -86,10 +96,7 @@ impl Form {
     /// `first` is what Nook puts into the field, and `typed` is what the user wrote
     /// for it already, which replaces that.
     fn new(number: u64, purpose: Purpose, first: &str, typed: &str) -> Self {
-        let is_line = matches!(
-            purpose,
-            Purpose::Act(Action::Approve | Action::PullRequest, _)
-        );
+        let is_line = purpose.has_one_line();
         let field_with = |text: &str| {
             let mut field = if is_line {
                 Field::line()
@@ -139,12 +146,9 @@ impl Form {
         match self.purpose {
             Purpose::New => &[Row::Text, Row::Agent, Row::Talk, Row::Branch, Row::Scope],
             Purpose::Act(Action::Retry, _) => &[Row::Text, Row::Agent],
-            Purpose::Act(Action::Approve | Action::Reject, _) => &[Row::Text],
+            Purpose::Act(Action::Approve | Action::Reject | Action::Drop, _) => &[Row::Text],
             Purpose::Act(Action::PullRequest, _) if self.opens_one() => &[Row::Text, Row::Draft],
-            Purpose::Act(
-                Action::Stop | Action::Recheck | Action::PullRequest | Action::Clean,
-                _,
-            ) => &[],
+            Purpose::Act(Action::Stop | Action::Recheck | Action::PullRequest, _) => &[],
         }
     }
 
@@ -245,10 +249,10 @@ pub(crate) enum Known<'a> {
 
 impl App {
     /// The task that the keys of an action are about: the one whose details are
-    /// open, or the chosen one.
+    /// open, or the chosen one of the list that is shown.
     pub(crate) fn current(&self) -> Option<TaskId> {
         let open = self.details.as_ref().map(|details| details.task);
-        open.or(self.selected)
+        open.or(self.chosen())
     }
 
     /// Opens the dialog of `action`, with `text` in its field, or says why the task
@@ -505,7 +509,11 @@ impl App {
                 }
             }
             Action::PullRequest => return request_for_pull_request(form, project, task),
-            Action::Clean => Request::CleanTask { project, task },
+            Action::Drop => Request::DropTask {
+                project,
+                task,
+                note: (!is_empty).then(|| text.trim().to_owned()),
+            },
         })
     }
 
@@ -589,18 +597,33 @@ impl App {
     }
 
     /// Chooses what the user sees after something was done. An open task stays
-    /// open. On the board, the next task that needs the user is chosen in place of
-    /// one that does not need them anymore, unless a pull request is offered for that.
+    /// open, unless it was dropped, because nothing comes next. On the board, the next
+    /// task that needs the user is chosen in place of one that does not need them
+    /// anymore, unless a pull request is offered for that.
     fn go_on(&mut self, purpose: Purpose, response: &Response, place: usize, goes_on: bool) {
-        let (Response::Task(task) | Response::TaskCleaned { task, .. }) = response else {
+        let (Response::Task(task) | Response::TaskDropped { task, .. }) = response else {
             return;
         };
         if purpose == Purpose::New {
             self.details = None;
             self.close_talk();
+            self.closed = None;
             self.follow = Some(task.id);
             self.sync();
             return;
+        }
+        match purpose {
+            Purpose::Act(Action::Drop, _) => {
+                self.details = None;
+                self.close_talk();
+            }
+            // It is no longer among the closed tasks.
+            Purpose::Act(Action::Retry, _) if self.closed.take().is_some() => {
+                self.follow = Some(task.id);
+                self.sync();
+                return;
+            }
+            _ => {}
         }
         if self.details.is_some() || goes_on || Group::of(task.state) == Some(Group::NeedsYou) {
             return;
@@ -726,7 +749,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
                 task.id, pull_request.number
             ));
         }
-        Response::TaskCleaned { task, outcome, .. } => (task, Some(outcome)),
+        Response::TaskDropped { task, outcome, .. } => (task, Some(outcome)),
         other => {
             let error = nook_client::unexpected(other.clone());
             return Bottom::Wrong(one_line(&error.to_string()));
@@ -759,27 +782,18 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
         Purpose::Act(Action::Retry, _) => format!("Task {id} runs again."),
         Purpose::Act(Action::PullRequest, _) => format!("Pushed task {id}."),
         Purpose::Act(Action::Recheck, _) => format!("The gates of task {id} run again."),
-        Purpose::Act(Action::Clean, _) => {
-            let branch = one_line(&task.branch);
-            match outcome {
-                Some(Outcome::Cancelled) => format!("Cancelled task {id}."),
-                Some(Outcome::BranchDeleted) => {
-                    format!("Cleaned task {id}. The branch {branch} was merged and is deleted.")
-                }
-                Some(Outcome::BranchKept(KeptBecause::Unmerged { base })) => {
-                    let base = one_line(base);
-                    format!(
-                        "Cleaned task {id}. The branch {branch} stays, {base} does not have it."
-                    )
-                }
-                Some(Outcome::BranchKept(KeptBecause::WorktreeNotFound)) => {
-                    format!("Cleaned task {id}. It had no worktree. The branch {branch} stays.")
-                }
-                Some(Outcome::NothingFound) | None => {
-                    format!("Cleaned task {id}. It had no worktree and no branch.")
-                }
+        Purpose::Act(Action::Drop, _) => match outcome {
+            Some(DropOutcome::Cancelled) => {
+                format!("Cancelled task {id}. v shows the closed tasks.")
             }
-        }
+            Some(DropOutcome::WorktreeRemoved {
+                saved: Some(commit),
+            }) => {
+                let commit = commit.get(..12).unwrap_or(commit);
+                format!("Dropped task {id}. Its uncommitted changes are in commit {commit}.")
+            }
+            _ => format!("Dropped task {id}. v shows the closed tasks."),
+        },
     })
 }
 
@@ -1739,7 +1753,7 @@ mod tests {
         let mut waiting = task(1, TaskState::Queued, "waits", 1);
         for (previous, title) in [
             (None, "Cancel task 1?"),
-            (Some(TaskState::Failed), "Clean task 1?"),
+            (Some(TaskState::Failed), "Drop task 1?"),
         ] {
             waiting.previous_state = previous;
             let mut app = app(Scheme::Plain, vec![waiting.clone()]);
@@ -1747,7 +1761,7 @@ mod tests {
             press(&mut app, KeyCode::Char('D'));
             let shown = screen(&mut app, (120, 34));
             assert!(shown.contains(title), "{shown}");
-            let removes = shown.contains("Its worktree is removed.");
+            let removes = shown.contains("The worktree is removed.");
             assert_eq!(removes, previous.is_some(), "{shown}");
         }
     }

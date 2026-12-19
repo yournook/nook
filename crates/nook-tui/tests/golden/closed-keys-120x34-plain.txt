@@ -1,0 +1,260 @@
+ nook app                                                                   6 need you  4/4 running  1 queued  3 closed
+
+ Que┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ✕ ━┓ 2
+ ───┃ Their worktrees are gone. A dropped task can run again from its branch.                                      ┃──
+╭─ ·┃                                                                                                              ┃ ─╮
+│ Up┃ ▌- 9  Try another HTML sanitizer                       dropped  superseded by task 18                     1d ┃… │
+│ wa┃  - 8  Cache the rendered Markdown                      dropped  measured it, not worth the extra state    2d ┃  │
+╰───┃  - 7  Add a health check for the worker                cleaned  removed the worktree and deleted the mer… 3d ┃──╯
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃ ─╮
+    ┃                                                                                                              ┃… │
+    ┃                                                                                                              ┃  │
+    ┃                                                                                                              ┃──╯
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮ ┃
+│ task 9                              move                                go                                     │ ┃
+│  enter     open                      j k       task                      q         back to the board           │ ┃
+│  t         run again                 gg G      first, last task          n         new task                    │ ┃───╮
+│                                      ctrl+d/u  by half of the list       /         find a task                 │ ┃   │
+│                                                                          :         type a command              │ ┃   │
+│                                                                          ctrl+c x2 leave nook                  │ ┃s  │
+│                                                                                                                │ ┃   │
+│  press a key, or ↑ ↓ and enter    esc  close                                                                   │━┛───╯
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new             h j k l move  / find
+--- styles
+0:1-4 dim
+0:6-8 dim
+0:76-76 dim
+0:78-81 dim
+0:83-85 dim
+0:88-90 dim
+0:92-98 dim
+0:101-101 dim
+0:103-108 dim
+0:111-111 dim
+0:113-118 dim
+2:1-3 dim
+2:4-5 bold
+2:7-12 bold
+2:15-15 bold
+2:17-21 bold
+2:23-110 bold
+2:112-112 bold
+2:114-115 bold
+2:117-117 dim
+3:1-3 dim
+3:4-4 bold
+3:6-10 dim
+3:12-20 dim
+3:22-24 dim
+3:26-30 dim
+3:32-32 dim
+3:34-40 dim
+3:42-45 dim
+3:47-49 dim
+3:51-53 dim
+3:55-59 dim
+3:61-64 dim
+3:66-68 dim
+3:70-76 dim
+3:115-115 bold
+3:116-117 dim
+4:0-1 dim
+4:3-3 dim
+4:4-4 bold
+4:115-115 bold
+4:117-118 dim
+5:0-0 dim
+5:2-3 dim
+5:4-4 bold
+5:6-7 dim
+5:9-9 dim
+5:12-14 bold
+5:16-22 bold
+5:24-27 bold
+5:29-37 bold
+5:61-67 dim
+5:70-79 dim
+5:81-82 dim
+5:84-87 dim
+5:89-90 dim
+5:112-113 dim
+5:115-115 bold
+5:116-116 dim
+5:118-118 dim
+6:0-0 dim
+6:2-3 dim
+6:4-4 bold
+6:7-7 dim
+6:9-9 dim
+6:61-67 dim
+6:70-77 dim
+6:79-81 dim
+6:83-85 dim
+6:87-91 dim
+6:93-95 dim
+6:97-101 dim
+6:103-107 dim
+6:112-113 dim
+6:115-115 bold
+6:118-118 dim
+7:0-3 dim
+7:4-4 bold
+7:7-7 dim
+7:9-9 dim
+7:61-67 dim
+7:70-76 dim
+7:78-80 dim
+7:82-89 dim
+7:91-93 dim
+7:95-101 dim
+7:103-105 dim
+7:107-110 dim
+7:112-113 dim
+7:115-115 bold
+7:116-118 dim
+8:4-4 bold
+8:115-115 bold
+9:4-4 bold
+9:115-115 bold
+9:117-118 dim
+10:4-4 bold
+10:115-115 bold
+10:116-116 dim
+10:118-118 dim
+11:4-4 bold
+11:115-115 bold
+11:118-118 dim
+12:4-4 bold
+12:115-115 bold
+12:116-118 dim
+13:4-4 bold
+13:115-115 bold
+14:4-4 bold
+14:115-115 bold
+15:4-4 bold
+15:115-115 bold
+16:4-4 bold
+16:115-115 bold
+17:4-4 bold
+17:115-115 bold
+18:4-4 bold
+18:115-115 bold
+19:4-4 bold
+19:115-115 bold
+20:4-4 bold
+20:115-115 bold
+21:4-4 bold
+21:115-115 bold
+22:4-4 bold
+22:115-115 bold
+23:0-1 bold
+23:3-6 bold
+23:8-10 bold
+23:12-14 bold
+23:16-17 bold
+23:19-22 bold
+23:24-113 bold
+23:115-115 bold
+24:0-0 bold
+24:2-5 bold
+24:7-7 bold
+24:38-41 bold
+24:74-75 bold
+24:113-113 bold
+24:115-115 bold
+25:0-0 bold
+25:3-7 bold
+25:13-16 bold
+25:39-39 bold
+25:41-41 bold
+25:49-52 dim
+25:75-75 bold
+25:113-113 bold
+25:115-115 bold
+26:0-0 bold
+26:3-3 bold
+26:39-40 bold
+26:42-42 bold
+26:49-54 dim
+26:56-59 dim
+26:61-64 dim
+26:75-75 bold
+26:113-113 bold
+26:115-115 bold
+26:116-119 dim
+27:0-0 bold
+27:39-46 bold
+27:49-50 dim
+27:52-55 dim
+27:57-58 dim
+27:60-62 dim
+27:64-67 dim
+27:75-75 bold
+27:113-113 bold
+27:115-115 bold
+27:119-119 dim
+28:0-0 bold
+28:75-75 bold
+28:113-113 bold
+28:115-115 bold
+28:119-119 dim
+29:0-0 bold
+29:75-80 bold
+29:82-83 bold
+29:113-113 bold
+29:115-115 bold
+29:116-116 dim
+29:119-119 dim
+30:0-0 bold
+30:113-113 bold
+30:115-115 bold
+30:119-119 dim
+31:0-0 bold
+31:3-7 dim
+31:9-9 dim
+31:11-14 dim
+31:16-17 dim
+31:19-19 dim
+31:21-21 dim
+31:23-25 dim
+31:27-31 dim
+31:36-38 dim
+31:41-45 dim
+31:113-115 bold
+31:116-119 dim
+32:0-113 bold
+33:2-6 dim
+33:8-11 dim
+33:15-19 dim
+33:21-24 dim
+33:28-28 dim
+33:30-36 dim
+33:40-40 dim
+33:42-47 dim
+33:51-51 dim
+33:53-56 dim
+33:60-60 dim
+33:62-68 dim
+33:72-72 dim
+33:74-77 dim
+33:81-81 dim
+33:83-85 dim
+33:99-99 dim
+33:101-101 dim
+33:103-103 dim
+33:105-105 dim
+33:107-110 dim
+33:113-113 dim
+33:115-118 dim

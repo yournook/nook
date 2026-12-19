@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   a approve   r reject   i talk   c recheck          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk   c recheck  j k move
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -276,9 +276,6 @@
 23:60-60 241 bold
 23:62-68 241
 23:70-70 on 234
-23:71-71 239 on 234
-23:72-72 on 234
-23:73-73 239 on 234
-23:74-74 on 234
-23:75-78 239 on 234
+23:72-72 241 bold
+23:74-77 241
 23:79-79 on 234

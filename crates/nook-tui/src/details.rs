@@ -571,6 +571,7 @@ impl Status {
             TaskState::Failed => ("failed", reason(overview)),
             TaskState::Error => ("stopped", reason(overview)),
             TaskState::Cleaned => ("cleaned", reason(overview)),
+            TaskState::Dropped => ("dropped", reason(overview)),
         };
         let next = match state {
             TaskState::Queued => "next: the agent",
@@ -588,6 +589,7 @@ impl Status {
                 Err(_) => "",
             },
             TaskState::Cleaned => "",
+            TaskState::Dropped => "retry goes on from its branch",
         };
         Self {
             mark: mark(state),
@@ -613,13 +615,20 @@ fn sections(results: &Results) -> Vec<Section> {
         let items = details.signals.iter().map(|found| signal(details, found));
         all.push(section(title, Tone::Waits, items.collect()));
     }
-    if matches!(state, TaskState::Failed | TaskState::Error) && details.decision.is_none() {
+    let ended = match state {
+        TaskState::Failed | TaskState::Error if details.decision.is_none() => {
+            Some(("why it stopped", Tone::Bad))
+        }
+        TaskState::Dropped => Some(("why it was dropped", Tone::Busy)),
+        _ => None,
+    };
+    if let Some((title, tone)) = ended {
         let reason = &details.task.reason;
         let item = Item {
-            title: "why it stopped".to_owned(),
+            title: title.to_owned(),
             ..Item::new(ItemId::Reason, reason, Show::Text(reason.clone()))
         };
-        all.push(section("why it stopped", Tone::Bad, vec![item]));
+        all.push(section(title, tone, vec![item]));
     }
     all.extend(details.pull_request.as_ref().map(pull_request));
     all.extend(details.risk.as_ref().map(risk));

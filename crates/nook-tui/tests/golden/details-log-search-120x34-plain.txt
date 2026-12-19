@@ -28,10 +28,10 @@
 │ te┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
 │   ┃  t Run again   i Talk to the agent                                                                           ┃   │
 │ ga┃                                                                                                              ┃t  │
-│ Ta┃  space keys   q close   n next match   c recheck   D clean            j k move  ctrl+d ctrl+u scroll  / find ┃   │
+│ Ta┃  space keys   q close   n next match   c recheck   D drop             j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   i talk   t retry   c recheck   D clean   n new                         h j k l move  / find
+  space keys   enter open   i talk   t retry   c recheck   D drop   n new                          h j k l move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -281,9 +281,9 @@
 33:47-47 dim
 33:49-55 dim
 33:59-59 dim
-33:61-65 dim
-33:69-69 dim
-33:71-73 dim
+33:61-64 dim
+33:68-68 dim
+33:70-72 dim
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

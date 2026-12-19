@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   p pull request   i talk   D clean   tab next       ┃
+ ┃  space keys   q close   p pull request   i talk   D drop   tab next        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   p pull request   i talk   D clean   n new  j k move
+  space keys   enter open   p pull request   i talk   D drop   n new   j k move
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -143,7 +143,7 @@
 21:27-27 bold
 21:44-44 bold
 21:53-53 bold
-21:63-65 bold
+21:62-64 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim
@@ -156,9 +156,9 @@
 23:45-45 dim
 23:47-50 dim
 23:54-54 dim
-23:56-60 dim
-23:64-64 dim
-23:66-68 dim
+23:56-59 dim
+23:63-63 dim
+23:65-67 dim
 23:71-71 dim
 23:73-73 dim
 23:75-78 dim

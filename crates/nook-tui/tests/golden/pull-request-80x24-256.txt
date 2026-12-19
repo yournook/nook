@@ -21,7 +21,7 @@
   │                                                                          │
   │  enter push and open   esc cancel   tab next                             │
   ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   p pull request   i talk   D clean   n new  j k move
+  space keys   enter open   p pull request   i talk   D drop   n new   j k move
 --- styles
 0:0-0 on 234
 0:1-4 183 on 234 bold
@@ -251,12 +251,12 @@
 23:52-52 on 234
 23:53-53 on 237
 23:54-54 223 on 237 bold
-23:55-61 on 237
-23:62-62 on 234
-23:63-63 on 237
-23:64-64 223 on 237 bold
-23:65-69 on 237
-23:70-70 on 234
+23:55-60 on 237
+23:61-61 on 234
+23:62-62 on 237
+23:63-63 223 on 237 bold
+23:64-68 on 237
+23:69-70 on 234
 23:71-71 103 on 234
 23:72-72 on 234
 23:73-73 103 on 234

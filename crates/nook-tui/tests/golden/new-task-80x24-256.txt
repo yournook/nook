@@ -21,7 +21,7 @@
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
-  space keys   enter open   a approve   r reject   i talk   c recheck  j k move
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
 --- styles
 0:0-0 on 234
 0:1-4 183 on 234 bold
@@ -251,9 +251,7 @@
 23:60-60 223 on 237 bold
 23:61-69 on 237
 23:70-70 on 234
-23:71-71 103 on 234
-23:72-72 on 234
-23:73-73 103 on 234
-23:74-74 on 234
-23:75-78 103 on 234
+23:71-71 on 237
+23:72-72 223 on 237 bold
+23:73-78 on 237
 23:79-79 on 234

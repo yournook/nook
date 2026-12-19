@@ -4,24 +4,24 @@
   ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
   ? 14  Fix the crash when the config fi… the task changed nothing           1h
   ? 12  Delete accounts never confirmed   every check passed, but high ris…  2h
-  ✗ 17  Export the customer list as CSV   test: exit code 101               25m
-  ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
- W╭─ Cancel task 23? ──────────────────────────────────────────────────── ✕ ─╮
-  │ Update the changelog for 0.4.0                                           │s
+  ╭─ Cancel task 23? ──────────────────────────────────────────────────── ✕ ─╮m
+  │ Update the changelog for 0.4.0                                           │h
+ W│                                                                          │
+  │ It waits for a slot and has never run, so there is nothing to remove.    │s
   │                                                                          │m
-  │ It waits for a slot and has never run, so there is nothing to remove.    │m
+  │ Why, if you want to keep a note                                          │m
   │                                                                          │m
  Q│                                                                          │
- ▌│  enter cancel it   esc cancel                                            │m
- R╰──────────────────────────────────────────────────────────────────────────╯
-  ✓ 11  Use the new logger in the mailer  every check passed                 5h
+ ▌│                                                                          │m
+ R│  enter cancel it   esc cancel                                            │
+  ╰──────────────────────────────────────────────────────────────────────────╯h
   ✓ 10  Remove the unused feature flags   every check passed                 1d
 
 
 
 
 
-  space keys   enter open   D clean   n new                    j k move  / find
+  space keys   enter open   D drop   n new                     j k move  / find
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -73,37 +73,25 @@
 5:24-28 bold
 5:30-38 bold
 5:77-78 dim
-6:2-2 bold
-6:4-5 dim
-6:8-13 bold
-6:15-17 bold
-6:19-26 bold
-6:28-31 bold
-6:33-34 bold
-6:36-38 bold
-6:76-78 dim
+6:2-3 bold
+6:5-10 bold
+6:12-15 bold
+6:17-19 bold
+6:21-72 bold
+6:74-74 bold
+6:76-77 bold
+6:78-78 dim
 7:2-2 bold
-7:4-5 dim
-7:8-11 bold
-7:13-17 bold
-7:19-25 bold
-7:27-28 bold
-7:30-30 bold
-7:32-40 bold
-7:77-78 dim
-8:1-3 bold
-8:5-10 bold
-8:12-15 bold
-8:17-19 bold
-8:21-72 bold
-8:74-74 bold
-8:76-77 bold
+7:4-9 bold
+7:11-13 bold
+7:15-23 bold
+7:25-27 bold
+7:29-33 bold
+7:77-77 bold
+7:78-78 dim
+8:1-2 bold
+8:77-77 bold
 9:2-2 bold
-9:4-9 bold
-9:11-13 bold
-9:15-23 bold
-9:25-27 bold
-9:29-33 bold
 9:77-77 bold
 9:78-78 dim
 10:2-2 bold
@@ -120,23 +108,20 @@
 13:77-77 bold
 14:1-1 dim
 14:2-2 bold
-14:4-4 reversed
-14:5-9 bold | reversed
-14:10-10 reversed
-14:11-16 bold | reversed
-14:17-17 reversed
-14:18-19 bold | reversed
-14:20-20 reversed
-14:23-25 bold
 14:77-77 bold
 14:78-78 dim
-15:1-77 bold
-16:2-2 bold
-16:4-5 dim
-16:42-46 dim
-16:48-52 dim
-16:54-59 dim
-16:77-78 dim
+15:1-2 bold
+15:4-4 reversed
+15:5-9 bold | reversed
+15:10-10 reversed
+15:11-16 bold | reversed
+15:17-17 reversed
+15:18-19 bold | reversed
+15:20-20 reversed
+15:23-25 bold
+15:77-77 bold
+16:2-77 bold
+16:78-78 dim
 17:2-2 bold
 17:4-5 dim
 17:42-46 dim
@@ -146,7 +131,7 @@
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold
-23:38-38 bold
+23:37-37 bold
 23:63-63 dim
 23:65-65 dim
 23:67-70 dim

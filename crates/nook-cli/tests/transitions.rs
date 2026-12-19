@@ -23,7 +23,8 @@ use nook_core::protocol::Request;
 use nook_core::store::EventStore;
 use nook_core::task::TaskId;
 use nook_core::task::TaskState::{
-    self, Cleaned, Error, Failed, NeedsReview, Passed, Preparing, Queued, Running, Verifying,
+    self, Cleaned, Dropped, Error, Failed, NeedsReview, Passed, Preparing, Queued, Running,
+    Verifying,
 };
 use nook_core::transition::{Trigger, transitions};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, live_processes_in_group, wait_until};
@@ -35,7 +36,7 @@ use serde_json::Value;
 type Row = (Option<TaskState>, Trigger, &'static str, &'static str);
 
 #[rustfmt::skip]
-const CAUSED_BY: [Row; 39] = [
+const CAUSED_BY: [Row; 46] = [
     (None, Trigger::Run, "a slot was free", "a_task_passes"),
     (None, Trigger::RunAtLimit, "waiting for one of 1 slots", "queued_tasks_start_or_are_cancelled"),
     (Some(Queued), Trigger::SlotFreed, "a slot became free", "queued_tasks_start_or_are_cancelled"),
@@ -75,6 +76,13 @@ const CAUSED_BY: [Row; 39] = [
     (Some(Failed), Trigger::Talk, "the user started a conversation", "every_stopped_task_is_talked_about"),
     (Some(Error), Trigger::Talk, "the user started a conversation", "every_stopped_task_is_talked_about"),
     (Some(Running), Trigger::NothingChanged, "nothing changed in the conversation", "every_stopped_task_is_talked_about"),
+    (Some(Queued), Trigger::Drop, "dropped by the user", "tasks_are_dropped_and_run_again"),
+    (Some(NeedsReview), Trigger::Drop, "note 3", "tasks_are_dropped_and_run_again"),
+    (Some(Passed), Trigger::Drop, "note 1", "tasks_are_dropped_and_run_again"),
+    (Some(Failed), Trigger::Drop, "note 2", "tasks_are_dropped_and_run_again"),
+    (Some(Error), Trigger::Drop, "note 4", "tasks_are_dropped_and_run_again"),
+    (Some(Dropped), Trigger::Retry, "the user asked for a retry", "tasks_are_dropped_and_run_again"),
+    (Some(Dropped), Trigger::RetryAtLimit, "the user asked for a retry, which waits for one of 1 slots", "tasks_are_dropped_and_run_again"),
 ];
 
 /// A check that passes.
@@ -255,6 +263,43 @@ impl Fixture {
 
 fn project() -> ProjectName {
     "app".parse().expect("the name is valid")
+}
+
+#[test]
+fn tasks_are_dropped_and_run_again() {
+    // Task 2 fails, 3 needs review, 4 ends in an error, and 5 waits in its setup.
+    let config = r#"[worktree]
+setup = 'test $NOOK_TASK_ID != 4 && { test $NOOK_TASK_ID != 5 || exec {waiting}; }'
+[[gate]]
+name = "test"
+command = "test $NOOK_TASK_ID != 2"
+[[gate]]
+name = "look"
+command = "test $NOOK_TASK_ID != 3"
+on_fail = "review"
+"#;
+    let fixture = Fixture::new(&FakeAgent::new().write("added", "x\n"), config);
+    let _stop = StopDaemon(&fixture.home);
+    for (id, code) in [(1, 0), (2, 4), (3, 6), (4, 5)] {
+        fixture.nook(&["run", "a prompt", "--wait"], code);
+        let (id_text, note) = (id.to_string(), format!("note {id}"));
+        fixture.nook(&["task", "drop", &id_text, "--note", &note], 0);
+        fixture.assert_status(id, Dropped, &note);
+        assert!(!fixture.worktree(id).exists());
+    }
+    fixture.nook(&["run", "a prompt"], 0);
+    fixture.wait_until_ready(5);
+    fixture.nook(&["run", "a prompt"], 0);
+    fixture.nook(&["task", "drop", "6"], 0);
+    fixture.assert_status(6, Dropped, "dropped by the user");
+
+    fixture.nook(&["task", "retry", "1"], 0);
+    fixture.wait_for_state(1, Queued);
+    fixture.nook(&["task", "stop", "5"], 0);
+    fixture.wait_for_state(1, Passed);
+    fixture.nook(&["task", "retry", "3"], 0);
+    fixture.wait_for_state(3, NeedsReview);
+    fixture.assert_caused("tasks_are_dropped_and_run_again");
 }
 
 #[test]

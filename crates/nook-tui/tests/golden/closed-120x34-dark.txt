@@ -1,0 +1,324 @@
+ nook app                                                                   6 need you  4/4 running  1 queued  3 closed
+
+ Que┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ✕ ━┓ 2
+ ───┃ Their worktrees are gone. A dropped task can run again from its branch.                                      ┃──
+╭─ ·┃                                                                                                              ┃ ─╮
+│ Up┃ ▌- 9  Try another HTML sanitizer                       dropped  superseded by task 18                     1d ┃… │
+│ wa┃  - 8  Cache the rendered Markdown                      dropped  measured it, not worth the extra state    2d ┃  │
+╰───┃  - 7  Add a health check for the worker                cleaned  removed the worktree and deleted the mer… 3d ┃──╯
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃ ─╮
+    ┃                                                                                                              ┃… │
+    ┃                                                                                                              ┃  │
+    ┃                                                                                                              ┃──╯
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+╭─ 1┃                                                                                                              ┃───╮
+│ ● ┃                                                                                                              ┃   │
+│ ● ┃                                                                                                              ┃   │
+│ ga┃                                                                                                              ┃s  │
+│ Ad┃  space keys   q close   enter open   t retry                                                j k move  / find ┃   │
+╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new             h j k l move  / find
+--- styles
+0:0-0 on #1c1c2b
+0:1-4 #5b4e74 on #1c1c2b bold
+0:5-5 on #1c1c2b
+0:6-8 #5b5e73 on #1c1c2b bold
+0:9-75 on #1c1c2b
+0:76-76 #6b635b on #1c1c2b bold
+0:77-77 on #1c1c2b
+0:78-81 #6b635b on #1c1c2b bold
+0:82-82 on #1c1c2b
+0:83-85 #6b635b on #1c1c2b bold
+0:86-87 on #1c1c2b
+0:88-90 hover on #1c1c2b
+0:91-91 on #1c1c2b
+0:92-98 hover on #1c1c2b
+0:99-100 on #1c1c2b
+0:101-101 hover on #1c1c2b
+0:102-102 on #1c1c2b
+0:103-108 hover on #1c1c2b
+0:109-110 on #1c1c2b
+0:111-111 hover on #1c1c2b
+0:112-112 on #1c1c2b
+0:113-118 hover on #1c1c2b
+0:119-119 on #1c1c2b
+2:1-3 hover bold
+2:4-5 blue
+2:7-12 blue bold
+2:15-15 blue bold
+2:17-21 blue bold
+2:23-110 blue
+2:111-111 on surface
+2:112-112 on surface bold
+2:113-113 on surface
+2:114-115 blue
+2:117-117 #4e6356 bold
+3:1-3 hover
+3:4-4 blue
+3:6-10 dim
+3:12-20 dim
+3:22-24 dim
+3:26-30 dim
+3:32-32 dim
+3:34-40 dim
+3:42-45 dim
+3:47-49 dim
+3:51-53 dim
+3:55-59 dim
+3:61-64 dim
+3:66-68 dim
+3:70-76 dim
+3:115-115 blue
+3:116-117 #4e6356
+4:0-1 #323345
+4:3-3 hover bold
+4:4-4 blue
+4:115-115 blue
+4:117-118 #323345
+5:0-0 #323345
+5:2-3 #5b5e73
+5:4-4 blue
+5:5-5 on surface
+5:6-7 dim on surface
+5:8-8 on surface
+5:9-9 dim on surface
+5:10-11 on surface
+5:12-14 on surface bold
+5:15-15 on surface
+5:16-22 on surface bold
+5:23-23 on surface
+5:24-27 on surface bold
+5:28-28 on surface
+5:29-37 on surface bold
+5:38-60 on surface
+5:61-67 dim on surface
+5:68-69 on surface
+5:70-79 dim on surface
+5:80-80 on surface
+5:81-82 dim on surface
+5:83-83 on surface
+5:84-87 dim on surface
+5:88-88 on surface
+5:89-90 dim on surface
+5:91-111 on surface
+5:112-113 dim on surface
+5:114-114 on surface
+5:115-115 blue
+5:116-116 #5b5e73
+5:118-118 #323345
+6:0-0 #323345
+6:2-3 hover
+6:4-4 blue
+6:7-7 dim
+6:9-9 dim
+6:61-67 dim
+6:70-77 dim
+6:79-81 dim
+6:83-85 dim
+6:87-91 dim
+6:93-95 dim
+6:97-101 dim
+6:103-107 dim
+6:112-113 dim
+6:115-115 blue
+6:118-118 #323345
+7:0-3 #323345
+7:4-4 blue
+7:7-7 dim
+7:9-9 dim
+7:61-67 dim
+7:70-76 dim
+7:78-80 dim
+7:82-89 dim
+7:91-93 dim
+7:95-101 dim
+7:103-105 dim
+7:107-110 dim
+7:112-113 dim
+7:115-115 blue
+7:116-118 #323345
+8:4-4 blue
+8:115-115 blue
+9:4-4 blue
+9:115-115 blue
+9:117-118 #323345
+10:4-4 blue
+10:115-115 blue
+10:116-116 #5b5e73
+10:118-118 #323345
+11:4-4 blue
+11:115-115 blue
+11:118-118 #323345
+12:4-4 blue
+12:115-115 blue
+12:116-118 #323345
+13:4-4 blue
+13:115-115 blue
+14:4-4 blue
+14:115-115 blue
+15:4-4 blue
+15:115-115 blue
+16:4-4 blue
+16:115-115 blue
+17:4-4 blue
+17:115-115 blue
+18:4-4 blue
+18:115-115 blue
+19:4-4 blue
+19:115-115 blue
+20:4-4 blue
+20:115-115 blue
+21:4-4 blue
+21:115-115 blue
+22:4-4 blue
+22:115-115 blue
+23:4-4 blue
+23:115-115 blue
+24:4-4 blue
+24:115-115 blue
+25:4-4 blue
+25:115-115 blue
+26:0-1 #6b635b on #1c1c2b
+26:2-2 on #1c1c2b
+26:3-3 #6b635b on #1c1c2b bold
+26:4-4 blue
+26:115-115 blue
+26:116-119 #6b635b on #1c1c2b
+27:0-0 #6b635b on #1c1c2b
+27:1-1 on #1c1c2b
+27:2-2 #6b635b on #1c1c2b
+27:3-3 on #1c1c2b
+27:4-4 blue
+27:115-115 blue
+27:116-118 on #1c1c2b
+27:119-119 #6b635b on #1c1c2b
+28:0-0 #6b635b on #1c1c2b
+28:1-1 on #1c1c2b
+28:2-2 #6b635b on #1c1c2b
+28:3-3 on #1c1c2b
+28:4-4 blue
+28:115-115 blue
+28:116-118 on #1c1c2b
+28:119-119 #6b635b on #1c1c2b
+29:0-0 #6b635b on #1c1c2b
+29:1-1 on #1c1c2b
+29:2-3 hover on #1c1c2b
+29:4-4 blue
+29:115-115 blue
+29:116-116 hover on #1c1c2b
+29:117-118 on #1c1c2b
+29:119-119 #6b635b on #1c1c2b
+30:0-0 #6b635b on #1c1c2b
+30:1-1 on #1c1c2b
+30:2-3 hover on #1c1c2b
+30:4-4 blue
+30:5-5 on panel
+30:6-6 on surface
+30:7-11 yellow on surface bold
+30:12-17 on surface
+30:18-18 on panel
+30:19-19 on surface
+30:20-20 yellow on surface bold
+30:21-27 on surface
+30:28-28 on panel
+30:29-29 on surface
+30:30-34 yellow on surface bold
+30:35-40 on surface
+30:41-41 on panel
+30:42-42 on surface
+30:43-43 yellow on surface bold
+30:44-50 on surface
+30:51-97 on panel
+30:98-98 dim on panel
+30:99-99 on panel
+30:100-100 dim on panel
+30:101-101 on panel
+30:102-105 dim on panel
+30:106-107 on panel
+30:108-108 dim on panel
+30:109-109 on panel
+30:110-113 dim on panel
+30:114-114 on panel
+30:115-115 blue
+30:116-118 on #1c1c2b
+30:119-119 #6b635b on #1c1c2b
+31:0-3 #6b635b on #1c1c2b
+31:4-115 blue
+31:116-119 #6b635b on #1c1c2b
+33:0-0 on #1c1c2b
+33:1-1 on #252536
+33:2-6 #6b635b on #252536 bold
+33:7-7 on #252536
+33:8-11 #5b5e73 on #252536
+33:12-12 on #252536
+33:13-13 on #1c1c2b
+33:14-14 on #252536
+33:15-19 #6b635b on #252536 bold
+33:20-20 on #252536
+33:21-24 #5b5e73 on #252536
+33:25-25 on #252536
+33:26-26 on #1c1c2b
+33:27-27 on #252536
+33:28-28 #6b635b on #252536 bold
+33:29-29 on #252536
+33:30-36 #5b5e73 on #252536
+33:37-37 on #252536
+33:38-38 on #1c1c2b
+33:39-39 on #252536
+33:40-40 #6b635b on #252536 bold
+33:41-41 on #252536
+33:42-47 #5b5e73 on #252536
+33:48-48 on #252536
+33:49-49 on #1c1c2b
+33:50-50 on #252536
+33:51-51 #6b635b on #252536 bold
+33:52-52 on #252536
+33:53-56 #5b5e73 on #252536
+33:57-57 on #252536
+33:58-58 on #1c1c2b
+33:59-59 on #252536
+33:60-60 #6b635b on #252536 bold
+33:61-61 on #252536
+33:62-68 #5b5e73 on #252536
+33:69-69 on #252536
+33:70-70 on #1c1c2b
+33:71-71 on #252536
+33:72-72 #6b635b on #252536 bold
+33:73-73 on #252536
+33:74-77 #5b5e73 on #252536
+33:78-78 on #252536
+33:79-79 on #1c1c2b
+33:80-80 on #252536
+33:81-81 #6b635b on #252536 bold
+33:82-82 on #252536
+33:83-85 #5b5e73 on #252536
+33:86-86 on #252536
+33:87-98 on #1c1c2b
+33:99-99 hover on #1c1c2b
+33:100-100 on #1c1c2b
+33:101-101 hover on #1c1c2b
+33:102-102 on #1c1c2b
+33:103-103 hover on #1c1c2b
+33:104-104 on #1c1c2b
+33:105-105 hover on #1c1c2b
+33:106-106 on #1c1c2b
+33:107-110 hover on #1c1c2b
+33:111-112 on #1c1c2b
+33:113-113 hover on #1c1c2b
+33:114-114 on #1c1c2b
+33:115-118 hover on #1c1c2b
+33:119-119 on #1c1c2b

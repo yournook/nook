@@ -31,7 +31,7 @@
 │ Export the customer list as CSV                                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   i talk   t retry   c recheck   D clean   n new                         h j k l move  / find
+  space keys   enter open   i talk   t retry   c recheck   D drop   n new                          h j k l move  / find
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -340,12 +340,12 @@
 33:57-57 on panel
 33:58-58 on surface
 33:59-59 yellow on surface bold
-33:60-66 on surface
-33:67-67 on panel
-33:68-68 on surface
-33:69-69 yellow on surface bold
-33:70-74 on surface
-33:75-98 on panel
+33:60-65 on surface
+33:66-66 on panel
+33:67-67 on surface
+33:68-68 yellow on surface bold
+33:69-73 on surface
+33:74-98 on panel
 33:99-99 dim on panel
 33:100-100 on panel
 33:101-101 dim on panel

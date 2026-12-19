@@ -31,7 +31,7 @@
 │ Task number 5 with a second line                                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   i talk   t retry   c recheck   D clean   n new                         h j k l move  / find
+  space keys   enter open   i talk   t retry   c recheck   D drop   n new                          h j k l move  / find
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -323,7 +323,7 @@
 33:37-37 bold
 33:47-47 bold
 33:59-59 bold
-33:69-69 bold
+33:68-68 bold
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

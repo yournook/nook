@@ -31,7 +31,7 @@
 │ Add rate limiting to the login endpoint  An attacker can try passwords as fast as the server answers.                │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   i talk   c recheck   D clean   n new            h j k l move  / find
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new             h j k l move  / find
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -493,12 +493,12 @@
 33:70-70 on panel
 33:71-71 on surface
 33:72-72 yellow on surface bold
-33:73-79 on surface
-33:80-80 on panel
-33:81-81 on surface
-33:82-82 yellow on surface bold
-33:83-87 on surface
-33:88-98 on panel
+33:73-78 on surface
+33:79-79 on panel
+33:80-80 on surface
+33:81-81 yellow on surface bold
+33:82-86 on surface
+33:87-98 on panel
 33:99-99 dim on panel
 33:100-100 on panel
 33:101-101 dim on panel

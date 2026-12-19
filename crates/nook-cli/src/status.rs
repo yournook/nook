@@ -45,9 +45,9 @@ struct One {
     task: TaskDetails,
 }
 
-/// Prints the tasks of the project of the current directory, or the details of
-/// the task `id`.
-pub fn status(id: Option<TaskId>, json: bool) -> anyhow::Result<()> {
+/// Prints the tasks of the project of the current directory, or only the `closed`
+/// ones, or the details of the task `id`.
+pub fn status(id: Option<TaskId>, closed: bool, json: bool) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
     let registry = Registry::load(&nook)?;
     let project = current_project(&registry)?;
@@ -60,9 +60,14 @@ pub fn status(id: Option<TaskId>, json: bool) -> anyhow::Result<()> {
             details(&task)
         }
     } else {
-        let tasks = connection.tasks(project.name.clone())?;
+        let mut tasks = connection.tasks(project.name.clone())?;
+        if closed {
+            tasks.retain(|task| task.state.is_closed());
+        }
         if json {
             to_json(&project, List { tasks })?
+        } else if closed {
+            closed_list(&registry.label(&project), &tasks)
         } else {
             list(&registry.label(&project), &tasks)
         }
@@ -109,10 +114,40 @@ fn indented(text: &str) -> String {
         .collect()
 }
 
+/// The open tasks, and how many are closed.
 fn list(project: &str, tasks: &[TaskReport]) -> String {
+    let project = one_line(project);
     if tasks.is_empty() {
-        return format!("the project \"{}\" has no tasks\n", one_line(project));
+        return format!("the project \"{project}\" has no tasks\n");
     }
+    let (closed, open): (Vec<_>, Vec<_>) = tasks.iter().partition(|task| task.state.is_closed());
+    let mut text = if open.is_empty() {
+        format!("the project \"{project}\" has no open tasks\n")
+    } else {
+        rows(&open)
+    };
+    if !closed.is_empty() {
+        let plural = if closed.len() == 1 { "" } else { "s" };
+        let _ = writeln!(
+            text,
+            "\n{} closed task{plural}, see `nook status --closed`",
+            closed.len()
+        );
+    }
+    text
+}
+
+fn closed_list(project: &str, tasks: &[TaskReport]) -> String {
+    if tasks.is_empty() {
+        return format!(
+            "the project \"{}\" has no closed tasks\n",
+            one_line(project)
+        );
+    }
+    rows(&tasks.iter().collect::<Vec<_>>())
+}
+
+fn rows(tasks: &[&TaskReport]) -> String {
     let header = ["ID", "STATE", "BRANCH", "REASON"].map(str::to_owned);
     let rows = tasks.iter().map(|task| {
         [
@@ -153,7 +188,7 @@ fn details(details: &TaskDetails) -> String {
     let agent = agent.as_ref().map(|agent| agent_line(agent, *interactive));
     let mut facts = vec![["reason", &task.reason], ["branch", &task.branch]];
     let worktree = worktree.to_string_lossy();
-    if !matches!(task.state, TaskState::Queued | TaskState::Cleaned) {
+    if task.state != TaskState::Queued && !task.state.is_closed() {
         facts.push(["worktree", &worktree]);
     }
     if let Some(agent) = &agent {

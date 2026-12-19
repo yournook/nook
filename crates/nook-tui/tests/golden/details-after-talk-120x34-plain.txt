@@ -28,10 +28,10 @@
 │ ● ┃╰───────────────────────────────── ↓ 8 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
 │ ● ┃  p Open a pull request   i Talk to the agent                                                                 ┃   │
 │ ga┃                                                                                                              ┃s  │
-│ Ta┃  space keys   q close   D clean   tab next                            j k move  ctrl+d ctrl+u scroll  / find ┃   │
+│ Ta┃  space keys   q close   D drop   tab next                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   p pull request   i talk   D clean   n new                              h j k l move  / find
+  space keys   enter open   p pull request   i talk   D drop   n new                               h j k l move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -312,7 +312,7 @@
 30:7-11 bold
 30:20-20 bold
 30:30-30 bold
-30:40-42 bold
+30:39-41 bold
 30:76-76 dim
 30:78-78 dim
 30:80-83 dim
@@ -336,9 +336,9 @@
 33:45-45 dim
 33:47-50 dim
 33:54-54 dim
-33:56-60 dim
-33:64-64 dim
-33:66-68 dim
+33:56-59 dim
+33:63-63 dim
+33:65-67 dim
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

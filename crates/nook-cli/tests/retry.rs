@@ -700,3 +700,67 @@ fn a_retry_does_not_hide_what_changed_while_an_earlier_agent_ran() {
         ]
     );
 }
+
+#[test]
+fn a_dropped_task_goes_on_from_its_branch_in_a_new_worktree() {
+    let first = bad().commit("the first run").write("left", "uncommitted\n");
+    let second = good()
+        .step(Step::Git(
+            ["log", "--format=%s", "--output=seen"]
+                .map(str::to_owned)
+                .to_vec(),
+        ))
+        .commit("the second run");
+    let fixture = Fixture::new(
+        &[first.step(Step::Exit(1)), second],
+        &format!("[worktree]\nsetup = \"echo run >> {{home}}/setups\"\n{GOOD}"),
+    );
+    let _stop = StopDaemon(&fixture.home);
+    let base = fixture.repo.head();
+    fixture.run(5);
+    fixture.nook(&["task", "drop", "1"], 0);
+    assert!(!fixture.worktree(1).exists());
+
+    let details = fixture.retry(&[]);
+
+    assert_eq!(details["state"], "passed", "{details:#}");
+    assert_eq!(details["runs"], 2);
+    assert_eq!(details["branch"], "nook/1");
+    assert_eq!(details["diff"]["base_commit"], base);
+    assert_eq!(
+        fixture.commits_since(&base),
+        [
+            "the first run",
+            "nook: commit the changes of task 1",
+            "the second run"
+        ]
+    );
+    // What the agent of the second run found.
+    let seen = fs::read_to_string(fixture.worktree(1).join("seen")).expect("the log is there");
+    assert!(seen.contains("the first run\n"), "{seen}");
+    let left = fs::read_to_string(fixture.worktree(1).join("left")).expect("the file is there");
+    assert_eq!(left, "uncommitted\n");
+    // The new worktree was prepared too.
+    let setups = fs::read_to_string(fixture.home.path().join("setups")).expect("setup ran");
+    assert_eq!(setups, "run\nrun\n");
+
+    // It can be dropped again.
+    fixture.nook(&["task", "drop", "1", "--note", "enough"], 0);
+    assert_eq!(fixture.task(1).reason, "enough");
+    assert!(!fixture.worktree(1).exists());
+}
+
+#[test]
+fn a_dropped_task_without_its_branch_is_refused() {
+    let fixture = Fixture::new(&[bad()], GOOD);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.run(4);
+    fixture.nook(&["task", "drop", "1"], 0);
+    fixture.repo.git(&["branch", "-D", "nook/1"]);
+
+    fixture.assert_refused(
+        1,
+        &[],
+        "the branch \"nook/1\" of the dropped task 1 is gone",
+    );
+}

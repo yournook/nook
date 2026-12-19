@@ -126,8 +126,9 @@ enum Command {
     },
     /// Show the tasks of the current project.
     ///
-    /// Lists every task with its state, its branch, and the reason for the
-    /// state. With a task ID, shows the agent, the scope, what you wrote, the
+    /// Lists every open task with its state, its branch, and the reason for the
+    /// state, and says how many are closed: cleaned or dropped. With a task ID,
+    /// open or closed, shows the agent, the scope, what you wrote, the
     /// whole text that the agent got if it differs, the check results, why the
     /// task needs review, the changed files, and the log files of that task.
     ///
@@ -136,7 +137,11 @@ enum Command {
         /// The ID of the task to show.
         #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
         task_id: Option<TaskId>,
-        /// Print JSON, in the shape that docs/status-json.md describes.
+        /// List the closed tasks instead. The reason of a dropped one is your note.
+        #[arg(long, conflicts_with = "task_id")]
+        closed: bool,
+        /// Print JSON, in the shape that docs/status-json.md describes. The list
+        /// has every task, unless you give --closed.
         #[arg(long)]
         json: bool,
     },
@@ -271,7 +276,7 @@ enum TaskCommand {
     /// checks ran against.
     ///
     /// A rejected task is Failed and keeps its worktree and branch, until you
-    /// retry or clean it.
+    /// retry, drop, or clean it.
     Reject {
         /// The ID of the task to reject.
         #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
@@ -287,8 +292,8 @@ enum TaskCommand {
     /// ignore SIGTERM are killed after 5 seconds. The next queued task then
     /// starts.
     ///
-    /// The task keeps its worktree and branch, until you clean it. A queued
-    /// task is cancelled with `nook task clean` instead.
+    /// The task keeps its worktree and branch, until you drop or clean it. A
+    /// queued task is cancelled with `nook task drop` instead.
     Stop {
         /// The ID of the task to stop.
         #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
@@ -331,13 +336,14 @@ enum TaskCommand {
     /// part of the preparation failed, `[worktree]` is read again too and the
     /// preparation runs again.
     ///
-    /// Only a task that failed or ended in an error is retried. Reject one that
-    /// needs review first. It is refused, and nothing changes, if the branch or
-    /// the worktree of the task is gone, or if another branch is checked out in
-    /// it.
+    /// Only a task that failed, ended in an error, or was dropped is retried. A
+    /// dropped one gets a new worktree from its branch, which is prepared like the
+    /// first one. Reject a task that needs review first. It is refused, and
+    /// nothing changes, if the branch is gone, if the worktree of a task that was
+    /// not dropped is gone, or if another branch is checked out in it.
     ///
     /// Returns at once. If no slot is free, the task waits in the queue, and
-    /// `nook task clean` cancels it. Follow the task with `nook status`. A task
+    /// `nook task drop` cancels it. Follow the task with `nook status`. A task
     /// that `nook run --interactive` started is interactive again: talk to the
     /// agent with `nook task attach`.
     Retry {
@@ -353,7 +359,30 @@ enum TaskCommand {
         #[arg(long, value_name = "NAME")]
         agent: Option<String>,
     },
+    /// Give up a task that is queued or has ended.
+    ///
+    /// Removes the worktree and keeps the branch and the logs. What is not
+    /// committed in the worktree is committed to the branch first, and the command
+    /// prints the commit. Ignored files, such as build output, are deleted.
+    ///
+    /// It is refused, and the worktree stays, if a file that Nook copied into it
+    /// was edited, because Nook does not commit those, or if another branch is
+    /// checked out in it. Stop an active task first.
+    ///
+    /// `nook status --closed` lists the task, and `nook task retry` runs it again
+    /// from its branch. Use `nook task clean` after you merged the branch.
+    Drop {
+        /// The ID of the task to drop.
+        #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+        task_id: TaskId,
+        /// Why you drop it.
+        #[arg(long, value_name = "TEXT", value_parser = NonEmptyStringValueParser::new())]
+        note: Option<String>,
+    },
     /// Remove the worktree of a finished task, or cancel a queued task.
+    ///
+    /// This is for a task that you are done with, for example after you merged its
+    /// branch. `nook task drop` gives one up, and can be undone.
     ///
     /// A task that is queued for a retry is cancelled, and its worktree is
     /// removed as for a finished one.
@@ -367,16 +396,18 @@ enum TaskCommand {
         #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
         task_id: TaskId,
     },
-    /// Delete the logs of a cleaned task, or of every cleaned task.
+    /// Delete the logs of a closed task, or of every closed task.
+    ///
+    /// A task is closed once it is cleaned or dropped.
     ///
     /// The logs hold the output of setup, the agent, and the checks. What
     /// `nook status` shows of the task besides them is kept.
     #[command(group = ArgGroup::new("target").required(true).args(["task_id", "all"]))]
     DeleteLogs {
-        /// The ID of the cleaned task.
+        /// The ID of the closed task.
         #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
         task_id: Option<TaskId>,
-        /// Delete the logs of every cleaned task of the current project.
+        /// Delete the logs of every closed task of the current project.
         #[arg(long)]
         all: bool,
     },
@@ -441,7 +472,11 @@ fn run() -> anyhow::Result<ExitCode> {
             let prompt = prompt.context("the parser requires a prompt")?;
             return run::run(prompt, branch, agent, scope, wait);
         }
-        Some(Command::Status { task_id, json }) => status::status(task_id, json)?,
+        Some(Command::Status {
+            task_id,
+            closed,
+            json,
+        }) => status::status(task_id, closed, json)?,
         Some(Command::Project {
             action: ProjectCommand::Rename { name },
         }) => rename::rename(name)?,
@@ -493,6 +528,9 @@ fn run() -> anyhow::Result<ExitCode> {
                     agent,
                 },
         }) => task::retry(task_id, prompt, agent)?,
+        Some(Command::Task {
+            action: TaskCommand::Drop { task_id, note },
+        }) => task::drop_task(task_id, note)?,
         Some(Command::Task {
             action: TaskCommand::Clean { task_id },
         }) => task::clean(task_id)?,

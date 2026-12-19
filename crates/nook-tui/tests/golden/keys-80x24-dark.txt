@@ -13,15 +13,15 @@
 │  r         reject                    n         new task                  │ 1m
 │  i         talk to the agent         /         find a task               │
 │  c         run the gates again       :         type a command            │ 1m
-│  D         remove the worktree       q q       leave nook                │
-│ move                                                                     │ 5h
+│  D         drop                      v         closed tasks              │
+│ move                                 q q       leave nook                │ 5h
 │  j k       card                                                          │ 1d
 │  gg G      first, last card                                              │
 │  ctrl+d/u  3 cards down, up                                              │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   a approve   r reject   i talk   c recheck  j k move
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -222,14 +222,16 @@
 15:3-3 yellow on panel bold
 15:4-38 on panel
 15:39-39 yellow on panel bold
-15:40-40 on panel
-15:41-41 yellow on panel bold
-15:42-74 on panel
+15:40-74 on panel
 15:75-75 yellow on panel
 16:0-0 yellow on panel
 16:1-1 on panel
 16:2-5 blue on panel bold
-16:6-74 on panel
+16:6-38 on panel
+16:39-39 yellow on panel bold
+16:40-40 on panel
+16:41-41 yellow on panel bold
+16:42-74 on panel
 16:75-75 yellow on panel
 16:77-78 dim
 17:0-0 yellow on panel
@@ -320,9 +322,7 @@
 23:60-60 yellow on surface bold
 23:61-69 on surface
 23:70-70 on panel
-23:71-71 dim on panel
-23:72-72 on panel
-23:73-73 dim on panel
-23:74-74 on panel
-23:75-78 dim on panel
+23:71-71 on surface
+23:72-72 yellow on surface bold
+23:73-78 on surface
 23:79-79 on panel

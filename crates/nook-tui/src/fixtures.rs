@@ -476,6 +476,40 @@ pub(crate) fn like_the_design() -> (Vec<TaskOverview>, Results) {
     (tasks, results)
 }
 
+fn closed_like_the_design() -> Vec<TaskOverview> {
+    let closed = [
+        (
+            7,
+            TaskState::Cleaned,
+            "Add a health check for the worker",
+            "removed the worktree and deleted the merged branch",
+            3,
+        ),
+        (
+            8,
+            TaskState::Dropped,
+            "Cache the rendered Markdown",
+            "measured it, not worth the extra state",
+            2,
+        ),
+        (
+            9,
+            TaskState::Dropped,
+            "Try another HTML sanitizer",
+            "superseded by task 18",
+            1,
+        ),
+    ];
+    closed
+        .into_iter()
+        .map(|(id, state, prompt, reason, days)| TaskOverview {
+            prompt: Some(prompt.to_owned()),
+            previous_state: Some(TaskState::Passed),
+            ..task(id, state, reason, days * 86400)
+        })
+        .collect()
+}
+
 fn tasks_like_the_design() -> Vec<TaskOverview> {
     use TaskState::{Error, Failed, NeedsReview, Passed, Preparing, Queued, Running};
     let (spec, risk, lint) = (
@@ -568,7 +602,7 @@ fn tasks_like_the_design() -> Vec<TaskOverview> {
             ..task(id, state, reason, minutes * 60)
         })
         .collect();
-    tasks.extend((7..10).map(|id| task(id, TaskState::Cleaned, "removed", 0)));
+    tasks.extend(closed_like_the_design());
     tasks.push(TaskOverview {
         prompt: Some("Replace the hand-written date parser".to_owned()),
         ..verifying(19, (2, 4, "lint"), 60)

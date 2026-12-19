@@ -241,7 +241,7 @@ fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
     after_keys("reject", &TWO, open_task, "rKeep the limit");
     after_keys("new-task", &ALL, like_the_pictures, "nFix it");
     after_keys("recheck", &TWO, like_the_pictures, "c");
-    after_keys("clean", &TWO, like_the_pictures, "D");
+    after_keys("drop", &TWO, like_the_pictures, "D");
     after_keys("stop", &TWO, with_chosen(20), "s");
     after_keys("retry", &TWO, with_chosen(17), "t");
     after_keys("cancel", &TWO, with_chosen(23), "D");
@@ -307,6 +307,14 @@ fn what_an_agent_draws_keeps_its_colors_its_wide_characters_and_its_place() {
         let cursor = Position::new(area.x + 2, area.y + 5);
         terminal.backend_mut().assert_cursor_position(cursor);
     }
+}
+
+#[test]
+fn the_closed_tasks_are_a_list_over_the_board() {
+    after_keys("closed", &ALL, like_the_pictures, "v");
+    after_keys("closed-keys", &TWO, like_the_pictures, "v ");
+    after_keys("closed-retry", &TWO, like_the_pictures, "vt");
+    after_keys("no-closed", &TWO, |_| app(Scheme::Dark, vec![]), "v");
 }
 
 #[test]

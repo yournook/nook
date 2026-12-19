@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   n next match   i talk   t retry   c recheck        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk   t retry   c recheck   D clean   n new
+  space keys   enter open   i talk   t retry   c recheck   D drop   n new
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -241,12 +241,12 @@
 23:58-58 on #e3e5ec
 23:59-59 #cdbc9f on #e3e5ec bold
 23:60-60 on #e3e5ec
-23:61-65 #b0b3be on #e3e5ec
-23:66-66 on #e3e5ec
-23:67-67 on #eceef3
-23:68-68 on #e3e5ec
-23:69-69 #cdbc9f on #e3e5ec bold
-23:70-70 on #e3e5ec
-23:71-73 #b0b3be on #e3e5ec
-23:74-74 on #e3e5ec
-23:75-79 on #eceef3
+23:61-64 #b0b3be on #e3e5ec
+23:65-65 on #e3e5ec
+23:66-66 on #eceef3
+23:67-67 on #e3e5ec
+23:68-68 #cdbc9f on #e3e5ec bold
+23:69-69 on #e3e5ec
+23:70-72 #b0b3be on #e3e5ec
+23:73-73 on #e3e5ec
+23:74-79 on #eceef3

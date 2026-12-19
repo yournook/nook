@@ -88,10 +88,10 @@ use crate::status::{TaskDetails, TaskReport};
 use crate::subscription::{Slots, Subscription, TaskOverview};
 use crate::task::{Task, TaskId};
 use crate::terminal::{Attachment, TerminalSize};
-use crate::worktree::{Cleaned, Outcome};
+use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 23;
+pub const PROTOCOL_VERSION: u32 = 24;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -219,6 +219,18 @@ pub enum Request {
         /// The ID of the task.
         task: TaskId,
     },
+    /// Gives up a task that is queued or has ended: removes its worktree and keeps
+    /// its branch, with what was not committed yet. It answers
+    /// [`Response::TaskDropped`].
+    DropTask {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+        /// Why, if the user wrote it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        note: Option<String>,
+    },
     /// Approves or rejects a task that needs review. It answers
     /// [`Response::Task`] with the task as it is then.
     DecideTask {
@@ -239,8 +251,8 @@ pub enum Request {
         /// The ID of the task.
         task: TaskId,
     },
-    /// Runs the agent of a task that failed or ended in an error again, in the
-    /// worktree of the task, and returns at once. It answers [`Response::Task`]
+    /// Runs the agent of a task that failed, ended in an error, or was dropped
+    /// again, in the worktree of the task, and returns at once. It answers [`Response::Task`]
     /// with the task as it is then, which is Preparing or Queued. It is refused,
     /// and changes nothing, if the task cannot be retried.
     RetryTask {
@@ -305,12 +317,12 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         after: Option<u64>,
     },
-    /// Deletes the logs of one Cleaned task, or of all of them. It answers
+    /// Deletes the logs of one Cleaned or Dropped task, or of all of them. It answers
     /// [`Response::LogsDeleted`].
     DeleteLogs {
         /// The project of the tasks.
         project: ProjectName,
-        /// The ID of the task, or every Cleaned task of the project if missing.
+        /// The ID of the task, or every closed task of the project if missing.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         task: Option<TaskId>,
     },
@@ -326,7 +338,7 @@ pub enum Request {
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 22] = [
+    const TYPES: [&'static str; 23] = [
         "hello",
         "ping",
         "run",
@@ -340,6 +352,7 @@ impl Request {
         "list_tasks",
         "show_task",
         "clean_task",
+        "drop_task",
         "decide_task",
         "recheck_task",
         "retry_task",
@@ -429,6 +442,15 @@ pub enum Response {
         /// What happened to the worktree and the branch.
         outcome: Outcome,
     },
+    /// The answer to [`Request::DropTask`].
+    TaskDropped {
+        /// The task after it became Dropped.
+        task: TaskReport,
+        /// The worktree directory that was recorded for the task.
+        worktree: PathBuf,
+        /// What happened to the worktree.
+        outcome: DropOutcome,
+    },
     /// The answer to [`Request::PlanPullRequest`].
     PullRequestPlan(Box<Plan>),
     /// The answer to [`Request::OpenPullRequest`].
@@ -492,6 +514,16 @@ impl From<Cleaned> for Response {
             worktree: cleaned.task.worktree.clone(),
             task: cleaned.task.into(),
             outcome: cleaned.outcome,
+        }
+    }
+}
+
+impl From<Dropped> for Response {
+    fn from(dropped: Dropped) -> Self {
+        Self::TaskDropped {
+            worktree: dropped.task.worktree.clone(),
+            task: dropped.task.into(),
+            outcome: dropped.outcome,
         }
     }
 }
@@ -642,6 +674,7 @@ impl Session {
     ///
     /// A failed request changes nothing: the session stays as it was and
     /// accepts the next line.
+    #[expect(clippy::too_many_lines, reason = "it has one arm for each request")]
     pub async fn handle_line(&mut self, engine: &Engine, line: &[u8]) -> Reply {
         let request = match parse_request(line) {
             Ok(request) => request,
@@ -692,6 +725,15 @@ impl Session {
             Request::ListTasks { project } => Command::ListTasks { project },
             Request::ShowTask { project, task } => Command::ShowTask { project, task },
             Request::CleanTask { project, task } => Command::CleanTask { project, task },
+            Request::DropTask {
+                project,
+                task,
+                note,
+            } => Command::DropTask {
+                project,
+                task,
+                note,
+            },
             Request::DecideTask {
                 project,
                 task,
@@ -831,7 +873,7 @@ mod tests {
     use crate::status::{AgentReport, CheckReport, StepLog};
     use crate::subscription::{Slots, TaskOverview};
     use crate::task::TaskState;
-    use crate::worktree::{KeptBecause, Outcome};
+    use crate::worktree::{DropOutcome, KeptBecause, Outcome};
 
     fn sample_retry(prompt: Option<&str>, agent: Option<&str>) -> Request {
         Request::RetryTask {
@@ -905,6 +947,16 @@ mod tests {
             Request::CleanTask {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
+            },
+            Request::DropTask {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+                note: None,
+            },
+            Request::DropTask {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+                note: Some("superseded by task 9".to_owned()),
             },
             Request::DecideTask {
                 project: "app".parse().unwrap(),
@@ -999,6 +1051,18 @@ mod tests {
             task: TaskReport {
                 state: TaskState::Cleaned,
                 reason: outcome.to_string(),
+                ..sample_task()
+            },
+            worktree: "/n/worktrees/app/nook-7".into(),
+            outcome,
+        }
+    }
+
+    fn sample_dropped(outcome: DropOutcome) -> Response {
+        Response::TaskDropped {
+            task: TaskReport {
+                state: TaskState::Dropped,
+                reason: "superseded by task 9".to_owned(),
                 ..sample_task()
             },
             worktree: "/n/worktrees/app/nook-7".into(),
@@ -1341,6 +1405,12 @@ mod tests {
             })),
             sample_cleaned(Outcome::BranchKept(KeptBecause::WorktreeNotFound)),
             sample_cleaned(Outcome::NothingFound),
+            sample_dropped(DropOutcome::Cancelled),
+            sample_dropped(DropOutcome::WorktreeRemoved { saved: None }),
+            sample_dropped(DropOutcome::WorktreeRemoved {
+                saved: Some("1f3c".to_owned()),
+            }),
+            sample_dropped(DropOutcome::NoWorktree),
             Response::Snapshot {
                 seq: 41,
                 tasks: vec![

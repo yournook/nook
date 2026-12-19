@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   i talk   t retry   c recheck   D clean   tab next  ┃
+ ┃  space keys   q close   i talk   t retry   c recheck   D drop   tab next   ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk   t retry   c recheck   D clean   n new
+  space keys   enter open   i talk   t retry   c recheck   D drop   n new
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -200,12 +200,12 @@
 21:56-56 on 234
 21:57-57 on 237
 21:58-58 223 on 237 bold
-21:59-65 on 237
-21:66-66 on 234
-21:67-67 on 237
-21:68-70 223 on 237 bold
-21:71-76 on 237
-21:77-77 on 234
+21:59-64 on 237
+21:65-65 on 234
+21:66-66 on 237
+21:67-69 223 on 237 bold
+21:70-75 on 237
+21:76-77 on 234
 21:78-78 211
 22:1-78 211
 23:0-0 on 234
@@ -225,8 +225,8 @@
 23:49-55 241
 23:57-57 on 234
 23:59-59 241 bold
-23:61-65 241
-23:67-67 on 234
-23:69-69 241 bold
-23:71-73 241
-23:75-79 on 234
+23:61-64 241
+23:66-66 on 234
+23:68-68 241 bold
+23:70-72 241
+23:74-79 on 234

@@ -1,0 +1,111 @@
+ nook app                           4 need you  3/4 running  1 queued  1 closed
+ ┏━ 3 of 4  Task number 22 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 22 · 1h ━ ✕ ━┓
+ ┃ !agent ·gates ?you ·PR                                                     ┃
+ ┃ ! stopped  agent: exit code 1                                tab next task ┃m
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃m
+▌┃│ asked                                                                    │┃h
+ ┃│   Task number 22                                                  claude │┃h
+ ┃│ why it stopped                                                           │┃
+ ┃│▌  agent: exit code 1                                                     │┃m
+ ┃│ logs                                                                     │┃m
+ ┃│   setup                                                                  │┃s
+ ┃│   agent                                                                  │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃s
+ ┃╭─ why it stopped ─────────────────────────────────────────────────────────╮┃
+ ┃│ agent: exit code 1                                                       │┃h
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ j k move   l to the text   tab next task   q back   ctrl+d ctrl+u scroll   g G
+--- styles
+0:1-8 dim
+0:36-45 dim
+0:48-58 dim
+0:61-68 dim
+0:71-78 dim
+1:1-9 bold
+1:12-58 bold
+1:60-71 dim
+1:73-78 bold
+2:1-1 bold
+2:3-24 dim
+2:78-78 bold
+3:1-11 bold
+3:64-76 dim
+3:78-78 bold
+3:79-79 dim
+4:1-78 bold
+4:79-79 dim
+5:0-0 dim
+5:1-8 bold
+5:77-78 bold
+5:79-79 dim
+6:1-2 bold
+6:70-75 dim
+6:77-78 bold
+6:79-79 dim
+7:1-17 bold
+7:77-78 bold
+8:1-2 bold
+8:3-3 reversed
+8:6-23 bold
+8:77-78 bold
+8:79-79 dim
+9:1-7 bold
+9:77-78 bold
+9:79-79 dim
+10:1-2 bold
+10:77-78 bold
+10:79-79 dim
+11:1-2 bold
+11:77-78 bold
+12:1-78 bold
+12:79-79 dim
+13:1-1 bold
+13:2-3 dim
+13:5-18 bold
+13:20-77 dim
+13:78-78 bold
+14:1-1 bold
+14:2-2 dim
+14:77-77 dim
+14:78-78 bold
+14:79-79 dim
+15:1-1 bold
+15:2-2 dim
+15:77-77 dim
+15:78-78 bold
+16:1-1 bold
+16:2-2 dim
+16:77-77 dim
+16:78-78 bold
+17:1-1 bold
+17:2-2 dim
+17:77-77 dim
+17:78-78 bold
+18:1-1 bold
+18:2-2 dim
+18:77-77 dim
+18:78-78 bold
+19:1-1 bold
+19:2-2 dim
+19:77-77 dim
+19:78-78 bold
+20:1-1 bold
+20:2-2 dim
+20:77-77 dim
+20:78-78 bold
+21:1-1 bold
+21:2-77 dim
+21:78-78 bold
+22:1-78 bold
+23:5-8 dim
+23:14-24 dim
+23:32-40 dim
+23:46-49 dim
+23:67-72 dim

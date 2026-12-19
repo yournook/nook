@@ -1,0 +1,117 @@
+ nook app                           4 need you  3/4 running  1 queued  1 closed
+ ┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ✕ ━┓
+ ┃ ✓agent ✗gates ?you ·PR                                                     ┃
+ ┃ ✗ failed  test: exit code 101                                tab next task ┃m
+▌┃╭─ task ───────────────────────────────────────────────────────────────────╮┃m
+ ┃│ asked                                                                    │┃m
+ ┃│   Task number 21                                                  claude │┃h
+ ┃│ why it stopped                                                           │┃
+ ┃│   test: exit code 101                                                    │┃m
+ ┃│ gates                                                                    │┃m
+ ┃│ ✗ lint  exit code 1                                                 2.3s │┃s
+ ┃│▌✗ test  exit code 101                                               2.3s │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 7 more ─╯┃s
+ ┃╭─ log of test, standard output ───────────────────────────────────────────╮┃
+ ┃│ the output in /logs/check-2.stdout                                       │┃h
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ j k move   l to the text   e stderr   tab next task   q back   ctrl+d ctrl+u s…
+--- styles
+0:1-8 dim
+0:36-45 dim
+0:48-58 dim
+0:61-68 dim
+0:71-78 dim
+1:1-9 bold
+1:12-57 bold
+1:59-71 dim
+1:73-78 bold
+2:1-1 bold
+2:3-24 dim
+2:78-78 bold
+3:1-10 bold
+3:64-76 dim
+3:78-78 bold
+3:79-79 dim
+4:0-0 dim
+4:1-78 bold
+4:79-79 dim
+5:1-8 bold
+5:77-78 bold
+5:79-79 dim
+6:1-2 bold
+6:70-75 dim
+6:77-78 bold
+6:79-79 dim
+7:1-17 bold
+7:77-78 bold
+8:1-2 bold
+8:77-78 bold
+8:79-79 dim
+9:1-8 bold
+9:77-78 bold
+9:79-79 dim
+10:1-4 bold
+10:72-75 dim
+10:77-78 bold
+10:79-79 dim
+11:1-2 bold
+11:3-3 reversed
+11:4-9 bold
+11:12-24 bold
+11:72-75 dim
+11:77-78 bold
+12:1-65 bold
+12:67-74 dim
+12:76-78 bold
+12:79-79 dim
+13:1-1 bold
+13:2-3 dim
+13:5-32 bold
+13:34-77 dim
+13:78-78 bold
+14:1-1 bold
+14:2-2 dim
+14:77-77 dim
+14:78-78 bold
+14:79-79 dim
+15:1-1 bold
+15:2-2 dim
+15:77-77 dim
+15:78-78 bold
+16:1-1 bold
+16:2-2 dim
+16:77-77 dim
+16:78-78 bold
+17:1-1 bold
+17:2-2 dim
+17:77-77 dim
+17:78-78 bold
+18:1-1 bold
+18:2-2 dim
+18:77-77 dim
+18:78-78 bold
+19:1-1 bold
+19:2-2 dim
+19:77-77 dim
+19:78-78 bold
+20:1-1 bold
+20:2-2 dim
+20:77-77 dim
+20:78-78 bold
+21:1-1 bold
+21:2-77 dim
+21:78-78 bold
+22:1-78 bold
+23:5-8 dim
+23:14-24 dim
+23:30-35 dim
+23:43-51 dim
+23:57-60 dim
+23:78-79 dim

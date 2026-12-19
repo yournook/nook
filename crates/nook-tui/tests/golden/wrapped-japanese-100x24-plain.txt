@@ -21,7 +21,7 @@ Queued 0  Working                    0   Needs you                        9   Re
 │         結果を新しい順に並べ替える。カタカナとＡＢＣも混ざる                                     │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
- h j k l move   tab next that needs you   / find   q leave
+ h j k l move   enter open   tab next that needs you   / find   q leave
 --- styles
 0:1-4 bold
 0:76-85 bold
@@ -75,6 +75,7 @@ Queued 0  Working                    0   Needs you                        9   Re
 21:99-99 dim
 22:0-99 dim
 23:9-12 dim
-23:20-38 dim
-23:44-47 dim
-23:53-57 dim
+23:22-25 dim
+23:33-51 dim
+23:57-60 dim
+23:66-70 dim

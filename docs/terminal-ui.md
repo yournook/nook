@@ -1,6 +1,26 @@
-# Typing in the terminal UI
+# The terminal UI
 
-`nook` without a command opens the board. This page says how its text fields work and what depends on your terminal. The text of the UI is English.
+`nook` without a command opens the board. This page says how the details of a task and the text fields work and what depends on your terminal. The text of the UI is English.
+
+## The details of a task
+
+`enter` on the board opens the details of the chosen task. The list has everything there is to look at, and the text beside or below it shows what is chosen.
+
+| Key | What it does |
+|---|---|
+| `j`, `k`, `down`, `up` | Moves in the list, or scrolls the text if it has the keys |
+| `l`, `right`, `enter` | Gives the keys to the text |
+| `h`, `left` | Gives the keys back to the list |
+| `g`, `G`, `home`, `end` | Goes to the first or the last item or line |
+| `ctrl+d`, `ctrl+u` | Scrolls the text by half of its height, also from the list |
+| `e` | Shows the standard error of a log instead of its standard output, and back |
+| `tab`, `shift+tab` | Opens the next or the previous task that needs you |
+| `q`, `esc` | Goes one step back: from the text to the list, and from the list to the board |
+
+- A signal with `●` is one that you have not looked at, and `○` marks one that you have. Nook remembers it until you leave `nook`. The signals of a new commit or of a recheck have to be looked at again.
+- After a recheck, the gates of the last run are shown first, and those of the earlier runs at the end.
+- The log of a step that runs is followed while its end is in view. Scroll up to stay at a place, and press `G` to follow it again.
+- Of a patch over 64 MiB, only the beginning is shown.
 
 ## Keys in a text field
 

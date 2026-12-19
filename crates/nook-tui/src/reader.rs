@@ -1,0 +1,297 @@
+//! The thread that reads what the details of a task show: the results from the
+//! daemon, the logs from their files, and the commits and patches from Git.
+//!
+//! The UI says what it wants, as one [`Wanted`] that replaces the one before. So
+//! a user who moves fast makes the thread skip what nobody sees anymore.
+
+use std::fs::File;
+use std::io::{self, Read as _, Seek as _, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::time::Duration;
+
+use anyhow::{Context, bail};
+use nook_client::{Attempt, attempt};
+use nook_core::commits::{self, TaskCommit};
+use nook_core::paths::NookDir;
+use nook_core::project::{ProjectName, Registry};
+use nook_core::status::TaskDetails;
+use nook_core::task::TaskId;
+use nook_core::task_log::SETTLED;
+
+use crate::Message;
+use crate::patch;
+
+/// How often a log is looked at while its step runs.
+const FOLLOW_INTERVAL: Duration = Duration::from_millis(200);
+
+/// What the UI wants to have read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Wanted {
+    pub(crate) task: TaskId,
+    /// Another number than before if the results have to be read again.
+    pub(crate) revision: u64,
+    /// Another number than before if `source` has to be read from its beginning.
+    pub(crate) reading: u64,
+    pub(crate) source: Option<Source>,
+    /// Whether `source` is a log that still grows.
+    pub(crate) grows: bool,
+}
+
+/// Where a text comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Source {
+    /// What a task changed in one file.
+    File {
+        base: String,
+        commit: String,
+        path: String,
+    },
+    Commit {
+        base: String,
+        commit: TaskCommit,
+    },
+    /// The standard output and the standard error of a step.
+    Log {
+        files: [PathBuf; 2],
+    },
+}
+
+/// What was read.
+#[derive(Debug)]
+pub(crate) enum Read {
+    Results {
+        task: TaskId,
+        results: Result<Box<Results>, String>,
+    },
+    Text {
+        reading: u64,
+        /// The only text, or the standard output and the standard error.
+        text: Result<[Piece; 2], String>,
+    },
+}
+
+/// Everything about the result of a task except for long texts.
+#[derive(Debug, Clone)]
+pub(crate) struct Results {
+    pub(crate) details: TaskDetails,
+    /// The commits, the oldest first, or why they cannot be read.
+    pub(crate) commits: Result<Vec<TaskCommit>, String>,
+}
+
+/// The next bytes of a text.
+#[derive(Debug, Default)]
+pub(crate) struct Piece {
+    /// Whether the text begins again, because its file was replaced.
+    pub(crate) restarts: bool,
+    pub(crate) bytes: Vec<u8>,
+}
+
+/// Reads what `wanted` asks for until the UI is gone.
+pub(crate) fn serve(
+    nook: &NookDir,
+    project: &ProjectName,
+    wanted: &Receiver<Option<Wanted>>,
+    updates: &Sender<Message>,
+) {
+    let mut reader = Reader {
+        nook,
+        project,
+        other_version: false,
+        commits: None,
+    };
+    let tell = |read| updates.send(Message::Read(read)).is_ok();
+    let mut now: Option<Wanted> = None;
+    let mut results_of = None;
+    let mut open = (0, [0; 2]);
+    loop {
+        let next = if now.as_ref().is_some_and(|now| now.grows) {
+            wanted.recv_timeout(FOLLOW_INTERVAL)
+        } else {
+            wanted.recv().map_err(|_| RecvTimeoutError::Disconnected)
+        };
+        match next {
+            Ok(next) => now = wanted.try_iter().last().unwrap_or(next),
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return,
+        }
+        let Some(now) = &now else { continue };
+
+        if results_of != Some((now.task, now.revision)) {
+            results_of = Some((now.task, now.revision));
+            let results = Read::Results {
+                task: now.task,
+                results: reader.results(now.task).map(Box::new).map_err(describe),
+            };
+            if !tell(results) {
+                return;
+            }
+        }
+        let Some(source) = &now.source else { continue };
+        let is_new = open.0 != now.reading;
+        if is_new {
+            open = (now.reading, [0; 2]);
+        }
+        let text = match source {
+            Source::Log { files } => read_log(files, &mut open.1, now.grows),
+            Source::File { .. } | Source::Commit { .. } if !is_new => continue,
+            Source::File { base, commit, path } => reader.file(base, commit, path),
+            Source::Commit { base, commit } => reader.commit(base, commit),
+        };
+        let nothing_new = |pieces: &[Piece; 2]| {
+            let mut pieces = pieces.iter();
+            pieces.all(|piece| !piece.restarts && piece.bytes.is_empty())
+        };
+        if !is_new && text.as_ref().is_ok_and(nothing_new) {
+            continue;
+        }
+        let read = Read::Text {
+            reading: now.reading,
+            text: text.map_err(describe),
+        };
+        if !tell(read) {
+            return;
+        }
+    }
+}
+
+#[expect(clippy::needless_pass_by_value, reason = "it is used with map_err")]
+fn describe(error: anyhow::Error) -> String {
+    format!("{error:#}")
+}
+
+struct Reader<'a> {
+    nook: &'a NookDir,
+    project: &'a ProjectName,
+    /// Whether the daemon belongs to another version of nook. It is not asked
+    /// again, because each handshake with an idle one stops it.
+    other_version: bool,
+    /// The last commits that were listed, with the two ends they lie between.
+    commits: Option<([String; 2], Vec<TaskCommit>)>,
+}
+
+impl Reader<'_> {
+    fn results(&mut self, task: TaskId) -> anyhow::Result<Results> {
+        if self.other_version {
+            bail!("the daemon runs another version of nook");
+        }
+        let details = match attempt(self.nook)? {
+            Attempt::Ready(mut connection) => {
+                connection.task_details(self.project.clone(), task)?
+            }
+            Attempt::NotRunning | Attempt::Stopping => bail!("the daemon does not run"),
+            Attempt::OtherVersion { .. } => {
+                self.other_version = true;
+                bail!("the daemon runs another version of nook");
+            }
+        };
+        let commits = match (&details.diff, &details.commit) {
+            (Some(diff), Some(commit)) => self
+                .commits([diff.base_commit.clone(), commit.clone()])
+                .map_err(describe),
+            _ => Ok(Vec::new()),
+        };
+        Ok(Results { details, commits })
+    }
+
+    fn commits(&mut self, ends: [String; 2]) -> anyhow::Result<Vec<TaskCommit>> {
+        if let Some((known, commits)) = &self.commits
+            && *known == ends
+        {
+            return Ok(commits.clone());
+        }
+        let commits = commits::list(&self.repository()?, &ends[0], &ends[1])?;
+        self.commits = Some((ends, commits.clone()));
+        Ok(commits)
+    }
+
+    fn file(&self, base: &str, commit: &str, path: &str) -> anyhow::Result<[Piece; 2]> {
+        let raw = commits::file_patch(&self.repository()?, base, commit, path)?;
+        Ok(whole(patch::readable(&raw)))
+    }
+
+    fn commit(&self, base: &str, commit: &TaskCommit) -> anyhow::Result<[Piece; 2]> {
+        let patch = commits::commit_patch(&self.repository()?, base, &commit.hash)?;
+        Ok(whole(patch::commit(commit, &patch)))
+    }
+
+    /// Looked up each time, because the repository can be moved meanwhile.
+    fn repository(&self) -> anyhow::Result<PathBuf> {
+        Ok(Registry::load(self.nook)?
+            .find_by_name(self.project)?
+            .git_dir)
+    }
+}
+
+fn whole(bytes: Vec<u8>) -> [Piece; 2] {
+    let text = Piece {
+        restarts: false,
+        bytes,
+    };
+    [text, Piece::default()]
+}
+
+/// What comes after `offsets` in the two `files`, and moves `offsets` there.
+fn read_log(
+    files: &[PathBuf; 2],
+    offsets: &mut [u64; 2],
+    grows: bool,
+) -> anyhow::Result<[Piece; 2]> {
+    let [stdout, stderr] = files;
+    let mut read = |path: &Path, at: usize| {
+        read_after(path, &mut offsets[at], grows)
+            .with_context(|| format!("could not read {}", path.display()))
+    };
+    Ok([read(stdout, 0)?, read(stderr, 1)?])
+}
+
+fn read_after(path: &Path, offset: &mut u64, grows: bool) -> io::Result<Piece> {
+    let mut file = File::open(path)?;
+    let restarts = file.metadata()?.len() < *offset;
+    if restarts {
+        *offset = 0;
+    }
+    file.seek(SeekFrom::Start(*offset))?;
+    // What comes after it can still be replaced while the step runs.
+    let limit = if grows {
+        SETTLED.saturating_sub(*offset)
+    } else {
+        u64::MAX
+    };
+    let mut bytes = Vec::new();
+    *offset += file.take(limit).read_to_end(&mut bytes)? as u64;
+    Ok(Piece { restarts, bytes })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use nook_test_support::TempHome;
+
+    use super::read_log;
+
+    #[test]
+    fn a_log_is_read_in_pieces_and_again_from_its_start_when_it_was_replaced() {
+        let home = TempHome::new();
+        let files = ["out", "err"].map(|name| home.path().join(name));
+        fs::write(&files[0], "one\n").unwrap();
+        fs::write(&files[1], "").unwrap();
+        let mut offsets = [0; 2];
+        let mut read = || {
+            read_log(&files, &mut offsets, true)
+                .unwrap()
+                .map(|piece| (piece.restarts, String::from_utf8(piece.bytes).unwrap()))
+        };
+        let none = || (false, String::new());
+
+        assert_eq!(read(), [(false, "one\n".to_owned()), none()]);
+        assert_eq!(read(), [none(), none()]);
+        fs::write(&files[0], "one\ntwo\n").unwrap();
+        fs::write(&files[1], "bad\n").unwrap();
+        let more = [(false, "two\n".to_owned()), (false, "bad\n".to_owned())];
+        assert_eq!(read(), more);
+        fs::write(&files[0], "new\n").unwrap();
+        assert_eq!(read(), [(true, "new\n".to_owned()), none()]);
+    }
+}

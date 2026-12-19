@@ -171,7 +171,9 @@ mod tests {
             let mut seen = vt100::Parser::new(size(height), size(width), 0);
             seen.process(&writes.borrow().concat());
             let rows: Vec<String> = seen.screen().rows(0, width).collect();
-            let at = rows.iter().position(|row| row.contains("reason")).unwrap();
+            // The reason is in the first row of the box under the board.
+            let title = |row: &String| row.starts_with("╭─ 1 Task");
+            let at = rows.iter().position(title).unwrap() + 1;
             // The emulator does not join emoji, and shows a family in parts.
             if language != "a family" {
                 assert!(rows[at].contains(words), "{language}: {}", rows[at]);

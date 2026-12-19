@@ -6,8 +6,12 @@
 //! that is very long is kept as several ones, so that it costs no more either.
 
 use std::cell::Cell;
+use std::ops::Range;
 
-use crate::text::wrap;
+use nook_client::text::one_line;
+use unicode_segmentation::UnicodeSegmentation;
+
+use crate::text::{fold, wrap};
 
 /// The most bytes of one line. What follows is shown as another line.
 const MAX_LINE: usize = 4096;
@@ -15,15 +19,19 @@ const MAX_LINE: usize = 4096;
 /// What a tab is drawn as.
 const TAB: &str = "    ";
 
+/// What a line of a log has in it if it reports a failure.
+const FAILURES: [&[u8]; 3] = [b"FAILED", b"panicked", b"MISSED"];
+
 /// How the lines of a [`Doc`] are to be read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
     Plain,
+    Log,
     /// The output of [`patch`](crate::patch::readable).
     Patch,
 }
 
-/// What a line of a patch is.
+/// What a line of a patch or a log is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LineKind {
     Plain,
@@ -31,6 +39,8 @@ pub(crate) enum LineKind {
     Removed,
     Hunk,
     File,
+    /// It reports that something went wrong.
+    Failure,
 }
 
 /// Bytes with an index of their lines.
@@ -90,10 +100,43 @@ impl Doc {
         self.bytes.is_empty()
     }
 
+    fn line(&self, line: usize) -> &[u8] {
+        let end = self.starts.get(line + 1).map_or(self.bytes.len(), |&at| at);
+        &self.bytes[self.starts[line]..end]
+    }
+
+    /// Whether a line has `needle`, which is folded, in it as it is drawn.
+    fn has(&self, line: usize, needle: &str) -> bool {
+        let bytes = self.line(line).trim_ascii_end();
+        // Most lines need no folding, and there can be a lot of them.
+        if bytes.iter().all(|byte| matches!(byte, b' '..=b'~')) {
+            let mut parts = bytes.windows(needle.len().max(1));
+            return parts.any(|part| part.eq_ignore_ascii_case(needle.as_bytes()));
+        }
+        let text = String::from_utf8_lossy(bytes).replace('\t', TAB);
+        fold(&one_line(&text)).contains(needle)
+    }
+
+    /// The line that shows line `number` of the new file, from 1, in a patch of one
+    /// file.
+    fn line_of(&self, number: u32) -> Option<usize> {
+        let mut next = None;
+        for line in 0..self.len() {
+            let bytes = self.line(line);
+            if bytes.starts_with(b"@@") {
+                next = new_start(bytes);
+            } else if next == Some(number) && !bytes.starts_with(b"-") {
+                return Some(line);
+            } else if matches!(bytes.first(), Some(b' ' | b'+')) {
+                next = next.map(|next| next + 1);
+            }
+        }
+        None
+    }
+
     /// The rows of a line, at least one, each at most `columns` wide.
     fn rows(&self, line: usize, columns: usize) -> Vec<String> {
-        let end = self.starts.get(line + 1).map_or(self.bytes.len(), |&at| at);
-        let bytes = &self.bytes[self.starts[line]..end];
+        let bytes = self.line(line);
         self.formatted.set(self.formatted.get() + bytes.len());
         let text = String::from_utf8_lossy(bytes).replace('\t', TAB);
         let mut rows = wrap(&text, columns, usize::MAX);
@@ -112,6 +155,18 @@ impl Doc {
             line -= 1;
         }
         let text = &self.bytes[self.starts[line]..];
+        if self.kind == Kind::Log {
+            let text = self.line(line);
+            let has = |word: &[u8]| text.windows(word.len()).any(|part| part == word);
+            let is_error = text
+                .get(..5)
+                .is_some_and(|start| start.eq_ignore_ascii_case(b"error"));
+            return if is_error || FAILURES.into_iter().any(has) {
+                LineKind::Failure
+            } else {
+                LineKind::Plain
+            };
+        }
         match text.first() {
             Some(b'+') => LineKind::Added,
             Some(b'-') => LineKind::Removed,
@@ -125,6 +180,43 @@ impl Doc {
     pub(crate) fn take_formatted(&self) -> usize {
         self.formatted.take()
     }
+}
+
+/// The line of the new file that a hunk begins with: 18 in `@@ -1,9 +18,9 @@`.
+fn new_start(header: &[u8]) -> Option<u32> {
+    let header = std::str::from_utf8(header.get(..header.len().min(64))?).ok()?;
+    let new = header.split(' ').find_map(|part| part.strip_prefix('+'))?;
+    new.split(',').next()?.parse().ok()
+}
+
+/// The places of the graphemes in `rows`, which are one line, that are part of
+/// `needle`. A match can go over the end of a row.
+fn found_in(rows: &[String], needle: &str) -> Vec<Vec<Range<usize>>> {
+    // Where each grapheme is, and where its folded form begins in the whole.
+    let mut places = Vec::new();
+    let mut whole = String::new();
+    for (row, text) in rows.iter().enumerate() {
+        for (at, grapheme) in text.graphemes(true).enumerate() {
+            places.push((whole.len(), row, at));
+            whole.push_str(&fold(grapheme));
+        }
+    }
+    let mut found = vec![Vec::new(); rows.len()];
+    for (start, part) in whole.match_indices(needle) {
+        let end = start + part.len();
+        let first = places.partition_point(|&(from, ..)| from <= start) - 1;
+        for &(from, row, at) in &places[first..] {
+            if from >= end {
+                break;
+            }
+            let ranges: &mut Vec<Range<usize>> = &mut found[row];
+            match ranges.last_mut() {
+                Some(range) if range.end >= at => range.end = at + 1,
+                _ => ranges.push(at..at + 1),
+            }
+        }
+    }
+    found
 }
 
 /// A row of a wrapped line.
@@ -147,6 +239,8 @@ enum Top {
 pub(crate) struct Row {
     pub(crate) line: usize,
     pub(crate) text: String,
+    /// The graphemes that were looked for, by their places.
+    pub(crate) found: Vec<Range<usize>>,
 }
 
 /// A [`Doc`] and the part of it that is in view.
@@ -156,6 +250,14 @@ pub(crate) struct Pager {
     top: Top,
     /// The columns and rows of the area it was drawn in the last time.
     size: (usize, usize),
+    /// The first and the last line that were drawn the last time.
+    shown: (usize, usize),
+    /// The line that was found last.
+    found: Option<usize>,
+    /// The line that the text is shown for.
+    about: Option<usize>,
+    /// The line that has to be in view in the next drawing.
+    wanted: Option<usize>,
 }
 
 impl Pager {
@@ -165,6 +267,10 @@ impl Pager {
             doc,
             top: Top::End,
             size: (1, 1),
+            shown: (0, 0),
+            found: None,
+            about: None,
+            wanted: None,
         };
         if !at_the_end {
             pager.go_to_start();
@@ -180,22 +286,85 @@ impl Pager {
         self.top = Top::End;
     }
 
-    /// The rows that an area of `columns` and `rows` shows.
-    pub(crate) fn view(&mut self, columns: usize, rows: usize) -> Vec<Row> {
+    /// Shows the line of a patch that has line `number` of the new file, and points
+    /// at it.
+    pub(crate) fn lead_to(&mut self, number: u32) {
+        self.about = self.doc.line_of(number);
+        self.wanted = self.about;
+    }
+
+    /// Whether the user is led to this line.
+    pub(crate) fn points_at(&self, line: usize) -> bool {
+        self.found.or(self.about) == Some(line)
+    }
+
+    /// The place from which `line` is in view with some lines above it.
+    fn above(&self, mut line: usize) -> Place {
+        let (columns, rows) = self.size;
+        let mut room = rows / 3;
+        while line > 0 {
+            let height = self.doc.rows(line - 1, columns).len();
+            if height > room {
+                break;
+            }
+            (line, room) = (line - 1, room - height);
+        }
+        Place { line, row: 0 }
+    }
+
+    pub(crate) fn forget_found(&mut self) {
+        self.found = None;
+    }
+
+    /// Goes to the next or the previous line that has `needle`, which is folded, in
+    /// it, and round. It begins at the line that was found last, or at the top if
+    /// that is not in view. Returns whether there is one.
+    pub(crate) fn find(&mut self, needle: &str, forward: bool) -> bool {
+        let (first, last) = self.shown;
+        let count = self.doc.len();
+        let from = self.found.filter(|line| (first..=last).contains(line));
+        let mut lines = (0..count).map(|offset| match (from, forward) {
+            (Some(from), true) => (from + 1 + offset) % count,
+            (None, true) => (first + offset) % count,
+            (from, false) => (from.unwrap_or(first) + 2 * count - 1 - offset) % count,
+        });
+        let Some(line) = lines.find(|&line| self.doc.has(line, needle)) else {
+            return false;
+        };
+        self.found = Some(line);
+        if !(first..=last).contains(&line) {
+            self.wanted = Some(line);
+            self.shown = (line, line);
+        }
+        true
+    }
+
+    /// The rows that an area of `columns` and `rows` shows, with the places of
+    /// `needle`, which is folded.
+    pub(crate) fn view(&mut self, columns: usize, rows: usize, needle: Option<&str>) -> Vec<Row> {
         self.size = (columns, rows);
+        if let Some(line) = self.wanted.take() {
+            self.top = Top::At(self.above(line));
+        }
         let top = self.place();
         let mut shown = Vec::new();
         for line in top.line..self.doc.len() {
             let skip = if line == top.line { top.row } else { 0 };
-            let wrapped = self.doc.rows(line, columns).into_iter().skip(skip);
-            shown.extend(
-                wrapped
-                    .take(rows - shown.len())
-                    .map(|text| Row { line, text }),
-            );
+            let wrapped = self.doc.rows(line, columns);
+            let mut found = needle.map_or(Vec::new(), |needle| found_in(&wrapped, needle));
+            found.resize(wrapped.len(), Vec::new());
+            let all = wrapped.into_iter().zip(found).skip(skip);
+            shown.extend(all.take(rows - shown.len()).map(|(text, found)| Row {
+                line,
+                text,
+                found,
+            }));
             if shown.len() == rows {
                 break;
             }
+        }
+        if let (Some(first), Some(last)) = (shown.first(), shown.last()) {
+            self.shown = (first.line, last.line);
         }
         shown
     }
@@ -265,7 +434,10 @@ impl Pager {
 
 #[cfg(test)]
 mod tests {
+    use unicode_segmentation::UnicodeSegmentation;
+
     use super::{Doc, Kind, LineKind, MAX_LINE, Pager};
+    use crate::text::fold;
 
     fn doc(bytes: &[u8]) -> Doc {
         let mut doc = Doc::new(Kind::Plain);
@@ -274,7 +446,7 @@ mod tests {
     }
 
     fn view(pager: &mut Pager, columns: usize, rows: usize) -> Vec<String> {
-        let rows = pager.view(columns, rows).into_iter();
+        let rows = pager.view(columns, rows, None).into_iter();
         rows.map(|row| row.text).collect()
     }
 
@@ -383,5 +555,95 @@ mod tests {
         let kinds: Vec<_> = (0..patch.len()).map(|line| patch.line_kind(line)).collect();
 
         assert_eq!(kinds, [Hunk, Added, Added, Added, Added, Removed, Plain]);
+    }
+
+    #[test]
+    fn a_search_goes_round_in_both_directions_and_takes_the_forms_of_a_word_for_the_same() {
+        let text = "one\ntwo ガード\nthree\nTWO ｶﾞｰﾄﾞ\nfive\n";
+        let mut pager = Pager::new(doc(text.as_bytes()), false);
+        let mut go = |needle: &str, forward| {
+            view(&mut pager, 20, 2);
+            let found = pager.find(&fold(needle), forward);
+            view(&mut pager, 20, 2);
+            let at: Vec<usize> = (0..5).filter(|&line| pager.points_at(line)).collect();
+            (found, at)
+        };
+
+        assert_eq!(go("ガード", true), (true, vec![1]));
+        assert_eq!(go("ガード", true), (true, vec![3]));
+        assert_eq!(go("ガード", true), (true, vec![1]), "round");
+        assert_eq!(go("two", false), (true, vec![3]), "back, round");
+        assert_eq!(go("two", false), (true, vec![1]));
+        assert_eq!(go("six", true), (false, vec![1]), "nothing moves");
+    }
+
+    #[test]
+    fn a_search_begins_at_what_is_in_view_and_brings_the_line_into_view() {
+        let lines = (0..100).map(|line| format!("line {line}\n"));
+        let lines = lines.collect::<Vec<_>>().concat();
+        let mut pager = Pager::new(doc(lines.as_bytes()), false);
+        view(&mut pager, 20, 9);
+        pager.scroll(50);
+        view(&mut pager, 20, 9);
+
+        assert!(pager.find("line 1", true));
+        let shown = view(&mut pager, 20, 9);
+        assert_eq!(shown[0], "line 0", "there is none after line 50");
+
+        assert!(pager.find("line 70", true));
+        assert_eq!(view(&mut pager, 20, 9)[3], "line 70", "with lines above it");
+
+        let mut empty = Pager::new(doc(b""), false);
+        assert!(!empty.find("a", true));
+        assert!(!empty.find("a", false));
+    }
+
+    #[test]
+    fn what_was_found_is_marked_also_where_a_row_ends_inside_it() {
+        let mut pager = Pager::new(doc("ab検索cd ABCD\n".as_bytes()), false);
+
+        let mut marked = |needle: &str| {
+            let rows = pager.view(5, 5, Some(&fold(needle)));
+            let marked = rows.iter().map(|row| {
+                let graphemes = row.text.graphemes(true).enumerate();
+                let found = |at| row.found.iter().any(|range| range.contains(&at));
+                graphemes
+                    .map(|(at, grapheme)| if found(at) { "^" } else { grapheme })
+                    .collect::<String>()
+            });
+            marked.collect::<Vec<_>>()
+        };
+
+        assert_eq!(marked("索ＣＤ"), ["ab検", "^^^ ", "ABCD"]);
+        assert_eq!(marked("cd a"), ["ab検", "索^^^", "^BCD"]);
+        assert_eq!(marked("CD"), ["ab検", "索^^ ", "AB^^"]);
+    }
+
+    #[test]
+    fn a_patch_leads_to_the_line_of_the_new_file() {
+        let mut patch = Doc::new(Kind::Patch);
+        patch.push(b"file a\n@@ -1,3 +1,3 @@\n one\n-two\n+2\n three\n@@ -9 +20,2 @@ fn\n+x\n y\n");
+
+        let lines = [1, 2, 3, 4, 20, 21, 22].map(|number| patch.line_of(number));
+
+        assert_eq!(
+            lines,
+            [Some(2), Some(4), Some(5), None, Some(7), Some(8), None]
+        );
+        assert_eq!(doc(b"no patch\n").line_of(1), None);
+    }
+
+    #[test]
+    fn a_line_of_a_log_that_reports_a_failure_is_one() {
+        let mut log = Doc::new(Kind::Log);
+        log.push(
+            b"test a ... ok\ntest b ... FAILED\nerror[E1]: no\nthread panicked at\nno error\n",
+        );
+
+        let failures: Vec<bool> = (0..log.len())
+            .map(|line| log.line_kind(line) == LineKind::Failure)
+            .collect();
+
+        assert_eq!(failures, [false, true, true, true, false]);
     }
 }

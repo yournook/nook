@@ -18,6 +18,7 @@ mod dialog;
 mod doc;
 mod field;
 mod input;
+mod parts;
 mod patch;
 mod reader;
 mod screen;
@@ -41,7 +42,7 @@ use signal_hook::iterator::Signals;
 use crate::app::{App, Update};
 use crate::reader::{Read, Wanted};
 use crate::terminal::{Tui, is_taken, with_terminal};
-use crate::theme::Scheme;
+use crate::theme::Theme;
 
 /// How long the loop waits for a message before it draws again, so that the
 /// ages of the tasks move.
@@ -78,9 +79,10 @@ pub fn run(
     label: &str,
     connection: Connection,
 ) -> anyhow::Result<()> {
-    let scheme = Scheme::detect(
+    let theme = Theme::detect(
         std::env::var_os("NO_COLOR").as_deref(),
         std::env::var_os("TERM").as_deref(),
+        std::env::var_os("COLORTERM").as_deref(),
     );
     let (sender, receiver) = mpsc::channel();
     let mut signals =
@@ -109,7 +111,7 @@ pub fn run(
             }
         });
         drop(sender);
-        let mut app = App::new(label, scheme);
+        let mut app = App::new(label, theme);
         app.keyboard = keyboard;
         event_loop(terminal, app, &receiver, &asks)
     })
@@ -195,3 +197,5 @@ fn event_loop(
 mod fixtures;
 #[cfg(test)]
 mod golden;
+#[cfg(test)]
+mod picture;

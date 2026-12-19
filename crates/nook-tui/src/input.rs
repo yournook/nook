@@ -16,6 +16,9 @@ const ESCAPE_HINT: &str = "Press q twice to leave nook. The tasks keep running."
 /// How far the wheel moves a text.
 const WHEEL_ROWS: isize = 3;
 
+/// How many cards `ctrl+d` and `ctrl+u` move.
+const CARDS: isize = 3;
+
 /// What is said when a key of the board is a letter of another script.
 const LETTER_HINT: &str = "The keys are English letters. Switch the input to English.";
 
@@ -58,18 +61,18 @@ impl App {
         }
         match &mut self.bottom {
             Bottom::Find(_) | Bottom::Command(_) => self.field_key(key),
-            Bottom::Keys | Bottom::Message(_) | Bottom::Leave(_) => {
+            Bottom::Keys | Bottom::Message(_) | Bottom::Wrong(_) | Bottom::Leave(_) => {
                 self.bottom = Bottom::Keys;
                 // With exact keys, `ctrl+c` on a Russian keyboard is a letter of
                 // its script too.
                 let other_script = matches!(key.code, KeyCode::Char(char) if !char.is_ascii());
-                if self.details.is_some() {
-                    if !modified || other_script {
-                        self.details_key(key);
-                    } else if key.modifiers == KeyModifiers::CONTROL {
+                if modified && !other_script {
+                    if key.modifiers == KeyModifiers::CONTROL {
                         self.half_page(key.code);
                     }
-                } else if !modified || other_script {
+                } else if self.details.is_some() {
+                    self.details_key(key);
+                } else {
                     self.board_key(key);
                 }
             }
@@ -87,6 +90,9 @@ impl App {
             KeyCode::Char('k') | KeyCode::Up => self.step(-1),
             KeyCode::Char('h') | KeyCode::Left => self.sideways(false),
             KeyCode::Char('l') | KeyCode::Right => self.sideways(true),
+            // The second `g` of `g g` changes nothing.
+            KeyCode::Char('g') | KeyCode::Home => self.step(isize::MIN),
+            KeyCode::Char('G') | KeyCode::End => self.step(isize::MAX),
             KeyCode::Tab if shift => self.next_that_needs_you(false),
             KeyCode::Tab => self.next_that_needs_you(true),
             KeyCode::BackTab => self.next_that_needs_you(false),
@@ -94,21 +100,23 @@ impl App {
             KeyCode::Char('n') => self.find_again(true),
             KeyCode::Char('N') => self.find_again(false),
             KeyCode::Char(char) if !char.is_ascii() => {
-                self.bottom = Bottom::Message(LETTER_HINT.to_owned());
+                self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
             }
             _ => {}
         }
     }
 
     /// `ctrl+d` and `ctrl+u` move the text of the details, whichever part has the
-    /// keys.
+    /// keys, and on the board by some cards.
     fn half_page(&mut self, code: KeyCode) {
         let down = match code {
             KeyCode::Char('d') => true,
             KeyCode::Char('u') => false,
             _ => return,
         };
-        if let Some(pager) = self.details.as_mut().and_then(Details::pager) {
+        if self.details.is_none() {
+            self.step(if down { CARDS } else { -CARDS });
+        } else if let Some(pager) = self.details.as_mut().and_then(Details::pager) {
             pager.half_page(down);
         }
     }
@@ -136,9 +144,12 @@ impl App {
             KeyCode::Tab if key.modifiers.contains(KeyModifiers::SHIFT) => self.next_details(false),
             KeyCode::Tab => self.next_details(true),
             KeyCode::BackTab => self.next_details(false),
+            KeyCode::Char('/') => self.bottom = Bottom::Find(Field::line()),
+            KeyCode::Char('n') => self.find_in_text(None, true),
+            KeyCode::Char('N') => self.find_in_text(None, false),
             KeyCode::Char(':') => self.bottom = Bottom::Command(Field::line()),
             KeyCode::Char(char) if !char.is_ascii() => {
-                self.bottom = Bottom::Message(LETTER_HINT.to_owned());
+                self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
             }
             _ => {}
         }
@@ -160,6 +171,21 @@ impl App {
         }
     }
 
+    /// Finds `text` in the text of the details, or finds again what was looked for
+    /// last. Says so if it is not there.
+    fn find_in_text(&mut self, text: Option<&str>, forward: bool) {
+        let Some(details) = &mut self.details else {
+            return;
+        };
+        let found = match text {
+            Some(text) => details.find(text),
+            None => details.find_again(forward),
+        };
+        if !found {
+            self.bottom = Bottom::Wrong("This text does not have it.".to_owned());
+        }
+    }
+
     fn field_key(&mut self, key: KeyEvent) {
         let (Bottom::Find(field) | Bottom::Command(field)) = &mut self.bottom else {
             return;
@@ -174,7 +200,9 @@ impl App {
                 if text.is_empty() {
                     return;
                 }
-                if finds {
+                if finds && self.details.is_some() {
+                    self.find_in_text(Some(&text), true);
+                } else if finds {
                     self.find(&text, true);
                     self.search = Some(text);
                 } else {
@@ -189,7 +217,7 @@ impl App {
     fn run_command(&mut self, text: &str) {
         match text.nfkc().collect::<String>().as_str() {
             "q" | "quit" => self.leave = true,
-            _ => self.bottom = Bottom::Message(format!("Not a command: {text}")),
+            _ => self.bottom = Bottom::Wrong(format!("Not a command: {text}")),
         }
     }
 
@@ -202,6 +230,14 @@ impl App {
 
     fn mouse(&mut self, mouse: MouseEvent) {
         let position = Position::new(mouse.column, mouse.row);
+        self.pointer = Some(position);
+        if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
+            let mut buttons = self.hits.buttons.iter();
+            if let Some(&(_, key)) = buttons.find(|(area, _)| area.contains(position)) {
+                self.key(key);
+                return;
+            }
+        }
         if self.details.is_some() {
             self.details_mouse(mouse.kind, position);
             return;
@@ -323,8 +359,12 @@ mod tests {
     };
 
     use crate::app::{App, Bottom, Update};
-    use crate::fixtures::{app, render, task, verifying};
+    use crate::fixtures::{
+        app, checked, give_results, like_the_design, open, render, results, task, text, verifying,
+    };
+    use crate::reader::Source;
     use crate::theme::Scheme;
+    use nook_core::config::OnFail;
     use nook_core::protocol::Response;
 
     fn press(app: &mut App, code: KeyCode) {
@@ -485,7 +525,7 @@ mod tests {
         assert!(!app.leave);
         assert_eq!(
             app.bottom,
-            Bottom::Message("Not a command: approve".to_owned())
+            Bottom::Wrong("Not a command: approve".to_owned())
         );
     }
 
@@ -745,7 +785,7 @@ mod tests {
             );
             assert_eq!(app.bottom, after_the_letter, "also with ctrl");
 
-            let Bottom::Message(message) = &app.bottom else {
+            let Bottom::Wrong(message) = &app.bottom else {
                 panic!("{letter}: {:?}", app.bottom)
             };
             assert!(message.contains("English letters"), "{message}");
@@ -786,7 +826,7 @@ mod tests {
         type_keys(&mut app, "/nothing like this");
         press(&mut app, KeyCode::Enter);
         assert_eq!(app.selected, Some(id(4)));
-        let Bottom::Message(message) = &app.bottom else {
+        let Bottom::Wrong(message) = &app.bottom else {
             panic!("{:?}", app.bottom)
         };
         assert!(message.contains("nothing like this"), "{message}");
@@ -928,5 +968,179 @@ mod tests {
         mouse(&mut by_wheel, MouseEventKind::ScrollUp, 10, 10);
 
         assert_eq!(by_wheel.selected, by_keys.selected);
+    }
+
+    fn ctrl(app: &mut App, letter: char) {
+        let code = KeyCode::Char(letter);
+        key(app, code, KeyModifiers::CONTROL, KeyEventKind::Press);
+    }
+
+    /// Eight tasks in one column.
+    fn column(width: u16, height: u16) -> App {
+        let tasks = (1..=8).map(|id| task(id, TaskState::Running, "started", id));
+        let mut app = app(Scheme::Dark, tasks.collect());
+        render(&mut app, width, height);
+        app
+    }
+
+    #[test]
+    fn g_goes_to_the_first_and_shift_g_to_the_last_and_ctrl_d_and_u_move_three() {
+        for size in [(132, 40), (80, 24)] {
+            let mut app = column(size.0, size.1);
+            // The newest is the first.
+            assert_eq!(app.selected, Some(id(8)));
+            let mut seen = Vec::new();
+            let mut note = |app: &App| seen.push(app.selected.unwrap().get());
+
+            for letter in ['u', 'd', 'd', 'd', 'd', 'u'] {
+                ctrl(&mut app, letter);
+                note(&app);
+            }
+            for keys in ["G", "G", "gg", "gg", "g"] {
+                type_keys(&mut app, keys);
+                note(&app);
+            }
+            for code in [KeyCode::End, KeyCode::Home] {
+                press(&mut app, code);
+                note(&app);
+            }
+
+            assert_eq!(seen, [8, 5, 2, 1, 1, 4, 1, 1, 8, 8, 8, 1, 8], "{size:?}");
+        }
+    }
+
+    #[test]
+    fn the_new_keys_of_the_board_do_nothing_without_a_task() {
+        let mut app = app(Scheme::Dark, vec![]);
+        let empty = text(&render(&mut app, 132, 40));
+
+        type_keys(&mut app, "ggGnN");
+        ctrl(&mut app, 'd');
+        ctrl(&mut app, 'u');
+
+        assert_eq!(app.selected, None);
+        assert_eq!(text(&render(&mut app, 132, 40)), empty);
+    }
+
+    /// A screen by its name, and how to make it.
+    type Made = (&'static str, Box<dyn Fn() -> App>);
+
+    /// The screens that have buttons.
+    fn with_buttons() -> Vec<Made> {
+        let opened = |keys: &'static str| {
+            move || {
+                let (tasks, _) = like_the_design();
+                let mut app = app(Scheme::Dark, tasks);
+                render(&mut app, 132, 40);
+                // A failed task, whose log has two streams.
+                app.select(id(17));
+                let overview = app.selected_task().unwrap().clone();
+                let results = checked(results(&overview), "test", 1, OnFail::Fail);
+                let read =
+                    |_: &Source| ["the output, 1\nthe output, 2\n".to_owned(), "x".to_owned()];
+                open(&mut app, results, &read);
+                type_keys(&mut app, keys);
+                press(&mut app, KeyCode::Enter);
+                if !keys.ends_with('l') {
+                    press(&mut app, KeyCode::Char('h'));
+                }
+                app
+            }
+        };
+        vec![
+            ("the board", Box::new(|| drawn(132, 40))),
+            ("the list", Box::new(|| drawn(80, 24))),
+            ("no task", Box::new(|| app(Scheme::Dark, vec![]))),
+            (
+                "after a search",
+                Box::new(|| {
+                    let mut app = drawn(132, 40);
+                    type_keys(&mut app, "/exit");
+                    press(&mut app, KeyCode::Enter);
+                    app
+                }),
+            ),
+            (
+                "the question",
+                Box::new(|| {
+                    let mut app = drawn(132, 40);
+                    press(&mut app, KeyCode::Char('q'));
+                    app
+                }),
+            ),
+            ("the details", Box::new(opened(""))),
+            ("the text", Box::new(opened("l"))),
+            ("the details after a search", Box::new(opened("/output"))),
+        ]
+    }
+
+    #[test]
+    fn a_click_on_a_button_does_the_same_as_its_key() {
+        let mut names = std::collections::BTreeSet::new();
+        for (name, make) in with_buttons() {
+            let size = if name == "the list" {
+                (80, 24)
+            } else {
+                (132, 40)
+            };
+            let mut first = make();
+            render(&mut first, size.0, size.1);
+            let buttons = first.hits.buttons.clone();
+            assert!(!buttons.is_empty(), "{name}");
+            for (area, key) in buttons {
+                for at in [area.x, area.right() - 1] {
+                    let mut by_key = make();
+                    let mut by_mouse = make();
+                    let before = render(&mut by_key, size.0, size.1);
+                    render(&mut by_mouse, size.0, size.1);
+
+                    by_key.event(Event::Key(key));
+                    click(&mut by_mouse, at, area.y);
+                    // The pointer is not part of what a button does.
+                    by_mouse.pointer = None;
+
+                    let after = render(&mut by_key, size.0, size.1);
+                    let what = format!("{name}: {:?}", key.code);
+                    assert_eq!(render(&mut by_mouse, size.0, size.1), after, "{what}");
+                    assert_eq!(by_mouse.leave, by_key.leave, "{what}");
+                    assert!(after != before || by_key.leave, "{what} does something");
+                    names.insert(format!("{:?}", key.code));
+                }
+            }
+        }
+        let names: Vec<String> = names.into_iter().collect();
+        assert_eq!(
+            names,
+            ["Char('e')", "Char('n')", "Char('q')", "Enter", "Tab"]
+        );
+    }
+
+    #[test]
+    fn the_results_of_the_chosen_task_are_read_for_the_board_and_not_again_for_the_details() {
+        let mut app = drawn(132, 40);
+        let wanted = app.wanted().unwrap();
+        assert_eq!((wanted.task, wanted.source), (id(4), None));
+
+        press(&mut app, KeyCode::Char('j'));
+        assert_eq!(app.wanted().unwrap().task, id(5));
+
+        let overview = app.selected_task().unwrap().clone();
+        give_results(&mut app, results(&overview));
+        let revision = app.wanted().unwrap().revision;
+        press(&mut app, KeyCode::Enter);
+        let wanted = app.wanted().unwrap();
+        assert_eq!((wanted.task, wanted.revision), (id(5), revision));
+        assert!(!text(&render(&mut app, 132, 40)).contains("Reading the results"));
+
+        press(&mut app, KeyCode::Char('q'));
+        replace(&mut app, overview);
+        assert_ne!(
+            app.wanted().unwrap().revision,
+            revision,
+            "it may be another"
+        );
+
+        render(&mut app, 80, 24);
+        assert_eq!(app.wanted(), None, "the list has no box");
     }
 }

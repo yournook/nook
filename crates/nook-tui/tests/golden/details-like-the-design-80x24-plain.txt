@@ -1,0 +1,186 @@
+ nook app                           6 need you  4/4 running  1 queued  3 closed
+ ┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━ task 18 · 12m ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, reject ends it ┃
+ ┃ ? undecided  5 reasons, 4 not looked at                                    ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│   Add rate limiting to the login endpoint                         claude │┃
+ ┃│ why it needs you                                                         │┃
+ ┃│ ▸ protected file changed  Specs are approved by humans                   │┃
+ ┃│   docs/spec/auth.md:20                                                   │┃
+ ┃│ ● protected file changed  Tests are not deleted                          │┃
+ ┃│   tests/legacy_login.rs                                                  │┃
+ ┃╰────────────────────────────────────────────────────────────── ↓ 25 more ─╯┃
+ ┃╭─ docs/spec/auth.md ──────────────────────────────────────────────────────╮┃
+ ┃│ protected file changed: Specs are approved by humans                     │┃
+ ┃│▸+After 10 failed attempts in a minute, further attempts are refused for  │┃
+ ┃│ a minute.                                                                │┃
+ ┃│                                                                          │┃
+ ┃│  The answer never says whether the email address exists.                 │┃
+ ┃╰────────────────────────────────────────────────────────────── 6-8 of 11 ─╯┃
+ ┃                                                                            ┃
+ ┃  q close   enter to the text   tab next     j k move  ctrl+d ctrl+u scroll ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  enter open   tab next that needs you   q leave               j k move  / find
+--- styles
+0:1-4 dim
+0:6-8 dim
+0:36-36 dim
+0:38-41 dim
+0:43-45 dim
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-2 bold
+1:4-4 bold
+1:6-7 bold
+1:9-9 bold
+1:12-14 bold
+1:16-19 bold
+1:21-28 bold
+1:30-31 bold
+1:33-35 bold
+1:37-41 bold
+1:43-50 bold
+1:52-57 bold
+1:59-62 dim
+1:64-65 dim
+1:67-67 dim
+1:69-71 dim
+1:73-73 bold
+1:75-75 bold
+1:77-78 bold
+2:1-1 bold
+2:11-11 dim
+2:21-21 dim
+2:23-23 bold
+2:25-27 bold
+2:29-29 dim
+2:31-31 dim
+2:33-34 dim
+2:46-52 dim
+2:54-57 dim
+2:59-61 dim
+2:63-68 dim
+2:70-73 dim
+2:75-76 dim
+2:78-78 bold
+3:1-1 bold
+3:3-3 bold
+3:5-13 bold
+3:78-78 bold
+4:1-3 bold
+4:5-8 bold
+4:10-78 bold
+5:1-2 bold
+5:4-8 bold
+5:77-78 bold
+6:1-2 bold
+6:70-75 dim
+6:77-78 bold
+7:1-2 bold
+7:4-6 bold
+7:8-9 bold
+7:11-15 bold
+7:17-19 bold
+7:77-78 bold
+8:1-2 bold
+8:6-14 bold
+8:16-19 bold
+8:21-27 bold
+8:30-34 dim
+8:36-38 dim
+8:40-47 dim
+8:49-50 dim
+8:52-57 dim
+8:77-78 bold
+9:1-2 bold
+9:77-78 bold
+10:1-2 bold
+10:6-14 bold
+10:16-19 bold
+10:21-27 bold
+10:30-34 dim
+10:36-38 dim
+10:40-42 dim
+10:44-50 dim
+10:77-78 bold
+11:1-2 bold
+11:77-78 bold
+12:1-64 bold
+12:66-66 dim
+12:68-69 dim
+12:71-74 dim
+12:76-78 bold
+13:1-1 bold
+13:2-3 dim
+13:5-21 bold
+13:23-77 dim
+13:78-78 bold
+14:1-1 bold
+14:2-2 dim
+14:4-12 bold
+14:14-17 bold
+14:19-26 bold
+14:28-32 bold
+14:34-36 bold
+14:38-45 bold
+14:47-48 bold
+14:50-55 bold
+14:77-77 dim
+14:78-78 bold
+15:1-1 bold
+15:2-2 dim
+15:3-3 bold
+15:77-77 dim
+15:78-78 bold
+16:1-1 bold
+16:2-2 dim
+16:77-77 dim
+16:78-78 bold
+17:1-1 bold
+17:2-2 dim
+17:77-77 dim
+17:78-78 bold
+18:1-1 bold
+18:2-2 dim
+18:77-77 dim
+18:78-78 bold
+19:1-1 bold
+19:2-64 dim
+19:66-68 dim
+19:70-71 dim
+19:73-74 dim
+19:76-77 dim
+19:78-78 bold
+20:1-1 bold
+20:78-78 bold
+21:1-1 bold
+21:4-4 bold
+21:14-18 bold
+21:34-36 bold
+21:47-47 dim
+21:49-49 dim
+21:51-54 dim
+21:57-62 dim
+21:64-69 dim
+21:71-76 dim
+21:78-78 bold
+22:1-78 bold
+23:2-6 dim
+23:8-11 dim
+23:15-17 dim
+23:19-22 dim
+23:24-27 dim
+23:29-33 dim
+23:35-37 dim
+23:41-41 dim
+23:43-47 dim
+23:63-63 dim
+23:65-65 dim
+23:67-70 dim
+23:73-73 dim
+23:75-78 dim

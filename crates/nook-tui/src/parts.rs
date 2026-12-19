@@ -1,0 +1,176 @@
+//! The parts that every screen is built from, as `docs/terminal-ui-design.md`
+//! describes them: rows, buttons, boxes, and chosen rows.
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::layout::{Position, Rect};
+use ratatui::style::Style;
+
+use crate::canvas::{Border, Canvas};
+use crate::text::{fit, fit_end, width};
+use crate::theme::{Hue, Theme};
+
+/// What decides how a part looks, apart from the part itself.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Look {
+    pub(crate) theme: Theme,
+    /// Where the pointer of the mouse is, if something there can be clicked.
+    pub(crate) pointer: Option<Position>,
+}
+
+impl Look {
+    pub(crate) fn is_over(self, area: Rect) -> bool {
+        self.pointer.is_some_and(|pointer| area.contains(pointer))
+    }
+}
+
+/// Something that can be done now. A click on it is the same as its key.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Button {
+    key: KeyCode,
+    /// How the key is called.
+    label: &'static str,
+    /// What it does.
+    name: &'static str,
+}
+
+impl Button {
+    pub(crate) const fn new(key: KeyCode, label: &'static str, name: &'static str) -> Self {
+        Self { key, label, name }
+    }
+
+    fn width(self) -> u16 {
+        columns(self.label) + columns(self.name) + 3
+    }
+}
+
+/// Where the buttons were drawn, with their keys.
+pub(crate) type ButtonHits = Vec<(Rect, KeyEvent)>;
+
+/// The width of a text as the buffer counts it.
+pub(crate) fn columns(text: &str) -> u16 {
+    u16::try_from(width(text)).unwrap_or(u16::MAX)
+}
+
+/// Draws `buttons` in `row`, from its left. One that does not fit is left out.
+/// Returns the columns they took, with one empty cell after each.
+pub(crate) fn buttons(
+    canvas: &mut Canvas<'_>,
+    look: Look,
+    row: Rect,
+    buttons: &[Button],
+    hits: &mut ButtonHits,
+) -> u16 {
+    let theme = look.theme;
+    let mut used = 0;
+    for button in buttons {
+        let width = button.width();
+        if used + width > row.width {
+            break;
+        }
+        let area = Rect {
+            x: row.x + used,
+            width,
+            height: 1,
+            ..row
+        };
+        let (ground, name) = if look.is_over(area) {
+            (Hue::Hover, theme.bold(Hue::Text))
+        } else {
+            (Hue::Surface, theme.fg(Hue::Text))
+        };
+        canvas.fill(area, theme.ground(ground));
+        let key = canvas.put(area.x + 1, area.y, button.label, theme.bold(Hue::Yellow));
+        canvas.put(area.x + 2 + key, area.y, button.name, name);
+        hits.push((area, KeyEvent::from(button.key)));
+        used += width + 1;
+    }
+    used
+}
+
+/// The same at the right end of `row`, with one empty cell after the last.
+/// Returns the columns that are left for something else.
+pub(crate) fn buttons_at_the_right(
+    canvas: &mut Canvas<'_>,
+    look: Look,
+    row: Rect,
+    all: &[Button],
+    hits: &mut ButtonHits,
+) -> u16 {
+    let wanted: u16 = all.iter().map(|button| button.width() + 1).sum();
+    let left = row.width.saturating_sub(wanted);
+    let area = Rect {
+        x: row.x + left,
+        width: row.width - left,
+        ..row
+    };
+    buttons(canvas, look, area, all, hits);
+    left
+}
+
+/// The row at the end of a screen: what can be done now, and at the right the keys
+/// that only move. Of `moves`, whose parts are separated by two spaces, the last
+/// ones are left out if there is no room.
+pub(crate) fn foot(
+    canvas: &mut Canvas<'_>,
+    look: Look,
+    row: Rect,
+    all: &[Button],
+    moves: &str,
+    hits: &mut ButtonHits,
+) {
+    canvas.fill(row, look.theme.ground(Hue::Panel));
+    let inner = Rect {
+        x: row.x + 1,
+        width: row.width.saturating_sub(2),
+        ..row
+    };
+    let used = buttons(canvas, look, inner, all, hits);
+    let room = inner.width.saturating_sub(used);
+    let mut moves = moves;
+    while columns(moves) > room {
+        moves = moves.rsplit_once("  ").map_or("", |(before, _)| before);
+    }
+    let x = inner.right().saturating_sub(columns(moves));
+    canvas.put(x, row.y, moves, look.theme.fg(Hue::Dim));
+}
+
+/// A frame with a title in its upper edge. The end of a title that is a path says
+/// more than its beginning.
+pub(crate) fn titled(
+    canvas: &mut Canvas<'_>,
+    area: Rect,
+    border: &Border,
+    line: Style,
+    (title, style): (&str, Style),
+) {
+    canvas.frame(area, border, line);
+    let room = usize::from(area.width).saturating_sub(6);
+    if room > 0 && !title.is_empty() {
+        let title = format!(" {} ", fit_end(title, room));
+        canvas.put(area.x + 2, area.y, &title, style);
+    }
+}
+
+/// What is said at the right end of the lower edge of a frame.
+pub(crate) fn edge_hint(canvas: &mut Canvas<'_>, area: Rect, hint: &str, theme: Theme) {
+    let wanted = columns(hint);
+    if wanted > 0 && wanted.saturating_add(6) <= area.width {
+        let x = area.right() - 4 - wanted;
+        let style = theme.fg(Hue::Dim);
+        canvas.put(x, area.bottom() - 1, &format!(" {hint} "), style);
+    }
+}
+
+/// The background of a row that is chosen or under the pointer.
+pub(crate) fn row_ground(canvas: &mut Canvas<'_>, look: Look, row: Rect, chosen: bool) {
+    if chosen || look.is_over(row) {
+        canvas.fill(row, look.theme.ground(Hue::Surface));
+    }
+}
+
+/// What is said in `row`, in the color of what it means.
+pub(crate) fn message(canvas: &mut Canvas<'_>, theme: Theme, row: Rect, text: &str, hue: Hue) {
+    let room = usize::from(row.width).saturating_sub(2);
+    canvas.fill(row, theme.ground(Hue::Ground));
+    canvas.put(row.x + 1, row.y, &fit(text, room), theme.bold(hue));
+}

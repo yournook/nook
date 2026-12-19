@@ -13,7 +13,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use crate::canvas::Canvas;
 use crate::terminal::Keyboard;
 use crate::text::{fit, plain, width};
-use crate::theme::Theme;
+use crate::theme::{Hue, Theme};
 
 /// What a tab looks like in a field.
 const TAB: &str = "    ";
@@ -293,7 +293,7 @@ impl Field {
             height -= 1;
             let hint = format!("enter send   {} new line", keyboard.new_line());
             let hint = fit(&hint, usize::from(area.width));
-            canvas.put(area.x, area.y + height, &hint, theme.dim);
+            canvas.put(area.x, area.y + height, &hint, theme.fg(Hue::Dim));
         }
         // The last column is for the cursor after a full row.
         self.columns = usize::from(area.width - 1);
@@ -305,7 +305,12 @@ impl Field {
             .min(rows.len().saturating_sub(visible))
             .clamp((at + 1).saturating_sub(visible), at);
         for (row, y) in rows.iter().skip(self.first).zip(area.y..area.y + height) {
-            canvas.put(area.x, y, &shown(&self.text[row.clone()]), theme.normal);
+            canvas.put(
+                area.x,
+                y,
+                &shown(&self.text[row.clone()]),
+                theme.fg(Hue::Text),
+            );
         }
         let column = width(&shown(&self.text[rows[at].start..self.cursor()]));
         let x = u16::try_from(column)
@@ -338,7 +343,7 @@ mod tests {
     use crate::canvas::Canvas;
     use crate::fixtures::{LANGUAGES, text};
     use crate::terminal::{Keyboard, with_terminal};
-    use crate::theme::{Scheme, Theme};
+    use crate::theme::{Depth, Scheme, Theme};
 
     const LONG: Duration = Duration::from_secs(60);
 
@@ -363,7 +368,7 @@ mod tests {
         let cursor = field.draw(
             &mut Canvas::new(&mut buffer),
             area,
-            &Theme::new(Scheme::Plain),
+            &Theme::new(Scheme::Plain, Depth::Exact),
         );
         (text(&buffer), cursor)
     }
@@ -597,7 +602,7 @@ mod tests {
             loop {
                 terminal.draw(|frame| {
                     let area = frame.area();
-                    let theme = Theme::new(Scheme::Plain);
+                    let theme = Theme::new(Scheme::Plain, Depth::Exact);
                     let cursor = field.draw(&mut Canvas::new(frame.buffer_mut()), area, &theme);
                     frame.set_cursor_position(cursor.unwrap());
                 })?;

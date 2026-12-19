@@ -8,12 +8,17 @@ use nook_core::task::TaskState;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 
+use crate::app::Group;
 use crate::canvas::{Canvas, THICK, THIN};
+use crate::parts::{Look, columns, row_ground};
 use crate::text::{fit, width};
-use crate::theme::Theme;
+use crate::theme::{Hue, Theme};
 
 /// How tall a card is.
 pub(crate) const CARD_HEIGHT: u16 = 4;
+
+/// The narrowest card that shows how far its task is.
+const WIDTH_FOR_STEPS: u16 = 27;
 
 /// The mark of a state. The three states of a task that works share one, and
 /// its card says which of them it is. Color is never the only difference.
@@ -29,15 +34,35 @@ pub(crate) fn mark(state: TaskState) -> &'static str {
     }
 }
 
-/// The style of the mark of a state.
-pub(crate) fn mark_style(theme: &Theme, state: TaskState) -> Style {
+/// The color of a state.
+pub(crate) fn state_hue(state: TaskState) -> Hue {
     match state {
-        TaskState::Queued | TaskState::Cleaned => theme.dim,
-        TaskState::Preparing | TaskState::Running | TaskState::Verifying => theme.busy,
-        TaskState::NeedsReview => theme.waits,
-        TaskState::Failed | TaskState::Error => theme.bad,
-        TaskState::Passed => theme.good,
+        TaskState::Queued | TaskState::Cleaned => Hue::Dim,
+        TaskState::Preparing | TaskState::Running => Hue::Blue,
+        TaskState::Verifying => Hue::Cyan,
+        TaskState::NeedsReview => Hue::Yellow,
+        TaskState::Failed | TaskState::Error => Hue::Red,
+        TaskState::Passed => Hue::Green,
     }
+}
+
+pub(crate) fn needs_you(state: TaskState) -> bool {
+    Group::of(state) == Some(Group::NeedsYou)
+}
+
+/// The styles of the title and the reason of a task, on a card and in the list.
+pub(crate) fn text_styles(theme: Theme, state: TaskState, chosen: bool) -> [Style; 2] {
+    let title = if chosen || needs_you(state) {
+        theme.bold(Hue::Text)
+    } else {
+        theme.fg(Hue::Text)
+    };
+    let reason = if needs_you(state) {
+        state_hue(state)
+    } else {
+        Hue::Dim
+    };
+    [title, theme.fg(reason)]
 }
 
 /// How long ago `since` was, in the largest whole unit: `40s`, `12m`, `5h`,
@@ -82,60 +107,47 @@ pub(crate) fn reason(overview: &TaskOverview) -> String {
 
 /// How far a task is: the agent, the gates, the user, and the pull request.
 /// Each step has a mark.
-pub(crate) struct Progress {
-    steps: [(&'static str, &'static str); 4],
-    /// The step the task is at.
-    at: usize,
-}
+pub(crate) struct Progress([(&'static str, &'static str); 4]);
 
 impl Progress {
     pub(crate) fn of(overview: &TaskOverview) -> Self {
-        let waiting = [("·", "agent"), ("·", "gates"), ("·", "you"), ("·", "PR")];
-        let with = |agent, gates, you, at| Self {
-            steps: [
+        let with = |agent, gates, you| {
+            Self([
                 (agent, "agent"),
                 (gates, "gates"),
                 (you, "you"),
                 ("·", "PR"),
-            ],
-            at,
+            ])
         };
         let reviewed = overview.previous_state == Some(TaskState::NeedsReview);
         match overview.task.state {
-            TaskState::Queued | TaskState::Cleaned => Self {
-                steps: waiting,
-                at: 0,
-            },
-            TaskState::Preparing | TaskState::Running => with("▸", "·", "·", 0),
-            TaskState::Verifying => with("✓", "▸", "·", 1),
-            TaskState::NeedsReview => with("✓", "✓", "?", 2),
-            TaskState::Failed if reviewed => with("✓", "✓", "✗", 2),
-            TaskState::Failed => with("✓", "✗", "?", 1),
-            TaskState::Error => {
-                if overview.previous_state == Some(TaskState::Verifying) {
-                    with("✓", "!", "?", 1)
-                } else {
-                    with("!", "·", "?", 0)
-                }
+            TaskState::Queued | TaskState::Cleaned => with("·", "·", "·"),
+            TaskState::Preparing | TaskState::Running => with("▸", "·", "·"),
+            TaskState::Verifying => with("✓", "▸", "·"),
+            TaskState::NeedsReview => with("✓", "✓", "?"),
+            TaskState::Failed if reviewed => with("✓", "✓", "✗"),
+            TaskState::Failed => with("✓", "✗", "?"),
+            TaskState::Error if overview.previous_state == Some(TaskState::Verifying) => {
+                with("✓", "!", "?")
             }
-            TaskState::Passed if reviewed => with("✓", "✓", "✓", 2),
-            TaskState::Passed => with("✓", "✓", "-", 1),
+            TaskState::Error => with("!", "·", "?"),
+            TaskState::Passed if reviewed => with("✓", "✓", "✓"),
+            TaskState::Passed => with("✓", "✓", "-"),
         }
     }
 
-    /// All the steps, or only the one the task is at if `columns` are too few.
-    pub(crate) fn text(&self, columns: usize) -> String {
-        let all = self
-            .steps
-            .iter()
-            .map(|(mark, name)| format!("{mark}{name}"))
-            .collect::<Vec<_>>()
-            .join(" ");
-        if width(&all) <= columns {
-            return all;
-        }
-        let (mark, name) = self.steps[self.at];
-        fit(&format!("{mark}{name}"), columns)
+    /// The steps as they are drawn, with `between` after the mark.
+    pub(crate) fn steps(&self, theme: Theme, between: &str) -> [(String, Style); 4] {
+        self.0.map(|(mark, name)| {
+            let style = match mark {
+                "✓" => theme.fg(Hue::Green),
+                "✗" | "!" => theme.bold(Hue::Red),
+                "?" => theme.bold(Hue::Yellow),
+                "▸" => theme.bold(Hue::Blue),
+                _ => theme.fg(Hue::Dim),
+            };
+            (format!("{mark}{between}{name}"), style)
+        })
     }
 }
 
@@ -147,71 +159,53 @@ pub(crate) fn draw(
     overview: &TaskOverview,
     chosen: bool,
     now: SystemTime,
-    theme: &Theme,
+    look: Look,
 ) {
     let Rect { x, y, width: w, .. } = area;
     if w < 6 {
         return;
     }
-    let border = if chosen { &THICK } else { &THIN };
-    let line = if chosen { theme.chosen } else { theme.border };
+    let theme = look.theme;
     let state = overview.task.state;
+    let hue = state_hue(state);
+    let (border, line) = match state {
+        _ if chosen => (&THICK, theme.edge(hue)),
+        TaskState::Failed | TaskState::Error => (&THIN, theme.fg(hue)),
+        _ => (&THIN, theme.fg(Hue::Line)),
+    };
+    let dim = theme.fg(Hue::Dim);
     let right = x + w - 1;
     let between = usize::from(w - 4);
+    row_ground(canvas, look, area, chosen);
+    canvas.frame(area, border, line);
 
     // The top: the mark and the number, and the age on the right.
-    canvas.put(x, y, border.top_left, line);
-    canvas.repeat(x + 1, y, border.horizontal, w - 2, line);
-    canvas.put(right, y, border.top_right, line);
-    canvas.put(x + 2, y, " ", line);
-    canvas.put(x + 3, y, mark(state), mark_style(theme, state));
+    canvas.put(x + 2, y, &format!(" {} ", mark(state)), theme.bold(hue));
     let number = fit(&overview.task.id.to_string(), between.saturating_sub(4));
-    let number_width = width(&number);
-    canvas.put(x + 5, y, &number, theme.dim);
-    let age = age(overview.state_since, now);
-    let age_width = width(&age);
-    // The age has a space on each side, and there is a line between the two.
-    if 4 + number_width + 1 + age_width + 2 < between {
-        let at = right - 2 - u16::try_from(age_width).unwrap_or(0);
-        canvas.put(at, y, &age, theme.dim);
-        canvas.put(at - 1, y, " ", theme.dim);
-        canvas.put(
-            at + u16::try_from(age_width).unwrap_or(0),
-            y,
-            " ",
-            theme.dim,
-        );
+    canvas.put(x + 5, y, &number, dim);
+    if 4 + width(&number) < between {
+        canvas.put(x + 5 + columns(&number), y, " ", dim);
     }
-    if 4 + number_width < between {
-        canvas.put(x + 4, y, " ", theme.dim);
-        canvas.put(
-            x + 5 + u16::try_from(number_width).unwrap_or(0),
-            y,
-            " ",
-            theme.dim,
-        );
+    let age = format!(" {} ", age(overview.state_since, now));
+    // There is a line between the two.
+    if 4 + width(&number) + 1 + width(&age) < between {
+        canvas.put(right - 1 - columns(&age), y, &age, dim);
     }
 
-    // The two lines of text.
-    let title_style = if chosen { theme.chosen } else { theme.normal };
-    for (offset, text, style) in [
-        (1, title(overview).to_owned(), title_style),
-        (2, reason(overview), theme.normal),
-    ] {
-        canvas.put(x, y + offset, border.vertical, line);
-        canvas.put(right, y + offset, border.vertical, line);
-        canvas.put(x + 2, y + offset, &fit(&text, between), style);
+    let styles = text_styles(theme, state, chosen);
+    let texts = [title(overview).to_owned(), reason(overview)];
+    for ((text, style), y) in texts.iter().zip(styles).zip(y + 1..) {
+        canvas.put(x + 2, y, &fit(text, between), style);
     }
 
-    // The bottom, with how far the task is.
-    canvas.put(x, y + 3, border.bottom_left, line);
-    canvas.repeat(x + 1, y + 3, border.horizontal, w - 2, line);
-    canvas.put(right, y + 3, border.bottom_right, line);
-    let progress = Progress::of(overview).text(between);
-    let progress_width = u16::try_from(width(&progress)).unwrap_or(0);
-    canvas.put(x + 1, y + 3, " ", line);
-    canvas.put(x + 2, y + 3, &progress, theme.dim);
-    canvas.put(x + 2 + progress_width, y + 3, " ", line);
+    if w >= WIDTH_FOR_STEPS {
+        let mut at = x + 1;
+        for (step, style) in Progress::of(overview).steps(theme, "") {
+            at += canvas.put(at, y + 3, " ", style);
+            at += canvas.put(at, y + 3, &step, style);
+        }
+        canvas.put(at, y + 3, " ", dim);
+    }
 }
 
 #[cfg(test)]
@@ -223,6 +217,7 @@ mod tests {
 
     use super::{Progress, age, reason, title};
     use crate::fixtures::{now, task, verifying};
+    use crate::theme::{Depth, Scheme, Theme};
 
     #[test]
     fn an_age_is_in_the_largest_whole_unit() {
@@ -288,7 +283,11 @@ mod tests {
 
     #[test]
     fn progress_shows_the_agent_the_gates_the_user_and_the_pull_request() {
-        let progress = |overview: &TaskOverview| Progress::of(overview).text(100);
+        let progress = |overview: &TaskOverview| {
+            let theme = Theme::new(Scheme::Plain, Depth::Exact);
+            let steps = Progress::of(overview).steps(theme, "");
+            steps.map(|(step, _)| step).join(" ")
+        };
         let error = |previous| TaskOverview {
             previous_state: previous,
             ..task(1, TaskState::Error, "e", 1)
@@ -347,17 +346,5 @@ mod tests {
             progress(&reviewed(TaskState::Failed)),
             "✓agent ✓gates ✗you ·PR"
         );
-    }
-
-    #[test]
-    fn a_card_that_is_too_narrow_shows_only_the_step_the_task_is_at() {
-        let at = |state, columns| Progress::of(&task(1, state, "", 1)).text(columns);
-
-        assert_eq!(at(TaskState::Queued, 21), "·agent");
-        assert_eq!(at(TaskState::Running, 21), "▸agent");
-        assert_eq!(at(TaskState::Failed, 21), "✗gates");
-        assert_eq!(at(TaskState::Passed, 21), "✓gates");
-        assert_eq!(at(TaskState::Failed, 22), "✓agent ✗gates ?you ·PR");
-        assert_eq!(at(TaskState::Failed, 3), "✗g…");
     }
 }

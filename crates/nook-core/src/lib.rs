@@ -21,6 +21,7 @@ pub mod pattern;
 mod prepared;
 pub mod project;
 pub mod protocol;
+mod recheck;
 pub mod recovery;
 mod refs;
 pub mod scheduler;

@@ -118,6 +118,7 @@ impl Fixture {
             logs: &self.logs,
             diff: &self.diff,
             changes: &self.changes,
+            earlier: &[],
         };
         let returned = check::run(
             &self.supervisor,
@@ -600,6 +601,7 @@ async fn a_shutdown_during_a_check_moves_the_task_to_error() {
             logs: &fixture.logs,
             diff: &fixture.diff,
             changes: &fixture.changes,
+            earlier: &[],
         };
         let shutdown = async {
             while !ready.exists() {

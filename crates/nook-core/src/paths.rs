@@ -17,7 +17,8 @@
 //! │   ├── index-<task-id>           # the files of an active task, for git
 //! │   ├── logs/<task-id>/               # setup, agent, check-1, check-2, …
 //! │                                    # each as <name>.stdout, <name>.stderr,
-//! │                                    # and check-1.files/ for what it writes
+//! │                                    # and check-1.files/ for what it writes;
+//! │                                    # a later run has the same in run-<n>/
 //! │   └── diffs/<task-id>.diff          # what the task changed
 //! └── worktrees/<project>/<dir-name>/
 //! ```

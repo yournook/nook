@@ -40,6 +40,7 @@ use crate::task::Task;
 mod clean;
 mod prepare;
 
+pub(crate) use clean::has_worktree;
 pub use clean::{Cleaned, KeptBecause, Outcome, clean};
 pub use prepare::{Preparation, prepare};
 

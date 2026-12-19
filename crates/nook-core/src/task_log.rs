@@ -9,6 +9,11 @@
 //! for that long. The process is not stopped and does not notice, so the limit
 //! never changes a verdict.
 //!
+//! The first run of a task keeps its logs in the log directory of the task. A
+//! later run, such as a recheck, has a directory of its own below it, so that it
+//! does not replace the logs of an earlier one. [`run_dir`] says where, and
+//! [`step_id`] names a step so that the name is unique across runs.
+//!
 //! A pipe would give an exact limit, but it changes how processes behave. One
 //! that outlives the step would be killed by its next write, and on macOS Node.js
 //! loses what is still in its buffer when a script calls `process.exit()`.
@@ -40,9 +45,30 @@ pub const SETTLED: u64 = LIMIT - CUT.len() as u64;
 /// How often the log files of a running process are trimmed.
 const TRIM_INTERVAL: Duration = Duration::from_millis(100);
 
-/// The name of the logs of the `number`th check, from 1.
+/// The name of the logs of the `number`th check, from 1, within its run.
 pub(crate) fn check_step(number: usize) -> String {
     format!("check-{number}")
+}
+
+/// The directory of the logs of run `run`, from 1, of a task whose log directory
+/// is `logs`: `logs` itself for the first run, and `run-<run>` in it for a later
+/// one.
+pub(crate) fn run_dir(logs: &Path, run: u32) -> PathBuf {
+    if run <= 1 {
+        logs.to_path_buf()
+    } else {
+        logs.join(format!("run-{run}"))
+    }
+}
+
+/// The ID of `step`, such as `check-1`, in run `run` of a task: the step itself
+/// for the first run, and `run-<run>/<step>` for a later one.
+pub(crate) fn step_id(run: u32, step: &str) -> String {
+    if run <= 1 {
+        step.to_owned()
+    } else {
+        format!("run-{run}/{step}")
+    }
 }
 
 /// A step of a task, which has logs of its own.
@@ -77,7 +103,8 @@ fn stream(logs: &Path, name: &str, stream: &str) -> PathBuf {
     logs.join(format!("{name}.{stream}"))
 }
 
-/// The logs that exist in `logs`, in the order the steps of a task run.
+/// The logs that exist in `logs`, the directory of one run, in the order the
+/// steps run.
 pub(crate) fn existing(logs: &Path) -> Vec<LogFiles> {
     let log_of = |step: Step| LogFiles {
         step,
@@ -121,7 +148,8 @@ fn trim(mut file: &File) -> io::Result<()> {
     Ok(())
 }
 
-/// Trims the logs in `logs` that a daemon which crashed left untrimmed.
+/// Trims the logs in `logs`, the directory of one run, that a daemon which
+/// crashed left untrimmed.
 pub(crate) fn trim_existing(logs: &Path) {
     for path in existing(logs)
         .into_iter()
@@ -178,10 +206,10 @@ impl Trimmer {
 }
 
 /// Sends the standard output and error of `command` to `<name>.stdout` and
-/// `<name>.stderr` in `logs`, replacing what an earlier run wrote. The directory
-/// is created if needed. It and the files are accessible only by their owner.
-/// The returned [`Trimmer`] limits their size. Must be called inside a Tokio
-/// runtime.
+/// `<name>.stderr` in `logs`, the directory of one run, replacing what an
+/// earlier start of the step wrote. The directory is created if needed. It and
+/// the files are accessible only by their owner. The returned [`Trimmer`] limits
+/// their size. Must be called inside a Tokio runtime.
 ///
 /// # Errors
 ///
@@ -210,14 +238,14 @@ pub(crate) fn redirect(command: &mut Command, logs: &Path, name: &str) -> Result
     Ok(Trimmer::start([stdout, stderr]))
 }
 
-/// The directory in `logs` for the files that the check `step` writes. It is
-/// deleted with the logs.
+/// The directory in `logs`, the directory of one run, for the files that the
+/// check `step` writes. It is deleted with the logs.
 pub(crate) fn check_dir(logs: &Path, step: &str) -> PathBuf {
     logs.join(format!("{step}.files"))
 }
 
-/// Creates the empty directory `path`, replacing that of an earlier run. It is
-/// accessible only by its owner.
+/// Creates the empty directory `path`, replacing that of an earlier start of the
+/// check. It is accessible only by its owner.
 ///
 /// # Errors
 ///
@@ -245,4 +273,37 @@ fn open(path: &Path) -> io::Result<File> {
         .open(path)?;
     file.set_len(0)?;
     Ok(file)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::{check_step, run_dir, step_id};
+
+    #[test]
+    fn the_first_run_keeps_the_log_directory_and_a_later_one_has_its_own() {
+        let logs = Path::new("/n/logs/7");
+        assert_eq!(run_dir(logs, 1), logs);
+        assert_eq!(run_dir(logs, 2), Path::new("/n/logs/7/run-2"));
+        assert_eq!(run_dir(logs, 10), Path::new("/n/logs/7/run-10"));
+    }
+
+    #[test]
+    fn step_ids_are_unique_across_runs() {
+        let ids: Vec<String> = (1..=3)
+            .flat_map(|run| [step_id(run, "agent"), step_id(run, &check_step(1))])
+            .collect();
+        assert_eq!(
+            ids,
+            [
+                "agent",
+                "check-1",
+                "run-2/agent",
+                "run-2/check-1",
+                "run-3/agent",
+                "run-3/check-1"
+            ]
+        );
+    }
 }

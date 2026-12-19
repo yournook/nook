@@ -94,6 +94,7 @@ $ nook status 1 --json
     "prompt": "fix the login",
     "agent_prompt": null,
     "commit": null,
+    "runs": 1,
     "checks": [],
     "signals": [],
     "decision": null,
@@ -117,6 +118,7 @@ $ nook status 2 --json
     "prompt": null,
     "agent_prompt": null,
     "commit": null,
+    "runs": 1,
     "checks": [],
     "signals": [],
     "decision": null,
@@ -124,6 +126,7 @@ $ nook status 2 --json
     "logs": [
       {
         "step": "setup",
+        "run": 1,
         "name": "setup",
         "ended": false,
         "stdout": "/home/dev/.nook/projects/app/logs/2/setup.stdout",
@@ -148,6 +151,7 @@ $ nook status 3 --json
     "prompt": "fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
     "agent_prompt": "/skill fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
     "commit": null,
+    "runs": 1,
     "checks": [],
     "signals": [],
     "decision": null,
@@ -155,6 +159,7 @@ $ nook status 3 --json
     "logs": [
       {
         "step": "setup",
+        "run": 1,
         "name": "setup",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/3/setup.stdout",
@@ -162,6 +167,7 @@ $ nook status 3 --json
       },
       {
         "step": "agent",
+        "run": 1,
         "name": "agent",
         "ended": false,
         "stdout": "/home/dev/.nook/projects/app/logs/3/agent.stdout",
@@ -186,9 +192,11 @@ $ nook status 4 --json
     "prompt": null,
     "agent_prompt": null,
     "commit": "c0ffee",
+    "runs": 1,
     "checks": [
       {
         "step": "check-1",
+        "run": 1,
         "name": "fmt",
         "on_fail": "fail",
         "outcome": "passed",
@@ -219,6 +227,7 @@ $ nook status 4 --json
     "logs": [
       {
         "step": "agent",
+        "run": 1,
         "name": "agent",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/4/agent.stdout",
@@ -226,6 +235,7 @@ $ nook status 4 --json
       },
       {
         "step": "check-1",
+        "run": 1,
         "name": "fmt",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/4/check-1.stdout",
@@ -233,6 +243,7 @@ $ nook status 4 --json
       },
       {
         "step": "check-2",
+        "run": 1,
         "name": "check-2",
         "ended": false,
         "stdout": "/home/dev/.nook/projects/app/logs/4/check-2.stdout",
@@ -257,9 +268,11 @@ $ nook status 5 --json
     "prompt": "explain the login",
     "agent_prompt": "explain the login",
     "commit": "c0ffee",
+    "runs": 1,
     "checks": [
       {
         "step": "check-1",
+        "run": 1,
         "name": "fmt",
         "on_fail": "fail",
         "outcome": "passed",
@@ -279,6 +292,7 @@ $ nook status 5 --json
     "logs": [
       {
         "step": "agent",
+        "run": 1,
         "name": "agent",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/5/agent.stdout",
@@ -286,6 +300,7 @@ $ nook status 5 --json
       },
       {
         "step": "check-1",
+        "run": 1,
         "name": "fmt",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/5/check-1.stdout",
@@ -310,9 +325,11 @@ $ nook status 6 --json
     "prompt": null,
     "agent_prompt": null,
     "commit": "c0ffee",
+    "runs": 1,
     "checks": [
       {
         "step": "check-1",
+        "run": 1,
         "name": "fmt",
         "on_fail": "fail",
         "outcome": "passed",
@@ -324,6 +341,7 @@ $ nook status 6 --json
       },
       {
         "step": "check-2",
+        "run": 1,
         "name": "test",
         "on_fail": "fail",
         "outcome": "failed",
@@ -335,6 +353,7 @@ $ nook status 6 --json
       },
       {
         "step": "check-3",
+        "run": 1,
         "name": "lint",
         "on_fail": "fail",
         "outcome": "failed",
@@ -346,6 +365,7 @@ $ nook status 6 --json
       },
       {
         "step": "check-4",
+        "run": 1,
         "name": "e2e",
         "on_fail": "fail",
         "outcome": "timed_out",
@@ -376,6 +396,7 @@ $ nook status 6 --json
     "logs": [
       {
         "step": "setup",
+        "run": 1,
         "name": "setup",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/6/setup.stdout",
@@ -383,6 +404,7 @@ $ nook status 6 --json
       },
       {
         "step": "agent",
+        "run": 1,
         "name": "agent",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/6/agent.stdout",
@@ -390,6 +412,7 @@ $ nook status 6 --json
       },
       {
         "step": "check-1",
+        "run": 1,
         "name": "fmt",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/6/check-1.stdout",
@@ -397,6 +420,7 @@ $ nook status 6 --json
       },
       {
         "step": "check-2",
+        "run": 1,
         "name": "test",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/6/check-2.stdout",
@@ -404,6 +428,7 @@ $ nook status 6 --json
       },
       {
         "step": "check-3",
+        "run": 1,
         "name": "lint",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/6/check-3.stdout",
@@ -411,6 +436,7 @@ $ nook status 6 --json
       },
       {
         "step": "check-4",
+        "run": 1,
         "name": "e2e",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/6/check-4.stdout",
@@ -435,6 +461,7 @@ $ nook status 7 --json
     "prompt": null,
     "agent_prompt": null,
     "commit": null,
+    "runs": 1,
     "checks": [],
     "signals": [],
     "decision": null,
@@ -442,6 +469,7 @@ $ nook status 7 --json
     "logs": [
       {
         "step": "setup",
+        "run": 1,
         "name": "setup",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/7/setup.stdout",
@@ -466,6 +494,7 @@ $ nook status 8 --json
     "prompt": null,
     "agent_prompt": null,
     "commit": "c0ffee",
+    "runs": 1,
     "checks": [],
     "signals": [],
     "decision": null,
@@ -487,6 +516,7 @@ $ nook status 8 --json
     "logs": [
       {
         "step": "agent",
+        "run": 1,
         "name": "agent",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/8/agent.stdout",
@@ -511,9 +541,11 @@ $ nook status 9 --json
     "prompt": null,
     "agent_prompt": null,
     "commit": "c0ffee",
+    "runs": 1,
     "checks": [
       {
         "step": "check-1",
+        "run": 1,
         "name": "fmt",
         "on_fail": "fail",
         "outcome": "passed",
@@ -573,6 +605,7 @@ $ nook status 9 --json
     "logs": [
       {
         "step": "agent",
+        "run": 1,
         "name": "agent",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/9/agent.stdout",
@@ -580,6 +613,7 @@ $ nook status 9 --json
       },
       {
         "step": "check-1",
+        "run": 1,
         "name": "fmt",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/9/check-1.stdout",
@@ -604,9 +638,11 @@ $ nook status 10 --json
     "prompt": null,
     "agent_prompt": null,
     "commit": "c0ffee",
+    "runs": 1,
     "checks": [
       {
         "step": "check-1",
+        "run": 1,
         "name": "fmt",
         "on_fail": "fail",
         "outcome": "passed",
@@ -671,6 +707,7 @@ $ nook status 10 --json
     "logs": [
       {
         "step": "agent",
+        "run": 1,
         "name": "agent",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/10/agent.stdout",
@@ -678,6 +715,7 @@ $ nook status 10 --json
       },
       {
         "step": "check-1",
+        "run": 1,
         "name": "fmt",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/10/check-1.stdout",
@@ -702,9 +740,11 @@ $ nook status 11 --json
     "prompt": null,
     "agent_prompt": null,
     "commit": "c0ffee",
+    "runs": 1,
     "checks": [
       {
         "step": "check-1",
+        "run": 1,
         "name": "fmt",
         "on_fail": "fail",
         "outcome": "passed",
@@ -769,6 +809,7 @@ $ nook status 11 --json
     "logs": [
       {
         "step": "agent",
+        "run": 1,
         "name": "agent",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/11/agent.stdout",
@@ -776,6 +817,7 @@ $ nook status 11 --json
       },
       {
         "step": "check-1",
+        "run": 1,
         "name": "fmt",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/11/check-1.stdout",
@@ -800,9 +842,11 @@ $ nook status 12 --json
     "prompt": null,
     "agent_prompt": null,
     "commit": "c0ffee",
+    "runs": 1,
     "checks": [
       {
         "step": "check-1",
+        "run": 1,
         "name": "fmt",
         "on_fail": "fail",
         "outcome": "passed",
@@ -814,6 +858,7 @@ $ nook status 12 --json
       },
       {
         "step": "check-2",
+        "run": 1,
         "name": "mutants",
         "on_fail": "review",
         "outcome": "failed",
@@ -853,6 +898,7 @@ $ nook status 12 --json
     "logs": [
       {
         "step": "agent",
+        "run": 1,
         "name": "agent",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/12/agent.stdout",
@@ -860,6 +906,7 @@ $ nook status 12 --json
       },
       {
         "step": "check-1",
+        "run": 1,
         "name": "fmt",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/12/check-1.stdout",
@@ -867,6 +914,7 @@ $ nook status 12 --json
       },
       {
         "step": "check-2",
+        "run": 1,
         "name": "mutants",
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/12/check-2.stdout",

@@ -128,6 +128,8 @@ UPDATE tasks SET previous_state = (
     "",
     // The signal `protected_file_changed`.
     "",
+    // The signal `result_changed`.
+    "",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -420,6 +422,31 @@ impl EventStore {
     /// would become active while another active task uses its branch or
     /// worktree, and [`Error::Database`] if SQLite fails.
     pub fn change_state(&mut self, id: TaskId, change: StateChanged) -> Result<Task, Error> {
+        self.change_state_within(id, change, None)
+    }
+
+    /// Moves a task like [`EventStore::change_state`], and checks in the same
+    /// transaction that fewer than `limit` tasks are active before it moves.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NoFreeSlot`] if `limit` tasks are active, and the errors
+    /// of [`EventStore::change_state`].
+    pub fn change_state_in_slot(
+        &mut self,
+        id: TaskId,
+        change: StateChanged,
+        limit: NonZeroUsize,
+    ) -> Result<Task, Error> {
+        self.change_state_within(id, change, Some(limit))
+    }
+
+    fn change_state_within(
+        &mut self,
+        id: TaskId,
+        change: StateChanged,
+        slots: Option<NonZeroUsize>,
+    ) -> Result<Task, Error> {
         let path = &self.path;
         let tx = self
             .conn
@@ -437,6 +464,11 @@ impl EventStore {
         }
         if task.state == TaskState::Cleaned && change.to != TaskState::Cleaned {
             ensure_not_in_use(&tx, path, &task.branch, &task.worktree)?;
+        }
+        if let Some(limit) = slots
+            && !has_free_slot(&tx, limit).in_db(path)?
+        {
+            return Err(Error::NoFreeSlot { limit });
         }
         append(&tx, id, &Event::StateChanged(change)).in_db(path)?;
         let task = written_task(&tx, path, id)?;

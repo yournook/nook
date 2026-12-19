@@ -14,6 +14,7 @@ mod gate_not_passed;
 mod no_gate;
 mod nothing_changed;
 mod protected_file_changed;
+mod result_changed;
 
 use crate::Error;
 use crate::config::{LoadedConfig, OnFail};
@@ -31,6 +32,21 @@ pub struct Facts<'a> {
     pub checks: &'a [EndedCheck],
     /// The configuration that the task ran with.
     pub config: &'a LoadedConfig,
+    /// The checks of earlier runs of the task, oldest first. Empty for the first
+    /// run.
+    pub earlier: &'a [EarlierCheck],
+}
+
+/// A check that ended in an earlier run of a task.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EarlierCheck {
+    /// The run it belongs to, counted from 1.
+    pub run: u32,
+    /// The recorded result.
+    pub result: CheckResult,
+    /// The command of the gate that ran, from the configuration recorded for the
+    /// run, or `None` for a task from before the configuration was recorded.
+    pub command: Option<String>,
 }
 
 /// A check that has ended.
@@ -60,6 +76,7 @@ const DETECTORS: &[Detector] = &[
     no_gate::detect,
     gate_not_passed::detect,
     protected_file_changed::detect,
+    result_changed::detect,
 ];
 
 /// Every signal in `facts`, in the order of [`Signal`].
@@ -91,7 +108,9 @@ pub(crate) fn judge(
     let details: Vec<&str> = signals.iter().map(|signal| &*signal.detail).collect();
     let details = details.join(", ");
     let every_check_passed = signals.iter().all(|signal| match signal.kind {
-        SignalKind::NothingChanged | SignalKind::ProtectedFileChanged => true,
+        SignalKind::NothingChanged
+        | SignalKind::ProtectedFileChanged
+        | SignalKind::ResultChanged => true,
         SignalKind::NoGate | SignalKind::GateNotPassed => false,
     });
     let reason = if every_check_passed {
@@ -144,6 +163,7 @@ mod tests {
             changes,
             checks: &[],
             config: &config,
+            earlier: &[],
         })
     }
 

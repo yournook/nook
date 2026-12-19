@@ -9,6 +9,11 @@
 //! full again. The limit is read from both `nook.toml` files each time, so a
 //! change takes effect without a restart.
 //!
+//! A task that has ended can be rechecked: its checks run again in a slot, as a
+//! new run of the task. A recheck never waits in Queued. Queued leads to
+//! Preparing, which creates a worktree, and what was verified could change
+//! while it waited.
+//!
 //! A client can wait until a task has ended and can interrupt one. The state in
 //! the event store decides both; the scheduler only wakes the waiting clients
 //! and passes the interruption to the step that runs.
@@ -32,22 +37,26 @@ use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::sleep;
 
 use crate::Error;
-use crate::branch::{BranchName, base_branch};
+use crate::branch::{BranchName, base_branch, ensure_at};
 use crate::decision;
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{StateChanged, TaskCreated, Verdict};
+use crate::lock::ProjectLock;
 use crate::paths::NookDir;
+use crate::prepared;
 use crate::project::{self, ProjectName, Registry};
+use crate::recheck::{self, Recheck};
 use crate::status::{self, TaskDetails};
 use crate::store::EventStore;
 use crate::subscription::Subscription;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
+use crate::task_git::TaskGit;
 use crate::task_log;
 use crate::task_run::{TaskRun, load, with_store};
 use crate::transition::Trigger;
-use crate::worktree::{self, Cleaned};
+use crate::worktree::{self, Cleaned, has_worktree};
 
 /// How long to wait before the event store is tried again after it failed.
 const STORE_RETRY: Duration = Duration::from_secs(1);
@@ -79,7 +88,8 @@ struct Running {
 }
 
 impl Running {
-    /// Runs `task`, which is Preparing, on `scheduler`.
+    /// Runs `task`, which is Preparing, or Verifying for a recheck, on
+    /// `scheduler`.
     fn start(&mut self, scheduler: &Scheduler, project: &ProjectName, task: Task) {
         let (interrupt, interrupted) = watch::channel(false);
         self.interrupts
@@ -437,6 +447,112 @@ impl Scheduler {
         let mut store = self.open_store(project)?;
         let lock = self.0.nook.project_lock(project);
         decision::decide(&mut store, &lock, &registered.git_dir, id, verdict)
+    }
+
+    /// Runs the checks of a task that has ended again, on the commit that was
+    /// checked and without the agent, as a new run of the task, and returns the
+    /// task, which is then Verifying, without waiting for the checks.
+    ///
+    /// Both `nook.toml` files are read again, except for the settings that the
+    /// worktree was prepared with. A check whose result differs from an earlier
+    /// run on the same commit, with the same command and environment, makes the
+    /// task Needs review when it ends.
+    ///
+    /// A refusal changes nothing, and the checks are, in this order: the task
+    /// is not Needs review, Failed, or Error; a person rejected it; it has no
+    /// recorded commit; its branch is gone or points elsewhere; its worktree is
+    /// gone or not one of the repository; its worktree differs from the
+    /// commit; and no slot is free. A queued task would take a slot first.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
+    /// [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no
+    /// such project or task, [`Error::NotRecheckable`], [`Error::RejectedTask`],
+    /// [`Error::CommitMissing`], [`Error::BranchNotFound`],
+    /// [`Error::BranchMoved`], [`Error::WorktreeGone`],
+    /// [`Error::WorktreeChanged`], [`Error::NoFreeSlot`], the errors of
+    /// [`config::load`](crate::config::load) and of the event store.
+    ///
+    /// # Panics
+    ///
+    /// Panics if rechecking the task panics.
+    pub async fn recheck(&self, project: ProjectName, id: TaskId) -> Result<Task, Error> {
+        let this = self.clone();
+        spawn_blocking(move || this.recheck_now(&project, id))
+            .await
+            .expect("rechecking a task does not panic")
+    }
+
+    fn recheck_now(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
+        let (registered, loaded) = load(&self.0.nook, project)?;
+        let limit = loaded.config.max_parallel;
+        let mut store = self.open_store(project)?;
+        // Held to the end. Taken before `running`, and never the other way
+        // round.
+        let _lock = ProjectLock::acquire(&self.0.nook.project_lock(project))?;
+        let task = store.task(id)?;
+        let events = store.events(id)?;
+        recheck::ensure_recheckable(&task, &events)?;
+        let recheck = Recheck::read(&task, &events)?;
+        self.wait_until_over(project, id)?;
+
+        let repo = &registered.git_dir;
+        ensure_at(repo, id, &task.branch, &recheck.commit, "rechecked")?;
+        if !has_worktree(repo, &task)? || !task.worktree.exists() {
+            return Err(Error::WorktreeGone {
+                id,
+                path: task.worktree,
+            });
+        }
+        // What the agent may have changed in the worktree is compared here, and
+        // again when the run starts.
+        let worktree = recheck
+            .worktree
+            .unwrap_or_else(|| loaded.config.worktree.clone());
+        let prepared: Vec<_> = prepared::paths(&worktree).collect();
+        let index = self.0.nook.task_index(project, id);
+        TaskGit::reopen(id, repo, &task.worktree, index)?
+            .ensure_matches(&recheck.commit, &prepared)?;
+
+        let mut running = self.running();
+        let running = running.as_mut().ok_or(Error::DaemonStopping)?;
+        // The project may have been removed while the configuration was read.
+        Registry::load(&self.0.nook)?.find_by_name(project)?;
+        // Queued tasks have waited longer, so they take free slots first.
+        self.fill(running, &mut store, project, limit)?;
+        let change = StateChanged::new(
+            task.state,
+            Trigger::Recheck,
+            "the user asked for a recheck".to_owned(),
+        )?;
+        let task = store.change_state_in_slot(id, change, limit)?;
+        running.start(self, project, task.clone());
+        Ok(task)
+    }
+
+    /// Waits until the run of task `id` that ended has let go of everything: its
+    /// interrupt, which is removed after the end is recorded, and its index, which
+    /// is deleted when its Git is dropped. Waits for nothing if no run is on.
+    ///
+    /// The caller must not hold `running`.
+    fn wait_until_over(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
+        // Subscribed before the entry is looked for, so that no end is missed.
+        let mut ended = self.0.ended.subscribe();
+        let key = (project.clone(), id);
+        loop {
+            let over = {
+                let running = self.running();
+                let running = running.as_ref().ok_or(Error::DaemonStopping)?;
+                !running.interrupts.contains_key(&key)
+            };
+            if over {
+                return Ok(());
+            }
+            tokio::runtime::Handle::current()
+                .block_on(ended.changed())
+                .expect("the scheduler keeps the sender");
+        }
     }
 
     /// Deletes the logs of task `id`, or of every Cleaned task of `project` if

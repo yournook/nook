@@ -67,7 +67,7 @@ use crate::task::{Task, TaskId};
 use crate::worktree::{Cleaned, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 13;
+pub const PROTOCOL_VERSION: u32 = 14;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -151,6 +151,16 @@ pub enum Request {
         /// What the person decided.
         verdict: Verdict,
     },
+    /// Runs the checks of a task that has ended again, on the commit that was
+    /// checked, and returns at once. It answers [`Response::Task`] with the task
+    /// as it is then, which is Verifying. It is refused, and changes nothing, if
+    /// the task cannot be rechecked.
+    RecheckTask {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+    },
     /// Follows the events of a project and takes over the connection. It
     /// answers with the messages described in the module documentation, or
     /// with an error if it is refused.
@@ -184,7 +194,7 @@ pub enum Request {
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 13] = [
+    const TYPES: [&'static str; 14] = [
         "hello",
         "ping",
         "run",
@@ -195,6 +205,7 @@ impl Request {
         "show_task",
         "clean_task",
         "decide_task",
+        "recheck_task",
         "subscribe",
         "delete_logs",
         "remove_project",
@@ -215,7 +226,8 @@ pub enum Response {
     /// The answer to [`Request::Ping`].
     Pong,
     /// The task that [`Request::Run`] created, [`Request::Wait`] waited for,
-    /// [`Request::StopTask`] stopped, or [`Request::DecideTask`] decided about.
+    /// [`Request::StopTask`] stopped, [`Request::DecideTask`] decided about, or
+    /// [`Request::RecheckTask`] started again.
     Task(TaskReport),
     /// The answer to [`Request::Interrupt`]. The task may still be stopping, or
     /// may have ended before the request.
@@ -449,6 +461,7 @@ impl Session {
                 task,
                 verdict,
             },
+            Request::RecheckTask { project, task } => Command::RecheckTask { project, task },
             Request::DeleteLogs { project, task } => Command::DeleteLogs { project, task },
             Request::RemoveProject { project } => Command::RemoveProject { project },
         };
@@ -586,6 +599,10 @@ mod tests {
                     reason: "the change is wrong".to_owned(),
                 },
             },
+            Request::RecheckTask {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+            },
             Request::Subscribe {
                 project: "app".parse().unwrap(),
                 after: None,
@@ -667,19 +684,19 @@ mod tests {
             prompt: Some("fix it".to_owned()),
             agent_prompt: Some("/skill fix it".to_owned()),
             commit: Some("c0ffee".to_owned()),
-            checks: vec![CheckReport {
-                step: "check-1".to_owned(),
-                result: CheckResult {
-                    name: "test".to_owned(),
-                    on_fail: OnFail::Fail,
-                    outcome: CheckOutcome::Failed,
-                    exit_code: Some(1),
-                    duration: Duration::from_millis(1234),
-                    commit: "c0ffee".to_owned(),
-                    config_commit: "c0f1".to_owned(),
-                    env_hash: "e1".to_owned(),
+            runs: 2,
+            checks: vec![
+                CheckReport {
+                    step: "check-1".to_owned(),
+                    run: 1,
+                    result: sample_result(),
                 },
-            }],
+                CheckReport {
+                    step: "run-2/check-1".to_owned(),
+                    run: 2,
+                    result: sample_result(),
+                },
+            ],
             signals: sample_signals(),
             decision: Some(Decision {
                 by: Decider::User,
@@ -696,13 +713,37 @@ mod tests {
                     deleted: Some(2),
                 }],
             }),
-            logs: vec![StepLog {
-                step: "check-1".to_owned(),
-                name: "test".to_owned(),
-                ended: true,
-                stdout: "/n/projects/app/logs/7/check-1.stdout".into(),
-                stderr: "/n/projects/app/logs/7/check-1.stderr".into(),
-            }],
+            logs: vec![
+                StepLog {
+                    step: "check-1".to_owned(),
+                    run: 1,
+                    name: "test".to_owned(),
+                    ended: true,
+                    stdout: "/n/projects/app/logs/7/check-1.stdout".into(),
+                    stderr: "/n/projects/app/logs/7/check-1.stderr".into(),
+                },
+                StepLog {
+                    step: "run-2/check-1".to_owned(),
+                    run: 2,
+                    name: "test".to_owned(),
+                    ended: true,
+                    stdout: "/n/projects/app/logs/7/run-2/check-1.stdout".into(),
+                    stderr: "/n/projects/app/logs/7/run-2/check-1.stderr".into(),
+                },
+            ],
+        }
+    }
+
+    fn sample_result() -> CheckResult {
+        CheckResult {
+            name: "test".to_owned(),
+            on_fail: OnFail::Fail,
+            outcome: CheckOutcome::Failed,
+            exit_code: Some(1),
+            duration: Duration::from_millis(1234),
+            commit: "c0ffee".to_owned(),
+            config_commit: "c0f1".to_owned(),
+            env_hash: "e1".to_owned(),
         }
     }
 

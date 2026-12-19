@@ -105,7 +105,7 @@ impl TaskState {
     ];
 
     /// Whether the task has ended, so that nothing more happens to it unless
-    /// the user decides about it or cleans it.
+    /// the user decides about it, rechecks it, or cleans it.
     #[must_use]
     pub fn is_finished(self) -> bool {
         match self {

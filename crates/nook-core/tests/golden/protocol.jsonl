@@ -1,5 +1,5 @@
 # requests
-{"type":"hello","protocol":7}
+{"type":"hello","protocol":8}
 {"type":"ping"}
 {"type":"run","project":"app","branch":"feature/x","agent":"plain","prompt":"fix \"it\"\nnow"}
 {"type":"wait","project":"app","task":7}
@@ -12,12 +12,12 @@
 {"type":"delete_logs","project":"app","task":7}
 {"type":"delete_logs","project":"app"}
 # responses
-{"type":"welcome","protocol":7,"version":"0.1.0"}
+{"type":"welcome","protocol":8,"version":"0.1.0"}
 {"type":"pong"}
 {"type":"task","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1"}
 {"type":"interrupt_requested"}
 {"type":"tasks","tasks":[{"id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1"}]}
-{"type":"task_details","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1","worktree":"/n/worktrees/app/nook-7","agent":"plain","prompt":"fix it","agent_prompt":"/skill fix it","commit":"c0ffee","checks":[{"step":"check-1","name":"test","outcome":"failed","exit_code":1,"duration_ms":1234,"commit":"c0ffee","config_commit":"c0f1","env_hash":"e1"}],"diff":{"base_commit":"ba5e","files":[{"path":"src/lib.rs","added":10,"deleted":2}]},"logs":[{"step":"check-1","stdout":"/n/projects/app/logs/7/check-1.stdout","stderr":"/n/projects/app/logs/7/check-1.stderr"}]}
+{"type":"task_details","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1","worktree":"/n/worktrees/app/nook-7","agent":"plain","prompt":"fix it","agent_prompt":"/skill fix it","commit":"c0ffee","checks":[{"step":"check-1","name":"test","outcome":"failed","exit_code":1,"duration_ms":1234,"commit":"c0ffee","config_commit":"c0f1","env_hash":"e1"}],"diff":{"base_commit":"ba5e","files":[{"path":"src/lib.rs","added":10,"deleted":2}]},"logs":[{"step":"check-1","name":"test","ended":true,"stdout":"/n/projects/app/logs/7/check-1.stdout","stderr":"/n/projects/app/logs/7/check-1.stderr"}]}
 {"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"cancelled while queued"},"worktree":"/n/worktrees/app/nook-7","outcome":"cancelled"}
 {"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"removed the worktree and deleted the merged branch"},"worktree":"/n/worktrees/app/nook-7","outcome":"branch_deleted"}
 {"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"removed the worktree and kept the branch because it has commits not merged into main"},"worktree":"/n/worktrees/app/nook-7","outcome":{"branch_kept":{"unmerged":{"base":"main"}}}}

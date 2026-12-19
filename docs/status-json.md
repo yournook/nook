@@ -102,16 +102,22 @@ If the command fails, for example because the task does not exist, it prints not
     "logs": [
       {
         "step": "agent",
+        "name": "agent",
+        "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/1/agent.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/1/agent.stderr"
       },
       {
         "step": "check-1",
+        "name": "test",
+        "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/1/check-1.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/1/check-1.stderr"
       },
       {
         "step": "check-2",
+        "name": "e2e",
+        "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/1/check-2.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/1/check-2.stderr"
       }
@@ -160,4 +166,6 @@ Each item of `logs`:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `step` | string | `setup`, `agent`, or `check-<number>`, counted from 1. |
+| `name` | string | The name of the gate in `nook.toml` for a check. Otherwise the same as `step`, also for a check that an older Nook ran and that has no result. |
+| `ended` | boolean | Whether the step has ended, so that its files no longer change. |
 | `stdout`, `stderr` | string | The files that hold the output of the step, at most 64 MiB each. A file that was cut off there ends with the line `[nook: output over the limit of 64 MiB was cut off here]`. |

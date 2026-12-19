@@ -23,6 +23,7 @@ serde_json.workspace = true
 [dev-dependencies]
 nook-test-support.workspace = true
 rusqlite.workspace = true
+rustix = { workspace = true, features = ["pty"] }
 
 [lints]
 workspace = true

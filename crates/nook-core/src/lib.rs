@@ -25,6 +25,7 @@ pub mod protocol;
 mod recheck;
 pub mod recovery;
 mod refs;
+pub mod rust_tests;
 pub mod scheduler;
 pub mod status;
 mod step;

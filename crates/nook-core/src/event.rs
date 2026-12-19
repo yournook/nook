@@ -496,6 +496,11 @@ pub enum SignalKind {
     /// A check had another outcome in an earlier run of the task, on the same
     /// commit, with the same command and the same environment.
     ResultChanged,
+    /// A Rust test was removed, runs less often, or asserts less.
+    TestWeakened,
+    /// The tests of a changed Rust file could not be read, so a weakened one may
+    /// have been missed.
+    TestsNotCompared,
 }
 
 impl SignalKind {
@@ -509,6 +514,8 @@ impl SignalKind {
             Self::ProtectedFileChanged => "protected_file_changed",
             Self::HighRisk => "high_risk",
             Self::ResultChanged => "result_changed",
+            Self::TestWeakened => "test_weakened",
+            Self::TestsNotCompared => "tests_not_compared",
         }
     }
 }

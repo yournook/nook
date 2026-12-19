@@ -12,6 +12,7 @@ base64.workspace = true
 fastrand.workspace = true
 glob.workspace = true
 nix.workspace = true
+proc-macro2.workspace = true
 pty-process.workspace = true
 rusqlite.workspace = true
 rustix.workspace = true

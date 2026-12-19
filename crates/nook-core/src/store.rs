@@ -137,6 +137,8 @@ UPDATE tasks SET previous_state = (
     "",
     // The `scope` in the `task_created` event, which an older nook would ignore.
     "",
+    // The signals `test_weakened` and `tests_not_compared`.
+    "",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because

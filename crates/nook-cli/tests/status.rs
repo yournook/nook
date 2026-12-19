@@ -17,7 +17,9 @@ use nook_core::paths::NookDir;
 use nook_core::project::{ProjectName, register};
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
-use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, assert_golden, wait_until};
+use nook_test_support::{
+    FakeAgent, Step, TempHome, TestRepo, assert_golden, stderr_of, stdout_of, wait_until,
+};
 use serde_json::Value;
 
 /// The registered project `app`.
@@ -217,7 +219,7 @@ fn check(name: &str, outcome: CheckOutcome, exit_code: Option<i32>, millis: u64)
         exit_code,
         duration: Duration::from_millis(millis),
         commit: "c0ffee".to_owned(),
-        base_commit: "ba5e".to_owned(),
+        config_commit: "c0f1".to_owned(),
         env_hash: "e1".to_owned(),
     }
 }
@@ -245,14 +247,6 @@ fn golden(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/golden")
         .join(name)
-}
-
-fn stdout_of(output: &Output) -> String {
-    String::from_utf8_lossy(&output.stdout).into_owned()
-}
-
-fn stderr_of(output: &Output) -> String {
-    String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
 #[test]
@@ -451,9 +445,11 @@ fn the_tasks_of_a_phase_1_database_are_read_and_the_queued_one_runs() {
     ));
     fixture.repo.commit("add nook.toml");
     let nook = NookDir::new(fixture.home.nook_dir());
-    fs::create_dir_all(nook.project_dir(&project())).expect("the directory should be created");
+    let database = nook.database(&project());
+    fs::create_dir_all(database.parent().expect("the database is in a directory"))
+        .expect("the directory should be created");
     let home = fixture.home.path().to_str().expect("the path is UTF-8");
-    rusqlite::Connection::open(nook.database(&project()))
+    rusqlite::Connection::open(&database)
         .and_then(|old| old.execute_batch(&PHASE_1.replace("{home}", home)))
         .expect("the old database should be written");
     let _stop = StopDaemon(&fixture.home);
@@ -475,10 +471,10 @@ fn the_tasks_of_a_phase_1_database_are_read_and_the_queued_one_runs() {
     );
     assert_eq!(show("2")["state"], "error");
     // An older nook refuses a newer version, because it cannot read the new event.
-    let version: u32 = rusqlite::Connection::open(nook.database(&project()))
+    let version: u32 = rusqlite::Connection::open(&database)
         .and_then(|db| db.pragma_query_value(None, "user_version", |row| row.get(0)))
         .expect("the version should be read");
-    assert!(version > 4, "{version}");
+    assert!(version > 5, "{version}");
 
     let queued = wait_until(LONG, || {
         let task = show("3");

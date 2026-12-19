@@ -11,11 +11,11 @@
 use std::io;
 
 use crate::Error;
-use crate::daemon::{GRACE, ProcessGroup, terminate};
 use crate::event::{Event, ProcessGroupStarted, StateChanged};
 use crate::paths::NookDir;
 use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
+use crate::supervisor::{GRACE, ProcessGroup, terminate};
 use crate::task::{Task, TaskState};
 use crate::transition::Trigger;
 

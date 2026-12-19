@@ -17,7 +17,9 @@ use nook_core::protocol::{PROTOCOL_VERSION, Request, Response};
 use nook_core::status::TaskReport;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
-use nook_test_support::{AgentScript, FakeAgent, Step, TempHome, TestRepo, wait_until};
+use nook_test_support::{
+    AgentScript, FakeAgent, Step, TempHome, TestRepo, stderr_of, stdout_of, wait_until,
+};
 use rustix::process::{Pid, Signal, kill_process};
 
 /// The registered project `app` with one slot.
@@ -105,14 +107,6 @@ fn send_sigint(nook: &Child) {
     kill_process(pid, Signal::INT).expect("SIGINT should be sent");
 }
 
-fn stdout_of(output: &Output) -> String {
-    String::from_utf8_lossy(&output.stdout).into_owned()
-}
-
-fn stderr_of(output: &Output) -> String {
-    String::from_utf8_lossy(&output.stderr).into_owned()
-}
-
 #[test]
 fn without_wait_it_returns_while_the_agent_still_sleeps() {
     let agent = FakeAgent::new().step(Step::Sleep(Duration::from_secs(60)));
@@ -127,6 +121,38 @@ fn without_wait_it_returns_while_the_agent_still_sleeps() {
     assert_eq!(stdout_of(&output), "started task 1 on the branch nook/1\n");
     assert!(elapsed < Duration::from_secs(5), "{elapsed:?}");
     fixture.wait_for_states(&[TaskState::Running]);
+}
+
+/// The worktree starts at `develop`, and `nook.toml` is read from `main`.
+#[test]
+fn the_status_names_the_commit_of_the_worktree_and_of_the_configuration() {
+    let fixture = Fixture::new(&FakeAgent::new(), "", "true");
+    let _stop = StopDaemon(&fixture.home);
+    let develop = fixture.repo.head();
+    fixture.repo.branch("develop");
+    let path = fixture.repo.path().join("nook.toml");
+    let text = std::fs::read_to_string(path).expect("nook.toml should be read");
+    fixture
+        .repo
+        .write_nook_toml(&format!("{text}[worktree]\nbase = \"develop\"\n"));
+    let main = fixture.repo.commit("start from develop");
+
+    let output = fixture.output(&["--wait"]);
+    assert!(output.status.success(), "{}", stderr_of(&output));
+    let status = fixture
+        .home
+        .command(env!("CARGO_BIN_EXE_nook"))
+        .args(["status", "1", "--json"])
+        .current_dir(fixture.repo.path())
+        .output()
+        .expect("nook should run");
+
+    let json: serde_json::Value =
+        serde_json::from_slice(&status.stdout).expect("the output should be JSON");
+    let task = &json["task"];
+    assert_eq!(task["checks"][0]["config_commit"], *main);
+    assert_eq!(task["checks"][0].get("base_commit"), None);
+    assert_eq!(task["diff"]["base_commit"], *develop);
 }
 
 #[test]

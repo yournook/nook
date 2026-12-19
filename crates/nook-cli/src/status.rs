@@ -16,7 +16,7 @@ use crate::{client, current_project};
 
 /// The `version` of the JSON output. Raise it when a field is removed, renamed,
 /// or changes its meaning, and describe the new shape in `docs/status-json.md`.
-const JSON_VERSION: u32 = 1;
+const JSON_VERSION: u32 = 2;
 
 /// What `--json` prints.
 #[derive(Debug, Serialize)]

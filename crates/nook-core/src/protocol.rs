@@ -40,7 +40,7 @@ use crate::task::{Task, TaskId};
 use crate::worktree::{Cleaned, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 5;
+pub const PROTOCOL_VERSION: u32 = 6;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -465,7 +465,7 @@ mod tests {
                     exit_code: Some(1),
                     duration: Duration::from_millis(1234),
                     commit: "c0ffee".to_owned(),
-                    base_commit: "ba5e".to_owned(),
+                    config_commit: "c0f1".to_owned(),
                     env_hash: "e1".to_owned(),
                 },
             }],

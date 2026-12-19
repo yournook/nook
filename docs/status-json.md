@@ -4,7 +4,7 @@
 
 ## Version
 
-`version` is the version of the shape, now 1. It is raised when a field is removed, is renamed, or changes its meaning. New fields, and new values of `state` and `outcome`, can appear without a new version, so ignore fields that you do not know.
+`version` is the version of the shape, now 2. It is raised when a field is removed, is renamed, or changes its meaning. New fields, and new values of `state` and `outcome`, can appear without a new version, so ignore fields that you do not know.
 
 ## Errors
 
@@ -14,7 +14,7 @@ If the command fails, for example because the task does not exist, it prints not
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "project": "app",
   "tasks": [
     {
@@ -47,7 +47,7 @@ If the command fails, for example because the task does not exist, it prints not
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "project": "app",
   "task": {
     "id": 1,
@@ -67,7 +67,7 @@ If the command fails, for example because the task does not exist, it prints not
         "exit_code": 101,
         "duration_ms": 12340,
         "commit": "c0ffee",
-        "base_commit": "ba5e",
+        "config_commit": "c0f1",
         "env_hash": "e1"
       },
       {
@@ -77,7 +77,7 @@ If the command fails, for example because the task does not exist, it prints not
         "exit_code": null,
         "duration_ms": 600000,
         "commit": "c0ffee",
-        "base_commit": "ba5e",
+        "config_commit": "c0f1",
         "env_hash": "e1"
       }
     ],
@@ -140,7 +140,7 @@ Each item of `checks`:
 | `exit_code` | number or null | The exit code, or null if the check timed out or was killed by a signal. |
 | `duration_ms` | number | How long the check ran, in milliseconds. |
 | `commit` | string | The commit that the check ran against. |
-| `base_commit` | string | The commit that `nook.toml` was read from. |
+| `config_commit` | string | The commit that `nook.toml` was read from. It can differ from `base_commit` of `diff`, for example when `worktree.base` is set. |
 | `env_hash` | string | A hash of the environment that the check ran with. |
 
 `diff`:

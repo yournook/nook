@@ -1,0 +1,254 @@
+//! Taking an active task through its steps: creating and preparing the
+//! worktree, running the agent, committing, and running the checks.
+//!
+//! [`TaskRun`] holds what all steps need. Each step is a method of its own that
+//! takes what it needs from the step before, so a run can also start later than
+//! at the first one.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use tokio::sync::watch;
+use tokio::task::spawn_blocking;
+
+use crate::Error;
+use crate::agent::{self, AgentRun};
+use crate::branch::{base_branch, default_branch};
+use crate::check::{self, CheckRun};
+use crate::commit;
+use crate::config::{self, LoadedConfig};
+use crate::environment::Environment;
+use crate::error::describe;
+use crate::event::{CommitRecorded, RefChange};
+use crate::paths::NookDir;
+use crate::project::{Project, ProjectName, Registry};
+use crate::refs;
+use crate::store::EventStore;
+use crate::supervisor::Supervisor;
+use crate::task::{Task, TaskState};
+use crate::task_git::TaskGit;
+use crate::worktree::{self, Preparation};
+
+/// One run of a task, with the configuration as it was when the run started.
+#[derive(Debug)]
+pub(crate) struct TaskRun<'a> {
+    nook: &'a NookDir,
+    supervisor: &'a Supervisor,
+    /// Holds `true` once the user has interrupted the task.
+    interrupted: &'a watch::Receiver<bool>,
+    project: &'a ProjectName,
+    git_dir: PathBuf,
+    loaded: LoadedConfig,
+    /// The environment of the project, with its `[env]` applied.
+    environment: Environment,
+}
+
+/// The repository as it was before the agent of a task started.
+#[derive(Debug)]
+struct Before {
+    refs: Arc<refs::Snapshot>,
+    git: Arc<TaskGit>,
+}
+
+impl<'a> TaskRun<'a> {
+    /// Reads the configuration of `project` from its default branch.
+    /// `environment` is the one of the daemon.
+    pub(crate) async fn load(
+        nook: &'a NookDir,
+        supervisor: &'a Supervisor,
+        environment: &Environment,
+        interrupted: &'a watch::Receiver<bool>,
+        project: &'a ProjectName,
+    ) -> Result<Self, Error> {
+        let (Project { git_dir, .. }, loaded) = {
+            let (nook, name) = (nook.clone(), project.clone());
+            spawn_blocking(move || load(&nook, &name))
+                .await
+                .expect("reading the configuration does not panic")?
+        };
+        Ok(Self {
+            nook,
+            supervisor,
+            interrupted,
+            project,
+            git_dir,
+            environment: environment.with_overrides(&loaded.config.env),
+            loaded,
+        })
+    }
+
+    /// Runs the Preparing `task` from its first step to its end.
+    pub(crate) async fn run(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
+        let created = store.created(task.id)?;
+        let prompt = created.prompt.ok_or(Error::PromptMissing { id: task.id })?;
+        let agent = self.loaded.config.agent(created.agent.as_deref())?;
+        let base_commit = self.create_worktree(task).await?;
+        self.prepare(store, task).await?;
+        let before = self.look_before_agent(task).await?;
+        let task = self.run_agent(store, task, agent, &prompt, &before).await?;
+        if task.state == TaskState::Verifying {
+            let recorded = self.commit(store, &task, &base_commit, &before).await?;
+            self.run_checks(store, &task, &recorded.commit, &before)
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// Creates the branch and the worktree, and returns the commit they start
+    /// from.
+    async fn create_worktree(&self, task: &Task) -> Result<String, Error> {
+        let lock = self.nook.project_lock(self.project);
+        let (git_dir, config) = (self.git_dir.clone(), self.loaded.config.clone());
+        let task = task.clone();
+        spawn_blocking(move || {
+            let base = base_branch(&git_dir, &config)?;
+            worktree::create(&lock, &git_dir, &task, &base)
+        })
+        .await
+        .expect("creating a worktree does not panic")
+    }
+
+    async fn prepare(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
+        let git_dir = self.git_dir.clone();
+        let repo = spawn_blocking(move || worktree::main_worktree(&git_dir))
+            .await
+            .expect("finding the main worktree does not panic")?;
+        let preparation = Preparation {
+            task,
+            project: self.project,
+            repo: &repo,
+            config: &self.loaded.config.worktree,
+            environment: &self.environment,
+            logs: &self.logs(task),
+        };
+        worktree::prepare(self.supervisor, store, preparation, self.interruption()).await
+    }
+
+    async fn look_before_agent(&self, task: &Task) -> Result<Before, Error> {
+        let (lock, git_dir) = (self.nook.project_lock(self.project), self.git_dir.clone());
+        let index = self.nook.task_index(self.project, task.id);
+        let worktree = task.worktree.clone();
+        with_store(self.nook, self.project, move |store| {
+            Ok(Before {
+                refs: Arc::new(refs::Snapshot::take(store, &lock, &git_dir)?),
+                git: Arc::new(TaskGit::open(&worktree, index)?),
+            })
+        })
+        .await
+    }
+
+    /// Runs the agent in the prepared worktree. The returned task is Verifying
+    /// or Error.
+    async fn run_agent(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        agent: &config::Agent,
+        prompt: &str,
+        before: &Before,
+    ) -> Result<Task, Error> {
+        let run = AgentRun {
+            task,
+            project: self.project,
+            agent,
+            prompt,
+            environment: &self.environment,
+            logs: &self.logs(task),
+        };
+        let task = agent::run(self.supervisor, store, run, self.interruption()).await?;
+        let changes = self.changed_refs(&task, before).await?;
+        refs::record(store, task, changes)
+    }
+
+    /// Commits what the agent of the Verifying `task` left. `base_commit` is
+    /// where the task branch started.
+    async fn commit(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        base_commit: &str,
+        before: &Before,
+    ) -> Result<CommitRecorded, Error> {
+        let config = &self.loaded.config.worktree;
+        commit::run(store, task, base_commit, config, &before.git).await
+    }
+
+    /// Runs every check on `commit`, which the worktree of the Verifying `task`
+    /// has to hold, and records the verdict.
+    async fn run_checks(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        commit: &str,
+        before: &Before,
+    ) -> Result<(), Error> {
+        let config = &self.loaded.config;
+        let run = CheckRun {
+            task,
+            project: self.project,
+            checks: &config.gates,
+            commit,
+            config_commit: &self.loaded.config_commit,
+            git: &before.git,
+            prepared: &config.worktree,
+            environment: &self.environment,
+            logs: &self.logs(task),
+        };
+        let changes = self.changed_refs(task, before);
+        check::run(self.supervisor, store, run, changes, self.interruption()).await?;
+        Ok(())
+    }
+
+    async fn changed_refs(&self, task: &Task, before: &Before) -> Result<Vec<RefChange>, Error> {
+        let (lock, git_dir) = (self.nook.project_lock(self.project), self.git_dir.clone());
+        let refs = before.refs.clone();
+        with_store(self.nook, self.project, move |store| {
+            refs.changes(store, &lock, &git_dir)
+        })
+        .await
+        .inspect_err(|error| {
+            tracing::error!(
+                task = %task.id,
+                error = describe(error),
+                "could not compare the refs"
+            );
+        })
+    }
+
+    fn logs(&self, task: &Task) -> PathBuf {
+        self.nook.task_logs(self.project, task.id)
+    }
+
+    fn interruption(&self) -> impl Future<Output = ()> + use<> {
+        interruption(self.interrupted.clone())
+    }
+}
+
+/// Runs `work` with the store of `project` where it may block.
+pub(crate) async fn with_store<T: Send + 'static>(
+    nook: &NookDir,
+    project: &ProjectName,
+    work: impl FnOnce(&EventStore) -> Result<T, Error> + Send + 'static,
+) -> Result<T, Error> {
+    let (nook, project) = (nook.clone(), project.clone());
+    spawn_blocking(move || work(&EventStore::open(&nook, &project)?))
+        .await
+        .expect("reading the store and the refs does not panic")
+}
+
+/// The project `name` and its configuration, as committed on the default
+/// branch of its repository.
+pub(crate) fn load(nook: &NookDir, name: &ProjectName) -> Result<(Project, LoadedConfig), Error> {
+    let project = Registry::load(nook)?.find_by_name(name)?;
+    let branch = default_branch(&project.git_dir)?;
+    let loaded = config::load(&project.git_dir, &branch)?;
+    Ok((project, loaded))
+}
+
+/// Completes when the task is interrupted, also if it already was.
+async fn interruption(mut interrupted: watch::Receiver<bool>) {
+    if interrupted.wait_for(|&yes| yes).await.is_err() {
+        // The scheduler closed, so no interruption can come anymore.
+        std::future::pending::<()>().await;
+    }
+}

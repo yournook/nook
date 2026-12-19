@@ -76,6 +76,8 @@ CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree) WHERE state <> 
     "",
     // The `refs_changed` event.
     "",
+    // `config_commit` instead of `base_commit` in the `check_result` event.
+    "",
     // The `agent_prompted` event.
     "",
 ];
@@ -394,7 +396,11 @@ impl EventStore {
     ///
     /// Returns [`Error::TaskNotFound`] if there is no such task and
     /// [`Error::Database`] if SQLite fails.
-    pub fn record_prepared(&mut self, id: TaskId, prepared: WorktreePrepared) -> Result<(), Error> {
+    pub(crate) fn record_prepared(
+        &mut self,
+        id: TaskId,
+        prepared: WorktreePrepared,
+    ) -> Result<(), Error> {
         self.record(id, &Event::WorktreePrepared(prepared))
     }
 
@@ -405,7 +411,11 @@ impl EventStore {
     ///
     /// Returns [`Error::TaskNotFound`] if there is no such task and
     /// [`Error::Database`] if SQLite fails.
-    pub fn record_refs_changed(&mut self, id: TaskId, changed: RefsChanged) -> Result<(), Error> {
+    pub(crate) fn record_refs_changed(
+        &mut self,
+        id: TaskId,
+        changed: RefsChanged,
+    ) -> Result<(), Error> {
         self.record(id, &Event::RefsChanged(changed))
     }
 
@@ -484,29 +494,6 @@ impl EventStore {
             .prepare(&format!("SELECT {TASK_COLUMNS} FROM tasks ORDER BY id"))
             .and_then(|mut statement| statement.query_map([], task_from_row)?.collect())
             .in_db(&self.path)
-    }
-
-    /// The task that has not been cleaned and works on `branch`, if any.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::Database`] if SQLite fails.
-    pub fn active_task_by_branch(&self, branch: &str) -> Result<Option<Task>, Error> {
-        active_task(&self.conn, "branch", branch).in_db(&self.path)
-    }
-
-    /// The task that has not been cleaned and uses the worktree directory
-    /// `worktree`, if any. A path that is not UTF-8 matches no task, since such
-    /// a path cannot be stored.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::Database`] if SQLite fails.
-    pub fn active_task_by_worktree(&self, worktree: &Path) -> Result<Option<Task>, Error> {
-        let Some(worktree) = worktree.to_str() else {
-            return Ok(None);
-        };
-        active_task(&self.conn, "worktree", worktree).in_db(&self.path)
     }
 
     /// Every event of a task, oldest first. A task that does not exist has
@@ -772,7 +759,7 @@ mod tests {
 
     use nook_test_support::TempHome;
 
-    use super::{EVENTS_OF_TASK, EventStore, MIGRATIONS};
+    use super::{EVENTS_OF_TASK, EventStore, MIGRATIONS, active_task};
     use crate::Error;
     use crate::event::{
         AgentPrompted, CheckOutcome, CheckResult, CommitRecorded, CopiedFile, DiffSummary, Event,
@@ -835,7 +822,7 @@ mod tests {
             },
             duration: Duration::from_millis(1234),
             commit: "c0ffee".to_owned(),
-            base_commit: "ba5e".to_owned(),
+            config_commit: "ba5e".to_owned(),
             env_hash: "e1".to_owned(),
         }
     }
@@ -1005,16 +992,16 @@ mod tests {
                 change(TaskState::Error, TaskState::Cleaned, "cleaned"),
             )
             .unwrap();
-        assert_eq!(store.active_task_by_branch("nook/x").unwrap(), None);
+        assert_eq!(active_task(&store.conn, "branch", "nook/x").unwrap(), None);
         let second = store.create_task(|_| created("nook/x")).unwrap();
         assert_eq!(second.id.get(), 2);
         assert_eq!(second.worktree, first.worktree);
         assert_eq!(
-            store.active_task_by_branch("nook/x").unwrap(),
+            active_task(&store.conn, "branch", "nook/x").unwrap(),
             Some(second.clone())
         );
         assert_eq!(
-            store.active_task_by_worktree(&first.worktree).unwrap(),
+            active_task(&store.conn, "worktree", first.worktree.to_str().unwrap()).unwrap(),
             Some(second.clone())
         );
 
@@ -1186,7 +1173,7 @@ mod tests {
                 "exit_code": null,
                 "duration_ms": 1234,
                 "commit": "c0ffee",
-                "base_commit": "ba5e",
+                "config_commit": "ba5e",
                 "env_hash": "e1",
             })
         );
@@ -1210,6 +1197,37 @@ mod tests {
             data(4),
             serde_json::json!({ "agent": "claude", "prompt": "/skill fix it" })
         );
+    }
+
+    #[test]
+    fn a_check_result_with_the_old_name_of_the_config_commit_is_read() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        let data = serde_json::json!({
+            "name": "test",
+            "outcome": "passed",
+            "exit_code": 0,
+            "duration_ms": 1234,
+            "commit": "c0ffee",
+            "base_commit": "ba5e",
+            "env_hash": "e1",
+        });
+        store
+            .conn
+            .execute(
+                "INSERT INTO events (task_id, kind, data, recorded_at)
+                 VALUES (?1, 'check_result', ?2, 0)",
+                (1, data.to_string()),
+            )
+            .unwrap();
+
+        let events = store.events(id).unwrap();
+
+        let Event::CheckResult(result) = &events[1].event else {
+            panic!("expected a check result, got {:?}", events[1].event);
+        };
+        assert_eq!(result.config_commit, "ba5e");
     }
 
     #[test]

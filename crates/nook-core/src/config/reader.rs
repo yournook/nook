@@ -1,0 +1,407 @@
+//! Turning the TOML of a `nook.toml` into a [`Config`], or into a list of every
+//! problem in it.
+
+use std::collections::{BTreeMap, HashMap};
+use std::num::NonZeroUsize;
+use std::path::{Component, Path, PathBuf};
+use std::time::Duration;
+
+use toml::{Table, Value};
+
+use super::{Agent, Config, ConfigIssue, Gate, PROMPT, TASK, Worktree};
+
+const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
+const DEFAULT_AGENT_TIMEOUT: Duration = Duration::from_hours(1);
+const DEFAULT_CHECK_TIMEOUT: Duration = Duration::from_mins(10);
+const DEFAULT_SETUP_TIMEOUT: Duration = Duration::from_mins(10);
+const MAX_DURATION: Duration = Duration::from_hours(168);
+
+// The sections of Phase 1 are not read anymore. These say how to write them now.
+const AGENT_IS_A_LIST: &str =
+    "[agent] is now a list: write [[agent]] and give it a `name`, such as name = \"claude\"";
+const GATE_IS_A_LIST: &str =
+    "[[gate.check]] is now [[gate]]: write [[gate]] for each check and keep its keys";
+
+fn join(parent: &str, key: &str) -> String {
+    if parent.is_empty() {
+        key.to_owned()
+    } else {
+        format!("{parent}.{key}")
+    }
+}
+
+pub(super) fn parse_duration(text: &str) -> Result<Duration, String> {
+    let invalid = || {
+        format!(
+            "invalid duration {text:?}: expected a positive whole number followed by \
+             s, m or h, such as \"90s\", \"10m\" or \"2h\""
+        )
+    };
+    let mut chars = text.chars();
+    let unit_secs: u64 = match chars.next_back() {
+        Some('s') => 1,
+        Some('m') => 60,
+        Some('h') => 3600,
+        _ => return Err(invalid()),
+    };
+    let digits = chars.as_str();
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(invalid());
+    }
+    let too_long = || format!("invalid duration {text:?}: must not exceed 168h");
+    let count: u64 = digits.parse().map_err(|_| too_long())?;
+    if count == 0 {
+        return Err(format!(
+            "invalid duration {text:?}: must be greater than zero"
+        ));
+    }
+    count
+        .checked_mul(unit_secs)
+        .map(Duration::from_secs)
+        .filter(|duration| *duration <= MAX_DURATION)
+        .ok_or_else(too_long)
+}
+
+/// Walks the parsed TOML and collects every problem, instead of stopping at
+/// the first one. Each reader returns a usable default after recording an
+/// issue, and the caller discards the result if any issue was recorded.
+#[derive(Default)]
+pub(super) struct Reader {
+    pub(super) issues: Vec<ConfigIssue>,
+}
+
+/// One entry of a list whose entries have a `name`.
+struct NamedEntry<'a> {
+    /// The key path of the entry, such as `gate[1]`.
+    path: String,
+    name: String,
+    table: &'a Table,
+}
+
+impl Reader {
+    fn issue(&mut self, path: impl Into<String>, message: impl Into<String>) {
+        self.issues.push(ConfigIssue {
+            path: path.into(),
+            message: message.into(),
+        });
+    }
+
+    pub(super) fn config(&mut self, root: &Table) -> Config {
+        self.unknown_keys(
+            Some(root),
+            "",
+            &["max_parallel", "agent", "gate", "worktree", "env"],
+        );
+        Config {
+            max_parallel: self.max_parallel(root),
+            agents: self.agents(root),
+            gates: self.gates(root),
+            worktree: self.worktree(root),
+            env: self.env(root),
+        }
+    }
+
+    fn max_parallel(&mut self, root: &Table) -> NonZeroUsize {
+        let Some(count) = self.get(
+            Some(root),
+            "",
+            "max_parallel",
+            "an integer",
+            Value::as_integer,
+        ) else {
+            return DEFAULT_MAX_PARALLEL;
+        };
+        usize::try_from(count)
+            .ok()
+            .and_then(NonZeroUsize::new)
+            .unwrap_or_else(|| {
+                self.issue("max_parallel", "must be at least 1");
+                DEFAULT_MAX_PARALLEL
+            })
+    }
+
+    fn agents(&mut self, root: &Table) -> Vec<Agent> {
+        let known = ["name", "command", "args", "prompt", "timeout"];
+        self.named_list(root, "agent", AGENT_IS_A_LIST, &known)
+            .into_iter()
+            .map(|entry| {
+                let (table, path) = (Some(entry.table), entry.path.as_str());
+                let prompt = self.text(table, path, "prompt");
+                if prompt.as_ref().is_some_and(|text| !text.contains(TASK)) {
+                    self.issue(
+                        join(path, "prompt"),
+                        "must contain {task}, which stands for what the user wrote",
+                    );
+                }
+                let args: Vec<String> = self
+                    .strings(table, path, "args")
+                    .into_iter()
+                    .map(|(_, arg)| arg)
+                    .collect();
+                if prompt.is_some() && !args.iter().any(|arg| arg.contains(PROMPT)) {
+                    self.issue(
+                        join(path, "args"),
+                        "must contain {prompt}, or the agent does not get its `prompt`",
+                    );
+                }
+                Agent {
+                    name: entry.name,
+                    command: self.required_text(table, path, "command"),
+                    args,
+                    prompt: prompt.unwrap_or_else(|| TASK.to_owned()),
+                    timeout: self.duration(table, path, "timeout", DEFAULT_AGENT_TIMEOUT),
+                }
+            })
+            .collect()
+    }
+
+    fn gates(&mut self, root: &Table) -> Vec<Gate> {
+        let known = ["name", "command", "timeout", "on_fail"];
+        self.named_list(root, "gate", GATE_IS_A_LIST, &known)
+            .into_iter()
+            .map(|entry| {
+                let (table, path) = (Some(entry.table), entry.path.as_str());
+                // "fail" is the default and the only value so far.
+                let on_fail = self.get(table, path, "on_fail", "a string", Value::as_str);
+                if let Some(other) = on_fail.filter(|value| *value != "fail") {
+                    self.issue(
+                        join(path, "on_fail"),
+                        format!("unknown value {other:?}, expected \"fail\""),
+                    );
+                }
+                Gate {
+                    name: entry.name,
+                    command: self.required_text(table, path, "command"),
+                    timeout: self.duration(table, path, "timeout", DEFAULT_CHECK_TIMEOUT),
+                }
+            })
+            .collect()
+    }
+
+    /// Reads `[[key]]`, a list that needs at least one entry and whose entries
+    /// have a unique `name` and no keys but `known`. A table in its place is the
+    /// format of Phase 1, and `hint` says how to write it now.
+    fn named_list<'a>(
+        &mut self,
+        root: &'a Table,
+        key: &str,
+        hint: &str,
+        known: &[&str],
+    ) -> Vec<NamedEntry<'a>> {
+        if root.get(key).is_some_and(Value::is_table) {
+            self.issue(key, hint);
+            return Vec::new();
+        }
+        let list = self.get(Some(root), "", key, "an array of tables", Value::as_array);
+        if list.map_or(!root.contains_key(key), Vec::is_empty) {
+            self.issue(key, format!("at least one [[{key}]] entry is required"));
+        }
+
+        let mut entries = Vec::new();
+        let mut first_seen: HashMap<String, usize> = HashMap::new();
+        for (index, entry) in list.into_iter().flatten().enumerate() {
+            let path = format!("{key}[{index}]");
+            let Some(table) = entry.as_table() else {
+                self.issue(
+                    path,
+                    format!("expected a table, found {}", entry.type_str()),
+                );
+                continue;
+            };
+            for unknown in table.keys().filter(|name| !known.contains(&name.as_str())) {
+                // TOML adds a [[gate.check]] that follows a [[gate]] to that gate.
+                let message = if key == "gate" && unknown == "check" {
+                    hint.to_owned()
+                } else {
+                    format!("unknown key, expected one of: {}", known.join(", "))
+                };
+                self.issue(join(&path, unknown), message);
+            }
+            let name = self.required_text(Some(table), &path, "name");
+            if !name.is_empty() {
+                let first = *first_seen.entry(name.clone()).or_insert(index);
+                if first != index {
+                    self.issue(
+                        join(&path, "name"),
+                        format!("duplicate {key} name {name:?}, already used by {key}[{first}]"),
+                    );
+                }
+            }
+            entries.push(NamedEntry { path, name, table });
+        }
+        entries
+    }
+
+    fn worktree(&mut self, root: &Table) -> Worktree {
+        let table = self.table(Some(root), "", "worktree");
+        self.unknown_keys(
+            table,
+            "worktree",
+            &["base", "setup", "setup_timeout", "copy", "shared"],
+        );
+        Worktree {
+            base: self.text(table, "worktree", "base"),
+            setup: self.text(table, "worktree", "setup"),
+            setup_timeout: self.duration(table, "worktree", "setup_timeout", DEFAULT_SETUP_TIMEOUT),
+            copy: self.relative_paths(table, "worktree", "copy"),
+            shared: self.relative_paths(table, "worktree", "shared"),
+        }
+    }
+
+    fn env(&mut self, root: &Table) -> BTreeMap<String, String> {
+        let table = self.table(Some(root), "", "env");
+        let mut env = BTreeMap::new();
+        for (key, value) in table.into_iter().flatten() {
+            let path = if key.is_empty() {
+                "env.\"\"".to_owned()
+            } else {
+                join("env", key)
+            };
+            if key.is_empty() || key.contains(['=', '\0']) {
+                self.issue(
+                    path,
+                    "variable names must not be empty or contain '=' or NUL",
+                );
+            } else if let Some(text) = value.as_str() {
+                if text.contains('\0') {
+                    self.issue(path, "must not contain NUL");
+                } else {
+                    env.insert(key.clone(), text.to_owned());
+                }
+            } else {
+                self.issue(
+                    path,
+                    format!("expected a string, found {}", value.type_str()),
+                );
+            }
+        }
+        env
+    }
+
+    fn unknown_keys(&mut self, table: Option<&Table>, path: &str, known: &[&str]) {
+        for key in table.into_iter().flat_map(Table::keys) {
+            if !known.contains(&key.as_str()) {
+                self.issue(
+                    join(path, key),
+                    format!("unknown key, expected one of: {}", known.join(", ")),
+                );
+            }
+        }
+    }
+
+    /// Reads `key` from `table` with `pick`, which returns `None` for a value of the wrong type.
+    fn get<'a, T>(
+        &mut self,
+        table: Option<&'a Table>,
+        path: &str,
+        key: &str,
+        expected: &str,
+        pick: fn(&'a Value) -> Option<T>,
+    ) -> Option<T> {
+        let value = table?.get(key)?;
+        let picked = pick(value);
+        if picked.is_none() {
+            self.issue(
+                join(path, key),
+                format!("expected {expected}, found {}", value.type_str()),
+            );
+        }
+        picked
+    }
+
+    fn table<'a>(&mut self, table: Option<&'a Table>, path: &str, key: &str) -> Option<&'a Table> {
+        self.get(table, path, key, "a table", Value::as_table)
+    }
+
+    /// An optional string that, when present, must not be blank. Returns it trimmed.
+    fn text(&mut self, table: Option<&Table>, path: &str, key: &str) -> Option<String> {
+        let text = self
+            .get(table, path, key, "a string", Value::as_str)?
+            .trim();
+        if text.is_empty() {
+            self.issue(join(path, key), "must not be empty");
+            return None;
+        }
+        Some(text.to_owned())
+    }
+
+    /// A string that must be present and not blank. Returns an empty string after reporting.
+    fn required_text(&mut self, table: Option<&Table>, path: &str, key: &str) -> String {
+        if !table.is_some_and(|table| table.contains_key(key)) {
+            self.issue(join(path, key), "is required");
+            return String::new();
+        }
+        self.text(table, path, key).unwrap_or_default()
+    }
+
+    /// An array of strings, each paired with the key path of its element.
+    fn strings(&mut self, table: Option<&Table>, path: &str, key: &str) -> Vec<(String, String)> {
+        let list_path = join(path, key);
+        let mut strings = Vec::new();
+        for (index, item) in self
+            .get(table, path, key, "an array", Value::as_array)
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
+            let item_path = format!("{list_path}[{index}]");
+            match item.as_str() {
+                Some(text) => strings.push((item_path, text.to_owned())),
+                None => self.issue(
+                    item_path,
+                    format!("expected a string, found {}", item.type_str()),
+                ),
+            }
+        }
+        strings
+    }
+
+    /// An array of paths that must stay inside the repository.
+    fn relative_paths(&mut self, table: Option<&Table>, path: &str, key: &str) -> Vec<PathBuf> {
+        let mut paths = Vec::new();
+        for (item_path, text) in self.strings(table, path, key) {
+            let candidate = Path::new(&text);
+            let first_bad = candidate.components().find(|part| {
+                matches!(
+                    part,
+                    Component::RootDir | Component::Prefix(_) | Component::ParentDir
+                )
+            });
+            if text.is_empty() {
+                self.issue(item_path, "must not be empty");
+            } else if first_bad == Some(Component::ParentDir) {
+                self.issue(item_path, "must not contain a `..` component");
+            } else if first_bad.is_some() {
+                self.issue(item_path, "must be a relative path");
+            } else if !candidate
+                .components()
+                .any(|part| matches!(part, Component::Normal(_)))
+            {
+                self.issue(
+                    item_path,
+                    "must name a file or directory inside the repository",
+                );
+            } else {
+                paths.push(candidate.to_path_buf());
+            }
+        }
+        paths
+    }
+
+    fn duration(
+        &mut self,
+        table: Option<&Table>,
+        path: &str,
+        key: &str,
+        default: Duration,
+    ) -> Duration {
+        let Some(text) = self.get(table, path, key, "a string such as \"10m\"", Value::as_str)
+        else {
+            return default;
+        };
+        parse_duration(text).unwrap_or_else(|message| {
+            self.issue(join(path, key), message);
+            default
+        })
+    }
+}

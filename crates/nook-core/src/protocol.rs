@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":5}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":6}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
@@ -66,7 +66,7 @@ use crate::task::{Task, TaskId};
 use crate::worktree::{Cleaned, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 5;
+pub const PROTOCOL_VERSION: u32 = 6;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -140,12 +140,21 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         after: Option<u64>,
     },
+    /// Deletes the logs of one Cleaned task, or of all of them. It answers
+    /// [`Response::LogsDeleted`].
+    DeleteLogs {
+        /// The project of the tasks.
+        project: ProjectName,
+        /// The ID of the task, or every Cleaned task of the project if missing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        task: Option<TaskId>,
+    },
 }
 
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 9] = [
+    const TYPES: [&'static str; 10] = [
         "hello",
         "ping",
         "run",
@@ -155,6 +164,7 @@ impl Request {
         "show_task",
         "clean_task",
         "subscribe",
+        "delete_logs",
     ];
 }
 
@@ -191,6 +201,12 @@ pub enum Response {
         worktree: PathBuf,
         /// What happened to the worktree and the branch.
         outcome: Outcome,
+    },
+    /// The answer to [`Request::DeleteLogs`].
+    LogsDeleted {
+        /// The tasks whose logs were deleted, ordered by ID. A task that had no
+        /// logs is not among them.
+        tasks: Vec<TaskId>,
     },
     /// The first message of a subscription that starts without `after`.
     Snapshot {
@@ -385,6 +401,7 @@ impl Session {
             Request::ListTasks { project } => Command::ListTasks { project },
             Request::ShowTask { project, task } => Command::ShowTask { project, task },
             Request::CleanTask { project, task } => Command::CleanTask { project, task },
+            Request::DeleteLogs { project, task } => Command::DeleteLogs { project, task },
         };
         Reply::One(self.command(engine, command).await)
     }
@@ -441,6 +458,7 @@ fn handshake_required() -> Response {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
     use std::num::NonZeroUsize;
     use std::path::Path;
     use std::time::{Duration, UNIX_EPOCH};
@@ -501,6 +519,14 @@ mod tests {
                 project: "app".parse().unwrap(),
                 after: Some(41),
             },
+            Request::DeleteLogs {
+                project: "app".parse().unwrap(),
+                task: Some(TaskId::new(7).unwrap()),
+            },
+            Request::DeleteLogs {
+                project: "app".parse().unwrap(),
+                task: None,
+            },
         ]
     }
 
@@ -538,7 +564,7 @@ mod tests {
                     exit_code: Some(1),
                     duration: Duration::from_millis(1234),
                     commit: "c0ffee".to_owned(),
-                    config_commit: "ba5e".to_owned(),
+                    config_commit: "c0f1".to_owned(),
                     env_hash: "e1".to_owned(),
                 },
             }],
@@ -685,6 +711,9 @@ mod tests {
                 max_parallel: None,
                 used: 0,
             }),
+            Response::LogsDeleted {
+                tasks: vec![TaskId::new(7).unwrap()],
+            },
             Response::error(ErrorCode::RequestFailed, "no task 7"),
             Response::error(ErrorCode::InvalidJson, "expected value at line 1 column 1"),
             Response::error(ErrorCode::InvalidRequest, "a request has a \"type\""),
@@ -736,17 +765,12 @@ mod tests {
 
     #[test]
     fn every_request_type_is_known() {
-        let mut sampled = std::collections::BTreeSet::new();
-        for request in sample_requests() {
-            let value = serde_json::to_value(&request).unwrap();
-            let kind = value["type"].as_str().unwrap().to_owned();
-            assert!(
-                Request::TYPES.contains(&kind.as_str()),
-                "{kind} is not in TYPES"
-            );
-            sampled.insert(kind);
-        }
-        assert_eq!(Request::TYPES.len(), sampled.len());
+        let sampled: BTreeSet<String> = sample_requests()
+            .iter()
+            .map(|request| serde_json::to_value(request).unwrap()["type"].to_string())
+            .collect();
+        let known = Request::TYPES.map(|kind| format!("{kind:?}"));
+        assert_eq!(sampled, BTreeSet::from(known));
     }
 
     fn handle(session: &mut Session, line: &str) -> Response {

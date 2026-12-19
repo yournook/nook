@@ -34,6 +34,11 @@ pub enum Command {
     ShowTask { project: ProjectName, task: TaskId },
     /// Cleans a task, as [`Scheduler::clean`] does.
     CleanTask { project: ProjectName, task: TaskId },
+    /// Deletes the logs of Cleaned tasks, as [`Scheduler::delete_logs`] does.
+    DeleteLogs {
+        project: ProjectName,
+        task: Option<TaskId>,
+    },
 }
 
 /// Runs commands and returns their responses.
@@ -125,6 +130,11 @@ impl Engine {
                 .clean(project, task)
                 .await
                 .map(Response::from),
+            Command::DeleteLogs { project, task } => self
+                .scheduler
+                .delete_logs(project, task)
+                .await
+                .map(|tasks| Response::LogsDeleted { tasks }),
         };
         result.unwrap_or_else(|error| Response::error(ErrorCode::RequestFailed, describe(&error)))
     }

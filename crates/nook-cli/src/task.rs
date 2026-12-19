@@ -27,6 +27,28 @@ pub fn clean(id: TaskId) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Deletes the logs of the Cleaned task `id` of the project of the current
+/// directory, or of every Cleaned task if `id` is `None`, and prints which.
+pub fn delete_logs(id: Option<TaskId>) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&nook)?;
+    let mut connection = client::connect(&nook)?;
+    let deleted = match connection.request(&Request::DeleteLogs { project, task: id })? {
+        Response::LogsDeleted { tasks } => tasks,
+        other => return Err(client::unexpected(other)),
+    };
+    match id {
+        Some(id) if deleted.is_empty() => println!("task {id} has no logs"),
+        None if deleted.is_empty() => println!("no cleaned task has logs"),
+        _ => {
+            for id in deleted {
+                println!("deleted the logs of task {id}");
+            }
+        }
+    }
+    Ok(())
+}
+
 fn summary(task: &TaskReport, worktree: &Path, outcome: &Outcome) -> String {
     let TaskReport { id, branch, .. } = task;
     let worktree = worktree.display();

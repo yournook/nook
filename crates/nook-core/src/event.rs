@@ -97,8 +97,9 @@ pub struct CheckResult {
     pub duration: Duration,
     /// The commit the check ran against.
     pub commit: String,
-    /// The commit the configuration was read from.
-    #[serde(rename = "base_commit")]
+    /// The commit the configuration was read from. Older events call it
+    /// `base_commit`.
+    #[serde(alias = "base_commit")]
     pub config_commit: String,
     /// A hash of the environment the check ran with.
     pub env_hash: String,

@@ -86,13 +86,16 @@ impl TempHome {
 
     /// Builds a command to run with this home as its whole environment:
     /// `HOME` and `XDG_CONFIG_HOME` point inside the home, `NOOK_LOG` is
-    /// removed, and Git is isolated as by [`isolate_git`].
+    /// removed, and Git is isolated as by [`isolate_git`]. A daemon that the
+    /// command starts stops when this process is gone, also when it was killed
+    /// (`NOOK_STOP_WITH_PID`).
     #[must_use]
     pub fn command(&self, program: impl AsRef<OsStr>) -> Command {
         let mut command = Command::new(program);
         isolate_git(&mut command)
             .env("HOME", &self.path)
             .env("XDG_CONFIG_HOME", self.path.join(".config"))
+            .env("NOOK_STOP_WITH_PID", std::process::id().to_string())
             .env_remove("NOOK_LOG");
         command
     }

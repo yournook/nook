@@ -8,15 +8,16 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
-use nook_test_support::{TempHome, stderr_of};
-use rustix::process::getsid;
+use nook_test_support::{TempHome, stderr_of, wait_until};
+use rustix::process::{Pid, Signal, getsid, kill_process};
 
 fn nook_dir_of(home: &TempHome) -> PathBuf {
     home.nook_dir()
@@ -293,4 +294,90 @@ fn a_daemon_started_by_a_command_leads_a_session_of_its_own() {
     assert!(output.status.success(), "{}", stderr_of(&output));
     let pid = pid_in_lock(&home).expect("the lock file should hold a pid");
     assert_eq!(getsid(Some(pid)).unwrap(), pid);
+}
+
+/// How long a daemon may outlive the test process that started it.
+const OUTLIVES_TEST: Duration = Duration::from_secs(10);
+
+/// The test process that gets killed. It starts a daemon, prints the pid of the
+/// daemon and its own home, and waits until its standard input ends.
+#[test]
+#[ignore = "runs only as the process that `a_daemon_stops_when_the_test_that_started_it_is_killed` kills"]
+fn killed_test_fixture() {
+    let home = TempHome::new();
+    let _stop = StopDaemon(&home);
+
+    let output = nook_start(&home).output().expect("nook should run");
+
+    assert!(output.status.success(), "{}", stderr_of(&output));
+    let pid = pid_in_lock(&home).expect("the lock file should hold a pid");
+    println!(
+        "\ndaemon {} {}",
+        pid.as_raw_nonzero(),
+        home.path().display()
+    );
+    let _ = std::io::stdin().read_line(&mut String::new());
+}
+
+/// Kills the fixture, and the daemon if it is still there, and removes the home
+/// that a killed fixture leaves behind.
+struct KilledTest {
+    fixture: Child,
+    daemon: Option<(Pid, PathBuf)>,
+}
+
+impl KilledTest {
+    fn kill_fixture(&mut self) {
+        // Errors mean the process is already gone. A process that nobody has
+        // waited for still has its pid, so the daemon would take it for alive.
+        let _ = self.fixture.kill();
+        let _ = self.fixture.wait();
+    }
+}
+
+impl Drop for KilledTest {
+    fn drop(&mut self) {
+        self.kill_fixture();
+        if let Some((daemon, home)) = &self.daemon {
+            let _ = kill_process(*daemon, Signal::KILL);
+            let _ = std::fs::remove_dir_all(home);
+        }
+    }
+}
+
+#[test]
+fn a_daemon_stops_when_the_test_that_started_it_is_killed() {
+    let mut fixture = Command::new(std::env::current_exe().expect("the test binary has a path"))
+        .args(["killed_test_fixture", "--exact", "--ignored", "--nocapture"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("the fixture should start");
+    let stdout = fixture.stdout.take().expect("stdout is piped");
+    let mut test = KilledTest {
+        fixture,
+        daemon: None,
+    };
+    // Ends without the line if the fixture fails, because `nook daemon start`
+    // gives up on its own.
+    let (daemon, home) = BufReader::new(stdout)
+        .lines()
+        .map_while(Result::ok)
+        .find_map(|line| {
+            let (pid, home) = line.strip_prefix("daemon ")?.split_once(' ')?;
+            Some((Pid::from_raw(pid.parse().ok()?)?, PathBuf::from(home)))
+        })
+        .expect("the fixture should print its daemon");
+    test.daemon = Some((daemon, home));
+    assert!(is_alive(daemon), "the daemon should run");
+
+    test.kill_fixture();
+
+    wait_until(OUTLIVES_TEST, || {
+        if is_alive(daemon) {
+            Err("the daemon still runs")
+        } else {
+            Ok(())
+        }
+    });
 }

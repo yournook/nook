@@ -13,7 +13,9 @@ mod app;
 mod canvas;
 mod card;
 mod daemon;
+mod field;
 mod input;
+mod screen;
 mod terminal;
 mod text;
 mod theme;
@@ -85,7 +87,7 @@ pub fn run(
     spawn("daemon", &sender, move |sender| {
         daemon::follow(&nook, &project, connection, &sender);
     });
-    with_terminal(|terminal| {
+    with_terminal(|terminal, keyboard| {
         spawn("input", &sender, |sender| {
             while let Ok(event) = event::read() {
                 if sender.send(Message::Terminal(event)).is_err() {
@@ -94,7 +96,9 @@ pub fn run(
             }
         });
         drop(sender);
-        event_loop(terminal, App::new(label, scheme), &receiver)
+        let mut app = App::new(label, scheme);
+        app.keyboard = keyboard;
+        event_loop(terminal, app, &receiver)
     })
 }
 

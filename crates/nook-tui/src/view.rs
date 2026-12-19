@@ -12,7 +12,8 @@ use ratatui::style::Style;
 use crate::app::{App, Board, Bottom, Group, Hits, Layout, LeaveKey, Link};
 use crate::canvas::Canvas;
 use crate::card::{self, CARD_HEIGHT, age, mark, mark_style, reason, title};
-use crate::text::{fit, tail, width, wrap};
+use crate::field::Field;
+use crate::text::{fit, width, wrap};
 
 /// How tall the area under the board is, with its border.
 const DETAIL_HEIGHT: u16 = 8;
@@ -566,17 +567,21 @@ fn age_of(overview: &TaskOverview, now: SystemTime) -> String {
 }
 
 /// Draws the bottom line. Returns where the cursor belongs, if a field is open.
-fn bottom(app: &App, board: &Board, canvas: &mut Canvas<'_>, area: Rect) -> Option<(u16, u16)> {
+fn bottom(app: &mut App, board: &Board, canvas: &mut Canvas<'_>, area: Rect) -> Option<(u16, u16)> {
     let theme = &app.theme;
     let y = area.y + area.height - 1;
     let columns = usize::from(area.width);
-    let field = |canvas: &mut Canvas<'_>, prefix: &str, text: &str| {
-        let shown = tail(text, columns.saturating_sub(width(prefix) + 2));
-        let used = canvas.put(area.x + 1, y, prefix, theme.dim);
-        let typed = canvas.put(area.x + 1 + used, y, &shown, theme.normal);
-        Some((area.x + 1 + used + typed, y))
+    let field = |canvas: &mut Canvas<'_>, prefix: &str, field: &mut Field| {
+        let start = 1 + canvas.put(area.x + 1, y, prefix, theme.dim);
+        let row = Rect {
+            x: area.x + start,
+            y,
+            width: area.width.saturating_sub(start),
+            height: 1,
+        };
+        field.draw(canvas, row, theme)
     };
-    match &app.bottom {
+    match &mut app.bottom {
         Bottom::Keys => {
             let mut keys: Vec<(&str, &str)> = Vec::new();
             if !board.is_empty() {

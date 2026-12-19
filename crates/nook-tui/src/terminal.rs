@@ -1,5 +1,6 @@
 //! Taking the terminal over, and giving it back.
 
+use std::ffi::OsStr;
 use std::io::{self, Stdout};
 use std::mem::ManuallyDrop;
 use std::panic;
@@ -8,26 +9,66 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
 use ratatui::Terminal;
-use ratatui::backend::CrosstermBackend;
 use ratatui::crossterm::cursor::Show;
 use ratatui::crossterm::event::{
     DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+    KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
 };
 use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal::{
-    Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
+    Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode,
+    enable_raw_mode, supports_keyboard_enhancement,
 };
 
+use crate::screen::Screen;
+
 /// The terminal that the UI draws on.
-pub(crate) type Tui = Terminal<CrosstermBackend<Stdout>>;
+pub(crate) type Tui = Terminal<Screen<Stdout>>;
 
 /// Whether the terminal is taken over and not yet given back.
 static TAKEN: AtomicBool = AtomicBool::new(false);
 
+/// Whether the terminal was told to report keys exactly.
+static EXACT_KEYS: AtomicBool = AtomicBool::new(false);
+
+/// How the terminal reports keys.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Keyboard {
+    /// Every key with its modifiers, by the kitty keyboard protocol.
+    Exact,
+    /// As terminals always did. `shift+enter` is the same as `enter`.
+    Plain,
+}
+
+impl Keyboard {
+    /// Asks the terminal, which has to be in raw mode. One that does not
+    /// answer, or is called `dumb`, has a plain keyboard.
+    fn detect(term: Option<&OsStr>) -> Self {
+        if term.is_none_or(|term| term != "dumb")
+            && matches!(supports_keyboard_enhancement(), Ok(true))
+        {
+            Self::Exact
+        } else {
+            Self::Plain
+        }
+    }
+
+    /// The key to name for a new line. The others work too where the terminal
+    /// reports them. `alt+enter` is not named for a plain keyboard, because on
+    /// macOS many terminals send it as `enter`.
+    pub(crate) fn new_line(self) -> &'static str {
+        match self {
+            Self::Exact => "shift+enter",
+            Self::Plain => "ctrl+j",
+        }
+    }
+}
+
 type Hook = dyn Fn(&panic::PanicHookInfo<'_>) + Sync + Send + 'static;
 
 /// Runs `run` on the terminal in raw mode, on the alternate screen, with the
-/// mouse and bracketed paste on. When `run` returns, fails, or panics, all of
+/// mouse and bracketed paste on, and with exact keys if the terminal can report
+/// them. When `run` returns, fails, or panics, all of
 /// it is undone and the cursor is shown, once.
 ///
 /// A panic restores the terminal before its message is printed, so that the
@@ -38,7 +79,7 @@ type Hook = dyn Fn(&panic::PanicHookInfo<'_>) + Sync + Send + 'static;
 /// Returns the error of `run`, and the error if the terminal cannot be taken
 /// over.
 pub(crate) fn with_terminal<T>(
-    run: impl FnOnce(&mut Tui) -> anyhow::Result<T>,
+    run: impl FnOnce(&mut Tui, Keyboard) -> anyhow::Result<T>,
 ) -> anyhow::Result<T> {
     let previous: Arc<Hook> = Arc::from(panic::take_hook());
     let for_panics = Arc::clone(&previous);
@@ -58,10 +99,18 @@ pub(crate) fn with_terminal<T>(
         EnableMouseCapture,
         EnableBracketedPaste
     )?;
+    let keyboard = Keyboard::detect(std::env::var_os("TERM").as_deref());
+    if keyboard == Keyboard::Exact {
+        EXACT_KEYS.store(true, Ordering::SeqCst);
+        execute!(
+            io::stdout(),
+            PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES)
+        )?;
+    }
     // Its own drop would show the cursor a second time, after a panic has
     // already given the terminal back.
-    let mut terminal = ManuallyDrop::new(Terminal::new(CrosstermBackend::new(io::stdout()))?);
-    run(&mut terminal)
+    let mut terminal = ManuallyDrop::new(Terminal::new(Screen::new(io::stdout()))?);
+    run(&mut terminal, keyboard)
 }
 
 /// Whether the terminal is still taken over. It is not once something gave it
@@ -76,6 +125,10 @@ pub(crate) fn is_taken() -> bool {
 fn give_back() {
     if TAKEN.swap(false, Ordering::SeqCst) {
         // Nothing can be done about a terminal that cannot be written to.
+        // The alternate screen has its own setting of the keys.
+        if EXACT_KEYS.swap(false, Ordering::SeqCst) {
+            let _ = execute!(io::stdout(), PopKeyboardEnhancementFlags);
+        }
         let _ = execute!(
             io::stdout(),
             DisableBracketedPaste,
@@ -127,7 +180,7 @@ mod tests {
     #[test]
     fn child_runs_with_terminal() {
         let Some(case) = case() else { return };
-        let result = with_terminal(|_| {
+        let result = with_terminal(|_, _| {
             println!("inside");
             match case.as_str() {
                 "return" => Ok(()),
@@ -145,6 +198,10 @@ mod tests {
     /// Runs the case in a terminal and returns what it showed, with the
     /// settings before and after.
     fn run(case: &str) -> (Terminal, SettingsRecord, TempHome) {
+        run_on(case, &TerminalOptions::default())
+    }
+
+    fn run_on(case: &str, options: &TerminalOptions) -> (Terminal, SettingsRecord, TempHome) {
         let home = TempHome::new();
         let record = SettingsRecord::new(home.path());
         let mut command = Command::new(std::env::current_exe().unwrap());
@@ -152,7 +209,7 @@ mod tests {
             .args(["--exact", "terminal::tests::child_runs_with_terminal"])
             .args(["--nocapture", "--test-threads=1"])
             .env(CASE, case);
-        let mut terminal = Terminal::spawn(record.wrap(&command), &TerminalOptions::default());
+        let mut terminal = Terminal::spawn(record.wrap(&command), options);
         terminal.wait_for_exit(LONG);
         (terminal, record, home)
     }
@@ -208,5 +265,22 @@ mod tests {
             assert_eq!(times(&terminal, "\x1b[?25h"), 1, "{case}: cursor shown");
             assert_eq!(times(&terminal, "\x1b[?2004l"), 1, "{case}: paste off");
         }
+    }
+
+    #[test]
+    fn exact_keys_are_turned_on_only_where_the_terminal_has_them_and_off_on_every_way_out() {
+        for case in ["return", "error", "panic"] {
+            let options = TerminalOptions::default().exact_keys(true);
+            let (terminal, _record, _home) = run_on(case, &options);
+
+            assert_eq!(times(&terminal, "\x1b[>1u"), 1, "{case}: on");
+            assert_eq!(terminal.modes(), Modes::PLAIN, "{case}");
+        }
+        let (terminal, _record, _home) = run("return");
+        assert_eq!(times(&terminal, "\x1b[>1u"), 0, "a terminal without them");
+
+        let dumb = TerminalOptions::default().env("TERM", "dumb");
+        let (terminal, _record, _home) = run_on("return", &dumb);
+        assert_eq!(times(&terminal, "\x1b[?u"), 0, "a dumb one is not asked");
     }
 }

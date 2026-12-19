@@ -36,6 +36,7 @@ vt100 = "0.18"
 ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
 signal-hook = "0.3"
 terminal-colorsaurus = "1"
+unicode-normalization = "0.1"
 unicode-segmentation = "1"
 unicode-width = "0.2"
 

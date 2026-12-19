@@ -1,4 +1,5 @@
-//! Measuring, cutting and wrapping the text of tasks.
+//! Measuring, cutting and wrapping the text of tasks, and cleaning and comparing
+//! what the user types.
 //!
 //! Everything a task brings (its prompt, its reason, its branch) goes through
 //! here before it is drawn. It is escaped, so that it cannot change the
@@ -8,6 +9,7 @@
 //! megabyte costs no more than a short one.
 
 use nook_client::text::one_line;
+use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
@@ -19,7 +21,8 @@ const ELLIPSIS: &str = "…";
 /// loss.
 const CHARS_PER_COLUMN: usize = 16;
 
-/// The width of `text` in columns.
+/// The width of `text` in columns. It is the sum over the grapheme clusters,
+/// which are drawn one by one. Everything that measures text uses this.
 pub(crate) fn width(text: &str) -> usize {
     text.graphemes(true).map(UnicodeWidthStr::width).sum()
 }
@@ -49,22 +52,6 @@ pub(crate) fn fit(raw: &str, columns: usize) -> String {
     }
     fitted.push_str(ELLIPSIS);
     fitted
-}
-
-/// The end of `raw` on one line, of at most `columns` columns. It is for a
-/// field that the user types in, which is short, so that its end is in view.
-pub(crate) fn tail(raw: &str, columns: usize) -> String {
-    let (cells, _) = cells(raw, raw.len());
-    let mut used = 0;
-    let mut start = cells.len();
-    while start > 0 && used + cells[start - 1].1 <= columns {
-        start -= 1;
-        used += cells[start].1;
-    }
-    cells[start..]
-        .iter()
-        .map(|(grapheme, _)| grapheme.as_str())
-        .collect()
 }
 
 /// `raw` as at most `rows` lines of at most `columns` columns. If there is
@@ -131,14 +118,91 @@ fn cells(raw: &str, columns: usize) -> (Vec<(String, usize)>, bool) {
     };
     let cells = one_line(prefix)
         .graphemes(true)
-        .map(|grapheme| (grapheme.to_owned(), UnicodeWidthStr::width(grapheme)))
+        .map(|grapheme| (grapheme.to_owned(), width(grapheme)))
         .collect();
     (cells, more)
 }
 
+/// `raw` without what could control a terminal, for text that is pasted. Whole
+/// escape sequences go, such as the colors of a copied log, and so do the other
+/// control characters. Line breaks of every kind become `\n`, because many
+/// terminals paste them as `\r`. Tabs stay.
+pub(crate) fn plain(raw: &str) -> String {
+    let mut plain = String::with_capacity(raw.len());
+    let mut rest = raw.chars();
+    while let Some(char) = rest.next() {
+        match char {
+            '\r' => {
+                let after = rest.as_str();
+                rest = after.strip_prefix('\n').unwrap_or(after).chars();
+                plain.push('\n');
+            }
+            '\u{2028}' | '\u{2029}' => plain.push('\n'),
+            '\n' | '\t' => plain.push(char),
+            '\u{1b}' => rest = after_escape(rest.as_str()).chars(),
+            '\u{9b}' => rest = after_control_sequence(rest.as_str()).chars(),
+            '\u{90}' | '\u{98}' | '\u{9d}'..='\u{9f}' => {
+                rest = after_control_string(rest.as_str()).chars();
+            }
+            char if char.is_control() => {}
+            char => plain.push(char),
+        }
+    }
+    plain
+}
+
+/// What follows the escape sequence whose escape character came before `rest`.
+fn after_escape(rest: &str) -> &str {
+    if let Some(rest) = rest.strip_prefix('[') {
+        return after_control_sequence(rest);
+    }
+    if let Some(rest) = rest.strip_prefix([']', 'P', 'X', '^', '_']) {
+        return after_control_string(rest);
+    }
+    let end = rest.trim_start_matches(|char| matches!(char, ' '..='/'));
+    end.strip_prefix(|char| matches!(char, '0'..='~'))
+        .unwrap_or(rest)
+}
+
+/// What follows the parameters and the final character of a control sequence.
+/// If it has no end, only its start was dropped.
+fn after_control_sequence(rest: &str) -> &str {
+    rest.trim_start_matches(|char| matches!(char, ' '..='?'))
+        .strip_prefix(|char| matches!(char, '@'..='~'))
+        .unwrap_or(rest)
+}
+
+/// What follows a string for the terminal, such as a title. If it has no end
+/// on its line, only its start was dropped, so that no text is lost.
+fn after_control_string(rest: &str) -> &str {
+    let Some(at) = rest.find(['\u{7}', '\u{1b}', '\u{9c}', '\r', '\n']) else {
+        return rest;
+    };
+    let end = &rest[at..];
+    end.strip_prefix(['\u{7}', '\u{9c}'])
+        .or_else(|| end.strip_prefix("\u{1b}\\"))
+        .unwrap_or(rest)
+}
+
+/// `text` in the form that is compared when the user looks for something: the
+/// same for both cases, for full and half width, and for a letter and its
+/// accent in one code point or in two.
+pub(crate) fn fold(text: &str) -> String {
+    // To upper case first, because some letters have two lower case forms,
+    // such as the sigma at the end of a word.
+    text.nfkc()
+        .flat_map(char::to_uppercase)
+        .flat_map(char::to_lowercase)
+        .nfkc()
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{fit, width, wrap};
+    use unicode_segmentation::UnicodeSegmentation;
+
+    use super::{fit, fold, plain, width, wrap};
+    use crate::fixtures::LANGUAGES;
 
     #[test]
     fn a_text_that_fits_is_kept_and_one_that_does_not_ends_with_an_ellipsis() {
@@ -197,5 +261,74 @@ mod tests {
         assert_eq!(wrap("abc", 0, 2), Vec::<String>::new());
         assert_eq!(wrap("abc", 3, 0), Vec::<String>::new());
         assert_eq!(wrap("検索結果", 3, 3), ["検", "索", "結…"]);
+    }
+
+    #[test]
+    fn text_of_every_language_is_cut_and_wrapped_between_clusters() {
+        for (language, text) in LANGUAGES {
+            let clusters: Vec<&str> = text.graphemes(true).collect();
+            for columns in 1..=40 {
+                let fitted = fit(text, columns);
+                assert!(width(&fitted) <= columns, "{language} in {columns}");
+                let kept: Vec<&str> = fitted.trim_end_matches('…').graphemes(true).collect();
+                assert!(clusters.starts_with(&kept), "{language} in {columns}");
+            }
+            // No cluster of the texts is wider than 3 columns.
+            for columns in 3..=40 {
+                let lines = wrap(text, columns, 100);
+                let wrapped: Vec<&str> =
+                    lines.iter().flat_map(|line| line.graphemes(true)).collect();
+                assert_eq!(wrapped, clusters, "{language} in {columns}");
+                assert!(lines.iter().all(|line| width(line) <= columns));
+            }
+        }
+    }
+
+    #[test]
+    fn escape_sequences_and_control_characters_are_removed_and_line_breaks_kept() {
+        for (raw, expected) in [
+            ("\u{1b}[1;31merror\u{1b}[0m: no", "error: no"),
+            ("\u{9b}31mred", "red"),
+            ("\u{1b}]0;title\u{7}text", "text"),
+            ("\u{1b}]8;;https://a.example\u{1b}\\link", "link"),
+            ("\u{1b}Pdevice\u{9c}text", "text"),
+            ("\u{1b}(Btext\u{1b}", "text"),
+            ("a\u{0}b\u{7}c\u{7f}d\u{85}e", "abcde"),
+            (
+                "one\rtwo\r\nthree\nfour\u{2028}five",
+                "one\ntwo\nthree\nfour\nfive",
+            ),
+            ("\tindented", "\tindented"),
+            // What has no end takes no text with it.
+            ("\u{1b}]no end", "no end"),
+            ("\u{1b}]no end\nkept \u{7}too", "no end\nkept too"),
+            ("\u{1b}[検索", "検索"),
+            (
+                "👨\u{200d}👩\u{200d}👧 e\u{301}",
+                "👨\u{200d}👩\u{200d}👧 e\u{301}",
+            ),
+        ] {
+            assert_eq!(plain(raw), expected, "{raw:?}");
+        }
+    }
+
+    #[test]
+    fn forms_of_a_word_that_a_person_takes_for_the_same_fold_to_the_same() {
+        for (one, other) in [
+            ("ガード", "ｶﾞｰﾄﾞ"),
+            ("ガード", "カ\u{3099}ート\u{3099}"),
+            ("login", "ＬＯＧＩＮ"),
+            ("café", "CAFE\u{301}"),
+            (
+                "한국어",
+                "\u{1112}\u{1161}\u{11ab}\u{1100}\u{116e}\u{11a8}\u{110b}\u{1165}",
+            ),
+            ("straße", "STRASSE"),
+            ("5 ㎆", "5 mb"),
+            ("οδος", "ΟΔΟΣ"),
+        ] {
+            assert_eq!(fold(one), fold(other), "{one} {other}");
+        }
+        assert_ne!(fold("ガード"), fold("カード"));
     }
 }

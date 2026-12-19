@@ -7,6 +7,9 @@ use nook_core::task::{TaskId, TaskState};
 use ratatui::layout::Rect;
 
 use crate::card::reason;
+use crate::field::Field;
+use crate::terminal::Keyboard;
+use crate::text::fold;
 use crate::theme::{Scheme, Theme};
 
 /// The width from which the board has four columns. Below it, there is one
@@ -190,9 +193,9 @@ pub(crate) enum Bottom {
     /// The question whether to leave, which the same key answers.
     Leave(LeaveKey),
     /// The field for finding a task.
-    Find(String),
+    Find(Field),
     /// The field for a command.
-    Command(String),
+    Command(Field),
 }
 
 /// How the tasks are laid out.
@@ -238,12 +241,13 @@ pub(crate) struct App {
     /// The first row that is shown of the list.
     pub(crate) list_scroll: usize,
     pub(crate) bottom: Bottom,
-    /// What the last search looked for, in lower case.
+    /// What the last search looked for, as it was typed.
     pub(crate) search: Option<String>,
     pub(crate) layout: Layout,
     pub(crate) hits: Hits,
     pub(crate) leave: bool,
     pub(crate) theme: Theme,
+    pub(crate) keyboard: Keyboard,
 }
 
 impl App {
@@ -262,7 +266,20 @@ impl App {
             hits: Hits::default(),
             leave: false,
             theme: Theme::new(scheme),
+            keyboard: Keyboard::Plain,
         }
+    }
+
+    /// An empty field for several lines.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "the dialogs that ask for a prompt or a reason open it"
+        )
+    )]
+    pub(crate) fn lines_field(&self) -> Field {
+        Field::lines(self.keyboard)
     }
 
     pub(crate) fn board(&self) -> Board {
@@ -383,10 +400,11 @@ impl App {
         self.select(needs[target]);
     }
 
-    /// Selects the next task that has `needle` in its number, its prompt, its
-    /// reason, or its branch, whatever the case, after the selected one and
-    /// going round. Says so if there is none. `needle` is in lower case.
-    pub(crate) fn find(&mut self, needle: &str, forward: bool) {
+    /// Selects the next task that has `text` in its number, its prompt, its
+    /// reason, or its branch, after the selected one and going round. Says so
+    /// if there is none. Forms of a text that [`fold`] makes the same match.
+    pub(crate) fn find(&mut self, text: &str, forward: bool) {
+        let needle = fold(text);
         let order = self.board().in_list_order();
         let from = self
             .selected
@@ -403,26 +421,24 @@ impl App {
             .find(|&id| {
                 self.live
                     .task(id)
-                    .is_some_and(|overview| contains(overview, needle))
+                    .is_some_and(|overview| contains(overview, &needle))
             });
         match found {
             Some(id) => self.select(id),
             None => {
-                self.bottom = Bottom::Message(format!("No task has \"{needle}\" in it."));
+                self.bottom = Bottom::Message(format!("No task has \"{text}\" in it."));
             }
         }
     }
 }
 
 /// Whether the number, the prompt, the reason (as it is shown, and as it was
-/// recorded), or the branch of the task has `needle` in it. `needle` is in lower case.
+/// recorded), or the branch of the task has `needle`, which is folded, in it.
 fn contains(overview: &TaskOverview, needle: &str) -> bool {
-    overview.task.id.to_string().contains(needle)
-        || reason(overview).to_lowercase().contains(needle)
-        || overview.task.reason.to_lowercase().contains(needle)
-        || overview.task.branch.to_lowercase().contains(needle)
-        || overview
-            .prompt
-            .as_deref()
-            .is_some_and(|prompt| prompt.to_lowercase().contains(needle))
+    let has = |text: &str| fold(text).contains(needle);
+    has(&overview.task.id.to_string())
+        || has(&reason(overview))
+        || has(&overview.task.reason)
+        || has(&overview.task.branch)
+        || overview.prompt.as_deref().is_some_and(has)
 }

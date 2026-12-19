@@ -11,17 +11,17 @@
                       ╭─ Drop task 18? ────────────────────────────────────────────────────── ✕ ─╮ove the unused fea… │
                       │ Add rate limiting to the login endpoint                                  │ry check passed     │
                       │                                                                          │────────────────────╯
-                      │ The worktree is removed. The branch and the logs are kept.               │
+                      │ The worktree is removed.                                                 │
+                      │ The branch nook/18 and the logs are kept.                                │
                       │ Uncommitted changes are committed to the branch.                         │
                       │ Ignored files, such as build output, are deleted.                        │
                       │                                                                          │
-                      │ Note, if you want to keep one                                            │
+                      │ Why, if you want to keep a note                                          │
                       │                                                                          │
                       │                                                                          │
                       │                                                                          │
                       │  enter drop   esc cancel                                                 │
                       ╰──────────────────────────────────────────────────────────────────────────╯
-                                                         ↓ 2 more
 
 
 ╭─ 18 Add rate limiting to the login endpoint ─────────────────────────────────────────────────────────────────────────╮
@@ -233,58 +233,58 @@
 14:23-96 on panel
 14:97-97 red on panel
 15:22-22 red on panel
-15:23-23 on panel
-15:24-30 dim on panel
-15:31-31 on panel
-15:32-37 dim on panel
-15:38-38 on panel
-15:39-42 dim on panel
-15:43-43 on panel
-15:44-45 dim on panel
-15:46-46 on panel
-15:47-51 dim on panel
-15:52-52 on panel
-15:53-59 dim on panel
-15:60-60 on panel
-15:61-63 dim on panel
-15:64-64 on panel
-15:65-72 dim on panel
-15:73-96 on panel
+15:23-96 on panel
 15:97-97 red on panel
 16:22-22 red on panel
-16:23-96 on panel
+16:23-23 on panel
+16:24-30 dim on panel
+16:31-31 on panel
+16:32-37 dim on panel
+16:38-38 on panel
+16:39-42 dim on panel
+16:43-43 on panel
+16:44-45 dim on panel
+16:46-46 on panel
+16:47-51 dim on panel
+16:52-52 on panel
+16:53-59 dim on panel
+16:60-60 on panel
+16:61-63 dim on panel
+16:64-64 on panel
+16:65-72 dim on panel
+16:73-96 on panel
 16:97-97 red on panel
 17:22-22 red on panel
 17:23-96 on panel
 17:97-97 red on panel
 18:22-22 red on panel
-18:23-23 on panel
-18:24-95 on surface
-18:96-96 on panel
+18:23-96 on panel
 18:97-97 red on panel
 19:22-22 red on panel
-19:23-96 on panel
+19:23-23 on panel
+19:24-95 on surface
+19:96-96 on panel
 19:97-97 red on panel
 20:22-22 red on panel
 20:23-96 on panel
 20:97-97 red on panel
 21:22-22 red on panel
-21:23-23 on panel
-21:24-24 on red
-21:25-29 ink on red bold
-21:30-30 on red
-21:31-34 ink on red bold
-21:35-35 on red
-21:36-36 on panel
-21:37-37 on surface
-21:38-40 yellow on surface bold
-21:41-48 on surface
-21:49-96 on panel
+21:23-96 on panel
 21:97-97 red on panel
-22:22-97 red on panel
-23:57-57 dim
-23:59-59 dim
-23:61-64 dim
+22:22-22 red on panel
+22:23-23 on panel
+22:24-24 on red
+22:25-29 ink on red bold
+22:30-30 on red
+22:31-34 ink on red bold
+22:35-35 on red
+22:36-36 on panel
+22:37-37 on surface
+22:38-40 yellow on surface bold
+22:41-48 on surface
+22:49-96 on panel
+22:97-97 red on panel
+23:22-97 red on panel
 26:0-1 yellow on panel
 26:2-2 on panel
 26:3-4 yellow on panel bold

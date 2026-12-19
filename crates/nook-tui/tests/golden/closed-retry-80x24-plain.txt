@@ -4,7 +4,7 @@
  ┃╭─ Run task 9 again ─────────────────────────────────────────────────── ✕ ─╮┃
  ┃│ Try another HTML sanitizer                                               │┃
  ┃│                                                                          │┃
- ┃│ The prompt. The agent goes on from the branch, in a new worktree.        │┃
+ ┃│ The prompt. The agent goes on from the branch nook/9.                    │┃
  ┃│  Try another HTML sanitizer                                              │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃

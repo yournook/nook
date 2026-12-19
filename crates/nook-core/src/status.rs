@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::event::{CheckResult, Decision, DiffSummary, Event, Risk, Signal};
+use crate::event::{CheckResult, Decision, DiffSummary, Event, PullRequest, Risk, Signal};
 use crate::pattern::PathPattern;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -83,6 +83,9 @@ pub struct TaskDetails {
     /// The changes of all runs against the base, once the agent has ended. A retry
     /// starts without them.
     pub diff: Option<DiffSummary>,
+    /// The pull request that Nook opened for the task, if it did. It stays when the
+    /// task runs again.
+    pub pull_request: Option<PullRequest>,
     /// The logs that exist in every run, in the order the steps ran.
     pub logs: Vec<StepLog>,
 }
@@ -216,6 +219,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
             | Event::WorktreeCreated(_)
             | Event::WorktreePrepared(_)
             | Event::RefsChanged(_)
+            | Event::PullRequestRecorded(_)
             | Event::ConfigRecorded(_) => {}
         }
     }
@@ -244,6 +248,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     });
     Ok(TaskDetails {
         worktree: task.worktree.clone(),
+        pull_request: task.pull_request.clone(),
         task: task.into(),
         agent,
         interactive,

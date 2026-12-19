@@ -693,10 +693,10 @@ impl App {
         self.select(needs[target]);
     }
 
-    /// Selects the next task of the board, or of the list of the closed ones if that is
-    /// open, that has `text` in its number, its prompt, its
-    /// reason, or its branch, after the selected one and going round. Says so
-    /// if there is none. Forms of a text that [`fold`] makes the same match.
+    /// Selects the next task of the board, or of the list of the closed ones if that
+    /// is open, that has `text` in its number, its prompt, its reason, or its branch,
+    /// after the selected one and going round. Says so if there is none. Forms of a
+    /// text that [`fold`] makes the same match.
     pub(crate) fn find(&mut self, text: &str, forward: bool) {
         let needle = fold(text);
         let order = match &self.closed {

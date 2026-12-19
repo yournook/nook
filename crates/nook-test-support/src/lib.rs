@@ -13,6 +13,7 @@
 
 mod agent;
 mod git;
+mod github;
 mod golden;
 mod home;
 mod process;
@@ -22,6 +23,7 @@ mod wait;
 
 pub use agent::{AgentScript, FakeAgent, Step, write_executable};
 pub use git::{git, isolate_git, worktree_paths};
+pub use github::FakeGitHub;
 pub use golden::assert_golden;
 pub use home::TempHome;
 pub use process::{

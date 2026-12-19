@@ -31,7 +31,7 @@
 //! a task and the start of the next one are then tried again until the store
 //! works, and a waiting client keeps waiting.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -47,12 +47,13 @@ use crate::config::load_project;
 use crate::decision;
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{Retry, StateChanged, TaskCreated, Verdict, current_run};
+use crate::event::{PullRequest, Retry, StateChanged, TaskCreated, Verdict, current_run};
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
 use crate::pattern::PathPattern;
 use crate::prepared;
 use crate::project::{self, ProjectName, Registry};
+use crate::pull_request::{Plan, Push, Target};
 use crate::recheck::{self, Recheck};
 use crate::retry::{self, History};
 use crate::status::{self, TaskDetails};
@@ -96,6 +97,9 @@ struct Running {
     /// The project of every clean and drop that is going on. No queued task of it
     /// starts meanwhile, because its worktree may be removed.
     closing: Vec<ProjectName>,
+    /// The tasks that are being pushed, so that no two requests open a pull request
+    /// for the same one.
+    pushing: HashSet<(ProjectName, TaskId)>,
 }
 
 /// What reaches a task that is running.
@@ -140,6 +144,32 @@ impl Drop for QueuePause<'_> {
             && let Some(index) = running.closing.iter().position(|name| name == self.project)
         {
             running.closing.swap_remove(index);
+        }
+    }
+}
+
+/// Keeps other requests from pushing a task until it is dropped.
+struct Pushing<'a> {
+    scheduler: &'a Scheduler,
+    key: (ProjectName, TaskId),
+}
+
+impl<'a> Pushing<'a> {
+    fn new(scheduler: &'a Scheduler, project: &ProjectName, id: TaskId) -> Result<Self, Error> {
+        let key = (project.clone(), id);
+        let mut running = scheduler.running();
+        let running = running.as_mut().ok_or(Error::DaemonStopping)?;
+        if !running.pushing.insert(key.clone()) {
+            return Err(Error::PushInProgress { id });
+        }
+        Ok(Self { scheduler, key })
+    }
+}
+
+impl Drop for Pushing<'_> {
+    fn drop(&mut self) {
+        if let Some(running) = self.scheduler.running().as_mut() {
+            running.pushing.remove(&self.key);
         }
     }
 }
@@ -322,8 +352,8 @@ impl Scheduler {
     }
 
     /// Waits until the task has ended, that is until it is Needs review,
-    /// Passed, Failed, Error, Cleaned, or Dropped, and returns it. Keeps waiting while the
-    /// event store cannot be read.
+    /// Passed, Failed, Error, Cleaned, or Dropped, and returns it. Keeps waiting
+    /// while the event store cannot be read.
     ///
     /// # Errors
     ///
@@ -801,6 +831,92 @@ impl Scheduler {
         decision::decide(&mut store, &lock, &registered.git_dir, id, verdict)
     }
 
+    /// Finds out what [`Scheduler::open_pull_request`] would do for a task. Asks
+    /// GitHub and changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no
+    /// such project or task, the errors of
+    /// [`commit_to_push`](crate::pull_request::commit_to_push),
+    /// [`Error::BranchNotFound`] and [`Error::BranchMoved`] if the branch is gone or
+    /// has another commit than the one that was checked, [`Error::NoRemote`],
+    /// [`Error::SeveralPushUrls`], and [`Error::NotOnGitHub`] if there is no
+    /// repository to push to, [`Error::GitHubCliMissing`],
+    /// [`Error::GitHubLoginMissing`], [`Error::NoAccessToRepository`], and
+    /// [`Error::GitHub`] if GitHub cannot be asked, and the errors of
+    /// [`config::load`](crate::config::load) and of the event store.
+    ///
+    /// # Panics
+    ///
+    /// Panics if planning panics.
+    pub async fn plan_pull_request(&self, project: ProjectName, id: TaskId) -> Result<Plan, Error> {
+        let this = self.clone();
+        spawn_blocking(move || {
+            this.with_push(&project, id, |push, store, details| {
+                push.plan(store, details)
+            })
+        })
+        .await
+        .expect("planning a pull request does not panic")
+    }
+
+    /// Pushes the commit of a Passed task that the gates ran on, and opens a pull
+    /// request with `title` unless the branch has an open one. Returns the task and
+    /// the pull request, which is recorded. The user has confirmed `target`.
+    ///
+    /// After an error it can be asked for again: nothing is pushed or opened twice.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Scheduler::plan_pull_request`],
+    /// [`Error::PushInProgress`] if the task is being pushed,
+    /// [`Error::PushTargetChanged`] if the push would not go to `target`,
+    /// [`Error::MissingTitle`] if the title is blank, [`Error::PushFailed`], and
+    /// [`Error::PullRequestNotOpened`] if only the push was done.
+    ///
+    /// # Panics
+    ///
+    /// Panics if pushing panics.
+    pub async fn open_pull_request(
+        &self,
+        project: ProjectName,
+        id: TaskId,
+        target: Target,
+        title: String,
+        draft: bool,
+    ) -> Result<(Task, PullRequest), Error> {
+        let this = self.clone();
+        spawn_blocking(move || {
+            let _pushing = Pushing::new(&this, &project, id)?;
+            this.with_push(&project, id, |push, store, details| {
+                push.open(store, details, &target, &title, draft)
+            })
+        })
+        .await
+        .expect("opening a pull request does not panic")
+    }
+
+    fn with_push<T>(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        work: impl FnOnce(&Push<'_>, &mut EventStore, &TaskDetails) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        let (registered, loaded) = load_project(&self.0.nook, project)?;
+        let repo = &registered.git_dir;
+        let push = Push {
+            id,
+            repo,
+            lock: &self.0.nook.project_lock(project),
+            base: &base_branch(repo, &loaded.config)?,
+            environment: &self.0.environment,
+        };
+        let mut store = self.open_store(project)?;
+        let details = status::details(&store, &self.0.nook.task_logs(project, id), id)?;
+        work(&push, &mut store, &details)
+    }
+
     /// Runs the checks of a task that has ended again, on the commit that was
     /// checked and without the agent, as a new run of the task, and returns the
     /// task, which is then Verifying, without waiting for the checks.
@@ -902,8 +1018,7 @@ impl Scheduler {
     /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
     /// [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no such
     /// project or task, [`Error::NotRetryable`] if the task is not Failed, Error,
-    /// or Dropped,
-    /// [`Error::PromptMissing`] if there is no prompt to use,
+    /// or Dropped, [`Error::PromptMissing`] if there is no prompt to use,
     /// [`Error::NoInteractiveArgs`] or [`Error::PromptNotPassed`] if the task is
     /// interactive and the agent cannot run so, [`Error::WorktreeGone`]
     /// if its worktree was removed or is not one of the repository,
@@ -1007,8 +1122,8 @@ impl Scheduler {
     ///
     /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there
     /// is no such project or task, [`Error::NotClosed`] if the task `id` is not
-    /// Cleaned or Dropped, [`Error::DeleteTaskLogs`] if a directory cannot be deleted, and
-    /// the errors of reading the event store.
+    /// Cleaned or Dropped, [`Error::DeleteTaskLogs`] if a directory cannot be
+    /// deleted, and the errors of reading the event store.
     ///
     /// # Panics
     ///

@@ -3,13 +3,13 @@
  Que┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ✕ ━┓ 2
  ───┃ Their worktrees are gone. A dropped task can run again from its branch.                                      ┃──
 ╭─ ·┃                                                                                                              ┃ ─╮
-│ Up┃ - 9  Try another HTML sanitizer                        dropped  superseded by task 18                     1d ┃… │
-│ wa┃ - 8  Cache the rendered Markdown                       dropped  measured it, not worth the extra state    2d ┃  │
-╰───┃ - 7  Add a health check for the worker                 cleaned  removed the worktree and deleted the mer… 3d ┃──╯
+│ Up┃ ▌- 9  Try another HTML sanitizer                       dropped  superseded by task 18                     1d ┃… │
+│ wa┃  - 8  Cache the rendered Markdown                      dropped  measured it, not worth the extra state    2d ┃  │
+╰───┃  - 7  Add a health check for the worker                cleaned  removed the worktree and deleted the mer… 3d ┃──╯
     ┃                 ╭─ Run task 9 again ─────────────────────────────────────────────────── ✕ ─╮                 ┃
     ┃                 │ Try another HTML sanitizer                                               │                 ┃ ─╮
     ┃                 │                                                                          │                 ┃… │
-    ┃                 │ The prompt. The agent goes on from the branch, in a new worktree.        │                 ┃  │
+    ┃                 │ The prompt. The agent goes on from the branch nook/9.                    │                 ┃  │
     ┃                 │  Try another HTML sanitizer                                              │                 ┃──╯
     ┃                 │                                                                          │                 ┃
     ┃                 │                                                                          │                 ┃
@@ -78,12 +78,12 @@
 5:0-0 dim
 5:2-3 dim
 5:4-4 bold
-5:6-6 dim
-5:8-8 dim
-5:11-13 bold
-5:15-21 bold
-5:23-26 bold
-5:28-36 bold
+5:6-7 dim
+5:9-9 dim
+5:12-14 bold
+5:16-22 bold
+5:24-27 bold
+5:29-37 bold
 5:61-67 dim
 5:70-79 dim
 5:81-82 dim
@@ -96,8 +96,8 @@
 6:0-0 dim
 6:2-3 dim
 6:4-4 bold
-6:6-6 dim
-6:8-8 dim
+6:7-7 dim
+6:9-9 dim
 6:61-67 dim
 6:70-77 dim
 6:79-81 dim
@@ -111,8 +111,8 @@
 6:118-118 dim
 7:0-3 dim
 7:4-4 bold
-7:6-6 dim
-7:8-8 dim
+7:7-7 dim
+7:9-9 dim
 7:61-67 dim
 7:70-76 dim
 7:78-80 dim

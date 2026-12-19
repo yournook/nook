@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   D drop   tab next   j k move  ctrl+d ctrl+u scroll ┃
+ ┃  space keys   q close   p pull request   D drop   tab next        j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   D drop   n new                     j k move  / find
+  space keys   enter open   p pull request   D drop   n new    j k move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -141,13 +141,11 @@
 21:4-8 bold
 21:17-17 bold
 21:27-27 bold
-21:36-38 bold
-21:47-47 dim
-21:49-49 dim
-21:51-54 dim
-21:57-62 dim
-21:64-69 dim
-21:71-76 dim
+21:44-44 bold
+21:53-55 bold
+21:69-69 dim
+21:71-71 dim
+21:73-76 dim
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim
@@ -156,8 +154,11 @@
 23:21-24 dim
 23:28-28 dim
 23:30-33 dim
-23:37-37 dim
-23:39-41 dim
+23:35-41 dim
+23:45-45 dim
+23:47-50 dim
+23:54-54 dim
+23:56-58 dim
 23:63-63 dim
 23:65-65 dim
 23:67-70 dim

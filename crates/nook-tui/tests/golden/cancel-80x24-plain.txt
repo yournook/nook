@@ -9,7 +9,7 @@
  W│                                                                          │
   │ It waits for a slot and has never run, so there is nothing to remove.    │s
   │                                                                          │m
-  │ Note, if you want to keep one                                            │m
+  │ Why, if you want to keep a note                                          │m
   │                                                                          │m
  Q│                                                                          │
  ▌│                                                                          │m

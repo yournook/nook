@@ -172,7 +172,8 @@ impl<'a> TaskRun<'a> {
     }
 
     /// Finds the worktree of an earlier run, or creates it: from the branch if the
-    /// task was dropped, and together with the branch if there is none. Returns the commit that the branch started at.
+    /// task was dropped, and together with the branch if there is none. Returns the
+    /// commit that the branch started at.
     async fn open_worktree(
         &self,
         store: &mut EventStore,

@@ -25,13 +25,13 @@
     ┃│   The tests were wrong                     │ │                                                             │┃
     ┃│ commits  2                                 │ │                                                             │┃
 ╭─ 1┃│   ccccccc Add the rate limit               │ │                                                             │┃───╮
-│ ● ┃│   ccccccc Fix the test                     │ │                                                             │┃   │
-│ ● ┃╰───────────────────────────────── ↓ 7 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+│ ● ┃╰───────────────────────────────── ↓ 8 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+│ ● ┃  p Open a pull request                                                                                       ┃   │
 │ ga┃                                                                                                              ┃s  │
 │ Ta┃  space keys   q close   D drop   tab next                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   D drop   n new                                                         h j k l move  / find
+  space keys   enter open   p pull request   D drop   n new                                        h j k l move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -258,20 +258,28 @@
 26:116-119 dim
 27:0-0 dim
 27:2-2 dim
-27:4-5 bold
-27:50-50 bold
-27:52-52 dim
-27:114-114 dim
+27:4-38 bold
+27:40-40 dim
+27:42-42 dim
+27:44-47 dim
+27:49-50 bold
+27:52-114 dim
 27:115-115 bold
 27:119-119 dim
 28:0-0 dim
 28:2-2 dim
-28:4-38 bold
-28:40-40 dim
-28:42-42 dim
-28:44-47 dim
-28:49-50 bold
-28:52-114 dim
+28:4-4 bold
+28:6-6 reversed
+28:7-7 bold | reversed
+28:8-8 reversed
+28:9-12 bold | reversed
+28:13-13 reversed
+28:14-14 bold | reversed
+28:15-15 reversed
+28:16-19 bold | reversed
+28:20-20 reversed
+28:21-27 bold | reversed
+28:28-28 reversed
 28:115-115 bold
 28:119-119 dim
 29:0-0 dim
@@ -306,8 +314,11 @@
 33:21-24 dim
 33:28-28 dim
 33:30-33 dim
-33:37-37 dim
-33:39-41 dim
+33:35-41 dim
+33:45-45 dim
+33:47-50 dim
+33:54-54 dim
+33:56-58 dim
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

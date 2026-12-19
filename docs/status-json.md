@@ -117,6 +117,7 @@ If the command fails, for example because the task does not exist, it prints not
         }
       ]
     },
+    "pull_request": null,
     "logs": [
       {
         "step": "agent",
@@ -165,6 +166,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `signals` | array | Why a person has to look at the task although no check failed it, as found in the last run. A new run starts with none. Empty if nothing was found, if a check with `on_fail` `fail` did not pass, or if the checks have not ended. |
 | `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is cleaned or dropped. Null again after a retry, because it was about the earlier commit. |
 | `diff` | object or null | The changes of all runs of the task, or null before they are recorded. Null again when a retry starts or is queued. |
+| `pull_request` | object or null | The pull request that Nook opened or pushed to last, or null if there is none. |
 | `logs` | array | The logs that exist in every run, in the order the steps ran. Empty after `nook task delete-logs`. |
 
 Each item of `agent_runs`:
@@ -239,6 +241,17 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 | `files` | array | Every changed file. |
 | `path` | string | The path of the file, relative to the root of the repository. |
 | `added`, `deleted` | number or null | The number of added and deleted lines, or null for a binary file. |
+
+`pull_request`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `number` | number | Its number in the repository. |
+| `url` | string | Its page on GitHub. |
+| `title` | string | Its title when Nook last pushed to it. |
+| `commit` | string | The commit that Nook pushed last. If it is not `commit` of the task, the pull request lacks the last commits. |
+
+Nook does not follow what happens on GitHub, so this does not say whether the pull request is still open.
 
 Each item of `logs`:
 

@@ -335,9 +335,9 @@ enum TaskCommand {
     ///
     /// Only a task that failed, ended in an error, or was dropped is retried. A
     /// dropped one gets a new worktree from its branch, which is prepared like the
-    /// first one. Reject a task that needs review first. It is refused, and nothing changes, if the branch or
-    /// the worktree of the task is gone, or if another branch is checked out in
-    /// it.
+    /// first one. Reject a task that needs review first. It is refused, and
+    /// nothing changes, if the branch is gone, if the worktree of a task that was
+    /// not dropped is gone, or if another branch is checked out in it.
     ///
     /// Returns at once. If no slot is free, the task waits in the queue, and
     /// `nook task drop` cancels it. Follow the task with `nook status`. A task

@@ -6,7 +6,10 @@
 use nook_client::text::one_line;
 use nook_core::event::Verdict;
 use nook_core::pattern::PathPattern;
+use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
+use nook_core::pull_request::Plan;
+use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 use nook_core::worktree::DropOutcome;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
@@ -25,9 +28,12 @@ pub(crate) enum Purpose {
 }
 
 impl Purpose {
-    /// Whether the text is a note of one line, which the user can leave out.
-    pub(crate) fn takes_a_note(self) -> bool {
-        matches!(self, Self::Act(Action::Approve | Action::Drop, _))
+    /// Whether the text is a single line: a note or a title.
+    pub(crate) fn has_one_line(self) -> bool {
+        matches!(
+            self,
+            Self::Act(Action::Approve | Action::Drop | Action::PullRequest, _)
+        )
     }
 }
 
@@ -41,6 +47,8 @@ pub(crate) enum Row {
     Talk,
     Branch,
     Scope,
+    /// Whether the pull request is a draft.
+    Draft,
 }
 
 #[derive(Debug)]
@@ -60,6 +68,7 @@ pub(crate) struct Form {
     pub(crate) agents: Option<Result<Vec<String>, String>>,
     /// The agent that the user chose.
     chosen: Option<String>,
+    pub(crate) pull_request: ForPullRequest,
     /// Whether a new task begins a conversation with its agent.
     pub(crate) talks: bool,
     /// The first reason that is shown.
@@ -73,11 +82,21 @@ pub(crate) struct Form {
     place: usize,
 }
 
+/// What only the dialog for a pull request has.
+#[derive(Debug, Default)]
+pub(crate) struct ForPullRequest {
+    /// What would be done, or what is missing for it, once GitHub has answered.
+    pub(crate) plan: Option<Result<Box<Plan>, String>>,
+    /// Whether that was drawn.
+    pub(crate) is_shown: bool,
+    pub(crate) draft: bool,
+}
+
 impl Form {
     /// `first` is what Nook puts into the field, and `typed` is what the user wrote
     /// for it already, which replaces that.
     fn new(number: u64, purpose: Purpose, first: &str, typed: &str) -> Self {
-        let is_line = purpose.takes_a_note();
+        let is_line = purpose.has_one_line();
         let field_with = |text: &str| {
             let mut field = if is_line {
                 Field::line()
@@ -104,6 +123,7 @@ impl Form {
             scope: Field::line(),
             agents: None,
             chosen: None,
+            pull_request: ForPullRequest::default(),
             talks: false,
             scroll: 0,
             shown: None,
@@ -127,7 +147,35 @@ impl Form {
             Purpose::New => &[Row::Text, Row::Agent, Row::Talk, Row::Branch, Row::Scope],
             Purpose::Act(Action::Retry, _) => &[Row::Text, Row::Agent],
             Purpose::Act(Action::Approve | Action::Reject | Action::Drop, _) => &[Row::Text],
-            Purpose::Act(Action::Stop | Action::Recheck, _) => &[],
+            Purpose::Act(Action::PullRequest, _) if self.opens_one() => &[Row::Text, Row::Draft],
+            Purpose::Act(Action::Stop | Action::Recheck | Action::PullRequest, _) => &[],
+        }
+    }
+
+    /// Whether a new pull request is opened, as far as GitHub has answered.
+    fn opens_one(&self) -> bool {
+        matches!(&self.pull_request.plan, Some(Ok(plan)) if plan.target.pull_request.is_none())
+    }
+
+    /// Whether the dialog is for a pull request and GitHub has not answered yet.
+    fn waits_for_plan(&self) -> bool {
+        matches!(self.purpose, Purpose::Act(Action::PullRequest, _))
+            && self.pull_request.plan.is_none()
+    }
+
+    /// Takes in what GitHub says. What the user wrote stays.
+    fn take_plan(&mut self, plan: Result<Box<Plan>, String>) {
+        if let Ok(plan) = &plan
+            && self.text.text() == self.first
+        {
+            self.text = Field::line();
+            self.text.insert(&plan.title);
+            self.text.text().clone_into(&mut self.first);
+        }
+        self.pull_request.plan = Some(plan);
+        self.pull_request.is_shown = false;
+        if self.row.is_none_or(|row| !self.rows().contains(&row)) {
+            self.row = self.rows().first().copied();
         }
     }
 
@@ -144,7 +192,7 @@ impl Form {
             Row::Text => Some(&mut self.text),
             Row::Branch => Some(&mut self.branch),
             Row::Scope => Some(&mut self.scope),
-            Row::Agent | Row::Talk => None,
+            Row::Agent | Row::Talk | Row::Draft => None,
         }
     }
 
@@ -217,7 +265,13 @@ impl App {
         let (id, state) = (overview.task.id, overview.task.state);
         if !Action::offered(overview).contains(&action) {
             let done = action.done();
-            let why = if action.is_allowed_in(state) {
+            let nothing_to_push = match action {
+                Action::PullRequest => overview.commit_to_push().err(),
+                _ => None,
+            };
+            let why = if let Some(error) = nothing_to_push {
+                sentence(&error.to_string())
+            } else if action.is_allowed_in(state) {
                 format!("You rejected task {id}, so it cannot be {done}.")
             } else {
                 format!("Task {id} is {state}, so it cannot be {done}.")
@@ -237,12 +291,38 @@ impl App {
     }
 
     pub(crate) fn open_form(&mut self, purpose: Purpose, first: &str, typed: &str) {
-        let form = Form::new(self.next_number(), purpose, first, typed);
+        let mut form = Form::new(self.next_number(), purpose, first, typed);
         if form.rows().contains(&Row::Agent) {
             self.asks.push(Ask::Agents { form: form.number });
         }
+        self.ask_for_plan(&mut form);
         self.form = Some(form);
         self.bottom = Bottom::Keys;
+    }
+
+    /// Finds out what a pull request would be, if `form` is for one.
+    fn ask_for_plan(&mut self, form: &mut Form) {
+        let Purpose::Act(Action::PullRequest, task) = form.purpose else {
+            return;
+        };
+        form.pull_request.plan = match self.ensure_same_version() {
+            Ok(()) => {
+                let form = form.number;
+                self.asks.push(Ask::Plan { form, task });
+                None
+            }
+            Err(error) => Some(Err(error)),
+        };
+    }
+
+    fn ensure_same_version(&self) -> Result<(), String> {
+        if self.link == Link::OtherVersion {
+            // Each handshake with an idle daemon of another version stops it.
+            return Err(
+                "The daemon runs another version of nook. Leave and open nook again.".into(),
+            );
+        }
+        Ok(())
     }
 
     /// The results of `task`, up to its last event.
@@ -277,7 +357,10 @@ impl App {
             code => {
                 form.error = None;
                 let shift = key.modifiers.contains(KeyModifiers::SHIFT);
-                let approves = matches!(form.purpose, Purpose::Act(Action::Approve, _));
+                let scrolls = matches!(
+                    form.purpose,
+                    Purpose::Act(Action::Approve | Action::PullRequest, _)
+                );
                 match code {
                     KeyCode::Tab => form.next_row(!shift),
                     KeyCode::BackTab => form.next_row(false),
@@ -285,14 +368,17 @@ impl App {
                         let last = self.last_agent(&form);
                         form.turn(last.as_deref(), code == KeyCode::Right);
                     }
+                    KeyCode::Char(' ') if form.row == Some(Row::Draft) => {
+                        form.pull_request.draft = !form.pull_request.draft;
+                    }
                     KeyCode::Left | KeyCode::Right | KeyCode::Char(' ' | '\u{3000}')
                         if form.row == Some(Row::Talk) =>
                     {
                         form.talks = !form.talks;
                     }
                     // The drawing stops at the last reason.
-                    KeyCode::Down if approves => form.scroll += 1,
-                    KeyCode::Up if approves => form.scroll = form.scroll.saturating_sub(1),
+                    KeyCode::Down if scrolls => form.scroll += 1,
+                    KeyCode::Up if scrolls => form.scroll = form.scroll.saturating_sub(1),
                     _ => {
                         if let Some(field) = form.field_mut() {
                             field.key(key);
@@ -307,7 +393,13 @@ impl App {
     /// Asks the daemon to do what the dialog is about. Only what the user has to
     /// fill in is checked here.
     fn confirm(&mut self, form: &mut Form) {
-        if form.sending {
+        if form.sending || form.waits_for_plan() {
+            return;
+        }
+        if matches!(form.pull_request.plan, Some(Err(_))) {
+            // What was missing may be there now.
+            form.error = None;
+            self.ask_for_plan(form);
             return;
         }
         match self.request(form) {
@@ -329,12 +421,7 @@ impl App {
     }
 
     fn request(&self, form: &Form) -> Result<Request, String> {
-        if self.link == Link::OtherVersion {
-            // Each handshake with an idle daemon of another version stops it.
-            return Err(
-                "The daemon runs another version of nook. Leave and open nook again.".into(),
-            );
-        }
+        self.ensure_same_version()?;
         let project = self.project.clone();
         let text = form.text.text();
         let is_empty = text.trim().is_empty();
@@ -421,6 +508,7 @@ impl App {
                     agent: agent(),
                 }
             }
+            Action::PullRequest => return request_for_pull_request(form, project, task),
             Action::Drop => Request::DropTask {
                 project,
                 task,
@@ -452,14 +540,24 @@ impl App {
                     open.agents = Some(agents);
                 }
             }
+            Answer::Plan { form, plan } => {
+                if is_open(self, form)
+                    && let Some(open) = &mut self.form
+                {
+                    open.take_plan(plan.map_err(|error| sentence(&one_line(&error))));
+                }
+            }
             Answer::Done {
                 form,
                 purpose: _,
                 result: Err(error),
             } if is_open(self, form) => {
-                if let Some(open) = &mut self.form {
+                if let Some(mut open) = self.form.take() {
                     open.sending = false;
                     open.error = Some(one_line(&error));
+                    // A part of it may be done, such as the push.
+                    self.ask_for_plan(&mut open);
+                    self.form = Some(open);
                 }
             }
             Answer::Done {
@@ -479,6 +577,7 @@ impl App {
                 result: Ok(response),
             } => {
                 let closes = is_open(self, form);
+                let goes_on = self.can_be_pushed_after(purpose, &response);
                 let (place, talks) = match &self.form {
                     Some(open) if closes => (open.place, open.talks),
                     _ => (0, false),
@@ -486,9 +585,9 @@ impl App {
                 if closes {
                     self.form = None;
                     self.follow_talks = talks;
-                    self.go_on(purpose, &response, place);
+                    self.go_on(purpose, &response, place, goes_on);
                 }
-                self.tell(said(purpose, &response));
+                self.tell(said(purpose, &response, goes_on));
             }
             Answer::Finished { talk, result } => self.finish_answered(talk, result),
             Answer::Counted { talk, files } => self.counted(talk, files),
@@ -497,9 +596,10 @@ impl App {
     }
 
     /// Chooses what the user sees after something was done. An open task stays
-    /// open, unless it was dropped, because nothing comes next. On the board, the next task that needs the user is chosen in place of
-    /// one that does not need them anymore.
-    fn go_on(&mut self, purpose: Purpose, response: &Response, place: usize) {
+    /// open, unless it was dropped, because nothing comes next. On the board, the next
+    /// task that needs the user is chosen in place of one that does not need them
+    /// anymore, unless a pull request is offered for that.
+    fn go_on(&mut self, purpose: Purpose, response: &Response, place: usize, goes_on: bool) {
         let (Response::Task(task) | Response::TaskDropped { task, .. }) = response else {
             return;
         };
@@ -524,7 +624,7 @@ impl App {
             }
             _ => {}
         }
-        if self.details.is_some() || Group::of(task.state) == Some(Group::NeedsYou) {
+        if self.details.is_some() || goes_on || Group::of(task.state) == Some(Group::NeedsYou) {
             return;
         }
         let board = self.board();
@@ -533,6 +633,21 @@ impl App {
         if let Some(last) = others.len().checked_sub(1) {
             self.select(others[place.min(last)]);
         }
+    }
+
+    /// Whether the user approved a task that can get a pull request now. The daemon may
+    /// answer before the event of the approval comes.
+    fn can_be_pushed_after(&self, purpose: Purpose, response: &Response) -> bool {
+        let (Purpose::Act(Action::Approve, id), Response::Task(task)) = (purpose, response) else {
+            return false;
+        };
+        self.live.task(id).is_some_and(|overview| {
+            let overview = TaskOverview {
+                task: task.clone(),
+                ..overview.clone()
+            };
+            overview.commit_to_push().is_ok()
+        })
     }
 
     /// Says `what`, or does so once the dialog or the field in the last row is closed.
@@ -573,6 +688,7 @@ impl App {
                     let row = hits.rows.iter().find(|(area, _)| area.contains(position));
                     if let Some(&(_, row)) = row {
                         form.row = Some(row);
+                        form.pull_request.draft ^= row == Row::Draft;
                         form.talks ^= row == Row::Talk;
                     }
                     let agent = hits.agents.iter().find(|(area, _)| area.contains(position));
@@ -588,10 +704,50 @@ impl App {
     }
 }
 
-/// What is said after the daemon did something.
-fn said(purpose: Purpose, response: &Response) -> Bottom {
+fn request_for_pull_request(
+    form: &Form,
+    project: ProjectName,
+    task: TaskId,
+) -> Result<Request, String> {
+    let Some(Ok(plan)) = form
+        .pull_request
+        .plan
+        .as_ref()
+        .filter(|_| form.pull_request.is_shown)
+    else {
+        return Err("GitHub has just answered. Look at it first.".to_owned());
+    };
+    let title = form.text.text().trim();
+    if form.opens_one() && title.is_empty() {
+        return Err("The title is empty.".to_owned());
+    }
+    Ok(Request::OpenPullRequest {
+        project,
+        task,
+        target: plan.target.clone(),
+        title: title.to_owned(),
+        draft: form.pull_request.draft,
+    })
+}
+
+/// `text` with a capital letter at its start.
+fn sentence(text: &str) -> String {
+    let mut chars = text.chars();
+    let first = chars.next().map(|first| first.to_ascii_uppercase());
+    first.into_iter().chain(chars).collect()
+}
+
+/// What is said after the daemon did something. `goes_on` is whether an approved task
+/// can get a pull request.
+fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
     let (task, outcome) = match response {
         Response::Task(task) => (task, None),
+        Response::PullRequest { task, pull_request } => {
+            return Bottom::Message(format!(
+                "Task {} is in pull request #{}. Merging stays with you.",
+                task.id, pull_request.number
+            ));
+        }
         Response::TaskDropped { task, outcome, .. } => (task, Some(outcome)),
         other => {
             let error = nook_client::unexpected(other.clone());
@@ -603,6 +759,9 @@ fn said(purpose: Purpose, response: &Response) -> Bottom {
     Bottom::Message(match purpose {
         Purpose::New if waits => format!("Created task {id}. It waits for a slot."),
         Purpose::New => format!("Created task {id}."),
+        Purpose::Act(Action::Approve, _) if goes_on => {
+            format!("Approved task {id}. p opens a pull request. Nothing is merged.")
+        }
         Purpose::Act(Action::Approve, _) => {
             format!("Approved task {id}. Nothing is merged. Merging stays with you.")
         }
@@ -620,6 +779,7 @@ fn said(purpose: Purpose, response: &Response) -> Bottom {
             format!("Task {id} waits for a slot to run again.")
         }
         Purpose::Act(Action::Retry, _) => format!("Task {id} runs again."),
+        Purpose::Act(Action::PullRequest, _) => format!("Pushed task {id}."),
         Purpose::Act(Action::Recheck, _) => format!("The gates of task {id} run again."),
         Purpose::Act(Action::Drop, _) => match outcome {
             Some(DropOutcome::Cancelled) => {
@@ -640,6 +800,7 @@ fn said(purpose: Purpose, response: &Response) -> Bottom {
 mod tests {
     use nook_core::event::Verdict;
     use nook_core::protocol::{Request, Response};
+    use nook_core::pull_request::Plan;
     use nook_core::status::TaskReport;
     use nook_core::subscription::TaskOverview;
     use nook_core::task::{TaskId, TaskState};
@@ -652,7 +813,8 @@ mod tests {
     use crate::app::{App, Bottom};
     use crate::asker::{Answer, Ask};
     use crate::fixtures::{
-        app, give_results, named, open, put, render, results, several_signals, task, text,
+        app, give_results, named, open, plan, pull_request, put, render, results, several_signals,
+        task, text,
     };
     use crate::theme::Scheme;
 
@@ -714,7 +876,7 @@ mod tests {
                 purpose,
                 request,
             } => Some((form, purpose, request)),
-            Ask::Agents { .. } | Ask::Finish { .. } | Ask::Count { .. } => None,
+            Ask::Agents { .. } | Ask::Plan { .. } | Ask::Finish { .. } | Ask::Count { .. } => None,
         })
         .collect()
     }
@@ -751,14 +913,200 @@ mod tests {
         });
     }
 
+    /// Answers what a pull request would be, and draws it.
+    #[track_caller]
+    fn give_plan(app: &mut App, plan: Result<Box<Plan>, &str>) -> String {
+        let Some(Ask::Plan { form, task }) = app.asks.pop() else {
+            panic!("the daemon was not asked");
+        };
+        assert_eq!(task, id(1));
+        let plan = plan.map_err(str::to_owned);
+        app.answered(Answer::Plan { form, plan });
+        screen(app, (120, 34))
+    }
+
+    #[test]
+    fn a_pull_request_is_sent_as_it_was_shown_with_the_title_and_draft_of_the_user() {
+        let mut app = board(TaskState::Passed, (120, 34));
+        type_keys(&mut app, "p");
+        assert!(screen(&mut app, (120, 34)).contains("Asking GitHub…"));
+        press(&mut app, KeyCode::Enter);
+        assert!(matches!(app.asks[..], [Ask::Plan { .. }]));
+
+        let Some(Ask::Plan { form, .. }) = app.asks.pop() else {
+            panic!("the daemon was not asked");
+        };
+        app.answered(Answer::Plan {
+            form,
+            plan: Ok(plan(1, None)),
+        });
+        press(&mut app, KeyCode::Enter);
+        nothing_sent_yet(&mut app, "GitHub has just answered. Look at it first.");
+        screen(&mut app, (120, 34));
+
+        type_keys(&mut app, " 2");
+        press(&mut app, KeyCode::Tab);
+        type_keys(&mut app, " ");
+        assert!(screen(&mut app, (120, 34)).contains("[x] Open it as a draft"));
+        press(&mut app, KeyCode::Enter);
+
+        let expected = Request::OpenPullRequest {
+            project: app.project.clone(),
+            task: id(1),
+            target: plan(1, None).target,
+            title: "Use the new logger in the mailer 2".to_owned(),
+            draft: true,
+        };
+        let sent = only_request(&mut app);
+        assert_eq!(sent.2, expected);
+        assert!(screen(&mut app, (120, 34)).contains("Pushing…"));
+
+        let (form, purpose, _) = sent;
+        app.answered(Answer::Done {
+            form,
+            purpose,
+            result: Ok(Box::new(Response::PullRequest {
+                task: task(1, TaskState::Passed, "why", 1).task,
+                pull_request: Box::new(pull_request(1)),
+            })),
+        });
+        assert!(app.form.is_none());
+        let said = "Task 1 is in pull request #40. Merging stays with you.";
+        assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
+    }
+
+    #[track_caller]
+    fn nothing_sent_yet(app: &mut App, why: &str) {
+        let error = app.form.as_ref().unwrap().error.as_deref();
+        assert_eq!(error, Some(why));
+        assert!(!app.asks.iter().any(|ask| matches!(ask, Ask::Do { .. })));
+    }
+
+    #[test]
+    fn a_pull_request_needs_a_title() {
+        let mut app = board(TaskState::Passed, (120, 34));
+        type_keys(&mut app, "p");
+        give_plan(&mut app, Ok(plan(1, None)));
+        app.event(Event::Key(KeyEvent::new(
+            KeyCode::Char('u'),
+            KeyModifiers::CONTROL,
+        )));
+        press(&mut app, KeyCode::Enter);
+        nothing_sent_yet(&mut app, "The title is empty.");
+    }
+
+    #[test]
+    fn what_a_pull_request_lacks_is_shown_and_enter_asks_again() {
+        let mut app = board(TaskState::Passed, (120, 34));
+        type_keys(&mut app, "p");
+        let shown = give_plan(&mut app, Err("the repository has no remote"));
+        assert!(shown.contains("The repository has no remote"), "{shown}");
+        assert!(shown.contains("try again"), "{shown}");
+
+        press(&mut app, KeyCode::Enter);
+        let shown = give_plan(&mut app, Ok(plan(1, None)));
+        assert!(shown.contains("push and open"), "{shown}");
+        nothing_sent(&mut app);
+    }
+
+    #[test]
+    fn after_a_failure_the_text_of_the_user_stays_and_github_is_asked_again() {
+        let mut app = board(TaskState::Passed, (120, 34));
+        type_keys(&mut app, "p");
+        give_plan(&mut app, Ok(plan(1, None)));
+        type_keys(&mut app, "!");
+        press(&mut app, KeyCode::Enter);
+        let (form, purpose, _) = only_request(&mut app);
+        app.answered(Answer::Done {
+            form,
+            purpose,
+            result: Err("nothing was forced".to_owned()),
+        });
+
+        let shown = give_plan(&mut app, Ok(plan(1, None)));
+        assert!(shown.contains("nothing was forced"), "{shown}");
+        assert!(shown.contains("in the mailer!"), "{shown}");
+    }
+
+    #[test]
+    fn a_push_to_an_open_pull_request_has_no_field() {
+        let mut behind = plan(1, Some(40));
+        behind.from_base = 1;
+        let mut app = board(TaskState::Passed, (120, 34));
+        type_keys(&mut app, "p");
+        let shown = give_plan(&mut app, Ok(behind));
+
+        assert!(shown.contains("Push task 1 to pull request #40?"));
+        assert!(shown.contains("1 of them are not from the task"), "{shown}");
+        assert!(!shown.contains("draft"), "{shown}");
+        press(&mut app, KeyCode::Enter);
+        let Request::OpenPullRequest { target, .. } = only_request(&mut app).2 else {
+            panic!("another request");
+        };
+        assert_eq!(target.pull_request, Some(40));
+    }
+
+    #[test]
+    fn without_anything_to_push_the_key_says_why() {
+        let passed = || task(1, TaskState::Passed, "why", 1);
+        let unchanged = TaskOverview {
+            commit: None,
+            ..passed()
+        };
+        let pushed = TaskOverview {
+            pull_request: Some(pull_request(1)),
+            ..passed()
+        };
+        for (overview, says) in [
+            (unchanged, "Task 1 changed nothing"),
+            (
+                pushed,
+                "Pull request #40 already has every commit of task 1",
+            ),
+        ] {
+            let mut app = app(Scheme::Plain, vec![overview]);
+            assert!(!screen(&mut app, (120, 34)).contains("p pull request"));
+            type_keys(&mut app, "p");
+            assert!(app.form.is_none());
+            let Bottom::Wrong(said) = &app.bottom else {
+                panic!("nothing is said");
+            };
+            assert!(said.starts_with(says), "{said}");
+        }
+    }
+
+    #[test]
+    fn an_approved_task_with_changes_stays_chosen_for_its_pull_request() {
+        let mut app = board(TaskState::NeedsReview, (120, 34));
+        type_keys(&mut app, "a");
+        screen(&mut app, (120, 34));
+        give_results(
+            &mut app,
+            results(&task(1, TaskState::NeedsReview, "why", 1)),
+        );
+        screen(&mut app, (120, 34));
+        press(&mut app, KeyCode::Enter);
+        let sent = only_request(&mut app);
+        let passed = task(1, TaskState::Passed, "approved by the user", 1);
+        done(&mut app, sent, passed.task.clone());
+
+        let said = "Approved task 1. p opens a pull request. Nothing is merged.";
+        assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
+        put(&mut app, passed);
+        assert_eq!(app.selected, Some(id(1)));
+        type_keys(&mut app, "p");
+        give_plan(&mut app, Ok(plan(1, None)));
+    }
+
     /// The key of each dialog, with a state that allows it.
-    const DIALOGS: [(char, TaskState); 7] = [
+    const DIALOGS: [(char, TaskState); 8] = [
         ('n', TaskState::Passed),
         ('a', TaskState::NeedsReview),
         ('r', TaskState::NeedsReview),
         ('s', TaskState::Running),
         ('t', TaskState::Failed),
         ('c', TaskState::Failed),
+        ('p', TaskState::Passed),
         ('D', TaskState::Passed),
     ];
 

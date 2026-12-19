@@ -36,7 +36,7 @@ A card shows the mark and the number of the task, how long it has been in its st
 | `!` | Error | Stopped with an error |
 | `-` | | Not needed: no one had to decide |
 
-Nook does not open pull requests yet, so `PR` is always `·`.
+`PR` is `✓` once the [pull request](#pull-requests) has the last commit of the task, and `·` before. Nook does not follow what happens to it on GitHub.
 
 | Key | What it does |
 |---|---|
@@ -49,7 +49,7 @@ Nook does not open pull requests yet, so `PR` is always `·`.
 | `n` | Starts a new task |
 | `i` | Opens [the conversation](#talking-with-the-agent) with the agent of the chosen task, if it has one |
 | `n`, `N` after `/` | Goes to the next or the previous task that was found. `esc` ends the search, and `n` starts a new task again |
-| `a`, `r`, `s`, `t`, `c`, `D` | [Does something with the chosen task](#what-you-can-do-with-a-task) |
+| `a`, `r`, `s`, `t`, `c`, `p`, `D` | [Does something with the chosen task](#what-you-can-do-with-a-task) |
 | `v` | Lists [the closed tasks](#the-closed-tasks), as a click on their number in the first row does |
 | `space` | Lists what you can do here, with the keys |
 | `:` | Takes [a command](#commands) |
@@ -58,7 +58,7 @@ A click chooses a card, and a click on the chosen card opens its details. The wh
 
 ## The details of a task
 
-The details open over the board. The list has everything there is to look at, and the text beside or below it shows what is chosen. The most important thing is chosen first: the first signal, the gate that failed, the reason of an error, or the log that is being written.
+The details open over the board. The list has everything there is to look at, and the text beside or below it shows what is chosen. The most important thing is chosen first: the first signal, the gate that failed, the reason of an error, the pull request, or the log that is being written.
 
 | Key | What it does |
 |---|---|
@@ -71,7 +71,7 @@ The details open over the board. The list has everything there is to look at, an
 | `n`, `N` after `/` | Goes to the next or the previous line that has it, until `esc` ends the search |
 | `n` | Starts a new task |
 | `i` | Opens [the conversation](#talking-with-the-agent) with the agent, if the task has one |
-| `a`, `r`, `s`, `t`, `c`, `D` | [Does something with the task](#what-you-can-do-with-a-task) |
+| `a`, `r`, `s`, `t`, `c`, `p`, `D` | [Does something with the task](#what-you-can-do-with-a-task) |
 | `e` | Shows the standard error of a log instead of its standard output, and back |
 | `tab`, `shift+tab` | Opens the next or the previous task that needs you |
 | `space`, `:` | As on the board |
@@ -112,6 +112,7 @@ Each key opens a dialog, and nothing happens before you confirm it with `enter`.
 | `s` | Stops the setup, the agent, or the gates | Working | `nook task stop` |
 | `t` | Runs the agent again in the same worktree, with a prompt that you can change. A dropped task gets a new worktree from its branch | Failed, Error, or Dropped | `nook task retry` |
 | `c` | Runs the gates again on the same commit | Needs review, Failed, or Error, if there is a commit and you did not reject the task | `nook task recheck` |
+| `p` | Pushes the task and opens a [pull request](#pull-requests) | Passed, if it has commits that its pull request lacks | |
 | `D` | Drops the task, with a note if you write one: removes the worktree and keeps the branch and the logs. Cancels a task that has never run | Every open state but Working | `nook task drop` |
 
 - **The daemon decides.** A dialog stays open until the daemon has answered. If the task has changed in the meantime and the daemon refuses, the dialog says why, and nothing else happens.
@@ -119,7 +120,7 @@ Each key opens a dialog, and nothing happens before you confirm it with `enter`.
 - **Run again** starts with what you wrote for the task. After a rejection, your reason is added below it. The agent is that of the last run until you choose another one.
 - **New task** takes the prompt, and after `tab` the agent, whether you [talk with it](#talking-with-the-agent), the name of the branch, and the scope. Patterns of the scope are separated by spaces, so a pattern with a space in it needs `nook run --scope`.
 - **Drop** commits what was not committed to the branch first, and says which commit that is. Ignored files, such as build output, are deleted. If you edited a file that Nook copied into the worktree, such as `.env`, the task is not dropped, because Nook does not commit those. To remove a merged branch too, use `nook task clean`.
-- After an action in the details, they stay open and show the new state. Only dropping goes back to the board. On the board, the next task that needs you is chosen once this one does not need you anymore, and the new task after `n`.
+- After an action in the details, they stay open and show the new state. Only dropping goes back to the board. On the board, the next task that needs you is chosen once this one does not need you anymore, unless you approved one that can get a pull request: it stays chosen, so that `p` opens that. After `n`, the new task is chosen.
 
 | Key in a dialog | What it does |
 |---|---|
@@ -127,8 +128,8 @@ Each key opens a dialog, and nothing happens before you confirm it with `enter`.
 | `esc`, or a click on `✕` | Closes the dialog without doing anything. A request that was already sent is not taken back |
 | `tab`, `shift+tab` | Goes to the next or the previous row |
 | `left`, `right` | Chooses another agent, in its row |
-| `space` | Chooses whether you talk with the agent, in its row |
-| `up`, `down` | Scrolls the reasons, if they do not fit |
+| `space` | Chooses whether you talk with the agent, or turns the draft on or off, in its row |
+| `up`, `down` | Scrolls the reasons, or the text of a pull request, if they do not fit |
 
 A click outside closes a dialog too, but not one in which you wrote something.
 
@@ -165,9 +166,19 @@ The line above the screen of the agent says where the conversation stands:
 - **The mouse.** The agent gets clicks and the wheel if it asks for them. Otherwise the wheel scrolls.
 - **Colors.** What the agent draws keeps its own colors. With `NO_COLOR`, only bold, underlined, and reversed text is left.
 
+## Pull requests
+
+`p` asks GitHub and then shows the repository, the branch, the number of commits, and the text that Nook writes: your prompt, the gates, and who approved the task. You can change the title, and open the pull request as a draft. `enter` pushes the branch and opens it. Nook never merges and never forces a push.
+
+- It needs a remote `origin` on github.com and the [GitHub CLI](https://cli.github.com) with a login (`gh auth login`). If something is missing, the dialog says what, and `enter` tries again.
+- Only the commit that the gates ran on is pushed. If the branch has moved since, nothing is pushed.
+- If the branch already has an open pull request, the commits go to that one, and its title and text stay.
+- Commits that are on your base branch but not on GitHub are pushed too, because the branch contains them. The dialog says how many there are.
+- If the push is refused, the dialog says why, and the task stays Passed. If only opening the pull request fails, `enter` tries that again and pushes nothing twice.
+
 ## Commands
 
-`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `retry`, `recheck`, or `drop`. `:talk` does the same as `i`, and `:closed` the same as `v`. It is always about the chosen task.
+`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `retry`, `recheck`, `pr`, or `drop`. `:talk` does the same as `i`, and `:closed` the same as `v`. It is always about the chosen task.
 
 - Text after `new`, `approve`, `retry`, and `drop` is put into the dialog: `:new Fix the login`.
 - `:reject <reason>` rejects the task at once. If another task was chosen while you typed, nothing happens.

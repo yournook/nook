@@ -3,9 +3,9 @@
  Que┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ✕ ━┓ 2
  ───┃ Their worktrees are gone. A dropped task can run again from its branch.                                      ┃──
 ╭─ ·┃                                                                                                              ┃ ─╮
-│ Up┃ - 9  Try another HTML sanitizer                        dropped  superseded by task 18                     1d ┃… │
-│ wa┃ - 8  Cache the rendered Markdown                       dropped  measured it, not worth the extra state    2d ┃  │
-╰───┃ - 7  Add a health check for the worker                 cleaned  removed the worktree and deleted the mer… 3d ┃──╯
+│ Up┃ ▌- 9  Try another HTML sanitizer                       dropped  superseded by task 18                     1d ┃… │
+│ wa┃  - 8  Cache the rendered Markdown                      dropped  measured it, not worth the extra state    2d ┃  │
+╰───┃  - 7  Add a health check for the worker                cleaned  removed the worktree and deleted the mer… 3d ┃──╯
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃ ─╮
     ┃                                                                                                              ┃… │
@@ -93,18 +93,18 @@
 5:2-3 #5b5e73
 5:4-4 blue
 5:5-5 on surface
-5:6-6 dim on surface
-5:7-7 on surface
-5:8-8 dim on surface
-5:9-10 on surface
-5:11-13 on surface bold
-5:14-14 on surface
-5:15-21 on surface bold
-5:22-22 on surface
-5:23-26 on surface bold
-5:27-27 on surface
-5:28-36 on surface bold
-5:37-60 on surface
+5:6-7 dim on surface
+5:8-8 on surface
+5:9-9 dim on surface
+5:10-11 on surface
+5:12-14 on surface bold
+5:15-15 on surface
+5:16-22 on surface bold
+5:23-23 on surface
+5:24-27 on surface bold
+5:28-28 on surface
+5:29-37 on surface bold
+5:38-60 on surface
 5:61-67 dim on surface
 5:68-69 on surface
 5:70-79 dim on surface
@@ -123,8 +123,8 @@
 6:0-0 #323345
 6:2-3 hover
 6:4-4 blue
-6:6-6 dim
-6:8-8 dim
+6:7-7 dim
+6:9-9 dim
 6:61-67 dim
 6:70-77 dim
 6:79-81 dim
@@ -138,8 +138,8 @@
 6:118-118 #323345
 7:0-3 #323345
 7:4-4 blue
-7:6-6 dim
-7:8-8 dim
+7:7-7 dim
+7:9-9 dim
 7:61-67 dim
 7:70-76 dim
 7:78-80 dim

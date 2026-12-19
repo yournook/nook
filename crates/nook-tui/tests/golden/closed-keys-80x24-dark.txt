@@ -2,9 +2,9 @@
  ┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ✕ ━┓
  ┃ Their worktrees are gone. A dropped task can run again from its branch.    ┃
  ┃                                                                            ┃
- ┃ - 9  Try another HTML sanitizer       dropped  superseded by task 18    1d ┃
- ┃ - 8  Cache the rendered Markdown      dropped  measured it, not worth … 2d ┃
- ┃ - 7  Add a health check for the work… cleaned  removed the worktree an… 3d ┃
+ ┃ ▌- 9  Try another HTML sanitizer      dropped  superseded by task 18    1d ┃
+ ┃  - 8  Cache the rendered Markdown     dropped  measured it, not worth … 2d ┃
+ ┃  - 7  Add a health check for the wor… cleaned  removed the worktree an… 3d ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
@@ -76,18 +76,18 @@
 3:78-78 blue
 4:1-1 blue
 4:2-2 on surface
-4:3-3 dim on surface
-4:4-4 on surface
-4:5-5 dim on surface
-4:6-7 on surface
-4:8-10 on surface bold
-4:11-11 on surface
-4:12-18 on surface bold
-4:19-19 on surface
-4:20-23 on surface bold
-4:24-24 on surface
-4:25-33 on surface bold
-4:34-40 on surface
+4:3-4 dim on surface
+4:5-5 on surface
+4:6-6 dim on surface
+4:7-8 on surface
+4:9-11 on surface bold
+4:12-12 on surface
+4:13-19 on surface bold
+4:20-20 on surface
+4:21-24 on surface bold
+4:25-25 on surface
+4:26-34 on surface bold
+4:35-40 on surface
 4:41-47 dim on surface
 4:48-49 on surface
 4:50-59 dim on surface
@@ -102,8 +102,8 @@
 4:77-77 on surface
 4:78-78 blue
 5:1-1 blue
-5:3-3 dim
-5:5-5 dim
+5:4-4 dim
+5:6-6 dim
 5:41-47 dim
 5:50-57 dim
 5:59-61 dim
@@ -113,8 +113,8 @@
 5:75-76 dim
 5:78-78 blue
 6:1-1 blue
-6:3-3 dim
-6:5-5 dim
+6:4-4 dim
+6:6-6 dim
 6:41-47 dim
 6:50-56 dim
 6:58-60 dim

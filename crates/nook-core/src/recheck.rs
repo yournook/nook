@@ -153,6 +153,8 @@ mod tests {
             state_since: UNIX_EPOCH,
             running_check: None,
             previous_state: None,
+            commit: None,
+            pull_request: None,
             interactive: false,
         }
     }

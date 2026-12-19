@@ -27,10 +27,10 @@
 //! first. The task can run again later: `restore` makes a new worktree from the
 //! branch, which is prepared like the first one.
 //!
-//! [`create`], [`clean()`], dropping, and restoring change the repository's metadata, so each holds the
-//! [`ProjectLock`] of the project while it works: they run one at a time per
-//! project and in parallel across projects. `prepare` and everything that
-//! happens inside a worktree do not take it.
+//! [`create`], [`clean()`], dropping, and restoring change the repository's
+//! metadata, so each holds the [`ProjectLock`] of the project while it works: they
+//! run one at a time per project and in parallel across projects. `prepare` and
+//! everything that happens inside a worktree do not take it.
 
 use std::fs::DirBuilder;
 use std::os::unix::fs::DirBuilderExt;

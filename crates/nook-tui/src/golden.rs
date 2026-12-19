@@ -21,8 +21,8 @@ use crate::canvas::Canvas;
 use crate::field::Field;
 use crate::fixtures::{
     LANGUAGES, app, changed, checked, give_results, like_the_design, named, now, open, press_keys,
-    put, render, render_at, results, several_signals, talk_to, talking_like_the_design, task, tell,
-    text, text_like_the_design, verifying,
+    pull_request, put, render, render_at, results, several_signals, talk_to,
+    talking_like_the_design, task, tell, text, text_like_the_design, verifying,
 };
 use crate::parts::control;
 use crate::reader::Results;
@@ -245,6 +245,7 @@ fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
     after_keys("stop", &TWO, with_chosen(20), "s");
     after_keys("retry", &TWO, with_chosen(17), "t");
     after_keys("cancel", &TWO, with_chosen(23), "D");
+    after_keys("pull-request", &ALL, with_chosen(11), "p");
 }
 
 #[test]
@@ -430,6 +431,15 @@ fn the_details_of_an_approved_task_show_the_decision() {
 }
 
 #[test]
+fn the_details_of_a_task_with_a_pull_request_show_it() {
+    let mut overview = task(11, TaskState::Passed, "every check passed", 300);
+    overview.pull_request = Some(pull_request(11));
+    let files = [("src/mailer.rs", Some((12, 5)))];
+    let results = changed(results(&overview), &["Use the new logger"], &files);
+    details_golden("details-pull-request", &TWO, &overview, &results);
+}
+
+#[test]
 fn the_state_line_names_each_state_and_the_keys_that_come_next() {
     let (undecided, signals) = several_signals();
     let rejected = TaskOverview {
@@ -442,7 +452,14 @@ fn the_state_line_names_each_state_and_the_keys_that_come_next() {
     };
     let mut tasks = each_state();
     tasks.retain(|task| task.task.state != TaskState::NeedsReview);
-    tasks.extend([undecided.clone(), rejected, approved]);
+    let with_pull_request = |id, commit: &str| TaskOverview {
+        commit: Some(commit.to_owned()),
+        pull_request: Some(pull_request(id)),
+        ..task(id, TaskState::Passed, "every check passed", 60)
+    };
+    let pushed = with_pull_request(33, "c0de");
+    let behind = with_pull_request(34, "1a7e");
+    tasks.extend([undecided.clone(), rejected, approved, pushed, behind]);
     let mut lines = String::new();
     for size in SIZES {
         let _ = writeln!(lines, "--- {}x{}", size.0, size.1);

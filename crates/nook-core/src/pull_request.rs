@@ -1,0 +1,583 @@
+//! Pushing the branch of a task and opening a pull request for it on GitHub.
+//!
+//! Nook pushes only what the gates ran on: the recorded commit, named by its hash,
+//! and only while the branch still points to it. It pushes to `origin`, never
+//! forces, and never merges.
+//!
+//! GitHub is asked through `gh`, the GitHub CLI, which brings the login. `git` and
+//! `gh` run with the environment of the login shell and without that of the
+//! project, whose `[env]` is made for the agent.
+//!
+//! Nothing is recorded before GitHub has told which pull request has the commit. A
+//! push that was cut short is therefore simply done again: Git pushes only what is
+//! missing, and a pull request that is open for the branch is used and not opened
+//! twice.
+
+use std::io;
+use std::path::Path;
+use std::process::{Command, Output, Stdio};
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use tokio::io::AsyncWriteExt as _;
+use tokio::runtime::Handle;
+use tokio::time::timeout;
+
+use crate::Error;
+use crate::branch::ensure_at;
+use crate::environment::Environment;
+use crate::event::{CheckOutcome, PullRequest, Verdict};
+use crate::git::{git_line, run_git, set_up};
+use crate::lock::ProjectLock;
+use crate::status::TaskDetails;
+use crate::store::EventStore;
+use crate::task::{Task, TaskId, TaskState};
+
+/// The remote that Nook pushes to.
+const REMOTE: &str = "origin";
+
+/// How long a push may take. A hook of the repository can run meanwhile.
+const PUSH_TIMEOUT: Duration = Duration::from_mins(10);
+
+/// How long GitHub may take to answer.
+const ANSWER_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// The longest title that GitHub takes, in characters.
+const LONGEST_TITLE: usize = 256;
+
+/// Where a push goes and what it brings. The user confirms it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Target {
+    /// The repository on GitHub, as `owner/name`.
+    pub repository: String,
+    /// The branch that the pull request is to be merged into.
+    pub base: String,
+    /// The commit to push, which is the one that the gates ran on.
+    pub commit: String,
+    /// The open pull request of the branch, or `None` if one will be opened.
+    pub pull_request: Option<u64>,
+}
+
+/// What opening a pull request for a task would do.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Plan {
+    /// What the user has to confirm.
+    pub target: Target,
+    /// The branch that is pushed, under the same name.
+    pub branch: String,
+    /// How many commits GitHub does not have yet, as far as the repository knows.
+    pub commits: u64,
+    /// How many of them are not from the task but were on its base branch already.
+    pub from_base: u64,
+    /// The title of the open pull request, or one for a new pull request.
+    pub title: String,
+    /// The text that Nook writes into a new pull request.
+    pub body: String,
+}
+
+/// The commit that a pull request of a task lacks: one with changes that passed, and
+/// that Nook has not pushed to the pull request yet.
+///
+/// # Errors
+///
+/// Returns [`Error::NotPassed`] if the task is not Passed, [`Error::NothingToPush`] if
+/// it changed nothing, and [`Error::PullRequestUpToDate`] if its pull request has the
+/// commit.
+pub fn commit_to_push<'a>(
+    (id, state): (TaskId, TaskState),
+    commit: Option<&'a str>,
+    pull_request: Option<&PullRequest>,
+) -> Result<&'a str, Error> {
+    if state != TaskState::Passed {
+        return Err(Error::NotPassed { id, state });
+    }
+    let commit = commit.ok_or(Error::NothingToPush { id })?;
+    match pull_request {
+        Some(pull_request) if pull_request.commit == commit => Err(Error::PullRequestUpToDate {
+            id,
+            number: pull_request.number,
+        }),
+        _ => Ok(commit),
+    }
+}
+
+/// The task to push and what that needs.
+#[derive(Debug)]
+pub(crate) struct Push<'a> {
+    pub(crate) id: TaskId,
+    /// Any path inside the repository.
+    pub(crate) repo: &'a Path,
+    /// The lock file of the project.
+    pub(crate) lock: &'a Path,
+    /// The base branch of the project.
+    pub(crate) base: &'a str,
+    /// The environment of the login shell.
+    pub(crate) environment: &'a Environment,
+}
+
+impl Push<'_> {
+    /// Finds out what [`Push::open`] would do. Asks GitHub and changes nothing.
+    /// `details` are those of the task.
+    pub(crate) fn plan(&self, store: &EventStore, details: &TaskDetails) -> Result<Plan, Error> {
+        let (task, target, open) = self.find(store)?;
+        let missing = |commit: &str| {
+            let remotes = format!("--remotes={REMOTE}");
+            let args = ["rev-list", "--count", commit, "--not", &remotes];
+            run_git(self.repo, &args).map(|count| count.trim().parse().unwrap_or(0))
+        };
+        let from_base = match &details.diff {
+            Some(diff) => missing(&diff.base_commit)?,
+            None => 0,
+        };
+        Ok(Plan {
+            commits: missing(&target.commit)?,
+            from_base,
+            title: open.map_or_else(|| title_for(&task), |open| open.title),
+            body: body_for(&task, details),
+            branch: task.branch,
+            target,
+        })
+    }
+
+    /// Pushes the task and opens a pull request, if `target` is still what would
+    /// happen. The project lock is not held meanwhile. Records the pull request.
+    pub(crate) fn open(
+        &self,
+        store: &mut EventStore,
+        details: &TaskDetails,
+        target: &Target,
+        title: &str,
+        draft: bool,
+    ) -> Result<(Task, PullRequest), Error> {
+        let (task, found, open) = self.find(store)?;
+        // One that is open by now, although there was none, is from an earlier try.
+        let is_same = target.pull_request.is_none() || target.pull_request == found.pull_request;
+        let found = Target {
+            pull_request: target.pull_request,
+            ..found
+        };
+        if !is_same || found != *target {
+            return Err(Error::PushTargetChanged { id: self.id });
+        }
+        if open.is_none() && title.trim().is_empty() {
+            return Err(Error::MissingTitle);
+        }
+        self.push(&task.branch, &target.commit)?;
+        let opened = match open {
+            Some(open) => Ok(open),
+            None => self.github(&target.repository).open(&json!({
+                "title": title.trim(),
+                "head": task.branch,
+                "base": target.base,
+                "body": body_for(&task, details),
+                "draft": draft,
+            })),
+        };
+        let opened = opened.map_err(|source| Error::PullRequestNotOpened {
+            branch: task.branch.clone(),
+            source: Box::new(source),
+        })?;
+        let pull_request = PullRequest {
+            number: opened.number,
+            url: opened.html_url,
+            title: opened.title,
+            commit: target.commit.clone(),
+        };
+        store.record_pull_request(self.id, pull_request.clone())?;
+        tracing::info!(task = %self.id, url = pull_request.url, "pushed the task to its pull request");
+        Ok((task, pull_request))
+    }
+
+    /// The task, where it would be pushed, and the open pull request of its branch.
+    fn find(&self, store: &EventStore) -> Result<(Task, Target, Option<Opened>), Error> {
+        let (task, commit) = {
+            let _lock = ProjectLock::acquire(self.lock)?;
+            let task = store.task(self.id)?;
+            let commit = commit_to_push(
+                (task.id, task.state),
+                task.commit.as_deref(),
+                task.pull_request.as_ref(),
+            )?
+            .to_owned();
+            ensure_at(self.repo, self.id, &task.branch, &commit, "pushed")?;
+            (task, commit)
+        };
+        let repository = repository_of(self.repo)?;
+        let open = self.github(&repository).find(&task.branch)?;
+        let target = Target {
+            repository,
+            base: self.base.to_owned(),
+            commit,
+            pull_request: open.as_ref().map(|open| open.number),
+        };
+        Ok((task, target, open))
+    }
+
+    fn github<'b>(&'b self, repository: &'b str) -> GitHub<'b> {
+        GitHub {
+            environment: self.environment,
+            repository,
+        }
+    }
+
+    /// Pushes `commit` to `branch`. Git refuses it if that would lose a commit on
+    /// GitHub. Nothing else is pushed, whatever the settings say.
+    fn push(&self, branch: &str, commit: &str) -> Result<(), Error> {
+        let failed = |detail: String| Error::PushFailed {
+            branch: branch.to_owned(),
+            detail,
+        };
+        let refs = format!("{commit}:refs/heads/{branch}");
+        let mut git = Command::new("git");
+        self.environment.apply_alone(&mut git);
+        set_up(&mut git, self.repo);
+        git.env("GIT_TERMINAL_PROMPT", "0").args([
+            "push",
+            "--porcelain",
+            "--no-follow-tags",
+            "--recurse-submodules=no",
+            REMOTE,
+            &refs,
+        ]);
+        let output = run(git, &[], PUSH_TIMEOUT).map_err(|error| failed(error.to_string()))?;
+        if output.status.success() {
+            return Ok(());
+        }
+        Err(failed(push_failure(
+            &String::from_utf8_lossy(&output.stdout),
+            &String::from_utf8_lossy(&output.stderr),
+        )))
+    }
+}
+
+/// Why a push failed, from what `git push --porcelain` printed.
+fn push_failure(stdout: &str, stderr: &str) -> String {
+    // A refused ref is on a line `!`, the refs, and why, with tabs between them.
+    let refused = stdout
+        .lines()
+        .filter_map(|line| line.strip_prefix("!\t")?.split('\t').nth(1));
+    let noise = ["To ", "hint:", "error: failed to push some refs"];
+    let said = stderr
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !noise.iter().any(|noise| line.starts_with(noise)));
+    let all: Vec<&str> = refused.chain(said).collect();
+    if all.is_empty() {
+        "git said nothing about it".to_owned()
+    } else {
+        all.join(" ")
+    }
+}
+
+/// The repository on GitHub that a push to [`REMOTE`] goes to.
+fn repository_of(repo: &Path) -> Result<String, Error> {
+    if git_line(repo, &["config", "--get-regexp", r"^remote\.origin\."])?.is_none() {
+        return Err(Error::NoRemote);
+    }
+    let urls = run_git(repo, &["remote", "get-url", "--push", "--all", REMOTE])?;
+    let mut repositories = urls.lines().map(|url| {
+        parse_url(url).ok_or_else(|| Error::NotOnGitHub {
+            url: without_login(url),
+        })
+    });
+    let first = repositories.next().ok_or(Error::NoRemote)??;
+    // Git pushes to every one of them.
+    if repositories.next().is_some() {
+        return Err(Error::SeveralPushUrls);
+    }
+    Ok(first)
+}
+
+/// `owner/name` in the URL of a repository on GitHub.
+fn parse_url(url: &str) -> Option<String> {
+    let (host, path) = match url.split_once("://") {
+        Some((scheme, rest)) => {
+            ["https", "http", "ssh", "git"]
+                .iter()
+                .find(|known| scheme.eq_ignore_ascii_case(known))?;
+            rest.split_once('/')?
+        }
+        None => url.split_once(':')?,
+    };
+    let host = host.rsplit_once('@').map_or(host, |(_, host)| host);
+    let host = host.split_once(':').map_or(host, |(host, _)| host);
+    ["github.com", "www.github.com", "ssh.github.com"]
+        .iter()
+        .find(|known| host.eq_ignore_ascii_case(known))?;
+    let path = path.trim_matches('/');
+    let (owner, name) = path.strip_suffix(".git").unwrap_or(path).split_once('/')?;
+    let is_name = |name: &str| {
+        let mut chars = name.chars();
+        !matches!(name, "" | "." | "..")
+            && chars.all(|char| char.is_ascii_alphanumeric() || "-_.".contains(char))
+    };
+    (is_name(owner) && is_name(name)).then(|| format!("{owner}/{name}"))
+}
+
+/// `url` without a user and a password, which must not be shown.
+fn without_login(url: &str) -> String {
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_owned();
+    };
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let host = host.rsplit_once('@').map_or(host, |(_, host)| host);
+    format!("{scheme}://{host}/{path}")
+}
+
+/// The first line of the prompt that is not empty, or else the branch.
+fn title_for(task: &Task) -> String {
+    let mut lines = task.prompt.iter().flat_map(|prompt| prompt.lines());
+    let first = lines.find(|line| !line.trim().is_empty());
+    let title = first.unwrap_or(&task.branch).trim();
+    title.chars().take(LONGEST_TITLE).collect()
+}
+
+/// What was asked, how the gates of the last run ended, and who approved it.
+fn body_for(task: &Task, details: &TaskDetails) -> String {
+    let checks = details.checks.iter();
+    let gates: Vec<String> = checks
+        .filter(|check| check.run == details.runs)
+        .map(|check| {
+            let mark = match check.result.outcome {
+                CheckOutcome::Passed => "✓",
+                CheckOutcome::Failed | CheckOutcome::TimedOut => "✗",
+            };
+            format!("{mark} {}", check.result.name)
+        })
+        .collect();
+    let gates = if gates.is_empty() {
+        "none".to_owned()
+    } else {
+        gates.join(" ")
+    };
+    let approved = match details.decision.as_ref().map(|decision| &decision.verdict) {
+        Some(Verdict::Approved {
+            reason: Some(reason),
+        }) => format!("by a person: {reason}"),
+        Some(_) => "by a person".to_owned(),
+        None => "nothing needed a person".to_owned(),
+    };
+    let asked = task.prompt.as_deref().unwrap_or_default().trim();
+    let checked = format!("Checked by Nook:\n\n- gates: {gates}\n- approved: {approved}\n");
+    if asked.is_empty() {
+        checked
+    } else {
+        format!("{asked}\n\n{checked}")
+    }
+}
+
+/// A pull request as GitHub tells it.
+#[derive(Debug, Deserialize)]
+struct Opened {
+    number: u64,
+    html_url: String,
+    title: String,
+}
+
+/// One repository on GitHub, through `gh`.
+struct GitHub<'a> {
+    environment: &'a Environment,
+    repository: &'a str,
+}
+
+impl GitHub<'_> {
+    /// The open pull request of `branch`. One of a branch with the same name in a
+    /// fork is another one.
+    fn find(&self, branch: &str) -> Result<Option<Opened>, Error> {
+        let owner = self.repository.split('/').next().unwrap_or_default();
+        let head = query_value(&format!("{owner}:{branch}"));
+        let found: Vec<Opened> = self.api(&format!("pulls?state=open&head={head}"), None)?;
+        Ok(found.into_iter().next())
+    }
+
+    fn open(&self, request: &Value) -> Result<Opened, Error> {
+        self.api("pulls", Some(request))
+    }
+
+    /// Asks for `path` of the repository, or sends `input` to it.
+    fn api<T: for<'de> Deserialize<'de>>(
+        &self,
+        path: &str,
+        input: Option<&Value>,
+    ) -> Result<T, Error> {
+        let failed = |detail: String| Error::GitHub { detail };
+        let mut gh = Command::new("gh");
+        self.environment
+            .apply_alone(&mut gh)
+            .env("GH_PROMPT_DISABLED", "1")
+            .args(["api", "--hostname", "github.com"])
+            .arg(format!("repos/{}/{path}", self.repository));
+        if input.is_some() {
+            gh.args(["--method", "POST", "--input", "-"]);
+        }
+        let input = input.map_or_else(String::new, Value::to_string);
+        let output = run(gh, input.as_bytes(), ANSWER_TIMEOUT).map_err(|error| {
+            if error.kind() == io::ErrorKind::NotFound {
+                Error::GitHubCliMissing
+            } else {
+                failed(error.to_string())
+            }
+        })?;
+        if output.status.success() {
+            return serde_json::from_slice(&output.stdout)
+                .map_err(|error| failed(format!("the answer cannot be read: {error}")));
+        }
+        let said = String::from_utf8_lossy(&output.stderr);
+        // `gh` ends with 4 if it has no login.
+        if output.status.code() == Some(4) {
+            return Err(Error::GitHubLoginMissing);
+        }
+        if said.contains("(HTTP 404)") {
+            return Err(Error::NoAccessToRepository {
+                repository: self.repository.to_owned(),
+            });
+        }
+        let lines = said
+            .lines()
+            .map(|line| line.trim().trim_start_matches("gh: "));
+        let lines: Vec<&str> = lines.filter(|line| !line.is_empty()).collect();
+        Err(failed(if lines.is_empty() {
+            format!("gh {}", crate::error::describe_exit(output.status))
+        } else {
+            lines.join(" ")
+        }))
+    }
+}
+
+/// `text` as a value in the query of a URL.
+fn query_value(text: &str) -> String {
+    let encode = |byte: u8| match byte {
+        b'-' | b'.' | b'_' | b'~' | b'/' => char::from(byte).to_string(),
+        _ if byte.is_ascii_alphanumeric() => char::from(byte).to_string(),
+        _ => format!("%{byte:02X}"),
+    };
+    text.bytes().map(encode).collect()
+}
+
+/// Runs `command` with `input` for at most `limit`. It is killed after that.
+fn run(command: Command, input: &[u8], limit: Duration) -> io::Result<Output> {
+    Handle::current().block_on(async {
+        let mut child = tokio::process::Command::from(command)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()?;
+        if let Some(mut stdin) = child.stdin.take() {
+            // A program that has ended already says itself why.
+            let _ = stdin.write_all(input).await;
+        }
+        timeout(limit, child.wait_with_output())
+            .await
+            .unwrap_or_else(|_| {
+                let seconds = limit.as_secs();
+                let message = format!("no answer after {seconds} seconds");
+                Err(io::Error::new(io::ErrorKind::TimedOut, message))
+            })
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::{commit_to_push, parse_url, push_failure, query_value, without_login};
+    use crate::Error;
+    use crate::event::PullRequest;
+    use crate::task::{TaskId, TaskState};
+    use crate::transition::transitions;
+
+    #[test]
+    fn only_a_passed_task_with_changes_that_were_not_pushed_has_something_to_push() {
+        let id = TaskId::new(7).unwrap();
+        let states: HashSet<TaskState> = transitions().map(|(_, _, to)| to).collect();
+        assert!(states.contains(&TaskState::Passed));
+        for state in states {
+            let found = commit_to_push((id, state), Some("c2"), None);
+            match found {
+                Ok(commit) => assert_eq!((state, commit), (TaskState::Passed, "c2")),
+                Err(error) => {
+                    assert!(matches!(error, Error::NotPassed { .. }), "{error}");
+                    assert_ne!(state, TaskState::Passed);
+                }
+            }
+        }
+
+        let passed = (id, TaskState::Passed);
+        let unchanged = commit_to_push(passed, None, None);
+        assert!(matches!(unchanged, Err(Error::NothingToPush { .. })));
+        let pushed = |commit: &str| PullRequest {
+            number: 40,
+            url: String::new(),
+            title: String::new(),
+            commit: commit.to_owned(),
+        };
+        assert_eq!(
+            commit_to_push(passed, Some("c2"), Some(&pushed("c1"))).unwrap(),
+            "c2"
+        );
+        let up_to_date = commit_to_push(passed, Some("c2"), Some(&pushed("c2")));
+        assert!(matches!(
+            up_to_date,
+            Err(Error::PullRequestUpToDate { number: 40, .. })
+        ));
+    }
+
+    #[test]
+    fn the_repository_is_found_in_every_form_of_a_github_url() {
+        for url in [
+            "https://github.com/yournook/nook",
+            "https://github.com/yournook/nook.git",
+            "https://github.com/yournook/nook/",
+            "https://me:secret@GitHub.com/yournook/nook.git",
+            "git@github.com:yournook/nook.git",
+            "github.com:yournook/nook",
+            "ssh://git@github.com/yournook/nook.git",
+            "ssh://git@ssh.github.com:443/yournook/nook.git",
+        ] {
+            assert_eq!(parse_url(url).as_deref(), Some("yournook/nook"), "{url}");
+        }
+        for url in [
+            "https://gitlab.com/yournook/nook",
+            "https://github.com.example.com/yournook/nook",
+            "https://example.com/github.com/nook",
+            "https://github.com@example.com/yournook/nook",
+            "https://github.com/yournook",
+            "https://github.com/yournook/nook/pulls",
+            "https://github.com/yournook/..",
+            "https://github.com/yournook/nook?a=b",
+            "/srv/git/github.com:yournook/nook",
+            "../nook.git",
+            "file:///srv/nook.git",
+        ] {
+            assert_eq!(parse_url(url), None, "{url}");
+        }
+    }
+
+    #[test]
+    fn a_url_is_shown_without_its_login() {
+        let shown = without_login("https://me:secret@gitlab.com/a/b.git");
+        assert_eq!(shown, "https://gitlab.com/a/b.git");
+        assert_eq!(without_login("/srv/a@b.git"), "/srv/a@b.git");
+    }
+
+    #[test]
+    fn a_branch_is_one_value_of_a_query() {
+        assert_eq!(query_value("me:fix/a&b#1é"), "me%3Afix/a%26b%231%C3%A9");
+    }
+
+    #[test]
+    fn the_reason_of_a_refused_push_comes_first_and_without_hints() {
+        let stdout =
+            "To github.com:a/b.git\n!\tc0de:refs/heads/nook/1\t[rejected] (fetch first)\nDone\n";
+        let stderr = "error: failed to push some refs to 'github.com:a/b.git'\nhint: Updates\n";
+        assert_eq!(push_failure(stdout, stderr), "[rejected] (fetch first)");
+        let stderr = "remote: GH006: Protected branch\nerror: failed to push some refs to 'x'\n";
+        let stdout = "!\tc:refs/heads/a\t[remote rejected] (protected branch hook declined)\n";
+        assert_eq!(
+            push_failure(stdout, stderr),
+            "[remote rejected] (protected branch hook declined) remote: GH006: Protected branch"
+        );
+    }
+}

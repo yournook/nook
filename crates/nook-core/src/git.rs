@@ -47,6 +47,13 @@ pub(crate) fn run(repo: &Path, args: &[&str]) -> Result<Output, Error> {
 /// Git in `dir`, without its arguments.
 pub(crate) fn command(dir: &Path) -> Command {
     let mut command = Command::new("git");
+    set_up(&mut command, dir);
+    command
+}
+
+/// Makes `command`, which is git without its arguments, run in `dir`. Its environment
+/// has to be complete by then.
+pub(crate) fn set_up(command: &mut Command, dir: &Path) {
     for var in GIT_LOCATION_VARS {
         command.env_remove(var);
     }
@@ -61,7 +68,6 @@ pub(crate) fn command(dir: &Path) -> Command {
         // A program from the configuration of the repository, which would run
         // outside the process group of any task.
         .args(["-c", "core.fsmonitor=false"]);
-    command
 }
 
 fn start(args: &[&str], mut command: Command) -> Result<Output, Error> {

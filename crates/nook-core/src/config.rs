@@ -25,6 +25,7 @@ use crate::branch::resolve_branch;
 use crate::event::millis;
 use crate::git::{git, git_line};
 use crate::paths::NookDir;
+use crate::pattern::PathPattern;
 
 mod reader;
 mod settings;
@@ -58,7 +59,7 @@ impl fmt::Display for ConfigFile {
 
 /// The settings that apply to a project, merged from both files.
 ///
-/// [`Agent`], [`Gate`], and [`Worktree`] are stored with each task in
+/// [`Agent`], [`Gate`], [`Protect`], and [`Worktree`] are stored with each task in
 /// [`ConfigRecorded`](crate::event::ConfigRecorded), so the rules for fields in
 /// [`crate::event`] apply to them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,6 +72,8 @@ pub struct Config {
     /// The gates, in file order and all from one file. Empty if neither file has
     /// one.
     pub gates: Vec<Gate>,
+    /// The rules for protected files, those of `~/.nook/nook.toml` first.
+    pub protect: Vec<Protect>,
     /// How task worktrees are created and prepared.
     pub worktree: Worktree,
     /// Environment variables added to, or overriding, the inherited ones.
@@ -129,6 +132,18 @@ pub struct Gate {
     /// have only gates that fail the task.
     #[serde(default)]
     pub on_fail: OnFail,
+    /// The file that the entry is from.
+    pub file: ConfigFile,
+}
+
+/// One `[[protect]]` entry: files that only people should change. If a task
+/// changes one, a person has to look at the task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Protect {
+    /// The patterns of the files. Never empty.
+    pub paths: Vec<PathPattern>,
+    /// Why they are protected. Never empty.
+    pub reason: String,
     /// The file that the entry is from.
     pub file: ConfigFile,
 }
@@ -677,6 +692,77 @@ mod tests {
                 ["", "a h Home; b h Home", "b p Project", "b p Project"],
             ),
         ]);
+    }
+
+    #[test]
+    fn the_rules_for_protected_files_of_both_files_apply() {
+        assert_merged(&[(
+            "[[protect]]\npaths = [\"a\", \"b/**\"]\nreason = \"h\"",
+            "[[protect]]\npaths = [\"a\"]\nreason = \"p\"",
+            |config| {
+                let rules = config.protect.iter();
+                let lines = rules.map(|it| {
+                    let paths: Vec<_> = it.paths.iter().map(ToString::to_string).collect();
+                    format!("{} {} {:?}", paths.join(","), it.reason, it.file)
+                });
+                lines.collect::<Vec<_>>().join("; ")
+            },
+            [
+                "",
+                "a,b/** h Home",
+                "a p Project",
+                "a,b/** h Home; a p Project",
+            ],
+        )]);
+    }
+
+    #[test]
+    fn the_rule_for_protected_files_in_the_template_is_valid() {
+        let start = super::TEMPLATE.find("# [[protect]]").unwrap();
+        let lines = super::TEMPLATE[start..].lines();
+        let example = lines.map_while(|line| line.strip_prefix("# "));
+        let config = parse(&example.collect::<Vec<_>>().join("\n")).unwrap();
+        assert_eq!(config.protect.len(), 1);
+        assert_eq!(config.protect[0].reason, "Specs are approved by humans");
+    }
+
+    #[test]
+    fn every_problem_of_a_rule_for_protected_files_is_reported_with_its_key_path() {
+        let text = r#"
+            [[protect]]
+
+            [[protect]]
+            paths = []
+            reason = " "
+
+            [[protect]]
+            paths = ["docs/**", "docs/[a", "/docs", 1]
+            reason = "specs"
+            level = "high"
+
+            [[protect]]
+            paths = "docs"
+            reason = 1
+        "#;
+        let mut paths = issue_paths(text);
+        paths.sort_unstable();
+        assert_eq!(
+            paths,
+            [
+                "protect[0].paths",
+                "protect[0].reason",
+                "protect[1].paths",
+                "protect[1].reason",
+                "protect[2].level",
+                "protect[2].paths[1]",
+                "protect[2].paths[2]",
+                "protect[2].paths[3]",
+                "protect[3].paths",
+                "protect[3].reason",
+            ]
+        );
+        assert_eq!(issue_paths("protect = 1"), ["protect"]);
+        assert_eq!(issue_paths("protect = [1]"), ["protect[0]"]);
     }
 
     #[test]

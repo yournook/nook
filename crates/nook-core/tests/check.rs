@@ -91,6 +91,7 @@ impl Fixture {
                     max_parallel: NonZeroUsize::MIN,
                     agents: Vec::new(),
                     gates: Vec::new(),
+                    protect: Vec::new(),
                     worktree: config::Worktree {
                         base: None,
                         setup: None,

@@ -13,7 +13,7 @@ use nook_core::paths::NookDir;
 use nook_core::project::Registry;
 use nook_core::protocol::{Request, Response};
 use nook_core::status::{StepLog, TaskReport};
-use nook_core::task::TaskId;
+use nook_core::task::{TaskId, TaskState};
 use nook_core::task_log::SETTLED;
 use nook_core::worktree::{KeptBecause, Outcome};
 
@@ -148,6 +148,23 @@ pub fn clean(id: TaskId) -> anyhow::Result<()> {
         } => print!("{}", summary(&task, &worktree, &outcome)),
         other => return Err(client::unexpected(other)),
     }
+    Ok(())
+}
+
+/// Stops the active task `id` of the project of the current directory, waits
+/// until it has ended, and prints the recorded reason.
+pub fn stop(id: TaskId) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let task = client::connect(&nook)?.request_task(&Request::StopTask { project, task: id })?;
+    if task.state != TaskState::Error {
+        bail!(
+            "task {id} ended before it could be stopped, and is {}: {}",
+            task.state,
+            task.reason
+        );
+    }
+    println!("stopped task {id}: {}", one_line(&task.reason));
     Ok(())
 }
 

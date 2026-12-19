@@ -333,6 +333,44 @@ impl Scheduler {
         Ok(())
     }
 
+    /// Stops an active task: stops the process group of the step that runs,
+    /// waits until the task has ended, and returns it. It is then in Error,
+    /// unless it ended in another way before the step could be stopped.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotStoppable`] if the task is queued or has ended,
+    /// [`Error::DaemonStopping`] once the scheduler is closed, and the errors
+    /// of [`Scheduler::wait`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if stopping the task panics.
+    pub async fn stop(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
+        let (this, name) = (self.clone(), project.clone());
+        spawn_blocking(move || this.interrupt_active(name, id))
+            .await
+            .expect("stopping a task does not panic")?;
+        self.wait(project, id).await
+    }
+
+    fn interrupt_active(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
+        Registry::load(&self.0.nook)?.find_by_name(&project)?;
+        let store = self.open_store(&project)?;
+        // Held to the end, so that a queued task does not start meanwhile.
+        let running = self.running();
+        let running = running.as_ref().ok_or(Error::DaemonStopping)?;
+        let state = store.task(id)?.state;
+        match running.interrupts.get(&(project, id)) {
+            // A task that has just ended can still have its sender.
+            Some(interrupt) if !state.is_finished() => {
+                interrupt.send_replace(true);
+                Ok(())
+            }
+            _ => Err(Error::NotStoppable { id, state }),
+        }
+    }
+
     /// Cleans a task as [`worktree::clean`] does: removes the worktree of a
     /// finished one, and its branch if that is merged into the base branch of
     /// the project, and cancels a queued one.

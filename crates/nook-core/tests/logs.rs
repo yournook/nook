@@ -41,10 +41,10 @@ async fn run_task(files: &[(&str, &[u8])], setup: &str, agent: &str, checks: [&s
     let repo = TestRepo::init(home.path().join("repo"));
     // Neither check name can be used as a file name as it is.
     repo.write_nook_toml(&format!(
-        "[agent]\ncommand = \"/bin/sh\"\nargs = [\"-c\", '{agent}']\n\
+        "[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\nargs = [\"-c\", '{agent}']\n\
          [worktree]\nsetup = '{setup}'\n\
-         [[gate.check]]\nname = \"../unit tests\"\ncommand = '{}'\n\
-         [[gate.check]]\nname = \"lint/all\"\ncommand = '{}'\n",
+         [[gate]]\nname = \"../unit tests\"\ncommand = '{}'\n\
+         [[gate]]\nname = \"lint/all\"\ncommand = '{}'\n",
         checks[0], checks[1]
     ));
     repo.commit("initial commit");
@@ -61,7 +61,7 @@ async fn run_task(files: &[(&str, &[u8])], setup: &str, agent: &str, checks: [&s
     let store = EventStore::open(&nook, &project).unwrap();
 
     let id = scheduler
-        .request(project.clone(), None, "a prompt".to_owned())
+        .request(project.clone(), None, None, "a prompt".to_owned())
         .await
         .unwrap()
         .id;

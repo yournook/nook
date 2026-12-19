@@ -21,6 +21,7 @@ pub enum Command {
     Run {
         project: ProjectName,
         branch: Option<String>,
+        agent: Option<String>,
         prompt: String,
     },
     /// Waits for the end of a task, as [`Scheduler::wait`] does.
@@ -72,10 +73,11 @@ impl Engine {
             Command::Run {
                 project,
                 branch,
+                agent,
                 prompt,
             } => self
                 .scheduler
-                .request(project, branch, prompt)
+                .request(project, branch, agent, prompt)
                 .await
                 .map(Response::from),
             Command::Wait { project, task } => self

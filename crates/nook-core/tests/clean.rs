@@ -17,10 +17,11 @@ use nook_core::worktree::{self, BranchName, KeptBecause, Outcome, Preparation};
 use nook_test_support::{TempHome, TestRepo, git};
 
 const MINIMAL: &str = r#"
-[agent]
+[[agent]]
+name = "fake"
 command = "claude"
 
-[[gate.check]]
+[[gate]]
 name = "test"
 command = "cargo test"
 "#;

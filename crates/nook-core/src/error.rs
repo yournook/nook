@@ -114,6 +114,9 @@ pub enum Error {
     /// `nook.toml` is not valid. Holds every problem found.
     #[error("invalid nook.toml:\n{}", format_issues(.0))]
     InvalidConfig(Vec<ConfigIssue>),
+    /// `nook.toml` has no agent of that name.
+    #[error("nook.toml has no agent named {name:?}, only {}", format_names(.known))]
+    AgentNotFound { name: String, known: Vec<String> },
     /// The template `nook.toml` could not be created.
     #[error("could not create {}", path.display())]
     CreateConfig {
@@ -379,6 +382,14 @@ fn format_pgids(pgids: &[u32]) -> String {
     pgids
         .iter()
         .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn format_names(names: &[String]) -> String {
+    names
+        .iter()
+        .map(|name| format!("{name:?}"))
         .collect::<Vec<_>>()
         .join(", ")
 }

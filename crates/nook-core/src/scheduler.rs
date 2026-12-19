@@ -104,16 +104,17 @@ impl Scheduler {
         }))
     }
 
-    /// Creates a task that asks the agent of `project` to do `prompt`, and
+    /// Creates a task that asks an agent of `project` to do `prompt`, and
     /// returns it without waiting for it: Preparing if a slot is free, and
     /// Queued otherwise. `branch` is the name of the branch to create and
-    /// defaults to [`BranchName::for_task`].
+    /// defaults to [`BranchName::for_task`]. `agent` is the name of an agent in
+    /// `nook.toml` and defaults to the first one there.
     ///
     /// # Errors
     ///
     /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
     /// [`Error::ProjectNotFound`] if there is no such project, and the errors
-    /// of [`config::load`], [`BranchName::parse`] and
+    /// of [`config::load`], [`Config::agent`](config::Config::agent), [`BranchName::parse`] and
     /// [`EventStore::request_task`].
     ///
     /// # Panics
@@ -123,10 +124,11 @@ impl Scheduler {
         &self,
         project: ProjectName,
         branch: Option<String>,
+        agent: Option<String>,
         prompt: String,
     ) -> Result<Task, Error> {
         let this = self.clone();
-        spawn_blocking(move || this.request_now(&project, branch, prompt))
+        spawn_blocking(move || this.request_now(&project, branch, agent.as_deref(), prompt))
             .await
             .expect("creating a task does not panic")
     }
@@ -135,10 +137,12 @@ impl Scheduler {
         &self,
         project: &ProjectName,
         branch: Option<String>,
+        agent: Option<&str>,
         prompt: String,
     ) -> Result<Task, Error> {
         let (registered, loaded) = load(&self.0.nook, project)?;
         let limit = loaded.config.max_parallel;
+        let agent = loaded.config.agent(agent)?.name.clone();
         let branch = branch
             .map(|name| BranchName::parse(&registered.git_dir, &name))
             .transpose()?;
@@ -153,7 +157,7 @@ impl Scheduler {
             };
             let worktree = self.0.nook.task_worktree(project, &branch);
             TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)
-                .map(|created| created.with_prompt(prompt))
+                .map(|created| created.with_agent(agent).with_prompt(prompt))
         })?;
         if task.state == TaskState::Preparing {
             running.start(self, project, task.clone());
@@ -443,7 +447,8 @@ impl Scheduler {
         interrupted: &watch::Receiver<bool>,
     ) -> Result<(), Error> {
         let cancel = || interruption(interrupted.clone());
-        let prompt = store.prompt(task.id)?;
+        let created = store.created(task.id)?;
+        let prompt = created.prompt.ok_or(Error::PromptMissing { id: task.id })?;
         let (git_dir, repo, loaded, base_commit) = {
             let (nook, name, task) = (self.0.nook.clone(), project.clone(), task.clone());
             spawn_blocking(move || {
@@ -458,6 +463,7 @@ impl Scheduler {
             .expect("creating a worktree does not panic")?
         };
         let config = &loaded.config;
+        let agent = config.agent(created.agent.as_deref())?;
         let environment = self.0.environment.with_overrides(&config.env);
         let logs = self.0.nook.task_logs(project, task.id);
         let supervisor = &*self.0.supervisor;
@@ -481,7 +487,7 @@ impl Scheduler {
         let run = AgentRun {
             task,
             project,
-            agent: &config.agent,
+            agent,
             prompt: &prompt,
             environment: &environment,
             logs: &logs,
@@ -503,7 +509,7 @@ impl Scheduler {
             let run = CheckRun {
                 task: &task,
                 project,
-                checks: &config.checks,
+                checks: &config.gates,
                 commit: &recorded.commit,
                 base_commit: &loaded.base_commit,
                 prepared: &config.worktree,
@@ -641,8 +647,8 @@ mod tests {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
         repo.write_nook_toml(
-            "max_parallel = 1\n[agent]\ncommand = \"true\"\nargs = [\"{prompt}\"]\n\
-             [[gate.check]]\nname = \"test\"\ncommand = \"true\"\n",
+            "max_parallel = 1\n[[agent]]\nname = \"fake\"\ncommand = \"true\"\nargs = [\"{prompt}\"]\n\
+             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
         );
         repo.commit("initial commit");
         let nook = NookDir::new(home.nook_dir());

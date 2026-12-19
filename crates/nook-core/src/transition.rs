@@ -201,10 +201,20 @@ impl TaskCreated {
             state,
             reason: require_reason(None, trigger, reason)?,
             prompt: None,
+            agent: None,
         })
     }
 
-    /// This task with `prompt` as what its agent is asked to do.
+    /// This task with `agent` as the name of the agent that runs it.
+    #[must_use]
+    pub fn with_agent(self, agent: String) -> Self {
+        Self {
+            agent: Some(agent),
+            ..self
+        }
+    }
+
+    /// This task with `prompt` as what the user wrote.
     #[must_use]
     pub fn with_prompt(self, prompt: String) -> Self {
         Self {

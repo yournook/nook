@@ -305,8 +305,8 @@ fn queue_tasks(home: &TempHome, agent: &FakeAgent, count: usize) -> EventStore {
     repo.git(&["config", "user.email", "dev@example.com"]);
     repo.write_nook_toml(&format!(
         "max_parallel = 1\n\
-         [agent]\ncommand = \"{}\"\n\
-         [[gate.check]]\nname = \"test\"\ncommand = \"true\"\n",
+         [[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\
+         [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
         script.path().display()
     ));
     repo.commit("initial commit");

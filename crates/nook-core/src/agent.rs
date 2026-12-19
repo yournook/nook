@@ -14,19 +14,16 @@ use tokio::process::Command;
 use tokio::time::sleep;
 
 use crate::Error;
-use crate::config;
+use crate::config::{self, PROMPT};
 use crate::daemon::{Spawned, Supervisor};
 use crate::environment::{Environment, TaskVariables};
 use crate::error::{describe, describe_exit};
-use crate::event::StateChanged;
+use crate::event::{AgentPrompted, StateChanged};
 use crate::project::ProjectName;
 use crate::store::EventStore;
 use crate::task::{Task, TaskState};
 use crate::task_log;
 use crate::transition::Trigger;
-
-/// Replaced by the task prompt in each of `agent.args`.
-const PROMPT: &str = "{prompt}";
 
 /// One run of an agent.
 #[derive(Debug, Clone, Copy)]
@@ -37,7 +34,8 @@ pub struct AgentRun<'a> {
     pub project: &'a ProjectName,
     /// The agent to run.
     pub agent: &'a config::Agent,
-    /// What the agent is asked to do.
+    /// What the user wrote. The agent gets it inside its own
+    /// [`prompt`](config::Agent::prompt).
     pub prompt: &'a str,
     /// The environment of the project, with its `[env]` applied.
     pub environment: &'a Environment,
@@ -52,16 +50,18 @@ pub struct AgentRun<'a> {
 /// The task moves to Running, and then to Verifying if the agent exits with
 /// code 0. It moves to Error, with the reason, if a log cannot be opened, the
 /// agent cannot be started, exits in any other way, runs longer than
-/// `agent.timeout`, or is still running when `cancel` completes.
+/// its `timeout`, or is still running when `cancel` completes.
 ///
 /// The program is started directly, without a shell, with only the arguments
-/// of the configuration. Its output goes to `agent.stdout` and `agent.stderr` in
+/// of the configuration. The whole text that replaces `{prompt}` in them is
+/// recorded before the start. Its output goes to `agent.stdout` and `agent.stderr` in
 /// the log directory.
 ///
 /// # Errors
 ///
-/// Returns the errors of [`EventStore::change_state`], among them
-/// [`Error::TaskStateMismatch`] if the task is not Preparing. A failure of the
+/// Returns the errors of [`EventStore::record_agent_prompt`] and
+/// [`EventStore::change_state`], among them [`Error::TaskStateMismatch`] if the
+/// task is not Preparing. A failure of the
 /// agent is not an error here: the returned task tells it.
 pub async fn run(
     supervisor: &Supervisor,
@@ -76,8 +76,14 @@ pub async fn run(
         "the worktree is ready".to_owned(),
     )?;
     store.change_state(id, change)?;
+    let prompt = run.agent.prompt_for(run.prompt);
+    let prompted = AgentPrompted {
+        agent: run.agent.name.clone(),
+        prompt: prompt.clone(),
+    };
+    store.record_agent_prompt(id, prompted)?;
 
-    let spawned = match command(&run) {
+    let spawned = match command(&run, &prompt) {
         Ok(command) => supervisor.spawn_for_task(store, id, command).await,
         Err(error) => Err(error),
     };
@@ -93,15 +99,10 @@ pub async fn run(
     store.change_state(id, change)
 }
 
-fn command(run: &AgentRun<'_>) -> Result<Command, Error> {
+fn command(run: &AgentRun<'_>, prompt: &str) -> Result<Command, Error> {
     let mut command = Command::new(&run.agent.command);
     command
-        .args(
-            run.agent
-                .args
-                .iter()
-                .map(|arg| arg.replace(PROMPT, run.prompt)),
-        )
+        .args(run.agent.args.iter().map(|arg| arg.replace(PROMPT, prompt)))
         .current_dir(&run.task.worktree);
     task_log::redirect(&mut command, run.logs, "agent")?;
     run.environment.apply(

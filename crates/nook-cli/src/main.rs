@@ -66,6 +66,9 @@ enum Command {
         /// The name of the branch to create for the task [default: nook/<task-id>].
         #[arg(long, value_name = "NAME")]
         branch: Option<String>,
+        /// The name of the agent in nook.toml [default: the first one there].
+        #[arg(long, value_name = "NAME")]
+        agent: Option<String>,
         /// Wait until the task ends and print the result.
         ///
         /// Ctrl-C interrupts the task, or cancels it if it is still queued. A
@@ -76,8 +79,9 @@ enum Command {
     /// Show the tasks of the current project.
     ///
     /// Lists every task with its state, its branch, and the reason for the
-    /// state. With a task ID, shows the check results, the changed files, and
-    /// the log files of that task.
+    /// state. With a task ID, shows the agent, what you wrote, the whole text
+    /// that the agent got if it differs, the check results, the changed files, and the log
+    /// files of that task.
     ///
     /// The exit code does not depend on the state of a task.
     Status {
@@ -157,8 +161,9 @@ fn run() -> anyhow::Result<ExitCode> {
         Some(Command::Run {
             prompt,
             branch,
+            agent,
             wait,
-        }) => return run::run(prompt, branch, wait),
+        }) => return run::run(prompt, branch, agent, wait),
         Some(Command::Status { task_id, json }) => status::status(task_id, json)?,
         Some(Command::Task {
             action: TaskCommand::Clean { task_id },

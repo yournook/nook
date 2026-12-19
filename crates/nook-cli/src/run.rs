@@ -16,13 +16,19 @@ use crate::{EXIT_TASK_ERROR, EXIT_TASK_FAILED, current_project};
 
 /// Creates a task in the project of the current directory and prints its ID.
 /// With `wait`, also waits for its end and returns the exit code for it.
-pub fn run(prompt: String, branch: Option<String>, wait: bool) -> anyhow::Result<ExitCode> {
+pub fn run(
+    prompt: String,
+    branch: Option<String>,
+    agent: Option<String>,
+    wait: bool,
+) -> anyhow::Result<ExitCode> {
     let nook = NookDir::from_home()?;
     let project = current_project(&nook)?;
     let connection = client::connect(&nook)?;
     let request = Request::Run {
         project: project.clone(),
         branch,
+        agent,
         prompt,
     };
     if !wait {

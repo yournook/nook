@@ -19,10 +19,11 @@ use nook_core::worktree::{self, BranchName, Preparation};
 use nook_test_support::{TempHome, TestRepo, kill_process_group, live_processes_in_group};
 
 const MINIMAL: &str = r#"
-[agent]
+[[agent]]
+name = "fake"
 command = "claude"
 
-[[gate.check]]
+[[gate]]
 name = "test"
 command = "cargo test"
 "#;

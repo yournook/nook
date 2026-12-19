@@ -9,15 +9,15 @@ use std::path::{Path, PathBuf};
 use std::process::Output;
 use std::time::Duration;
 
-use common::StopDaemon;
+use common::{LONG, StopDaemon};
 use nook_core::event::{
-    CheckOutcome, CheckResult, CommitRecorded, DiffSummary, FileChange, TaskCreated,
+    AgentPrompted, CheckOutcome, CheckResult, CommitRecorded, DiffSummary, FileChange, TaskCreated,
 };
 use nook_core::paths::NookDir;
 use nook_core::project::{ProjectName, register};
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
-use nook_test_support::{FakeAgent, TempHome, TestRepo, assert_golden};
+use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, assert_golden, wait_until};
 use serde_json::Value;
 
 /// The registered project `app`.
@@ -70,11 +70,21 @@ impl Fixture {
                     branch,
                     state: task.state,
                     reason: task.reason.to_owned(),
-                    prompt: None,
+                    prompt: task.request.map(|(_, prompt)| prompt.to_owned()),
+                    agent: task.request.map(|(agent, _)| agent.to_owned()),
                 }
             })
             .expect("the task should be created")
             .id;
+        if let Some((agent, _)) = task.request
+            && let Some(whole) = task.agent_prompt
+        {
+            let prompted = AgentPrompted {
+                agent: agent.to_owned(),
+                prompt: whole.to_owned(),
+            };
+            store.record_agent_prompt(id, prompted).expect("recorded");
+        }
         if let Some(files) = task.files {
             let commit = CommitRecorded {
                 commit: "c0ffee".to_owned(),
@@ -104,13 +114,23 @@ impl Fixture {
     fn record_every_state(&self) -> Vec<TaskId> {
         self.stdout(&["daemon", "start"]);
         [
-            Recorded::new(TaskState::Queued, "waiting for one of 3 slots"),
+            Recorded {
+                request: Some(("pstack", "fix the login")),
+                ..Recorded::new(TaskState::Queued, "waiting for one of 3 slots")
+            },
             Recorded {
                 steps: &["setup"],
                 ..Recorded::new(TaskState::Preparing, "a slot was free")
             },
             Recorded {
                 branch: Some("feature/login"),
+                request: Some((
+                    "pstack",
+                    "fix the login\n\n  - keep \"remember me\"\n  - \u{1b}[31mred\n",
+                )),
+                agent_prompt: Some(
+                    "/skill fix the login\n\n  - keep \"remember me\"\n  - \u{1b}[31mred\n",
+                ),
                 steps: &["setup", "agent"],
                 ..Recorded::new(TaskState::Running, "the worktree is ready")
             },
@@ -121,6 +141,8 @@ impl Fixture {
                 ..Recorded::new(TaskState::Verifying, "the agent exited with code 0")
             },
             Recorded {
+                request: Some(("plain", "explain the login")),
+                agent_prompt: Some("explain the login"),
                 files: Some(Vec::new()),
                 checks: vec![check("fmt", CheckOutcome::Passed, Some(0), 340)],
                 steps: &["agent", "check-1"],
@@ -162,6 +184,9 @@ impl Fixture {
 /// What is recorded about a task.
 struct Recorded {
     branch: Option<&'static str>,
+    /// The agent and what the user wrote.
+    request: Option<(&'static str, &'static str)>,
+    agent_prompt: Option<&'static str>,
     state: TaskState,
     reason: &'static str,
     files: Option<Vec<FileChange>>,
@@ -174,6 +199,8 @@ impl Recorded {
     fn new(state: TaskState, reason: &'static str) -> Self {
         Self {
             branch: None,
+            request: None,
+            agent_prompt: None,
             state,
             reason,
             files: None,
@@ -269,6 +296,8 @@ fn the_documented_json_examples_are_the_real_output() {
     let _stop = StopDaemon(&fixture.home);
     fixture.stdout(&["daemon", "start"]);
     fixture.record(Recorded {
+        request: Some(("pstack", "Fix the login")),
+        agent_prompt: Some("/pstack:poteto-mode Fix the login"),
         files: Some(changed_files()),
         checks: vec![
             check("test", CheckOutcome::Failed, Some(101), 12_340),
@@ -335,10 +364,10 @@ fn a_failed_task_names_each_failed_check_and_its_logs() {
         .write("added", "x\n")
         .write_to(fixture.home.path());
     fixture.repo.write_nook_toml(&format!(
-        "[agent]\ncommand = \"{}\"\n\
-         [[gate.check]]\nname = \"fmt\"\ncommand = \"true\"\n\
-         [[gate.check]]\nname = \"test\"\ncommand = \"echo broken; exit 9\"\n\
-         [[gate.check]]\nname = \"e2e\"\ncommand = \"sleep 600\"\ntimeout = \"1s\"\n",
+        "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\
+         [[gate]]\nname = \"fmt\"\ncommand = \"true\"\n\
+         [[gate]]\nname = \"test\"\ncommand = \"echo broken; exit 9\"\n\
+         [[gate]]\nname = \"e2e\"\ncommand = \"sleep 600\"\ntimeout = \"1s\"\n",
         agent.path().display()
     ));
     fixture.repo.commit("add nook.toml");
@@ -402,4 +431,64 @@ fn a_project_without_tasks_says_so() {
         fixture.stdout(&["status"]),
         "the project \"app\" has no tasks\n"
     );
+}
+
+/// The database that a nook from before #101 wrote, with a passed task, one that
+/// ended in an error, and a queued one.
+const PHASE_1: &str = include_str!("fixtures/phase-1.sql");
+
+#[test]
+fn the_tasks_of_a_phase_1_database_are_read_and_the_queued_one_runs() {
+    let fixture = Fixture::new();
+    let agent = FakeAgent::new()
+        .step(Step::RecordArgs)
+        .write_to(fixture.home.path());
+    fixture.repo.write_nook_toml(&format!(
+        "[[agent]]\nname = \"default\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
+         prompt = \"/skill {{task}}\"\n\
+         [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
+        agent.path().display()
+    ));
+    fixture.repo.commit("add nook.toml");
+    let nook = NookDir::new(fixture.home.nook_dir());
+    fs::create_dir_all(nook.project_dir(&project())).expect("the directory should be created");
+    let home = fixture.home.path().to_str().expect("the path is UTF-8");
+    rusqlite::Connection::open(nook.database(&project()))
+        .and_then(|old| old.execute_batch(&PHASE_1.replace("{home}", home)))
+        .expect("the old database should be written");
+    let _stop = StopDaemon(&fixture.home);
+    let show = |id: &str| -> Value {
+        let json = fixture.stdout(&["status", id, "--json"]);
+        serde_json::from_str::<Value>(&json).expect("the output is JSON")["task"].take()
+    };
+
+    let passed = show("1");
+    assert_eq!(passed["state"], "passed");
+    assert_eq!(passed["prompt"], "fix \"it\"\non two lines");
+    assert_eq!(passed["agent"], Value::Null);
+    assert_eq!(passed["agent_prompt"], Value::Null);
+    assert_eq!(passed["checks"][0]["name"], "test");
+    let text = fixture.stdout(&["status", "1"]);
+    assert!(
+        text.contains("\nprompt\n  fix \"it\"\n  on two lines\n"),
+        "{text}"
+    );
+    assert_eq!(show("2")["state"], "error");
+    // An older nook refuses a newer version, because it cannot read the new event.
+    let version: u32 = rusqlite::Connection::open(nook.database(&project()))
+        .and_then(|db| db.pragma_query_value(None, "user_version", |row| row.get(0)))
+        .expect("the version should be read");
+    assert!(version > 4, "{version}");
+
+    let queued = wait_until(LONG, || {
+        let task = show("3");
+        if task["state"] == "passed" {
+            Ok(task)
+        } else {
+            Err(task)
+        }
+    });
+    assert_eq!(queued["agent"], "default");
+    assert_eq!(queued["agent_prompt"], "/skill was queued");
+    assert_eq!(agent.args(), ["/skill was queued"]);
 }

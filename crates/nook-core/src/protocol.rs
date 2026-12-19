@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":4}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":5}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection.
 //!
@@ -40,7 +40,7 @@ use crate::task::{Task, TaskId};
 use crate::worktree::{Cleaned, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 4;
+pub const PROTOCOL_VERSION: u32 = 5;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -64,7 +64,10 @@ pub enum Request {
         /// The branch to create for the task, or the default one if missing.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         branch: Option<String>,
-        /// What the agent is asked to do.
+        /// The name of the agent in `nook.toml`, or the default one if missing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent: Option<String>,
+        /// What the user wrote.
         prompt: String,
     },
     /// Waits until a task has ended. It answers [`Response::Task`] then.
@@ -306,11 +309,13 @@ impl Session {
             Ok(Request::Run {
                 project,
                 branch,
+                agent,
                 prompt,
             }) => {
                 let command = Command::Run {
                     project,
                     branch,
+                    agent,
                     prompt,
                 };
                 self.command(engine, command).await
@@ -398,6 +403,7 @@ mod tests {
             Request::Run {
                 project: "app".parse().unwrap(),
                 branch: Some("feature/x".to_owned()),
+                agent: Some("plain".to_owned()),
                 prompt: "fix \"it\"\nnow".to_owned(),
             },
             Request::Wait {
@@ -447,6 +453,9 @@ mod tests {
         TaskDetails {
             task: sample_task(),
             worktree: "/n/worktrees/app/nook-7".into(),
+            agent: Some("plain".to_owned()),
+            prompt: Some("fix it".to_owned()),
+            agent_prompt: Some("/skill fix it".to_owned()),
             commit: Some("c0ffee".to_owned()),
             checks: vec![CheckReport {
                 step: "check-1".to_owned(),

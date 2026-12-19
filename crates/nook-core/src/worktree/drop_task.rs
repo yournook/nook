@@ -178,8 +178,7 @@ fn untouched_copies(
     let unchanged = history
         .placed
         .as_ref()
-        .map(|placed| prepared::unchanged(placed, &task.worktree))
-        .unwrap_or_default();
+        .map_or_default(|placed| prepared::unchanged(placed, &task.worktree));
     // Compared with the commit, not with what the agent left in the index.
     git.read("HEAD")?;
     let status = git.run(&[

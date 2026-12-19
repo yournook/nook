@@ -6,12 +6,14 @@ use nook_platform_experiments::{TerminalSession, os_version, report};
 const EXPERIMENT: &str = "terminal-resize";
 const DEADLINE: Duration = Duration::from_secs(10);
 
-/// Prints the size of the terminal at the start, on `SIGWINCH`, and, in the
-/// foreground, after each line it reads.
+/// Prints when it starts and on `SIGWINCH`. In the foreground, it also prints
+/// the size of the terminal each time, and reads lines. A job in the background
+/// must not call `stty`: the one of Ubuntu 26.04 also sets the terminal, which
+/// stops the job.
 const PROGRAM: &str = r#"
 $| = 1;
 my ($name) = @ARGV;
-sub size { my $size = `stty size < /dev/tty`; chomp $size; $size }
+sub size { return "" if $name eq "background"; my $size = `stty size < /dev/tty`; chomp $size; $size }
 $SIG{WINCH} = sub { print "$name SIGWINCH ", size(), "\n" };
 print "$name start ", size(), "\n";
 if ($name eq "background") { sleep 600 while 1 }
@@ -35,7 +37,7 @@ async fn a_new_size_reaches_the_foreground_group() {
     ]);
     let mut session = TerminalSession::start(command, 24, 80);
     session.read_text(DEADLINE, "foreground start 24 80").await;
-    session.read_text(DEADLINE, "background start 24 80").await;
+    session.read_text(DEADLINE, "background start").await;
     report(
         EXPERIMENT,
         "a size set before the start is there from the start",

@@ -337,6 +337,19 @@ pub enum Error {
     /// The `worktree.setup` command ran longer than its timeout.
     #[error("setup timed out after {timeout:?}")]
     SetupTimedOut { timeout: Duration },
+    /// A file that Nook reads or writes for git could not be used.
+    #[error("could not use {}: {detail}", path.display())]
+    GitFile { path: PathBuf, detail: String },
+    /// The agent or a check changed the git configuration of the worktree.
+    #[error("the git configuration of the worktree changed")]
+    WorktreeConfigChanged,
+    /// The agent left a repository of its own in the worktree.
+    #[error(
+        "{} is a git repository of its own, so its files would not be in the \
+         commit; add a submodule to the base branch first",
+        path.display()
+    )]
+    NestedRepository { path: PathBuf },
     /// The worktree holds something else than the commit to verify.
     #[error(
         "the worktree does not match the commit {commit}, so a result would not \

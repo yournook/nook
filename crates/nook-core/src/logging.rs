@@ -3,6 +3,7 @@
 use std::env::{self, VarError};
 use std::fs::{self, OpenOptions};
 use std::io::{self, IsTerminal};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -93,12 +94,15 @@ fn open_log_file(path: &Path) -> Result<fs::File, Error> {
     OpenOptions::new()
         .create(true)
         .append(true)
+        .mode(0o600)
         .open(path)
         .map_err(open_error)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
     use nook_test_support::TempHome;
     use tracing::level_filters::LevelFilter;
 
@@ -137,6 +141,8 @@ mod tests {
             "{contents}"
         );
         assert!(!contents.contains('\u{1b}'), "{contents:?}");
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
     }
 
     #[test]

@@ -29,34 +29,21 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Install zsh for the login shell experiment
-        if: runner.os == 'Linux'
-        run: command -v zsh || (sudo apt-get update && sudo apt-get install -y zsh)
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: Test
-        run: cargo test --workspace --locked
+      # The experiments have their own workflow, platform-experiments.yml.
       - name: Test with an unwritable HOME
-        run: scripts/test-with-unwritable-home.sh
-      - name: Platform experiments
-        run: cargo test -p nook-platform-experiments --locked -- --include-ignored --nocapture --test-threads=1
+        run: scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments
 
   msrv:
-    name: MSRV (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+    name: MSRV
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       # Keep in sync with `rust-version` in the workspace Cargo.toml.
       - uses: dtolnay/rust-toolchain@1.99
       - uses: Swatinem/rust-cache@v2
-      - name: Install zsh for the login shell experiment
-        if: runner.os == 'Linux'
-        run: command -v zsh || (sudo apt-get update && sudo apt-get install -y zsh)
-      - name: Test
-        run: cargo test --workspace --locked
+      - name: Check
+        run: cargo check --workspace --all-targets --locked

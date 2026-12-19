@@ -1,0 +1,45 @@
+# The experiments check how the operating system and other tools behave, not the
+# code of nook. They run when they change, and once a week to notice a change in
+# the platform.
+name: Platform experiments
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - crates/nook-platform-experiments/**
+      - Cargo.lock
+      - .github/workflows/platform-experiments.yml
+  pull_request:
+    paths: *paths
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  experiments:
+    name: Experiments (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install zsh for the login shell experiment
+        if: runner.os == 'Linux'
+        run: command -v zsh || (sudo apt-get update && sudo apt-get install -y zsh)
+      - name: Platform experiments
+        run: cargo test -p nook-platform-experiments --locked -- --include-ignored --nocapture --test-threads=1

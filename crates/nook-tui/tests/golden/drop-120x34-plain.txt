@@ -8,20 +8,20 @@
 ╰─────────────────────╯ ╰ ▸agent ·gates ·you ·PR ────╯ ┗ ✓agent ✓gates ?you ·PR ━━━━━━━━━━━┛ ╰────────────────────────╯
 
                         ╭─ ▸ 21 ─────────────── 21m ─╮ ╭─ ? 16 ────────────────────── 50m ─╮ ╭─ ✓ 10 ──────────── 1d ─╮
-                        │ Rework the settings page   │ │ Regenerate the API client from t… │ │ Remove the unused fea… │
-                        │ the agent works            │ │ every check passed, but lint: pa… │ │ every check passed     │
-                      ╭─ Clean task 18? ───────────────────────────────────────────────────── ✕ ─╮────────────────────╯
-                      │ Add rate limiting to the login endpoint                                  │
+                      ╭─ Drop task 18? ────────────────────────────────────────────────────── ✕ ─╮ove the unused fea… │
+                      │ Add rate limiting to the login endpoint                                  │ry check passed     │
+                      │                                                                          │────────────────────╯
+                      │ The worktree is removed.                                                 │
+                      │ The branch nook/18 and the logs are kept.                                │
+                      │ Uncommitted changes are committed to the branch.                         │
+                      │ Ignored files, such as build output, are deleted.                        │
                       │                                                                          │
-                      │ Its worktree is removed.                                                 │
-                      │ Its branch is deleted if it is merged, and stays otherwise.              │
-                      │ It is refused while the worktree has uncommitted changes.                │
+                      │ Why, if you want to keep a note                                          │
                       │                                                                          │
                       │                                                                          │
-                      │  enter clean   esc cancel                                                │
+                      │                                                                          │
+                      │  enter drop   esc cancel                                                 │
                       ╰──────────────────────────────────────────────────────────────────────────╯
-                        ╰ ✓agent ▸gates ·you ·PR ────╯ ╰ ✓agent ✓gates ?you ·PR ───────────╯
-                                                         ↓ 2 more
 
 
 ╭─ 18 Add rate limiting to the login endpoint ─────────────────────────────────────────────────────────────────────────╮
@@ -31,7 +31,7 @@
 │ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as the server answers.     │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   i talk   c recheck   D clean   n new   o task   h j k l move  / find
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task    h j k l move  / find
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -142,89 +142,65 @@
 9:101-112 dim
 9:114-115 dim
 9:117-118 dim
-10:24-24 dim
-10:53-53 dim
-10:55-55 dim
-10:57-66 bold
-10:68-70 bold
-10:72-74 bold
-10:76-81 bold
-10:83-86 bold
-10:88-89 bold
-10:91-91 dim
-10:93-93 dim
+10:22-23 bold
+10:25-28 bold
+10:30-33 bold
+10:35-37 bold
+10:39-92 bold
+10:94-94 bold
+10:96-97 bold
 10:118-118 dim
-11:24-24 dim
-11:26-28 dim
-11:30-34 dim
-11:36-40 dim
-11:53-53 dim
-11:55-55 dim
-11:91-91 dim
-11:93-93 dim
-11:95-99 dim
+11:22-22 bold
+11:24-26 bold
+11:28-31 bold
+11:33-40 bold
+11:42-43 bold
+11:45-47 bold
+11:49-53 bold
+11:55-62 bold
+11:97-97 bold
+11:98-99 dim
 11:101-105 dim
 11:107-112 dim
 11:118-118 dim
-12:22-23 bold
-12:25-29 bold
-12:31-34 bold
-12:36-38 bold
-12:40-92 bold
-12:94-94 bold
-12:96-97 bold
+12:22-22 bold
+12:97-97 bold
 12:98-118 dim
 13:22-22 bold
-13:24-26 bold
-13:28-31 bold
-13:33-40 bold
-13:42-43 bold
-13:45-47 bold
-13:49-53 bold
-13:55-62 bold
 13:97-97 bold
 14:22-22 bold
 14:97-97 bold
 15:22-22 bold
 15:97-97 bold
 16:22-22 bold
+16:24-30 dim
+16:32-37 dim
+16:39-42 dim
+16:44-45 dim
+16:47-51 dim
+16:53-59 dim
+16:61-63 dim
+16:65-72 dim
 16:97-97 bold
 17:22-22 bold
-17:24-25 dim
-17:27-28 dim
-17:30-36 dim
-17:38-42 dim
-17:44-46 dim
-17:48-55 dim
-17:57-59 dim
-17:61-71 dim
-17:73-80 dim
 17:97-97 bold
 18:22-22 bold
 18:97-97 bold
 19:22-22 bold
 19:97-97 bold
 20:22-22 bold
-20:24-24 reversed
-20:25-29 bold | reversed
-20:30-30 reversed
-20:31-35 bold | reversed
-20:36-36 reversed
-20:39-41 bold
 20:97-97 bold
-21:22-97 bold
-22:24-24 dim
-22:33-38 bold
-22:40-43 dim
-22:45-47 dim
-22:49-53 dim
-22:55-55 dim
-22:71-74 bold
-22:76-78 dim
-22:80-91 dim
-23:57-57 dim
-23:59-59 dim
-23:61-64 dim
+21:22-22 bold
+21:97-97 bold
+22:22-22 bold
+22:24-24 reversed
+22:25-29 bold | reversed
+22:30-30 reversed
+22:31-34 bold | reversed
+22:35-35 reversed
+22:38-40 bold
+22:97-97 bold
+23:22-97 bold
 26:3-4 bold
 26:6-8 bold
 26:10-13 bold
@@ -281,8 +257,8 @@
 33:51-51 bold
 33:60-60 bold
 33:72-72 bold
-33:82-82 bold
-33:90-90 bold
+33:81-81 bold
+33:89-89 bold
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

@@ -73,7 +73,7 @@ use crate::task_log;
 use crate::task_run::{TaskRun, with_store};
 use crate::terminal::{self, Attachment, Host, Terminal, TerminalSize};
 use crate::transition::Trigger;
-use crate::worktree::{self, Cleaned, has_worktree};
+use crate::worktree::{self, Cleaned, Dropped, has_worktree};
 
 /// How long to wait before the event store is tried again after it failed.
 const STORE_RETRY: Duration = Duration::from_secs(1);
@@ -101,9 +101,9 @@ struct Inner {
 struct Running {
     tasks: JoinSet<()>,
     controls: HashMap<(ProjectName, TaskId), Controls>,
-    /// The project of every clean that is going on. No queued task of it starts
-    /// meanwhile, because the clean may be removing its worktree.
-    cleaning: Vec<ProjectName>,
+    /// The project of every clean and drop that is going on. No queued task of it
+    /// starts meanwhile, because its worktree may be removed.
+    closing: Vec<ProjectName>,
     /// The tasks that are being pushed, so that no two requests open a pull request
     /// for the same one.
     pushing: HashSet<(ProjectName, TaskId)>,
@@ -139,7 +139,7 @@ struct QueuePause<'a> {
 impl<'a> QueuePause<'a> {
     fn new(scheduler: &'a Scheduler, project: &'a ProjectName) -> Self {
         if let Some(running) = scheduler.running().as_mut() {
-            running.cleaning.push(project.clone());
+            running.closing.push(project.clone());
         }
         Self { scheduler, project }
     }
@@ -148,12 +148,9 @@ impl<'a> QueuePause<'a> {
 impl Drop for QueuePause<'_> {
     fn drop(&mut self) {
         if let Some(running) = self.scheduler.running().as_mut()
-            && let Some(index) = running
-                .cleaning
-                .iter()
-                .position(|name| name == self.project)
+            && let Some(index) = running.closing.iter().position(|name| name == self.project)
         {
-            running.cleaning.swap_remove(index);
+            running.closing.swap_remove(index);
         }
     }
 }
@@ -376,8 +373,8 @@ impl Scheduler {
     }
 
     /// Waits until the task has ended, that is until it is Needs review,
-    /// Passed, Failed, Error, or Cleaned, and returns it. Keeps waiting while the
-    /// event store cannot be read.
+    /// Passed, Failed, Error, Cleaned, or Dropped, and returns it. Keeps waiting
+    /// while the event store cannot be read.
     ///
     /// # Errors
     ///
@@ -743,8 +740,14 @@ impl Scheduler {
             let _pause = QueuePause::new(self, project);
             worktree::clean(&mut store, &lock, &registered.git_dir, id, &base)
         };
+        self.after_closing(project);
+        cleaned
+    }
+
+    /// Tells those who wait that a task may have ended, and starts queued tasks,
+    /// because a slot may have become free during the pause.
+    fn after_closing(&self, project: &ProjectName) {
         self.0.ended.send_replace(());
-        // A slot may have become free during the pause.
         if let Err(error) = self.try_start_queued_of(project) {
             tracing::error!(
                 project = project.as_str(),
@@ -752,7 +755,64 @@ impl Scheduler {
                 "could not start the queued tasks of the project"
             );
         }
-        cleaned
+    }
+
+    /// Gives up a task that is queued or has ended, with a `note` of the user on
+    /// why. Its worktree is removed, and its branch and logs are kept. What is not
+    /// committed in the worktree is committed to the branch first, except for
+    /// ignored files. No queued task of the project starts until this is over.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
+    /// [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no such
+    /// project or task, [`Error::NotDroppable`] if the task is active or closed,
+    /// [`Error::CopiesEdited`] if a file that nook copied into the worktree was
+    /// edited, [`Error::WorktreeGone`] or [`Error::NotOnTaskBranch`] if the worktree
+    /// is not one of the repository or is on another branch, and the errors of
+    /// committing, of [`config::load`](crate::config::load), and of the event store.
+    ///
+    /// # Panics
+    ///
+    /// Panics if dropping the task panics.
+    pub async fn drop_task(
+        &self,
+        project: ProjectName,
+        id: TaskId,
+        note: Option<String>,
+    ) -> Result<Dropped, Error> {
+        let this = self.clone();
+        spawn_blocking(move || this.drop_now(&project, id, note))
+            .await
+            .expect("dropping a task does not panic")
+    }
+
+    fn drop_now(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        note: Option<String>,
+    ) -> Result<Dropped, Error> {
+        let (registered, loaded) = load_project(&self.0.nook, project)?;
+        let base = base_branch(&registered.git_dir, &loaded.config)?;
+        let mut store = self.open_store(project)?;
+        let place = worktree::Place {
+            lock: &self.0.nook.project_lock(project),
+            repo: &registered.git_dir,
+            index: self.0.nook.task_index(project, id),
+            loaded: &loaded,
+            base: &base,
+        };
+        let note = note.filter(|note| !note.trim().is_empty());
+        let dropped = {
+            let _pause = QueuePause::new(self, project);
+            if store.task(id)?.state.is_finished() {
+                self.wait_until_over(project, id)?;
+            }
+            worktree::drop_task(&mut store, &place, id, note)
+        };
+        self.after_closing(project);
+        dropped
     }
 
     /// Records the decision of a person about a task that needs review, as
@@ -992,6 +1052,7 @@ impl Scheduler {
     /// `agent` to the agent of the last run. Both `nook.toml` files are read again
     /// when the run starts. The worktree is not prepared again, and keeps the
     /// settings that it was prepared with, unless no run has finished preparing it.
+    /// A dropped task gets a new worktree from its branch.
     /// If the task was created interactive, the user talks to the agent again, and
     /// there may be no prompt. Otherwise the agent works alone, also after a
     /// conversation.
@@ -1002,14 +1063,14 @@ impl Scheduler {
     ///
     /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
     /// [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no such
-    /// project or task, [`Error::NotRetryable`] if the task is not Failed or Error,
-    /// [`Error::PromptMissing`] if there is no prompt to use,
+    /// project or task, [`Error::NotRetryable`] if the task is not Failed, Error,
+    /// or Dropped, [`Error::PromptMissing`] if there is no prompt to use,
     /// [`Error::NoInteractiveArgs`] or [`Error::PromptNotPassed`] if the task is
     /// interactive and the agent cannot run so, [`Error::WorktreeGone`]
     /// if its worktree was removed or is not one of the repository,
     /// [`Error::NotOnTaskBranch`] if the worktree is on another branch,
-    /// [`Error::BranchNotFound`] if the branch is gone, and the errors of
-    /// [`config::load`](crate::config::load),
+    /// [`Error::BranchNotFound`] or [`Error::DroppedBranchGone`] if the branch is
+    /// gone, and the errors of [`config::load`](crate::config::load),
     /// [`Config::agent`](crate::config::Config::agent) and of the event store.
     ///
     /// # Panics
@@ -1100,7 +1161,7 @@ impl Scheduler {
     /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
     /// [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no such
     /// project or task, [`Error::NoConversation`] if the task has not stopped or is
-    /// cleaned, [`Error::NeverPrepared`] if its worktree was never ready,
+    /// closed, [`Error::NeverPrepared`] if its worktree was never ready,
     /// [`Error::NoInteractiveArgs`] or [`Error::PromptNotPassed`] if the agent cannot
     /// run interactively or would not get the reasons, [`Error::WorktreeGone`],
     /// [`Error::NotOnTaskBranch`], and [`Error::BranchNotFound`] as for
@@ -1131,7 +1192,7 @@ impl Scheduler {
         let task = store.task(id)?;
         conversation::ensure_stopped(&task)?;
         let history = History::read(&store.events(id)?);
-        if !history.prepared {
+        if !history.is_ready() {
             return Err(Error::NeverPrepared { id });
         }
         let agent = loaded.config.agent(history.agent.as_deref())?;
@@ -1186,16 +1247,16 @@ impl Scheduler {
         }
     }
 
-    /// Deletes the logs of task `id`, or of every Cleaned task of `project` if
+    /// Deletes the logs of task `id`, or of every closed task of `project` if
     /// `id` is `None`. Returns the tasks that had logs, ordered by ID. The
     /// recorded events are kept.
     ///
     /// # Errors
     ///
     /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there
-    /// is no such project or task, [`Error::NotCleaned`] if the task `id` is not
-    /// Cleaned, [`Error::DeleteTaskLogs`] if a directory cannot be deleted, and
-    /// the errors of reading the event store.
+    /// is no such project or task, [`Error::NotClosed`] if the task `id` is not
+    /// Cleaned or Dropped, [`Error::DeleteTaskLogs`] if a directory cannot be
+    /// deleted, and the errors of reading the event store.
     ///
     /// # Panics
     ///
@@ -1209,21 +1270,22 @@ impl Scheduler {
         let nook = self.0.nook.clone();
         let name = project.clone();
         with_store(&self.0.nook, &project, move |store| {
-            // No state follows Cleaned, so no process writes to the logs of a
-            // task that is Cleaned here.
-            let cleaned = if let Some(id) = id {
+            // A retry of a dropped task takes the lock too, so no process writes to
+            // the logs of a task that is closed here.
+            let _lock = ProjectLock::acquire(&nook.project_lock(&name))?;
+            let closed = if let Some(id) = id {
                 let state = store.task(id)?.state;
-                if state != TaskState::Cleaned {
-                    return Err(Error::NotCleaned { id, state });
+                if !state.is_closed() {
+                    return Err(Error::NotClosed { id, state });
                 }
                 vec![id]
             } else {
                 let mut tasks = store.tasks()?;
-                tasks.retain(|task| task.state == TaskState::Cleaned);
+                tasks.retain(|task| task.state.is_closed());
                 tasks.into_iter().map(|task| task.id).collect()
             };
             let mut deleted = Vec::new();
-            for id in cleaned {
+            for id in closed {
                 if task_log::delete(&nook.task_logs(&name, id))? {
                     deleted.push(id);
                 }
@@ -1328,7 +1390,7 @@ impl Scheduler {
         project: &ProjectName,
         limit: NonZeroUsize,
     ) -> Result<(), Error> {
-        if running.cleaning.contains(project) {
+        if running.closing.contains(project) {
             return Ok(());
         }
         while let Some(task) = store.start_next(limit)? {
@@ -1458,7 +1520,8 @@ impl Scheduler {
             | TaskState::Passed
             | TaskState::Failed
             | TaskState::Error
-            | TaskState::Cleaned => return Ok(()),
+            | TaskState::Cleaned
+            | TaskState::Dropped => return Ok(()),
         };
         store.change_state(id, StateChanged::new(state, trigger, reason)?)?;
         Ok(())

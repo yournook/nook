@@ -16,7 +16,7 @@
 //! cannot be trusted, so the task is an Error.
 //!
 //! Tasks run in parallel, so the branches of other tasks change too. A change
-//! to a branch is expected if the task that owns it was active or was cleaned
+//! to a branch is expected if the task that owns it was active or was closed
 //! in the meantime. The branch of a task that had already finished is compared
 //! like any other.
 
@@ -56,8 +56,8 @@ impl Snapshot {
     /// would not do, because the agent can point it to another repository.
     /// `lock` is the lock file of the project.
     pub(crate) fn take(store: &EventStore, lock: &Path, repo: &Path) -> Result<Self, Error> {
-        // Cleaning a task deletes its branch and records that as one step
-        // under the lock.
+        // Cleaning a task deletes its branch, and dropping one may commit to it.
+        // Each records that as one step under the lock.
         let _lock = ProjectLock::acquire(lock)?;
         // The states come first here and last in `changes`, so that a task
         // that changed its branch in between was active in one of them.
@@ -107,7 +107,7 @@ impl Snapshot {
     }
 
     /// Whether `name` is the branch of one of `tasks` that is active, or that was
-    /// active or cleaned since this snapshot.
+    /// active or closed since this snapshot.
     fn is_expected(&self, name: &str, tasks: &[Task]) -> bool {
         let Some(branch) = name.strip_prefix("refs/heads/") else {
             return false;
@@ -127,7 +127,8 @@ impl Snapshot {
                     | TaskState::Passed
                     | TaskState::Failed
                     | TaskState::Error
-                    | TaskState::Cleaned => changed,
+                    | TaskState::Cleaned
+                    | TaskState::Dropped => changed,
                 }
             })
     }

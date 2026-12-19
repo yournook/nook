@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   a approve   r reject   i talk   c recheck          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk   c recheck  j k move
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -270,9 +270,9 @@
 23:62-68 #b0b3be on #e3e5ec
 23:69-69 on #e3e5ec
 23:70-70 on #eceef3
-23:71-71 #c1c4ce on #eceef3
-23:72-72 on #eceef3
-23:73-73 #c1c4ce on #eceef3
-23:74-74 on #eceef3
-23:75-78 #c1c4ce on #eceef3
+23:71-71 on #e3e5ec
+23:72-72 #cdbc9f on #e3e5ec bold
+23:73-73 on #e3e5ec
+23:74-77 #b0b3be on #e3e5ec
+23:78-78 on #e3e5ec
 23:79-79 on #eceef3

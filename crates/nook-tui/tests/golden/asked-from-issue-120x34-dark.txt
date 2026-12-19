@@ -28,10 +28,10 @@
 │ ○ ┃╰──────────────────────────────── ↓ 11 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
 │ ● ┃  a Approve all 5   r Reject   i Talk to the agent                                                            ┃   │
 │ ga┃                                                                                                              ┃s  │
-│ is┃  space keys   q close   c recheck   D clean   tab next   O GitHub     j k move  ctrl+d ctrl+u scroll  / find ┃   │
+│ is┃  space keys   q close   c recheck   D drop   tab next   O GitHub      j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   a approve   r reject   i talk   c recheck   D clean   n new   o task   h j k l move  / find
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task    h j k l move  / find
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -390,16 +390,16 @@
 30:40-40 on panel
 30:41-41 on surface
 30:42-42 yellow on surface bold
-30:43-49 on surface
-30:50-50 on panel
-30:51-51 on surface
-30:52-54 yellow on surface bold
-30:55-60 on surface
-30:61-61 on panel
-30:62-62 on surface
-30:63-63 yellow on surface bold
-30:64-71 on surface
-30:72-75 on panel
+30:43-48 on surface
+30:49-49 on panel
+30:50-50 on surface
+30:51-53 yellow on surface bold
+30:54-59 on surface
+30:60-60 on panel
+30:61-61 on surface
+30:62-62 yellow on surface bold
+30:63-70 on surface
+30:71-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
 30:78-78 dim on panel
@@ -462,21 +462,21 @@
 33:71-71 on #252536
 33:72-72 #6b635b on #252536 bold
 33:73-73 on #252536
-33:74-78 #5b5e73 on #252536
-33:79-79 on #252536
-33:80-80 on #1c1c2b
-33:81-81 on #252536
-33:82-82 #6b635b on #252536 bold
-33:83-83 on #252536
-33:84-86 #5b5e73 on #252536
-33:87-87 on #252536
-33:88-88 on #1c1c2b
-33:89-89 on #252536
-33:90-90 #6b635b on #252536 bold
-33:91-91 on #252536
-33:92-95 #5b5e73 on #252536
-33:96-96 on #252536
-33:97-98 on #1c1c2b
+33:74-77 #5b5e73 on #252536
+33:78-78 on #252536
+33:79-79 on #1c1c2b
+33:80-80 on #252536
+33:81-81 #6b635b on #252536 bold
+33:82-82 on #252536
+33:83-85 #5b5e73 on #252536
+33:86-86 on #252536
+33:87-87 on #1c1c2b
+33:88-88 on #252536
+33:89-89 #6b635b on #252536 bold
+33:90-90 on #252536
+33:91-94 #5b5e73 on #252536
+33:95-95 on #252536
+33:96-98 on #1c1c2b
 33:99-99 hover on #1c1c2b
 33:100-100 on #1c1c2b
 33:101-101 hover on #1c1c2b

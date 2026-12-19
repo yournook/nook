@@ -31,7 +31,7 @@ use crate::prepared;
 use crate::project::{Project, ProjectName};
 use crate::recheck::Recheck;
 use crate::refs;
-use crate::retry::History;
+use crate::retry::{Found, History};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
@@ -131,7 +131,7 @@ impl<'a> TaskRun<'a> {
         }
         let agent = loaded.config.agent(history.agent.as_deref())?;
         let base_commit = self.open_worktree(store, task, &history).await?;
-        if !history.prepared {
+        if !history.is_ready() {
             self.prepare(store, task, &history).await?;
         }
         let before = self.look_before(task).await?;
@@ -197,8 +197,9 @@ impl<'a> TaskRun<'a> {
         self.run_checks(store, task, checked, &before).await
     }
 
-    /// Finds the worktree of an earlier run, or creates the branch and the worktree
-    /// if there is none. Returns the commit that the branch started at.
+    /// Finds the worktree of an earlier run, or creates it: from the branch if the
+    /// task was dropped, and together with the branch if there is none. Returns the
+    /// commit that the branch started at.
     async fn open_worktree(
         &self,
         store: &mut EventStore,
@@ -215,11 +216,15 @@ impl<'a> TaskRun<'a> {
                 let _lock = ProjectLock::acquire(&lock)?;
                 history.find_worktree(&git_dir, &task, index, &base)?
             } else {
-                None
+                Found::Nothing
             };
             match found {
-                Some(base_commit) => Ok((base_commit, false)),
-                None => Ok((worktree::create(&lock, &git_dir, &task, &base)?, true)),
+                Found::Worktree { base_commit } => Ok((base_commit, false)),
+                Found::Branch { base_commit } => {
+                    worktree::restore(&lock, &git_dir, &task)?;
+                    Ok((base_commit, true))
+                }
+                Found::Nothing => Ok((worktree::create(&lock, &git_dir, &task, &base)?, true)),
             }
         })
         .await

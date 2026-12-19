@@ -8,20 +8,20 @@
 ╰─────────────────────╯ ╰ ▸agent ·gates ·you ·PR ────╯ ┗ ✓agent ✓gates ?you ·PR ━━━━━━━━━━━┛ ╰────────────────────────╯
 
                         ╭─ ▸ 21 ─────────────── 21m ─╮ ╭─ ? 16 ────────────────────── 50m ─╮ ╭─ ✓ 10 ──────────── 1d ─╮
-                        │ Rework the settings page   │ │ Regenerate the API client from t… │ │ Remove the unused fea… │
-                        │ the agent works            │ │ every check passed, but lint: pa… │ │ every check passed     │
-                      ╭─ Clean task 18? ───────────────────────────────────────────────────── ✕ ─╮────────────────────╯
-                      │ Add rate limiting to the login endpoint                                  │
+                      ╭─ Drop task 18? ────────────────────────────────────────────────────── ✕ ─╮ove the unused fea… │
+                      │ Add rate limiting to the login endpoint                                  │ry check passed     │
+                      │                                                                          │────────────────────╯
+                      │ The worktree is removed.                                                 │
+                      │ The branch nook/18 and the logs are kept.                                │
+                      │ Uncommitted changes are committed to the branch.                         │
+                      │ Ignored files, such as build output, are deleted.                        │
                       │                                                                          │
-                      │ Its worktree is removed.                                                 │
-                      │ Its branch is deleted if it is merged, and stays otherwise.              │
-                      │ It is refused while the worktree has uncommitted changes.                │
+                      │ Why, if you want to keep a note                                          │
                       │                                                                          │
                       │                                                                          │
-                      │  enter clean   esc cancel                                                │
+                      │                                                                          │
+                      │  enter drop   esc cancel                                                 │
                       ╰──────────────────────────────────────────────────────────────────────────╯
-                        ╰ ✓agent ▸gates ·you ·PR ────╯ ╰ ✓agent ✓gates ?you ·PR ───────────╯
-                                                         ↓ 2 more
 
 
 ╭─ 18 Add rate limiting to the login endpoint ─────────────────────────────────────────────────────────────────────────╮
@@ -31,7 +31,7 @@
 │ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as the server answers.     │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   i talk   c recheck   D clean   n new   o task   h j k l move  / find
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task    h j k l move  / find
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -193,66 +193,47 @@
 9:101-112 line
 9:114-115 dim
 9:117-118 line
-10:24-24 line
-10:53-53 line
-10:55-55 line
-10:57-66 bold
-10:68-70 bold
-10:72-74 bold
-10:76-81 bold
-10:83-86 bold
-10:88-89 bold
-10:91-91 line
-10:93-93 line
+10:22-23 red on panel
+10:24-24 on panel
+10:25-28 red on panel bold
+10:29-29 on panel
+10:30-33 red on panel bold
+10:34-34 on panel
+10:35-37 red on panel bold
+10:38-38 on panel
+10:39-92 red on panel
+10:93-93 on surface
+10:94-94 on surface bold
+10:95-95 on surface
+10:96-97 red on panel
 10:118-118 line
-11:24-24 line
-11:26-28 dim
-11:30-34 dim
-11:36-40 dim
-11:53-53 line
-11:55-55 line
-11:57-61 yellow
-11:63-67 yellow
-11:69-75 yellow
-11:77-79 yellow
-11:81-85 yellow
-11:87-89 yellow
-11:91-91 line
-11:93-93 line
-11:95-99 dim
+11:22-22 red on panel
+11:23-23 on panel
+11:24-26 on panel bold
+11:27-27 on panel
+11:28-31 on panel bold
+11:32-32 on panel
+11:33-40 on panel bold
+11:41-41 on panel
+11:42-43 on panel bold
+11:44-44 on panel
+11:45-47 on panel bold
+11:48-48 on panel
+11:49-53 on panel bold
+11:54-54 on panel
+11:55-62 on panel bold
+11:63-96 on panel
+11:97-97 red on panel
+11:98-99 dim
 11:101-105 dim
 11:107-112 dim
 11:118-118 line
-12:22-23 red on panel
-12:24-24 on panel
-12:25-29 red on panel bold
-12:30-30 on panel
-12:31-34 red on panel bold
-12:35-35 on panel
-12:36-38 red on panel bold
-12:39-39 on panel
-12:40-92 red on panel
-12:93-93 on surface
-12:94-94 on surface bold
-12:95-95 on surface
-12:96-97 red on panel
+12:22-22 red on panel
+12:23-96 on panel
+12:97-97 red on panel
 12:98-118 line
 13:22-22 red on panel
-13:23-23 on panel
-13:24-26 on panel bold
-13:27-27 on panel
-13:28-31 on panel bold
-13:32-32 on panel
-13:33-40 on panel bold
-13:41-41 on panel
-13:42-43 on panel bold
-13:44-44 on panel
-13:45-47 on panel bold
-13:48-48 on panel
-13:49-53 on panel bold
-13:54-54 on panel
-13:55-62 on panel bold
-13:63-96 on panel
+13:23-96 on panel
 13:97-97 red on panel
 14:22-22 red on panel
 14:23-96 on panel
@@ -261,64 +242,55 @@
 15:23-96 on panel
 15:97-97 red on panel
 16:22-22 red on panel
-16:23-96 on panel
+16:23-23 on panel
+16:24-30 dim on panel
+16:31-31 on panel
+16:32-37 dim on panel
+16:38-38 on panel
+16:39-42 dim on panel
+16:43-43 on panel
+16:44-45 dim on panel
+16:46-46 on panel
+16:47-51 dim on panel
+16:52-52 on panel
+16:53-59 dim on panel
+16:60-60 on panel
+16:61-63 dim on panel
+16:64-64 on panel
+16:65-72 dim on panel
+16:73-96 on panel
 16:97-97 red on panel
 17:22-22 red on panel
-17:23-23 on panel
-17:24-25 dim on panel
-17:26-26 on panel
-17:27-28 dim on panel
-17:29-29 on panel
-17:30-36 dim on panel
-17:37-37 on panel
-17:38-42 dim on panel
-17:43-43 on panel
-17:44-46 dim on panel
-17:47-47 on panel
-17:48-55 dim on panel
-17:56-56 on panel
-17:57-59 dim on panel
-17:60-60 on panel
-17:61-71 dim on panel
-17:72-72 on panel
-17:73-80 dim on panel
-17:81-96 on panel
+17:23-96 on panel
 17:97-97 red on panel
 18:22-22 red on panel
 18:23-96 on panel
 18:97-97 red on panel
 19:22-22 red on panel
-19:23-96 on panel
+19:23-23 on panel
+19:24-95 on surface
+19:96-96 on panel
 19:97-97 red on panel
 20:22-22 red on panel
-20:23-23 on panel
-20:24-24 on red
-20:25-29 ink on red bold
-20:30-30 on red
-20:31-35 ink on red bold
-20:36-36 on red
-20:37-37 on panel
-20:38-38 on surface
-20:39-41 yellow on surface bold
-20:42-49 on surface
-20:50-96 on panel
+20:23-96 on panel
 20:97-97 red on panel
-21:22-97 red on panel
-22:24-24 line
-22:26-31 green
-22:33-38 blue bold
-22:40-43 dim
-22:45-47 dim
-22:49-53 line
-22:55-55 line
-22:57-62 green
-22:64-69 green
-22:71-74 yellow bold
-22:76-78 dim
-22:80-91 line
-23:57-57 dim
-23:59-59 dim
-23:61-64 dim
+21:22-22 red on panel
+21:23-96 on panel
+21:97-97 red on panel
+22:22-22 red on panel
+22:23-23 on panel
+22:24-24 on red
+22:25-29 ink on red bold
+22:30-30 on red
+22:31-34 ink on red bold
+22:35-35 on red
+22:36-36 on panel
+22:37-37 on surface
+22:38-40 yellow on surface bold
+22:41-48 on surface
+22:49-96 on panel
+22:97-97 red on panel
+23:22-97 red on panel
 26:0-1 yellow on panel
 26:2-2 on panel
 26:3-4 yellow on panel bold
@@ -490,16 +462,16 @@
 33:70-70 on panel
 33:71-71 on surface
 33:72-72 yellow on surface bold
-33:73-79 on surface
-33:80-80 on panel
-33:81-81 on surface
-33:82-82 yellow on surface bold
-33:83-87 on surface
-33:88-88 on panel
-33:89-89 on surface
-33:90-90 yellow on surface bold
-33:91-96 on surface
-33:97-98 on panel
+33:73-78 on surface
+33:79-79 on panel
+33:80-80 on surface
+33:81-81 yellow on surface bold
+33:82-86 on surface
+33:87-87 on panel
+33:88-88 on surface
+33:89-89 yellow on surface bold
+33:90-95 on surface
+33:96-98 on panel
 33:99-99 dim on panel
 33:100-100 on panel
 33:101-101 dim on panel

@@ -3,7 +3,7 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 
-use crate::action::{Action, is_cancelled_by_cleaning};
+use crate::action::{Action, is_cancelled_by_dropping};
 use crate::app::{App, Group, Layout};
 use crate::canvas::{Canvas, THIN};
 use crate::details::{Details, Pane};
@@ -106,9 +106,8 @@ impl App {
                         Some(open) => format!("push to PR #{}", open.number),
                         None => "open a pull request".to_owned(),
                     },
-                    Action::Clean if is_cancelled_by_cleaning(overview) => "cancel".to_owned(),
-                    Action::Clean => "remove the worktree".to_owned(),
-                    Action::Reject | Action::Stop => action.name().to_owned(),
+                    Action::Drop if is_cancelled_by_dropping(overview) => "cancel".to_owned(),
+                    Action::Reject | Action::Stop | Action::Drop => action.name().to_owned(),
                 };
                 entries.push(does(action.label(), KeyCode::Char(action.key()), name));
             }
@@ -137,7 +136,12 @@ impl App {
                 moves("ctrl+d/u", "by half of its height"),
             ],
             Some(details) => moves_of(details),
-            None if self.selected.is_none() => Vec::new(),
+            None if self.chosen().is_none() => Vec::new(),
+            None if self.closed.is_some() => vec![
+                moves("j k", "task"),
+                moves("gg G", "first, last task"),
+                moves("ctrl+d/u", "by half of the list"),
+            ],
             None => {
                 let columns = self.layout == Layout::Columns;
                 let mut entries = Vec::new();
@@ -180,18 +184,22 @@ impl App {
             all.push(leaves());
             return all;
         }
-        let searched = match &self.details {
-            Some(details) => {
-                let back = match details.pane {
-                    Pane::List => "back to the board",
-                    Pane::Text => "back to the list",
-                };
-                all.push(does("q", KeyCode::Char('q'), back));
-                details.search.is_some()
+        let searched = if let Some(details) = &self.details {
+            let back = match details.pane {
+                Pane::List if self.closed.is_some() => "back to the closed tasks",
+                Pane::List => "back to the board",
+                Pane::Text => "back to the list",
+            };
+            all.push(does("q", KeyCode::Char('q'), back));
+            details.search.is_some()
+        } else {
+            if self.closed.is_some() {
+                all.push(does("q", KeyCode::Char('q'), "back to the board"));
             }
-            None => self.search.is_some(),
+            self.search.is_some()
         };
-        if !self.board().column(Group::NeedsYou).is_empty() {
+        let in_closed = self.closed.is_some() && self.details.is_none();
+        if !in_closed && !self.board().column(Group::NeedsYou).is_empty() {
             all.push(does("tab", KeyCode::Tab, "next that needs you"));
             all.push(does("shift+tab", KeyCode::BackTab, "the one before"));
         }
@@ -209,7 +217,10 @@ impl App {
         };
         all.push(does("/", KeyCode::Char('/'), find));
         all.push(does(":", KeyCode::Char(':'), "type a command"));
-        if self.details.is_some() {
+        if self.details.is_none() && self.closed.is_none() {
+            all.push(does("v", KeyCode::Char('v'), "closed tasks"));
+        }
+        if self.details.is_some() || self.closed.is_some() {
             all.push(leaves());
         } else {
             all.push(does("q q", KeyCode::Char('q'), "leave nook"));
@@ -519,7 +530,7 @@ mod tests {
             all.push((format!("a conversation {keys}"), Box::new(make)));
         }
         for state in states() {
-            if state != TaskState::Cleaned {
+            if !state.is_closed() {
                 let make = move || board(state, size);
                 all.push((format!("board {state}"), Box::new(make)));
             }

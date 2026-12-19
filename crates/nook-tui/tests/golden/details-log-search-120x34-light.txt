@@ -28,10 +28,10 @@
 │ te┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
 │   ┃  t Run again   i Talk to the agent                                                                           ┃   │
 │ ga┃                                                                                                              ┃t  │
-│ Ta┃  space keys   q close   n next match   c recheck   D clean            j k move  ctrl+d ctrl+u scroll  / find ┃   │
+│ Ta┃  space keys   q close   n next match   c recheck   D drop             j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   i talk   t retry   c recheck   D clean   n new   o task                h j k l move  / find
+  space keys   enter open   i talk   t retry   c recheck   D drop   n new   o task                 h j k l move  / find
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -314,8 +314,8 @@
 30:55-55 on panel
 30:56-56 on surface
 30:57-57 yellow on surface bold
-30:58-64 on surface
-30:65-75 on panel
+30:58-63 on surface
+30:64-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
 30:78-78 dim on panel
@@ -372,21 +372,21 @@
 33:58-58 on #e3e5ec
 33:59-59 #cdbc9f on #e3e5ec bold
 33:60-60 on #e3e5ec
-33:61-65 #b0b3be on #e3e5ec
-33:66-66 on #e3e5ec
-33:67-67 on #eceef3
-33:68-68 on #e3e5ec
-33:69-69 #cdbc9f on #e3e5ec bold
-33:70-70 on #e3e5ec
-33:71-73 #b0b3be on #e3e5ec
-33:74-74 on #e3e5ec
-33:75-75 on #eceef3
-33:76-76 on #e3e5ec
-33:77-77 #cdbc9f on #e3e5ec bold
-33:78-78 on #e3e5ec
-33:79-82 #b0b3be on #e3e5ec
-33:83-83 on #e3e5ec
-33:84-98 on #eceef3
+33:61-64 #b0b3be on #e3e5ec
+33:65-65 on #e3e5ec
+33:66-66 on #eceef3
+33:67-67 on #e3e5ec
+33:68-68 #cdbc9f on #e3e5ec bold
+33:69-69 on #e3e5ec
+33:70-72 #b0b3be on #e3e5ec
+33:73-73 on #e3e5ec
+33:74-74 on #eceef3
+33:75-75 on #e3e5ec
+33:76-76 #cdbc9f on #e3e5ec bold
+33:77-77 on #e3e5ec
+33:78-81 #b0b3be on #e3e5ec
+33:82-82 on #e3e5ec
+33:83-98 on #eceef3
 33:99-99 #c1c4ce on #eceef3
 33:100-100 on #eceef3
 33:101-101 #c1c4ce on #eceef3

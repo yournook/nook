@@ -3,25 +3,25 @@
  ▌? 18  Add rate limiting to the login e… every check passed, but Specs ar… 12m
   ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
   ? 14  Fix the crash when the config fi… the task changed nothing           1h
-  ? 12  Delete accounts never confirmed   every check passed, but high ris…  2h
-  ✗ 17  Export the customer list as CSV   test: exit code 101               25m
-  ╭─ Clean task 18? ───────────────────────────────────────────────────── ✕ ─╮h
- W│ Add rate limiting to the login endpoint                                  │
-  │                                                                          │s
-  │ Its worktree is removed.                                                 │m
-  │ Its branch is deleted if it is merged, and stays otherwise.              │m
-  │ It is refused while the worktree has uncommitted changes.                │m
- Q│                                                                          │
+  ╭─ Drop task 18? ────────────────────────────────────────────────────── ✕ ─╮h
+  │ Add rate limiting to the login endpoint                                  │m
+  │                                                                          │h
+ W│ The worktree is removed.                                                 │
+  │ The branch nook/18 and the logs are kept.                                │s
+  │ Uncommitted changes are committed to the branch.                         │m
+  │ Ignored files, such as build output, are deleted.                        │m
   │                                                                          │m
- R│  enter clean   esc cancel                                                │
-  ╰──────────────────────────────────────────────────────────────────────────╯h
-  ✓ 10  Remove the unused feature flags   every check passed                 1d
+ Q│ Why, if you want to keep a note                                          │
+  │                                                                          │m
+ R│                                                                          │
+  │                                                                          │h
+  │  enter drop   esc cancel                                                 │d
+  ╰──────────────────────────────────────────────────────────────────────────╯
 
 
 
 
-
-  space keys   enter open   a approve   r reject   i talk   c recheck  j k move
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -112,63 +112,45 @@
 4:51-57 yellow
 4:59-65 yellow
 4:77-78 dim
-5:2-2 yellow bold
-5:4-5 dim
-5:8-13 bold
-5:15-22 bold
-5:24-28 bold
-5:30-38 bold
-5:42-46 yellow
-5:48-52 yellow
-5:54-60 yellow
-5:62-64 yellow
-5:66-69 yellow
-5:71-74 yellow
-5:77-78 dim
-6:2-2 red bold
-6:4-5 dim
-6:8-13 bold
-6:15-17 bold
-6:19-26 bold
-6:28-31 bold
-6:33-34 bold
-6:36-38 bold
-6:42-46 red
-6:48-51 red
-6:53-56 red
-6:58-60 red
-6:76-78 dim
-7:2-3 red on panel
-7:4-4 on panel
-7:5-9 red on panel bold
-7:10-10 on panel
-7:11-14 red on panel bold
-7:15-15 on panel
-7:16-18 red on panel bold
-7:19-19 on panel
-7:20-72 red on panel
-7:73-73 on surface
-7:74-74 on surface bold
-7:75-75 on surface
-7:76-77 red on panel
+5:2-3 red on panel
+5:4-4 on panel
+5:5-8 red on panel bold
+5:9-9 on panel
+5:10-13 red on panel bold
+5:14-14 on panel
+5:15-17 red on panel bold
+5:18-18 on panel
+5:19-72 red on panel
+5:73-73 on surface
+5:74-74 on surface bold
+5:75-75 on surface
+5:76-77 red on panel
+5:78-78 dim
+6:2-2 red on panel
+6:3-3 on panel
+6:4-6 on panel bold
+6:7-7 on panel
+6:8-11 on panel bold
+6:12-12 on panel
+6:13-20 on panel bold
+6:21-21 on panel
+6:22-23 on panel bold
+6:24-24 on panel
+6:25-27 on panel bold
+6:28-28 on panel
+6:29-33 on panel bold
+6:34-34 on panel
+6:35-42 on panel bold
+6:43-76 on panel
+6:77-77 red on panel
+6:78-78 dim
+7:2-2 red on panel
+7:3-76 on panel
+7:77-77 red on panel
 7:78-78 dim
 8:1-1 blue bold
 8:2-2 red on panel
-8:3-3 on panel
-8:4-6 on panel bold
-8:7-7 on panel
-8:8-11 on panel bold
-8:12-12 on panel
-8:13-20 on panel bold
-8:21-21 on panel
-8:22-23 on panel bold
-8:24-24 on panel
-8:25-27 on panel bold
-8:28-28 on panel
-8:29-33 on panel bold
-8:34-34 on panel
-8:35-42 on panel bold
-8:43-76 on panel
+8:3-76 on panel
 8:77-77 red on panel
 9:2-2 red on panel
 9:3-76 on panel
@@ -179,29 +161,27 @@
 10:77-77 red on panel
 10:78-78 dim
 11:2-2 red on panel
-11:3-76 on panel
+11:3-3 on panel
+11:4-10 dim on panel
+11:11-11 on panel
+11:12-17 dim on panel
+11:18-18 on panel
+11:19-22 dim on panel
+11:23-23 on panel
+11:24-25 dim on panel
+11:26-26 on panel
+11:27-31 dim on panel
+11:32-32 on panel
+11:33-39 dim on panel
+11:40-40 on panel
+11:41-43 dim on panel
+11:44-44 on panel
+11:45-52 dim on panel
+11:53-76 on panel
 11:77-77 red on panel
 11:78-78 dim
 12:2-2 red on panel
-12:3-3 on panel
-12:4-5 dim on panel
-12:6-6 on panel
-12:7-8 dim on panel
-12:9-9 on panel
-12:10-16 dim on panel
-12:17-17 on panel
-12:18-22 dim on panel
-12:23-23 on panel
-12:24-26 dim on panel
-12:27-27 on panel
-12:28-35 dim on panel
-12:36-36 on panel
-12:37-39 dim on panel
-12:40-40 on panel
-12:41-51 dim on panel
-12:52-52 on panel
-12:53-60 dim on panel
-12:61-76 on panel
+12:3-76 on panel
 12:77-77 red on panel
 12:78-78 dim
 13:1-1 dim bold
@@ -209,31 +189,34 @@
 13:3-76 on panel
 13:77-77 red on panel
 14:2-2 red on panel
-14:3-76 on panel
+14:3-3 on panel
+14:4-75 on surface
+14:76-76 on panel
 14:77-77 red on panel
 14:78-78 dim
 15:1-1 green bold
 15:2-2 red on panel
-15:3-3 on panel
-15:4-4 on red
-15:5-9 ink on red bold
-15:10-10 on red
-15:11-15 ink on red bold
-15:16-16 on red
-15:17-17 on panel
-15:18-18 on surface
-15:19-21 yellow on surface bold
-15:22-29 on surface
-15:30-76 on panel
+15:3-76 on panel
 15:77-77 red on panel
-16:2-77 red on panel
+16:2-2 red on panel
+16:3-76 on panel
+16:77-77 red on panel
 16:78-78 dim
-17:2-2 green bold
-17:4-5 dim
-17:42-46 dim
-17:48-52 dim
-17:54-59 dim
-17:77-78 dim
+17:2-2 red on panel
+17:3-3 on panel
+17:4-4 on red
+17:5-9 ink on red bold
+17:10-10 on red
+17:11-14 ink on red bold
+17:15-15 on red
+17:16-16 on panel
+17:17-17 on surface
+17:18-20 yellow on surface bold
+17:21-28 on surface
+17:29-76 on panel
+17:77-77 red on panel
+17:78-78 dim
+18:2-77 red on panel
 23:0-0 on panel
 23:1-1 on surface
 23:2-6 yellow on surface bold
@@ -259,9 +242,7 @@
 23:60-60 yellow on surface bold
 23:61-69 on surface
 23:70-70 on panel
-23:71-71 dim on panel
-23:72-72 on panel
-23:73-73 dim on panel
-23:74-74 on panel
-23:75-78 dim on panel
+23:71-71 on surface
+23:72-72 yellow on surface bold
+23:73-78 on surface
 23:79-79 on panel

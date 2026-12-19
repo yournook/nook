@@ -31,7 +31,7 @@
 │ Use the new logger in the mailer                                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   p pull request   i talk   D clean   n new   o task                     h j k l move  / find
+  space keys   enter open   p pull request   i talk   D drop   n new   o task                      h j k l move  / find
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -236,8 +236,8 @@
 33:28-28 bold
 33:45-45 bold
 33:54-54 bold
-33:64-64 bold
-33:72-72 bold
+33:63-63 bold
+33:71-71 bold
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

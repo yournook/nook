@@ -23,7 +23,7 @@ use crate::task::{Task, TaskState};
 const MAX_SIGNALS: usize = 50;
 
 /// Fails unless the user can start a conversation about `task`: it has stopped and
-/// was not cleaned.
+/// was not closed.
 ///
 /// # Errors
 ///

@@ -248,6 +248,9 @@ impl App {
                     format!("The worktree of task {id} was never ready. t runs it again.")
                 }
                 TaskState::Cleaned => format!("Task {id} is {state}, so its worktree is gone."),
+                TaskState::Dropped => {
+                    format!("Task {id} is {state}, so its worktree is gone. t runs it again.")
+                }
                 _ if overview.interactive => {
                     format!("Task {id} is {state}, so its conversation has ended.")
                 }

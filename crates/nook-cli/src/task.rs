@@ -15,7 +15,7 @@ use nook_core::protocol::{Request, Response};
 use nook_core::status::{StepLog, TaskReport};
 use nook_core::task::{TaskId, TaskState};
 use nook_core::task_log::SETTLED;
-use nook_core::worktree::{KeptBecause, Outcome};
+use nook_core::worktree::{DropOutcome, KeptBecause, Outcome};
 
 use nook_client as client;
 use nook_client::text::one_line;
@@ -161,6 +161,28 @@ pub fn clean(id: TaskId) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Drops the task `id` of the project of the current directory, with the `note` of
+/// the user, and prints what that did.
+pub fn drop_task(id: TaskId, note: Option<String>) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let mut connection = client::connect(&nook)?;
+    let request = Request::DropTask {
+        project,
+        task: id,
+        note,
+    };
+    match connection.request(&request)? {
+        Response::TaskDropped {
+            task,
+            worktree,
+            outcome,
+        } => print!("{}", drop_summary(&task, &worktree, &outcome)),
+        other => return Err(client::unexpected(other)),
+    }
+    Ok(())
+}
+
 /// Stops the active task `id` of the project of the current directory, waits
 /// until it has ended, and prints the recorded reason.
 pub fn stop(id: TaskId) -> anyhow::Result<()> {
@@ -224,8 +246,8 @@ pub fn decide(id: TaskId, verdict: Verdict) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Deletes the logs of the Cleaned task `id` of the project of the current
-/// directory, or of every Cleaned task if `id` is `None`, and prints which.
+/// Deletes the logs of the closed task `id` of the project of the current
+/// directory, or of every closed task if `id` is `None`, and prints which.
 pub fn delete_logs(id: Option<TaskId>) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?.name;
@@ -236,7 +258,7 @@ pub fn delete_logs(id: Option<TaskId>) -> anyhow::Result<()> {
     };
     match id {
         Some(id) if deleted.is_empty() => println!("task {id} has no logs"),
-        None if deleted.is_empty() => println!("no cleaned task has logs"),
+        None if deleted.is_empty() => println!("no closed task has logs"),
         _ => {
             for id in deleted {
                 println!("deleted the logs of task {id}");
@@ -244,6 +266,26 @@ pub fn delete_logs(id: Option<TaskId>) -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+fn drop_summary(task: &TaskReport, worktree: &Path, outcome: &DropOutcome) -> String {
+    let TaskReport { id, branch, .. } = task;
+    let removed = format!(
+        "dropped task {id}\nremoved the worktree {}\n",
+        worktree.display()
+    );
+    match outcome {
+        DropOutcome::Cancelled => format!("dropped task {id}, which was queued\n"),
+        DropOutcome::WorktreeRemoved { saved: None } => {
+            format!("{removed}kept the branch {branch}\n")
+        }
+        DropOutcome::WorktreeRemoved {
+            saved: Some(commit),
+        } => format!(
+            "{removed}kept the branch {branch}, with the uncommitted changes in commit {commit}\n"
+        ),
+        DropOutcome::NoWorktree => format!("dropped task {id}\nfound no worktree to remove\n"),
+    }
 }
 
 fn summary(task: &TaskReport, worktree: &Path, outcome: &Outcome) -> String {

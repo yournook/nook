@@ -22,7 +22,7 @@ The tasks are in four groups.
 | Needs you | Nothing moves until you decide: Needs review, Failed, or Error | Needs review, then Failed, then Error, each with the newest first |
 | Ready | Passed | The newest first |
 
-From 100 columns on, the groups are columns. If there are enough rows, a box below them shows the signals of the chosen task, its gates, how many commits and files it has, and its prompt. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was cleaned is not on the board. The first row counts it as closed.
+From 100 columns on, the groups are columns. If there are enough rows, a box below them shows the signals of the chosen task, its gates, how many commits and files it has, and its prompt. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was cleaned or dropped is not on the board. The first row counts it as closed, and `v` [lists it](#the-closed-tasks).
 
 A card shows the mark and the number of the task, how long it has been in its state, the first line of its prompt, what it is doing or why it stopped, and how far it is.
 
@@ -52,6 +52,7 @@ A card shows the mark and the number of the task, how long it has been in its st
 | `a`, `r`, `s`, `t`, `c`, `p`, `D` | [Does something with the chosen task](#what-you-can-do-with-a-task) |
 | `o` | Shows [what was asked](#tasks-from-an-issue) in the details of the chosen task |
 | `O` | Opens the pull request of the chosen task on GitHub, or else its issue |
+| `v` | Lists [the closed tasks](#the-closed-tasks), as a click on their number in the first row does |
 | `space` | Lists what you can do here, with the keys |
 | `:` | Takes [a command](#commands) |
 
@@ -78,7 +79,7 @@ The details open over the board. The list has everything there is to look at, an
 | `e` | Shows the standard error of a log instead of its standard output, and back |
 | `tab`, `shift+tab` | Opens the next or the previous task that needs you |
 | `space`, `:` | As on the board |
-| `q`, `esc` | Goes one step back: from the text to the list, and from the list to the board |
+| `q`, `esc` | Goes one step back: from the text to the list, and from the list to the board, or to the closed tasks if you came from there |
 
 A click on an item chooses it, a click on the text gives it the keys, and a click on `✕` or outside closes the details. The wheel moves what is under the pointer.
 
@@ -88,6 +89,20 @@ A click on an item chooses it, a click on the text gives it the keys, and a clic
 - If a log has only a standard error, that is shown.
 - The log of a step that runs is followed while its end is in view. Scroll up to stay at a place, and press `G` to follow it again.
 - Of a patch over 64 MiB, only the beginning is shown.
+
+## The closed tasks
+
+`v` lists the tasks that were cleaned or dropped, with the last one first: how each ended, and why. Of a dropped task, the reason is your note. Their worktrees are gone, but everything that Nook recorded is still there.
+
+| Key | What it does |
+|---|---|
+| `j`, `k`, `down`, `up`, `g`, `G`, `ctrl+d`, `ctrl+u` | Moves in the list |
+| `enter` | Opens the details with the results and the logs. `q` comes back to the list |
+| `t` | Runs a dropped task again |
+| `/` | Finds a closed task, as on the board |
+| `q`, `v`, `esc` | Goes back to the board |
+
+A click on the chosen task opens it, and one outside closes the list. A cleaned task cannot run again.
 
 ## What you can do with a task
 
@@ -100,16 +115,17 @@ Each key but `i` opens a dialog, and nothing happens before you confirm it with 
 | `r` | Rejects the task. It needs a reason | Needs review | `nook task reject` |
 | `s` | Stops the setup, the agent, or the gates | Working | `nook task stop` |
 | `i` | Starts [a conversation](#a-conversation-about-a-task-that-has-stopped) with the agent about the task, at once | Needs review, Failed, Error, or Passed | |
-| `t` | Runs the agent again in the same worktree, with a prompt that you can change | Failed or Error | `nook task retry` |
+| `t` | Runs the agent again in the same worktree, with a prompt that you can change. A dropped task gets a new worktree from its branch | Failed, Error, or Dropped | `nook task retry` |
 | `c` | Runs the gates again on the same commit | Needs review, Failed, or Error, if there is a commit and you did not reject the task | `nook task recheck` |
 | `p` | Pushes the task and opens a [pull request](#pull-requests) | Passed, if it has commits that its pull request lacks | |
-| `D` | Removes the worktree, and the branch if it is merged. Cancels a task that has never run | Every state but Working | `nook task clean` |
+| `D` | Drops the task, with a note if you write one: removes the worktree and keeps the branch and the logs. Cancels a task that has never run | Every open state but Working | `nook task drop` |
 
 - **The daemon decides.** A dialog stays open until the daemon has answered. If the task has changed in the meantime and the daemon refuses, the dialog says why, and nothing else happens.
 - **Approve** lists every reason why the task needs you and says how many you have not looked at, also from the board. It can be confirmed once the reasons of the last run have been shown.
 - **Run again** starts with what you wrote for the task. After a rejection, your reason is added below it. The agent is that of the last run until you choose another one.
 - **New task** takes the prompt, and after `tab` the agent, whether you [talk with it](#talking-with-the-agent), the name of the branch, and the scope. Patterns of the scope are separated by spaces, so a pattern with a space in it needs `nook run --scope`.
-- After an action in the details, they stay open and show the new state. On the board, the next task that needs you is chosen once this one does not need you anymore, unless you approved one that can get a pull request: it stays chosen, so that `p` opens that. After `n`, the new task is chosen.
+- **Drop** commits what was not committed to the branch first, and says which commit that is. Ignored files, such as build output, are deleted. If you edited a file that Nook copied into the worktree, such as `.env`, the task is not dropped, because Nook does not commit those. To remove a merged branch too, use `nook task clean`.
+- After an action in the details, they stay open and show the new state. Only dropping goes back to the board. On the board, the next task that needs you is chosen once this one does not need you anymore, unless you approved one that can get a pull request: it stays chosen, so that `p` opens that. After `n`, the new task is chosen.
 
 | Key in a dialog | What it does |
 |---|---|
@@ -130,7 +146,7 @@ A click outside closes a dialog too, but not one in which you wrote something.
 In the dialog for a new task, `shift+tab` or a click on `From a GitHub issue` lists the open issues of the repository, the newest first. Type to find one by its number, its title, or a label, choose it with `up` and `down`, and press `enter`. Its title and text are then in the field for the prompt. Read them, and change or add what you like, before `enter` starts the task.
 
 - What you wrote in one tab is still there when you come back to it. `shift+tab` from the text of an issue goes back to the list.
-- An issue that a task was started from has the number of that task at the right, and `enter` opens the task. After the task was cleaned, you can start another one.
+- An issue that a task was started from has the number of that task at the right, and `enter` opens the task. Once the task is closed, you can start another one.
 - Nook records the issue as you read it. If it changes on GitHub later, the task still shows the text from then, and below it the whole text that the agent got. `o` shows both.
 - Anyone can write an issue in a public repository. Nook removes escape sequences and other control characters from its text, and the agent gets it as one text. If the title begins with a character such as `-` or `/`, which could be an option or a command for the agent, the text begins with `Issue #52: ` instead.
 - The comments of an issue are not read.
@@ -196,15 +212,15 @@ The line above the screen of the agent says where the conversation stands:
 
 ## Commands
 
-`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `retry`, `recheck`, `pr`, or `clean`. `:talk` does the same as `i`. It is always about the chosen task.
+`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `retry`, `recheck`, `pr`, or `drop`. `:talk` does the same as `i`, and `:closed` the same as `v`. It is always about the chosen task.
 
-- Text after `new`, `approve`, and `retry` is put into the dialog: `:new Fix the login`.
+- Text after `new`, `approve`, `retry`, and `drop` is put into the dialog: `:new Fix the login`.
 - `:reject <reason>` rejects the task at once. If another task was chosen while you typed, nothing happens.
 - `:q` or `:quit` leaves.
 
 ## Keys in a text field
 
-The fields for finding and for a command have one line, and so have the note of an approval, the branch, and the scope. The prompt and the reason of a rejection have several.
+The fields for finding and for a command have one line, and so have the note of an approval or of a dropped task, the branch, and the scope. The prompt and the reason of a rejection have several.
 
 | Key | What it does |
 |---|---|

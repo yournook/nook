@@ -188,15 +188,7 @@ fn remove_worktree_and_branch(
     )?
     .is_some();
 
-    let worktree = task.worktree.to_str().ok_or_else(|| Error::NonUtf8Path {
-        path: task.worktree.clone(),
-    })?;
-    let aside = SetAside::new(&task.worktree, untracked_prepared)?;
-    if let Err(error) = run_git(repo, &["worktree", "remove", worktree]) {
-        aside.restore();
-        return Err(error);
-    }
-    aside.delete();
+    remove_worktree(repo, &task.worktree, untracked_prepared)?;
     if !merged {
         return Ok(Outcome::BranchKept(KeptBecause::Unmerged {
             base: base.to_owned(),
@@ -205,6 +197,26 @@ fn remove_worktree_and_branch(
     let branch_ref = format!("refs/heads/{}", task.branch);
     run_git(repo, &["update-ref", "-d", &branch_ref, &branch_commit])?;
     Ok(Outcome::BranchDeleted)
+}
+
+/// Removes `worktree`, with the files and links at `untracked_prepared` in it. Git
+/// refuses if anything else is not committed, and then nothing changes. The caller
+/// holds the [`ProjectLock`].
+pub(super) fn remove_worktree(
+    repo: &Path,
+    worktree: &Path,
+    untracked_prepared: Vec<PathBuf>,
+) -> Result<(), Error> {
+    let name = worktree.to_str().ok_or_else(|| Error::NonUtf8Path {
+        path: worktree.to_path_buf(),
+    })?;
+    let aside = SetAside::new(worktree, untracked_prepared)?;
+    if let Err(error) = run_git(repo, &["worktree", "remove", name]) {
+        aside.restore();
+        return Err(error);
+    }
+    aside.delete();
+    Ok(())
 }
 
 /// Fails if `worktree` has uncommitted changes other than untracked paths of

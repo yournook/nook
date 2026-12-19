@@ -11,8 +11,8 @@
 │  r         reject                    n         new task                  │21m
 │  i         talk to the agent         /         find a task               │ 8m
 │  c         run the gates again       :         type a command            │ 1m
-│  D         remove the worktree       q q       leave nook                │
-│  o         what was asked                                                │ 1m
+│  D         drop                      v         closed tasks              │
+│  o         what was asked            q q       leave nook                │ 1m
 │  O         issue #52 on GitHub                                           │
 │ move                                                                     │ 5h
 │  j k       card                                                          │ 1d
@@ -21,7 +21,7 @@
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   a approve   r reject   i talk   c recheck  j k move
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
 --- styles
 0:0-0 on 234
 0:1-4 183 on 234 bold
@@ -197,14 +197,16 @@
 13:3-3 223 on 234 bold
 13:4-38 on 234
 13:39-39 223 on 234 bold
-13:40-40 on 234
-13:41-41 223 on 234 bold
-13:42-74 on 234
+13:40-74 on 234
 13:75-75 223 on 234
 14:0-0 223 on 234
 14:1-2 on 234
 14:3-3 223 on 234 bold
-14:4-74 on 234
+14:4-38 on 234
+14:39-39 223 on 234 bold
+14:40-40 on 234
+14:41-41 223 on 234 bold
+14:42-74 on 234
 14:75-75 223 on 234
 14:77-78 103
 15:0-0 223 on 234
@@ -306,9 +308,7 @@
 23:60-60 223 on 237 bold
 23:61-69 on 237
 23:70-70 on 234
-23:71-71 103 on 234
-23:72-72 on 234
-23:73-73 103 on 234
-23:74-74 on 234
-23:75-78 103 on 234
+23:71-71 on 237
+23:72-72 223 on 237 bold
+23:73-78 on 237
 23:79-79 on 234

@@ -21,7 +21,7 @@ pub(crate) enum Action {
     Recheck,
     /// Push the branch and open a pull request, or push to the one that is open.
     PullRequest,
-    Clean,
+    Drop,
 }
 
 impl Action {
@@ -33,7 +33,7 @@ impl Action {
         Self::Retry,
         Self::Recheck,
         Self::PullRequest,
-        Self::Clean,
+        Self::Drop,
     ];
 
     /// What it does to a task, as the transition table calls it.
@@ -45,7 +45,7 @@ impl Action {
             Self::Retry => &[Trigger::Retry],
             Self::Recheck => &[Trigger::Recheck],
             Self::PullRequest => &[],
-            Self::Clean => &[Trigger::Clean, Trigger::Cancel],
+            Self::Drop => &[Trigger::Drop],
         }
     }
 
@@ -76,7 +76,7 @@ impl Action {
             Self::Retry => "t",
             Self::Recheck => "c",
             Self::PullRequest => "p",
-            Self::Clean => "D",
+            Self::Drop => "D",
         }
     }
 
@@ -93,7 +93,7 @@ impl Action {
             Self::Retry => "retry",
             Self::Recheck => "recheck",
             Self::PullRequest => "pr",
-            Self::Clean => "clean",
+            Self::Drop => "drop",
         }
     }
 
@@ -115,7 +115,7 @@ impl Action {
             Self::Retry => "run again",
             Self::Recheck => "checked again",
             Self::PullRequest => "put into a pull request",
-            Self::Clean => "cleaned",
+            Self::Drop => "dropped",
         }
     }
 
@@ -123,7 +123,7 @@ impl Action {
     pub(crate) fn hue(self) -> Hue {
         match self {
             Self::Approve | Self::PullRequest => Hue::Green,
-            Self::Reject | Self::Stop | Self::Clean => Hue::Red,
+            Self::Reject | Self::Stop | Self::Drop => Hue::Red,
             Self::Retry | Self::Recheck => Hue::Blue,
         }
     }
@@ -140,9 +140,9 @@ pub(crate) fn was_rejected(overview: &TaskOverview) -> bool {
         && overview.previous_state == Some(TaskState::NeedsReview)
 }
 
-/// Whether cleaning the task only cancels it, because it has never run. One that
+/// Whether dropping the task only cancels it, because it has never run. One that
 /// waits to run again has a worktree.
-pub(crate) fn is_cancelled_by_cleaning(overview: &TaskOverview) -> bool {
+pub(crate) fn is_cancelled_by_dropping(overview: &TaskOverview) -> bool {
     overview.task.state == TaskState::Queued && overview.previous_state.is_none()
 }
 
@@ -166,7 +166,7 @@ mod tests {
         ('s', &[Trigger::Interrupted]),
         ('t', &[Trigger::Retry]),
         ('c', &[Trigger::Recheck]),
-        ('D', &[Trigger::Clean, Trigger::Cancel]),
+        ('D', &[Trigger::Drop]),
     ];
 
     /// The keys of `TRIGGERS`, and the one for a pull request, which is allowed where

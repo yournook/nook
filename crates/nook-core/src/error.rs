@@ -205,7 +205,7 @@ pub enum Error {
     #[error(
         "the project was not removed, because {}; wait until every task has ended, stop an \
          active one with `nook task stop <task-id>`, or cancel a queued one with \
-         `nook task clean <task-id>`",
+         `nook task drop <task-id>`",
         format_tasks(.tasks)
     )]
     ProjectBusy { tasks: Vec<(TaskId, TaskState)> },
@@ -307,6 +307,23 @@ pub enum Error {
     /// The task is active or was cleaned before.
     #[error("task {id} is {state}; only a queued, passed, failed, or error task can be cleaned")]
     NotCleanable { id: TaskId, state: TaskState },
+    /// The task is active or was closed before.
+    #[error(
+        "task {id} is {state}; only a task that is queued, needs review, passed, failed, or ended \
+         in an error can be dropped"
+    )]
+    NotDroppable { id: TaskId, state: TaskState },
+    /// A dropped task was to run again, but the branch with its work is gone.
+    #[error("the branch {branch:?} of the dropped task {id} is gone, so the task cannot run again")]
+    DroppedBranchGone { id: TaskId, branch: String },
+    /// Files that nook copied into the worktree were edited since. They are not
+    /// committed, because they can hold secrets, so removing them would lose that.
+    #[error(
+        "the worktree {} was not removed, because files that Nook copied into it were edited, and \
+         Nook does not commit those; copy what you need and delete them:\n{changes}",
+        path.display()
+    )]
+    CopiesEdited { path: PathBuf, changes: String },
     /// A task that does not need review was to be approved or rejected.
     #[error("task {id} is {state}; only a task that needs review can be approved or rejected")]
     NotInReview { id: TaskId, state: TaskState },
@@ -390,9 +407,12 @@ pub enum Error {
     #[error("task {id} was rejected by the user, so it is not rechecked")]
     RejectedTask { id: TaskId },
     /// A task whose agent cannot run again was to be retried.
-    #[error("task {id} is {state}; only a task that failed or ended in an error can be retried")]
+    #[error(
+        "task {id} is {state}; only a task that failed, ended in an error, or was dropped can be \
+         retried"
+    )]
     NotRetryable { id: TaskId, state: TaskState },
-    /// A conversation was to start about a task that has not stopped, or is cleaned.
+    /// A conversation was to start about a task that has not stopped, or is closed.
     #[error("task {id} is {state}; {}", describe_no_conversation(*.state))]
     NoConversation { id: TaskId, state: TaskState },
     /// A conversation was to start about a task whose worktree was never ready.
@@ -427,19 +447,19 @@ pub enum Error {
     /// A session was to be finished or looked at, but the agent does not run.
     #[error("task {id} is {state}; no session runs")]
     NoSession { id: TaskId, state: TaskState },
-    /// The logs of a task that is not Cleaned were to be deleted.
-    #[error("task {id} is {state}; only the logs of a cleaned task can be deleted")]
-    NotCleaned { id: TaskId, state: TaskState },
+    /// The logs of a task that is not closed were to be deleted.
+    #[error("task {id} is {state}; only the logs of a cleaned or dropped task can be deleted")]
+    NotClosed { id: TaskId, state: TaskState },
     /// A transition was given an empty reason.
     #[error("the trigger {trigger} for {} needs a reason", describe_state(*.from))]
     MissingReason {
         from: Option<TaskState>,
         trigger: Trigger,
     },
-    /// The branch belongs to a task that has not been cleaned.
+    /// The branch belongs to a task that has not been closed.
     #[error("the branch {branch:?} is already used by task {task}")]
     BranchInUse { branch: String, task: TaskId },
-    /// The worktree directory belongs to a task that has not been cleaned.
+    /// The worktree directory belongs to a task that has not been closed.
     #[error("the worktree {} is already used by task {task}", worktree.display())]
     WorktreeInUse { worktree: PathBuf, task: TaskId },
     /// The text is not usable as the name of a task's branch.
@@ -640,7 +660,7 @@ fn format_projects(projects: &[Project]) -> String {
 
 fn describe_not_stoppable(id: TaskId, state: TaskState) -> String {
     if state == TaskState::Queued {
-        format!("it has not started, so cancel it with `nook task clean {id}`")
+        format!("it has not started, so cancel it with `nook task drop {id}`")
     } else {
         "only a preparing, running, or verifying task can be stopped".to_owned()
     }
@@ -650,6 +670,7 @@ fn describe_no_conversation(state: TaskState) -> &'static str {
     match state {
         TaskState::Queued => "its agent has not started yet",
         TaskState::Cleaned => "its worktree is gone",
+        TaskState::Dropped => "its worktree is gone, so retry the task instead",
         _ => "a conversation starts only about a task that has stopped",
     }
 }

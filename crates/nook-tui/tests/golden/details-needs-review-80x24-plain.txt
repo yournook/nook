@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   a approve   r reject   i talk   c recheck          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk   c recheck  j k move
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -171,6 +171,5 @@
 23:53-56 dim
 23:60-60 dim
 23:62-68 dim
-23:71-71 dim
-23:73-73 dim
-23:75-78 dim
+23:72-72 dim
+23:74-77 dim

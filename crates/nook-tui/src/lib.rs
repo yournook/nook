@@ -14,6 +14,7 @@ mod app;
 mod asker;
 mod canvas;
 mod card;
+mod closed;
 mod daemon;
 mod details;
 mod dialog;
@@ -107,10 +108,9 @@ pub fn run(
     let mut signals =
         Signals::new([SIGTERM, SIGHUP, SIGINT]).context("could not listen for signals")?;
     spawn("signal", &sender, move |sender| {
-        signals
-            .forever()
-            .next()
-            .map(|_| sender.send(Message::Leave));
+        if signals.forever().next().is_some() {
+            let _ = sender.send(Message::Leave);
+        }
     });
     let (asks, asked) = mpsc::channel();
     spawn("reader", &sender, {

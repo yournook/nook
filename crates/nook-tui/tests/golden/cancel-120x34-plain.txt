@@ -9,17 +9,17 @@
 
                         ╭─ ▸ 21 ─────────────── 21m ─╮ ╭─ ? 16 ────────────────────── 50m ─╮ ╭─ ✓ 10 ──────────── 1d ─╮
                         │ Rework the settings page   │ │ Regenerate the API client from t… │ │ Remove the unused fea… │
-                        │ the agent works            │ │ every check passed, but lint: pa… │ │ every check passed     │
-                        ╰ ▸agent ·gates ·you ·PR ────╯ ╰ ✓agent ✓gates ?you ·PR ───────────╯ ╰────────────────────────╯
-                      ╭─ Cancel task 23? ──────────────────────────────────────────────────── ✕ ─╮
-                      │ Update the changelog for 0.4.0                                           │
+                      ╭─ Cancel task 23? ──────────────────────────────────────────────────── ✕ ─╮ry check passed     │
+                      │ Update the changelog for 0.4.0                                           │────────────────────╯
                       │                                                                          │
                       │ It waits for a slot and has never run, so there is nothing to remove.    │
+                      │                                                                          │
+                      │ Why, if you want to keep a note                                          │
+                      │                                                                          │
                       │                                                                          │
                       │                                                                          │
                       │  enter cancel it   esc cancel                                            │
                       ╰──────────────────────────────────────────────────────────────────────────╯
-                        │ gate 2 of 4: lint          │ │ every check passed, but high ris… │
                         ╰ ✓agent ▸gates ·you ·PR ────╯ ╰ ✓agent ✓gates ?you ·PR ───────────╯
                                                          ↓ 2 more
 
@@ -31,7 +31,7 @@
 │ Update the changelog for 0.4.0                                                                                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   D clean   n new   o task                                               h j k l move  / find
+  space keys   enter open   D drop   n new   o task                                                h j k l move  / find
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -157,42 +157,28 @@
 10:91-91 dim
 10:93-93 dim
 10:118-118 dim
-11:24-24 dim
-11:26-28 dim
-11:30-34 dim
-11:36-40 dim
-11:53-53 dim
-11:55-55 dim
-11:91-91 dim
-11:93-93 dim
-11:95-99 dim
+11:22-23 bold
+11:25-30 bold
+11:32-35 bold
+11:37-39 bold
+11:41-92 bold
+11:94-94 bold
+11:96-97 bold
+11:98-99 dim
 11:101-105 dim
 11:107-112 dim
 11:118-118 dim
-12:24-24 dim
-12:26-31 bold
-12:33-38 dim
-12:40-43 dim
-12:45-47 dim
-12:49-53 dim
-12:55-55 dim
-12:71-74 bold
-12:76-78 dim
-12:80-91 dim
-12:93-118 dim
-13:22-23 bold
-13:25-30 bold
-13:32-35 bold
-13:37-39 bold
-13:41-92 bold
-13:94-94 bold
-13:96-97 bold
+12:22-22 bold
+12:24-29 bold
+12:31-33 bold
+12:35-43 bold
+12:45-47 bold
+12:49-53 bold
+12:97-97 bold
+12:98-118 dim
+13:22-22 bold
+13:97-97 bold
 14:22-22 bold
-14:24-29 bold
-14:31-33 bold
-14:35-43 bold
-14:45-47 bold
-14:49-53 bold
 14:97-97 bold
 15:22-22 bold
 15:97-97 bold
@@ -203,25 +189,18 @@
 18:22-22 bold
 18:97-97 bold
 19:22-22 bold
-19:24-24 reversed
-19:25-29 bold | reversed
-19:30-30 reversed
-19:31-36 bold | reversed
-19:37-37 reversed
-19:38-39 bold | reversed
-19:40-40 reversed
-19:43-45 bold
 19:97-97 bold
-20:22-97 bold
-21:24-24 dim
-21:26-29 dim
-21:31-31 dim
-21:33-34 dim
-21:36-37 dim
-21:39-42 dim
-21:53-53 dim
-21:55-55 dim
-21:91-91 dim
+20:22-22 bold
+20:24-24 reversed
+20:25-29 bold | reversed
+20:30-30 reversed
+20:31-36 bold | reversed
+20:37-37 reversed
+20:38-39 bold | reversed
+20:40-40 reversed
+20:43-45 bold
+20:97-97 bold
+21:22-97 bold
 22:24-24 dim
 22:33-38 bold
 22:40-43 dim
@@ -263,8 +242,8 @@
 33:2-6 bold
 33:15-19 bold
 33:28-28 bold
-33:38-38 bold
-33:46-46 bold
+33:37-37 bold
+33:45-45 bold
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

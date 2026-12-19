@@ -59,6 +59,12 @@ pub enum Command {
     ShowTask { project: ProjectName, task: TaskId },
     /// Cleans a task, as [`Scheduler::clean`] does.
     CleanTask { project: ProjectName, task: TaskId },
+    /// Drops a task, as [`Scheduler::drop_task`] does.
+    DropTask {
+        project: ProjectName,
+        task: TaskId,
+        note: Option<String>,
+    },
     /// Approves or rejects a task that needs review, as [`Scheduler::decide`]
     /// does.
     DecideTask {
@@ -93,7 +99,7 @@ pub enum Command {
     /// Starts a conversation about a task that has stopped, as
     /// [`Scheduler::start_conversation`] does.
     StartConversation { project: ProjectName, task: TaskId },
-    /// Deletes the logs of Cleaned tasks, as [`Scheduler::delete_logs`] does.
+    /// Deletes the logs of closed tasks, as [`Scheduler::delete_logs`] does.
     DeleteLogs {
         project: ProjectName,
         task: Option<TaskId>,
@@ -235,6 +241,14 @@ impl Engine {
             Command::CleanTask { project, task } => {
                 scheduler.clean(project, task).await.map(Response::from)
             }
+            Command::DropTask {
+                project,
+                task,
+                note,
+            } => scheduler
+                .drop_task(project, task, note)
+                .await
+                .map(Response::from),
             Command::DecideTask {
                 project,
                 task,

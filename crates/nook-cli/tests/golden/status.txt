@@ -7,12 +7,13 @@ ID  STATE         BRANCH         REASON
 5   passed        nook/5         every check passed
 6   failed        nook/6         checks failed: "test" exited with code 101, "lint" was killed by signal 9, "e2e" timed out after 600s
 7   error         nook/7         setup exited with code 1: no \u{1b}[31mlockfile
-8   cleaned       nook/8         cleaned by the user
 9   needs_review  nook/9         every check passed, but nothing changed compared to the base commit ba5e
 10  passed        nook/10        the empty change is intended
 11  failed        nook/11        not wanted: \u{1b}[31mred
 12  needs_review  nook/12        the gate "mutants" exited with code 2
 13  needs_review  nook/13        every check passed, but the risk is high because src/lib.rs changed (public API)
+
+1 closed task, see `nook status --closed`
 
 $ nook status 1
 task 1 queued

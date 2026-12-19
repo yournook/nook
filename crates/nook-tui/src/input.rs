@@ -7,7 +7,7 @@ use ratatui::layout::Position;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::action::Action;
-use crate::app::{App, Bottom, Layout, LeaveKey};
+use crate::app::{App, Bottom, Group, Layout, LeaveKey};
 use crate::details::{Details, Pane};
 use crate::field::{Field, Typed};
 use crate::form::Purpose;
@@ -111,6 +111,10 @@ impl App {
                     }
                 } else if self.details.is_some() {
                     self.details_key(key);
+                } else if self.closed.is_some() {
+                    if !self.closed_key(key) {
+                        self.common_key(key.code);
+                    }
                 } else {
                     self.board_key(key);
                 }
@@ -135,6 +139,7 @@ impl App {
             KeyCode::Tab => self.next_that_needs_you(true),
             KeyCode::BackTab => self.next_that_needs_you(false),
             KeyCode::Enter => self.open_details(),
+            KeyCode::Char('v') => self.open_closed(),
             KeyCode::Char('n') if self.search.is_some() => self.find_again(true),
             KeyCode::Char('N') => self.find_again(false),
             code => self.common_key(code),
@@ -167,14 +172,17 @@ impl App {
     }
 
     /// `ctrl+d` and `ctrl+u` move the text of the details, whichever part has the
-    /// keys, and on the board by some cards.
+    /// keys, on the board by some cards, and in the list of the closed tasks by half of
+    /// its height.
     fn half_page(&mut self, code: KeyCode) {
         let down = match code {
             KeyCode::Char('d') => true,
             KeyCode::Char('u') => false,
             _ => return,
         };
-        if self.details.is_none() {
+        if self.details.is_none() && self.closed.is_some() {
+            self.half_page_closed(down);
+        } else if self.details.is_none() {
             self.step(if down { CARDS } else { -CARDS });
         } else if let Some(pager) = self.details.as_mut().and_then(Details::pager) {
             pager.half_page(down);
@@ -213,6 +221,10 @@ impl App {
 
     /// Opens the details of the next task that needs the user.
     fn next_details(&mut self, forward: bool) {
+        if !self.board().column(Group::NeedsYou).is_empty() {
+            // The next one is on the board, not among the closed ones.
+            self.closed = None;
+        }
         // From the task on the screen, also if it is not on the board anymore.
         if let Some(details) = &self.details {
             self.selected = Some(details.task);
@@ -221,7 +233,7 @@ impl App {
         self.open_details();
     }
 
-    fn find_again(&mut self, forward: bool) {
+    pub(crate) fn find_again(&mut self, forward: bool) {
         if let Some(text) = self.search.clone() {
             self.find(&text, forward);
         }
@@ -284,11 +296,15 @@ impl App {
         match (name.as_str(), action) {
             ("q" | "quit", _) if rest.is_empty() => self.leave = true,
             ("talk", _) if rest.is_empty() => self.talk_to_current(),
+            ("closed", _) if rest.is_empty() => self.open_closed(),
             ("new", _) => self.open_form(Purpose::New, "", rest),
             (_, Some(Action::Reject)) if !rest.is_empty() => {
                 self.act_at_once(Action::Reject, rest);
             }
-            (_, Some(action @ (Action::Approve | Action::Reject | Action::Retry))) => {
+            (
+                _,
+                Some(action @ (Action::Approve | Action::Reject | Action::Retry | Action::Drop)),
+            ) => {
                 self.act(action, rest);
             }
             (_, Some(action)) if rest.is_empty() => self.act(action, ""),
@@ -333,6 +349,10 @@ impl App {
         }
         if self.details.is_some() {
             self.details_mouse(mouse.kind, position);
+            return;
+        }
+        if self.closed.is_some() {
+            self.closed_mouse(mouse.kind, position);
             return;
         }
         match mouse.kind {

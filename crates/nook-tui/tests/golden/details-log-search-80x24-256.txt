@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   n next match   i talk   t retry   c recheck        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk   t retry   c recheck   D clean   n new
+  space keys   enter open   i talk   t retry   c recheck   D drop   n new
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -222,8 +222,8 @@
 23:49-55 241
 23:57-57 on 234
 23:59-59 241 bold
-23:61-65 241
-23:67-67 on 234
-23:69-69 241 bold
-23:71-73 241
-23:75-79 on 234
+23:61-64 241
+23:66-66 on 234
+23:68-68 241 bold
+23:70-72 241
+23:74-79 on 234

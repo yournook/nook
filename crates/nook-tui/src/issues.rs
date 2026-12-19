@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use nook_core::issue::{Issue, OpenIssue, OpenIssues};
 use nook_core::subscription::TaskOverview;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::task::TaskId;
 
 use crate::app::{App, Bottom};
 use crate::asker::Ask;
@@ -196,11 +196,11 @@ impl App {
         });
     }
 
-    /// The last task that was started from `issue` and was not cleaned.
+    /// The last task that was started from `issue` and is not closed.
     pub(crate) fn task_of(&self, issue: &Issue) -> Option<TaskId> {
         let from_it = |overview: &&TaskOverview| {
             let its = overview.issue.as_ref();
-            its.is_some_and(|its| its.url == issue.url) && overview.task.state != TaskState::Cleaned
+            its.is_some_and(|its| its.url == issue.url) && !overview.task.state.is_closed()
         };
         let tasks = self.live.tasks().filter(from_it);
         tasks.map(|overview| overview.task.id).max()
@@ -230,6 +230,8 @@ impl App {
         }
         self.close_talk();
         self.details = None;
+        // The task is on the board, not in the list of the closed ones.
+        self.closed = None;
         self.select(task);
         self.open_details();
         true
@@ -345,7 +347,7 @@ mod tests {
     }
 
     /// The dialog for a new task with the issues that `answer` gives, over a board
-    /// where issue 52 has a task and issue 55 had one.
+    /// where issue 52 has a task and the tasks of the issues 55 and 49 are closed.
     fn picking(answer: Result<OpenIssues, &str>) -> App {
         let mut app = app(
             Scheme::Plain,
@@ -353,6 +355,7 @@ mod tests {
                 task(1, TaskState::Failed, "why", 1),
                 from_issue(2, TaskState::NeedsReview, 52),
                 from_issue(3, TaskState::Cleaned, 55),
+                from_issue(4, TaskState::Dropped, 49),
             ],
         );
         screen(&mut app);
@@ -509,11 +512,27 @@ mod tests {
         press(&mut app, KeyCode::Enter);
         shows(&mut app, "It has task 2.");
 
-        // The task of this one was cleaned.
+        // The tasks of these are closed.
+        for (keys, title) in [
+            ("config file", "New task for issue #55"),
+            ("customer", "New task for issue #49"),
+        ] {
+            let mut app = picking(Ok(issues()));
+            type_keys(&mut app, keys);
+            press(&mut app, KeyCode::Enter);
+            shows(&mut app, title);
+        }
+
+        // Also over the list of the closed tasks, the task of the issue opens.
         let mut app = picking(Ok(issues()));
-        type_keys(&mut app, "config file");
+        press(&mut app, KeyCode::Esc);
+        type_keys(&mut app, "vn");
+        press(&mut app, KeyCode::BackTab);
+        give(&mut app, Ok(issues()));
+        type_keys(&mut app, "rate limit");
         press(&mut app, KeyCode::Enter);
-        shows(&mut app, "New task for issue #55");
+        let open = app.details.as_ref().map(|details| details.task);
+        assert_eq!(open, TaskId::new(2));
     }
 
     #[test]
@@ -595,6 +614,7 @@ mod tests {
         let mut overview = from_issue(1, TaskState::NeedsReview, 52);
         overview.prompt = Some(format!("{}\n\nKeep it short.", issue(52).text()));
         let found = results(&overview);
+        let (mut overview_closed, closed_results) = (overview.clone(), found.clone());
         let mut from_board = app(Scheme::Plain, vec![overview.clone()]);
         screen(&mut from_board);
         type_keys(&mut from_board, "o");
@@ -614,7 +634,13 @@ mod tests {
         from_talk.event(Event::Key(control('g')));
         type_keys(&mut from_talk, "o");
 
-        for mut app in [from_board, from_details, from_talk] {
+        overview_closed.task.state = TaskState::Cleaned;
+        let mut from_closed = app(Scheme::Plain, vec![overview_closed]);
+        screen(&mut from_closed);
+        type_keys(&mut from_closed, "vo");
+        crate::fixtures::give_results(&mut from_closed, closed_results);
+
+        for mut app in [from_board, from_details, from_talk, from_closed] {
             for line in [
                 "asked  from GitHub",
                 "#52 Login has no rate limit",

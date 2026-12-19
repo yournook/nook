@@ -13,6 +13,10 @@ $ nook status 1
 task 1 queued
   reason  waiting for one of 3 slots
   branch  nook/1
+  agent   pstack
+
+prompt
+  fix the login
 
 $ nook status 2
 task 2 preparing
@@ -28,6 +32,19 @@ task 3 running
   reason    the worktree is ready
   branch    feature/login
   worktree  /home/dev/.nook/worktrees/app/feature-login
+  agent     pstack
+
+prompt
+  fix the login
+
+    - keep "remember me"
+    - \u{1b}[31mred
+
+whole text for the agent
+  /skill fix the login
+
+    - keep "remember me"
+    - \u{1b}[31mred
 
 logs
   setup  /home/dev/.nook/projects/app/logs/3/setup.{stdout,stderr}
@@ -57,7 +74,11 @@ task 5 passed
   reason    every check passed
   branch    nook/5
   worktree  /home/dev/.nook/worktrees/app/nook-5
+  agent     plain
   commit    c0ffee
+
+prompt
+  explain the login
 
 checks
   fmt  passed in 0.3s

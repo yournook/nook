@@ -116,7 +116,7 @@ done
 echo "== failing case"
 cat >>nook.toml <<'EOF'
 
-[[gate.check]]
+[[gate]]
 name = "always-fails"
 command = "cargo test --test does_not_exist"
 EOF

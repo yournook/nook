@@ -186,10 +186,11 @@ async fn an_env_override_wins_over_the_login_shell() {
     let shell = stand_in_shell(home.path(), PROFILE);
     let config = Config::parse(
         r#"
-            [agent]
+            [[agent]]
+            name = "fake"
             command = "agent"
 
-            [[gate.check]]
+            [[gate]]
             name = "test"
             command = "true"
 

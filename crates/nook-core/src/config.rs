@@ -25,36 +25,54 @@ mod reader;
 const CONFIG_FILE: &str = "nook.toml";
 const TEMPLATE: &str = include_str!("template.toml");
 
+/// Replaced in [`Agent::args`] by the whole text for the agent.
+pub(crate) const PROMPT: &str = "{prompt}";
+/// Replaced in [`Agent::prompt`] by what the user wrote.
+const TASK: &str = "{task}";
+
 /// The validated contents of `nook.toml`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     /// How many tasks may run at once.
     pub max_parallel: NonZeroUsize,
-    /// How to run the coding agent.
-    pub agent: Agent,
-    /// The gate checks, in file order. Never empty.
-    pub checks: Vec<Check>,
+    /// The coding agents, in file order. Never empty. The first is the default.
+    pub agents: Vec<Agent>,
+    /// The gates, in file order. Never empty.
+    pub gates: Vec<Gate>,
     /// How task worktrees are created and prepared.
     pub worktree: Worktree,
     /// Environment variables added to, or overriding, the inherited ones.
     pub env: BTreeMap<String, String>,
 }
 
-/// The `[agent]` section.
+/// One `[[agent]]` entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Agent {
+    /// The unique, non-empty name of the agent.
+    pub name: String,
     /// The program to run. Never empty.
     pub command: String,
     /// Arguments passed to the program. `{prompt}` is replaced by the caller.
     pub args: Vec<String>,
+    /// The text around `{task}`, which it always contains.
+    pub prompt: String,
     /// How long one agent run may take.
     pub timeout: Duration,
 }
 
-/// One `[[gate.check]]` entry.
+impl Agent {
+    /// The whole text for the agent: [`Agent::prompt`] with `task`, which is
+    /// what the user wrote, in place of `{task}`.
+    #[must_use]
+    pub fn prompt_for(&self, task: &str) -> String {
+        self.prompt.replace(TASK, task)
+    }
+}
+
+/// One `[[gate]]` entry: a check with a name.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Check {
-    /// The unique, non-empty name of the check.
+pub struct Gate {
+    /// The unique, non-empty name of the gate.
     pub name: String,
     /// The shell command to run. Never empty.
     pub command: String,
@@ -89,7 +107,7 @@ pub struct LoadedConfig {
 /// One problem found in `nook.toml`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfigIssue {
-    /// The key path of the problem, such as `gate.check[1].timeout`.
+    /// The key path of the problem, such as `gate[1].timeout`.
     pub path: String,
     /// What is wrong with it.
     pub message: String,
@@ -190,6 +208,28 @@ impl Config {
             Err(Error::InvalidConfig(reader.issues))
         }
     }
+
+    /// The agent called `name`, or the default one without a name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::AgentNotFound`] if no agent has that name.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `agents` is empty, which it never is after [`Config::parse`].
+    pub fn agent(&self, name: Option<&str>) -> Result<&Agent, Error> {
+        let Some(name) = name else {
+            return Ok(&self.agents[0]);
+        };
+        self.agents
+            .iter()
+            .find(|agent| agent.name == name)
+            .ok_or_else(|| Error::AgentNotFound {
+                name: name.to_owned(),
+                known: self.agents.iter().map(|agent| agent.name.clone()).collect(),
+            })
+    }
 }
 
 /// An error for a problem with the file as a whole rather than with one key.
@@ -213,10 +253,11 @@ mod tests {
     use crate::Error;
 
     const MINIMAL: &str = r#"
-        [agent]
+        [[agent]]
+        name = "claude"
         command = "claude"
 
-        [[gate.check]]
+        [[gate]]
         name = "test"
         command = "cargo test"
     "#;
@@ -224,17 +265,18 @@ mod tests {
     const FULL: &str = r#"
         max_parallel = 5
 
-        [agent]
+        [[agent]]
+        name = "claude"
         command = "claude"
         args = ["-p", "{prompt}"]
         timeout = "90m"
 
-        [[gate.check]]
+        [[gate]]
         name = "test"
         command = "cargo test"
         timeout = "15m"
 
-        [[gate.check]]
+        [[gate]]
         name = "lint"
         command = "cargo clippy"
 
@@ -264,13 +306,14 @@ mod tests {
     fn minimal_config_gets_all_defaults() {
         let config = Config::parse(MINIMAL).expect("minimal config should be valid");
         assert_eq!(config.max_parallel.get(), 3);
-        assert_eq!(config.agent.command, "claude");
-        assert_eq!(config.agent.args, Vec::<String>::new());
-        assert_eq!(config.agent.timeout, Duration::from_hours(1));
-        assert_eq!(config.checks.len(), 1);
-        assert_eq!(config.checks[0].name, "test");
-        assert_eq!(config.checks[0].command, "cargo test");
-        assert_eq!(config.checks[0].timeout, Duration::from_mins(10));
+        assert_eq!(config.agents[0].command, "claude");
+        assert_eq!(config.agents[0].args, Vec::<String>::new());
+        assert_eq!(config.agents[0].prompt, "{task}");
+        assert_eq!(config.agents[0].timeout, Duration::from_hours(1));
+        assert_eq!(config.gates.len(), 1);
+        assert_eq!(config.gates[0].name, "test");
+        assert_eq!(config.gates[0].command, "cargo test");
+        assert_eq!(config.gates[0].timeout, Duration::from_mins(10));
         assert_eq!(config.worktree.base, None);
         assert_eq!(config.worktree.setup, None);
         assert_eq!(config.worktree.setup_timeout, Duration::from_mins(10));
@@ -283,10 +326,10 @@ mod tests {
     fn full_config_is_read_as_written() {
         let config = Config::parse(FULL).expect("full config should be valid");
         assert_eq!(config.max_parallel.get(), 5);
-        assert_eq!(config.agent.args, ["-p", "{prompt}"]);
-        assert_eq!(config.agent.timeout, Duration::from_mins(90));
+        assert_eq!(config.agents[0].args, ["-p", "{prompt}"]);
+        assert_eq!(config.agents[0].timeout, Duration::from_mins(90));
         let checks: Vec<_> = config
-            .checks
+            .gates
             .iter()
             .map(|check| (check.name.as_str(), check.timeout.as_secs()))
             .collect();
@@ -307,17 +350,18 @@ mod tests {
         let text = r#"
             max_parallel = 0
 
-            [agent]
+            [[agent]]
+            name = "claude"
             command = "claude"
             args = ["-p", 1]
             timeout = "soon"
 
-            [[gate.check]]
+            [[gate]]
             name = "test"
             command = "cargo test"
             timeout = "0m"
 
-            [[gate.check]]
+            [[gate]]
             name = "test"
             command = ""
 
@@ -335,11 +379,11 @@ mod tests {
         paths.sort_unstable();
         let mut expected = [
             "max_parallel",
-            "agent.args[1]",
-            "agent.timeout",
-            "gate.check[0].timeout",
-            "gate.check[1].name",
-            "gate.check[1].command",
+            "agent[0].args[1]",
+            "agent[0].timeout",
+            "gate[0].timeout",
+            "gate[1].name",
+            "gate[1].command",
             "worktree.copy[0]",
             "worktree.shared[0]",
             "env.BAD=NAME",
@@ -349,7 +393,7 @@ mod tests {
         assert_eq!(paths, expected);
         let zero_timeout = found
             .iter()
-            .find(|issue| issue.path == "gate.check[0].timeout")
+            .find(|issue| issue.path == "gate[0].timeout")
             .unwrap();
         assert!(
             zero_timeout.message.contains("greater than zero"),
@@ -359,18 +403,18 @@ mod tests {
 
     #[test]
     fn display_lists_every_issue_on_its_own_line() {
-        let error = Config::parse("max_parallel = 0\n[agent]\n").unwrap_err();
+        let error = Config::parse("max_parallel = 0\n[[agent]]\nname = \"a\"\n").unwrap_err();
         let message = error.to_string();
         assert!(
             message.contains("\nmax_parallel: must be at least 1\n"),
             "{message}"
         );
         assert!(
-            message.contains("\nagent.command: is required\n"),
+            message.contains("\nagent[0].command: is required\n"),
             "{message}"
         );
         assert!(
-            message.ends_with("gate.check: at least one [[gate.check]] entry is required"),
+            message.ends_with("gate: at least one [[gate]] entry is required"),
             "{message}"
         );
     }
@@ -380,14 +424,12 @@ mod tests {
         let text = r#"
             parallel = 2
 
-            [agent]
+            [[agent]]
+            name = "claude"
             command = "claude"
             model = "x"
 
-            [gate]
-            level = 1
-
-            [[gate.check]]
+            [[gate]]
             name = "test"
             command = "cargo test"
             retries = 1
@@ -399,9 +441,8 @@ mod tests {
         paths.sort_unstable();
         let mut expected = [
             "parallel",
-            "agent.model",
-            "gate.level",
-            "gate.check[0].retries",
+            "agent[0].model",
+            "gate[0].retries",
             "worktree.brach",
         ];
         expected.sort_unstable();
@@ -410,18 +451,15 @@ mod tests {
 
     #[test]
     fn agent_command_is_required_and_not_defaulted() {
-        let text = "[agent]\nargs = []\n[[gate.check]]\nname = \"t\"\ncommand = \"c\"\n";
-        assert_eq!(issue_paths(text), ["agent.command"]);
-        let text = "[[gate.check]]\nname = \"t\"\ncommand = \"c\"\n";
-        assert_eq!(issue_paths(text), ["agent.command"]);
+        let text = "[[agent]]\nname = \"a\"\nargs = []\n[[gate]]\nname = \"t\"\ncommand = \"c\"\n";
+        assert_eq!(issue_paths(text), ["agent[0].command"]);
     }
 
     #[test]
-    fn at_least_one_check_is_required() {
-        let text = "[agent]\ncommand = \"claude\"\n";
-        assert_eq!(issue_paths(text), ["gate.check"]);
-        let text = "[agent]\ncommand = \"claude\"\n[gate]\ncheck = []\n";
-        assert_eq!(issue_paths(text), ["gate.check"]);
+    fn at_least_one_agent_and_one_gate_are_required() {
+        for text in ["", "agent = []\ngate = []\n"] {
+            assert_eq!(issue_paths(text), ["agent", "gate"], "{text:?}");
+        }
     }
 
     #[test]
@@ -504,11 +542,7 @@ mod tests {
         };
         let mut paths: Vec<&str> = found.iter().map(|issue| issue.path.as_str()).collect();
         paths.sort_unstable();
-        assert_eq!(
-            paths,
-            ["agent.command", "gate.check", "max_parallel"],
-            "{found:?}"
-        );
+        assert_eq!(paths, ["agent", "gate", "max_parallel"], "{found:?}");
     }
 
     #[test]
@@ -580,7 +614,7 @@ mod tests {
         );
         let found = issues(&text);
         assert_eq!(found.len(), 1, "{found:?}");
-        assert_eq!(found[0].path, "agent.timeout");
+        assert_eq!(found[0].path, "agent[0].timeout");
         assert!(
             found[0].message.contains("must not exceed 168h"),
             "{}",
@@ -629,39 +663,36 @@ mod tests {
     }
 
     #[test]
-    fn every_duplicate_check_name_points_at_the_first_use() {
+    fn every_duplicate_gate_name_points_at_the_first_use() {
         let text = r#"
-            [agent]
+            [[agent]]
+            name = "claude"
             command = "claude"
 
-            [[gate.check]]
+            [[gate]]
             name = "a"
             command = "c"
 
-            [[gate.check]]
+            [[gate]]
             name = "a"
             command = "c"
 
-            [[gate.check]]
+            [[gate]]
             name = "a"
             command = "c"
         "#;
         let found = issues(text);
         let paths: Vec<&str> = found.iter().map(|issue| issue.path.as_str()).collect();
-        assert_eq!(paths, ["gate.check[1].name", "gate.check[2].name"]);
+        assert_eq!(paths, ["gate[1].name", "gate[2].name"]);
         for issue in &found {
-            assert!(
-                issue.message.contains("already used by gate.check[0]"),
-                "{issue}"
-            );
+            assert!(issue.message.contains("already used by gate[0]"), "{issue}");
         }
     }
 
     #[test]
     fn a_section_of_the_wrong_type_reports_only_the_type() {
-        let checks = "[[gate.check]]\nname = \"t\"\ncommand = \"c\"\n";
+        let checks = "[[gate]]\nname = \"t\"\ncommand = \"c\"\n";
         assert_eq!(issue_paths(&format!("agent = 1\n{checks}")), ["agent"]);
-        assert_eq!(issue_paths(checks), ["agent.command"]);
     }
 
     #[test]
@@ -687,33 +718,35 @@ mod tests {
     #[test]
     fn text_values_are_trimmed() {
         let text = r#"
-            [agent]
+            [[agent]]
+            name = "claude"
             command = " claude "
             args = [" -p "]
 
-            [[gate.check]]
+            [[gate]]
             name = " t"
             command = " cargo test "
 
-            [[gate.check]]
+            [[gate]]
             name = "t"
             command = "c"
         "#;
         let found = issues(text);
         assert_eq!(found.len(), 1, "{found:?}");
-        assert_eq!(found[0].path, "gate.check[1].name");
+        assert_eq!(found[0].path, "gate[1].name");
         assert!(
-            found[0].message.contains("already used by gate.check[0]"),
+            found[0].message.contains("already used by gate[0]"),
             "{}",
             found[0]
         );
 
         let text = r#"
-            [agent]
+            [[agent]]
+            name = "claude"
             command = " claude "
             args = [" -p "]
 
-            [[gate.check]]
+            [[gate]]
             name = " t "
             command = " cargo test "
 
@@ -725,12 +758,99 @@ mod tests {
             PAD = " x "
         "#;
         let config = Config::parse(text).unwrap();
-        assert_eq!(config.agent.command, "claude");
-        assert_eq!(config.agent.args, [" -p "]);
-        assert_eq!(config.checks[0].name, "t");
-        assert_eq!(config.checks[0].command, "cargo test");
+        assert_eq!(config.agents[0].command, "claude");
+        assert_eq!(config.agents[0].args, [" -p "]);
+        assert_eq!(config.gates[0].name, "t");
+        assert_eq!(config.gates[0].command, "cargo test");
         assert_eq!(config.worktree.base.as_deref(), Some("develop"));
         assert_eq!(config.worktree.setup.as_deref(), Some("cargo fetch"));
         assert_eq!(config.env["PAD"], " x ");
+    }
+
+    const TWO_AGENTS: &str = r#"
+        [[agent]]
+        name = "pstack"
+        command = "claude"
+        args = ["--", "{prompt}"]
+        prompt = "/pstack:poteto-mode {task}"
+
+        [[agent]]
+        name = "plain"
+        command = "claude"
+
+        [[gate]]
+        name = "test"
+        command = "cargo test"
+        on_fail = "fail"
+    "#;
+
+    #[test]
+    fn an_agent_is_chosen_by_name_and_the_first_is_the_default() {
+        let config = Config::parse(TWO_AGENTS).unwrap();
+        assert_eq!(config.agent(None).unwrap().name, "pstack");
+        assert_eq!(config.agent(Some("plain")).unwrap().name, "plain");
+        let error = config.agent(Some("other")).unwrap_err();
+        assert!(matches!(error, Error::AgentNotFound { .. }), "{error:?}");
+        let message = error.to_string();
+        for name in ["\"other\"", "\"pstack\"", "\"plain\""] {
+            assert!(message.contains(name), "{message}");
+        }
+    }
+
+    #[test]
+    fn the_task_is_put_into_the_prompt_once_and_unchanged() {
+        let text = MINIMAL.replace(
+            "command = \"claude\"",
+            "command = \"claude\"\nargs = [\"{prompt}\"]\nprompt = \"/skill {task} (be brief)\"",
+        );
+        let config = Config::parse(&text).unwrap();
+        let task = " a {task} and a {prompt}, \"two\" 'quotes'\n\n\tmore lines \n";
+        assert_eq!(
+            config.agents[0].prompt_for(task),
+            "/skill  a {task} and a {prompt}, \"two\" 'quotes'\n\n\tmore lines \n (be brief)"
+        );
+        let plain = Config::parse(MINIMAL).unwrap();
+        assert_eq!(plain.agents[0].prompt_for(task), task);
+    }
+
+    #[test]
+    fn invalid_entries_of_the_lists_are_reported_with_their_key_path() {
+        let cases = [
+            ("name = \"plain\"", "name = \"pstack\"", "agent[1].name"),
+            ("{task}", "the task", "agent[0].prompt"),
+            ("/pstack:poteto-mode {task}", " ", "agent[0].prompt"),
+            ("{prompt}", "prompt", "agent[0].args"),
+            ("\"fail\"", "\"explode\"", "gate[0].on_fail"),
+            ("\"fail\"", "1", "gate[0].on_fail"),
+        ];
+        for (valid, invalid, path) in cases {
+            let text = TWO_AGENTS.replace(valid, invalid);
+            assert_eq!(issue_paths(&text), [path], "{invalid}");
+        }
+    }
+
+    #[test]
+    fn the_format_of_phase_1_is_rejected_with_the_new_one() {
+        let text = r#"
+            [agent]
+            command = "claude"
+            args = ["-p", "{prompt}"]
+
+            [[gate.check]]
+            name = "test"
+            command = "cargo test"
+        "#;
+        let found = issues(text);
+        let paths: Vec<&str> = found.iter().map(|issue| issue.path.as_str()).collect();
+        assert_eq!(paths, ["agent", "gate"]);
+        assert!(found[0].message.contains("write [[agent]]"), "{}", found[0]);
+        assert!(found[0].message.contains("`name`"), "{}", found[0]);
+        assert!(found[1].message.contains("write [[gate]]"), "{}", found[1]);
+
+        let text = format!("{MINIMAL}\n[[gate.check]]\nname = \"lint\"\ncommand = \"c\"\n");
+        let found = issues(&text);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].path, "gate[0].check");
+        assert!(found[0].message.contains("write [[gate]]"), "{}", found[0]);
     }
 }

@@ -101,6 +101,13 @@ fn table<const N: usize>(indent: &str, rows: &[[String; N]]) -> String {
     text
 }
 
+/// Every line of `text`, indented, with control characters escaped.
+fn indented(text: &str) -> String {
+    text.lines()
+        .map(|line| format!("  {}", one_line(line)).trim_end().to_owned() + "\n")
+        .collect()
+}
+
 fn list(project: &str, tasks: &[TaskReport]) -> String {
     if tasks.is_empty() {
         return format!("the project \"{}\" has no tasks\n", one_line(project));
@@ -121,6 +128,9 @@ fn details(details: &TaskDetails) -> String {
     let TaskDetails {
         task,
         worktree,
+        agent,
+        prompt,
+        agent_prompt,
         commit,
         checks,
         diff,
@@ -131,12 +141,24 @@ fn details(details: &TaskDetails) -> String {
     if !matches!(task.state, TaskState::Queued | TaskState::Cleaned) {
         facts.push(["worktree", &worktree]);
     }
+    if let Some(agent) = agent {
+        facts.push(["agent", agent]);
+    }
     if let Some(commit) = commit {
         facts.push(["commit", commit]);
     }
     let facts: Vec<_> = facts.iter().map(|fact| fact.map(one_line)).collect();
     let mut text = format!("task {} {}\n{}", task.id, task.state, table("  ", &facts));
 
+    if let Some(prompt) = prompt {
+        let _ = write!(text, "\nprompt\n{}", indented(prompt));
+    }
+    if let Some(whole) = agent_prompt
+        .as_ref()
+        .filter(|whole| Some(*whole) != prompt.as_ref())
+    {
+        let _ = write!(text, "\nwhole text for the agent\n{}", indented(whole));
+    }
     if !checks.is_empty() {
         let rows: Vec<_> = checks
             .iter()

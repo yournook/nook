@@ -58,6 +58,9 @@ If the command fails, for example because the task does not exist, it prints not
     "state": "failed",
     "reason": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
+    "agent": "pstack",
+    "prompt": "Fix the login",
+    "agent_prompt": "/pstack:poteto-mode Fix the login",
     "commit": "c0ffee",
     "checks": [
       {
@@ -122,6 +125,9 @@ If the command fails, for example because the task does not exist, it prints not
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `worktree` | string | The worktree directory. It does not exist before the task has started or after the task was cleaned. |
+| `agent` | string or null | The name of the agent in `nook.toml`, or null if the task was created before Nook recorded it and has not started since. |
+| `prompt` | string or null | What the user wrote, or null if the task was created before Nook recorded it. |
+| `agent_prompt` | string or null | The whole text that the agent got: the `prompt` of the agent in `nook.toml` with what the user wrote in place of `{task}`. Null before the agent starts, and for a task that ran before Nook recorded it. |
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. |
 | `checks` | array | The checks that have ended, in the order they ran. |
 | `diff` | object or null | The changes of the task, or null before they are recorded. |
@@ -132,7 +138,7 @@ Each item of `checks`:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `step` | string | The step that ran the check. The item of `logs` with the same `step`, if it exists, holds its output. |
-| `name` | string | The name of the check in `nook.toml`. |
+| `name` | string | The name of the gate in `nook.toml`. |
 | `outcome` | string | `passed`, `failed`, or `timed_out`. |
 | `exit_code` | number or null | The exit code, or null if the check timed out or was killed by a signal. |
 | `duration_ms` | number | How long the check ran, in milliseconds. |

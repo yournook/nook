@@ -51,6 +51,9 @@ pub enum Event {
     /// agent or the checks ran.
     #[serde(rename = "refs_changed")]
     RefsChanged(RefsChanged),
+    /// The whole text for the agent was put together, right before its start.
+    #[serde(rename = "agent_prompted")]
+    AgentPrompted(AgentPrompted),
     /// A check is about to run.
     #[serde(rename = "check_started")]
     CheckStarted(CheckStarted),
@@ -67,9 +70,13 @@ pub struct TaskCreated {
     pub state: TaskState,
     /// Why the task starts in that state.
     pub reason: String,
-    /// What the agent is asked to do. `None` in events older than this field.
+    /// What the user wrote. `None` in events older than this field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt: Option<String>,
+    /// The name of the agent in `nook.toml`. `None` in events older than this
+    /// field, whose tasks run with the default agent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
 }
 
 /// The data of [`Event::StateChanged`].
@@ -238,6 +245,19 @@ impl fmt::Display for RefChange {
             (None, None) => write!(f, "{name} did not change"),
         }
     }
+}
+
+/// The data of [`Event::AgentPrompted`].
+///
+/// `nook.toml` can change while a task is queued, so the text is known only
+/// once the task has left the queue.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentPrompted {
+    /// The name of the agent in `nook.toml`.
+    pub agent: String,
+    /// The whole text: the `prompt` of the agent with what the user wrote in
+    /// place of `{task}`.
+    pub prompt: String,
 }
 
 /// An event as stored.

@@ -36,8 +36,8 @@ impl Fixture {
         repo.git(&["config", "user.email", "dev@example.com"]);
         repo.write_nook_toml(
             "max_parallel = 2\n\
-             [agent]\ncommand = \"/bin/sh\"\nargs = [\"{prompt}\"]\n\
-             [[gate.check]]\nname = \"test\"\ncommand = \"true\"\n",
+             [[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\nargs = [\"{prompt}\"]\n\
+             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
         );
         repo.commit("initial commit");
         let nook = NookDir::new(home.nook_dir());
@@ -62,7 +62,7 @@ impl Fixture {
         std::fs::create_dir(&dir).unwrap();
         let prompt = agent.write_to(&dir).path().to_str().unwrap().to_owned();
         self.scheduler
-            .request(self.project.clone(), None, prompt)
+            .request(self.project.clone(), None, None, prompt)
             .await
             .unwrap()
     }

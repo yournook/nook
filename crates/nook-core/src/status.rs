@@ -46,6 +46,13 @@ pub struct TaskDetails {
     pub task: TaskReport,
     /// The worktree directory. It exists only while the task has a worktree.
     pub worktree: PathBuf,
+    /// The name of the agent in `nook.toml`, or `None` for a task older than
+    /// this field.
+    pub agent: Option<String>,
+    /// What the user wrote, or `None` for a task older than this field.
+    pub prompt: Option<String>,
+    /// The whole text that the agent got, once it was started.
+    pub agent_prompt: Option<String>,
     /// The commit to verify, once the agent has ended.
     pub commit: Option<String>,
     /// The checks that have ended, in the order they ran.
@@ -87,6 +94,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     // Read before the events, so that a task that ends meanwhile is never
     // reported as ended without its last results.
     let task = store.task(id)?;
+    let (mut agent, mut prompt, mut agent_prompt) = (None, None, None);
     let mut commit = None;
     let mut diff = None;
     let mut checks = Vec::new();
@@ -98,8 +106,12 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
                 step: task_log::check_step(checks.len() + 1),
                 result,
             }),
-            Event::TaskCreated(_)
-            | Event::StateChanged(_)
+            Event::TaskCreated(created) => (agent, prompt) = (created.agent, created.prompt),
+            Event::AgentPrompted(prompted) => {
+                agent = Some(prompted.agent);
+                agent_prompt = Some(prompted.prompt);
+            }
+            Event::StateChanged(_)
             | Event::CheckStarted(_)
             | Event::ProcessGroupStarted(_)
             | Event::WorktreePrepared(_)
@@ -109,6 +121,9 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     Ok(TaskDetails {
         worktree: task.worktree.clone(),
         task: task.into(),
+        agent,
+        prompt,
+        agent_prompt,
         commit,
         checks,
         diff,

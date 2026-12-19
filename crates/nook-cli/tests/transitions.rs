@@ -59,7 +59,7 @@ const CAUSED_BY: [Row; 23] = [
 ];
 
 /// A check that passes.
-const PASSING: &str = "[[gate.check]]\nname = \"test\"\ncommand = \"true\"\n";
+const PASSING: &str = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
 
 /// An agent, or a setup or check command, that creates `ready` in the worktree
 /// and then waits with a background process until both are killed.
@@ -78,7 +78,7 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// `config` continues the `[agent]` table of `nook.toml`. `{waiting}` in it
+    /// `config` continues the `[[agent]]` entry of `nook.toml`. `{waiting}` in it
     /// is the path of a [`waiting`] script.
     fn new(agent: &FakeAgent, config: &str) -> Self {
         let home = TempHome::new();
@@ -88,7 +88,7 @@ impl Fixture {
         repo.git(&["config", "user.name", "Dev"]);
         repo.git(&["config", "user.email", "dev@example.com"]);
         repo.write_nook_toml(&format!(
-            "max_parallel = 1\n[agent]\ncommand = \"{}\"\n{}",
+            "max_parallel = 1\n[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n{}",
             agent.path().display(),
             config.replace("{waiting}", &waiting.path().to_string_lossy())
         ));
@@ -274,8 +274,8 @@ fn a_task_passes() {
 
 #[test]
 fn checks_fail() {
-    let config = "[[gate.check]]\nname = \"test\"\ncommand = \"exit 9\"\n\
-                  [[gate.check]]\nname = \"slow\"\ncommand = \"sleep 600\"\ntimeout = \"1s\"\n";
+    let config = "[[gate]]\nname = \"test\"\ncommand = \"exit 9\"\n\
+                  [[gate]]\nname = \"slow\"\ncommand = \"sleep 600\"\ntimeout = \"1s\"\n";
     let fixture = Fixture::new(&FakeAgent::new(), config);
     let _stop = StopDaemon(&fixture.home);
 
@@ -412,8 +412,8 @@ fn the_agent_leaves_the_task_branch() {
 #[test]
 fn a_check_cannot_be_started() {
     // The second check has no worktree that could match the commit.
-    let config = "[[gate.check]]\nname = \"remove\"\ncommand = 'rm -rf \"$PWD\"'\n\
-                  [[gate.check]]\nname = \"test\"\ncommand = \"true\"\n";
+    let config = "[[gate]]\nname = \"remove\"\ncommand = 'rm -rf \"$PWD\"'\n\
+                  [[gate]]\nname = \"test\"\ncommand = \"true\"\n";
     let fixture = Fixture::new(&FakeAgent::new(), config);
     let _stop = StopDaemon(&fixture.home);
 
@@ -481,8 +481,8 @@ fn run_until_waiting(fixture: &Fixture, state: TaskState) -> Child {
 }
 
 const SETUP_WAITS: &str = "[worktree]\nsetup = \"{waiting}\"\n\
-                           [[gate.check]]\nname = \"test\"\ncommand = \"true\"\n";
-const CHECK_WAITS: &str = "[[gate.check]]\nname = \"test\"\ncommand = \"{waiting}\"\n";
+                           [[gate]]\nname = \"test\"\ncommand = \"true\"\n";
+const CHECK_WAITS: &str = "[[gate]]\nname = \"test\"\ncommand = \"{waiting}\"\n";
 
 /// Interrupts `nook run --wait` while the task is in `state`.
 fn assert_interrupted(test: &str, agent: &FakeAgent, config: &str, state: TaskState, reason: &str) {
@@ -637,7 +637,7 @@ fn assert_ends_once_the_store_works(state: TaskState) {
         "never",
     ))]));
     let config = "[worktree]\nsetup = \"true\"\n\
-                  [[gate.check]]\nname = \"test\"\ncommand = \"sleep 600 &\"\n";
+                  [[gate]]\nname = \"test\"\ncommand = \"sleep 600 &\"\n";
     let fixture = Fixture::new(&agent, config);
     let _stop = StopDaemon(&fixture.home);
     let refusal = Refusal::of_transitions_from(&fixture, state);

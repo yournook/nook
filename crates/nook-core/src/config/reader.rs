@@ -8,13 +8,19 @@ use std::time::Duration;
 
 use toml::{Table, Value};
 
-use super::{Agent, Check, Config, ConfigIssue, Worktree};
+use super::{Agent, Config, ConfigIssue, Gate, PROMPT, TASK, Worktree};
 
 const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
 const DEFAULT_AGENT_TIMEOUT: Duration = Duration::from_hours(1);
 const DEFAULT_CHECK_TIMEOUT: Duration = Duration::from_mins(10);
 const DEFAULT_SETUP_TIMEOUT: Duration = Duration::from_mins(10);
 const MAX_DURATION: Duration = Duration::from_hours(168);
+
+// The sections of Phase 1 are not read anymore. These say how to write them now.
+const AGENT_IS_A_LIST: &str =
+    "[agent] is now a list: write [[agent]] and give it a `name`, such as name = \"claude\"";
+const GATE_IS_A_LIST: &str =
+    "[[gate.check]] is now [[gate]]: write [[gate]] for each check and keep its keys";
 
 fn join(parent: &str, key: &str) -> String {
     if parent.is_empty() {
@@ -64,6 +70,14 @@ pub(super) struct Reader {
     pub(super) issues: Vec<ConfigIssue>,
 }
 
+/// One entry of a list whose entries have a `name`.
+struct NamedEntry<'a> {
+    /// The key path of the entry, such as `gate[1]`.
+    path: String,
+    name: String,
+    table: &'a Table,
+}
+
 impl Reader {
     fn issue(&mut self, path: impl Into<String>, message: impl Into<String>) {
         self.issues.push(ConfigIssue {
@@ -80,8 +94,8 @@ impl Reader {
         );
         Config {
             max_parallel: self.max_parallel(root),
-            agent: self.agent(root),
-            checks: self.checks(root),
+            agents: self.agents(root),
+            gates: self.gates(root),
             worktree: self.worktree(root),
             env: self.env(root),
         }
@@ -106,49 +120,87 @@ impl Reader {
             })
     }
 
-    fn agent(&mut self, root: &Table) -> Agent {
-        let table = self.table(Some(root), "", "agent");
-        if table.is_none() && root.contains_key("agent") {
-            // Present but not a table: only the type was reported.
-            return Agent {
-                command: String::new(),
-                args: Vec::new(),
-                timeout: DEFAULT_AGENT_TIMEOUT,
-            };
-        }
-        self.unknown_keys(table, "agent", &["command", "args", "timeout"]);
-        Agent {
-            command: self.required_text(table, "agent", "command"),
-            args: self
-                .strings(table, "agent", "args")
-                .into_iter()
-                .map(|(_, arg)| arg)
-                .collect(),
-            timeout: self.duration(table, "agent", "timeout", DEFAULT_AGENT_TIMEOUT),
-        }
+    fn agents(&mut self, root: &Table) -> Vec<Agent> {
+        let known = ["name", "command", "args", "prompt", "timeout"];
+        self.named_list(root, "agent", AGENT_IS_A_LIST, &known)
+            .into_iter()
+            .map(|entry| {
+                let (table, path) = (Some(entry.table), entry.path.as_str());
+                let prompt = self.text(table, path, "prompt");
+                if prompt.as_ref().is_some_and(|text| !text.contains(TASK)) {
+                    self.issue(
+                        join(path, "prompt"),
+                        "must contain {task}, which stands for what the user wrote",
+                    );
+                }
+                let args: Vec<String> = self
+                    .strings(table, path, "args")
+                    .into_iter()
+                    .map(|(_, arg)| arg)
+                    .collect();
+                if prompt.is_some() && !args.iter().any(|arg| arg.contains(PROMPT)) {
+                    self.issue(
+                        join(path, "args"),
+                        "must contain {prompt}, or the agent does not get its `prompt`",
+                    );
+                }
+                Agent {
+                    name: entry.name,
+                    command: self.required_text(table, path, "command"),
+                    args,
+                    prompt: prompt.unwrap_or_else(|| TASK.to_owned()),
+                    timeout: self.duration(table, path, "timeout", DEFAULT_AGENT_TIMEOUT),
+                }
+            })
+            .collect()
     }
 
-    fn checks(&mut self, root: &Table) -> Vec<Check> {
-        let gate = self.table(Some(root), "", "gate");
-        self.unknown_keys(gate, "gate", &["check"]);
-        let entries = self.get(gate, "gate", "check", "an array of tables", Value::as_array);
-        let missing = match (gate, entries) {
-            (_, Some(entries)) => entries.is_empty(),
-            (Some(gate), None) => !gate.contains_key("check"),
-            // `gate` is absent, or it is not a table and was already reported.
-            (None, None) => !root.contains_key("gate"),
-        };
-        if missing {
-            self.issue(
-                "gate.check",
-                "at least one [[gate.check]] entry is required",
-            );
+    fn gates(&mut self, root: &Table) -> Vec<Gate> {
+        let known = ["name", "command", "timeout", "on_fail"];
+        self.named_list(root, "gate", GATE_IS_A_LIST, &known)
+            .into_iter()
+            .map(|entry| {
+                let (table, path) = (Some(entry.table), entry.path.as_str());
+                // "fail" is the default and the only value so far.
+                let on_fail = self.get(table, path, "on_fail", "a string", Value::as_str);
+                if let Some(other) = on_fail.filter(|value| *value != "fail") {
+                    self.issue(
+                        join(path, "on_fail"),
+                        format!("unknown value {other:?}, expected \"fail\""),
+                    );
+                }
+                Gate {
+                    name: entry.name,
+                    command: self.required_text(table, path, "command"),
+                    timeout: self.duration(table, path, "timeout", DEFAULT_CHECK_TIMEOUT),
+                }
+            })
+            .collect()
+    }
+
+    /// Reads `[[key]]`, a list that needs at least one entry and whose entries
+    /// have a unique `name` and no keys but `known`. A table in its place is the
+    /// format of Phase 1, and `hint` says how to write it now.
+    fn named_list<'a>(
+        &mut self,
+        root: &'a Table,
+        key: &str,
+        hint: &str,
+        known: &[&str],
+    ) -> Vec<NamedEntry<'a>> {
+        if root.get(key).is_some_and(Value::is_table) {
+            self.issue(key, hint);
+            return Vec::new();
+        }
+        let list = self.get(Some(root), "", key, "an array of tables", Value::as_array);
+        if list.map_or(!root.contains_key(key), Vec::is_empty) {
+            self.issue(key, format!("at least one [[{key}]] entry is required"));
         }
 
-        let mut checks: Vec<Check> = Vec::new();
+        let mut entries = Vec::new();
         let mut first_seen: HashMap<String, usize> = HashMap::new();
-        for (index, entry) in entries.into_iter().flatten().enumerate() {
-            let path = format!("gate.check[{index}]");
+        for (index, entry) in list.into_iter().flatten().enumerate() {
+            let path = format!("{key}[{index}]");
             let Some(table) = entry.as_table() else {
                 self.issue(
                     path,
@@ -156,26 +208,28 @@ impl Reader {
                 );
                 continue;
             };
-            self.unknown_keys(Some(table), &path, &["name", "command", "timeout"]);
+            for unknown in table.keys().filter(|name| !known.contains(&name.as_str())) {
+                // TOML adds a [[gate.check]] that follows a [[gate]] to that gate.
+                let message = if key == "gate" && unknown == "check" {
+                    hint.to_owned()
+                } else {
+                    format!("unknown key, expected one of: {}", known.join(", "))
+                };
+                self.issue(join(&path, unknown), message);
+            }
             let name = self.required_text(Some(table), &path, "name");
             if !name.is_empty() {
                 let first = *first_seen.entry(name.clone()).or_insert(index);
                 if first != index {
                     self.issue(
                         join(&path, "name"),
-                        format!(
-                            "duplicate check name {name:?}, already used by gate.check[{first}]"
-                        ),
+                        format!("duplicate {key} name {name:?}, already used by {key}[{first}]"),
                     );
                 }
             }
-            checks.push(Check {
-                name,
-                command: self.required_text(Some(table), &path, "command"),
-                timeout: self.duration(Some(table), &path, "timeout", DEFAULT_CHECK_TIMEOUT),
-            });
+            entries.push(NamedEntry { path, name, table });
         }
-        checks
+        entries
     }
 
     fn worktree(&mut self, root: &Table) -> Worktree {

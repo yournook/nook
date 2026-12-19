@@ -79,11 +79,13 @@ impl<'a> TaskRun<'a> {
 
     /// Runs the Preparing `task` from its first step to its end.
     pub(crate) async fn run(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
-        let prompt = store.prompt(task.id)?;
+        let created = store.created(task.id)?;
+        let prompt = created.prompt.ok_or(Error::PromptMissing { id: task.id })?;
+        let agent = self.loaded.config.agent(created.agent.as_deref())?;
         let base_commit = self.create_worktree(task).await?;
         self.prepare(store, task).await?;
         let before = self.look_before_agent(task).await?;
-        let task = self.run_agent(store, task, &prompt, &before).await?;
+        let task = self.run_agent(store, task, agent, &prompt, &before).await?;
         if task.state == TaskState::Verifying {
             let recorded = self.commit(store, &task, &base_commit, &before).await?;
             self.run_checks(store, &task, &recorded.commit, &before)
@@ -141,13 +143,14 @@ impl<'a> TaskRun<'a> {
         &self,
         store: &mut EventStore,
         task: &Task,
+        agent: &config::Agent,
         prompt: &str,
         before: &Before,
     ) -> Result<Task, Error> {
         let run = AgentRun {
             task,
             project: self.project,
-            agent: &self.loaded.config.agent,
+            agent,
             prompt,
             environment: &self.environment,
             logs: &self.logs(task),
@@ -184,7 +187,7 @@ impl<'a> TaskRun<'a> {
         let run = CheckRun {
             task,
             project: self.project,
-            checks: &config.checks,
+            checks: &config.gates,
             commit,
             config_commit: &self.loaded.config_commit,
             git: &before.git,

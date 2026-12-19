@@ -26,9 +26,9 @@ use tokio::sync::watch;
 
 use crate::Error;
 use crate::event::{
-    CheckResult, CheckStarted, CommitRecorded, DiffSummary, Event, ProcessGroupStarted,
-    RecordedEvent, RefsChanged, StateChanged, TaskCreated, WorktreePrepared, from_millis,
-    to_millis,
+    AgentPrompted, CheckResult, CheckStarted, CommitRecorded, DiffSummary, Event,
+    ProcessGroupStarted, RecordedEvent, RefsChanged, StateChanged, TaskCreated, WorktreePrepared,
+    from_millis, to_millis,
 };
 use crate::paths::NookDir;
 use crate::project::ProjectName;
@@ -107,6 +107,8 @@ UPDATE tasks SET
         ORDER BY seq DESC LIMIT 1
     ), 0);
 ",
+    // The `agent_prompted` event.
+    "",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -507,6 +509,20 @@ impl EventStore {
         self.record(id, &Event::RefsChanged(changed))
     }
 
+    /// Records the whole text that the agent of a task gets.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn record_agent_prompt(
+        &mut self,
+        id: TaskId,
+        prompted: AgentPrompted,
+    ) -> Result<(), Error> {
+        self.record(id, &Event::AgentPrompted(prompted))
+    }
+
     /// Appends an event that does not change the state of the task.
     fn record(&mut self, id: TaskId, event: &Event) -> Result<(), Error> {
         let path = &self.path;
@@ -535,20 +551,20 @@ impl EventStore {
             .ok_or(Error::TaskNotFound { id })
     }
 
-    /// What the agent of a task is asked to do.
+    /// How a task was created.
     ///
     /// # Errors
     ///
-    /// Returns [`Error::PromptMissing`] if the task was recorded without a
-    /// prompt or does not exist, and the errors of [`EventStore::events`].
-    pub fn prompt(&self, id: TaskId) -> Result<String, Error> {
+    /// Returns [`Error::TaskNotFound`] if there is no such task, and the errors
+    /// of [`EventStore::events`].
+    pub fn created(&self, id: TaskId) -> Result<TaskCreated, Error> {
         self.events(id)?
             .into_iter()
             .find_map(|recorded| match recorded.event {
-                Event::TaskCreated(created) => created.prompt,
+                Event::TaskCreated(created) => Some(created),
                 _ => None,
             })
-            .ok_or(Error::PromptMissing { id })
+            .ok_or(Error::TaskNotFound { id })
     }
 
     /// Whether a task is queued.
@@ -716,7 +732,8 @@ fn apply_to_tasks(
         | Event::DiffSummaryRecorded(_)
         | Event::ProcessGroupStarted(_)
         | Event::WorktreePrepared(_)
-        | Event::RefsChanged(_) => {}
+        | Event::RefsChanged(_)
+        | Event::AgentPrompted(_) => {}
     }
     Ok(())
 }
@@ -910,9 +927,9 @@ mod tests {
     use super::{EVENTS_OF_TASK, EventStore, MIGRATIONS, active_task};
     use crate::Error;
     use crate::event::{
-        CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile, DiffSummary, Event,
-        FileChange, RefChange, RefsChanged, SharedLink, StateChanged, TaskCreated,
-        WorktreePrepared, from_millis,
+        AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile,
+        DiffSummary, Event, FileChange, RefChange, RefsChanged, SharedLink, StateChanged,
+        TaskCreated, WorktreePrepared, from_millis,
     };
     use crate::paths::NookDir;
     use crate::project::ProjectName;
@@ -947,6 +964,7 @@ mod tests {
             state: TaskState::Preparing,
             reason: "started".to_owned(),
             prompt: None,
+            agent: None,
         }
     }
 
@@ -1294,6 +1312,11 @@ mod tests {
             }],
         };
         store.record_refs_changed(id, changed).unwrap();
+        let prompted = AgentPrompted {
+            agent: "claude".to_owned(),
+            prompt: "/skill fix it".to_owned(),
+        };
+        store.record_agent_prompt(id, prompted).unwrap();
         store
             .record_check_started(id, started("test", 1, 2))
             .unwrap();
@@ -1345,9 +1368,14 @@ mod tests {
                 "changes": [{ "name": "refs/heads/main", "old": "ba5e", "new": null }],
             })
         );
-        assert_eq!(rows[4].0, "check_started");
+        assert_eq!(rows[4].0, "agent_prompted");
         assert_eq!(
             data(4),
+            serde_json::json!({ "agent": "claude", "prompt": "/skill fix it" })
+        );
+        assert_eq!(rows[5].0, "check_started");
+        assert_eq!(
+            data(5),
             serde_json::json!({ "name": "test", "number": 1, "total": 2 })
         );
     }

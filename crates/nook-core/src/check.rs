@@ -47,7 +47,7 @@ pub struct CheckRun<'a> {
     /// The project of the task.
     pub project: &'a ProjectName,
     /// The checks to run, in order. Never empty.
-    pub checks: &'a [config::Check],
+    pub checks: &'a [config::Gate],
     /// The commit to verify, which the worktree has checked out.
     pub commit: &'a str,
     /// The commit that the configuration was read from.
@@ -162,7 +162,7 @@ async fn run_one(
     store: &mut EventStore,
     run: &CheckRun<'_>,
     number: usize,
-    check: &config::Check,
+    check: &config::Gate,
     cancel: Pin<&mut impl Future<Output = ()>>,
 ) -> Result<Option<String>, Error> {
     let (git, commit) = (run.git.clone(), run.commit.to_owned());
@@ -227,7 +227,7 @@ async fn run_one(
     Ok(failure)
 }
 
-fn command(run: &CheckRun<'_>, number: usize, check: &config::Check) -> Result<StepCommand, Error> {
+fn command(run: &CheckRun<'_>, number: usize, check: &config::Gate) -> Result<StepCommand, Error> {
     let mut command = Command::new("/bin/sh");
     command.args(["-c", &check.command]);
     let surroundings = Surroundings {

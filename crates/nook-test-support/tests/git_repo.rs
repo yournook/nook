@@ -8,7 +8,7 @@ use nook_test_support::{TempHome, TestRepo};
 /// hash of its last commit.
 fn build_repo(dir: &Path) -> String {
     let repo = TestRepo::init(dir);
-    repo.write_nook_toml("[agent]\ncommand = \"fake\"\n");
+    repo.write_nook_toml("[[agent]]\nname = \"fake\"\ncommand = \"fake\"\n");
     repo.commit("add nook.toml");
     repo.write("src/main.rs", "fn main() {}\n")
         .write("README", "hi\n");

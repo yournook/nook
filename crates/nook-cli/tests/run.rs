@@ -45,9 +45,9 @@ impl Fixture {
         };
         repo.write_nook_toml(&format!(
             "max_parallel = 1\n\
-             [agent]\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
+             [[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
              {setup}\
-             [[gate.check]]\nname = \"test\"\ncommand = \"{check}\"\n",
+             [[gate]]\nname = \"test\"\ncommand = \"{check}\"\n",
             agent.path().display()
         ));
         repo.commit("initial commit");
@@ -493,4 +493,80 @@ fn outside_a_project_it_fails_without_starting_a_daemon() {
         stderr_of(&output)
     );
     assert!(!home.nook_dir().join("daemon.lock").exists());
+}
+
+/// Two agents, of which only the first has a `prompt` of its own, with `{task}`
+/// in the middle. Returns the scripts of both.
+fn with_two_agents(fixture: &Fixture) -> [AgentScript; 2] {
+    let scripts = ["first", "second"].map(|name| {
+        let dir = fixture.home.path().join(name);
+        std::fs::create_dir(&dir).expect("the directory should be created");
+        FakeAgent::new().step(Step::RecordArgs).write_to(&dir)
+    });
+    let [first, second] = scripts.each_ref().map(|script| script.path().display());
+    fixture.repo.write_nook_toml(&format!(
+        "[[agent]]\nname = \"first\"\ncommand = \"{first}\"\nargs = [\"--\", \"{{prompt}}\"]\n\
+         prompt = \"/skill {{task}} (be brief)\"\n\
+         [[agent]]\nname = \"second\"\ncommand = \"{second}\"\nargs = [\"{{prompt}}\"]\n\
+         prompt = \"Please: {{task}}\"\n\
+         [[gate]]\nname = \"test\"\ncommand = \"true\"\n"
+    ));
+    fixture.repo.commit("configure two agents");
+    scripts
+}
+
+#[test]
+fn each_agent_gets_the_text_of_its_own_prompt_and_the_status_shows_both_texts() {
+    let fixture = Fixture::new(&FakeAgent::new(), "", "true");
+    let [first, second] = with_two_agents(&fixture);
+    let _stop = StopDaemon(&fixture.home);
+    let task = "fix {task} and {prompt} in \"a\" 'b'\n\n$(touch pwned) last  line";
+    let nook = |args: &[&str]| {
+        let output = fixture
+            .home
+            .command(env!("CARGO_BIN_EXE_nook"))
+            .args(args)
+            .current_dir(fixture.repo.path())
+            .output()
+            .expect("nook should run");
+        assert!(output.status.success(), "{}", stderr_of(&output));
+        stdout_of(&output)
+    };
+
+    nook(&["run", task, "--wait"]);
+    nook(&["run", task, "--wait", "--agent", "second"]);
+
+    let first_text = format!("/skill {task} (be brief)");
+    let second_text = format!("Please: {task}");
+    assert_eq!(first.args(), ["--", &first_text]);
+    assert_eq!(second.args(), [second_text.as_str()]);
+    for (id, agent, whole) in [("1", "first", first_text), ("2", "second", second_text)] {
+        let json: serde_json::Value =
+            serde_json::from_str(&nook(&["status", id, "--json"])).expect("the output is JSON");
+        assert_eq!(json["task"]["agent"], agent);
+        assert_eq!(json["task"]["prompt"], task);
+        assert_eq!(json["task"]["agent_prompt"], whole);
+        let text = nook(&["status", id]);
+        for shown in [task, &whole] {
+            let shown = shown.replace('\n', "\n  ").replace("  \n", "\n");
+            assert!(text.contains(&format!("\n  {shown}\n")), "{text}");
+        }
+    }
+}
+
+#[test]
+fn an_agent_that_is_not_configured_is_refused_and_creates_no_task() {
+    let fixture = Fixture::new(&FakeAgent::new(), "", "true");
+    with_two_agents(&fixture);
+    let _stop = StopDaemon(&fixture.home);
+
+    let output = fixture.output(&["--agent", "third"]);
+
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = stderr_of(&output);
+    assert!(
+        stderr.contains("no agent named \"third\", only \"first\", \"second\""),
+        "{stderr}"
+    );
+    assert_eq!(fixture.tasks(), []);
 }

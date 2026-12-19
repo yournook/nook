@@ -175,7 +175,6 @@ mod tests {
     use super::{Closed, Line, read_line, serve};
     use crate::engine::Engine;
     use crate::paths::NookDir;
-    use crate::project::register;
     use crate::protocol::{ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Response};
     use crate::scheduler::Scheduler;
     use crate::store::EventStore;
@@ -382,7 +381,7 @@ mod tests {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
         let nook = NookDir::new(home.nook_dir());
-        register(&nook, "app".parse().unwrap(), repo.path()).unwrap();
+        home.register_project("app", repo.path());
         let scheduler = Scheduler::new(
             nook,
             Arc::default(),
@@ -432,7 +431,7 @@ mod tests {
         let repo = TestRepo::init(home.path().join("repo"));
         let nook = NookDir::new(home.nook_dir());
         let project = "app".parse().unwrap();
-        register(&nook, "app".parse().unwrap(), repo.path()).unwrap();
+        home.register_project("app", repo.path());
         drop(EventStore::open(&nook, &project).unwrap());
         rusqlite::Connection::open(nook.database(&project))
             .unwrap()

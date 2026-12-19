@@ -1,9 +1,11 @@
 # Nook reads this file from the default branch, never from a working tree.
 # Changes take effect once they are committed there.
 
-[agent]
+# The first agent is the default. `nook run --agent <name>` chooses another one.
+[[agent]]
+name = "claude"
 command = "claude"
-# The agent may edit files in its worktree and run the commands of the checks
+# The agent may edit files in its worktree and run the commands of the gates
 # below. Claude Code refuses anything else that needs permission, and ignores
 # your own settings files. This is not a sandbox: the tests run whatever code
 # the agent writes.
@@ -16,15 +18,25 @@ args = [
     "--", "{prompt}",
 ]
 timeout = "1h"
+# A text around {task}, which stands for what you wrote. The whole text replaces
+# {prompt} in `args`. Without this key, the agent gets only what you wrote.
+# prompt = "{task} Add a test for every change in behavior."
+#
+# To run a skill of Claude Code, the prompt has to start with its name, such as
+# "/my-skill {task}". `args` then must not have "--restricted", and has to allow
+# the tool "Skill". Otherwise Claude Code reads the name as plain text, and
+# neither it nor Nook reports that.
 
-# A task passes only if every check exits with code 0. Replace these with the
-# commands of your project, and the commands in `args` as well.
-[[gate.check]]
+# A task passes only if the command of every gate exits with code 0. Replace
+# these with the commands of your project, and the commands in `args` as well.
+[[gate]]
 name = "test"
 command = "cargo test"
 timeout = "10m"
+# What happens if the gate does not pass: the task fails. This is the default.
+on_fail = "fail"
 
-[[gate.check]]
+[[gate]]
 name = "clippy"
 command = "cargo clippy -- -D warnings"
 timeout = "10m"

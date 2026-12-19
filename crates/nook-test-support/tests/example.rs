@@ -19,7 +19,7 @@ fn an_agent_commits_and_leaves_a_child_behind() {
     // A repository with a committed nook.toml. Its hashes are the same on
     // every machine.
     let repo = TestRepo::init(home.path().join("repo"));
-    repo.write_nook_toml("[agent]\ncommand = \"agent.sh\"\n");
+    repo.write_nook_toml("[[agent]]\nname = \"fake\"\ncommand = \"agent.sh\"\n");
     repo.commit("add nook.toml");
 
     // An agent that commits a file, starts a background process that waits

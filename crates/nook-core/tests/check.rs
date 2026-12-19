@@ -82,7 +82,7 @@ impl Fixture {
         }
     }
 
-    async fn run(&mut self, checks: &[config::Check]) -> Task {
+    async fn run(&mut self, checks: &[config::Gate]) -> Task {
         let run = CheckRun {
             task: &self.task,
             project: &self.project,
@@ -152,8 +152,8 @@ impl Fixture {
     }
 }
 
-fn check(name: &str, command: &str) -> config::Check {
-    config::Check {
+fn check(name: &str, command: &str) -> config::Gate {
+    config::Gate {
         name: name.to_owned(),
         command: command.to_owned(),
         timeout: LONG,

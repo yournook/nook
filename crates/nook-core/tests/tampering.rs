@@ -34,11 +34,12 @@ impl Fixture {
         repo.git(&["config", "user.name", "Dev"]);
         repo.git(&["config", "user.email", "dev@example.com"]);
         let mut config =
-            "[agent]\ncommand = \"/bin/sh\"\nargs = [\"-ec\", \"{prompt}\"]\n".to_owned();
+            "[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\nargs = [\"-ec\", \"{prompt}\"]\n"
+                .to_owned();
         for (index, check) in checks.iter().enumerate() {
             let _ = write!(
                 config,
-                "[[gate.check]]\nname = \"check {index}\"\ncommand = '''{check}'''\n"
+                "[[gate]]\nname = \"check {index}\"\ncommand = '''{check}'''\n"
             );
         }
         repo.write_nook_toml(&config);
@@ -64,7 +65,7 @@ impl Fixture {
     async fn run(&self, script: &str) -> Task {
         let id = self
             .scheduler
-            .request(self.project.clone(), None, script.to_owned())
+            .request(self.project.clone(), None, None, script.to_owned())
             .await
             .unwrap()
             .id;

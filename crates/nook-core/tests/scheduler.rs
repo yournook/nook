@@ -44,8 +44,8 @@ impl Fixture {
         let repo = TestRepo::init(home.path().join("repo"));
         repo.write_nook_toml(&format!(
             "max_parallel = {max_parallel}\n\
-             [agent]\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
-             [[gate.check]]\nname = \"test\"\ncommand = \"true\"\n",
+             [[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
+             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
             agent.path().display()
         ));
         repo.commit("initial commit");
@@ -66,7 +66,7 @@ impl Fixture {
 
     async fn request(&self) -> Task {
         self.scheduler
-            .request(self.project.clone(), None, "a prompt".to_owned())
+            .request(self.project.clone(), None, None, "a prompt".to_owned())
             .await
             .unwrap()
     }
@@ -392,9 +392,38 @@ async fn a_request_for_an_unknown_project_is_refused() {
 
     let error = fixture
         .scheduler
-        .request("other".parse().unwrap(), None, "a prompt".to_owned())
+        .request("other".parse().unwrap(), None, None, "a prompt".to_owned())
         .await
         .unwrap_err();
 
     assert!(matches!(error, Error::ProjectNotFound { .. }), "{error:?}");
+}
+
+#[tokio::test]
+async fn a_queued_task_whose_agent_was_removed_ends_in_an_error_that_names_it() {
+    let fixture = Fixture::new(1);
+    fixture.request().await;
+    let queued = fixture.request().await;
+    let path = fixture.repo.path().join("nook.toml");
+    let config = std::fs::read_to_string(&path).unwrap();
+    let renamed = config.replace("name = \"fake\"", "name = \"renamed\"");
+    assert_ne!(renamed, config);
+    fixture
+        .repo
+        .write_nook_toml(&renamed)
+        .commit("rename the agent");
+
+    fixture.open_gate();
+    let ended = fixture
+        .scheduler
+        .wait(&fixture.project, queued.id)
+        .await
+        .unwrap();
+
+    assert_eq!(ended.state, TaskState::Error);
+    assert!(
+        ended.reason.contains("no agent named \"fake\""),
+        "{}",
+        ended.reason
+    );
 }

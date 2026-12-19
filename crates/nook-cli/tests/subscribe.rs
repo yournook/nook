@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use nook_core::event::{CheckStarted, Event, RecordedEvent};
 use nook_core::paths::NookDir;
-use nook_core::project::{ProjectName, register};
+use nook_core::project::ProjectName;
 use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
 use nook_core::status::TaskReport;
 use nook_core::store::EventStore;
@@ -124,6 +124,7 @@ impl Client {
         let response = self.request(&Request::Run {
             project: project.clone(),
             branch: None,
+            agent: None,
             prompt: prompt.to_owned(),
         });
         let Response::Task(task) = response else {
@@ -290,15 +291,12 @@ impl Project {
 fn nook_toml(agent: &Path, max_parallel: usize, checks: &[(&str, &str)]) -> String {
     let mut text = format!(
         "max_parallel = {max_parallel}\n\
-         [agent]\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n",
+         [[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n",
         agent.display()
     );
     for (name, command) in checks {
-        writeln!(
-            text,
-            "[[gate.check]]\nname = \"{name}\"\ncommand = \"{command}\""
-        )
-        .expect("writing to a string does not fail");
+        writeln!(text, "[[gate]]\nname = \"{name}\"\ncommand = \"{command}\"")
+            .expect("writing to a string does not fail");
     }
     text
 }
@@ -351,8 +349,7 @@ impl World {
         };
         project.write_config(max_parallel, checks);
         project.repo.commit("initial commit");
-        register(&self.nook, project.name.clone(), project.repo.path())
-            .expect("the project should be registered");
+        self.home.register_project(name, project.repo.path());
         project
     }
 

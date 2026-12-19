@@ -65,6 +65,8 @@ impl Fixture {
             task,
             script,
             agent: config::Agent {
+                name: "fake".to_owned(),
+                prompt: "{task}".to_owned(),
                 command: "agent.sh".to_owned(),
                 args: Vec::new(),
                 timeout: LONG,

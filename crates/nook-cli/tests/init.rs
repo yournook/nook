@@ -225,19 +225,18 @@ fn the_template_is_a_valid_config_once_committed() {
         .expect("the template should be valid")
         .config;
     let checks: Vec<&str> = config
-        .checks
+        .gates
         .iter()
         .map(|check| check.command.as_str())
         .collect();
     assert_eq!(checks, ["cargo test", "cargo clippy -- -D warnings"]);
     // After `--`, a prompt that starts with a dash is not read as an option.
     assert!(
-        config
-            .agent
+        config.agents[0]
             .args
             .ends_with(&["--", "{prompt}"].map(str::to_owned)),
         "{:?}",
-        config.agent.args
+        config.agents[0].args
     );
 }
 

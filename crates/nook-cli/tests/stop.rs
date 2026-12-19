@@ -39,7 +39,7 @@ fn it_stops_the_daemon_and_the_agent_and_the_next_command_starts_a_new_daemon() 
         .write_to(home.path());
     let repo = TestRepo::init(home.path().join("repo"));
     repo.write_nook_toml(&format!(
-        "[agent]\ncommand = \"{}\"\n[[gate.check]]\nname = \"test\"\ncommand = \"true\"\n",
+        "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n[[gate]]\nname = \"test\"\ncommand = \"true\"\n",
         agent.path().display()
     ));
     repo.commit("initial commit");

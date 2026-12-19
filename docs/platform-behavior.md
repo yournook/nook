@@ -5,10 +5,11 @@ experiments that check those assumptions, what they found on each platform, and
 the decision each result leads to. Sections 1 to 6 are for Phase 1 (#40), and
 sections 7 to 12 are for the interactive sessions of Phase 2 (#86).
 
-Each experiment is a test in `crates/nook-platform-experiments/tests/`. CI runs
-all of them, the slow ones included, on macOS and Linux in the
-**Platform experiments** step, which prints each finding as a line that starts
-with the experiment's name in brackets. To run them locally:
+Each experiment is a test in `crates/nook-platform-experiments/tests/`. The
+**Platform experiments** workflow runs all of them, the slow ones included, on
+macOS and Linux. It runs when the experiments or `Cargo.lock` change, and once a
+week. It prints each finding as a line that starts with the experiment's name in
+brackets. To run them locally:
 
 ```sh
 cargo test -p nook-platform-experiments --locked -- --include-ignored --nocapture --test-threads=1

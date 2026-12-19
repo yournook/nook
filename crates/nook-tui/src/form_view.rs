@@ -392,7 +392,7 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
         Purpose::Act(action, task) => (action, task),
     };
     let overview = app.live.task(task);
-    let name = overview.map(title).unwrap_or_default();
+    let name = overview.map_or("", title);
     says.before.push((fit(name, room), theme.bold(Hue::Text)));
     says.before.push((String::new(), text));
     // Each line fits into the widest dialog.

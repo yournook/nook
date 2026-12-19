@@ -1,0 +1,66 @@
+ nook app                           3 need you  3/4 running  1 queued  1 closed
+
+ Needs you 3
+▌? 9  Task number 9                    the task changed nothing              12m
+ ✗ 6  Task number 6                    test: exit code 101                   25m
+ ! 7  Task number 7                    agent: exit code 1                     1h
+ Working 3
+ ▸ 4  Task number 4                    gate 2 of 4: lint                      1m
+ ▸ 3  Task number 3                    the agent works                        8m
+ ▸ 2  Task number 2                    setup                                  3s
+ Queued 1
+ · 1  Task number 1                    waits for a slot                      40s
+ Ready 1
+ ✓ 5  Task number 5                    all checks passed                      5h
+
+
+
+
+
+
+
+
+
+ j k move   tab next that needs you   / find   q leave
+--- styles
+0:1-4 bold
+0:36-45 fg=220
+0:48-58 fg=245
+0:61-68 fg=245
+0:71-78 fg=245
+2:1-9 fg=220
+2:11-11 fg=245
+3:0-1 fg=220
+3:3-3 fg=245
+3:6-18 bold
+3:77-79 fg=245
+4:1-1 fg=203
+4:3-3 fg=245
+4:77-79 fg=245
+5:1-1 fg=203
+5:3-3 fg=245
+5:78-79 fg=245
+6:1-7 bold
+6:9-9 fg=245
+7:1-1 fg=75
+7:3-3 fg=245
+7:78-79 fg=245
+8:1-1 fg=75
+8:3-3 fg=245
+8:78-79 fg=245
+9:1-1 fg=75
+9:3-3 fg=245
+9:78-79 fg=245
+10:1-6 bold
+10:8-8 fg=245
+11:1-3 fg=245
+11:77-79 fg=245
+12:1-5 bold
+12:7-7 fg=245
+13:1-1 fg=77
+13:3-3 fg=245
+13:78-79 fg=245
+23:5-8 fg=245
+23:16-34 fg=245
+23:40-43 fg=245
+23:49-53 fg=245

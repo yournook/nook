@@ -7,6 +7,7 @@ pub mod commit;
 pub mod config;
 mod connection;
 pub mod daemon;
+pub mod decision;
 pub mod engine;
 pub mod environment;
 pub mod error;

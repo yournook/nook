@@ -1,21 +1,24 @@
 //! Command-line interface for nook.
 
-mod client;
+mod board;
 mod rename;
 mod run;
 mod status;
 mod task;
 mod terminal;
 
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
 
 use anyhow::Context;
 use clap::builder::{NonEmptyStringValueParser, TypedValueParser};
-use clap::{ArgGroup, Parser, Subcommand, value_parser};
+use clap::{ArgGroup, CommandFactory, Parser, Subcommand, value_parser};
+use nook_client::text::{lines, one_line};
+use nook_client::{self as client, EXIT_ALREADY_RUNNING};
 use nook_core::Error;
 use nook_core::config;
 use nook_core::daemon::Daemon;
+use nook_core::event::Verdict;
 use nook_core::logging::{self, LogSink};
 use nook_core::paths::NookDir;
 use nook_core::project::{self, DisplayName, Project, Registration, Registry};
@@ -24,10 +27,6 @@ use nook_core::task::TaskId;
 use rustix::process::setsid;
 
 use crate::task::LogChoice;
-use crate::terminal::one_line;
-
-/// The exit code of `nook daemon run` when another daemon holds the lock.
-const EXIT_ALREADY_RUNNING: u8 = 3;
 
 // The exit codes of `nook run --wait`, which `RUN_EXIT_CODES` documents. They
 // differ from 1 (any other error), 2 (wrong usage), and 3.
@@ -44,8 +43,12 @@ Exit codes:
   5  With --wait: the task ended in an error, or it was interrupted.
   6  With --wait: no check failed, but the task needs review.";
 
+const WITHOUT_COMMAND: &str = "\
+Without a command, nook opens the board of the project of the current directory.
+That needs a terminal for both input and output. Elsewhere it prints this help.";
+
 #[derive(Debug, Parser)]
-#[command(name = "nook", version = nook_core::VERSION, about)]
+#[command(name = "nook", version = nook_core::VERSION, about, after_help = WITHOUT_COMMAND)]
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
@@ -177,6 +180,38 @@ enum TaskCommand {
         #[arg(long)]
         stat: bool,
     },
+    /// Approve a task that needs review, so that it passes.
+    ///
+    /// One decision covers the whole task, with every signal it has. Nook
+    /// records that you approved it, with your reason if you give one, and the
+    /// commit that the checks ran against.
+    ///
+    /// Approving merges nothing. It is refused if the task branch no longer
+    /// points to the commit that was checked.
+    Approve {
+        /// The ID of the task to approve.
+        #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+        task_id: TaskId,
+        /// Why you approve the task.
+        #[arg(long, value_parser = NonEmptyStringValueParser::new())]
+        reason: Option<String>,
+    },
+    /// Reject a task that needs review, so that it fails.
+    ///
+    /// One decision covers the whole task, with every signal it has. Nook
+    /// records that you rejected it, with your reason, and the commit that the
+    /// checks ran against.
+    ///
+    /// A rejected task is Failed and keeps its worktree and branch, until you
+    /// clean it.
+    Reject {
+        /// The ID of the task to reject.
+        #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+        task_id: TaskId,
+        /// Why you reject the task.
+        #[arg(long, required = true, value_parser = NonEmptyStringValueParser::new())]
+        reason: String,
+    },
     /// Remove the worktree of a finished task, or cancel a queued task.
     ///
     /// The branch is deleted only if it is merged into the base branch. A
@@ -232,11 +267,7 @@ fn main() -> ExitCode {
     };
     // The standard error of a daemon that runs in the background may be
     // closed, and `eprintln!` would panic on that.
-    let _ = writeln!(
-        io::stderr(),
-        "Error: {}",
-        terminal::lines(&format!("{error:?}"))
-    );
+    let _ = writeln!(io::stderr(), "Error: {}", lines(&format!("{error:?}")));
     match error.downcast_ref::<Error>() {
         Some(Error::DaemonAlreadyRunning { .. }) => ExitCode::from(EXIT_ALREADY_RUNNING),
         _ => ExitCode::FAILURE,
@@ -245,7 +276,7 @@ fn main() -> ExitCode {
 
 fn run() -> anyhow::Result<ExitCode> {
     match Cli::parse().command {
-        None => logging::init(LogSink::Stderr)?,
+        None => return open_board_or_help(),
         Some(Command::Init { name }) => init(name)?,
         Some(Command::Run {
             prompt,
@@ -277,6 +308,12 @@ fn run() -> anyhow::Result<ExitCode> {
             action: TaskCommand::Diff { task_id, stat },
         }) => task::diff(task_id, stat)?,
         Some(Command::Task {
+            action: TaskCommand::Approve { task_id, reason },
+        }) => task::decide(task_id, Verdict::Approved { reason })?,
+        Some(Command::Task {
+            action: TaskCommand::Reject { task_id, reason },
+        }) => task::decide(task_id, Verdict::Rejected { reason })?,
+        Some(Command::Task {
             action: TaskCommand::Clean { task_id },
         }) => task::clean(task_id)?,
         // The parser makes sure that the ID is missing only with `--all`.
@@ -292,6 +329,21 @@ fn run() -> anyhow::Result<ExitCode> {
         Some(Command::Daemon {
             action: DaemonCommand::Stop,
         }) => stop_daemon()?,
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Opens the board if input and output are a terminal, and prints the help
+/// otherwise, so a script that runs `nook` gets the commands and no screen.
+fn open_board_or_help() -> anyhow::Result<ExitCode> {
+    if io::stdin().is_terminal() && io::stdout().is_terminal() {
+        return board::open();
+    }
+    let help = Cli::command().render_help();
+    match write!(io::stdout(), "{help}") {
+        // The reader, such as `head`, has seen enough.
+        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => {}
+        result => result.context("could not print the help")?,
     }
     Ok(ExitCode::SUCCESS)
 }

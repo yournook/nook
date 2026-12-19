@@ -4,7 +4,7 @@ use anyhow::Context;
 use nook_core::paths::NookDir;
 use nook_core::project::{self, DisplayName, Registry};
 
-use crate::terminal::one_line;
+use nook_client::text::one_line;
 
 /// Renames the project of the current directory and prints the old and the
 /// new name.

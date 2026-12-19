@@ -187,6 +187,7 @@ fn only_tasks_left_preparing_running_or_verifying_become_error() {
                     state: TaskState::Error,
                     reason: REASON.to_owned(),
                     state_since: found.state_since,
+                    previous_state: Some(task.state),
                     ..task
                 }
             }

@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use anyhow::{Context, bail};
 
+use nook_core::event::Verdict;
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
 use nook_core::protocol::{Request, Response};
@@ -16,8 +17,11 @@ use nook_core::task::TaskId;
 use nook_core::task_log::SETTLED;
 use nook_core::worktree::{KeptBecause, Outcome};
 
-use crate::terminal::{self, Copier, one_line};
-use crate::{client, current_project, status};
+use nook_client as client;
+use nook_client::text::one_line;
+
+use crate::terminal::{self, Copier};
+use crate::{current_project, status};
 
 /// How often [`log`] looks for new output while it follows a step.
 const FOLLOW_INTERVAL: Duration = Duration::from_millis(200);
@@ -144,6 +148,24 @@ pub fn clean(id: TaskId) -> anyhow::Result<()> {
         } => print!("{}", summary(&task, &worktree, &outcome)),
         other => return Err(client::unexpected(other)),
     }
+    Ok(())
+}
+
+/// Records the decision `verdict` about the task `id` of the project of the
+/// current directory and says which it was.
+pub fn decide(id: TaskId, verdict: Verdict) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let word = match verdict {
+        Verdict::Approved { .. } => "approved",
+        Verdict::Rejected { .. } => "rejected",
+    };
+    client::connect(&nook)?.request_task(&Request::DecideTask {
+        project,
+        task: id,
+        verdict,
+    })?;
+    println!("{word} task {id}");
     Ok(())
 }
 

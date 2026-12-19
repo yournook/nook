@@ -111,6 +111,17 @@ UPDATE tasks SET
     "",
     // The `signals_found` event and the state `needs_review`.
     "",
+    // The state before the current one, which a client that follows the
+    // project shows.
+    r"
+ALTER TABLE tasks ADD COLUMN previous_state TEXT;
+
+UPDATE tasks SET previous_state = (
+    SELECT json_extract(data, '$.from') FROM events
+    WHERE task_id = tasks.id AND kind = 'state_changed'
+    ORDER BY seq DESC LIMIT 1
+);
+",
     // The `config_recorded` event and the signal `no_gate`.
     "",
 ];
@@ -125,8 +136,8 @@ const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM ev
 
 /// The columns of the tasks table, in the order `task_from_row` reads them and
 /// `apply_to_tasks` binds them.
-const TASK_COLUMNS: &str =
-    "id, branch, worktree, state, reason, created_at, prompt, state_since, running_check";
+const TASK_COLUMNS: &str = "id, branch, worktree, state, reason, created_at, prompt, state_since, running_check, \
+     previous_state";
 
 /// The tasks of a project and the last event they are derived from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -722,7 +733,7 @@ fn apply_to_tasks(
         Event::TaskCreated(created) => {
             conn.execute(
                 &format!(
-                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL)"
+                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL)"
                 ),
                 params![
                     id,
@@ -737,9 +748,9 @@ fn apply_to_tasks(
         }
         Event::StateChanged(change) => {
             conn.execute(
-                "UPDATE tasks SET state = ?2, reason = ?3, state_since = ?4, running_check = NULL \
-                 WHERE id = ?1",
-                params![id, change.to, change.reason, recorded_at],
+                "UPDATE tasks SET state = ?2, reason = ?3, state_since = ?4, running_check = NULL, \
+                 previous_state = ?5 WHERE id = ?1",
+                params![id, change.to, change.reason, recorded_at, change.from],
             )?;
         }
         Event::CheckStarted(started) => {
@@ -927,6 +938,7 @@ fn task_from_row(row: &Row<'_>) -> rusqlite::Result<Task> {
             .map_err(|error| {
                 rusqlite::Error::FromSqlConversionFailure(8, Type::Text, error.into())
             })?,
+        previous_state: row.get(9)?,
     })
 }
 
@@ -958,8 +970,9 @@ mod tests {
     use crate::Error;
     use crate::event::{
         AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile,
-        DiffSummary, Event, FileChange, RefChange, RefsChanged, SharedLink, Signal, SignalKind,
-        SignalsFound, StateChanged, Subject, TaskCreated, WorktreePrepared, from_millis,
+        Decider, Decision, DiffSummary, Event, FileChange, RefChange, RefsChanged, SharedLink,
+        Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
+        WorktreePrepared, from_millis,
     };
     use crate::paths::NookDir;
     use crate::project::ProjectName;
@@ -1003,6 +1016,7 @@ mod tests {
             from,
             to,
             reason: reason.to_owned(),
+            decision: None,
         }
     }
 
@@ -1469,6 +1483,78 @@ mod tests {
     }
 
     #[test]
+    fn a_decision_is_stored_with_stable_names_and_older_changes_have_none() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        let decided = |from, to, verdict| StateChanged {
+            decision: Some(Decision {
+                by: Decider::User,
+                commit: "c0ffee".to_owned(),
+                verdict,
+            }),
+            ..change(from, to, "decided")
+        };
+        let approved = Verdict::Approved { reason: None };
+        let change_approved = decided(TaskState::Preparing, TaskState::Passed, approved);
+        store.change_state(id, change_approved).unwrap();
+        let rejected = Verdict::Rejected {
+            reason: "no".to_owned(),
+        };
+        let change_rejected = decided(TaskState::Passed, TaskState::Failed, rejected);
+        store.change_state(id, change_rejected).unwrap();
+        let old = r#"{"from":"failed","to":"cleaned","reason":"old"}"#;
+        store
+            .conn
+            .execute(
+                "INSERT INTO events (task_id, kind, data, recorded_at)
+                 VALUES (?1, 'state_changed', ?2, 0)",
+                rusqlite::params![id, old],
+            )
+            .unwrap();
+
+        let rows: Vec<(String, String)> = store
+            .conn
+            .prepare("SELECT kind, data FROM events WHERE seq > 1 ORDER BY seq")
+            .unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        let data =
+            |index: usize| -> serde_json::Value { serde_json::from_str(&rows[index].1).unwrap() };
+        assert!(rows.iter().all(|row| row.0 == "state_changed"));
+        assert_eq!(
+            data(0),
+            serde_json::json!({
+                "from": "preparing",
+                "to": "passed",
+                "reason": "decided",
+                "decision": {
+                    "by": "user",
+                    "commit": "c0ffee",
+                    "verdict": "approved",
+                    "reason": null,
+                },
+            })
+        );
+        assert_eq!(
+            data(1)["decision"],
+            serde_json::json!({
+                "by": "user",
+                "commit": "c0ffee",
+                "verdict": "rejected",
+                "reason": "no",
+            })
+        );
+        let events = store.events(id).unwrap();
+        let Some(Event::StateChanged(last)) = events.last().map(|recorded| &recorded.event) else {
+            panic!("the last event is not a state change: {events:?}");
+        };
+        assert_eq!(last.decision, None);
+    }
+
+    #[test]
     fn a_check_result_with_the_old_name_of_the_config_commit_is_read() {
         let fixture = Fixture::new();
         let mut store = fixture.open();
@@ -1685,17 +1771,22 @@ INSERT INTO tasks VALUES
         )
         .unwrap();
         let rows = |conn: &Connection| -> Vec<Vec<rusqlite::types::Value>> {
-            ["events ORDER BY seq", "tasks ORDER BY id"]
-                .into_iter()
-                .flat_map(|table| {
-                    let mut statement = conn.prepare(&format!("SELECT * FROM {table}")).unwrap();
-                    let columns = statement.column_count();
-                    let rows = statement
-                        .query_map([], |row| (0..columns).map(|index| row.get(index)).collect())
-                        .unwrap();
-                    rows.collect::<Result<Vec<_>, _>>().unwrap()
-                })
-                .collect()
+            // The columns that the old database has.
+            [
+                "SELECT * FROM events ORDER BY seq",
+                "SELECT id, branch, worktree, state, reason, created_at, prompt, state_since, \
+                 running_check FROM tasks ORDER BY id",
+            ]
+            .into_iter()
+            .flat_map(|query| {
+                let mut statement = conn.prepare(query).unwrap();
+                let columns = statement.column_count();
+                let rows = statement
+                    .query_map([], |row| (0..columns).map(|index| row.get(index)).collect())
+                    .unwrap();
+                rows.collect::<Result<Vec<_>, _>>().unwrap()
+            })
+            .collect()
         };
         let before = rows(&old);
         drop(old);
@@ -1709,6 +1800,79 @@ INSERT INTO tasks VALUES
         assert_eq!(store.events(tasks[0].id).unwrap().len(), 5);
         store.rebuild().unwrap();
         assert_eq!(store.tasks().unwrap(), tasks);
+    }
+
+    #[test]
+    fn a_task_knows_the_state_before_its_current_one() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        assert_eq!(store.task(id).unwrap().previous_state, None);
+
+        for (from, to) in [
+            (TaskState::Preparing, TaskState::Running),
+            (TaskState::Running, TaskState::Verifying),
+            (TaskState::Verifying, TaskState::Error),
+        ] {
+            let task = store.change_state(id, change(from, to, "moved")).unwrap();
+            assert_eq!(task.previous_state, Some(from));
+        }
+        store
+            .record_check(id, check("test", CheckOutcome::Passed))
+            .unwrap();
+        assert_eq!(
+            store.task(id).unwrap().previous_state,
+            Some(TaskState::Verifying),
+            "an event that is not a change of state leaves it"
+        );
+    }
+
+    #[test]
+    fn a_database_before_the_previous_state_gets_it_from_the_last_change_of_state() {
+        let fixture = Fixture::new();
+        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
+        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
+        let before = 8;
+        for migration in &MIGRATIONS[..before] {
+            old.execute_batch(migration).unwrap();
+        }
+        old.pragma_update(None, "user_version", before).unwrap();
+        let insert_event = |task: u64, kind: &str, data: &str| {
+            old.execute(
+                "INSERT INTO events (task_id, kind, data, recorded_at) VALUES (?1, ?2, ?3, 1000)",
+                rusqlite::params![task, kind, data],
+            )
+            .unwrap();
+        };
+        let created = |id: u64| {
+            format!(r#"{{"branch":"b{id}","worktree":"/w{id}","state":"preparing","reason":"r"}}"#)
+        };
+        let moved =
+            |from: &str, to: &str| format!(r#"{{"from":"{from}","to":"{to}","reason":"r"}}"#);
+        insert_event(1, "task_created", &created(1));
+        insert_event(1, "state_changed", &moved("preparing", "running"));
+        insert_event(1, "state_changed", &moved("running", "verifying"));
+        insert_event(1, "state_changed", &moved("verifying", "error"));
+        insert_event(2, "task_created", &created(2));
+        for (id, state) in [(1, "error"), (2, "preparing")] {
+            old.execute(
+                "INSERT INTO tasks (id, branch, worktree, state, reason, created_at) \
+                 VALUES (?1, ?2, ?3, ?4, 'r', 1000)",
+                rusqlite::params![id, format!("b{id}"), format!("/w{id}"), state],
+            )
+            .unwrap();
+        }
+        drop(old);
+
+        let mut store = fixture.open();
+
+        let tasks = store.tasks().unwrap();
+        assert_eq!(tasks[0].previous_state, Some(TaskState::Verifying));
+        assert_eq!(tasks[1].previous_state, None);
+        store.rebuild().unwrap();
+        let rebuilt = store.tasks().unwrap();
+        assert_eq!(rebuilt[0].previous_state, tasks[0].previous_state);
+        assert_eq!(rebuilt[1].previous_state, tasks[1].previous_state);
     }
 
     #[test]

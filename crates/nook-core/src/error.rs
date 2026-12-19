@@ -250,6 +250,23 @@ pub enum Error {
     /// The task is active or was cleaned before.
     #[error("task {id} is {state}; only a queued, passed, failed, or error task can be cleaned")]
     NotCleanable { id: TaskId, state: TaskState },
+    /// A task that does not need review was to be approved or rejected.
+    #[error("task {id} is {state}; only a task that needs review can be approved or rejected")]
+    NotInReview { id: TaskId, state: TaskState },
+    /// A task that needs review has no commit that a decision could be about.
+    #[error("task {id} has no recorded commit")]
+    CommitMissing { id: TaskId },
+    /// The branch of a task no longer points to the commit that was checked.
+    #[error(
+        "the branch {branch:?} of task {id} points to {current}, but the commit that was checked is \
+         {checked}, so the task was not approved"
+    )]
+    BranchMoved {
+        id: TaskId,
+        branch: String,
+        checked: String,
+        current: String,
+    },
     /// The logs of a task that is not Cleaned were to be deleted.
     #[error("task {id} is {state}; only the logs of a cleaned task can be deleted")]
     NotCleaned { id: TaskId, state: TaskState },

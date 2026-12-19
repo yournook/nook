@@ -32,7 +32,7 @@ use serde_json::Value;
 type Row = (Option<TaskState>, Trigger, &'static str, &'static str);
 
 #[rustfmt::skip]
-const CAUSED_BY: [Row; 25] = [
+const CAUSED_BY: [Row; 27] = [
     (None, Trigger::Run, "a slot was free", "a_task_passes"),
     (None, Trigger::RunAtLimit, "waiting for one of 1 slots", "queued_tasks_start_or_are_cancelled"),
     (Some(Queued), Trigger::SlotFreed, "a slot became free", "queued_tasks_start_or_are_cancelled"),
@@ -54,16 +54,12 @@ const CAUSED_BY: [Row; 25] = [
     (Some(Verifying), Trigger::CheckNotStarted, "could not run the check", "a_check_cannot_be_started"),
     (Some(Verifying), Trigger::Interrupted, "the check \"test\" was interrupted", "a_check_is_interrupted"),
     (Some(Verifying), Trigger::DaemonCrashed, "daemon stopped", "the_daemon_crashes_during_a_check"),
+    (Some(NeedsReview), Trigger::Approve, "approved by the user", "a_task_that_needs_review_is_approved"),
+    (Some(NeedsReview), Trigger::Reject, "the empty change is not wanted", "a_task_that_needs_review_is_rejected"),
     (Some(NeedsReview), Trigger::Clean, "removed the worktree", "a_task_that_changed_nothing_needs_review"),
     (Some(Passed), Trigger::Clean, "removed the worktree", "a_task_passes"),
     (Some(Failed), Trigger::Clean, "removed the worktree", "checks_fail"),
     (Some(Error), Trigger::Clean, "removed the worktree", "the_agent_fails"),
-];
-
-/// The rows that no command causes yet. The commands of issue #77 will.
-const WITHOUT_COMMAND: [(Option<TaskState>, Trigger); 2] = [
-    (Some(NeedsReview), Trigger::Approve),
-    (Some(NeedsReview), Trigger::Reject),
 ];
 
 /// A check that passes.
@@ -134,6 +130,14 @@ impl Fixture {
             value.expect("the field is a string").to_owned()
         };
         (field("state"), field("reason"))
+    }
+
+    /// The `task` of `nook status <id> --json`.
+    #[track_caller]
+    fn details(&self, id: u64) -> Value {
+        let output = self.nook(&["status", &id.to_string(), "--json"], 0);
+        let mut json: Value = serde_json::from_slice(&output.stdout).expect("the output is JSON");
+        json["task"].take()
     }
 
     #[track_caller]
@@ -251,9 +255,6 @@ fn every_transition_is_caused_by_a_test() {
         .collect();
 
     for (from, trigger, _) in transitions() {
-        if WITHOUT_COMMAND.contains(&(from, trigger)) {
-            continue;
-        }
         assert!(
             CAUSED_BY
                 .iter()
@@ -261,11 +262,7 @@ fn every_transition_is_caused_by_a_test() {
             "no test causes {trigger} from {from:?}"
         );
     }
-    assert_eq!(
-        CAUSED_BY.len() + WITHOUT_COMMAND.len(),
-        transitions().count(),
-        "a row is too many"
-    );
+    assert_eq!(CAUSED_BY.len(), transitions().count(), "a row is too many");
 }
 
 #[test]
@@ -325,6 +322,93 @@ fn a_task_that_changed_nothing_needs_review() {
         "removed the worktree and deleted the merged branch",
     );
     fixture.assert_caused("a_task_that_changed_nothing_needs_review");
+}
+
+#[test]
+fn a_task_that_needs_review_is_approved() {
+    let fixture = Fixture::new(&FakeAgent::new(), PASSING);
+    let _stop = StopDaemon(&fixture.home);
+    let commit = fixture.repo.head();
+    let detail = format!("nothing changed compared to the base commit {commit}");
+    fixture.nook(&["run", "a prompt", "--wait"], 6);
+
+    let output = fixture.nook(&["task", "approve", "1"], 0);
+
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "approved task 1\n");
+    fixture.assert_status(1, Passed, "approved by the user");
+    let text = fixture.nook(&["status", "1"], 0).stdout;
+    let text = String::from_utf8(text).expect("the output is UTF-8");
+    assert!(text.starts_with("task 1 passed\n"), "{text}");
+    assert!(text.contains(&format!("\nsignals\n  nothing_changed  {detail}\n")));
+    let decision = text
+        .split("\ndecision\n")
+        .nth(1)
+        .expect("a decision section");
+    let section = decision.split("\n\n").next().expect("a section");
+    assert_eq!(
+        section,
+        format!("  verdict  approved by the user\n  commit   {commit}")
+    );
+    let expected_decision = serde_json::json!({
+        "by": "user",
+        "commit": commit,
+        "verdict": "approved",
+        "reason": null,
+    });
+    let details = fixture.details(1);
+    assert_eq!(details["decision"], expected_decision);
+    assert_eq!(
+        details["signals"],
+        serde_json::json!([{ "kind": "nothing_changed", "detail": detail }])
+    );
+
+    fixture.nook(&["task", "clean", "1"], 0);
+    let details = fixture.details(1);
+    assert_eq!(details["state"], "cleaned");
+    assert_eq!(details["decision"], expected_decision);
+    assert_eq!(details["signals"].as_array().map(Vec::len), Some(1));
+    fixture.assert_caused("a_task_that_needs_review_is_approved");
+}
+
+#[test]
+fn a_task_that_needs_review_is_rejected() {
+    let fixture = Fixture::new(&FakeAgent::new(), PASSING);
+    let _stop = StopDaemon(&fixture.home);
+    let commit = fixture.repo.head();
+    fixture.nook(&["run", "a prompt", "--wait"], 6);
+
+    let reason = "the empty change is not wanted";
+    let output = fixture.nook(&["task", "reject", "1", "--reason", reason], 0);
+
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "rejected task 1\n");
+    fixture.assert_status(1, Failed, reason);
+    let text = fixture.nook(&["status", "1"], 0).stdout;
+    let text = String::from_utf8(text).expect("the output is UTF-8");
+    assert!(text.starts_with("task 1 failed\n"), "{text}");
+    let decision = text
+        .split("\ndecision\n")
+        .nth(1)
+        .expect("a decision section");
+    let section = decision.split("\n\n").next().expect("a section");
+    assert_eq!(
+        section,
+        format!("  verdict  rejected by the user\n  reason   {reason}\n  commit   {commit}")
+    );
+    let details = fixture.details(1);
+    assert_eq!(
+        details["decision"],
+        serde_json::json!({
+            "by": "user",
+            "commit": commit,
+            "verdict": "rejected",
+            "reason": reason,
+        })
+    );
+    assert_eq!(details["signals"].as_array().map(Vec::len), Some(1));
+    // A rejected task keeps its worktree and branch.
+    assert!(fixture.worktree(1).is_dir());
+    fixture.repo.git(&["rev-parse", "--verify", "nook/1"]);
+    fixture.assert_caused("a_task_that_needs_review_is_rejected");
 }
 
 #[test]

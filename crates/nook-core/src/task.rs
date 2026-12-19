@@ -188,6 +188,9 @@ pub struct Task {
     pub prompt: Option<String>,
     /// When the task entered its current state.
     pub state_since: SystemTime,
+    /// The state before the current one, or `None` for a task that has only
+    /// been created.
+    pub previous_state: Option<TaskState>,
     /// The check that runs now, if one does. Only a Verifying task has one.
     pub running_check: Option<CheckStarted>,
 }

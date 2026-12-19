@@ -33,9 +33,10 @@ use tokio::time::sleep;
 
 use crate::Error;
 use crate::branch::{BranchName, base_branch};
+use crate::decision;
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{StateChanged, TaskCreated};
+use crate::event::{StateChanged, TaskCreated, Verdict};
 use crate::paths::NookDir;
 use crate::project::{ProjectName, Registry};
 use crate::status::{self, TaskDetails};
@@ -358,6 +359,43 @@ impl Scheduler {
         let cleaned = worktree::clean(&mut store, &lock, &registered.git_dir, id, &base)?;
         self.0.ended.send_replace(());
         Ok(cleaned)
+    }
+
+    /// Records the decision of a person about a task that needs review, as
+    /// [`decision::decide`] does, and returns the task after it.
+    ///
+    /// `nook.toml` is not read, so a broken one does not stop a decision.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ProjectNotFound`] if there is no such project, and the
+    /// errors of [`decision::decide`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if deciding panics.
+    pub async fn decide(
+        &self,
+        project: ProjectName,
+        id: TaskId,
+        verdict: Verdict,
+    ) -> Result<Task, Error> {
+        let this = self.clone();
+        spawn_blocking(move || this.decide_now(&project, id, verdict))
+            .await
+            .expect("deciding about a task does not panic")
+    }
+
+    fn decide_now(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        verdict: Verdict,
+    ) -> Result<Task, Error> {
+        let registered = Registry::load(&self.0.nook)?.find_by_name(project)?;
+        let mut store = self.open_store(project)?;
+        let lock = self.0.nook.project_lock(project);
+        decision::decide(&mut store, &lock, &registered.git_dir, id, verdict)
     }
 
     /// Deletes the logs of task `id`, or of every Cleaned task of `project` if

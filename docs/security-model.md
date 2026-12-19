@@ -20,7 +20,7 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 
 ## What Nook protects
 
-**The verdict belongs to the commit.** A task is Passed only if there is at least one check, every check from the trusted settings passed, and the worktree held the recorded commit when each of them started. If something speaks against trusting that result, the task is Needs review instead. So far, this is a task that changed nothing or that has no check.
+**The verdict belongs to the commit.** A task is Passed only if there is at least one check, every check from the trusted settings passed, and the worktree held the recorded commit when each of them started. If something speaks against trusting that result, the task is Needs review instead. So far, this is a task that changed nothing or that has no check. Only a person makes such a task Passed, with `nook task approve`. The approval is about the commit that was checked, and it is refused if the task branch no longer points to that commit. Nook records who decided, why, and about which commit.
 
 - Nook finds the Git directory of the worktree before the agent starts, and keeps using it. It compares files through an index of its own.
 - If a file differs from the commit, or is neither in it nor ignored, no further check starts, and the task is an Error.
@@ -46,6 +46,7 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 
 - **An agent that attacks your account.** It can change `~/.nook`, including the `nook.toml` there that later tasks use, the `nook` program, your shell profile, your personal Git configuration, or files outside the worktree. Restrict the agent itself, for example with the `args` in `nook.toml`.
 - **Files that are not in the commit but that a check reads.** This includes ignored files, such as build output, copied files, shared directories, and files outside the worktree. An agent can change them, or add a pattern to `.gitignore`. Run the checks again on a fresh clone, for example in CI, if this matters.
+- **An agent that approves its own task.** It runs as your user, so it can run `nook task approve` itself. The recorded decision shows when it was made, not who ran the command.
 - **Weak tests.** The agent may change the tests that a check runs. Read what `nook task diff <task-id>` prints.
 - **Damaged Git objects.** Nook relies on the object database of the repository. An agent that overwrites an object makes the repository corrupt, which `git fsck` reports.
 - **Processes that leave their process group.** A program that starts a new session outlives its step.

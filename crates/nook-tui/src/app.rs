@@ -1,0 +1,428 @@
+//! The state of the UI. It does no I/O: messages and keys go in, and a drawing
+//! reads what it needs.
+
+use nook_core::protocol::Response;
+use nook_core::subscription::{LiveTasks, TaskOverview};
+use nook_core::task::{TaskId, TaskState};
+use ratatui::layout::Rect;
+
+use crate::card::reason;
+use crate::theme::{Scheme, Theme};
+
+/// The width from which the board has four columns. Below it, there is one
+/// list.
+const BOARD_WIDTH: u16 = 100;
+
+/// What the daemon thread tells the UI.
+#[derive(Debug)]
+pub(crate) enum Update {
+    /// A message of the subscription.
+    Message(Response),
+    /// The connection is lost, and why.
+    Lost(String),
+    /// The daemon belongs to another version of nook, and will not be tried
+    /// again.
+    OtherVersion,
+}
+
+/// How the UI stands with the daemon.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Link {
+    /// The first connection is made, and no task has come yet.
+    Connecting,
+    /// The tasks are up to date.
+    Live,
+    /// The connection was lost, for this reason. The tasks may be out of date.
+    Lost(String),
+    /// The daemon runs another version of nook.
+    OtherVersion,
+}
+
+/// The four groups of tasks that the board shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Group {
+    Queued,
+    Working,
+    NeedsYou,
+    Ready,
+}
+
+impl Group {
+    /// From left to right on the board.
+    pub(crate) const COLUMNS: [Self; 4] =
+        [Self::Queued, Self::Working, Self::NeedsYou, Self::Ready];
+    /// From top to bottom in the list, and in the order of the keys that go
+    /// through all tasks.
+    pub(crate) const LIST: [Self; 4] = [Self::NeedsYou, Self::Working, Self::Queued, Self::Ready];
+
+    /// The group of a state, or `None` for a task that is not on the board.
+    pub(crate) fn of(state: TaskState) -> Option<Self> {
+        match state {
+            TaskState::Queued => Some(Self::Queued),
+            TaskState::Preparing | TaskState::Running | TaskState::Verifying => Some(Self::Working),
+            TaskState::NeedsReview | TaskState::Failed | TaskState::Error => Some(Self::NeedsYou),
+            TaskState::Passed => Some(Self::Ready),
+            TaskState::Cleaned => None,
+        }
+    }
+
+    pub(crate) fn title(self) -> &'static str {
+        match self {
+            Self::Queued => "Queued",
+            Self::Working => "Working",
+            Self::NeedsYou => "Needs you",
+            Self::Ready => "Ready",
+        }
+    }
+
+    pub(crate) fn column(self) -> usize {
+        match self {
+            Self::Queued => 0,
+            Self::Working => 1,
+            Self::NeedsYou => 2,
+            Self::Ready => 3,
+        }
+    }
+}
+
+/// The tasks of the board in their groups, in the order they are shown.
+#[derive(Debug, Default)]
+pub(crate) struct Board {
+    columns: [Vec<TaskId>; 4],
+    /// How many tasks are cleaned, so that they are not on the board.
+    pub(crate) closed: usize,
+}
+
+impl Board {
+    pub(crate) fn new(live: &LiveTasks) -> Self {
+        let mut board = Self::default();
+        let mut needs_you: Vec<&TaskOverview> = Vec::new();
+        for overview in live.tasks() {
+            match Group::of(overview.task.state) {
+                Some(Group::NeedsYou) => needs_you.push(overview),
+                Some(group) => board.columns[group.column()].push(overview.task.id),
+                None => board.closed += 1,
+            }
+        }
+        // The tasks come by ascending ID. The ones that wait for a slot start
+        // in that order, and every other group shows the newest first.
+        for group in [Group::Working, Group::Ready] {
+            board.columns[group.column()].reverse();
+        }
+        // What only waits for a decision comes first, then what failed a gate,
+        // and then what went wrong.
+        needs_you.sort_by_key(|overview| {
+            (
+                overview.task.state != TaskState::NeedsReview,
+                overview.task.state == TaskState::Error,
+                std::cmp::Reverse(overview.task.id),
+            )
+        });
+        board.columns[Group::NeedsYou.column()] = needs_you
+            .into_iter()
+            .map(|overview| overview.task.id)
+            .collect();
+        board
+    }
+
+    pub(crate) fn column(&self, group: Group) -> &[TaskId] {
+        &self.columns[group.column()]
+    }
+
+    /// The tasks in the order of the list.
+    pub(crate) fn in_list_order(&self) -> Vec<TaskId> {
+        Group::LIST
+            .into_iter()
+            .flat_map(|group| self.column(group).iter().copied())
+            .collect()
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.columns.iter().all(Vec::is_empty)
+    }
+
+    /// The group of a task and its place in the group.
+    pub(crate) fn position(&self, id: TaskId) -> Option<(Group, usize)> {
+        Group::COLUMNS.into_iter().find_map(|group| {
+            self.column(group)
+                .iter()
+                .position(|&other| other == id)
+                .map(|index| (group, index))
+        })
+    }
+
+    /// The task that a person sees first: the first that needs them, else the
+    /// first of the list.
+    fn first(&self) -> Option<TaskId> {
+        self.in_list_order().first().copied()
+    }
+
+    /// The place that is now where `anchor` was: that place of the group, or
+    /// the last one of it. If the group has no task, it is in the next group
+    /// of the list that has some, and else in the nearest one before.
+    fn near(&self, (group, index): (Group, usize)) -> Option<(Group, usize)> {
+        let at = Group::LIST.iter().position(|&other| other == group)?;
+        (0..Group::LIST.len())
+            .flat_map(|distance| [at.checked_add(distance), at.checked_sub(distance)])
+            .flatten()
+            .filter_map(|at| Group::LIST.get(at).copied())
+            .find_map(|group| {
+                let last = self.column(group).len().checked_sub(1)?;
+                Some((group, index.min(last)))
+            })
+    }
+}
+
+/// The key that was pressed to ask whether to leave.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LeaveKey {
+    Q,
+    CtrlC,
+}
+
+/// What the bottom line shows. It is one thing at a time.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Bottom {
+    /// The keys that work now.
+    Keys,
+    /// A message, until the next key.
+    Message(String),
+    /// The question whether to leave, which the same key answers.
+    Leave(LeaveKey),
+    /// The field for finding a task.
+    Find(String),
+    /// The field for a command.
+    Command(String),
+}
+
+/// How the tasks are laid out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Layout {
+    Columns,
+    List,
+}
+
+impl Layout {
+    pub(crate) fn for_width(width: u16) -> Self {
+        if width >= BOARD_WIDTH {
+            Self::Columns
+        } else {
+            Self::List
+        }
+    }
+}
+
+/// Where things were drawn the last time, for the mouse.
+#[derive(Debug, Default)]
+pub(crate) struct Hits {
+    /// A card, or a row of the list, and its task.
+    pub(crate) cards: Vec<(Rect, TaskId)>,
+    /// A whole column.
+    pub(crate) columns: Vec<(Rect, Group)>,
+    /// The area of the list.
+    pub(crate) list: Option<Rect>,
+}
+
+#[derive(Debug)]
+pub(crate) struct App {
+    /// The name of the project.
+    pub(crate) label: String,
+    pub(crate) link: Link,
+    pub(crate) live: LiveTasks,
+    pub(crate) selected: Option<TaskId>,
+    /// Where the selected task was in its group, to choose the task that takes
+    /// its place if it leaves the board.
+    anchor: Option<(Group, usize)>,
+    /// The first card that is shown of each column.
+    pub(crate) scroll: [usize; 4],
+    /// The first row that is shown of the list.
+    pub(crate) list_scroll: usize,
+    pub(crate) bottom: Bottom,
+    /// What the last search looked for, in lower case.
+    pub(crate) search: Option<String>,
+    pub(crate) layout: Layout,
+    pub(crate) hits: Hits,
+    pub(crate) leave: bool,
+    pub(crate) theme: Theme,
+}
+
+impl App {
+    pub(crate) fn new(label: &str, scheme: Scheme) -> Self {
+        Self {
+            label: label.to_owned(),
+            link: Link::Connecting,
+            live: LiveTasks::default(),
+            selected: None,
+            anchor: None,
+            scroll: [0; 4],
+            list_scroll: 0,
+            bottom: Bottom::Keys,
+            search: None,
+            layout: Layout::Columns,
+            hits: Hits::default(),
+            leave: false,
+            theme: Theme::new(scheme),
+        }
+    }
+
+    pub(crate) fn board(&self) -> Board {
+        Board::new(&self.live)
+    }
+
+    /// Takes in what the daemon thread tells.
+    pub(crate) fn daemon(&mut self, update: Update) {
+        match update {
+            Update::Message(Response::Error { message, .. }) => self.link = Link::Lost(message),
+            Update::Message(message) => {
+                if matches!(message, Response::Snapshot { .. }) {
+                    self.link = Link::Live;
+                }
+                self.live.apply(message);
+            }
+            Update::Lost(reason) => self.link = Link::Lost(reason),
+            Update::OtherVersion => self.link = Link::OtherVersion,
+        }
+        self.sync();
+    }
+
+    /// Makes the selection fit the tasks: the task is followed wherever it
+    /// goes, and if it leaves the board, the task at its place is chosen.
+    pub(crate) fn sync(&mut self) {
+        let board = self.board();
+        if let Some(position) = self.selected.and_then(|id| board.position(id)) {
+            self.anchor = Some(position);
+            return;
+        }
+        let chosen = match self.anchor {
+            Some(anchor) => board
+                .near(anchor)
+                .map(|(group, index)| board.column(group)[index]),
+            None => board.first(),
+        };
+        self.selected = chosen;
+        self.anchor = chosen.and_then(|id| board.position(id));
+    }
+
+    pub(crate) fn select(&mut self, id: TaskId) {
+        self.selected = Some(id);
+        self.anchor = self.board().position(id);
+    }
+
+    /// The selected task.
+    pub(crate) fn selected_task(&self) -> Option<&TaskOverview> {
+        self.selected.and_then(|id| self.live.task(id))
+    }
+
+    /// Selects the task `steps` places on in the column of the selected one,
+    /// or in the list. It stops at the ends.
+    pub(crate) fn step(&mut self, steps: isize) {
+        let board = self.board();
+        let Some((group, _)) = self.selected.and_then(|id| board.position(id)) else {
+            self.sync();
+            return;
+        };
+        let order = match self.layout {
+            Layout::Columns => board.column(group).to_vec(),
+            Layout::List => board.in_list_order(),
+        };
+        if let Some(index) = self
+            .selected
+            .and_then(|id| order.iter().position(|&o| o == id))
+        {
+            let last = order.len() - 1;
+            let target = index.saturating_add_signed(steps).min(last);
+            self.select(order[target]);
+        }
+    }
+
+    /// Selects a task in the next column to the left or the right that is not
+    /// empty, at the same place or the last one there. The list has no columns.
+    pub(crate) fn sideways(&mut self, to_the_right: bool) {
+        if self.layout == Layout::List {
+            return;
+        }
+        let board = self.board();
+        let Some((group, index)) = self.selected.and_then(|id| board.position(id)) else {
+            self.sync();
+            return;
+        };
+        let columns = &Group::COLUMNS;
+        let from = group.column();
+        let candidates: Vec<Group> = if to_the_right {
+            columns[from + 1..].to_vec()
+        } else {
+            columns[..from].iter().rev().copied().collect()
+        };
+        let target = candidates
+            .into_iter()
+            .find(|&candidate| !board.column(candidate).is_empty());
+        if let Some(target) = target {
+            let column = board.column(target);
+            self.select(column[index.min(column.len() - 1)]);
+        }
+    }
+
+    /// Selects the next task that needs the user, after the selected one,
+    /// going round. Says so if there is none.
+    pub(crate) fn next_that_needs_you(&mut self, forward: bool) {
+        let board = self.board();
+        let needs = board.column(Group::NeedsYou);
+        let Some(last) = needs.len().checked_sub(1) else {
+            self.bottom = Bottom::Message("No task needs you.".to_owned());
+            return;
+        };
+        let at = self
+            .selected
+            .and_then(|id| needs.iter().position(|&o| o == id));
+        let target = match (at, forward) {
+            (Some(at), true) => (at + 1) % (last + 1),
+            (Some(at), false) => (at + last) % (last + 1),
+            (None, true) => 0,
+            (None, false) => last,
+        };
+        self.select(needs[target]);
+    }
+
+    /// Selects the next task that has `needle` in its number, its prompt, its
+    /// reason, or its branch, whatever the case, after the selected one and
+    /// going round. Says so if there is none. `needle` is in lower case.
+    pub(crate) fn find(&mut self, needle: &str, forward: bool) {
+        let order = self.board().in_list_order();
+        let from = self
+            .selected
+            .and_then(|id| order.iter().position(|&o| o == id));
+        let len = order.len();
+        let found = (1..=len)
+            .map(|offset| match (from, forward) {
+                (Some(from), true) => (from + offset) % len,
+                (Some(from), false) => (from + len - offset % len) % len,
+                (None, true) => offset - 1,
+                (None, false) => len - offset,
+            })
+            .map(|index| order[index])
+            .find(|&id| {
+                self.live
+                    .task(id)
+                    .is_some_and(|overview| contains(overview, needle))
+            });
+        match found {
+            Some(id) => self.select(id),
+            None => {
+                self.bottom = Bottom::Message(format!("No task has \"{needle}\" in it."));
+            }
+        }
+    }
+}
+
+/// Whether the number, the prompt, the reason (as it is shown, and as it was
+/// recorded), or the branch of the task has `needle` in it. `needle` is in lower case.
+fn contains(overview: &TaskOverview, needle: &str) -> bool {
+    overview.task.id.to_string().contains(needle)
+        || reason(overview).to_lowercase().contains(needle)
+        || overview.task.reason.to_lowercase().contains(needle)
+        || overview.task.branch.to_lowercase().contains(needle)
+        || overview
+            .prompt
+            .as_deref()
+            .is_some_and(|prompt| prompt.to_lowercase().contains(needle))
+}

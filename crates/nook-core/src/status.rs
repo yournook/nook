@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::event::{CheckResult, DiffSummary, Event, Signal};
+use crate::event::{CheckResult, Decision, DiffSummary, Event, Signal};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_log::{self, LogFiles, Step};
@@ -60,6 +60,8 @@ pub struct TaskDetails {
     /// Why a person has to look at the task although no check failed, in
     /// order. They stay when the person has decided.
     pub signals: Vec<Signal>,
+    /// What a person decided about the task, if they did.
+    pub decision: Option<Decision>,
     /// The changes against the base, once the agent has ended.
     pub diff: Option<DiffSummary>,
     /// The logs that exist, in the order the steps ran.
@@ -108,6 +110,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     let mut checks: Vec<CheckReport> = Vec::new();
     let mut running_check = None;
     let mut signals = Vec::new();
+    let mut decision = None;
     for recorded in store.events(id)? {
         match recorded.event {
             Event::CommitRecorded(recorded) => commit = Some(recorded.commit),
@@ -126,8 +129,8 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
                 agent = Some(prompted.agent);
                 agent_prompt = Some(prompted.prompt);
             }
-            Event::StateChanged(_)
-            | Event::ProcessGroupStarted(_)
+            Event::StateChanged(change) => decision = change.decision.or(decision),
+            Event::ProcessGroupStarted(_)
             | Event::WorktreePrepared(_)
             | Event::RefsChanged(_)
             | Event::ConfigRecorded(_) => {}
@@ -146,6 +149,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
         commit,
         checks,
         signals,
+        decision,
         diff,
         logs,
     })

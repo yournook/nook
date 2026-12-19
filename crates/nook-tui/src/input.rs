@@ -1,0 +1,729 @@
+//! What the keys, the mouse and pasted text do.
+
+use ratatui::crossterm::event::{
+    Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use ratatui::layout::Position;
+
+use crate::app::{App, Bottom, Layout, LeaveKey};
+
+/// What is said when `esc` is pressed on the board.
+const ESCAPE_HINT: &str = "Press q twice to leave nook. The tasks keep running.";
+
+/// The most characters that a field takes.
+const FIELD_LIMIT: usize = 512;
+
+impl App {
+    /// Does what an event of the terminal asks for.
+    pub(crate) fn event(&mut self, event: Event) {
+        match event {
+            Event::Key(key) if matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat) => {
+                self.key(key);
+            }
+            Event::Mouse(mouse) => self.mouse(mouse),
+            Event::Paste(text) => self.paste(&text),
+            Event::Key(_) | Event::FocusGained | Event::FocusLost | Event::Resize(..) => {}
+        }
+    }
+
+    fn key(&mut self, key: KeyEvent) {
+        let modified = key
+            .modifiers
+            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+        let pressed = match key.code {
+            KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                Some(LeaveKey::CtrlC)
+            }
+            KeyCode::Char('q') if !modified => Some(LeaveKey::Q),
+            _ => None,
+        };
+        if let Bottom::Leave(asked) = self.bottom {
+            if pressed == Some(asked) {
+                self.leave = true;
+                return;
+            }
+            self.bottom = Bottom::Keys;
+        }
+        if pressed == Some(LeaveKey::CtrlC) {
+            self.bottom = Bottom::Leave(LeaveKey::CtrlC);
+            return;
+        }
+        match &mut self.bottom {
+            Bottom::Find(_) | Bottom::Command(_) => self.field_key(key),
+            Bottom::Keys | Bottom::Message(_) | Bottom::Leave(_) => {
+                self.bottom = Bottom::Keys;
+                if !modified {
+                    self.board_key(key);
+                }
+            }
+        }
+    }
+
+    fn board_key(&mut self, key: KeyEvent) {
+        let shift = key.modifiers.contains(KeyModifiers::SHIFT);
+        match key.code {
+            KeyCode::Char('q') => self.bottom = Bottom::Leave(LeaveKey::Q),
+            KeyCode::Esc => self.bottom = Bottom::Message(ESCAPE_HINT.to_owned()),
+            KeyCode::Char('/') => self.bottom = Bottom::Find(String::new()),
+            KeyCode::Char(':') => self.bottom = Bottom::Command(String::new()),
+            KeyCode::Char('j') | KeyCode::Down => self.step(1),
+            KeyCode::Char('k') | KeyCode::Up => self.step(-1),
+            KeyCode::Char('h') | KeyCode::Left => self.sideways(false),
+            KeyCode::Char('l') | KeyCode::Right => self.sideways(true),
+            KeyCode::Tab if shift => self.next_that_needs_you(false),
+            KeyCode::Tab => self.next_that_needs_you(true),
+            KeyCode::BackTab => self.next_that_needs_you(false),
+            KeyCode::Char('n') => self.find_again(true),
+            KeyCode::Char('N') => self.find_again(false),
+            _ => {}
+        }
+    }
+
+    fn find_again(&mut self, forward: bool) {
+        if let Some(needle) = self.search.clone() {
+            self.find(&needle, forward);
+        }
+    }
+
+    fn field_key(&mut self, key: KeyEvent) {
+        let (Bottom::Find(text) | Bottom::Command(text)) = &mut self.bottom else {
+            return;
+        };
+        match key.code {
+            KeyCode::Esc => self.bottom = Bottom::Keys,
+            KeyCode::Backspace => {
+                text.pop();
+            }
+            KeyCode::Char(typed) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
+                insert(text, [typed]);
+            }
+            KeyCode::Enter => {
+                let text = std::mem::take(text);
+                match self.bottom {
+                    Bottom::Find(_) => self.run_find(&text),
+                    _ => self.run_command(&text),
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn run_find(&mut self, text: &str) {
+        self.bottom = Bottom::Keys;
+        let needle = text.trim().to_lowercase();
+        if needle.is_empty() {
+            return;
+        }
+        self.search = Some(needle.clone());
+        self.find(&needle, true);
+    }
+
+    fn run_command(&mut self, text: &str) {
+        self.bottom = Bottom::Keys;
+        match text.trim() {
+            "" => {}
+            "q" | "quit" => self.leave = true,
+            other => self.bottom = Bottom::Message(format!("Not a command: {other}")),
+        }
+    }
+
+    /// Pasted text goes into an open field, without control characters, and
+    /// does nothing otherwise.
+    fn paste(&mut self, pasted: &str) {
+        if let Bottom::Find(text) | Bottom::Command(text) = &mut self.bottom {
+            insert(text, pasted.chars().filter(|char| !char.is_control()));
+        }
+    }
+
+    fn mouse(&mut self, mouse: MouseEvent) {
+        let position = Position::new(mouse.column, mouse.row);
+        match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) => {
+                let hit = self
+                    .hits
+                    .cards
+                    .iter()
+                    .find(|(area, _)| area.contains(position))
+                    .map(|&(_, id)| id);
+                if let Some(id) = hit {
+                    self.select(id);
+                }
+            }
+            MouseEventKind::ScrollUp => self.wheel(position, -1),
+            MouseEventKind::ScrollDown => self.wheel(position, 1),
+            _ => {}
+        }
+    }
+
+    /// The wheel over a column moves in it if the selected task is there, and
+    /// else selects its first task. Over the list it moves.
+    fn wheel(&mut self, position: Position, steps: isize) {
+        match self.layout {
+            Layout::List => {
+                if self.hits.list.is_some_and(|area| area.contains(position)) {
+                    self.step(steps);
+                }
+            }
+            Layout::Columns => {
+                let Some(group) = self
+                    .hits
+                    .columns
+                    .iter()
+                    .find(|(area, _)| area.contains(position))
+                    .map(|&(_, group)| group)
+                else {
+                    return;
+                };
+                let board = self.board();
+                if self
+                    .selected
+                    .and_then(|id| board.position(id))
+                    .map(|(g, _)| g)
+                    == Some(group)
+                {
+                    self.step(steps);
+                } else if let Some(&first) = board.column(group).first() {
+                    self.select(first);
+                }
+            }
+        }
+    }
+}
+
+/// Appends characters to what is typed in a field, up to its limit.
+fn insert(text: &mut String, chars: impl IntoIterator<Item = char>) {
+    for char in chars {
+        if text.chars().count() >= FIELD_LIMIT {
+            return;
+        }
+        text.push(char);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use nook_core::subscription::TaskOverview;
+    use nook_core::task::{TaskId, TaskState};
+    use ratatui::crossterm::event::{
+        Event, KeyCode, KeyEvent, KeyEventKind, KeyEventState, KeyModifiers, MouseButton,
+        MouseEvent, MouseEventKind,
+    };
+
+    use crate::app::{App, Bottom, Update};
+    use crate::fixtures::{app, render, task, verifying};
+    use crate::theme::Scheme;
+    use nook_core::protocol::Response;
+
+    fn press(app: &mut App, code: KeyCode) {
+        key(app, code, KeyModifiers::NONE, KeyEventKind::Press);
+    }
+
+    fn key(app: &mut App, code: KeyCode, modifiers: KeyModifiers, kind: KeyEventKind) {
+        app.event(Event::Key(KeyEvent {
+            code,
+            modifiers,
+            kind,
+            state: KeyEventState::NONE,
+        }));
+    }
+
+    fn ctrl_c(app: &mut App) {
+        key(
+            app,
+            KeyCode::Char('c'),
+            KeyModifiers::CONTROL,
+            KeyEventKind::Press,
+        );
+    }
+
+    /// Presses each character as a key.
+    fn type_keys(app: &mut App, keys: &str) {
+        for char in keys.chars() {
+            press(app, KeyCode::Char(char));
+        }
+    }
+
+    fn mouse(app: &mut App, kind: MouseEventKind, column: u16, row: u16) {
+        app.event(Event::Mouse(MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        }));
+    }
+
+    fn id(number: u64) -> TaskId {
+        TaskId::new(number).unwrap()
+    }
+
+    /// Two tasks that need the user, one working, one queued, one ready.
+    fn board() -> Vec<TaskOverview> {
+        vec![
+            task(1, TaskState::Queued, "waits for a slot", 40),
+            verifying(2, (1, 2, "lint"), 70),
+            task(3, TaskState::Passed, "all checks passed", 300),
+            task(4, TaskState::Failed, "test: exit code 101", 600),
+            task(5, TaskState::Error, "agent: exit code 1", 900),
+            task(6, TaskState::Running, "started", 20),
+        ]
+    }
+
+    fn drawn(width: u16, height: u16) -> App {
+        let mut app = app(Scheme::Dark, board());
+        render(&mut app, width, height);
+        app
+    }
+
+    #[test]
+    fn q_asks_and_q_again_leaves() {
+        let mut app = drawn(132, 40);
+
+        press(&mut app, KeyCode::Char('q'));
+        assert!(!app.leave);
+        assert_eq!(app.bottom, Bottom::Leave(crate::app::LeaveKey::Q));
+
+        press(&mut app, KeyCode::Char('q'));
+        assert!(app.leave);
+    }
+
+    #[test]
+    fn another_key_takes_the_question_back_and_does_what_it_usually_does() {
+        let mut app = drawn(132, 40);
+        let before = app.selected;
+
+        press(&mut app, KeyCode::Char('q'));
+        press(&mut app, KeyCode::Char('j'));
+
+        assert!(!app.leave);
+        assert_eq!(app.bottom, Bottom::Keys);
+        assert_ne!(app.selected, before, "the j moved the selection");
+        press(&mut app, KeyCode::Char('q'));
+        assert!(!app.leave, "the question starts again");
+    }
+
+    #[test]
+    fn ctrl_c_asks_and_ctrl_c_again_leaves() {
+        let mut app = drawn(132, 40);
+
+        ctrl_c(&mut app);
+        assert!(!app.leave);
+        press(&mut app, KeyCode::Char('x'));
+        assert!(!app.leave);
+        assert_eq!(app.bottom, Bottom::Keys);
+
+        ctrl_c(&mut app);
+        ctrl_c(&mut app);
+        assert!(app.leave);
+    }
+
+    #[test]
+    fn the_other_key_does_not_answer_the_question() {
+        let mut app = drawn(132, 40);
+
+        press(&mut app, KeyCode::Char('q'));
+        ctrl_c(&mut app);
+        assert!(!app.leave, "ctrl+c does not answer the question of q");
+
+        press(&mut app, KeyCode::Char('q'));
+        assert!(!app.leave, "q does not answer the question of ctrl+c");
+        press(&mut app, KeyCode::Char('q'));
+        assert!(app.leave);
+    }
+
+    #[test]
+    fn ctrl_c_also_asks_while_a_field_is_open_and_q_is_a_letter_in_it() {
+        let mut app = drawn(132, 40);
+
+        type_keys(&mut app, "/qq");
+        assert!(!app.leave);
+        assert_eq!(app.bottom, Bottom::Find("qq".to_owned()));
+
+        ctrl_c(&mut app);
+        assert!(!app.leave);
+        ctrl_c(&mut app);
+        assert!(app.leave);
+    }
+
+    #[test]
+    fn a_colon_command_can_leave_at_once() {
+        for command in [":q", ":quit"] {
+            let mut app = drawn(132, 40);
+            type_keys(&mut app, command);
+            press(&mut app, KeyCode::Enter);
+            assert!(app.leave, "{command}");
+        }
+    }
+
+    #[test]
+    fn another_command_says_that_it_is_not_one() {
+        let mut app = drawn(132, 40);
+
+        type_keys(&mut app, ":approve");
+        press(&mut app, KeyCode::Enter);
+
+        assert!(!app.leave);
+        assert_eq!(
+            app.bottom,
+            Bottom::Message("Not a command: approve".to_owned())
+        );
+    }
+
+    #[test]
+    fn esc_on_the_board_does_not_leave_and_says_to_press_q_twice() {
+        let mut app = drawn(132, 40);
+
+        press(&mut app, KeyCode::Esc);
+        press(&mut app, KeyCode::Esc);
+
+        assert!(!app.leave);
+        let Bottom::Message(message) = &app.bottom else {
+            panic!("{:?}", app.bottom)
+        };
+        assert!(message.contains("q twice"), "{message}");
+    }
+
+    #[test]
+    fn a_key_that_is_released_does_not_count() {
+        let mut app = drawn(132, 40);
+
+        for _ in 0..2 {
+            key(
+                &mut app,
+                KeyCode::Char('q'),
+                KeyModifiers::NONE,
+                KeyEventKind::Release,
+            );
+        }
+        assert_eq!(app.bottom, Bottom::Keys);
+
+        key(
+            &mut app,
+            KeyCode::Char('q'),
+            KeyModifiers::NONE,
+            KeyEventKind::Repeat,
+        );
+        assert_ne!(app.bottom, Bottom::Keys, "a repeat counts");
+    }
+
+    #[test]
+    fn pasted_text_goes_into_an_open_field_without_control_characters() {
+        let mut app = drawn(132, 40);
+
+        press(&mut app, KeyCode::Char('/'));
+        app.event(Event::Paste("fo\u{1b}[2Jo\nbar\u{7}".to_owned()));
+
+        assert_eq!(app.bottom, Bottom::Find("fo[2Jobar".to_owned()));
+    }
+
+    #[test]
+    fn pasted_text_does_nothing_outside_a_field_so_a_pasted_qq_does_not_leave() {
+        let mut app = drawn(132, 40);
+
+        app.event(Event::Paste("qq".to_owned()));
+        app.event(Event::Paste("q".to_owned()));
+
+        assert!(!app.leave);
+        assert_eq!(app.bottom, Bottom::Keys);
+    }
+
+    #[test]
+    fn the_first_task_that_needs_the_user_is_chosen_at_the_start() {
+        let app = drawn(132, 40);
+
+        // Failed before Error.
+        assert_eq!(app.selected, Some(id(4)));
+    }
+
+    #[test]
+    fn without_a_task_that_needs_the_user_the_first_card_is_chosen() {
+        let mut app = app(
+            Scheme::Dark,
+            vec![
+                task(1, TaskState::Queued, "waits", 5),
+                task(2, TaskState::Passed, "ok", 5),
+                task(3, TaskState::Running, "started", 5),
+            ],
+        );
+        render(&mut app, 132, 40);
+
+        assert_eq!(app.selected, Some(id(3)), "the first of the list: working");
+    }
+
+    #[test]
+    fn h_and_l_go_to_the_next_column_that_is_not_empty_at_the_same_place_or_the_last() {
+        let mut app = drawn(132, 40);
+        assert_eq!(app.selected, Some(id(4)));
+
+        press(&mut app, KeyCode::Char('j'));
+        assert_eq!(app.selected, Some(id(5)), "down in Needs you");
+        press(&mut app, KeyCode::Char('l'));
+        assert_eq!(app.selected, Some(id(3)), "the only card of Ready");
+        press(&mut app, KeyCode::Char('l'));
+        assert_eq!(app.selected, Some(id(3)), "no column to the right");
+        press(&mut app, KeyCode::Char('h'));
+        assert_eq!(app.selected, Some(id(4)), "the place in Ready, the first");
+        press(&mut app, KeyCode::Char('h'));
+        assert_eq!(app.selected, Some(id(6)), "the first of Working");
+        press(&mut app, KeyCode::Char('h'));
+        assert_eq!(
+            app.selected,
+            Some(id(1)),
+            "Queued is the column on the left"
+        );
+        press(&mut app, KeyCode::Char('k'));
+        assert_eq!(app.selected, Some(id(1)), "the top stops");
+    }
+
+    #[test]
+    fn the_arrows_move_like_h_j_k_l() {
+        let mut keys = drawn(132, 40);
+        let mut arrows = drawn(132, 40);
+
+        for (letter, arrow) in [
+            ('l', KeyCode::Right),
+            ('j', KeyCode::Down),
+            ('h', KeyCode::Left),
+            ('k', KeyCode::Up),
+            ('j', KeyCode::Down),
+        ] {
+            press(&mut keys, KeyCode::Char(letter));
+            press(&mut arrows, arrow);
+            assert_eq!(keys.selected, arrows.selected);
+        }
+    }
+
+    #[test]
+    fn the_list_goes_through_the_groups_with_j_and_k_and_has_no_columns() {
+        let mut app = drawn(80, 24);
+        assert_eq!(app.selected, Some(id(4)));
+
+        let mut seen = vec![app.selected.unwrap().get()];
+        for _ in 0..5 {
+            press(&mut app, KeyCode::Char('j'));
+            seen.push(app.selected.unwrap().get());
+        }
+        // Needs you, Working, Queued, Ready.
+        assert_eq!(seen, [4, 5, 6, 2, 1, 3]);
+        press(&mut app, KeyCode::Char('l'));
+        press(&mut app, KeyCode::Char('h'));
+        assert_eq!(app.selected, Some(id(3)), "h and l do nothing in the list");
+    }
+
+    #[test]
+    fn tab_goes_round_the_tasks_that_need_the_user_and_shift_tab_goes_back() {
+        let mut app = drawn(132, 40);
+        press(&mut app, KeyCode::Char('l'));
+        assert_eq!(app.selected, Some(id(3)));
+
+        press(&mut app, KeyCode::Tab);
+        assert_eq!(app.selected, Some(id(4)), "from outside, the first");
+        press(&mut app, KeyCode::Tab);
+        assert_eq!(app.selected, Some(id(5)));
+        press(&mut app, KeyCode::Tab);
+        assert_eq!(app.selected, Some(id(4)), "round");
+        press(&mut app, KeyCode::BackTab);
+        assert_eq!(app.selected, Some(id(5)), "back, round");
+    }
+
+    #[test]
+    fn tab_says_so_when_no_task_needs_the_user() {
+        let mut app = app(
+            Scheme::Dark,
+            vec![task(1, TaskState::Running, "started", 5)],
+        );
+        render(&mut app, 132, 40);
+
+        press(&mut app, KeyCode::Tab);
+
+        assert_eq!(app.bottom, Bottom::Message("No task needs you.".to_owned()));
+        assert_eq!(app.selected, Some(id(1)));
+    }
+
+    #[test]
+    fn find_looks_in_the_number_the_prompt_the_reason_and_the_branch_whatever_the_case() {
+        let mut tasks = board();
+        tasks[0].prompt = Some("Update the CHANGELOG".to_owned());
+        tasks[2].task.branch = "feature/Login".to_owned();
+        let mut app = app(Scheme::Dark, tasks);
+        render(&mut app, 132, 40);
+
+        for (text, found) in [
+            ("changelog", 1),
+            ("LOGIN", 3),
+            ("exit code 1", 4),
+            ("101", 4),
+            ("lint", 2),
+            ("6", 6),
+        ] {
+            type_keys(&mut app, &format!("/{text}"));
+            press(&mut app, KeyCode::Enter);
+            assert_eq!(app.selected, Some(id(found)), "{text}");
+            assert_eq!(app.bottom, Bottom::Keys, "{text}");
+        }
+    }
+
+    #[test]
+    fn n_and_shift_n_go_to_the_next_and_the_previous_match_and_round() {
+        let mut app = drawn(132, 40);
+        type_keys(&mut app, "/exit code");
+        press(&mut app, KeyCode::Enter);
+        // The list order is Needs you, Working, Queued, Ready: 4, 5, ...
+        assert_eq!(app.selected, Some(id(5)), "the first after the chosen 4");
+
+        press(&mut app, KeyCode::Char('n'));
+        assert_eq!(app.selected, Some(id(4)), "round");
+        press(&mut app, KeyCode::Char('N'));
+        assert_eq!(app.selected, Some(id(5)));
+    }
+
+    #[test]
+    fn find_says_so_when_nothing_matches_and_esc_closes_the_field() {
+        let mut app = drawn(132, 40);
+
+        type_keys(&mut app, "/nothing like this");
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(app.selected, Some(id(4)));
+        let Bottom::Message(message) = &app.bottom else {
+            panic!("{:?}", app.bottom)
+        };
+        assert!(message.contains("nothing like this"), "{message}");
+
+        type_keys(&mut app, "/abc");
+        press(&mut app, KeyCode::Esc);
+        assert_eq!(app.bottom, Bottom::Keys);
+        assert!(!app.leave);
+    }
+
+    #[test]
+    fn the_selection_follows_its_task_into_another_column() {
+        let mut app = drawn(132, 40);
+        assert_eq!(app.selected, Some(id(4)));
+
+        let mut moved = task(4, TaskState::Passed, "approved", 1);
+        moved.previous_state = Some(TaskState::Failed);
+        replace(&mut app, moved);
+
+        assert_eq!(app.selected, Some(id(4)));
+        assert_eq!(
+            app.board().position(id(4)).unwrap().0,
+            crate::app::Group::Ready
+        );
+    }
+
+    #[test]
+    fn when_the_task_leaves_the_board_the_card_at_its_place_is_chosen() {
+        let mut app = drawn(132, 40);
+        press(&mut app, KeyCode::Char('j'));
+        assert_eq!(app.selected, Some(id(5)), "the second of Needs you");
+
+        replace(&mut app, task(5, TaskState::Cleaned, "removed", 1));
+
+        // Needs you has the task 4 left, which is now the last card there.
+        assert_eq!(app.selected, Some(id(4)));
+        replace(&mut app, task(4, TaskState::Cleaned, "removed", 1));
+        assert_eq!(
+            app.selected,
+            Some(id(6)),
+            "the first of the next group of the list: Working"
+        );
+    }
+
+    /// Tells the app that a task is now like `overview`.
+    fn replace(app: &mut App, overview: TaskOverview) {
+        let mut tasks: Vec<TaskOverview> = app.live.tasks().cloned().collect();
+        tasks.retain(|other| other.task.id != overview.task.id);
+        tasks.push(overview);
+        tasks.sort_by_key(|overview| overview.task.id);
+        app.daemon(Update::Message(Response::Snapshot { seq: 2, tasks }));
+    }
+
+    /// The middle of the card of task `number`, as the last drawing put it.
+    fn middle_of(app: &App, number: u64) -> (u16, u16) {
+        let (area, _) = app
+            .hits
+            .cards
+            .iter()
+            .find(|(_, task)| *task == id(number))
+            .unwrap_or_else(|| panic!("task {number} is not on the screen"));
+        (area.x + area.width / 2, area.y + area.height / 2)
+    }
+
+    fn click(app: &mut App, column: u16, row: u16) {
+        mouse(app, MouseEventKind::Down(MouseButton::Left), column, row);
+    }
+
+    #[test]
+    fn a_click_on_a_card_chooses_the_card_that_the_keys_choose() {
+        for keys in ["l", "h", "j", "jl", "hh", "hhl", "lk"] {
+            let mut by_keys = drawn(132, 40);
+            type_keys(&mut by_keys, keys);
+            let chosen = by_keys.selected.unwrap();
+
+            let mut by_mouse = drawn(132, 40);
+            let (column, row) = middle_of(&by_mouse, chosen.get());
+            click(&mut by_mouse, column, row);
+
+            assert_eq!(by_mouse.selected, Some(chosen), "{keys}");
+        }
+    }
+
+    #[test]
+    fn a_click_on_a_row_of_the_list_chooses_the_task_of_the_row() {
+        let mut app = drawn(80, 24);
+
+        let (column, row) = middle_of(&app, 1);
+        click(&mut app, column, row);
+
+        assert_eq!(app.selected, Some(id(1)));
+    }
+
+    #[test]
+    fn a_click_that_hits_no_card_and_a_release_change_nothing() {
+        let mut app = drawn(132, 40);
+
+        click(&mut app, 0, 39);
+        mouse(&mut app, MouseEventKind::Up(MouseButton::Left), 5, 5);
+
+        assert_eq!(app.selected, Some(id(4)));
+    }
+
+    #[test]
+    fn the_wheel_over_the_column_of_the_chosen_card_moves_like_j_and_k() {
+        let mut by_keys = drawn(132, 40);
+        let mut by_wheel = drawn(132, 40);
+        let (column, row) = middle_of(&by_wheel, 4);
+
+        press(&mut by_keys, KeyCode::Char('j'));
+        mouse(&mut by_wheel, MouseEventKind::ScrollDown, column, row);
+        assert_eq!(by_wheel.selected, by_keys.selected);
+
+        press(&mut by_keys, KeyCode::Char('k'));
+        mouse(&mut by_wheel, MouseEventKind::ScrollUp, column, row);
+        assert_eq!(by_wheel.selected, by_keys.selected);
+    }
+
+    #[test]
+    fn the_wheel_over_another_column_chooses_its_first_card() {
+        let mut app = drawn(132, 40);
+        let (column, row) = middle_of(&app, 2);
+
+        mouse(&mut app, MouseEventKind::ScrollDown, column, row);
+
+        assert_eq!(app.selected, Some(id(6)), "the newest of Working");
+    }
+
+    #[test]
+    fn the_wheel_over_the_list_moves_like_j_and_k() {
+        let mut by_keys = drawn(80, 24);
+        let mut by_wheel = drawn(80, 24);
+
+        for _ in 0..3 {
+            press(&mut by_keys, KeyCode::Char('j'));
+            mouse(&mut by_wheel, MouseEventKind::ScrollDown, 10, 10);
+        }
+        press(&mut by_keys, KeyCode::Char('k'));
+        mouse(&mut by_wheel, MouseEventKind::ScrollUp, 10, 10);
+
+        assert_eq!(by_wheel.selected, by_keys.selected);
+    }
+}

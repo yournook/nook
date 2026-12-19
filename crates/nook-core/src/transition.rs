@@ -9,7 +9,7 @@ use std::fmt;
 use std::path::PathBuf;
 
 use crate::Error;
-use crate::event::{StateChanged, TaskCreated};
+use crate::event::{Decision, StateChanged, TaskCreated, Verdict};
 use crate::task::TaskState;
 
 /// Something that happened to a task and may move it to another state.
@@ -256,6 +256,33 @@ impl StateChanged {
             from,
             to,
             reason: require_reason(Some(from), trigger, reason)?,
+            decision: None,
+        })
+    }
+
+    /// The change that the `decision` of a person makes to a task in `from`.
+    ///
+    /// The reason of the change is the one the person gave, or says that the
+    /// user approved if an approval has none.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidTransition`] if the table has no row for
+    /// `from` and the decision, and [`Error::MissingReason`] if the reason is
+    /// blank.
+    pub fn decided(from: TaskState, decision: Decision) -> Result<Self, Error> {
+        let (trigger, reason) = match &decision.verdict {
+            Verdict::Approved { reason } => (
+                Trigger::Approve,
+                reason
+                    .clone()
+                    .unwrap_or_else(|| "approved by the user".to_owned()),
+            ),
+            Verdict::Rejected { reason } => (Trigger::Reject, reason.clone()),
+        };
+        Ok(Self {
+            decision: Some(decision),
+            ..Self::new(from, trigger, reason)?
         })
     }
 }
@@ -271,7 +298,7 @@ mod tests {
 
     use super::Trigger;
     use crate::Error;
-    use crate::event::{Event, StateChanged, TaskCreated};
+    use crate::event::{Decider, Decision, Event, StateChanged, TaskCreated, Verdict};
     use crate::paths::NookDir;
     use crate::store::EventStore;
     use crate::task::TaskState::{
@@ -416,6 +443,66 @@ mod tests {
                 }
             ));
         }
+    }
+
+    fn decision(verdict: Verdict) -> Decision {
+        Decision {
+            by: Decider::User,
+            commit: "c0ffee".to_owned(),
+            verdict,
+        }
+    }
+
+    #[test]
+    fn a_decision_moves_a_task_that_needs_review_and_is_recorded_with_it() {
+        let approved = Verdict::Approved { reason: None };
+        let change = StateChanged::decided(NeedsReview, decision(approved.clone())).unwrap();
+        assert_eq!((change.from, change.to), (NeedsReview, Passed));
+        assert_eq!(change.reason, "approved by the user");
+        assert_eq!(change.decision, Some(decision(approved)));
+
+        let approved = Verdict::Approved {
+            reason: Some("fine".to_owned()),
+        };
+        let change = StateChanged::decided(NeedsReview, decision(approved)).unwrap();
+        assert_eq!(change.reason, "fine");
+
+        let rejected = Verdict::Rejected {
+            reason: "wrong".to_owned(),
+        };
+        let change = StateChanged::decided(NeedsReview, decision(rejected)).unwrap();
+        assert_eq!((change.from, change.to), (NeedsReview, Failed));
+        assert_eq!(change.reason, "wrong");
+    }
+
+    #[test]
+    fn a_decision_needs_a_task_that_needs_review_and_a_reason_that_says_something() {
+        let rejected = |reason: &str| {
+            decision(Verdict::Rejected {
+                reason: reason.to_owned(),
+            })
+        };
+        let error = StateChanged::decided(Passed, rejected("wrong")).unwrap_err();
+        assert!(matches!(
+            error,
+            Error::InvalidTransition {
+                from: Some(Passed),
+                trigger: Trigger::Reject
+            }
+        ));
+        let error = StateChanged::decided(NeedsReview, rejected(" ")).unwrap_err();
+        assert!(matches!(
+            error,
+            Error::MissingReason {
+                from: Some(NeedsReview),
+                trigger: Trigger::Reject
+            }
+        ));
+        let blank = Verdict::Approved {
+            reason: Some(" ".to_owned()),
+        };
+        let error = StateChanged::decided(NeedsReview, decision(blank)).unwrap_err();
+        assert!(matches!(error, Error::MissingReason { .. }));
     }
 
     #[test]

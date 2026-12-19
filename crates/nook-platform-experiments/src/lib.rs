@@ -7,8 +7,8 @@ use std::io;
 use std::process::{Command, ExitStatus, Output};
 use std::time::Duration;
 
+use nix::unistd::{Pid, getsid};
 use pty_process::{Pty, Size};
-use rustix::process::{Pid, getsid};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::Child;
 use tokio::time::{Instant, timeout_at};
@@ -69,11 +69,13 @@ pub fn live_processes_in_session(sid: u32) -> Vec<Process> {
 }
 
 /// Returns the session ID of `pid`, or `None` if the process is gone.
+///
+/// The ID of a kernel thread on Linux is 0, which `rustix::process::getsid`
+/// does not expect: it panics in a debug build.
 #[must_use]
 pub fn session_of(pid: u32) -> Option<u32> {
-    let pid = Pid::from_raw(pid.cast_signed())?;
-    let sid = getsid(Some(pid)).ok()?;
-    Some(sid.as_raw_nonzero().get().cast_unsigned())
+    let sid = getsid(Some(Pid::from_raw(pid.cast_signed()))).ok()?;
+    Some(sid.as_raw().cast_unsigned())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

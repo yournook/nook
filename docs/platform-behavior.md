@@ -231,9 +231,9 @@ used by another worktree is not a protection: `--ignore-other-worktrees` or
 
 ## 7. A process on a new pseudo-terminal (#87)
 
-Tests: `terminal_spawn.rs`. The experiments of sections 7 to 11 ran on the
-platforms of the table in [Versions](#versions), and in a Debian 13 container
-(Linux 7.0.14, aarch64).
+Tests: `terminal_spawn.rs`. The experiments of sections 7 to 11 ran on macOS
+26.7.4 (developer machine) and 26.7.3 (CI), on Ubuntu 26.04.1 with Linux
+7.0.0-1024-azure (CI), and in a Debian 13 container (Linux 7.0.14, aarch64).
 
 The process is started with the crate `pty-process` 0.5 and its feature
 `async`, which wraps Tokio's `Command`. The crate contains the `unsafe` code
@@ -292,9 +292,13 @@ still returns the ID of the dead leader for such jobs, so they can be found. The
 **Decision for #87.** Stop an interactive agent in two steps. First stop its
 process group as in section 1. Then list the processes whose `getsid` is the ID
 of the agent, and send `SIGKILL` to the group of each until none is left.
-`rustix::process::getsid` needs no `unsafe` code in Nook. Closing the terminal
-does not replace the second step. A process that called `setsid` stays out of
+Closing the terminal does not replace the second step. A process that called `setsid` stays out of
 scope, as in section 1. Claude Code runs its commands that way (section 12).
+
+Use `nix::unistd::getsid` for the list, and not `rustix::process::getsid`. On
+Linux, the session ID of a kernel thread is 0. `rustix` 1.1.6 does not expect
+that: it panics in a debug build, as the first CI run of this test did, and is
+undefined behavior in a release build (from its source). `nix` returns the 0.
 
 ## 9. The daemon dies (#87)
 

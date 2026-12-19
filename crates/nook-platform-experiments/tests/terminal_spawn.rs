@@ -87,10 +87,7 @@ async fn the_last_output_survives_the_exit_of_the_process() {
         report(EXPERIMENT, "unread output: the process exits all the same");
         session.read_text(DEADLINE, "last words").await;
         let end = session.read().await.expect_err("a read should fail");
-        assert_eq!(
-            end.raw_os_error(),
-            Some(rustix::io::Errno::IO.raw_os_error())
-        );
+        assert_eq!(end.raw_os_error(), Some(nix::errno::Errno::EIO as i32));
         report(EXPERIMENT, "end of the output: a read fails with EIO");
     }
 }

@@ -1,9 +1,11 @@
 //! The parts that every screen is built from, as `docs/terminal-ui-design.md`
 //! describes them: rows, buttons, boxes, and chosen rows.
 
+use std::borrow::Cow;
+
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::{Position, Rect};
-use ratatui::style::Style;
+use ratatui::style::{Modifier, Style};
 
 use crate::canvas::{Border, Canvas};
 use crate::text::{fit, fit_end, width};
@@ -24,22 +26,42 @@ impl Look {
 }
 
 /// Something that can be done now. A click on it is the same as its key.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(crate) struct Button {
     key: KeyCode,
     /// How the key is called.
     label: &'static str,
     /// What it does.
-    name: &'static str,
+    name: Cow<'static, str>,
+    /// The color that fills it, if it is a main button.
+    fill: Option<Hue>,
 }
 
 impl Button {
-    pub(crate) const fn new(key: KeyCode, label: &'static str, name: &'static str) -> Self {
-        Self { key, label, name }
+    pub(crate) fn new(
+        key: KeyCode,
+        label: &'static str,
+        name: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        let name = name.into();
+        Self {
+            key,
+            label,
+            name,
+            fill: None,
+        }
     }
 
-    fn width(self) -> u16 {
-        columns(self.label) + columns(self.name) + 3
+    /// The same, filled with a color.
+    pub(crate) fn filled(self, hue: Hue) -> Self {
+        Self {
+            fill: Some(hue),
+            ..self
+        }
+    }
+
+    fn width(&self) -> u16 {
+        columns(self.label) + columns(&self.name) + 3
     }
 }
 
@@ -73,14 +95,25 @@ pub(crate) fn buttons(
             height: 1,
             ..row
         };
-        let (ground, name) = if look.is_over(area) {
-            (Hue::Hover, theme.bold(Hue::Text))
-        } else {
-            (Hue::Surface, theme.fg(Hue::Text))
+        let (ground, key, name) = match button.fill {
+            Some(hue) => {
+                let filled = theme.filled(hue).add_modifier(Modifier::BOLD);
+                (theme.filled(hue), filled, filled)
+            }
+            None if look.is_over(area) => (
+                theme.ground(Hue::Hover),
+                theme.bold(Hue::Yellow),
+                theme.bold(Hue::Text),
+            ),
+            None => (
+                theme.ground(Hue::Surface),
+                theme.bold(Hue::Yellow),
+                theme.fg(Hue::Text),
+            ),
         };
-        canvas.fill(area, theme.ground(ground));
-        let key = canvas.put(area.x + 1, area.y, button.label, theme.bold(Hue::Yellow));
-        canvas.put(area.x + 2 + key, area.y, button.name, name);
+        canvas.fill(area, ground);
+        let label = canvas.put(area.x + 1, area.y, button.label, key);
+        canvas.put(area.x + 2 + label, area.y, &button.name, name);
         hits.push((area, KeyEvent::from(button.key)));
         used += width + 1;
     }
@@ -173,4 +206,26 @@ pub(crate) fn message(canvas: &mut Canvas<'_>, theme: Theme, row: Rect, text: &s
     let room = usize::from(row.width).saturating_sub(2);
     canvas.fill(row, theme.ground(Hue::Ground));
     canvas.put(row.x + 1, row.y, &fit(text, room), theme.bold(hue));
+}
+
+/// What closes a dialog.
+const CROSS: &str = " ✕ ";
+
+/// Draws the cross in the upper edge of `frame`. Returns where it is.
+pub(crate) fn cross(canvas: &mut Canvas<'_>, look: Look, frame: Rect) -> Rect {
+    let theme = look.theme;
+    let area = Rect {
+        x: frame.right().saturating_sub(5).max(frame.x),
+        y: frame.y,
+        width: 3,
+        height: 1,
+    };
+    let (ground, style) = if look.is_over(area) {
+        (theme.filled(Hue::Red), theme.filled(Hue::Red))
+    } else {
+        (theme.ground(Hue::Surface), theme.bold(Hue::Text))
+    };
+    canvas.fill(area, ground);
+    canvas.put(area.x, area.y, CROSS, style);
+    area
 }

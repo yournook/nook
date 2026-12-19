@@ -25,13 +25,13 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
 ╭─ 2┃│                                            │ │                                                             │┃───╮
-│ te┃│                                            │ │                                                             │┃   │
-│   ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+│ te┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+│   ┃  t Run again                                                                                                 ┃   │
 │ ga┃                                                                                                              ┃e  │
-│ Ta┃  q close   enter to the text   tab next   e stderr                    j k move  ctrl+d ctrl+u scroll  / find ┃   │
+│ Ta┃  space keys   q close   c recheck   D clean   tab next   e stderr     j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  enter open   tab next that needs you   q leave                                                   h j k l move  / find
+  space keys   enter open   t retry   c recheck   D clean   n new                                  h j k l move  / find
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -277,17 +277,21 @@
 27:0-0 #dfa1b2 on #eceef3
 27:1-1 on #eceef3
 27:2-3 #dfa1b2 on #eceef3
-27:4-5 red
-27:50-50 red
-27:52-52 line
-27:114-114 line
+27:4-50 red
+27:52-114 line
 27:115-115 red
 27:116-118 on #eceef3
 27:119-119 #dfa1b2 on #eceef3
 28:0-0 #dfa1b2 on #eceef3
 28:1-3 on #eceef3
-28:4-50 red
-28:52-114 line
+28:4-4 red
+28:6-6 on blue
+28:7-7 ink on blue bold
+28:8-8 on blue
+28:9-11 ink on blue bold
+28:12-12 on blue
+28:13-17 ink on blue bold
+28:18-18 on blue
 28:115-115 red
 28:116-118 on #eceef3
 28:119-119 #dfa1b2 on #eceef3
@@ -305,21 +309,29 @@
 30:4-4 red
 30:5-5 on panel
 30:6-6 on surface
-30:7-7 yellow on surface bold
-30:8-14 on surface
-30:15-15 on panel
-30:16-16 on surface
-30:17-21 yellow on surface bold
-30:22-34 on surface
-30:35-35 on panel
-30:36-36 on surface
-30:37-39 yellow on surface bold
-30:40-45 on surface
-30:46-46 on panel
-30:47-47 on surface
-30:48-48 yellow on surface bold
-30:49-56 on surface
-30:57-75 on panel
+30:7-11 yellow on surface bold
+30:12-17 on surface
+30:18-18 on panel
+30:19-19 on surface
+30:20-20 yellow on surface bold
+30:21-27 on surface
+30:28-28 on panel
+30:29-29 on surface
+30:30-30 yellow on surface bold
+30:31-39 on surface
+30:40-40 on panel
+30:41-41 on surface
+30:42-42 yellow on surface bold
+30:43-49 on surface
+30:50-50 on panel
+30:51-51 on surface
+30:52-54 yellow on surface bold
+30:55-60 on surface
+30:61-61 on panel
+30:62-62 on surface
+30:63-63 yellow on surface bold
+30:64-71 on surface
+30:72-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
 30:78-78 dim on panel
@@ -350,23 +362,35 @@
 33:12-12 on #e3e5ec
 33:13-13 on #eceef3
 33:14-14 on #e3e5ec
-33:15-17 #cdbc9f on #e3e5ec bold
-33:18-18 on #e3e5ec
-33:19-22 #b0b3be on #e3e5ec
-33:23-23 on #e3e5ec
-33:24-27 #b0b3be on #e3e5ec
-33:28-28 on #e3e5ec
-33:29-33 #b0b3be on #e3e5ec
-33:34-34 on #e3e5ec
-33:35-37 #b0b3be on #e3e5ec
-33:38-38 on #e3e5ec
-33:39-39 on #eceef3
-33:40-40 on #e3e5ec
-33:41-41 #cdbc9f on #e3e5ec bold
-33:42-42 on #e3e5ec
-33:43-47 #b0b3be on #e3e5ec
-33:48-48 on #e3e5ec
-33:49-98 on #eceef3
+33:15-19 #cdbc9f on #e3e5ec bold
+33:20-20 on #e3e5ec
+33:21-24 #b0b3be on #e3e5ec
+33:25-25 on #e3e5ec
+33:26-26 on #eceef3
+33:27-27 on #e3e5ec
+33:28-28 #cdbc9f on #e3e5ec bold
+33:29-29 on #e3e5ec
+33:30-34 #b0b3be on #e3e5ec
+33:35-35 on #e3e5ec
+33:36-36 on #eceef3
+33:37-37 on #e3e5ec
+33:38-38 #cdbc9f on #e3e5ec bold
+33:39-39 on #e3e5ec
+33:40-46 #b0b3be on #e3e5ec
+33:47-47 on #e3e5ec
+33:48-48 on #eceef3
+33:49-49 on #e3e5ec
+33:50-50 #cdbc9f on #e3e5ec bold
+33:51-51 on #e3e5ec
+33:52-56 #b0b3be on #e3e5ec
+33:57-57 on #e3e5ec
+33:58-58 on #eceef3
+33:59-59 on #e3e5ec
+33:60-60 #cdbc9f on #e3e5ec bold
+33:61-61 on #e3e5ec
+33:62-64 #b0b3be on #e3e5ec
+33:65-65 on #e3e5ec
+33:66-98 on #eceef3
 33:99-99 #c1c4ce on #eceef3
 33:100-100 on #eceef3
 33:101-101 #c1c4ce on #eceef3

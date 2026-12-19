@@ -1,0 +1,498 @@
+//! Drawing the dialogs that ask before something is done.
+
+use nook_core::task::TaskId;
+use ratatui::crossterm::event::KeyCode;
+use ratatui::layout::Rect;
+use ratatui::style::{Modifier, Style};
+
+use crate::action::{Action, is_cancelled_by_cleaning};
+use crate::app::App;
+use crate::canvas::{Canvas, THIN};
+use crate::card::title;
+use crate::details::{about_of, kind_of, was_looked_at};
+use crate::field::Field;
+use crate::form::{Form, Known, Purpose, Row};
+use crate::parts::{Button, Look, buttons, columns, cross, titled};
+use crate::text::{fit, fit_end, width, wrap};
+use crate::theme::{Hue, Theme};
+
+/// How wide a dialog is at most.
+const WIDTH: u16 = 76;
+
+/// Where the value of a row with a name begins.
+const VALUE_AT: u16 = 8;
+
+/// How many rows an error can take.
+const ERROR_ROWS: usize = 3;
+
+/// Where the parts of the dialog were drawn the last time, for the mouse.
+#[derive(Debug, Default)]
+pub(crate) struct FormHits {
+    pub(crate) frame: Rect,
+    pub(crate) cross: Rect,
+    pub(crate) rows: Vec<(Rect, Row)>,
+    /// The agents that can be chosen, by name.
+    pub(crate) agents: Vec<(Rect, String)>,
+}
+
+/// What a dialog says above its field.
+#[derive(Default)]
+struct Says {
+    title: String,
+    before: Vec<(String, Style)>,
+    /// The reasons, which scroll if there is no room for all of them.
+    reasons: Vec<(String, Style)>,
+    after: Vec<(String, Style)>,
+}
+
+/// Draws the open dialog of `app` in the middle of `screen`. Returns where the
+/// cursor belongs, if it has a field.
+pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) -> Option<(u16, u16)> {
+    let mut form = app.form.take()?;
+    let cursor = draw_form(app, &mut form, canvas, screen);
+    // Without room for a dialog, nothing was shown.
+    let task = form.task().filter(|_| app.hits.form.is_some());
+    form.shown = task
+        .filter(|&task| matches!(app.known(task), Known::Results(_)))
+        .and_then(|task| app.known_revision(task));
+    app.form = Some(form);
+    cursor
+}
+
+fn draw_form(
+    app: &mut App,
+    form: &mut Form,
+    canvas: &mut Canvas<'_>,
+    screen: Rect,
+) -> Option<(u16, u16)> {
+    let look = app.look_on_top();
+    let theme = look.theme;
+    let (hue, _) = main_button(app, form.purpose);
+    let frame_width = WIDTH.min(screen.width.saturating_sub(4));
+    let room = usize::from(frame_width.saturating_sub(4));
+    if room < 8 {
+        return None;
+    }
+    let says = says(app, form, theme, room);
+    let error = match &form.error {
+        Some(error) => wrap(error, room, ERROR_ROWS),
+        None => vec![String::new()],
+    };
+    let field_rows = field_rows(form.purpose);
+    let more_rows = match form.rows().len() {
+        0 | 1 => 0,
+        all => u16::try_from(all).unwrap_or(0),
+    };
+    let len = |lines: usize| u16::try_from(lines).unwrap_or(u16::MAX);
+    // The border, an empty row, the error, and the buttons.
+    let fixed = len(says.before.len() + says.after.len() + error.len()) + more_rows + 4;
+    let most = screen.height.saturating_sub(fixed);
+    let field_rows = match says.reasons.len() {
+        0 => field_rows.min(most.max(1)),
+        _ => field_rows,
+    };
+    let shown = len(says.reasons.len()).min(most.saturating_sub(field_rows).max(1));
+    let height = (fixed + field_rows + shown).min(screen.height);
+    let frame = Rect {
+        x: screen.x + (screen.width - frame_width) / 2,
+        y: screen.y + (screen.height - height) / 2,
+        width: frame_width,
+        height,
+    };
+    let mut canvas = canvas.within(frame);
+    canvas.fill(frame, theme.ground(Hue::Panel));
+    let heading = (says.title.as_str(), theme.bold(hue));
+    titled(&mut canvas, frame, &THIN, theme.edge(hue), heading);
+    let mut hits = FormHits {
+        frame,
+        cross: cross(&mut canvas, look, frame),
+        ..FormHits::default()
+    };
+
+    let row = |y: u16, height: u16| Rect {
+        x: frame.x + 2,
+        y,
+        width: frame.width - 4,
+        height,
+    };
+    let buttons_at = frame.bottom().saturating_sub(2);
+    let errors_at = buttons_at.saturating_sub(len(error.len()));
+    let mut cursor = None;
+    {
+        let mut canvas = canvas.within(Rect {
+            y: frame.y + 1,
+            height: errors_at.saturating_sub(frame.y + 1),
+            ..frame
+        });
+        let mut y = frame.y + 1;
+        for (line, style) in &says.before {
+            canvas.put(frame.x + 2, y, line, *style);
+            y += 1;
+        }
+        let hidden = says.reasons.len().saturating_sub(usize::from(shown));
+        form.scroll = form.scroll.min(hidden);
+        let visible = says.reasons.iter().skip(form.scroll);
+        for (line, style) in visible.take(usize::from(shown)) {
+            canvas.put(frame.x + 2, y, line, *style);
+            y += 1;
+        }
+        for (line, style) in &says.after {
+            canvas.put(frame.x + 2, y, line, *style);
+            y += 1;
+        }
+        if field_rows > 0 {
+            let area = row(y, field_rows);
+            hits.rows.push((area, Row::Text));
+            let has_the_keys = form.row == Some(Row::Text);
+            cursor = field(&mut canvas, theme, area, &mut form.text, "").filter(|_| has_the_keys);
+            y += field_rows + 1;
+        }
+        let below = Rect {
+            height: errors_at.saturating_sub(y),
+            ..row(y, 1)
+        };
+        cursor = named_rows(app, form, &mut canvas, look, below, &mut hits).or(cursor);
+        if form.scroll < hidden || form.scroll > 0 {
+            let below = hidden - form.scroll;
+            let hint = format!("↑ {}  ↓ {below} more", form.scroll);
+            crate::parts::edge_hint(&mut canvas.within(frame), frame, &hint, theme);
+        }
+    }
+    for (line, y) in error.iter().zip(errors_at..) {
+        canvas.put(frame.x + 2, y, line, theme.bold(Hue::Red));
+    }
+    last_row(app, form, &mut canvas, look, row(buttons_at, 1));
+    if form.sending {
+        cursor = None;
+    }
+    app.hits.form = Some(hits);
+    cursor
+}
+
+/// How many rows there are to type in, if the screen has room for them.
+fn field_rows(purpose: Purpose) -> u16 {
+    match purpose {
+        Purpose::New | Purpose::Act(Action::Retry, _) => 7,
+        Purpose::Act(Action::Reject, _) => 3,
+        Purpose::Act(Action::Approve, _) => 1,
+        Purpose::Act(Action::Stop | Action::Recheck | Action::Clean, _) => 0,
+    }
+}
+
+/// Draws the rows of `form` that have a name, from the top of `rows` on. Returns where
+/// the cursor belongs, if it is in one of them.
+fn named_rows(
+    app: &App,
+    form: &mut Form,
+    canvas: &mut Canvas<'_>,
+    look: Look,
+    rows: Rect,
+    hits: &mut FormHits,
+) -> Option<(u16, u16)> {
+    let theme = look.theme;
+    let mut cursor = None;
+    for (y, &which) in (rows.y..).zip(form.rows().iter().skip(1)) {
+        let area = Rect {
+            y,
+            height: 1,
+            ..rows
+        };
+        hits.rows.push((area, which));
+        let name = match which {
+            Row::Text => "",
+            Row::Agent => "agent",
+            Row::Branch => "branch",
+            Row::Scope => "scope",
+        };
+        let has_the_keys = form.row == Some(which);
+        let style = if has_the_keys {
+            theme.bold(Hue::Yellow)
+        } else {
+            theme.fg(Hue::Text)
+        };
+        canvas.put(area.x, y, name, style);
+        let value = Rect {
+            x: area.x + VALUE_AT,
+            width: area.width.saturating_sub(VALUE_AT),
+            ..area
+        };
+        let at = match which {
+            Row::Branch => {
+                let hint = "nook/<id>, unless you name one";
+                field(canvas, theme, value, &mut form.branch, hint)
+            }
+            Row::Scope => {
+                let hint = "any file, or patterns: src/** docs/*.md";
+                field(canvas, theme, value, &mut form.scope, hint)
+            }
+            Row::Text | Row::Agent => {
+                agents(app, form, canvas, look, value, hits);
+                None
+            }
+        };
+        if has_the_keys {
+            cursor = at;
+        }
+    }
+    cursor
+}
+
+/// Draws the buttons and the keys of the dialog, or that it waits for the daemon.
+fn last_row(app: &mut App, form: &Form, canvas: &mut Canvas<'_>, look: Look, last: Rect) {
+    let theme = look.theme;
+    let (hue, verb) = main_button(app, form.purpose);
+    if form.sending {
+        let waits = match form.purpose {
+            Purpose::Act(Action::Stop, _) => "Waiting until it has ended…",
+            _ => "Asking the daemon…",
+        };
+        canvas.put(last.x, last.y, waits, theme.bold(hue));
+    } else {
+        let all = [
+            Button::new(KeyCode::Enter, "enter", verb).filled(hue),
+            Button::new(KeyCode::Esc, "esc", "cancel"),
+        ];
+        let used = buttons(canvas, look, last, &all, &mut app.hits.buttons);
+        let hint = hint(app, form);
+        let room = usize::from(last.width.saturating_sub(used + 1));
+        let hint = fit(&hint, room);
+        canvas.put(last.x + used + 1, last.y, &hint, theme.fg(Hue::Dim));
+    }
+}
+
+/// The color of a dialog, and what its main button says.
+fn main_button(app: &App, purpose: Purpose) -> (Hue, &'static str) {
+    match purpose {
+        Purpose::New => (Hue::Blue, "start"),
+        Purpose::Act(action, task) => {
+            let verb = match action {
+                Action::Retry => "run",
+                Action::Clean if is_cancelled(app, task) => "cancel it",
+                other => other.name(),
+            };
+            (action.hue(), verb)
+        }
+    }
+}
+
+fn is_cancelled(app: &App, task: TaskId) -> bool {
+    app.live.task(task).is_some_and(is_cancelled_by_cleaning)
+}
+
+/// The keys of the row that has them, after the buttons.
+fn hint(app: &App, form: &Form) -> String {
+    let next = if form.rows().len() > 1 {
+        "tab next"
+    } else {
+        ""
+    };
+    match form.row {
+        Some(Row::Agent) => format!("← → another agent  {next}"),
+        Some(Row::Text) if !matches!(form.purpose, Purpose::Act(Action::Approve, _)) => {
+            format!("{} new line  {next}", app.keyboard.new_line())
+        }
+        _ => next.to_owned(),
+    }
+}
+
+/// A field on its own background, with `hint` in it while it is empty.
+fn field(
+    canvas: &mut Canvas<'_>,
+    theme: Theme,
+    area: Rect,
+    field: &mut Field,
+    hint: &str,
+) -> Option<(u16, u16)> {
+    canvas.fill(area, theme.ground(Hue::Surface));
+    let inner = Rect {
+        x: area.x + 1,
+        width: area.width.saturating_sub(2),
+        ..area
+    };
+    if field.text().is_empty() {
+        let hint = fit(hint, usize::from(inner.width));
+        canvas.put(inner.x, inner.y, &hint, theme.fg(Hue::Dim));
+    }
+    field.draw(canvas, inner, &theme)
+}
+
+/// The agents to choose from. The marked one is always in view.
+fn agents(
+    app: &App,
+    form: &Form,
+    canvas: &mut Canvas<'_>,
+    look: Look,
+    area: Rect,
+    hits: &mut FormHits,
+) {
+    let theme = look.theme;
+    let names = match &form.agents {
+        Some(Ok(names)) => names,
+        Some(Err(error)) => {
+            let error = fit(error, usize::from(area.width));
+            canvas.put(area.x, area.y, &error, theme.fg(Hue::Red));
+            return;
+        }
+        None => {
+            canvas.put(area.x, area.y, "reading nook.toml…", theme.fg(Hue::Dim));
+            return;
+        }
+    };
+    let last = app.last_agent(form);
+    let marked = form.agent(last.as_deref());
+    let at = names.iter().position(|name| Some(name.as_str()) == marked);
+    let widest = usize::from(area.width.saturating_sub(2));
+    let chips: Vec<String> = names
+        .iter()
+        .map(|name| format!(" {} ", fit(name, widest)))
+        .collect();
+    let mut first = 0;
+    let up_to_marked = |first: usize| -> usize {
+        let end = at.unwrap_or(0) + 1;
+        chips[first..end].iter().map(|chip| width(chip) + 1).sum()
+    };
+    while first < at.unwrap_or(0) && up_to_marked(first) > usize::from(area.width) + 1 {
+        first += 1;
+    }
+    let mut x = area.x;
+    for (index, chip) in chips.iter().enumerate().skip(first) {
+        let chip_area = Rect {
+            x,
+            width: columns(chip),
+            ..area
+        };
+        if chip_area.right() > area.right() {
+            break;
+        }
+        let style = if Some(index) == at {
+            theme.filled(Hue::Blue).add_modifier(Modifier::BOLD)
+        } else if look.is_over(chip_area) {
+            theme.ground(Hue::Hover).add_modifier(Modifier::BOLD)
+        } else {
+            theme.ground(Hue::Surface)
+        };
+        canvas.fill(chip_area, style);
+        canvas.put(x, area.y, chip, style);
+        hits.agents.push((chip_area, names[index].clone()));
+        x += chip_area.width + 1;
+    }
+}
+
+fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
+    let text = theme.fg(Hue::Text);
+    let dim = theme.fg(Hue::Dim);
+    let mut says = Says::default();
+    let (action, task) = match form.purpose {
+        Purpose::New => {
+            says.title.push_str("New task");
+            says.before
+                .push(("What should the agent do?".to_owned(), text));
+            return says;
+        }
+        Purpose::Act(action, task) => (action, task),
+    };
+    let overview = app.live.task(task);
+    let name = overview.map_or("", title);
+    says.before.push((fit(name, room), theme.bold(Hue::Text)));
+    says.before.push((String::new(), text));
+    // Each line fits into the widest dialog.
+    let mut line = |line: &str, style: Style| says.before.push((fit(line, room), style));
+    match action {
+        Action::Approve => {
+            says.title = format!("Approve task {task}?");
+            approval(app, task, theme, room, &mut says);
+        }
+        Action::Reject => {
+            says.title = format!("Reject task {task}");
+            line(
+                "What is wrong? You can run the task again afterwards.",
+                text,
+            );
+        }
+        Action::Stop => {
+            says.title = format!("Stop task {task}?");
+            line(
+                "Every process of the task is stopped. The worktree stays.",
+                text,
+            );
+        }
+        Action::Retry => {
+            says.title = format!("Run task {task} again");
+            line("The prompt. The agent goes on from what is there.", text);
+        }
+        Action::Recheck => {
+            says.title = format!("Check task {task} again?");
+            line("The gates run again on the same commit.", text);
+            line("The agent does not run.", text);
+        }
+        Action::Clean if is_cancelled(app, task) => {
+            says.title = format!("Cancel task {task}?");
+            line(
+                "It waits for a slot and has never run, so there is nothing to remove.",
+                text,
+            );
+        }
+        Action::Clean => {
+            says.title = format!("Clean task {task}?");
+            line("Its worktree is removed.", text);
+            line(
+                "Its branch is deleted if it is merged, and stays otherwise.",
+                text,
+            );
+            line(
+                "It is refused while the worktree has uncommitted changes.",
+                dim,
+            );
+        }
+    }
+    says
+}
+
+/// Every reason why the task needs the user, and how many of them they have not
+/// looked at.
+fn approval(app: &App, task: TaskId, theme: Theme, room: usize, says: &mut Says) {
+    let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
+    let mut after = |line: &str, style| says.after.push((fit(line, room), style));
+    match app.known(task) {
+        Known::Reading => after("Reading the reasons…", dim),
+        Known::Failed(failure) => {
+            let line = format!("The reasons could not be read: {failure}");
+            after(&line, theme.bold(Hue::Red));
+        }
+        Known::Results(results) => {
+            let details = &results.details;
+            let signals = &details.signals;
+            let kinds: Vec<String> = signals.iter().map(kind_of).collect();
+            let widest = kinds.iter().map(|kind| width(kind)).max().unwrap_or(0);
+            let mut left = 0;
+            for (signal, kind) in signals.iter().zip(&kinds) {
+                let (mark, style) = if was_looked_at(details, signal, &app.looked) {
+                    ("○", dim)
+                } else {
+                    left += 1;
+                    ("●", theme.fg(Hue::Yellow))
+                };
+                let gap = " ".repeat(widest - width(kind));
+                let about = about_of(signal).unwrap_or_else(|| signal.detail.clone());
+                let about = fit_end(&about, room.saturating_sub(widest + 4));
+                let line = format!("{mark} {kind}{gap}  {about}");
+                says.reasons.push((fit(&line, room), style));
+            }
+            let count = signals.len();
+            if count > 1 {
+                says.title = format!("Approve task {task} with all {count} reasons?");
+            }
+            match (count, left) {
+                (0, _) => {}
+                (_, 0) => after("You have looked at every reason.", text),
+                _ => {
+                    let line = format!("You have not looked at {left} of {count} (●).");
+                    after(&line, theme.bold(Hue::Text));
+                }
+            }
+        }
+    }
+    after("Nothing is merged. Merging stays with you.", dim);
+    after("", text);
+    after("Note, if you want to keep one", text);
+}

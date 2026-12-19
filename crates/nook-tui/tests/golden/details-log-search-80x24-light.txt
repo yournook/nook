@@ -19,9 +19,9 @@
  ┃│ error: test failed, to rerun pass `--lib`                                │┃
  ┃╰─────────────────────────────────────────────────────────────── 2-6 of 6 ─╯┃
  ┃                                                                            ┃
- ┃  q close   enter to the text   n next match                       j k move ┃
+ ┃  space keys   q close   n next match   t retry   c recheck   D clean       ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  enter open   tab next that needs you   q leave               j k move  / find
+  space keys   enter open   t retry   c recheck   D clean   n new      j k move
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -180,23 +180,29 @@
 21:1-1 red
 21:2-2 on panel
 21:3-3 on surface
-21:4-4 yellow on surface bold
-21:5-11 on surface
-21:12-12 on panel
-21:13-13 on surface
-21:14-18 yellow on surface bold
-21:19-31 on surface
-21:32-32 on panel
-21:33-33 on surface
-21:34-34 yellow on surface bold
-21:35-46 on surface
-21:47-68 on panel
-21:69-69 dim on panel
-21:70-70 on panel
-21:71-71 dim on panel
-21:72-72 on panel
-21:73-76 dim on panel
-21:77-77 on panel
+21:4-8 yellow on surface bold
+21:9-14 on surface
+21:15-15 on panel
+21:16-16 on surface
+21:17-17 yellow on surface bold
+21:18-24 on surface
+21:25-25 on panel
+21:26-26 on surface
+21:27-27 yellow on surface bold
+21:28-39 on surface
+21:40-40 on panel
+21:41-41 on surface
+21:42-42 yellow on surface bold
+21:43-49 on surface
+21:50-50 on panel
+21:51-51 on surface
+21:52-52 yellow on surface bold
+21:53-61 on surface
+21:62-62 on panel
+21:63-63 on surface
+21:64-64 yellow on surface bold
+21:65-71 on surface
+21:72-77 on panel
 21:78-78 red
 22:1-78 red
 23:0-0 on #eceef3
@@ -207,29 +213,37 @@
 23:12-12 on #e3e5ec
 23:13-13 on #eceef3
 23:14-14 on #e3e5ec
-23:15-17 #cdbc9f on #e3e5ec bold
-23:18-18 on #e3e5ec
-23:19-22 #b0b3be on #e3e5ec
-23:23-23 on #e3e5ec
-23:24-27 #b0b3be on #e3e5ec
-23:28-28 on #e3e5ec
-23:29-33 #b0b3be on #e3e5ec
-23:34-34 on #e3e5ec
-23:35-37 #b0b3be on #e3e5ec
-23:38-38 on #e3e5ec
-23:39-39 on #eceef3
-23:40-40 on #e3e5ec
-23:41-41 #cdbc9f on #e3e5ec bold
-23:42-42 on #e3e5ec
-23:43-47 #b0b3be on #e3e5ec
-23:48-48 on #e3e5ec
-23:49-62 on #eceef3
-23:63-63 #c1c4ce on #eceef3
-23:64-64 on #eceef3
-23:65-65 #c1c4ce on #eceef3
-23:66-66 on #eceef3
-23:67-70 #c1c4ce on #eceef3
-23:71-72 on #eceef3
+23:15-19 #cdbc9f on #e3e5ec bold
+23:20-20 on #e3e5ec
+23:21-24 #b0b3be on #e3e5ec
+23:25-25 on #e3e5ec
+23:26-26 on #eceef3
+23:27-27 on #e3e5ec
+23:28-28 #cdbc9f on #e3e5ec bold
+23:29-29 on #e3e5ec
+23:30-34 #b0b3be on #e3e5ec
+23:35-35 on #e3e5ec
+23:36-36 on #eceef3
+23:37-37 on #e3e5ec
+23:38-38 #cdbc9f on #e3e5ec bold
+23:39-39 on #e3e5ec
+23:40-46 #b0b3be on #e3e5ec
+23:47-47 on #e3e5ec
+23:48-48 on #eceef3
+23:49-49 on #e3e5ec
+23:50-50 #cdbc9f on #e3e5ec bold
+23:51-51 on #e3e5ec
+23:52-56 #b0b3be on #e3e5ec
+23:57-57 on #e3e5ec
+23:58-58 on #eceef3
+23:59-59 on #e3e5ec
+23:60-60 #cdbc9f on #e3e5ec bold
+23:61-61 on #e3e5ec
+23:62-64 #b0b3be on #e3e5ec
+23:65-65 on #e3e5ec
+23:66-70 on #eceef3
+23:71-71 #c1c4ce on #eceef3
+23:72-72 on #eceef3
 23:73-73 #c1c4ce on #eceef3
 23:74-74 on #eceef3
 23:75-78 #c1c4ce on #eceef3

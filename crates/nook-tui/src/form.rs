@@ -1,0 +1,1342 @@
+//! The dialogs that ask before something is done, and what follows.
+//!
+//! A dialog stays open until the daemon has answered, so that a refusal is shown
+//! where the user decided.
+
+use nook_client::text::one_line;
+use nook_core::event::Verdict;
+use nook_core::pattern::PathPattern;
+use nook_core::protocol::{Request, Response};
+use nook_core::task::{TaskId, TaskState};
+use nook_core::worktree::{KeptBecause, Outcome};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
+use ratatui::layout::Position;
+
+use crate::action::{Action, was_rejected};
+use crate::app::{App, Bottom, Group, Link};
+use crate::asker::{Answer, Ask};
+use crate::field::Field;
+
+/// What a dialog is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Purpose {
+    New,
+    Act(Action, TaskId),
+}
+
+/// A part of a dialog that takes keys.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Row {
+    /// The prompt, the reason, or the note.
+    Text,
+    Agent,
+    Branch,
+    Scope,
+}
+
+#[derive(Debug)]
+pub(crate) struct Form {
+    /// Which dialog an answer belongs to.
+    number: u64,
+    pub(crate) purpose: Purpose,
+    /// The row that has the keys, if the dialog has any.
+    pub(crate) row: Option<Row>,
+    pub(crate) text: Field,
+    /// What was in the field before the user wrote anything.
+    first: String,
+    pub(crate) branch: Field,
+    /// Patterns with spaces between them.
+    pub(crate) scope: Field,
+    /// The names of the agents, once they were read.
+    pub(crate) agents: Option<Result<Vec<String>, String>>,
+    /// The agent that the user chose.
+    chosen: Option<String>,
+    /// The first reason that is shown.
+    pub(crate) scroll: usize,
+    /// Which results the reasons that were drawn last are from.
+    pub(crate) shown: Option<u64>,
+    pub(crate) error: Option<String>,
+    /// Whether the daemon was asked and has not answered.
+    pub(crate) sending: bool,
+    /// The place of the task among those that need the user, when they confirmed.
+    place: usize,
+}
+
+impl Form {
+    /// `first` is what Nook puts into the field, and `typed` is what the user wrote
+    /// for it already, which replaces that.
+    fn new(number: u64, purpose: Purpose, first: &str, typed: &str) -> Self {
+        let is_line = matches!(purpose, Purpose::Act(Action::Approve, _));
+        let field_with = |text: &str| {
+            let mut field = if is_line {
+                Field::line()
+            } else {
+                Field::lines()
+            };
+            field.insert(text);
+            field
+        };
+        let field = field_with(first);
+        let first = field.text().to_owned();
+        let field = if typed.is_empty() {
+            field
+        } else {
+            field_with(typed)
+        };
+        let mut form = Self {
+            number,
+            purpose,
+            row: None,
+            first,
+            text: field,
+            branch: Field::line(),
+            scope: Field::line(),
+            agents: None,
+            chosen: None,
+            scroll: 0,
+            shown: None,
+            error: None,
+            sending: false,
+            place: 0,
+        };
+        form.row = form.rows().first().copied();
+        form
+    }
+
+    pub(crate) fn task(&self) -> Option<TaskId> {
+        match self.purpose {
+            Purpose::New => None,
+            Purpose::Act(_, task) => Some(task),
+        }
+    }
+
+    pub(crate) fn rows(&self) -> &'static [Row] {
+        match self.purpose {
+            Purpose::New => &[Row::Text, Row::Agent, Row::Branch, Row::Scope],
+            Purpose::Act(Action::Retry, _) => &[Row::Text, Row::Agent],
+            Purpose::Act(Action::Approve | Action::Reject, _) => &[Row::Text],
+            Purpose::Act(Action::Stop | Action::Recheck | Action::Clean, _) => &[],
+        }
+    }
+
+    fn next_row(&mut self, forward: bool) {
+        let rows = self.rows();
+        if let Some(at) = rows.iter().position(|&row| Some(row) == self.row) {
+            let by = if forward { 1 } else { rows.len() - 1 };
+            self.row = Some(rows[(at + by) % rows.len()]);
+        }
+    }
+
+    pub(crate) fn field_mut(&mut self) -> Option<&mut Field> {
+        match self.row? {
+            Row::Text => Some(&mut self.text),
+            Row::Branch => Some(&mut self.branch),
+            Row::Scope => Some(&mut self.scope),
+            Row::Agent => None,
+        }
+    }
+
+    /// Whether closing the dialog would lose something that the user wrote.
+    fn has_text(&self) -> bool {
+        self.text.text() != self.first
+            || !self.branch.text().is_empty()
+            || !self.scope.text().is_empty()
+    }
+
+    /// The agent that is marked: the one that the user chose, or else `last`, the
+    /// agent of the last run, or else for a new task the default one.
+    pub(crate) fn agent(&self, last: Option<&str>) -> Option<&str> {
+        let Some(Ok(agents)) = &self.agents else {
+            return None;
+        };
+        let find = |name: &str| agents.iter().find(|agent| *agent == name);
+        self.chosen
+            .as_deref()
+            .or(last)
+            .and_then(find)
+            .or_else(|| agents.first().filter(|_| self.purpose == Purpose::New))
+            .map(String::as_str)
+    }
+
+    fn turn(&mut self, last: Option<&str>, forward: bool) {
+        let Some(Ok(agents)) = &self.agents else {
+            return;
+        };
+        let count = agents.len();
+        if count == 0 {
+            return;
+        }
+        let marked = self.agent(last);
+        let at = agents
+            .iter()
+            .position(|agent| Some(agent.as_str()) == marked);
+        let next = match (at, forward) {
+            (Some(at), true) => (at + 1) % count,
+            (Some(at), false) => (at + count - 1) % count,
+            (None, true) => 0,
+            (None, false) => count - 1,
+        };
+        self.chosen = Some(agents[next].clone());
+    }
+}
+
+/// What is known about the results of a task.
+pub(crate) enum Known<'a> {
+    Reading,
+    Failed(&'a str),
+    Results(&'a crate::reader::Results),
+}
+
+impl App {
+    /// The task that the keys of an action are about: the one whose details are
+    /// open, or the chosen one.
+    pub(crate) fn current(&self) -> Option<TaskId> {
+        let open = self.details.as_ref().map(|details| details.task);
+        open.or(self.selected)
+    }
+
+    /// Opens the dialog of `action`, with `text` in its field, or says why the task
+    /// does not allow it.
+    pub(crate) fn act(&mut self, action: Action, text: &str) {
+        let Some(overview) = self.current().and_then(|id| self.live.task(id)) else {
+            self.bottom = Bottom::Wrong("There is no task here.".to_owned());
+            return;
+        };
+        let (id, state) = (overview.task.id, overview.task.state);
+        if !Action::offered(overview).contains(&action) {
+            let done = action.done();
+            let why = if action.is_allowed_in(state) {
+                format!("You rejected task {id}, so it cannot be {done}.")
+            } else {
+                format!("Task {id} is {state}, so it cannot be {done}.")
+            };
+            self.bottom = Bottom::Wrong(why);
+            return;
+        }
+        let first = match &overview.prompt {
+            Some(prompt) if action == Action::Retry && was_rejected(overview) => {
+                let reason = &overview.task.reason;
+                format!("{prompt}\n\nThe last attempt was rejected: {reason}")
+            }
+            Some(prompt) if action == Action::Retry => prompt.clone(),
+            _ => String::new(),
+        };
+        self.open_form(Purpose::Act(action, id), &first, text);
+    }
+
+    pub(crate) fn open_form(&mut self, purpose: Purpose, first: &str, typed: &str) {
+        let form = Form::new(self.next_number(), purpose, first, typed);
+        if form.rows().contains(&Row::Agent) {
+            self.asks.push(Ask::Agents { form: form.number });
+        }
+        self.form = Some(form);
+        self.bottom = Bottom::Keys;
+    }
+
+    /// The results of `task`, up to its last event.
+    pub(crate) fn known(&self, task: TaskId) -> Known<'_> {
+        let found = match &self.details {
+            Some(details) if details.task == task => details.known(),
+            _ => self.known_at_a_glance(task),
+        };
+        match found {
+            Some(Ok(results)) => Known::Results(results),
+            Some(Err(failure)) => Known::Failed(failure),
+            None => Known::Reading,
+        }
+    }
+
+    /// The agent of the last run of the task that the dialog is about.
+    pub(crate) fn last_agent(&self, form: &Form) -> Option<String> {
+        match self.known(form.task()?) {
+            Known::Results(results) => results.details.agent.clone(),
+            Known::Reading | Known::Failed(_) => None,
+        }
+    }
+
+    pub(crate) fn form_key(&mut self, key: KeyEvent) {
+        let Some(mut form) = self.form.take() else {
+            return;
+        };
+        match key.code {
+            KeyCode::Esc => return,
+            KeyCode::Enter if key.modifiers.is_empty() => self.confirm(&mut form),
+            _ if form.sending => {}
+            code => {
+                form.error = None;
+                let shift = key.modifiers.contains(KeyModifiers::SHIFT);
+                let approves = matches!(form.purpose, Purpose::Act(Action::Approve, _));
+                match code {
+                    KeyCode::Tab => form.next_row(!shift),
+                    KeyCode::BackTab => form.next_row(false),
+                    KeyCode::Left | KeyCode::Right if form.row == Some(Row::Agent) => {
+                        let last = self.last_agent(&form);
+                        form.turn(last.as_deref(), code == KeyCode::Right);
+                    }
+                    // The drawing stops at the last reason.
+                    KeyCode::Down if approves => form.scroll += 1,
+                    KeyCode::Up if approves => form.scroll = form.scroll.saturating_sub(1),
+                    _ => {
+                        if let Some(field) = form.field_mut() {
+                            field.key(key);
+                        }
+                    }
+                }
+            }
+        }
+        self.form = Some(form);
+    }
+
+    /// Asks the daemon to do what the dialog is about. Only what the user has to
+    /// fill in is checked here.
+    fn confirm(&mut self, form: &mut Form) {
+        if form.sending {
+            return;
+        }
+        match self.request(form) {
+            Ok(request) => {
+                let board = self.board();
+                let waiting = board.column(Group::NeedsYou);
+                let at = waiting.iter().position(|&id| Some(id) == form.task());
+                form.place = at.unwrap_or(0);
+                form.error = None;
+                form.sending = true;
+                self.asks.push(Ask::Do {
+                    form: form.number,
+                    purpose: form.purpose,
+                    request,
+                });
+            }
+            Err(error) => form.error = Some(error),
+        }
+    }
+
+    fn request(&self, form: &Form) -> Result<Request, String> {
+        if self.link == Link::OtherVersion {
+            // Each handshake with an idle daemon of another version stops it.
+            return Err(
+                "The daemon runs another version of nook. Leave and open nook again.".into(),
+            );
+        }
+        let project = self.project.clone();
+        let text = form.text.text();
+        let is_empty = text.trim().is_empty();
+        let agent = || {
+            let last = self.last_agent(form);
+            form.agent(last.as_deref()).map(str::to_owned)
+        };
+        let (action, task) = match form.purpose {
+            Purpose::Act(action, task) => (action, task),
+            Purpose::New => {
+                if is_empty {
+                    return Err("The prompt is empty.".to_owned());
+                }
+                let branch = form.branch.text().trim();
+                let scope = form.scope.text().split_whitespace();
+                let scope: Result<Vec<PathPattern>, _> = scope.map(str::parse).collect();
+                return Ok(Request::Run {
+                    project,
+                    branch: (!branch.is_empty()).then(|| branch.to_owned()),
+                    agent: agent(),
+                    scope: scope.map_err(|error| error.to_string())?,
+                    prompt: text.to_owned(),
+                });
+            }
+        };
+        Ok(match action {
+            Action::Approve => {
+                match self.known(task) {
+                    Known::Results(_) if form.shown == self.known_revision(task) => {}
+                    Known::Results(_) => {
+                        return Err("The reasons have just been read. Look at them first.".into());
+                    }
+                    Known::Reading => return Err("The reasons are still being read.".to_owned()),
+                    Known::Failed(_) => {
+                        return Err(
+                            "The reasons could not be read, so you have not seen them.".into()
+                        );
+                    }
+                }
+                let reason = (!is_empty).then(|| text.trim().to_owned());
+                Request::DecideTask {
+                    project,
+                    task,
+                    verdict: Verdict::Approved { reason },
+                }
+            }
+            Action::Reject if is_empty => {
+                return Err("Say why, so that the next attempt can do better.".to_owned());
+            }
+            Action::Reject => Request::DecideTask {
+                project,
+                task,
+                verdict: Verdict::Rejected {
+                    reason: text.trim().to_owned(),
+                },
+            },
+            Action::Stop => Request::StopTask { project, task },
+            Action::Recheck => Request::RecheckTask { project, task },
+            Action::Retry => {
+                let overview = self.live.task(task);
+                let recorded = overview.and_then(|overview| overview.prompt.as_deref());
+                if is_empty && recorded.is_some() {
+                    return Err("The prompt is empty.".to_owned());
+                }
+                // As the field shows it, so that only the user can change it.
+                let mut unchanged = Field::lines();
+                unchanged.insert(recorded.unwrap_or_default());
+                Request::RetryTask {
+                    project,
+                    task,
+                    prompt: (!is_empty && unchanged.text() != text).then(|| text.to_owned()),
+                    agent: agent(),
+                }
+            }
+            Action::Clean => Request::CleanTask { project, task },
+        })
+    }
+
+    /// Opens the dialog and confirms it at once, as `:reject <reason>` does.
+    pub(crate) fn act_at_once(&mut self, action: Action, text: &str) {
+        self.act(action, text);
+        if let Some(mut form) = self.form.take() {
+            self.confirm(&mut form);
+            self.form = Some(form);
+        }
+    }
+
+    /// Takes in what the asking thread answers.
+    pub(crate) fn answered(&mut self, answer: Answer) {
+        let is_open = |app: &Self, number| {
+            let open = app.form.as_ref();
+            open.is_some_and(|form| form.number == number)
+        };
+        match answer {
+            Answer::Agents { form, agents } => {
+                if is_open(self, form)
+                    && let Some(open) = &mut self.form
+                {
+                    open.agents = Some(agents);
+                }
+            }
+            Answer::Done {
+                form,
+                purpose: _,
+                result: Err(error),
+            } if is_open(self, form) => {
+                if let Some(open) = &mut self.form {
+                    open.sending = false;
+                    open.error = Some(one_line(&error));
+                }
+            }
+            Answer::Done {
+                purpose,
+                result: Err(error),
+                ..
+            } => {
+                let what = match purpose {
+                    Purpose::New => "No new task".to_owned(),
+                    Purpose::Act(action, task) => format!("Task {task} was not {}", action.done()),
+                };
+                self.tell(Bottom::Wrong(format!("{what}: {}", one_line(&error))));
+            }
+            Answer::Done {
+                form,
+                purpose,
+                result: Ok(response),
+            } => {
+                let closes = is_open(self, form);
+                let place = match &self.form {
+                    Some(open) if closes => open.place,
+                    _ => 0,
+                };
+                if closes {
+                    self.form = None;
+                    self.go_on(purpose, &response, place);
+                }
+                self.tell(said(purpose, &response));
+            }
+        }
+        self.settle_details();
+    }
+
+    /// Chooses what the user sees after something was done. An open task stays
+    /// open. On the board, the next task that needs the user is chosen in place of
+    /// one that does not need them anymore.
+    fn go_on(&mut self, purpose: Purpose, response: &Response, place: usize) {
+        let (Response::Task(task) | Response::TaskCleaned { task, .. }) = response else {
+            return;
+        };
+        if purpose == Purpose::New {
+            self.details = None;
+            self.follow = Some(task.id);
+            self.sync();
+            return;
+        }
+        if self.details.is_some() || Group::of(task.state) == Some(Group::NeedsYou) {
+            return;
+        }
+        let board = self.board();
+        let waiting = board.column(Group::NeedsYou).iter().copied();
+        let others: Vec<TaskId> = waiting.filter(|&id| id != task.id).collect();
+        if let Some(last) = others.len().checked_sub(1) {
+            self.select(others[place.min(last)]);
+        }
+    }
+
+    /// Says `what`, or does so once the dialog or the field in the last row is closed.
+    fn tell(&mut self, what: Bottom) {
+        if self.form.is_some() || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_)) {
+            self.later = Some(what);
+        } else {
+            self.bottom = what;
+        }
+    }
+
+    /// Pasted text goes into the field that has the keys.
+    pub(crate) fn paste_into_form(&mut self, pasted: &str) {
+        if let Some(form) = self.form.as_mut().filter(|form| !form.sending)
+            && let Some(field) = form.field_mut()
+        {
+            field.insert(pasted);
+            form.error = None;
+        }
+    }
+
+    pub(crate) fn form_mouse(&mut self, kind: MouseEventKind, position: Position) {
+        let (Some(form), Some(hits)) = (&mut self.form, &self.hits.form) else {
+            return;
+        };
+        match kind {
+            MouseEventKind::Down(MouseButton::Left) => {
+                if hits.cross.contains(position) {
+                    self.form = None;
+                } else if !hits.frame.contains(position) {
+                    if !form.has_text() {
+                        self.form = None;
+                    } else if !form.sending {
+                        let kept = "Still open, to keep what you wrote. esc closes it.";
+                        form.error = Some(kept.to_owned());
+                    }
+                } else if !form.sending {
+                    let row = hits.rows.iter().find(|(area, _)| area.contains(position));
+                    if let Some(&(_, row)) = row {
+                        form.row = Some(row);
+                    }
+                    let agent = hits.agents.iter().find(|(area, _)| area.contains(position));
+                    if let Some((_, agent)) = agent {
+                        form.chosen = Some(agent.clone());
+                    }
+                }
+            }
+            MouseEventKind::ScrollUp => form.scroll = form.scroll.saturating_sub(1),
+            MouseEventKind::ScrollDown => form.scroll += 1,
+            _ => {}
+        }
+    }
+}
+
+/// What is said after the daemon did something.
+fn said(purpose: Purpose, response: &Response) -> Bottom {
+    let (task, outcome) = match response {
+        Response::Task(task) => (task, None),
+        Response::TaskCleaned { task, outcome, .. } => (task, Some(outcome)),
+        other => {
+            let error = nook_client::unexpected(other.clone());
+            return Bottom::Wrong(one_line(&error.to_string()));
+        }
+    };
+    let id = task.id;
+    let waits = task.state == TaskState::Queued;
+    Bottom::Message(match purpose {
+        Purpose::New if waits => format!("Created task {id}. It waits for a slot."),
+        Purpose::New => format!("Created task {id}."),
+        Purpose::Act(Action::Approve, _) => {
+            format!("Approved task {id}. Nothing is merged. Merging stays with you.")
+        }
+        Purpose::Act(Action::Reject, _) => {
+            format!("Rejected task {id}. t runs the agent again.")
+        }
+        Purpose::Act(Action::Stop, _) if task.state != TaskState::Error => {
+            let state = task.state;
+            return Bottom::Wrong(format!(
+                "Task {id} ended before it could be stopped, and is {state}."
+            ));
+        }
+        Purpose::Act(Action::Stop, _) => format!("Stopped task {id}."),
+        Purpose::Act(Action::Retry, _) if waits => {
+            format!("Task {id} waits for a slot to run again.")
+        }
+        Purpose::Act(Action::Retry, _) => format!("Task {id} runs again."),
+        Purpose::Act(Action::Recheck, _) => format!("The gates of task {id} run again."),
+        Purpose::Act(Action::Clean, _) => {
+            let branch = one_line(&task.branch);
+            match outcome {
+                Some(Outcome::Cancelled) => format!("Cancelled task {id}."),
+                Some(Outcome::BranchDeleted) => {
+                    format!("Cleaned task {id}. The branch {branch} was merged and is deleted.")
+                }
+                Some(Outcome::BranchKept(KeptBecause::Unmerged { base })) => {
+                    let base = one_line(base);
+                    format!(
+                        "Cleaned task {id}. The branch {branch} stays, {base} does not have it."
+                    )
+                }
+                Some(Outcome::BranchKept(KeptBecause::WorktreeNotFound)) => {
+                    format!("Cleaned task {id}. It had no worktree. The branch {branch} stays.")
+                }
+                Some(Outcome::NothingFound) | None => {
+                    format!("Cleaned task {id}. It had no worktree and no branch.")
+                }
+            }
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use nook_core::event::Verdict;
+    use nook_core::protocol::{Request, Response};
+    use nook_core::status::TaskReport;
+    use nook_core::subscription::TaskOverview;
+    use nook_core::task::{TaskId, TaskState};
+    use ratatui::crossterm::event::{
+        Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
+        MouseEventKind,
+    };
+    use ratatui::layout::Rect;
+
+    use crate::app::{App, Bottom};
+    use crate::asker::{Answer, Ask};
+    use crate::fixtures::{
+        app, give_results, named, open, put, render, results, several_signals, task, text,
+    };
+    use crate::theme::Scheme;
+
+    const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];
+
+    fn id(number: u64) -> TaskId {
+        TaskId::new(number).unwrap()
+    }
+
+    fn press(app: &mut App, code: KeyCode) {
+        app.event(Event::Key(code.into()));
+    }
+
+    fn type_keys(app: &mut App, keys: &str) {
+        for key in keys.chars() {
+            press(app, KeyCode::Char(key));
+        }
+    }
+
+    fn click(app: &mut App, column: u16, row: u16) {
+        app.event(Event::Mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        }));
+    }
+
+    fn click_on(app: &mut App, area: Rect) {
+        click(app, area.x, area.y);
+    }
+
+    fn screen(app: &mut App, size: (u16, u16)) -> String {
+        text(&render(app, size.0, size.1))
+    }
+
+    /// A task in each state that allows something, with task 1 in `state` chosen.
+    fn board(state: TaskState, size: (u16, u16)) -> App {
+        let mut app = app(
+            Scheme::Plain,
+            vec![
+                task(1, state, "why", 1),
+                task(2, TaskState::NeedsReview, "why", 1),
+                task(3, TaskState::NeedsReview, "why", 1),
+            ],
+        );
+        render(&mut app, size.0, size.1);
+        app.select(id(1));
+        app.settle_details();
+        app
+    }
+
+    /// What the daemon was asked to do, without reading the agents.
+    fn requests(app: &mut App) -> Vec<(u64, super::Purpose, Request)> {
+        let asks = app.asks.drain(..);
+        asks.filter_map(|ask| match ask {
+            Ask::Do {
+                form,
+                purpose,
+                request,
+            } => Some((form, purpose, request)),
+            Ask::Agents { .. } => None,
+        })
+        .collect()
+    }
+
+    #[track_caller]
+    fn nothing_sent(app: &mut App) {
+        assert_eq!(requests(app), Vec::new());
+    }
+
+    #[track_caller]
+    fn only_request(app: &mut App) -> (u64, super::Purpose, Request) {
+        let mut all = requests(app);
+        assert_eq!(all.len(), 1, "{all:?}");
+        all.remove(0)
+    }
+
+    fn give_agents(app: &mut App, names: &[&str]) {
+        let Some(Ask::Agents { form }) = app.asks.pop() else {
+            panic!("the agents were not asked for");
+        };
+        let agents = names.iter().map(|&name| name.to_owned()).collect();
+        app.answered(Answer::Agents {
+            form,
+            agents: Ok(agents),
+        });
+    }
+
+    /// The daemon did what was asked, and the task is in `state` now.
+    fn done(app: &mut App, (form, purpose, _): (u64, super::Purpose, Request), task: TaskReport) {
+        app.answered(Answer::Done {
+            form,
+            purpose,
+            result: Ok(Box::new(Response::Task(task))),
+        });
+    }
+
+    /// The key of each dialog, with a state that allows it.
+    const DIALOGS: [(char, TaskState); 7] = [
+        ('n', TaskState::Passed),
+        ('a', TaskState::NeedsReview),
+        ('r', TaskState::NeedsReview),
+        ('s', TaskState::Running),
+        ('t', TaskState::Failed),
+        ('c', TaskState::Failed),
+        ('D', TaskState::Passed),
+    ];
+
+    #[test]
+    fn a_cancelled_dialog_sends_nothing() {
+        for size in SIZES {
+            for (key, state) in DIALOGS {
+                for way_out in ["esc", "the button", "the cross", "outside"] {
+                    let mut app = board(state, size);
+                    let before = screen(&mut app, size);
+                    type_keys(&mut app, &key.to_string());
+                    let shown = screen(&mut app, size);
+                    assert!(shown.contains("esc cancel"), "{key}: {shown}");
+
+                    let hits = app.hits.form.as_ref().unwrap();
+                    let (frame, cross) = (hits.frame, hits.cross);
+                    match way_out {
+                        "esc" => press(&mut app, KeyCode::Esc),
+                        "the button" => {
+                            let buttons = app.hits.buttons.clone();
+                            let is_esc = |key: &KeyEvent| key.code == KeyCode::Esc;
+                            let button = buttons.iter().find(|(_, key)| is_esc(key));
+                            click_on(&mut app, button.unwrap().0);
+                        }
+                        "the cross" => click_on(&mut app, cross),
+                        _ => click(&mut app, frame.x - 1, frame.y),
+                    }
+
+                    assert!(app.form.is_none(), "{key} {way_out}");
+                    nothing_sent(&mut app);
+                    app.pointer = None;
+                    assert_eq!(screen(&mut app, size), before, "{key} {way_out}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_click_outside_does_not_close_a_dialog_with_text_and_escape_does() {
+        for (keys, row) in [("r", 0), ("n", 0), ("n\t\t", 2), ("n\t\t\t", 3), ("a", 0)] {
+            let mut app = board(TaskState::NeedsReview, (120, 34));
+            for key in keys.chars() {
+                let code = if key == '\t' {
+                    KeyCode::Tab
+                } else {
+                    KeyCode::Char(key)
+                };
+                press(&mut app, code);
+            }
+            type_keys(&mut app, "keep me");
+            render(&mut app, 120, 34);
+
+            click(&mut app, 0, 0);
+
+            let shown = screen(&mut app, (120, 34));
+            assert!(shown.contains("keep me"), "{keys:?} {row}: {shown}");
+            assert!(
+                shown.contains("Still open, to keep what you wrote."),
+                "{shown}"
+            );
+            press(&mut app, KeyCode::Esc);
+            assert!(app.form.is_none());
+            nothing_sent(&mut app);
+        }
+    }
+
+    #[test]
+    fn an_approval_from_the_list_waits_until_the_reasons_were_shown() {
+        let size = (80, 24);
+        let (overview, results) = several_signals();
+        let mut app = app(Scheme::Plain, vec![overview.clone()]);
+        render(&mut app, size.0, size.1);
+        assert_eq!(app.wanted(), None, "the list has no box");
+
+        press(&mut app, KeyCode::Char('a'));
+        assert_eq!(app.wanted().unwrap().task, overview.task.id);
+        press(&mut app, KeyCode::Enter);
+        let shown = screen(&mut app, size);
+        assert!(
+            shown.contains("The reasons are still being read."),
+            "{shown}"
+        );
+        nothing_sent(&mut app);
+
+        give_results(&mut app, results);
+        let shown = screen(&mut app, size);
+        for line in [
+            "Approve task 18 with all 4 reasons?",
+            "● protected file changed  tests/login.rs",
+            "● high risk",
+            "● gate not passed         lint",
+            "● no gate                 The task has no gate",
+            "You have not looked at 4 of 4 (●).",
+            "Nothing is merged.",
+        ] {
+            assert!(shown.contains(line), "{line}: {shown}");
+        }
+
+        type_keys(&mut app, " The tests were wrong ");
+        press(&mut app, KeyCode::Enter);
+        let (_, _, request) = only_request(&mut app);
+        let expected = Request::DecideTask {
+            project: "app".parse().unwrap(),
+            task: overview.task.id,
+            verdict: Verdict::Approved {
+                reason: Some("The tests were wrong".to_owned()),
+            },
+        };
+        assert_eq!(request, expected);
+    }
+
+    #[test]
+    fn reasons_that_are_out_of_date_or_could_not_be_read_are_not_approved() {
+        let (overview, results) = several_signals();
+        let mut app = app(Scheme::Plain, vec![overview.clone()]);
+        render(&mut app, 120, 34);
+        give_results(&mut app, results);
+        press(&mut app, KeyCode::Char('a'));
+
+        // Something happened to the task, and its results were not read again.
+        put(&mut app, overview.clone());
+        press(&mut app, KeyCode::Enter);
+        nothing_sent(&mut app);
+        assert!(screen(&mut app, (120, 34)).contains("still being read"));
+
+        let revision = app.wanted().unwrap().revision;
+        app.read(crate::reader::Read::Results {
+            task: overview.task.id,
+            revision,
+            results: Err("the daemon does not run".to_owned()),
+        });
+        press(&mut app, KeyCode::Enter);
+        nothing_sent(&mut app);
+        let shown = screen(&mut app, (120, 34));
+        assert!(
+            shown.contains("could not be read: the daemon does not run"),
+            "{shown}"
+        );
+    }
+
+    #[test]
+    fn the_signals_that_were_looked_at_are_marked_in_the_approval() {
+        let (overview, results) = several_signals();
+        let mut app = app(Scheme::Plain, vec![overview]);
+        render(&mut app, 120, 34);
+        open(&mut app, results, &named);
+
+        press(&mut app, KeyCode::Char('a'));
+
+        let shown = screen(&mut app, (120, 34));
+        assert!(
+            shown.contains("○ protected file changed  tests/login.rs"),
+            "{shown}"
+        );
+        assert!(
+            shown.contains("You have not looked at 3 of 4 (●)."),
+            "{shown}"
+        );
+    }
+
+    #[test]
+    fn every_reason_can_be_reached_when_there_are_more_than_rows() {
+        let (overview, mut results) = several_signals();
+        let one = results.details.signals[3].clone();
+        results.details.signals = (0..30)
+            .map(|number| nook_core::event::Signal {
+                detail: format!("reason {number}."),
+                ..one.clone()
+            })
+            .collect();
+        let mut app = app(Scheme::Plain, vec![overview]);
+        render(&mut app, 80, 24);
+        press(&mut app, KeyCode::Char('a'));
+        give_results(&mut app, results);
+
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..30 {
+            let shown = screen(&mut app, (80, 24));
+            assert!(shown.contains("enter approve"), "{shown}");
+            assert!(shown.contains("You have not looked at 30 of 30"), "{shown}");
+            seen.extend((0..30).filter(|number| shown.contains(&format!("reason {number}."))));
+            press(&mut app, KeyCode::Down);
+        }
+        assert_eq!(seen.len(), 30);
+        // It stops at the end, so one step back shows another first one.
+        let last = screen(&mut app, (80, 24));
+        press(&mut app, KeyCode::Up);
+        assert_ne!(screen(&mut app, (80, 24)), last);
+    }
+
+    #[test]
+    fn a_new_task_gets_the_pasted_prompt_unchanged_and_the_other_rows() {
+        let mut app = board(TaskState::Passed, (120, 34));
+        let prompt = "  Fix the login\n\n- keep the limit\n\tand the test\n";
+
+        press(&mut app, KeyCode::Char('n'));
+        give_agents(&mut app, &["claude", "codex"]);
+        app.event(Event::Paste(prompt.to_owned()));
+        press(&mut app, KeyCode::Tab);
+        press(&mut app, KeyCode::Right);
+        press(&mut app, KeyCode::Tab);
+        type_keys(&mut app, "fix/login");
+        press(&mut app, KeyCode::Tab);
+        type_keys(&mut app, "src/** docs/*.md");
+        press(&mut app, KeyCode::Enter);
+
+        let asked = only_request(&mut app);
+        let expected = Request::Run {
+            project: "app".parse().unwrap(),
+            branch: Some("fix/login".to_owned()),
+            agent: Some("codex".to_owned()),
+            scope: vec!["src/**".parse().unwrap(), "docs/*.md".parse().unwrap()],
+            prompt: prompt.to_owned(),
+        };
+        assert_eq!(asked.2, expected);
+
+        // It is chosen on the board as soon as it is known.
+        let created = task(4, TaskState::Queued, "waits for a slot", 0);
+        done(&mut app, asked, created.task.clone());
+        assert!(app.form.is_none());
+        put(&mut app, created);
+        assert_eq!(app.selected, Some(id(4)));
+        assert_eq!(
+            app.bottom,
+            Bottom::Message("Created task 4. It waits for a slot.".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_click_chooses_an_agent_and_a_row() {
+        let mut app = board(TaskState::Passed, (120, 34));
+        press(&mut app, KeyCode::Char('n'));
+        give_agents(&mut app, &["claude", "codex"]);
+        type_keys(&mut app, "Fix it");
+        render(&mut app, 120, 34);
+        let hits = app.hits.form.as_ref().unwrap();
+        let (agent, branch) = (hits.agents[1].0, hits.rows[2].0);
+
+        click_on(&mut app, agent);
+        click(&mut app, branch.x + 10, branch.y);
+        type_keys(&mut app, "b");
+        press(&mut app, KeyCode::Enter);
+
+        let Request::Run { agent, branch, .. } = only_request(&mut app).2 else {
+            panic!("another request");
+        };
+        assert_eq!(
+            (agent.as_deref(), branch.as_deref()),
+            (Some("codex"), Some("b"))
+        );
+    }
+
+    #[test]
+    fn what_the_user_has_to_fill_in_is_asked_for_before_anything_is_sent() {
+        for (keys, says) in [
+            ("n", "The prompt is empty."),
+            ("r", "Say why, so that the next attempt can do better."),
+        ] {
+            let mut app = board(TaskState::NeedsReview, (120, 34));
+            type_keys(&mut app, keys);
+            type_keys(&mut app, " ");
+            press(&mut app, KeyCode::Enter);
+            nothing_sent(&mut app);
+            assert!(screen(&mut app, (120, 34)).contains(says), "{keys}");
+        }
+        let mut app = board(TaskState::NeedsReview, (120, 34));
+        type_keys(&mut app, "nFix it");
+        press(&mut app, KeyCode::BackTab);
+        type_keys(&mut app, "/src");
+        press(&mut app, KeyCode::Enter);
+        nothing_sent(&mut app);
+        let shown = screen(&mut app, (120, 34));
+        assert!(shown.contains("must be relative to the root"), "{shown}");
+    }
+
+    #[test]
+    fn a_retry_sends_the_prompt_only_if_it_was_changed_and_keeps_the_agent() {
+        let overview = task(1, TaskState::Failed, "test: exit code 1", 1);
+        let retry = |keys: &str| {
+            let mut app = app(Scheme::Plain, vec![overview.clone()]);
+            render(&mut app, 120, 34);
+            let mut results = results(&overview);
+            results.details.agent = Some("codex".to_owned());
+            give_results(&mut app, results);
+            press(&mut app, KeyCode::Char('t'));
+            give_agents(&mut app, &["claude", "codex"]);
+            type_keys(&mut app, keys);
+            press(&mut app, KeyCode::Enter);
+            match only_request(&mut app).2 {
+                Request::RetryTask { prompt, agent, .. } => (prompt, agent),
+                other => panic!("{other:?}"),
+            }
+        };
+
+        let codex = Some("codex".to_owned());
+        assert_eq!(retry(""), (None, codex.clone()));
+        let changed = "Task number 1\nwith a second line!".to_owned();
+        assert_eq!(retry("!"), (Some(changed), codex));
+    }
+
+    #[test]
+    fn a_refusal_is_shown_in_the_dialog_and_nothing_else_happens() {
+        let mut app = board(TaskState::NeedsReview, (120, 34));
+        type_keys(&mut app, "rToo slow");
+        press(&mut app, KeyCode::Enter);
+        // A second enter and more text do not count while the daemon is asked.
+        press(&mut app, KeyCode::Enter);
+        type_keys(&mut app, "x");
+        let (form, purpose, _) = only_request(&mut app);
+
+        app.answered(Answer::Done {
+            form,
+            purpose,
+            result: Err("task 1 is passed".to_owned()),
+        });
+
+        let shown = screen(&mut app, (120, 34));
+        assert!(shown.contains("task 1 is passed"), "{shown}");
+        assert!(shown.contains(" Too slow "), "{shown}");
+        assert_eq!(app.selected, Some(id(1)));
+        nothing_sent(&mut app);
+    }
+
+    #[test]
+    fn an_answer_after_the_dialog_was_closed_is_still_said() {
+        for result in [Ok(()), Err("it has ended".to_owned())] {
+            let mut app = board(TaskState::Running, (120, 34));
+            press(&mut app, KeyCode::Char('s'));
+            press(&mut app, KeyCode::Enter);
+            let (form, purpose, _) = only_request(&mut app);
+            press(&mut app, KeyCode::Esc);
+            type_keys(&mut app, "/abc");
+
+            let stopped = task(1, TaskState::Error, "stopped", 0).task;
+            let result = result.map(|()| Box::new(Response::Task(stopped)));
+            let expected = match &result {
+                Ok(_) => Bottom::Message("Stopped task 1.".to_owned()),
+                Err(_) => Bottom::Wrong("Task 1 was not stopped: it has ended".to_owned()),
+            };
+            app.answered(Answer::Done {
+                form,
+                purpose,
+                result,
+            });
+
+            assert!(matches!(app.bottom, Bottom::Find(_)), "the field stays");
+            press(&mut app, KeyCode::Esc);
+            assert_eq!(app.bottom, expected);
+        }
+    }
+
+    /// Decides about the chosen task and gives the answer before or after the event.
+    fn decide(app: &mut App, keys: &str, now: &TaskOverview, event_first: bool) {
+        type_keys(app, keys);
+        press(app, KeyCode::Enter);
+        let asked = only_request(app);
+        if event_first {
+            put(app, now.clone());
+        }
+        done(app, asked, now.task.clone());
+        if !event_first {
+            put(app, now.clone());
+        }
+    }
+
+    #[test]
+    fn after_an_action_the_board_goes_to_the_next_task_and_the_details_stay() {
+        for event_first in [true, false] {
+            // Task 3 is the first and 1 the last of those that need the user.
+            let mut app = board(TaskState::NeedsReview, (120, 34));
+            let checking = task(3, TaskState::Verifying, "checks", 0);
+            app.select(id(3));
+            app.settle_details();
+            decide(&mut app, "c", &checking, event_first);
+            assert_eq!(app.selected, Some(id(2)), "{event_first}");
+            assert!(matches!(app.bottom, Bottom::Message(_)));
+
+            // A rejected task still needs the user.
+            let mut rejected = task(2, TaskState::Failed, "no", 0);
+            rejected.previous_state = Some(TaskState::NeedsReview);
+            decide(&mut app, "rno", &rejected, event_first);
+            assert_eq!(app.selected, Some(id(2)), "{event_first}");
+
+            press(&mut app, KeyCode::Enter);
+            let queued = TaskOverview {
+                previous_state: Some(TaskState::Failed),
+                ..task(2, TaskState::Queued, "waits", 0)
+            };
+            decide(&mut app, "t", &queued, event_first);
+            assert_eq!(app.details.as_ref().unwrap().task, id(2));
+            assert!(screen(&mut app, (120, 34)).contains("· queued"));
+        }
+    }
+
+    #[test]
+    fn a_command_does_the_same_as_the_key() {
+        for (key, state) in DIALOGS {
+            let name = match key {
+                'n' => "new",
+                key => {
+                    let mut all = crate::action::Action::ALL.into_iter();
+                    all.find(|action| action.key() == key).unwrap().name()
+                }
+            };
+            let mut by_key = board(state, (120, 34));
+            press(&mut by_key, KeyCode::Char(key));
+            let mut by_command = board(state, (120, 34));
+            type_keys(&mut by_command, &format!(":{name}"));
+            press(&mut by_command, KeyCode::Enter);
+
+            let shown = screen(&mut by_command, (120, 34));
+            assert_eq!(shown, screen(&mut by_key, (120, 34)), "{name}");
+            assert!(by_command.form.is_some(), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_command_can_bring_its_text() {
+        let mut app = board(TaskState::NeedsReview, (120, 34));
+        type_keys(&mut app, ":reject　Too slow");
+        press(&mut app, KeyCode::Enter);
+        let Request::DecideTask { verdict, .. } = only_request(&mut app).2 else {
+            panic!("another request");
+        };
+        let reason = "Too slow".to_owned();
+        assert_eq!(verdict, Verdict::Rejected { reason });
+
+        let mut app = board(TaskState::NeedsReview, (120, 34));
+        type_keys(&mut app, ":new Fix it");
+        press(&mut app, KeyCode::Enter);
+        nothing_sent(&mut app);
+        assert!(screen(&mut app, (120, 34)).contains("Fix it"));
+
+        // Not the number of another task.
+        let mut app = board(TaskState::Running, (120, 34));
+        type_keys(&mut app, ":stop 3");
+        press(&mut app, KeyCode::Enter);
+        assert!(app.form.is_none());
+        assert!(matches!(app.bottom, Bottom::Wrong(_)));
+    }
+
+    #[test]
+    fn text_that_came_with_a_command_is_kept_after_a_click_outside() {
+        for command in [":new", ":approve", ":retry"] {
+            let state = if command == ":retry" {
+                TaskState::Failed
+            } else {
+                TaskState::NeedsReview
+            };
+            let mut app = board(state, (120, 34));
+            type_keys(&mut app, &format!("{command} keep me"));
+            press(&mut app, KeyCode::Enter);
+            render(&mut app, 120, 34);
+            click(&mut app, 0, 0);
+            assert!(screen(&mut app, (120, 34)).contains("keep me"), "{command}");
+        }
+        // Also while the daemon is asked, because it can refuse.
+        let mut app = board(TaskState::NeedsReview, (120, 34));
+        type_keys(&mut app, ":reject keep me");
+        press(&mut app, KeyCode::Enter);
+        render(&mut app, 120, 34);
+        click(&mut app, 0, 0);
+        assert!(screen(&mut app, (120, 34)).contains("keep me"));
+    }
+
+    #[test]
+    fn a_command_is_not_about_a_task_that_was_chosen_while_it_was_typed() {
+        let mut app = board(TaskState::NeedsReview, (120, 34));
+        type_keys(&mut app, ":reject Too slow");
+        put(&mut app, task(1, TaskState::Cleaned, "gone", 0));
+        assert_ne!(app.selected, Some(id(1)));
+        press(&mut app, KeyCode::Enter);
+        nothing_sent(&mut app);
+        assert!(matches!(app.bottom, Bottom::Wrong(_)));
+    }
+
+    #[test]
+    fn an_approval_is_not_confirmed_before_the_reasons_were_drawn() {
+        let (overview, results) = several_signals();
+        let mut app = app(Scheme::Plain, vec![overview.clone()]);
+        render(&mut app, 120, 34);
+        give_results(&mut app, results.clone());
+        press(&mut app, KeyCode::Char('a'));
+        press(&mut app, KeyCode::Enter);
+        nothing_sent(&mut app);
+
+        // The same after they were read again for another event.
+        render(&mut app, 120, 34);
+        put(&mut app, overview);
+        app.settle_details();
+        give_results(&mut app, results);
+        press(&mut app, KeyCode::Enter);
+        nothing_sent(&mut app);
+        render(&mut app, 120, 34);
+        press(&mut app, KeyCode::Enter);
+        only_request(&mut app);
+    }
+
+    #[test]
+    fn details_do_not_take_over_reasons_that_could_not_be_read_again() {
+        let (overview, results) = several_signals();
+        let mut app = app(Scheme::Plain, vec![overview.clone()]);
+        render(&mut app, 120, 34);
+        give_results(&mut app, results);
+        put(&mut app, overview.clone());
+        app.settle_details();
+        let revision = app.wanted().unwrap().revision;
+        app.read(crate::reader::Read::Results {
+            task: overview.task.id,
+            revision,
+            results: Err("the daemon does not run".to_owned()),
+        });
+
+        press(&mut app, KeyCode::Enter);
+        press(&mut app, KeyCode::Char('a'));
+        render(&mut app, 120, 34);
+        press(&mut app, KeyCode::Enter);
+        nothing_sent(&mut app);
+    }
+
+    #[test]
+    fn a_retry_of_a_task_without_a_prompt_needs_none() {
+        for previous_state in [None, Some(TaskState::NeedsReview)] {
+            let mut overview = task(1, TaskState::Failed, "no", 1);
+            overview.prompt = None;
+            overview.previous_state = previous_state;
+            let mut app = app(Scheme::Plain, vec![overview]);
+            render(&mut app, 120, 34);
+            press(&mut app, KeyCode::Char('t'));
+            press(&mut app, KeyCode::Enter);
+            let request = only_request(&mut app).2;
+            assert!(matches!(request, Request::RetryTask { prompt: None, .. }));
+        }
+    }
+
+    #[test]
+    fn a_retry_does_not_count_what_the_field_cleans_as_a_change() {
+        let mut overview = task(1, TaskState::Failed, "no", 1);
+        overview.prompt = Some("a\r\nb".to_owned());
+        let mut app = app(Scheme::Plain, vec![overview]);
+        render(&mut app, 120, 34);
+        press(&mut app, KeyCode::Char('t'));
+        press(&mut app, KeyCode::Enter);
+        let request = only_request(&mut app).2;
+        assert!(matches!(request, Request::RetryTask { prompt: None, .. }));
+    }
+
+    #[test]
+    fn taking_back_the_question_about_leaving_keeps_the_dialog() {
+        let mut app = board(TaskState::NeedsReview, (120, 34));
+        type_keys(&mut app, "nkeep me");
+        let leave = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+        app.event(Event::Key(leave));
+        press(&mut app, KeyCode::Esc);
+        assert!(screen(&mut app, (120, 34)).contains("keep me"));
+        press(&mut app, KeyCode::Esc);
+        assert!(app.form.is_none());
+    }
+
+    #[test]
+    fn an_enter_that_is_held_does_not_confirm() {
+        let mut app = board(TaskState::Running, (120, 34));
+        type_keys(&mut app, ":stop");
+        press(&mut app, KeyCode::Enter);
+        let mut held = KeyEvent::from(KeyCode::Enter);
+        held.kind = KeyEventKind::Repeat;
+        app.event(Event::Key(held));
+        nothing_sent(&mut app);
+        assert!(app.form.is_some());
+    }
+
+    #[test]
+    fn an_answer_waits_until_another_dialog_is_closed() {
+        let mut app = board(TaskState::Running, (120, 34));
+        press(&mut app, KeyCode::Char('s'));
+        press(&mut app, KeyCode::Enter);
+        let (form, purpose, _) = only_request(&mut app);
+        press(&mut app, KeyCode::Esc);
+        type_keys(&mut app, "nabc");
+        app.answered(Answer::Done {
+            form,
+            purpose,
+            result: Err("it has ended".to_owned()),
+        });
+        type_keys(&mut app, "def");
+        press(&mut app, KeyCode::Esc);
+        let expected = "Task 1 was not stopped: it has ended".to_owned();
+        assert_eq!(app.bottom, Bottom::Wrong(expected));
+    }
+
+    #[test]
+    fn a_retry_that_waits_is_not_said_to_have_never_run() {
+        let mut waiting = task(1, TaskState::Queued, "waits", 1);
+        for (previous, title) in [
+            (None, "Cancel task 1?"),
+            (Some(TaskState::Failed), "Clean task 1?"),
+        ] {
+            waiting.previous_state = previous;
+            let mut app = app(Scheme::Plain, vec![waiting.clone()]);
+            render(&mut app, 120, 34);
+            press(&mut app, KeyCode::Char('D'));
+            let shown = screen(&mut app, (120, 34));
+            assert!(shown.contains(title), "{shown}");
+            let removes = shown.contains("Its worktree is removed.");
+            assert_eq!(removes, previous.is_some(), "{shown}");
+        }
+    }
+
+    #[test]
+    fn a_dialog_on_a_screen_of_any_size_does_not_panic() {
+        let (overview, results) = several_signals();
+        for (width, height) in [(1, 1), (10, 5), (30, 8), (80, 12), (300, 100)] {
+            for key in ['n', 'a', 'r', 'c', 'D', ' '] {
+                let mut app = app(Scheme::Dark, vec![overview.clone()]);
+                render(&mut app, width, height);
+                press(&mut app, KeyCode::Char(key));
+                give_results(&mut app, results.clone());
+                render(&mut app, width, height);
+                press(&mut app, KeyCode::Enter);
+                render(&mut app, width, height);
+            }
+        }
+    }
+}

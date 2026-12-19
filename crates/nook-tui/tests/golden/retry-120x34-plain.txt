@@ -1,0 +1,215 @@
+ nook app                                                                   6 need you  4/4 running  1 queued  3 closed
+
+ Queued              1   Working                    4   Needs you ↑1                      6   Ready                  2
+ ─────────────────────   ────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────
+╭─ · 23 ───────── 1m ─╮ ╭─ ▸ 22 ──────────────── 0s ─╮ ╭─ ? 16 ────────────────────── 50m ─╮ ╭─ ✓ 11 ──────────── 5h ─╮
+│ Update the changel… │ │ Show unread messages in t… │ │ Regenerate the API client from t… │ │ Use the new logger in… │
+│ waits for a slot    │ │ setup                      │ │ every check passed, but lint: pa… │ │ every check passed     │
+╰─────────────────────╯ ╰ ▸agent ·gates ·you ·PR ────╯ ╰ ✓agent ✓gates ?you ·PR ───────────╯ ╰────────────────────────╯
+                      ╭─ Run task 17 again ────────────────────────────────────────────────── ✕ ─╮
+                      │ Export the customer list as CSV                                          │10 ──────────── 1d ─╮
+                      │                                                                          │ove the unused fea… │
+                      │ The prompt. The agent goes on from what is there.                        │ry check passed     │
+                      │  Export the customer list as CSV                                         │────────────────────╯
+                      │                                                                          │
+                      │                                                                          │
+                      │                                                                          │
+                      │                                                                          │
+                      │                                                                          │
+                      │                                                                          │
+                      │                                                                          │
+                      │ agent    claude   codex   tests                                          │
+                      │                                                                          │
+                      │                                                                          │
+                      │  enter run   esc cancel   ctrl+j new line  tab next                      │
+                      ╰──────────────────────────────────────────────────────────────────────────╯
+
+╭─ 17 Export the customer list as CSV ─────────────────────────────────────────────────────────────────────────────────╮
+│ test: exit code 101                                                                                                  │
+│                                                                                                                      │
+│                                                                                                                      │
+│ Export the customer list as CSV                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  space keys   enter open   t retry   c recheck   D clean   n new                                  h j k l move  / find
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:76-76 bold
+0:78-81 bold
+0:83-85 bold
+0:88-90 dim
+0:92-98 dim
+0:101-101 dim
+0:103-108 dim
+0:111-111 dim
+0:113-118 dim
+2:1-6 bold | dim
+2:21-21 bold | dim
+2:25-31 bold
+2:52-52 bold
+2:56-60 bold
+2:62-64 bold
+2:66-67 dim
+2:90-90 bold
+2:94-98 bold
+2:117-117 bold
+3:1-21 dim
+4:0-1 dim
+4:3-3 bold | dim
+4:5-6 dim
+4:8-16 dim
+4:18-19 dim
+4:21-22 dim
+4:24-25 dim
+4:27-27 bold
+4:29-30 dim
+4:32-47 dim
+4:49-50 dim
+4:52-53 dim
+4:55-56 dim
+4:58-58 bold
+4:60-61 dim
+4:63-84 dim
+4:86-88 dim
+4:90-91 dim
+4:93-94 dim
+4:96-96 bold
+4:98-99 dim
+4:101-112 dim
+4:114-115 dim
+4:117-118 dim
+5:0-0 dim
+5:22-22 dim
+5:24-24 dim
+5:53-53 dim
+5:55-55 dim
+5:57-66 bold
+5:68-70 bold
+5:72-74 bold
+5:76-81 bold
+5:83-86 bold
+5:88-89 bold
+5:91-91 dim
+5:93-93 dim
+5:118-118 dim
+6:0-0 dim
+6:2-6 dim
+6:8-10 dim
+6:12-12 dim
+6:14-17 dim
+6:22-22 dim
+6:24-24 dim
+6:26-30 dim
+6:53-53 dim
+6:55-55 dim
+6:91-91 dim
+6:93-93 dim
+6:95-99 dim
+6:101-105 dim
+6:107-112 dim
+6:118-118 dim
+7:0-22 dim
+7:24-24 dim
+7:26-31 bold
+7:33-38 dim
+7:40-43 dim
+7:45-47 dim
+7:49-53 dim
+7:55-55 dim
+7:71-74 bold
+7:76-78 dim
+7:80-91 dim
+7:93-118 dim
+8:22-23 bold
+8:25-27 bold
+8:29-32 bold
+8:34-35 bold
+8:37-41 bold
+8:43-92 bold
+8:94-94 bold
+8:96-97 bold
+9:22-22 bold
+9:24-29 bold
+9:31-33 bold
+9:35-42 bold
+9:44-47 bold
+9:49-50 bold
+9:52-54 bold
+9:97-97 bold
+9:98-99 dim
+9:101-112 dim
+9:114-115 dim
+9:117-118 dim
+10:22-22 bold
+10:97-97 bold
+10:118-118 dim
+11:22-22 bold
+11:97-97 bold
+11:98-99 dim
+11:101-105 dim
+11:107-112 dim
+11:118-118 dim
+12:22-22 bold
+12:97-97 bold
+12:98-118 dim
+13:22-22 bold
+13:97-97 bold
+14:22-22 bold
+14:97-97 bold
+15:22-22 bold
+15:97-97 bold
+16:22-22 bold
+16:97-97 bold
+17:22-22 bold
+17:97-97 bold
+18:22-22 bold
+18:97-97 bold
+19:22-22 bold
+19:97-97 bold
+20:22-22 bold
+20:97-97 bold
+21:22-22 bold
+21:97-97 bold
+22:22-22 bold
+22:97-97 bold
+23:22-22 bold
+23:24-24 reversed
+23:25-29 bold | reversed
+23:30-30 reversed
+23:31-33 bold | reversed
+23:34-34 reversed
+23:37-39 bold
+23:50-55 dim
+23:57-59 dim
+23:61-64 dim
+23:67-69 dim
+23:71-74 dim
+23:97-97 bold
+24:22-97 bold
+26:3-4 bold
+26:6-11 bold
+26:13-15 bold
+26:17-24 bold
+26:26-29 bold
+26:31-32 bold
+26:34-36 bold
+30:2-7 dim
+30:9-11 dim
+30:13-20 dim
+30:22-25 dim
+30:27-28 dim
+30:30-32 dim
+33:2-6 bold
+33:15-19 bold
+33:28-28 bold
+33:38-38 bold
+33:50-50 bold
+33:60-60 bold
+33:99-99 dim
+33:101-101 dim
+33:103-103 dim
+33:105-105 dim
+33:107-110 dim
+33:113-113 dim
+33:115-118 dim

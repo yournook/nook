@@ -19,9 +19,9 @@
  ┃│ -the old line                                                            │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-4 of 5 ─╯┃
  ┃                                                                            ┃
- ┃  q close   enter to the text   tab next     j k move  ctrl+d ctrl+u scroll ┃
+ ┃  space keys   q close   a approve   r reject   c recheck   D clean         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  enter open   tab next that needs you   q leave               j k move  / find
+  space keys   enter open   a approve   r reject   c recheck   D clean   n new
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -208,29 +208,29 @@
 21:1-1 yellow
 21:2-2 on panel
 21:3-3 on surface
-21:4-4 yellow on surface bold
-21:5-11 on surface
-21:12-12 on panel
-21:13-13 on surface
-21:14-18 yellow on surface bold
-21:19-31 on surface
-21:32-32 on panel
-21:33-33 on surface
-21:34-36 yellow on surface bold
-21:37-42 on surface
-21:43-46 on panel
-21:47-47 dim on panel
+21:4-8 yellow on surface bold
+21:9-14 on surface
+21:15-15 on panel
+21:16-16 on surface
+21:17-17 yellow on surface bold
+21:18-24 on surface
+21:25-25 on panel
+21:26-26 on surface
+21:27-27 yellow on surface bold
+21:28-36 on surface
+21:37-37 on panel
+21:38-38 on surface
+21:39-39 yellow on surface bold
+21:40-47 on surface
 21:48-48 on panel
-21:49-49 dim on panel
-21:50-50 on panel
-21:51-54 dim on panel
-21:55-56 on panel
-21:57-62 dim on panel
-21:63-63 on panel
-21:64-69 dim on panel
-21:70-70 on panel
-21:71-76 dim on panel
-21:77-77 on panel
+21:49-49 on surface
+21:50-50 yellow on surface bold
+21:51-59 on surface
+21:60-60 on panel
+21:61-61 on surface
+21:62-62 yellow on surface bold
+21:63-69 on surface
+21:70-77 on panel
 21:78-78 yellow
 22:1-78 yellow
 23:0-0 on #1c1c2b
@@ -241,30 +241,38 @@
 23:12-12 on #252536
 23:13-13 on #1c1c2b
 23:14-14 on #252536
-23:15-17 #6b635b on #252536 bold
-23:18-18 on #252536
-23:19-22 #5b5e73 on #252536
-23:23-23 on #252536
-23:24-27 #5b5e73 on #252536
-23:28-28 on #252536
-23:29-33 #5b5e73 on #252536
-23:34-34 on #252536
-23:35-37 #5b5e73 on #252536
-23:38-38 on #252536
-23:39-39 on #1c1c2b
-23:40-40 on #252536
-23:41-41 #6b635b on #252536 bold
-23:42-42 on #252536
-23:43-47 #5b5e73 on #252536
+23:15-19 #6b635b on #252536 bold
+23:20-20 on #252536
+23:21-24 #5b5e73 on #252536
+23:25-25 on #252536
+23:26-26 on #1c1c2b
+23:27-27 on #252536
+23:28-28 #6b635b on #252536 bold
+23:29-29 on #252536
+23:30-36 #5b5e73 on #252536
+23:37-37 on #252536
+23:38-38 on #1c1c2b
+23:39-39 on #252536
+23:40-40 #6b635b on #252536 bold
+23:41-41 on #252536
+23:42-47 #5b5e73 on #252536
 23:48-48 on #252536
-23:49-62 on #1c1c2b
-23:63-63 hover on #1c1c2b
-23:64-64 on #1c1c2b
-23:65-65 hover on #1c1c2b
-23:66-66 on #1c1c2b
-23:67-70 hover on #1c1c2b
-23:71-72 on #1c1c2b
-23:73-73 hover on #1c1c2b
-23:74-74 on #1c1c2b
-23:75-78 hover on #1c1c2b
+23:49-49 on #1c1c2b
+23:50-50 on #252536
+23:51-51 #6b635b on #252536 bold
+23:52-52 on #252536
+23:53-59 #5b5e73 on #252536
+23:60-60 on #252536
+23:61-61 on #1c1c2b
+23:62-62 on #252536
+23:63-63 #6b635b on #252536 bold
+23:64-64 on #252536
+23:65-69 #5b5e73 on #252536
+23:70-70 on #252536
+23:71-71 on #1c1c2b
+23:72-72 on #252536
+23:73-73 #6b635b on #252536 bold
+23:74-74 on #252536
+23:75-77 #5b5e73 on #252536
+23:78-78 on #252536
 23:79-79 on #1c1c2b

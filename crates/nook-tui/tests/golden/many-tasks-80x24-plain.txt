@@ -21,7 +21,7 @@
   ▸ 31  Task number 31                    the agent works                   50m
  ↓ 22 more
 
-  enter open   tab next that needs you   q leave               j k move  / find
+  space keys   enter open   t retry   c recheck   D clean   n new      j k move
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -149,10 +149,11 @@
 21:3-4 dim
 21:6-9 dim
 23:2-6 bold
-23:15-17 bold
-23:41-41 bold
-23:63-63 dim
-23:65-65 dim
-23:67-70 dim
+23:15-19 bold
+23:28-28 bold
+23:38-38 bold
+23:50-50 bold
+23:60-60 bold
+23:71-71 dim
 23:73-73 dim
 23:75-78 dim

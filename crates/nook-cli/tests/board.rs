@@ -116,11 +116,15 @@ fn size(rows: u16, cols: u16) -> TerminalOptions {
     TerminalOptions::default().size(rows, cols)
 }
 
-/// Waits until a board with a task that needs the user is drawn to its end. The
+/// Waits until a board with a task is drawn to its end. The
 /// screen arrives from top to bottom, so only its last line says that all of it
 /// is there.
 fn wait_for_tasks(terminal: &Terminal) {
-    terminal.wait_for_text(LONG, "next that needs you");
+    terminal.wait_for(LONG, |screen| {
+        let text = screen.contents();
+        let last = text.trim_end().lines().next_back()?;
+        (last.contains("enter open") && last.contains("n new")).then_some(())
+    });
 }
 
 /// Presses `q` twice.
@@ -214,7 +218,7 @@ fn q_twice_and_a_signal_give_the_terminal_back_as_it_was() {
             record.wrap(&fixture.command(&[])),
             &TerminalOptions::default(),
         );
-        terminal.wait_for_text(LONG, "No open tasks. Start one with: nook run \"<prompt>\"");
+        terminal.wait_for_text(LONG, "No open tasks.");
         assert!(terminal.modes().alternate_screen, "{way_out}");
         assert!(terminal.modes().mouse, "{way_out}");
         assert!(terminal.modes().bracketed_paste, "{way_out}");
@@ -468,7 +472,7 @@ fn an_unregistered_repository_is_registered_after_yes_and_the_board_opens() {
     terminal.wait_for_text(LONG, "repo is not registered with nook. Add it? [y/N] ");
     terminal.send(b"y\r");
 
-    terminal.wait_for_text(LONG, "No open tasks. Start one with: nook run \"<prompt>\"");
+    terminal.wait_for_text(LONG, "No open tasks.");
     assert!(repo.path().join("nook.toml").exists());
     let registry = std::fs::read_to_string(home.nook_dir().join("projects.toml"))
         .expect("the project is registered");

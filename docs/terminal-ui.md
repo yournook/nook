@@ -1,6 +1,6 @@
 # The terminal UI
 
-`nook` without a command opens the board: the tasks of the project of the current directory, as they change. This page says how the board, the details of a task, and the text fields work, and what depends on your terminal. The text of the UI is English.
+`nook` without a command opens the board: the tasks of the project of the current directory, as they change. This page says how the board, the details of a task, the dialogs, and the text fields work, and what depends on your terminal. The text of the UI is English.
 
 [terminal-ui-design.md](terminal-ui-design.md) describes how the terminal UI is meant to look. Not all of it is built yet. This page describes what is.
 
@@ -46,8 +46,11 @@ Nook does not open pull requests yet, so `PR` is always `·`.
 | `tab`, `shift+tab` | Goes to the next or the previous task that needs you |
 | `enter` | Opens the details of the chosen task |
 | `/` | Finds a task by its number, its prompt, its reason, or its branch |
-| `n`, `N` | Goes to the next or the previous task that was found |
-| `:` | Takes a command: `q` or `quit` |
+| `n` | Starts a new task |
+| `n`, `N` after `/` | Goes to the next or the previous task that was found. `esc` ends the search, and `n` starts a new task again |
+| `a`, `r`, `s`, `t`, `c`, `D` | [Does something with the chosen task](#what-you-can-do-with-a-task) |
+| `space` | Lists what you can do here, with the keys |
+| `:` | Takes [a command](#commands) |
 
 A click chooses a card, and a click on the chosen card opens its details. The wheel moves through the column under the pointer. The buttons in the last row, also those of the details, do the same as their keys when you click them.
 
@@ -63,10 +66,12 @@ The details open over the board. The list has everything there is to look at, an
 | `g`, `G`, `home`, `end` | Goes to the first or the last item or line |
 | `ctrl+d`, `ctrl+u` | Scrolls the text by half of its height, also from the list |
 | `/` | Finds something in the text, also from the list |
-| `n`, `N` | Goes to the next or the previous line that has it |
+| `n`, `N` after `/` | Goes to the next or the previous line that has it, until `esc` ends the search |
+| `n` | Starts a new task |
+| `a`, `r`, `s`, `t`, `c`, `D` | [Does something with the task](#what-you-can-do-with-a-task) |
 | `e` | Shows the standard error of a log instead of its standard output, and back |
 | `tab`, `shift+tab` | Opens the next or the previous task that needs you |
-| `:` | Takes a command, as on the board |
+| `space`, `:` | As on the board |
 | `q`, `esc` | Goes one step back: from the text to the list, and from the list to the board |
 
 A click on an item chooses it, a click on the text gives it the keys, and a click on `✕` or outside closes the details. The wheel moves what is under the pointer.
@@ -78,9 +83,49 @@ A click on an item chooses it, a click on the text gives it the keys, and a clic
 - The log of a step that runs is followed while its end is in view. Scroll up to stay at a place, and press `G` to follow it again.
 - Of a patch over 64 MiB, only the beginning is shown.
 
+## What you can do with a task
+
+Each key opens a dialog, and nothing happens before you confirm it with `enter`. The last row of the board and of the details shows only the keys that the state of the task allows. Another one says why it does nothing.
+
+| Key | What it does | When | The same as |
+|---|---|---|---|
+| `n` | Starts a new task | Always | `nook run` |
+| `a` | Approves the task, with a note if you write one | Needs review | `nook task approve` |
+| `r` | Rejects the task. It needs a reason | Needs review | `nook task reject` |
+| `s` | Stops the setup, the agent, or the gates | Working | `nook task stop` |
+| `t` | Runs the agent again in the same worktree, with a prompt that you can change | Failed or Error | `nook task retry` |
+| `c` | Runs the gates again on the same commit | Needs review, Failed, or Error, if there is a commit and you did not reject the task | `nook task recheck` |
+| `D` | Removes the worktree, and the branch if it is merged. Cancels a task that has never run | Every state but Working | `nook task clean` |
+
+- **The daemon decides.** A dialog stays open until the daemon has answered. If the task has changed in the meantime and the daemon refuses, the dialog says why, and nothing else happens.
+- **Approve** lists every reason why the task needs you and says how many you have not looked at, also from the board. It can be confirmed once the reasons of the last run have been shown.
+- **Run again** starts with what you wrote for the task. After a rejection, your reason is added below it. The agent is that of the last run until you choose another one.
+- **New task** takes the prompt, and after `tab` the agent, the name of the branch, and the scope. Patterns of the scope are separated by spaces, so a pattern with a space in it needs `nook run --scope`.
+- After an action in the details, they stay open and show the new state. On the board, the next task that needs you is chosen once this one does not need you anymore, and the new task after `n`.
+
+| Key in a dialog | What it does |
+|---|---|
+| `enter` | Confirms |
+| `esc`, or a click on `✕` | Closes the dialog without doing anything. A request that was already sent is not taken back |
+| `tab`, `shift+tab` | Goes to the next or the previous row |
+| `left`, `right` | Chooses another agent, in its row |
+| `up`, `down` | Scrolls the reasons, if they do not fit |
+
+A click outside closes a dialog too, but not one in which you wrote something.
+
+`space` lists what you can do on the screen that you see. Press the key of an entry, choose it with `up`, `down`, and `enter`, or click it. `esc`, `space`, or a click outside closes the list.
+
+## Commands
+
+`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `retry`, `recheck`, or `clean`. It is always about the chosen task.
+
+- Text after `new`, `approve`, and `retry` is put into the dialog: `:new Fix the login`.
+- `:reject <reason>` rejects the task at once. If another task was chosen while you typed, nothing happens.
+- `:q` or `:quit` leaves.
+
 ## Keys in a text field
 
-The fields for finding and for a command have one line. Fields of several lines come with the dialogs that ask for a prompt or a reason, which are not built yet.
+The fields for finding and for a command have one line, and so have the note of an approval, the branch, and the scope. The prompt and the reason of a rejection have several.
 
 | Key | What it does |
 |---|---|
@@ -97,7 +142,7 @@ The fields for finding and for a command have one line. Fields of several lines 
 
 - A character is what a person takes for one. A Thai letter with its vowel signs, a letter with its accent, a flag, and a family emoji are each one step.
 - Words follow the Unicode rules, which use no dictionary. In Chinese, in Thai, and in the kanji and hiragana of Japanese, a step can be a single character.
-- Pasted text never sends, if the terminal marks it as pasted (bracketed paste), as current terminals do. Escape sequences and other control characters are removed from it. A field of one line turns line breaks and tabs into spaces.
+- Pasted text never sends, if the terminal marks it as pasted (bracketed paste), as current terminals do. Its line breaks and tabs reach the agent unchanged. Escape sequences and other control characters are removed from it. A field of one line turns line breaks and tabs into spaces.
 - A character that changes the direction of text, such as U+202E, stays in the text and is shown by its number.
 
 ## Finding

@@ -15,7 +15,9 @@
 
 
 
-                                   No open tasks. Start one with: nook run "<prompt>"
+                                                     No open tasks.
+
+                                                       n new task
 
 
 
@@ -29,9 +31,7 @@
 
 
 
-
-
-  q leave
+  space keys   n new
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -40,13 +40,9 @@
 0:103-105 dim
 0:108-110 dim
 0:112-118 dim
-17:35-36 bold
-17:38-41 bold
-17:43-48 bold
-17:50-54 bold
-17:56-58 bold
-17:60-64 bold
-17:66-69 bold
-17:71-73 bold
-17:75-84 bold
-33:2-2 bold
+17:53-54 bold
+17:56-59 bold
+17:61-66 bold
+19:55-55 bold
+33:2-6 bold
+33:15-15 bold

@@ -6,9 +6,11 @@ use ratatui::crossterm::event::{
 use ratatui::layout::Position;
 use unicode_normalization::UnicodeNormalization;
 
+use crate::action::Action;
 use crate::app::{App, Bottom, Layout, LeaveKey};
 use crate::details::{Details, Pane};
 use crate::field::{Field, Typed};
+use crate::form::Purpose;
 
 /// What is said when `esc` is pressed on the board.
 const ESCAPE_HINT: &str = "Press q twice to leave nook. The tasks keep running.";
@@ -26,6 +28,11 @@ impl App {
     /// Does what an event of the terminal asks for.
     pub(crate) fn event(&mut self, event: Event) {
         match event {
+            // An `enter` that is held does not confirm the dialog that it opened.
+            Event::Key(key)
+                if key.kind == KeyEventKind::Repeat
+                    && key.code == KeyCode::Enter
+                    && key.modifiers.is_empty() => {}
             Event::Key(key) if matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat) => {
                 self.key(key);
             }
@@ -33,11 +40,20 @@ impl App {
             Event::Paste(text) => self.paste(&text),
             Event::Key(_) | Event::FocusGained | Event::FocusLost | Event::Resize(..) => {}
         }
+        if self.bottom == Bottom::Keys
+            && self.form.is_none()
+            && let Some(later) = self.later.take()
+        {
+            self.bottom = later;
+        }
         self.settle_details();
     }
 
-    fn key(&mut self, mut key: KeyEvent) {
-        if !matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_)) {
+    /// Does what `key` does on the screen that is shown.
+    pub(crate) fn key(&mut self, mut key: KeyEvent) {
+        let types =
+            self.form.is_some() || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_));
+        if !types {
             key.code = half_width(key.code);
         }
         let modified = !key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
@@ -54,9 +70,21 @@ impl App {
                 return;
             }
             self.bottom = Bottom::Keys;
+            if key.code == KeyCode::Esc && self.form.is_some() {
+                // It only takes the question back, and keeps what was written.
+                return;
+            }
         }
         if pressed == Some(LeaveKey::CtrlC) {
             self.bottom = Bottom::Leave(LeaveKey::CtrlC);
+            return;
+        }
+        if self.form.is_some() {
+            self.bottom = Bottom::Keys;
+            self.form_key(key);
+            return;
+        }
+        if self.menu.is_some() && self.menu_key(key) {
             return;
         }
         match &mut self.bottom {
@@ -83,9 +111,8 @@ impl App {
         let shift = key.modifiers.contains(KeyModifiers::SHIFT);
         match key.code {
             KeyCode::Char('q') => self.bottom = Bottom::Leave(LeaveKey::Q),
+            KeyCode::Esc if self.search.is_some() => self.search = None,
             KeyCode::Esc => self.bottom = Bottom::Message(ESCAPE_HINT.to_owned()),
-            KeyCode::Char('/') => self.bottom = Bottom::Find(Field::line()),
-            KeyCode::Char(':') => self.bottom = Bottom::Command(Field::line()),
             KeyCode::Char('j') | KeyCode::Down => self.step(1),
             KeyCode::Char('k') | KeyCode::Up => self.step(-1),
             KeyCode::Char('h') | KeyCode::Left => self.sideways(false),
@@ -97,12 +124,31 @@ impl App {
             KeyCode::Tab => self.next_that_needs_you(true),
             KeyCode::BackTab => self.next_that_needs_you(false),
             KeyCode::Enter => self.open_details(),
-            KeyCode::Char('n') => self.find_again(true),
+            KeyCode::Char('n') if self.search.is_some() => self.find_again(true),
             KeyCode::Char('N') => self.find_again(false),
-            KeyCode::Char(char) if !char.is_ascii() => {
-                self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
+            code => self.common_key(code),
+        }
+    }
+
+    /// The keys that do the same on the board and in the details.
+    fn common_key(&mut self, code: KeyCode) {
+        let KeyCode::Char(char) = code else {
+            return;
+        };
+        match char {
+            ' ' => self.menu = Some(0),
+            '/' => self.bottom = Bottom::Find(Field::line()),
+            ':' => {
+                self.bottom = Bottom::Command(Field::line());
+                self.command_for = self.current();
             }
-            _ => {}
+            'n' => self.open_form(Purpose::New, "", ""),
+            _ if !char.is_ascii() => self.bottom = Bottom::Wrong(LETTER_HINT.to_owned()),
+            _ => {
+                if let Some(action) = Action::ALL.into_iter().find(|it| it.key() == char) {
+                    self.act(action, "");
+                }
+            }
         }
     }
 
@@ -126,6 +172,7 @@ impl App {
             return;
         };
         match key.code {
+            KeyCode::Esc if details.search.is_some() => details.search = None,
             KeyCode::Char('q') | KeyCode::Esc => {
                 if details.pane == Pane::Text {
                     details.pane = Pane::List;
@@ -144,14 +191,9 @@ impl App {
             KeyCode::Tab if key.modifiers.contains(KeyModifiers::SHIFT) => self.next_details(false),
             KeyCode::Tab => self.next_details(true),
             KeyCode::BackTab => self.next_details(false),
-            KeyCode::Char('/') => self.bottom = Bottom::Find(Field::line()),
-            KeyCode::Char('n') => self.find_in_text(None, true),
+            KeyCode::Char('n') if details.search.is_some() => self.find_in_text(None, true),
             KeyCode::Char('N') => self.find_in_text(None, false),
-            KeyCode::Char(':') => self.bottom = Bottom::Command(Field::line()),
-            KeyCode::Char(char) if !char.is_ascii() => {
-                self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
-            }
-            _ => {}
+            code => self.common_key(code),
         }
     }
 
@@ -213,17 +255,41 @@ impl App {
     }
 
     /// Full-width letters, which an input method for Japanese or Chinese
-    /// types, are the same command.
+    /// types, are the same command. What follows the first word is the text for
+    /// the dialog, as it was typed.
     fn run_command(&mut self, text: &str) {
-        match text.nfkc().collect::<String>().as_str() {
-            "q" | "quit" => self.leave = true,
+        let (name, rest) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
+        let (name, rest): (String, _) = (name.nfkc().collect(), rest.trim());
+        let action = Action::ALL.into_iter().find(|it| it.name() == name);
+        if action.is_some() && self.command_for != self.current() {
+            self.bottom = Bottom::Wrong(format!(
+                "Another task was chosen meanwhile. Nothing happened. Type :{name} again."
+            ));
+            return;
+        }
+        match (name.as_str(), action) {
+            ("q" | "quit", _) if rest.is_empty() => self.leave = true,
+            ("new", _) => self.open_form(Purpose::New, "", rest),
+            (_, Some(Action::Reject)) if !rest.is_empty() => {
+                self.act_at_once(Action::Reject, rest);
+            }
+            (_, Some(action @ (Action::Approve | Action::Reject | Action::Retry))) => {
+                self.act(action, rest);
+            }
+            (_, Some(action)) if rest.is_empty() => self.act(action, ""),
+            (_, Some(_)) => {
+                self.bottom =
+                    Bottom::Wrong(format!("{name} is for the chosen task and takes no text."));
+            }
             _ => self.bottom = Bottom::Wrong(format!("Not a command: {text}")),
         }
     }
 
     /// Pasted text goes into an open field and does nothing otherwise.
     fn paste(&mut self, pasted: &str) {
-        if let Bottom::Find(field) | Bottom::Command(field) = &mut self.bottom {
+        if self.form.is_some() {
+            self.paste_into_form(pasted);
+        } else if let Bottom::Find(field) | Bottom::Command(field) = &mut self.bottom {
             field.insert(pasted);
         }
     }
@@ -237,6 +303,14 @@ impl App {
                 self.key(key);
                 return;
             }
+        }
+        if self.form.is_some() {
+            self.form_mouse(mouse.kind, position);
+            return;
+        }
+        if self.menu.is_some() {
+            self.menu_mouse(mouse.kind, position);
+            return;
         }
         if self.details.is_some() {
             self.details_mouse(mouse.kind, position);
@@ -358,14 +432,14 @@ mod tests {
         MouseEvent, MouseEventKind,
     };
 
-    use crate::app::{App, Bottom, Update};
+    use crate::app::{App, Bottom};
     use crate::fixtures::{
-        app, checked, give_results, like_the_design, open, render, results, task, text, verifying,
+        app, checked, give_results, like_the_design, open, put, render, results, task, text,
+        verifying,
     };
     use crate::reader::Source;
     use crate::theme::Scheme;
     use nook_core::config::OnFail;
-    use nook_core::protocol::Response;
 
     fn press(app: &mut App, code: KeyCode) {
         key(app, code, KeyModifiers::NONE, KeyEventKind::Press);
@@ -519,13 +593,13 @@ mod tests {
     fn another_command_says_that_it_is_not_one() {
         let mut app = drawn(132, 40);
 
-        type_keys(&mut app, ":approve");
+        type_keys(&mut app, ":merge it");
         press(&mut app, KeyCode::Enter);
 
         assert!(!app.leave);
         assert_eq!(
             app.bottom,
-            Bottom::Wrong("Not a command: approve".to_owned())
+            Bottom::Wrong("Not a command: merge it".to_owned())
         );
     }
 
@@ -844,7 +918,7 @@ mod tests {
 
         let mut moved = task(4, TaskState::Passed, "approved", 1);
         moved.previous_state = Some(TaskState::Failed);
-        replace(&mut app, moved);
+        put(&mut app, moved);
 
         assert_eq!(app.selected, Some(id(4)));
         assert_eq!(
@@ -859,25 +933,16 @@ mod tests {
         press(&mut app, KeyCode::Char('j'));
         assert_eq!(app.selected, Some(id(5)), "the second of Needs you");
 
-        replace(&mut app, task(5, TaskState::Cleaned, "removed", 1));
+        put(&mut app, task(5, TaskState::Cleaned, "removed", 1));
 
         // Needs you has the task 4 left, which is now the last card there.
         assert_eq!(app.selected, Some(id(4)));
-        replace(&mut app, task(4, TaskState::Cleaned, "removed", 1));
+        put(&mut app, task(4, TaskState::Cleaned, "removed", 1));
         assert_eq!(
             app.selected,
             Some(id(6)),
             "the first of the next group of the list: Working"
         );
-    }
-
-    /// Tells the app that a task is now like `overview`.
-    fn replace(app: &mut App, overview: TaskOverview) {
-        let mut tasks: Vec<TaskOverview> = app.live.tasks().cloned().collect();
-        tasks.retain(|other| other.task.id != overview.task.id);
-        tasks.push(overview);
-        tasks.sort_by_key(|overview| overview.task.id);
-        app.daemon(Update::Message(Response::Snapshot { seq: 2, tasks }));
     }
 
     /// The middle of the card of task `number`, as the last drawing put it.
@@ -1014,7 +1079,7 @@ mod tests {
         let mut app = app(Scheme::Dark, vec![]);
         let empty = text(&render(&mut app, 132, 40));
 
-        type_keys(&mut app, "ggGnN");
+        type_keys(&mut app, "ggGN");
         ctrl(&mut app, 'd');
         ctrl(&mut app, 'u');
 
@@ -1111,7 +1176,17 @@ mod tests {
         let names: Vec<String> = names.into_iter().collect();
         assert_eq!(
             names,
-            ["Char('e')", "Char('n')", "Char('q')", "Enter", "Tab"]
+            [
+                "Char(' ')",
+                "Char('D')",
+                "Char('c')",
+                "Char('e')",
+                "Char('n')",
+                "Char('q')",
+                "Char('t')",
+                "Enter",
+                "Tab"
+            ]
         );
     }
 
@@ -1133,7 +1208,7 @@ mod tests {
         assert!(!text(&render(&mut app, 132, 40)).contains("Reading the results"));
 
         press(&mut app, KeyCode::Char('q'));
-        replace(&mut app, overview);
+        put(&mut app, overview);
         assert_ne!(
             app.wanted().unwrap().revision,
             revision,

@@ -95,8 +95,8 @@ pub async fn run(
 
 /// Like [`run`], but starts the agent with its `interactive_args` on a terminal.
 /// The clients of `host` see it and type on it, and the agent goes on while there
-/// is none. A client can end it with [`Terminal::finish`](crate::terminal::Terminal),
-/// which counts as a success whatever the agent exits with.
+/// is none. A client can also finish it, which is a success whatever the agent exits
+/// with.
 ///
 /// The `timeout` of the agent counts only the time without input and output. All
 /// that the terminal shows goes to `agent.stdout`. The session ends for the

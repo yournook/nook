@@ -302,7 +302,7 @@ async fn the_same_checks_on_the_same_input_record_the_same_input() {
         let inputs: Vec<_> = fixture
             .check_results(&task)
             .into_iter()
-            .map(|result| (result.commit, result.base_commit, result.env_hash))
+            .map(|result| (result.commit, result.config_commit, result.env_hash))
             .collect();
         assert_eq!(
             inputs,

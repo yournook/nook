@@ -85,7 +85,7 @@ impl Fixture {
             project: &self.project,
             checks,
             commit: &self.commit,
-            base_commit: "the base commit",
+            config_commit: "the base commit",
             git: &self.git,
             prepared: &self.prepared,
             environment: &self.environment,
@@ -213,7 +213,7 @@ async fn a_result_records_what_it_ran_against_and_how_long_it_took() {
             exit_code: Some(0),
             duration,
             commit: fixture.commit.clone(),
-            base_commit: "the base commit".to_owned(),
+            config_commit: "the base commit".to_owned(),
             env_hash: fixture.environment.hash().to_string(),
         }]
     );
@@ -359,7 +359,7 @@ async fn a_shutdown_during_a_check_moves_the_task_to_error() {
             project: &fixture.project,
             checks: &checks,
             commit: &fixture.commit,
-            base_commit: "the base commit",
+            config_commit: "the base commit",
             git: &fixture.git,
             prepared: &fixture.prepared,
             environment: &fixture.environment,

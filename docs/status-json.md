@@ -4,7 +4,7 @@
 
 ## Version
 
-`version` is the version of the shape, now 1. It is raised when a field is removed, is renamed, or changes its meaning. New fields, and new values of `state` and `outcome`, can appear without a new version, so ignore fields that you do not know.
+`version` is the version of the shape, now 2. It is raised when a field is removed, is renamed, or changes its meaning. New fields, and new values of `state` and `outcome`, can appear without a new version, so ignore fields that you do not know.
 
 ## Errors
 
@@ -14,7 +14,7 @@ If the command fails, for example because the task does not exist, it prints not
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "project": "app",
   "tasks": [
     {
@@ -47,7 +47,7 @@ If the command fails, for example because the task does not exist, it prints not
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "project": "app",
   "task": {
     "id": 1,
@@ -64,7 +64,7 @@ If the command fails, for example because the task does not exist, it prints not
         "exit_code": 101,
         "duration_ms": 12340,
         "commit": "c0ffee",
-        "base_commit": "ba5e",
+        "config_commit": "c0f1",
         "env_hash": "e1"
       },
       {
@@ -74,7 +74,7 @@ If the command fails, for example because the task does not exist, it prints not
         "exit_code": null,
         "duration_ms": 600000,
         "commit": "c0ffee",
-        "base_commit": "ba5e",
+        "config_commit": "c0f1",
         "env_hash": "e1"
       }
     ],
@@ -122,19 +122,19 @@ If the command fails, for example because the task does not exist, it prints not
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. |
 | `checks` | array | The checks that have ended, in the order they ran. |
 | `diff` | object or null | The changes of the task, or null before they are recorded. |
-| `logs` | array | The logs that exist, in the order the steps ran. |
+| `logs` | array | The logs that exist, in the order the steps ran. Empty after `nook task delete-logs`. |
 
 Each item of `checks`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `step` | string | The step that ran the check. The item of `logs` with the same `step` holds its output. |
+| `step` | string | The step that ran the check. The item of `logs` with the same `step`, if it exists, holds its output. |
 | `name` | string | The name of the check in `nook.toml`. |
 | `outcome` | string | `passed`, `failed`, or `timed_out`. |
 | `exit_code` | number or null | The exit code, or null if the check timed out or was killed by a signal. |
 | `duration_ms` | number | How long the check ran, in milliseconds. |
 | `commit` | string | The commit that the check ran against. |
-| `base_commit` | string | The commit that `nook.toml` was read from. |
+| `config_commit` | string | The commit that `nook.toml` was read from. It can differ from `base_commit` of `diff`, for example when `worktree.base` is set. |
 | `env_hash` | string | A hash of the environment that the check ran with. |
 
 `diff`:
@@ -151,4 +151,4 @@ Each item of `logs`:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `step` | string | `setup`, `agent`, or `check-<number>`, counted from 1. |
-| `stdout`, `stderr` | string | The files that hold the output of the step. |
+| `stdout`, `stderr` | string | The files that hold the output of the step, at most 64 MiB each. A file that was cut off there ends with the line `[nook: output over the limit of 64 MiB was cut off here]`. |

@@ -5,16 +5,17 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use nook_core::Error;
-use nook_core::config::{self, default_branch};
-use nook_core::daemon::Supervisor;
+use nook_core::branch::{BranchName, default_branch};
+use nook_core::config::{self};
 use nook_core::event::{StateChanged, TaskCreated};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
+use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
-use nook_core::worktree::{self, BranchName, KeptBecause, Outcome, Preparation};
-use nook_test_support::{TempHome, TestRepo, git};
+use nook_core::worktree::{self, KeptBecause, Outcome, Preparation};
+use nook_test_support::{TempHome, TestRepo, git, worktree_paths};
 
 const MINIMAL: &str = r#"
 [agent]
@@ -199,14 +200,6 @@ fn worktree_dirs(task: &Task) -> Vec<PathBuf> {
 
 fn is_symlink(path: impl AsRef<Path>) -> bool {
     std::fs::symlink_metadata(path).unwrap().is_symlink()
-}
-
-fn worktree_paths(repo: &Path) -> Vec<PathBuf> {
-    git(repo, &["worktree", "list", "--porcelain"])
-        .lines()
-        .filter_map(|line| line.strip_prefix("worktree "))
-        .map(|path| Path::new(path).canonicalize().unwrap())
-        .collect()
 }
 
 #[test]

@@ -1,5 +1,5 @@
 use std::os::unix::ffi::OsStrExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Author and committer name used by every test repository.
@@ -51,4 +51,18 @@ pub fn git(dir: &Path, args: &[&str]) -> String {
         String::from_utf8_lossy(&output.stderr)
     );
     String::from_utf8_lossy(&output.stdout).trim().to_owned()
+}
+
+/// The directories of the worktrees of `repo`, the main one first.
+///
+/// # Panics
+///
+/// Panics if git fails or a directory does not exist.
+#[track_caller]
+pub fn worktree_paths(repo: &Path) -> Vec<PathBuf> {
+    git(repo, &["worktree", "list", "--porcelain"])
+        .lines()
+        .filter_map(|line| line.strip_prefix("worktree "))
+        .map(|path| Path::new(path).canonicalize().unwrap())
+        .collect()
 }

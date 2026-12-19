@@ -1,6 +1,7 @@
 //! Core library for nook.
 
 pub mod agent;
+pub mod branch;
 pub mod check;
 pub mod commit;
 pub mod config;
@@ -21,9 +22,13 @@ pub mod recovery;
 mod refs;
 pub mod scheduler;
 pub mod status;
+mod step;
 pub mod store;
+pub mod supervisor;
 pub mod task;
+pub mod task_git;
 mod task_log;
+mod task_run;
 pub mod transition;
 pub mod worktree;
 

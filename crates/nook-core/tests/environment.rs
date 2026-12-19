@@ -260,7 +260,9 @@ async fn checks_and_agents_see_the_task_variables() {
     assert_eq!(task_variables(agent.env()), expected);
 }
 
-#[tokio::test]
+/// The clock stands still until the script runs, so the time that the script
+/// takes to start does not count.
+#[tokio::test(start_paused = true)]
 async fn a_login_shell_that_hangs_is_stopped_after_the_timeout() {
     let home = TempHome::new();
     let pid_file = home.path().join("pid");
@@ -268,23 +270,32 @@ async fn a_login_shell_that_hangs_is_stopped_after_the_timeout() {
         home.path(),
         &format!("#!/bin/sh\necho $$ > '{}'\nsleep 600\n", pid_file.display()),
     );
-    // Long enough for the script to start: macOS checks a new executable on
-    // its first run, which can take hundreds of milliseconds.
     let timeout = Duration::from_secs(2);
 
+    // A paused clock does not move while a blocking task runs.
+    let started = tokio::task::spawn_blocking(move || {
+        wait_until(DEADLINE, || {
+            std::fs::read_to_string(&pid_file)
+                .map_err(|error| error.to_string())?
+                .trim()
+                .parse::<u32>()
+                .map_err(|error| error.to_string())
+        })
+    });
     let start = Instant::now();
-    let error = Environment::from_shell(&shell, timeout).await.unwrap_err();
+    let (result, pgid) = tokio::join!(Environment::from_shell(&shell, timeout), async {
+        let pgid = started.await.unwrap();
+        tokio::time::advance(timeout).await;
+        tokio::time::resume();
+        pgid
+    });
+    let error = result.unwrap_err();
 
-    assert!(start.elapsed() < DEADLINE);
+    assert!(start.elapsed() < 2 * DEADLINE);
     let Error::LoginShell { reason, .. } = &error else {
         panic!("expected LoginShell, got {error:?}");
     };
     assert!(reason.contains("did not finish within 2s"), "{reason}");
-    let pgid: u32 = std::fs::read_to_string(&pid_file)
-        .unwrap()
-        .trim()
-        .parse()
-        .unwrap();
     wait_until(DEADLINE, || {
         match live_processes_in_group(pgid).as_slice() {
             [] => Ok(()),

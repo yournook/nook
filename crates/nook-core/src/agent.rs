@@ -9,20 +9,20 @@
 //! otherwise change the worktree while it is committed and checked.
 
 use std::path::Path;
+use std::time::Duration;
 
 use tokio::process::Command;
-use tokio::time::sleep;
 
 use crate::Error;
 use crate::config;
-use crate::daemon::{Spawned, Supervisor};
-use crate::environment::{Environment, TaskVariables};
+use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::event::StateChanged;
 use crate::project::ProjectName;
+use crate::step::{self, End, Ended, StepCommand, Surroundings};
 use crate::store::EventStore;
+use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
-use crate::task_log;
 use crate::transition::Trigger;
 
 /// Replaced by the task prompt in each of `agent.args`.
@@ -77,15 +77,13 @@ pub async fn run(
     )?;
     store.change_state(id, change)?;
 
-    let spawned = match command(&run) {
-        Ok(command) => supervisor.spawn_for_task(store, id, command).await,
+    let timeout = run.agent.timeout;
+    let ended = match command(&run) {
+        Ok(command) => step::run(supervisor, store, id, command, timeout, cancel).await,
         Err(error) => Err(error),
     };
-    let (trigger, reason) = match spawned {
-        Ok(spawned) => {
-            tracing::info!(task = %id, pgid = spawned.pgid, "started the agent");
-            supervise(supervisor, spawned, run.agent, cancel).await
-        }
+    let (trigger, reason) = match ended {
+        Ok(ended) => judge(ended, timeout),
         Err(error) => (Trigger::AgentFailed, describe(&error)),
     };
     tracing::info!(task = %id, %trigger, reason, "the agent ended");
@@ -93,59 +91,45 @@ pub async fn run(
     store.change_state(id, change)
 }
 
-fn command(run: &AgentRun<'_>) -> Result<Command, Error> {
+fn command(run: &AgentRun<'_>) -> Result<StepCommand, Error> {
     let mut command = Command::new(&run.agent.command);
-    command
-        .args(
-            run.agent
-                .args
-                .iter()
-                .map(|arg| arg.replace(PROMPT, run.prompt)),
-        )
-        .current_dir(&run.task.worktree);
-    task_log::redirect(&mut command, run.logs, "agent")?;
-    run.environment.apply(
-        &mut command,
-        &TaskVariables {
-            id: run.task.id,
-            worktree: &run.task.worktree,
-            project: run.project,
-            branch: &run.task.branch,
-        },
+    command.args(
+        run.agent
+            .args
+            .iter()
+            .map(|arg| arg.replace(PROMPT, run.prompt)),
     );
-    Ok(command)
+    let surroundings = Surroundings {
+        task: run.task,
+        project: run.project,
+        environment: run.environment,
+        logs: run.logs,
+    };
+    surroundings.apply(command, "agent")
 }
 
-/// Waits for the agent to exit, time out, or be cancelled, then stops what is
-/// left of its process group. Returns how the agent ended and why.
-async fn supervise(
-    supervisor: &Supervisor,
-    spawned: Spawned,
-    agent: &config::Agent,
-    cancel: impl Future<Output = ()>,
-) -> (Trigger, String) {
-    let pgid = spawned.pgid;
-    let (trigger, reason) = tokio::select! {
-        // An agent that has exited is judged by its exit code, even if the
-        // timeout or a cancel request arrives at the same moment.
-        biased;
-        exit = spawned.wait() => match exit {
-            Ok(status) => (
-                if status.success() { Trigger::AgentSucceeded } else { Trigger::AgentFailed },
-                format!("the agent {}", describe_exit(status)),
-            ),
-            Err(error) => (Trigger::AgentFailed, describe(&error)),
-        },
-        () = cancel => (
+/// How the agent ended and why.
+fn judge(ended: Ended, timeout: Duration) -> (Trigger, String) {
+    let (trigger, reason) = match ended.end {
+        Ok(End::Exited(status)) => (
+            if status.success() {
+                Trigger::AgentSucceeded
+            } else {
+                Trigger::AgentFailed
+            },
+            format!("the agent {}", describe_exit(status)),
+        ),
+        Ok(End::Interrupted) => (
             Trigger::Interrupted,
             "the agent was interrupted by the user".to_owned(),
         ),
-        () = sleep(agent.timeout) => (
+        Ok(End::TimedOut) => (
             Trigger::AgentTimedOut,
-            format!("the agent timed out after {:?}", agent.timeout),
+            format!("the agent timed out after {timeout:?}"),
         ),
+        Err(error) => (Trigger::AgentFailed, describe(&error)),
     };
-    match supervisor.stop(pgid).await {
+    match ended.stopped {
         Ok(()) => (trigger, reason),
         Err(error) => {
             // A surviving process could still change what the checks verify.

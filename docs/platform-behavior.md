@@ -55,9 +55,10 @@ the group, and then nothing sent to the group reaches it.
 
 **Decision.** Run each agent (#18) and each check (#21) as the leader of its own
 process group, and stop it by sending `SIGTERM` and then `SIGKILL` to the
-negative process group ID. After `SIGKILL`, wait (with a deadline) until no
-process of the group is left rather than assume it. A process that leaves the
-group on purpose is out of scope, as #18 already says. The daemon's shutdown
+negative process group ID. Send `SIGKILL` again, with a deadline, until no
+process of the group is left. On macOS, one `SIGKILL` to a group can miss a
+process that is being forked at that moment. A process that leaves the group on
+purpose is out of scope, as #18 already says. The daemon's shutdown
 (#9) stops agents the same way.
 
 ## 2. Lock release (#9)

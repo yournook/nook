@@ -14,8 +14,8 @@
 //! No hook runs and the commit is not signed: a hook could change or refuse the
 //! commit, and a signing program could wait for a passphrase that nobody types.
 
-use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+use std::sync::Arc;
 
 use tokio::task::spawn_blocking;
 
@@ -23,20 +23,17 @@ use crate::Error;
 use crate::config;
 use crate::error::describe;
 use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged};
-use crate::git::{git, git_line, run_git, untracked_path};
-use crate::prepared;
 use crate::store::EventStore;
 use crate::task::{Task, TaskState};
+use crate::task_git::TaskGit;
 use crate::transition::Trigger;
-
-/// How many changed files an error names.
-const MAX_LISTED: usize = 10;
 
 /// Commits the changes left in the worktree of `task`, if there are any, and
 /// records the commit to verify and its diff summary against `base_commit`.
 ///
 /// `base_commit` is the commit that [`worktree::create`](crate::worktree::create)
-/// returned, and `config` the configuration the worktree was prepared with.
+/// returned, `config` the configuration the worktree was prepared with, and `git`
+/// the one that was opened before the agent started.
 ///
 /// If a step fails, the task, which must be Verifying, moves to Error with the
 /// failure as the reason, and the failure is returned. On success the state
@@ -45,7 +42,9 @@ const MAX_LISTED: usize = 10;
 /// # Errors
 ///
 /// Returns [`Error::NotOnTaskBranch`] if the agent left another branch or no
-/// branch checked out, [`Error::Git`] if git cannot be run or a git command
+/// branch checked out, [`Error::NestedRepository`] if it left a new repository in
+/// the worktree, [`Error::WorktreeConfigChanged`] if it changed the configuration
+/// of the worktree, [`Error::Git`] if git cannot be run or a git command
 /// fails, and the errors of recording in the store.
 ///
 /// # Panics
@@ -56,8 +55,9 @@ pub async fn run(
     task: &Task,
     base_commit: &str,
     config: &config::Worktree,
+    git: &Arc<TaskGit>,
 ) -> Result<CommitRecorded, Error> {
-    let result = commit_and_record(store, task, base_commit, config).await;
+    let result = commit_and_record(store, task, base_commit, config, git).await;
     if let Err(error) = &result {
         let change = StateChanged::new(
             TaskState::Verifying,
@@ -74,13 +74,14 @@ async fn commit_and_record(
     task: &Task,
     base_commit: &str,
     config: &config::Worktree,
+    git: &Arc<TaskGit>,
 ) -> Result<CommitRecorded, Error> {
     let (recorded, summary) = {
-        let (task, base_commit) = (task.clone(), base_commit.to_owned());
-        let prepared = config.copy.iter().chain(&config.shared).cloned().collect();
+        let (git, task, base_commit) = (git.clone(), task.clone(), base_commit.to_owned());
+        let prepared: Vec<PathBuf> = config.copy.iter().chain(&config.shared).cloned().collect();
         spawn_blocking(move || {
-            let recorded = commit(&task, prepared)?;
-            let summary = diff_summary(&task, base_commit, &recorded.commit)?;
+            let recorded = commit(&git, &task, &base_commit, &prepared)?;
+            let summary = diff_summary(&git, base_commit, &recorded.commit)?;
             Ok::<_, Error>((recorded, summary))
         })
         .await
@@ -99,9 +100,15 @@ async fn commit_and_record(
 }
 
 /// Commits what is left in the worktree except the `prepared` paths.
-fn commit(task: &Task, prepared: Vec<PathBuf>) -> Result<CommitRecorded, Error> {
-    let worktree = &task.worktree;
-    let head = git_line(worktree, &["symbolic-ref", "--quiet", "HEAD"])?;
+fn commit(
+    git: &TaskGit,
+    task: &Task,
+    base_commit: &str,
+    prepared: &[PathBuf],
+) -> Result<CommitRecorded, Error> {
+    let head = git
+        .find(&["symbolic-ref", "--quiet", "HEAD"])?
+        .map(|head| head.trim().to_owned());
     if head.as_deref() != Some(&format!("refs/heads/{}", task.branch)) {
         return Err(Error::NotOnTaskBranch {
             branch: task.branch.clone(),
@@ -109,115 +116,64 @@ fn commit(task: &Task, prepared: Vec<PathBuf>) -> Result<CommitRecorded, Error> 
         });
     }
 
-    run_git(worktree, &["add", "--all"])?;
+    git.read("HEAD")?;
+    git.run(&["add", "--all"])?;
     // Taken out afterwards rather than excluded with a pathspec, because
     // `git add` fails if a pathspec, even an excluding one, names an ignored
     // file. This also covers a path that the agent has staged.
     for path in prepared {
         let path = path
             .to_str()
-            .ok_or(Error::NonUtf8Path { path: path.clone() })?;
-        let tracked = run_git(worktree, &["ls-tree", "HEAD", "--", path])?;
+            .ok_or_else(|| Error::NonUtf8Path { path: path.clone() })?;
+        let tracked = git.run(&["ls-tree", "HEAD", "--", path])?;
         if tracked.is_empty() {
-            run_git(
-                worktree,
-                &[
-                    "--literal-pathspecs",
-                    "rm",
-                    "--cached",
-                    "-r",
-                    "--force",
-                    "--quiet",
-                    "--ignore-unmatch",
-                    "--",
-                    path,
-                ],
-            )?;
+            git.run(&[
+                "--literal-pathspecs",
+                "rm",
+                "--cached",
+                "-r",
+                "--force",
+                "--quiet",
+                "--ignore-unmatch",
+                "--",
+                path,
+            ])?;
         }
     }
 
-    let created = git(worktree, &["diff-index", "--cached", "--quiet", "HEAD"])?.is_none();
-    if created {
-        run_git(
-            worktree,
-            &[
-                "-c",
-                "core.hooksPath=/dev/null",
-                "commit",
-                "--quiet",
-                "--no-gpg-sign",
-                "--message",
-                &format!("nook: commit the changes of task {}", task.id),
-            ],
-        )?;
-    }
-    let commit = run_git(worktree, &["rev-parse", "HEAD"])?.trim().to_owned();
-    Ok(CommitRecorded { commit, created })
-}
+    git.refuse_new_repositories(base_commit)?;
 
-/// Fails if `worktree` holds something else than `commit`: another commit is
-/// checked out, or a file differs from it or is not in it. Ignored files do not
-/// count, and neither does what is untracked at or below the paths that `config`
-/// prepares, because [`run`] leaves it out of the commit.
-pub(crate) fn ensure_matches(
-    worktree: &Path,
-    commit: &str,
-    config: &config::Worktree,
-) -> Result<(), Error> {
-    let mismatch = |changes: String| Error::WorktreeChanged {
-        commit: commit.to_owned(),
-        changes,
-    };
-    let head = run_git(worktree, &["rev-parse", "HEAD"])?;
-    if head.trim() != commit {
-        return Err(mismatch(format!("HEAD is {}", head.trim())));
+    let created = git
+        .find(&["diff-index", "--cached", "--quiet", "HEAD"])?
+        .is_none();
+    if created {
+        git.run(&[
+            "-c",
+            "core.hooksPath=/dev/null",
+            "commit",
+            "--quiet",
+            "--no-gpg-sign",
+            "--message",
+            &format!("nook: commit the changes of task {}", task.id),
+        ])?;
     }
-    let status = run_git(
-        worktree,
-        &[
-            "status",
-            "--porcelain",
-            "-z",
-            "--untracked-files=all",
-            "--ignore-submodules=none",
-            "--no-renames",
-        ],
-    )?;
-    let prepared: Vec<PathBuf> = prepared::paths(config).collect();
-    let changes: Vec<String> = status
-        .split_terminator('\0')
-        .filter(|record| {
-            !untracked_path(record)
-                .is_some_and(|path| prepared.iter().any(|entry| path.starts_with(entry)))
-        })
-        // A path may contain control characters, even a newline.
-        .map(|record| record.replace(char::is_control, "?"))
-        .collect();
-    if changes.is_empty() {
-        return Ok(());
-    }
-    let mut listed = changes[..changes.len().min(MAX_LISTED)].join("\n");
-    if changes.len() > MAX_LISTED {
-        let _ = write!(listed, "\nand {} more", changes.len() - MAX_LISTED);
-    }
-    Err(mismatch(listed))
+    git.publish_index()?;
+    let commit = git.run(&["rev-parse", "HEAD"])?.trim().to_owned();
+    Ok(CommitRecorded { commit, created })
 }
 
 /// What changed between `base_commit` and `commit`. A renamed file counts as a
 /// deleted and an added one.
-fn diff_summary(task: &Task, base_commit: String, commit: &str) -> Result<DiffSummary, Error> {
-    let output = run_git(
-        &task.worktree,
-        &[
-            "diff-tree",
-            "-r",
-            "-z",
-            "--numstat",
-            "--no-renames",
-            &base_commit,
-            commit,
-        ],
-    )?;
+fn diff_summary(git: &TaskGit, base_commit: String, commit: &str) -> Result<DiffSummary, Error> {
+    let output = git.run(&[
+        "diff-tree",
+        "-r",
+        "-z",
+        "--numstat",
+        "--no-renames",
+        &base_commit,
+        commit,
+    ])?;
     let files = output
         .split_terminator('\0')
         .map(parse_numstat)

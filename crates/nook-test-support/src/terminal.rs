@@ -1,8 +1,10 @@
 use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use pty_process::Size;
 use pty_process::blocking::{Pty, open};
@@ -101,6 +103,9 @@ pub struct Terminal {
     pty: Arc<Pty>,
     child: Child,
     screen: Arc<Mutex<Parser<Replies>>>,
+    output: Arc<Mutex<Vec<u8>>>,
+    /// Set when the reader has read everything that the program printed.
+    read_all: Arc<AtomicBool>,
 }
 
 /// Answers the questions of the program on the terminal it prints to.
@@ -179,20 +184,35 @@ impl Terminal {
             0,
             replies,
         )));
+        let output = Arc::new(Mutex::new(Vec::new()));
         let reader = Arc::clone(&pty);
         let target = Arc::clone(&screen);
+        let recording = Arc::clone(&output);
+        let read_all = Arc::new(AtomicBool::new(false));
+        let finished = Arc::clone(&read_all);
         thread::spawn(move || {
             let mut chunk = [0; 4096];
             // The read fails when the program and everything it started have
             // closed the terminal.
             while let Ok(read @ 1..) = (&*reader).read(&mut chunk) {
+                recording
+                    .lock()
+                    .expect("the output is not poisoned")
+                    .extend_from_slice(&chunk[..read]);
                 target
                     .lock()
                     .expect("the screen is not poisoned")
                     .process(&chunk[..read]);
             }
+            finished.store(true, Ordering::SeqCst);
         });
-        Self { pty, child, screen }
+        Self {
+            pty,
+            child,
+            screen,
+            output,
+            read_all,
+        }
     }
 
     /// The process ID of the program.
@@ -237,6 +257,19 @@ impl Terminal {
         })
     }
 
+    /// Everything that the program printed so far, as it was printed.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the thread that reads the terminal has panicked.
+    #[must_use]
+    pub fn output(&self) -> Vec<u8> {
+        self.output
+            .lock()
+            .expect("the output is not poisoned")
+            .clone()
+    }
+
     /// The modes of the terminal now.
     #[must_use]
     pub fn modes(&self) -> Modes {
@@ -279,14 +312,15 @@ impl Terminal {
         });
     }
 
-    /// Waits until the program has ended, and returns how.
+    /// Waits until the program has ended and what it printed is on the
+    /// screen, and returns how it ended.
     ///
     /// # Panics
     ///
     /// Panics if it has not ended after `timeout`.
     #[track_caller]
     pub fn wait_for_exit(&mut self, timeout: Duration) -> ExitStatus {
-        wait_until(timeout, || {
+        let status = wait_until(timeout, || {
             match self
                 .child
                 .try_wait()
@@ -295,7 +329,14 @@ impl Terminal {
                 Some(status) => Ok(status),
                 None => Err(self.screen_text()),
             }
-        })
+        });
+        // Something that the program started can keep the terminal open, and
+        // then its last output may be on the way. It does not hold this up.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !self.read_all.load(Ordering::SeqCst) && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(5));
+        }
+        status
     }
 }
 
@@ -305,4 +346,119 @@ impl Drop for Terminal {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+/// Saves the settings of the terminal before and after a program runs, so that
+/// a test can tell whether the program put them back.
+///
+/// The settings are what `stty -g` prints. A program that leaves the terminal
+/// in raw mode shows in the difference.
+#[derive(Debug)]
+pub struct SettingsRecord {
+    dir: PathBuf,
+}
+
+impl SettingsRecord {
+    /// Records into the files `before`, `after` and `status` of `dir`.
+    #[must_use]
+    pub fn new(dir: &Path) -> Self {
+        Self {
+            dir: dir.to_path_buf(),
+        }
+    }
+
+    /// A command that runs `command` between two reads of the settings. It
+    /// has the working directory and the variables of `command`. Run it on a
+    /// [`Terminal`]; the program in it is a child of the wrapper, whose
+    /// process ID is [`Terminal::pid`].
+    #[must_use]
+    pub fn wrap(&self, command: &Command) -> Command {
+        let script = "dir=$1; shift; stty -g > \"$dir/before\"; \"$@\"; status=$?; \
+                      stty -g > \"$dir/after\"; echo \"$status\" > \"$dir/status\"";
+        let mut wrapper = Command::new("sh");
+        wrapper
+            .args(["-c", script, "sh"])
+            .arg(&self.dir)
+            .arg(command.get_program())
+            .args(command.get_args());
+        if let Some(dir) = command.get_current_dir() {
+            wrapper.current_dir(dir);
+        }
+        for (name, value) in command.get_envs() {
+            match value {
+                Some(value) => wrapper.env(name, value),
+                None => wrapper.env_remove(name),
+            };
+        }
+        wrapper
+    }
+
+    /// The settings before the program ran, without the flag that the kernel
+    /// sets on its own when a program leaves raw mode (`PENDIN`).
+    ///
+    /// # Panics
+    ///
+    /// Panics if they were not saved.
+    #[must_use]
+    pub fn before(&self) -> String {
+        without_pending_input(&self.read("before"))
+    }
+
+    /// The settings after the program ended, without `PENDIN`. Wait for the
+    /// wrapper to end first.
+    ///
+    /// # Panics
+    ///
+    /// Panics if they were not saved.
+    #[must_use]
+    pub fn after(&self) -> String {
+        without_pending_input(&self.read("after"))
+    }
+
+    /// The exit code of the program.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the program has not ended.
+    #[must_use]
+    pub fn exit_code(&self) -> i32 {
+        self.read("status").parse().expect("the status is a number")
+    }
+
+    fn read(&self, name: &str) -> String {
+        std::fs::read_to_string(self.dir.join(name))
+            .unwrap_or_else(|error| panic!("{name} was not saved: {error}"))
+            .trim()
+            .to_owned()
+    }
+}
+
+/// `settings` with the `PENDIN` flag of the local modes cleared. The kernel
+/// sets it when a program turns canonical mode back on, so that the input that
+/// is waiting is read again, and it is not a setting that the program chose.
+fn without_pending_input(settings: &str) -> String {
+    const PENDIN: u64 = 0x2000_0000;
+    const LINUX_PENDIN: u64 = 0x4000;
+    // The format of macOS: `gfmt1:cflag=4b00:iflag=2b02:lflag=200005cb:...`
+    if let Some(rest) = settings.strip_prefix("gfmt1:") {
+        let fields: Vec<String> = rest
+            .split(':')
+            .map(|field| match field.strip_prefix("lflag=") {
+                Some(value) => match u64::from_str_radix(value, 16) {
+                    Ok(flags) => format!("lflag={:x}", flags & !PENDIN),
+                    Err(_) => field.to_owned(),
+                },
+                None => field.to_owned(),
+            })
+            .collect();
+        return format!("gfmt1:{}", fields.join(":"));
+    }
+    // The format of Linux: `iflag:oflag:cflag:lflag:line:cc...`, in hexadecimal.
+    let mut fields: Vec<String> = settings.split(':').map(str::to_owned).collect();
+    if let Some(lflag) = fields.get_mut(3)
+        && let Ok(flags) = u64::from_str_radix(lflag, 16)
+    {
+        *lflag = format!("{:x}", flags & !LINUX_PENDIN);
+    }
+    fields.join(":")
 }

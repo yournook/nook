@@ -1,7 +1,10 @@
 use std::process::Command;
 use std::time::Duration;
 
-use nook_test_support::{Modes, Terminal, TerminalOptions, live_processes_in_group, wait_until};
+use nook_test_support::{
+    Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, child_processes,
+    live_processes_in_group, wait_until,
+};
 
 const LONG: Duration = Duration::from_secs(30);
 
@@ -124,4 +127,59 @@ fn the_program_is_killed_when_the_terminal_is_dropped() {
         let alive = live_processes_in_group(group);
         if alive.is_empty() { Ok(()) } else { Err(alive) }
     });
+}
+
+fn record(script: &str) -> (SettingsRecord, i32, TempHome) {
+    let home = TempHome::new();
+    let record = SettingsRecord::new(home.path());
+    let mut command = sh(script);
+    command.env("GREETING", "hello").current_dir("/");
+    let mut terminal = Terminal::spawn(record.wrap(&command), &TerminalOptions::default());
+    assert!(terminal.wait_for_exit(LONG).success());
+    let code = record.exit_code();
+    (record, code, home)
+}
+
+#[test]
+fn a_program_that_puts_the_settings_back_leaves_them_as_they_were() {
+    let (record, code, _home) = record("echo \"$GREETING from $(pwd)\"; exit 5");
+
+    assert_eq!(code, 5);
+    assert_eq!(record.before(), record.after());
+}
+
+#[test]
+fn a_program_that_leaves_the_terminal_raw_shows_in_the_settings() {
+    let (record, _, _home) = record("stty raw -echo");
+
+    assert_ne!(record.before(), record.after());
+}
+
+#[test]
+fn the_wrapper_runs_the_program_in_the_directory_and_with_the_variables_of_the_command() {
+    let home = TempHome::new();
+    let record = SettingsRecord::new(home.path());
+    let mut command = sh("echo \"$GREETING from $(pwd)\"");
+    command.env("GREETING", "hello").current_dir("/");
+    let mut terminal = Terminal::spawn(record.wrap(&command), &TerminalOptions::default());
+
+    terminal.wait_for_exit(LONG);
+
+    assert_eq!(terminal.screen_text(), "hello from /");
+}
+
+#[test]
+fn the_children_of_a_process_are_found() {
+    let terminal = Terminal::spawn(sh("sleep 600; echo done"), &TerminalOptions::default());
+
+    let children = wait_until(LONG, || {
+        let children = child_processes(terminal.pid());
+        if children.is_empty() {
+            Err(())
+        } else {
+            Ok(children)
+        }
+    });
+
+    assert_eq!(children.len(), 1);
 }

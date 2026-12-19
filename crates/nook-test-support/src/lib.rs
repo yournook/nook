@@ -24,7 +24,9 @@ pub use agent::{AgentScript, FakeAgent, Step, write_executable};
 pub use git::{git, isolate_git, worktree_paths};
 pub use golden::assert_golden;
 pub use home::TempHome;
-pub use process::{kill_process_group, live_processes_in_group, stderr_of, stdout_of};
+pub use process::{
+    child_processes, kill_process_group, live_processes_in_group, stderr_of, stdout_of,
+};
 pub use repo::TestRepo;
-pub use terminal::{Modes, Terminal, TerminalOptions};
+pub use terminal::{Modes, SettingsRecord, Terminal, TerminalOptions};
 pub use wait::wait_until;

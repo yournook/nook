@@ -365,8 +365,9 @@ takes text instead of bytes and does not keep the mouse modes, which #88 needs.
   the parser.
 - Do not write the recording to the user's terminal. It contains questions to
   the terminal (section 12), which the terminal would answer again.
-- The recording has to be whole. If the size of logs is limited later, a session
-  needs a recording of its own, or a snapshot at the point of the cut.
+- The recording has to be whole. A task log is cut at 64 MiB and loses what comes
+  after that, so a session cannot use one as its recording. It needs a recording
+  of its own, or a snapshot at the point of the cut.
 
 ## 12. Claude Code in a terminal (#87, #88)
 

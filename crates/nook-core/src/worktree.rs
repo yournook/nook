@@ -38,21 +38,20 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tokio::process::Command;
-use tokio::time::sleep;
 
 use crate::Error;
 use crate::config::{self, Config};
 use crate::daemon::Supervisor;
-use crate::environment::{Environment, TaskVariables};
+use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{Event, StateChanged, WorktreePrepared};
 use crate::git::{failure, git, git_line, run, run_git, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, SetAside};
 use crate::project::ProjectName;
+use crate::step::{self, End, Surroundings};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
-use crate::task_log;
 use crate::transition::Trigger;
 
 /// A valid name for the local branch of a task.
@@ -639,31 +638,24 @@ async fn run_setup(
     let task = preparation.task;
     let timeout = preparation.config.setup_timeout;
     let mut command = Command::new("/bin/sh");
-    command.args(["-c", setup]).current_dir(&task.worktree);
-    task_log::redirect(&mut command, preparation.logs, "setup")?;
-    preparation.environment.apply(
-        &mut command,
-        &TaskVariables {
-            id: task.id,
-            worktree: &task.worktree,
-            project: preparation.project,
-            branch: &task.branch,
-        },
-    );
-    let spawned = supervisor.spawn_for_task(store, task.id, command).await?;
-    let pgid = spawned.pgid;
-    let result = tokio::select! {
-        // Setup that has exited is judged by its exit code, even if the timeout
-        // or a cancel request arrives at the same moment.
-        biased;
-        exit = spawned.wait() => exit.and_then(|status| {
-            if status.success() { Ok(()) } else { Err(Error::SetupFailed { status }) }
-        }),
-        () = cancel => Err(Error::Interrupted { step: "setup".to_owned() }),
-        () = sleep(timeout) => Err(Error::SetupTimedOut { timeout }),
+    command.args(["-c", setup]);
+    let surroundings = Surroundings {
+        task,
+        project: preparation.project,
+        environment: preparation.environment,
+        logs: preparation.logs,
     };
-    supervisor.stop(pgid).await?;
-    result
+    let command = surroundings.apply(command, "setup")?;
+    let ended = step::run(supervisor, store, task.id, command, timeout, cancel).await?;
+    ended.stopped?;
+    match ended.end? {
+        End::Exited(status) if status.success() => Ok(()),
+        End::Exited(status) => Err(Error::SetupFailed { status }),
+        End::Interrupted => Err(Error::Interrupted {
+            step: "setup".to_owned(),
+        }),
+        End::TimedOut => Err(Error::SetupTimedOut { timeout }),
+    }
 }
 
 #[cfg(test)]

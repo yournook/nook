@@ -84,7 +84,7 @@ pub struct LoadedConfig {
     /// The validated configuration.
     pub config: Config,
     /// The full hash of the commit the configuration was read from.
-    pub base_commit: String,
+    pub config_commit: String,
 }
 
 /// One problem found in `nook.toml`.
@@ -117,10 +117,10 @@ impl fmt::Display for ConfigIssue {
 /// [`Error::InvalidConfig`] if the file is not a regular file or is not valid,
 /// and [`Error::Git`] if git cannot be run.
 pub fn load(repo: &Path, branch: &str) -> Result<LoadedConfig, Error> {
-    let base_commit = resolve_branch(repo, branch)?;
+    let config_commit = resolve_branch(repo, branch)?;
     let entry = git_line(
         repo,
-        &["ls-tree", "--full-tree", &base_commit, "--", CONFIG_FILE],
+        &["ls-tree", "--full-tree", &config_commit, "--", CONFIG_FILE],
     )?
     .ok_or_else(|| Error::ConfigNotFound {
         branch: branch.to_owned(),
@@ -135,15 +135,15 @@ pub fn load(repo: &Path, branch: &str) -> Result<LoadedConfig, Error> {
         };
         return Err(file_issue(format!("must be a regular file, found {found}")));
     }
-    let spec = format!("{base_commit}:{CONFIG_FILE}");
+    let spec = format!("{config_commit}:{CONFIG_FILE}");
     let bytes = git(repo, &["cat-file", "blob", &spec])?.unwrap_or_default();
     let text = String::from_utf8(bytes)
         .map_err(|_| file_issue("the file is not valid UTF-8".to_owned()))?;
     let config = Config::parse(&text)?;
-    tracing::debug!(%branch, %base_commit, "loaded {CONFIG_FILE}");
+    tracing::debug!(%branch, %config_commit, "loaded {CONFIG_FILE}");
     Ok(LoadedConfig {
         config,
-        base_commit,
+        config_commit,
     })
 }
 
@@ -913,14 +913,14 @@ mod tests {
 
         let loaded = load(&task, "main").unwrap();
         assert_eq!(loaded.config, Config::parse(FULL).unwrap());
-        assert_eq!(loaded.base_commit, head);
+        assert_eq!(loaded.config_commit, head);
         assert_eq!(load(&repo, "main").unwrap(), loaded);
 
         git(&task, &["commit", "-am", "weaken checks"]);
         assert_eq!(load(&task, "main").unwrap(), loaded);
         let on_task = load(&task, "task").unwrap();
         assert_eq!(on_task.config.max_parallel.get(), 99);
-        assert_ne!(on_task.base_commit, head);
+        assert_ne!(on_task.config_commit, head);
     }
 
     #[test]
@@ -979,7 +979,7 @@ mod tests {
         let loaded = load(dir.path(), "main").unwrap();
         assert_eq!(loaded.config, Config::parse(FULL).unwrap());
         assert_eq!(
-            loaded.base_commit,
+            loaded.config_commit,
             git(dir.path(), &["rev-parse", "refs/heads/main"])
         );
     }

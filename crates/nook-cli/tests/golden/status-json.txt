@@ -1,6 +1,6 @@
 $ nook status --json
 {
-  "version": 1,
+  "version": 2,
   "project": "app",
   "tasks": [
     {
@@ -56,7 +56,7 @@ $ nook status --json
 
 $ nook status 1 --json
 {
-  "version": 1,
+  "version": 2,
   "project": "app",
   "task": {
     "id": 1,
@@ -73,7 +73,7 @@ $ nook status 1 --json
 
 $ nook status 2 --json
 {
-  "version": 1,
+  "version": 2,
   "project": "app",
   "task": {
     "id": 2,
@@ -96,7 +96,7 @@ $ nook status 2 --json
 
 $ nook status 3 --json
 {
-  "version": 1,
+  "version": 2,
   "project": "app",
   "task": {
     "id": 3,
@@ -124,7 +124,7 @@ $ nook status 3 --json
 
 $ nook status 4 --json
 {
-  "version": 1,
+  "version": 2,
   "project": "app",
   "task": {
     "id": 4,
@@ -141,7 +141,7 @@ $ nook status 4 --json
         "exit_code": 0,
         "duration_ms": 340,
         "commit": "c0ffee",
-        "base_commit": "ba5e",
+        "config_commit": "c0f1",
         "env_hash": "e1"
       }
     ],
@@ -182,7 +182,7 @@ $ nook status 4 --json
 
 $ nook status 5 --json
 {
-  "version": 1,
+  "version": 2,
   "project": "app",
   "task": {
     "id": 5,
@@ -199,7 +199,7 @@ $ nook status 5 --json
         "exit_code": 0,
         "duration_ms": 340,
         "commit": "c0ffee",
-        "base_commit": "ba5e",
+        "config_commit": "c0f1",
         "env_hash": "e1"
       }
     ],
@@ -224,7 +224,7 @@ $ nook status 5 --json
 
 $ nook status 6 --json
 {
-  "version": 1,
+  "version": 2,
   "project": "app",
   "task": {
     "id": 6,
@@ -241,7 +241,7 @@ $ nook status 6 --json
         "exit_code": 0,
         "duration_ms": 340,
         "commit": "c0ffee",
-        "base_commit": "ba5e",
+        "config_commit": "c0f1",
         "env_hash": "e1"
       },
       {
@@ -251,7 +251,7 @@ $ nook status 6 --json
         "exit_code": 101,
         "duration_ms": 12340,
         "commit": "c0ffee",
-        "base_commit": "ba5e",
+        "config_commit": "c0f1",
         "env_hash": "e1"
       },
       {
@@ -261,7 +261,7 @@ $ nook status 6 --json
         "exit_code": null,
         "duration_ms": 50,
         "commit": "c0ffee",
-        "base_commit": "ba5e",
+        "config_commit": "c0f1",
         "env_hash": "e1"
       },
       {
@@ -271,7 +271,7 @@ $ nook status 6 --json
         "exit_code": null,
         "duration_ms": 600000,
         "commit": "c0ffee",
-        "base_commit": "ba5e",
+        "config_commit": "c0f1",
         "env_hash": "e1"
       }
     ],
@@ -327,7 +327,7 @@ $ nook status 6 --json
 
 $ nook status 7 --json
 {
-  "version": 1,
+  "version": 2,
   "project": "app",
   "task": {
     "id": 7,
@@ -350,7 +350,7 @@ $ nook status 7 --json
 
 $ nook status 8 --json
 {
-  "version": 1,
+  "version": 2,
   "project": "app",
   "task": {
     "id": 8,

@@ -1,7 +1,7 @@
  nook app                                                                   4 need you  3/4 running  1 queued  1 closed
 
  Que┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ✕ ━┓ 1
- ───┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                              a recheck runs the gates again ┃──
+ ───┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                     retry runs the agent, recheck the gates ┃──
 ╭─ ·┃ ✗ failed  test: exit code 101                                                                 tab next task  ┃ ─╮
 │ Ta┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃  │
 │ wa┃│ asked                                      │ │ the output in /logs/check-2.stdout                          │┃  │
@@ -88,11 +88,12 @@
 3:32-32 241
 3:34-34 103
 3:36-37 103
-3:84-84 103
-3:86-92 103
-3:94-97 103
-3:99-101 103
-3:103-107 103
+3:75-79 103
+3:81-84 103
+3:86-88 103
+3:90-95 103
+3:97-103 103
+3:105-107 103
 3:109-113 103
 3:115-115 211
 3:116-117 240

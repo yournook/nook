@@ -77,6 +77,7 @@ use serde_json::Value;
 use crate::VERSION;
 use crate::engine::{Command, Engine};
 use crate::event::{RecordedEvent, Verdict};
+use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::status::{TaskDetails, TaskReport};
 use crate::subscription::{Slots, Subscription, TaskOverview};
@@ -85,7 +86,7 @@ use crate::terminal::{Attachment, TerminalSize};
 use crate::worktree::{Cleaned, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 16;
+pub const PROTOCOL_VERSION: u32 = 18;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -112,6 +113,10 @@ pub enum Request {
         /// The name of a configured agent, or the default one if missing.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<String>,
+        /// The files that the task is expected to change. A change of another one
+        /// makes its risk high. Nothing is judged if it is missing or empty.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        scope: Vec<PathPattern>,
         /// What the user wrote.
         prompt: String,
     },
@@ -127,6 +132,9 @@ pub enum Request {
         /// The name of a configured agent, or the default one if missing.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<String>,
+        /// The same as for [`Request::Run`].
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        scope: Vec<PathPattern>,
         /// What the user wrote, or nothing if the agent starts without it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         prompt: Option<String>,
@@ -207,6 +215,23 @@ pub enum Request {
         /// The ID of the task.
         task: TaskId,
     },
+    /// Runs the agent of a task that failed or ended in an error again, in the
+    /// worktree of the task, and returns at once. It answers [`Response::Task`]
+    /// with the task as it is then, which is Preparing or Queued. It is refused,
+    /// and changes nothing, if the task cannot be retried.
+    RetryTask {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+        /// What the agent is asked to do. If missing, what the user wrote when they
+        /// created the task.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        prompt: Option<String>,
+        /// The name of the agent, or the agent of the last run if missing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent: Option<String>,
+    },
     /// Follows the events of a project and takes over the connection. It
     /// answers with the messages described in the module documentation, or
     /// with an error if it is refused.
@@ -240,7 +265,7 @@ pub enum Request {
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 16] = [
+    const TYPES: [&'static str; 17] = [
         "hello",
         "ping",
         "run",
@@ -254,6 +279,7 @@ impl Request {
         "clean_task",
         "decide_task",
         "recheck_task",
+        "retry_task",
         "subscribe",
         "delete_logs",
         "remove_project",
@@ -308,8 +334,8 @@ pub enum Response {
     Pong,
     /// The task that [`Request::Run`] or [`Request::RunInteractive`] created,
     /// [`Request::Wait`] waited for, [`Request::StopTask`] stopped,
-    /// [`Request::DecideTask`] decided about, or [`Request::RecheckTask`] started
-    /// again.
+    /// [`Request::DecideTask`] decided about, or [`Request::RecheckTask`] or
+    /// [`Request::RetryTask`] started again.
     Task(TaskReport),
     /// The answer to [`Request::Interrupt`]. The task may still be stopping, or
     /// may have ended before the request.
@@ -539,22 +565,26 @@ impl Session {
                 project,
                 branch,
                 agent,
+                scope,
                 prompt,
             } => Command::Run {
                 project,
                 branch,
                 agent,
+                scope,
                 prompt,
             },
             Request::RunInteractive {
                 project,
                 branch,
                 agent,
+                scope,
                 prompt,
             } => Command::RunInteractive {
                 project,
                 branch,
                 agent,
+                scope,
                 prompt,
             },
             Request::Wait { project, task } => Command::Wait { project, task },
@@ -573,6 +603,17 @@ impl Session {
                 verdict,
             },
             Request::RecheckTask { project, task } => Command::RecheckTask { project, task },
+            Request::RetryTask {
+                project,
+                task,
+                prompt,
+                agent,
+            } => Command::RetryTask {
+                project,
+                task,
+                prompt,
+                agent,
+            },
             Request::DeleteLogs { project, task } => Command::DeleteLogs { project, task },
             Request::RemoveProject { project } => Command::RemoveProject { project },
         };
@@ -664,13 +705,23 @@ mod tests {
     use crate::event::{
         AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, ConfigRecorded,
         CopiedFile, Decider, Decision, DiffSummary, Event, FileChange, MatchedRiskRule,
-        ProcessGroupStarted, RecordedEvent, RefChange, RefsChanged, Risk, SharedLink, Signal,
-        SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict, WorktreePrepared,
+        ProcessGroupStarted, RecordedEvent, RefChange, RefsChanged, Retry, Risk, SharedLink,
+        Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
+        WorktreeCreated, WorktreePrepared,
     };
-    use crate::status::{CheckReport, StepLog};
+    use crate::status::{AgentReport, CheckReport, StepLog};
     use crate::subscription::{Slots, TaskOverview};
     use crate::task::TaskState;
     use crate::worktree::{KeptBecause, Outcome};
+
+    fn sample_retry(prompt: Option<&str>, agent: Option<&str>) -> Request {
+        Request::RetryTask {
+            project: "app".parse().unwrap(),
+            task: TaskId::new(7).unwrap(),
+            prompt: prompt.map(str::to_owned),
+            agent: agent.map(str::to_owned),
+        }
+    }
 
     /// One of every request. Add a sample when a variant is added.
     fn sample_requests() -> Vec<Request> {
@@ -683,18 +734,21 @@ mod tests {
                 project: "app".parse().unwrap(),
                 branch: Some("feature/x".to_owned()),
                 agent: Some("plain".to_owned()),
+                scope: vec!["src/**".parse().unwrap()],
                 prompt: "fix \"it\"\nnow".to_owned(),
             },
             Request::RunInteractive {
                 project: "app".parse().unwrap(),
                 branch: Some("feature/x".to_owned()),
                 agent: Some("plain".to_owned()),
+                scope: vec!["src/**".parse().unwrap()],
                 prompt: Some("fix it".to_owned()),
             },
             Request::RunInteractive {
                 project: "app".parse().unwrap(),
                 branch: None,
                 agent: None,
+                scope: Vec::new(),
                 prompt: None,
             },
             Request::Attach {
@@ -748,6 +802,8 @@ mod tests {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
             },
+            sample_retry(None, None),
+            sample_retry(Some("fix the lint"), Some("plain")),
             Request::Subscribe {
                 project: "app".parse().unwrap(),
                 after: None,
@@ -854,9 +910,16 @@ mod tests {
             task: sample_task(),
             worktree: "/n/worktrees/app/nook-7".into(),
             agent: Some("plain".to_owned()),
+            scope: vec!["src/**".parse().unwrap()],
             interactive: true,
             prompt: Some("fix it".to_owned()),
             agent_prompt: Some("/skill fix it".to_owned()),
+            agent_runs: vec![AgentReport {
+                run: 1,
+                agent: Some("plain".to_owned()),
+                prompt: Some("fix it".to_owned()),
+                agent_prompt: Some("/skill fix it".to_owned()),
+            }],
             commit: Some("c0ffee".to_owned()),
             runs: 2,
             checks: vec![
@@ -983,6 +1046,7 @@ mod tests {
                 reason: "waiting for one of 1 slots".to_owned(),
                 agent: Some("plain".to_owned()),
                 prompt: Some("fix \"it\"".to_owned()),
+                scope: vec!["src/**".parse().unwrap()],
                 interactive: true,
             }),
             Event::StateChanged(StateChanged {
@@ -990,6 +1054,7 @@ mod tests {
                 to: TaskState::Preparing,
                 reason: "a slot became free".to_owned(),
                 decision: None,
+                retry: None,
             }),
             Event::CheckStarted(CheckStarted {
                 name: "test".to_owned(),
@@ -1041,9 +1106,23 @@ mod tests {
                         reason: Some("the empty change is intended".to_owned()),
                     },
                 }),
+                retry: None,
             }),
             Event::ConfigRecorded(sample_config()),
             Event::RiskJudged(sample_risk()),
+            Event::WorktreeCreated(WorktreeCreated {
+                base_commit: "ba5e".to_owned(),
+            }),
+            Event::StateChanged(StateChanged {
+                from: TaskState::Failed,
+                to: TaskState::Preparing,
+                reason: "the user asked for a retry".to_owned(),
+                decision: None,
+                retry: Some(Retry {
+                    prompt: Some("fix the lint".to_owned()),
+                    agent: "plain".to_owned(),
+                }),
+            }),
         ];
         (1..)
             .zip(events)

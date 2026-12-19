@@ -71,8 +71,8 @@ The details open over the board. The list has everything there is to look at, an
 
 A click on an item chooses it, a click on the text gives it the keys, and a click on `✕` or outside closes the details. The wheel moves what is under the pointer.
 
-- A signal with `●` is one that you have not looked at, and `○` marks one that you have. Nook remembers it until you leave `nook`. The signals of a new commit or of a recheck have to be looked at again.
-- After a recheck, the gates of the last run are shown first, and those of the earlier runs at the end.
+- A signal with `●` is one that you have not looked at, and `○` marks one that you have. Nook remembers it until you leave `nook`. The signals of a new commit, of a recheck, or of a retry have to be looked at again.
+- After a recheck or a retry, the gates of the last run are shown first, and those of the earlier runs at the end. What was asked is that of the last run.
 - `▸` in front of a line of the text marks the line that was found, or the one that the chosen signal is about.
 - If a log has only a standard error, that is shown.
 - The log of a step that runs is followed while its end is in view. Scroll up to stay at a place, and press `G` to follow it again.

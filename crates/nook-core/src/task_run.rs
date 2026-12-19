@@ -3,10 +3,10 @@
 //!
 //! [`TaskRun`] holds what all steps need. Each step is a method of its own that
 //! takes what it needs from the step before, so a run can also start later than
-//! at the first one: a recheck runs only the checks, on the commit that an
-//! earlier run verified.
+//! at the first one: a retry goes on in the worktree of the earlier runs, and a
+//! recheck runs only the checks, on the commit that an earlier run verified.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use tokio::sync::watch;
@@ -20,12 +20,14 @@ use crate::commit;
 use crate::config::{self, LoadedConfig};
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{CommitRecorded, DiffSummary, RefChange};
+use crate::event::{CommitRecorded, DiffSummary, RefChange, WorktreeCreated};
 use crate::judgment::EarlierCheck;
+use crate::lock::ProjectLock;
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
 use crate::recheck::Recheck;
 use crate::refs;
+use crate::retry::History;
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
@@ -35,8 +37,8 @@ use crate::terminal::Host;
 use crate::worktree::{self, Preparation};
 
 /// One run of a task, with the configuration as it was when the run started. A
-/// later change of a `nook.toml` does not reach it. The first run starts a task
-/// in Preparing, and a recheck starts one in Verifying.
+/// later change of a `nook.toml` does not reach it. The first run and a retry start
+/// a task in Preparing, and a recheck starts one in Verifying.
 #[derive(Debug)]
 pub(crate) struct TaskRun<'a> {
     nook: &'a NookDir,
@@ -65,7 +67,7 @@ struct Checked<'a> {
     earlier: &'a [EarlierCheck],
 }
 
-/// The repository as it was before the agent of a task started, or before the
+/// The repository as it was before the agent of a run started, or before the
 /// checks of a recheck.
 #[derive(Debug)]
 struct Before {
@@ -115,28 +117,32 @@ impl<'a> TaskRun<'a> {
             *host = None;
             return self.recheck(store, task).await;
         }
-        store.record_config(task.id, (&self.loaded).into())?;
-        let created = store.created(task.id)?;
-        let prompt = created.prompt.as_deref();
-        if prompt.is_none() && !created.interactive {
+        let history = Arc::new(History::read(&store.events(task.id)?));
+        let loaded = history.settings(&self.loaded);
+        store.record_config(task.id, (&loaded).into())?;
+        if history.prompt.is_none() && !history.interactive {
             return Err(Error::PromptMissing { id: task.id });
         }
-        let agent = self.loaded.config.agent(created.agent.as_deref())?;
-        let base_commit = self.create_worktree(task).await?;
-        self.prepare(store, task).await?;
-        let before = self.look_before_agent(task).await?;
-        let host = host.take_if(|_| created.interactive);
+        let agent = loaded.config.agent(history.agent.as_deref())?;
+        let base_commit = self.open_worktree(store, task, &history).await?;
+        if !history.prepared {
+            self.prepare(store, task, &history).await?;
+        }
+        let before = self.look_before(task).await?;
+        let host = host.take_if(|_| history.interactive);
         let task = self
-            .run_agent(store, task, agent, prompt, host, &before)
+            .run_agent(store, task, &history, agent, host, &before)
             .await?;
         if task.state == TaskState::Verifying {
-            let (recorded, changes) = self.commit(store, &task, &base_commit, &before).await?;
+            let (recorded, changes) = self
+                .commit(store, &task, &base_commit, &loaded.config.worktree, &before)
+                .await?;
             let checked = Checked {
                 commit: &recorded.commit,
                 changes: &changes,
-                loaded: &self.loaded,
-                run: 1,
-                earlier: &[],
+                loaded: &loaded,
+                run: history.run,
+                earlier: &history.earlier,
             };
             self.run_checks(store, &task, checked, &before).await?;
         }
@@ -154,7 +160,7 @@ impl<'a> TaskRun<'a> {
             loaded.config.worktree = worktree;
         }
         store.record_config(task.id, (&loaded).into())?;
-        let before = self.look_before_recheck(task).await?;
+        let before = self.look_before(task).await?;
         let checked = Checked {
             commit: &recheck.commit,
             changes: &recheck.changes,
@@ -165,21 +171,46 @@ impl<'a> TaskRun<'a> {
         self.run_checks(store, task, checked, &before).await
     }
 
-    /// Creates the branch and the worktree, and returns the commit they start
-    /// from.
-    async fn create_worktree(&self, task: &Task) -> Result<String, Error> {
+    /// Finds the worktree of an earlier run, or creates the branch and the worktree
+    /// if there is none. Returns the commit that the branch started at.
+    async fn open_worktree(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        history: &Arc<History>,
+    ) -> Result<String, Error> {
         let lock = self.nook.project_lock(self.project);
+        let index = self.nook.task_index(self.project, task.id);
         let (git_dir, config) = (self.git_dir.clone(), self.loaded.config.clone());
-        let task = task.clone();
-        spawn_blocking(move || {
+        let (id, task, history) = (task.id, task.clone(), history.clone());
+        let (base_commit, created) = spawn_blocking(move || {
             let base = base_branch(&git_dir, &config)?;
-            worktree::create(&lock, &git_dir, &task, &base)
+            let found = if history.run > 1 {
+                let _lock = ProjectLock::acquire(&lock)?;
+                history.find_worktree(&git_dir, &task, index, &base)?
+            } else {
+                None
+            };
+            match found {
+                Some(base_commit) => Ok((base_commit, false)),
+                None => Ok((worktree::create(&lock, &git_dir, &task, &base)?, true)),
+            }
         })
         .await
-        .expect("creating a worktree does not panic")
+        .expect("opening a worktree does not panic")?;
+        if created {
+            let base_commit = base_commit.clone();
+            store.record_worktree_created(id, WorktreeCreated { base_commit })?;
+        }
+        Ok(base_commit)
     }
 
-    async fn prepare(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
+    async fn prepare(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        history: &History,
+    ) -> Result<(), Error> {
         let git_dir = self.git_dir.clone();
         let repo = spawn_blocking(move || worktree::main_worktree(&git_dir))
             .await
@@ -189,39 +220,23 @@ impl<'a> TaskRun<'a> {
             project: self.project,
             repo: &repo,
             config: &self.loaded.config.worktree,
+            earlier: history.placed.as_ref(),
             environment: &self.environment,
-            logs: &self.logs(task, 1),
+            logs: &self.logs(task, history.run),
         };
         worktree::prepare(self.supervisor, store, preparation, self.interruption()).await
     }
 
-    async fn look_before_agent(&self, task: &Task) -> Result<Before, Error> {
-        let worktree = task.worktree.clone();
-        self.look_before(task, move |_, index| TaskGit::open(&worktree, index))
-            .await
-    }
-
-    /// Like [`look_before_agent`](Self::look_before_agent), for a recheck, where
-    /// an agent has had the chance to change what the worktree points to.
-    async fn look_before_recheck(&self, task: &Task) -> Result<Before, Error> {
+    /// The agent of an earlier run may have changed what the worktree points to, so
+    /// that is compared with the repository.
+    async fn look_before(&self, task: &Task) -> Result<Before, Error> {
         let (id, worktree) = (task.id, task.worktree.clone());
-        self.look_before(task, move |git_dir, index| {
-            TaskGit::reopen(id, git_dir, &worktree, index)
-        })
-        .await
-    }
-
-    async fn look_before(
-        &self,
-        task: &Task,
-        open: impl FnOnce(&Path, PathBuf) -> Result<TaskGit, Error> + Send + 'static,
-    ) -> Result<Before, Error> {
         let (lock, git_dir) = (self.nook.project_lock(self.project), self.git_dir.clone());
         let index = self.nook.task_index(self.project, task.id);
         with_store(self.nook, self.project, move |store| {
             Ok(Before {
                 refs: Arc::new(refs::Snapshot::take(store, &lock, &git_dir)?),
-                git: Arc::new(open(&git_dir, index)?),
+                git: Arc::new(TaskGit::reopen(id, &git_dir, &worktree, index)?),
             })
         })
         .await
@@ -233,8 +248,8 @@ impl<'a> TaskRun<'a> {
         &self,
         store: &mut EventStore,
         task: &Task,
+        history: &History,
         agent: &config::Agent,
-        prompt: Option<&str>,
         host: Option<Host>,
         before: &Before,
     ) -> Result<Task, Error> {
@@ -242,9 +257,9 @@ impl<'a> TaskRun<'a> {
             task,
             project: self.project,
             agent,
-            prompt,
+            prompt: history.prompt.as_deref(),
             environment: &self.environment,
-            logs: &self.logs(task, 1),
+            logs: &self.logs(task, history.run),
         };
         let cancel = self.interruption();
         let task = match host {
@@ -262,9 +277,9 @@ impl<'a> TaskRun<'a> {
         store: &mut EventStore,
         task: &Task,
         base_commit: &str,
+        config: &config::Worktree,
         before: &Before,
     ) -> Result<(CommitRecorded, DiffSummary), Error> {
-        let config = &self.loaded.config.worktree;
         let diff = self.diff(task);
         commit::run(store, task, base_commit, config, &before.git, &diff).await
     }

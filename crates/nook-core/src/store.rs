@@ -28,7 +28,7 @@ use crate::Error;
 use crate::event::{
     AgentPrompted, CheckResult, CheckStarted, CommitRecorded, ConfigRecorded, DiffSummary, Event,
     ProcessGroupStarted, RecordedEvent, RefsChanged, Risk, SignalsFound, StateChanged, TaskCreated,
-    WorktreePrepared, from_millis, to_millis,
+    WorktreeCreated, WorktreePrepared, from_millis, to_millis,
 };
 use crate::paths::NookDir;
 use crate::project::ProjectName;
@@ -134,6 +134,11 @@ UPDATE tasks SET previous_state = (
     "",
     // `interactive` in the `task_created` event, which an older nook would
     // ignore and run the agent without a terminal.
+    "",
+    // The `scope` in the `task_created` event, which an older nook would ignore.
+    "",
+    // The `worktree_created` event and `retry` in the `state_changed` event. An
+    // older nook would create a worktree for a retry.
     "",
 ];
 
@@ -336,11 +341,9 @@ impl EventStore {
         init: impl FnOnce(TaskId, Trigger) -> Result<TaskCreated, Error>,
     ) -> Result<Task, Error> {
         self.create(|tx, path, id| {
-            let starts =
-                has_free_slot(tx, limit).in_db(path)? && first_queued(tx).in_db(path)?.is_none();
             init(
                 id,
-                if starts {
+                if may_start(tx, limit).in_db(path)? {
                     Trigger::Run
                 } else {
                     Trigger::RunAtLimit
@@ -349,7 +352,7 @@ impl EventStore {
         })
     }
 
-    /// Moves the queued task that was requested first to Preparing and returns
+    /// Moves the queued task that has waited longest to Preparing and returns
     /// it, or returns `None` if `limit` tasks are active or none is queued.
     ///
     /// Both are decided in the transaction that changes the state, so callers
@@ -427,7 +430,7 @@ impl EventStore {
     /// would become active while another active task uses its branch or
     /// worktree, and [`Error::Database`] if SQLite fails.
     pub fn change_state(&mut self, id: TaskId, change: StateChanged) -> Result<Task, Error> {
-        self.change_state_within(id, change, None)
+        self.change_state_within(id, |_, _| Ok(change))
     }
 
     /// Moves a task like [`EventStore::change_state`], and checks in the same
@@ -443,14 +446,43 @@ impl EventStore {
         change: StateChanged,
         limit: NonZeroUsize,
     ) -> Result<Task, Error> {
-        self.change_state_within(id, change, Some(limit))
+        self.change_state_within(id, |tx, path| {
+            if has_free_slot(tx, limit).in_db(path)? {
+                Ok(change)
+            } else {
+                Err(Error::NoFreeSlot { limit })
+            }
+        })
+    }
+
+    /// Moves a task that has ended like [`EventStore::change_state`], and decides
+    /// in the same transaction whether it may start, as
+    /// [`EventStore::request_task`] does. `init` is given [`Trigger::Retry`] or
+    /// [`Trigger::RetryAtLimit`].
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of `init` and the errors of
+    /// [`EventStore::change_state`].
+    pub fn request_retry(
+        &mut self,
+        id: TaskId,
+        limit: NonZeroUsize,
+        init: impl FnOnce(Trigger) -> Result<StateChanged, Error>,
+    ) -> Result<Task, Error> {
+        self.change_state_within(id, |tx, path| {
+            init(if may_start(tx, limit).in_db(path)? {
+                Trigger::Retry
+            } else {
+                Trigger::RetryAtLimit
+            })
+        })
     }
 
     fn change_state_within(
         &mut self,
         id: TaskId,
-        change: StateChanged,
-        slots: Option<NonZeroUsize>,
+        init: impl FnOnce(&Connection, &Path) -> Result<StateChanged, Error>,
     ) -> Result<Task, Error> {
         let path = &self.path;
         let tx = self
@@ -460,6 +492,7 @@ impl EventStore {
         let task = find_task(&tx, id)
             .in_db(path)?
             .ok_or(Error::TaskNotFound { id })?;
+        let change = init(&tx, path)?;
         if task.state != change.from {
             return Err(Error::TaskStateMismatch {
                 id,
@@ -469,11 +502,6 @@ impl EventStore {
         }
         if task.state == TaskState::Cleaned && change.to != TaskState::Cleaned {
             ensure_not_in_use(&tx, path, &task.branch, &task.worktree)?;
-        }
-        if let Some(limit) = slots
-            && !has_free_slot(&tx, limit).in_db(path)?
-        {
-            return Err(Error::NoFreeSlot { limit });
         }
         append(&tx, id, &Event::StateChanged(change)).in_db(path)?;
         let task = written_task(&tx, path, id)?;
@@ -534,6 +562,20 @@ impl EventStore {
         started: ProcessGroupStarted,
     ) -> Result<(), Error> {
         self.record(id, &Event::ProcessGroupStarted(started))
+    }
+
+    /// Records that the branch and the worktree of a task were created.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub(crate) fn record_worktree_created(
+        &mut self,
+        id: TaskId,
+        created: WorktreeCreated,
+    ) -> Result<(), Error> {
+        self.record(id, &Event::WorktreeCreated(created))
     }
 
     /// Records what nook put in the worktree of a task.
@@ -821,6 +863,7 @@ fn apply_to_tasks(
         Event::CommitRecorded(_)
         | Event::DiffSummaryRecorded(_)
         | Event::ProcessGroupStarted(_)
+        | Event::WorktreeCreated(_)
         | Event::WorktreePrepared(_)
         | Event::RefsChanged(_)
         | Event::AgentPrompted(_)
@@ -946,11 +989,21 @@ fn all_tasks(conn: &Connection) -> rusqlite::Result<Vec<Task>> {
         .and_then(|mut statement| statement.query_map([], task_from_row)?.collect())
 }
 
-/// The queued task that was requested first, which is the one with the lowest
-/// ID.
+/// Whether a task that is requested now may start: a slot is free and no task has
+/// waited longer.
+fn may_start(conn: &Connection, limit: NonZeroUsize) -> rusqlite::Result<bool> {
+    Ok(has_free_slot(conn, limit)? && first_queued(conn)?.is_none())
+}
+
+/// The queued task that has waited longest. Nothing is recorded for a task while
+/// it is queued, so its last event is the one that queued it. The ID does not tell
+/// the order, because a retry queues an old task.
 fn first_queued(conn: &Connection) -> rusqlite::Result<Option<Task>> {
     conn.query_row(
-        &format!("SELECT {TASK_COLUMNS} FROM tasks WHERE state = 'queued' ORDER BY id LIMIT 1"),
+        &format!(
+            "SELECT {TASK_COLUMNS} FROM tasks WHERE state = 'queued' \
+             ORDER BY (SELECT MAX(seq) FROM events WHERE task_id = tasks.id) LIMIT 1"
+        ),
         [],
         task_from_row,
     )
@@ -1061,6 +1114,7 @@ mod tests {
             reason: "started".to_owned(),
             prompt: None,
             agent: None,
+            scope: Vec::new(),
             interactive: false,
         }
     }
@@ -1071,6 +1125,7 @@ mod tests {
             to,
             reason: reason.to_owned(),
             decision: None,
+            retry: None,
         }
     }
 

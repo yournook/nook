@@ -104,6 +104,7 @@ impl Fixture {
                     reason: reason.to_owned(),
                     prompt: None,
                     agent: None,
+                    scope: Vec::new(),
                     interactive: false,
                 }
             })

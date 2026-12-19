@@ -143,6 +143,7 @@ impl Fixture {
             project: project(),
             branch: None,
             agent: None,
+            scope: Vec::new(),
             prompt: None,
         };
         match self.connection().request(&run) {
@@ -244,6 +245,21 @@ fn the_agent_reads_a_line_on_a_terminal_and_its_change_is_committed_and_checked(
     assert_eq!(args, "--task=fix it chat\n");
     let log = String::from_utf8(fixture.log()).expect("it is UTF-8");
     assert!(log.starts_with("say something: hello"), "{log:?}");
+}
+
+#[test]
+fn the_scope_also_applies_to_a_task_with_an_interactive_agent() {
+    let fixture = Fixture::new("touch added\n", &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+    let mut terminal = fixture.terminal(&["run", "--interactive", "--scope", "src/**"]);
+
+    terminal.wait_for_exit(LONG);
+
+    let reason = fixture.wait_for_end(TaskState::NeedsReview);
+    assert!(
+        reason.contains("added changed (outside the scope src/**)"),
+        "{reason}"
+    );
 }
 
 #[test]
@@ -661,4 +677,36 @@ fn a_client_does_not_wait_for_the_checks_of_a_recheck() {
     fs::remove_file(fixture.record("hold")).expect("the file is removed");
     // The result changed although the commit did not.
     fixture.wait_for_end(TaskState::NeedsReview);
+}
+
+#[test]
+fn a_retry_of_an_interactive_task_opens_another_session() {
+    // The first run changes nothing that the check accepts.
+    let script = format!(
+        "if [ ! -e \"$records/again\" ]; then touch \"$records/again\" other; exit; fi\n\
+         echo \"$@\" > \"$records/args\"\n{READS_A_LINE}"
+    );
+    let plain = "[[agent]]\nname = \"plain\"\ncommand = \"true\"\nargs = [\"{prompt}\"]\n";
+    let fixture = Fixture::new(&script, &format!("{INTERACTIVE}{plain}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+    fixture.start();
+    fixture.wait_for_end(TaskState::Failed);
+    let retry = |options: &[&str]| {
+        let args = [&["task", "retry", "1"], options].concat();
+        fixture.command(&args).output().expect("nook should run")
+    };
+    let refused = retry(&["--agent", "plain"]);
+    assert_eq!(refused.status.code(), Some(1));
+    let message = stderr_of(&refused);
+    assert!(message.contains("cannot run interactively"), "{message}");
+
+    assert!(retry(&[]).status.success());
+
+    let mut session = fixture.terminal(&["task", "attach", "1"]);
+    session.wait_for_text(LONG, "say something: ");
+    session.send(b"hello\r");
+    assert!(session.wait_for_exit(LONG).success());
+    fixture.wait_for_end(TaskState::Passed);
+    let args = fs::read_to_string(fixture.record("args")).expect("it was written");
+    assert_eq!(args, "chat\n");
 }

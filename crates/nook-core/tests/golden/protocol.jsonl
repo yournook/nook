@@ -1,8 +1,8 @@
 # requests
-{"type":"hello","protocol":16}
+{"type":"hello","protocol":18}
 {"type":"ping"}
-{"type":"run","project":"app","branch":"feature/x","agent":"plain","prompt":"fix \"it\"\nnow"}
-{"type":"run_interactive","project":"app","branch":"feature/x","agent":"plain","prompt":"fix it"}
+{"type":"run","project":"app","branch":"feature/x","agent":"plain","scope":["src/**"],"prompt":"fix \"it\"\nnow"}
+{"type":"run_interactive","project":"app","branch":"feature/x","agent":"plain","scope":["src/**"],"prompt":"fix it"}
 {"type":"run_interactive","project":"app"}
 {"type":"attach","project":"app","task":7,"rows":24,"cols":80}
 {"type":"wait","project":"app","task":7}
@@ -15,6 +15,8 @@
 {"type":"decide_task","project":"app","task":7,"verdict":{"verdict":"approved","reason":"the empty change is intended"}}
 {"type":"decide_task","project":"app","task":7,"verdict":{"verdict":"rejected","reason":"the change is wrong"}}
 {"type":"recheck_task","project":"app","task":7}
+{"type":"retry_task","project":"app","task":7}
+{"type":"retry_task","project":"app","task":7,"prompt":"fix the lint","agent":"plain"}
 {"type":"subscribe","project":"app"}
 {"type":"subscribe","project":"app","after":41}
 {"type":"delete_logs","project":"app","task":7}
@@ -24,12 +26,12 @@
 {"type":"input","bytes":"/wAN"}
 {"type":"resize","rows":24,"cols":80}
 # responses
-{"type":"welcome","protocol":16,"version":"0.1.0"}
+{"type":"welcome","protocol":18,"version":"0.1.0"}
 {"type":"pong"}
 {"type":"task","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1"}
 {"type":"interrupt_requested"}
 {"type":"tasks","tasks":[{"id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1"}]}
-{"type":"task_details","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1","worktree":"/n/worktrees/app/nook-7","agent":"plain","interactive":true,"prompt":"fix it","agent_prompt":"/skill fix it","commit":"c0ffee","runs":2,"checks":[{"step":"check-1","run":1,"name":"test","on_fail":"fail","outcome":"failed","exit_code":1,"duration_ms":1234,"commit":"c0ffee","config_commit":"c0f1","env_hash":"e1"},{"step":"run-2/check-1","run":2,"name":"test","on_fail":"fail","outcome":"failed","exit_code":1,"duration_ms":1234,"commit":"c0ffee","config_commit":"c0f1","env_hash":"e1"}],"risk":{"level":"high","rules":[{"level":"high","reason":"dependency change","files":["Cargo.lock"]}]},"signals":[{"kind":"nothing_changed","detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"file","path":"src/lib.rs","line":12},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"file","path":"src/lib.rs"},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"check","name":"test"},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"ref","name":"refs/heads/main","old":"ba5e","new":null},"detail":"nothing changed compared to the base commit ba5e"}],"decision":{"by":"user","commit":"c0ffee","verdict":"rejected","reason":"the change is wrong"},"diff":{"base_commit":"ba5e","files":[{"path":"src/lib.rs","added":10,"deleted":2}]},"logs":[{"step":"check-1","run":1,"name":"test","ended":true,"stdout":"/n/projects/app/logs/7/check-1.stdout","stderr":"/n/projects/app/logs/7/check-1.stderr"},{"step":"run-2/check-1","run":2,"name":"test","ended":true,"stdout":"/n/projects/app/logs/7/run-2/check-1.stdout","stderr":"/n/projects/app/logs/7/run-2/check-1.stderr"}]}
+{"type":"task_details","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1","worktree":"/n/worktrees/app/nook-7","agent":"plain","interactive":true,"prompt":"fix it","scope":["src/**"],"agent_prompt":"/skill fix it","agent_runs":[{"run":1,"agent":"plain","prompt":"fix it","agent_prompt":"/skill fix it"}],"commit":"c0ffee","runs":2,"checks":[{"step":"check-1","run":1,"name":"test","on_fail":"fail","outcome":"failed","exit_code":1,"duration_ms":1234,"commit":"c0ffee","config_commit":"c0f1","env_hash":"e1"},{"step":"run-2/check-1","run":2,"name":"test","on_fail":"fail","outcome":"failed","exit_code":1,"duration_ms":1234,"commit":"c0ffee","config_commit":"c0f1","env_hash":"e1"}],"risk":{"level":"high","rules":[{"level":"high","reason":"dependency change","files":["Cargo.lock"]}]},"signals":[{"kind":"nothing_changed","detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"file","path":"src/lib.rs","line":12},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"file","path":"src/lib.rs"},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"check","name":"test"},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"ref","name":"refs/heads/main","old":"ba5e","new":null},"detail":"nothing changed compared to the base commit ba5e"}],"decision":{"by":"user","commit":"c0ffee","verdict":"rejected","reason":"the change is wrong"},"diff":{"base_commit":"ba5e","files":[{"path":"src/lib.rs","added":10,"deleted":2}]},"logs":[{"step":"check-1","run":1,"name":"test","ended":true,"stdout":"/n/projects/app/logs/7/check-1.stdout","stderr":"/n/projects/app/logs/7/check-1.stderr"},{"step":"run-2/check-1","run":2,"name":"test","ended":true,"stdout":"/n/projects/app/logs/7/run-2/check-1.stdout","stderr":"/n/projects/app/logs/7/run-2/check-1.stderr"}]}
 {"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"cancelled while queued"},"worktree":"/n/worktrees/app/nook-7","outcome":"cancelled"}
 {"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"removed the worktree and deleted the merged branch"},"worktree":"/n/worktrees/app/nook-7","outcome":"branch_deleted"}
 {"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"removed the worktree and kept the branch because it has commits not merged into main"},"worktree":"/n/worktrees/app/nook-7","outcome":{"branch_kept":{"unmerged":{"base":"main"}}}}
@@ -51,7 +53,7 @@
 {"type":"error","code":"handshake_required","message":"send hello first"}
 {"type":"error","code":"line_too_long","message":"the line is too long"}
 {"type":"error","code":"version_mismatch","daemon_protocol":1,"client_protocol":2,"active_tasks":0,"message":"the daemon speaks protocol 1, but the client speaks protocol 2"}
-{"type":"event","seq":1,"task":7,"recorded_at_ms":1700000000001,"kind":"task_created","data":{"branch":"nook/7","worktree":"/n/worktrees/app/nook-7","state":"queued","reason":"waiting for one of 1 slots","prompt":"fix \"it\"","agent":"plain","interactive":true}}
+{"type":"event","seq":1,"task":7,"recorded_at_ms":1700000000001,"kind":"task_created","data":{"branch":"nook/7","worktree":"/n/worktrees/app/nook-7","state":"queued","reason":"waiting for one of 1 slots","prompt":"fix \"it\"","agent":"plain","scope":["src/**"],"interactive":true}}
 {"type":"event","seq":2,"task":7,"recorded_at_ms":1700000000002,"kind":"state_changed","data":{"from":"queued","to":"preparing","reason":"a slot became free"}}
 {"type":"event","seq":3,"task":7,"recorded_at_ms":1700000000003,"kind":"check_started","data":{"name":"test","number":1,"total":2}}
 {"type":"event","seq":4,"task":7,"recorded_at_ms":1700000000004,"kind":"check_result","data":{"name":"test","on_fail":"fail","outcome":"failed","exit_code":1,"duration_ms":1234,"commit":"c0ffee","config_commit":"c0f1","env_hash":"e1"}}
@@ -65,3 +67,5 @@
 {"type":"event","seq":12,"task":7,"recorded_at_ms":1700000000012,"kind":"state_changed","data":{"from":"needs_review","to":"passed","reason":"the empty change is intended","decision":{"by":"user","commit":"c0ffee","verdict":"approved","reason":"the empty change is intended"}}}
 {"type":"event","seq":13,"task":7,"recorded_at_ms":1700000000013,"kind":"config_recorded","data":{"config_commit":"c0f1","max_parallel":1,"agents":[{"name":"plain","command":"claude","args":["{prompt}"],"interactive_args":["{prompt}"],"prompt":"/skill {task}","timeout_ms":60000,"file":"home"}],"gates":[{"name":"test","command":"cargo test","timeout_ms":30000,"on_fail":"review","file":"project"}],"protect":[{"paths":["docs/spec/**"],"reason":"people approve the specs","file":"project"}],"risk":[{"paths":["Cargo.lock"],"level":"high","reason":"dependency change","file":"home"}],"worktree":{"base":"main","setup":null,"setup_timeout_ms":10000,"copy":[".env"],"shared":["target"]},"env":["API_KEY"]}}
 {"type":"event","seq":14,"task":7,"recorded_at_ms":1700000000014,"kind":"risk_judged","data":{"level":"high","rules":[{"level":"high","reason":"dependency change","files":["Cargo.lock"]}]}}
+{"type":"event","seq":15,"task":7,"recorded_at_ms":1700000000015,"kind":"worktree_created","data":{"base_commit":"ba5e"}}
+{"type":"event","seq":16,"task":7,"recorded_at_ms":1700000000016,"kind":"state_changed","data":{"from":"failed","to":"preparing","reason":"the user asked for a retry","retry":{"prompt":"fix the lint","agent":"plain"}}}

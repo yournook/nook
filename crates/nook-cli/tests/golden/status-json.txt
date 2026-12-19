@@ -99,7 +99,16 @@ $ nook status 1 --json
     "agent": "pstack",
     "interactive": false,
     "prompt": "fix the login",
+    "scope": [],
     "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "pstack",
+        "prompt": "fix the login",
+        "agent_prompt": null
+      }
+    ],
     "commit": null,
     "runs": 1,
     "checks": [],
@@ -125,7 +134,16 @@ $ nook status 2 --json
     "agent": null,
     "interactive": false,
     "prompt": null,
+    "scope": [],
     "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": null,
+        "prompt": null,
+        "agent_prompt": null
+      }
+    ],
     "commit": null,
     "runs": 1,
     "checks": [],
@@ -160,7 +178,16 @@ $ nook status 3 --json
     "agent": "pstack",
     "interactive": false,
     "prompt": "fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
+    "scope": [],
     "agent_prompt": "/skill fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "pstack",
+        "prompt": "fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
+        "agent_prompt": "/skill fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n"
+      }
+    ],
     "commit": null,
     "runs": 1,
     "checks": [],
@@ -203,7 +230,16 @@ $ nook status 4 --json
     "agent": null,
     "interactive": false,
     "prompt": null,
+    "scope": [],
     "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": null,
+        "prompt": null,
+        "agent_prompt": null
+      }
+    ],
     "commit": "c0ffee",
     "runs": 1,
     "checks": [
@@ -281,7 +317,16 @@ $ nook status 5 --json
     "agent": "plain",
     "interactive": false,
     "prompt": "explain the login",
+    "scope": [],
     "agent_prompt": "explain the login",
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "plain",
+        "prompt": "explain the login",
+        "agent_prompt": "explain the login"
+      }
+    ],
     "commit": "c0ffee",
     "runs": 1,
     "checks": [
@@ -343,7 +388,16 @@ $ nook status 6 --json
     "agent": null,
     "interactive": false,
     "prompt": null,
+    "scope": [],
     "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": null,
+        "prompt": null,
+        "agent_prompt": null
+      }
+    ],
     "commit": "c0ffee",
     "runs": 1,
     "checks": [
@@ -481,7 +535,16 @@ $ nook status 7 --json
     "agent": null,
     "interactive": false,
     "prompt": null,
+    "scope": [],
     "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": null,
+        "prompt": null,
+        "agent_prompt": null
+      }
+    ],
     "commit": null,
     "runs": 1,
     "checks": [],
@@ -516,7 +579,16 @@ $ nook status 8 --json
     "agent": null,
     "interactive": false,
     "prompt": null,
+    "scope": [],
     "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": null,
+        "prompt": null,
+        "agent_prompt": null
+      }
+    ],
     "commit": "c0ffee",
     "runs": 1,
     "checks": [],
@@ -565,7 +637,16 @@ $ nook status 9 --json
     "agent": null,
     "interactive": false,
     "prompt": null,
+    "scope": [],
     "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": null,
+        "prompt": null,
+        "agent_prompt": null
+      }
+    ],
     "commit": "c0ffee",
     "runs": 1,
     "checks": [
@@ -664,7 +745,16 @@ $ nook status 10 --json
     "agent": null,
     "interactive": false,
     "prompt": null,
+    "scope": [],
     "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": null,
+        "prompt": null,
+        "agent_prompt": null
+      }
+    ],
     "commit": "c0ffee",
     "runs": 1,
     "checks": [
@@ -768,7 +858,16 @@ $ nook status 11 --json
     "agent": null,
     "interactive": false,
     "prompt": null,
+    "scope": [],
     "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": null,
+        "prompt": null,
+        "agent_prompt": null
+      }
+    ],
     "commit": "c0ffee",
     "runs": 1,
     "checks": [
@@ -872,7 +971,16 @@ $ nook status 12 --json
     "agent": null,
     "interactive": false,
     "prompt": null,
+    "scope": [],
     "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": null,
+        "prompt": null,
+        "agent_prompt": null
+      }
+    ],
     "commit": "c0ffee",
     "runs": 1,
     "checks": [
@@ -971,7 +1079,16 @@ $ nook status 13 --json
     "agent": null,
     "interactive": false,
     "prompt": null,
+    "scope": [],
     "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": null,
+        "prompt": null,
+        "agent_prompt": null
+      }
+    ],
     "commit": "c0ffee",
     "runs": 1,
     "checks": [

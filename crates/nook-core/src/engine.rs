@@ -7,6 +7,7 @@
 
 use crate::error::describe;
 use crate::event::Verdict;
+use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::protocol::{ErrorCode, Response};
 use crate::scheduler::Scheduler;
@@ -25,6 +26,7 @@ pub enum Command {
         project: ProjectName,
         branch: Option<String>,
         agent: Option<String>,
+        scope: Vec<PathPattern>,
         prompt: String,
     },
     /// Creates an interactive task, as [`Scheduler::request_interactive`] does.
@@ -32,6 +34,7 @@ pub enum Command {
         project: ProjectName,
         branch: Option<String>,
         agent: Option<String>,
+        scope: Vec<PathPattern>,
         prompt: Option<String>,
     },
     /// Waits for the end of a task, as [`Scheduler::wait`] does.
@@ -56,6 +59,13 @@ pub enum Command {
     /// Runs the checks of a task that has ended again, as [`Scheduler::recheck`]
     /// does.
     RecheckTask { project: ProjectName, task: TaskId },
+    /// Runs the agent of a task that has ended again, as [`Scheduler::retry`] does.
+    RetryTask {
+        project: ProjectName,
+        task: TaskId,
+        prompt: Option<String>,
+        agent: Option<String>,
+    },
     /// Deletes the logs of Cleaned tasks, as [`Scheduler::delete_logs`] does.
     DeleteLogs {
         project: ProjectName,
@@ -138,20 +148,22 @@ impl Engine {
                 project,
                 branch,
                 agent,
+                scope,
                 prompt,
             } => self
                 .scheduler
-                .request(project, branch, agent, prompt)
+                .request(project, branch, agent, scope, prompt)
                 .await
                 .map(Response::from),
             Command::RunInteractive {
                 project,
                 branch,
                 agent,
+                scope,
                 prompt,
             } => self
                 .scheduler
-                .request_interactive(project, branch, agent, prompt)
+                .request_interactive(project, branch, agent, scope, prompt)
                 .await
                 .map(Response::from),
             Command::Wait { project, task } => self
@@ -199,6 +211,16 @@ impl Engine {
             Command::RecheckTask { project, task } => self
                 .scheduler
                 .recheck(project, task)
+                .await
+                .map(Response::from),
+            Command::RetryTask {
+                project,
+                task,
+                prompt,
+                agent,
+            } => self
+                .scheduler
+                .retry(project, task, prompt, agent)
                 .await
                 .map(Response::from),
             Command::DeleteLogs { project, task } => self

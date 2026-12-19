@@ -335,11 +335,14 @@ pub enum Error {
     /// A person rejected the task, so it is not checked again.
     #[error("task {id} was rejected by the user, so it is not rechecked")]
     RejectedTask { id: TaskId },
-    /// The worktree of a task that was to be rechecked is gone, or is no longer
-    /// one of the repository.
+    /// A task whose agent cannot run again was to be retried.
+    #[error("task {id} is {state}; only a task that failed or ended in an error can be retried")]
+    NotRetryable { id: TaskId, state: TaskState },
+    /// The worktree of a task that was to run again is gone, or is no longer one of
+    /// the repository.
     #[error(
         "the worktree {} of task {id} is gone, or is no longer a worktree of this repository, so \
-         the task was not rechecked",
+         the task cannot run again",
         path.display()
     )]
     WorktreeGone { id: TaskId, path: PathBuf },
@@ -388,7 +391,7 @@ pub enum Error {
     /// A local branch of the task's name already exists.
     #[error("the branch {branch:?} already exists, so the task was not started")]
     BranchExists { branch: String },
-    /// The agent left the worktree on another branch, or on none.
+    /// The worktree was left on another branch, or on none.
     #[error(
         "the worktree is on {}, not on the task's branch {branch:?}",
         .head.as_deref().unwrap_or("a detached HEAD")

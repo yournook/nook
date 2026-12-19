@@ -66,7 +66,13 @@ impl Fixture {
 
     async fn request(&self) -> Task {
         self.scheduler
-            .request(self.project.clone(), None, None, "a prompt".to_owned())
+            .request(
+                self.project.clone(),
+                None,
+                None,
+                Vec::new(),
+                "a prompt".to_owned(),
+            )
             .await
             .unwrap()
     }
@@ -419,7 +425,13 @@ async fn a_request_for_an_unknown_project_is_refused() {
 
     let error = fixture
         .scheduler
-        .request("other".parse().unwrap(), None, None, "a prompt".to_owned())
+        .request(
+            "other".parse().unwrap(),
+            None,
+            None,
+            Vec::new(),
+            "a prompt".to_owned(),
+        )
         .await
         .unwrap_err();
 
@@ -493,10 +505,13 @@ async fn a_project_is_only_removed_once_every_task_has_ended() {
 async fn a_project_is_not_removed_while_a_task_is_being_created() {
     for delay in 0..10 {
         let fixture = Fixture::new(1);
-        let request =
-            fixture
-                .scheduler
-                .request(fixture.project.clone(), None, None, "a prompt".to_owned());
+        let request = fixture.scheduler.request(
+            fixture.project.clone(),
+            None,
+            None,
+            Vec::new(),
+            "a prompt".to_owned(),
+        );
         let remove = async {
             tokio::time::sleep(Duration::from_millis(delay * 4)).await;
             fixture
@@ -513,4 +528,29 @@ async fn a_project_is_not_removed_while_a_task_is_being_created() {
             both => panic!("{both:?}"),
         }
     }
+}
+
+/// Interrupting it would end it as Cleaned and leave its worktree behind.
+#[tokio::test]
+async fn a_task_that_is_queued_for_a_retry_is_not_cancelled_by_an_interruption() {
+    use TaskState::{Error as Failed, Queued, Running};
+    let fixture = Fixture::new(1);
+    let first = fixture.request().await;
+    fixture.open_gate();
+    fixture.wait_for(&[Failed]).await;
+    std::fs::remove_file(fixture.home.path().join("gate")).unwrap();
+    fixture.request().await;
+    fixture.wait_for(&[Failed, Running]).await;
+    let (project, id) = (&fixture.project, first.id);
+    let retried = fixture.scheduler.retry(project.clone(), id, None, None);
+    assert_eq!(retried.await.unwrap().state, Queued);
+
+    let interrupted = fixture.scheduler.interrupt(project.clone(), id).await;
+
+    let error = interrupted.unwrap_err();
+    assert!(matches!(error, Error::NotStoppable { .. }), "{error:?}");
+    assert_eq!(fixture.states(), [Queued, Running]);
+    let cleaned = fixture.scheduler.clean(project.clone(), id).await.unwrap();
+    assert_eq!(cleaned.outcome, Outcome::BranchDeleted);
+    assert!(!first.worktree.exists());
 }

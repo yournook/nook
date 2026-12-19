@@ -1,6 +1,6 @@
  nook app                                               1 need you  0/4 running
  ┏━ 1 of 1  Task number 17 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 17 · 25m ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                           ┃
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                      retry runs the agent ┃
  ┃ ✗ failed  test: exit code 101                                              ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked                                                                    │┃
@@ -68,6 +68,10 @@
 2:29-29 line
 2:31-31 dim
 2:33-34 dim
+2:57-61 dim
+2:63-66 dim
+2:68-70 dim
+2:72-76 dim
 2:78-78 red
 2:79-79 on #252536
 3:1-1 red

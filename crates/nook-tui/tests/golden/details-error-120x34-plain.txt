@@ -1,7 +1,7 @@
  nook app                                                                   4 need you  3/4 running  1 queued  1 closed
 
  Que┏━ 3 of 4  Task number 22 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 22 · 1h ━ ✕ ━┓ 1
- ───┃ ! agent ─ · gates ─ ? you ─ · PR                                                                             ┃──
+ ───┃ ! agent ─ · gates ─ ? you ─ · PR                                                        retry runs the agent ┃──
 ╭─ ·┃ ! stopped  agent: exit code 1                                                                 tab next task  ┃ ─╮
 │ Ta┃╭─ task ─────────────────────────────────────╮ ╭─ why it stopped ────────────────────────────────────────────╮┃  │
 │ wa┃│ asked                                      │ │ agent: exit code 1                                          │┃  │
@@ -74,6 +74,10 @@
 3:32-32 dim
 3:34-34 dim
 3:36-37 dim
+3:94-98 dim
+3:100-103 dim
+3:105-107 dim
+3:109-113 dim
 3:115-115 bold
 3:116-117 dim
 4:0-1 dim

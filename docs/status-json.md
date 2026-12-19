@@ -61,7 +61,16 @@ If the command fails, for example because the task does not exist, it prints not
     "agent": "pstack",
     "interactive": false,
     "prompt": "Fix the login",
+    "scope": [],
     "agent_prompt": "/pstack:poteto-mode Fix the login",
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "pstack",
+        "prompt": "Fix the login",
+        "agent_prompt": "/pstack:poteto-mode Fix the login"
+      }
+    ],
     "commit": "c0ffee",
     "runs": 1,
     "checks": [
@@ -143,18 +152,27 @@ If the command fails, for example because the task does not exist, it prints not
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `worktree` | string | The worktree directory. It does not exist before the task has started or after the task was cleaned. |
-| `agent` | string or null | The name of the agent in `nook.toml` or `~/.nook/nook.toml`, or null if the task was created before Nook recorded it and has not started since. |
+| `agent` | string or null | The name of the agent of its last run, in `nook.toml` or `~/.nook/nook.toml`, or null if the task was created before Nook recorded it and has not started since. |
 | `interactive` | boolean | Whether the user talks to the agent on a terminal, as with `nook run --interactive`. |
-| `prompt` | string or null | What the user wrote, or null if an interactive agent was started without a prompt, or if the task was created before Nook recorded it. |
-| `agent_prompt` | string or null | The whole text that the agent got: the `prompt` of the agent with what the user wrote in place of `{task}`. Null before the agent starts, for an interactive agent without a prompt, and for a task that ran before Nook recorded it. |
-| `commit` | string or null | The commit that the checks verify, or null before it is recorded. |
-| `runs` | number | How many times the task has run, counting the one that runs now. 1 at first, and one more each time `nook task recheck` runs the checks again. |
+| `prompt` | string or null | What the user wrote for the last run of the agent, or null if an interactive agent runs without a prompt, or if the task was created before Nook recorded it. |
+| `scope` | array | The patterns of `nook run --scope` for the files that the user expects the task to change, as written. Empty if the user gave none. |
+| `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`. Null before the agent starts, for an interactive agent without a prompt, and for a task that ran before Nook recorded it. |
+| `agent_runs` | array | Every run of the agent, in order. A run that is a recheck has no item. `agent`, `prompt`, and `agent_prompt` above are those of the last item. |
+| `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry` starts or queues a new run. |
+| `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck` and each `nook task retry`. |
 | `checks` | array | The checks that have ended in every run, ordered by run and then in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |
 | `risk` | object or null | How much harm the changes do if they are wrong. As judged in the last run. Null if a check with `on_fail` `fail` did not pass, if the checks have not ended, or if the task was checked before Nook recorded it. |
 | `signals` | array | Why a person has to look at the task although no check failed it, as found in the last run. A new run starts with none. Empty if nothing was found, if a check with `on_fail` `fail` did not pass, or if the checks have not ended. |
-| `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is cleaned. |
-| `diff` | object or null | The changes of the task, or null before they are recorded. |
+| `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is cleaned. Null again after a retry, because it was about the earlier commit. |
+| `diff` | object or null | The changes of all runs of the task, or null before they are recorded. Null again when a retry starts or is queued. |
 | `logs` | array | The logs that exist in every run, in the order the steps ran. Empty after `nook task delete-logs`. |
+
+Each item of `agent_runs`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `run` | number | The run of the task, from 1. |
+| `agent`, `prompt`, `agent_prompt` | string or null | As the fields of `task` with the same names, for this run. |
 
 Each item of `checks`:
 
@@ -176,21 +194,21 @@ Each item of `checks`:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `level` | string | `low`, `medium`, or `high`: the highest level in `rules`, or `low` if it is empty. A task with `high` has a signal `high_risk`. |
-| `rules` | array | Every `[[risk.rule]]` that matches a changed file, the highest level first. |
+| `rules` | array | Every `[[risk.rule]]` that matches a changed file, the highest level first. If the task changed files outside its `scope`, they are in one more rule with the level `high`, after the other rules with that level. |
 
 Each item of `rules`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `level` | string | The level of the rule: `low`, `medium`, or `high`. |
-| `reason` | string | The reason of the rule. |
-| `files` | array | The paths of the changed files that the rule matches, relative to the root of the repository. |
+| `reason` | string | The reason of the rule. For files outside the `scope` of the task, it names the patterns. The wording of that can change. |
+| `files` | array | The paths of the changed files that the rule matches, or that are outside the `scope` of the task, relative to the root of the repository. |
 
 Each item of `signals`. They are ordered by kind, then by subject, and then by detail:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `kind` | string | What was found. `nothing_changed`: the task has the same files as its base commit. `no_gate`: neither `nook.toml` nor `~/.nook/nook.toml` has a gate, so nothing was checked. `gate_not_passed`: a check with `on_fail` `review` did not pass. Its subject is the check. `protected_file_changed`: the task added, changed, or deleted a file that a `[[protect]]` rule matches, or `nook.toml`. Its subject is the file, and each file has one signal. A renamed file counts as a deleted and an added one. `high_risk`: the task added, changed, or deleted a file that a `[[risk.rule]]` with the level `high` matches. Its subject is the file, and each file has one signal. `result_changed`: a check had another outcome in an earlier run, with the same commit, the same command, and the same environment. Its subject is the check, and each check has one signal, which names the latest earlier run that differs. The name of the gate and the commit of `nook.toml` do not count. |
+| `kind` | string | What was found. `nothing_changed`: the task has the same files as its base commit. `no_gate`: neither `nook.toml` nor `~/.nook/nook.toml` has a gate, so nothing was checked. `gate_not_passed`: a check with `on_fail` `review` did not pass. Its subject is the check. `protected_file_changed`: the task added, changed, or deleted a file that a `[[protect]]` rule matches, or `nook.toml`. Its subject is the file, and each file has one signal. A renamed file counts as a deleted and an added one. `high_risk`: the task added, changed, or deleted a file that a `[[risk.rule]]` with the level `high` matches, or that is outside the `scope` of the task. Its subject is the file, and each file has one signal. `result_changed`: a check had another outcome in an earlier run, with the same commit, the same command, and the same environment. Its subject is the check, and each check has one signal, which names the latest earlier run that differs. The name of the gate and the commit of `nook.toml` do not count. |
 | `subject` | object, or missing | What the signal is about. Missing if it is about the whole task. |
 | `detail` | string | What was found, for a person. The wording can change. |
 
@@ -226,8 +244,8 @@ Each item of `logs`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `step` | string | `setup`, `agent`, or `check-<number>`, counted from 1, in the first run. In a later run, such as a recheck, `run-<run>/check-<number>`. It is unique among the steps of the task. |
+| `step` | string | `setup`, `agent`, or `check-<number>`, counted from 1, in the first run. In a later run, the same after `run-<run>/`, such as `run-2/agent`. A recheck has only checks, and a retry has `setup` only if it prepared the worktree again. It is unique among the steps of the task. |
 | `run` | number | The run that the step belongs to, from 1. |
-| `name` | string | The name of the gate for a check. Otherwise the same as `step`, also for a check that an older Nook ran and that has no result. |
+| `name` | string | The name of the gate for a check, and `setup` or `agent` otherwise. The same as `step` for a check that an older Nook ran and that has no result. |
 | `ended` | boolean | Whether the step has ended, so that its files no longer change. Every step of an earlier run has. |
 | `stdout`, `stderr` | string | The files that hold the output of the step, at most 64 MiB each. A file that was cut off there ends with the line `[nook: output over the limit of 64 MiB was cut off here]`. |

@@ -100,6 +100,7 @@ impl Fixture {
                     project: &self.project,
                     repo: self.repo.path(),
                     config: &self.config,
+                    earlier: None,
                     environment: &self.environment,
                     logs: &logs,
                 },

@@ -1,6 +1,6 @@
  nook app                           4 need you  3/4 running  1 queued  1 closed
  ┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR            a recheck runs the gates again ┃
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR   retry runs the agent, recheck the gates ┃
  ┃ ✗ failed  test: exit code 101                               tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked                                                                    │┃
@@ -59,11 +59,12 @@
 2:29-29 dim
 2:31-31 dim
 2:33-34 dim
-2:47-47 dim
-2:49-55 dim
-2:57-60 dim
-2:62-64 dim
-2:66-70 dim
+2:38-42 dim
+2:44-47 dim
+2:49-51 dim
+2:53-58 dim
+2:60-66 dim
+2:68-70 dim
 2:72-76 dim
 2:78-78 bold
 3:1-1 bold

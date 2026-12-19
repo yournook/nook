@@ -16,6 +16,7 @@ use clap::{ArgGroup, Parser, Subcommand, value_parser};
 use nook_core::Error;
 use nook_core::config;
 use nook_core::daemon::Daemon;
+use nook_core::event::Verdict;
 use nook_core::logging::{self, LogSink};
 use nook_core::paths::NookDir;
 use nook_core::project::{self, DisplayName, Project, Registration, Registry};
@@ -174,6 +175,38 @@ enum TaskCommand {
         #[arg(long)]
         stat: bool,
     },
+    /// Approve a task that needs review, so that it passes.
+    ///
+    /// One decision covers the whole task, with every signal it has. Nook
+    /// records that you approved it, with your reason if you give one, and the
+    /// commit that the checks ran against.
+    ///
+    /// Approving merges nothing. It is refused if the task branch no longer
+    /// points to the commit that was checked.
+    Approve {
+        /// The ID of the task to approve.
+        #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+        task_id: TaskId,
+        /// Why you approve the task.
+        #[arg(long, value_parser = NonEmptyStringValueParser::new())]
+        reason: Option<String>,
+    },
+    /// Reject a task that needs review, so that it fails.
+    ///
+    /// One decision covers the whole task, with every signal it has. Nook
+    /// records that you rejected it, with your reason, and the commit that the
+    /// checks ran against.
+    ///
+    /// A rejected task is Failed and keeps its worktree and branch, until you
+    /// clean it.
+    Reject {
+        /// The ID of the task to reject.
+        #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+        task_id: TaskId,
+        /// Why you reject the task.
+        #[arg(long, required = true, value_parser = NonEmptyStringValueParser::new())]
+        reason: String,
+    },
     /// Remove the worktree of a finished task, or cancel a queued task.
     ///
     /// The branch is deleted only if it is merged into the base branch. A
@@ -273,6 +306,12 @@ fn run() -> anyhow::Result<ExitCode> {
         Some(Command::Task {
             action: TaskCommand::Diff { task_id, stat },
         }) => task::diff(task_id, stat)?,
+        Some(Command::Task {
+            action: TaskCommand::Approve { task_id, reason },
+        }) => task::decide(task_id, Verdict::Approved { reason })?,
+        Some(Command::Task {
+            action: TaskCommand::Reject { task_id, reason },
+        }) => task::decide(task_id, Verdict::Rejected { reason })?,
         Some(Command::Task {
             action: TaskCommand::Clean { task_id },
         }) => task::clean(task_id)?,

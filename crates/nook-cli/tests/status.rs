@@ -11,8 +11,8 @@ use std::time::Duration;
 
 use common::{LONG, StopDaemon};
 use nook_core::event::{
-    AgentPrompted, CheckOutcome, CheckResult, CommitRecorded, DiffSummary, FileChange, Signal,
-    SignalKind, SignalsFound, Subject, TaskCreated,
+    AgentPrompted, CheckOutcome, CheckResult, CommitRecorded, Decider, Decision, DiffSummary,
+    FileChange, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
 };
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
@@ -108,6 +108,10 @@ impl Fixture {
             };
             store.record_signals(id, found).expect("recorded");
         }
+        if let Some(decision) = task.decision {
+            let change = StateChanged::decided(task.state, decision).expect("a valid decision");
+            store.change_state(id, change).expect("recorded");
+        }
         let logs = nook.task_logs(&project(), id);
         fs::create_dir_all(&logs).expect("the log directory should be created");
         for step in task.steps {
@@ -193,6 +197,26 @@ impl Fixture {
                     "every check passed, but nothing changed compared to the base commit ba5e",
                 )
             },
+            Recorded {
+                files: Some(Vec::new()),
+                checks: vec![check("fmt", CheckOutcome::Passed, Some(0), 340)],
+                signals: signals(),
+                decision: Some(decision(Verdict::Approved {
+                    reason: Some("the empty change is intended".to_owned()),
+                })),
+                steps: &["agent", "check-1"],
+                ..Recorded::new(TaskState::NeedsReview, "every check passed, but")
+            },
+            Recorded {
+                files: Some(Vec::new()),
+                checks: vec![check("fmt", CheckOutcome::Passed, Some(0), 340)],
+                signals: signals(),
+                decision: Some(decision(Verdict::Rejected {
+                    reason: "not wanted:\n\u{1b}[31mred".to_owned(),
+                })),
+                steps: &["agent", "check-1"],
+                ..Recorded::new(TaskState::NeedsReview, "every check passed, but")
+            },
         ]
         .map(|task| self.record(task))
         .to_vec()
@@ -210,6 +234,9 @@ struct Recorded {
     files: Option<Vec<FileChange>>,
     checks: Vec<CheckResult>,
     signals: Vec<Signal>,
+    /// What a person decided. The task is recorded in `state` and then
+    /// decided about, so `state` must be Needs review.
+    decision: Option<Decision>,
     /// The steps that have a log.
     steps: &'static [&'static str],
 }
@@ -225,6 +252,7 @@ impl Recorded {
             files: None,
             checks: Vec::new(),
             signals: Vec::new(),
+            decision: None,
             steps: &[],
         }
     }
@@ -273,6 +301,15 @@ fn signals() -> Vec<Signal> {
             "about a ref",
         ),
     ]
+}
+
+/// A decision about the commit that `Recorded` gives its task.
+fn decision(verdict: Verdict) -> Decision {
+    Decision {
+        by: Decider::User,
+        commit: "c0ffee".to_owned(),
+        verdict,
+    }
 }
 
 fn changed_files() -> Vec<FileChange> {

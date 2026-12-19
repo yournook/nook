@@ -1,5 +1,5 @@
 # requests
-{"type":"hello","protocol":9}
+{"type":"hello","protocol":10}
 {"type":"ping"}
 {"type":"run","project":"app","branch":"feature/x","agent":"plain","prompt":"fix \"it\"\nnow"}
 {"type":"wait","project":"app","task":7}
@@ -7,17 +7,20 @@
 {"type":"list_tasks","project":"app"}
 {"type":"show_task","project":"app","task":7}
 {"type":"clean_task","project":"app","task":7}
+{"type":"decide_task","project":"app","task":7,"verdict":{"verdict":"approved","reason":null}}
+{"type":"decide_task","project":"app","task":7,"verdict":{"verdict":"approved","reason":"the empty change is intended"}}
+{"type":"decide_task","project":"app","task":7,"verdict":{"verdict":"rejected","reason":"the change is wrong"}}
 {"type":"subscribe","project":"app"}
 {"type":"subscribe","project":"app","after":41}
 {"type":"delete_logs","project":"app","task":7}
 {"type":"delete_logs","project":"app"}
 # responses
-{"type":"welcome","protocol":9,"version":"0.1.0"}
+{"type":"welcome","protocol":10,"version":"0.1.0"}
 {"type":"pong"}
 {"type":"task","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1"}
 {"type":"interrupt_requested"}
 {"type":"tasks","tasks":[{"id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1"}]}
-{"type":"task_details","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1","worktree":"/n/worktrees/app/nook-7","agent":"plain","prompt":"fix it","agent_prompt":"/skill fix it","commit":"c0ffee","checks":[{"step":"check-1","name":"test","outcome":"failed","exit_code":1,"duration_ms":1234,"commit":"c0ffee","config_commit":"c0f1","env_hash":"e1"}],"signals":[{"kind":"nothing_changed","detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"file","path":"src/lib.rs","line":12},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"file","path":"src/lib.rs"},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"check","name":"test"},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"ref","name":"refs/heads/main","old":"ba5e","new":null},"detail":"nothing changed compared to the base commit ba5e"}],"diff":{"base_commit":"ba5e","files":[{"path":"src/lib.rs","added":10,"deleted":2}]},"logs":[{"step":"check-1","name":"test","ended":true,"stdout":"/n/projects/app/logs/7/check-1.stdout","stderr":"/n/projects/app/logs/7/check-1.stderr"}]}
+{"type":"task_details","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1","worktree":"/n/worktrees/app/nook-7","agent":"plain","prompt":"fix it","agent_prompt":"/skill fix it","commit":"c0ffee","checks":[{"step":"check-1","name":"test","outcome":"failed","exit_code":1,"duration_ms":1234,"commit":"c0ffee","config_commit":"c0f1","env_hash":"e1"}],"signals":[{"kind":"nothing_changed","detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"file","path":"src/lib.rs","line":12},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"file","path":"src/lib.rs"},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"check","name":"test"},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"ref","name":"refs/heads/main","old":"ba5e","new":null},"detail":"nothing changed compared to the base commit ba5e"}],"decision":{"by":"user","commit":"c0ffee","verdict":"rejected","reason":"the change is wrong"},"diff":{"base_commit":"ba5e","files":[{"path":"src/lib.rs","added":10,"deleted":2}]},"logs":[{"step":"check-1","name":"test","ended":true,"stdout":"/n/projects/app/logs/7/check-1.stdout","stderr":"/n/projects/app/logs/7/check-1.stderr"}]}
 {"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"cancelled while queued"},"worktree":"/n/worktrees/app/nook-7","outcome":"cancelled"}
 {"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"removed the worktree and deleted the merged branch"},"worktree":"/n/worktrees/app/nook-7","outcome":"branch_deleted"}
 {"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"removed the worktree and kept the branch because it has commits not merged into main"},"worktree":"/n/worktrees/app/nook-7","outcome":{"branch_kept":{"unmerged":{"base":"main"}}}}
@@ -46,3 +49,4 @@
 {"type":"event","seq":9,"task":7,"recorded_at_ms":1700000000009,"kind":"refs_changed","data":{"changes":[{"name":"refs/heads/main","old":"ba5e","new":null}]}}
 {"type":"event","seq":10,"task":7,"recorded_at_ms":1700000000010,"kind":"agent_prompted","data":{"agent":"plain","prompt":"/skill fix \"it\""}}
 {"type":"event","seq":11,"task":7,"recorded_at_ms":1700000000011,"kind":"signals_found","data":{"signals":[{"kind":"nothing_changed","detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"file","path":"src/lib.rs","line":12},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"file","path":"src/lib.rs"},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"check","name":"test"},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"ref","name":"refs/heads/main","old":"ba5e","new":null},"detail":"nothing changed compared to the base commit ba5e"}]}}
+{"type":"event","seq":12,"task":7,"recorded_at_ms":1700000000012,"kind":"state_changed","data":{"from":"needs_review","to":"passed","reason":"the empty change is intended","decision":{"by":"user","commit":"c0ffee","verdict":"approved","reason":"the empty change is intended"}}}

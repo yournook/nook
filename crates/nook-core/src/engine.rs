@@ -6,6 +6,7 @@
 //! phase can call it directly.
 
 use crate::error::describe;
+use crate::event::Verdict;
 use crate::project::ProjectName;
 use crate::protocol::{ErrorCode, Response};
 use crate::scheduler::Scheduler;
@@ -35,6 +36,13 @@ pub enum Command {
     ShowTask { project: ProjectName, task: TaskId },
     /// Cleans a task, as [`Scheduler::clean`] does.
     CleanTask { project: ProjectName, task: TaskId },
+    /// Approves or rejects a task that needs review, as [`Scheduler::decide`]
+    /// does.
+    DecideTask {
+        project: ProjectName,
+        task: TaskId,
+        verdict: Verdict,
+    },
     /// Deletes the logs of Cleaned tasks, as [`Scheduler::delete_logs`] does.
     DeleteLogs {
         project: ProjectName,
@@ -130,6 +138,15 @@ impl Engine {
             Command::CleanTask { project, task } => self
                 .scheduler
                 .clean(project, task)
+                .await
+                .map(Response::from),
+            Command::DecideTask {
+                project,
+                task,
+                verdict,
+            } => self
+                .scheduler
+                .decide(project, task, verdict)
                 .await
                 .map(Response::from),
             Command::DeleteLogs { project, task } => self

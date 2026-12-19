@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use anyhow::Context;
-use nook_core::event::{CheckOutcome, CheckResult, DiffSummary, FileChange};
+use nook_core::event::{CheckOutcome, CheckResult, Decider, DiffSummary, FileChange, Verdict};
 use nook_core::paths::NookDir;
 use nook_core::project::{DisplayName, Project, ProjectName, Registry};
 use nook_core::status::{StepLog, TaskDetails, TaskReport};
@@ -129,6 +129,7 @@ fn details(details: &TaskDetails) -> String {
         commit,
         checks,
         signals,
+        decision,
         diff,
         logs,
     } = details;
@@ -174,6 +175,21 @@ fn details(details: &TaskDetails) -> String {
             })
             .collect();
         let _ = write!(text, "\nsignals\n{}", table("  ", &rows));
+    }
+    if let Some(decision) = decision {
+        let (verdict, reason) = match &decision.verdict {
+            Verdict::Approved { reason } => ("approved", reason.as_deref()),
+            Verdict::Rejected { reason } => ("rejected", Some(reason.as_str())),
+        };
+        let by = match decision.by {
+            Decider::User => "the user",
+        };
+        let mut rows = vec![["verdict".to_owned(), format!("{verdict} by {by}")]];
+        if let Some(reason) = reason {
+            rows.push(["reason".to_owned(), one_line(reason)]);
+        }
+        rows.push(["commit".to_owned(), one_line(&decision.commit)]);
+        let _ = write!(text, "\ndecision\n{}", table("  ", &rows));
     }
     if let Some(diff) = diff {
         let _ = write!(text, "\n{}", changes(diff));

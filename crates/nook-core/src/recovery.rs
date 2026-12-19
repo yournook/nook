@@ -17,6 +17,7 @@ use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
 use crate::supervisor::{GRACE, ProcessGroup, terminate};
 use crate::task::{Task, TaskState};
+use crate::task_log;
 use crate::transition::Trigger;
 
 /// The reason recorded for a task that recovery marks Error.
@@ -110,6 +111,7 @@ pub(crate) async fn recover(nook: &NookDir) -> Result<(), Error> {
     } in orphans
     {
         for task in tasks {
+            task_log::trim_existing(&nook.task_logs(&project, task.id));
             // Usually gone already. A task that had none is no failure either.
             let _ = std::fs::remove_file(nook.task_index(&project, task.id));
             let marked = StateChanged::new(task.state, Trigger::DaemonCrashed, REASON.to_owned())
@@ -186,6 +188,7 @@ mod tests {
     use crate::paths::NookDir;
     use crate::store::EventStore;
     use crate::task::TaskState;
+    use crate::task_log;
     use crate::transition::Trigger;
 
     /// Kills the group when the test ends, even when it panics.
@@ -265,6 +268,25 @@ mod tests {
             (TaskState::Error, REASON)
         );
         assert_eq!(live_processes_in_group(group.0), Vec::<u32>::new());
+    }
+
+    #[tokio::test]
+    async fn a_log_over_the_limit_is_trimmed() {
+        let home = TempHome::new();
+        let (nook, store) = running_task(&home, 1, "another boot".to_owned());
+        let id = store.tasks().unwrap()[0].id;
+        let logs = nook.task_logs(&"app".parse().unwrap(), id);
+        std::fs::create_dir_all(&logs).unwrap();
+        let log = logs.join("agent.stdout");
+        // A sparse file, so it takes no space.
+        let file = std::fs::File::create(&log).unwrap();
+        file.set_len(task_log::LIMIT * 2).unwrap();
+
+        recover(&nook).await.unwrap();
+
+        let content = std::fs::read(&log).unwrap();
+        assert_eq!(content.len() as u64, task_log::LIMIT);
+        assert!(content.ends_with(task_log::CUT.as_bytes()));
     }
 
     #[tokio::test]

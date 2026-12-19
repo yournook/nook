@@ -19,12 +19,12 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
-use rustix::process::{Pid, Signal, kill_process_group};
 use sha2::{Digest, Sha256};
 use tokio::process::Command;
 
 use crate::Error;
 use crate::project::ProjectName;
+use crate::supervisor::{ProcessGroup, kill};
 use crate::task::TaskId;
 
 /// The variables that differ between tasks by design, so they are left out
@@ -149,14 +149,12 @@ impl Environment {
         let child = command
             .spawn()
             .map_err(|error| failed(format!("it could not be started: {error}"), b""))?;
-        let pgid = child
-            .id()
-            .and_then(|id| i32::try_from(id).ok())
-            .and_then(Pid::from_raw);
+        let group = child.id().and_then(ProcessGroup::orphan);
         let Ok(output) = tokio::time::timeout(timeout, child.wait_with_output()).await else {
-            if let Some(pgid) = pgid {
-                // A group that is already gone is fine.
-                let _ = kill_process_group(pgid, Signal::KILL);
+            if let Some(group) = group
+                && let Err(error) = kill(vec![group]).await
+            {
+                tracing::warn!(%error, "could not stop the login shell");
             }
             return Err(failed(format!("it did not finish within {timeout:?}"), b""));
         };

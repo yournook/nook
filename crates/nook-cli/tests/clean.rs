@@ -151,3 +151,55 @@ fn a_queued_task_is_cancelled_and_a_running_one_is_refused() {
     assert!(ready.exists());
     assert_eq!(fixture.branches(), "nook/1");
 }
+
+#[test]
+fn only_the_logs_of_cleaned_tasks_can_be_deleted() {
+    let fixture = Fixture::new(&FakeAgent::new());
+    let _stop = StopDaemon(&fixture.home);
+    for _ in 1..=4 {
+        fixture.nook_ok(&["run", "a prompt", "--wait"]);
+    }
+    for id in ["1", "2", "3"] {
+        fixture.nook_ok(&["task", "clean", id]);
+    }
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let logged = || {
+        let exists = |&id: &u64| {
+            nook.task_logs(&project(), TaskId::new(id).unwrap())
+                .exists()
+        };
+        (1..=4).filter(exists).collect::<Vec<_>>()
+    };
+    let events = || {
+        let store = EventStore::open(&nook, &project()).expect("the store should open");
+        [1, 2, 3, 4].map(|id| store.events(TaskId::new(id).unwrap()).unwrap())
+    };
+    let before = events();
+    assert_eq!(logged(), [1, 2, 3, 4]);
+
+    let refused = fixture.nook(&["task", "delete-logs", "4"]);
+    assert_eq!(refused.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(stderr.contains("task 4 is passed"), "{stderr}");
+    assert_eq!(logged(), [1, 2, 3, 4]);
+
+    let delete = |target| fixture.nook_ok(&["task", "delete-logs", target]);
+    assert_eq!(delete("1"), "deleted the logs of task 1\n");
+    assert_eq!(logged(), [2, 3, 4]);
+    assert_eq!(delete("1"), "task 1 has no logs\n");
+
+    let all = "deleted the logs of task 2\ndeleted the logs of task 3\n";
+    assert_eq!(delete("--all"), all);
+    assert_eq!(logged(), [4]);
+    assert_eq!(delete("--all"), "no cleaned task has logs\n");
+
+    // Neither a missing nor an ambiguous target deletes anything.
+    for args in [
+        &["task", "delete-logs"][..],
+        &["task", "delete-logs", "4", "--all"],
+    ] {
+        assert_eq!(fixture.nook(args).status.code(), Some(2));
+    }
+    assert_eq!(logged(), [4]);
+    assert_eq!(events(), before);
+}

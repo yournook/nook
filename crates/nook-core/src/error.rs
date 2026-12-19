@@ -223,6 +223,9 @@ pub enum Error {
     /// The task is active or was cleaned before.
     #[error("task {id} is {state}; only a queued, passed, failed, or error task can be cleaned")]
     NotCleanable { id: TaskId, state: TaskState },
+    /// The logs of a task that is not Cleaned were to be deleted.
+    #[error("task {id} is {state}; only the logs of a cleaned task can be deleted")]
+    NotCleaned { id: TaskId, state: TaskState },
     /// A transition was given an empty reason.
     #[error("the trigger {trigger} for {} needs a reason", describe_state(*.from))]
     MissingReason {
@@ -298,6 +301,13 @@ pub enum Error {
     /// A log file or directory of a task could not be created.
     #[error("could not open the task log {}", path.display())]
     OpenTaskLog {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    /// The log directory of a task could not be deleted.
+    #[error("could not delete the task logs {}", path.display())]
+    DeleteTaskLogs {
         path: PathBuf,
         #[source]
         source: std::io::Error,

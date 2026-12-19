@@ -17,7 +17,7 @@ use crate::project::ProjectName;
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId};
-use crate::task_log;
+use crate::task_log::{self, Trimmer};
 
 /// What every step of a task has in common.
 #[derive(Debug, Clone, Copy)]
@@ -28,12 +28,19 @@ pub(crate) struct Surroundings<'a> {
     pub(crate) logs: &'a Path,
 }
 
+/// A command that is ready to run as a step, with what limits its logs.
+#[derive(Debug)]
+pub(crate) struct StepCommand {
+    command: Command,
+    trimmer: Trimmer,
+}
+
 impl Surroundings<'_> {
     /// Lets `command` run in the worktree with the environment of the task and
     /// write to the log files of `step`.
-    pub(crate) fn apply(&self, mut command: Command, step: &str) -> Result<Command, Error> {
+    pub(crate) fn apply(&self, mut command: Command, step: &str) -> Result<StepCommand, Error> {
         command.current_dir(&self.task.worktree);
-        task_log::redirect(&mut command, self.logs, step)?;
+        let trimmer = task_log::redirect(&mut command, self.logs, step)?;
         self.environment.apply(
             &mut command,
             &TaskVariables {
@@ -43,7 +50,7 @@ impl Surroundings<'_> {
                 branch: &self.task.branch,
             },
         );
-        Ok(command)
+        Ok(StepCommand { command, trimmer })
     }
 }
 
@@ -80,7 +87,7 @@ pub(crate) async fn run(
     supervisor: &Supervisor,
     store: &mut EventStore,
     id: TaskId,
-    command: Command,
+    StepCommand { command, trimmer }: StepCommand,
     timeout: Duration,
     cancel: impl Future<Output = ()>,
 ) -> Result<Ended, Error> {
@@ -100,10 +107,12 @@ pub(crate) async fn run(
     };
     let duration = started.elapsed();
     let daemon_stopping = supervisor.is_stopping();
+    let stopped = supervisor.stop(pgid).await;
+    trimmer.finish().await;
     Ok(Ended {
         end,
         duration,
         daemon_stopping,
-        stopped: supervisor.stop(pgid).await,
+        stopped,
     })
 }

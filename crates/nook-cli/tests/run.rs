@@ -133,6 +133,38 @@ fn without_wait_it_returns_while_the_agent_still_sleeps() {
     fixture.wait_for_states(&[TaskState::Running]);
 }
 
+/// The worktree starts at `develop`, and `nook.toml` is read from `main`.
+#[test]
+fn the_status_names_the_commit_of_the_worktree_and_of_the_configuration() {
+    let fixture = Fixture::new(&FakeAgent::new(), "", "true");
+    let _stop = StopDaemon(&fixture.home);
+    let develop = fixture.repo.head();
+    fixture.repo.branch("develop");
+    let path = fixture.repo.path().join("nook.toml");
+    let text = std::fs::read_to_string(path).expect("nook.toml should be read");
+    fixture
+        .repo
+        .write_nook_toml(&format!("{text}[worktree]\nbase = \"develop\"\n"));
+    let main = fixture.repo.commit("start from develop");
+
+    let output = fixture.output(&["--wait"]);
+    assert!(output.status.success(), "{}", stderr_of(&output));
+    let status = fixture
+        .home
+        .command(env!("CARGO_BIN_EXE_nook"))
+        .args(["status", "1", "--json"])
+        .current_dir(fixture.repo.path())
+        .output()
+        .expect("nook should run");
+
+    let json: serde_json::Value =
+        serde_json::from_slice(&status.stdout).expect("the output should be JSON");
+    let task = &json["task"];
+    assert_eq!(task["checks"][0]["config_commit"], *main);
+    assert_eq!(task["checks"][0].get("base_commit"), None);
+    assert_eq!(task["diff"]["base_commit"], *develop);
+}
+
 #[test]
 fn renaming_the_project_while_a_task_runs_moves_nothing() {
     let agent = FakeAgent::new()

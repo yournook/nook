@@ -76,6 +76,8 @@ CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree) WHERE state <> 
     "",
     // The `refs_changed` event.
     "",
+    // `config_commit` instead of `base_commit` in the `check_result` event.
+    "",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -1147,7 +1149,7 @@ mod tests {
                 "exit_code": null,
                 "duration_ms": 1234,
                 "commit": "c0ffee",
-                "base_commit": "ba5e",
+                "config_commit": "ba5e",
                 "env_hash": "e1",
             })
         );
@@ -1166,6 +1168,37 @@ mod tests {
                 "changes": [{ "name": "refs/heads/main", "old": "ba5e", "new": null }],
             })
         );
+    }
+
+    #[test]
+    fn a_check_result_with_the_old_name_of_the_config_commit_is_read() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        let data = serde_json::json!({
+            "name": "test",
+            "outcome": "passed",
+            "exit_code": 0,
+            "duration_ms": 1234,
+            "commit": "c0ffee",
+            "base_commit": "ba5e",
+            "env_hash": "e1",
+        });
+        store
+            .conn
+            .execute(
+                "INSERT INTO events (task_id, kind, data, recorded_at)
+                 VALUES (?1, 'check_result', ?2, 0)",
+                (1, data.to_string()),
+            )
+            .unwrap();
+
+        let events = store.events(id).unwrap();
+
+        let Event::CheckResult(result) = &events[1].event else {
+            panic!("expected a check result, got {:?}", events[1].event);
+        };
+        assert_eq!(result.config_commit, "ba5e");
     }
 
     #[test]

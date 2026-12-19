@@ -14,6 +14,7 @@ use crate::scheduler::Scheduler;
 use crate::status::TaskReport;
 use crate::subscription::Subscription;
 use crate::task::TaskId;
+use crate::terminal::{Attachment, TerminalSize};
 
 /// A command that the engine runs once a client has done its handshake.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,6 +28,14 @@ pub enum Command {
         agent: Option<String>,
         scope: Vec<PathPattern>,
         prompt: String,
+    },
+    /// Creates an interactive task, as [`Scheduler::request_interactive`] does.
+    RunInteractive {
+        project: ProjectName,
+        branch: Option<String>,
+        agent: Option<String>,
+        scope: Vec<PathPattern>,
+        prompt: Option<String>,
     },
     /// Waits for the end of a task, as [`Scheduler::wait`] does.
     Wait { project: ProjectName, task: TaskId },
@@ -107,6 +116,23 @@ impl Engine {
             .map_err(|error| Response::error(ErrorCode::RequestFailed, describe(&error)))
     }
 
+    /// Attaches a client to the session of a task, as [`Scheduler::attach`] does.
+    ///
+    /// # Errors
+    ///
+    /// Returns the response to send to the client if it is refused.
+    pub async fn attach(
+        &self,
+        project: ProjectName,
+        task: TaskId,
+        size: TerminalSize,
+    ) -> Result<Attachment, Response> {
+        self.scheduler
+            .attach(project, task, size)
+            .await
+            .map_err(|error| Response::error(ErrorCode::RequestFailed, describe(&error)))
+    }
+
     /// Runs `command` and returns the response to send to the client.
     pub async fn handle(&self, command: Command) -> Response {
         let result = match command {
@@ -120,6 +146,17 @@ impl Engine {
             } => self
                 .scheduler
                 .request(project, branch, agent, scope, prompt)
+                .await
+                .map(Response::from),
+            Command::RunInteractive {
+                project,
+                branch,
+                agent,
+                scope,
+                prompt,
+            } => self
+                .scheduler
+                .request_interactive(project, branch, agent, scope, prompt)
                 .await
                 .map(Response::from),
             Command::Wait { project, task } => self

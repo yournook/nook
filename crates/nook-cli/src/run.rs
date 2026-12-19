@@ -15,6 +15,7 @@ use tokio::task::spawn_blocking;
 use nook_client::text::one_line;
 use nook_client::{self as client, Connection};
 
+use crate::session;
 use crate::{EXIT_TASK_ERROR, EXIT_TASK_FAILED, EXIT_TASK_NEEDS_REVIEW, current_project};
 
 /// Creates a task in the project of the current directory and prints its ID.
@@ -56,6 +57,28 @@ pub fn run(
         one_line(&task.reason)
     );
     Ok(exit_code(task.state))
+}
+
+/// Creates an interactive task in the project of the current directory and lets the
+/// user talk to its agent.
+pub fn run_interactive(
+    prompt: Option<String>,
+    branch: Option<String>,
+    agent: Option<String>,
+    scope: Vec<PathPattern>,
+) -> anyhow::Result<()> {
+    session::ensure_terminal()?;
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let request = Request::RunInteractive {
+        project: project.clone(),
+        branch,
+        agent,
+        scope,
+        prompt,
+    };
+    let (connection, task) = create(client::connect(&nook)?, &request)?;
+    session::attach(&nook, connection, project, task.id)
 }
 
 fn create(

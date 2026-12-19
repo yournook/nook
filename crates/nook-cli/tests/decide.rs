@@ -130,6 +130,7 @@ impl Fixture {
                 prompt: Some("a prompt".to_owned()),
                 agent: Some("fake".to_owned()),
                 scope: Vec::new(),
+                interactive: false,
             }
         };
         let task = self.store().create_task(created);

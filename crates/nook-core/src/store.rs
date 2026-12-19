@@ -132,6 +132,9 @@ UPDATE tasks SET previous_state = (
     "",
     // The signal `result_changed`.
     "",
+    // `interactive` in the `task_created` event, which an older nook would
+    // ignore and run the agent without a terminal.
+    "",
     // The `scope` in the `task_created` event, which an older nook would ignore.
     "",
 ];
@@ -1061,6 +1064,7 @@ mod tests {
             prompt: None,
             agent: None,
             scope: Vec::new(),
+            interactive: false,
         }
     }
 

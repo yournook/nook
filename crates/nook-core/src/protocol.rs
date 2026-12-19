@@ -39,6 +39,23 @@
 //! `request_failed` error and closes the connection, and the client resumes
 //! the same way.
 //!
+//! `attach` gives a client the terminal of an interactive agent. A refused one
+//! gets an error, and the connection stays usable. While the task is queued, there
+//! is no answer. An accepted one takes over the connection.
+//!
+//! - The daemon sends `session_resized` and `session_output` messages from the
+//!   start of the session, in order, and goes on with new ones. The first one
+//!   comes when the agent is about to start, and is the size. A client that feeds
+//!   all of them to a terminal emulator has the same screen as every other client.
+//!   `session_ended` is the last message, and the daemon then closes the
+//!   connection. The task has left Running by then. It is the only message if the
+//!   agent was never started, for example because setup failed.
+//! - The client sends [`SessionInput`] messages, which have no answer. A line that
+//!   is not one ends the connection.
+//! - Closing the connection detaches the client. The agent goes on.
+//!
+//! The bytes of a terminal need not be UTF-8, so they are sent as Base64.
+//!
 //! The handshake messages (`hello`, `welcome` and the `version_mismatch`
 //! error) must stay readable by every protocol version, because they are what
 //! two versions use to find out that they differ. Change them never. Change
@@ -65,10 +82,11 @@ use crate::project::ProjectName;
 use crate::status::{TaskDetails, TaskReport};
 use crate::subscription::{Slots, Subscription, TaskOverview};
 use crate::task::{Task, TaskId};
+use crate::terminal::{Attachment, TerminalSize};
 use crate::worktree::{Cleaned, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 16;
+pub const PROTOCOL_VERSION: u32 = 17;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -101,6 +119,37 @@ pub enum Request {
         scope: Vec<PathPattern>,
         /// What the user wrote.
         prompt: String,
+    },
+    /// Creates a task whose agent the user talks to on a terminal. It answers
+    /// [`Response::Task`] without waiting for it. [`Request::Attach`] gives access
+    /// to the terminal.
+    RunInteractive {
+        /// The project to run the task in.
+        project: ProjectName,
+        /// The branch to create for the task, or the default one if missing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        branch: Option<String>,
+        /// The name of a configured agent, or the default one if missing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent: Option<String>,
+        /// The same as for [`Request::Run`].
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        scope: Vec<PathPattern>,
+        /// What the user wrote, or nothing if the agent starts without it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        prompt: Option<String>,
+    },
+    /// Shows the terminal of an interactive agent and takes over the connection.
+    /// It answers with the messages described in the module documentation, or with
+    /// an error if it is refused.
+    Attach {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+        /// The size that the terminal gets.
+        #[serde(flatten)]
+        size: TerminalSize,
     },
     /// Waits until a task has ended. It answers [`Response::Task`] then.
     Wait {
@@ -199,10 +248,12 @@ pub enum Request {
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 14] = [
+    const TYPES: [&'static str; 16] = [
         "hello",
         "ping",
         "run",
+        "run_interactive",
+        "attach",
         "wait",
         "interrupt",
         "stop_task",
@@ -215,6 +266,39 @@ impl Request {
         "delete_logs",
         "remove_project",
     ];
+}
+
+/// A message from a client that [`Request::Attach`] attached to a session.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum SessionInput {
+    /// Types on the terminal.
+    Input {
+        /// What is typed. A message has to fit into [`MAX_LINE_BYTES`].
+        #[serde(with = "base64_text")]
+        bytes: Vec<u8>,
+    },
+    /// Gives the terminal another size.
+    Resize(TerminalSize),
+}
+
+/// Stores bytes as Base64 text.
+mod base64_text {
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD;
+    use serde::de::Error as _;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&STANDARD.encode(bytes))
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Vec<u8>, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        STANDARD.decode(text).map_err(D::Error::custom)
+    }
 }
 
 /// A message from the daemon to a client.
@@ -230,9 +314,10 @@ pub enum Response {
     },
     /// The answer to [`Request::Ping`].
     Pong,
-    /// The task that [`Request::Run`] created, [`Request::Wait`] waited for,
-    /// [`Request::StopTask`] stopped, [`Request::DecideTask`] decided about, or
-    /// [`Request::RecheckTask`] started again.
+    /// The task that [`Request::Run`] or [`Request::RunInteractive`] created,
+    /// [`Request::Wait`] waited for, [`Request::StopTask`] stopped,
+    /// [`Request::DecideTask`] decided about, or [`Request::RecheckTask`] started
+    /// again.
     Task(TaskReport),
     /// The answer to [`Request::Interrupt`]. The task may still be stopping, or
     /// may have ended before the request.
@@ -273,6 +358,17 @@ pub enum Response {
     Event(Box<RecordedEvent>),
     /// The slots of the project, in a subscription.
     Slots(Slots),
+    /// The terminal of a session got this size, after the output before it.
+    SessionResized(TerminalSize),
+    /// The agent printed something on the terminal of a session.
+    SessionOutput {
+        /// What it printed. A character or an escape sequence can go on in the next
+        /// message.
+        #[serde(with = "base64_text")]
+        bytes: Vec<u8>,
+    },
+    /// The session has ended. The last message of a connection that is attached.
+    SessionEnded,
     /// The request failed. The connection stays open, unless a subscription
     /// failed.
     Error {
@@ -403,6 +499,8 @@ pub enum Reply {
     /// Send the messages of this subscription from now on, and read no more
     /// requests.
     Subscription(Subscription),
+    /// Connect the client with this session from now on.
+    Session(Attachment),
 }
 
 /// The state of one connection: whether its handshake is done.
@@ -439,6 +537,11 @@ impl Session {
             Request::Subscribe { project, after } => {
                 return self.subscribe(engine, project, after).await;
             }
+            Request::Attach {
+                project,
+                task,
+                size,
+            } => return self.attach(engine, project, task, size).await,
             Request::Ping => Command::Ping,
             Request::Run {
                 project,
@@ -447,6 +550,19 @@ impl Session {
                 scope,
                 prompt,
             } => Command::Run {
+                project,
+                branch,
+                agent,
+                scope,
+                prompt,
+            },
+            Request::RunInteractive {
+                project,
+                branch,
+                agent,
+                scope,
+                prompt,
+            } => Command::RunInteractive {
                 project,
                 branch,
                 agent,
@@ -516,6 +632,23 @@ impl Session {
             Self::AwaitingHello => Reply::One(handshake_required()),
         }
     }
+
+    /// Attaches the client to a session, once the handshake is done.
+    async fn attach(
+        self,
+        engine: &Engine,
+        project: ProjectName,
+        task: TaskId,
+        size: TerminalSize,
+    ) -> Reply {
+        match self {
+            Self::Ready => match engine.attach(project, task, size).await {
+                Ok(attachment) => Reply::Session(attachment),
+                Err(response) => Reply::One(response),
+            },
+            Self::AwaitingHello => Reply::One(handshake_required()),
+        }
+    }
 }
 
 fn handshake_required() -> Response {
@@ -528,15 +661,15 @@ fn handshake_required() -> Response {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
-    use std::num::NonZeroUsize;
+    use std::num::{NonZeroU16, NonZeroUsize};
     use std::path::Path;
     use std::time::{Duration, UNIX_EPOCH};
 
     use nook_test_support::assert_golden;
 
     use super::{
-        ErrorCode, PROTOCOL_VERSION, Reply, Request, Response, Session, TaskDetails, TaskId,
-        TaskReport, VERSION, parse_request,
+        ErrorCode, PROTOCOL_VERSION, Reply, Request, Response, Session, SessionInput, TaskDetails,
+        TaskId, TaskReport, TerminalSize, VERSION, parse_request,
     };
     use crate::config::{Agent, ConfigFile, Gate, OnFail, Protect, RiskLevel, RiskRule, Worktree};
     use crate::engine::Engine;
@@ -564,6 +697,25 @@ mod tests {
                 agent: Some("plain".to_owned()),
                 scope: vec!["src/**".parse().unwrap()],
                 prompt: "fix \"it\"\nnow".to_owned(),
+            },
+            Request::RunInteractive {
+                project: "app".parse().unwrap(),
+                branch: Some("feature/x".to_owned()),
+                agent: Some("plain".to_owned()),
+                scope: vec!["src/**".parse().unwrap()],
+                prompt: Some("fix it".to_owned()),
+            },
+            Request::RunInteractive {
+                project: "app".parse().unwrap(),
+                branch: None,
+                agent: None,
+                scope: Vec::new(),
+                prompt: None,
+            },
+            Request::Attach {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+                size: sample_size(),
             },
             Request::Wait {
                 project: "app".parse().unwrap(),
@@ -630,6 +782,23 @@ mod tests {
             Request::RemoveProject {
                 project: "app".parse().unwrap(),
             },
+        ]
+    }
+
+    fn sample_size() -> TerminalSize {
+        TerminalSize {
+            rows: NonZeroU16::new(24).unwrap(),
+            cols: NonZeroU16::new(80).unwrap(),
+        }
+    }
+
+    /// One of every message of a client that is attached to a session.
+    fn sample_session_inputs() -> Vec<SessionInput> {
+        vec![
+            SessionInput::Input {
+                bytes: b"\xff\x00\r".to_vec(),
+            },
+            SessionInput::Resize(sample_size()),
         ]
     }
 
@@ -701,6 +870,7 @@ mod tests {
             worktree: "/n/worktrees/app/nook-7".into(),
             agent: Some("plain".to_owned()),
             scope: vec!["src/**".parse().unwrap()],
+            interactive: true,
             prompt: Some("fix it".to_owned()),
             agent_prompt: Some("/skill fix it".to_owned()),
             commit: Some("c0ffee".to_owned()),
@@ -776,6 +946,7 @@ mod tests {
                 name: "plain".to_owned(),
                 command: "claude".to_owned(),
                 args: vec!["{prompt}".to_owned()],
+                interactive_args: Some(vec!["{prompt}".to_owned()]),
                 prompt: "/skill {task}".to_owned(),
                 timeout: Duration::from_secs(60),
                 file: ConfigFile::Home,
@@ -829,6 +1000,7 @@ mod tests {
                 agent: Some("plain".to_owned()),
                 prompt: Some("fix \"it\"".to_owned()),
                 scope: vec!["src/**".parse().unwrap()],
+                interactive: true,
             }),
             Event::StateChanged(StateChanged {
                 from: TaskState::Queued,
@@ -965,6 +1137,11 @@ mod tests {
                 tasks: vec![TaskId::new(7).unwrap()],
             },
             Response::ProjectRemoved,
+            Response::SessionResized(sample_size()),
+            Response::SessionOutput {
+                bytes: b"\xff\x00\x1b[m".to_vec(),
+            },
+            Response::SessionEnded,
             Response::error(ErrorCode::RequestFailed, "no task 7"),
             Response::error(ErrorCode::InvalidJson, "expected value at line 1 column 1"),
             Response::error(ErrorCode::InvalidRequest, "a request has a \"type\""),
@@ -995,8 +1172,9 @@ mod tests {
     fn the_wire_format_of_every_message_is_fixed() {
         let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/protocol.jsonl");
         let actual = format!(
-            "# requests\n{}# responses\n{}",
+            "# requests\n{}# input of an attached client\n{}# responses\n{}",
             to_lines(&sample_requests()),
+            to_lines(&sample_session_inputs()),
             to_lines(&sample_responses())
         );
         assert_golden(golden, &actual);
@@ -1007,6 +1185,13 @@ mod tests {
         for request in sample_requests() {
             let line = serde_json::to_vec(&request).unwrap();
             assert_eq!(parse_request(&line), Ok(request));
+        }
+        for input in sample_session_inputs() {
+            let line = serde_json::to_vec(&input).unwrap();
+            assert_eq!(
+                serde_json::from_slice::<SessionInput>(&line).unwrap(),
+                input
+            );
         }
         for response in sample_responses() {
             let line = serde_json::to_vec(&response).unwrap();
@@ -1035,7 +1220,7 @@ mod tests {
             .block_on(session.handle_line(&Engine::idle(), line));
         match reply {
             Reply::One(response) => response,
-            Reply::Subscription(_) => panic!("expected a response, got a subscription"),
+            other => panic!("expected a response, got {other:?}"),
         }
     }
 

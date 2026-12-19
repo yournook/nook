@@ -50,12 +50,15 @@ pub struct TaskDetails {
     /// The name of the agent, or `None` for a task older than
     /// this field.
     pub agent: Option<String>,
-    /// What the user wrote, or `None` for a task older than this field.
+    /// Whether the user talks to the agent on a terminal.
+    pub interactive: bool,
+    /// What the user wrote, or `None` for a task older than this field and for an
+    /// interactive one that was started without a prompt.
     pub prompt: Option<String>,
     /// The files that the user expects the task to change, or empty if the user
     /// gave no scope.
     pub scope: Vec<PathPattern>,
-    /// The whole text that the agent got, once it was started.
+    /// The whole text that the agent got, once it was started with one.
     pub agent_prompt: Option<String>,
     /// The commit to verify, once the agent has ended.
     pub commit: Option<String>,
@@ -134,6 +137,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     let task = store.task(id)?;
     let (mut agent, mut prompt, mut agent_prompt) = (None, None, None);
     let mut scope = Vec::new();
+    let mut interactive = false;
     let mut commit = None;
     let mut diff = None;
     let mut runs = vec![RunChecks::default()];
@@ -154,6 +158,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
             Event::SignalsFound(found) => signals = found.signals,
             Event::TaskCreated(created) => {
                 (agent, prompt, scope) = (created.agent, created.prompt, created.scope);
+                interactive = created.interactive;
             }
             Event::AgentPrompted(prompted) => {
                 agent = Some(prompted.agent);
@@ -196,6 +201,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
         worktree: task.worktree.clone(),
         task: task.into(),
         agent,
+        interactive,
         prompt,
         scope,
         agent_prompt,

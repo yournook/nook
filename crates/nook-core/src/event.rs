@@ -98,6 +98,10 @@ pub struct TaskCreated {
     /// no scope, and in events older than this field.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scope: Vec<PathPattern>,
+    /// Whether the user talks to the agent on a terminal. Only then can a task
+    /// that is newer than `prompt` have none.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub interactive: bool,
 }
 
 /// The data of [`Event::StateChanged`].
@@ -327,7 +331,8 @@ impl fmt::Display for RefChange {
     }
 }
 
-/// The data of [`Event::AgentPrompted`].
+/// The data of [`Event::AgentPrompted`]. There is no such event for an
+/// interactive agent that was started without a prompt.
 ///
 /// The settings can change while a task is queued, so the text is known only
 /// once the task has left the queue.

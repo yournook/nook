@@ -229,6 +229,7 @@ impl TaskCreated {
             prompt: None,
             agent: None,
             scope: Vec::new(),
+            interactive: false,
         })
     }
 
@@ -254,6 +255,15 @@ impl TaskCreated {
     #[must_use]
     pub fn with_scope(self, scope: Vec<PathPattern>) -> Self {
         Self { scope, ..self }
+    }
+
+    /// This task with an agent that the user talks to on a terminal.
+    #[must_use]
+    pub fn interactive(self) -> Self {
+        Self {
+            interactive: true,
+            ..self
+        }
     }
 }
 

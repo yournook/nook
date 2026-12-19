@@ -128,6 +128,7 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         task: overview.task.clone(),
         worktree: PathBuf::from("/worktree"),
         agent: Some("claude".to_owned()),
+        interactive: false,
         prompt: overview.prompt.clone(),
         scope: Vec::new(),
         agent_prompt: overview.prompt.clone(),

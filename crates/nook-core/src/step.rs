@@ -4,6 +4,7 @@
 //! task. However it ends, what is left of its group is stopped, so that nothing
 //! it started can change the worktree during the next step.
 
+use std::fs::File;
 use std::path::Path;
 use std::process::ExitStatus;
 use std::time::Duration;
@@ -18,6 +19,7 @@ use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId};
 use crate::task_log::{self, Trimmer};
+use crate::terminal::Host;
 
 /// What every step of a task has in common.
 #[derive(Debug, Clone, Copy)]
@@ -37,14 +39,53 @@ pub(crate) struct StepCommand {
     trimmer: Trimmer,
 }
 
-impl Surroundings<'_> {
+/// What the terminal of an interactive step calls itself. The clients show its
+/// screen with `vt100`, which understands what a program prints for an xterm,
+/// whatever terminal they run in.
+const TERM: &str = "xterm-256color";
+
+/// A command that is ready to run as a step on a terminal.
+#[derive(Debug)]
+pub(crate) struct TerminalCommand<'a> {
+    command: Command,
+    trimmer: Trimmer,
+    /// Where the output of the terminal goes.
+    log: File,
+    logs: &'a Path,
+}
+
+impl<'a> Surroundings<'a> {
     /// Lets `command` run in the worktree with the environment of the task and
     /// write to the log files of `step`.
     pub(crate) fn apply(&self, mut command: Command, step: &str) -> Result<StepCommand, Error> {
-        command.current_dir(&self.task.worktree);
         let trimmer = task_log::redirect(&mut command, self.logs, step)?;
+        self.set_up(&mut command);
+        Ok(StepCommand { command, trimmer })
+    }
+
+    /// Like [`Surroundings::apply`], for a step that runs on a terminal. All of its
+    /// output goes to the log file for the standard output, because a terminal
+    /// does not tell the two apart.
+    pub(crate) fn apply_on_terminal(
+        &self,
+        mut command: Command,
+        step: &str,
+    ) -> Result<TerminalCommand<'a>, Error> {
+        let ([log, _], trimmer) = task_log::create(self.logs, step)?;
+        self.set_up(&mut command);
+        command.env("TERM", TERM);
+        Ok(TerminalCommand {
+            command,
+            trimmer,
+            log,
+            logs: self.logs,
+        })
+    }
+
+    fn set_up(&self, command: &mut Command) {
+        command.current_dir(&self.task.worktree);
         self.environment.apply(
-            &mut command,
+            command,
             &TaskVariables {
                 id: self.task.id,
                 worktree: &self.task.worktree,
@@ -53,7 +94,6 @@ impl Surroundings<'_> {
                 check: self.check,
             },
         );
-        Ok(StepCommand { command, trimmer })
     }
 }
 
@@ -70,7 +110,7 @@ pub(crate) enum End {
 /// A step that is over.
 #[derive(Debug)]
 pub(crate) struct Ended {
-    /// The error is that of waiting for the process.
+    /// The error is that of waiting for the process or of recording its session.
     pub(crate) end: Result<End, Error>,
     pub(crate) duration: Duration,
     /// Whether the daemon was shutting down by then. The shutdown signals the
@@ -114,6 +154,61 @@ pub(crate) async fn run(
     trimmer.finish().await;
     Ok(Ended {
         end,
+        duration,
+        daemon_stopping,
+        stopped,
+    })
+}
+
+/// Runs `command` for the task `id` on a terminal, which the clients of `host` see
+/// and type on, until it exits, nothing came from it or from a client for
+/// `timeout`, or `cancel` completes.
+///
+/// # Errors
+///
+/// Returns the errors of [`Supervisor::spawn_on_terminal_for_task`], and
+/// [`Error::RecordSession`] if the recording cannot be started. A later failure to
+/// record is in [`Ended::end`].
+pub(crate) async fn run_on_terminal(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    id: TaskId,
+    command: TerminalCommand<'_>,
+    host: &mut Host,
+    timeout: Duration,
+    cancel: impl Future<Output = ()>,
+) -> Result<Ended, Error> {
+    let TerminalCommand {
+        command,
+        trimmer,
+        log,
+        logs,
+    } = command;
+    let started = Instant::now();
+    let prepared = host.prepare(logs, log)?;
+    let (spawned, pty) = supervisor
+        .spawn_on_terminal_for_task(store, id, command, prepared.size)
+        .await?;
+    let mut screen = prepared.run(pty);
+    let pgid = spawned.pgid;
+    tracing::info!(task = %id, pgid, "started a step on a terminal");
+    let end = tokio::select! {
+        biased;
+        exit = spawned.wait() => exit.map(End::Exited),
+        () = cancel => Ok(End::Interrupted),
+        idle = screen.until_idle(timeout) => idle.map(|()| End::TimedOut),
+    };
+    let duration = started.elapsed();
+    let daemon_stopping = supervisor.is_stopping();
+    let stopped = tokio::select! {
+        stopped = supervisor.stop(pgid) => stopped,
+        // The step cannot finish its exit while nobody reads its output.
+        never = screen.forever() => match never {},
+    };
+    let recorded = screen.finish();
+    trimmer.finish().await;
+    Ok(Ended {
+        end: end.and_then(|end| recorded.map(|()| end)),
         duration,
         daemon_stopping,
         stopped,

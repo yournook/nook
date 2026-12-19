@@ -91,9 +91,14 @@ pub struct Agent {
     pub command: String,
     /// Arguments passed to the program. `{prompt}` is replaced by the caller.
     pub args: Vec<String>,
+    /// The arguments for an interactive run, in place of [`Agent::args`]. `None`
+    /// for an agent that cannot run interactively.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interactive_args: Option<Vec<String>>,
     /// The text around `{task}`, which it always contains.
     pub prompt: String,
-    /// How long one agent run may take.
+    /// How long one agent run may take, or in an interactive run, how long it may go
+    /// without input or output.
     #[serde(rename = "timeout_ms", with = "millis")]
     pub timeout: Duration,
     /// The file that the entry is from.
@@ -106,6 +111,37 @@ impl Agent {
     #[must_use]
     pub fn prompt_for(&self, task: &str) -> String {
         self.prompt.replace(TASK, task)
+    }
+
+    /// The arguments for an interactive run.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NoInteractiveArgs`] if the agent has none.
+    pub fn interactive_args(&self) -> Result<&[String], Error> {
+        self.interactive_args
+            .as_deref()
+            .ok_or_else(|| Error::NoInteractiveArgs {
+                agent: self.name.clone(),
+                file: self.file,
+            })
+    }
+
+    /// Checks that the agent can run interactively, and that it gets the prompt if
+    /// there is one.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NoInteractiveArgs`] or [`Error::PromptNotPassed`].
+    pub(crate) fn check_interactive(&self, with_prompt: bool) -> Result<(), Error> {
+        let args = self.interactive_args()?;
+        if with_prompt && !args.iter().any(|arg| arg.contains(PROMPT)) {
+            return Err(Error::PromptNotPassed {
+                agent: self.name.clone(),
+                file: self.file,
+            });
+        }
+        Ok(())
     }
 }
 
@@ -384,6 +420,7 @@ mod tests {
         name = "claude"
         command = "claude"
         args = ["-p", "{prompt}"]
+        interactive_args = ["{prompt}"]
         timeout = "90m"
 
         [[gate]]
@@ -457,6 +494,7 @@ mod tests {
         let config = parse(FULL).expect("full config should be valid");
         assert_eq!(config.max_parallel.get(), 5);
         assert_eq!(config.agents[0].args, ["-p", "{prompt}"]);
+        assert_eq!(config.agents[0].interactive_args().unwrap(), ["{prompt}"]);
         assert_eq!(config.agents[0].timeout, Duration::from_mins(90));
         let checks: Vec<_> = config
             .gates
@@ -1279,6 +1317,10 @@ mod tests {
             let text = TWO_AGENTS.replace(valid, invalid);
             assert_eq!(issue_paths(&text), [path], "{invalid}");
         }
+        let interactive =
+            "args = [\"{prompt}\"]\ninteractive_args = [\"chat\"]\nprompt = \"{task}\"";
+        let text = format!("[[agent]]\nname = \"a\"\ncommand = \"a\"\n{interactive}\n");
+        assert_eq!(issue_paths(&text), ["agent[0].interactive_args"]);
     }
 
     #[test]

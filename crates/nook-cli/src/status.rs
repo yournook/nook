@@ -125,11 +125,17 @@ fn list(project: &str, tasks: &[TaskReport]) -> String {
     table("", &[header].into_iter().chain(rows).collect::<Vec<_>>())
 }
 
+fn agent_line(agent: &str, interactive: bool) -> String {
+    let how = if interactive { " (interactive)" } else { "" };
+    format!("{agent}{how}")
+}
+
 fn details(details: &TaskDetails) -> String {
     let TaskDetails {
         task,
         worktree,
         agent,
+        interactive,
         prompt,
         scope,
         agent_prompt,
@@ -142,12 +148,13 @@ fn details(details: &TaskDetails) -> String {
         diff,
         logs,
     } = details;
+    let agent = agent.as_ref().map(|agent| agent_line(agent, *interactive));
     let mut facts = vec![["reason", &task.reason], ["branch", &task.branch]];
     let worktree = worktree.to_string_lossy();
     if !matches!(task.state, TaskState::Queued | TaskState::Cleaned) {
         facts.push(["worktree", &worktree]);
     }
-    if let Some(agent) = agent {
+    if let Some(agent) = &agent {
         facts.push(["agent", agent]);
     }
     let patterns: Vec<_> = scope.iter().map(PathPattern::to_string).collect();

@@ -113,6 +113,9 @@ impl LiveTasks {
             | Response::TaskCleaned { .. }
             | Response::LogsDeleted { .. }
             | Response::ProjectRemoved
+            | Response::SessionResized(_)
+            | Response::SessionOutput { .. }
+            | Response::SessionEnded
             | Response::Error { .. } => {}
         }
     }
@@ -342,6 +345,7 @@ mod tests {
                         prompt: prompt.clone(),
                         agent: None,
                         scope: Vec::new(),
+                        interactive: false,
                     })
                     .unwrap();
             }

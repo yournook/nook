@@ -15,6 +15,10 @@ const DEADLINE: Duration = Duration::from_secs(10);
 /// Writes to a log what a process meets when its terminal goes away. It
 /// survives `SIGHUP`, because it handles it. A job in the background may not
 /// read from the terminal, so it waits for a file instead.
+///
+/// It ends with short waits, not one long sleep. Perl runs a handler between two
+/// operations, so a signal that arrives just before a sleep blocks is not logged
+/// until the sleep ends.
 const WATCHER: &str = r#"
 use strict;
 use IO::Handle;
@@ -33,7 +37,7 @@ if ($go_file) {
 my $written = syswrite STDOUT, "x";
 print $log "write: ", defined $written ? "ok" : $!, "\n";
 print $log "done\n";
-sleep 600 while 1;
+select undef, undef, undef, 0.01 while 1;
 "#;
 
 /// Starts a process that owns a terminal, as the daemon does, with `script`

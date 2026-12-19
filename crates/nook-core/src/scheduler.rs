@@ -38,7 +38,7 @@ use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{StateChanged, TaskCreated, Verdict};
 use crate::paths::NookDir;
-use crate::project::{ProjectName, Registry};
+use crate::project::{self, ProjectName, Registry};
 use crate::status::{self, TaskDetails};
 use crate::store::EventStore;
 use crate::subscription::Subscription;
@@ -150,6 +150,9 @@ impl Scheduler {
         let mut store = self.open_store(project)?;
         let mut running = self.running();
         let running = running.as_mut().ok_or(Error::DaemonStopping)?;
+        // The project may have been removed while the configuration was read. From
+        // here on it cannot be.
+        Registry::load(&self.0.nook)?.find_by_name(project)?;
         let task = store.request_task(limit, |id, trigger| {
             let branch = branch.unwrap_or_else(|| BranchName::for_task(id));
             let reason = match trigger {
@@ -443,6 +446,47 @@ impl Scheduler {
             Ok(deleted)
         })
         .await
+    }
+
+    /// Removes `project` from nook, as [`project::unregister`] does, unless one
+    /// of its tasks is queued or active.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
+    /// [`Error::ProjectNotFound`] if there is no such project,
+    /// [`Error::ProjectBusy`] if a task has not ended, and the errors of reading
+    /// the event store and of writing the registry.
+    ///
+    /// # Panics
+    ///
+    /// Panics if removing the project panics.
+    pub async fn remove_project(&self, project: ProjectName) -> Result<(), Error> {
+        let this = self.clone();
+        spawn_blocking(move || this.remove_project_now(&project))
+            .await
+            .expect("removing a project does not panic")
+    }
+
+    fn remove_project_now(&self, project: &ProjectName) -> Result<(), Error> {
+        Registry::load(&self.0.nook)?.find_by_name(project)?;
+        // Held to the end, so that no task is created meanwhile.
+        let running = self.running();
+        running.as_ref().ok_or(Error::DaemonStopping)?;
+        if self.0.nook.database(project).exists() {
+            let tasks: Vec<_> = self
+                .open_store(project)?
+                .tasks()?
+                .into_iter()
+                .filter(|task| !task.state.is_finished())
+                .map(|task| (task.id, task.state))
+                .collect();
+            if !tasks.is_empty() {
+                return Err(Error::ProjectBusy { tasks });
+            }
+        }
+        project::unregister(&self.0.nook, project)?;
+        Ok(())
     }
 
     /// Starts the queued tasks of every project, as far as slots are free. A

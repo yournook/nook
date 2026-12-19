@@ -112,6 +112,7 @@ impl LiveTasks {
             | Response::TaskDetails(_)
             | Response::TaskCleaned { .. }
             | Response::LogsDeleted { .. }
+            | Response::ProjectRemoved
             | Response::Error { .. } => {}
         }
     }

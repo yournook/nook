@@ -9,7 +9,7 @@ use std::time::Duration;
 use tracing_subscriber::filter::ParseError;
 
 use crate::config::{ConfigFile, ConfigIssue};
-use crate::project::ProjectName;
+use crate::project::Project;
 use crate::task::{TaskId, TaskState};
 use crate::transition::Trigger;
 
@@ -164,10 +164,40 @@ pub enum Error {
     NonUtf8Path { path: PathBuf },
     /// No project is registered under the name.
     #[error("no project named \"{name}\" is registered")]
-    ProjectNotFound { name: ProjectName },
+    ProjectNotFound { name: String },
+    /// Several projects are shown under the name.
+    #[error(
+        "{} projects are named {name:?}; use the internal name of one of them: {}",
+        .projects.len(),
+        format_projects(.projects)
+    )]
+    AmbiguousProject {
+        name: String,
+        projects: Vec<Project>,
+    },
+    /// The project was to be removed, but some of its tasks have not ended.
+    #[error(
+        "the project was not removed, because {}; wait until every task has ended, or cancel \
+         a queued one with `nook task clean <task-id>`",
+        format_tasks(.tasks)
+    )]
+    ProjectBusy { tasks: Vec<(TaskId, TaskState)> },
+    /// The project was to be re-pointed to the repository of another one.
+    #[error(
+        "the repository {} is already registered as the project \"{}\"; to use it for this \
+         project, first run `nook project remove {}`",
+        repository.display(),
+        project.display_name,
+        project.name
+    )]
+    RepositoryInUse {
+        repository: PathBuf,
+        project: Project,
+    },
     /// The repository is not registered as a project.
     #[error(
-        "the repository {} is not registered with nook; run `nook init` in it",
+        "the repository {} is not registered with nook; run `nook init` in it, or \
+         `nook project relocate <project>` if it is the repository of a project and was moved",
         repository.display()
     )]
     ProjectNotRegistered { repository: PathBuf },
@@ -451,6 +481,22 @@ fn format_names(names: &[String]) -> String {
     names
         .iter()
         .map(|name| format!("{name:?}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn format_projects(projects: &[Project]) -> String {
+    projects
+        .iter()
+        .map(|project| format!("{} ({})", project.name, project.git_dir.display()))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn format_tasks(tasks: &[(TaskId, TaskState)]) -> String {
+    tasks
+        .iter()
+        .map(|(id, state)| format!("task {id} is {state}"))
         .collect::<Vec<_>>()
         .join(", ")
 }

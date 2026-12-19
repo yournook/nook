@@ -24,6 +24,10 @@
 //! An entry without `name`, as older versions of nook wrote them, shows its
 //! key as the display name. The entry is not rewritten until it is renamed.
 //!
+//! A project that was removed keeps its entry, with the time in
+//! `removed_at_ms`. Nook then acts as if the project were not registered, and
+//! [`register`] finds the entry again, with everything stored under its name.
+//!
 //! Keys nook does not know are kept as they are, so a registry written by a
 //! newer nook can still be read and updated by an older one.
 
@@ -33,15 +37,17 @@ use std::fmt;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use toml::{Table, Value};
 
 use crate::Error;
 use crate::git;
+use crate::lock::ProjectLock;
 use crate::paths::NookDir;
 
 const MAX_NAME_LEN: usize = 64;
@@ -51,6 +57,7 @@ const FALLBACK_NAME: &str = "project";
 const SUFFIX_LEN: usize = 4;
 const NAME_KEY: &str = "name";
 const GIT_DIR_KEY: &str = "git_dir";
+const REMOVED_KEY: &str = "removed_at_ms";
 
 /// A valid internal project name.
 ///
@@ -190,8 +197,8 @@ pub struct Project {
     /// The name shown to people. It is the name of the folder until it is
     /// changed, and another project may have the same one.
     pub display_name: DisplayName,
-    /// The canonical Git directory shared by all worktrees of the repository,
-    /// as returned by [`find_repository`].
+    /// The Git directory shared by all worktrees of the repository. It is as
+    /// [`find_repository`] returned it, unless the registry was edited by hand.
     pub git_dir: PathBuf,
 }
 
@@ -200,8 +207,21 @@ pub struct Project {
 pub enum Registration {
     /// The repository was registered now.
     Added(Project),
+    /// The repository was registered before and then removed. It is the same
+    /// project again, with its tasks.
+    Restored(Project),
     /// The repository was registered before, and nothing was written.
     AlreadyRegistered(Project),
+}
+
+/// The result of [`relocate`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Relocation {
+    /// The project with its new Git directory.
+    pub project: Project,
+    /// What git said about the worktrees that it could not connect to the new
+    /// Git directory, if there are any.
+    pub unrepaired: Option<String>,
 }
 
 /// The contents of `projects.toml`.
@@ -210,6 +230,16 @@ pub struct Registry {
     /// The whole file, unknown keys included, so that rewriting it keeps them.
     document: Table,
     projects: BTreeMap<ProjectName, Project>,
+    removed: BTreeMap<ProjectName, Removed>,
+}
+
+/// A project that was removed, so that only [`register`] finds it.
+#[derive(Debug, Clone, PartialEq)]
+struct Removed {
+    project: Project,
+    /// When it was removed, in milliseconds since the epoch. Of two removed
+    /// projects with the same repository, the later one is restored.
+    at_ms: i64,
 }
 
 impl Registry {
@@ -244,16 +274,49 @@ impl Registry {
         self.projects
             .get(name)
             .cloned()
-            .ok_or_else(|| Error::ProjectNotFound { name: name.clone() })
+            .ok_or_else(|| Error::ProjectNotFound {
+                name: name.to_string(),
+            })
+    }
+
+    /// The project that a person calls `name`: the one with that internal
+    /// name, or else the only one with that display name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ProjectNotFound`] if no project has that name, and
+    /// [`Error::AmbiguousProject`] if several have it as their display name.
+    pub fn find(&self, name: &str) -> Result<Project, Error> {
+        let mut projects = self.projects.values();
+        if let Some(project) = projects.find(|project| project.name.as_str() == name) {
+            return Ok(project.clone());
+        }
+        let mut shown: Vec<_> = self
+            .projects()
+            .filter(|project| project.display_name.as_str() == name)
+            .collect();
+        if shown.len() > 1 {
+            return Err(Error::AmbiguousProject {
+                name: name.to_owned(),
+                projects: shown,
+            });
+        }
+        shown.pop().ok_or_else(|| Error::ProjectNotFound {
+            name: name.to_owned(),
+        })
     }
 
     /// The project whose Git directory is `git_dir`, as returned by
-    /// [`find_repository`].
+    /// [`find_repository`]. The path in the registry may be another path of the
+    /// same directory, because a person may have written it.
     #[must_use]
     pub(crate) fn find_by_git_dir(&self, git_dir: &Path) -> Option<Project> {
-        self.projects
-            .values()
+        let projects = || self.projects.values();
+        // Equal paths first, so that the other projects, which may be on a disk
+        // that does not answer, are only looked at if nothing else is left.
+        projects()
             .find(|project| project.git_dir == git_dir)
+            .or_else(|| projects().find(|project| is_same_dir(&project.git_dir, git_dir)))
             .cloned()
     }
 
@@ -293,6 +356,7 @@ impl Registry {
             .parse()
             .map_err(|error: toml::de::Error| error.to_string())?;
         let mut projects = BTreeMap::new();
+        let mut removed = BTreeMap::new();
         let entries = match document.get("projects") {
             None => None,
             Some(Value::Table(entries)) => Some(entries),
@@ -318,16 +382,34 @@ impl Registry {
                     .map_err(|error: Error| format!("`projects.{name}.{NAME_KEY}`: {error}"))?,
                 Some(_) => return Err(format!("`projects.{name}.{NAME_KEY}` must be a string")),
             };
-            projects.insert(
-                name.clone(),
-                Project {
-                    name,
-                    display_name,
-                    git_dir,
-                },
-            );
+            let removed_at = match entry.get(REMOVED_KEY) {
+                None => None,
+                Some(Value::Integer(at_ms)) => Some(*at_ms),
+                Some(_) => {
+                    return Err(format!(
+                        "`projects.{name}.{REMOVED_KEY}` must be an integer"
+                    ));
+                }
+            };
+            let project = Project {
+                name: name.clone(),
+                display_name,
+                git_dir,
+            };
+            match removed_at {
+                None => {
+                    projects.insert(name, project);
+                }
+                Some(at_ms) => {
+                    removed.insert(name, Removed { project, at_ms });
+                }
+            }
         }
-        Ok(Self { document, projects })
+        Ok(Self {
+            document,
+            projects,
+            removed,
+        })
     }
 
     /// Adds a project. Its `git_dir` must be valid UTF-8.
@@ -357,14 +439,59 @@ impl Registry {
     /// Changes the display name of the registered project `name`, and nothing
     /// else in its entry.
     fn set_display_name(&mut self, name: &ProjectName, display_name: DisplayName) {
-        if let Some(Value::Table(entries)) = self.document.get_mut("projects")
-            && let Some(Value::Table(entry)) = entries.get_mut(name.as_str())
-        {
-            entry.insert(NAME_KEY.to_owned(), Value::String(display_name.to_string()));
-        }
+        self.entry(name)
+            .insert(NAME_KEY.to_owned(), Value::String(display_name.to_string()));
         if let Some(project) = self.projects.get_mut(name) {
             project.display_name = display_name;
         }
+    }
+
+    /// Changes the Git directory of the registered project `name`, and nothing
+    /// else in its entry.
+    fn set_git_dir(&mut self, name: &ProjectName, git_dir: PathBuf) -> Result<(), Error> {
+        let path = utf8(&git_dir)?.to_owned();
+        self.entry(name)
+            .insert(GIT_DIR_KEY.to_owned(), Value::String(path));
+        if let Some(project) = self.projects.get_mut(name) {
+            project.git_dir = git_dir;
+        }
+        Ok(())
+    }
+
+    /// Marks the registered project `name` as removed.
+    fn remove(&mut self, name: &ProjectName, at_ms: i64) {
+        self.entry(name)
+            .insert(REMOVED_KEY.to_owned(), Value::Integer(at_ms));
+        if let Some(project) = self.projects.remove(name) {
+            self.removed
+                .insert(name.clone(), Removed { project, at_ms });
+        }
+    }
+
+    /// Takes the mark off the project with the Git directory `git_dir` that was
+    /// removed last, and returns it, or `None` if there is none.
+    fn restore(&mut self, git_dir: &Path) -> Option<Project> {
+        let name = self
+            .removed
+            .values()
+            .filter(|removed| is_same_dir(&removed.project.git_dir, git_dir))
+            .max_by_key(|removed| removed.at_ms)?
+            .project
+            .name
+            .clone();
+        self.entry(&name).remove(REMOVED_KEY);
+        let Removed { project, .. } = self.removed.remove(&name)?;
+        self.projects.insert(name, project.clone());
+        Some(project)
+    }
+
+    /// The entry of the project `name`, which is in the registry.
+    fn entry(&mut self, name: &ProjectName) -> &mut Table {
+        self.document
+            .get_mut("projects")
+            .and_then(|projects| projects.get_mut(name.as_str()))
+            .and_then(Value::as_table_mut)
+            .expect("every project was parsed from its entry or inserted with one")
     }
 
     fn to_toml(&self) -> String {
@@ -391,6 +518,9 @@ impl Registry {
 ///
 /// A repository that is registered already is not changed, whatever
 /// `display_name` is. Use [`rename`] to change the display name.
+///
+/// A repository whose project was removed gets that project back, under the same
+/// internal name. Its display name is `display_name`, or else the one it had.
 ///
 /// The registry is locked while it is read and rewritten, and the new file
 /// replaces the old one in a single rename, so concurrent registrations do not
@@ -419,9 +549,7 @@ fn register_with(
     mut suffix: impl FnMut() -> String,
 ) -> Result<Registration, Error> {
     let git_dir = find_repository(dir)?;
-    if git_dir.to_str().is_none() {
-        return Err(Error::NonUtf8Path { path: git_dir });
-    }
+    utf8(&git_dir)?;
     let folder = match dot_git_parent(&git_dir) {
         Some(folder) => folder.to_path_buf(),
         None => worktree_root(dir)?,
@@ -434,12 +562,22 @@ fn register_with(
     if let Some(existing) = registry.find_by_git_dir(&git_dir) {
         return Ok(Registration::AlreadyRegistered(existing));
     }
+    if let Some(mut project) = registry.restore(&git_dir) {
+        if let Some(display_name) = display_name {
+            registry.set_display_name(&project.name, display_name.clone());
+            project.display_name = display_name;
+        }
+        write_atomically(&nook.projects_file(), registry.to_toml().as_bytes())?;
+        tracing::info!(project = %project.name, "restored project");
+        return Ok(Registration::Restored(project));
+    }
     let base = internal_name_base(&folder_name.to_string_lossy());
     let name = loop {
         let candidate: ProjectName = format!("{base}-{}", suffix())
             .parse()
             .expect("the base and the suffix make a valid name");
         let taken = registry.projects.contains_key(&candidate)
+            || registry.removed.contains_key(&candidate)
             || nook.project_dir(&candidate).exists()
             || nook.worktrees(&candidate).exists();
         if !taken {
@@ -495,6 +633,113 @@ pub fn rename(nook: &NookDir, dir: &Path, display_name: DisplayName) -> Result<P
     Ok(Project {
         display_name,
         ..project
+    })
+}
+
+/// Makes nook forget the project `name` and returns it. Its entry stays, with a
+/// mark, so that [`register`] finds it again. Nothing else changes: the
+/// repository, the worktrees, and the directories under `~/.nook` stay.
+///
+/// It does not look at the tasks. Only the
+/// [`Scheduler`](crate::scheduler::Scheduler) can tell that none is active or
+/// starts meanwhile.
+///
+/// The registry is locked and replaced as in [`register`].
+///
+/// # Errors
+///
+/// Returns [`Error::ProjectNotFound`] if no project has that name, and
+/// [`Error::ReadRegistry`], [`Error::InvalidRegistry`] or
+/// [`Error::WriteRegistry`] if the registry cannot be read or written.
+pub(crate) fn unregister(nook: &NookDir, name: &ProjectName) -> Result<Project, Error> {
+    let _lock = lock_registry(nook)?;
+
+    let mut registry = Registry::load(nook)?;
+    let project = registry.find_by_name(name)?;
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    registry.remove(name, i64::try_from(now.as_millis()).unwrap_or(i64::MAX));
+    write_atomically(&nook.projects_file(), registry.to_toml().as_bytes())?;
+    tracing::info!(project = %name, "removed project");
+    Ok(project)
+}
+
+/// Re-points the project `name` to the repository that contains `dir`, for
+/// example after the repository was moved. Its names and the directories under
+/// `~/.nook` stay as they are.
+///
+/// Git loses the linked worktrees of a repository that is moved, which are the
+/// worktrees of the tasks. If the old Git directory is gone, they are connected
+/// to the new one with `git worktree repair`. If it still exists, they belong to
+/// it and are left alone. A worktree that cannot be repaired does not stop the
+/// change, because it may have been broken before and may not be one of nook.
+///
+/// The registry is locked and replaced as in [`register`].
+///
+/// # Errors
+///
+/// Returns the errors of [`find_repository`], [`Error::ProjectNotFound`] if no
+/// project has that name, [`Error::RepositoryInUse`] if another project has the
+/// repository, [`Error::NonUtf8Path`] if the Git directory path is not UTF-8,
+/// [`Error::ProjectLock`] if the project lock cannot be taken, and [`Error::ReadRegistry`], [`Error::InvalidRegistry`] or
+/// [`Error::WriteRegistry`] if the registry cannot be read or written. The
+/// registry is unchanged then.
+pub fn relocate(nook: &NookDir, name: &ProjectName, dir: &Path) -> Result<Relocation, Error> {
+    let git_dir = find_repository(dir)?;
+
+    let _lock = lock_registry(nook)?;
+
+    let mut registry = Registry::load(nook)?;
+    let project = registry.find_by_name(name)?;
+    let mut unrepaired = None;
+    if project.git_dir == git_dir {
+        return Ok(Relocation {
+            project,
+            unrepaired,
+        });
+    }
+    if let Some(other) = registry.find_by_git_dir(&git_dir)
+        && other.name != project.name
+    {
+        return Err(Error::RepositoryInUse {
+            repository: git_dir,
+            project: other,
+        });
+    }
+    registry.set_git_dir(name, git_dir.clone())?;
+    // Before the registry is written, so that a run that stops in between can be
+    // repeated.
+    if !project.git_dir.exists() {
+        let _lock = ProjectLock::acquire(&nook.project_lock(name))?;
+        let output = git::run(&git_dir, &["worktree", "repair"])?;
+        if !output.status.success() {
+            unrepaired = Some(String::from_utf8_lossy(&output.stderr).trim().to_owned());
+        }
+    }
+    write_atomically(&nook.projects_file(), registry.to_toml().as_bytes())?;
+    tracing::info!(
+        project = %name,
+        from = %project.git_dir.display(),
+        to = %git_dir.display(),
+        "re-pointed project"
+    );
+    Ok(Relocation {
+        project: Project { git_dir, ..project },
+        unrepaired,
+    })
+}
+
+/// Whether both paths lead to the same existing directory.
+fn is_same_dir(a: &Path, b: &Path) -> bool {
+    let id = |path| fs::metadata(path).map(|found| (found.dev(), found.ino()));
+    matches!((id(a), id(b)), (Ok(a), Ok(b)) if a == b)
+}
+
+/// `path` as the registry stores it.
+fn utf8(path: &Path) -> Result<&str, Error> {
+    path.to_str().ok_or_else(|| Error::NonUtf8Path {
+        path: path.to_path_buf(),
     })
 }
 
@@ -656,7 +901,7 @@ mod tests {
 
     use super::{
         DisplayName, Project, ProjectName, Registration, Registry, find_repository,
-        internal_name_base, register, register_with, rename,
+        internal_name_base, register, register_with, relocate, rename, unregister,
     };
     use crate::Error;
     use crate::paths::NookDir;
@@ -687,7 +932,7 @@ mod tests {
     fn added(nook: &NookDir, dir: &Path, display_name: Option<&str>) -> Project {
         match register(nook, dir, display_name.map(display)).unwrap() {
             Registration::Added(project) => project,
-            other @ Registration::AlreadyRegistered(_) => panic!("{other:?}"),
+            other => panic!("{other:?}"),
         }
     }
 
@@ -1016,6 +1261,10 @@ mod tests {
         );
         let message = error.to_string();
         assert!(message.contains("run `nook init` in it"), "{message}");
+        assert!(
+            message.contains("`nook project relocate <project>`") && message.contains("was moved"),
+            "{message}"
+        );
     }
 
     #[test]
@@ -1194,6 +1443,310 @@ mod tests {
     }
 
     #[test]
+    fn a_moved_repository_is_found_again_after_relocate_and_keeps_its_data() {
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        let repo = temp.path().join("repo");
+        init_repo(&repo);
+        let before = added(&nook, &repo, Some("Shop"));
+        let data = nook.project_dir(&before.name).join("note");
+        std::fs::create_dir_all(data.parent().unwrap()).unwrap();
+        std::fs::write(&data, "keep").unwrap();
+        let moved = temp.path().join("moved");
+        std::fs::rename(&repo, &moved).unwrap();
+        let in_subdirectory = moved.join("src");
+        std::fs::create_dir(&in_subdirectory).unwrap();
+
+        let relocation = relocate(&nook, &before.name, &in_subdirectory).unwrap();
+
+        let project = Project {
+            git_dir: moved.join(".git"),
+            ..before
+        };
+        assert_eq!(relocation.project, project);
+        assert_eq!(relocation.unrepaired, None);
+        let resolved = Registry::load(&nook).unwrap().resolve(&moved).unwrap();
+        assert_eq!(resolved, project);
+        assert_eq!(std::fs::read_to_string(&data).unwrap(), "keep");
+
+        let written = std::fs::read(nook.projects_file()).unwrap();
+        let again = relocate(&nook, &project.name, &moved).unwrap();
+        assert_eq!(again.project, project);
+        assert_eq!(std::fs::read(nook.projects_file()).unwrap(), written);
+    }
+
+    #[test]
+    fn relocate_repairs_the_worktrees_of_a_moved_repository_and_reports_the_others() {
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        let repo = temp.path().join("repo");
+        init_repo(&repo);
+        let good = temp.path().join("good");
+        add_worktree(&repo, &good);
+        let broken = temp.path().join("broken");
+        git(
+            &repo,
+            &["worktree", "add", "-b", "other", broken.to_str().unwrap()],
+        );
+        std::fs::remove_file(broken.join(".git")).unwrap();
+        std::fs::create_dir(broken.join(".git")).unwrap();
+        let project = added(&nook, &repo, None);
+        let moved = temp.path().join("moved");
+        std::fs::rename(&repo, &moved).unwrap();
+        find_repository(&good).unwrap_err();
+
+        let relocation = relocate(&nook, &project.name, &moved).unwrap();
+
+        let unrepaired = relocation.unrepaired.unwrap();
+        assert!(
+            unrepaired.contains(broken.to_str().unwrap()),
+            "{unrepaired}"
+        );
+        let registry = Registry::load(&nook).unwrap();
+        assert_eq!(registry.resolve(&good).unwrap(), relocation.project);
+    }
+
+    #[test]
+    fn relocate_to_a_copy_leaves_the_worktrees_with_the_original() {
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        let repo = temp.path().join("repo");
+        init_repo(&repo);
+        let worktree = temp.path().join("wt");
+        add_worktree(&repo, &worktree);
+        let project = added(&nook, &repo, None);
+        let copy = temp.path().join("copy");
+        let copied = std::process::Command::new("cp")
+            .arg("-R")
+            .args([&repo, &copy])
+            .status()
+            .unwrap();
+        assert!(copied.success());
+
+        relocate(&nook, &project.name, &copy).unwrap();
+
+        let registry = Registry::load(&nook).unwrap();
+        assert_eq!(registry.resolve(&copy).unwrap().name, project.name);
+        assert_eq!(find_repository(&worktree).unwrap(), repo.join(".git"));
+    }
+
+    #[test]
+    fn relocate_to_the_repository_of_another_project_changes_nothing() {
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        let first = temp.path().join("first");
+        let second = temp.path().join("second");
+        init_repo(&first);
+        init_repo(&second);
+        let first = added(&nook, &first, None);
+        let other = added(&nook, &second, None);
+        let before = std::fs::read(nook.projects_file()).unwrap();
+
+        let error = relocate(&nook, &first.name, &second).unwrap_err();
+
+        assert!(
+            matches!(&error, Error::RepositoryInUse { project, .. } if *project == other),
+            "{error:?}"
+        );
+        let error = relocate(&nook, &name("nope"), &second).unwrap_err();
+        assert!(matches!(error, Error::ProjectNotFound { .. }), "{error:?}");
+        assert_eq!(std::fs::read(nook.projects_file()).unwrap(), before);
+    }
+
+    #[test]
+    fn an_unregistered_project_is_gone_until_its_repository_is_registered_again() {
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        let repo = temp.path().join("repo");
+        let other = temp.path().join("other");
+        init_repo(&repo);
+        init_repo(&other);
+        let project = added(&nook, &repo, Some("Shop"));
+        let other = added(&nook, &other, None);
+
+        assert_eq!(unregister(&nook, &project.name).unwrap(), project);
+
+        let registry = Registry::load(&nook).unwrap();
+        for result in [
+            registry.find_by_name(&project.name),
+            registry.find("Shop"),
+            unregister(&nook, &project.name),
+        ] {
+            assert!(
+                matches!(result, Err(Error::ProjectNotFound { .. })),
+                "{result:?}"
+            );
+        }
+        assert!(matches!(
+            registry.resolve(&repo),
+            Err(Error::ProjectNotRegistered { .. })
+        ));
+        assert_eq!(registry.projects().collect::<Vec<_>>(), [other]);
+
+        assert_eq!(
+            register(&nook, &repo, None).unwrap(),
+            Registration::Restored(project.clone())
+        );
+        assert_eq!(
+            register(&nook, &repo, None).unwrap(),
+            Registration::AlreadyRegistered(project.clone())
+        );
+
+        unregister(&nook, &project.name).unwrap();
+        let renamed = Project {
+            display_name: display("New"),
+            ..project
+        };
+        assert_eq!(
+            register(&nook, &repo, Some(display("New"))).unwrap(),
+            Registration::Restored(renamed.clone())
+        );
+        let registry = Registry::load(&nook).unwrap();
+        assert_eq!(registry.resolve(&repo).unwrap(), renamed);
+    }
+
+    #[test]
+    fn the_internal_name_of_a_removed_project_is_not_given_to_another_one() {
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        let removed = temp.path().join("one/repo");
+        let repo = temp.path().join("two/repo");
+        init_repo(&removed);
+        init_repo(&repo);
+        temp.register_project("repo-aaaa", &removed);
+        unregister(&nook, &name("repo-aaaa")).unwrap();
+
+        let mut draws = ["aaaa", "bbbb"].into_iter();
+        let registration =
+            register_with(&nook, &repo, None, || draws.next().unwrap().to_owned()).unwrap();
+
+        let Registration::Added(project) = registration else {
+            panic!("{registration:?}");
+        };
+        assert_eq!(project.name, name("repo-bbbb"));
+    }
+
+    /// A moved repository that was registered as a new project by mistake.
+    #[test]
+    fn of_two_removed_projects_with_one_repository_the_last_one_is_restored() {
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        let repo = temp.path().join("repo");
+        init_repo(&repo);
+        let moved = temp.path().join("moved");
+        // Both orders, so that neither the first nor the last name always wins.
+        for (old, new) in [("a", "b"), ("d", "c")] {
+            temp.register_project(old, &repo);
+            std::fs::rename(&repo, &moved).unwrap();
+            temp.register_project(new, &moved);
+            unregister(&nook, &name(new)).unwrap();
+            relocate(&nook, &name(old), &moved).unwrap();
+            // The time is in milliseconds, and two removals must differ.
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            unregister(&nook, &name(old)).unwrap();
+
+            let registration = register(&nook, &moved, None).unwrap();
+
+            assert!(
+                matches!(&registration, Registration::Restored(project) if project.name == name(old)),
+                "{registration:?}"
+            );
+            unregister(&nook, &name(old)).unwrap();
+            std::fs::rename(&moved, &repo).unwrap();
+        }
+    }
+
+    #[test]
+    fn unknown_keys_survive_unregister_register_and_relocate() {
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        let repo = temp.path().join("repo");
+        init_repo(&repo);
+        temp.register_project("app", &repo);
+        let registry = std::fs::read_to_string(nook.projects_file()).unwrap();
+        let registry = format!("future = 1\n\n{}\nfuture = true\n", registry.trim_end());
+        std::fs::write(nook.projects_file(), registry).unwrap();
+        let entry = || {
+            let text = std::fs::read_to_string(nook.projects_file()).unwrap();
+            let document: toml::Table = text.parse().unwrap();
+            assert_eq!(document["future"].as_integer(), Some(1), "{text}");
+            let entry = document["projects"]["app"].as_table().unwrap().clone();
+            assert_eq!(entry["future"].as_bool(), Some(true), "{text}");
+            entry
+        };
+        let before = entry();
+
+        unregister(&nook, &name("app")).unwrap();
+        assert_eq!(entry().len(), before.len() + 1);
+        register(&nook, &repo, None).unwrap();
+        assert_eq!(entry(), before);
+
+        let moved = temp.path().join("moved");
+        std::fs::rename(&repo, &moved).unwrap();
+        relocate(&nook, &name("app"), &moved).unwrap();
+        assert_eq!(entry()["git_dir"].as_str(), moved.join(".git").to_str());
+    }
+
+    #[test]
+    fn a_path_written_by_hand_matches_through_a_symbolic_link() {
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        let repo = temp.path().join("repo");
+        init_repo(&repo);
+        let link = temp.path().join("link");
+        std::os::unix::fs::symlink(&repo, &link).unwrap();
+        nook.create().unwrap();
+        std::fs::write(
+            nook.projects_file(),
+            format!(
+                "[projects.gone]\ngit_dir = \"/nonexistent/.git\"\n\
+                 [projects.app]\ngit_dir = {:?}\n",
+                link.join(".git").to_str().unwrap()
+            ),
+        )
+        .unwrap();
+
+        let registry = Registry::load(&nook).unwrap();
+        assert_eq!(registry.resolve(&repo).unwrap().name, name("app"));
+        assert!(matches!(
+            register(&nook, &repo, None).unwrap(),
+            Registration::AlreadyRegistered(_)
+        ));
+        unregister(&nook, &name("app")).unwrap();
+        assert!(matches!(
+            register(&nook, &repo, None).unwrap(),
+            Registration::Restored(project) if project.name == name("app")
+        ));
+    }
+
+    #[test]
+    fn a_project_is_found_by_its_internal_name_or_by_a_display_name_of_its_own() {
+        let registry = Registry::parse(
+            "[projects.a-1111]\nname = \"Shop\"\ngit_dir = \"/src/a/.git\"\n\
+             [projects.b-2222]\nname = \"Shop\"\ngit_dir = \"/src/b/.git\"\n\
+             [projects.c-3333]\nname = \"a-1111\"\ngit_dir = \"/src/c/.git\"\n\
+             [projects.d-4444]\nname = \"My App\"\ngit_dir = \"/src/d/.git\"\n\
+             [projects.e-5555]\nname = \"My App\"\ngit_dir = \"/src/e/.git\"\n\
+             removed_at_ms = 1\n",
+        )
+        .unwrap();
+        for (text, expected) in [
+            ("b-2222", "b-2222"),
+            ("a-1111", "a-1111"),
+            ("My App", "d-4444"),
+        ] {
+            assert_eq!(registry.find(text).unwrap().name, name(expected));
+        }
+        let message = registry.find("Shop").unwrap_err().to_string();
+        assert!(
+            message.contains("a-1111 (/src/a/.git), b-2222 (/src/b/.git)"),
+            "{message}"
+        );
+        let message = registry.find("No Such").unwrap_err().to_string();
+        assert!(message.contains("\"No Such\""), "{message}");
+    }
+
+    #[test]
     fn projects_with_the_same_display_name_are_told_apart_by_their_folder() {
         let registry = Registry::parse(
             "[projects.a-1111]\nname = \"Shop\"\ngit_dir = \"/src/a/.git\"\n\
@@ -1246,6 +1799,10 @@ mod tests {
             (
                 "[projects.app]\ngit_dir = \"rel\"",
                 "must be an absolute path",
+            ),
+            (
+                "[projects.app]\ngit_dir = \"/a\"\nremoved_at_ms = true",
+                "`projects.app.removed_at_ms` must be an integer",
             ),
             (
                 "[projects.app]\ngit_dir = \"/a\"\nname = 1",

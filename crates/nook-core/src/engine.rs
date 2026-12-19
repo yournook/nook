@@ -48,6 +48,8 @@ pub enum Command {
         project: ProjectName,
         task: Option<TaskId>,
     },
+    /// Removes a project from nook, as [`Scheduler::remove_project`] does.
+    RemoveProject { project: ProjectName },
 }
 
 /// Runs commands and returns their responses.
@@ -154,6 +156,11 @@ impl Engine {
                 .delete_logs(project, task)
                 .await
                 .map(|tasks| Response::LogsDeleted { tasks }),
+            Command::RemoveProject { project } => self
+                .scheduler
+                .remove_project(project)
+                .await
+                .map(|()| Response::ProjectRemoved),
         };
         result.unwrap_or_else(|error| Response::error(ErrorCode::RequestFailed, describe(&error)))
     }

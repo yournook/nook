@@ -1,5 +1,5 @@
 # requests
-{"type":"hello","protocol":11}
+{"type":"hello","protocol":12}
 {"type":"ping"}
 {"type":"run","project":"app","branch":"feature/x","agent":"plain","prompt":"fix \"it\"\nnow"}
 {"type":"wait","project":"app","task":7}
@@ -14,8 +14,9 @@
 {"type":"subscribe","project":"app","after":41}
 {"type":"delete_logs","project":"app","task":7}
 {"type":"delete_logs","project":"app"}
+{"type":"remove_project","project":"app"}
 # responses
-{"type":"welcome","protocol":11,"version":"0.1.0"}
+{"type":"welcome","protocol":12,"version":"0.1.0"}
 {"type":"pong"}
 {"type":"task","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1"}
 {"type":"interrupt_requested"}
@@ -31,6 +32,7 @@
 {"type":"slots","max_parallel":3,"used":1}
 {"type":"slots","max_parallel":null,"used":0}
 {"type":"logs_deleted","tasks":[7]}
+{"type":"project_removed"}
 {"type":"error","code":"request_failed","message":"no task 7"}
 {"type":"error","code":"invalid_json","message":"expected value at line 1 column 1"}
 {"type":"error","code":"invalid_request","message":"a request has a \"type\""}

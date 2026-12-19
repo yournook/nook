@@ -76,6 +76,7 @@ impl Fixture {
                     reason: task.reason.to_owned(),
                     prompt: task.request.map(|(_, prompt)| prompt.to_owned()),
                     agent: task.request.map(|(agent, _)| agent.to_owned()),
+                    scope: Vec::new(),
                     interactive: false,
                 }
             })

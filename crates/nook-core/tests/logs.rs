@@ -64,7 +64,13 @@ async fn run_task(files: &[(&str, &[u8])], setup: &str, agent: &str, checks: [&s
     let store = EventStore::open(&nook, &project).unwrap();
 
     let id = scheduler
-        .request(project.clone(), None, None, "a prompt".to_owned())
+        .request(
+            project.clone(),
+            None,
+            None,
+            Vec::new(),
+            "a prompt".to_owned(),
+        )
         .await
         .unwrap()
         .id;

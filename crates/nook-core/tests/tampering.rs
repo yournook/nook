@@ -65,7 +65,13 @@ impl Fixture {
     async fn run(&self, script: &str) -> Task {
         let id = self
             .scheduler
-            .request(self.project.clone(), None, None, script.to_owned())
+            .request(
+                self.project.clone(),
+                None,
+                None,
+                Vec::new(),
+                script.to_owned(),
+            )
             .await
             .unwrap()
             .id;

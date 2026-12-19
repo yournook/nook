@@ -62,7 +62,7 @@ impl Fixture {
         std::fs::create_dir(&dir).unwrap();
         let prompt = agent.write_to(&dir).path().to_str().unwrap().to_owned();
         self.scheduler
-            .request(self.project.clone(), None, None, prompt)
+            .request(self.project.clone(), None, None, Vec::new(), prompt)
             .await
             .unwrap()
     }

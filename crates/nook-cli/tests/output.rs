@@ -303,6 +303,7 @@ fn following_a_log_over_the_limit_prints_what_the_file_holds_in_the_end() {
             reason: "the worktree is ready".to_owned(),
             prompt: None,
             agent: None,
+            scope: Vec::new(),
             interactive: false,
         })
         .expect("the task should be created");

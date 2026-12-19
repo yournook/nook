@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::event::{CheckResult, Decision, DiffSummary, Event, Risk, Signal};
+use crate::pattern::PathPattern;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_log::{self, LogFiles, Step};
@@ -54,6 +55,9 @@ pub struct TaskDetails {
     /// What the user wrote, or `None` for a task older than this field and for an
     /// interactive one that was started without a prompt.
     pub prompt: Option<String>,
+    /// The files that the user expects the task to change, or empty if the user
+    /// gave no scope.
+    pub scope: Vec<PathPattern>,
     /// The whole text that the agent got, once it was started with one.
     pub agent_prompt: Option<String>,
     /// The commit to verify, once the agent has ended.
@@ -132,6 +136,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     // reported as ended without its last results.
     let task = store.task(id)?;
     let (mut agent, mut prompt, mut agent_prompt) = (None, None, None);
+    let mut scope = Vec::new();
     let mut interactive = false;
     let mut commit = None;
     let mut diff = None;
@@ -152,7 +157,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
             Event::RiskJudged(judged) => risk = Some(judged),
             Event::SignalsFound(found) => signals = found.signals,
             Event::TaskCreated(created) => {
-                (agent, prompt) = (created.agent, created.prompt);
+                (agent, prompt, scope) = (created.agent, created.prompt, created.scope);
                 interactive = created.interactive;
             }
             Event::AgentPrompted(prompted) => {
@@ -198,6 +203,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
         agent,
         interactive,
         prompt,
+        scope,
         agent_prompt,
         commit,
         runs: u32::try_from(runs.len()).unwrap_or(u32::MAX),

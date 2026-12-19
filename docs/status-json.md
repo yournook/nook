@@ -61,6 +61,7 @@ If the command fails, for example because the task does not exist, it prints not
     "agent": "pstack",
     "interactive": false,
     "prompt": "Fix the login",
+    "scope": [],
     "agent_prompt": "/pstack:poteto-mode Fix the login",
     "commit": "c0ffee",
     "runs": 1,
@@ -146,6 +147,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `agent` | string or null | The name of the agent in `nook.toml` or `~/.nook/nook.toml`, or null if the task was created before Nook recorded it and has not started since. |
 | `interactive` | boolean | Whether the user talks to the agent on a terminal, as with `nook run --interactive`. |
 | `prompt` | string or null | What the user wrote, or null if an interactive agent was started without a prompt, or if the task was created before Nook recorded it. |
+| `scope` | array | The patterns of `nook run --scope` for the files that the user expects the task to change, as written. Empty if the user gave none. |
 | `agent_prompt` | string or null | The whole text that the agent got: the `prompt` of the agent with what the user wrote in place of `{task}`. Null before the agent starts, for an interactive agent without a prompt, and for a task that ran before Nook recorded it. |
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. |
 | `runs` | number | How many times the task has run, counting the one that runs now. 1 at first, and one more each time `nook task recheck` runs the checks again. |
@@ -176,21 +178,21 @@ Each item of `checks`:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `level` | string | `low`, `medium`, or `high`: the highest level in `rules`, or `low` if it is empty. A task with `high` has a signal `high_risk`. |
-| `rules` | array | Every `[[risk.rule]]` that matches a changed file, the highest level first. |
+| `rules` | array | Every `[[risk.rule]]` that matches a changed file, the highest level first. If the task changed files outside its `scope`, they are in one more rule with the level `high`, after the other rules with that level. |
 
 Each item of `rules`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `level` | string | The level of the rule: `low`, `medium`, or `high`. |
-| `reason` | string | The reason of the rule. |
-| `files` | array | The paths of the changed files that the rule matches, relative to the root of the repository. |
+| `reason` | string | The reason of the rule. For files outside the `scope` of the task, it names the patterns. The wording of that can change. |
+| `files` | array | The paths of the changed files that the rule matches, or that are outside the `scope` of the task, relative to the root of the repository. |
 
 Each item of `signals`. They are ordered by kind, then by subject, and then by detail:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `kind` | string | What was found. `nothing_changed`: the task has the same files as its base commit. `no_gate`: neither `nook.toml` nor `~/.nook/nook.toml` has a gate, so nothing was checked. `gate_not_passed`: a check with `on_fail` `review` did not pass. Its subject is the check. `protected_file_changed`: the task added, changed, or deleted a file that a `[[protect]]` rule matches, or `nook.toml`. Its subject is the file, and each file has one signal. A renamed file counts as a deleted and an added one. `high_risk`: the task added, changed, or deleted a file that a `[[risk.rule]]` with the level `high` matches. Its subject is the file, and each file has one signal. `result_changed`: a check had another outcome in an earlier run, with the same commit, the same command, and the same environment. Its subject is the check, and each check has one signal, which names the latest earlier run that differs. The name of the gate and the commit of `nook.toml` do not count. |
+| `kind` | string | What was found. `nothing_changed`: the task has the same files as its base commit. `no_gate`: neither `nook.toml` nor `~/.nook/nook.toml` has a gate, so nothing was checked. `gate_not_passed`: a check with `on_fail` `review` did not pass. Its subject is the check. `protected_file_changed`: the task added, changed, or deleted a file that a `[[protect]]` rule matches, or `nook.toml`. Its subject is the file, and each file has one signal. A renamed file counts as a deleted and an added one. `high_risk`: the task added, changed, or deleted a file that a `[[risk.rule]]` with the level `high` matches, or that is outside the `scope` of the task. Its subject is the file, and each file has one signal. `result_changed`: a check had another outcome in an earlier run, with the same commit, the same command, and the same environment. Its subject is the check, and each check has one signal, which names the latest earlier run that differs. The name of the gate and the commit of `nook.toml` do not count. |
 | `subject` | object, or missing | What the signal is about. Missing if it is about the whole task. |
 | `detail` | string | What was found, for a person. The wording can change. |
 

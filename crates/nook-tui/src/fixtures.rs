@@ -130,6 +130,7 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         agent: Some("claude".to_owned()),
         interactive: false,
         prompt: overview.prompt.clone(),
+        scope: Vec::new(),
         agent_prompt: overview.prompt.clone(),
         commit: None,
         runs: 1,

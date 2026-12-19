@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  q close   enter to the text   tab next     j k move  ctrl+d ctrl+u scroll ┃
+ ┃  space keys   q close   D clean   tab next  j k move  ctrl+d ctrl+u scroll ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  enter open   tab next that needs you   q leave               j k move  / find
+  space keys   enter open   D clean   n new                    j k move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -138,9 +138,10 @@
 20:1-1 bold
 20:78-78 bold
 21:1-1 bold
-21:4-4 bold
-21:14-18 bold
-21:34-36 bold
+21:4-8 bold
+21:17-17 bold
+21:27-27 bold
+21:37-39 bold
 21:47-47 dim
 21:49-49 dim
 21:51-54 dim
@@ -151,13 +152,12 @@
 22:1-78 bold
 23:2-6 dim
 23:8-11 dim
-23:15-17 dim
-23:19-22 dim
-23:24-27 dim
-23:29-33 dim
-23:35-37 dim
-23:41-41 dim
-23:43-47 dim
+23:15-19 dim
+23:21-24 dim
+23:28-28 dim
+23:30-34 dim
+23:38-38 dim
+23:40-42 dim
 23:63-63 dim
 23:65-65 dim
 23:67-70 dim

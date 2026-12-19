@@ -13,11 +13,14 @@ use nook_core::protocol::Response;
 use nook_core::status::{CheckReport, StepLog, TaskDetails, TaskReport};
 use nook_core::subscription::{Slots, TaskOverview};
 use nook_core::task::{TaskId, TaskState};
+use nook_core::transition::transitions;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::{Event, KeyCode};
 
 use crate::app::{App, Update};
+use crate::asker::{Answer, Ask};
 use crate::reader::{Piece, Read, Results, Source};
 use crate::text::width;
 use crate::theme::{Depth, Scheme, Theme};
@@ -84,13 +87,39 @@ pub(crate) fn verifying(id: u64, gate: (u32, u32, &str), seconds: u64) -> TaskOv
 
 /// An app that has the `tasks`, as after a snapshot.
 pub(crate) fn app(scheme: Scheme, tasks: Vec<TaskOverview>) -> App {
-    let mut app = App::new("app", Theme::new(scheme, Depth::Exact));
+    let mut app = App::new(
+        "app",
+        "app".parse().unwrap(),
+        Theme::new(scheme, Depth::Exact),
+    );
     app.daemon(Update::Message(Response::Snapshot { seq: 1, tasks }));
     app.daemon(Update::Message(Response::Slots(Slots {
         max_parallel: std::num::NonZeroUsize::new(4),
         used: 0,
     })));
     app
+}
+
+/// Every state, from the transition table.
+pub(crate) fn states() -> Vec<TaskState> {
+    let mut all = Vec::new();
+    for (from, _, to) in transitions() {
+        for state in from.into_iter().chain([to]) {
+            if !all.contains(&state) {
+                all.push(state);
+            }
+        }
+    }
+    all
+}
+
+/// Tells the app that a task is now like `overview`.
+pub(crate) fn put(app: &mut App, overview: TaskOverview) {
+    let mut tasks: Vec<TaskOverview> = app.live.tasks().cloned().collect();
+    tasks.retain(|other| other.task.id != overview.task.id);
+    tasks.push(overview);
+    tasks.sort_by_key(|overview| overview.task.id);
+    app.daemon(Update::Message(Response::Snapshot { seq: 2, tasks }));
 }
 
 /// Draws the app on a screen of `width` and `height`.
@@ -237,8 +266,10 @@ pub(crate) fn open(app: &mut App, results: Results, read: &dyn Fn(&Source) -> [S
 }
 
 pub(crate) fn give_results(app: &mut App, results: Results) {
+    let wanted = app.wanted();
     app.read(Read::Results {
         task: results.details.task.id,
+        revision: wanted.map_or(0, |wanted| wanted.revision),
         results: Ok(Box::new(results)),
     });
 }
@@ -522,4 +553,17 @@ pub(crate) fn text_like_the_design(source: &Source) -> [String; 2] {
         Source::Commit { .. } => return named(source),
     };
     [text.to_owned(), String::new()]
+}
+
+/// Presses a key for each of `keys`, and gives a dialog that asks for them the agents
+/// of a `nook.toml`.
+pub(crate) fn press_keys(app: &mut App, keys: &str) {
+    for key in keys.chars() {
+        app.event(Event::Key(KeyCode::Char(key).into()));
+    }
+    if let Some(Ask::Agents { form }) = app.asks.pop() {
+        let agents = ["claude", "codex", "tests"].map(str::to_owned);
+        let agents = Ok(agents.to_vec());
+        app.answered(Answer::Agents { form, agents });
+    }
 }

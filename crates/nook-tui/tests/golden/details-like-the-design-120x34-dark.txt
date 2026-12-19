@@ -25,13 +25,13 @@
     ┃│ commits  3                                 │ │                                                             │┃
     ┃│   ccccccc Limit the login attempts per em… │ │                                                             │┃
 ╭─ 1┃│   ccccccc Update the spec to 10 attempts … │ │                                                             │┃───╮
-│ ○ ┃│   ccccccc Remove the old login form        │ │                                                             │┃   │
-│ ● ┃╰──────────────────────────────── ↓ 10 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+│ ○ ┃╰──────────────────────────────── ↓ 11 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+│ ● ┃  a Approve all 5   r Reject                                                                                  ┃   │
 │ ga┃                                                                                                              ┃s  │
-│ Ad┃  q close   enter to the text   tab next                               j k move  ctrl+d ctrl+u scroll  / find ┃   │
+│ Ad┃  space keys   q close   c recheck   D clean   tab next                j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  enter open   tab next that needs you   q leave                                                   h j k l move  / find
+  space keys   enter open   a approve   r reject   c recheck   D clean   n new                     h j k l move  / find
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -437,10 +437,12 @@
 27:1-1 on #1c1c2b
 27:2-2 hover on #1c1c2b
 27:3-3 on #1c1c2b
-27:4-5 yellow
-27:50-50 yellow
-27:52-52 line
-27:114-114 line
+27:4-37 yellow
+27:39-39 dim
+27:41-42 dim
+27:44-47 dim
+27:49-50 yellow
+27:52-114 line
 27:115-115 yellow
 27:116-118 on #1c1c2b
 27:119-119 #6b635b on #1c1c2b
@@ -448,12 +450,21 @@
 28:1-1 on #1c1c2b
 28:2-2 #6b635b on #1c1c2b
 28:3-3 on #1c1c2b
-28:4-37 yellow
-28:39-39 dim
-28:41-42 dim
-28:44-47 dim
-28:49-50 yellow
-28:52-114 line
+28:4-4 yellow
+28:6-6 on green
+28:7-7 ink on green bold
+28:8-8 on green
+28:9-15 ink on green bold
+28:16-16 on green
+28:17-19 ink on green bold
+28:20-20 on green
+28:21-21 ink on green bold
+28:22-22 on green
+28:24-24 on red
+28:25-25 ink on red bold
+28:26-26 on red
+28:27-32 ink on red bold
+28:33-33 on red
 28:115-115 yellow
 28:116-118 on #1c1c2b
 28:119-119 #6b635b on #1c1c2b
@@ -471,17 +482,25 @@
 30:4-4 yellow
 30:5-5 on panel
 30:6-6 on surface
-30:7-7 yellow on surface bold
-30:8-14 on surface
-30:15-15 on panel
-30:16-16 on surface
-30:17-21 yellow on surface bold
-30:22-34 on surface
-30:35-35 on panel
-30:36-36 on surface
-30:37-39 yellow on surface bold
-30:40-45 on surface
-30:46-75 on panel
+30:7-11 yellow on surface bold
+30:12-17 on surface
+30:18-18 on panel
+30:19-19 on surface
+30:20-20 yellow on surface bold
+30:21-27 on surface
+30:28-28 on panel
+30:29-29 on surface
+30:30-30 yellow on surface bold
+30:31-39 on surface
+30:40-40 on panel
+30:41-41 on surface
+30:42-42 yellow on surface bold
+30:43-49 on surface
+30:50-50 on panel
+30:51-51 on surface
+30:52-54 yellow on surface bold
+30:55-60 on surface
+30:61-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
 30:78-78 dim on panel
@@ -512,23 +531,41 @@
 33:12-12 on #252536
 33:13-13 on #1c1c2b
 33:14-14 on #252536
-33:15-17 #6b635b on #252536 bold
-33:18-18 on #252536
-33:19-22 #5b5e73 on #252536
-33:23-23 on #252536
-33:24-27 #5b5e73 on #252536
-33:28-28 on #252536
-33:29-33 #5b5e73 on #252536
-33:34-34 on #252536
-33:35-37 #5b5e73 on #252536
-33:38-38 on #252536
-33:39-39 on #1c1c2b
-33:40-40 on #252536
-33:41-41 #6b635b on #252536 bold
-33:42-42 on #252536
-33:43-47 #5b5e73 on #252536
+33:15-19 #6b635b on #252536 bold
+33:20-20 on #252536
+33:21-24 #5b5e73 on #252536
+33:25-25 on #252536
+33:26-26 on #1c1c2b
+33:27-27 on #252536
+33:28-28 #6b635b on #252536 bold
+33:29-29 on #252536
+33:30-36 #5b5e73 on #252536
+33:37-37 on #252536
+33:38-38 on #1c1c2b
+33:39-39 on #252536
+33:40-40 #6b635b on #252536 bold
+33:41-41 on #252536
+33:42-47 #5b5e73 on #252536
 33:48-48 on #252536
-33:49-98 on #1c1c2b
+33:49-49 on #1c1c2b
+33:50-50 on #252536
+33:51-51 #6b635b on #252536 bold
+33:52-52 on #252536
+33:53-59 #5b5e73 on #252536
+33:60-60 on #252536
+33:61-61 on #1c1c2b
+33:62-62 on #252536
+33:63-63 #6b635b on #252536 bold
+33:64-64 on #252536
+33:65-69 #5b5e73 on #252536
+33:70-70 on #252536
+33:71-71 on #1c1c2b
+33:72-72 on #252536
+33:73-73 #6b635b on #252536 bold
+33:74-74 on #252536
+33:75-77 #5b5e73 on #252536
+33:78-78 on #252536
+33:79-98 on #1c1c2b
 33:99-99 hover on #1c1c2b
 33:100-100 on #1c1c2b
 33:101-101 hover on #1c1c2b

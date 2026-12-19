@@ -5,13 +5,15 @@
 //! can move any branch or tag from inside it (`docs/platform-behavior.md`,
 //! section 6). Moving the default branch would change the `nook.toml`, and with it
 //! the checks, of every later task. Nook compares the refs from before and
-//! after the agent, and a task during which another ref changed is an Error.
-//! Who changed the ref is not known: it may have been a person.
+//! after the agent, and again after the checks. Who changed a ref is not known,
+//! and often it was a person who pulled, so the task goes on. The change is a
+//! signal that keeps the task from being Passed on its own.
 //!
 //! The settings are compared in the same way, because a worktree shares them
 //! too: the configuration, the hooks, the files in `info`, and which branch is
 //! the default one. They decide what Git commits and reports, and what runs in
-//! the worktrees of later tasks.
+//! the worktrees of later tasks. A result that was found with changed settings
+//! cannot be trusted, so the task is an Error.
 //!
 //! Tasks run in parallel, so the branches of other tasks change too. A change
 //! to a branch is expected if the task that owns it was active or was cleaned
@@ -28,7 +30,7 @@ use sha2::{Digest, Sha256};
 
 use crate::Error;
 use crate::branch::default_branch;
-use crate::event::{RefChange, RefsChanged, StateChanged};
+use crate::event::{Event, RecordedEvent, RefChange, RefsChanged, StateChanged};
 use crate::git::{failure, run_git};
 use crate::lock::ProjectLock;
 use crate::store::EventStore;
@@ -131,8 +133,9 @@ impl Snapshot {
     }
 }
 
-/// Records `changes`, if there are any, and moves `task` to Error if it is
-/// Verifying. A task whose agent failed keeps that reason. Returns the task.
+/// Records `changes`, if there are any and the run has not recorded them yet.
+/// Moves `task` to Error if it is Verifying and one of them [`stops`] it. A
+/// task whose agent failed keeps that reason. Returns the task.
 pub(crate) fn record(
     store: &mut EventStore,
     task: Task,
@@ -146,13 +149,51 @@ pub(crate) fn record(
         "refs or Git settings outside the task branch changed while the task ran: {}",
         listed.join(", ")
     );
-    tracing::warn!(task = %task.id, reason, "refs changed");
-    store.record_refs_changed(task.id, RefsChanged { changes })?;
-    if task.state != TaskState::Verifying {
+    let stopped = changes.iter().any(|change| stops(change, &task));
+    if last_of_run(&store.events(task.id)?) != Some(changes.as_slice()) {
+        tracing::warn!(task = %task.id, reason, "refs changed");
+        store.record_refs_changed(task.id, RefsChanged { changes })?;
+    }
+    if task.state != TaskState::Verifying || !stopped {
         return Ok(task);
     }
-    let change = StateChanged::new(task.state, Trigger::RefsChanged, reason)?;
+    let change = StateChanged::new(task.state, Trigger::SettingsChanged, reason)?;
     store.change_state(task.id, change)
+}
+
+/// Whether `change` keeps `task` from being committed and checked: a setting, or
+/// a ref that is now an alias of the task branch. The commit that Nook makes
+/// would move such a ref.
+fn stops(change: &RefChange, task: &Task) -> bool {
+    let alias = format!("ref: refs/heads/{}", task.branch);
+    !change.name.starts_with("refs/") || change.new == Some(alias)
+}
+
+/// The changes that the run in which `events` end recorded last.
+fn last_of_run(events: &[RecordedEvent]) -> Option<&[RefChange]> {
+    events
+        .iter()
+        .rev()
+        .take_while(
+            |recorded| !matches!(&recorded.event, Event::StateChanged(change) if change.starts_run()),
+        )
+        .find_map(|recorded| match &recorded.event {
+            Event::RefsChanged(changed) => Some(changed.changes.as_slice()),
+            _ => None,
+        })
+}
+
+/// Every change in `events`, which are those of one task. Those of earlier runs
+/// are among them, so that a recheck or a retry does not hide them.
+pub(crate) fn recorded(events: Vec<RecordedEvent>) -> Vec<RefChange> {
+    events
+        .into_iter()
+        .filter_map(|recorded| match recorded.event {
+            Event::RefsChanged(changed) => Some(changed.changes),
+            _ => None,
+        })
+        .flatten()
+        .collect()
 }
 
 /// Every branch, tag, and setting of `repo` with what it holds, as in

@@ -529,6 +529,9 @@ pub enum SignalKind {
     /// The tests of a changed Rust file could not be read, so a weakened one may
     /// have been missed.
     TestsNotCompared,
+    /// A branch or tag other than the task branch, or a shared Git setting,
+    /// changed while the task ran.
+    RefChanged,
 }
 
 impl SignalKind {
@@ -544,6 +547,7 @@ impl SignalKind {
             Self::ResultChanged => "result_changed",
             Self::TestWeakened => "test_weakened",
             Self::TestsNotCompared => "tests_not_compared",
+            Self::RefChanged => "ref_changed",
         }
     }
 }

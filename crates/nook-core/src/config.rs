@@ -21,11 +21,12 @@ use serde::{Deserialize, Serialize};
 pub use settings::Settings;
 
 use crate::Error;
-use crate::branch::resolve_branch;
+use crate::branch::{default_branch, resolve_branch};
 use crate::event::millis;
 use crate::git::{git, git_line};
 use crate::paths::NookDir;
 use crate::pattern::PathPattern;
+use crate::project::{Project, ProjectName, Registry};
 
 mod reader;
 mod settings;
@@ -285,6 +286,20 @@ pub fn load(nook: &NookDir, repo: &Path, branch: &str) -> Result<LoadedConfig, E
         config,
         config_commit,
     })
+}
+
+/// The project `name` and its configuration, from the default branch of its
+/// repository and from `~/.nook/nook.toml`.
+///
+/// # Errors
+///
+/// Returns the errors of [`Registry::load`], [`Registry::find_by_name`],
+/// [`default_branch`], and [`load`].
+pub fn load_project(nook: &NookDir, name: &ProjectName) -> Result<(Project, LoadedConfig), Error> {
+    let project = Registry::load(nook)?.find_by_name(name)?;
+    let branch = default_branch(&project.git_dir)?;
+    let loaded = load(nook, &project.git_dir, &branch)?;
+    Ok((project, loaded))
 }
 
 /// Reads and validates `~/.nook/nook.toml`. Without that file, there are no

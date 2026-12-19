@@ -1,0 +1,589 @@
+//! The list of everything that can be done on the screen, with its keys.
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
+use ratatui::layout::{Position, Rect};
+
+use crate::action::{Action, is_cancelled_by_cleaning};
+use crate::app::{App, Group, Layout};
+use crate::canvas::{Canvas, THIN};
+use crate::details::{Details, Pane};
+use crate::parts::{row_ground, titled};
+use crate::text::fit;
+use crate::theme::Hue;
+
+/// How wide a column of the list is, with its share of the frame.
+const COLUMN_WIDTH: u16 = 38;
+
+/// Where the name of an entry begins in its column.
+const NAME_AT: u16 = 11;
+
+pub(crate) struct Entry {
+    /// The key, as it is shown.
+    pub(crate) label: &'static str,
+    pub(crate) name: String,
+    /// What choosing it presses, or `None` for keys that only move.
+    pub(crate) key: Option<KeyEvent>,
+}
+
+pub(crate) struct Section {
+    title: String,
+    pub(crate) entries: Vec<Entry>,
+}
+
+fn does(label: &'static str, code: KeyCode, name: impl Into<String>) -> Entry {
+    Entry {
+        label,
+        name: name.into(),
+        key: Some(code.into()),
+    }
+}
+
+fn moves(label: &'static str, name: &str) -> Entry {
+    Entry {
+        label,
+        name: name.to_owned(),
+        key: None,
+    }
+}
+
+impl App {
+    /// How many reasons the current task has for the user, if they were read.
+    pub(crate) fn reasons(&self) -> Option<usize> {
+        let count = match &self.details {
+            Some(details) => details.signals(&self.looked).0,
+            None => self.glance()?.details.signals.len(),
+        };
+        (count > 0).then_some(count)
+    }
+
+    /// What can be done on the screen now.
+    pub(crate) fn sections(&self) -> Vec<Section> {
+        let mut all = Vec::new();
+        let overview = self.current().and_then(|id| self.live.task(id));
+        if let Some(overview) = overview {
+            let mut entries = Vec::new();
+            if self.details.is_none() {
+                entries.push(does("enter", KeyCode::Enter, "open"));
+            }
+            for action in Action::offered(overview) {
+                let name = match action {
+                    Action::Approve => match self.reasons() {
+                        Some(count) if count > 1 => format!("approve all {count} reasons"),
+                        _ => "approve".to_owned(),
+                    },
+                    Action::Retry => "run again".to_owned(),
+                    Action::Recheck => "run the gates again".to_owned(),
+                    Action::Clean if is_cancelled_by_cleaning(overview) => "cancel".to_owned(),
+                    Action::Clean => "remove the worktree".to_owned(),
+                    Action::Reject | Action::Stop => action.name().to_owned(),
+                };
+                entries.push(does(action.label(), KeyCode::Char(action.key()), name));
+            }
+            if !entries.is_empty() {
+                all.push(Section {
+                    title: format!("task {}", overview.task.id),
+                    entries,
+                });
+            }
+        }
+        let entries = match &self.details {
+            Some(details) => moves_of(details),
+            None if self.selected.is_none() => Vec::new(),
+            None => {
+                let columns = self.layout == Layout::Columns;
+                let mut entries = Vec::new();
+                entries.extend(columns.then(|| moves("h l", "column")));
+                entries.extend([
+                    moves("j k", "card"),
+                    moves("gg G", "first, last card"),
+                    moves("ctrl+d/u", "3 cards down, up"),
+                ]);
+                entries
+            }
+        };
+        if !entries.is_empty() {
+            all.push(Section {
+                title: "move".to_owned(),
+                entries,
+            });
+        }
+        all.push(Section {
+            title: "go".to_owned(),
+            entries: self.ways(),
+        });
+        all
+    }
+
+    /// Where the user can go from here.
+    fn ways(&self) -> Vec<Entry> {
+        let mut all = Vec::new();
+        let searched = match &self.details {
+            Some(details) => {
+                let back = match details.pane {
+                    Pane::List => "back to the board",
+                    Pane::Text => "back to the list",
+                };
+                all.push(does("q", KeyCode::Char('q'), back));
+                details.search.is_some()
+            }
+            None => self.search.is_some(),
+        };
+        if !self.board().column(Group::NeedsYou).is_empty() {
+            all.push(does("tab", KeyCode::Tab, "next that needs you"));
+            all.push(does("shift+tab", KeyCode::BackTab, "the one before"));
+        }
+        if searched {
+            all.push(does("n", KeyCode::Char('n'), "next match"));
+            all.push(does("N", KeyCode::Char('N'), "previous match"));
+            all.push(does("esc", KeyCode::Esc, "end the search"));
+        } else {
+            all.push(does("n", KeyCode::Char('n'), "new task"));
+        }
+        let find = if self.details.is_some() {
+            "find in the text"
+        } else {
+            "find a task"
+        };
+        all.push(does("/", KeyCode::Char('/'), find));
+        all.push(does(":", KeyCode::Char(':'), "type a command"));
+        if self.details.is_some() {
+            let key = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+            all.push(Entry {
+                label: "ctrl+c x2",
+                name: "leave nook".to_owned(),
+                key: Some(key),
+            });
+        } else {
+            all.push(does("q q", KeyCode::Char('q'), "leave nook"));
+        }
+        all
+    }
+
+    /// The keys of the entries that can be chosen.
+    fn choices(&self) -> Vec<KeyEvent> {
+        let sections = self.sections();
+        let entries = sections.iter().flat_map(|section| &section.entries);
+        entries.filter_map(|entry| entry.key).collect()
+    }
+
+    /// Does what `key` does in the list. Returns whether that was all. Any other key
+    /// closes the list, and does what it always does.
+    pub(crate) fn menu_key(&mut self, key: KeyEvent) -> bool {
+        let Some(at) = self.menu.take() else {
+            return false;
+        };
+        let last = self.choices().len().saturating_sub(1);
+        let at = at.min(last);
+        match key.code {
+            KeyCode::Down => self.menu = Some(if at == last { 0 } else { at + 1 }),
+            KeyCode::Up => self.menu = Some(at.checked_sub(1).unwrap_or(last)),
+            KeyCode::Enter => self.choose(at),
+            KeyCode::Esc | KeyCode::Char(' ') => {}
+            _ => return false,
+        }
+        true
+    }
+
+    /// Closes the list and presses the key of the entry at `at`.
+    fn choose(&mut self, at: usize) {
+        self.menu = None;
+        if let Some(&key) = self.choices().get(at) {
+            self.key(key);
+        }
+    }
+
+    pub(crate) fn menu_mouse(&mut self, kind: MouseEventKind, position: Position) {
+        let Some((frame, rows)) = &self.hits.menu else {
+            return;
+        };
+        if kind != MouseEventKind::Down(MouseButton::Left) {
+            return;
+        }
+        let hit = rows.iter().find(|(area, _)| area.contains(position));
+        if let Some(&(_, at)) = hit {
+            self.choose(at);
+        } else if !frame.contains(position) {
+            self.menu = None;
+        }
+    }
+}
+
+fn moves_of(details: &Details) -> Vec<Entry> {
+    let mut all = match details.pane {
+        Pane::List => vec![
+            moves("j k", "reason, file, log"),
+            does("l", KeyCode::Char('l'), "to the text"),
+        ],
+        Pane::Text => vec![
+            moves("j k", "scroll"),
+            does("h", KeyCode::Char('h'), "to the list"),
+        ],
+    };
+    all.push(moves("gg G", "first, last"));
+    all.push(moves("ctrl+d/u", "scroll the text"));
+    if details.has_other_stream() {
+        let other = if details.shows_stderr() {
+            "the standard output"
+        } else {
+            "the standard error"
+        };
+        all.push(does("e", KeyCode::Char('e'), other));
+    }
+    all
+}
+
+/// Draws the list over the last rows of `screen` but one, if it is open.
+pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) {
+    let Some(at) = app.menu else {
+        return;
+    };
+    let look = app.look_on_top();
+    let theme = look.theme;
+    let sections = app.sections();
+    let at = at.min(app.choices().len().saturating_sub(1));
+    app.menu = Some(at);
+    let narrow = app.layout == Layout::List;
+    let columns: Vec<&[Section]> = match sections.as_slice() {
+        // The first two stand below each other.
+        [_, _, _] if narrow => vec![&sections[..2], &sections[2..]],
+        all => all.chunks(1).collect(),
+    };
+    let count = u16::try_from(columns.len()).unwrap_or(1).max(1);
+    let rows_of = |column: &&[Section]| {
+        let rows = column.iter().map(|section| section.entries.len() + 1);
+        u16::try_from(rows.sum::<usize>()).unwrap_or(u16::MAX)
+    };
+    let rows = columns.iter().map(rows_of).max().unwrap_or(0);
+    let width = screen.width.min(count * COLUMN_WIDTH);
+    let height = rows.saturating_add(4).min(screen.height.saturating_sub(1));
+    let frame = Rect {
+        x: screen.x,
+        y: screen.bottom().saturating_sub(1 + height),
+        width,
+        height,
+    };
+    let mut canvas = canvas.within(frame);
+    canvas.fill(frame, theme.ground(Hue::Panel));
+    let title = ("what you can do here", theme.bold(Hue::Yellow));
+    titled(&mut canvas, frame, &THIN, theme.edge(Hue::Yellow), title);
+    let mut hits = Vec::new();
+    let mut seen = 0;
+    let column_width = width.saturating_sub(4) / count;
+    let mut inside = canvas.within(Rect {
+        height: height.saturating_sub(3),
+        ..frame
+    });
+    let mut x = frame.x + 2;
+    for column in columns {
+        let mut y = frame.y + 1;
+        for section in column {
+            inside.put(x, y, &section.title, theme.bold(Hue::Blue));
+            y += 1;
+            for entry in &section.entries {
+                let row = Rect {
+                    x,
+                    y,
+                    width: column_width.saturating_sub(1),
+                    height: 1,
+                };
+                let mut name = theme.fg(Hue::Dim);
+                if entry.key.is_some() {
+                    let is_chosen = seen == at;
+                    row_ground(&mut inside, look, row, is_chosen);
+                    name = if is_chosen || look.is_over(row) {
+                        theme.bold(Hue::Text)
+                    } else {
+                        theme.fg(Hue::Text)
+                    };
+                    if y < frame.bottom().saturating_sub(2) {
+                        hits.push((row, seen));
+                    }
+                    seen += 1;
+                }
+                inside.put(x + 1, y, entry.label, theme.bold(Hue::Yellow));
+                let room = usize::from(row.width.saturating_sub(NAME_AT));
+                inside.put(x + NAME_AT, y, &fit(&entry.name, room), name);
+                y += 1;
+            }
+        }
+        x += column_width;
+    }
+    let hint = "press a key, or ↑ ↓ and enter    esc  close";
+    let y = frame.bottom().saturating_sub(2);
+    canvas.put(frame.x + 3, y, hint, theme.fg(Hue::Dim));
+    app.hits.menu = Some((frame, hits));
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use nook_core::config::OnFail;
+    use nook_core::subscription::TaskOverview;
+    use nook_core::task::{TaskId, TaskState};
+    use ratatui::crossterm::event::{
+        Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind,
+    };
+    use ratatui::layout::Position;
+
+    use crate::app::{App, Bottom};
+    use crate::fixtures::{app, checked, open, put, render, results, states, task, text};
+    use crate::reader::Source;
+    use crate::theme::Scheme;
+
+    /// Keys that are another way to do what an entry of the list does.
+    const SAME: [(KeyCode, &str); 9] = [
+        (KeyCode::Left, "h"),
+        (KeyCode::Right, "l"),
+        (KeyCode::Up, "k"),
+        (KeyCode::Down, "j"),
+        (KeyCode::Home, "gg"),
+        (KeyCode::Char('g'), "gg"),
+        (KeyCode::End, "G"),
+        (KeyCode::Char('q'), "q q"),
+        (KeyCode::Enter, "l"),
+    ];
+
+    fn press(app: &mut App, key: KeyEvent) {
+        app.event(Event::Key(key));
+    }
+
+    fn type_keys(app: &mut App, keys: &str) {
+        for key in keys.chars() {
+            press(app, KeyCode::Char(key).into());
+        }
+    }
+
+    /// Three tasks in `state`, so that there is something before and after the
+    /// chosen one, and one in each other group.
+    fn board(state: TaskState, size: (u16, u16)) -> App {
+        let mut tasks: Vec<TaskOverview> = (1..=9).map(|id| task(id, state, "why", 1)).collect();
+        tasks.push(task(20, TaskState::Queued, "why", 1));
+        tasks.push(task(21, TaskState::Failed, "why", 1));
+        tasks.push(task(22, TaskState::Passed, "why", 1));
+        let mut app = app(Scheme::Plain, tasks);
+        render(&mut app, size.0, size.1);
+        app.select(TaskId::new(5).unwrap());
+        app.settle_details();
+        render(&mut app, size.0, size.1);
+        app
+    }
+
+    /// The details of a task in `state` with a log of two streams in the middle of
+    /// its text.
+    fn details(state: TaskState, size: (u16, u16), keys: &str) -> App {
+        let mut app = board(TaskState::Failed, size);
+        let overview = app.selected_task().unwrap().clone();
+        let results = checked(results(&overview), "test", 1, OnFail::Fail);
+        let read = |_: &Source| {
+            let lines = (0..99).map(|line| format!("line {line}\n"));
+            [lines.collect::<String>(), "x".to_owned()]
+        };
+        open(&mut app, results, &read);
+        render(&mut app, size.0, size.1);
+        put(&mut app, task(5, state, "why", 1));
+        app.settle_details();
+        press(
+            &mut app,
+            KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL),
+        );
+        type_keys(&mut app, keys);
+        render(&mut app, size.0, size.1);
+        app
+    }
+
+    /// A screen by its name, and how to make it.
+    type Made = (String, Box<dyn Fn() -> App + Sync>);
+
+    /// Every screen without a field, in every state.
+    fn screens(size: (u16, u16)) -> Vec<Made> {
+        let mut all: Vec<Made> = Vec::new();
+        let no_task = move || {
+            let mut app = app(Scheme::Plain, vec![]);
+            render(&mut app, size.0, size.1);
+            app
+        };
+        all.push(("no task".to_owned(), Box::new(no_task)));
+        let searched = move || {
+            let mut app = board(TaskState::Failed, size);
+            type_keys(&mut app, "/why");
+            press(&mut app, KeyCode::Enter.into());
+            render(&mut app, size.0, size.1);
+            app
+        };
+        all.push(("a search".to_owned(), Box::new(searched)));
+        let found = move || {
+            let mut app = details(TaskState::Failed, size, "/line");
+            press(&mut app, KeyCode::Enter.into());
+            render(&mut app, size.0, size.1);
+            app
+        };
+        all.push(("a search in a text".to_owned(), Box::new(found)));
+        for state in states() {
+            if state != TaskState::Cleaned {
+                let make = move || board(state, size);
+                all.push((format!("board {state}"), Box::new(make)));
+            }
+            for keys in ["h", "l"] {
+                let make = move || details(state, size, keys);
+                let name = format!("details {state} {keys}");
+                all.push((name, Box::new(make)));
+            }
+        }
+        all
+    }
+
+    /// The text of the screen, and what else a key can change.
+    fn seen(app: &mut App, size: (u16, u16)) -> String {
+        let screen = text(&render(app, size.0, size.1));
+        let pane = app.details.as_ref().map(|details| details.pane);
+        format!("{screen}\n{:?} {:?} {}", app.selected, pane, app.leave)
+    }
+
+    #[test]
+    fn every_entry_works_and_no_key_that_works_is_missing() {
+        // Each screen is drawn for each key, so the work is shared out.
+        let all: Vec<_> = [(120, 34), (80, 24)]
+            .into_iter()
+            .flat_map(|size| screens(size).into_iter().map(move |made| (size, made)))
+            .collect();
+        let next = AtomicUsize::new(0);
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(|| {
+                    while let Some((size, (name, make))) =
+                        all.get(next.fetch_add(1, Ordering::Relaxed))
+                    {
+                        let name = format!("{name} {size:?}");
+                        every_entry_works(&name, *size, make);
+                        no_key_is_missing(&name, *size, make);
+                    }
+                });
+            }
+        });
+    }
+
+    fn every_entry_works(name: &str, size: (u16, u16), make: &dyn Fn() -> App) {
+        let before = seen(&mut make(), size);
+        for (at, key) in make().choices().into_iter().enumerate() {
+            let mut app = make();
+            type_keys(&mut app, " ");
+            for _ in 0..at {
+                press(&mut app, KeyCode::Down.into());
+            }
+            press(&mut app, KeyCode::Enter.into());
+            assert!(!matches!(app.bottom, Bottom::Wrong(_)), "{name}: {key:?}");
+            assert_ne!(seen(&mut app, size), before, "{name}: {key:?}");
+        }
+    }
+
+    fn no_key_is_missing(name: &str, size: (u16, u16), make: &dyn Fn() -> App) {
+        let control = |char| KeyEvent::new(KeyCode::Char(char), KeyModifiers::CONTROL);
+        let mut keys: Vec<KeyEvent> = (' '..='~').map(|char| KeyCode::Char(char).into()).collect();
+        keys.extend(('a'..='z').map(control));
+        let others = [
+            KeyCode::Esc,
+            KeyCode::Tab,
+            KeyCode::BackTab,
+            KeyCode::Backspace,
+            KeyCode::Delete,
+            KeyCode::Insert,
+            KeyCode::PageUp,
+            KeyCode::PageDown,
+        ];
+        keys.extend(others.map(KeyEvent::from));
+        keys.extend(SAME.map(|(code, _)| KeyEvent::from(code)));
+        let sections = make().sections();
+        let entries = sections.iter().flat_map(|section| &section.entries);
+        let shown: Vec<&str> = entries
+            .flat_map(|entry| match entry.label {
+                "ctrl+d/u" => vec!["ctrl+d", "ctrl+u"],
+                moves if entry.key.is_none() => moves.split(' ').collect(),
+                label => vec![label],
+            })
+            .collect();
+        keys.retain(|key| {
+            let label = match key.code {
+                KeyCode::Char(char) if key.modifiers == KeyModifiers::CONTROL => {
+                    format!("ctrl+{char}")
+                }
+                KeyCode::Char(char) => char.to_string(),
+                KeyCode::Enter => "enter".to_owned(),
+                KeyCode::BackTab => "shift+tab".to_owned(),
+                other => other.to_string().to_lowercase(),
+            };
+            let mut same = SAME.iter().filter(|(code, _)| *code == key.code);
+            let is_shown = shown.contains(&label.as_str())
+                || same.any(|(_, label)| shown.contains(label))
+                // `esc` is `q` where it goes back.
+                || (key.code == KeyCode::Esc && shown.contains(&"q"));
+            // These two open this list and leave, on every screen.
+            !is_shown && key.code != KeyCode::Char(' ') && *key != control('c')
+        });
+
+        // Pressed one after the other, because a key that is not shown changes
+        // nothing. Some say why.
+        let works = |keys: &[KeyEvent]| {
+            let mut app = make();
+            for &key in keys {
+                press(&mut app, key);
+            }
+            if matches!(app.bottom, Bottom::Wrong(_) | Bottom::Message(_)) {
+                app.bottom = Bottom::Keys;
+            }
+            seen(&mut app, size) != seen(&mut make(), size)
+        };
+        if works(&keys) {
+            keys.retain(|&key| works(&[key]));
+            panic!("{name}: {keys:?} are missing in {shown:?}");
+        }
+    }
+
+    #[test]
+    fn a_click_on_an_entry_does_the_same_as_its_key() {
+        for size in [(120, 34), (80, 24)] {
+            let keys = board(TaskState::NeedsReview, size).choices();
+            for (at, key) in keys.into_iter().enumerate() {
+                let mut by_key = board(TaskState::NeedsReview, size);
+                press(&mut by_key, key);
+
+                let mut by_mouse = board(TaskState::NeedsReview, size);
+                type_keys(&mut by_mouse, " ");
+                render(&mut by_mouse, size.0, size.1);
+                let (_, rows) = by_mouse.hits.menu.as_ref().unwrap();
+                let (row, _) = rows.iter().find(|(_, entry)| *entry == at).unwrap();
+                let position = Position::new(row.x, row.y);
+                let down = MouseEventKind::Down(MouseButton::Left);
+                by_mouse.menu_mouse(down, position);
+                by_mouse.settle_details();
+
+                assert_eq!(
+                    seen(&mut by_mouse, size),
+                    seen(&mut by_key, size),
+                    "{key:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_list_closes_without_doing_anything() {
+        for way_out in ["esc", "space", "outside"] {
+            let size = (120, 34);
+            let mut app = board(TaskState::Failed, size);
+            let before = seen(&mut app, size);
+            type_keys(&mut app, " ");
+            assert!(seen(&mut app, size).contains("what you can do here"));
+            match way_out {
+                "esc" => press(&mut app, KeyCode::Esc.into()),
+                "space" => type_keys(&mut app, " "),
+                _ => {
+                    let button = MouseButton::Left;
+                    let down = MouseEventKind::Down(button);
+                    app.menu_mouse(down, Position::new(0, 0));
+                }
+            }
+            assert_eq!(seen(&mut app, size), before, "{way_out}");
+        }
+    }
+}

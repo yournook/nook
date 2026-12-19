@@ -1,0 +1,94 @@
+//! The thread that asks the daemon to do something, and reads what a dialog offers.
+//!
+//! Each request has a connection and a thread of its own, because stopping a task is
+//! answered only once the task has ended.
+
+use std::sync::mpsc::{Receiver, Sender};
+use std::thread;
+
+use anyhow::bail;
+use nook_client::{Attempt, attempt, unexpected};
+use nook_core::config::load_project;
+use nook_core::paths::NookDir;
+use nook_core::project::ProjectName;
+use nook_core::protocol::{Request, Response};
+
+use crate::Message;
+use crate::form::Purpose;
+
+/// What the UI wants. `form` is the number of the dialog that asks.
+#[derive(Debug)]
+pub(crate) enum Ask {
+    /// Send `request` to the daemon.
+    Do {
+        form: u64,
+        purpose: Purpose,
+        request: Request,
+    },
+    /// Read the names of the agents.
+    Agents { form: u64 },
+}
+
+#[derive(Debug)]
+pub(crate) enum Answer {
+    Done {
+        form: u64,
+        purpose: Purpose,
+        /// What the daemon answered, or why it did not do it.
+        result: Result<Box<Response>, String>,
+    },
+    Agents {
+        form: u64,
+        /// The first one is the default.
+        agents: Result<Vec<String>, String>,
+    },
+}
+
+/// Does what `asks` asks for until the UI is gone.
+pub(crate) fn serve(
+    nook: &NookDir,
+    project: &ProjectName,
+    asks: &Receiver<Ask>,
+    updates: &Sender<Message>,
+) {
+    for ask in asks {
+        let (nook, project, updates) = (nook.clone(), project.clone(), updates.clone());
+        thread::spawn(move || {
+            let answer = match ask {
+                Ask::Do {
+                    form,
+                    purpose,
+                    request,
+                } => Answer::Done {
+                    form,
+                    purpose,
+                    result: send(&nook, &request)
+                        .map(Box::new)
+                        .map_err(|error| format!("{error:#}")),
+                },
+                Ask::Agents { form } => Answer::Agents {
+                    form,
+                    agents: load_project(&nook, &project)
+                        .map(|(_, loaded)| loaded.config.agents)
+                        .map(|agents| agents.into_iter().map(|agent| agent.name).collect())
+                        .map_err(|error| format!("{:#}", anyhow::Error::from(error))),
+                },
+            };
+            // The UI may be gone.
+            let _ = updates.send(Message::Answer(answer));
+        });
+    }
+}
+
+/// Never starts a daemon, like the rest of the UI.
+fn send(nook: &NookDir, request: &Request) -> anyhow::Result<Response> {
+    let mut connection = match attempt(nook)? {
+        Attempt::Ready(connection) => connection,
+        Attempt::NotRunning | Attempt::Stopping => bail!("the daemon does not run"),
+        Attempt::OtherVersion { .. } => bail!("the daemon runs another version of nook"),
+    };
+    match connection.request(request)? {
+        error @ Response::Error { .. } => Err(unexpected(error)),
+        response => Ok(response),
+    }
+}

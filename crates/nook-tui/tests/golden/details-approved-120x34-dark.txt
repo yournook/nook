@@ -28,10 +28,10 @@
 │ ● ┃│   ccccccc Fix the test                     │ │                                                             │┃   │
 │ ● ┃╰───────────────────────────────── ↓ 7 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
 │ ga┃                                                                                                              ┃s  │
-│ Ta┃  q close   enter to the text   tab next                               j k move  ctrl+d ctrl+u scroll  / find ┃   │
+│ Ta┃  space keys   q close   D clean   tab next                            j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  enter open   tab next that needs you   q leave                                                   h j k l move  / find
+  space keys   enter open   D clean   n new                                                        h j k l move  / find
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -339,17 +339,21 @@
 30:4-4 green
 30:5-5 on panel
 30:6-6 on surface
-30:7-7 yellow on surface bold
-30:8-14 on surface
-30:15-15 on panel
-30:16-16 on surface
-30:17-21 yellow on surface bold
-30:22-34 on surface
-30:35-35 on panel
-30:36-36 on surface
-30:37-39 yellow on surface bold
-30:40-45 on surface
-30:46-75 on panel
+30:7-11 yellow on surface bold
+30:12-17 on surface
+30:18-18 on panel
+30:19-19 on surface
+30:20-20 yellow on surface bold
+30:21-27 on surface
+30:28-28 on panel
+30:29-29 on surface
+30:30-30 yellow on surface bold
+30:31-37 on surface
+30:38-38 on panel
+30:39-39 on surface
+30:40-42 yellow on surface bold
+30:43-48 on surface
+30:49-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
 30:78-78 dim on panel
@@ -380,23 +384,23 @@
 33:12-12 on #252536
 33:13-13 on #1c1c2b
 33:14-14 on #252536
-33:15-17 #6b635b on #252536 bold
-33:18-18 on #252536
-33:19-22 #5b5e73 on #252536
-33:23-23 on #252536
-33:24-27 #5b5e73 on #252536
-33:28-28 on #252536
-33:29-33 #5b5e73 on #252536
-33:34-34 on #252536
-33:35-37 #5b5e73 on #252536
-33:38-38 on #252536
-33:39-39 on #1c1c2b
-33:40-40 on #252536
-33:41-41 #6b635b on #252536 bold
-33:42-42 on #252536
-33:43-47 #5b5e73 on #252536
-33:48-48 on #252536
-33:49-98 on #1c1c2b
+33:15-19 #6b635b on #252536 bold
+33:20-20 on #252536
+33:21-24 #5b5e73 on #252536
+33:25-25 on #252536
+33:26-26 on #1c1c2b
+33:27-27 on #252536
+33:28-28 #6b635b on #252536 bold
+33:29-29 on #252536
+33:30-34 #5b5e73 on #252536
+33:35-35 on #252536
+33:36-36 on #1c1c2b
+33:37-37 on #252536
+33:38-38 #6b635b on #252536 bold
+33:39-39 on #252536
+33:40-42 #5b5e73 on #252536
+33:43-43 on #252536
+33:44-98 on #1c1c2b
 33:99-99 hover on #1c1c2b
 33:100-100 on #1c1c2b
 33:101-101 hover on #1c1c2b

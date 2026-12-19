@@ -9,25 +9,27 @@ use ratatui::layout::{Position, Rect};
 use ratatui::style::Style;
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::action::Action;
 use crate::app::{App, Bottom, Group, Layout, Link};
 use crate::canvas::{Canvas, THICK, THIN};
 use crate::card::{Progress, age, mark, state_hue, title};
 use crate::details::{Details, Item, Looked, Pane, Status, TextState, Tone};
 use crate::doc::{LineKind, Row as TextRow};
 use crate::parts::{
-    Button, ButtonHits, Look, buttons_at_the_right, columns, edge_hint, foot, row_ground, titled,
+    Button, ButtonHits, Look, buttons, buttons_at_the_right, columns, cross, edge_hint, foot,
+    row_ground, titled,
 };
 use crate::text::{fit, fit_end, width, wrap};
 use crate::theme::{Hue, Theme};
-
-/// What closes the dialog.
-const CROSS: &str = " ✕ ";
 
 /// How wide the list is beside the text.
 const LIST_WIDTH: u16 = 46;
 
 /// How tall the list is above the text.
 const LIST_HEIGHT: u16 = 9;
+
+/// The rows inside the frame from which the actions have a row of their own.
+const ROWS_FOR_ACTIONS: u16 = 26;
 
 /// Where the parts of the dialog were drawn the last time, for the mouse.
 #[derive(Debug, Default)]
@@ -64,19 +66,7 @@ pub(crate) fn draw(
     let narrow = app.layout == Layout::List;
     let details = app.details.as_mut()?;
     let overview = app.live.task(details.task)?;
-    // The notice under the head stays in view.
-    let notice = !matches!(app.link, Link::Connecting | Link::Live);
-    let (left, top, bottom) = if narrow {
-        (1, 1 + u16::from(notice), 1)
-    } else {
-        (4, 2, 2)
-    };
-    let frame = Rect {
-        x: screen.x + left,
-        y: screen.y + top,
-        width: screen.width.saturating_sub(2 * left),
-        height: screen.height.saturating_sub(top + bottom),
-    };
+    let frame = frame_in(screen, narrow, &app.link);
     if frame.width < 4 || frame.height < 4 {
         return None;
     }
@@ -111,7 +101,7 @@ pub(crate) fn draw(
     let status = Status::of(overview, details, &app.looked);
     steps_line(&mut canvas, row(inner.y), overview, status.next, theme);
     let others_wait = waiting.iter().any(|&id| id != overview.task.id);
-    let buttons: &[Button] = if others_wait && overview.task.state != TaskState::NeedsReview {
+    let next: &[Button] = if others_wait && overview.task.state != TaskState::NeedsReview {
         &[Button::new(KeyCode::Tab, "tab", "next task")]
     } else {
         &[]
@@ -122,16 +112,23 @@ pub(crate) fn draw(
         &mut canvas,
         status_row,
         &status,
-        (hue, buttons),
+        (hue, next),
         look,
         button_hits,
     );
 
-    // The last row, and the one above it for a message.
+    // The last row, the one above it for a message, and above that the actions.
     let foot_row = row(inner.bottom() - 1);
+    let actions = Action::offered(overview);
+    let (large, small): (Vec<Action>, Vec<Action>) = actions.into_iter().partition(|action| {
+        let is_small = matches!(action, Action::Recheck | Action::Clean);
+        inner.height >= ROWS_FOR_ACTIONS && !is_small
+    });
     let body = Rect {
         y: inner.y + 2,
-        height: inner.height.saturating_sub(4),
+        height: inner
+            .height
+            .saturating_sub(4 + u16::from(!large.is_empty())),
         ..inner
     };
     let (list, text) = areas(body, narrow);
@@ -147,11 +144,34 @@ pub(crate) fn draw(
     );
     draw_text(&mut canvas, text, details, theme);
     if inner.height > 2 && !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
-        let (all, moves) = keys_of(details, others_wait);
+        let area = Rect {
+            y: foot_row.y.saturating_sub(2),
+            ..foot_row
+        };
+        let reasons = details.signals(&app.looked).0;
+        large_buttons(&mut canvas, look, area, (&large, reasons), button_hits);
+        let (all, moves) = keys_of(details, &small, others_wait);
         foot(&mut canvas, look, foot_row, &all, moves, button_hits);
     }
     app.hits.dialog = Some(hits);
     Some(foot_row)
+}
+
+/// Where the details are.
+fn frame_in(screen: Rect, narrow: bool, link: &Link) -> Rect {
+    // The notice under the head stays in view.
+    let notice = !matches!(link, Link::Connecting | Link::Live);
+    let (left, top, bottom) = if narrow {
+        (1, 1 + u16::from(notice), 1)
+    } else {
+        (4, 2, 2)
+    };
+    Rect {
+        x: screen.x + left,
+        y: screen.y + top,
+        width: screen.width.saturating_sub(2 * left),
+        height: screen.height.saturating_sub(top + bottom),
+    }
 }
 
 /// Where the list and the text are.
@@ -175,21 +195,55 @@ fn areas(body: Rect, narrow: bool) -> (Rect, Rect) {
     }
 }
 
-/// What can be done in the details, and the keys that only move.
-fn keys_of(details: &Details, others_wait: bool) -> (Vec<Button>, &'static str) {
-    let (mut all, moves) = match details.pane {
-        Pane::List => (
-            vec![
-                Button::new(KeyCode::Char('q'), "q", "close"),
-                Button::new(KeyCode::Enter, "enter", "to the text"),
-            ],
-            "j k move  ctrl+d ctrl+u scroll  / find",
-        ),
-        Pane::Text => (
-            vec![Button::new(KeyCode::Char('q'), "q", "back")],
-            "j k scroll  g G first, last  / find",
-        ),
+/// Draws `actions` as filled buttons in `row`. `reasons` is how many the task has for
+/// the user.
+fn large_buttons(
+    canvas: &mut Canvas<'_>,
+    look: Look,
+    row: Rect,
+    (actions, reasons): (&[Action], usize),
+    hits: &mut ButtonHits,
+) {
+    let name = |action| match action {
+        Action::Approve if reasons > 1 => format!("Approve all {reasons}"),
+        Action::Approve => "Approve".to_owned(),
+        Action::Reject => "Reject".to_owned(),
+        Action::Stop => "Stop".to_owned(),
+        Action::Retry => "Run again".to_owned(),
+        Action::Recheck => "Check again".to_owned(),
+        Action::Clean => "Clean".to_owned(),
     };
+    let button = |&action: &Action| {
+        let key = KeyCode::Char(action.key());
+        Button::new(key, action.label(), name(action)).filled(action.hue())
+    };
+    let all: Vec<Button> = actions.iter().map(button).collect();
+    let inner = Rect {
+        x: row.x + 1,
+        width: row.width.saturating_sub(2),
+        ..row
+    };
+    buttons(canvas, look, inner, &all, hits);
+}
+
+/// What can be done in the details, and the keys that only move.
+fn keys_of(
+    details: &Details,
+    actions: &[Action],
+    others_wait: bool,
+) -> (Vec<Button>, &'static str) {
+    let (close, moves) = match details.pane {
+        Pane::List => ("close", "j k move  ctrl+d ctrl+u scroll  / find"),
+        Pane::Text => ("back", "j k scroll  g G first, last  / find"),
+    };
+    let mut all = vec![
+        Button::new(KeyCode::Char(' '), "space", "keys"),
+        Button::new(KeyCode::Char('q'), "q", close),
+    ];
+    if details.search.is_some() {
+        all.push(Button::new(KeyCode::Char('n'), "n", "next match"));
+    }
+    all.extend(actions.iter().copied().map(Action::button));
     if others_wait {
         all.push(Button::new(KeyCode::Tab, "tab", "next"));
     }
@@ -200,9 +254,6 @@ fn keys_of(details: &Details, others_wait: bool) -> (Vec<Button>, &'static str) 
             "stderr"
         };
         all.push(Button::new(KeyCode::Char('e'), "e", other));
-    }
-    if details.search.is_some() {
-        all.push(Button::new(KeyCode::Char('n'), "n", "next match"));
     }
     (all, moves)
 }
@@ -219,19 +270,7 @@ fn top_line(
 ) -> Rect {
     let theme = look.theme;
     let y = frame.y;
-    let cross = Rect {
-        x: frame.right().saturating_sub(5).max(frame.x),
-        y,
-        width: 3,
-        height: 1,
-    };
-    let (ground, style) = if look.is_over(cross) {
-        (theme.filled(Hue::Red), theme.filled(Hue::Red))
-    } else {
-        (theme.ground(Hue::Surface), theme.bold(Hue::Text))
-    };
-    canvas.fill(cross, ground);
-    canvas.put(cross.x, y, CROSS, style);
+    let cross = cross(canvas, look, frame);
     let age = age(overview.state_since, now);
     let right = format!(" task {} · {age} ", overview.task.id);
     let whole = usize::from(frame.width);

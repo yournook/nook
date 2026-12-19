@@ -142,6 +142,8 @@ UPDATE tasks SET previous_state = (
     "",
     // The signals `test_weakened` and `tests_not_compared`.
     "",
+    // The signal `ref_changed`.
+    "",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -594,8 +596,8 @@ impl EventStore {
         self.record(id, &Event::WorktreePrepared(prepared))
     }
 
-    /// Records that refs other than the task branch changed while the agent of
-    /// a task ran.
+    /// Records that refs other than the task branch, or shared Git settings,
+    /// changed while the agent or the checks of a task ran.
     ///
     /// # Errors
     ///

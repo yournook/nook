@@ -31,7 +31,7 @@
 │ Task number 5 with a second line                                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  enter open   tab next that needs you   q leave                                                   h j k l move  / find
+  space keys   enter open   t retry   c recheck   D clean   n new                                  h j k l move  / find
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -437,13 +437,25 @@
 33:7-12 on surface
 33:13-13 on panel
 33:14-14 on surface
-33:15-17 yellow on surface bold
-33:18-38 on surface
-33:39-39 on panel
-33:40-40 on surface
-33:41-41 yellow on surface bold
-33:42-48 on surface
-33:49-98 on panel
+33:15-19 yellow on surface bold
+33:20-25 on surface
+33:26-26 on panel
+33:27-27 on surface
+33:28-28 yellow on surface bold
+33:29-35 on surface
+33:36-36 on panel
+33:37-37 on surface
+33:38-38 yellow on surface bold
+33:39-47 on surface
+33:48-48 on panel
+33:49-49 on surface
+33:50-50 yellow on surface bold
+33:51-57 on surface
+33:58-58 on panel
+33:59-59 on surface
+33:60-60 yellow on surface bold
+33:61-65 on surface
+33:66-98 on panel
 33:99-99 dim on panel
 33:100-100 on panel
 33:101-101 dim on panel

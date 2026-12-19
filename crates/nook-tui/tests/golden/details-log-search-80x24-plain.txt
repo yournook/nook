@@ -19,9 +19,9 @@
  ┃│ error: test failed, to rerun pass `--lib`                                │┃
  ┃╰─────────────────────────────────────────────────────────────── 2-6 of 6 ─╯┃
  ┃                                                                            ┃
- ┃  q close   enter to the text   n next match                       j k move ┃
+ ┃  space keys   q close   n next match   t retry   c recheck   D clean       ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  enter open   tab next that needs you   q leave               j k move  / find
+  space keys   enter open   t retry   c recheck   D clean   n new      j k move
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -141,25 +141,26 @@
 20:1-1 bold
 20:78-78 bold
 21:1-1 bold
-21:4-4 bold
-21:14-18 bold
-21:34-34 bold
-21:69-69 dim
-21:71-71 dim
-21:73-76 dim
+21:4-8 bold
+21:17-17 bold
+21:27-27 bold
+21:42-42 bold
+21:52-52 bold
+21:64-64 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim
 23:8-11 dim
-23:15-17 dim
-23:19-22 dim
-23:24-27 dim
-23:29-33 dim
-23:35-37 dim
-23:41-41 dim
-23:43-47 dim
-23:63-63 dim
-23:65-65 dim
-23:67-70 dim
+23:15-19 dim
+23:21-24 dim
+23:28-28 dim
+23:30-34 dim
+23:38-38 dim
+23:40-46 dim
+23:50-50 dim
+23:52-56 dim
+23:60-60 dim
+23:62-64 dim
+23:71-71 dim
 23:73-73 dim
 23:75-78 dim

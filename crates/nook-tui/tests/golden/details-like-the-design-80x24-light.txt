@@ -19,9 +19,9 @@
  ┃│  The answer never says whether the email address exists.                 │┃
  ┃╰────────────────────────────────────────────────────────────── 6-8 of 11 ─╯┃
  ┃                                                                            ┃
- ┃  q close   enter to the text   tab next     j k move  ctrl+d ctrl+u scroll ┃
+ ┃  space keys   q close   a approve   r reject   c recheck   D clean         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  enter open   tab next that needs you   q leave               j k move  / find
+  space keys   enter open   a approve   r reject   c recheck   D clean   n new
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -234,29 +234,29 @@
 21:1-1 yellow
 21:2-2 on panel
 21:3-3 on surface
-21:4-4 yellow on surface bold
-21:5-11 on surface
-21:12-12 on panel
-21:13-13 on surface
-21:14-18 yellow on surface bold
-21:19-31 on surface
-21:32-32 on panel
-21:33-33 on surface
-21:34-36 yellow on surface bold
-21:37-42 on surface
-21:43-46 on panel
-21:47-47 dim on panel
+21:4-8 yellow on surface bold
+21:9-14 on surface
+21:15-15 on panel
+21:16-16 on surface
+21:17-17 yellow on surface bold
+21:18-24 on surface
+21:25-25 on panel
+21:26-26 on surface
+21:27-27 yellow on surface bold
+21:28-36 on surface
+21:37-37 on panel
+21:38-38 on surface
+21:39-39 yellow on surface bold
+21:40-47 on surface
 21:48-48 on panel
-21:49-49 dim on panel
-21:50-50 on panel
-21:51-54 dim on panel
-21:55-56 on panel
-21:57-62 dim on panel
-21:63-63 on panel
-21:64-69 dim on panel
-21:70-70 on panel
-21:71-76 dim on panel
-21:77-77 on panel
+21:49-49 on surface
+21:50-50 yellow on surface bold
+21:51-59 on surface
+21:60-60 on panel
+21:61-61 on surface
+21:62-62 yellow on surface bold
+21:63-69 on surface
+21:70-77 on panel
 21:78-78 yellow
 22:1-78 yellow
 23:0-0 on #eceef3
@@ -267,30 +267,38 @@
 23:12-12 on #e3e5ec
 23:13-13 on #eceef3
 23:14-14 on #e3e5ec
-23:15-17 #cdbc9f on #e3e5ec bold
-23:18-18 on #e3e5ec
-23:19-22 #b0b3be on #e3e5ec
-23:23-23 on #e3e5ec
-23:24-27 #b0b3be on #e3e5ec
-23:28-28 on #e3e5ec
-23:29-33 #b0b3be on #e3e5ec
-23:34-34 on #e3e5ec
-23:35-37 #b0b3be on #e3e5ec
-23:38-38 on #e3e5ec
-23:39-39 on #eceef3
-23:40-40 on #e3e5ec
-23:41-41 #cdbc9f on #e3e5ec bold
-23:42-42 on #e3e5ec
-23:43-47 #b0b3be on #e3e5ec
+23:15-19 #cdbc9f on #e3e5ec bold
+23:20-20 on #e3e5ec
+23:21-24 #b0b3be on #e3e5ec
+23:25-25 on #e3e5ec
+23:26-26 on #eceef3
+23:27-27 on #e3e5ec
+23:28-28 #cdbc9f on #e3e5ec bold
+23:29-29 on #e3e5ec
+23:30-36 #b0b3be on #e3e5ec
+23:37-37 on #e3e5ec
+23:38-38 on #eceef3
+23:39-39 on #e3e5ec
+23:40-40 #cdbc9f on #e3e5ec bold
+23:41-41 on #e3e5ec
+23:42-47 #b0b3be on #e3e5ec
 23:48-48 on #e3e5ec
-23:49-62 on #eceef3
-23:63-63 #c1c4ce on #eceef3
-23:64-64 on #eceef3
-23:65-65 #c1c4ce on #eceef3
-23:66-66 on #eceef3
-23:67-70 #c1c4ce on #eceef3
-23:71-72 on #eceef3
-23:73-73 #c1c4ce on #eceef3
-23:74-74 on #eceef3
-23:75-78 #c1c4ce on #eceef3
+23:49-49 on #eceef3
+23:50-50 on #e3e5ec
+23:51-51 #cdbc9f on #e3e5ec bold
+23:52-52 on #e3e5ec
+23:53-59 #b0b3be on #e3e5ec
+23:60-60 on #e3e5ec
+23:61-61 on #eceef3
+23:62-62 on #e3e5ec
+23:63-63 #cdbc9f on #e3e5ec bold
+23:64-64 on #e3e5ec
+23:65-69 #b0b3be on #e3e5ec
+23:70-70 on #e3e5ec
+23:71-71 on #eceef3
+23:72-72 on #e3e5ec
+23:73-73 #cdbc9f on #e3e5ec bold
+23:74-74 on #e3e5ec
+23:75-77 #b0b3be on #e3e5ec
+23:78-78 on #e3e5ec
 23:79-79 on #eceef3

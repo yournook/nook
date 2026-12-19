@@ -62,6 +62,8 @@ pub(crate) enum Source {
 pub(crate) enum Read {
     Results {
         task: TaskId,
+        /// The one of the [`Wanted`] that asked for it.
+        revision: u64,
         results: Result<Box<Results>, String>,
     },
     Text {
@@ -121,6 +123,7 @@ pub(crate) fn serve(
             results_of = Some((now.task, now.revision));
             let results = Read::Results {
                 task: now.task,
+                revision: now.revision,
                 results: reader.results(now.task).map(Box::new).map_err(describe),
             };
             if !tell(results) {

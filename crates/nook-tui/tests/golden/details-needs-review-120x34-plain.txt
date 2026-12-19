@@ -25,13 +25,13 @@
     ┃│   ccccccc Fix the test                     │ │                                                             │┃
     ┃│ changes  3 files                           │ │                                                             │┃
 ╭─ 1┃│   …authentication/session/login.rs  +41 -3 │ │                                                             │┃───╮
-│ ○ ┃│   assets/logo.png                   binary │ │                                                             │┃   │
-│ ● ┃╰───────────────────────────────── ↓ 4 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+│ ○ ┃╰───────────────────────────────── ↓ 5 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+│ ● ┃  a Approve all 4   r Reject                                                                                  ┃   │
 │ ga┃                                                                                                              ┃s  │
-│ Ta┃  q close   enter to the text   tab next                               j k move  ctrl+d ctrl+u scroll  / find ┃   │
+│ Ta┃  space keys   q close   c recheck   D clean   tab next                j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  enter open   tab next that needs you   q leave                                                   h j k l move  / find
+  space keys   enter open   a approve   r reject   c recheck   D clean   n new                     h j k l move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -266,21 +266,31 @@
 26:116-119 dim
 27:0-0 dim
 27:2-2 dim
-27:4-5 bold
-27:43-48 dim
-27:50-50 bold
-27:52-52 dim
-27:114-114 dim
+27:4-38 bold
+27:40-40 dim
+27:42-42 dim
+27:44-47 dim
+27:49-50 bold
+27:52-114 dim
 27:115-115 bold
 27:119-119 dim
 28:0-0 dim
 28:2-2 dim
-28:4-38 bold
-28:40-40 dim
-28:42-42 dim
-28:44-47 dim
-28:49-50 bold
-28:52-114 dim
+28:4-4 bold
+28:6-6 reversed
+28:7-7 bold | reversed
+28:8-8 reversed
+28:9-15 bold | reversed
+28:16-16 reversed
+28:17-19 bold | reversed
+28:20-20 reversed
+28:21-21 bold | reversed
+28:22-22 reversed
+28:24-24 reversed
+28:25-25 bold | reversed
+28:26-26 reversed
+28:27-32 bold | reversed
+28:33-33 reversed
 28:115-115 bold
 28:119-119 dim
 29:0-0 dim
@@ -292,9 +302,11 @@
 30:0-0 dim
 30:2-3 dim
 30:4-4 bold
-30:7-7 bold
-30:17-21 bold
-30:37-39 bold
+30:7-11 bold
+30:20-20 bold
+30:30-30 bold
+30:42-42 bold
+30:52-54 bold
 30:76-76 dim
 30:78-78 dim
 30:80-83 dim
@@ -310,13 +322,18 @@
 31:116-119 dim
 33:2-6 dim
 33:8-11 dim
-33:15-17 dim
-33:19-22 dim
-33:24-27 dim
-33:29-33 dim
-33:35-37 dim
-33:41-41 dim
-33:43-47 dim
+33:15-19 dim
+33:21-24 dim
+33:28-28 dim
+33:30-36 dim
+33:40-40 dim
+33:42-47 dim
+33:51-51 dim
+33:53-59 dim
+33:63-63 dim
+33:65-69 dim
+33:73-73 dim
+33:75-77 dim
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

@@ -8,8 +8,14 @@ license.workspace = true
 repository.workspace = true
 publish = false
 
+[dependencies]
+nix.workspace = true
+pty-process.workspace = true
+tokio.workspace = true
+
 [dev-dependencies]
 nook-test-support.workspace = true
+vt100.workspace = true
 
 [lints]
 workspace = true

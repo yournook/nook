@@ -1,8 +1,9 @@
-# Platform and Git behavior Phase 1 relies on
+# Platform and Git behavior Nook relies on
 
-Several Phase 1 issues rely on how macOS, Linux, and Git behave. This document
-records the experiments that check those assumptions (#40), what they found on
-each platform, and the decision each result leads to.
+Nook relies on how macOS, Linux, and Git behave. This document records the
+experiments that check those assumptions, what they found on each platform, and
+the decision each result leads to. Sections 1 to 6 are for Phase 1 (#40), and
+sections 7 to 12 are for the interactive sessions of Phase 2 (#86).
 
 Each experiment is a test in `crates/nook-platform-experiments/tests/`. CI runs
 all of them, the slow ones included, on macOS and Linux in the
@@ -15,7 +16,7 @@ cargo test -p nook-platform-experiments --locked -- --include-ignored --nocaptur
 
 ## Versions
 
-The results below come from three runs of every experiment: on a developer
+The results of sections 1 to 6 come from three runs of every experiment: on a developer
 machine, and in CI (#41) on GitHub Actions' `macos-latest` and `ubuntu-latest`.
 
 | | macOS (developer machine) | macOS (CI, `macos-latest`) | Linux (CI, `ubuntu-latest`) |
@@ -228,3 +229,199 @@ repository before and after the agent sees every change an agent makes from its
 worktree, including a commit on `main`. Git's refusal to check out a branch
 used by another worktree is not a protection: `--ignore-other-worktrees` or
 `update-ref` gets past it.
+
+## 7. A process on a new pseudo-terminal (#87)
+
+Tests: `terminal_spawn.rs`. The experiments of sections 7 to 11 ran on macOS
+26.7.4 (developer machine) and 26.7.3 (CI), on Ubuntu 26.04.1 with Linux
+7.0.0-1024-azure (CI), and in a Debian 13 container (Linux 7.0.14, aarch64).
+
+The process is started with the crate `pty-process` 0.5 and its feature
+`async`, which wraps Tokio's `Command`. The crate contains the `unsafe` code
+that this needs. The experiments use it under the workspace's
+`unsafe_code = "forbid"`.
+
+| | macOS | Linux |
+| --- | --- | --- |
+| Standard input, output, and error | the terminal | same |
+| `/dev/tty` | the same terminal | same |
+| Session and process group | the process leads both, so both IDs are its process ID | same |
+| Byte `0x03` (Ctrl-C) written by the daemon | arrives as `SIGINT` | same |
+| The process exits with unread output | **the exit waits until the output is read** | exits, and the output can still be read |
+| End of the output | a read returns 0 bytes | a read fails with `EIO` |
+| The process exits and leaves a job in the background | the output ends | **the output does not end while the job runs** |
+
+**Decisions for #87.**
+
+- Use `pty-process`. Its `Command` is made from a Tokio `Command`, so the
+  environment and the working directory are set as for any other agent.
+- Do not call `process_group(0)` for an interactive agent. The new session is a
+  new process group already, and with both, the start fails with `EPERM` on
+  both platforms. The recorded process group ID is also the session ID.
+- Read the output until the process has exited, also while the agent is being
+  stopped. Without a reader, an agent on macOS never finishes its exit.
+- Take the end of the session from the exit of the process, not from the end of
+  the output. After the exit, read what is left without waiting for more.
+- Open the terminal and start the process under the lock that the supervisor
+  holds when it starts a process. `pty-process` marks its end of the terminal as
+  close-on-exec only after it has opened it (from its source, not measured). A
+  process started in between would inherit that end and keep the terminal open
+  after the daemon is gone.
+
+## 8. What is left after the agent is stopped (#87)
+
+Test: `terminal_leftovers.rs`. The agent starts a child and a shell with job
+control. The test sends `SIGTERM` and then `SIGKILL` to the agent's group, and
+then closes the terminal.
+
+Both platforms gave the same result.
+
+| Process | In the agent's group | In its session | After the group is stopped | After the terminal closes |
+| --- | --- | --- | --- | --- |
+| Child | yes | yes | gone | gone |
+| Job in the foreground | no | yes | gone | gone |
+| Stopped job | no | yes | gone | gone |
+| Job in the background | no | yes | **left** | **left** |
+| Job that ignores `SIGHUP` | no | yes | **left** | **left** |
+| Process that called `setsid` | no | no | **left** | **left** |
+
+The kernel hangs up the foreground job and the stopped job when the leader of
+the session dies. Nothing signals a job that runs in the background. `getsid`
+still returns the ID of the dead leader for such jobs, so they can be found. The
+`sess` column of `ps` does not show the session ID on macOS.
+
+**Decision for #87.** Stop an interactive agent in two steps. First stop its
+process group as in section 1. Then list the processes whose `getsid` is the ID
+of the agent, and send `SIGKILL` to the group of each until none is left.
+Closing the terminal does not replace the second step. A process that called `setsid` stays out of
+scope, as in section 1. Claude Code runs its commands that way (section 12).
+
+Use `nix::unistd::getsid` for the list, and not `rustix::process::getsid`. On
+Linux, the session ID of a kernel thread is 0. `rustix` 1.1.6 does not expect
+that: it panics in a debug build, as the first CI run of this test did, and is
+undefined behavior in a release build (from its source). `nix` returns the 0.
+
+## 9. The daemon dies (#87)
+
+Tests: `terminal_hangup.rs`. A process that owns the terminal, as the daemon
+does, is killed with `SIGKILL`.
+
+| | macOS | Linux |
+| --- | --- | --- |
+| The agent | gets `SIGHUP` | same |
+| Its read from the terminal | 0 bytes (end of file) | `EIO` |
+| Its write to the terminal | `EIO` | same |
+| An agent that handles `SIGHUP` | keeps running | same |
+| A job in the foreground, when the agent dies | gets `SIGHUP` | same |
+| A job in the background | gets no signal and keeps running | same |
+
+**Decision for #87.** A crash of the daemon ends most agents, but not all
+processes. The next daemon stops what is left in the same two steps as in
+section 8. The process group ID that Nook records today is enough for both.
+
+## 10. The size of the terminal (#87)
+
+Test: `terminal_resize.rs`. Both platforms gave the same result.
+
+- A size that is set before the process starts is there from the start.
+- A new size sends `SIGWINCH` to the foreground process group, which then reads
+  the new size. A job in the background gets no signal.
+- Setting the size that the terminal already has sends no signal.
+
+**Decision for #87.** Set the size before the agent starts, and pass each change
+on. A client that attaches with the same size cannot make the agent draw its
+screen again this way, so the screen has to come from the recording (section 11).
+
+## 11. Restoring the screen for a later client (#87, #88)
+
+Tests: `terminal_screen.rs`, with the crate `vt100` 0.18, which has no `unsafe`
+code of its own. It interprets output in the program, so both platforms gave the
+same result.
+
+| What the later client gets | Same screen |
+| --- | --- |
+| The whole recording, with each change of the size at its place | yes, also byte by byte |
+| The whole recording at its last size | **no** |
+| A snapshot (`Screen::state_formatted`), then new output | **not always** |
+
+A snapshot restores the text, the colors, wide characters, the cursor, and the
+mouse and paste modes. Output that follows goes wrong when the snapshot was
+taken on the alternate screen, with a scroll region, with a saved cursor, or in
+the middle of a character or an escape sequence.
+
+Replaying 10 MB of synthetic output took 89 to 113 ms in five runs of a release
+build on the developer machine. The recording of a Claude Code session that only
+started and ended had 3 KB.
+
+`avt` 0.21 was compared by hand. Its snapshot restores all of these, but it
+takes text instead of bytes and does not keep the mouse modes, which #88 needs.
+
+**Decisions for #87 and #88.**
+
+- Record every change of the size together with its position in the output. The
+  log of the output alone is not enough.
+- A client that attaches gets the recording from its start, with the sizes, and
+  then the new output. It feeds both to a `vt100` parser and draws the screen of
+  the parser.
+- Do not write the recording to the user's terminal. It contains questions to
+  the terminal (section 12), which the terminal would answer again.
+- The recording has to be whole. A task log is cut at 64 MiB and loses what comes
+  after that, so a session cannot use one as its recording. It needs a recording
+  of its own, or a snapshot at the point of the cut.
+
+## 12. Claude Code in a terminal (#87, #88)
+
+This section needs a Claude Code account, so it is a script that does not run in
+CI:
+
+```sh
+cargo run -p nook-platform-experiments --example claude_code
+```
+
+The results come from Claude Code 2.1.353 on macOS 26.7.4, with the settings of
+the project only. It was not run on Linux.
+
+**Skills.** A message that begins with `/` and the name of a skill runs the skill
+in each of the four ways that were tried: typed and then Enter, with Enter in the
+same write, pasted (bracketed paste) and then Enter, and as the prompt argument
+of `claude`. The skill had `disable-model-invocation: true`, so only the message
+can have started it. The prompt has to come before `--allowedTools`, which takes
+every value after it.
+
+**Exit codes.**
+
+| How the session ends | Exit code |
+| --- | --- |
+| `/exit` | 0 |
+| Ctrl-C twice, or Ctrl-D twice | 0 |
+| Ctrl-C once while a command runs | does not end; the command stops |
+| The user does not trust the folder | 1 |
+| The terminal closes, at the prompt | 129 in 17 of 17 runs |
+| The terminal closes while a command runs | 129 in 13 of 14 runs, **0 in 1** |
+| `SIGTERM` | 143, as an exit code and not as a signal |
+
+**Commands.** Claude Code runs each command in a session of its own, so neither
+the group nor the session of the agent contains it. Claude Code stopped the
+command when it got `SIGTERM` and when the terminal closed. After `SIGKILL` to
+Claude Code, the command was left.
+
+**Trust.** Claude Code asks whether to trust a new folder, and the answer that is
+selected first is "No, exit". It did not ask in a subfolder of a trusted
+repository, or in a worktree of one that is outside of its folder.
+
+**Terminal.** Claude Code asks for the device attributes, the version of the
+terminal, and the keyboard protocol. It works without an answer. With the settings of
+the project only, it did not use the alternate screen or the mouse. With the
+settings of the developer, it used both.
+
+**Decisions for #87.**
+
+- Exit code 0 continues with Verifying, as #87 says. All three ways in which a
+  user leaves Claude Code give 0, so Nook cannot tell "finished" from "left".
+- When Nook itself ends the session, the reason of Nook decides, and the exit
+  code is ignored. It can be 0.
+- Send `SIGTERM` and wait before `SIGKILL`, so that Claude Code can stop its
+  commands. After `SIGKILL`, a command can be left that Nook cannot find by group
+  or session.
+- Nothing is needed for trust if the user has trusted the repository. If not, the
+  question appears in the session, and a refusal ends the task as Error.

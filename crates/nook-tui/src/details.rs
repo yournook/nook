@@ -15,6 +15,7 @@ use crate::card::{mark, reason};
 use crate::doc::{Doc, Kind, Pager};
 use crate::patch::counts_of;
 use crate::reader::{Piece, Results, Source, Wanted};
+use crate::talk::can_start;
 use crate::text::fold;
 use crate::theme::Hue;
 
@@ -524,18 +525,16 @@ impl Details {
         (signals().count(), left.count())
     }
 
-    fn has_commit(&self) -> bool {
-        let results = self.results.as_ref();
-        results.is_some_and(|results| results.details.commit.is_some())
+    /// What the user decided, if it is known and still counts.
+    fn verdict(&self) -> Option<&Verdict> {
+        let results = self.results.as_ref()?;
+        let decision = results.details.decision.as_ref()?;
+        Some(&decision.verdict)
     }
 
     /// `approved by you`, with the reason if one was given.
     fn approval(&self) -> String {
-        let decision = self
-            .results
-            .as_ref()
-            .and_then(|results| results.details.decision.as_ref());
-        match decision.map(|decision| &decision.verdict) {
+        match self.verdict() {
             Some(Verdict::Approved {
                 reason: Some(reason),
             }) => format!("approved by you: {reason}"),
@@ -574,7 +573,12 @@ impl Status {
                 };
                 ("undecided", more)
             }
-            TaskState::Passed if reviewed && overview.pull_request.is_none() => {
+            // A conversation that changed nothing leaves the approval as it was.
+            TaskState::Passed
+                if overview.pull_request.is_none()
+                    && (reviewed
+                        || matches!(details.verdict(), Some(Verdict::Approved { .. }))) =>
+            {
                 ("ready", details.approval())
             }
             TaskState::Passed => ("ready", reason(overview)),
@@ -587,9 +591,9 @@ impl Status {
             TaskState::Queued => "next: the agent",
             TaskState::Preparing | TaskState::Running => "next: the gates",
             TaskState::Verifying => "next: you, if anything is found",
-            TaskState::NeedsReview => "approve goes on, reject ends it",
-            TaskState::Failed | TaskState::Error if details.has_commit() => {
-                "retry runs the agent, recheck the gates"
+            TaskState::NeedsReview => "approve goes on, talk goes back",
+            TaskState::Failed | TaskState::Error if can_start(overview) => {
+                "run again and talk go back"
             }
             TaskState::Failed | TaskState::Error => "retry runs the agent",
             TaskState::Passed => match overview.commit_to_push() {
@@ -642,7 +646,8 @@ fn sections(results: &Results) -> Vec<Section> {
     }
     all.extend(details.pull_request.as_ref().map(pull_request));
     all.extend(details.risk.as_ref().map(risk));
-    all.extend(gates(details, details.runs));
+    let last = checked_run(details);
+    all.extend(gates(details, last));
     all.extend(decision(details));
     if let Some(diff) = &details.diff {
         all.push(commits(&results.commits, &diff.base_commit));
@@ -653,7 +658,7 @@ fn sections(results: &Results) -> Vec<Section> {
     if !before.is_empty() {
         all.push(section("logs", Tone::Busy, before));
     }
-    let earlier = (1..details.runs).rev();
+    let earlier = (1..details.runs).rev().filter(|&run| run != last);
     all.extend(earlier.filter_map(|run| gates(details, run)));
     all
 }
@@ -668,6 +673,16 @@ fn section(title: &str, tone: Tone, items: Vec<Item>) -> Section {
 
 fn is_gate(log: &StepLog) -> bool {
     !matches!(log.step.rsplit('/').next(), Some("setup" | "agent"))
+}
+
+/// The run whose gates say what the state of the task is: the last one, or an earlier
+/// one if the task is Passed because a conversation changed nothing.
+pub(crate) fn checked_run(details: &TaskDetails) -> u32 {
+    let last = details.checks.last().map(|check| check.run);
+    match (details.task.state, last) {
+        (TaskState::Passed, Some(run)) => run,
+        _ => details.runs,
+    }
 }
 
 /// The gates of one run of the task, if any has started.
@@ -817,7 +832,7 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
     };
     let checked = |name: &str| {
         let mut checks = details.checks.iter();
-        checks.rfind(|check| check.run == details.runs && check.result.name == name)
+        checks.rfind(|check| check.run == checked_run(details) && check.result.name == name)
     };
     let (title, show) = match &signal.subject {
         Some(Subject::File { path, .. }) if changed(path) => {

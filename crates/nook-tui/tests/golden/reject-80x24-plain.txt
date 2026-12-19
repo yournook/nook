@@ -1,6 +1,6 @@
  nook app                           6 need you  4/4 running  1 queued  3 closed
  ┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━ task 18 · 12m ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, reject ends it ┃
+ ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
  ┃ ? undecided  5 reasons, 4 not looked at                                    ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked  from GitHub                                                       │┃
@@ -19,9 +19,9 @@
  ┃│  The answer never says whether the email address exists.                 │┃
  ┃╰────────────────────────────────────────────────────────────── 6-8 of 11 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   a approve   r reject   c recheck   D clean         ┃
+ ┃  space keys   q close   a approve   r reject   i talk   c recheck          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new
+  space keys   enter open   a approve   r reject   i talk   c recheck  j k move
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -64,9 +64,9 @@
 2:46-52 dim
 2:54-57 dim
 2:59-61 dim
-2:63-68 dim
-2:70-73 dim
-2:75-76 dim
+2:63-66 dim
+2:68-71 dim
+2:73-76 dim
 2:78-78 bold
 3:1-1 bold
 3:3-3 bold
@@ -145,7 +145,7 @@
 21:27-27 bold
 21:39-39 bold
 21:50-50 bold
-21:62-62 bold
+21:59-59 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim
@@ -157,8 +157,9 @@
 23:40-40 dim
 23:42-47 dim
 23:51-51 dim
-23:53-59 dim
-23:63-63 dim
-23:65-69 dim
+23:53-56 dim
+23:60-60 dim
+23:62-68 dim
+23:71-71 dim
 23:73-73 dim
-23:75-77 dim
+23:75-78 dim

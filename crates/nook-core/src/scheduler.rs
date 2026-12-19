@@ -18,6 +18,11 @@
 //! the same worktree, as a new run of the task. A retry waits in Queued like a new
 //! task. Unlike a new one, it then already has a worktree and a branch.
 //!
+//! The user can start a conversation about a task that has stopped in any way: an
+//! interactive agent runs in the same worktree, as a new run of the task. The user is
+//! waiting, so it starts also if every slot is in use. The project then has more
+//! active tasks than its limit, and no other task starts until there are fewer again.
+//!
 //! A client can wait until a task has ended and can interrupt one. The state in
 //! the event store decides both; the scheduler only wakes the waiting clients
 //! and passes the interruption to the step that runs.
@@ -44,6 +49,7 @@ use crate::Error;
 use crate::branch::{BranchName, base_branch, ensure_at};
 use crate::changes::Changes;
 use crate::config::load_project;
+use crate::conversation;
 use crate::decision;
 use crate::environment::Environment;
 use crate::error::describe;
@@ -179,8 +185,8 @@ impl Drop for Pushing<'_> {
 }
 
 impl Running {
-    /// Runs `task`, which is Preparing, or Verifying for a recheck, on
-    /// `scheduler`.
+    /// Runs `task`, which is Preparing, Running for a conversation, or Verifying for a
+    /// recheck, on `scheduler`.
     fn start(&mut self, scheduler: &Scheduler, project: &ProjectName, task: Task) {
         let (interrupt, interrupted) = watch::channel(false);
         let (host, terminal) = terminal::channel();
@@ -986,8 +992,9 @@ impl Scheduler {
     /// `agent` to the agent of the last run. Both `nook.toml` files are read again
     /// when the run starts. The worktree is not prepared again, and keeps the
     /// settings that it was prepared with, unless no run has finished preparing it.
-    /// The user talks to the agent of an interactive task again, which may have no
-    /// prompt.
+    /// If the task was created interactive, the user talks to the agent again, and
+    /// there may be no prompt. Otherwise the agent works alone, also after a
+    /// conversation.
     ///
     /// A refusal changes nothing.
     ///
@@ -1040,7 +1047,7 @@ impl Scheduler {
         let prompt = prompt.or_else(|| history.first_prompt.clone());
         let agent = agent.or(history.agent.as_deref());
         let agent = loaded.config.agent(agent)?;
-        if history.interactive {
+        if history.created_interactive {
             agent.check_interactive(prompt.is_some())?;
         } else if prompt.is_none() {
             return Err(Error::PromptMissing { id });
@@ -1062,10 +1069,97 @@ impl Scheduler {
                 Trigger::Retry => "the user asked for a retry".to_owned(),
                 _ => format!("the user asked for a retry, which waits for one of {limit} slots"),
             };
-            StateChanged::new(task.state, trigger, reason)
-                .map(|change| change.with_retry(Retry { prompt, agent }))
+            StateChanged::new(task.state, trigger, reason).map(|change| {
+                change.with_retry(Retry {
+                    prompt,
+                    agent,
+                    interactive: Some(history.created_interactive),
+                })
+            })
         })?;
         Ok(self.start_requested(running, &mut store, project, limit, task))
+    }
+
+    /// Starts a conversation about a task that has stopped: its agent runs
+    /// interactively in the worktree of the task, as a new run of it, and is first told
+    /// why the task stopped. Returns the task, which is then Running, without waiting
+    /// for the agent.
+    ///
+    /// It starts also if every slot is in use. When it ends, the changes are committed
+    /// and checked as after every agent. A task that was Passed is Passed again at
+    /// once, with the decision it had, if nothing changed.
+    ///
+    /// The agent is that of the last run, in a new session of its own. Both `nook.toml`
+    /// files are read again when the run starts, except for the settings that the
+    /// worktree was prepared with.
+    ///
+    /// A refusal changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
+    /// [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no such
+    /// project or task, [`Error::NoConversation`] if the task has not stopped or is
+    /// cleaned, [`Error::NeverPrepared`] if its worktree was never ready,
+    /// [`Error::NoInteractiveArgs`] or [`Error::PromptNotPassed`] if the agent cannot
+    /// run interactively or would not get the reasons, [`Error::WorktreeGone`],
+    /// [`Error::NotOnTaskBranch`], and [`Error::BranchNotFound`] as for
+    /// [`retry`](Self::retry), and the errors of
+    /// [`config::load`](crate::config::load),
+    /// [`Config::agent`](crate::config::Config::agent) and of the event store.
+    ///
+    /// # Panics
+    ///
+    /// Panics if starting the conversation panics.
+    pub async fn start_conversation(
+        &self,
+        project: ProjectName,
+        id: TaskId,
+    ) -> Result<Task, Error> {
+        let this = self.clone();
+        spawn_blocking(move || this.start_conversation_now(&project, id))
+            .await
+            .expect("starting a conversation does not panic")
+    }
+
+    fn start_conversation_now(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
+        let (registered, loaded) = load_project(&self.0.nook, project)?;
+        let mut store = self.open_store(project)?;
+        // Held to the end. Taken before `running`, and never the other way
+        // round.
+        let _lock = ProjectLock::acquire(&self.0.nook.project_lock(project))?;
+        let task = store.task(id)?;
+        conversation::ensure_stopped(&task)?;
+        let history = History::read(&store.events(id)?);
+        if !history.prepared {
+            return Err(Error::NeverPrepared { id });
+        }
+        let agent = loaded.config.agent(history.agent.as_deref())?;
+        agent.check_interactive(true)?;
+        self.wait_until_over(project, id)?;
+        // Found again when the run starts.
+        let repo = &registered.git_dir;
+        let index = self.0.nook.task_index(project, id);
+        let base = base_branch(repo, &loaded.config)?;
+        history.find_worktree(repo, &task, index, &base)?;
+
+        let mut running = self.running();
+        let running = running.as_mut().ok_or(Error::DaemonStopping)?;
+        // The project may have been removed while the configuration was read.
+        Registry::load(&self.0.nook)?.find_by_name(project)?;
+        let change = StateChanged::new(
+            task.state,
+            Trigger::Talk,
+            "the user started a conversation".to_owned(),
+        )?
+        .with_retry(Retry {
+            prompt: history.prompt,
+            agent: agent.name.clone(),
+            interactive: Some(true),
+        });
+        let task = store.change_state(id, change)?;
+        running.start(self, project, task.clone());
+        Ok(task)
     }
 
     /// Waits until the run of task `id` that ended has let go of everything: its
@@ -1243,7 +1337,7 @@ impl Scheduler {
         Ok(())
     }
 
-    /// Runs a Preparing task to its end, then gives its slot to the next.
+    /// Runs an active task to its end, then gives its slot to the next.
     async fn run(
         self,
         project: ProjectName,

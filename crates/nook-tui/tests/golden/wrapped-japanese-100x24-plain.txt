@@ -21,7 +21,7 @@
 │ 検索結果を新しい順に並べ替える。カタカナとＡＢＣも混ざる 検索結果を新しい順に並べ替える。カタ…   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   t retry   c recheck   D clean   n new   o task     h j k l move  / find
+  space keys   enter open   i talk   t retry   c recheck   D clean   n new   o task    h j k l move
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -196,14 +196,13 @@
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold
-23:38-38 bold
-23:50-50 bold
-23:60-60 bold
-23:68-68 bold
-23:79-79 dim
-23:81-81 dim
-23:83-83 dim
-23:85-85 dim
-23:87-90 dim
+23:37-37 bold
+23:47-47 bold
+23:59-59 bold
+23:69-69 bold
+23:77-77 bold
+23:87-87 dim
+23:89-89 dim
+23:91-91 dim
 23:93-93 dim
 23:95-98 dim

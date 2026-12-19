@@ -1201,6 +1201,7 @@ mod tests {
                 "Char('O')",
                 "Char('c')",
                 "Char('e')",
+                "Char('i')",
                 "Char('n')",
                 "Char('o')",
                 "Char('q')",

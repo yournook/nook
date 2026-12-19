@@ -202,6 +202,7 @@ impl LiveTasks {
             }
             Event::StateChanged(change) => {
                 if let Some(overview) = self.tasks.get_mut(&id) {
+                    overview.interactive = change.interactive().unwrap_or(overview.interactive);
                     overview.task.state = change.to;
                     overview.task.reason = change.reason;
                     overview.state_since = recorded_at;
@@ -358,7 +359,7 @@ mod tests {
     use super::{LiveTasks, Slots, TaskOverview};
     use crate::event::{
         CheckOutcome, CheckResult, CheckStarted, CommitRecorded, DiffSummary, FileChange,
-        PullRequest, StateChanged, TaskCreated,
+        PullRequest, Retry, StateChanged, TaskCreated,
     };
     use crate::paths::NookDir;
     use crate::protocol::Response;
@@ -370,19 +371,37 @@ mod tests {
     #[derive(Debug, Clone)]
     enum Operation {
         Create(Option<String>),
-        Move { task: usize, to: TaskState },
-        StartCheck { task: usize, number: u32 },
-        EndCheck { task: usize },
-        Commit { task: usize },
-        Diff { task: usize, files: usize },
-        OpenPullRequest { task: usize, number: u64 },
+        /// With whether the user talks to the agent from then on, if the change says so.
+        Move {
+            task: usize,
+            to: TaskState,
+            interactive: Option<bool>,
+        },
+        StartCheck {
+            task: usize,
+            number: u32,
+        },
+        EndCheck {
+            task: usize,
+        },
+        Commit {
+            task: usize,
+        },
+        Diff {
+            task: usize,
+            files: usize,
+        },
+        OpenPullRequest {
+            task: usize,
+            number: u64,
+        },
     }
 
     fn operation() -> impl Strategy<Value = Operation> {
         prop_oneof![
             2 => proptest::option::of("[a-z ]{0,12}").prop_map(Operation::Create),
-            4 => (any::<usize>(), select(TaskState::ALL.to_vec()))
-                .prop_map(|(task, to)| Operation::Move { task, to }),
+            4 => (any::<usize>(), select(TaskState::ALL.to_vec()), any::<Option<bool>>())
+                .prop_map(|(task, to, interactive)| Operation::Move { task, to, interactive }),
             2 => (any::<usize>(), 1..4u32)
                 .prop_map(|(task, number)| Operation::StartCheck { task, number }),
             2 => any::<usize>().prop_map(|task| Operation::EndCheck { task }),
@@ -413,7 +432,11 @@ mod tests {
                     })
                     .unwrap();
             }
-            Operation::Move { task, to } => {
+            Operation::Move {
+                task,
+                to,
+                interactive,
+            } => {
                 if let Some(id) = pick(*task) {
                     let from = store.task(id).unwrap().state;
                     let change = StateChanged {
@@ -421,7 +444,11 @@ mod tests {
                         to: *to,
                         reason: format!("{from} to {to}"),
                         decision: None,
-                        retry: None,
+                        retry: interactive.map(|interactive| Retry {
+                            prompt: None,
+                            agent: "plain".to_owned(),
+                            interactive: Some(interactive),
+                        }),
                     };
                     // Moving a task back from Cleaned may find its branch taken.
                     let _ = store.change_state(id, change);

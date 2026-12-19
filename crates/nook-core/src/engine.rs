@@ -90,6 +90,9 @@ pub enum Command {
         title: String,
         draft: bool,
     },
+    /// Starts a conversation about a task that has stopped, as
+    /// [`Scheduler::start_conversation`] does.
+    StartConversation { project: ProjectName, task: TaskId },
     /// Deletes the logs of Cleaned tasks, as [`Scheduler::delete_logs`] does.
     DeleteLogs {
         project: ProjectName,
@@ -268,6 +271,10 @@ impl Engine {
                 draft,
             } => scheduler
                 .open_pull_request(project, task, target, title, draft)
+                .await
+                .map(Response::from),
+            Command::StartConversation { project, task } => scheduler
+                .start_conversation(project, task)
                 .await
                 .map(Response::from),
             Command::DeleteLogs { project, task } => scheduler

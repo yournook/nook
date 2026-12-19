@@ -1,6 +1,6 @@
  nook app                           4 need you  3/4 running  1 queued  1 closed
  ┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR   retry runs the agent, recheck the gates ┃
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                run again and talk go back ┃
  ┃ ✗ failed  test: exit code 101                               tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked                                                                    │┃
@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   t retry   c recheck   D clean   tab next  j k move ┃
+ ┃  space keys   q close   i talk   t retry   c recheck   D clean   tab next  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t retry   c recheck   D clean   n new   o task
+  space keys   enter open   i talk   t retry   c recheck   D clean   n new
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -75,13 +75,12 @@
 2:29-29 line
 2:31-31 dim
 2:33-34 dim
-2:38-42 dim
-2:44-47 dim
-2:49-51 dim
-2:53-58 dim
-2:60-66 dim
-2:68-70 dim
-2:72-76 dim
+2:51-53 dim
+2:55-59 dim
+2:61-63 dim
+2:65-68 dim
+2:70-71 dim
+2:73-76 dim
 2:78-78 red
 3:0-0 on #252536
 3:1-1 red
@@ -191,25 +190,23 @@
 21:25-25 on panel
 21:26-26 on surface
 21:27-27 yellow on surface bold
-21:28-34 on surface
-21:35-35 on panel
-21:36-36 on surface
-21:37-37 yellow on surface bold
-21:38-46 on surface
-21:47-47 on panel
-21:48-48 on surface
-21:49-49 yellow on surface bold
-21:50-56 on surface
-21:57-57 on panel
-21:58-58 on surface
-21:59-61 yellow on surface bold
-21:62-67 on surface
-21:68-68 on panel
-21:69-69 dim on panel
-21:70-70 on panel
-21:71-71 dim on panel
-21:72-72 on panel
-21:73-76 dim on panel
+21:28-33 on surface
+21:34-34 on panel
+21:35-35 on surface
+21:36-36 yellow on surface bold
+21:37-43 on surface
+21:44-44 on panel
+21:45-45 on surface
+21:46-46 yellow on surface bold
+21:47-55 on surface
+21:56-56 on panel
+21:57-57 on surface
+21:58-58 yellow on surface bold
+21:59-65 on surface
+21:66-66 on panel
+21:67-67 on surface
+21:68-70 yellow on surface bold
+21:71-76 on surface
 21:77-77 on panel
 21:78-78 red
 22:1-78 red
@@ -229,30 +226,30 @@
 23:27-27 on #252536
 23:28-28 #6b635b on #252536 bold
 23:29-29 on #252536
-23:30-34 #5b5e73 on #252536
-23:35-35 on #252536
-23:36-36 on #1c1c2b
-23:37-37 on #252536
-23:38-38 #6b635b on #252536 bold
-23:39-39 on #252536
-23:40-46 #5b5e73 on #252536
-23:47-47 on #252536
-23:48-48 on #1c1c2b
-23:49-49 on #252536
-23:50-50 #6b635b on #252536 bold
-23:51-51 on #252536
-23:52-56 #5b5e73 on #252536
-23:57-57 on #252536
-23:58-58 on #1c1c2b
-23:59-59 on #252536
-23:60-60 #6b635b on #252536 bold
-23:61-61 on #252536
-23:62-64 #5b5e73 on #252536
-23:65-65 on #252536
-23:66-66 on #1c1c2b
-23:67-67 on #252536
-23:68-68 #6b635b on #252536 bold
-23:69-69 on #252536
-23:70-73 #5b5e73 on #252536
+23:30-33 #5b5e73 on #252536
+23:34-34 on #252536
+23:35-35 on #1c1c2b
+23:36-36 on #252536
+23:37-37 #6b635b on #252536 bold
+23:38-38 on #252536
+23:39-43 #5b5e73 on #252536
+23:44-44 on #252536
+23:45-45 on #1c1c2b
+23:46-46 on #252536
+23:47-47 #6b635b on #252536 bold
+23:48-48 on #252536
+23:49-55 #5b5e73 on #252536
+23:56-56 on #252536
+23:57-57 on #1c1c2b
+23:58-58 on #252536
+23:59-59 #6b635b on #252536 bold
+23:60-60 on #252536
+23:61-65 #5b5e73 on #252536
+23:66-66 on #252536
+23:67-67 on #1c1c2b
+23:68-68 on #252536
+23:69-69 #6b635b on #252536 bold
+23:70-70 on #252536
+23:71-73 #5b5e73 on #252536
 23:74-74 on #252536
 23:75-79 on #1c1c2b

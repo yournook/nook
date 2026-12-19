@@ -21,7 +21,7 @@
   │  enter start   esc cancel   ctrl+j new line  tab next                    │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new
+  space keys   enter open   a approve   r reject   i talk   c recheck  j k move
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -231,13 +231,15 @@
 23:49-49 on panel
 23:50-50 on surface
 23:51-51 yellow on surface bold
-23:52-60 on surface
-23:61-61 on panel
-23:62-62 on surface
-23:63-63 yellow on surface bold
-23:64-70 on surface
-23:71-71 on panel
-23:72-72 on surface
-23:73-73 yellow on surface bold
-23:74-78 on surface
+23:52-57 on surface
+23:58-58 on panel
+23:59-59 on surface
+23:60-60 yellow on surface bold
+23:61-69 on surface
+23:70-70 on panel
+23:71-71 dim on panel
+23:72-72 on panel
+23:73-73 dim on panel
+23:74-74 on panel
+23:75-78 dim on panel
 23:79-79 on panel

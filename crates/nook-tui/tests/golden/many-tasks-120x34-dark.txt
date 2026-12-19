@@ -31,7 +31,7 @@
 │ Task number 5 with a second line                                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   t retry   c recheck   D clean   n new   o task                         h j k l move  / find
+  space keys   enter open   i talk   t retry   c recheck   D clean   n new   o task                h j k l move  / find
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -442,24 +442,28 @@
 33:26-26 on panel
 33:27-27 on surface
 33:28-28 yellow on surface bold
-33:29-35 on surface
-33:36-36 on panel
-33:37-37 on surface
-33:38-38 yellow on surface bold
-33:39-47 on surface
-33:48-48 on panel
-33:49-49 on surface
-33:50-50 yellow on surface bold
-33:51-57 on surface
-33:58-58 on panel
-33:59-59 on surface
-33:60-60 yellow on surface bold
-33:61-65 on surface
-33:66-66 on panel
-33:67-67 on surface
-33:68-68 yellow on surface bold
-33:69-74 on surface
-33:75-98 on panel
+33:29-34 on surface
+33:35-35 on panel
+33:36-36 on surface
+33:37-37 yellow on surface bold
+33:38-44 on surface
+33:45-45 on panel
+33:46-46 on surface
+33:47-47 yellow on surface bold
+33:48-56 on surface
+33:57-57 on panel
+33:58-58 on surface
+33:59-59 yellow on surface bold
+33:60-66 on surface
+33:67-67 on panel
+33:68-68 on surface
+33:69-69 yellow on surface bold
+33:70-74 on surface
+33:75-75 on panel
+33:76-76 on surface
+33:77-77 yellow on surface bold
+33:78-83 on surface
+33:84-98 on panel
 33:99-99 dim on panel
 33:100-100 on panel
 33:101-101 dim on panel

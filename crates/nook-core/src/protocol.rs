@@ -92,7 +92,7 @@ use crate::terminal::{Attachment, TerminalSize};
 use crate::worktree::{Cleaned, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 23;
+pub const PROTOCOL_VERSION: u32 = 24;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -269,6 +269,18 @@ pub enum Request {
         /// The project of the repository.
         project: ProjectName,
     },
+    /// Starts a conversation with the agent about a task that has stopped, in the
+    /// worktree of the task, also if every slot is in use. It answers
+    /// [`Response::Task`] with the task, which is then Running, and
+    /// [`Request::Attach`] gives access to the terminal. It is refused, and changes
+    /// nothing, if the task has not stopped or is cleaned, or if its agent cannot run
+    /// interactively.
+    StartConversation {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+    },
     /// Asks what [`Request::OpenPullRequest`] would do for a task. Asks GitHub and
     /// changes nothing. It answers [`Response::PullRequestPlan`], or with what is
     /// missing.
@@ -327,7 +339,7 @@ pub enum Request {
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 22] = [
+    const TYPES: [&'static str; 23] = [
         "hello",
         "ping",
         "run",
@@ -347,6 +359,7 @@ impl Request {
         "list_issues",
         "plan_pull_request",
         "open_pull_request",
+        "start_conversation",
         "subscribe",
         "delete_logs",
         "remove_project",
@@ -737,6 +750,9 @@ impl Session {
                 title,
                 draft,
             },
+            Request::StartConversation { project, task } => {
+                Command::StartConversation { project, task }
+            }
             Request::DeleteLogs { project, task } => Command::DeleteLogs { project, task },
             Request::RemoveProject { project } => Command::RemoveProject { project },
         };
@@ -953,6 +969,10 @@ mod tests {
                 target: sample_target(None),
                 title: "Fix it".to_owned(),
                 draft: true,
+            },
+            Request::StartConversation {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
             },
             Request::Subscribe {
                 project: "app".parse().unwrap(),
@@ -1274,6 +1294,18 @@ mod tests {
                 retry: Some(Retry {
                     prompt: Some("fix the lint".to_owned()),
                     agent: "plain".to_owned(),
+                    interactive: None,
+                }),
+            }),
+            Event::StateChanged(StateChanged {
+                from: TaskState::Passed,
+                to: TaskState::Running,
+                reason: "the user started a conversation".to_owned(),
+                decision: None,
+                retry: Some(Retry {
+                    prompt: None,
+                    agent: "plain".to_owned(),
+                    interactive: Some(true),
                 }),
             }),
             Event::PullRequestRecorded(sample_pull_request()),

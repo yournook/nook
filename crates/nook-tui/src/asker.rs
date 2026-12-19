@@ -37,6 +37,8 @@ pub(crate) enum Ask {
     Issues { form: u64 },
     /// Open a page in the browser.
     Open { url: String },
+    /// Start a conversation about `task`.
+    Talk { task: TaskId, request: Request },
     /// End the session of an open conversation, which has the number `talk`.
     Finish { talk: u64, request: Request },
     /// Count the files that the agent of an open conversation has changed.
@@ -68,6 +70,10 @@ pub(crate) enum Answer {
     },
     Opened {
         /// What went wrong.
+        result: Result<(), String>,
+    },
+    Started {
+        task: TaskId,
         result: Result<(), String>,
     },
     Finished {
@@ -129,6 +135,14 @@ pub(crate) fn serve(
                         .map_err(|error| format!("{error:#}")),
                 },
                 Ask::Open { url } => Answer::Opened { result: open(&url) },
+                Ask::Talk { task, request } => Answer::Started {
+                    task,
+                    result: match send(&nook, &request) {
+                        Ok(Response::Task(_)) => Ok(()),
+                        Ok(other) => Err(unexpected(other).to_string()),
+                        Err(error) => Err(format!("{error:#}")),
+                    },
+                },
                 Ask::Finish { talk, request } => Answer::Finished {
                     talk,
                     result: match send(&nook, &request) {

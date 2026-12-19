@@ -622,6 +622,7 @@ impl App {
                 }
                 self.tell(said(purpose, &response, goes_on));
             }
+            Answer::Started { task, result } => self.talk_started(task, result),
             Answer::Finished { talk, result } => self.finish_answered(talk, result),
             Answer::Counted { talk, files } => self.counted(talk, files),
         }
@@ -937,6 +938,7 @@ mod tests {
             | Ask::Plan { .. }
             | Ask::Issues { .. }
             | Ask::Open { .. }
+            | Ask::Talk { .. }
             | Ask::Finish { .. }
             | Ask::Count { .. } => None,
         })

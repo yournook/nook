@@ -1,6 +1,6 @@
  nook app                           4 need you  3/4 running  1 queued  1 closed
  ┏━ 1 of 4  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, reject ends it ┃
+ ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
  ┃ ? undecided  4 reasons, 3 not looked at                                    ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked                                                                    │┃
@@ -19,9 +19,9 @@
  ┃│ -the old line                                                            │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-4 of 5 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   a approve   r reject   c recheck   D clean         ┃
+ ┃  space keys   q close   a approve   r reject   i talk   c recheck          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new
+  space keys   enter open   a approve   r reject   i talk   c recheck  j k move
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -78,9 +78,9 @@
 2:46-52 103
 2:54-57 103
 2:59-61 103
-2:63-68 103
-2:70-73 103
-2:75-76 103
+2:63-66 103
+2:68-71 103
+2:73-76 103
 2:78-78 223
 3:1-1 223
 3:2-2 on 234
@@ -223,12 +223,12 @@
 21:48-48 on 234
 21:49-49 on 237
 21:50-50 223 on 237 bold
-21:51-59 on 237
-21:60-60 on 234
-21:61-61 on 237
-21:62-62 223 on 237 bold
-21:63-69 on 237
-21:70-77 on 234
+21:51-56 on 237
+21:57-57 on 234
+21:58-58 on 237
+21:59-59 223 on 237 bold
+21:60-68 on 237
+21:69-77 on 234
 21:78-78 223
 22:1-78 223
 23:0-0 on 234
@@ -245,11 +245,14 @@
 23:42-47 241
 23:49-49 on 234
 23:51-51 241 bold
-23:53-59 241
-23:61-61 on 234
-23:63-63 241 bold
-23:65-69 241
-23:71-71 on 234
-23:73-73 241 bold
-23:75-77 241
+23:53-56 241
+23:58-58 on 234
+23:60-60 241 bold
+23:62-68 241
+23:70-70 on 234
+23:71-71 239 on 234
+23:72-72 on 234
+23:73-73 239 on 234
+23:74-74 on 234
+23:75-78 239 on 234
 23:79-79 on 234

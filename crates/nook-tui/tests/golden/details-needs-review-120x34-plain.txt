@@ -1,7 +1,7 @@
  nook app                                                                   4 need you  3/4 running  1 queued  1 closed
 
  Que┏━ 1 of 4  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ✕ ━┓ 1
- ───┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, reject ends it ┃──
+ ───┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
 ╭─ ·┃ ? undecided  4 reasons, 3 not looked at                                                                      ┃ ─╮
 │ Ta┃╭─ task ─────────────────────────────────────╮ ╭─ tests/login.rs ────────────────────────────────────────────╮┃  │
 │ wa┃│ asked                                      │ │ protected file changed: The tests are protected             │┃  │
@@ -26,12 +26,12 @@
     ┃│ changes  3 files                           │ │                                                             │┃
 ╭─ 1┃│   …authentication/session/login.rs  +41 -3 │ │                                                             │┃───╮
 │ ○ ┃╰───────────────────────────────── ↓ 5 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-│ ● ┃  a Approve all 4   r Reject                                                                                  ┃   │
+│ ● ┃  a Approve all 4   r Reject   i Talk to the agent                                                            ┃   │
 │ ga┃                                                                                                              ┃s  │
 │ Ta┃  space keys   q close   c recheck   D clean   tab next                j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new   o task            h j k l move  / find
+  space keys   enter open   a approve   r reject   i talk   c recheck   D clean   n new   o task   h j k l move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -73,9 +73,9 @@
 3:83-89 dim
 3:91-94 dim
 3:96-98 dim
-3:100-105 dim
-3:107-110 dim
-3:112-113 dim
+3:100-103 dim
+3:105-108 dim
+3:110-113 dim
 3:115-115 bold
 3:116-117 dim
 4:0-1 dim
@@ -291,6 +291,17 @@
 28:26-26 reversed
 28:27-32 bold | reversed
 28:33-33 reversed
+28:35-35 reversed
+28:36-36 bold | reversed
+28:37-37 reversed
+28:38-41 bold | reversed
+28:42-42 reversed
+28:43-44 bold | reversed
+28:45-45 reversed
+28:46-48 bold | reversed
+28:49-49 reversed
+28:50-54 bold | reversed
+28:55-55 reversed
 28:115-115 bold
 28:119-119 dim
 29:0-0 dim
@@ -329,13 +340,15 @@
 33:40-40 dim
 33:42-47 dim
 33:51-51 dim
-33:53-59 dim
-33:63-63 dim
-33:65-69 dim
-33:73-73 dim
-33:75-77 dim
-33:81-81 dim
-33:83-86 dim
+33:53-56 dim
+33:60-60 dim
+33:62-68 dim
+33:72-72 dim
+33:74-78 dim
+33:82-82 dim
+33:84-86 dim
+33:90-90 dim
+33:92-95 dim
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

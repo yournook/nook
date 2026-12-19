@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   p pull request   D clean   tab next       j k move ┃
+ ┃  space keys   q close   p pull request   i talk   D clean   tab next       ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   p pull request   D clean   n new   o task  j k move
+  space keys   enter open   p pull request   i talk   D clean   n new   o task
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -190,18 +190,16 @@
 21:42-42 on panel
 21:43-43 on surface
 21:44-44 yellow on surface bold
-21:45-51 on surface
-21:52-52 on panel
-21:53-53 on surface
-21:54-56 yellow on surface bold
-21:57-62 on surface
-21:63-68 on panel
-21:69-69 dim on panel
-21:70-70 on panel
-21:71-71 dim on panel
-21:72-72 on panel
-21:73-76 dim on panel
-21:77-77 on panel
+21:45-50 on surface
+21:51-51 on panel
+21:52-52 on surface
+21:53-53 yellow on surface bold
+21:54-60 on surface
+21:61-61 on panel
+21:62-62 on surface
+21:63-65 yellow on surface bold
+21:66-71 on surface
+21:72-77 on panel
 21:78-78 green
 22:1-78 green
 23:0-0 on #1c1c2b
@@ -228,24 +226,24 @@
 23:44-44 on #252536
 23:45-45 #6b635b on #252536 bold
 23:46-46 on #252536
-23:47-51 #5b5e73 on #252536
-23:52-52 on #252536
-23:53-53 on #1c1c2b
-23:54-54 on #252536
-23:55-55 #6b635b on #252536 bold
-23:56-56 on #252536
-23:57-59 #5b5e73 on #252536
-23:60-60 on #252536
-23:61-61 on #1c1c2b
-23:62-62 on #252536
-23:63-63 #6b635b on #252536 bold
-23:64-64 on #252536
-23:65-68 #5b5e73 on #252536
+23:47-50 #5b5e73 on #252536
+23:51-51 on #252536
+23:52-52 on #1c1c2b
+23:53-53 on #252536
+23:54-54 #6b635b on #252536 bold
+23:55-55 on #252536
+23:56-60 #5b5e73 on #252536
+23:61-61 on #252536
+23:62-62 on #1c1c2b
+23:63-63 on #252536
+23:64-64 #6b635b on #252536 bold
+23:65-65 on #252536
+23:66-68 #5b5e73 on #252536
 23:69-69 on #252536
 23:70-70 on #1c1c2b
-23:71-71 hover on #1c1c2b
-23:72-72 on #1c1c2b
-23:73-73 hover on #1c1c2b
-23:74-74 on #1c1c2b
-23:75-78 hover on #1c1c2b
+23:71-71 on #252536
+23:72-72 #6b635b on #252536 bold
+23:73-73 on #252536
+23:74-77 #5b5e73 on #252536
+23:78-78 on #252536
 23:79-79 on #1c1c2b

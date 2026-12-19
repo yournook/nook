@@ -126,8 +126,8 @@ pub(crate) fn draw(
         let is_small = matches!(action, Action::Recheck | Action::Clean);
         inner.height >= ROWS_FOR_ACTIONS && !is_small
     });
-    let is_open = talk::is_open(overview);
-    let talks_large = is_open && inner.height >= ROWS_FOR_ACTIONS;
+    let talk = talk::button(overview);
+    let talks_large = talk.is_some() && inner.height >= ROWS_FOR_ACTIONS;
     let has_large = talks_large || !large.is_empty();
     let body = Rect {
         y: inner.y + 2,
@@ -152,14 +152,15 @@ pub(crate) fn draw(
             ..foot_row
         };
         let reasons = details.signals(&app.looked).0;
-        let has_pull_request = overview.pull_request.is_some();
-        let large = (large.as_slice(), reasons, talks_large, has_pull_request);
+        let large = LargeButtons {
+            actions: &large,
+            reasons,
+            talks: talks_large.then(|| talk::is_open(overview)),
+            has_pull_request: overview.pull_request.is_some(),
+        };
         large_buttons(&mut canvas, look, area, large, button_hits);
-        let (mut all, moves) = keys_of(details, &small, others_wait);
-        if is_open && !talks_large {
-            all.insert(2, Button::new(KeyCode::Char('i'), "i", "go on talking"));
-        }
-        all.extend(has_page.then(|| Button::new(KeyCode::Char('O'), "O", "GitHub")));
+        let small = talk::buttons_with(talk.filter(|_| !talks_large), &small);
+        let (all, moves) = keys_of(details, small, others_wait, has_page);
         foot(&mut canvas, look, foot_row, &all, moves, button_hits);
     }
     app.hits.dialog = Some(hits);
@@ -204,14 +205,29 @@ fn areas(body: Rect, narrow: bool) -> (Rect, Rect) {
     }
 }
 
-/// Draws `actions` as filled buttons in `row`, after one for the conversation if the
-/// user `talks`. `reasons` is how many the task has for the user, and
-/// `has_pull_request` is whether Nook opened one.
+/// The filled buttons of the details.
+struct LargeButtons<'a> {
+    actions: &'a [Action],
+    /// How many the task has for the user.
+    reasons: usize,
+    /// Whether the user talks with the agent already, if they can. That comes before
+    /// the actions, and a new conversation after them.
+    talks: Option<bool>,
+    /// Whether Nook opened one.
+    has_pull_request: bool,
+}
+
+/// Draws the filled buttons in `row`.
 fn large_buttons(
     canvas: &mut Canvas<'_>,
     look: Look,
     row: Rect,
-    (actions, reasons, talks, has_pull_request): (&[Action], usize, bool, bool),
+    LargeButtons {
+        actions,
+        reasons,
+        talks,
+        has_pull_request,
+    }: LargeButtons<'_>,
     hits: &mut ButtonHits,
 ) {
     let name = |action| match action {
@@ -229,9 +245,16 @@ fn large_buttons(
         let key = KeyCode::Char(action.key());
         Button::new(key, action.label(), name(action)).filled(action.hue())
     };
-    let talk = Button::new(KeyCode::Char('i'), "i", "Go on talking").filled(Hue::Mauve);
-    let talk = talks.then_some(talk).into_iter();
-    let all: Vec<Button> = talk.chain(actions.iter().map(button)).collect();
+    let mut all: Vec<Button> = actions.iter().map(button).collect();
+    if let Some(goes_on) = talks {
+        let (at, name) = if goes_on {
+            (0, "Go on talking")
+        } else {
+            (all.len(), "Talk to the agent")
+        };
+        let talk = Button::new(KeyCode::Char('i'), "i", name).filled(Hue::Mauve);
+        all.insert(at, talk);
+    }
     let inner = Rect {
         x: row.x + 1,
         width: row.width.saturating_sub(2),
@@ -243,8 +266,9 @@ fn large_buttons(
 /// What can be done in the details, and the keys that only move.
 fn keys_of(
     details: &Details,
-    actions: &[Action],
+    actions: Vec<Button>,
     others_wait: bool,
+    has_page: bool,
 ) -> (Vec<Button>, &'static str) {
     let (close, moves) = match details.pane {
         Pane::List => ("close", "j k move  ctrl+d ctrl+u scroll  / find"),
@@ -257,7 +281,7 @@ fn keys_of(
     if details.search.is_some() {
         all.push(Button::new(KeyCode::Char('n'), "n", "next match"));
     }
-    all.extend(actions.iter().copied().map(Action::button));
+    all.extend(actions);
     if others_wait {
         all.push(Button::new(KeyCode::Tab, "tab", "next"));
     }
@@ -268,6 +292,9 @@ fn keys_of(
             "stderr"
         };
         all.push(Button::new(KeyCode::Char('e'), "e", other));
+    }
+    if has_page {
+        all.push(Button::new(KeyCode::Char('O'), "O", "GitHub"));
     }
     (all, moves)
 }

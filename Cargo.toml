@@ -29,6 +29,7 @@ tempfile = "3"
 fastrand = "2"
 similar = "2"
 nix = { version = "0.32", features = ["process"] }
+proc-macro2 = { version = "1", features = ["span-locations"] }
 proptest = "1"
 pty-process = { version = "0.5", features = ["async"] }
 rustix = { version = "1", features = ["process"] }

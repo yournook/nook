@@ -1,5 +1,5 @@
 # requests
-{"type":"hello","protocol":18}
+{"type":"hello","protocol":19}
 {"type":"ping"}
 {"type":"run","project":"app","branch":"feature/x","agent":"plain","scope":["src/**"],"prompt":"fix \"it\"\nnow"}
 {"type":"run_interactive","project":"app","branch":"feature/x","agent":"plain","scope":["src/**"],"prompt":"fix it"}
@@ -26,7 +26,7 @@
 {"type":"input","bytes":"/wAN"}
 {"type":"resize","rows":24,"cols":80}
 # responses
-{"type":"welcome","protocol":18,"version":"0.1.0"}
+{"type":"welcome","protocol":19,"version":"0.1.0"}
 {"type":"pong"}
 {"type":"task","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1"}
 {"type":"interrupt_requested"}

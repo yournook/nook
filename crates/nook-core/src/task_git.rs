@@ -183,6 +183,13 @@ impl TaskGit {
         git::bytes_of(&args, command)
     }
 
+    /// The content of the blob `id`, of which at most `limit` bytes are read.
+    pub(crate) fn blob(&self, id: &str, limit: usize) -> Result<Vec<u8>, Error> {
+        let args = ["cat-file", "blob", id];
+        let command = self.command(&self.worktree, &self.index, &args);
+        git::bytes_up_to(limit, &args, command)
+    }
+
     /// Fills the index with `commit`. Entries that stay the same keep what is
     /// known about their files.
     pub(crate) fn read(&self, commit: &str) -> Result<(), Error> {

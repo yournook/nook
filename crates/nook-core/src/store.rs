@@ -140,6 +140,8 @@ UPDATE tasks SET previous_state = (
     // The `worktree_created` event and `retry` in the `state_changed` event. An
     // older nook would create a worktree for a retry.
     "",
+    // The signals `test_weakened` and `tests_not_compared`.
+    "",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because

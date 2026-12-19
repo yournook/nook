@@ -21,12 +21,15 @@ mod nothing_changed;
 mod protected_file_changed;
 mod result_changed;
 mod risk;
+mod test_weakened;
+mod tests_not_compared;
 
 pub use risk::risk;
 
 use crate::Error;
 use crate::config::{LoadedConfig, OnFail};
 use crate::event::{CheckResult, DiffSummary, Risk, Signal, SignalKind, SignalsFound};
+use crate::rust_tests::RustFile;
 use crate::store::EventStore;
 use crate::task::TaskId;
 use crate::transition::Trigger;
@@ -45,6 +48,9 @@ pub struct Facts<'a> {
     /// The checks of earlier runs of the task, oldest first. Empty for the first
     /// run.
     pub earlier: &'a [EarlierCheck],
+    /// The tests of every changed Rust file, from
+    /// [`rust_tests::read`](crate::rust_tests::read).
+    pub rust_files: &'a [RustFile],
 }
 
 /// A check that ended in an earlier run of a task.
@@ -88,6 +94,8 @@ const DETECTORS: &[Detector] = &[
     protected_file_changed::detect,
     high_risk::detect,
     result_changed::detect,
+    test_weakened::detect,
+    tests_not_compared::detect,
 ];
 
 /// Every signal in `facts`, in the order of [`Signal`].
@@ -124,7 +132,9 @@ pub(crate) fn judge(
         SignalKind::NothingChanged
         | SignalKind::ProtectedFileChanged
         | SignalKind::HighRisk
-        | SignalKind::ResultChanged => true,
+        | SignalKind::ResultChanged
+        | SignalKind::TestWeakened
+        | SignalKind::TestsNotCompared => true,
         SignalKind::NoGate | SignalKind::GateNotPassed => false,
     });
     let reason = if every_check_passed {
@@ -180,6 +190,7 @@ mod tests {
             config: &config,
             risk: &low(),
             earlier: &[],
+            rust_files: &[],
         })
     }
 

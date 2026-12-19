@@ -113,7 +113,8 @@ pub struct CheckRun<'a> {
 /// moves to Error too if Git cannot list the changes.
 ///
 /// The checks run code that the agent wrote, so `changed_refs` is awaited after
-/// the last one, and the refs it returns move the task to Error.
+/// the last one. A changed setting among what it returns moves the task to Error,
+/// and a changed ref is a signal.
 ///
 /// # Errors
 ///
@@ -160,6 +161,7 @@ pub async fn run(
             &run.config.config.risk,
             &store.created(id)?.scope,
         );
+        let ref_changes = refs::recorded(store.events(id)?);
         let signals = judgment::signals(&Facts {
             changes: run.changes,
             checks: &checks,
@@ -167,6 +169,7 @@ pub async fn run(
             risk: &risk,
             earlier: run.earlier,
             rust_files: &rust_files,
+            ref_changes: &ref_changes,
         });
         judgment::judge(store, id, risk, signals)?
     } else {

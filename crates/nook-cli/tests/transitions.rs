@@ -46,7 +46,7 @@ const CAUSED_BY: [Row; 34] = [
     (Some(Running), Trigger::AgentTimedOut, "the agent timed out", "the_agent_times_out"),
     (Some(Running), Trigger::Interrupted, "the agent was interrupted", "the_agent_is_interrupted"),
     (Some(Running), Trigger::DaemonCrashed, "daemon stopped", "the_daemon_crashes_while_the_agent_runs"),
-    (Some(Verifying), Trigger::RefsChanged, "refs or Git settings outside the task branch", "the_agent_creates_another_branch"),
+    (Some(Verifying), Trigger::SettingsChanged, "refs or Git settings outside the task branch", "the_agent_changes_a_git_setting"),
     (Some(Verifying), Trigger::CommitFailed, "could not commit", "the_agent_leaves_the_task_branch"),
     (Some(Verifying), Trigger::ChecksPassed, "every check passed", "a_task_passes"),
     (Some(Verifying), Trigger::SignalsFound, "every check passed, but nothing changed", "a_task_that_changed_nothing_needs_review"),
@@ -630,8 +630,9 @@ fn a_file_to_copy_is_missing() {
 }
 
 #[test]
-fn the_agent_creates_another_branch() {
-    let agent = FakeAgent::new().step(Step::Git(vec!["branch".to_owned(), "other".to_owned()]));
+fn the_agent_changes_a_git_setting() {
+    let set = ["config", "core.hooksPath", "/nowhere"];
+    let agent = FakeAgent::new().step(Step::Git(set.map(str::to_owned).to_vec()));
     let fixture = Fixture::new(&agent, PASSING);
     let _stop = StopDaemon(&fixture.home);
 
@@ -640,13 +641,10 @@ fn the_agent_creates_another_branch() {
     fixture.assert_status(
         1,
         Error,
-        &format!(
-            "refs or Git settings outside the task branch changed while the task ran: \
-             refs/heads/other was created at {}",
-            fixture.repo.head()
-        ),
+        "refs or Git settings outside the task branch changed while the task ran: \
+         config core.hookspath changed",
     );
-    fixture.assert_caused("the_agent_creates_another_branch");
+    fixture.assert_caused("the_agent_changes_a_git_setting");
 }
 
 /// The name shows as `gpj.exe` in a terminal that follows the character.
@@ -656,7 +654,7 @@ fn a_name_that_the_agent_chose_cannot_control_the_terminal() {
     let fixture = Fixture::new(&FakeAgent::new().step(Step::Git(branch)), PASSING);
     let _stop = StopDaemon(&fixture.home);
 
-    let waited = fixture.nook(&["run", "a prompt", "--wait"], 5);
+    let waited = fixture.nook(&["run", "a prompt", "--wait"], 6);
     let listed = fixture.nook(&["status"], 0);
 
     for output in [waited, listed] {

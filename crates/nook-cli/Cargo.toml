@@ -6,10 +6,20 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+# tests/all/main.rs names the files. A test checks that none is missing.
+autotests = false
 
 [[bin]]
 name = "nook"
 path = "src/main.rs"
+
+[[test]]
+name = "all"
+path = "tests/all/main.rs"
+
+[[test]]
+name = "mutants"
+path = "tests/mutants.rs"
 
 [dependencies]
 nook-client.workspace = true

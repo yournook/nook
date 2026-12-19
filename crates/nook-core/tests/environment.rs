@@ -24,7 +24,7 @@ use nook_test_support::{
 };
 use tokio::process::Command;
 
-const FIXTURE: &str = "daemon_fixture";
+const FIXTURE: &str = "environment::daemon_fixture";
 const OUT_VAR: &str = "NOOK_ENV_FIXTURE_OUT";
 const TASK_VAR: &str = "NOOK_ENV_FIXTURE_TASK";
 const DEADLINE: Duration = Duration::from_secs(30);

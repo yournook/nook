@@ -18,7 +18,7 @@ use nook_test_support::{TempHome, kill_process_group, live_processes_in_group, w
 use rustix::process::{Pid, Signal, kill_process};
 
 const HOME_VAR: &str = "NOOK_DAEMON_FIXTURE_HOME";
-const FIXTURE: &str = "supervising_daemon_fixture";
+const FIXTURE: &str = "daemon_shutdown::supervising_daemon_fixture";
 const LONG: Duration = Duration::from_secs(30);
 const EXIT_DEADLINE: Duration = Duration::from_secs(10);
 

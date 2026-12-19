@@ -1,0 +1,74 @@
+//! Every integration test of this crate, in one binary.
+//!
+//! macOS checks each new executable on its first run, one at a time, at about
+//! 0.3 s each. With one binary per file, `cargo mutants` waited for about 40 of
+//! these checks for every mutant.
+
+#![allow(clippy::duplicate_mod, reason = "the files share the module `common`")]
+
+#[path = "../act.rs"]
+mod act;
+#[path = "../autostart.rs"]
+mod autostart;
+#[path = "../board.rs"]
+mod board;
+#[path = "../clean.rs"]
+mod clean;
+#[path = "../cli.rs"]
+mod cli;
+#[path = "../conversation.rs"]
+mod conversation;
+#[path = "../daemon.rs"]
+mod daemon;
+#[path = "../decide.rs"]
+mod decide;
+#[path = "../details.rs"]
+mod details;
+#[path = "../drop.rs"]
+mod drop;
+#[path = "../home_config.rs"]
+mod home_config;
+#[path = "../init.rs"]
+mod init;
+#[path = "../interactive.rs"]
+mod interactive;
+#[path = "../issues.rs"]
+mod issues;
+#[path = "../judgment.rs"]
+mod judgment;
+#[path = "../output.rs"]
+mod output;
+#[path = "../projects.rs"]
+mod projects;
+#[path = "../protect.rs"]
+mod protect;
+#[path = "../pull_request.rs"]
+mod pull_request;
+#[path = "../recheck.rs"]
+mod recheck;
+#[path = "../recovery.rs"]
+mod recovery;
+#[path = "../rename.rs"]
+mod rename;
+#[path = "../retry.rs"]
+mod retry;
+#[path = "../risk.rs"]
+mod risk;
+#[path = "../run.rs"]
+mod run;
+#[path = "../scope.rs"]
+mod scope;
+#[path = "../status.rs"]
+mod status;
+#[path = "../stop.rs"]
+mod stop;
+#[path = "../subscribe.rs"]
+mod subscribe;
+#[path = "../talk.rs"]
+mod talk;
+#[path = "../task_stop.rs"]
+mod task_stop;
+#[path = "../transitions.rs"]
+mod transitions;
+#[path = "../weakened_tests.rs"]
+mod weakened_tests;

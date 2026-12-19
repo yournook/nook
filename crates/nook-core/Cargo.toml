@@ -6,6 +6,12 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+# tests/all/main.rs names the files. A test checks that none is missing.
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/all/main.rs"
 
 [dependencies]
 base64.workspace = true

@@ -45,7 +45,11 @@ fn connections_survive_another_process() {
     let nook = NookDir::new(home.nook_dir());
     drop(open(&nook).expect("the store should be created"));
     let other = Command::new(std::env::current_exe().expect("the test binary has a path"))
-        .args(["other_process_fixture", "--exact", "--ignored"])
+        .args([
+            "store_processes::other_process_fixture",
+            "--exact",
+            "--ignored",
+        ])
         .env(HOME_VAR, home.path())
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

@@ -311,7 +311,7 @@ fn every_transition_is_caused_by_a_test() {
     let list = String::from_utf8(output.stdout).expect("the list is UTF-8");
     let tests: Vec<&str> = list
         .lines()
-        .filter_map(|line| line.strip_suffix(": test"))
+        .filter_map(|line| line.strip_prefix("transitions::")?.strip_suffix(": test"))
         .collect();
 
     for (from, trigger, _) in transitions() {

@@ -348,7 +348,12 @@ impl Drop for KilledTest {
 #[test]
 fn a_daemon_stops_when_the_test_that_started_it_is_killed() {
     let mut fixture = Command::new(std::env::current_exe().expect("the test binary has a path"))
-        .args(["killed_test_fixture", "--exact", "--ignored", "--nocapture"])
+        .args([
+            "autostart::killed_test_fixture",
+            "--exact",
+            "--ignored",
+            "--nocapture",
+        ])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()

@@ -29,7 +29,7 @@ use nook_test_support::{
 use rustix::process::{Pid, Signal, kill_process};
 
 const HOME_VAR: &str = "NOOK_RECOVERY_FIXTURE_HOME";
-const FIXTURE: &str = "crashing_daemon_fixture";
+const FIXTURE: &str = "recovery::crashing_daemon_fixture";
 const LONG: Duration = Duration::from_secs(30);
 
 fn project() -> ProjectName {

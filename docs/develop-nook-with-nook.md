@@ -5,10 +5,11 @@ This page takes a change to this repository from `nook run` to a pull request. T
 ## Before the first task
 
 1. Install Claude Code and log in.
-2. Install `cargo-mutants` in the version that `CARGO_MUTANTS_VERSION` names in [ci.yml](../.github/workflows/ci.yml). Without it, the gate "mutants" does not pass, and every task needs review.
+2. Install `cargo-mutants`, in the version that `CARGO_MUTANTS_VERSION` names in [ci.yml](../.github/workflows/ci.yml), and `cargo-nextest`. Without them, the gate "mutants" does not pass, and every task needs review.
 
    ```sh
    cargo install cargo-mutants --version "=<version>" --locked
+   cargo install cargo-nextest --version "=0.9.154" --locked
    ```
 
 3. Build `nook` from `main` and install it. Tasks do not replace this copy, because each one builds in its own worktree.
@@ -46,7 +47,7 @@ Read the change with `nook task diff <task-id>`, also if the task passed.
 | Failed | Read the output with `nook task log <task-id> <gate>`. Then run `nook task retry <task-id> --prompt "..."`. |
 | Error | Read the reason in `nook status <task-id>`. Repair the cause, and run `nook task retry <task-id>`. |
 
-If the gate "mutants" did not pass, `nook task log <task-id> mutants` lists the changes to the code that no test noticed. Retry the task with a prompt that asks for the missing tests, or approve it if a test is not worth it. To retry a task that needs review, reject it first. For a large change the gate can run past its timeout, and then the list is not complete.
+If the gate "mutants" did not pass, `nook task log <task-id> mutants` lists the changes to the code that no test noticed. Retry the task with a prompt that asks for the missing tests, or approve it if a test is not worth it. To retry a task that needs review, reject it first. The gate took 43 minutes for a change with 135 such changes to try. A much larger one can run past its timeout, and then the list is not complete.
 
 ## Open the pull request
 

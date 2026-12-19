@@ -38,13 +38,13 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 
 **Processes end with their step.** When setup, the agent, or a check ends, Nook stops every process left in its process group, also after a crash of the daemon.
 
-**Output cannot control your terminal.** Nook escapes control characters, and characters that change the direction of text, in what it prints for people. Log files and `--json` hold the original text. `--json` escapes control characters as JSON requires.
+**Output cannot control your terminal.** Nook escapes control characters, and characters that change the direction of text, in what it prints for people. Log files, `--json`, and the output of `nook task log` and `nook task diff` into a file or a pipe hold the original text. `--json` escapes control characters as JSON requires.
 
 ## What Nook does not protect against
 
 - **An agent that attacks your account.** It can change `~/.nook`, the `nook` program, your shell profile, your personal Git configuration, or files outside the worktree. Restrict the agent itself, for example with the `args` in `nook.toml`.
 - **Files that are not in the commit but that a check reads.** This includes ignored files, such as build output, copied files, shared directories, and files outside the worktree. An agent can change them, or add a pattern to `.gitignore`. Run the checks again on a fresh clone, for example in CI, if this matters.
-- **Weak tests.** The agent may change the tests that a check runs. Read the changed files that `nook status <task-id>` lists.
+- **Weak tests.** The agent may change the tests that a check runs. Read what `nook task diff <task-id>` prints.
 - **Damaged Git objects.** Nook relies on the object database of the repository. An agent that overwrites an object makes the repository corrupt, which `git fsck` reports.
 - **Processes that leave their process group.** A program that starts a new session outlives its step.
 - **A changed ref or setting that stays.** Nook reports it once. Until you repair it, later tasks start from the changed state.

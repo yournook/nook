@@ -1,7 +1,6 @@
 //! `nook status`: show the tasks of a project, as text or as JSON.
 
 use std::fmt::Write as _;
-use std::io::{self, Write as _};
 
 use anyhow::Context;
 use nook_core::event::{CheckOutcome, CheckResult, DiffSummary, FileChange};
@@ -11,7 +10,7 @@ use nook_core::status::{StepLog, TaskDetails, TaskReport};
 use nook_core::task::{TaskId, TaskState};
 use serde::Serialize;
 
-use crate::terminal::one_line;
+use crate::terminal::{self, one_line};
 use crate::{client, current_project};
 
 /// The `version` of the JSON output. Raise it when a field is removed, renamed,
@@ -62,11 +61,7 @@ pub fn status(id: Option<TaskId>, json: bool) -> anyhow::Result<()> {
             list(&registry.label(&project), &tasks)
         }
     };
-    match io::stdout().write_all(text.as_bytes()) {
-        // The reader, such as `head`, has seen enough.
-        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(()),
-        result => result.context("could not print the status"),
-    }
+    terminal::print(&text)
 }
 
 fn to_json(project: &Project, content: impl Serialize) -> anyhow::Result<String> {
@@ -172,11 +167,7 @@ fn details(details: &TaskDetails) -> String {
     if !logs.is_empty() {
         let rows: Vec<_> = logs
             .iter()
-            .map(|log| {
-                let check = checks.iter().find(|check| check.step == log.step);
-                let name = check.map_or(&log.step, |check| &check.result.name);
-                [one_line(name), log_files(log)]
-            })
+            .map(|log| [one_line(&log.name), log_files(log)])
             .collect();
         let _ = write!(text, "\nlogs\n{}", table("  ", &rows));
     }
@@ -195,7 +186,8 @@ fn check_outcome(result: &CheckResult) -> String {
     }
 }
 
-fn changes(diff: &DiffSummary) -> String {
+/// The changed files with their line counts.
+pub fn changes(diff: &DiffSummary) -> String {
     if diff.files.is_empty() {
         return "no changed files\n".to_owned();
     }

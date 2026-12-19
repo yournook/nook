@@ -23,6 +23,7 @@ use nook_core::protocol::{Request, Response};
 use nook_core::task::TaskId;
 use rustix::process::setsid;
 
+use crate::task::LogChoice;
 use crate::terminal::one_line;
 
 /// The exit code of `nook daemon run` when another daemon holds the lock.
@@ -134,6 +135,43 @@ enum ProjectCommand {
 
 #[derive(Debug, Subcommand)]
 enum TaskCommand {
+    /// Print what a step of a task printed, or list the steps that have a log.
+    ///
+    /// A step is setup, the agent, or a check. Only its standard output is
+    /// printed, unless you give --stderr.
+    ///
+    /// If the output is a terminal, control characters are shown escaped,
+    /// because the log comes from the agent. Otherwise every byte is printed as
+    /// it is, for example into a pager: `nook task log 1 agent | less`.
+    Log {
+        /// The ID of the task.
+        #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+        task_id: TaskId,
+        /// `setup`, `agent`, the name of a check, or `check-<number>` [default:
+        /// list the steps].
+        step: Option<String>,
+        /// Print the standard error of the step instead.
+        #[arg(long, requires = "step")]
+        stderr: bool,
+        /// Go on printing what is added until the step ends.
+        #[arg(long, requires = "step")]
+        follow: bool,
+    },
+    /// Print what a task changed, as a patch against its base commit.
+    ///
+    /// This is the diff that the checks get as `NOOK_DIFF`. It exists once the
+    /// agent has exited with code 0 and its changes are committed.
+    ///
+    /// If the output is a terminal, control characters are shown escaped.
+    /// Otherwise `git apply` accepts it on the base commit.
+    Diff {
+        /// The ID of the task.
+        #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+        task_id: TaskId,
+        /// Print the changed files with their line counts instead.
+        #[arg(long)]
+        stat: bool,
+    },
     /// Remove the worktree of a finished task, or cancel a queued task.
     ///
     /// The branch is deleted only if it is merged into the base branch. A
@@ -214,6 +252,25 @@ fn run() -> anyhow::Result<ExitCode> {
         Some(Command::Project {
             action: ProjectCommand::Rename { name },
         }) => rename::rename(name)?,
+        Some(Command::Task {
+            action:
+                TaskCommand::Log {
+                    task_id,
+                    step,
+                    stderr,
+                    follow,
+                },
+        }) => {
+            let choice = step.map(|step| LogChoice {
+                step,
+                stderr,
+                follow,
+            });
+            task::log(task_id, choice)?;
+        }
+        Some(Command::Task {
+            action: TaskCommand::Diff { task_id, stat },
+        }) => task::diff(task_id, stat)?,
         Some(Command::Task {
             action: TaskCommand::Clean { task_id },
         }) => task::clean(task_id)?,

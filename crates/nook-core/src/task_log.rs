@@ -25,13 +25,17 @@ use tokio::task::JoinHandle;
 use tokio::time::sleep;
 
 use crate::Error;
-use crate::status::StepLog;
 
 /// The largest size of one log file, in bytes.
 pub(crate) const LIMIT: u64 = 64 * 1024 * 1024;
 
 /// The end of a log file whose output was over the limit.
 pub(crate) const CUT: &str = "\n[nook: output over the limit of 64 MiB was cut off here]\n";
+
+/// How much of the beginning of a log file never changes once it is written.
+/// While the step runs, what comes after it can still be cut off and replaced by
+/// the line that says so.
+pub const SETTLED: u64 = LIMIT - CUT.len() as u64;
 
 /// How often the log files of a running process are trimmed.
 const TRIM_INTERVAL: Duration = Duration::from_millis(100);
@@ -41,23 +45,51 @@ pub(crate) fn check_step(number: usize) -> String {
     format!("check-{number}")
 }
 
+/// A step of a task, which has logs of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Step {
+    Setup,
+    Agent,
+    /// The check at this position, from 1.
+    Check(usize),
+}
+
+impl Step {
+    /// The name of the logs of the step.
+    pub(crate) fn id(self) -> String {
+        match self {
+            Self::Setup => "setup".to_owned(),
+            Self::Agent => "agent".to_owned(),
+            Self::Check(number) => check_step(number),
+        }
+    }
+}
+
+/// The log files of one step.
+#[derive(Debug)]
+pub(crate) struct LogFiles {
+    pub(crate) step: Step,
+    pub(crate) stdout: PathBuf,
+    pub(crate) stderr: PathBuf,
+}
+
 fn stream(logs: &Path, name: &str, stream: &str) -> PathBuf {
     logs.join(format!("{name}.{stream}"))
 }
 
 /// The logs that exist in `logs`, in the order the steps of a task run.
-pub(crate) fn existing(logs: &Path) -> Vec<StepLog> {
-    let log_of = |step: String| StepLog {
-        stdout: stream(logs, &step, "stdout"),
-        stderr: stream(logs, &step, "stderr"),
+pub(crate) fn existing(logs: &Path) -> Vec<LogFiles> {
+    let log_of = |step: Step| LogFiles {
         step,
+        stdout: stream(logs, &step.id(), "stdout"),
+        stderr: stream(logs, &step.id(), "stderr"),
     };
-    let before_checks = ["setup", "agent"]
-        .map(|step| log_of(step.to_owned()))
+    let before_checks = [Step::Setup, Step::Agent]
+        .map(log_of)
         .into_iter()
         .filter(|log| log.stdout.exists());
     let checks = (1..)
-        .map(|number| log_of(check_step(number)))
+        .map(|number| log_of(Step::Check(number)))
         .take_while(|log| log.stdout.exists());
     before_checks.chain(checks).collect()
 }
@@ -83,7 +115,7 @@ pub(crate) fn delete(logs: &Path) -> Result<bool, Error> {
 /// too large again, and the next call removes it.
 fn trim(mut file: &File) -> io::Result<()> {
     if file.metadata()?.len() > LIMIT {
-        file.set_len(LIMIT - CUT.len() as u64)?;
+        file.set_len(SETTLED)?;
         file.write_all(CUT.as_bytes())?;
     }
     Ok(())

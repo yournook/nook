@@ -28,7 +28,7 @@ pub mod subscription;
 pub mod supervisor;
 pub mod task;
 pub mod task_git;
-mod task_log;
+pub mod task_log;
 mod task_run;
 pub mod transition;
 pub mod worktree;

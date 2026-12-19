@@ -132,6 +132,7 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         prompt: overview.prompt.clone(),
         scope: Vec::new(),
         agent_prompt: overview.prompt.clone(),
+        agent_runs: Vec::new(),
         commit: None,
         runs: 1,
         checks: Vec::new(),

@@ -125,6 +125,7 @@ impl Fixture {
                     project: &self.project,
                     repo: self.repo.path(),
                     config: &config,
+                    earlier: None,
                     environment: &[("PATH", "/usr/bin:/bin")].into_iter().collect(),
                     logs: &logs,
                 },

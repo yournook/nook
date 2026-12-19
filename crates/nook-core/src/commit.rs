@@ -118,16 +118,7 @@ fn commit(
     base_commit: &str,
     prepared: &[PathBuf],
 ) -> Result<CommitRecorded, Error> {
-    let head = git
-        .find(&["symbolic-ref", "--quiet", "HEAD"])?
-        .map(|head| head.trim().to_owned());
-    if head.as_deref() != Some(&format!("refs/heads/{}", task.branch)) {
-        return Err(Error::NotOnTaskBranch {
-            branch: task.branch.clone(),
-            head,
-        });
-    }
-
+    git.ensure_on_branch(&task.branch)?;
     git.read("HEAD")?;
     git.run(&["add", "--all"])?;
     // Taken out afterwards rather than excluded with a pathspec, because

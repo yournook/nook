@@ -1,4 +1,4 @@
-//! Preparing a new worktree: copying files, linking directories, and running
+//! Preparing a worktree: copying files, linking directories, and running
 //! `worktree.setup`.
 
 use std::fs::{self, DirBuilder};
@@ -12,7 +12,7 @@ use crate::Error;
 use crate::config;
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::StateChanged;
+use crate::event::{StateChanged, WorktreePrepared};
 use crate::prepared;
 use crate::project::ProjectName;
 use crate::step::{self, End, Surroundings};
@@ -34,6 +34,9 @@ pub struct Preparation<'a> {
     pub repo: &'a Path,
     /// What to prepare.
     pub config: &'a config::Worktree,
+    /// What an earlier preparation that did not finish put in the worktree, or
+    /// `None` for a new worktree.
+    pub earlier: Option<&'a WorktreePrepared>,
     /// The environment of the project, with its `[env]` applied.
     pub environment: &'a Environment,
     /// The log directory of the task, from
@@ -49,6 +52,10 @@ pub struct Preparation<'a> {
 ///
 /// The copies and links are recorded in `store` for [`clean`](super::clean()), before setup
 /// runs and again after it if setup changed them.
+///
+/// After an earlier preparation that did not finish, everything is done again,
+/// and setup runs from the start. A copy that was edited since is kept, and so is a
+/// link that is there already.
 ///
 /// If a step fails, the task moves to Error with the failure as the reason, and
 /// the failure is returned. On success the state does not change; whoever starts
@@ -94,9 +101,16 @@ async fn run_steps(
     let Preparation {
         task, repo, config, ..
     } = *preparation;
-    let placed = place_files(repo, &task.worktree, config);
+    let kept = preparation.earlier.map_or_else(
+        || WorktreePrepared {
+            copied: Vec::new(),
+            shared: Vec::new(),
+        },
+        |earlier| prepared::kept(earlier, &task.worktree, config),
+    );
+    let placed = place_files(repo, &task.worktree, config, &kept);
     // Also after a failure, because the entries before it are in place.
-    let before = prepared::scan(repo, &task.worktree, config);
+    let before = prepared::scan(repo, &task.worktree, config, &kept);
     if !(before.copied.is_empty() && before.shared.is_empty()) {
         store.record_prepared(task.id, before.clone())?;
     }
@@ -104,7 +118,7 @@ async fn run_steps(
     if let Some(setup) = &config.setup {
         let result = run_setup(supervisor, store, preparation, setup, cancel).await;
         // Setup may fill in a copied file, and that is not the agent's work.
-        let after = prepared::scan(repo, &task.worktree, config);
+        let after = prepared::scan(repo, &task.worktree, config, &kept);
         if after != before {
             store.record_prepared(task.id, after)?;
         }
@@ -113,9 +127,16 @@ async fn run_steps(
     Ok(())
 }
 
-fn place_files(repo: &Path, worktree: &Path, config: &config::Worktree) -> Result<(), Error> {
+fn place_files(
+    repo: &Path,
+    worktree: &Path,
+    config: &config::Worktree,
+    kept: &WorktreePrepared,
+) -> Result<(), Error> {
     for entry in &config.copy {
-        copy_file(repo, worktree, entry)?;
+        if !prepared::is_kept(kept, entry) {
+            copy_file(repo, worktree, entry)?;
+        }
     }
     for entry in &config.shared {
         link_directory(repo, worktree, entry)?;
@@ -153,6 +174,9 @@ fn link_directory(repo: &Path, worktree: &Path, entry: &Path) -> Result<(), Erro
         });
     }
     let link = worktree.join(entry);
+    if prepared::is_link_to(&link, &target) {
+        return Ok(());
+    }
     create_parent(&link)
         .and_then(|()| symlink(&target, &link))
         .map_err(|error| prepare_error(entry, error))

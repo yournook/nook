@@ -154,18 +154,18 @@ If the command fails, for example because the task does not exist, it prints not
 | --- | --- | --- |
 | `worktree` | string | The worktree directory. It does not exist before the task has started or after the task was cleaned. |
 | `agent` | string or null | The name of the agent of its last run, in `nook.toml` or `~/.nook/nook.toml`, or null if the task was created before Nook recorded it and has not started since. |
-| `interactive` | boolean | Whether the user talks to the agent on a terminal, as with `nook run --interactive`. |
-| `prompt` | string or null | What the user wrote for the last run of the agent, or null if an interactive agent runs without a prompt, or if the task was created before Nook recorded it. |
+| `interactive` | boolean | Whether the user talks to the agent on a terminal in its last run, as with `nook run --interactive` or in a conversation about a task that has stopped. |
+| `prompt` | string or null | What the user wrote for the last run of the agent. For a conversation about a task that has stopped, the same as for the run before. Or null if an interactive agent runs without a prompt, or if the task was created before Nook recorded it. |
 | `scope` | array | The patterns of `nook run --scope` for the files that the user expects the task to change, as written. Empty if the user gave none. |
-| `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`. Null before the agent starts, for an interactive agent without a prompt, and for a task that ran before Nook recorded it. |
+| `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`. For a conversation about a task that has stopped, what Nook told the agent about the task. Null before the agent starts, for an interactive agent without a prompt, and for a task that ran before Nook recorded it. |
 | `agent_runs` | array | Every run of the agent, in order. A run that is a recheck has no item. `agent`, `prompt`, and `agent_prompt` above are those of the last item. |
-| `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry` starts or queues a new run. |
-| `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck` and each `nook task retry`. |
+| `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry` starts or queues a new run, or a conversation starts. If a conversation about a passed task ends and nothing changed, it is the one from before again, and so are `risk`, `signals`, `decision`, and `diff`. |
+| `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task retry`, and each conversation about a task that has stopped. |
 | `checks` | array | The checks that have ended in every run, ordered by run and then in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |
 | `risk` | object or null | How much harm the changes do if they are wrong. As judged in the last run. Null if a check with `on_fail` `fail` did not pass, if the checks have not ended, or if the task was checked before Nook recorded it. |
 | `signals` | array | Why a person has to look at the task although no check failed it, as found in the last run. A new run starts with none. Empty if nothing was found, if a check with `on_fail` `fail` did not pass, or if the checks have not ended. |
-| `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is cleaned. Null again after a retry, because it was about the earlier commit. |
-| `diff` | object or null | The changes of all runs of the task, or null before they are recorded. Null again when a retry starts or is queued. |
+| `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is cleaned. Null again after a retry and while a conversation goes on, because it was about the earlier commit. |
+| `diff` | object or null | The changes of all runs of the task, or null before they are recorded. Null again when a retry starts or is queued, or a conversation starts. |
 | `pull_request` | object or null | The pull request that Nook opened or pushed to last, or null if there is none. |
 | `logs` | array | The logs that exist in every run, in the order the steps ran. Empty after `nook task delete-logs`. |
 

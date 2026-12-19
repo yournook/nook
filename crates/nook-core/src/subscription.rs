@@ -13,6 +13,7 @@
 //! that changed them. They are handed out in batches, so that a client that is
 //! far behind catches up without the daemon reading everything at once.
 
+use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 use std::time::SystemTime;
 
@@ -20,13 +21,13 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 
 use crate::Error;
-use crate::event::{CheckStarted, unix_millis};
+use crate::event::{CheckStarted, Event, RecordedEvent, unix_millis};
 use crate::project::ProjectName;
 use crate::protocol::Response;
 use crate::scheduler::Scheduler;
 use crate::status::TaskReport;
 use crate::store::EventStore;
-use crate::task::Task;
+use crate::task::{Task, TaskId, TaskState};
 
 /// The most events that one batch holds.
 const BATCH: usize = 100;
@@ -44,6 +45,9 @@ pub struct TaskOverview {
     /// epoch.
     #[serde(rename = "state_since_ms", with = "unix_millis")]
     pub state_since: SystemTime,
+    /// The state before the current one, or `None` for a task that has only
+    /// been created. It tells where a task that ended in an error stopped.
+    pub previous_state: Option<TaskState>,
     /// The check that runs now, if one does.
     pub running_check: Option<CheckStarted>,
 }
@@ -53,6 +57,7 @@ impl From<Task> for TaskOverview {
         Self {
             prompt: task.prompt.clone(),
             state_since: task.state_since,
+            previous_state: task.previous_state,
             running_check: task.running_check.clone(),
             task: task.into(),
         }
@@ -73,6 +78,113 @@ pub struct Slots {
     pub max_parallel: Option<NonZeroUsize>,
     /// The number of tasks that are Preparing, Running, or Verifying.
     pub used: u32,
+}
+
+/// What a client that follows a project knows: its tasks and its slots, kept
+/// up to date from the messages of a [`Subscription`].
+///
+/// Folding an event in does what the event store does to its table of tasks, so
+/// that after a snapshot and the events that follow, both hold the same tasks.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LiveTasks {
+    tasks: BTreeMap<TaskId, TaskOverview>,
+    slots: Option<Slots>,
+}
+
+impl LiveTasks {
+    /// Takes in the next message of a subscription. A snapshot replaces the
+    /// tasks, an event changes one, and `slots` replaces the slots. Any other
+    /// message is ignored.
+    pub fn apply(&mut self, message: Response) {
+        match message {
+            Response::Snapshot { tasks, .. } => {
+                self.tasks = tasks
+                    .into_iter()
+                    .map(|overview| (overview.task.id, overview))
+                    .collect();
+            }
+            Response::Event(recorded) => self.fold(*recorded),
+            Response::Slots(slots) => self.slots = Some(slots),
+            Response::Welcome { .. }
+            | Response::Pong
+            | Response::Task(_)
+            | Response::InterruptRequested
+            | Response::Tasks { .. }
+            | Response::TaskDetails(_)
+            | Response::TaskCleaned { .. }
+            | Response::LogsDeleted { .. }
+            | Response::Error { .. } => {}
+        }
+    }
+
+    /// Every task, ordered by ID.
+    pub fn tasks(&self) -> impl Iterator<Item = &TaskOverview> {
+        self.tasks.values()
+    }
+
+    /// The task `id`, if the project has it.
+    #[must_use]
+    pub fn task(&self, id: TaskId) -> Option<&TaskOverview> {
+        self.tasks.get(&id)
+    }
+
+    /// The slots, once the daemon has sent them.
+    #[must_use]
+    pub fn slots(&self) -> Option<Slots> {
+        self.slots
+    }
+
+    fn fold(&mut self, recorded: RecordedEvent) {
+        let RecordedEvent {
+            task: id,
+            recorded_at,
+            event,
+            ..
+        } = recorded;
+        match event {
+            Event::TaskCreated(created) => {
+                let overview = TaskOverview {
+                    task: TaskReport {
+                        id,
+                        branch: created.branch,
+                        state: created.state,
+                        reason: created.reason,
+                    },
+                    prompt: created.prompt,
+                    state_since: recorded_at,
+                    previous_state: None,
+                    running_check: None,
+                };
+                self.tasks.insert(id, overview);
+            }
+            Event::StateChanged(change) => {
+                if let Some(overview) = self.tasks.get_mut(&id) {
+                    overview.task.state = change.to;
+                    overview.task.reason = change.reason;
+                    overview.state_since = recorded_at;
+                    overview.previous_state = Some(change.from);
+                    overview.running_check = None;
+                }
+            }
+            Event::CheckStarted(started) => {
+                if let Some(overview) = self.tasks.get_mut(&id) {
+                    overview.running_check = Some(started);
+                }
+            }
+            Event::CheckResult(_) => {
+                if let Some(overview) = self.tasks.get_mut(&id) {
+                    overview.running_check = None;
+                }
+            }
+            Event::CommitRecorded(_)
+            | Event::DiffSummaryRecorded(_)
+            | Event::ProcessGroupStarted(_)
+            | Event::WorktreePrepared(_)
+            | Event::RefsChanged(_)
+            | Event::AgentPrompted(_)
+            | Event::SignalsFound(_) => {}
+        }
+    }
 }
 
 /// The events of one project, from a point on. See the module documentation.
@@ -170,5 +282,169 @@ impl Subscription {
             .await?;
         let max_parallel = self.scheduler.max_parallel(&self.project).await;
         Ok(Slots { max_parallel, used })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::time::Duration;
+
+    use nook_test_support::TempHome;
+    use proptest::prelude::*;
+    use proptest::sample::select;
+
+    use super::{LiveTasks, Slots, TaskOverview};
+    use crate::event::{
+        CheckOutcome, CheckResult, CheckStarted, CommitRecorded, StateChanged, TaskCreated,
+    };
+    use crate::paths::NookDir;
+    use crate::protocol::Response;
+    use crate::store::EventStore;
+    use crate::task::TaskState;
+
+    /// What the store is asked to do. A task is named by its position among
+    /// the tasks, so that every operation makes sense after the ones before.
+    #[derive(Debug, Clone)]
+    enum Operation {
+        Create(Option<String>),
+        Move { task: usize, to: TaskState },
+        StartCheck { task: usize, number: u32 },
+        EndCheck { task: usize },
+        Commit { task: usize },
+    }
+
+    fn operation() -> impl Strategy<Value = Operation> {
+        prop_oneof![
+            2 => proptest::option::of("[a-z ]{0,12}").prop_map(Operation::Create),
+            4 => (any::<usize>(), select(TaskState::ALL.to_vec()))
+                .prop_map(|(task, to)| Operation::Move { task, to }),
+            2 => (any::<usize>(), 1..4u32)
+                .prop_map(|(task, number)| Operation::StartCheck { task, number }),
+            2 => any::<usize>().prop_map(|task| Operation::EndCheck { task }),
+            1 => any::<usize>().prop_map(|task| Operation::Commit { task }),
+        ]
+    }
+
+    fn run(store: &mut EventStore, operation: &Operation) {
+        let tasks = store.tasks().unwrap();
+        let pick = |task: usize| tasks.get(task % tasks.len().max(1)).map(|task| task.id);
+        match operation {
+            Operation::Create(prompt) => {
+                store
+                    .create_task(|id| TaskCreated {
+                        branch: format!("nook/{id}"),
+                        worktree: PathBuf::from(format!("/w/{id}")),
+                        state: TaskState::Queued,
+                        reason: "waits".to_owned(),
+                        prompt: prompt.clone(),
+                        agent: None,
+                    })
+                    .unwrap();
+            }
+            Operation::Move { task, to } => {
+                if let Some(id) = pick(*task) {
+                    let from = store.task(id).unwrap().state;
+                    let change = StateChanged {
+                        from,
+                        to: *to,
+                        reason: format!("{from} to {to}"),
+                    };
+                    // Moving a task back from Cleaned may find its branch taken.
+                    let _ = store.change_state(id, change);
+                }
+            }
+            Operation::StartCheck { task, number } => {
+                if let Some(id) = pick(*task) {
+                    let started = CheckStarted {
+                        name: format!("check {number}"),
+                        number: *number,
+                        total: 3,
+                    };
+                    store.record_check_started(id, started).unwrap();
+                }
+            }
+            Operation::EndCheck { task } => {
+                if let Some(id) = pick(*task) {
+                    let result = CheckResult {
+                        name: "check".to_owned(),
+                        outcome: CheckOutcome::Passed,
+                        exit_code: Some(0),
+                        duration: Duration::from_millis(5),
+                        commit: "c0ffee".to_owned(),
+                        config_commit: "ba5e".to_owned(),
+                        env_hash: "e1".to_owned(),
+                    };
+                    store.record_check(id, result).unwrap();
+                }
+            }
+            Operation::Commit { task } => {
+                if let Some(id) = pick(*task) {
+                    let commit = CommitRecorded {
+                        commit: "c0ffee".to_owned(),
+                        created: true,
+                    };
+                    store.record_commit(id, commit).unwrap();
+                }
+            }
+        }
+    }
+
+    fn snapshot_message(store: &EventStore) -> Response {
+        let snapshot = store.snapshot().unwrap();
+        Response::Snapshot {
+            seq: snapshot.seq,
+            tasks: snapshot.tasks.into_iter().map(TaskOverview::from).collect(),
+        }
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(48))]
+
+        #[test]
+        fn a_snapshot_and_the_events_after_it_give_the_tasks_of_the_store(
+            operations in prop::collection::vec(operation(), 0..40),
+            cut in any::<prop::sample::Index>(),
+        ) {
+            let home = TempHome::new();
+            let nook = NookDir::new(home.nook_dir());
+            let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+            let cut = cut.index(operations.len() + 1);
+            for operation in &operations[..cut] {
+                run(&mut store, operation);
+            }
+            let mut live = LiveTasks::default();
+            let snapshot = snapshot_message(&store);
+            let Response::Snapshot { seq, .. } = snapshot else { unreachable!() };
+            live.apply(snapshot);
+            for operation in &operations[cut..] {
+                run(&mut store, operation);
+            }
+            for recorded in store.events_after(seq, usize::MAX >> 1).unwrap() {
+                live.apply(Response::Event(Box::new(recorded)));
+            }
+
+            let Response::Snapshot { tasks, .. } = snapshot_message(&store) else {
+                unreachable!()
+            };
+            prop_assert_eq!(live.tasks().cloned().collect::<Vec<_>>(), tasks);
+        }
+    }
+
+    #[test]
+    fn slots_are_replaced_and_other_messages_are_ignored() {
+        let mut live = LiveTasks::default();
+        assert_eq!(live.slots(), None);
+        let slots = |used| Slots {
+            max_parallel: std::num::NonZeroUsize::new(2),
+            used,
+        };
+
+        live.apply(Response::Slots(slots(1)));
+        live.apply(Response::Slots(slots(2)));
+        live.apply(Response::Pong);
+
+        assert_eq!(live.slots(), Some(slots(2)));
+        assert_eq!(live.tasks().count(), 0);
     }
 }

@@ -17,6 +17,7 @@ pub mod judgment;
 pub mod lock;
 pub mod logging;
 pub mod paths;
+pub mod pattern;
 mod prepared;
 pub mod project;
 pub mod protocol;

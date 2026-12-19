@@ -24,7 +24,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::{Agent, Gate, LoadedConfig, OnFail, Worktree};
+use crate::config::{Agent, Gate, LoadedConfig, OnFail, Protect, Worktree};
 use crate::task::{TaskId, TaskState};
 
 /// Something that happened to a task.
@@ -325,6 +325,10 @@ pub struct ConfigRecorded {
     pub agents: Vec<Agent>,
     /// The gates, each with the file it is from.
     pub gates: Vec<Gate>,
+    /// The rules for protected files, each with the file it is from. Events older
+    /// than this field have none.
+    #[serde(default)]
+    pub protect: Vec<Protect>,
     /// How the worktree is prepared.
     pub worktree: Worktree,
     /// The names of the variables in `[env]`, in order. Their values are left
@@ -340,6 +344,7 @@ impl From<&LoadedConfig> for ConfigRecorded {
             max_parallel: config.max_parallel,
             agents: config.agents.clone(),
             gates: config.gates.clone(),
+            protect: config.protect.clone(),
             worktree: config.worktree.clone(),
             env: config.env.keys().cloned().collect(),
         }
@@ -421,6 +426,9 @@ pub enum SignalKind {
     NoGate,
     /// A gate with [`OnFail::Review`] did not pass.
     GateNotPassed,
+    /// The task added, changed, or deleted a file that a
+    /// [`Protect`] rule matches, or the `nook.toml`.
+    ProtectedFileChanged,
 }
 
 impl SignalKind {
@@ -431,6 +439,7 @@ impl SignalKind {
             Self::NothingChanged => "nothing_changed",
             Self::NoGate => "no_gate",
             Self::GateNotPassed => "gate_not_passed",
+            Self::ProtectedFileChanged => "protected_file_changed",
         }
     }
 }

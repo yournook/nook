@@ -45,6 +45,14 @@ name = "clippy"
 command = "cargo clippy -- -D warnings"
 timeout = "10m"
 
+# Files that only people should change, such as specs and the scripts of the gates.
+# A task that adds, changes, or deletes one needs a person to look at it. `*` stays
+# in one directory, and `**` covers everything below. The nook.toml is always
+# protected, and the rules in ~/.nook/nook.toml apply as well.
+# [[protect]]
+# paths = ["docs/spec/**", "scripts/ci/**"]
+# reason = "Specs are approved by humans"
+
 # With on_fail = "review", a gate that does not pass never fails the task. A
 # person has to look at it instead. Such gates run after the others, and only if
 # those passed. This one changes the code that the task added, and tells whether a

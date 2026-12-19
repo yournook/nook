@@ -163,7 +163,7 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `kind` | string | What was found. `nothing_changed`: the task has the same files as its base commit. `no_gate`: neither `nook.toml` nor `~/.nook/nook.toml` has a gate, so nothing was checked. `gate_not_passed`: a check with `on_fail` `review` did not pass. Its subject is the check. |
+| `kind` | string | What was found. `nothing_changed`: the task has the same files as its base commit. `no_gate`: neither `nook.toml` nor `~/.nook/nook.toml` has a gate, so nothing was checked. `gate_not_passed`: a check with `on_fail` `review` did not pass. Its subject is the check. `protected_file_changed`: the task added, changed, or deleted a file that a `[[protect]]` rule matches, or `nook.toml`. Its subject is the file, and each file has one signal. A renamed file counts as a deleted and an added one. |
 | `subject` | object, or missing | What the signal is about. Missing if it is about the whole task. |
 | `detail` | string | What was found, for a person. The wording can change. |
 
@@ -175,7 +175,7 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 | `check` | `name`, the name of the gate. |
 | `ref` | `name`, the full name of a branch, a tag, or a Git setting. `old` and `new`, what it held before and after, or null if it did not exist. |
 
-`nothing_changed` and `no_gate` have no subject, and `gate_not_passed` has one of the type `check`. No kind has a subject of another type yet, so the other types are listed for the kinds that follow. To find the output of a check, take the `step` of the item of `checks` with the same `name`, and look for it in `logs`.
+`nothing_changed` and `no_gate` have no subject, `gate_not_passed` has one of the type `check`, and `protected_file_changed` has one of the type `file` without `line`. No kind has a `line` or a subject of the type `ref` yet. They are listed for the kinds that follow. To find the output of a check, take the `step` of the item of `checks` with the same `name`, and look for it in `logs`.
 
 `decision`:
 

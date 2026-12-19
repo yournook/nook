@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 fastrand.workspace = true
+glob.workspace = true
 rusqlite.workspace = true
 rustix.workspace = true
 serde.workspace = true

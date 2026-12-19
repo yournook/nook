@@ -126,6 +126,8 @@ UPDATE tasks SET previous_state = (
     "",
     // The signal `gate_not_passed`.
     "",
+    // The signal `protected_file_changed`.
+    "",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because

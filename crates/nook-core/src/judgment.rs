@@ -13,6 +13,7 @@
 mod gate_not_passed;
 mod no_gate;
 mod nothing_changed;
+mod protected_file_changed;
 
 use crate::Error;
 use crate::config::{LoadedConfig, OnFail};
@@ -58,6 +59,7 @@ const DETECTORS: &[Detector] = &[
     nothing_changed::detect,
     no_gate::detect,
     gate_not_passed::detect,
+    protected_file_changed::detect,
 ];
 
 /// Every signal in `facts`, in the order of [`Signal`].
@@ -89,7 +91,7 @@ pub(crate) fn judge(
     let details: Vec<&str> = signals.iter().map(|signal| &*signal.detail).collect();
     let details = details.join(", ");
     let every_check_passed = signals.iter().all(|signal| match signal.kind {
-        SignalKind::NothingChanged => true,
+        SignalKind::NothingChanged | SignalKind::ProtectedFileChanged => true,
         SignalKind::NoGate | SignalKind::GateNotPassed => false,
     });
     let reason = if every_check_passed {
@@ -126,6 +128,7 @@ mod tests {
                 max_parallel: NonZeroUsize::MIN,
                 agents: Vec::new(),
                 gates: Vec::new(),
+                protect: Vec::new(),
                 worktree: Worktree {
                     base: None,
                     setup: None,

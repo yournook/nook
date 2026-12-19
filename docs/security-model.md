@@ -20,12 +20,14 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 
 ## What Nook protects
 
-**The verdict belongs to the commit.** A task is Passed only if there is at least one check, every check from the trusted settings passed, and the worktree held the recorded commit when each of them started. If something speaks against trusting that result, the task is Needs review instead. So far, this is a task that changed nothing, that has no check, or in which a check with `on_fail = "review"` did not pass. Only a person makes such a task Passed, with `nook task approve`. The approval is about the commit that was checked, and it is refused if the task branch no longer points to that commit. Nook records who decided, why, and about which commit.
+**The verdict belongs to the commit.** A task is Passed only if there is at least one check, every check from the trusted settings passed, and the worktree held the recorded commit when each of them started. If something speaks against trusting that result, the task is Needs review instead. So far, this is a task that changed nothing, that has no check, in which a check with `on_fail = "review"` did not pass, or that changed a protected file. Only a person makes such a task Passed, with `nook task approve`. The approval is about the commit that was checked, and it is refused if the task branch no longer points to that commit. Nook records who decided, why, and about which commit.
 
 - Nook finds the Git directory of the worktree before the agent starts, and keeps using it. It compares files through an index of its own.
 - If a file differs from the commit, or is neither in it nor ignored, no further check starts, and the task is an Error.
 - The diff that checks get in `NOOK_DIFF` is made the same way. Which files count as binary in it is decided by the `.gitattributes` of the commit that the task started from. This needs Git 2.41 or later.
 - A repository inside the worktree is refused unless the base branch has a submodule there. The files of a submodule must match the commit that the task branch names.
+
+**Protected files need a person.** If a task adds, changes, or deletes a file that a `[[protect]]` rule matches, or the `nook.toml`, it cannot become Passed on its own. The rules come from the settings of the task, so an agent that removes a rule does not escape it. Nook compares the commit that the task started from with the commit that the checks ran on. It does not stop the agent from writing the file.
 
 **A task keeps its settings.** Nook reads both `nook.toml` files when a task leaves the queue and records the result with the task. A later change of either file does not reach the task.
 
@@ -47,7 +49,7 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 - **An agent that attacks your account.** It can change `~/.nook`, including the `nook.toml` there that later tasks use, the `nook` program, your shell profile, your personal Git configuration, or files outside the worktree. Restrict the agent itself, for example with the `args` in `nook.toml`.
 - **Files that are not in the commit but that a check reads.** This includes ignored files, such as build output, copied files, shared directories, and files outside the worktree. An agent can change them, or add a pattern to `.gitignore`. Run the checks again on a fresh clone, for example in CI, if this matters.
 - **An agent that approves its own task.** It runs as your user, so it can run `nook task approve` itself. The recorded decision shows when it was made, not who ran the command.
-- **Weak tests.** The agent may change the tests that a check runs. A gate with `on_fail = "review"` that runs `cargo mutants` finds code that no test covers, but the agent can also exclude code from it, with `#[mutants::skip]` or in `.cargo/mutants.toml`. Read what `nook task diff <task-id>` prints.
+- **Weak tests.** The agent may change the tests that a check runs. A gate with `on_fail = "review"` that runs `cargo mutants` finds code that no test covers, but the agent can also exclude code from it, with `#[mutants::skip]` or in `.cargo/mutants.toml`. A `[[protect]]` rule shows you when such a file changed. Read what `nook task diff <task-id>` prints.
 - **Damaged Git objects.** Nook relies on the object database of the repository. An agent that overwrites an object makes the repository corrupt, which `git fsck` reports.
 - **Processes that leave their process group.** A program that starts a new session outlives its step.
 - **A changed ref or setting that stays.** Nook reports it once. Until you repair it, later tasks start from the changed state.

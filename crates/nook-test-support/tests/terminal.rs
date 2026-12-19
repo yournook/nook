@@ -1,0 +1,127 @@
+use std::process::Command;
+use std::time::Duration;
+
+use nook_test_support::{Modes, Terminal, TerminalOptions, live_processes_in_group, wait_until};
+
+const LONG: Duration = Duration::from_secs(30);
+
+fn sh(script: &str) -> Command {
+    let mut command = Command::new("sh");
+    command.args(["-c", script]);
+    command
+}
+
+#[test]
+fn the_program_sees_a_terminal_of_the_size_and_the_environment_asked_for() {
+    let mut terminal = Terminal::spawn(
+        sh(
+            "stty size; echo \"term=$TERM no_color=${NO_COLOR-unset} colorterm=${COLORTERM-unset}\"",
+        ),
+        &TerminalOptions::default().size(10, 70),
+    );
+
+    assert!(terminal.wait_for_exit(LONG).success());
+    assert_eq!(
+        terminal.screen_text(),
+        "10 70\nterm=xterm-256color no_color=unset colorterm=unset"
+    );
+}
+
+#[test]
+fn variables_of_the_options_are_set_after_the_color_variables_are_removed() {
+    let mut terminal = Terminal::spawn(
+        sh("echo \"no_color=${NO_COLOR-unset}\""),
+        &TerminalOptions::default().env("NO_COLOR", "1"),
+    );
+
+    terminal.wait_for_exit(LONG);
+    assert_eq!(terminal.screen_text(), "no_color=1");
+}
+
+#[test]
+fn the_terminal_answers_the_questions_of_the_program() {
+    // The raw mode keeps the answers from being echoed, and the program
+    // reads exactly as many bytes as the two answers have.
+    let script = "stty raw -echo; \
+        printf '\\033]11;?\\033\\\\\\033[c'; \
+        reply=$(dd bs=1 count=34 2>/dev/null); \
+        stty sane; printf 'reply=%s\\n' \"$reply\" | tr -d '\\033'";
+    let terminal = Terminal::spawn(
+        sh(script),
+        &TerminalOptions::default().background(Some([0x10, 0x20, 0x30])),
+    );
+
+    terminal.wait_for_text(LONG, "reply=");
+    assert_eq!(
+        terminal.screen_text(),
+        "reply=]11;rgb:1010/2020/3030\\[?62;22c"
+    );
+}
+
+#[test]
+fn a_terminal_without_a_background_answers_only_the_device_attributes() {
+    let script = "stty raw -echo; \
+        printf '\\033]11;?\\033\\\\\\033[c'; \
+        reply=$(dd bs=1 count=9 2>/dev/null); \
+        stty sane; printf 'reply=%s\\n' \"$reply\" | tr -d '\\033'";
+    let terminal = Terminal::spawn(sh(script), &TerminalOptions::default().background(None));
+
+    terminal.wait_for_text(LONG, "reply=");
+    assert_eq!(terminal.screen_text(), "reply=[?62;22c");
+}
+
+#[test]
+fn the_modes_follow_what_the_program_sets_and_resets() {
+    let script = "printf '\\033[?1049h\\033[?1002h\\033[?1006h\\033[?2004h\\033[?25lon'; \
+        read -r line; \
+        printf '\\033[?25h\\033[?2004l\\033[?1006l\\033[?1002l\\033[?1049loff'; \
+        read -r line";
+    let terminal = Terminal::spawn(sh(script), &TerminalOptions::default());
+    terminal.wait_for_text(LONG, "on");
+    assert_eq!(
+        terminal.modes(),
+        Modes {
+            alternate_screen: true,
+            mouse: true,
+            bracketed_paste: true,
+            cursor_hidden: true,
+        }
+    );
+    terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "off");
+    assert_eq!(terminal.modes(), Modes::PLAIN);
+}
+
+#[test]
+fn what_is_sent_reaches_the_program_as_keys() {
+    let terminal = Terminal::spawn(
+        sh("read -r line; echo \"got $line\""),
+        &TerminalOptions::default(),
+    );
+
+    terminal.send(b"abc\r");
+
+    terminal.wait_for_text(LONG, "got abc");
+}
+
+#[test]
+fn the_exit_status_is_the_one_of_the_program() {
+    let mut terminal = Terminal::spawn(sh("exit 7"), &TerminalOptions::default());
+
+    assert_eq!(terminal.wait_for_exit(LONG).code(), Some(7));
+}
+
+#[test]
+fn the_program_is_killed_when_the_terminal_is_dropped() {
+    let terminal = Terminal::spawn(sh("sleep 600"), &TerminalOptions::default());
+    // The program is the leader of its session and of its group.
+    let group = terminal.pid();
+    assert!(live_processes_in_group(group).contains(&group));
+
+    drop(terminal);
+
+    wait_until(LONG, || {
+        let alive = live_processes_in_group(group);
+        if alive.is_empty() { Ok(()) } else { Err(alive) }
+    });
+}

@@ -1,0 +1,308 @@
+use std::io::{Read, Write};
+use std::process::{Child, Command, ExitStatus};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread;
+use std::time::Duration;
+
+use pty_process::Size;
+use pty_process::blocking::{Pty, open};
+use vt100::{Callbacks, MouseProtocolMode, Parser, Screen};
+
+use crate::wait_until;
+
+/// How a [`Terminal`] is set up.
+#[derive(Debug, Clone)]
+pub struct TerminalOptions {
+    /// The number of rows.
+    pub rows: u16,
+    /// The number of columns.
+    pub cols: u16,
+    /// The background color, as red, green and blue, that the terminal tells
+    /// when a program asks for it. `None` makes the terminal ignore the
+    /// question, as one that does not know it does.
+    pub background: Option<[u8; 3]>,
+    /// Variables to set in the environment of the program, after `TERM` is
+    /// set and `NO_COLOR` and `COLORTERM` are removed.
+    pub env: Vec<(String, String)>,
+}
+
+impl Default for TerminalOptions {
+    /// 24 rows and 80 columns, and a dark background.
+    fn default() -> Self {
+        Self {
+            rows: 24,
+            cols: 80,
+            background: Some([0, 0, 0]),
+            env: Vec::new(),
+        }
+    }
+}
+
+impl TerminalOptions {
+    /// The size of the terminal.
+    #[must_use]
+    pub fn size(mut self, rows: u16, cols: u16) -> Self {
+        self.rows = rows;
+        self.cols = cols;
+        self
+    }
+
+    /// The background color that the terminal tells; see
+    /// [`TerminalOptions::background`].
+    #[must_use]
+    pub fn background(mut self, background: Option<[u8; 3]>) -> Self {
+        self.background = background;
+        self
+    }
+
+    /// Sets a variable in the environment of the program.
+    #[must_use]
+    pub fn env(mut self, name: &str, value: &str) -> Self {
+        self.env.push((name.to_owned(), value.to_owned()));
+        self
+    }
+}
+
+/// The modes of a terminal that decide how it treats a program, which a
+/// program that uses the whole screen must undo before it ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one mode, and a test compares them all"
+)]
+pub struct Modes {
+    /// Whether the alternate screen is shown.
+    pub alternate_screen: bool,
+    /// Whether the terminal reports the mouse.
+    pub mouse: bool,
+    /// Whether pasted text comes between markers.
+    pub bracketed_paste: bool,
+    /// Whether the cursor is hidden.
+    pub cursor_hidden: bool,
+}
+
+impl Modes {
+    /// The modes of a terminal that no program has changed.
+    pub const PLAIN: Self = Self {
+        alternate_screen: false,
+        mouse: false,
+        bracketed_paste: false,
+        cursor_hidden: false,
+    };
+}
+
+/// A program that runs on a pseudo-terminal of a given size.
+///
+/// A thread reads everything that the program prints into a screen, and
+/// answers what a program asks a terminal as a real one does: the background
+/// color and the device attributes. The program is killed when the value is
+/// dropped.
+pub struct Terminal {
+    pty: Arc<Pty>,
+    child: Child,
+    screen: Arc<Mutex<Parser<Replies>>>,
+}
+
+/// Answers the questions of the program on the terminal it prints to.
+struct Replies {
+    pty: Arc<Pty>,
+    background: Option<[u8; 3]>,
+}
+
+impl Callbacks for Replies {
+    fn unhandled_csi(
+        &mut self,
+        _: &mut Screen,
+        first: Option<u8>,
+        second: Option<u8>,
+        params: &[&[u16]],
+        final_byte: char,
+    ) {
+        let asks_for_attributes = final_byte == 'c'
+            && first.is_none()
+            && second.is_none()
+            && matches!(params, [] | [[] | [0]]);
+        if asks_for_attributes {
+            self.reply(b"\x1b[?62;22c");
+        }
+    }
+
+    fn unhandled_osc(&mut self, _: &mut Screen, params: &[&[u8]]) {
+        if let (&[b"11", b"?"], Some([red, green, blue])) = (params, self.background) {
+            // Each channel is 16 bits wide, as xterm gives them.
+            let reply = format!(
+                "\x1b]11;rgb:{red:02x}{red:02x}/{green:02x}{green:02x}/{blue:02x}{blue:02x}\x1b\\"
+            );
+            self.reply(reply.as_bytes());
+        }
+    }
+}
+
+impl Replies {
+    fn reply(&self, bytes: &[u8]) {
+        // A program that has ended no longer listens.
+        let _ = (&*self.pty).write_all(bytes);
+    }
+}
+
+impl Terminal {
+    /// Runs `command` on a new terminal with `TERM=xterm-256color` and
+    /// without `NO_COLOR` and `COLORTERM`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the terminal cannot be made or the program cannot start.
+    #[must_use]
+    pub fn spawn(mut command: Command, options: &TerminalOptions) -> Self {
+        command
+            .env("TERM", "xterm-256color")
+            .env_remove("NO_COLOR")
+            .env_remove("COLORTERM");
+        for (name, value) in &options.env {
+            command.env(name, value);
+        }
+        let (pty, pts) = open().expect("a terminal should open");
+        pty.resize(Size::new(options.rows, options.cols))
+            .expect("the terminal should be resized");
+        let child = pty_process::blocking::Command::from(command)
+            .spawn(pts)
+            .expect("the program should start on the terminal");
+        let pty = Arc::new(pty);
+        let size = |length| std::num::NonZeroU16::new(length).expect("a size is not 0");
+        let replies = Replies {
+            pty: Arc::clone(&pty),
+            background: options.background,
+        };
+        let screen = Arc::new(Mutex::new(Parser::new_with_callbacks(
+            size(options.rows),
+            size(options.cols),
+            0,
+            replies,
+        )));
+        let reader = Arc::clone(&pty);
+        let target = Arc::clone(&screen);
+        thread::spawn(move || {
+            let mut chunk = [0; 4096];
+            // The read fails when the program and everything it started have
+            // closed the terminal.
+            while let Ok(read @ 1..) = (&*reader).read(&mut chunk) {
+                target
+                    .lock()
+                    .expect("the screen is not poisoned")
+                    .process(&chunk[..read]);
+            }
+        });
+        Self { pty, child, screen }
+    }
+
+    /// The process ID of the program.
+    #[must_use]
+    pub fn pid(&self) -> u32 {
+        self.child.id()
+    }
+
+    /// Sends bytes to the program, as typed keys would be.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the terminal cannot be written to.
+    pub fn send(&self, bytes: &[u8]) {
+        (&*self.pty)
+            .write_all(bytes)
+            .expect("the bytes should reach the program");
+    }
+
+    fn parser(&self) -> MutexGuard<'_, Parser<Replies>> {
+        self.screen.lock().expect("the screen is not poisoned")
+    }
+
+    /// Reads the screen that the program shows now.
+    pub fn with_screen<T>(&self, read: impl FnOnce(&Screen) -> T) -> T {
+        read(self.parser().screen())
+    }
+
+    /// The text of the screen, one line per row without the spaces at its end.
+    /// After the program has left the alternate screen, it is the screen
+    /// before it.
+    #[must_use]
+    pub fn screen_text(&self) -> String {
+        self.with_screen(|screen| {
+            screen
+                .rows(0, screen.size().1.get())
+                .map(|row| row.trim_end().to_owned())
+                .collect::<Vec<_>>()
+                .join("\n")
+                .trim_end()
+                .to_owned()
+        })
+    }
+
+    /// The modes of the terminal now.
+    #[must_use]
+    pub fn modes(&self) -> Modes {
+        self.with_screen(|screen| Modes {
+            alternate_screen: screen.alternate_screen(),
+            mouse: screen.mouse_protocol_mode() != MouseProtocolMode::None,
+            bracketed_paste: screen.bracketed_paste(),
+            cursor_hidden: screen.hide_cursor(),
+        })
+    }
+
+    /// Waits until `condition` holds for the screen, and returns what it
+    /// returned.
+    ///
+    /// # Panics
+    ///
+    /// Panics if it has not held after `timeout`. The message shows the
+    /// screen.
+    #[track_caller]
+    pub fn wait_for<T>(
+        &self,
+        timeout: Duration,
+        mut condition: impl FnMut(&Screen) -> Option<T>,
+    ) -> T {
+        wait_until(timeout, || {
+            self.with_screen(&mut condition)
+                .ok_or_else(|| self.screen_text())
+        })
+    }
+
+    /// Waits until the screen shows `text`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if it does not within `timeout`.
+    #[track_caller]
+    pub fn wait_for_text(&self, timeout: Duration, text: &str) {
+        self.wait_for(timeout, |screen| {
+            screen.contents().contains(text).then_some(())
+        });
+    }
+
+    /// Waits until the program has ended, and returns how.
+    ///
+    /// # Panics
+    ///
+    /// Panics if it has not ended after `timeout`.
+    #[track_caller]
+    pub fn wait_for_exit(&mut self, timeout: Duration) -> ExitStatus {
+        wait_until(timeout, || {
+            match self
+                .child
+                .try_wait()
+                .expect("the program can be waited for")
+            {
+                Some(status) => Ok(status),
+                None => Err(self.screen_text()),
+            }
+        })
+    }
+}
+
+impl Drop for Terminal {
+    fn drop(&mut self) {
+        // The program may have ended already.
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}

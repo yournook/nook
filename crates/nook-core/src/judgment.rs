@@ -5,19 +5,27 @@
 //! Needs review, so that a person looks at it. A signal never makes a task
 //! Failed.
 //!
+//! Apart from whether a change is right, it has a [`Risk`]: how much harm it does if
+//! it is wrong. It is recorded for every task that no check failed, and only a
+//! high one is a signal.
+//!
 //! Each kind of signal has a module with a detector, and [`DETECTORS`] lists
 //! them. A detector uses only the [`Facts`] and does no I/O, so the same facts
 //! always give the same signals. A new kind is a new module, a line in that
 //! list, and a new [`SignalKind`](crate::event::SignalKind).
 
 mod gate_not_passed;
+mod high_risk;
 mod no_gate;
 mod nothing_changed;
 mod protected_file_changed;
+mod risk;
+
+pub use risk::risk;
 
 use crate::Error;
 use crate::config::{LoadedConfig, OnFail};
-use crate::event::{CheckResult, DiffSummary, Signal, SignalKind, SignalsFound};
+use crate::event::{CheckResult, DiffSummary, Risk, Signal, SignalKind, SignalsFound};
 use crate::store::EventStore;
 use crate::task::TaskId;
 use crate::transition::Trigger;
@@ -31,6 +39,8 @@ pub struct Facts<'a> {
     pub checks: &'a [EndedCheck],
     /// The configuration that the task ran with.
     pub config: &'a LoadedConfig,
+    /// The risk of the changes, from [`risk`].
+    pub risk: &'a Risk,
 }
 
 /// A check that has ended.
@@ -60,6 +70,7 @@ const DETECTORS: &[Detector] = &[
     no_gate::detect,
     gate_not_passed::detect,
     protected_file_changed::detect,
+    high_risk::detect,
 ];
 
 /// Every signal in `facts`, in the order of [`Signal`].
@@ -74,24 +85,28 @@ fn run(detectors: &[Detector], facts: &Facts<'_>) -> Vec<Signal> {
     signals
 }
 
-/// Records `signals` as one event, if there are any, and returns how the task
-/// `id`, which no check failed, ends and why.
+/// Records `risk`, and `signals` as one event if there are any, and returns how
+/// the task `id`, which no check failed, ends and why.
 ///
 /// # Errors
 ///
-/// Returns the errors of [`EventStore::record_signals`].
+/// Returns the errors of [`EventStore::record_risk`].
 pub(crate) fn judge(
     store: &mut EventStore,
     id: TaskId,
+    risk: Risk,
     signals: Vec<Signal>,
 ) -> Result<(Trigger, String), Error> {
+    store.record_risk(id, risk)?;
     if signals.is_empty() {
         return Ok((Trigger::ChecksPassed, "every check passed".to_owned()));
     }
     let details: Vec<&str> = signals.iter().map(|signal| &*signal.detail).collect();
     let details = details.join(", ");
     let every_check_passed = signals.iter().all(|signal| match signal.kind {
-        SignalKind::NothingChanged | SignalKind::ProtectedFileChanged => true,
+        SignalKind::NothingChanged | SignalKind::ProtectedFileChanged | SignalKind::HighRisk => {
+            true
+        }
         SignalKind::NoGate | SignalKind::GateNotPassed => false,
     });
     let reason = if every_check_passed {
@@ -113,9 +128,9 @@ mod tests {
     use nook_test_support::TempHome;
 
     use super::{Detector, Facts, judge, run};
-    use crate::config::{Config, LoadedConfig, Worktree};
+    use crate::config::{Config, LoadedConfig, RiskLevel, Worktree};
     use crate::event::{
-        DiffSummary, Event, Signal, SignalKind, SignalsFound, Subject, TaskCreated,
+        DiffSummary, Event, Risk, Signal, SignalKind, SignalsFound, Subject, TaskCreated,
     };
     use crate::paths::NookDir;
     use crate::store::EventStore;
@@ -129,6 +144,7 @@ mod tests {
                 agents: Vec::new(),
                 gates: Vec::new(),
                 protect: Vec::new(),
+                risk: Vec::new(),
                 worktree: Worktree {
                     base: None,
                     setup: None,
@@ -144,10 +160,19 @@ mod tests {
             changes,
             checks: &[],
             config: &config,
+            risk: &low(),
         })
     }
 
-    /// What [`judge`] returns for `signals`, and the events it records.
+    fn low() -> Risk {
+        Risk {
+            level: RiskLevel::Low,
+            rules: Vec::new(),
+        }
+    }
+
+    /// What [`judge`] returns for a low risk and `signals`, and the events it
+    /// records.
     fn judged(signals: Vec<Signal>) -> ((Trigger, String), Vec<Event>) {
         let home = TempHome::new();
         let nook = NookDir::new(home.nook_dir());
@@ -159,7 +184,7 @@ mod tests {
             "run".to_owned(),
         );
         let id = store.create_task(|_| created.unwrap()).unwrap().id;
-        let end = judge(&mut store, id, signals).unwrap();
+        let end = judge(&mut store, id, low(), signals).unwrap();
         let events = store.events(id).unwrap().into_iter().skip(1);
         (end, events.map(|recorded| recorded.event).collect())
     }
@@ -189,7 +214,8 @@ mod tests {
             let reason = "every check passed, but line 9, line 10".to_owned();
             assert_eq!(end, (Trigger::SignalsFound, reason));
             let signals = vec![in_line(9), in_line(10)];
-            assert_eq!(events, [Event::SignalsFound(SignalsFound { signals })]);
+            let found = Event::SignalsFound(SignalsFound { signals });
+            assert_eq!(events, [Event::RiskJudged(low()), found]);
         }
     }
 
@@ -222,13 +248,13 @@ mod tests {
     }
 
     #[test]
-    fn without_a_signal_the_task_passes_and_nothing_is_recorded() {
+    fn without_a_signal_the_task_passes_and_only_the_risk_is_recorded() {
         let (end, events) = judged(Vec::new());
 
         assert_eq!(
             end,
             (Trigger::ChecksPassed, "every check passed".to_owned())
         );
-        assert_eq!(events, []);
+        assert_eq!(events, [Event::RiskJudged(low())]);
     }
 }

@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use anyhow::Context;
 use nook_core::config::OnFail;
 use nook_core::event::{
-    CheckOutcome, CheckResult, Decider, DiffSummary, FileChange, Subject, Verdict,
+    CheckOutcome, CheckResult, Decider, DiffSummary, FileChange, Risk, Subject, Verdict,
 };
 use nook_core::paths::NookDir;
 use nook_core::project::{DisplayName, Project, ProjectName, Registry};
@@ -133,6 +133,7 @@ fn details(details: &TaskDetails) -> String {
         agent_prompt,
         commit,
         checks,
+        risk,
         signals,
         decision,
         diff,
@@ -167,6 +168,9 @@ fn details(details: &TaskDetails) -> String {
             .map(|check| [one_line(&check.result.name), check_outcome(&check.result)])
             .collect();
         let _ = write!(text, "\nchecks\n{}", table("  ", &rows));
+    }
+    if let Some(risk) = risk {
+        let _ = write!(text, "\n{}", risk_rules(risk));
     }
     if !signals.is_empty() {
         let rows: Vec<_> = signals
@@ -213,6 +217,20 @@ fn details(details: &TaskDetails) -> String {
         let _ = write!(text, "\nlogs\n{}", table("  ", &rows));
     }
     text
+}
+
+/// The level of the risk and the rules that match, each with its files.
+fn risk_rules(risk: &Risk) -> String {
+    let rows: Vec<_> = risk
+        .rules
+        .iter()
+        .map(|rule| {
+            let files: Vec<_> = rule.files.iter().map(|file| one_line(file)).collect();
+            let detail = format!("{}: {}", one_line(&rule.reason), files.join(", "));
+            [rule.level.to_string(), detail]
+        })
+        .collect();
+    format!("risk {}\n{}", risk.level, table("  ", &rows))
 }
 
 /// The log of the check `name`, if it still exists.

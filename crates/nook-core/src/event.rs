@@ -24,7 +24,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::{Agent, Gate, LoadedConfig, OnFail, Protect, Worktree};
+use crate::config::{Agent, Gate, LoadedConfig, OnFail, Protect, RiskLevel, RiskRule, Worktree};
 use crate::task::{TaskId, TaskState};
 
 /// Something that happened to a task.
@@ -70,6 +70,9 @@ pub enum Event {
     /// queue.
     #[serde(rename = "config_recorded")]
     ConfigRecorded(ConfigRecorded),
+    /// No check failed the task, and the risk of its changes was judged.
+    #[serde(rename = "risk_judged")]
+    RiskJudged(Risk),
 }
 
 /// The data of [`Event::TaskCreated`].
@@ -329,6 +332,10 @@ pub struct ConfigRecorded {
     /// than this field have none.
     #[serde(default)]
     pub protect: Vec<Protect>,
+    /// The rules for the risk, each with the file it is from. Events older than
+    /// this field have none.
+    #[serde(default)]
+    pub risk: Vec<RiskRule>,
     /// How the worktree is prepared.
     pub worktree: Worktree,
     /// The names of the variables in `[env]`, in order. Their values are left
@@ -345,10 +352,32 @@ impl From<&LoadedConfig> for ConfigRecorded {
             agents: config.agents.clone(),
             gates: config.gates.clone(),
             protect: config.protect.clone(),
+            risk: config.risk.clone(),
             worktree: config.worktree.clone(),
             env: config.env.keys().cloned().collect(),
         }
     }
+}
+
+/// The data of [`Event::RiskJudged`]: how much harm the task does if it is wrong.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Risk {
+    /// The highest level of the `rules`, or low without one.
+    pub level: RiskLevel,
+    /// Every rule that matches a changed file, the highest level first and
+    /// otherwise in the order of the settings.
+    pub rules: Vec<MatchedRiskRule>,
+}
+
+/// A [`RiskRule`] in [`Risk`] with the changed files that it matches.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MatchedRiskRule {
+    /// The level of the rule.
+    pub level: RiskLevel,
+    /// The reason of the rule.
+    pub reason: String,
+    /// The paths of the files, relative to the repository root. Never empty.
+    pub files: Vec<String>,
 }
 
 /// The data of [`Event::SignalsFound`].
@@ -429,6 +458,9 @@ pub enum SignalKind {
     /// The task added, changed, or deleted a file that a
     /// [`Protect`] rule matches, or the `nook.toml`.
     ProtectedFileChanged,
+    /// The task added, changed, or deleted a file that a [`RiskRule`] with
+    /// [`RiskLevel::High`] matches.
+    HighRisk,
 }
 
 impl SignalKind {
@@ -440,6 +472,7 @@ impl SignalKind {
             Self::NoGate => "no_gate",
             Self::GateNotPassed => "gate_not_passed",
             Self::ProtectedFileChanged => "protected_file_changed",
+            Self::HighRisk => "high_risk",
         }
     }
 }

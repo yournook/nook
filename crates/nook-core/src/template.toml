@@ -53,6 +53,15 @@ timeout = "10m"
 # paths = ["docs/spec/**", "scripts/ci/**"]
 # reason = "Specs are approved by humans"
 
+# How much harm a change does if it is wrong, even if every gate passes. The risk of
+# a task is the highest `level` among the rules that match a file it changed:
+# "low", "medium", or "high". With "high", a person has to look at the task. The
+# rules in ~/.nook/nook.toml apply as well.
+# [[risk.rule]]
+# paths = ["Cargo.lock", ".github/**"]
+# level = "high"
+# reason = "Dependency or CI change"
+
 # With on_fail = "review", a gate that does not pass never fails the task. A
 # person has to look at it instead. Such gates run after the others, and only if
 # those passed. This one changes the code that the task added, and tells whether a

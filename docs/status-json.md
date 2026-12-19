@@ -86,6 +86,7 @@ If the command fails, for example because the task does not exist, it prints not
         "env_hash": "e1"
       }
     ],
+    "risk": null,
     "signals": [],
     "decision": null,
     "diff": {
@@ -140,6 +141,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `agent_prompt` | string or null | The whole text that the agent got: the `prompt` of the agent with what the user wrote in place of `{task}`. Null before the agent starts, and for a task that ran before Nook recorded it. |
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. |
 | `checks` | array | The checks that have ended, in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |
+| `risk` | object or null | How much harm the changes do if they are wrong. Null if a check with `on_fail` `fail` did not pass, if the checks have not ended, or if the task was checked before Nook recorded it. |
 | `signals` | array | Why a person has to look at the task although no check failed it. Empty if nothing was found, if a check with `on_fail` `fail` did not pass, or if the checks have not ended. |
 | `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is cleaned. |
 | `diff` | object or null | The changes of the task, or null before they are recorded. |
@@ -159,11 +161,26 @@ Each item of `checks`:
 | `config_commit` | string | The commit that the `nook.toml` of the repository was read from, or that has none. `~/.nook/nook.toml` is in no commit. It can differ from `base_commit` of `diff`, for example when `worktree.base` is set. |
 | `env_hash` | string | A hash of the environment that the check ran with. |
 
+`risk`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `level` | string | `low`, `medium`, or `high`: the highest level in `rules`, or `low` if it is empty. A task with `high` has a signal `high_risk`. |
+| `rules` | array | Every `[[risk.rule]]` that matches a changed file, the highest level first. |
+
+Each item of `rules`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `level` | string | The level of the rule: `low`, `medium`, or `high`. |
+| `reason` | string | The reason of the rule. |
+| `files` | array | The paths of the changed files that the rule matches, relative to the root of the repository. |
+
 Each item of `signals`. They are ordered by kind, then by subject, and then by detail:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `kind` | string | What was found. `nothing_changed`: the task has the same files as its base commit. `no_gate`: neither `nook.toml` nor `~/.nook/nook.toml` has a gate, so nothing was checked. `gate_not_passed`: a check with `on_fail` `review` did not pass. Its subject is the check. `protected_file_changed`: the task added, changed, or deleted a file that a `[[protect]]` rule matches, or `nook.toml`. Its subject is the file, and each file has one signal. A renamed file counts as a deleted and an added one. |
+| `kind` | string | What was found. `nothing_changed`: the task has the same files as its base commit. `no_gate`: neither `nook.toml` nor `~/.nook/nook.toml` has a gate, so nothing was checked. `gate_not_passed`: a check with `on_fail` `review` did not pass. Its subject is the check. `protected_file_changed`: the task added, changed, or deleted a file that a `[[protect]]` rule matches, or `nook.toml`. Its subject is the file, and each file has one signal. A renamed file counts as a deleted and an added one. `high_risk`: the task added, changed, or deleted a file that a `[[risk.rule]]` with the level `high` matches. Its subject is the file, and each file has one signal. |
 | `subject` | object, or missing | What the signal is about. Missing if it is about the whole task. |
 | `detail` | string | What was found, for a person. The wording can change. |
 
@@ -175,7 +192,7 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 | `check` | `name`, the name of the gate. |
 | `ref` | `name`, the full name of a branch, a tag, or a Git setting. `old` and `new`, what it held before and after, or null if it did not exist. |
 
-`nothing_changed` and `no_gate` have no subject, `gate_not_passed` has one of the type `check`, and `protected_file_changed` has one of the type `file` without `line`. No kind has a `line` or a subject of the type `ref` yet. They are listed for the kinds that follow. To find the output of a check, take the `step` of the item of `checks` with the same `name`, and look for it in `logs`.
+`nothing_changed` and `no_gate` have no subject, `gate_not_passed` has one of the type `check`, and `protected_file_changed` and `high_risk` have one of the type `file` without `line`. No kind has a `line` or a subject of the type `ref` yet. They are listed for the kinds that follow. To find the output of a check, take the `step` of the item of `checks` with the same `name`, and look for it in `logs`.
 
 `decision`:
 

@@ -75,6 +75,12 @@ $ nook status --json
       "branch": "nook/12",
       "state": "needs_review",
       "reason": "the gate \"mutants\" exited with code 2"
+    },
+    {
+      "id": 13,
+      "branch": "nook/13",
+      "state": "needs_review",
+      "reason": "every check passed, but the risk is high because src/lib.rs changed (public API)"
     }
   ]
 }
@@ -95,6 +101,7 @@ $ nook status 1 --json
     "agent_prompt": null,
     "commit": null,
     "checks": [],
+    "risk": null,
     "signals": [],
     "decision": null,
     "diff": null,
@@ -118,6 +125,7 @@ $ nook status 2 --json
     "agent_prompt": null,
     "commit": null,
     "checks": [],
+    "risk": null,
     "signals": [],
     "decision": null,
     "diff": null,
@@ -149,6 +157,7 @@ $ nook status 3 --json
     "agent_prompt": "/skill fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
     "commit": null,
     "checks": [],
+    "risk": null,
     "signals": [],
     "decision": null,
     "diff": null,
@@ -199,6 +208,7 @@ $ nook status 4 --json
         "env_hash": "e1"
       }
     ],
+    "risk": null,
     "signals": [],
     "decision": null,
     "diff": {
@@ -270,6 +280,10 @@ $ nook status 5 --json
         "env_hash": "e1"
       }
     ],
+    "risk": {
+      "level": "low",
+      "rules": []
+    },
     "signals": [],
     "decision": null,
     "diff": {
@@ -356,6 +370,7 @@ $ nook status 6 --json
         "env_hash": "e1"
       }
     ],
+    "risk": null,
     "signals": [],
     "decision": null,
     "diff": {
@@ -436,6 +451,7 @@ $ nook status 7 --json
     "agent_prompt": null,
     "commit": null,
     "checks": [],
+    "risk": null,
     "signals": [],
     "decision": null,
     "diff": null,
@@ -467,6 +483,7 @@ $ nook status 8 --json
     "agent_prompt": null,
     "commit": "c0ffee",
     "checks": [],
+    "risk": null,
     "signals": [],
     "decision": null,
     "diff": {
@@ -524,6 +541,7 @@ $ nook status 9 --json
         "env_hash": "e1"
       }
     ],
+    "risk": null,
     "signals": [
       {
         "kind": "nothing_changed",
@@ -617,6 +635,7 @@ $ nook status 10 --json
         "env_hash": "e1"
       }
     ],
+    "risk": null,
     "signals": [
       {
         "kind": "nothing_changed",
@@ -715,6 +734,7 @@ $ nook status 11 --json
         "env_hash": "e1"
       }
     ],
+    "risk": null,
     "signals": [
       {
         "kind": "nothing_changed",
@@ -824,6 +844,7 @@ $ nook status 12 --json
         "env_hash": "e1"
       }
     ],
+    "risk": null,
     "signals": [
       {
         "kind": "gate_not_passed",
@@ -871,6 +892,99 @@ $ nook status 12 --json
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/12/check-2.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/12/check-2.stderr"
+      }
+    ]
+  }
+}
+
+$ nook status 13 --json
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 13,
+    "branch": "nook/13",
+    "state": "needs_review",
+    "reason": "every check passed, but the risk is high because src/lib.rs changed (public API)",
+    "worktree": "/home/dev/.nook/worktrees/app/nook-13",
+    "agent": null,
+    "prompt": null,
+    "agent_prompt": null,
+    "commit": "c0ffee",
+    "checks": [
+      {
+        "step": "check-1",
+        "name": "fmt",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 340,
+        "commit": "c0ffee",
+        "config_commit": "c0f1",
+        "env_hash": "e1"
+      }
+    ],
+    "risk": {
+      "level": "high",
+      "rules": [
+        {
+          "level": "high",
+          "reason": "public API",
+          "files": [
+            "src/lib.rs"
+          ]
+        },
+        {
+          "level": "medium",
+          "reason": "\u001b[31mred",
+          "files": [
+            "src/lib.rs",
+            "logo.png"
+          ]
+        }
+      ]
+    },
+    "signals": [
+      {
+        "kind": "high_risk",
+        "subject": {
+          "type": "file",
+          "path": "src/lib.rs"
+        },
+        "detail": "the risk is high because src/lib.rs changed (public API)"
+      }
+    ],
+    "decision": null,
+    "diff": {
+      "base_commit": "ba5e",
+      "files": [
+        {
+          "path": "src/lib.rs",
+          "added": 10,
+          "deleted": 2
+        },
+        {
+          "path": "logo.png",
+          "added": null,
+          "deleted": null
+        }
+      ]
+    },
+    "logs": [
+      {
+        "step": "agent",
+        "name": "agent",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/13/agent.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/13/agent.stderr"
+      },
+      {
+        "step": "check-1",
+        "name": "fmt",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/13/check-1.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/13/check-1.stderr"
       }
     ]
   }

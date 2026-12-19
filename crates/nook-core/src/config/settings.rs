@@ -8,7 +8,7 @@ use std::time::Duration;
 use toml::Table;
 
 use super::reader::Reader;
-use super::{Agent, Config, ConfigFile, Gate, Protect, Worktree, file_issue};
+use super::{Agent, Config, ConfigFile, Gate, Protect, RiskRule, Worktree, file_issue};
 use crate::Error;
 
 const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
@@ -22,6 +22,7 @@ pub struct Settings {
     pub(super) agents: Vec<Agent>,
     pub(super) gates: Vec<Gate>,
     pub(super) protect: Vec<Protect>,
+    pub(super) risk: Vec<RiskRule>,
     pub(super) worktree: WorktreeSettings,
     pub(super) env: BTreeMap<String, String>,
 }
@@ -78,8 +79,8 @@ impl Config {
     ///   of `project` come first, so its first one is the default.
     /// - The gates are those of `project` if it has any, and otherwise those of
     ///   `home`, so that one file shows which gates run.
-    /// - The rules for protected files of both apply, so that a project cannot
-    ///   turn off those of `home`.
+    /// - The rules for protected files and for the risk of both apply, so that a
+    ///   project cannot turn off those of `home`.
     #[must_use]
     pub fn merge(home: Settings, project: Settings) -> Self {
         let mut agents = project.agents;
@@ -93,8 +94,10 @@ impl Config {
         } else {
             project.gates
         };
-        let mut rules = home.protect;
-        rules.extend(project.protect);
+        let mut protect_rules = home.protect;
+        protect_rules.extend(project.protect);
+        let mut risk_rules = home.risk;
+        risk_rules.extend(project.risk);
         let mut env = home.env;
         env.extend(project.env);
         let (ours, theirs) = (project.worktree, home.worktree);
@@ -105,7 +108,8 @@ impl Config {
                 .unwrap_or(DEFAULT_MAX_PARALLEL),
             agents,
             gates,
-            protect: rules,
+            protect: protect_rules,
+            risk: risk_rules,
             worktree: Worktree {
                 base: ours.base.or(theirs.base),
                 setup: ours.setup.or(theirs.setup),

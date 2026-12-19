@@ -1,6 +1,8 @@
 //! Command-line interface for nook.
 
 mod board;
+mod relocate;
+mod remove;
 mod rename;
 mod run;
 mod status;
@@ -111,7 +113,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Manage the current project.
+    /// Manage the registered projects.
     Project {
         #[command(subcommand)]
         action: ProjectCommand,
@@ -138,6 +140,27 @@ enum ProjectCommand {
         /// The new name. It may be any text without control characters, and
         /// other projects may have the same name.
         name: DisplayName,
+    },
+    /// Remove a project from nook, which only forgets it.
+    ///
+    /// The repository, its branches, the worktrees, and everything under ~/.nook
+    /// stay. Run `nook init` in the repository to get the project back with its
+    /// tasks.
+    ///
+    /// It is refused while a task of the project is queued or active.
+    Remove {
+        /// The name that is shown for the project, or its internal name if
+        /// several have the same [default: the project of the current directory].
+        project: Option<String>,
+    },
+    /// Use the current repository for a project whose repository was moved.
+    ///
+    /// Run it in the new place of the repository. The project keeps its names,
+    /// its tasks, and their logs, and the worktrees of its tasks work again.
+    Relocate {
+        /// The name that is shown for the project, or its internal name if
+        /// several have the same.
+        project: String,
     },
 }
 
@@ -288,6 +311,12 @@ fn run() -> anyhow::Result<ExitCode> {
         Some(Command::Project {
             action: ProjectCommand::Rename { name },
         }) => rename::rename(name)?,
+        Some(Command::Project {
+            action: ProjectCommand::Remove { project },
+        }) => remove::remove(project.as_deref())?,
+        Some(Command::Project {
+            action: ProjectCommand::Relocate { project },
+        }) => relocate::relocate(&project)?,
         Some(Command::Task {
             action:
                 TaskCommand::Log {
@@ -368,6 +397,11 @@ fn init(name: Option<DisplayName>) -> anyhow::Result<()> {
     match project::register(&nook, &dir, name.clone())? {
         Registration::Added(project) => println!(
             "registered {} as the project \"{}\"",
+            one_line(&project.git_dir.to_string_lossy()),
+            one_line(project.display_name.as_str())
+        ),
+        Registration::Restored(project) => println!(
+            "registered {} again as the project \"{}\", with the tasks it had",
             one_line(&project.git_dir.to_string_lossy()),
             one_line(project.display_name.as_str())
         ),

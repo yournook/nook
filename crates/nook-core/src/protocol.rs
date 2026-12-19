@@ -162,12 +162,19 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         task: Option<TaskId>,
     },
+    /// Makes nook forget a project, whose repository and data stay. It is
+    /// refused while a task is queued or active. It answers
+    /// [`Response::ProjectRemoved`].
+    RemoveProject {
+        /// The project to remove.
+        project: ProjectName,
+    },
 }
 
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 11] = [
+    const TYPES: [&'static str; 12] = [
         "hello",
         "ping",
         "run",
@@ -179,6 +186,7 @@ impl Request {
         "decide_task",
         "subscribe",
         "delete_logs",
+        "remove_project",
     ];
 }
 
@@ -223,6 +231,8 @@ pub enum Response {
         /// logs is not among them.
         tasks: Vec<TaskId>,
     },
+    /// The answer to [`Request::RemoveProject`].
+    ProjectRemoved,
     /// The first message of a subscription that starts without `after`.
     Snapshot {
         /// The sequence number of the last event the tasks are derived from,
@@ -428,6 +438,7 @@ impl Session {
                 verdict,
             },
             Request::DeleteLogs { project, task } => Command::DeleteLogs { project, task },
+            Request::RemoveProject { project } => Command::RemoveProject { project },
         };
         Reply::One(self.command(engine, command).await)
     }
@@ -574,6 +585,9 @@ mod tests {
             Request::DeleteLogs {
                 project: "app".parse().unwrap(),
                 task: None,
+            },
+            Request::RemoveProject {
+                project: "app".parse().unwrap(),
             },
         ]
     }
@@ -859,6 +873,7 @@ mod tests {
             Response::LogsDeleted {
                 tasks: vec![TaskId::new(7).unwrap()],
             },
+            Response::ProjectRemoved,
             Response::error(ErrorCode::RequestFailed, "no task 7"),
             Response::error(ErrorCode::InvalidJson, "expected value at line 1 column 1"),
             Response::error(ErrorCode::InvalidRequest, "a request has a \"type\""),

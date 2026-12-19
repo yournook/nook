@@ -454,3 +454,63 @@ async fn a_queued_task_whose_agent_was_removed_ends_in_an_error_that_names_it() 
         ended.reason
     );
 }
+
+#[tokio::test]
+async fn a_project_is_only_removed_once_every_task_has_ended() {
+    use TaskState::{Error as Failed, Queued, Running};
+    let fixture = Fixture::new(1);
+    fixture.request().await;
+    fixture.request().await;
+    fixture.wait_for(&[Running, Queued]).await;
+    let registry = fixture.home.nook_dir().join("projects.toml");
+    let before = std::fs::read(&registry).unwrap();
+    let remove = || fixture.scheduler.remove_project(fixture.project.clone());
+
+    let error = remove().await.unwrap_err();
+
+    let Error::ProjectBusy { tasks } = &error else {
+        panic!("{error:?}");
+    };
+    let ids = tasks.iter().map(|(id, state)| (id.get(), *state));
+    assert_eq!(ids.collect::<Vec<_>>(), [(1, Running), (2, Queued)]);
+    assert_eq!(std::fs::read(&registry).unwrap(), before);
+    assert_eq!(fixture.states(), [Running, Queued]);
+
+    fixture.open_gate();
+    fixture.wait_for(&[Failed; 2]).await;
+    remove().await.unwrap();
+
+    let error = fixture.scheduler.tasks(&fixture.project).await.unwrap_err();
+    assert!(matches!(error, Error::ProjectNotFound { .. }), "{error:?}");
+    let error = remove().await.unwrap_err();
+    assert!(matches!(error, Error::ProjectNotFound { .. }), "{error:?}");
+    assert_eq!(fixture.states(), [Failed; 2]);
+}
+
+/// The agents never end by themselves here, so a request and a removal that
+/// both succeed would leave a task running in a project that is gone.
+#[tokio::test]
+async fn a_project_is_not_removed_while_a_task_is_being_created() {
+    for delay in 0..10 {
+        let fixture = Fixture::new(1);
+        let request =
+            fixture
+                .scheduler
+                .request(fixture.project.clone(), None, None, "a prompt".to_owned());
+        let remove = async {
+            tokio::time::sleep(Duration::from_millis(delay * 4)).await;
+            fixture
+                .scheduler
+                .remove_project(fixture.project.clone())
+                .await
+        };
+
+        let (requested, removed) = tokio::join!(request, remove);
+
+        match (requested, removed) {
+            (Ok(_), Err(Error::ProjectBusy { .. }))
+            | (Err(Error::ProjectNotFound { .. }), Ok(())) => {}
+            both => panic!("{both:?}"),
+        }
+    }
+}

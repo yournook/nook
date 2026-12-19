@@ -14,6 +14,7 @@
 {"type":"subscribe","project":"app","after":41}
 {"type":"delete_logs","project":"app","task":7}
 {"type":"delete_logs","project":"app"}
+{"type":"remove_project","project":"app"}
 # responses
 {"type":"welcome","protocol":12,"version":"0.1.0"}
 {"type":"pong"}
@@ -31,6 +32,7 @@
 {"type":"slots","max_parallel":3,"used":1}
 {"type":"slots","max_parallel":null,"used":0}
 {"type":"logs_deleted","tasks":[7]}
+{"type":"project_removed"}
 {"type":"error","code":"request_failed","message":"no task 7"}
 {"type":"error","code":"invalid_json","message":"expected value at line 1 column 1"}
 {"type":"error","code":"invalid_request","message":"a request has a \"type\""}

@@ -5,16 +5,16 @@
   ? 14  Fix the crash when the config fi… the task changed nothing           1h
   ? 12  Delete accounts never confirmed   every check passed, but high ris…  2h
   ✗ 17  Export the customer list as CSV   test: exit code 101               25m
-  ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
- Working 4
-╭─ what you can do here ───────────────────────────────────────────────────╮ 0s
-│ task 18                             go                                   │21m
-│  enter     open                      tab       next that needs you       │ 8m
-│  a         approve all 5 reasons     shift+tab the one before            │ 1m
-│  r         reject                    n         new task                  │
+╭─ what you can do here ───────────────────────────────────────────────────╮ 1h
+│ task 18                             go                                   │
+│  enter     open                      tab       next that needs you       │ 0s
+│  a         approve all 5 reasons     shift+tab the one before            │21m
+│  r         reject                    n         new task                  │ 8m
 │  c         run the gates again       /         find a task               │ 1m
 │  D         remove the worktree       :         type a command            │
-│ move                                 q q       leave nook                │ 5h
+│  o         what was asked            q q       leave nook                │ 1m
+│  O         issue #52 on GitHub                                           │
+│ move                                                                     │ 5h
 │  j k       card                                                          │ 1d
 │  gg G      first, last card                                              │
 │  ctrl+d/u  3 cards down, up                                              │
@@ -82,40 +82,38 @@
 6:33-34 bold
 6:36-38 bold
 6:76-78 dim
-7:2-2 bold
-7:4-5 dim
-7:8-11 bold
-7:13-17 bold
-7:19-25 bold
-7:27-28 bold
-7:30-30 bold
-7:32-40 bold
+7:0-1 bold
+7:3-6 bold
+7:8-10 bold
+7:12-14 bold
+7:16-17 bold
+7:19-22 bold
+7:24-75 bold
 7:77-78 dim
-8:1-7 bold
-8:9-9 dim
-9:0-1 bold
-9:3-6 bold
-9:8-10 bold
-9:12-14 bold
-9:16-17 bold
-9:19-22 bold
-9:24-75 bold
+8:0-0 bold
+8:2-5 bold
+8:7-8 bold
+8:38-39 bold
+8:75-75 bold
+9:0-0 bold
+9:3-7 bold
+9:13-16 bold
+9:39-41 bold
+9:75-75 bold
 9:77-78 dim
 10:0-0 bold
-10:2-5 bold
-10:7-8 bold
-10:38-39 bold
+10:3-3 bold
+10:39-47 bold
 10:75-75 bold
 10:76-78 dim
 11:0-0 bold
-11:3-7 bold
-11:13-16 bold
-11:39-41 bold
+11:3-3 bold
+11:39-39 bold
 11:75-75 bold
 11:77-78 dim
 12:0-0 bold
 12:3-3 bold
-12:39-47 bold
+12:39-39 bold
 12:75-75 bold
 12:77-78 dim
 13:0-0 bold
@@ -125,16 +123,14 @@
 14:0-0 bold
 14:3-3 bold
 14:39-39 bold
+14:41-41 bold
 14:75-75 bold
 14:77-78 dim
 15:0-0 bold
 15:3-3 bold
-15:39-39 bold
 15:75-75 bold
 16:0-0 bold
 16:2-5 bold
-16:39-39 bold
-16:41-41 bold
 16:75-75 bold
 16:77-78 dim
 17:0-0 bold

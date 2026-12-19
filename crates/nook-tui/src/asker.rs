@@ -3,12 +3,14 @@
 //! Each request has a connection and a thread of its own, because stopping a task is
 //! answered only once the task has ended.
 
+use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender};
 use std::thread;
 
 use anyhow::bail;
 use nook_client::{Attempt, attempt, unexpected};
 use nook_core::config::load_project;
+use nook_core::issue::OpenIssues;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
@@ -31,6 +33,10 @@ pub(crate) enum Ask {
     Agents { form: u64 },
     /// Ask the daemon what a pull request of `task` would be.
     Plan { form: u64, task: TaskId },
+    /// Ask the daemon for the open issues of the repository.
+    Issues { form: u64 },
+    /// Open a page in the browser.
+    Open { url: String },
     /// End the session of an open conversation, which has the number `talk`.
     Finish { talk: u64, request: Request },
     /// Count the files that the agent of an open conversation has changed.
@@ -54,6 +60,15 @@ pub(crate) enum Answer {
         form: u64,
         /// What would be done, or what is missing.
         plan: Result<Box<Plan>, String>,
+    },
+    Issues {
+        form: u64,
+        /// The issues, or what is missing.
+        issues: Result<OpenIssues, String>,
+    },
+    Opened {
+        /// What went wrong.
+        result: Result<(), String>,
     },
     Finished {
         talk: u64,
@@ -104,6 +119,16 @@ pub(crate) fn serve(
                         })
                         .map_err(|error| format!("{error:#}")),
                 },
+                Ask::Issues { form } => Answer::Issues {
+                    form,
+                    issues: send(&nook, &Request::ListIssues { project })
+                        .and_then(|response| match response {
+                            Response::OpenIssues(issues) => Ok(issues),
+                            other => Err(unexpected(other)),
+                        })
+                        .map_err(|error| format!("{error:#}")),
+                },
+                Ask::Open { url } => Answer::Opened { result: open(&url) },
                 Ask::Finish { talk, request } => Answer::Finished {
                     talk,
                     result: match send(&nook, &request) {
@@ -123,6 +148,25 @@ pub(crate) fn serve(
             // The UI may be gone.
             let _ = updates.send(Message::Answer(answer));
         });
+    }
+}
+
+/// Opens `url` with the program that the system has for it.
+fn open(url: &str) -> Result<(), String> {
+    let program = if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    let ended = Command::new(program)
+        .arg(url)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    match ended {
+        Ok(status) if status.success() => Ok(()),
+        _ => Err(format!("No browser could be opened. The page is {url}")),
     }
 }
 

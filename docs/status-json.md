@@ -61,6 +61,12 @@ If the command fails, for example because the task does not exist, it prints not
     "agent": "pstack",
     "interactive": false,
     "prompt": "Fix the login",
+    "issue": {
+      "number": 52,
+      "url": "https://github.com/yournook/app/issues/52",
+      "title": "Fix the login",
+      "body": "It has no limit."
+    },
     "scope": [],
     "agent_prompt": "/pstack:poteto-mode Fix the login",
     "agent_runs": [
@@ -156,6 +162,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `agent` | string or null | The name of the agent of its last run, in `nook.toml` or `~/.nook/nook.toml`, or null if the task was created before Nook recorded it and has not started since. |
 | `interactive` | boolean | Whether the user talks to the agent on a terminal, as with `nook run --interactive`. |
 | `prompt` | string or null | What the user wrote for the last run of the agent, or null if an interactive agent runs without a prompt, or if the task was created before Nook recorded it. |
+| `issue` | object or null | The issue on GitHub that the user started the task from, or null if there is none. |
 | `scope` | array | The patterns of `nook run --scope` for the files that the user expects the task to change, as written. Empty if the user gave none. |
 | `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`. Null before the agent starts, for an interactive agent without a prompt, and for a task that ran before Nook recorded it. |
 | `agent_runs` | array | Every run of the agent, in order. A run that is a recheck has no item. `agent`, `prompt`, and `agent_prompt` above are those of the last item. |
@@ -252,6 +259,15 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 | `commit` | string | The commit that Nook pushed last. If it is not `commit` of the task, the pull request lacks the last commits. |
 
 Nook does not follow what happens on GitHub, so this does not say whether the pull request is still open.
+
+`issue`, as the user read it when they started the task. Later changes on GitHub are not in it:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `number` | number | Its number in the repository. |
+| `url` | string | Its page on GitHub. |
+| `title` | string | Its title. |
+| `body` | string | Its text, without control characters. Empty if it had none. |
 
 Each item of `logs`:
 

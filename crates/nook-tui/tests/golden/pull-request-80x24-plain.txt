@@ -21,7 +21,7 @@
   │                                                                          │
   │  enter push and open   esc cancel   tab next                             │
   ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   p pull request   D clean   n new   j k move  / find
+  space keys   enter open   p pull request   D clean   n new   o task  j k move
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -149,8 +149,7 @@
 23:28-28 bold
 23:45-45 bold
 23:55-55 bold
-23:63-63 dim
-23:65-65 dim
-23:67-70 dim
+23:63-63 bold
+23:71-71 dim
 23:73-73 dim
 23:75-78 dim

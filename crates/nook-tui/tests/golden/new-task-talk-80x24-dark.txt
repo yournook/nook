@@ -1,25 +1,25 @@
  nook app                           6 need you  4/4 running  1 queued  3 closed
  Needs you 6
- ▌? 18  Add rate limiting to the login e… every check passed, but Specs ar… 12m
-  ╭─ New task ─────────────────────────────────────────────────────────── ✕ ─╮m
+ ▌╭─ New task ─────────────────────────────────────────────────────────── ✕ ─╮m
+  │  Write it   From a GitHub issue                                shift+tab │m
+  │                                                                          │h
   │ What should the agent do?                                                │h
-  │  Fix it                                                                  │h
-  │                                                                          │m
+  │  Fix it                                                                  │m
   │                                                                          │h
  W│                                                                          │
   │                                                                          │s
   │                                                                          │m
   │                                                                          │m
   │                                                                          │m
- Q│ agent    claude   codex   tests                                          │
-  │ [x] Talk with the agent instead of letting it work alone                 │m
- R│ branch   nook/<id>, unless you name one                                  │
-  │ scope    any file, or patterns: src/** docs/*.md                         │h
-  │                                                                          │d
+ Q│                                                                          │
+  │ agent    claude   codex   tests                                          │m
+ R│ [x] Talk with the agent instead of letting it work alone                 │
+  │ branch   nook/<id>, unless you name one                                  │h
+  │ scope    any file, or patterns: src/** docs/*.md                         │d
+  │                                                                          │
   │                                                                          │
   │  enter start   esc cancel   space changes it  tab next                   │
   ╰──────────────────────────────────────────────────────────────────────────╯
-
 
   space keys   enter open   a approve   r reject   c recheck   D clean   n new
 --- styles
@@ -51,58 +51,39 @@
 1:11-11 dim
 2:0-0 on surface
 2:1-1 yellow on surface
-2:2-2 yellow on surface bold
-2:3-3 on surface
-2:4-5 dim on surface
-2:6-7 on surface
-2:8-10 on surface bold
-2:11-11 on surface
-2:12-15 on surface bold
-2:16-16 on surface
-2:17-24 on surface bold
-2:25-25 on surface
-2:26-27 on surface bold
-2:28-28 on surface
-2:29-31 on surface bold
-2:32-32 on surface
-2:33-37 on surface bold
-2:38-38 on surface
-2:39-40 on surface bold
-2:41-41 on surface
-2:42-46 yellow on surface
-2:47-47 on surface
-2:48-52 yellow on surface
-2:53-53 on surface
-2:54-60 yellow on surface
-2:61-61 on surface
-2:62-64 yellow on surface
-2:65-65 on surface
-2:66-70 yellow on surface
-2:71-71 on surface
-2:72-74 yellow on surface
+2:2-3 blue on panel
+2:4-4 on panel
+2:5-7 blue on panel bold
+2:8-8 on panel
+2:9-12 blue on panel bold
+2:13-13 on panel
+2:14-72 blue on panel
+2:73-73 on surface
+2:74-74 on surface bold
 2:75-75 on surface
-2:76-78 dim on surface
+2:76-77 blue on panel
+2:78-78 dim on surface
 2:79-79 on surface
-3:2-3 blue on panel
-3:4-4 on panel
-3:5-7 blue on panel bold
-3:8-8 on panel
-3:9-12 blue on panel bold
-3:13-13 on panel
-3:14-72 blue on panel
-3:73-73 on surface
-3:74-74 on surface bold
-3:75-75 on surface
-3:76-77 blue on panel
+3:2-2 blue on panel
+3:3-3 on panel
+3:4-4 on blue
+3:5-9 ink on blue bold
+3:10-10 on blue
+3:11-12 ink on blue bold
+3:13-13 on blue
+3:14-14 on panel
+3:15-35 on surface
+3:36-66 on panel
+3:67-75 yellow on panel bold
+3:76-76 on panel
+3:77-77 blue on panel
 3:78-78 dim
 4:2-2 blue on panel
 4:3-76 on panel
 4:77-77 blue on panel
 4:78-78 dim
 5:2-2 blue on panel
-5:3-3 on panel
-5:4-75 on surface
-5:76-76 on panel
+5:3-76 on panel
 5:77-77 blue on panel
 5:78-78 dim
 6:2-2 blue on panel
@@ -142,112 +123,117 @@
 11:77-77 blue on panel
 11:78-78 dim
 12:2-2 blue on panel
-12:3-76 on panel
+12:3-3 on panel
+12:4-75 on surface
+12:76-76 on panel
 12:77-77 blue on panel
 12:78-78 dim
 13:1-1 dim bold
 13:2-2 blue on panel
-13:3-11 on panel
-13:12-12 on blue
-13:13-18 ink on blue bold
-13:19-19 on blue
-13:20-20 on panel
-13:21-27 on surface
-13:28-28 on panel
-13:29-35 on surface
-13:36-76 on panel
+13:3-76 on panel
 13:77-77 blue on panel
 14:2-2 blue on panel
-14:3-3 on panel
-14:4-6 yellow on panel bold
-14:7-7 on panel
-14:8-11 yellow on panel bold
-14:12-12 on panel
-14:13-16 yellow on panel bold
-14:17-17 on panel
-14:18-20 yellow on panel bold
-14:21-21 on panel
-14:22-26 yellow on panel bold
-14:27-27 on panel
-14:28-34 yellow on panel bold
-14:35-35 on panel
-14:36-37 yellow on panel bold
-14:38-38 on panel
-14:39-45 yellow on panel bold
-14:46-46 on panel
-14:47-48 yellow on panel bold
-14:49-49 on panel
-14:50-53 yellow on panel bold
-14:54-54 on panel
-14:55-59 yellow on panel bold
-14:60-76 on panel
+14:3-11 on panel
+14:12-12 on blue
+14:13-18 ink on blue bold
+14:19-19 on blue
+14:20-20 on panel
+14:21-27 on surface
+14:28-28 on panel
+14:29-35 on surface
+14:36-76 on panel
 14:77-77 blue on panel
 14:78-78 dim
 15:1-1 green bold
 15:2-2 blue on panel
-15:3-11 on panel
-15:12-12 on surface
-15:13-22 dim on surface
-15:23-23 on surface
-15:24-29 dim on surface
-15:30-30 on surface
-15:31-33 dim on surface
-15:34-34 on surface
-15:35-38 dim on surface
-15:39-39 on surface
-15:40-42 dim on surface
-15:43-75 on surface
-15:76-76 on panel
+15:3-3 on panel
+15:4-6 yellow on panel bold
+15:7-7 on panel
+15:8-11 yellow on panel bold
+15:12-12 on panel
+15:13-16 yellow on panel bold
+15:17-17 on panel
+15:18-20 yellow on panel bold
+15:21-21 on panel
+15:22-26 yellow on panel bold
+15:27-27 on panel
+15:28-34 yellow on panel bold
+15:35-35 on panel
+15:36-37 yellow on panel bold
+15:38-38 on panel
+15:39-45 yellow on panel bold
+15:46-46 on panel
+15:47-48 yellow on panel bold
+15:49-49 on panel
+15:50-53 yellow on panel bold
+15:54-54 on panel
+15:55-59 yellow on panel bold
+15:60-76 on panel
 15:77-77 blue on panel
 16:2-2 blue on panel
 16:3-11 on panel
 16:12-12 on surface
-16:13-15 dim on surface
-16:16-16 on surface
-16:17-21 dim on surface
-16:22-22 on surface
-16:23-24 dim on surface
-16:25-25 on surface
-16:26-34 dim on surface
-16:35-35 on surface
-16:36-41 dim on surface
-16:42-42 on surface
-16:43-51 dim on surface
-16:52-75 on surface
+16:13-22 dim on surface
+16:23-23 on surface
+16:24-29 dim on surface
+16:30-30 on surface
+16:31-33 dim on surface
+16:34-34 on surface
+16:35-38 dim on surface
+16:39-39 on surface
+16:40-42 dim on surface
+16:43-75 on surface
 16:76-76 on panel
 16:77-77 blue on panel
 16:78-78 dim
 17:2-2 blue on panel
-17:3-76 on panel
+17:3-11 on panel
+17:12-12 on surface
+17:13-15 dim on surface
+17:16-16 on surface
+17:17-21 dim on surface
+17:22-22 on surface
+17:23-24 dim on surface
+17:25-25 on surface
+17:26-34 dim on surface
+17:35-35 on surface
+17:36-41 dim on surface
+17:42-42 on surface
+17:43-51 dim on surface
+17:52-75 on surface
+17:76-76 on panel
 17:77-77 blue on panel
 17:78-78 dim
 18:2-2 blue on panel
 18:3-76 on panel
 18:77-77 blue on panel
 19:2-2 blue on panel
-19:3-3 on panel
-19:4-4 on blue
-19:5-9 ink on blue bold
-19:10-10 on blue
-19:11-15 ink on blue bold
-19:16-16 on blue
-19:17-17 on panel
-19:18-18 on surface
-19:19-21 yellow on surface bold
-19:22-29 on surface
-19:30-31 on panel
-19:32-36 dim on panel
-19:37-37 on panel
-19:38-44 dim on panel
-19:45-45 on panel
-19:46-47 dim on panel
-19:48-49 on panel
-19:50-52 dim on panel
-19:53-53 on panel
-19:54-57 dim on panel
-19:58-76 on panel
+19:3-76 on panel
 19:77-77 blue on panel
-20:2-77 blue on panel
+20:2-2 blue on panel
+20:3-3 on panel
+20:4-4 on blue
+20:5-9 ink on blue bold
+20:10-10 on blue
+20:11-15 ink on blue bold
+20:16-16 on blue
+20:17-17 on panel
+20:18-18 on surface
+20:19-21 yellow on surface bold
+20:22-29 on surface
+20:30-31 on panel
+20:32-36 dim on panel
+20:37-37 on panel
+20:38-44 dim on panel
+20:45-45 on panel
+20:46-47 dim on panel
+20:48-49 on panel
+20:50-52 dim on panel
+20:53-53 on panel
+20:54-57 dim on panel
+20:58-76 on panel
+20:77-77 blue on panel
+21:2-77 blue on panel
 23:0-0 on panel
 23:1-1 on surface
 23:2-6 yellow on surface bold

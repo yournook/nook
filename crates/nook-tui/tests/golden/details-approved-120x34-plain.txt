@@ -31,7 +31,7 @@
 │ Ta┃  space keys   q close   D clean   tab next                            j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   p pull request   D clean   n new                                       h j k l move  / find
+  space keys   enter open   p pull request   D clean   n new   o task                              h j k l move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -319,6 +319,8 @@
 33:47-51 dim
 33:55-55 dim
 33:57-59 dim
+33:63-63 dim
+33:65-68 dim
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

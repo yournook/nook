@@ -1,0 +1,171 @@
+ nook app                           6 need you  4/4 running  1 queued  3 closed
+ Needs you 6
+ ▌╭─ New task ─────────────────────────────────────────────────────────── ✕ ─╮m
+  │  Write it   From a GitHub issue                                shift+tab │m
+  │                                                                          │h
+  │ find  a word of the title, a label, or a number                          │h
+  │                                                                          │m
+  │ #63   CSV files show broken characters in Excel    bug                   │h
+ W│ #61   Search ignores accents                       bug                   │
+  │ #60   Send a receipt after a payment               feature               │s
+  │ #58   The sidebar jumps when a message arrives     bug                   │m
+  │ #57   Support login with a passkey                 feature               │m
+  │ #55   Crash when the config file is empty          bug           task 14 │m
+ Q│ #52   Login has no rate limit                      security      task 18 │
+  │ #49   Export the customer list as CSV              feature       task 17 │m
+ R│ #47   Delete accounts that were never confirmed    privacy       task 12 │
+  │                                                                          │h
+  │                                                                          │d
+  │                                                                          │
+  │  enter next   esc cancel   ↑ ↓  choose                                   │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+  space keys   enter open   a approve   r reject   c recheck   D clean   n new
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:36-36 bold
+0:38-41 bold
+0:43-45 bold
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-5 bold
+1:7-9 bold
+1:11-11 dim
+2:2-3 bold
+2:5-7 bold
+2:9-12 bold
+2:14-72 bold
+2:74-74 bold
+2:76-77 bold
+2:78-78 dim
+3:2-2 bold
+3:15-15 reversed
+3:16-19 bold | reversed
+3:20-20 reversed
+3:21-21 bold | reversed
+3:22-22 reversed
+3:23-28 bold | reversed
+3:29-29 reversed
+3:30-34 bold | reversed
+3:35-35 reversed
+3:67-75 bold
+3:77-77 bold
+3:78-78 dim
+4:2-2 bold
+4:77-77 bold
+4:78-78 dim
+5:2-2 bold
+5:4-7 dim
+5:10-10 dim
+5:12-15 dim
+5:17-18 dim
+5:20-22 dim
+5:24-29 dim
+5:31-31 dim
+5:33-38 dim
+5:40-41 dim
+5:43-43 dim
+5:45-50 dim
+5:77-77 bold
+5:78-78 dim
+6:2-2 bold
+6:77-77 bold
+6:78-78 dim
+7:2-2 bold
+7:4-6 bold
+7:10-12 bold
+7:14-18 bold
+7:20-23 bold
+7:25-30 bold
+7:32-41 bold
+7:43-44 bold
+7:46-50 bold
+7:77-77 bold
+7:78-78 dim
+8:1-2 bold
+8:77-77 bold
+9:2-2 bold
+9:77-77 bold
+9:78-78 dim
+10:2-2 bold
+10:77-77 bold
+10:78-78 dim
+11:2-2 bold
+11:77-77 bold
+11:78-78 dim
+12:2-2 bold
+12:10-14 dim
+12:16-19 dim
+12:21-23 dim
+12:25-30 dim
+12:32-35 dim
+12:37-38 dim
+12:40-44 dim
+12:69-72 dim
+12:74-75 dim
+12:77-77 bold
+12:78-78 dim
+13:1-1 bold | dim
+13:2-2 bold
+13:10-14 dim
+13:16-18 dim
+13:20-21 dim
+13:23-26 dim
+13:28-32 dim
+13:69-72 dim
+13:74-75 dim
+13:77-77 bold
+14:2-2 bold
+14:10-15 dim
+14:17-19 dim
+14:21-28 dim
+14:30-33 dim
+14:35-36 dim
+14:38-40 dim
+14:69-72 dim
+14:74-75 dim
+14:77-77 bold
+14:78-78 dim
+15:1-2 bold
+15:10-15 dim
+15:17-24 dim
+15:26-29 dim
+15:31-34 dim
+15:36-40 dim
+15:42-50 dim
+15:69-72 dim
+15:74-75 dim
+15:77-77 bold
+16:2-2 bold
+16:77-77 bold
+16:78-78 dim
+17:2-2 bold
+17:77-77 bold
+17:78-78 dim
+18:2-2 bold
+18:77-77 bold
+19:2-2 bold
+19:4-4 reversed
+19:5-9 bold | reversed
+19:10-10 reversed
+19:11-14 bold | reversed
+19:15-15 reversed
+19:18-20 bold
+19:31-31 dim
+19:33-33 dim
+19:36-41 dim
+19:77-77 bold
+20:2-77 bold
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:40-40 bold
+23:51-51 bold
+23:63-63 bold
+23:73-73 bold

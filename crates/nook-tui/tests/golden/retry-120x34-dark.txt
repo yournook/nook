@@ -28,10 +28,10 @@
 │ test: exit code 101                                                                                                  │
 │                                                                                                                      │
 │                                                                                                                      │
-│ Export the customer list as CSV                                                                                      │
+│ issue #49  Export the customer list as CSV                                                                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   t retry   c recheck   D clean   n new                                  h j k l move  / find
+  space keys   enter open   t retry   c recheck   D clean   n new   o task                         h j k l move  / find
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -303,18 +303,22 @@
 29:119-119 red on panel
 30:0-0 red on panel
 30:1-1 on panel
-30:2-7 dim on panel
-30:8-8 on panel
-30:9-11 dim on panel
-30:12-12 on panel
-30:13-20 dim on panel
-30:21-21 on panel
-30:22-25 dim on panel
-30:26-26 on panel
-30:27-28 dim on panel
-30:29-29 on panel
-30:30-32 dim on panel
-30:33-118 on panel
+30:2-6 blue on panel
+30:7-7 on panel
+30:8-10 blue on panel
+30:11-12 on panel
+30:13-18 dim on panel
+30:19-19 on panel
+30:20-22 dim on panel
+30:23-23 on panel
+30:24-31 dim on panel
+30:32-32 on panel
+30:33-36 dim on panel
+30:37-37 on panel
+30:38-39 dim on panel
+30:40-40 on panel
+30:41-43 dim on panel
+30:44-118 on panel
 30:119-119 red on panel
 31:0-119 red on panel
 33:0-0 on panel
@@ -341,7 +345,11 @@
 33:59-59 on surface
 33:60-60 yellow on surface bold
 33:61-65 on surface
-33:66-98 on panel
+33:66-66 on panel
+33:67-67 on surface
+33:68-68 yellow on surface bold
+33:69-74 on surface
+33:75-98 on panel
 33:99-99 dim on panel
 33:100-100 on panel
 33:101-101 dim on panel

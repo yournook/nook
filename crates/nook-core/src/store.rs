@@ -175,6 +175,8 @@ UPDATE tasks SET commit_hash = (
     ORDER BY last.seq DESC LIMIT 1
 );
 ",
+    // The `issue` in the `task_created` event, which an older nook would ignore.
+    "ALTER TABLE tasks ADD COLUMN issue TEXT;",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -188,7 +190,7 @@ const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM ev
 /// The columns of the tasks table, in the order `task_from_row` reads them and
 /// `apply_to_tasks` binds them.
 const TASK_COLUMNS: &str = "id, branch, worktree, state, reason, created_at, prompt, state_since, running_check, \
-     previous_state, interactive, commit_hash, pull_request";
+     previous_state, interactive, commit_hash, pull_request, issue";
 
 /// The tasks of a project and the last event they are derived from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -873,9 +875,13 @@ fn apply_to_tasks(
 ) -> rusqlite::Result<()> {
     match event {
         Event::TaskCreated(created) => {
+            let issue = created.issue.as_ref().map(serde_json::to_string);
+            let issue = issue
+                .transpose()
+                .map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))?;
             conn.execute(
                 &format!(
-                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL, ?8, NULL, NULL)"
+                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL, ?8, NULL, NULL, ?9)"
                 ),
                 params![
                     id,
@@ -886,6 +892,7 @@ fn apply_to_tasks(
                     recorded_at,
                     created.prompt,
                     created.interactive,
+                    issue,
                 ],
             )?;
         }
@@ -1111,6 +1118,7 @@ fn task_from_row(row: &Row<'_>) -> rusqlite::Result<Task> {
         interactive: row.get(10)?,
         commit: row.get(11)?,
         pull_request: json_from_row(row, 12)?,
+        issue: json_from_row(row, 13)?,
     })
 }
 
@@ -1156,6 +1164,7 @@ mod tests {
         SharedLink, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
         WorktreePrepared, from_millis,
     };
+    use crate::issue::Issue;
     use crate::paths::NookDir;
     use crate::project::ProjectName;
     use crate::task::{TaskId, TaskState};
@@ -1192,6 +1201,7 @@ mod tests {
             agent: None,
             scope: Vec::new(),
             interactive: false,
+            issue: None,
         }
     }
 
@@ -2131,6 +2141,28 @@ INSERT INTO tasks VALUES
         let tasks = store.tasks().unwrap();
         let commits: Vec<_> = tasks.iter().map(|task| task.commit.as_deref()).collect();
         assert_eq!(commits, [Some("c1"), None, None]);
+        store.rebuild().unwrap();
+        assert_eq!(store.tasks().unwrap(), tasks);
+    }
+
+    #[test]
+    fn the_issue_of_a_task_is_kept_and_rebuilt() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let issue = Issue {
+            number: 52,
+            url: "https://github.com/yournook/app/issues/52".to_owned(),
+            title: "Fix \"it\"".to_owned(),
+            body: "Now.\n\nAll.".to_owned(),
+        };
+        let from_issue = created("nook/1").with_issue(Some(issue.clone()));
+        let id = store.create_task(|_| from_issue).unwrap().id;
+        store.create_task(|_| created("nook/2")).unwrap();
+
+        let tasks = store.tasks().unwrap();
+        assert_eq!(tasks[0].id, id);
+        assert_eq!(tasks[0].issue, Some(issue));
+        assert_eq!(tasks[1].issue, None);
         store.rebuild().unwrap();
         assert_eq!(store.tasks().unwrap(), tasks);
     }

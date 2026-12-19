@@ -145,6 +145,7 @@ impl Fixture {
             agent: None,
             scope: Vec::new(),
             prompt: None,
+            issue: None,
         };
         match self.connection().request(&run) {
             Ok(Response::Task(task)) => assert_eq!(task.id, id()),

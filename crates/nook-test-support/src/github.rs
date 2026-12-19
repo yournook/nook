@@ -1,10 +1,12 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use serde_json::{Value, json};
+
 use crate::agent::write_executable;
 use crate::git::git;
 
-/// What stands in for `gh`. It knows the two requests that nook sends, and refuses a
+/// What stands in for `gh`. It knows the three requests that nook sends, and refuses a
 /// pull request as GitHub does. The title is the last field of the request.
 const GH: &str = r#"#!/bin/sh
 set -eu
@@ -30,6 +32,10 @@ case "$4" in
         fi
     done
     echo '[]'
+    ;;
+'repos/yournook/app/issues?state=open&per_page=100&page='*)
+    page="${4##*=}"
+    if [ -e "$dir/issues/$page.json" ]; then cat "$dir/issues/$page.json"; else echo '[]'; fi
     ;;
 'repos/yournook/app/pulls')
     [ "$5 $6 $7 $8" = '--method POST --input -' ]
@@ -92,7 +98,7 @@ impl FakeGitHub {
     #[must_use]
     pub fn new(home: &Path) -> Self {
         let dir = home.join("github");
-        for part in ["bin", "pulls"] {
+        for part in ["bin", "pulls", "issues"] {
             fs::create_dir_all(dir.join(part)).expect("the directory should be created");
         }
         git(&dir, &["init", "-q", "--bare", "-b", "main", "app.git"]);
@@ -153,6 +159,46 @@ impl FakeGitHub {
                 return all;
             }
             all.push(fs::read_to_string(file).expect("the request should be read"));
+        }
+    }
+
+    /// Replaces the open issues, each as its number, title, text, and labels, from the
+    /// newest on. As on GitHub, there are 100 on a page.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the files cannot be written.
+    pub fn set_issues(&self, issues: &[(u64, &str, &str, &[&str])]) {
+        let entry = |&(number, title, body, labels): &(u64, &str, &str, &[&str])| {
+            let labels: Vec<Value> = labels.iter().map(|name| json!({ "name": name })).collect();
+            json!({
+                "number": number,
+                "html_url": format!("https://github.com/yournook/app/issues/{number}"),
+                "title": title,
+                "body": if body.is_empty() { Value::Null } else { body.into() },
+                "labels": labels,
+            })
+        };
+        // GitHub lists a pull request as an issue too.
+        let pull_request = json!({
+            "number": 9999,
+            "html_url": "https://github.com/yournook/app/pull/9999",
+            "title": "A pull request is no issue",
+            "body": null,
+            "labels": [],
+            "pull_request": {},
+        });
+        let entries: Vec<Value> = [pull_request]
+            .into_iter()
+            .chain(issues.iter().map(entry))
+            .collect();
+        let pages = self.dir.join("issues");
+        fs::remove_dir_all(&pages).expect("the old pages should be removed");
+        fs::create_dir(&pages).expect("the directory should be created");
+        for (page, entries) in (1..).zip(entries.chunks(100)) {
+            let file = pages.join(format!("{page}.json"));
+            let text = Value::from(entries).to_string();
+            fs::write(file, text).expect("the page should be written");
         }
     }
 

@@ -2,7 +2,7 @@
 
  Queued              1   Working                    4   Needs you                         6   Ready                  2
  ─────────────────────   ────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────
-╭─ · 23 ───────── 1m ─╮ ╭─ ▸ 22 ──────────────── 0s ─╮ ╭─ ? 18 ────────────────────── 12m ─╮ ┏━ ✓ 11 ━━━━━━━━━━━━ 5h ━┓
+╭─ · 23 ───────── 1m ─╮ ╭─ ▸ 22 ──────────────── 0s ─╮ ╭─ ? 18 · issue #52 ────────── 12m ─╮ ┏━ ✓ 11 ━━━━━━━━━━━━ 5h ━┓
 │ Update the changel… │ │ Show unread messages in t… │ │ Add rate limiting to the login e… │ ┃ Use the new logger in… ┃
 │ waits for a slot    ╭─ Open a pull request for task 11? ─────────────────────────────────── ✕ ─╮ry check passed     ┃
 ╰─────────────────────│ push      nook/11 to yournook/app, 2 commits                             │━━━━━━━━━━━━━━━━━━━━┛
@@ -31,7 +31,7 @@
 │ Use the new logger in the mailer                                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   p pull request   D clean   n new                                       h j k l move  / find
+  space keys   enter open   p pull request   D clean   n new   o task                              h j k l move  / find
 --- styles
 0:0-0 on 234
 0:1-4 183 on 234 bold
@@ -84,7 +84,10 @@
 4:55-56 241
 4:58-58 223 bold
 4:60-61 103
-4:63-84 241
+4:63-63 103
+4:65-69 103
+4:71-73 103
+4:75-84 241
 4:86-88 103
 4:90-91 241
 4:93-94 151 on 237
@@ -379,7 +382,11 @@
 33:54-54 on 237
 33:55-55 223 on 237 bold
 33:56-60 on 237
-33:61-98 on 234
+33:61-61 on 234
+33:62-62 on 237
+33:63-63 223 on 237 bold
+33:64-69 on 237
+33:70-98 on 234
 33:99-99 103 on 234
 33:100-100 on 234
 33:101-101 103 on 234

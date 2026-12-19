@@ -2,7 +2,7 @@
 
  Queued              1   Working                    4   Needs you                         6   Ready                  2
  ─────────────────────   ────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────
-╭─ · 23 ───────── 1m ─╮ ╭─ ▸ 22 ──────────────── 0s ─╮ ┏━ ? 18 ━━━━━━━━━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────── 5h ─╮
+╭─ · 23 ───────── 1m ─╮ ╭─ ▸ 22 ──────────────── 0s ─╮ ┏━ ? 18 · issue #52 ━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────── 5h ─╮
 │ Update the changel… │ │ Show unread messages in t… │ ┃ Add rate limiting to the login e… ┃ │ Use the new logger in… │
 │ waits for a slot    │ │ setup                      │ ┃ every check passed, but Specs ar… ┃ │ every check passed     │
 ╰─────────────────────╯ ╰ ▸agent ·gates ·you ·PR ────╯ ┗ ✓agent ✓gates ?you ·PR ━━━━━━━━━━━┛ ╰────────────────────────╯
@@ -12,26 +12,26 @@
                         │ the agent works            │ │ every check passed, but lint: pa… │ │ every check passed     │
                         ╰ ▸agent ·gates ·you ·PR ────╯ ╰ ✓agent ✓gates ?you ·PR ───────────╯ ╰────────────────────────╯
 
-                        ╭─ ▸ 20 ──────────────── 8m ─╮ ╭─ ? 14 ─────────────────────── 1h ─╮
+                        ╭─ ▸ 20 ──────────────── 8m ─╮ ╭─ ? 14 · issue #55 ─────────── 1h ─╮
                         │ Sort the search results b… │ │ Fix the crash when the config fi… │
                         │ the agent works            │ │ the task changed nothing          │
                         ╰ ▸agent ·gates ·you ·PR ────╯ ╰ ✓agent ✓gates ?you ·PR ───────────╯
 
-                        ╭─ ▸ 19 ──────────────── 1m ─╮ ╭─ ? 12 ─────────────────────── 2h ─╮
+                        ╭─ ▸ 19 ──────────────── 1m ─╮ ╭─ ? 12 · issue #47 ─────────── 2h ─╮
                         │ Replace the hand-written … │ │ Delete accounts never confirmed   │
-                        │ gate 2 of 4: lint          │ │ every check passed, but high ris… │
 ╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
 │ task 18                             move                                go                                     │
 │  enter     open                      h l       column                    tab       next that needs you         │
 │  a         approve all 5 reasons     j k       card                      shift+tab the one before              │
-│  r         reject                    gg G      first, last card          n         new task                    │─────╮
-│  c         run the gates again       ctrl+d/u  3 cards down, up          /         find a task                 │     │
+│  r         reject                    gg G      first, last card          n         new task                    │
+│  c         run the gates again       ctrl+d/u  3 cards down, up          /         find a task                 │─────╮
 │  D         remove the worktree                                           :         type a command              │     │
-│                                                                          q q       leave nook                  │les  │
+│  o         what was asked                                                q q       leave nook                  │     │
+│  O         issue #52 on GitHub                                                                                 │les  │
 │                                                                                                                │     │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │─────╯
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new                     h j k l move  / find
+  space keys   enter open   a approve   r reject   c recheck   D clean   n new   o task            h j k l move  / find
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -69,7 +69,10 @@
 4:55-56 bold
 4:58-58 bold
 4:60-61 dim
-4:63-84 bold
+4:63-63 dim
+4:65-69 dim
+4:71-73 dim
+4:75-84 bold
 4:86-88 dim
 4:90-91 bold
 4:93-94 dim
@@ -183,7 +186,10 @@
 14:55-56 dim
 14:58-58 bold
 14:60-61 dim
-14:63-85 dim
+14:63-63 dim
+14:65-69 dim
+14:71-73 dim
+14:75-85 dim
 14:87-88 dim
 14:90-91 dim
 15:24-24 dim
@@ -223,7 +229,10 @@
 19:55-56 dim
 19:58-58 bold
 19:60-61 dim
-19:63-85 dim
+19:63-63 dim
+19:65-69 dim
+19:71-73 dim
+19:75-85 dim
 19:87-88 dim
 19:90-91 dim
 20:24-24 dim
@@ -234,68 +243,63 @@
 20:73-77 bold
 20:79-87 bold
 20:91-91 dim
-21:24-24 dim
-21:26-29 dim
-21:31-31 dim
-21:33-34 dim
-21:36-37 dim
-21:39-42 dim
-21:53-53 dim
-21:55-55 dim
-21:91-91 dim
-22:0-1 bold
-22:3-6 bold
-22:8-10 bold
-22:12-14 bold
-22:16-17 bold
-22:19-22 bold
-22:24-113 bold
+21:0-1 bold
+21:3-6 bold
+21:8-10 bold
+21:12-14 bold
+21:16-17 bold
+21:19-22 bold
+21:24-113 bold
+22:0-0 bold
+22:2-5 bold
+22:7-8 bold
+22:38-41 bold
+22:74-75 bold
+22:113-113 bold
 23:0-0 bold
-23:2-5 bold
-23:7-8 bold
-23:38-41 bold
-23:74-75 bold
+23:3-7 bold
+23:13-16 bold
+23:39-39 bold
+23:41-41 bold
+23:49-54 dim
+23:75-77 bold
 23:113-113 bold
 24:0-0 bold
-24:3-7 bold
-24:13-16 bold
+24:3-3 bold
 24:39-39 bold
 24:41-41 bold
-24:49-54 dim
-24:75-77 bold
+24:49-52 dim
+24:75-83 bold
 24:113-113 bold
 25:0-0 bold
 25:3-3 bold
-25:39-39 bold
-25:41-41 bold
-25:49-52 dim
-25:75-83 bold
+25:39-40 bold
+25:42-42 bold
+25:49-54 dim
+25:56-59 dim
+25:61-64 dim
+25:75-75 bold
 25:113-113 bold
 26:0-0 bold
 26:3-3 bold
-26:39-40 bold
-26:42-42 bold
-26:49-54 dim
-26:56-59 dim
-26:61-64 dim
+26:39-46 bold
+26:49-49 dim
+26:51-55 dim
+26:57-61 dim
+26:63-64 dim
 26:75-75 bold
 26:113-113 bold
 27:0-0 bold
 27:3-3 bold
-27:39-46 bold
-27:49-49 dim
-27:51-55 dim
-27:57-61 dim
-27:63-64 dim
 27:75-75 bold
 27:113-113 bold
 28:0-0 bold
 28:3-3 bold
 28:75-75 bold
+28:77-77 bold
 28:113-113 bold
 29:0-0 bold
-29:75-75 bold
-29:77-77 bold
+29:3-3 bold
 29:113-113 bold
 29:114-116 dim
 30:0-0 bold
@@ -320,6 +324,7 @@
 33:51-51 bold
 33:63-63 bold
 33:73-73 bold
+33:81-81 bold
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

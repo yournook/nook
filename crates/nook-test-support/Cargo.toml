@@ -10,6 +10,7 @@ publish = false
 
 [dependencies]
 pty-process.workspace = true
+serde_json.workspace = true
 similar.workspace = true
 tempfile.workspace = true
 vt100.workspace = true

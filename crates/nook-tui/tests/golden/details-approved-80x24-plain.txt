@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   p pull request   D clean   tab next       j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   p pull request   D clean   n new   j k move  / find
+  space keys   enter open   p pull request   D clean   n new   o task  j k move
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -160,7 +160,7 @@
 23:55-55 dim
 23:57-59 dim
 23:63-63 dim
-23:65-65 dim
-23:67-70 dim
+23:65-68 dim
+23:71-71 dim
 23:73-73 dim
 23:75-78 dim

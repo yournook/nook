@@ -2,7 +2,7 @@
 
  Queued              1   Working                    4   Needs you                         6   Ready                  2
  ─────────────────────   ────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────
-┏━ · 23 ━━━━━━━━━ 1m ━┓ ╭─ ▸ 22 ──────────────── 0s ─╮ ╭─ ? 18 ────────────────────── 12m ─╮ ╭─ ✓ 11 ──────────── 5h ─╮
+┏━ · 23 ━━━━━━━━━ 1m ━┓ ╭─ ▸ 22 ──────────────── 0s ─╮ ╭─ ? 18 · issue #52 ────────── 12m ─╮ ╭─ ✓ 11 ──────────── 5h ─╮
 ┃ Update the changel… ┃ │ Show unread messages in t… │ │ Add rate limiting to the login e… │ │ Use the new logger in… │
 ┃ waits for a slot    ┃ │ setup                      │ │ every check passed, but Specs ar… │ │ every check passed     │
 ┗━━━━━━━━━━━━━━━━━━━━━┛ ╰ ▸agent ·gates ·you ·PR ────╯ ╰ ✓agent ✓gates ?you ·PR ───────────╯ ╰────────────────────────╯
@@ -31,7 +31,7 @@
 │ Update the changelog for 0.4.0                                                                                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   D clean   n new                                                        h j k l move  / find
+  space keys   enter open   D clean   n new   o task                                               h j k l move  / find
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -69,7 +69,10 @@
 4:55-56 dim
 4:58-58 bold
 4:60-61 dim
-4:63-84 dim
+4:63-63 dim
+4:65-69 dim
+4:71-73 dim
+4:75-84 dim
 4:86-88 dim
 4:90-91 dim
 4:93-94 dim
@@ -261,6 +264,7 @@
 33:15-19 bold
 33:28-28 bold
 33:38-38 bold
+33:46-46 bold
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

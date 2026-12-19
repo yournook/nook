@@ -31,7 +31,7 @@
 │ Task number 9 with a second line                                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new                     h j k l move  / find
+  space keys   enter open   a approve   r reject   c recheck   D clean   n new   o task            h j k l move  / find
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -317,7 +317,11 @@
 33:72-72 on surface
 33:73-73 yellow on surface bold
 33:74-78 on surface
-33:79-98 on panel
+33:79-79 on panel
+33:80-80 on surface
+33:81-81 yellow on surface bold
+33:82-87 on surface
+33:88-98 on panel
 33:99-99 dim on panel
 33:100-100 on panel
 33:101-101 dim on panel

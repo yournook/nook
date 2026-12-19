@@ -65,6 +65,7 @@ pub(crate) fn draw(
     let theme = look.theme;
     let board = app.board();
     let narrow = app.layout == Layout::List;
+    let has_page = app.page().is_some();
     let details = app.details.as_mut()?;
     let overview = app.live.task(details.task)?;
     let frame = frame_in(screen, narrow, &app.link);
@@ -158,6 +159,7 @@ pub(crate) fn draw(
         if is_open && !talks_large {
             all.insert(2, Button::new(KeyCode::Char('i'), "i", "go on talking"));
         }
+        all.extend(has_page.then(|| Button::new(KeyCode::Char('O'), "O", "GitHub")));
         foot(&mut canvas, look, foot_row, &all, moves, button_hits);
     }
     app.hits.dialog = Some(hits);

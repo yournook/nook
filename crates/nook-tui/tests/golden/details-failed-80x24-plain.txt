@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   t retry   c recheck   D clean   tab next  j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t retry   c recheck   D clean   n new      j k move
+  space keys   enter open   t retry   c recheck   D clean   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -166,6 +166,5 @@
 23:52-56 dim
 23:60-60 dim
 23:62-64 dim
-23:71-71 dim
-23:73-73 dim
-23:75-78 dim
+23:68-68 dim
+23:70-73 dim

@@ -31,7 +31,7 @@
 │ Ta┃  space keys   q close   c recheck   D clean   tab next                j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new                     h j k l move  / find
+  space keys   enter open   a approve   r reject   c recheck   D clean   n new   o task            h j k l move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -334,6 +334,8 @@
 33:65-69 dim
 33:73-73 dim
 33:75-77 dim
+33:81-81 dim
+33:83-86 dim
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

@@ -156,6 +156,7 @@ mod tests {
             commit: None,
             pull_request: None,
             interactive: false,
+            issue: None,
         }
     }
 

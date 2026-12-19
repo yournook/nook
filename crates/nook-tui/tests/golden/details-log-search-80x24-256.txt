@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   n next match   t retry   c recheck   D clean       ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t retry   c recheck   D clean   n new      j k move
+  space keys   enter open   t retry   c recheck   D clean   n new   o task
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -221,10 +221,7 @@
 23:58-58 on 234
 23:60-60 241 bold
 23:62-64 241
-23:66-70 on 234
-23:71-71 239 on 234
-23:72-72 on 234
-23:73-73 239 on 234
-23:74-74 on 234
-23:75-78 239 on 234
-23:79-79 on 234
+23:66-66 on 234
+23:68-68 241 bold
+23:70-73 241
+23:75-79 on 234

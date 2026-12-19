@@ -22,6 +22,9 @@ pub(crate) const CARD_HEIGHT: u16 = 4;
 /// The narrowest card that shows how far its task is.
 const WIDTH_FOR_STEPS: u16 = 27;
 
+/// The narrowest card that shows the issue of its task.
+const WIDTH_FOR_ISSUE: u16 = 35;
+
 /// The mark of a state. The three states of a task that works share one, and
 /// its card says which of them it is. Color is never the only difference.
 pub(crate) fn mark(state: TaskState) -> &'static str {
@@ -207,7 +210,12 @@ pub(crate) fn draw(
 
     // The top: the mark and the number, and the age on the right.
     canvas.put(x + 2, y, &format!(" {} ", mark(state)), theme.bold(hue));
-    let number = fit(&overview.task.id.to_string(), between.saturating_sub(4));
+    let id = overview.task.id;
+    let number = match &overview.issue {
+        Some(issue) if w >= WIDTH_FOR_ISSUE => format!("{id} · issue #{}", issue.number),
+        _ => id.to_string(),
+    };
+    let number = fit(&number, between.saturating_sub(4));
     canvas.put(x + 5, y, &number, dim);
     if 4 + width(&number) < between {
         canvas.put(x + 5 + columns(&number), y, " ", dim);

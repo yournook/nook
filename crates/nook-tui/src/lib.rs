@@ -23,6 +23,8 @@ mod field;
 mod form;
 mod form_view;
 mod input;
+mod issues;
+mod issues_view;
 mod menu;
 mod parts;
 mod patch;

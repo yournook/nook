@@ -19,6 +19,7 @@ use crate::action::{Action, was_rejected};
 use crate::app::{App, Bottom, Group, Link};
 use crate::asker::{Answer, Ask};
 use crate::field::Field;
+use crate::issues::{Picker, Way};
 
 /// What a dialog is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,18 +40,20 @@ pub(crate) enum Row {
     Scope,
     /// Whether the pull request is a draft.
     Draft,
+    /// What the user looks for among the issues.
+    Find,
 }
 
 #[derive(Debug)]
 pub(crate) struct Form {
     /// Which dialog an answer belongs to.
-    number: u64,
+    pub(crate) number: u64,
     pub(crate) purpose: Purpose,
     /// The row that has the keys, if the dialog has any.
     pub(crate) row: Option<Row>,
     pub(crate) text: Field,
     /// What was in the field before the user wrote anything.
-    first: String,
+    pub(crate) first: String,
     pub(crate) branch: Field,
     /// Patterns with spaces between them.
     pub(crate) scope: Field,
@@ -59,6 +62,9 @@ pub(crate) struct Form {
     /// The agent that the user chose.
     chosen: Option<String>,
     pub(crate) pull_request: ForPullRequest,
+    /// Where the text of a new task comes from.
+    pub(crate) way: Way,
+    pub(crate) picker: Picker,
     /// Whether a new task begins a conversation with its agent.
     pub(crate) talks: bool,
     /// The first reason that is shown.
@@ -117,6 +123,8 @@ impl Form {
             agents: None,
             chosen: None,
             pull_request: ForPullRequest::default(),
+            way: Way::Write,
+            picker: Picker::new(),
             talks: false,
             scroll: 0,
             shown: None,
@@ -137,6 +145,7 @@ impl Form {
 
     pub(crate) fn rows(&self) -> &'static [Row] {
         match self.purpose {
+            Purpose::New if self.way == Way::Pick => &[Row::Find],
             Purpose::New => &[Row::Text, Row::Agent, Row::Talk, Row::Branch, Row::Scope],
             Purpose::Act(Action::Retry, _) => &[Row::Text, Row::Agent],
             Purpose::Act(Action::Approve | Action::Reject, _) => &[Row::Text],
@@ -188,13 +197,15 @@ impl Form {
             Row::Text => Some(&mut self.text),
             Row::Branch => Some(&mut self.branch),
             Row::Scope => Some(&mut self.scope),
+            Row::Find => Some(&mut self.picker.find),
             Row::Agent | Row::Talk | Row::Draft => None,
         }
     }
 
     /// Whether closing the dialog would lose something that the user wrote.
-    fn has_text(&self) -> bool {
+    pub(crate) fn has_text(&self) -> bool {
         self.text.text() != self.first
+            || self.picker.has_text()
             || !self.branch.text().is_empty()
             || !self.scope.text().is_empty()
     }
@@ -311,7 +322,7 @@ impl App {
         };
     }
 
-    fn ensure_same_version(&self) -> Result<(), String> {
+    pub(crate) fn ensure_same_version(&self) -> Result<(), String> {
         if self.link == Link::OtherVersion {
             // Each handshake with an idle daemon of another version stops it.
             return Err(
@@ -348,6 +359,11 @@ impl App {
         };
         match key.code {
             KeyCode::Esc => return,
+            KeyCode::Enter if key.modifiers.is_empty() && form.way == Way::Pick => {
+                if self.pick(&mut form) {
+                    return;
+                }
+            }
             KeyCode::Enter if key.modifiers.is_empty() => self.confirm(&mut form),
             _ if form.sending => {}
             code => {
@@ -357,7 +373,12 @@ impl App {
                     form.purpose,
                     Purpose::Act(Action::Approve | Action::PullRequest, _)
                 );
+                let picks = form.way == Way::Pick;
+                let is_back = code == KeyCode::BackTab || (code == KeyCode::Tab && shift);
                 match code {
+                    _ if is_back && form.purpose == Purpose::New => self.switch_tab(&mut form),
+                    KeyCode::Down if picks => form.picker.step(1),
+                    KeyCode::Up if picks => form.picker.step(-1),
                     KeyCode::Tab => form.next_row(!shift),
                     KeyCode::BackTab => form.next_row(false),
                     KeyCode::Left | KeyCode::Right if form.row == Some(Row::Agent) => {
@@ -377,7 +398,11 @@ impl App {
                     KeyCode::Up if scrolls => form.scroll = form.scroll.saturating_sub(1),
                     _ => {
                         if let Some(field) = form.field_mut() {
+                            let before = field.text().to_owned();
                             field.key(key);
+                            if picks && before != form.picker.find.text() {
+                                form.picker.at = 0;
+                            }
                         }
                     }
                 }
@@ -436,6 +461,10 @@ impl App {
                 let scope: Result<Vec<PathPattern>, _> = scope.map(str::parse).collect();
                 let scope = scope.map_err(|error| error.to_string())?;
                 let branch = (!branch.is_empty()).then(|| branch.to_owned());
+                let issue = match &form.way {
+                    Way::Issue(issue) => Some(issue.clone()),
+                    Way::Write | Way::Pick => None,
+                };
                 return Ok(if form.talks {
                     Request::RunInteractive {
                         project,
@@ -443,6 +472,7 @@ impl App {
                         agent: agent(),
                         scope,
                         prompt: (!is_empty).then(|| text.to_owned()),
+                        issue,
                     }
                 } else {
                     Request::Run {
@@ -451,6 +481,7 @@ impl App {
                         agent: agent(),
                         scope,
                         prompt: text.to_owned(),
+                        issue,
                     }
                 });
             }
@@ -539,6 +570,16 @@ impl App {
                     open.take_plan(plan.map_err(|error| sentence(&one_line(&error))));
                 }
             }
+            Answer::Issues { form, issues } => {
+                if is_open(self, form)
+                    && let Some(open) = &mut self.form
+                {
+                    let issues = issues.map_err(|error| sentence(&one_line(&error)));
+                    open.picker.take(issues);
+                }
+            }
+            Answer::Opened { result: Ok(()) } => {}
+            Answer::Opened { result: Err(error) } => self.tell(Bottom::Wrong(one_line(&error))),
             Answer::Done {
                 form,
                 purpose: _,
@@ -642,7 +683,17 @@ impl App {
             && let Some(field) = form.field_mut()
         {
             field.insert(pasted);
+            form.picker.at = 0;
             form.error = None;
+        }
+    }
+
+    /// Does something with the open dialog, which is closed if `work` returns true.
+    fn change_form(&mut self, work: impl FnOnce(&mut Self, &mut Form) -> bool) {
+        if let Some(mut form) = self.form.take()
+            && !work(self, &mut form)
+        {
+            self.form = Some(form);
         }
     }
 
@@ -662,6 +713,24 @@ impl App {
                         form.error = Some(kept.to_owned());
                     }
                 } else if !form.sending {
+                    let mut tabs = hits.tabs.iter();
+                    let tab = tabs.find(|(area, _)| area.contains(position));
+                    let mut issues = hits.issues.iter();
+                    let issue = issues.find(|(area, _)| area.contains(position));
+                    if let Some(&(_, issues)) = tab {
+                        self.change_form(|app, form| {
+                            app.show_tab(form, issues);
+                            false
+                        });
+                        return;
+                    }
+                    if let Some(&(_, at)) = issue {
+                        self.change_form(|app, form| {
+                            form.picker.at = at;
+                            app.pick(form)
+                        });
+                        return;
+                    }
                     let row = hits.rows.iter().find(|(area, _)| area.contains(position));
                     if let Some(&(_, row)) = row {
                         form.row = Some(row);
@@ -674,6 +743,8 @@ impl App {
                     }
                 }
             }
+            MouseEventKind::ScrollUp if form.way == Way::Pick => form.picker.step(-1),
+            MouseEventKind::ScrollDown if form.way == Way::Pick => form.picker.step(1),
             MouseEventKind::ScrollUp => form.scroll = form.scroll.saturating_sub(1),
             MouseEventKind::ScrollDown => form.scroll += 1,
             _ => {}
@@ -862,7 +933,12 @@ mod tests {
                 purpose,
                 request,
             } => Some((form, purpose, request)),
-            Ask::Agents { .. } | Ask::Plan { .. } | Ask::Finish { .. } | Ask::Count { .. } => None,
+            Ask::Agents { .. }
+            | Ask::Plan { .. }
+            | Ask::Issues { .. }
+            | Ask::Open { .. }
+            | Ask::Finish { .. }
+            | Ask::Count { .. } => None,
         })
         .collect()
     }
@@ -1313,6 +1389,7 @@ mod tests {
             agent: Some("codex".to_owned()),
             scope: vec!["src/**".parse().unwrap(), "docs/*.md".parse().unwrap()],
             prompt: prompt.to_owned(),
+            issue: None,
         };
         assert_eq!(asked.2, expected);
 
@@ -1354,6 +1431,7 @@ mod tests {
                 agent: Some("claude".to_owned()),
                 scope: Vec::new(),
                 prompt: None,
+                issue: None,
             };
             assert_eq!(asked.2, expected);
 
@@ -1406,7 +1484,9 @@ mod tests {
         }
         let mut app = board(TaskState::NeedsReview, (120, 34));
         type_keys(&mut app, "nFix it");
-        press(&mut app, KeyCode::BackTab);
+        for _ in 0..4 {
+            press(&mut app, KeyCode::Tab);
+        }
         type_keys(&mut app, "/src");
         press(&mut app, KeyCode::Enter);
         nothing_sent(&mut app);

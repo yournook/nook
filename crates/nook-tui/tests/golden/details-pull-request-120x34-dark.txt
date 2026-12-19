@@ -28,10 +28,10 @@
 │ PR┃│                                            │ │                                                             │┃   │
 │   ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
 │ ga┃                                                                                                              ┃e  │
-│ Ta┃  space keys   q close   D clean   tab next                            j k move  ctrl+d ctrl+u scroll  / find ┃   │
+│ Ta┃  space keys   q close   D clean   tab next   O GitHub                 j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   D clean   n new                                                        h j k l move  / find
+  space keys   enter open   D clean   n new   o task                                               h j k l move  / find
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -307,7 +307,11 @@
 30:39-39 on surface
 30:40-42 yellow on surface bold
 30:43-48 on surface
-30:49-75 on panel
+30:49-49 on panel
+30:50-50 on surface
+30:51-51 yellow on surface bold
+30:52-59 on surface
+30:60-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
 30:78-78 dim on panel
@@ -354,7 +358,13 @@
 33:39-39 on #252536
 33:40-42 #5b5e73 on #252536
 33:43-43 on #252536
-33:44-98 on #1c1c2b
+33:44-44 on #1c1c2b
+33:45-45 on #252536
+33:46-46 #6b635b on #252536 bold
+33:47-47 on #252536
+33:48-51 #5b5e73 on #252536
+33:52-52 on #252536
+33:53-98 on #1c1c2b
 33:99-99 hover on #1c1c2b
 33:100-100 on #1c1c2b
 33:101-101 hover on #1c1c2b

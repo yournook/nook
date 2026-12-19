@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   D clean   n new                    j k move  / find
+  space keys   enter open   D clean   n new   o task           j k move  / find
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -147,6 +147,7 @@
 23:15-19 bold
 23:28-28 bold
 23:38-38 bold
+23:46-46 bold
 23:63-63 dim
 23:65-65 dim
 23:67-70 dim

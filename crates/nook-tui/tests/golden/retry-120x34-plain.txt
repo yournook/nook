@@ -28,10 +28,10 @@
 │ test: exit code 101                                                                                                  │
 │                                                                                                                      │
 │                                                                                                                      │
-│ Export the customer list as CSV                                                                                      │
+│ issue #49  Export the customer list as CSV                                                                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   t retry   c recheck   D clean   n new                                  h j k l move  / find
+  space keys   enter open   t retry   c recheck   D clean   n new   o task                         h j k l move  / find
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -194,18 +194,19 @@
 26:26-29 bold
 26:31-32 bold
 26:34-36 bold
-30:2-7 dim
-30:9-11 dim
-30:13-20 dim
-30:22-25 dim
-30:27-28 dim
-30:30-32 dim
+30:13-18 dim
+30:20-22 dim
+30:24-31 dim
+30:33-36 dim
+30:38-39 dim
+30:41-43 dim
 33:2-6 bold
 33:15-19 bold
 33:28-28 bold
 33:38-38 bold
 33:50-50 bold
 33:60-60 bold
+33:68-68 bold
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

@@ -553,6 +553,7 @@ fn a_task_in_any_other_state_is_refused() {
                 agent: Some("fake".to_owned()),
                 scope: Vec::new(),
                 interactive: false,
+                issue: None,
             }
         };
         let id = fixture

@@ -36,6 +36,7 @@ pub fn run(
         agent,
         scope,
         prompt,
+        issue: None,
     };
     if !wait {
         create(connection, &request)?;
@@ -76,6 +77,7 @@ pub fn run_interactive(
         agent,
         scope,
         prompt,
+        issue: None,
     };
     let (connection, task) = create(client::connect(&nook)?, &request)?;
     session::attach(&nook, connection, project, task.id)

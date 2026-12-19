@@ -4,8 +4,8 @@
  ───┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, reject ends it ┃──
 ╭─ ·┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
 │ Up┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃… │
-│ wa┃│ asked                                      │ │ protected file changed: Specs are approved by humans        │┃  │
-╰───┃│   Add rate limiting to the login …  claude │ │ file docs/spec/auth.md                                      │┃──╯
+│ wa┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans        │┃  │
+╰───┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                      │┃──╯
     ┃│ why it needs you                           │ │ @@ -18,9 +18,9 @@ ## Login                                  │┃
     ┃│ ▸ protected file changed  Specs are appro… │ │  A login needs an email address and a password.             │┃ ─╮
     ┃│   docs/spec/auth.md:20                     │ │                                                             │┃… │
@@ -28,10 +28,10 @@
 │ ○ ┃╰──────────────────────────────── ↓ 11 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
 │ ● ┃  a Approve all 5   r Reject                                                                                  ┃   │
 │ ga┃                                                                                                              ┃s  │
-│ Ad┃  space keys   q close   c recheck   D clean   tab next                j k move  ctrl+d ctrl+u scroll  / find ┃   │
+│ is┃  space keys   q close   c recheck   D clean   tab next   O GitHub     j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new                     h j k l move  / find
+  space keys   enter open   a approve   r reject   c recheck   D clean   n new   o task            h j k l move  / find
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -125,6 +125,8 @@
 6:2-3 hover
 6:4-5 yellow
 6:7-11 blue bold
+6:14-17 blue bold
+6:19-24 blue bold
 6:50-50 yellow
 6:52-52 line
 6:53-53 on note
@@ -440,7 +442,7 @@
 29:119-119 #6b635b on #1c1c2b
 30:0-0 #6b635b on #1c1c2b
 30:1-1 on #1c1c2b
-30:2-3 hover on #1c1c2b
+30:2-3 #435375 on #1c1c2b
 30:4-4 yellow
 30:5-5 on panel
 30:6-6 on surface
@@ -462,7 +464,11 @@
 30:51-51 on surface
 30:52-54 yellow on surface bold
 30:55-60 on surface
-30:61-75 on panel
+30:61-61 on panel
+30:62-62 on surface
+30:63-63 yellow on surface bold
+30:64-71 on surface
+30:72-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
 30:78-78 dim on panel
@@ -527,7 +533,13 @@
 33:74-74 on #252536
 33:75-77 #5b5e73 on #252536
 33:78-78 on #252536
-33:79-98 on #1c1c2b
+33:79-79 on #1c1c2b
+33:80-80 on #252536
+33:81-81 #6b635b on #252536 bold
+33:82-82 on #252536
+33:83-86 #5b5e73 on #252536
+33:87-87 on #252536
+33:88-98 on #1c1c2b
 33:99-99 hover on #1c1c2b
 33:100-100 on #1c1c2b
 33:101-101 hover on #1c1c2b

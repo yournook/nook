@@ -31,7 +31,7 @@
 │ Ta┃  space keys   q close   c recheck   D clean   tab next                j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   t retry   c recheck   D clean   n new                                  h j k l move  / find
+  space keys   enter open   t retry   c recheck   D clean   n new   o task                         h j k l move  / find
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -363,7 +363,13 @@
 33:61-61 on #252536
 33:62-64 #5b5e73 on #252536
 33:65-65 on #252536
-33:66-98 on #1c1c2b
+33:66-66 on #1c1c2b
+33:67-67 on #252536
+33:68-68 #6b635b on #252536 bold
+33:69-69 on #252536
+33:70-73 #5b5e73 on #252536
+33:74-74 on #252536
+33:75-98 on #1c1c2b
 33:99-99 hover on #1c1c2b
 33:100-100 on #1c1c2b
 33:101-101 hover on #1c1c2b

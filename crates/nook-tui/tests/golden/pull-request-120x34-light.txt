@@ -2,7 +2,7 @@
 
  Queued              1   Working                    4   Needs you                         6   Ready                  2
  ─────────────────────   ────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────
-╭─ · 23 ───────── 1m ─╮ ╭─ ▸ 22 ──────────────── 0s ─╮ ╭─ ? 18 ────────────────────── 12m ─╮ ┏━ ✓ 11 ━━━━━━━━━━━━ 5h ━┓
+╭─ · 23 ───────── 1m ─╮ ╭─ ▸ 22 ──────────────── 0s ─╮ ╭─ ? 18 · issue #52 ────────── 12m ─╮ ┏━ ✓ 11 ━━━━━━━━━━━━ 5h ━┓
 │ Update the changel… │ │ Show unread messages in t… │ │ Add rate limiting to the login e… │ ┃ Use the new logger in… ┃
 │ waits for a slot    ╭─ Open a pull request for task 11? ─────────────────────────────────── ✕ ─╮ry check passed     ┃
 ╰─────────────────────│ push      nook/11 to yournook/app, 2 commits                             │━━━━━━━━━━━━━━━━━━━━┛
@@ -31,7 +31,7 @@
 │ Use the new logger in the mailer                                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   p pull request   D clean   n new                                       h j k l move  / find
+  space keys   enter open   p pull request   D clean   n new   o task                              h j k l move  / find
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -84,7 +84,10 @@
 4:55-56 line
 4:58-58 yellow bold
 4:60-61 dim
-4:63-84 line
+4:63-63 dim
+4:65-69 dim
+4:71-73 dim
+4:75-84 line
 4:86-88 dim
 4:90-91 line
 4:93-94 green on surface
@@ -379,7 +382,11 @@
 33:54-54 on surface
 33:55-55 yellow on surface bold
 33:56-60 on surface
-33:61-98 on panel
+33:61-61 on panel
+33:62-62 on surface
+33:63-63 yellow on surface bold
+33:64-69 on surface
+33:70-98 on panel
 33:99-99 dim on panel
 33:100-100 on panel
 33:101-101 dim on panel

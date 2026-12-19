@@ -19,9 +19,9 @@
  ┃│ pushed  c0de                                                             │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   D clean   tab next  j k move  ctrl+d ctrl+u scroll ┃
+ ┃  space keys   q close   D clean   tab next   O GitHub             j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   D clean   n new                    j k move  / find
+  space keys   enter open   D clean   n new   o task           j k move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -135,12 +135,10 @@
 21:17-17 bold
 21:27-27 bold
 21:37-39 bold
-21:47-47 dim
-21:49-49 dim
-21:51-54 dim
-21:57-62 dim
-21:64-69 dim
-21:71-76 dim
+21:48-48 bold
+21:69-69 dim
+21:71-71 dim
+21:73-76 dim
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim
@@ -151,6 +149,8 @@
 23:30-34 dim
 23:38-38 dim
 23:40-42 dim
+23:46-46 dim
+23:48-51 dim
 23:63-63 dim
 23:65-65 dim
 23:67-70 dim

@@ -3,8 +3,8 @@
  ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, reject ends it ┃
  ┃ ? undecided  5 reasons, 4 not looked at                                    ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
- ┃│   Add rate limiting to the login endpoint                         claude │┃
+ ┃│ asked  from GitHub                                                       │┃
+ ┃│   #52 Login has no rate limit                                     claude │┃
  ┃│ why it needs you                                                         │┃
  ┃│ ▸ protected file changed  Specs are approved by humans                   │┃
  ┃│   docs/spec/auth.md:20                                                   │┃
@@ -98,6 +98,8 @@
 4:10-78 223
 5:1-2 223
 5:4-8 111 bold
+5:11-14 111 bold
+5:16-21 111 bold
 5:77-78 223
 6:1-2 223
 6:70-75 103

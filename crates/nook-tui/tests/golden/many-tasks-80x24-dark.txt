@@ -21,7 +21,7 @@
   ▸ 31  Task number 31                    the agent works                   50m
  ↓ 22 more
 
-  space keys   enter open   t retry   c recheck   D clean   n new      j k move
+  space keys   enter open   t retry   c recheck   D clean   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -258,10 +258,8 @@
 23:59-59 on surface
 23:60-60 yellow on surface bold
 23:61-65 on surface
-23:66-70 on panel
-23:71-71 dim on panel
-23:72-72 on panel
-23:73-73 dim on panel
-23:74-74 on panel
-23:75-78 dim on panel
-23:79-79 on panel
+23:66-66 on panel
+23:67-67 on surface
+23:68-68 yellow on surface bold
+23:69-74 on surface
+23:75-79 on panel

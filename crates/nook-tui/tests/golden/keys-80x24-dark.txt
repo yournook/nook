@@ -5,16 +5,16 @@
   ? 14  Fix the crash when the config fi… the task changed nothing           1h
   ? 12  Delete accounts never confirmed   every check passed, but high ris…  2h
   ✗ 17  Export the customer list as CSV   test: exit code 101               25m
-  ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
- Working 4
-╭─ what you can do here ───────────────────────────────────────────────────╮ 0s
-│ task 18                             go                                   │21m
-│  enter     open                      tab       next that needs you       │ 8m
-│  a         approve all 5 reasons     shift+tab the one before            │ 1m
-│  r         reject                    n         new task                  │
+╭─ what you can do here ───────────────────────────────────────────────────╮ 1h
+│ task 18                             go                                   │
+│  enter     open                      tab       next that needs you       │ 0s
+│  a         approve all 5 reasons     shift+tab the one before            │21m
+│  r         reject                    n         new task                  │ 8m
 │  c         run the gates again       /         find a task               │ 1m
 │  D         remove the worktree       :         type a command            │
-│ move                                 q q       leave nook                │ 5h
+│  o         what was asked            q q       leave nook                │ 1m
+│  O         issue #52 on GitHub                                           │
+│ move                                                                     │ 5h
 │  j k       card                                                          │ 1d
 │  gg G      first, last card                                              │
 │  ctrl+d/u  3 cards down, up                                              │
@@ -138,63 +138,63 @@
 6:53-56 red
 6:58-60 red
 6:76-78 dim
-7:2-2 red bold
-7:4-5 dim
-7:8-11 bold
-7:13-17 bold
-7:19-25 bold
-7:27-28 bold
-7:30-30 bold
-7:32-40 bold
-7:42-47 red
-7:49-52 red
-7:54-57 red
-7:59-59 red
+7:0-1 yellow on panel
+7:2-2 on panel
+7:3-6 yellow on panel bold
+7:7-7 on panel
+7:8-10 yellow on panel bold
+7:11-11 on panel
+7:12-14 yellow on panel bold
+7:15-15 on panel
+7:16-17 yellow on panel bold
+7:18-18 on panel
+7:19-22 yellow on panel bold
+7:23-23 on panel
+7:24-75 yellow on panel
 7:77-78 dim
-8:1-7 blue bold
-8:9-9 dim
-9:0-1 yellow on panel
-9:2-2 on panel
-9:3-6 yellow on panel bold
-9:7-7 on panel
-9:8-10 yellow on panel bold
-9:11-11 on panel
-9:12-14 yellow on panel bold
-9:15-15 on panel
-9:16-17 yellow on panel bold
-9:18-18 on panel
-9:19-22 yellow on panel bold
-9:23-23 on panel
-9:24-75 yellow on panel
+8:0-0 yellow on panel
+8:1-1 on panel
+8:2-5 blue on panel bold
+8:6-6 on panel
+8:7-8 blue on panel bold
+8:9-37 on panel
+8:38-39 blue on panel bold
+8:40-74 on panel
+8:75-75 yellow on panel
+9:0-0 yellow on panel
+9:1-1 on panel
+9:2-2 on surface
+9:3-7 yellow on surface bold
+9:8-12 on surface
+9:13-16 on surface bold
+9:17-36 on surface
+9:37-38 on panel
+9:39-41 yellow on panel bold
+9:42-74 on panel
+9:75-75 yellow on panel
 9:77-78 dim
 10:0-0 yellow on panel
-10:1-1 on panel
-10:2-5 blue on panel bold
-10:6-6 on panel
-10:7-8 blue on panel bold
-10:9-37 on panel
-10:38-39 blue on panel bold
-10:40-74 on panel
+10:1-2 on panel
+10:3-3 yellow on panel bold
+10:4-38 on panel
+10:39-47 yellow on panel bold
+10:48-74 on panel
 10:75-75 yellow on panel
 10:76-78 dim
 11:0-0 yellow on panel
-11:1-1 on panel
-11:2-2 on surface
-11:3-7 yellow on surface bold
-11:8-12 on surface
-11:13-16 on surface bold
-11:17-36 on surface
-11:37-38 on panel
-11:39-41 yellow on panel bold
-11:42-74 on panel
+11:1-2 on panel
+11:3-3 yellow on panel bold
+11:4-38 on panel
+11:39-39 yellow on panel bold
+11:40-74 on panel
 11:75-75 yellow on panel
 11:77-78 dim
 12:0-0 yellow on panel
 12:1-2 on panel
 12:3-3 yellow on panel bold
 12:4-38 on panel
-12:39-47 yellow on panel bold
-12:48-74 on panel
+12:39-39 yellow on panel bold
+12:40-74 on panel
 12:75-75 yellow on panel
 12:77-78 dim
 13:0-0 yellow on panel
@@ -209,24 +209,20 @@
 14:3-3 yellow on panel bold
 14:4-38 on panel
 14:39-39 yellow on panel bold
-14:40-74 on panel
+14:40-40 on panel
+14:41-41 yellow on panel bold
+14:42-74 on panel
 14:75-75 yellow on panel
 14:77-78 dim
 15:0-0 yellow on panel
 15:1-2 on panel
 15:3-3 yellow on panel bold
-15:4-38 on panel
-15:39-39 yellow on panel bold
-15:40-74 on panel
+15:4-74 on panel
 15:75-75 yellow on panel
 16:0-0 yellow on panel
 16:1-1 on panel
 16:2-5 blue on panel bold
-16:6-38 on panel
-16:39-39 yellow on panel bold
-16:40-40 on panel
-16:41-41 yellow on panel bold
-16:42-74 on panel
+16:6-74 on panel
 16:75-75 yellow on panel
 16:77-78 dim
 17:0-0 yellow on panel

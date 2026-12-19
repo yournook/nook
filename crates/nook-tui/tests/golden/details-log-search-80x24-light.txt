@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   n next match   t retry   c recheck   D clean       ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t retry   c recheck   D clean   n new      j k move
+  space keys   enter open   t retry   c recheck   D clean   n new   o task
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -241,10 +241,10 @@
 23:61-61 on #e3e5ec
 23:62-64 #b0b3be on #e3e5ec
 23:65-65 on #e3e5ec
-23:66-70 on #eceef3
-23:71-71 #c1c4ce on #eceef3
-23:72-72 on #eceef3
-23:73-73 #c1c4ce on #eceef3
-23:74-74 on #eceef3
-23:75-78 #c1c4ce on #eceef3
-23:79-79 on #eceef3
+23:66-66 on #eceef3
+23:67-67 on #e3e5ec
+23:68-68 #cdbc9f on #e3e5ec bold
+23:69-69 on #e3e5ec
+23:70-73 #b0b3be on #e3e5ec
+23:74-74 on #e3e5ec
+23:75-79 on #eceef3

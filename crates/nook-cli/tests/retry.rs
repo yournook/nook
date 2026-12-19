@@ -521,6 +521,7 @@ fn a_task_in_any_other_state_is_refused() {
                 prompt: Some("a prompt".to_owned()),
                 agent: Some("fake".to_owned()),
                 interactive: false,
+                issue: None,
                 scope: Vec::new(),
             }
         };

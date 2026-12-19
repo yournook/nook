@@ -25,6 +25,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use crate::config::{Agent, Gate, LoadedConfig, OnFail, Protect, RiskLevel, RiskRule, Worktree};
+use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::task::{TaskId, TaskState};
 
@@ -110,6 +111,10 @@ pub struct TaskCreated {
     /// that is newer than `prompt` have none.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub interactive: bool,
+    /// The issue that the user started the task from, as they read it. `None` if there
+    /// was none, and in events older than this field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issue: Option<Issue>,
 }
 
 /// The data of [`Event::StateChanged`].

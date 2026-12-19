@@ -22,6 +22,7 @@ use tokio::sync::watch;
 
 use crate::Error;
 use crate::event::{CheckStarted, Event, PullRequest, RecordedEvent, unix_millis};
+use crate::issue::Issue;
 use crate::project::ProjectName;
 use crate::protocol::Response;
 use crate::pull_request;
@@ -58,6 +59,8 @@ pub struct TaskOverview {
     pub commit: Option<String>,
     /// The pull request that Nook opened for the task, if it did.
     pub pull_request: Option<PullRequest>,
+    /// The issue that the user started the task from, as they read it.
+    pub issue: Option<Issue>,
 }
 
 impl TaskOverview {
@@ -86,6 +89,7 @@ impl From<Task> for TaskOverview {
             running_check: task.running_check.clone(),
             commit: task.commit.clone(),
             pull_request: task.pull_request.clone(),
+            issue: task.issue.clone(),
             task: task.into(),
         }
     }
@@ -140,6 +144,7 @@ impl LiveTasks {
             | Response::Tasks { .. }
             | Response::TaskDetails(_)
             | Response::TaskCleaned { .. }
+            | Response::OpenIssues(_)
             | Response::PullRequestPlan(_)
             | Response::PullRequest { .. }
             | Response::LogsDeleted { .. }
@@ -191,6 +196,7 @@ impl LiveTasks {
                     running_check: None,
                     commit: None,
                     pull_request: None,
+                    issue: created.issue,
                 };
                 self.tasks.insert(id, overview);
             }
@@ -403,6 +409,7 @@ mod tests {
                         agent: None,
                         scope: Vec::new(),
                         interactive: false,
+                        issue: None,
                     })
                     .unwrap();
             }

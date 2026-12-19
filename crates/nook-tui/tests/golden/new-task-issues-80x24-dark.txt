@@ -1,0 +1,330 @@
+ nook app                           6 need you  4/4 running  1 queued  3 closed
+ Needs you 6
+ ▌╭─ New task ─────────────────────────────────────────────────────────── ✕ ─╮m
+  │  Write it   From a GitHub issue                                shift+tab │m
+  │                                                                          │h
+  │ find  a word of the title, a label, or a number                          │h
+  │                                                                          │m
+  │ #63   CSV files show broken characters in Excel    bug                   │h
+ W│ #61   Search ignores accents                       bug                   │
+  │ #60   Send a receipt after a payment               feature               │s
+  │ #58   The sidebar jumps when a message arrives     bug                   │m
+  │ #57   Support login with a passkey                 feature               │m
+  │ #55   Crash when the config file is empty          bug           task 14 │m
+ Q│ #52   Login has no rate limit                      security      task 18 │
+  │ #49   Export the customer list as CSV              feature       task 17 │m
+ R│ #47   Delete accounts that were never confirmed    privacy       task 12 │
+  │                                                                          │h
+  │                                                                          │d
+  │                                                                          │
+  │  enter next   esc cancel   ↑ ↓  choose                                   │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+  space keys   enter open   a approve   r reject   c recheck   D clean   n new
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-35 on panel
+0:36-36 yellow on panel bold
+0:37-37 on panel
+0:38-41 yellow on panel bold
+0:42-42 on panel
+0:43-45 yellow on panel bold
+0:46-47 on panel
+0:48-50 dim on panel
+0:51-51 on panel
+0:52-58 dim on panel
+0:59-60 on panel
+0:61-61 dim on panel
+0:62-62 on panel
+0:63-68 dim on panel
+0:69-70 on panel
+0:71-71 dim on panel
+0:72-72 on panel
+0:73-78 dim on panel
+0:79-79 on panel
+1:1-5 yellow bold
+1:7-9 yellow bold
+1:11-11 dim
+2:0-0 on surface
+2:1-1 yellow on surface
+2:2-3 blue on panel
+2:4-4 on panel
+2:5-7 blue on panel bold
+2:8-8 on panel
+2:9-12 blue on panel bold
+2:13-13 on panel
+2:14-72 blue on panel
+2:73-73 on surface
+2:74-74 on surface bold
+2:75-75 on surface
+2:76-77 blue on panel
+2:78-78 dim on surface
+2:79-79 on surface
+3:2-2 blue on panel
+3:3-3 on panel
+3:4-13 on surface
+3:14-14 on panel
+3:15-15 on blue
+3:16-19 ink on blue bold
+3:20-20 on blue
+3:21-21 ink on blue bold
+3:22-22 on blue
+3:23-28 ink on blue bold
+3:29-29 on blue
+3:30-34 ink on blue bold
+3:35-35 on blue
+3:36-66 on panel
+3:67-75 yellow on panel bold
+3:76-76 on panel
+3:77-77 blue on panel
+3:78-78 dim
+4:2-2 blue on panel
+4:3-76 on panel
+4:77-77 blue on panel
+4:78-78 dim
+5:2-2 blue on panel
+5:3-3 on panel
+5:4-7 dim on panel
+5:8-8 on panel
+5:9-9 on surface
+5:10-10 dim on surface
+5:11-11 on surface
+5:12-15 dim on surface
+5:16-16 on surface
+5:17-18 dim on surface
+5:19-19 on surface
+5:20-22 dim on surface
+5:23-23 on surface
+5:24-29 dim on surface
+5:30-30 on surface
+5:31-31 dim on surface
+5:32-32 on surface
+5:33-38 dim on surface
+5:39-39 on surface
+5:40-41 dim on surface
+5:42-42 on surface
+5:43-43 dim on surface
+5:44-44 on surface
+5:45-50 dim on surface
+5:51-75 on surface
+5:76-76 on panel
+5:77-77 blue on panel
+5:78-78 dim
+6:2-2 blue on panel
+6:3-76 on panel
+6:77-77 blue on panel
+6:78-78 dim
+7:2-2 blue on panel
+7:3-3 on surface
+7:4-6 yellow on surface bold
+7:7-9 on surface
+7:10-12 on surface bold
+7:13-13 on surface
+7:14-18 on surface bold
+7:19-19 on surface
+7:20-23 on surface bold
+7:24-24 on surface
+7:25-30 on surface bold
+7:31-31 on surface
+7:32-41 on surface bold
+7:42-42 on surface
+7:43-44 on surface bold
+7:45-45 on surface
+7:46-50 on surface bold
+7:51-54 on surface
+7:55-57 cyan on surface
+7:58-76 on surface
+7:77-77 blue on panel
+7:78-78 dim
+8:1-1 blue bold
+8:2-2 blue on panel
+8:3-3 on panel
+8:4-6 yellow on panel
+8:7-54 on panel
+8:55-57 cyan on panel
+8:58-76 on panel
+8:77-77 blue on panel
+9:2-2 blue on panel
+9:3-3 on panel
+9:4-6 yellow on panel
+9:7-54 on panel
+9:55-61 cyan on panel
+9:62-76 on panel
+9:77-77 blue on panel
+9:78-78 dim
+10:2-2 blue on panel
+10:3-3 on panel
+10:4-6 yellow on panel
+10:7-54 on panel
+10:55-57 cyan on panel
+10:58-76 on panel
+10:77-77 blue on panel
+10:78-78 dim
+11:2-2 blue on panel
+11:3-3 on panel
+11:4-6 yellow on panel
+11:7-54 on panel
+11:55-61 cyan on panel
+11:62-76 on panel
+11:77-77 blue on panel
+11:78-78 dim
+12:2-2 blue on panel
+12:3-3 on panel
+12:4-6 yellow on panel
+12:7-9 on panel
+12:10-14 dim on panel
+12:15-15 on panel
+12:16-19 dim on panel
+12:20-20 on panel
+12:21-23 dim on panel
+12:24-24 on panel
+12:25-30 dim on panel
+12:31-31 on panel
+12:32-35 dim on panel
+12:36-36 on panel
+12:37-38 dim on panel
+12:39-39 on panel
+12:40-44 dim on panel
+12:45-54 on panel
+12:55-57 cyan on panel
+12:58-68 on panel
+12:69-72 dim on panel
+12:73-73 on panel
+12:74-75 dim on panel
+12:76-76 on panel
+12:77-77 blue on panel
+12:78-78 dim
+13:1-1 dim bold
+13:2-2 blue on panel
+13:3-3 on panel
+13:4-6 yellow on panel
+13:7-9 on panel
+13:10-14 dim on panel
+13:15-15 on panel
+13:16-18 dim on panel
+13:19-19 on panel
+13:20-21 dim on panel
+13:22-22 on panel
+13:23-26 dim on panel
+13:27-27 on panel
+13:28-32 dim on panel
+13:33-54 on panel
+13:55-62 cyan on panel
+13:63-68 on panel
+13:69-72 dim on panel
+13:73-73 on panel
+13:74-75 dim on panel
+13:76-76 on panel
+13:77-77 blue on panel
+14:2-2 blue on panel
+14:3-3 on panel
+14:4-6 yellow on panel
+14:7-9 on panel
+14:10-15 dim on panel
+14:16-16 on panel
+14:17-19 dim on panel
+14:20-20 on panel
+14:21-28 dim on panel
+14:29-29 on panel
+14:30-33 dim on panel
+14:34-34 on panel
+14:35-36 dim on panel
+14:37-37 on panel
+14:38-40 dim on panel
+14:41-54 on panel
+14:55-61 cyan on panel
+14:62-68 on panel
+14:69-72 dim on panel
+14:73-73 on panel
+14:74-75 dim on panel
+14:76-76 on panel
+14:77-77 blue on panel
+14:78-78 dim
+15:1-1 green bold
+15:2-2 blue on panel
+15:3-3 on panel
+15:4-6 yellow on panel
+15:7-9 on panel
+15:10-15 dim on panel
+15:16-16 on panel
+15:17-24 dim on panel
+15:25-25 on panel
+15:26-29 dim on panel
+15:30-30 on panel
+15:31-34 dim on panel
+15:35-35 on panel
+15:36-40 dim on panel
+15:41-41 on panel
+15:42-50 dim on panel
+15:51-54 on panel
+15:55-61 cyan on panel
+15:62-68 on panel
+15:69-72 dim on panel
+15:73-73 on panel
+15:74-75 dim on panel
+15:76-76 on panel
+15:77-77 blue on panel
+16:2-2 blue on panel
+16:3-76 on panel
+16:77-77 blue on panel
+16:78-78 dim
+17:2-2 blue on panel
+17:3-76 on panel
+17:77-77 blue on panel
+17:78-78 dim
+18:2-2 blue on panel
+18:3-76 on panel
+18:77-77 blue on panel
+19:2-2 blue on panel
+19:3-3 on panel
+19:4-4 on blue
+19:5-9 ink on blue bold
+19:10-10 on blue
+19:11-14 ink on blue bold
+19:15-15 on blue
+19:16-16 on panel
+19:17-17 on surface
+19:18-20 yellow on surface bold
+19:21-28 on surface
+19:29-30 on panel
+19:31-31 dim on panel
+19:32-32 on panel
+19:33-33 dim on panel
+19:34-35 on panel
+19:36-41 dim on panel
+19:42-76 on panel
+19:77-77 blue on panel
+20:2-77 blue on panel
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-37 on surface
+23:38-38 on panel
+23:39-39 on surface
+23:40-40 yellow on surface bold
+23:41-48 on surface
+23:49-49 on panel
+23:50-50 on surface
+23:51-51 yellow on surface bold
+23:52-60 on surface
+23:61-61 on panel
+23:62-62 on surface
+23:63-63 yellow on surface bold
+23:64-70 on surface
+23:71-71 on panel
+23:72-72 on surface
+23:73-73 yellow on surface bold
+23:74-78 on surface
+23:79-79 on panel

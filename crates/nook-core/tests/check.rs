@@ -29,6 +29,7 @@ struct Fixture {
     task: Task,
     environment: Environment,
     logs: PathBuf,
+    diff: PathBuf,
     commit: String,
     git: Arc<TaskGit>,
     prepared: config::Worktree,
@@ -59,6 +60,7 @@ impl Fixture {
             task = store.change_state(task.id, change).unwrap();
         }
         let logs = home.path().join("logs");
+        let diff = home.path().join("task.diff");
         Self {
             _home: home,
             supervisor: Supervisor::new(),
@@ -67,6 +69,7 @@ impl Fixture {
             task,
             environment: [("PATH", "/usr/bin:/bin")].into_iter().collect(),
             logs,
+            diff,
             commit,
             git,
             prepared: config::Worktree {
@@ -90,6 +93,7 @@ impl Fixture {
             prepared: &self.prepared,
             environment: &self.environment,
             logs: &self.logs,
+            diff: &self.diff,
         };
         let returned = check::run(
             &self.supervisor,
@@ -333,11 +337,12 @@ async fn a_check_has_the_task_variables() {
     fixture
         .run(&[check(
             "env",
-            "echo $NOOK_TASK_ID $NOOK_PROJECT $NOOK_BRANCH > log",
+            "echo $NOOK_TASK_ID $NOOK_PROJECT $NOOK_BRANCH $NOOK_DIFF > log",
         )])
         .await;
 
-    assert_eq!(fixture.log(), "1 app nook/1\n");
+    let diff = fixture.diff.display();
+    assert_eq!(fixture.log(), format!("1 app nook/1 {diff}\n"));
 }
 
 /// The shutdown ends the check, which says nothing about the commit, so the
@@ -364,6 +369,7 @@ async fn a_shutdown_during_a_check_moves_the_task_to_error() {
             prepared: &fixture.prepared,
             environment: &fixture.environment,
             logs: &fixture.logs,
+            diff: &fixture.diff,
         };
         let shutdown = async {
             while !ready.exists() {

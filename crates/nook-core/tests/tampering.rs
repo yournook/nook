@@ -130,6 +130,19 @@ async fn a_hidden_change_does_not_pass_for_the_commit() {
     }
 }
 
+/// A gate that judges the changed lines, such as mutation testing, would find
+/// none in a file that counts as binary.
+#[tokio::test]
+async fn an_agent_cannot_hide_lines_from_the_diff_for_the_checks() {
+    let fixture = Fixture::new(&["grep -qx +bad \"$NOOK_DIFF\""]);
+
+    let task = fixture
+        .run("echo bad > code; echo 'code -diff' > .gitattributes")
+        .await;
+
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+}
+
 #[tokio::test]
 async fn an_untracked_file_cannot_be_hidden_from_the_commit() {
     let fixture = Fixture::new(&["test -e needed"]);

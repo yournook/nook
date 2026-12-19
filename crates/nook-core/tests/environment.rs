@@ -85,6 +85,7 @@ fn daemon_fixture() {
                 worktree: &worktree,
                 project: &project,
                 branch: &format!("nook/{task}"),
+                diff: None,
             },
         );
         let status = daemon
@@ -204,6 +205,7 @@ async fn an_env_override_wins_over_the_login_shell() {
         worktree: home.path(),
         project: &project,
         branch: "nook/1",
+        diff: None,
     };
 
     let from_login = output_of(&login, &task, r#"printf %s "$SHARED""#).await;
@@ -215,20 +217,31 @@ async fn an_env_override_wins_over_the_login_shell() {
 }
 
 #[tokio::test]
-async fn checks_and_agents_see_the_task_variables() {
+async fn checks_and_agents_see_the_task_variables_and_only_checks_the_diff() {
     let home = TempHome::new();
     let worktree = home.path().join("worktree");
     std::fs::create_dir(&worktree).unwrap();
     let shell = stand_in_shell(home.path(), PROFILE);
-    let environment = Environment::from_shell(&shell, DEADLINE).await.unwrap();
+    // A daemon that a check of another nook started can inherit a `NOOK_DIFF`.
+    let stale = [("NOOK_DIFF".to_owned(), "/stale".to_owned())].into();
+    let environment = Environment::from_shell(&shell, DEADLINE)
+        .await
+        .unwrap()
+        .with_overrides(&stale);
     let project: ProjectName = "demo".parse().unwrap();
+    let diff = home.path().join("42.diff");
     let task = TaskVariables {
         id: TaskId::new(42).unwrap(),
         worktree: &worktree,
         project: &project,
         branch: "feature/login",
+        diff: None,
     };
-    let expected: BTreeMap<String, String> = [
+    let for_check = TaskVariables {
+        diff: Some(&diff),
+        ..task
+    };
+    let mut expected: BTreeMap<String, String> = [
         ("NOOK_TASK_ID", "42".to_owned()),
         ("NOOK_WORKTREE", worktree.display().to_string()),
         ("NOOK_PROJECT", "demo".to_owned()),
@@ -243,7 +256,7 @@ async fn checks_and_agents_see_the_task_variables() {
             .collect()
     };
 
-    let check: BTreeMap<String, String> = output_of(&environment, &task, "env")
+    let check: BTreeMap<String, String> = output_of(&environment, &for_check, "env")
         .await
         .lines()
         .filter_map(|line| line.split_once('='))
@@ -256,8 +269,9 @@ async fn checks_and_agents_see_the_task_variables() {
     let status = command.status().await.expect("the agent should run");
     assert!(status.success(), "{status}");
 
-    assert_eq!(task_variables(check), expected);
     assert_eq!(task_variables(agent.env()), expected);
+    expected.insert("NOOK_DIFF".to_owned(), diff.display().to_string());
+    assert_eq!(task_variables(check), expected);
 }
 
 #[tokio::test]

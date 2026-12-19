@@ -24,6 +24,7 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 
 - Nook finds the Git directory of the worktree before the agent starts, and keeps using it. It compares files through an index of its own.
 - If a file differs from the commit, or is neither in it nor ignored, no further check starts, and the task is an Error.
+- The diff that checks get in `NOOK_DIFF` is made the same way. Which files count as binary in it is decided by the `.gitattributes` of the commit that the task started from. This needs Git 2.41 or later.
 - A repository inside the worktree is refused unless the base branch has a submodule there. The files of a submodule must match the commit that the task branch names.
 
 **Later tasks keep their configuration.** The task is an Error if any of the following changes while the agent or the checks run. The reason names what changed, and Nook does not change it back.
@@ -33,7 +34,7 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 - The files in its `hooks` directory, `info/attributes`, and `info/exclude`.
 - Which branch is the default branch.
 
-**Other users cannot reach the daemon or its data.** The directory `~/.nook` and its socket are open only to you. Nook creates its logs and its worktree directory for you only. If `~/.nook` exists with wider permissions, the daemon narrows them when it starts.
+**Other users cannot reach the daemon or its data.** The directory `~/.nook` and its socket are open only to you. Nook creates its logs, its diffs, and its worktree directory for you only. If `~/.nook` exists with wider permissions, the daemon narrows them when it starts.
 
 **Processes end with their step.** When setup, the agent, or a check ends, Nook stops every process left in its process group, also after a crash of the daemon.
 

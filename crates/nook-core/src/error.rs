@@ -314,6 +314,13 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    /// The file with the diff of a task could not be written.
+    #[error("could not write the diff {}", path.display())]
+    WriteTaskDiff {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
     /// The ID of the current boot could not be read, so a process group could
     /// not be recorded for crash recovery.
     #[error("could not read the boot ID")]

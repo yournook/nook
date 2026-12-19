@@ -640,7 +640,7 @@ async fn run_setup(
     let timeout = preparation.config.setup_timeout;
     let mut command = Command::new("/bin/sh");
     command.args(["-c", setup]).current_dir(&task.worktree);
-    task_log::redirect(&mut command, preparation.logs, "setup")?;
+    let trimmer = task_log::redirect(&mut command, preparation.logs, "setup")?;
     preparation.environment.apply(
         &mut command,
         &TaskVariables {
@@ -662,7 +662,9 @@ async fn run_setup(
         () = cancel => Err(Error::Interrupted { step: "setup".to_owned() }),
         () = sleep(timeout) => Err(Error::SetupTimedOut { timeout }),
     };
-    supervisor.stop(pgid).await?;
+    let stopped = supervisor.stop(pgid).await;
+    trimmer.finish().await;
+    stopped?;
     result
 }
 

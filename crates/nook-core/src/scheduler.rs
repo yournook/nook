@@ -41,6 +41,7 @@ use crate::refs;
 use crate::status::{self, TaskDetails};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
+use crate::task_log;
 use crate::transition::Trigger;
 use crate::worktree::{self, BranchName, Cleaned, Preparation};
 
@@ -319,6 +320,53 @@ impl Scheduler {
         let cleaned = worktree::clean(&mut store, &lock, &registered.git_dir, id, &base)?;
         self.0.ended.send_replace(());
         Ok(cleaned)
+    }
+
+    /// Deletes the logs of task `id`, or of every Cleaned task of `project` if
+    /// `id` is `None`. Returns the tasks that had logs, ordered by ID. The
+    /// recorded events are kept.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there
+    /// is no such project or task, [`Error::NotCleaned`] if the task `id` is not
+    /// Cleaned, [`Error::DeleteTaskLogs`] if a directory cannot be deleted, and
+    /// the errors of reading the event store.
+    ///
+    /// # Panics
+    ///
+    /// Panics if deleting the logs panics.
+    pub async fn delete_logs(
+        &self,
+        project: ProjectName,
+        id: Option<TaskId>,
+    ) -> Result<Vec<TaskId>, Error> {
+        Registry::load(&self.0.nook)?.find_by_name(&project)?;
+        let nook = self.0.nook.clone();
+        let name = project.clone();
+        self.with_store(&project, move |store| {
+            // No state follows Cleaned, so no process writes to the logs of a
+            // task that is Cleaned here.
+            let cleaned = if let Some(id) = id {
+                let state = store.task(id)?.state;
+                if state != TaskState::Cleaned {
+                    return Err(Error::NotCleaned { id, state });
+                }
+                vec![id]
+            } else {
+                let mut tasks = store.tasks()?;
+                tasks.retain(|task| task.state == TaskState::Cleaned);
+                tasks.into_iter().map(|task| task.id).collect()
+            };
+            let mut deleted = Vec::new();
+            for id in cleaned {
+                if task_log::delete(&nook.task_logs(&name, id))? {
+                    deleted.push(id);
+                }
+            }
+            Ok(deleted)
+        })
+        .await
     }
 
     /// Starts the queued tasks of every project, as far as slots are free. A

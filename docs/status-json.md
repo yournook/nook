@@ -122,13 +122,13 @@ If the command fails, for example because the task does not exist, it prints not
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. |
 | `checks` | array | The checks that have ended, in the order they ran. |
 | `diff` | object or null | The changes of the task, or null before they are recorded. |
-| `logs` | array | The logs that exist, in the order the steps ran. |
+| `logs` | array | The logs that exist, in the order the steps ran. Empty after `nook task delete-logs`. |
 
 Each item of `checks`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `step` | string | The step that ran the check. The item of `logs` with the same `step` holds its output. |
+| `step` | string | The step that ran the check. The item of `logs` with the same `step`, if it exists, holds its output. |
 | `name` | string | The name of the check in `nook.toml`. |
 | `outcome` | string | `passed`, `failed`, or `timed_out`. |
 | `exit_code` | number or null | The exit code, or null if the check timed out or was killed by a signal. |
@@ -151,4 +151,4 @@ Each item of `logs`:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `step` | string | `setup`, `agent`, or `check-<number>`, counted from 1. |
-| `stdout`, `stderr` | string | The files that hold the output of the step. |
+| `stdout`, `stderr` | string | The files that hold the output of the step, at most 64 MiB each. A file that was cut off there ends with the line `[nook: output over the limit of 64 MiB was cut off here]`. |

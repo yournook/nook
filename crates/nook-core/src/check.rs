@@ -31,7 +31,7 @@ use crate::event::{CheckOutcome, CheckResult, StateChanged};
 use crate::project::ProjectName;
 use crate::store::EventStore;
 use crate::task::{Task, TaskState};
-use crate::task_log;
+use crate::task_log::{self, Trimmer};
 use crate::transition::Trigger;
 
 /// One run of the checks of a task.
@@ -153,8 +153,9 @@ async fn run_one(
     // Taken before the process starts, because recording its group takes time
     // in which the check already runs.
     let started = Instant::now();
+    let (command, trimmer) = command(run, number, check)?;
     let spawned = supervisor
-        .spawn_for_task(store, run.task.id, command(run, number, check)?)
+        .spawn_for_task(store, run.task.id, command)
         .await?;
     let pgid = spawned.pgid;
     let mut interrupted = false;
@@ -172,10 +173,13 @@ async fn run_one(
     let duration = started.elapsed();
     // The shutdown signals the check, so how it ended says nothing about the
     // commit.
-    if supervisor.is_stopping() {
+    let stopping = supervisor.is_stopping();
+    let stopped = supervisor.stop(pgid).await;
+    trimmer.finish().await;
+    if stopping {
         return Err(Error::DaemonStopping);
     }
-    supervisor.stop(pgid).await?;
+    stopped?;
     if interrupted {
         return Err(Error::Interrupted {
             step: format!("the check {:?}", check.name),
@@ -211,12 +215,16 @@ async fn run_one(
     Ok(failure)
 }
 
-fn command(run: &CheckRun<'_>, number: usize, check: &config::Check) -> Result<Command, Error> {
+fn command(
+    run: &CheckRun<'_>,
+    number: usize,
+    check: &config::Check,
+) -> Result<(Command, Trimmer), Error> {
     let mut command = Command::new("/bin/sh");
     command
         .args(["-c", &check.command])
         .current_dir(&run.task.worktree);
-    task_log::redirect(&mut command, run.logs, &task_log::check_step(number))?;
+    let trimmer = task_log::redirect(&mut command, run.logs, &task_log::check_step(number))?;
     run.environment.apply(
         &mut command,
         &TaskVariables {
@@ -226,5 +234,5 @@ fn command(run: &CheckRun<'_>, number: usize, check: &config::Check) -> Result<C
             branch: &run.task.branch,
         },
     );
-    Ok(command)
+    Ok((command, trimmer))
 }

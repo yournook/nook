@@ -22,7 +22,7 @@ use crate::event::StateChanged;
 use crate::project::ProjectName;
 use crate::store::EventStore;
 use crate::task::{Task, TaskState};
-use crate::task_log;
+use crate::task_log::{self, Trimmer};
 use crate::transition::Trigger;
 
 /// Replaced by the task prompt in each of `agent.args`.
@@ -78,13 +78,16 @@ pub async fn run(
     store.change_state(id, change)?;
 
     let spawned = match command(&run) {
-        Ok(command) => supervisor.spawn_for_task(store, id, command).await,
+        Ok((command, trimmer)) => supervisor
+            .spawn_for_task(store, id, command)
+            .await
+            .map(|spawned| (spawned, trimmer)),
         Err(error) => Err(error),
     };
     let (trigger, reason) = match spawned {
-        Ok(spawned) => {
+        Ok((spawned, trimmer)) => {
             tracing::info!(task = %id, pgid = spawned.pgid, "started the agent");
-            supervise(supervisor, spawned, run.agent, cancel).await
+            supervise(supervisor, spawned, trimmer, run.agent, cancel).await
         }
         Err(error) => (Trigger::AgentFailed, describe(&error)),
     };
@@ -93,7 +96,7 @@ pub async fn run(
     store.change_state(id, change)
 }
 
-fn command(run: &AgentRun<'_>) -> Result<Command, Error> {
+fn command(run: &AgentRun<'_>) -> Result<(Command, Trimmer), Error> {
     let mut command = Command::new(&run.agent.command);
     command
         .args(
@@ -103,7 +106,7 @@ fn command(run: &AgentRun<'_>) -> Result<Command, Error> {
                 .map(|arg| arg.replace(PROMPT, run.prompt)),
         )
         .current_dir(&run.task.worktree);
-    task_log::redirect(&mut command, run.logs, "agent")?;
+    let trimmer = task_log::redirect(&mut command, run.logs, "agent")?;
     run.environment.apply(
         &mut command,
         &TaskVariables {
@@ -113,14 +116,16 @@ fn command(run: &AgentRun<'_>) -> Result<Command, Error> {
             branch: &run.task.branch,
         },
     );
-    Ok(command)
+    Ok((command, trimmer))
 }
 
 /// Waits for the agent to exit, time out, or be cancelled, then stops what is
-/// left of its process group. Returns how the agent ended and why.
+/// left of its process group and trims its logs for the last time. Returns how
+/// the agent ended and why.
 async fn supervise(
     supervisor: &Supervisor,
     spawned: Spawned,
+    trimmer: Trimmer,
     agent: &config::Agent,
     cancel: impl Future<Output = ()>,
 ) -> (Trigger, String) {
@@ -145,7 +150,9 @@ async fn supervise(
             format!("the agent timed out after {:?}", agent.timeout),
         ),
     };
-    match supervisor.stop(pgid).await {
+    let stopped = supervisor.stop(pgid).await;
+    trimmer.finish().await;
+    match stopped {
         Ok(()) => (trigger, reason),
         Err(error) => {
             // A surviving process could still change what the checks verify.

@@ -3,7 +3,10 @@
 use std::fmt::Write as _;
 
 use anyhow::Context;
-use nook_core::event::{CheckOutcome, CheckResult, Decider, DiffSummary, FileChange, Verdict};
+use nook_core::config::OnFail;
+use nook_core::event::{
+    CheckOutcome, CheckResult, Decider, DiffSummary, FileChange, Subject, Verdict,
+};
 use nook_core::paths::NookDir;
 use nook_core::project::{DisplayName, Project, ProjectName, Registry};
 use nook_core::status::{StepLog, TaskDetails, TaskReport};
@@ -173,7 +176,13 @@ fn details(details: &TaskDetails) -> String {
                     Some(subject) => format!("{subject}: {}", signal.detail),
                     None => signal.detail.clone(),
                 };
-                [signal.kind.as_str().to_owned(), one_line(&detail)]
+                let log = match &signal.subject {
+                    Some(Subject::Check { name }) => check_log(details, name),
+                    _ => None,
+                };
+                let output =
+                    log.map_or_else(String::new, |log| format!(", see {}", log_files(log)));
+                [signal.kind.as_str().to_owned(), one_line(&detail) + &output]
             })
             .collect();
         let _ = write!(text, "\nsignals\n{}", table("  ", &rows));
@@ -206,15 +215,28 @@ fn details(details: &TaskDetails) -> String {
     text
 }
 
+/// The log of the check `name`, if it still exists.
+fn check_log<'a>(details: &'a TaskDetails, name: &str) -> Option<&'a StepLog> {
+    let check = details
+        .checks
+        .iter()
+        .find(|check| check.result.name == name)?;
+    details.logs.iter().find(|log| log.step == check.step)
+}
+
 fn check_outcome(result: &CheckResult) -> String {
     let seconds = result.duration.as_secs_f64();
-    match (result.outcome, result.exit_code) {
+    let outcome = match (result.outcome, result.exit_code) {
         (CheckOutcome::Passed, _) => format!("passed in {seconds:.1}s"),
         (CheckOutcome::Failed, Some(code)) => {
             format!("failed with exit code {code} after {seconds:.1}s")
         }
         (CheckOutcome::Failed, None) => format!("killed by a signal after {seconds:.1}s"),
         (CheckOutcome::TimedOut, _) => format!("timed out after {seconds:.1}s"),
+    };
+    match result.on_fail {
+        OnFail::Fail => outcome,
+        OnFail::Review => outcome + " (on_fail = \"review\")",
     }
 }
 

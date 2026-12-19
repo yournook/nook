@@ -66,7 +66,7 @@ use crate::task::{Task, TaskId};
 use crate::worktree::{Cleaned, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 11;
+pub const PROTOCOL_VERSION: u32 = 12;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -495,7 +495,7 @@ mod tests {
         ErrorCode, PROTOCOL_VERSION, Reply, Request, Response, Session, TaskDetails, TaskId,
         TaskReport, VERSION, parse_request,
     };
-    use crate::config::{Agent, ConfigFile, Gate, Worktree};
+    use crate::config::{Agent, ConfigFile, Gate, OnFail, Worktree};
     use crate::engine::Engine;
     use crate::event::{
         AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, ConfigRecorded,
@@ -641,6 +641,7 @@ mod tests {
                 step: "check-1".to_owned(),
                 result: CheckResult {
                     name: "test".to_owned(),
+                    on_fail: OnFail::Fail,
                     outcome: CheckOutcome::Failed,
                     exit_code: Some(1),
                     duration: Duration::from_millis(1234),
@@ -691,6 +692,7 @@ mod tests {
                 name: "test".to_owned(),
                 command: "cargo test".to_owned(),
                 timeout: Duration::from_secs(30),
+                on_fail: OnFail::Review,
                 file: ConfigFile::Project,
             }],
             worktree: Worktree {

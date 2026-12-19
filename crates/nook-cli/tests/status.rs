@@ -10,6 +10,7 @@ use std::process::Output;
 use std::time::Duration;
 
 use common::{LONG, StopDaemon};
+use nook_core::config::OnFail;
 use nook_core::event::{
     AgentPrompted, CheckOutcome, CheckResult, CommitRecorded, Decider, Decision, DiffSummary,
     FileChange, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
@@ -217,6 +218,7 @@ impl Fixture {
                 steps: &["agent", "check-1"],
                 ..Recorded::new(TaskState::NeedsReview, "every check passed, but")
             },
+            gate_not_passed(),
         ]
         .map(|task| self.record(task))
         .to_vec()
@@ -261,12 +263,39 @@ impl Recorded {
 fn check(name: &str, outcome: CheckOutcome, exit_code: Option<i32>, millis: u64) -> CheckResult {
     CheckResult {
         name: name.to_owned(),
+        on_fail: OnFail::Fail,
         outcome,
         exit_code,
         duration: Duration::from_millis(millis),
         commit: "c0ffee".to_owned(),
         config_commit: "c0f1".to_owned(),
         env_hash: "e1".to_owned(),
+    }
+}
+
+/// A task in which only a gate with `on_fail = "review"` did not pass.
+fn gate_not_passed() -> Recorded {
+    Recorded {
+        files: Some(changed_files()),
+        checks: vec![
+            check("fmt", CheckOutcome::Passed, Some(0), 340),
+            CheckResult {
+                on_fail: OnFail::Review,
+                ..check("mutants", CheckOutcome::Failed, Some(2), 61_000)
+            },
+        ],
+        signals: vec![Signal {
+            kind: SignalKind::GateNotPassed,
+            subject: Some(Subject::Check {
+                name: "mutants".to_owned(),
+            }),
+            detail: "the gate \"mutants\" exited with code 2".to_owned(),
+        }],
+        steps: &["agent", "check-1", "check-2"],
+        ..Recorded::new(
+            TaskState::NeedsReview,
+            "the gate \"mutants\" exited with code 2",
+        )
     }
 }
 

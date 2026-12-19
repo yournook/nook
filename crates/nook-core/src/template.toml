@@ -44,3 +44,14 @@ on_fail = "fail"
 name = "clippy"
 command = "cargo clippy -- -D warnings"
 timeout = "10m"
+
+# With on_fail = "review", a gate that does not pass never fails the task. A
+# person has to look at it instead. Such gates run after the others, and only if
+# those passed. This one changes the code that the task added, and tells whether a
+# test notices. It needs https://mutants.rs. $NOOK_DIFF is the diff of the task, and
+# $NOOK_CHECK_DIR is a directory outside the worktree for files that a gate writes.
+# [[gate]]
+# name = "mutants"
+# command = 'cargo mutants --in-diff "$NOOK_DIFF" --output "$NOOK_CHECK_DIR"'
+# timeout = "30m"
+# on_fail = "review"

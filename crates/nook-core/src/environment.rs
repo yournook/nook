@@ -29,12 +29,13 @@ use crate::task::TaskId;
 
 /// The variables that differ between tasks by design, so they are left out
 /// of the [`EnvHash`].
-pub const TASK_VARIABLES: [&str; 5] = [
+pub const TASK_VARIABLES: [&str; 6] = [
     "NOOK_TASK_ID",
     "NOOK_WORKTREE",
     "NOOK_PROJECT",
     "NOOK_BRANCH",
     "NOOK_DIFF",
+    "NOOK_CHECK_DIR",
 ];
 
 /// How long the login shell may take. Profiles took 10 to 47 ms in the
@@ -73,9 +74,18 @@ pub struct TaskVariables<'a> {
     pub project: &'a ProjectName,
     /// `NOOK_BRANCH`.
     pub branch: &'a str,
-    /// `NOOK_DIFF`, the absolute path of the task's diff. `None` for setup and
-    /// the agent, which run before there is one.
-    pub diff: Option<&'a Path>,
+    /// What only a check gets. `None` for setup and the agent.
+    pub check: Option<CheckVariables<'a>>,
+}
+
+/// The variables that only a check gets.
+#[derive(Debug, Clone, Copy)]
+pub struct CheckVariables<'a> {
+    /// `NOOK_DIFF`, the absolute path of the task's diff.
+    pub diff: &'a Path,
+    /// `NOOK_CHECK_DIR`, the absolute path of an empty directory outside the
+    /// worktree, for the files that the check writes.
+    pub dir: &'a Path,
 }
 
 /// A set of environment variables, sorted by name.
@@ -233,10 +243,10 @@ impl Environment {
     }
 
     /// Makes `command` run with exactly this environment and the variables of
-    /// `task`, which win over a variable of the same name. `NOOK_DIFF` is unset
-    /// if the task has no diff yet.
+    /// `task`, which win over a variable of the same name. Those of
+    /// [`CheckVariables`] are unset if the command is not a check.
     pub fn apply<'c>(&self, command: &'c mut Command, task: &TaskVariables<'_>) -> &'c mut Command {
-        let [id, worktree, project, branch, diff] = TASK_VARIABLES;
+        let [id, worktree, project, branch, diff, dir] = TASK_VARIABLES;
         command
             .env_clear()
             .envs(&self.0)
@@ -244,9 +254,9 @@ impl Environment {
             .env(worktree, task.worktree)
             .env(project, task.project.as_str())
             .env(branch, task.branch);
-        match task.diff {
-            Some(path) => command.env(diff, path),
-            None => command.env_remove(diff),
+        match task.check {
+            Some(check) => command.env(diff, check.diff).env(dir, check.dir),
+            None => command.env_remove(diff).env_remove(dir),
         }
     }
 }

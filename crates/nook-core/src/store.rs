@@ -124,6 +124,8 @@ UPDATE tasks SET previous_state = (
 ",
     // The `config_recorded` event and the signal `no_gate`.
     "",
+    // The signal `gate_not_passed`.
+    "",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -968,6 +970,7 @@ mod tests {
 
     use super::{EVENTS_OF_TASK, EventStore, MIGRATIONS, active_task};
     use crate::Error;
+    use crate::config::OnFail;
     use crate::event::{
         AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile,
         Decider, Decision, DiffSummary, Event, FileChange, RefChange, RefsChanged, SharedLink,
@@ -1023,6 +1026,7 @@ mod tests {
     fn check(name: &str, outcome: CheckOutcome) -> CheckResult {
         CheckResult {
             name: name.to_owned(),
+            on_fail: OnFail::Fail,
             outcome,
             exit_code: match outcome {
                 CheckOutcome::Passed => Some(0),
@@ -1389,6 +1393,7 @@ mod tests {
             data(1),
             serde_json::json!({
                 "name": "test",
+                "on_fail": "fail",
                 "outcome": "timed_out",
                 "exit_code": null,
                 "duration_ms": 1234,
@@ -1555,7 +1560,7 @@ mod tests {
     }
 
     #[test]
-    fn a_check_result_with_the_old_name_of_the_config_commit_is_read() {
+    fn a_check_result_of_an_older_nook_is_read() {
         let fixture = Fixture::new();
         let mut store = fixture.open();
         let id = store.create_task(|_| created("nook/1")).unwrap().id;
@@ -1583,6 +1588,7 @@ mod tests {
             panic!("expected a check result, got {:?}", events[1].event);
         };
         assert_eq!(result.config_commit, "ba5e");
+        assert_eq!(result.on_fail, OnFail::Fail);
     }
 
     #[test]

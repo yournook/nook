@@ -66,6 +66,7 @@ If the command fails, for example because the task does not exist, it prints not
       {
         "step": "check-1",
         "name": "test",
+        "on_fail": "fail",
         "outcome": "failed",
         "exit_code": 101,
         "duration_ms": 12340,
@@ -76,6 +77,7 @@ If the command fails, for example because the task does not exist, it prints not
       {
         "step": "check-2",
         "name": "e2e",
+        "on_fail": "fail",
         "outcome": "timed_out",
         "exit_code": null,
         "duration_ms": 600000,
@@ -137,8 +139,8 @@ If the command fails, for example because the task does not exist, it prints not
 | `prompt` | string or null | What the user wrote, or null if the task was created before Nook recorded it. |
 | `agent_prompt` | string or null | The whole text that the agent got: the `prompt` of the agent with what the user wrote in place of `{task}`. Null before the agent starts, and for a task that ran before Nook recorded it. |
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. |
-| `checks` | array | The checks that have ended, in the order they ran. |
-| `signals` | array | Why a person has to look at the task although no check failed. Empty if nothing was found, if a check did not pass, or if the checks have not ended. |
+| `checks` | array | The checks that have ended, in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |
+| `signals` | array | Why a person has to look at the task although no check failed it. Empty if nothing was found, if a check with `on_fail` `fail` did not pass, or if the checks have not ended. |
 | `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is cleaned. |
 | `diff` | object or null | The changes of the task, or null before they are recorded. |
 | `logs` | array | The logs that exist, in the order the steps ran. Empty after `nook task delete-logs`. |
@@ -149,6 +151,7 @@ Each item of `checks`:
 | --- | --- | --- |
 | `step` | string | The step that ran the check. The item of `logs` with the same `step`, if it exists, holds its output. |
 | `name` | string | The name of the gate in `nook.toml` or `~/.nook/nook.toml`. |
+| `on_fail` | string | What happens if the check does not pass. `fail`: the task fails. `review`: a person has to look at the task. |
 | `outcome` | string | `passed`, `failed`, or `timed_out`. |
 | `exit_code` | number or null | The exit code, or null if the check timed out or was killed by a signal. |
 | `duration_ms` | number | How long the check ran, in milliseconds. |
@@ -160,7 +163,7 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `kind` | string | What was found. `nothing_changed`: the task has the same files as its base commit. `no_gate`: neither `nook.toml` nor `~/.nook/nook.toml` has a gate, so nothing was checked. |
+| `kind` | string | What was found. `nothing_changed`: the task has the same files as its base commit. `no_gate`: neither `nook.toml` nor `~/.nook/nook.toml` has a gate, so nothing was checked. `gate_not_passed`: a check with `on_fail` `review` did not pass. Its subject is the check. |
 | `subject` | object, or missing | What the signal is about. Missing if it is about the whole task. |
 | `detail` | string | What was found, for a person. The wording can change. |
 
@@ -172,7 +175,7 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 | `check` | `name`, the name of the gate. |
 | `ref` | `name`, the full name of a branch, a tag, or a Git setting. `old` and `new`, what it held before and after, or null if it did not exist. |
 
-`nothing_changed` and `no_gate` have no subject. No other kind exists yet, so the types are listed for the kinds that follow.
+`nothing_changed` and `no_gate` have no subject, and `gate_not_passed` has one of the type `check`. No kind has a subject of another type yet, so the other types are listed for the kinds that follow. To find the output of a check, take the `step` of the item of `checks` with the same `name`, and look for it in `logs`.
 
 `decision`:
 

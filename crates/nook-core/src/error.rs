@@ -351,6 +351,13 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    /// The directory for the files that a check writes could not be created.
+    #[error("could not create the empty directory {} for a check", path.display())]
+    CheckDirectory {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
     /// The file with the diff of a task could not be written.
     #[error("could not write the diff {}", path.display())]
     WriteTaskDiff {

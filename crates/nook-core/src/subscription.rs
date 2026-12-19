@@ -369,6 +369,7 @@ mod tests {
                 if let Some(id) = pick(*task) {
                     let result = CheckResult {
                         name: "check".to_owned(),
+                        on_fail: crate::config::OnFail::Fail,
                         outcome: CheckOutcome::Passed,
                         exit_code: Some(0),
                         duration: Duration::from_millis(5),

@@ -9,7 +9,7 @@ use std::time::Duration;
 use toml::{Table, Value};
 
 use super::settings::{Settings, WorktreeSettings};
-use super::{Agent, ConfigFile, ConfigIssue, Gate, PROMPT, TASK};
+use super::{Agent, ConfigFile, ConfigIssue, Gate, OnFail, PROMPT, TASK};
 
 const DEFAULT_AGENT_TIMEOUT: Duration = Duration::from_hours(1);
 const DEFAULT_CHECK_TIMEOUT: Duration = Duration::from_mins(10);
@@ -167,20 +167,24 @@ impl Reader {
             .into_iter()
             .map(|entry| {
                 let (table, path) = (Some(entry.table), entry.path.as_str());
-                // "fail" is the default and the only value so far.
-                let on_fail = self.get(table, path, "on_fail", "a string", Value::as_str);
-                if let Some(other) = on_fail.filter(|value| *value != "fail") {
-                    self.issue(
-                        join(path, "on_fail"),
-                        format!("unknown value {other:?}, expected \"fail\""),
-                    );
-                }
+                let on_fail = match self.get(table, path, "on_fail", "a string", Value::as_str) {
+                    None | Some("fail") => OnFail::Fail,
+                    Some("review") => OnFail::Review,
+                    Some(other) => {
+                        self.issue(
+                            join(path, "on_fail"),
+                            format!("unknown value {other:?}, expected \"fail\" or \"review\""),
+                        );
+                        OnFail::Fail
+                    }
+                };
                 Gate {
                     name: entry.name,
                     command: self.required_text(table, path, "command"),
                     timeout: self
                         .duration(table, path, "timeout")
                         .unwrap_or(DEFAULT_CHECK_TIMEOUT),
+                    on_fail,
                     file: self.file,
                 }
             })

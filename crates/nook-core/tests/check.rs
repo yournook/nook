@@ -7,11 +7,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nook_core::check::{self, CheckRun};
-use nook_core::config::{self, Config, LoadedConfig};
+use nook_core::config::{self, Config, LoadedConfig, OnFail};
 use nook_core::environment::Environment;
 use nook_core::event::{
-    CheckOutcome, CheckResult, DiffSummary, Event, FileChange, SignalKind, StateChanged,
-    TaskCreated,
+    CheckOutcome, CheckResult, DiffSummary, Event, FileChange, Signal, SignalKind, StateChanged,
+    Subject, TaskCreated,
 };
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
@@ -141,6 +141,17 @@ impl Fixture {
             .collect()
     }
 
+    fn signals(&self) -> Vec<Signal> {
+        let events = self.store.events(self.task.id).unwrap().into_iter();
+        events
+            .filter_map(|recorded| match recorded.event {
+                Event::SignalsFound(found) => Some(found.signals),
+                _ => None,
+            })
+            .flatten()
+            .collect()
+    }
+
     /// The name, outcome, and exit code of each recorded result.
     fn outcomes(&self) -> Vec<(String, CheckOutcome, Option<i32>)> {
         self.results()
@@ -180,7 +191,16 @@ fn check(name: &str, command: &str) -> config::Gate {
         name: name.to_owned(),
         command: command.to_owned(),
         timeout: LONG,
+        on_fail: OnFail::Fail,
         file: config::ConfigFile::Project,
+    }
+}
+
+/// A check that sends the task to a person if it does not pass.
+fn review(name: &str, command: &str) -> config::Gate {
+    config::Gate {
+        on_fail: OnFail::Review,
+        ..check(name, command)
     }
 }
 
@@ -277,17 +297,135 @@ async fn a_task_that_changed_nothing_needs_review_only_if_every_check_passes() {
         let task = fixture.run(&[check("test", command)]).await;
 
         assert_eq!(task.state, state, "{}", task.reason);
-        let events = fixture.store.events(task.id).unwrap();
-        let found: Vec<SignalKind> = events
-            .into_iter()
-            .filter_map(|recorded| match recorded.event {
-                Event::SignalsFound(found) => Some(found.signals),
-                _ => None,
-            })
-            .flatten()
-            .map(|signal| signal.kind)
-            .collect();
+        let found: Vec<SignalKind> = fixture.signals().iter().map(|s| s.kind).collect();
         assert_eq!(found, kinds, "{command}");
+    }
+}
+
+#[tokio::test]
+async fn a_gate_for_review_does_not_run_if_another_gate_fails_the_task() {
+    let mut fixture = Fixture::new();
+
+    let task = fixture
+        .run(&[check("test", "exit 1"), review("mutants", "echo ran > log")])
+        .await;
+
+    assert_eq!(task.state, TaskState::Failed, "{}", task.reason);
+    assert!(!task.worktree.join("log").exists());
+    assert_eq!(
+        fixture.outcomes(),
+        [("test".to_owned(), CheckOutcome::Failed, Some(1))]
+    );
+    assert_eq!(fixture.signals(), []);
+}
+
+#[tokio::test]
+async fn a_gate_for_review_that_does_not_pass_needs_review() {
+    let timeout = Duration::from_secs(1);
+    for (command, state, outcome, detail) in [
+        ("exit 0", TaskState::Passed, CheckOutcome::Passed, None),
+        (
+            "exit 2",
+            TaskState::NeedsReview,
+            CheckOutcome::Failed,
+            Some("the gate \"mutants\" exited with code 2"),
+        ),
+        (
+            "sleep 600",
+            TaskState::NeedsReview,
+            CheckOutcome::TimedOut,
+            Some("the gate \"mutants\" timed out after 1s"),
+        ),
+    ] {
+        let mut fixture = Fixture::new();
+        let mut mutants = review("mutants", command);
+        if outcome == CheckOutcome::TimedOut {
+            mutants.timeout = timeout;
+        }
+
+        let task = fixture.run(&[check("test", "true"), mutants]).await;
+
+        assert_eq!(task.state, state, "{command}: {}", task.reason);
+        let expected: Vec<Signal> = detail
+            .into_iter()
+            .map(|detail| Signal {
+                kind: SignalKind::GateNotPassed,
+                subject: Some(Subject::Check {
+                    name: "mutants".to_owned(),
+                }),
+                detail: detail.to_owned(),
+            })
+            .collect();
+        assert_eq!(fixture.signals(), expected, "{command}");
+        assert_eq!(task.reason, detail.unwrap_or("every check passed"));
+        let results = fixture.results();
+        let recorded: Vec<_> = results.iter().map(|r| (r.on_fail, r.outcome)).collect();
+        assert_eq!(
+            recorded,
+            [
+                (OnFail::Fail, CheckOutcome::Passed),
+                (OnFail::Review, outcome)
+            ],
+            "{command}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn every_gate_for_review_runs_after_the_others_even_after_one_fails() {
+    let mut fixture = Fixture::new();
+
+    let task = fixture
+        .run(&[
+            review("first", "echo first >> log; exit 2"),
+            check("test", "echo test >> log"),
+            review("second", "echo second >> log"),
+        ])
+        .await;
+
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    assert_eq!(fixture.log(), "test\nfirst\nsecond\n");
+    assert_eq!(
+        fixture.outcomes(),
+        [
+            ("test".to_owned(), CheckOutcome::Passed, Some(0)),
+            ("first".to_owned(), CheckOutcome::Failed, Some(2)),
+            ("second".to_owned(), CheckOutcome::Passed, Some(0)),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_gate_for_review_that_cannot_be_started_moves_the_task_to_error() {
+    let mut fixture = Fixture::new();
+    // A directory in place of the log of the second check.
+    std::fs::create_dir_all(fixture.logs.join("check-2.stdout")).unwrap();
+
+    let task = fixture
+        .run(&[check("test", "true"), review("mutants", "true")])
+        .await;
+
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    assert!(task.reason.contains("\"mutants\""), "{}", task.reason);
+    assert_eq!(fixture.signals(), []);
+}
+
+#[tokio::test]
+async fn each_check_gets_an_empty_directory_of_its_own_outside_the_worktree() {
+    let mut fixture = Fixture::new();
+    // What an earlier run left is not seen by the check.
+    let earlier = fixture.logs.join("check-1.files");
+    std::fs::create_dir_all(earlier.join("old")).unwrap();
+    let write = "test -z \"$(ls -A \"$NOOK_CHECK_DIR\")\" && echo x > \"$NOOK_CHECK_DIR/report\"";
+
+    let task = fixture.run(&[check("a", write), check("b", write)]).await;
+
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    for step in ["check-1", "check-2"] {
+        let dir = fixture.logs.join(format!("{step}.files"));
+        assert!(!dir.starts_with(&task.worktree));
+        assert_eq!(std::fs::read_to_string(dir.join("report")).unwrap(), "x\n");
+        assert!(!dir.join("old").exists());
     }
 }
 
@@ -304,6 +442,7 @@ async fn a_result_records_what_it_ran_against_and_how_long_it_took() {
         results,
         [CheckResult {
             name: "slow".to_owned(),
+            on_fail: OnFail::Fail,
             outcome: CheckOutcome::Passed,
             exit_code: Some(0),
             duration,

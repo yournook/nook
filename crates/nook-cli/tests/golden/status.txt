@@ -11,6 +11,7 @@ ID  STATE         BRANCH         REASON
 9   needs_review  nook/9         every check passed, but nothing changed compared to the base commit ba5e
 10  passed        nook/10        the empty change is intended
 11  failed        nook/11        not wanted: \u{1b}[31mred
+12  needs_review  nook/12        the gate "mutants" exited with code 2
 
 $ nook status 1
 task 1 queued
@@ -153,7 +154,7 @@ signals
   nothing_changed  nothing changed compared to the base commit ba5e
   nothing_changed  src/lib.rs: about a file
   nothing_changed  src/lib.rs:12: about a line
-  nothing_changed  check "fmt": about a check
+  nothing_changed  check "fmt": about a check, see /home/dev/.nook/projects/app/logs/9/check-1.{stdout,stderr}
   nothing_changed  refs/heads/\u{202e}x: about a ref
 
 no changed files
@@ -176,7 +177,7 @@ signals
   nothing_changed  nothing changed compared to the base commit ba5e
   nothing_changed  src/lib.rs: about a file
   nothing_changed  src/lib.rs:12: about a line
-  nothing_changed  check "fmt": about a check
+  nothing_changed  check "fmt": about a check, see /home/dev/.nook/projects/app/logs/10/check-1.{stdout,stderr}
   nothing_changed  refs/heads/\u{202e}x: about a ref
 
 decision
@@ -204,7 +205,7 @@ signals
   nothing_changed  nothing changed compared to the base commit ba5e
   nothing_changed  src/lib.rs: about a file
   nothing_changed  src/lib.rs:12: about a line
-  nothing_changed  check "fmt": about a check
+  nothing_changed  check "fmt": about a check, see /home/dev/.nook/projects/app/logs/11/check-1.{stdout,stderr}
   nothing_changed  refs/heads/\u{202e}x: about a ref
 
 decision
@@ -217,4 +218,27 @@ no changed files
 logs
   agent  /home/dev/.nook/projects/app/logs/11/agent.{stdout,stderr}
   fmt    /home/dev/.nook/projects/app/logs/11/check-1.{stdout,stderr}
+
+$ nook status 12
+task 12 needs_review
+  reason    the gate "mutants" exited with code 2
+  branch    nook/12
+  worktree  /home/dev/.nook/worktrees/app/nook-12
+  commit    c0ffee
+
+checks
+  fmt      passed in 0.3s
+  mutants  failed with exit code 2 after 61.0s (on_fail = "review")
+
+signals
+  gate_not_passed  check "mutants": the gate "mutants" exited with code 2, see /home/dev/.nook/projects/app/logs/12/check-2.{stdout,stderr}
+
+changed files (2)
+  +10 -2  src/lib.rs
+  binary  logo.png
+
+logs
+  agent    /home/dev/.nook/projects/app/logs/12/agent.{stdout,stderr}
+  fmt      /home/dev/.nook/projects/app/logs/12/check-1.{stdout,stderr}
+  mutants  /home/dev/.nook/projects/app/logs/12/check-2.{stdout,stderr}
 

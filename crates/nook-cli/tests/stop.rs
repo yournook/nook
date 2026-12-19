@@ -60,15 +60,24 @@ fn it_stops_the_daemon_and_the_agent_and_the_next_command_starts_a_new_daemon() 
     let old = pid_in_lock(&home).expect("a daemon should run");
     let store = EventStore::open(&nook, &project).expect("the store should open");
     let id = TaskId::new(1).expect("1 is a task ID");
-    let groups: Vec<u32> = store
-        .events(id)
-        .expect("the events should be read")
-        .into_iter()
-        .filter_map(|recorded| match recorded.event {
-            Event::ProcessGroupStarted(started) => Some(started.pgid),
-            _ => None,
-        })
-        .collect();
+    // The daemon records a process group just after it has started it, so
+    // `ready` can exist before the event.
+    let groups = wait_until(LONG, || {
+        let groups: Vec<u32> = store
+            .events(id)
+            .expect("the events should be read")
+            .into_iter()
+            .filter_map(|recorded| match recorded.event {
+                Event::ProcessGroupStarted(started) => Some(started.pgid),
+                _ => None,
+            })
+            .collect();
+        if groups.is_empty() {
+            Err("no process group is recorded yet")
+        } else {
+            Ok(groups)
+        }
+    });
     assert_eq!(groups.len(), 1, "only the agent was started");
     assert_ne!(live_processes_in_group(groups[0]), Vec::<u32>::new());
 

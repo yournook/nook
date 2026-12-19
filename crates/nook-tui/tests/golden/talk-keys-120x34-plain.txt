@@ -20,18 +20,18 @@
     ┃│                                                                                                            │┃
     ┃│                                                                                                            │┃
     ┃│                                                                                                            │┃
-    ┃│                                                                                                            │┃
 ╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮│┃
 │ task 18                             move                                go                                     ││┃
 │  i         type to the agent         j k       scroll the terminal       q         back to the details         ││┃
-│  a         it is decided             ctrl+d/u  by half of its height     ctrl+g    send ctrl+g, and type       ││┃───╮
-│  f         finish and check                                              n         new task                    ││┃   │
-│  s         stop                                                          :         type a command              │╯┃   │
-│                                                                          ctrl+c x2 leave nook                  │ ┃   │
+│  a         it is decided             ctrl+d/u  by half of its height     ctrl+g    send ctrl+g, and type       ││┃
+│  f         finish and check                                              n         new task                    ││┃───╮
+│  s         stop                                                          :         type a command              ││┃   │
+│  o         what was asked                                                ctrl+c x2 leave nook                  │╯┃   │
+│  O         issue #52 on GitHub                                                                                 │ ┃   │
 │                                                                                                                │ ┃   │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │━┛───╯
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   i go on talking   s stop   n new                                       h j k l move  / find
+  space keys   enter open   i go on talking   s stop   n new   o task                              h j k l move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -196,51 +196,53 @@
 21:5-5 dim
 21:114-114 dim
 21:115-115 bold
-22:4-4 bold
-22:5-5 dim
+22:0-1 bold
+22:3-6 bold
+22:8-10 bold
+22:12-14 bold
+22:16-17 bold
+22:19-22 bold
+22:24-113 bold
 22:114-114 dim
 22:115-115 bold
-23:0-1 bold
-23:3-6 bold
-23:8-10 bold
-23:12-14 bold
-23:16-17 bold
-23:19-22 bold
-23:24-113 bold
+23:0-0 bold
+23:2-5 bold
+23:7-8 bold
+23:38-41 bold
+23:74-75 bold
+23:113-113 bold
 23:114-114 dim
 23:115-115 bold
 24:0-0 bold
-24:2-5 bold
-24:7-8 bold
-24:38-41 bold
-24:74-75 bold
+24:3-3 bold
+24:13-16 bold
+24:18-19 bold
+24:21-23 bold
+24:25-29 bold
+24:39-39 bold
+24:41-41 bold
+24:49-54 dim
+24:56-58 dim
+24:60-67 dim
+24:75-75 bold
 24:113-113 bold
 24:114-114 dim
 24:115-115 bold
 25:0-0 bold
 25:3-3 bold
-25:13-16 bold
-25:18-19 bold
-25:21-23 bold
-25:25-29 bold
-25:39-39 bold
-25:41-41 bold
-25:49-54 dim
-25:56-58 dim
-25:60-67 dim
-25:75-75 bold
+25:39-46 bold
+25:49-50 dim
+25:52-55 dim
+25:57-58 dim
+25:60-62 dim
+25:64-69 dim
+25:75-80 bold
 25:113-113 bold
 25:114-114 dim
 25:115-115 bold
 26:0-0 bold
 26:3-3 bold
-26:39-46 bold
-26:49-50 dim
-26:52-55 dim
-26:57-58 dim
-26:60-62 dim
-26:64-69 dim
-26:75-80 bold
+26:75-75 bold
 26:113-113 bold
 26:114-114 dim
 26:115-115 bold
@@ -254,14 +256,14 @@
 27:119-119 dim
 28:0-0 bold
 28:3-3 bold
-28:75-75 bold
+28:75-80 bold
+28:82-83 bold
 28:113-113 bold
 28:114-114 dim
 28:115-115 bold
 28:119-119 dim
 29:0-0 bold
-29:75-80 bold
-29:82-83 bold
+29:3-3 bold
 29:113-113 bold
 29:115-115 bold
 29:119-119 dim
@@ -295,6 +297,8 @@
 33:48-51 dim
 33:55-55 dim
 33:57-59 dim
+33:63-63 dim
+33:65-68 dim
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

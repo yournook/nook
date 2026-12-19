@@ -20,18 +20,18 @@
     ┃│                                                                                                            │┃
     ┃│                                                                                                            │┃
     ┃│                                                                                                            │┃
-    ┃│                                                                                                            │┃
 ╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮│┃
 │ task 18                             move                                go                                     ││┃
 │  i         type to the agent         j k       scroll the terminal       q         back to the details         ││┃
-│  a         it is decided             ctrl+d/u  by half of its height     ctrl+g    send ctrl+g, and type       ││┃───╮
-│  f         finish and check                                              n         new task                    ││┃   │
-│  s         stop                                                          :         type a command              │╯┃   │
-│                                                                          ctrl+c x2 leave nook                  │ ┃   │
+│  a         it is decided             ctrl+d/u  by half of its height     ctrl+g    send ctrl+g, and type       ││┃
+│  f         finish and check                                              n         new task                    ││┃───╮
+│  s         stop                                                          :         type a command              ││┃   │
+│  o         what was asked                                                ctrl+c x2 leave nook                  │╯┃   │
+│  O         issue #52 on GitHub                                                                                 │ ┃   │
 │                                                                                                                │ ┃   │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │━┛───╯
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   i go on talking   s stop   n new                                       h j k l move  / find
+  space keys   enter open   i go on talking   s stop   n new   o task                              h j k l move  / find
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -221,85 +221,90 @@
 21:5-5 line
 21:114-114 line
 21:115-115 mauve
-22:4-4 mauve
-22:5-5 line
+22:0-1 yellow on panel
+22:2-2 on panel
+22:3-6 yellow on panel bold
+22:7-7 on panel
+22:8-10 yellow on panel bold
+22:11-11 on panel
+22:12-14 yellow on panel bold
+22:15-15 on panel
+22:16-17 yellow on panel bold
+22:18-18 on panel
+22:19-22 yellow on panel bold
+22:23-23 on panel
+22:24-113 yellow on panel
 22:114-114 line
 22:115-115 mauve
-23:0-1 yellow on panel
-23:2-2 on panel
-23:3-6 yellow on panel bold
-23:7-7 on panel
-23:8-10 yellow on panel bold
-23:11-11 on panel
-23:12-14 yellow on panel bold
-23:15-15 on panel
-23:16-17 yellow on panel bold
-23:18-18 on panel
-23:19-22 yellow on panel bold
-23:23-23 on panel
-23:24-113 yellow on panel
+23:0-0 yellow on panel
+23:1-1 on panel
+23:2-5 blue on panel bold
+23:6-6 on panel
+23:7-8 blue on panel bold
+23:9-37 on panel
+23:38-41 blue on panel bold
+23:42-73 on panel
+23:74-75 blue on panel bold
+23:76-112 on panel
+23:113-113 yellow on panel
 23:114-114 line
 23:115-115 mauve
 24:0-0 yellow on panel
 24:1-1 on panel
-24:2-5 blue on panel bold
-24:6-6 on panel
-24:7-8 blue on panel bold
-24:9-37 on panel
-24:38-41 blue on panel bold
-24:42-73 on panel
-24:74-75 blue on panel bold
+24:2-2 on surface
+24:3-3 yellow on surface bold
+24:4-12 on surface
+24:13-16 on surface bold
+24:17-17 on surface
+24:18-19 on surface bold
+24:20-20 on surface
+24:21-23 on surface bold
+24:24-24 on surface
+24:25-29 on surface bold
+24:30-36 on surface
+24:37-38 on panel
+24:39-39 yellow on panel bold
+24:40-40 on panel
+24:41-41 yellow on panel bold
+24:42-48 on panel
+24:49-54 dim on panel
+24:55-55 on panel
+24:56-58 dim on panel
+24:59-59 on panel
+24:60-67 dim on panel
+24:68-74 on panel
+24:75-75 yellow on panel bold
 24:76-112 on panel
 24:113-113 yellow on panel
 24:114-114 line
 24:115-115 mauve
 25:0-0 yellow on panel
-25:1-1 on panel
-25:2-2 on surface
-25:3-3 yellow on surface bold
-25:4-12 on surface
-25:13-16 on surface bold
-25:17-17 on surface
-25:18-19 on surface bold
-25:20-20 on surface
-25:21-23 on surface bold
-25:24-24 on surface
-25:25-29 on surface bold
-25:30-36 on surface
-25:37-38 on panel
-25:39-39 yellow on panel bold
-25:40-40 on panel
-25:41-41 yellow on panel bold
-25:42-48 on panel
-25:49-54 dim on panel
-25:55-55 on panel
-25:56-58 dim on panel
+25:1-2 on panel
+25:3-3 yellow on panel bold
+25:4-38 on panel
+25:39-46 yellow on panel bold
+25:47-48 on panel
+25:49-50 dim on panel
+25:51-51 on panel
+25:52-55 dim on panel
+25:56-56 on panel
+25:57-58 dim on panel
 25:59-59 on panel
-25:60-67 dim on panel
-25:68-74 on panel
-25:75-75 yellow on panel bold
-25:76-112 on panel
+25:60-62 dim on panel
+25:63-63 on panel
+25:64-69 dim on panel
+25:70-74 on panel
+25:75-80 yellow on panel bold
+25:81-112 on panel
 25:113-113 yellow on panel
 25:114-114 line
 25:115-115 mauve
 26:0-0 yellow on panel
 26:1-2 on panel
 26:3-3 yellow on panel bold
-26:4-38 on panel
-26:39-46 yellow on panel bold
-26:47-48 on panel
-26:49-50 dim on panel
-26:51-51 on panel
-26:52-55 dim on panel
-26:56-56 on panel
-26:57-58 dim on panel
-26:59-59 on panel
-26:60-62 dim on panel
-26:63-63 on panel
-26:64-69 dim on panel
-26:70-74 on panel
-26:75-80 yellow on panel bold
-26:81-112 on panel
+26:4-74 on panel
+26:75-75 yellow on panel bold
+26:76-112 on panel
 26:113-113 yellow on panel
 26:114-114 line
 26:115-115 mauve
@@ -319,19 +324,19 @@
 28:1-2 on panel
 28:3-3 yellow on panel bold
 28:4-74 on panel
-28:75-75 yellow on panel bold
-28:76-112 on panel
+28:75-80 yellow on panel bold
+28:81-81 on panel
+28:82-83 yellow on panel bold
+28:84-112 on panel
 28:113-113 yellow on panel
 28:114-114 line
 28:115-115 mauve
 28:116-118 on #1c1c2b
 28:119-119 #5b4e74 on #1c1c2b
 29:0-0 yellow on panel
-29:1-74 on panel
-29:75-80 yellow on panel bold
-29:81-81 on panel
-29:82-83 yellow on panel bold
-29:84-112 on panel
+29:1-2 on panel
+29:3-3 yellow on panel bold
+29:4-112 on panel
 29:113-113 yellow on panel
 29:115-115 mauve
 29:116-118 on #1c1c2b
@@ -403,7 +408,13 @@
 33:56-56 on #252536
 33:57-59 #5b5e73 on #252536
 33:60-60 on #252536
-33:61-98 on #1c1c2b
+33:61-61 on #1c1c2b
+33:62-62 on #252536
+33:63-63 #6b635b on #252536 bold
+33:64-64 on #252536
+33:65-68 #5b5e73 on #252536
+33:69-69 on #252536
+33:70-98 on #1c1c2b
 33:99-99 hover on #1c1c2b
 33:100-100 on #1c1c2b
 33:101-101 hover on #1c1c2b

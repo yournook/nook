@@ -31,7 +31,7 @@
 │ Ta┃  space keys   q close   n next match   c recheck   D drop             j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   i talk   t retry   c recheck   D drop   n new                          h j k l move  / find
+  space keys   enter open   i talk   t retry   c recheck   D drop   n new   o task                 h j k l move  / find
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -380,7 +380,13 @@
 33:69-69 on #e3e5ec
 33:70-72 #b0b3be on #e3e5ec
 33:73-73 on #e3e5ec
-33:74-98 on #eceef3
+33:74-74 on #eceef3
+33:75-75 on #e3e5ec
+33:76-76 #cdbc9f on #e3e5ec bold
+33:77-77 on #e3e5ec
+33:78-81 #b0b3be on #e3e5ec
+33:82-82 on #e3e5ec
+33:83-98 on #eceef3
 33:99-99 #c1c4ce on #eceef3
 33:100-100 on #eceef3
 33:101-101 #c1c4ce on #eceef3

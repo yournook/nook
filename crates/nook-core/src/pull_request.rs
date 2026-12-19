@@ -29,6 +29,7 @@ use crate::branch::ensure_at;
 use crate::environment::Environment;
 use crate::event::{CheckOutcome, PullRequest, Verdict};
 use crate::git::{git_line, run_git, set_up};
+use crate::issue::Issue;
 use crate::lock::ProjectLock;
 use crate::status::TaskDetails;
 use crate::store::EventStore;
@@ -271,7 +272,7 @@ fn push_failure(stdout: &str, stderr: &str) -> String {
 }
 
 /// The repository on GitHub that a push to [`REMOTE`] goes to.
-fn repository_of(repo: &Path) -> Result<String, Error> {
+pub(crate) fn repository_of(repo: &Path) -> Result<String, Error> {
     if git_line(repo, &["config", "--get-regexp", r"^remote\.origin\."])?.is_none() {
         return Err(Error::NoRemote);
     }
@@ -358,13 +359,29 @@ fn body_for(task: &Task, details: &TaskDetails) -> String {
         Some(_) => "by a person".to_owned(),
         None => "nothing needed a person".to_owned(),
     };
-    let asked = task.prompt.as_deref().unwrap_or_default().trim();
+    let prompt = task.prompt.as_deref().unwrap_or_default();
+    let asked = match &task.issue {
+        Some(issue) => format!("Closes #{}.\n\n{}", issue.number, added_to(issue, prompt)),
+        None => prompt.to_owned(),
+    };
+    let asked = asked.trim();
     let checked = format!("Checked by Nook:\n\n- gates: {gates}\n- approved: {approved}\n");
     if asked.is_empty() {
         checked
     } else {
         format!("{asked}\n\n{checked}")
     }
+}
+
+/// What the user added to the text of `issue`, or the whole `prompt` if they changed that
+/// text. The pull request has a link to the issue, and the text of a stranger could
+/// mention people or close other issues from there.
+fn added_to<'a>(issue: &Issue, prompt: &'a str) -> &'a str {
+    prompt
+        .strip_prefix(&issue.text())
+        .filter(|added| added.is_empty() || added.starts_with(char::is_whitespace))
+        .unwrap_or(prompt)
+        .trim()
 }
 
 /// A pull request as GitHub tells it.
@@ -376,9 +393,9 @@ struct Opened {
 }
 
 /// One repository on GitHub, through `gh`.
-struct GitHub<'a> {
-    environment: &'a Environment,
-    repository: &'a str,
+pub(crate) struct GitHub<'a> {
+    pub(crate) environment: &'a Environment,
+    pub(crate) repository: &'a str,
 }
 
 impl GitHub<'_> {
@@ -396,7 +413,7 @@ impl GitHub<'_> {
     }
 
     /// Asks for `path` of the repository, or sends `input` to it.
-    fn api<T: for<'de> Deserialize<'de>>(
+    pub(crate) fn api<T: for<'de> Deserialize<'de>>(
         &self,
         path: &str,
         input: Option<&Value>,
@@ -482,9 +499,10 @@ fn run(command: Command, input: &[u8], limit: Duration) -> io::Result<Output> {
 mod tests {
     use std::collections::HashSet;
 
-    use super::{commit_to_push, parse_url, push_failure, query_value, without_login};
+    use super::{added_to, commit_to_push, parse_url, push_failure, query_value, without_login};
     use crate::Error;
     use crate::event::PullRequest;
+    use crate::issue::Issue;
     use crate::task::{TaskId, TaskState};
     use crate::transition::transitions;
 
@@ -579,5 +597,24 @@ mod tests {
             push_failure(stdout, stderr),
             "[remote rejected] (protected branch hook declined) remote: GH006: Protected branch"
         );
+    }
+
+    #[test]
+    fn only_what_the_user_added_to_an_issue_is_repeated() {
+        let issue = Issue {
+            number: 52,
+            url: "https://github.com/yournook/app/issues/52".to_owned(),
+            title: "Limit the login".to_owned(),
+            body: "Thanks @someone. Fixes #7.\n".to_owned(),
+        };
+        let text = issue.text();
+
+        assert_eq!(added_to(&issue, &text), "");
+        let added = format!("{text}\n\nKeep the old limit.\n");
+        assert_eq!(added_to(&issue, &added), "Keep the old limit.");
+        // The user changed the last word, so this is a text of their own.
+        let changed = format!("{text}a");
+        assert_eq!(added_to(&issue, &changed), changed);
+        assert_eq!(added_to(&issue, " Do it. "), "Do it.");
     }
 }

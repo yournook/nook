@@ -7,11 +7,12 @@
 
 use crate::error::describe;
 use crate::event::Verdict;
+use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::protocol::{ErrorCode, Response};
 use crate::pull_request::Target;
-use crate::scheduler::Scheduler;
+use crate::scheduler::{Scheduler, Work};
 use crate::status::TaskReport;
 use crate::subscription::Subscription;
 use crate::task::TaskId;
@@ -29,6 +30,7 @@ pub enum Command {
         agent: Option<String>,
         scope: Vec<PathPattern>,
         prompt: String,
+        issue: Option<Issue>,
     },
     /// Creates an interactive task, as [`Scheduler::request_interactive`] does.
     RunInteractive {
@@ -37,6 +39,7 @@ pub enum Command {
         agent: Option<String>,
         scope: Vec<PathPattern>,
         prompt: Option<String>,
+        issue: Option<Issue>,
     },
     /// Ends the session of an interactive task, as [`Scheduler::finish_session`]
     /// does.
@@ -79,6 +82,8 @@ pub enum Command {
         prompt: Option<String>,
         agent: Option<String>,
     },
+    /// Lists the open issues of the repository, as [`Scheduler::open_issues`] does.
+    ListIssues { project: ProjectName },
     /// Finds out what opening a pull request would do, as
     /// [`Scheduler::plan_pull_request`] does.
     PlanPullRequest { project: ProjectName, task: TaskId },
@@ -180,8 +185,9 @@ impl Engine {
                 agent,
                 scope,
                 prompt,
+                issue,
             } => scheduler
-                .request(project, branch, agent, scope, prompt)
+                .request_from(project, branch, agent, scope, Work::Prompt(prompt), issue)
                 .await
                 .map(Response::from),
             Command::RunInteractive {
@@ -190,8 +196,16 @@ impl Engine {
                 agent,
                 scope,
                 prompt,
+                issue,
             } => scheduler
-                .request_interactive(project, branch, agent, scope, prompt)
+                .request_from(
+                    project,
+                    branch,
+                    agent,
+                    scope,
+                    Work::Conversation(prompt),
+                    issue,
+                )
                 .await
                 .map(Response::from),
             Command::FinishSession { project, task } => scheduler
@@ -255,6 +269,10 @@ impl Engine {
                 .retry(project, task, prompt, agent)
                 .await
                 .map(Response::from),
+            Command::ListIssues { project } => scheduler
+                .open_issues(project)
+                .await
+                .map(Response::OpenIssues),
             Command::PlanPullRequest { project, task } => scheduler
                 .plan_pull_request(project, task)
                 .await

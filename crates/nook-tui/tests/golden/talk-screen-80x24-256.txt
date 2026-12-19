@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  ctrl+g stop typing   /exit finish and check    other keys go to the agent ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i go on talking   s stop   n new   j k move  / find
+  space keys   enter open   i go on talking   s stop   n new   o task  j k move
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -184,13 +184,12 @@
 23:53-53 on 234
 23:55-55 241 bold
 23:57-59 241
-23:61-62 on 234
-23:63-63 239 on 234
-23:64-64 on 234
-23:65-65 239 on 234
-23:66-66 on 234
-23:67-70 239 on 234
-23:71-72 on 234
+23:61-61 on 234
+23:63-63 241 bold
+23:65-68 241
+23:70-70 on 234
+23:71-71 239 on 234
+23:72-72 on 234
 23:73-73 239 on 234
 23:74-74 on 234
 23:75-78 239 on 234

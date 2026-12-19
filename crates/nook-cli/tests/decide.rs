@@ -131,6 +131,7 @@ impl Fixture {
                 agent: Some("fake".to_owned()),
                 scope: Vec::new(),
                 interactive: false,
+                issue: None,
             }
         };
         let task = self.store().create_task(created);

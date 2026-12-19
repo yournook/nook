@@ -2,7 +2,7 @@
 
  Queued              1   Working                    4   Needs you                         6   Ready                  2
  ─────────────────────   ────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────
-╭─ · 23 ───────── 1m ─╮ ╭─ ▸ 22 ──────────────── 0s ─╮ ┏━ ? 18 ━━━━━━━━━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────── 5h ─╮
+╭─ · 23 ───────── 1m ─╮ ╭─ ▸ 22 ──────────────── 0s ─╮ ┏━ ? 18 · issue #52 ━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────── 5h ─╮
 │ Update the changel… │ │ Show unread messages in t… │ ┃ Add rate limiting to the login e… ┃ │ Use the new logger in… │
 │ waits for a slot    │ │ setup                      │ ┃ every check passed, but Specs ar… ┃ │ every check passed     │
 ╰─────────────────────╯ ╰ ▸agent ·gates ·you ·PR ────╯ ┗ ✓agent ✓gates ?you ·PR ━━━━━━━━━━━┛ ╰────────────────────────╯
@@ -28,10 +28,10 @@
 │ ● protected file changed docs/spec/auth.md:20   ● protected file changed tests/legacy_login.rs                       │
 │ ● high risk Cargo.lock   ● gate not passed mutation   ● result changed test                                          │
 │ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                                      3 commits, 6 files  │
-│ Add rate limiting to the login endpoint  An attacker can try passwords as fast as the server answers.                │
+│ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as the server answers.     │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new             h j k l move  / find
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task    h j k l move  / find
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -69,7 +69,10 @@
 4:55-56 bold
 4:58-58 bold
 4:60-61 dim
-4:63-84 bold
+4:63-63 dim
+4:65-69 dim
+4:71-73 dim
+4:75-84 bold
 4:86-88 dim
 4:90-91 bold
 4:93-94 dim
@@ -229,24 +232,24 @@
 29:101-108 dim
 29:110-110 dim
 29:112-116 dim
-30:2-4 dim
-30:6-9 dim
-30:11-18 dim
-30:20-21 dim
-30:23-25 dim
-30:27-31 dim
-30:33-40 dim
-30:43-44 dim
-30:46-53 dim
-30:55-57 dim
-30:59-61 dim
-30:63-71 dim
-30:73-74 dim
-30:76-79 dim
-30:81-82 dim
-30:84-86 dim
-30:88-93 dim
-30:95-102 dim
+30:13-15 dim
+30:17-20 dim
+30:22-29 dim
+30:31-32 dim
+30:34-36 dim
+30:38-42 dim
+30:44-51 dim
+30:54-55 dim
+30:57-64 dim
+30:66-68 dim
+30:70-72 dim
+30:74-82 dim
+30:84-85 dim
+30:87-90 dim
+30:92-93 dim
+30:95-97 dim
+30:99-104 dim
+30:106-113 dim
 33:2-6 bold
 33:15-19 bold
 33:28-28 bold
@@ -255,6 +258,7 @@
 33:60-60 bold
 33:72-72 bold
 33:81-81 bold
+33:89-89 bold
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

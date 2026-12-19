@@ -1,0 +1,263 @@
+//! Drawing the tabs of the dialog for a new task, and the open issues in it.
+
+use ratatui::crossterm::event::KeyCode;
+use ratatui::layout::Rect;
+use ratatui::style::Modifier;
+
+use crate::app::App;
+use crate::canvas::{Canvas, THIN};
+use crate::form::{Form, Row};
+use crate::form_view::{FormHits, WIDTH, field};
+use crate::issues::Listing;
+use crate::parts::{Button, Look, buttons, columns, cross, edge_hint, row_ground, titled};
+use crate::text::{fit, wrap};
+use crate::theme::Hue;
+
+/// How tall the dialog with the issues is.
+const HEIGHT: u16 = 19;
+
+/// How many of its rows are not for issues.
+const OTHER_ROWS: u16 = 9;
+
+/// How wide the labels of an issue and its task are together.
+const RIGHT_WIDTH: u16 = 21;
+
+/// How many rows there are for why the issues could not be read.
+const FAILURE_ROWS: usize = 6;
+
+/// Draws the two ways to start a task in `row`. `from_issue` is whether the second one
+/// is shown.
+pub(crate) fn tabs(
+    canvas: &mut Canvas<'_>,
+    look: Look,
+    row: Rect,
+    from_issue: bool,
+    hits: &mut FormHits,
+) {
+    let theme = look.theme;
+    let mut x = row.x;
+    for (name, issues) in [(" Write it ", false), (" From a GitHub issue ", true)] {
+        let area = Rect {
+            x,
+            width: columns(name),
+            height: 1,
+            ..row
+        };
+        let style = if issues == from_issue {
+            theme.filled(Hue::Blue).add_modifier(Modifier::BOLD)
+        } else if look.is_over(area) {
+            theme.ground(Hue::Hover)
+        } else {
+            theme.ground(Hue::Surface)
+        };
+        canvas.fill(area, style);
+        canvas.put(x, row.y, name, style);
+        hits.tabs.push((area, issues));
+        x += area.width + 1;
+    }
+    let key = "shift+tab";
+    let at = row.right().saturating_sub(columns(key));
+    if at >= x {
+        canvas.put(at, row.y, key, theme.bold(Hue::Yellow));
+    }
+}
+
+/// Draws the open issues in the middle of `screen`. Returns where the cursor belongs.
+pub(crate) fn draw(
+    app: &mut App,
+    form: &mut Form,
+    canvas: &mut Canvas<'_>,
+    screen: Rect,
+) -> Option<(u16, u16)> {
+    let look = app.look_on_top();
+    let theme = look.theme;
+    let width = WIDTH.min(screen.width.saturating_sub(4));
+    let height = HEIGHT.min(screen.height);
+    if width < 12 || height < 4 {
+        return None;
+    }
+    let frame = Rect {
+        x: screen.x + (screen.width - width) / 2,
+        y: screen.y + (screen.height - height) / 2,
+        width,
+        height,
+    };
+    let mut canvas = canvas.within(frame);
+    canvas.fill(frame, theme.ground(Hue::Panel));
+    let heading = ("New task", theme.bold(Hue::Blue));
+    titled(&mut canvas, frame, &THIN, theme.edge(Hue::Blue), heading);
+    let mut hits = FormHits {
+        frame,
+        cross: cross(&mut canvas, look, frame),
+        ..FormHits::default()
+    };
+    let row = |y: u16| Rect {
+        x: frame.x + 2,
+        y: frame.y + y,
+        width: width - 4,
+        height: 1,
+    };
+    let last = row(height - 2);
+    let mut cursor = None;
+    {
+        let mut canvas = canvas.within(Rect {
+            height: height - 2,
+            ..frame
+        });
+        tabs(&mut canvas, look, row(1), true, &mut hits);
+        canvas.put(frame.x + 2, frame.y + 3, "find", theme.fg(Hue::Dim));
+        let find = Rect {
+            x: frame.x + 7,
+            width: width - 9,
+            ..row(3)
+        };
+        hits.rows.push((find, Row::Find));
+        if height > 5 {
+            let hint = "a word of the title, a label, or a number";
+            cursor = field(&mut canvas, theme, find, &mut form.picker.find, hint);
+        }
+        let area = Rect {
+            height: height.saturating_sub(OTHER_ROWS),
+            ..row(5)
+        };
+        list(app, form, &mut canvas, look, area, &mut hits);
+        if let Some(error) = &form.error {
+            let error = fit(error, usize::from(width - 4));
+            let style = theme.bold(Hue::Red);
+            canvas.put(frame.x + 2, frame.y + height - 3, &error, style);
+        }
+    }
+    edge(
+        form,
+        &mut canvas,
+        frame,
+        look,
+        usize::from(height.saturating_sub(OTHER_ROWS)),
+    );
+
+    let verb = match &form.picker.listing {
+        Some(Listing::Failed(_)) => Some("try again"),
+        _ => form.picker.chosen().map(|issue| match app.task_of(issue) {
+            Some(_) => "open its task",
+            None => "next",
+        }),
+    };
+    let next = verb.map(|verb| Button::new(KeyCode::Enter, "enter", verb).filled(Hue::Blue));
+    let cancel = Button::new(KeyCode::Esc, "esc", "cancel");
+    let all: Vec<Button> = next.into_iter().chain([cancel]).collect();
+    let used = buttons(&mut canvas, look, last, &all, &mut app.hits.buttons);
+    let hint = fit(
+        "↑ ↓  choose",
+        usize::from(last.width.saturating_sub(used + 1)),
+    );
+    canvas.put(last.x + used + 1, last.y, &hint, theme.fg(Hue::Dim));
+    app.hits.form = Some(hits);
+    cursor
+}
+
+/// Draws the issues that match, or why there are none.
+fn list(
+    app: &App,
+    form: &mut Form,
+    canvas: &mut Canvas<'_>,
+    look: Look,
+    area: Rect,
+    hits: &mut FormHits,
+) {
+    let theme = look.theme;
+    let dim = theme.fg(Hue::Dim);
+    let room = usize::from(area.width);
+    let mut canvas = canvas.within(Rect {
+        x: area.x.saturating_sub(1),
+        width: area.width + 2,
+        ..area
+    });
+    let picker = &mut form.picker;
+    let says = match &picker.listing {
+        None | Some(Listing::Reading) => "Asking GitHub…",
+        Some(Listing::Failed(error)) => {
+            let lines = wrap(error, room, FAILURE_ROWS);
+            let mut y = area.y;
+            for line in &lines {
+                canvas.put(area.x, y, line, theme.bold(Hue::Red));
+                y += 1;
+            }
+            let rest = "You can still write a task in the other tab.";
+            canvas.put(area.x, y, &fit(rest, room), dim);
+            return;
+        }
+        Some(Listing::Listed { issues, has_more }) => match (issues.is_empty(), has_more) {
+            (true, _) => "The repository has no open issue.",
+            (false, false) => "No open issue matches.",
+            (false, true) => "No open issue matches. Only the newest ones are listed.",
+        },
+    };
+    let found = picker.matches();
+    if found.is_empty() {
+        canvas.put(area.x, area.y, &fit(says, room), dim);
+        return;
+    }
+    let visible = usize::from(area.height).max(1);
+    let at = picker.at.min(found.len() - 1);
+    let first = picker
+        .first
+        .min(found.len().saturating_sub(visible))
+        .clamp((at + 1).saturating_sub(visible), at);
+    let numbers = found.iter().map(|open| open.issue.number).max();
+    let title_at = columns(&format!("#{} ", numbers.unwrap_or(0))).max(6);
+    let right_at = area.right().saturating_sub(RIGHT_WIDTH);
+    for (index, (open, y)) in found
+        .iter()
+        .zip(0..)
+        .skip(first)
+        .zip(area.y..area.bottom())
+        .map(|((open, index), y)| (index, (open, y)))
+    {
+        let chosen = index == at;
+        let line = Rect {
+            x: area.x - 1,
+            y,
+            width: area.width + 2,
+            height: 1,
+        };
+        row_ground(&mut canvas, look, line, chosen);
+        hits.issues.push((line, index));
+        let task = app.task_of(&open.issue);
+        let style = |hue| {
+            if chosen {
+                theme.bold(hue)
+            } else {
+                theme.fg(hue)
+            }
+        };
+        let number = format!("#{}", open.issue.number);
+        canvas.put(area.x, y, &number, style(Hue::Yellow));
+        let hue = if task.is_some() { Hue::Dim } else { Hue::Text };
+        let title_room = right_at.saturating_sub(area.x + title_at + 1);
+        let title = fit(&open.issue.title, usize::from(title_room));
+        canvas.put(area.x + title_at, y, &title, style(hue));
+        let task = task.map_or(String::new(), |id| format!("task {id}"));
+        let label_room = RIGHT_WIDTH.saturating_sub(columns(&task) + 1);
+        let labels = fit(&open.labels.join(" "), usize::from(label_room));
+        if right_at > area.x + title_at {
+            canvas.put(right_at, y, &labels, theme.fg(Hue::Cyan));
+            canvas.put(area.right() - columns(&task), y, &task, dim);
+        }
+    }
+    (picker.at, picker.first) = (at, first);
+}
+
+/// Says in the lower edge how many issues are out of view.
+fn edge(form: &Form, canvas: &mut Canvas<'_>, frame: Rect, look: Look, visible: usize) {
+    let first = form.picker.first;
+    let below = (form.picker.matches().len()).saturating_sub(first + visible);
+    if first + below > 0 {
+        let hint = match &form.picker.listing {
+            Some(Listing::Listed { has_more: true, .. }) => {
+                format!("↑ {first}  ↓ {below} more, and older ones on GitHub")
+            }
+            _ => format!("↑ {first}  ↓ {below} more"),
+        };
+        edge_hint(canvas, frame, &hint, look.theme);
+    }
+}

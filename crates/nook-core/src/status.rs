@@ -12,6 +12,7 @@ use crate::Error;
 use crate::event::{
     CheckResult, Decision, DiffSummary, Event, PullRequest, RecordedEvent, Risk, Signal,
 };
+use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -57,6 +58,9 @@ pub struct TaskDetails {
     /// What the user wrote for the last run of the agent, or `None` for a task
     /// older than this field and for an interactive run without a prompt.
     pub prompt: Option<String>,
+    /// The issue on GitHub that the user started the task from, with its text as they
+    /// read it then.
+    pub issue: Option<Issue>,
     /// The files that the user expects the task to change, or empty if the user
     /// gave no scope.
     pub scope: Vec<PathPattern>,
@@ -264,6 +268,7 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
     TaskDetails {
         worktree: task.worktree.clone(),
         pull_request: task.pull_request.clone(),
+        issue: task.issue.clone(),
         task: task.into(),
         agent,
         interactive,

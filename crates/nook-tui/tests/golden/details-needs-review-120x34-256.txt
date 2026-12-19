@@ -31,7 +31,7 @@
 │ Ta┃  space keys   q close   c recheck   D drop   tab next                 j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new             h j k l move  / find
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task    h j k l move  / find
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -455,7 +455,10 @@
 33:79-79 on 234
 33:81-81 241 bold
 33:83-85 241
-33:87-98 on 234
+33:87-87 on 234
+33:89-89 241 bold
+33:91-94 241
+33:96-98 on 234
 33:99-99 239 on 234
 33:100-100 on 234
 33:101-101 239 on 234

@@ -10,6 +10,7 @@ use std::path::PathBuf;
 
 use crate::Error;
 use crate::event::{Decision, Retry, StateChanged, TaskCreated, Verdict};
+use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::task::TaskState;
 
@@ -266,6 +267,7 @@ impl TaskCreated {
             agent: None,
             scope: Vec::new(),
             interactive: false,
+            issue: None,
         })
     }
 
@@ -285,6 +287,12 @@ impl TaskCreated {
             prompt: Some(prompt),
             ..self
         }
+    }
+
+    /// This task with `issue` as the one that the user started it from, if there is one.
+    #[must_use]
+    pub fn with_issue(self, issue: Option<Issue>) -> Self {
+        Self { issue, ..self }
     }
 
     /// This task with `scope` as the files that the user expects it to change.

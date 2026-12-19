@@ -9,6 +9,7 @@ use nook_core::event::{
     CheckOutcome, CheckResult, CheckStarted, DiffSummary, FileChange, MatchedRiskRule, PullRequest,
     Risk, Signal, SignalKind, Subject,
 };
+use nook_core::issue::{Issue, OpenIssue, OpenIssues};
 use nook_core::protocol::Response;
 use nook_core::pull_request::{Plan, Target};
 use nook_core::status::{CheckReport, StepLog, TaskDetails, TaskReport};
@@ -81,7 +82,85 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
             _ => None,
         },
         pull_request: None,
+        issue: None,
     }
+}
+
+/// The open issues of the pictures in `docs/terminal-ui-design.md`.
+pub(crate) fn issues() -> OpenIssues {
+    let login = "An attacker can try passwords as fast as the server answers.\n\n\
+                 Limit the attempts per email address. The spec in docs/spec/auth.md says 5 attempts.";
+    let all = [
+        (
+            63,
+            "CSV files show broken characters in Excel",
+            "bug",
+            "Accented letters are unreadable when an exported CSV is opened in Excel.\n\
+          Add a BOM, or let the user choose the encoding.",
+        ),
+        (
+            61,
+            "Search ignores accents",
+            "bug",
+            "Both spellings should find both names.",
+        ),
+        (
+            60,
+            "Send a receipt after a payment",
+            "feature",
+            "Customers ask for a receipt by email.",
+        ),
+        (
+            58,
+            "The sidebar jumps when a message arrives",
+            "bug",
+            "The list scrolls to the top.",
+        ),
+        (
+            57,
+            "Support login with a passkey",
+            "feature",
+            "Offer it next to the password.",
+        ),
+        (
+            55,
+            "Crash when the config file is empty",
+            "bug",
+            "The program stops at the start.",
+        ),
+        (52, "Login has no rate limit", "security", login),
+        (
+            49,
+            "Export the customer list as CSV",
+            "feature",
+            "Names can contain commas.",
+        ),
+        (
+            47,
+            "Delete accounts that were never confirmed",
+            "privacy",
+            "After 30 days.",
+        ),
+    ];
+    let issues = all.map(|(number, title, label, body)| OpenIssue {
+        issue: Issue {
+            number,
+            url: format!("https://github.com/yournook/app/issues/{number}"),
+            title: title.to_owned(),
+            body: body.to_owned(),
+        },
+        labels: vec![label.to_owned()],
+    });
+    OpenIssues {
+        issues: issues.to_vec(),
+        has_more: false,
+    }
+}
+
+/// The issue with `number` of [`issues`].
+pub(crate) fn issue(number: u64) -> Issue {
+    let mut all = issues().issues.into_iter().map(|open| open.issue);
+    all.find(|issue| issue.number == number).unwrap()
 }
 
 /// The pull request 40 of task `id`, which has the commit of [`task`].
@@ -276,6 +355,7 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         decision: None,
         diff: None,
         pull_request: overview.pull_request.clone(),
+        issue: overview.issue.clone(),
         logs: vec![log("setup", "setup", true), log("agent", "agent", true)],
     };
     Results {
@@ -594,6 +674,9 @@ fn tasks_like_the_design() -> Vec<TaskOverview> {
         .into_iter()
         .map(|(id, state, prompt, reason, minutes)| TaskOverview {
             prompt: Some(prompt.to_owned()),
+            issue: [(12, 47), (14, 55), (17, 49), (18, 52)]
+                .iter()
+                .find_map(|&(task, number)| (task == id).then(|| issue(number))),
             previous_state: match state {
                 Error => Some(Running),
                 NeedsReview | Failed | Passed => Some(TaskState::Verifying),
@@ -696,12 +779,16 @@ pub(crate) fn text_like_the_design(source: &Source) -> [String; 2] {
     [text.to_owned(), String::new()]
 }
 
-/// Presses a key for each of `keys`, and gives a dialog that asks for them the agents
+/// Presses a key for each of `keys`, where a vertical tab is shift and tab, and
+/// `\u{19}` is down, and gives a dialog that asks for them the agents
 /// of a `nook.toml`, or what a pull request would be.
 pub(crate) fn press_keys(app: &mut App, keys: &str) {
     for key in keys.chars() {
         let code = match key {
             '\t' => KeyCode::Tab,
+            '\u{b}' => KeyCode::BackTab,
+            '\n' => KeyCode::Enter,
+            '\u{19}' => KeyCode::Down,
             key => KeyCode::Char(key),
         };
         app.event(Event::Key(code.into()));
@@ -711,6 +798,10 @@ pub(crate) fn press_keys(app: &mut App, keys: &str) {
             let agents = ["claude", "codex", "tests"].map(str::to_owned);
             let agents = Ok(agents.to_vec());
             app.answered(Answer::Agents { form, agents });
+        }
+        Some(Ask::Issues { form }) => {
+            let issues = Ok(issues());
+            app.answered(Answer::Issues { form, issues });
         }
         Some(Ask::Plan { form, task }) => {
             let plan = Ok(plan(task.get(), None));

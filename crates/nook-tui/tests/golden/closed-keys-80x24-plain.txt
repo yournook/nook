@@ -9,14 +9,14 @@
  ┃                                                                            ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
- ┃                                                                            ┃
 ╭─ what you can do here ───────────────────────────────────────────────────╮  ┃
 │ task 9                              go                                   │  ┃
 │  enter     open                      q         back to the board         │  ┃
 │  t         run again                 n         new task                  │  ┃
-│ move                                 /         find a task               │  ┃
-│  j k       task                      :         type a command            │  ┃
-│  gg G      first, last task          ctrl+c x2 leave nook                │  ┃
+│  o         what was asked            /         find a task               │  ┃
+│ move                                 :         type a command            │  ┃
+│  j k       task                      ctrl+c x2 leave nook                │  ┃
+│  gg G      first, last task                                              │  ┃
 │  ctrl+d/u  by half of the list                                           │  ┃
 │                                                                          │  ┃
 │  press a key, or ↑ ↓ and enter    esc  close                             │d ┃
@@ -101,25 +101,28 @@
 9:78-78 bold
 10:1-1 bold
 10:78-78 bold
-11:1-1 bold
+11:0-1 bold
+11:3-6 bold
+11:8-10 bold
+11:12-14 bold
+11:16-17 bold
+11:19-22 bold
+11:24-75 bold
 11:78-78 bold
-12:0-1 bold
-12:3-6 bold
-12:8-10 bold
-12:12-14 bold
-12:16-17 bold
-12:19-22 bold
-12:24-75 bold
+12:0-0 bold
+12:2-5 bold
+12:7-7 bold
+12:38-39 bold
+12:75-75 bold
 12:78-78 bold
 13:0-0 bold
-13:2-5 bold
-13:7-7 bold
-13:38-39 bold
+13:3-7 bold
+13:13-16 bold
+13:39-39 bold
 13:75-75 bold
 13:78-78 bold
 14:0-0 bold
-14:3-7 bold
-14:13-16 bold
+14:3-3 bold
 14:39-39 bold
 14:75-75 bold
 14:78-78 bold
@@ -137,7 +140,8 @@
 17:3-3 bold
 17:5-5 bold
 17:13-16 dim
-17:39-39 bold
+17:39-44 bold
+17:46-47 bold
 17:75-75 bold
 17:78-78 bold
 18:0-0 bold
@@ -146,8 +150,6 @@
 18:13-18 dim
 18:20-23 dim
 18:25-28 dim
-18:39-44 bold
-18:46-47 bold
 18:75-75 bold
 18:78-78 bold
 19:0-0 bold

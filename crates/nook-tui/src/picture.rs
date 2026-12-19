@@ -183,6 +183,12 @@ fn write_pictures() {
                         "nShow a warning when the trial ends in 3 days",
                     ),
                 ),
+                ("new-task-issues", after(board(scheme, size), "n\u{b}")),
+                (
+                    "new-task-from-issue",
+                    after(after(board(scheme, size), "n\u{b}"), "\n"),
+                ),
+                ("asked-from-issue", after(details(scheme, size), "o")),
                 ("keys", after(board(scheme, size), " ")),
                 ("keys-details", after(details(scheme, size), " ")),
                 ("details-failed", {

@@ -28,10 +28,10 @@
 │ ta┃│                                                                                                            │┃   │
 │   ┃╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯┃   │
 │   ┃                                                                                                              ┃   │
-│ Ad┃  space keys   i type   f finish   q back   s stop                                                 j k scroll ┃   │
+│ is┃  space keys   i type   f finish   q back   s stop                                                 j k scroll ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   i go on talking   s stop   n new                                       h j k l move  / find
+  space keys   enter open   i go on talking   s stop   n new   o task                              h j k l move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -263,6 +263,8 @@
 33:48-51 dim
 33:55-55 dim
 33:57-59 dim
+33:63-63 dim
+33:65-68 dim
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

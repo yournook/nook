@@ -3,7 +3,7 @@
  ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
  ┃ ? undecided  5 reasons, 4 not looked at                                    ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
+ ┃│ asked  from GitHub                                                       │┃
  ┃╭─ Reject task 18 ───────────────────────────────────────────────────── ✕ ─╮┃
  ┃│ Add rate limiting to the login endpoint                                  │┃
  ┃│                                                                          │┃
@@ -77,6 +77,8 @@
 4:10-78 bold
 5:1-2 bold
 5:4-8 bold
+5:11-14 bold
+5:16-21 bold
 5:77-78 bold
 6:1-3 bold
 6:5-10 bold

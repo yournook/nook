@@ -16,6 +16,7 @@ use nook_core::event::{
     FileChange, MatchedRiskRule, Risk, Signal, SignalKind, SignalsFound, StateChanged, Subject,
     TaskCreated, Verdict,
 };
+use nook_core::issue::Issue;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
@@ -78,6 +79,7 @@ impl Fixture {
                     agent: task.request.map(|(agent, _)| agent.to_owned()),
                     scope: Vec::new(),
                     interactive: false,
+                    issue: task.issue.clone(),
                 }
             })
             .expect("the task should be created")
@@ -239,6 +241,7 @@ struct Recorded {
     /// The agent and what the user wrote.
     request: Option<(&'static str, &'static str)>,
     agent_prompt: Option<&'static str>,
+    issue: Option<Issue>,
     state: TaskState,
     reason: &'static str,
     files: Option<Vec<FileChange>>,
@@ -258,6 +261,7 @@ impl Recorded {
             branch: None,
             request: None,
             agent_prompt: None,
+            issue: None,
             state,
             reason,
             files: None,
@@ -466,6 +470,12 @@ fn the_documented_json_examples_are_the_real_output() {
     fixture.record(Recorded {
         request: Some(("pstack", "Fix the login")),
         agent_prompt: Some("/pstack:poteto-mode Fix the login"),
+        issue: Some(Issue {
+            number: 52,
+            url: "https://github.com/yournook/app/issues/52".to_owned(),
+            title: "Fix the login".to_owned(),
+            body: "It has no limit.".to_owned(),
+        }),
         files: Some(changed_files()),
         checks: vec![
             check("test", CheckOutcome::Failed, Some(101), 12_340),

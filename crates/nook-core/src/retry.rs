@@ -25,6 +25,8 @@ use crate::worktree::has_worktree;
 pub(crate) struct History {
     /// The run that the events end in, counted from 1.
     pub(crate) run: u32,
+    /// Whether the user talks to the agent on a terminal.
+    pub(crate) interactive: bool,
     /// What the user wrote when they created the task.
     pub(crate) first_prompt: Option<String>,
     /// What the user wrote for the last run of the agent.
@@ -55,13 +57,14 @@ impl History {
         for recorded in events {
             match &recorded.event {
                 Event::TaskCreated(created) => {
+                    history.interactive = created.interactive;
                     history.first_prompt.clone_from(&created.prompt);
                     history.prompt.clone_from(&created.prompt);
                     history.agent.clone_from(&created.agent);
                 }
                 Event::StateChanged(change) => {
                     if let Some(retry) = &change.retry {
-                        history.prompt = Some(retry.prompt.clone());
+                        history.prompt.clone_from(&retry.prompt);
                         history.agent = Some(retry.agent.clone());
                     }
                     if change.from == TaskState::Preparing {

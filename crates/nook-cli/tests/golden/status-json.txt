@@ -97,6 +97,7 @@ $ nook status 1 --json
     "reason": "waiting for one of 3 slots",
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
+    "interactive": false,
     "prompt": "fix the login",
     "agent_prompt": null,
     "agent_runs": [
@@ -130,6 +131,7 @@ $ nook status 2 --json
     "reason": "a slot was free",
     "worktree": "/home/dev/.nook/worktrees/app/nook-2",
     "agent": null,
+    "interactive": false,
     "prompt": null,
     "agent_prompt": null,
     "agent_runs": [
@@ -172,6 +174,7 @@ $ nook status 3 --json
     "reason": "the worktree is ready",
     "worktree": "/home/dev/.nook/worktrees/app/feature-login",
     "agent": "pstack",
+    "interactive": false,
     "prompt": "fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
     "agent_prompt": "/skill fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
     "agent_runs": [
@@ -222,6 +225,7 @@ $ nook status 4 --json
     "reason": "the agent exited with code 0",
     "worktree": "/home/dev/.nook/worktrees/app/nook-4",
     "agent": null,
+    "interactive": false,
     "prompt": null,
     "agent_prompt": null,
     "agent_runs": [
@@ -307,6 +311,7 @@ $ nook status 5 --json
     "reason": "every check passed",
     "worktree": "/home/dev/.nook/worktrees/app/nook-5",
     "agent": "plain",
+    "interactive": false,
     "prompt": "explain the login",
     "agent_prompt": "explain the login",
     "agent_runs": [
@@ -376,6 +381,7 @@ $ nook status 6 --json
     "reason": "checks failed: \"test\" exited with code 101, \"lint\" was killed by signal 9, \"e2e\" timed out after 600s",
     "worktree": "/home/dev/.nook/worktrees/app/nook-6",
     "agent": null,
+    "interactive": false,
     "prompt": null,
     "agent_prompt": null,
     "agent_runs": [
@@ -521,6 +527,7 @@ $ nook status 7 --json
     "reason": "setup exited with code 1:\nno \u001b[31mlockfile\n",
     "worktree": "/home/dev/.nook/worktrees/app/nook-7",
     "agent": null,
+    "interactive": false,
     "prompt": null,
     "agent_prompt": null,
     "agent_runs": [
@@ -563,6 +570,7 @@ $ nook status 8 --json
     "reason": "cleaned by the user",
     "worktree": "/home/dev/.nook/worktrees/app/nook-8",
     "agent": null,
+    "interactive": false,
     "prompt": null,
     "agent_prompt": null,
     "agent_runs": [
@@ -619,6 +627,7 @@ $ nook status 9 --json
     "reason": "every check passed, but nothing changed compared to the base commit ba5e",
     "worktree": "/home/dev/.nook/worktrees/app/nook-9",
     "agent": null,
+    "interactive": false,
     "prompt": null,
     "agent_prompt": null,
     "agent_runs": [
@@ -725,6 +734,7 @@ $ nook status 10 --json
     "reason": "the empty change is intended",
     "worktree": "/home/dev/.nook/worktrees/app/nook-10",
     "agent": null,
+    "interactive": false,
     "prompt": null,
     "agent_prompt": null,
     "agent_runs": [
@@ -836,6 +846,7 @@ $ nook status 11 --json
     "reason": "not wanted:\n\u001b[31mred",
     "worktree": "/home/dev/.nook/worktrees/app/nook-11",
     "agent": null,
+    "interactive": false,
     "prompt": null,
     "agent_prompt": null,
     "agent_runs": [
@@ -947,6 +958,7 @@ $ nook status 12 --json
     "reason": "the gate \"mutants\" exited with code 2",
     "worktree": "/home/dev/.nook/worktrees/app/nook-12",
     "agent": null,
+    "interactive": false,
     "prompt": null,
     "agent_prompt": null,
     "agent_runs": [
@@ -1053,6 +1065,7 @@ $ nook status 13 --json
     "reason": "every check passed, but the risk is high because src/lib.rs changed (public API)",
     "worktree": "/home/dev/.nook/worktrees/app/nook-13",
     "agent": null,
+    "interactive": false,
     "prompt": null,
     "agent_prompt": null,
     "agent_runs": [

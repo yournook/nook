@@ -1,11 +1,13 @@
-//! One client connection: read a line, answer it, repeat. A subscription ends
-//! that: it takes over the connection and only sends.
+//! One client connection: read a line, answer it, repeat. A subscription or a
+//! session ends that, because it takes over the connection: a subscription only
+//! sends, and a session sends and receives at the same time.
 //!
 //! Lines are read with a size limit. A line over the limit is never buffered
 //! whole: the reader keeps the first bytes, throws the rest away up to the
 //! next newline, and reports the overflow, so a client cannot make the daemon
 //! allocate without bound.
 
+use std::future::pending;
 use std::io;
 
 use tokio::io::{
@@ -15,8 +17,9 @@ use tokio::io::{
 
 use crate::engine::Engine;
 use crate::error::describe;
-use crate::protocol::{ErrorCode, MAX_LINE_BYTES, Reply, Response, Session};
+use crate::protocol::{ErrorCode, MAX_LINE_BYTES, Reply, Response, Session, SessionInput};
 use crate::subscription::Subscription;
+use crate::terminal::Attachment;
 
 /// The result of reading one line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,6 +85,8 @@ pub(crate) enum Closed {
     /// A subscription could not read the event store. The daemon sent the
     /// error and ended the connection.
     SubscriptionFailed,
+    /// The session that the client was attached to has ended.
+    SessionEnded,
 }
 
 /// Serves one connection until the client closes it: each line gets one
@@ -94,9 +99,13 @@ pub(crate) enum Closed {
 /// that the client closed the connection. It ends the connection with an error
 /// when the subscription cannot read the event store.
 ///
+/// A session takes over the connection too, until it ends or the client closes the
+/// connection.
+///
 /// # Errors
 ///
-/// Returns the I/O error of reading from or writing to `stream`.
+/// Returns the I/O error of reading from or writing to `stream`, and an error for a
+/// line that is not valid for a session.
 pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
     stream: S,
     engine: &Engine,
@@ -115,6 +124,9 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
             Reply::One(response) => response,
             Reply::Subscription(subscription) => {
                 return follow(&mut reader, &mut writer, subscription).await;
+            }
+            Reply::Session(attachment) => {
+                return converse(&mut reader, &mut writer, attachment).await;
             }
         };
         write_all(&mut writer, std::slice::from_ref(&response)).await?;
@@ -150,6 +162,44 @@ async fn follow<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
         // Ends with the input, or with an error on it, either way the client
         // is gone.
         _ = copy(reader, &mut discard) => Ok(Closed::ByClient),
+    }
+}
+
+/// Sends what the agent prints and passes on what the client types, until the
+/// session ends or the client closes the connection.
+async fn converse<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+    reader: &mut BufReader<R>,
+    writer: &mut W,
+    mut attachment: Attachment,
+) -> io::Result<Closed> {
+    let keyboard = attachment.keyboard.clone();
+    let showing = async {
+        while let Some(part) = attachment.next().await? {
+            if writer.write_all(&part).await.is_err() {
+                // The client is gone, but what it typed last may not be read yet.
+                pending::<()>().await;
+            }
+        }
+        write_all(writer, &[Response::SessionEnded]).await?;
+        Ok(Closed::SessionEnded)
+    };
+    let typing = async {
+        let mut line = Vec::new();
+        loop {
+            match read_line(reader, &mut line).await? {
+                Line::Eof => return Ok(Closed::ByClient),
+                Line::TooLong => return Err(io::ErrorKind::InvalidData.into()),
+                Line::Complete => {}
+            }
+            match serde_json::from_slice(&line)? {
+                SessionInput::Input { bytes } => keyboard.send(bytes).await,
+                SessionInput::Resize(size) => keyboard.resize(size),
+            }
+        }
+    };
+    tokio::select! {
+        closed = showing => closed,
+        closed = typing => closed,
     }
 }
 

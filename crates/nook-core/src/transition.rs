@@ -237,6 +237,7 @@ impl TaskCreated {
             reason: require_reason(None, trigger, reason)?,
             prompt: None,
             agent: None,
+            interactive: false,
         })
     }
 
@@ -254,6 +255,15 @@ impl TaskCreated {
     pub fn with_prompt(self, prompt: String) -> Self {
         Self {
             prompt: Some(prompt),
+            ..self
+        }
+    }
+
+    /// This task with an agent that the user talks to on a terminal.
+    #[must_use]
+    pub fn interactive(self) -> Self {
+        Self {
+            interactive: true,
             ..self
         }
     }

@@ -136,7 +136,14 @@ impl Reader {
     }
 
     fn agents(&mut self, root: &Table) -> Vec<Agent> {
-        let known = ["name", "command", "args", "prompt", "timeout"];
+        let known = [
+            "name",
+            "command",
+            "args",
+            "interactive_args",
+            "prompt",
+            "timeout",
+        ];
         self.named_list(root, "agent", AGENT_IS_A_LIST, &known)
             .into_iter()
             .map(|entry| {
@@ -148,22 +155,30 @@ impl Reader {
                         "must contain {task}, which stands for what the user wrote",
                     );
                 }
-                let args: Vec<String> = self
-                    .strings(table, path, "args")
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(|(_, arg)| arg)
-                    .collect();
-                if prompt.is_some() && !args.iter().any(|arg| arg.contains(PROMPT)) {
-                    self.issue(
-                        join(path, "args"),
-                        "must contain {prompt}, or the agent does not get its `prompt`",
-                    );
+                let mut read_args = |key| -> Option<Vec<String>> {
+                    let args = self.strings(table, path, key)?;
+                    Some(args.into_iter().map(|(_, arg)| arg).collect())
+                };
+                let args = read_args("args").unwrap_or_default();
+                let interactive_args = read_args("interactive_args");
+                for (key, args) in [
+                    ("args", Some(&args)),
+                    ("interactive_args", interactive_args.as_ref()),
+                ] {
+                    if prompt.is_some()
+                        && args.is_some_and(|args| !args.iter().any(|arg| arg.contains(PROMPT)))
+                    {
+                        self.issue(
+                            join(path, key),
+                            "must contain {prompt}, or the agent does not get its `prompt`",
+                        );
+                    }
                 }
                 Agent {
                     name: entry.name,
                     command: self.required_text(table, path, "command"),
                     args,
+                    interactive_args,
                     prompt: prompt.unwrap_or_else(|| TASK.to_owned()),
                     timeout: self
                         .duration(table, path, "timeout")

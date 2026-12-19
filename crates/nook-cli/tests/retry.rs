@@ -520,6 +520,7 @@ fn a_task_in_any_other_state_is_refused() {
                 reason: "recorded by the test".to_owned(),
                 prompt: Some("a prompt".to_owned()),
                 agent: Some("fake".to_owned()),
+                interactive: false,
             }
         };
         let task = fixture.store().create_task(created);

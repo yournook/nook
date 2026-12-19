@@ -49,10 +49,13 @@ pub struct TaskDetails {
     /// The name of the agent of its last run, or `None` for a task older than
     /// this field.
     pub agent: Option<String>,
+    /// Whether the user talks to the agent on a terminal.
+    pub interactive: bool,
     /// What the user wrote for the last run of the agent, or `None` for a task
-    /// older than this field.
+    /// older than this field and for an interactive run without a prompt.
     pub prompt: Option<String>,
-    /// The whole text that the agent got in its last run, once it was started.
+    /// The whole text that the agent got in its last run, once it was started with
+    /// one.
     pub agent_prompt: Option<String>,
     /// Every run of the agent, in order. A recheck has none. The fields above are
     /// those of the last one.
@@ -87,9 +90,10 @@ pub struct AgentReport {
     pub run: u32,
     /// The name of the agent, or `None` for a task older than this field.
     pub agent: Option<String>,
-    /// What the user wrote, or `None` for a task older than this field.
+    /// What the user wrote, or `None` for a task older than this field and for an
+    /// interactive run without a prompt.
     pub prompt: Option<String>,
-    /// The whole text that the agent got, once it was started.
+    /// The whole text that the agent got, once it was started with one.
     pub agent_prompt: Option<String>,
 }
 
@@ -148,6 +152,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     // reported as ended without its last results.
     let task = store.task(id)?;
     let mut agent_runs: Vec<AgentReport> = Vec::new();
+    let mut interactive = false;
     let mut commit = None;
     let mut diff = None;
     let mut runs = vec![RunChecks::default()];
@@ -166,12 +171,15 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
             }
             Event::RiskJudged(judged) => risk = Some(judged),
             Event::SignalsFound(found) => signals = found.signals,
-            Event::TaskCreated(created) => agent_runs.push(AgentReport {
-                run: 1,
-                agent: created.agent,
-                prompt: created.prompt,
-                agent_prompt: None,
-            }),
+            Event::TaskCreated(created) => {
+                interactive = created.interactive;
+                agent_runs.push(AgentReport {
+                    run: 1,
+                    agent: created.agent,
+                    prompt: created.prompt,
+                    agent_prompt: None,
+                });
+            }
             Event::AgentPrompted(prompted) => {
                 if let Some(last) = agent_runs.last_mut() {
                     last.agent = Some(prompted.agent);
@@ -190,7 +198,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
                     agent_runs.push(AgentReport {
                         run: u32::try_from(runs.len()).unwrap_or(u32::MAX),
                         agent: Some(retry.agent),
-                        prompt: Some(retry.prompt),
+                        prompt: retry.prompt,
                         agent_prompt: None,
                     });
                 }
@@ -229,6 +237,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
         worktree: task.worktree.clone(),
         task: task.into(),
         agent,
+        interactive,
         prompt,
         agent_prompt,
         agent_runs,

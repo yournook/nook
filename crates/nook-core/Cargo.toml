@@ -8,8 +8,11 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+base64.workspace = true
 fastrand.workspace = true
 glob.workspace = true
+nix.workspace = true
+pty-process.workspace = true
 rusqlite.workspace = true
 rustix.workspace = true
 serde.workspace = true

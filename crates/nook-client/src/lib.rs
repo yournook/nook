@@ -6,18 +6,21 @@
 pub mod text;
 
 use std::io::{self, BufRead, BufReader, Read, Write};
+use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
 use std::process::{Child, Command, Stdio};
-use std::thread::sleep;
+use std::sync::{Arc, mpsc};
+use std::thread::{self, sleep};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, anyhow, bail};
 use nook_core::daemon::LockHolder;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
+use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response, SessionInput};
 use nook_core::status::{TaskDetails, TaskReport};
 use nook_core::task::TaskId;
+use nook_core::terminal::TerminalSize;
 use rustix::io::Errno;
 use rustix::process::{Pid, Signal, kill_process};
 
@@ -121,6 +124,35 @@ impl Connection {
         })
     }
 
+    /// Attaches to the session of the interactive task `id` of `project`, whose
+    /// terminal gets `size`. The connection is used up.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request cannot be sent. A refusal of the daemon is
+    /// the first message of the session.
+    pub fn attach(
+        mut self,
+        project: ProjectName,
+        id: TaskId,
+        size: TerminalSize,
+    ) -> anyhow::Result<(SessionReader, SessionWriter)> {
+        let attach = Request::Attach {
+            project,
+            task: id,
+            size,
+        };
+        send(&mut self.reader, &attach)
+            .and_then(|()| self.reader.get_ref().try_clone())
+            .map(|stream| {
+                let reader = SessionReader {
+                    reader: self.reader,
+                };
+                (reader, SessionWriter::new(stream))
+            })
+            .context("could not talk to the daemon")
+    }
+
     /// Asks the daemon to interrupt the task `id` of `project`.
     ///
     /// # Errors
@@ -155,6 +187,123 @@ impl Subscription {
     )]
     pub fn next(&mut self) -> io::Result<Response> {
         receive(&mut self.reader)
+    }
+}
+
+/// What the daemon sends to a client that is attached to a session. See
+/// [`nook_core::protocol`] for the order.
+#[derive(Debug)]
+pub struct SessionReader {
+    reader: BufReader<UnixStream>,
+}
+
+impl SessionReader {
+    /// Waits for the next message.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the connection ends, also by [`SessionWriter::detach`],
+    /// or if the daemon sends something that is not a response.
+    #[expect(
+        clippy::should_implement_trait,
+        reason = "it can fail, and it is not an iterator"
+    )]
+    pub fn next(&mut self) -> io::Result<Response> {
+        receive(&mut self.reader)
+    }
+
+    /// Whether more of the session has arrived already, so that it is too early to
+    /// draw.
+    #[must_use]
+    pub fn has_more(&self) -> bool {
+        !self.reader.buffer().is_empty()
+    }
+}
+
+/// What a client that is attached to a session sends. Threads can share it.
+///
+/// The daemon stops reading while the agent does not take its input, so a thread of
+/// its own writes to the connection, and no method waits for the agent.
+#[derive(Debug)]
+pub struct SessionWriter {
+    stream: Arc<UnixStream>,
+    queue: mpsc::Sender<Outgoing>,
+}
+
+/// What the thread of a [`SessionWriter`] deals with.
+#[derive(Debug)]
+enum Outgoing {
+    Line(Vec<u8>),
+    /// Answers once everything before it is written.
+    Flush(mpsc::Sender<()>),
+}
+
+impl SessionWriter {
+    /// The most bytes of input in one message, so that it stays below the limit of
+    /// a line.
+    const MAX_INPUT: usize = 64 * 1024;
+
+    /// How long [`SessionWriter::detach`] waits for the daemon to take the input.
+    const LAST_INPUT: Duration = Duration::from_secs(1);
+
+    fn new(stream: UnixStream) -> Self {
+        let stream = Arc::new(stream);
+        let (queue, outgoing) = mpsc::channel();
+        let target = Arc::clone(&stream);
+        thread::spawn(move || {
+            for next in outgoing {
+                match next {
+                    Outgoing::Line(line) => {
+                        if (&*target).write_all(&line).is_err() {
+                            break;
+                        }
+                    }
+                    // Nobody may wait for it anymore.
+                    Outgoing::Flush(done) => drop(done.send(())),
+                }
+            }
+        });
+        Self { stream, queue }
+    }
+
+    /// Types `bytes` on the terminal.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the connection has ended.
+    pub fn input(&self, bytes: &[u8]) -> io::Result<()> {
+        bytes.chunks(Self::MAX_INPUT).try_for_each(|bytes| {
+            self.send(&SessionInput::Input {
+                bytes: bytes.to_vec(),
+            })
+        })
+    }
+
+    /// Gives the terminal another size.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the connection has ended.
+    pub fn resize(&self, size: TerminalSize) -> io::Result<()> {
+        self.send(&SessionInput::Resize(size))
+    }
+
+    /// Leaves the session. The agent goes on and still gets what was typed, unless
+    /// so much input is waiting that the daemon does not take the rest soon.
+    pub fn detach(&self) {
+        let (done, flushed) = mpsc::channel();
+        // Both fail only if the connection has ended already, or on the timeout.
+        let _ = self.queue.send(Outgoing::Flush(done));
+        let _ = flushed.recv_timeout(Self::LAST_INPUT);
+        let _ = self.stream.shutdown(Shutdown::Both);
+    }
+
+    fn send(&self, input: &SessionInput) -> io::Result<()> {
+        let mut line = serde_json::to_vec(input).map_err(io::Error::other)?;
+        line.push(b'\n');
+        self.queue
+            .send(Outgoing::Line(line))
+            .map_err(|_| io::ErrorKind::BrokenPipe.into())
     }
 }
 

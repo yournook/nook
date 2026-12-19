@@ -273,6 +273,24 @@ impl Terminal {
             .expect("the bytes should reach the program");
     }
 
+    /// Changes the size of the terminal, as a user who drags the corner of the
+    /// window does.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the terminal cannot be resized.
+    pub fn resize(&self, rows: u16, cols: u16) {
+        let size = |length| std::num::NonZeroU16::new(length).expect("a size is not 0");
+        self.screen
+            .lock()
+            .expect("the screen is not poisoned")
+            .screen_mut()
+            .set_size(size(rows), size(cols));
+        self.pty
+            .resize(Size::new(rows, cols))
+            .expect("the terminal should be resized");
+    }
+
     fn parser(&self) -> MutexGuard<'_, Parser<Replies>> {
         self.screen.lock().expect("the screen is not poisoned")
     }

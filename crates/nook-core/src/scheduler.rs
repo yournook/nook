@@ -60,6 +60,7 @@ use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
 use crate::task_log;
 use crate::task_run::{TaskRun, load, with_store};
+use crate::terminal::{self, Attachment, Host, Terminal, TerminalSize};
 use crate::transition::Trigger;
 use crate::worktree::{self, Cleaned, has_worktree};
 
@@ -88,11 +89,29 @@ struct Inner {
 #[derive(Debug, Default)]
 struct Running {
     tasks: JoinSet<()>,
-    /// Set to true to interrupt the task.
-    interrupts: HashMap<(ProjectName, TaskId), watch::Sender<bool>>,
+    controls: HashMap<(ProjectName, TaskId), Controls>,
     /// The project of every clean that is going on. No queued task of it starts
     /// meanwhile, because the clean may be removing its worktree.
     cleaning: Vec<ProjectName>,
+}
+
+/// What reaches a task that is running.
+#[derive(Debug)]
+struct Controls {
+    /// Set to true to interrupt the task.
+    interrupt: watch::Sender<bool>,
+    /// The terminal of the agent, which is never used if the task is not
+    /// interactive.
+    terminal: Terminal,
+}
+
+/// What the agent of a new task is started for.
+#[derive(Debug)]
+enum Work {
+    /// To do this on its own.
+    Prompt(String),
+    /// To talk to the user, perhaps about this first.
+    Conversation(Option<String>),
 }
 
 /// Keeps the queued tasks of a project from starting until it is dropped.
@@ -128,10 +147,16 @@ impl Running {
     /// `scheduler`.
     fn start(&mut self, scheduler: &Scheduler, project: &ProjectName, task: Task) {
         let (interrupt, interrupted) = watch::channel(false);
-        self.interrupts
-            .insert((project.clone(), task.id), interrupt);
-        self.tasks
-            .spawn(scheduler.clone().run(project.clone(), task, interrupted));
+        let (host, terminal) = terminal::channel();
+        let controls = Controls {
+            interrupt,
+            terminal,
+        };
+        self.controls.insert((project.clone(), task.id), controls);
+        let run = scheduler
+            .clone()
+            .run(project.clone(), task, interrupted, host);
+        self.tasks.spawn(run);
     }
 }
 
@@ -174,8 +199,43 @@ impl Scheduler {
         agent: Option<String>,
         prompt: String,
     ) -> Result<Task, Error> {
+        self.request_work(project, branch, agent, Work::Prompt(prompt))
+            .await
+    }
+
+    /// Creates a task like [`Scheduler::request`], but with an agent that the user
+    /// talks to on a terminal, which [`Scheduler::attach`] gives access to. The
+    /// agent may start without a `prompt`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Scheduler::request`], [`Error::NoInteractiveArgs`] if
+    /// the agent cannot run interactively, and [`Error::PromptNotPassed`] if it
+    /// would not get the `prompt`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if creating the task panics.
+    pub async fn request_interactive(
+        &self,
+        project: ProjectName,
+        branch: Option<String>,
+        agent: Option<String>,
+        prompt: Option<String>,
+    ) -> Result<Task, Error> {
+        self.request_work(project, branch, agent, Work::Conversation(prompt))
+            .await
+    }
+
+    async fn request_work(
+        &self,
+        project: ProjectName,
+        branch: Option<String>,
+        agent: Option<String>,
+        work: Work,
+    ) -> Result<Task, Error> {
         let this = self.clone();
-        spawn_blocking(move || this.request_now(&project, branch, agent.as_deref(), prompt))
+        spawn_blocking(move || this.request_now(&project, branch, agent.as_deref(), work))
             .await
             .expect("creating a task does not panic")
     }
@@ -185,11 +245,15 @@ impl Scheduler {
         project: &ProjectName,
         branch: Option<String>,
         agent: Option<&str>,
-        prompt: String,
+        work: Work,
     ) -> Result<Task, Error> {
         let (registered, loaded) = load(&self.0.nook, project)?;
         let limit = loaded.config.max_parallel;
-        let agent = loaded.config.agent(agent)?.name.clone();
+        let agent = loaded.config.agent(agent)?;
+        if let Work::Conversation(prompt) = &work {
+            agent.check_interactive(prompt.is_some())?;
+        }
+        let agent = agent.name.clone();
         let branch = branch
             .map(|name| BranchName::parse(&registered.git_dir, &name))
             .transpose()?;
@@ -206,8 +270,13 @@ impl Scheduler {
                 _ => format!("waiting for one of {limit} slots"),
             };
             let worktree = self.0.nook.task_worktree(project, &branch);
-            TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)
-                .map(|created| created.with_agent(agent).with_prompt(prompt))
+            let created = TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)?
+                .with_agent(agent);
+            Ok(match work {
+                Work::Prompt(prompt) => created.with_prompt(prompt),
+                Work::Conversation(Some(prompt)) => created.with_prompt(prompt).interactive(),
+                Work::Conversation(None) => created.interactive(),
+            })
         })?;
         Ok(self.start_requested(running, &mut store, project, limit, task))
     }
@@ -350,6 +419,62 @@ impl Scheduler {
         Ok(Subscription::new(self.clone(), project, recorded, after))
     }
 
+    /// Attaches a client to the terminal of the agent of an interactive task. The
+    /// terminal gets the `size` of the client. Waits while the task is queued.
+    ///
+    /// Any number of clients can be attached. All of them see the same and can
+    /// type, and the last one that gives a size decides about it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is
+    /// no such project or task, [`Error::NotInteractive`] if the task is not
+    /// interactive, [`Error::SessionEnded`] if it has ended,
+    /// [`Error::DaemonStopping`] once the scheduler is closed, and the errors of
+    /// reading the event store.
+    ///
+    /// # Panics
+    ///
+    /// Panics if reading the event store panics.
+    pub async fn attach(
+        &self,
+        project: ProjectName,
+        id: TaskId,
+        size: TerminalSize,
+    ) -> Result<Attachment, Error> {
+        Registry::load(&self.0.nook)?.find_by_name(&project)?;
+        // Subscribed before the state is read, so that no start is missed.
+        let mut recorded = self.0.recorded.subscribe();
+        loop {
+            let (state, interactive) = self
+                .with_store(&project, move |store| {
+                    Ok((store.task(id)?.state, store.created(id)?.interactive))
+                })
+                .await?;
+            if !interactive {
+                return Err(Error::NotInteractive { id });
+            }
+            // A task leaves the queue while the lock is held, so one that is seen
+            // as started here has its controls, or had them.
+            let terminal = match self.running().as_ref() {
+                Some(running) => running
+                    .controls
+                    .get(&(project.clone(), id))
+                    .map(|controls| controls.terminal.clone()),
+                None => return Err(Error::DaemonStopping),
+            };
+            match terminal {
+                Some(terminal) => return Ok(terminal.attach(size)),
+                None if state == TaskState::Queued => {}
+                None => return Err(Error::SessionEnded { id, state }),
+            }
+            recorded
+                .changed()
+                .await
+                .expect("the scheduler keeps the sender");
+        }
+    }
+
     /// Interrupts a task and returns without waiting for its end. An active
     /// task stops what it runs and ends in Error. A queued one is cancelled,
     /// so it ends in Cleaned without having started, unless it is queued for a
@@ -380,8 +505,8 @@ impl Scheduler {
         let running = self.running();
         let running = running.as_ref().ok_or(Error::DaemonStopping)?;
         let task = store.task(id)?;
-        if let Some(interrupt) = running.interrupts.get(&(project, id)) {
-            interrupt.send_replace(true);
+        if let Some(controls) = running.controls.get(&(project, id)) {
+            controls.interrupt.send_replace(true);
         } else if task.state == TaskState::Queued {
             if current_run(&store.events(id)?) > 1 {
                 return Err(Error::NotStoppable {
@@ -428,10 +553,10 @@ impl Scheduler {
         let running = self.running();
         let running = running.as_ref().ok_or(Error::DaemonStopping)?;
         let state = store.task(id)?.state;
-        match running.interrupts.get(&(project, id)) {
-            // A task that has just ended can still have its sender.
-            Some(interrupt) if !state.is_finished() => {
-                interrupt.send_replace(true);
+        match running.controls.get(&(project, id)) {
+            // A task that has just ended can still have its controls.
+            Some(controls) if !state.is_finished() => {
+                controls.interrupt.send_replace(true);
                 Ok(())
             }
             _ => Err(Error::NotStoppable { id, state }),
@@ -608,6 +733,8 @@ impl Scheduler {
     /// `agent` to the agent of the last run. Both `nook.toml` files are read again
     /// when the run starts. The worktree is not prepared again, and keeps the
     /// settings that it was prepared with, unless no run has finished preparing it.
+    /// The user talks to the agent of an interactive task again, which may have no
+    /// prompt.
     ///
     /// A refusal changes nothing.
     ///
@@ -616,7 +743,9 @@ impl Scheduler {
     /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
     /// [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no such
     /// project or task, [`Error::NotRetryable`] if the task is not Failed or Error,
-    /// [`Error::PromptMissing`] if there is no prompt to use, [`Error::WorktreeGone`]
+    /// [`Error::PromptMissing`] if there is no prompt to use,
+    /// [`Error::NoInteractiveArgs`] or [`Error::PromptNotPassed`] if the task is
+    /// interactive and the agent cannot run so, [`Error::WorktreeGone`]
     /// if its worktree was removed or is not one of the repository,
     /// [`Error::NotOnTaskBranch`] if the worktree is on another branch,
     /// [`Error::BranchNotFound`] if the branch is gone, and the errors of
@@ -655,11 +784,15 @@ impl Scheduler {
         let task = store.task(id)?;
         retry::ensure_retryable(&task)?;
         let history = History::read(&store.events(id)?);
-        let prompt = prompt
-            .or_else(|| history.first_prompt.clone())
-            .ok_or(Error::PromptMissing { id })?;
+        let prompt = prompt.or_else(|| history.first_prompt.clone());
         let agent = agent.or(history.agent.as_deref());
-        let agent = loaded.config.agent(agent)?.name.clone();
+        let agent = loaded.config.agent(agent)?;
+        if history.interactive {
+            agent.check_interactive(prompt.is_some())?;
+        } else if prompt.is_none() {
+            return Err(Error::PromptMissing { id });
+        }
+        let agent = agent.name.clone();
         self.wait_until_over(project, id)?;
         // Found again when the run starts.
         let repo = &registered.git_dir;
@@ -695,7 +828,7 @@ impl Scheduler {
             let over = {
                 let running = self.running();
                 let running = running.as_ref().ok_or(Error::DaemonStopping)?;
-                !running.interrupts.contains_key(&key)
+                !running.controls.contains_key(&key)
             };
             if over {
                 return Ok(());
@@ -858,9 +991,15 @@ impl Scheduler {
     }
 
     /// Runs a Preparing task to its end, then gives its slot to the next.
-    async fn run(self, project: ProjectName, task: Task, interrupted: watch::Receiver<bool>) {
+    async fn run(
+        self,
+        project: ProjectName,
+        task: Task,
+        interrupted: watch::Receiver<bool>,
+        host: Host,
+    ) {
         tracing::info!(project = project.as_str(), task = %task.id, "started the task");
-        if let Err(error) = self.run_to_end(&project, &task, &interrupted).await {
+        if let Err(error) = self.run_to_end(&project, &task, &interrupted, host).await {
             tracing::error!(
                 project = project.as_str(),
                 task = %task.id,
@@ -869,7 +1008,7 @@ impl Scheduler {
             );
         }
         if let Some(running) = self.running().as_mut() {
-            running.interrupts.remove(&(project.clone(), task.id));
+            running.controls.remove(&(project.clone(), task.id));
         }
         self.0.ended.send_replace(());
         let started = self.until_store_works(
@@ -896,7 +1035,11 @@ impl Scheduler {
         project: &ProjectName,
         task: &Task,
         interrupted: &watch::Receiver<bool>,
+        host: Host,
     ) -> Result<(), Error> {
+        // Left here if the agent is never started, so that the session ends for the
+        // clients only after the error is recorded.
+        let mut host = Some(host);
         let steps = async {
             let mut store = self.open_store(project)?;
             let Inner {
@@ -907,7 +1050,7 @@ impl Scheduler {
             } = &*self.0;
             TaskRun::load(nook, supervisor, environment, interrupted, project)
                 .await?
-                .run(&mut store, task)
+                .run(&mut store, task, &mut host)
                 .await
         };
         let Err(error) = steps.await else {

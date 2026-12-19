@@ -33,6 +33,7 @@ use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
 use crate::task_log;
+use crate::terminal::Host;
 use crate::worktree::{self, Preparation};
 
 /// One run of a task, with the configuration as it was when the run started. A
@@ -103,24 +104,34 @@ impl<'a> TaskRun<'a> {
     }
 
     /// Runs `task` to its end: from its first step if it is Preparing, and as a
-    /// recheck if it is Verifying.
-    pub(crate) async fn run(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
+    /// recheck if it is Verifying. If it is interactive, its agent runs on the
+    /// terminal of `host`, which is taken then.
+    pub(crate) async fn run(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        host: &mut Option<Host>,
+    ) -> Result<(), Error> {
         if task.state == TaskState::Verifying {
+            // No agent runs, so a client that attaches must not wait for one.
+            *host = None;
             return self.recheck(store, task).await;
         }
         let history = Arc::new(History::read(&store.events(task.id)?));
         let loaded = history.settings(&self.loaded);
         store.record_config(task.id, (&loaded).into())?;
-        let prompt = history.prompt.as_deref();
-        let prompt = prompt.ok_or(Error::PromptMissing { id: task.id })?;
+        if history.prompt.is_none() && !history.interactive {
+            return Err(Error::PromptMissing { id: task.id });
+        }
         let agent = loaded.config.agent(history.agent.as_deref())?;
         let base_commit = self.open_worktree(store, task, &history).await?;
         if !history.prepared {
             self.prepare(store, task, &history).await?;
         }
         let before = self.look_before(task).await?;
+        let host = host.take_if(|_| history.interactive);
         let task = self
-            .run_agent(store, task, history.run, agent, prompt, &before)
+            .run_agent(store, task, &history, agent, host, &before)
             .await?;
         if task.state == TaskState::Verifying {
             let (recorded, changes) = self
@@ -237,20 +248,24 @@ impl<'a> TaskRun<'a> {
         &self,
         store: &mut EventStore,
         task: &Task,
-        run: u32,
+        history: &History,
         agent: &config::Agent,
-        prompt: &str,
+        host: Option<Host>,
         before: &Before,
     ) -> Result<Task, Error> {
         let run = AgentRun {
             task,
             project: self.project,
             agent,
-            prompt,
+            prompt: history.prompt.as_deref(),
             environment: &self.environment,
-            logs: &self.logs(task, run),
+            logs: &self.logs(task, history.run),
         };
-        let task = agent::run(self.supervisor, store, run, self.interruption()).await?;
+        let cancel = self.interruption();
+        let task = match host {
+            Some(host) => agent::converse(self.supervisor, store, run, host, cancel).await?,
+            None => agent::run(self.supervisor, store, run, cancel).await?,
+        };
         let changes = self.changed_refs(&task, before).await?;
         refs::record(store, task, changes)
     }

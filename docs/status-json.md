@@ -59,6 +59,7 @@ If the command fails, for example because the task does not exist, it prints not
     "reason": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
+    "interactive": false,
     "prompt": "Fix the login",
     "agent_prompt": "/pstack:poteto-mode Fix the login",
     "agent_runs": [
@@ -151,8 +152,9 @@ If the command fails, for example because the task does not exist, it prints not
 | --- | --- | --- |
 | `worktree` | string | The worktree directory. It does not exist before the task has started or after the task was cleaned. |
 | `agent` | string or null | The name of the agent of its last run, in `nook.toml` or `~/.nook/nook.toml`, or null if the task was created before Nook recorded it and has not started since. |
-| `prompt` | string or null | What the user wrote for the last run of the agent, or null if the task was created before Nook recorded it. |
-| `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`. Null before the agent starts, and for a task that ran before Nook recorded it. |
+| `interactive` | boolean | Whether the user talks to the agent on a terminal, as with `nook run --interactive`. |
+| `prompt` | string or null | What the user wrote for the last run of the agent, or null if an interactive agent runs without a prompt, or if the task was created before Nook recorded it. |
+| `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`. Null before the agent starts, for an interactive agent without a prompt, and for a task that ran before Nook recorded it. |
 | `agent_runs` | array | Every run of the agent, in order. A run that is a recheck has no item. `agent`, `prompt`, and `agent_prompt` above are those of the last item. |
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry` starts or queues a new run. |
 | `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck` and each `nook task retry`. |

@@ -5,6 +5,7 @@ mod relocate;
 mod remove;
 mod rename;
 mod run;
+mod session;
 mod status;
 mod task;
 mod terminal;
@@ -38,7 +39,8 @@ const EXIT_TASK_NEEDS_REVIEW: u8 = 6;
 
 const RUN_EXIT_CODES: &str = "\
 Exit codes:
-  0  The task passed. Without --wait: the task was created.
+  0  The task passed. Without --wait: the task was created. With --interactive:
+     you left the session or it ended, whatever the result of the task.
   1  Nook could not create the task or wait for it.
   2  The command line is not valid.
   4  With --wait: the task failed, because a check failed or timed out.
@@ -76,13 +78,27 @@ enum Command {
     },
     /// Run a coding agent on a task in the current project.
     ///
-    /// Prints the ID of the task and returns at once. The daemon runs the agent
-    /// and then the checks, on a branch and in a worktree of their own.
+    /// Prints the ID of the task and returns at once, unless --interactive or
+    /// --wait is given. The daemon runs the agent and then the checks, on a branch
+    /// and in a worktree of their own.
     #[command(after_help = RUN_EXIT_CODES)]
     Run {
-        /// What the agent is asked to do.
-        #[arg(value_parser = NonEmptyStringValueParser::new())]
-        prompt: String,
+        /// What the agent is asked to do. Optional with --interactive.
+        #[arg(
+            value_parser = NonEmptyStringValueParser::new(),
+            required_unless_present = "interactive"
+        )]
+        prompt: Option<String>,
+        /// Talk to the agent in this terminal.
+        ///
+        /// Needs `interactive_args` in the [[agent]]. Every key goes to the agent,
+        /// except ctrl+g: ctrl+g and then q leaves the agent running, and
+        /// `nook task attach` comes back to it. ctrl+g twice sends ctrl+g.
+        ///
+        /// When the agent exits with code 0, its changes are committed and checked
+        /// as for any other task. Any other exit code ends the task in an error.
+        #[arg(long, conflicts_with = "wait")]
+        interactive: bool,
         /// The name of the branch to create for the task [default: nook/<task-id>].
         #[arg(long, value_name = "NAME")]
         branch: Option<String>,
@@ -166,6 +182,20 @@ enum ProjectCommand {
 
 #[derive(Debug, Subcommand)]
 enum TaskCommand {
+    /// Talk to the agent of a task that `nook run --interactive` started.
+    ///
+    /// Shows the terminal of the agent as it is now. Several terminals can be
+    /// attached to one task. All show the same, each can type, and the agent gets
+    /// the window size of the one that was attached or resized last.
+    ///
+    /// Every key goes to the agent, except ctrl+g: ctrl+g and then q leaves the
+    /// agent running, and ctrl+g twice sends ctrl+g. If the
+    /// agent has not started yet, waits until it does.
+    Attach {
+        /// The ID of the task.
+        #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+        task_id: TaskId,
+    },
     /// Print what a step of a task printed, or list the steps that have a log.
     ///
     /// A step is setup, the agent, or a check. Only its standard output is
@@ -293,7 +323,9 @@ enum TaskCommand {
     /// it.
     ///
     /// Returns at once. If no slot is free, the task waits in the queue, and
-    /// `nook task clean` cancels it. Follow the task with `nook status`.
+    /// `nook task clean` cancels it. Follow the task with `nook status`. A task
+    /// that `nook run --interactive` started is interactive again: talk to the
+    /// agent with `nook task attach`.
     Retry {
         /// The ID of the task to run again.
         #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
@@ -378,10 +410,21 @@ fn run() -> anyhow::Result<ExitCode> {
         Some(Command::Init { name }) => init(name)?,
         Some(Command::Run {
             prompt,
+            interactive: true,
+            branch,
+            agent,
+            wait: _,
+        }) => run::run_interactive(prompt, branch, agent)?,
+        Some(Command::Run {
+            prompt,
+            interactive: false,
             branch,
             agent,
             wait,
-        }) => return run::run(prompt, branch, agent, wait),
+        }) => {
+            let prompt = prompt.context("the parser requires a prompt")?;
+            return run::run(prompt, branch, agent, wait);
+        }
         Some(Command::Status { task_id, json }) => status::status(task_id, json)?,
         Some(Command::Project {
             action: ProjectCommand::Rename { name },
@@ -408,6 +451,9 @@ fn run() -> anyhow::Result<ExitCode> {
             });
             task::log(task_id, choice)?;
         }
+        Some(Command::Task {
+            action: TaskCommand::Attach { task_id },
+        }) => task::attach(task_id)?,
         Some(Command::Task {
             action: TaskCommand::Diff { task_id, stat },
         }) => task::diff(task_id, stat)?,

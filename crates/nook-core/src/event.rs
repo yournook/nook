@@ -97,6 +97,10 @@ pub struct TaskCreated {
     /// field, whose tasks run with the default agent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
+    /// Whether the user talks to the agent on a terminal. Only then can a task
+    /// that is newer than `prompt` have none.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub interactive: bool,
 }
 
 /// The data of [`Event::StateChanged`].
@@ -120,8 +124,10 @@ pub struct StateChanged {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Retry {
     /// What the agent is asked to do in this run: what the person wrote for the
-    /// retry, or else what they wrote for the task.
-    pub prompt: String,
+    /// retry, or else what they wrote for the task. `None` if that is nothing, as
+    /// an interactive task can be started without a prompt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt: Option<String>,
     /// The name of the agent of this run.
     pub agent: String,
 }
@@ -347,7 +353,8 @@ impl fmt::Display for RefChange {
     }
 }
 
-/// The data of [`Event::AgentPrompted`].
+/// The data of [`Event::AgentPrompted`]. There is no such event for an
+/// interactive agent that was started without a prompt.
 ///
 /// The settings can change while a task is queued, so the text is known only
 /// once the task has left the queue.

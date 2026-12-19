@@ -46,9 +46,9 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 
 **Other users cannot reach the daemon or its data.** The directory `~/.nook` and its socket are open only to you. Nook creates its logs, its diffs, and its worktree directory for you only. If `~/.nook` exists with wider permissions, the daemon narrows them when it starts.
 
-**Processes end with their step.** When setup, the agent, or a check ends, Nook stops every process left in its process group, also after a crash of the daemon.
+**Processes end with their step.** When setup, the agent, or a check ends, Nook stops every process left in its process group, also after a crash of the daemon. For an interactive agent, it also stops every other process group of the agent's session, such as the jobs of a shell.
 
-**Output cannot control your terminal.** Nook escapes control characters, and characters that change the direction of text, in what it prints for people. Log files, `--json`, and the output of `nook task log` and `nook task diff` into a file or a pipe hold the original text. `--json` escapes control characters as JSON requires.
+**Output cannot control your terminal.** While you talk to an interactive agent, Nook draws the screen that the output makes, and does not pass the output on. Nook escapes control characters, and characters that change the direction of text, in what it prints for people. Log files, `--json`, and the output of `nook task log` and `nook task diff` into a file or a pipe hold the original text. `--json` escapes control characters as JSON requires.
 
 ## What Nook does not protect against
 
@@ -57,5 +57,5 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 - **An agent that approves its own task.** It runs as your user, so it can run `nook task approve` itself. The recorded decision shows when it was made, not who ran the command.
 - **Weak tests.** The agent may change the tests that a check runs. A gate with `on_fail = "review"` that runs `cargo mutants` finds code that no test covers, but the agent can also exclude code from it, with `#[mutants::skip]` or in `.cargo/mutants.toml`. A `[[protect]]` rule shows you when such a file changed. Read what `nook task diff <task-id>` prints.
 - **Damaged Git objects.** Nook relies on the object database of the repository. An agent that overwrites an object makes the repository corrupt, which `git fsck` reports.
-- **Processes that leave their process group.** A program that starts a new session outlives its step.
+- **Processes that leave their process group.** A program that starts a new session outlives its step, also one that an interactive agent starts.
 - **A changed ref or setting that stays.** Nook reports it once. Until you repair it, later tasks start from the changed state, and so do a recheck and a retry, which take the refs and settings as they are when they start. A retry also takes the settings of the worktree itself as the earlier agent left them, even if the task ended in an error because they had changed.

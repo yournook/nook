@@ -21,7 +21,7 @@ use nook_client as client;
 use nook_client::text::one_line;
 
 use crate::terminal::{self, Copier};
-use crate::{current_project, status};
+use crate::{current_project, session, status};
 
 /// How often [`log`] looks for new output while it follows a step.
 const FOLLOW_INTERVAL: Duration = Duration::from_millis(200);
@@ -33,6 +33,15 @@ pub struct LogChoice {
     pub stderr: bool,
     /// Whether to go on until the step ends.
     pub follow: bool,
+}
+
+/// Lets the user talk to the agent of the task `id` of the project of the current
+/// directory.
+pub fn attach(id: TaskId) -> anyhow::Result<()> {
+    session::ensure_terminal()?;
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    session::attach(&nook, client::connect(&nook)?, project, id)
 }
 
 /// Prints a log of the task `id` of the project of the current directory, or

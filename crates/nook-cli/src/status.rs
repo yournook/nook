@@ -133,6 +133,7 @@ fn details(details: &TaskDetails) -> String {
         agent_prompt,
         commit,
         checks,
+        signals,
         diff,
         logs,
     } = details;
@@ -165,6 +166,19 @@ fn details(details: &TaskDetails) -> String {
             .map(|check| [one_line(&check.result.name), check_outcome(&check.result)])
             .collect();
         let _ = write!(text, "\nchecks\n{}", table("  ", &rows));
+    }
+    if !signals.is_empty() {
+        let rows: Vec<_> = signals
+            .iter()
+            .map(|signal| {
+                let detail = match &signal.subject {
+                    Some(subject) => format!("{subject}: {}", signal.detail),
+                    None => signal.detail.clone(),
+                };
+                [signal.kind.as_str().to_owned(), one_line(&detail)]
+            })
+            .collect();
+        let _ = write!(text, "\nsignals\n{}", table("  ", &rows));
     }
     if let Some(diff) = diff {
         let _ = write!(text, "\n{}", changes(diff));

@@ -11,7 +11,8 @@ use std::time::Duration;
 
 use common::{LONG, StopDaemon};
 use nook_core::event::{
-    AgentPrompted, CheckOutcome, CheckResult, CommitRecorded, DiffSummary, FileChange, TaskCreated,
+    AgentPrompted, CheckOutcome, CheckResult, CommitRecorded, DiffSummary, FileChange, Signal,
+    SignalKind, SignalsFound, Subject, TaskCreated,
 };
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
@@ -101,6 +102,12 @@ impl Fixture {
         for check in task.checks {
             store.record_check(id, check).expect("recorded");
         }
+        if !task.signals.is_empty() {
+            let found = SignalsFound {
+                signals: task.signals,
+            };
+            store.record_signals(id, found).expect("recorded");
+        }
         let logs = nook.task_logs(&project(), id);
         fs::create_dir_all(&logs).expect("the log directory should be created");
         for step in task.steps {
@@ -176,6 +183,16 @@ impl Fixture {
                 steps: &["agent"],
                 ..Recorded::new(TaskState::Cleaned, "cleaned by the user")
             },
+            Recorded {
+                files: Some(Vec::new()),
+                checks: vec![check("fmt", CheckOutcome::Passed, Some(0), 340)],
+                signals: signals(),
+                steps: &["agent", "check-1"],
+                ..Recorded::new(
+                    TaskState::NeedsReview,
+                    "every check passed, but nothing changed compared to the base commit ba5e",
+                )
+            },
         ]
         .map(|task| self.record(task))
         .to_vec()
@@ -192,6 +209,7 @@ struct Recorded {
     reason: &'static str,
     files: Option<Vec<FileChange>>,
     checks: Vec<CheckResult>,
+    signals: Vec<Signal>,
     /// The steps that have a log.
     steps: &'static [&'static str],
 }
@@ -206,6 +224,7 @@ impl Recorded {
             reason,
             files: None,
             checks: Vec::new(),
+            signals: Vec::new(),
             steps: &[],
         }
     }
@@ -221,6 +240,39 @@ fn check(name: &str, outcome: CheckOutcome, exit_code: Option<i32>, millis: u64)
         config_commit: "c0f1".to_owned(),
         env_hash: "e1".to_owned(),
     }
+}
+
+/// One signal without a subject and one with each subject. The last one has a
+/// name that tries to control the terminal.
+fn signals() -> Vec<Signal> {
+    let signal = |subject, detail: &str| Signal {
+        kind: SignalKind::NothingChanged,
+        subject,
+        detail: detail.to_owned(),
+    };
+    let file = |line| Subject::File {
+        path: "src/lib.rs".to_owned(),
+        line,
+    };
+    vec![
+        signal(None, "nothing changed compared to the base commit ba5e"),
+        signal(Some(file(None)), "about a file"),
+        signal(Some(file(Some(12))), "about a line"),
+        signal(
+            Some(Subject::Check {
+                name: "fmt".to_owned(),
+            }),
+            "about a check",
+        ),
+        signal(
+            Some(Subject::Ref {
+                name: "refs/heads/\u{202e}x".to_owned(),
+                old: Some("ba5e".to_owned()),
+                new: None,
+            }),
+            "about a ref",
+        ),
+    ]
 }
 
 fn changed_files() -> Vec<FileChange> {
@@ -437,6 +489,7 @@ fn the_tasks_of_a_phase_1_database_are_read_and_the_queued_one_runs() {
     let fixture = Fixture::new();
     let agent = FakeAgent::new()
         .step(Step::RecordArgs)
+        .write("added", "x\n")
         .write_to(fixture.home.path());
     fixture.repo.write_nook_toml(&format!(
         "[[agent]]\nname = \"default\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\

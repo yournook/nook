@@ -32,7 +32,7 @@ use crate::task_git::TaskGit;
 use crate::transition::Trigger;
 
 /// Commits the changes left in the worktree of `task`, if there are any, and
-/// records the commit to verify and its diff summary against `base_commit`. The
+/// records and returns the commit to verify and its diff summary against `base_commit`. The
 /// whole diff goes to the file `diff`, which only its owner can read. The file
 /// is empty if nothing changed.
 ///
@@ -63,7 +63,7 @@ pub async fn run(
     config: &config::Worktree,
     git: &Arc<TaskGit>,
     diff: &Path,
-) -> Result<CommitRecorded, Error> {
+) -> Result<(CommitRecorded, DiffSummary), Error> {
     let result = commit_and_record(store, task, base_commit, config, git, diff).await;
     if let Err(error) = &result {
         let change = StateChanged::new(
@@ -83,7 +83,7 @@ async fn commit_and_record(
     config: &config::Worktree,
     git: &Arc<TaskGit>,
     diff: &Path,
-) -> Result<CommitRecorded, Error> {
+) -> Result<(CommitRecorded, DiffSummary), Error> {
     let (recorded, summary) = {
         let (git, task, base_commit) = (git.clone(), task.clone(), base_commit.to_owned());
         let diff = diff.to_path_buf();
@@ -107,8 +107,8 @@ async fn commit_and_record(
         "recorded the commit to verify"
     );
     store.record_commit(task.id, recorded.clone())?;
-    store.record_diff_summary(task.id, summary)?;
-    Ok(recorded)
+    store.record_diff_summary(task.id, summary.clone())?;
+    Ok((recorded, summary))
 }
 
 /// Commits what is left in the worktree except the `prepared` paths.

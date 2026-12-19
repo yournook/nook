@@ -523,7 +523,7 @@ fn a_client_that_never_reads_delays_neither_the_tasks_nor_another_client() {
     open(&gate);
     let ended = control.wait(&project.name, first);
 
-    assert_eq!(ended.state, TaskState::Passed, "{ended:?}");
+    assert_eq!(ended.state, TaskState::NeedsReview, "{ended:?}");
     let last = project.last_seq();
     let mut other = world.subscriber(&project, Some(0));
     let mut other_received = Received::after(Some(0));
@@ -677,11 +677,12 @@ fn a_client_sees_the_name_and_position_of_the_check_that_runs() {
     let mut fresh = world.subscriber(&project, None);
     assert_eq!(overview(&mut fresh).running_check, running_check(2, "test"));
     open(&second_gate);
-    assert_eq!(control.wait(&project.name, task).state, TaskState::Passed);
+    let ended = control.wait(&project.name, task);
+    assert_eq!(ended.state, TaskState::NeedsReview);
 
     let mut fresh = world.subscriber(&project, None);
     let ended = overview(&mut fresh);
-    assert_eq!(ended.task.state, TaskState::Passed);
+    assert_eq!(ended.task.state, TaskState::NeedsReview);
     assert_eq!(ended.running_check, None);
     received.read_to(&mut subscriber, project.last_seq());
     assert_eq!(

@@ -180,9 +180,9 @@ impl Scheduler {
         }))
     }
 
-    /// Waits until the task has ended, that is until it is Passed, Failed,
-    /// Error, or Cleaned, and returns it. Keeps waiting while the event store
-    /// cannot be read.
+    /// Waits until the task has ended, that is until it is Needs review,
+    /// Passed, Failed, Error, or Cleaned, and returns it. Keeps waiting while the
+    /// event store cannot be read.
     ///
     /// # Errors
     ///
@@ -575,6 +575,7 @@ impl Scheduler {
             TaskState::Verifying => Trigger::CheckNotStarted,
             // The step that failed has recorded it.
             TaskState::Queued
+            | TaskState::NeedsReview
             | TaskState::Passed
             | TaskState::Failed
             | TaskState::Error
@@ -708,6 +709,6 @@ mod tests {
         assert_eq!(first.state, TaskState::Error);
         assert!(first.reason.contains("could not create"), "{first:?}");
         let second = scheduler.wait(&project, second.id).await.unwrap();
-        assert_eq!(second.state, TaskState::Passed, "{second:?}");
+        assert_eq!(second.state, TaskState::NeedsReview, "{second:?}");
     }
 }

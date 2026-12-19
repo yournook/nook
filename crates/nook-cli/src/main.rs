@@ -32,6 +32,7 @@ const EXIT_ALREADY_RUNNING: u8 = 3;
 // differ from 1 (any other error), 2 (wrong usage), and 3.
 const EXIT_TASK_FAILED: u8 = 4;
 const EXIT_TASK_ERROR: u8 = 5;
+const EXIT_TASK_NEEDS_REVIEW: u8 = 6;
 
 const RUN_EXIT_CODES: &str = "\
 Exit codes:
@@ -39,7 +40,8 @@ Exit codes:
   1  Nook could not create the task or wait for it.
   2  The command line is not valid.
   4  With --wait: the task failed, because a check failed or timed out.
-  5  With --wait: the task ended in an error, or it was interrupted.";
+  5  With --wait: the task ended in an error, or it was interrupted.
+  6  With --wait: every check passed, but the task needs review.";
 
 #[derive(Debug, Parser)]
 #[command(name = "nook", version = nook_core::VERSION, about)]
@@ -90,8 +92,8 @@ enum Command {
     ///
     /// Lists every task with its state, its branch, and the reason for the
     /// state. With a task ID, shows the agent, what you wrote, the whole text
-    /// that the agent got if it differs, the check results, the changed files, and the log
-    /// files of that task.
+    /// that the agent got if it differs, the check results, why the task needs
+    /// review, the changed files, and the log files of that task.
     ///
     /// The exit code does not depend on the state of a task.
     Status {

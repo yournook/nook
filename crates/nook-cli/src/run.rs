@@ -13,7 +13,7 @@ use tokio::task::spawn_blocking;
 
 use crate::client::{self, Connection};
 use crate::terminal::one_line;
-use crate::{EXIT_TASK_ERROR, EXIT_TASK_FAILED, current_project};
+use crate::{EXIT_TASK_ERROR, EXIT_TASK_FAILED, EXIT_TASK_NEEDS_REVIEW, current_project};
 
 /// Creates a task in the project of the current directory and prints its ID.
 /// With `wait`, also waits for its end and returns the exit code for it.
@@ -107,6 +107,7 @@ async fn create_and_wait(
 
 fn outcome(state: TaskState) -> &'static str {
     match state {
+        TaskState::NeedsReview => "needs review",
         TaskState::Error => "ended in an error",
         TaskState::Cleaned => "was removed",
         other => other.as_str(),
@@ -117,6 +118,7 @@ fn exit_code(state: TaskState) -> ExitCode {
     match state {
         TaskState::Passed => ExitCode::SUCCESS,
         TaskState::Failed => ExitCode::from(EXIT_TASK_FAILED),
+        TaskState::NeedsReview => ExitCode::from(EXIT_TASK_NEEDS_REVIEW),
         _ => ExitCode::from(EXIT_TASK_ERROR),
     }
 }

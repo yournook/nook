@@ -4,7 +4,7 @@
 
 ## Version
 
-`version` is the version of the shape, now 2. It is raised when a field is removed, is renamed, or changes its meaning. New fields, and new values of `state` and `outcome`, can appear without a new version, so ignore fields that you do not know.
+`version` is the version of the shape, now 2. It is raised when a field is removed, is renamed, or changes its meaning. New fields, and new values of `state`, `outcome`, `kind`, and `type`, can appear without a new version, so ignore fields that you do not know.
 
 ## Errors
 
@@ -42,8 +42,8 @@ If the command fails, for example because the task does not exist, it prints not
 | `tasks` | array | Every task of the project, ordered by ID. Cleaned tasks are included. |
 | `id` | number | The ID of the task. |
 | `branch` | string | The branch of the task. |
-| `state` | string | `queued`, `preparing`, `running`, `verifying`, `passed`, `failed`, `error`, or `cleaned`. |
-| `reason` | string | Why the task is in that state. The wording can change. |
+| `state` | string | `queued`, `preparing`, `running`, `verifying`, `needs_review`, `passed`, `failed`, `error`, or `cleaned`. |
+| `reason` | string | Why the task is in that state. For `needs_review`, it contains the `detail` of every signal. The wording can change. |
 
 ## One task
 
@@ -84,6 +84,7 @@ If the command fails, for example because the task does not exist, it prints not
         "env_hash": "e1"
       }
     ],
+    "signals": [],
     "diff": {
       "base_commit": "ba5e",
       "files": [
@@ -130,6 +131,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `agent_prompt` | string or null | The whole text that the agent got: the `prompt` of the agent in `nook.toml` with what the user wrote in place of `{task}`. Null before the agent starts, and for a task that ran before Nook recorded it. |
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. |
 | `checks` | array | The checks that have ended, in the order they ran. |
+| `signals` | array | Why a person has to look at the task although every check passed. Empty if nothing was found, if a check did not pass, or if the checks have not ended. |
 | `diff` | object or null | The changes of the task, or null before they are recorded. |
 | `logs` | array | The logs that exist, in the order the steps ran. Empty after `nook task delete-logs`. |
 
@@ -145,6 +147,24 @@ Each item of `checks`:
 | `commit` | string | The commit that the check ran against. |
 | `config_commit` | string | The commit that `nook.toml` was read from. It can differ from `base_commit` of `diff`, for example when `worktree.base` is set. |
 | `env_hash` | string | A hash of the environment that the check ran with. |
+
+Each item of `signals`. They are ordered by kind, then by subject, and then by detail:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `kind` | string | What was found. `nothing_changed`: the task has the same files as its base commit. |
+| `subject` | object, or missing | What the signal is about. Missing if it is about the whole task. |
+| `detail` | string | What was found, for a person. The wording can change. |
+
+`type` of `subject` says which other fields it has:
+
+| `type` | Fields |
+| --- | --- |
+| `file` | `path`, the path of a file that the task changed, relative to the root of the repository. `line`, the number of a line from 1, or missing if the signal is not about one line. |
+| `check` | `name`, the name of the gate in `nook.toml`. |
+| `ref` | `name`, the full name of a branch, a tag, or a Git setting. `old` and `new`, what it held before and after, or null if it did not exist. |
+
+`nothing_changed` has no subject. No other kind exists yet, so the types are listed for the kinds that follow.
 
 `diff`:
 

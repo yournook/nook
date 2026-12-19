@@ -1,0 +1,169 @@
+//! Deciding whether a task whose checks all passed can be trusted.
+//!
+//! Checks that pass do not show that a change is right. What speaks against it
+//! is a [`Signal`]. A task without one is Passed, and a task with at least one is
+//! Needs review, so that a person looks at it. A signal never makes a task
+//! Failed.
+//!
+//! Each kind of signal has a module with a detector, and [`DETECTORS`] lists
+//! them. A detector uses only the [`Facts`] and does no I/O, so the same facts
+//! always give the same signals. A new kind is a new module, a line in that
+//! list, and a new [`SignalKind`](crate::event::SignalKind).
+
+mod nothing_changed;
+
+use crate::Error;
+use crate::config::LoadedConfig;
+use crate::event::{CheckResult, DiffSummary, Signal, SignalsFound};
+use crate::store::EventStore;
+use crate::task::TaskId;
+use crate::transition::Trigger;
+
+/// What the signals of a task are found in.
+#[derive(Debug, Clone, Copy)]
+pub struct Facts<'a> {
+    /// What the task changed compared to its base commit.
+    pub changes: &'a DiffSummary,
+    /// The result of every check, in the order they ran.
+    pub checks: &'a [CheckResult],
+    /// The configuration that the task ran with.
+    pub config: &'a LoadedConfig,
+}
+
+/// Finds the signals of one kind.
+type Detector = fn(&Facts<'_>) -> Vec<Signal>;
+
+const DETECTORS: &[Detector] = &[nothing_changed::detect];
+
+/// Every signal in `facts`, in the order of [`Signal`].
+#[must_use]
+pub fn signals(facts: &Facts<'_>) -> Vec<Signal> {
+    run(DETECTORS, facts)
+}
+
+fn run(detectors: &[Detector], facts: &Facts<'_>) -> Vec<Signal> {
+    let mut signals: Vec<Signal> = detectors.iter().flat_map(|detect| detect(facts)).collect();
+    signals.sort();
+    signals
+}
+
+/// Records `signals` as one event, if there are any, and returns how the task
+/// `id`, whose checks all passed, ends and why.
+///
+/// # Errors
+///
+/// Returns the errors of [`EventStore::record_signals`].
+pub(crate) fn judge(
+    store: &mut EventStore,
+    id: TaskId,
+    signals: Vec<Signal>,
+) -> Result<(Trigger, String), Error> {
+    if signals.is_empty() {
+        return Ok((Trigger::ChecksPassed, "every check passed".to_owned()));
+    }
+    let details: Vec<&str> = signals.iter().map(|signal| &*signal.detail).collect();
+    let reason = format!("every check passed, but {}", details.join(", "));
+    store.record_signals(id, SignalsFound { signals })?;
+    Ok((Trigger::SignalsFound, reason))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+    use std::num::NonZeroUsize;
+    use std::path::PathBuf;
+    use std::time::Duration;
+
+    use nook_test_support::TempHome;
+
+    use super::{Detector, Facts, judge, run};
+    use crate::config::{Config, LoadedConfig, Worktree};
+    use crate::event::{
+        DiffSummary, Event, Signal, SignalKind, SignalsFound, Subject, TaskCreated,
+    };
+    use crate::paths::NookDir;
+    use crate::store::EventStore;
+    use crate::transition::Trigger;
+
+    /// What `find` returns for a task that made `changes` and has nothing else.
+    pub(super) fn facts<T>(changes: &DiffSummary, find: impl FnOnce(&Facts<'_>) -> T) -> T {
+        let config = LoadedConfig {
+            config: Config {
+                max_parallel: NonZeroUsize::MIN,
+                agents: Vec::new(),
+                gates: Vec::new(),
+                worktree: Worktree {
+                    base: None,
+                    setup: None,
+                    setup_timeout: Duration::ZERO,
+                    copy: Vec::new(),
+                    shared: Vec::new(),
+                },
+                env: BTreeMap::new(),
+            },
+            config_commit: "c0f1".to_owned(),
+        };
+        find(&Facts {
+            changes,
+            checks: &[],
+            config: &config,
+        })
+    }
+
+    /// What [`judge`] returns for `signals`, and the events it records.
+    fn judged(signals: Vec<Signal>) -> ((Trigger, String), Vec<Event>) {
+        let home = TempHome::new();
+        let nook = NookDir::new(home.nook_dir());
+        let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+        let created = TaskCreated::new(
+            Trigger::Run,
+            "nook/1".to_owned(),
+            PathBuf::from("/w"),
+            "run".to_owned(),
+        );
+        let id = store.create_task(|_| created.unwrap()).unwrap().id;
+        let end = judge(&mut store, id, signals).unwrap();
+        let events = store.events(id).unwrap().into_iter().skip(1);
+        (end, events.map(|recorded| recorded.event).collect())
+    }
+
+    fn in_line(line: u32) -> Signal {
+        Signal {
+            kind: SignalKind::NothingChanged,
+            subject: Some(Subject::File {
+                path: "a.rs".to_owned(),
+                line: Some(line),
+            }),
+            detail: format!("line {line}"),
+        }
+    }
+
+    #[test]
+    fn two_signals_are_recorded_as_one_event_in_a_fixed_order() {
+        let ninth: Detector = |_| vec![in_line(9)];
+        let tenth: Detector = |_| vec![in_line(10)];
+        let changes = DiffSummary {
+            base_commit: "ba5e".to_owned(),
+            files: Vec::new(),
+        };
+        for detectors in [[ninth, tenth], [tenth, ninth]] {
+            let (end, events) = judged(facts(&changes, |facts| run(&detectors, facts)));
+
+            let reason = "every check passed, but line 9, line 10".to_owned();
+            assert_eq!(end, (Trigger::SignalsFound, reason));
+            let signals = vec![in_line(9), in_line(10)];
+            assert_eq!(events, [Event::SignalsFound(SignalsFound { signals })]);
+        }
+    }
+
+    #[test]
+    fn without_a_signal_the_task_passes_and_nothing_is_recorded() {
+        let (end, events) = judged(Vec::new());
+
+        assert_eq!(
+            end,
+            (Trigger::ChecksPassed, "every check passed".to_owned())
+        );
+        assert_eq!(events, []);
+    }
+}

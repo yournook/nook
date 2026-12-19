@@ -12,6 +12,7 @@ pub mod environment;
 pub mod error;
 pub mod event;
 mod git;
+pub mod judgment;
 pub mod lock;
 pub mod logging;
 pub mod paths;

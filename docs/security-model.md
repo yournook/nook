@@ -20,7 +20,7 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 
 ## What Nook protects
 
-**The verdict belongs to the commit.** A task is Passed only if every check from the trusted `nook.toml` passed, and the worktree held the recorded commit when each of them started.
+**The verdict belongs to the commit.** A task is Passed only if every check from the trusted `nook.toml` passed, and the worktree held the recorded commit when each of them started. If something speaks against trusting that result, the task is Needs review instead. So far, this is only a task that changed nothing.
 
 - Nook finds the Git directory of the worktree before the agent starts, and keeps using it. It compares files through an index of its own.
 - If a file differs from the commit, or is neither in it nor ignored, no further check starts, and the task is an Error.

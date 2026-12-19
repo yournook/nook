@@ -136,7 +136,7 @@ fn without_wait_it_returns_while_the_agent_still_sleeps() {
 /// The worktree starts at `develop`, and `nook.toml` is read from `main`.
 #[test]
 fn the_status_names_the_commit_of_the_worktree_and_of_the_configuration() {
-    let fixture = Fixture::new(&FakeAgent::new(), "", "true");
+    let fixture = Fixture::new(&FakeAgent::new().write("added", "x\n"), "", "true");
     let _stop = StopDaemon(&fixture.home);
     let develop = fixture.repo.head();
     fixture.repo.branch("develop");
@@ -225,23 +225,24 @@ fn renaming_the_project_while_a_task_runs_moves_nothing() {
 
 #[test]
 fn with_wait_the_exit_code_tells_the_outcome() {
+    let changing = || FakeAgent::new().write("added", "x\n");
     let cases = [
-        (0, "true", 0, "task 1 passed: every check passed\n"),
+        (changing(), "true", 0, "task 1 passed: every check passed\n"),
         (
-            0,
+            changing(),
             "exit 9",
             4,
             "task 1 failed: checks failed: \"test\" exited with code 9\n",
         ),
         (
-            7,
+            changing().exit(7),
             "true",
             5,
             "task 1 ended in an error: the agent exited with code 7\n",
         ),
     ];
-    for (agent_code, check, code, result) in cases {
-        let fixture = Fixture::new(&FakeAgent::new().exit(agent_code), "", check);
+    for (agent, check, code, result) in cases {
+        let fixture = Fixture::new(&agent, "", check);
         let _stop = StopDaemon(&fixture.home);
 
         let output = fixture.output(&["--wait"]);
@@ -252,6 +253,25 @@ fn with_wait_the_exit_code_tells_the_outcome() {
             format!("started task 1 on the branch nook/1\n{result}")
         );
     }
+}
+
+#[test]
+fn with_wait_the_exit_code_tells_that_the_task_needs_review() {
+    let fixture = Fixture::new(&FakeAgent::new(), "", "true");
+    let _stop = StopDaemon(&fixture.home);
+
+    let output = fixture.output(&["--wait"]);
+
+    assert_eq!(output.status.code(), Some(6), "{}", stderr_of(&output));
+    assert_eq!(
+        stdout_of(&output),
+        format!(
+            "started task 1 on the branch nook/1\n\
+             task 1 needs review: every check passed, but nothing changed compared to \
+             the base commit {}\n",
+            fixture.repo.head()
+        )
+    );
 }
 
 #[test]
@@ -341,6 +361,7 @@ fn the_help_documents_the_exit_codes() {
         "0  The task passed",
         "4  With --wait: the task failed",
         "5  With --wait: the task ended in an error",
+        "6  With --wait: every check passed, but the task needs review",
     ] {
         assert!(help.contains(line), "{help}");
     }
@@ -501,7 +522,10 @@ fn with_two_agents(fixture: &Fixture) -> [AgentScript; 2] {
     let scripts = ["first", "second"].map(|name| {
         let dir = fixture.home.path().join(name);
         std::fs::create_dir(&dir).expect("the directory should be created");
-        FakeAgent::new().step(Step::RecordArgs).write_to(&dir)
+        FakeAgent::new()
+            .step(Step::RecordArgs)
+            .write("added", "x\n")
+            .write_to(&dir)
     });
     let [first, second] = scripts.each_ref().map(|script| script.path().display());
     fixture.repo.write_nook_toml(&format!(

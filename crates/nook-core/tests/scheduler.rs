@@ -292,7 +292,7 @@ async fn the_same_checks_on_the_same_input_record_the_same_input() {
 
     let first = fixture.request().await;
     let second = fixture.request().await;
-    fixture.wait_for(&[TaskState::Passed; 2]).await;
+    fixture.wait_for(&[TaskState::NeedsReview; 2]).await;
 
     let environment: Environment = [("PATH", "/usr/bin:/bin"), ("EXTRA", "1")]
         .into_iter()
@@ -311,10 +311,37 @@ async fn the_same_checks_on_the_same_input_record_the_same_input() {
     }
 }
 
+#[tokio::test]
+async fn a_task_that_needs_review_gives_its_slot_to_the_next() {
+    let fixture = Fixture::new(1);
+    let gate = fixture.home.path().join("gate");
+    let _ = FakeAgent::new()
+        .step(Step::WaitForFile(gate.clone()))
+        .write_to(fixture.home.path());
+    fixture.request().await;
+    fixture.request().await;
+    fixture
+        .wait_for(&[TaskState::Running, TaskState::Queued])
+        .await;
+
+    fixture.open_gate();
+    fixture
+        .wait_for(&[TaskState::NeedsReview, TaskState::NeedsReview])
+        .await;
+
+    assert_eq!(fixture.history(), (vec![1, 2], 1));
+}
+
 #[test]
-fn a_slot_is_taken_until_the_task_is_passed_failed_or_error() {
-    use Trigger::{AgentFailed, AgentSucceeded, CheckFailed, ChecksPassed, PreparationSucceeded};
-    let cases: [(&[Trigger], TaskState); 3] = [
+fn a_slot_is_taken_until_the_task_has_ended() {
+    use Trigger::{
+        AgentFailed, AgentSucceeded, CheckFailed, ChecksPassed, PreparationSucceeded, SignalsFound,
+    };
+    let cases: [(&[Trigger], TaskState); 4] = [
+        (
+            &[PreparationSucceeded, AgentSucceeded, SignalsFound],
+            TaskState::NeedsReview,
+        ),
         (
             &[PreparationSucceeded, AgentSucceeded, ChecksPassed],
             TaskState::Passed,

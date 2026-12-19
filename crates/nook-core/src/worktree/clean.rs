@@ -78,8 +78,8 @@ impl fmt::Display for Outcome {
 /// and, if the branch is merged into the local branch `base`, deletes the
 /// branch.
 ///
-/// A queued task has nothing in git, so only its state changes. For a Passed,
-/// Failed, or Error task, the worktree is the entry of `git worktree list`
+/// A queued task has nothing in git, so only its state changes. For a Needs
+/// review, Passed, Failed, or Error task, the worktree is the entry of `git worktree list`
 /// that has both the task's branch and the task's stored path; the name of the
 /// directory is never used. A worktree with uncommitted changes, untracked
 /// files included, is not removed. The untracked copies and links that

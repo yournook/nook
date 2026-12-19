@@ -41,12 +41,18 @@ pub enum Trigger {
     RefsChanged,
     /// Committing the agent's changes failed.
     CommitFailed,
-    /// Every check passed.
+    /// Every check passed and no signal was found.
     ChecksPassed,
+    /// Every check passed, but at least one signal was found.
+    SignalsFound,
     /// A check failed or timed out.
     CheckFailed,
     /// A check could not be started, or it ended without a usable result.
     CheckNotStarted,
+    /// The user approved a task that needs review.
+    Approve,
+    /// The user sent back a task that needs review.
+    Reject,
     /// The user removed the worktree of a finished task.
     Clean,
     /// The daemon stopped while the task was active, and the next daemon
@@ -55,7 +61,7 @@ pub enum Trigger {
 }
 
 impl Trigger {
-    pub(crate) const ALL: [Self; 17] = [
+    pub(crate) const ALL: [Self; 20] = [
         Self::Run,
         Self::RunAtLimit,
         Self::SlotFreed,
@@ -69,8 +75,11 @@ impl Trigger {
         Self::RefsChanged,
         Self::CommitFailed,
         Self::ChecksPassed,
+        Self::SignalsFound,
         Self::CheckFailed,
         Self::CheckNotStarted,
+        Self::Approve,
+        Self::Reject,
         Self::Clean,
         Self::DaemonCrashed,
     ];
@@ -92,8 +101,11 @@ impl Trigger {
             Self::RefsChanged => "refs_changed",
             Self::CommitFailed => "commit_failed",
             Self::ChecksPassed => "checks_passed",
+            Self::SignalsFound => "signals_found",
             Self::CheckFailed => "check_failed",
             Self::CheckNotStarted => "check_not_started",
+            Self::Approve => "approve",
+            Self::Reject => "reject",
             Self::Clean => "clean",
             Self::DaemonCrashed => "daemon_crashed",
         }
@@ -112,11 +124,13 @@ impl fmt::Display for Trigger {
 /// Both matches name every case, so a new state or trigger does not compile
 /// until it has a place in the table.
 fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
-    use TaskState::{Cleaned, Error, Failed, Passed, Preparing, Queued, Running, Verifying};
+    use TaskState::{
+        Cleaned, Error, Failed, NeedsReview, Passed, Preparing, Queued, Running, Verifying,
+    };
     use Trigger::{
-        AgentFailed, AgentSucceeded, AgentTimedOut, Cancel, CheckFailed, CheckNotStarted,
+        AgentFailed, AgentSucceeded, AgentTimedOut, Approve, Cancel, CheckFailed, CheckNotStarted,
         ChecksPassed, Clean, CommitFailed, DaemonCrashed, Interrupted, PreparationFailed,
-        PreparationSucceeded, RefsChanged, Run, RunAtLimit, SlotFreed,
+        PreparationSucceeded, RefsChanged, Reject, Run, RunAtLimit, SignalsFound, SlotFreed,
     };
 
     let accepted = match from {
@@ -135,11 +149,13 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
             RefsChanged
                 | CommitFailed
                 | ChecksPassed
+                | SignalsFound
                 | CheckFailed
                 | CheckNotStarted
                 | Interrupted
                 | DaemonCrashed
         ),
+        Some(NeedsReview) => matches!(trigger, Approve | Reject | Clean),
         Some(Passed | Failed | Error) => trigger == Clean,
         Some(Cleaned) => false,
     };
@@ -151,8 +167,9 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         RunAtLimit => Queued,
         PreparationSucceeded => Running,
         AgentSucceeded => Verifying,
-        ChecksPassed => Passed,
-        CheckFailed => Failed,
+        ChecksPassed | Approve => Passed,
+        SignalsFound => NeedsReview,
+        CheckFailed | Reject => Failed,
         PreparationFailed | AgentFailed | AgentTimedOut | Interrupted | RefsChanged
         | CommitFailed | CheckNotStarted | DaemonCrashed => Error,
         Cancel | Clean => Cleaned,
@@ -258,13 +275,14 @@ mod tests {
     use crate::paths::NookDir;
     use crate::store::EventStore;
     use crate::task::TaskState::{
-        self, Cleaned, Error as Errored, Failed, Passed, Preparing, Queued, Running, Verifying,
+        self, Cleaned, Error as Errored, Failed, NeedsReview, Passed, Preparing, Queued, Running,
+        Verifying,
     };
 
     /// The transition table of issue #8, row by row, with the crash recovery
     /// rows of issue #12, the ref change of issue #34, and the interruption of
-    /// every active state of issue #24.
-    const TABLE: [(Option<TaskState>, Trigger, TaskState); 23] = [
+    /// every active state of issue #24, and Needs review of issue #69.
+    const TABLE: [(Option<TaskState>, Trigger, TaskState); 27] = [
         (None, Trigger::Run, Preparing),
         (None, Trigger::RunAtLimit, Queued),
         (Some(Queued), Trigger::SlotFreed, Preparing),
@@ -288,6 +306,10 @@ mod tests {
         (Some(Verifying), Trigger::DaemonCrashed, Errored),
         (Some(Preparing), Trigger::Interrupted, Errored),
         (Some(Verifying), Trigger::Interrupted, Errored),
+        (Some(Verifying), Trigger::SignalsFound, NeedsReview),
+        (Some(NeedsReview), Trigger::Approve, Passed),
+        (Some(NeedsReview), Trigger::Reject, Failed),
+        (Some(NeedsReview), Trigger::Clean, Cleaned),
     ];
 
     fn table_row(from: Option<TaskState>, trigger: Trigger) -> Option<TaskState> {
@@ -338,7 +360,7 @@ mod tests {
                 assert!(message.contains(trigger.as_str()), "{message}");
             }
         }
-        assert_eq!(rejected, 9 * Trigger::ALL.len() - TABLE.len());
+        assert_eq!(rejected, 10 * Trigger::ALL.len() - TABLE.len());
     }
 
     #[test]

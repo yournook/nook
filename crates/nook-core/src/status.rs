@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::event::{CheckResult, DiffSummary, Event};
+use crate::event::{CheckResult, DiffSummary, Event, Signal};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_log;
@@ -57,6 +57,9 @@ pub struct TaskDetails {
     pub commit: Option<String>,
     /// The checks that have ended, in the order they ran.
     pub checks: Vec<CheckReport>,
+    /// Why a person has to look at the task although every check passed, in
+    /// order. They stay when the person has decided.
+    pub signals: Vec<Signal>,
     /// The changes against the base, once the agent has ended.
     pub diff: Option<DiffSummary>,
     /// The logs that exist, in the order the steps ran.
@@ -98,6 +101,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     let mut commit = None;
     let mut diff = None;
     let mut checks = Vec::new();
+    let mut signals = Vec::new();
     for recorded in store.events(id)? {
         match recorded.event {
             Event::CommitRecorded(recorded) => commit = Some(recorded.commit),
@@ -106,6 +110,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
                 step: task_log::check_step(checks.len() + 1),
                 result,
             }),
+            Event::SignalsFound(found) => signals = found.signals,
             Event::TaskCreated(created) => (agent, prompt) = (created.agent, created.prompt),
             Event::AgentPrompted(prompted) => {
                 agent = Some(prompted.agent);
@@ -126,6 +131,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
         agent_prompt,
         commit,
         checks,
+        signals,
         diff,
         logs: task_log::existing(logs),
     })

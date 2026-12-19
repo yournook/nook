@@ -51,6 +51,12 @@ $ nook status --json
       "branch": "nook/8",
       "state": "cleaned",
       "reason": "cleaned by the user"
+    },
+    {
+      "id": 9,
+      "branch": "nook/9",
+      "state": "needs_review",
+      "reason": "every check passed, but nothing changed compared to the base commit ba5e"
     }
   ]
 }
@@ -71,6 +77,7 @@ $ nook status 1 --json
     "agent_prompt": null,
     "commit": null,
     "checks": [],
+    "signals": [],
     "diff": null,
     "logs": []
   }
@@ -92,6 +99,7 @@ $ nook status 2 --json
     "agent_prompt": null,
     "commit": null,
     "checks": [],
+    "signals": [],
     "diff": null,
     "logs": [
       {
@@ -119,6 +127,7 @@ $ nook status 3 --json
     "agent_prompt": "/skill fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
     "commit": null,
     "checks": [],
+    "signals": [],
     "diff": null,
     "logs": [
       {
@@ -162,6 +171,7 @@ $ nook status 4 --json
         "env_hash": "e1"
       }
     ],
+    "signals": [],
     "diff": {
       "base_commit": "ba5e",
       "files": [
@@ -224,6 +234,7 @@ $ nook status 5 --json
         "env_hash": "e1"
       }
     ],
+    "signals": [],
     "diff": {
       "base_commit": "ba5e",
       "files": []
@@ -300,6 +311,7 @@ $ nook status 6 --json
         "env_hash": "e1"
       }
     ],
+    "signals": [],
     "diff": {
       "base_commit": "ba5e",
       "files": [
@@ -366,6 +378,7 @@ $ nook status 7 --json
     "agent_prompt": null,
     "commit": null,
     "checks": [],
+    "signals": [],
     "diff": null,
     "logs": [
       {
@@ -393,6 +406,7 @@ $ nook status 8 --json
     "agent_prompt": null,
     "commit": "c0ffee",
     "checks": [],
+    "signals": [],
     "diff": {
       "base_commit": "ba5e",
       "files": [
@@ -413,6 +427,93 @@ $ nook status 8 --json
         "step": "agent",
         "stdout": "/home/dev/.nook/projects/app/logs/8/agent.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/8/agent.stderr"
+      }
+    ]
+  }
+}
+
+$ nook status 9 --json
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 9,
+    "branch": "nook/9",
+    "state": "needs_review",
+    "reason": "every check passed, but nothing changed compared to the base commit ba5e",
+    "worktree": "/home/dev/.nook/worktrees/app/nook-9",
+    "agent": null,
+    "prompt": null,
+    "agent_prompt": null,
+    "commit": "c0ffee",
+    "checks": [
+      {
+        "step": "check-1",
+        "name": "fmt",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 340,
+        "commit": "c0ffee",
+        "config_commit": "c0f1",
+        "env_hash": "e1"
+      }
+    ],
+    "signals": [
+      {
+        "kind": "nothing_changed",
+        "detail": "nothing changed compared to the base commit ba5e"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "file",
+          "path": "src/lib.rs"
+        },
+        "detail": "about a file"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "file",
+          "path": "src/lib.rs",
+          "line": 12
+        },
+        "detail": "about a line"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "check",
+          "name": "fmt"
+        },
+        "detail": "about a check"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "ref",
+          "name": "refs/heads/‮x",
+          "old": "ba5e",
+          "new": null
+        },
+        "detail": "about a ref"
+      }
+    ],
+    "diff": {
+      "base_commit": "ba5e",
+      "files": []
+    },
+    "logs": [
+      {
+        "step": "agent",
+        "stdout": "/home/dev/.nook/projects/app/logs/9/agent.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/9/agent.stderr"
+      },
+      {
+        "step": "check-1",
+        "stdout": "/home/dev/.nook/projects/app/logs/9/check-1.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/9/check-1.stderr"
       }
     ]
   }

@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":7}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":8}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
@@ -66,7 +66,7 @@ use crate::task::{Task, TaskId};
 use crate::worktree::{Cleaned, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 7;
+pub const PROTOCOL_VERSION: u32 = 8;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -478,7 +478,8 @@ mod tests {
     use crate::event::{
         AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile,
         DiffSummary, Event, FileChange, ProcessGroupStarted, RecordedEvent, RefChange, RefsChanged,
-        SharedLink, StateChanged, TaskCreated, WorktreePrepared,
+        SharedLink, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated,
+        WorktreePrepared,
     };
     use crate::status::{CheckReport, StepLog};
     use crate::subscription::{Slots, TaskOverview};
@@ -557,6 +558,36 @@ mod tests {
         }
     }
 
+    /// One signal without a subject and one with each subject.
+    fn sample_signals() -> Vec<Signal> {
+        let subjects = [
+            None,
+            Some(Subject::File {
+                path: "src/lib.rs".to_owned(),
+                line: Some(12),
+            }),
+            Some(Subject::File {
+                path: "src/lib.rs".to_owned(),
+                line: None,
+            }),
+            Some(Subject::Check {
+                name: "test".to_owned(),
+            }),
+            Some(Subject::Ref {
+                name: "refs/heads/main".to_owned(),
+                old: Some("ba5e".to_owned()),
+                new: None,
+            }),
+        ];
+        subjects
+            .map(|subject| Signal {
+                kind: SignalKind::NothingChanged,
+                subject,
+                detail: "nothing changed compared to the base commit ba5e".to_owned(),
+            })
+            .to_vec()
+    }
+
     fn sample_details() -> TaskDetails {
         TaskDetails {
             task: sample_task(),
@@ -577,6 +608,7 @@ mod tests {
                     env_hash: "e1".to_owned(),
                 },
             }],
+            signals: sample_signals(),
             diff: Some(DiffSummary {
                 base_commit: "ba5e".to_owned(),
                 files: vec![FileChange {
@@ -653,6 +685,9 @@ mod tests {
             Event::AgentPrompted(AgentPrompted {
                 agent: "plain".to_owned(),
                 prompt: "/skill fix \"it\"".to_owned(),
+            }),
+            Event::SignalsFound(SignalsFound {
+                signals: sample_signals(),
             }),
         ];
         (1..)

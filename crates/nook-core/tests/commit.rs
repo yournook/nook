@@ -92,7 +92,9 @@ impl Fixture {
 
     async fn commit(&mut self, task: &Task, git: &Arc<TaskGit>) -> Result<CommitRecorded, Error> {
         let diff = self.diff_path();
-        commit::run(&mut self.store, task, &self.base, &self.config, git, &diff).await
+        let (recorded, _) =
+            commit::run(&mut self.store, task, &self.base, &self.config, git, &diff).await?;
+        Ok(recorded)
     }
 
     /// Prepares the worktree and runs `agent` in it. The returned task is

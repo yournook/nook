@@ -79,10 +79,11 @@ fn project() -> ProjectName {
 
 #[test]
 fn a_passed_task_loses_its_worktree_and_its_merged_branch() {
-    let fixture = Fixture::new(&FakeAgent::new());
+    let fixture = Fixture::new(&FakeAgent::new().write("added", "x\n"));
     let _stop = StopDaemon(&fixture.home);
     fixture.nook_ok(&["run", "a prompt", "--wait"]);
     assert_eq!(fixture.state(1), TaskState::Passed);
+    fixture.repo.git(&["merge", "--quiet", "nook/1"]);
     assert!(fixture.worktree(1).exists());
 
     let stdout = fixture.nook_ok(&["task", "clean", "1"]);
@@ -154,7 +155,7 @@ fn a_queued_task_is_cancelled_and_a_running_one_is_refused() {
 
 #[test]
 fn only_the_logs_of_cleaned_tasks_can_be_deleted() {
-    let fixture = Fixture::new(&FakeAgent::new());
+    let fixture = Fixture::new(&FakeAgent::new().write("added", "x\n"));
     let _stop = StopDaemon(&fixture.home);
     for _ in 1..=4 {
         fixture.nook_ok(&["run", "a prompt", "--wait"]);

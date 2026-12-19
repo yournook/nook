@@ -314,7 +314,7 @@ async fn a_failed_agent_keeps_its_reason_and_its_ref_changes_are_recorded() {
 async fn the_branches_of_tasks_that_run_or_are_cleaned_meanwhile_are_not_reported() {
     let mut fixture = Fixture::new();
     let earlier = fixture.start("earlier", FakeAgent::new()).await;
-    fixture.wait_for(&earlier, TaskState::Passed).await;
+    fixture.wait_for(&earlier, TaskState::NeedsReview).await;
     let gate = fixture.gate();
     let waiting = fixture
         .start("waiting", committing().step(gate.step()))
@@ -339,7 +339,7 @@ async fn an_agent_that_moves_the_branch_of_a_finished_task_makes_its_task_an_err
     let fixture = Fixture::new();
     let old = fixture.repo.head();
     let finished = fixture.start("finished", FakeAgent::new()).await;
-    fixture.wait_for(&finished, TaskState::Passed).await;
+    fixture.wait_for(&finished, TaskState::NeedsReview).await;
     let agent = committing().step(run_git(&["update-ref", "refs/heads/nook/1", "HEAD"]));
 
     let task = fixture.run(agent, TaskState::Error).await;

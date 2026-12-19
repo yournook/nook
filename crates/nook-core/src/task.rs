@@ -79,9 +79,11 @@ pub enum TaskState {
     Running,
     /// The agent has exited; committing changes and running checks.
     Verifying,
-    /// All checks passed.
+    /// All checks passed, but a signal was found, so a person has to decide.
+    NeedsReview,
+    /// All checks passed and no signal was found, or the user approved the task.
     Passed,
-    /// A check failed or timed out.
+    /// A check failed or timed out, or the user rejected the task.
     Failed,
     /// Something other than a check went wrong.
     Error,
@@ -90,11 +92,12 @@ pub enum TaskState {
 }
 
 impl TaskState {
-    pub(crate) const ALL: [Self; 8] = [
+    pub(crate) const ALL: [Self; 9] = [
         Self::Queued,
         Self::Preparing,
         Self::Running,
         Self::Verifying,
+        Self::NeedsReview,
         Self::Passed,
         Self::Failed,
         Self::Error,
@@ -102,12 +105,12 @@ impl TaskState {
     ];
 
     /// Whether the task has ended, so that nothing more happens to it unless
-    /// the user cleans it.
+    /// the user decides about it or cleans it.
     #[must_use]
     pub fn is_finished(self) -> bool {
         match self {
             Self::Queued | Self::Preparing | Self::Running | Self::Verifying => false,
-            Self::Passed | Self::Failed | Self::Error | Self::Cleaned => true,
+            Self::NeedsReview | Self::Passed | Self::Failed | Self::Error | Self::Cleaned => true,
         }
     }
 
@@ -119,6 +122,7 @@ impl TaskState {
             Self::Preparing => "preparing",
             Self::Running => "running",
             Self::Verifying => "verifying",
+            Self::NeedsReview => "needs_review",
             Self::Passed => "passed",
             Self::Failed => "failed",
             Self::Error => "error",

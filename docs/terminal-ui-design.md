@@ -1,0 +1,213 @@
+# The design of the terminal UI
+
+This page says how the terminal UI of Nook is meant to look, so that every screen is built from the same parts. [terminal-ui.md](terminal-ui.md) says how to use what is built.
+
+> [!NOTE]
+> The pictures show a mock with made-up tasks, not Nook. Much of what they show is not built yet.
+
+Where a picture and the text differ, the text is right. If the text of an issue is newer than this page, change this page with it.
+
+## Principles
+
+- What needs a person is the loudest thing on the screen. It is yellow, or red if something did not pass. Everything else is calm.
+- A color has one meaning on every screen.
+- Nothing is said by color alone. A mark, a word, bold text, or a thicker line says the same.
+- A task opens over the board, and the board stays visible around it.
+- Every action that is possible now is on the screen with its key, and can be clicked.
+
+## Colors
+
+Nook paints every cell, also the background, so the theme or the transparency of the terminal does not show through. It asks the terminal for its background and takes the dark or the light set. Without an answer it takes the dark one.
+
+| Name | Dark | Light | Used for |
+|---|---|---|---|
+| `ground` | `#1e1e2e` | `#eff1f5` | The background of the board and of an open task |
+| `panel` | `#181825` | `#e6e9ef` | The first and the last row, the status row, the box under the board, dialogs, a list that lies over the board |
+| `surface` | `#313244` | `#ccd0da` | What is chosen or under the pointer, buttons, text fields |
+| `hover` | `#45475a` | `#bcc0cc` | A button under the pointer |
+| `text` | `#cdd6f4` | `#3c3f58` | Text |
+| `dim` | `#8d92ab` | `#6c6f85` | Text that matters less: numbers, ages, hints, what waits |
+| `line` | `#585b70` | `#9ca0b0` | Borders and rules of what is not chosen |
+| `red` | `#f38ba8` | `#c20c35` | Did not pass, removed lines, an action that ends something |
+| `yellow` | `#f9e2af` | `#8f5a00` | Needs you, and every key |
+| `green` | `#a6e3a1` | `#2b7a1b` | Passed, added lines, an action that goes on |
+| `blue` | `#89b4fa` | `#1e5ce0` | The agent works, headings, a neutral action |
+| `cyan` | `#94e2d5` | `#0f7478` | The gates run, the `@@` lines of a diff, labels of an issue |
+| `mauve` | `#cba6f7` | `#7a2fd6` | The name `nook`, the conversation, a merged task |
+| `ink` | `#11111b` | `#ffffff` | Text on a colored button |
+| `added` | `#26382f` | `#d5ecd0` | The background of an added line |
+| `removed` | `#402a36` | `#f5d5dc` | The background of a removed line |
+| `note` | `#3a3527` | `#f3e5c3` | The background of the reason above a diff or a log |
+
+- With `COLORTERM` set to `truecolor` or `24bit`, the colors are used as they are. Otherwise each becomes the nearest of the 240 fixed colors of a terminal with 256 colors (16 to 255). The first 16 are never used, because a theme can change them.
+- With `NO_COLOR` set, or with `TERM=dumb`, there is no color and no background. Filled buttons and chosen tabs are reversed, `dim` and `line` become dim text, and so does what is faded. What is chosen stays visible by its thick border, its `▌` or `▸`, or its bold text.
+
+## States and marks
+
+| State | Mark | Color |
+|---|---|---|
+| Queued | `·` | `dim` |
+| Preparing, Running | `▸` | `blue` |
+| In a conversation with the user | `▸` | `mauve` |
+| Verifying | `▸` | `cyan` |
+| Needs review, or its pull request needs the user | `?` | `yellow` |
+| Failed | `✗` | `red` |
+| Error | `!` | `red` |
+| Passed | `✓` | `green` |
+| Merged | `✓` | `mauve` |
+| Dropped | `-` | `dim` |
+
+The mock draws `✗` for an error too. `!` is right, because it tells the two apart without color.
+
+The steps `agent`, `gates`, `you`, and `PR` take the same marks: `✓` green, `✗` and `!` red, `?` yellow, `▸` blue, `·` and `-` dim. `✗`, `!`, `?`, and `▸` are bold.
+
+## Parts
+
+### First and last row
+
+Both have the background `panel`.
+
+- The first row has `nook` in bold `mauve`, the name of the project in bold, and the button `? help`. At the right are the numbers: `6 need you` in bold `yellow`, or `nothing needs you` in `dim`, and the rest in `dim`.
+- The last row has the buttons of what can be done now, and at the right, in `dim`, the keys that only move. If there is no room, the keys that move go first.
+- A message takes the row above the last one: bold `green`, or bold `red` if something went wrong.
+
+### Buttons
+
+- A button is one row: a space, the key in bold `yellow`, a space, the name in `text`, and a space, on `surface`. One cell separates two buttons. Under the pointer, the background is `hover` and the name is bold.
+- The main button of a dialog and the actions of an open task are filled with a color, with key and name in bold `ink`: `green` to approve, push, or open a pull request, `red` to reject, stop, drop, or remove, `mauve` to talk, `blue` for everything else.
+
+### Frames
+
+| | Lines | Color |
+|---|---|---|
+| A card, a box, a dialog | `╭ ─ ╮ │ ╰ ╯` | `line`, or what the part says |
+| The chosen card, an open task, the terminal that gets the keys | `┏ ━ ┓ ┃ ┗ ┛` | The color of the state, or `mauve` for the terminal |
+
+A title is in the top line from the third cell on, in bold, with a space on each side. `↓ 9 more` or `1-4 of 10` is at the right end of the bottom line, in `dim`.
+
+### Chosen rows
+
+A chosen row of a list has the background `surface` over its whole width. In the details of a task, `▸` is in front of it. If the list has no frame of its own, `▌` is. In the list of tasks it has the color of the state, and in the list of projects it is `yellow` while the list has the keys and `dim` otherwise.
+
+### Fading
+
+- Behind an open task, every color goes 65% of the way to `ground`.
+- While the list of projects has the keys, the board goes 50% of the way.
+- Behind a dialog, nothing fades.
+
+## The board
+
+![The board in dark colors, with four columns, the projects at the left, and the chosen task below](images/terminal-ui/board-dark.png)
+
+![The same board in light colors](images/terminal-ui/board-light.png)
+
+- **Columns.** From 100 columns on, there are four. They take 20%, 26%, 32%, and 22% of the width. If nothing is queued, that column folds to 11 cells, and the others take 29%, 45%, and 26% of the rest.
+- **Headings.** Name and number are in bold in the color of the column: Queued `dim`, Working `blue`, Needs you `yellow`, Ready `green`. The rule below has the same color, and is `━` for Needs you and `─` for the others. One empty row is above the headings.
+- **Cards.** A card has four rows, and one empty row follows it. Top line: the mark in its color, the number, the number of the issue if there is room, `run 2` if it ran more than once, and at the right the age, all in `dim`. Then the title, bold if the task needs you or is chosen. Then the reason: `yellow` or `red` if the task needs you, and `dim` otherwise. Bottom line: the steps, if the card is at least 27 cells wide.
+- **Border of a card.** `line`, or `red` for Failed and Error. The chosen card has a thick border in the color of its state and the background `surface`.
+- **More tasks than fit.** `↓ 3 more` is below the last card and `↑2` in the heading, in `dim`.
+- **The box below.** Six rows with the background `panel` and a border in the color of the state. It has the signals, each with `●` or `○`, its kind in bold, and what it is about in `dim`. Then the gates, with the number of commits and files at the right, and then the issue and the prompt.
+- **No task.** One bold line in the middle says so, with the button `n new task` below it.
+
+Below 100 columns the board is one list, with Needs you first, then Working, Queued, and Ready:
+
+![The board in 80 columns, as one list with a heading for each group](images/terminal-ui/board-80-columns.png)
+
+### Projects
+
+![The list of projects has the keys, and the board beside it is faded](images/terminal-ui/projects.png)
+
+- The list is 22 cells wide, with a rule at its right edge. From 118 columns on it is always there. Below that it lies over the board:
+
+![The list of projects over the board in 80 columns](images/terminal-ui/projects-80-columns.png)
+
+- Each project has two rows and one empty row after them: its number and name, and then the numbers of its tasks, each in the color of its mark. `?` is bold.
+- The rule is `yellow` while the list has the keys, and `line` otherwise. The chosen card then has a thin border and no background.
+- The pictures do not show two things that were decided later (#107): the background behind the number of tasks that need you, and the `●` in front of a project in which a task began to need you.
+
+![The dialog that adds a project, with a field to find it and the repositories below](images/terminal-ui/add-a-project.png)
+
+## An open task
+
+![The details of a task in dark colors: the list at the left, a diff at the right, and the actions below](images/terminal-ui/task-details-dark.png)
+
+![The same details in light colors](images/terminal-ui/task-details-light.png)
+
+- **Place.** It leaves four columns and two rows of the board free on each side, or one column and one row below 100 columns. The thick border has the color of the state. The top line has the place among the tasks that need you (`1 of 6`) and the title, and at the right the number, the age, `?`, and `✕`.
+- **Steps.** The first row has the steps with ` ─ ` between them, and at the right, in `dim`, what comes next: `approve goes on, talk goes back`.
+- **Status.** The second row has the background `panel`. It says in bold where the task stands, in the color of the state, and then why. At the right are the buttons that come next, unless the row of actions below has them.
+- **List.** It is 46 cells wide. Its border has the color of the state while it has the keys, and `line` otherwise. Headings are bold `blue`, and bold `yellow` above the signals. A signal has `●` in `yellow` or `○` in `dim`, its kind in bold `yellow`, and why in `dim`, and what it is about in the next row. A gate that did not pass is `red`.
+- **Text.** The border is `blue` while it has the keys. The title is bold `blue`. The reason is in the first row, in bold `yellow` on `note`, and `▸` points at the line that it is about.
+- **Diff.** An added line is `green` on `added`, a removed line `red` on `removed`, and an `@@` line `cyan`. The background goes over the whole width, not only behind the text.
+- **Log.** Text in `text`, and lines that report a failure in `red`. What was found with `/` is `ink` on `yellow`.
+- **Actions.** From 26 rows inside the frame on, a row of filled buttons is above the last one: `Approve all 6`, `Reject`, `Talk to the agent`, `Open on GitHub`, and in other states `Run again`, `Open a pull request`, or `Stop`. With fewer rows, they are small buttons in the last row.
+
+A failed task looks the same in `red`:
+
+![The details of a failed task, with the buttons to run it again and to talk to the agent](images/terminal-ui/failed-task.png)
+
+A pull request is an item of the list. Names are `mauve`, and a request for changes is `yellow`:
+
+![The details of a task whose pull request needs changes, with the comments of the review](images/terminal-ui/pull-request-details.png)
+
+Below 100 columns, the list is above the text and has nine rows:
+
+![The details of a task in 80 columns, with the list above the diff](images/terminal-ui/task-details-80-columns.png)
+
+## The conversation
+
+![The terminal of the agent at the left with a thick border, and its changes at the right](images/terminal-ui/talk-to-the-agent.png)
+
+- The terminal of the agent takes 52% of the width, and the changes take the rest. Below 100 columns only one of them is shown, and `d` switches.
+- While the keys go to the agent, its border is thick and `mauve`, and the last row shows only how to stop typing and how to finish. Otherwise its border is thin and `line`, and that of the changes is `blue`.
+- What the agent draws keeps its own colors. The mock draws a simple conversation in its place.
+
+![The terminal of the agent in 80 columns](images/terminal-ui/talk-to-the-agent-80-columns.png)
+
+## Dialogs
+
+A dialog is in the middle of the screen, at most 76 cells wide, with the background `panel`. The border and the title have the color of its main button. `✕` is at the right of the top line. The last row has the main button with `enter`, then `esc cancel`, and then hints in `dim`. The row above them is for an error, in bold `red`. A text field has the background `surface`.
+
+Approve. The signals are listed, and the ones that were not looked at are `yellow`:
+
+![The dialog that approves a task and lists its six reasons](images/terminal-ui/approve.png)
+
+Reject:
+
+![The dialog that rejects a task and asks what is wrong](images/terminal-ui/reject.png)
+
+Start a task, written by hand or from an issue on GitHub. The chosen tab and the chosen agent are `ink` on `blue`:
+
+![The dialog for a new task, with its prompt, the agent, and a choice to talk first](images/terminal-ui/new-task.png)
+
+![The open issues of the repository in the dialog for a new task](images/terminal-ui/new-task-from-an-issue.png)
+
+Open a pull request:
+
+![The dialog that shows what is pushed and what Nook writes into the pull request](images/terminal-ui/pull-request.png)
+
+Drop a task:
+
+![The dialog that drops a task, says what is kept, and takes a note](images/terminal-ui/drop.png)
+
+## What you can do here
+
+`space` opens a list of everything that can be done on the screen, at the bottom left, with a `yellow` border on `panel`. The headings are bold `blue`, the keys bold `yellow`, and what only moves is `dim`.
+
+![The list of the keys of the board, in three columns](images/terminal-ui/keys.png)
+
+## Help
+
+`?` opens the help, at most 100 cells wide. The topics are at the left, and the chosen one is explained at the right, with a link to the website.
+
+![The help, with the topic about the line on a card](images/terminal-ui/help.png)
+
+## Closed tasks
+
+`v` opens the list of merged and dropped tasks in a frame like that of an open task, in `blue`.
+
+![The list of closed tasks](images/terminal-ui/closed-tasks.png)
+
+## A screen that is not here
+
+Build it from the parts above, and add it to this page with a picture.

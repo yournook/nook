@@ -59,9 +59,9 @@ impl fmt::Display for ConfigFile {
 
 /// The settings that apply to a project, merged from both files.
 ///
-/// [`Agent`], [`Gate`], [`Protect`], and [`Worktree`] are stored with each task in
-/// [`ConfigRecorded`](crate::event::ConfigRecorded), so the rules for fields in
-/// [`crate::event`] apply to them.
+/// [`Agent`], [`Gate`], [`Protect`], [`RiskRule`], and [`Worktree`] are stored with
+/// each task in [`ConfigRecorded`](crate::event::ConfigRecorded), so the rules for
+/// fields in [`crate::event`] apply to them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     /// How many tasks may run at once.
@@ -74,6 +74,8 @@ pub struct Config {
     pub gates: Vec<Gate>,
     /// The rules for protected files, those of `~/.nook/nook.toml` first.
     pub protect: Vec<Protect>,
+    /// The rules for the risk of a task, those of `~/.nook/nook.toml` first.
+    pub risk: Vec<RiskRule>,
     /// How task worktrees are created and prepared.
     pub worktree: Worktree,
     /// Environment variables added to, or overriding, the inherited ones.
@@ -143,6 +145,39 @@ pub struct Protect {
     /// The patterns of the files. Never empty.
     pub paths: Vec<PathPattern>,
     /// Why they are protected. Never empty.
+    pub reason: String,
+    /// The file that the entry is from.
+    pub file: ConfigFile,
+}
+
+/// How much harm a change does if it is wrong, from the least to the most.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RiskLevel {
+    Low,
+    Medium,
+    /// A person has to look at the task.
+    High,
+}
+
+impl fmt::Display for RiskLevel {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+        })
+    }
+}
+
+/// One `[[risk.rule]]` entry: the risk of a task that changes certain files.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RiskRule {
+    /// The patterns of the files. Never empty.
+    pub paths: Vec<PathPattern>,
+    /// The risk of changing one of them.
+    pub level: RiskLevel,
+    /// Why the risk has that level. Never empty.
     pub reason: String,
     /// The file that the entry is from.
     pub file: ConfigFile,
@@ -328,7 +363,7 @@ mod tests {
     use nook_test_support::{TempHome, TestRepo, git};
 
     use super::reader::parse_duration;
-    use super::{Config, ConfigFile, ConfigIssue, LoadedConfig, OnFail, Settings};
+    use super::{Config, ConfigFile, ConfigIssue, LoadedConfig, OnFail, RiskLevel, Settings};
     use crate::Error;
     use crate::paths::NookDir;
 
@@ -763,6 +798,81 @@ mod tests {
         );
         assert_eq!(issue_paths("protect = 1"), ["protect"]);
         assert_eq!(issue_paths("protect = [1]"), ["protect[0]"]);
+    }
+
+    #[test]
+    fn the_risk_rules_of_both_files_apply() {
+        assert_merged(&[(
+            "[[risk.rule]]\npaths = [\"a\", \"b/**\"]\nlevel = \"low\"\nreason = \"h\"",
+            "[[risk.rule]]\npaths = [\"a\"]\nlevel = \"high\"\nreason = \"p\"",
+            |config| {
+                let lines = config.risk.iter().map(|it| {
+                    let paths: Vec<_> = it.paths.iter().map(ToString::to_string).collect();
+                    format!(
+                        "{} {} {} {:?}",
+                        paths.join(","),
+                        it.level,
+                        it.reason,
+                        it.file
+                    )
+                });
+                lines.collect::<Vec<_>>().join("; ")
+            },
+            [
+                "",
+                "a,b/** low h Home",
+                "a high p Project",
+                "a,b/** low h Home; a high p Project",
+            ],
+        )]);
+    }
+
+    #[test]
+    fn the_risk_rule_in_the_template_is_valid() {
+        let start = super::TEMPLATE.find("# [[risk.rule]]").unwrap();
+        let lines = super::TEMPLATE[start..].lines();
+        let example = lines.map_while(|line| line.strip_prefix("# "));
+        let config = parse(&example.collect::<Vec<_>>().join("\n")).unwrap();
+        assert_eq!(config.risk.len(), 1);
+        assert_eq!(config.risk[0].level, RiskLevel::High);
+    }
+
+    #[test]
+    fn every_problem_of_a_risk_rule_is_reported_with_its_key_path() {
+        let text = r#"
+            [[risk.rule]]
+
+            [[risk.rule]]
+            paths = []
+            level = "High"
+            reason = " "
+
+            [[risk.rule]]
+            paths = ["docs/**", "docs/[a"]
+            level = 3
+            reason = "docs"
+            score = 1
+        "#;
+        let mut paths = issue_paths(text);
+        paths.sort_unstable();
+        assert_eq!(
+            paths,
+            [
+                "risk.rule[0].level",
+                "risk.rule[0].paths",
+                "risk.rule[0].reason",
+                "risk.rule[1].level",
+                "risk.rule[1].paths",
+                "risk.rule[1].reason",
+                "risk.rule[2].level",
+                "risk.rule[2].paths[1]",
+                "risk.rule[2].score",
+            ]
+        );
+        assert_eq!(issue_paths("[[risk]]"), ["risk"]);
+        assert_eq!(issue_paths("[risk]\nlevel = \"high\""), ["risk.level"]);
+        assert_eq!(issue_paths("[risk]\nrule = 1"), ["risk.rule"]);
+        assert_eq!(issue_paths("[risk]\nrule = [1]"), ["risk.rule[0]"]);
     }
 
     #[test]

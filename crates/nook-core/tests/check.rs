@@ -92,6 +92,7 @@ impl Fixture {
                     agents: Vec::new(),
                     gates: Vec::new(),
                     protect: Vec::new(),
+                    risk: Vec::new(),
                     worktree: config::Worktree {
                         base: None,
                         setup: None,

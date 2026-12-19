@@ -183,6 +183,7 @@ impl LiveTasks {
             | Event::RefsChanged(_)
             | Event::AgentPrompted(_)
             | Event::SignalsFound(_)
+            | Event::RiskJudged(_)
             | Event::ConfigRecorded(_) => {}
         }
     }

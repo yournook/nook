@@ -12,6 +12,7 @@ ID  STATE         BRANCH         REASON
 10  passed        nook/10        the empty change is intended
 11  failed        nook/11        not wanted: \u{1b}[31mred
 12  needs_review  nook/12        the gate "mutants" exited with code 2
+13  needs_review  nook/13        every check passed, but the risk is high because src/lib.rs changed (public API)
 
 $ nook status 1
 task 1 queued
@@ -86,6 +87,8 @@ prompt
 
 checks
   fmt  passed in 0.3s
+
+risk low
 
 no changed files
 
@@ -241,4 +244,29 @@ logs
   agent    /home/dev/.nook/projects/app/logs/12/agent.{stdout,stderr}
   fmt      /home/dev/.nook/projects/app/logs/12/check-1.{stdout,stderr}
   mutants  /home/dev/.nook/projects/app/logs/12/check-2.{stdout,stderr}
+
+$ nook status 13
+task 13 needs_review
+  reason    every check passed, but the risk is high because src/lib.rs changed (public API)
+  branch    nook/13
+  worktree  /home/dev/.nook/worktrees/app/nook-13
+  commit    c0ffee
+
+checks
+  fmt  passed in 0.3s
+
+risk high
+  high    public API: src/lib.rs
+  medium  \u{1b}[31mred: src/lib.rs, logo.png
+
+signals
+  high_risk  src/lib.rs: the risk is high because src/lib.rs changed (public API)
+
+changed files (2)
+  +10 -2  src/lib.rs
+  binary  logo.png
+
+logs
+  agent  /home/dev/.nook/projects/app/logs/13/agent.{stdout,stderr}
+  fmt    /home/dev/.nook/projects/app/logs/13/check-1.{stdout,stderr}
 

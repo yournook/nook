@@ -3,15 +3,16 @@
 # that must end Passed and one that must end Failed. Exits with 0 only if both
 # end as expected.
 #
-# Needs cargo, jq, and Claude Code with a login in your home directory, and
-# uses that account. It tests the commit that is checked out, not uncommitted
-# changes. Nook runs with a temporary HOME, so it does not use ~/.nook. Only
-# the agent gets the real HOME, because Claude Code finds its login there.
+# Needs cargo, cargo-mutants, jq, and Claude Code with a login in your home
+# directory, and uses that account. It tests the commit that is checked out, not
+# uncommitted changes. Nook runs with a temporary HOME, so it does not use
+# ~/.nook. Only the agent gets the real HOME, because Claude Code finds its login
+# there.
 #
 # If a case ends in another way, the temporary directory with the logs is kept.
 set -euo pipefail
 
-for tool in cargo claude git jq rustc; do
+for tool in cargo cargo-mutants claude git jq rustc; do
     command -v "$tool" >/dev/null || { echo "error: $tool is not installed" >&2; exit 1; }
 done
 
@@ -72,8 +73,6 @@ cargo build --quiet --locked --package nook-cli
 # A copy, because the builds of the tasks replace the binary in the target directory.
 cp "$CARGO_TARGET_DIR/debug/nook" "$nook"
 "$nook" init nook
-git add nook.toml
-git diff --cached --quiet || git commit --quiet --message "Add nook.toml"
 
 prompt='In crates/nook-cli/src/run.rs, add a one-line doc comment to the function
 `exit_code`, or reword the one it has. Change nothing else.'

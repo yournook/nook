@@ -1,0 +1,92 @@
+ nook app                                    16 need you  8/4 running  8 queued
+
+ Needs you 16
+ ✗ 40  Task number 40                   because of the test                   1h
+ ✗ 35  Task number 35                   because of the test                  56m
+ ✗ 30  Task number 30                   because of the test                  48m
+ ✗ 25  Task number 25                   because of the test                  40m
+ ✗ 20  Task number 20                   because of the test                  32m
+ ✗ 15  Task number 15                   because of the test                  24m
+ ✗ 10  Task number 10                   because of the test                  16m
+▌✗  5  Task number 5                    because of the test                   8m
+ ! 39  Task number 39                   because of the test                   1h
+ ! 34  Task number 34                   because of the test                  54m
+ ! 29  Task number 29                   because of the test                  46m
+ ! 24  Task number 24                   because of the test                  38m
+ ! 19  Task number 19                   because of the test                  30m
+ ! 14  Task number 14                   because of the test                  22m
+ !  9  Task number 9                    because of the test                  14m
+ !  4  Task number 4                    because of the test                   6m
+ Working 8
+ ▸ 36  Task number 36                   the agent works                      58m
+ ▸ 31  Task number 31                   the agent works                      50m
+ ↓ 22 more
+ j k move   tab next that needs you   / find   q leave
+--- styles
+0:1-4 bold
+0:45-55 bold
+0:58-68 dim
+0:71-78 dim
+2:1-9 bold
+2:11-12 dim
+3:1-1 bold
+3:3-4 dim
+3:78-79 dim
+4:1-1 bold
+4:3-4 dim
+4:77-79 dim
+5:1-1 bold
+5:3-4 dim
+5:77-79 dim
+6:1-1 bold
+6:3-4 dim
+6:77-79 dim
+7:1-1 bold
+7:3-4 dim
+7:77-79 dim
+8:1-1 bold
+8:3-4 dim
+8:77-79 dim
+9:1-1 bold
+9:3-4 dim
+9:77-79 dim
+10:0-0 reversed
+10:1-1 bold
+10:4-4 dim
+10:7-19 bold
+10:78-79 dim
+11:1-1 bold
+11:3-4 dim
+11:78-79 dim
+12:1-1 bold
+12:3-4 dim
+12:77-79 dim
+13:1-1 bold
+13:3-4 dim
+13:77-79 dim
+14:1-1 bold
+14:3-4 dim
+14:77-79 dim
+15:1-1 bold
+15:3-4 dim
+15:77-79 dim
+16:1-1 bold
+16:3-4 dim
+16:77-79 dim
+17:1-1 bold
+17:4-4 dim
+17:77-79 dim
+18:1-1 bold
+18:4-4 dim
+18:78-79 dim
+19:1-7 bold
+19:9-9 dim
+20:3-4 dim
+20:77-79 dim
+21:3-4 dim
+21:77-79 dim
+22:1-9 dim
+23:5-8 dim
+23:16-34 dim
+23:40-43 dim
+23:49-53 dim

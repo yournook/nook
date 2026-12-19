@@ -42,7 +42,7 @@ pub(crate) struct Form {
     /// The row that has the keys, if the dialog has any.
     pub(crate) row: Option<Row>,
     pub(crate) text: Field,
-    /// What the text was at first.
+    /// What was in the field before the user wrote anything.
     first: String,
     pub(crate) branch: Field,
     /// Patterns with spaces between them.
@@ -53,6 +53,8 @@ pub(crate) struct Form {
     chosen: Option<String>,
     /// The first reason that is shown.
     pub(crate) scroll: usize,
+    /// Which results the reasons that were drawn last are from.
+    pub(crate) shown: Option<u64>,
     pub(crate) error: Option<String>,
     /// Whether the daemon was asked and has not answered.
     pub(crate) sending: bool,
@@ -61,25 +63,38 @@ pub(crate) struct Form {
 }
 
 impl Form {
-    fn new(number: u64, purpose: Purpose, text: &str) -> Self {
+    /// `first` is what Nook puts into the field, and `typed` is what the user wrote
+    /// for it already, which replaces that.
+    fn new(number: u64, purpose: Purpose, first: &str, typed: &str) -> Self {
         let is_line = matches!(purpose, Purpose::Act(Action::Approve, _));
-        let mut field = if is_line {
-            Field::line()
-        } else {
-            Field::lines()
+        let field_with = |text: &str| {
+            let mut field = if is_line {
+                Field::line()
+            } else {
+                Field::lines()
+            };
+            field.insert(text);
+            field
         };
-        field.insert(text);
+        let field = field_with(first);
+        let first = field.text().to_owned();
+        let field = if typed.is_empty() {
+            field
+        } else {
+            field_with(typed)
+        };
         let mut form = Self {
             number,
             purpose,
             row: None,
-            first: field.text().to_owned(),
+            first,
             text: field,
             branch: Field::line(),
             scope: Field::line(),
             agents: None,
             chosen: None,
             scroll: 0,
+            shown: None,
             error: None,
             sending: false,
             place: 0,
@@ -198,24 +213,19 @@ impl App {
             self.bottom = Bottom::Wrong(why);
             return;
         }
-        let prompt;
-        let text = if action == Action::Retry && text.is_empty() {
-            let first = overview.prompt.as_deref().unwrap_or_default();
-            prompt = if was_rejected(overview) {
+        let first = match &overview.prompt {
+            Some(prompt) if action == Action::Retry && was_rejected(overview) => {
                 let reason = &overview.task.reason;
-                format!("{first}\n\nThe last attempt was rejected: {reason}")
-            } else {
-                first.to_owned()
-            };
-            &prompt
-        } else {
-            text
+                format!("{prompt}\n\nThe last attempt was rejected: {reason}")
+            }
+            Some(prompt) if action == Action::Retry => prompt.clone(),
+            _ => String::new(),
         };
-        self.open_form(Purpose::Act(action, id), text);
+        self.open_form(Purpose::Act(action, id), &first, text);
     }
 
-    pub(crate) fn open_form(&mut self, purpose: Purpose, text: &str) {
-        let form = Form::new(self.next_number(), purpose, text);
+    pub(crate) fn open_form(&mut self, purpose: Purpose, first: &str, typed: &str) {
+        let form = Form::new(self.next_number(), purpose, first, typed);
         if form.rows().contains(&Row::Agent) {
             self.asks.push(Ask::Agents { form: form.number });
         }
@@ -336,7 +346,10 @@ impl App {
         Ok(match action {
             Action::Approve => {
                 match self.known(task) {
-                    Known::Results(_) => {}
+                    Known::Results(_) if form.shown == self.known_revision(task) => {}
+                    Known::Results(_) => {
+                        return Err("The reasons have just been read. Look at them first.".into());
+                    }
                     Known::Reading => return Err("The reasons are still being read.".to_owned()),
                     Known::Failed(_) => {
                         return Err(
@@ -363,14 +376,19 @@ impl App {
             },
             Action::Stop => Request::StopTask { project, task },
             Action::Recheck => Request::RecheckTask { project, task },
-            Action::Retry if is_empty => return Err("The prompt is empty.".to_owned()),
             Action::Retry => {
                 let overview = self.live.task(task);
-                let first = overview.and_then(|overview| overview.prompt.as_deref());
+                let recorded = overview.and_then(|overview| overview.prompt.as_deref());
+                if is_empty && recorded.is_some() {
+                    return Err("The prompt is empty.".to_owned());
+                }
+                // As the field shows it, so that only the user can change it.
+                let mut unchanged = Field::lines();
+                unchanged.insert(recorded.unwrap_or_default());
                 Request::RetryTask {
                     project,
                     task,
-                    prompt: (first != Some(text)).then(|| text.to_owned()),
+                    prompt: (!is_empty && unchanged.text() != text).then(|| text.to_owned()),
                     agent: agent(),
                 }
             }
@@ -466,9 +484,9 @@ impl App {
         }
     }
 
-    /// Says `what`, or does so once the field in the last row is closed.
+    /// Says `what`, or does so once the dialog or the field in the last row is closed.
     fn tell(&mut self, what: Bottom) {
-        if matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_)) {
+        if self.form.is_some() || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_)) {
             self.later = Some(what);
         } else {
             self.bottom = what;
@@ -494,11 +512,11 @@ impl App {
                 if hits.cross.contains(position) {
                     self.form = None;
                 } else if !hits.frame.contains(position) {
-                    if form.has_text() && !form.sending {
+                    if !form.has_text() {
+                        self.form = None;
+                    } else if !form.sending {
                         let kept = "Still open, to keep what you wrote. esc closes it.";
                         form.error = Some(kept.to_owned());
-                    } else {
-                        self.form = None;
                     }
                 } else if !form.sending {
                     let row = hits.rows.iter().find(|(area, _)| area.contains(position));
@@ -583,7 +601,8 @@ mod tests {
     use nook_core::subscription::TaskOverview;
     use nook_core::task::{TaskId, TaskState};
     use ratatui::crossterm::event::{
-        Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+        Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
+        MouseEventKind,
     };
     use ratatui::layout::Rect;
 
@@ -1136,6 +1155,155 @@ mod tests {
         press(&mut app, KeyCode::Enter);
         assert!(app.form.is_none());
         assert!(matches!(app.bottom, Bottom::Wrong(_)));
+    }
+
+    #[test]
+    fn text_that_came_with_a_command_is_kept_after_a_click_outside() {
+        for command in [":new", ":approve", ":retry"] {
+            let state = if command == ":retry" {
+                TaskState::Failed
+            } else {
+                TaskState::NeedsReview
+            };
+            let mut app = board(state, (120, 34));
+            type_keys(&mut app, &format!("{command} keep me"));
+            press(&mut app, KeyCode::Enter);
+            render(&mut app, 120, 34);
+            click(&mut app, 0, 0);
+            assert!(screen(&mut app, (120, 34)).contains("keep me"), "{command}");
+        }
+        // Also while the daemon is asked, because it can refuse.
+        let mut app = board(TaskState::NeedsReview, (120, 34));
+        type_keys(&mut app, ":reject keep me");
+        press(&mut app, KeyCode::Enter);
+        render(&mut app, 120, 34);
+        click(&mut app, 0, 0);
+        assert!(screen(&mut app, (120, 34)).contains("keep me"));
+    }
+
+    #[test]
+    fn a_command_is_not_about_a_task_that_was_chosen_while_it_was_typed() {
+        let mut app = board(TaskState::NeedsReview, (120, 34));
+        type_keys(&mut app, ":reject Too slow");
+        put(&mut app, task(1, TaskState::Cleaned, "gone", 0));
+        assert_ne!(app.selected, Some(id(1)));
+        press(&mut app, KeyCode::Enter);
+        nothing_sent(&mut app);
+        assert!(matches!(app.bottom, Bottom::Wrong(_)));
+    }
+
+    #[test]
+    fn an_approval_is_not_confirmed_before_the_reasons_were_drawn() {
+        let (overview, results) = several_signals();
+        let mut app = app(Scheme::Plain, vec![overview.clone()]);
+        render(&mut app, 120, 34);
+        give_results(&mut app, results.clone());
+        press(&mut app, KeyCode::Char('a'));
+        press(&mut app, KeyCode::Enter);
+        nothing_sent(&mut app);
+
+        // The same after they were read again for another event.
+        render(&mut app, 120, 34);
+        put(&mut app, overview);
+        app.settle_details();
+        give_results(&mut app, results);
+        press(&mut app, KeyCode::Enter);
+        nothing_sent(&mut app);
+        render(&mut app, 120, 34);
+        press(&mut app, KeyCode::Enter);
+        only_request(&mut app);
+    }
+
+    #[test]
+    fn details_do_not_take_over_reasons_that_could_not_be_read_again() {
+        let (overview, results) = several_signals();
+        let mut app = app(Scheme::Plain, vec![overview.clone()]);
+        render(&mut app, 120, 34);
+        give_results(&mut app, results);
+        put(&mut app, overview.clone());
+        app.settle_details();
+        let revision = app.wanted().unwrap().revision;
+        app.read(crate::reader::Read::Results {
+            task: overview.task.id,
+            revision,
+            results: Err("the daemon does not run".to_owned()),
+        });
+
+        press(&mut app, KeyCode::Enter);
+        press(&mut app, KeyCode::Char('a'));
+        render(&mut app, 120, 34);
+        press(&mut app, KeyCode::Enter);
+        nothing_sent(&mut app);
+    }
+
+    #[test]
+    fn a_retry_of_a_task_without_a_prompt_needs_none() {
+        for previous_state in [None, Some(TaskState::NeedsReview)] {
+            let mut overview = task(1, TaskState::Failed, "no", 1);
+            overview.prompt = None;
+            overview.previous_state = previous_state;
+            let mut app = app(Scheme::Plain, vec![overview]);
+            render(&mut app, 120, 34);
+            press(&mut app, KeyCode::Char('t'));
+            press(&mut app, KeyCode::Enter);
+            let request = only_request(&mut app).2;
+            assert!(matches!(request, Request::RetryTask { prompt: None, .. }));
+        }
+    }
+
+    #[test]
+    fn a_retry_does_not_count_what_the_field_cleans_as_a_change() {
+        let mut overview = task(1, TaskState::Failed, "no", 1);
+        overview.prompt = Some("a\r\nb".to_owned());
+        let mut app = app(Scheme::Plain, vec![overview]);
+        render(&mut app, 120, 34);
+        press(&mut app, KeyCode::Char('t'));
+        press(&mut app, KeyCode::Enter);
+        let request = only_request(&mut app).2;
+        assert!(matches!(request, Request::RetryTask { prompt: None, .. }));
+    }
+
+    #[test]
+    fn taking_back_the_question_about_leaving_keeps_the_dialog() {
+        let mut app = board(TaskState::NeedsReview, (120, 34));
+        type_keys(&mut app, "nkeep me");
+        let leave = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+        app.event(Event::Key(leave));
+        press(&mut app, KeyCode::Esc);
+        assert!(screen(&mut app, (120, 34)).contains("keep me"));
+        press(&mut app, KeyCode::Esc);
+        assert!(app.form.is_none());
+    }
+
+    #[test]
+    fn an_enter_that_is_held_does_not_confirm() {
+        let mut app = board(TaskState::Running, (120, 34));
+        type_keys(&mut app, ":stop");
+        press(&mut app, KeyCode::Enter);
+        let mut held = KeyEvent::from(KeyCode::Enter);
+        held.kind = KeyEventKind::Repeat;
+        app.event(Event::Key(held));
+        nothing_sent(&mut app);
+        assert!(app.form.is_some());
+    }
+
+    #[test]
+    fn an_answer_waits_until_another_dialog_is_closed() {
+        let mut app = board(TaskState::Running, (120, 34));
+        press(&mut app, KeyCode::Char('s'));
+        press(&mut app, KeyCode::Enter);
+        let (form, purpose, _) = only_request(&mut app);
+        press(&mut app, KeyCode::Esc);
+        type_keys(&mut app, "nabc");
+        app.answered(Answer::Done {
+            form,
+            purpose,
+            result: Err("it has ended".to_owned()),
+        });
+        type_keys(&mut app, "def");
+        press(&mut app, KeyCode::Esc);
+        let expected = "Task 1 was not stopped: it has ended".to_owned();
+        assert_eq!(app.bottom, Bottom::Wrong(expected));
     }
 
     #[test]

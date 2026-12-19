@@ -190,7 +190,7 @@ struct Text {
 #[derive(Debug)]
 pub(crate) struct Details {
     pub(crate) task: TaskId,
-    revision: u64,
+    pub(crate) revision: u64,
     /// Whether the last event of the task is in what was read last.
     is_current: bool,
     results: Option<Results>,

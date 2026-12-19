@@ -301,6 +301,8 @@ pub(crate) struct App {
     pub(crate) bottom: Bottom,
     /// What [`Self::bottom`] shows once no field is open there.
     pub(crate) later: Option<Bottom>,
+    /// The task that was chosen when `:` was pressed.
+    pub(crate) command_for: Option<TaskId>,
     /// What the last search looked for, as it was typed.
     pub(crate) search: Option<String>,
     pub(crate) layout: Layout,
@@ -333,6 +335,7 @@ impl App {
             last_number: 0,
             bottom: Bottom::Keys,
             later: None,
+            command_for: None,
             search: None,
             layout: Layout::Columns,
             hits: Hits::default(),
@@ -486,6 +489,14 @@ impl App {
         }
     }
 
+    /// Which results `known` gives for `task`.
+    pub(crate) fn known_revision(&self, task: TaskId) -> Option<u64> {
+        match &self.details {
+            Some(details) if details.task == task => Some(details.revision),
+            _ => self.glance.as_ref().map(|glance| glance.revision),
+        }
+    }
+
     pub(crate) fn next_number(&mut self) -> u64 {
         self.last_number += 1;
         self.last_number
@@ -504,6 +515,7 @@ impl App {
                 Some(Glance {
                     revision,
                     results: Some(results),
+                    failure: None,
                     is_current: true,
                     ..
                 }) => {

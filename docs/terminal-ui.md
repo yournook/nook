@@ -98,10 +98,10 @@ Each key opens a dialog, and nothing happens before you confirm it with `enter`.
 | `D` | Removes the worktree, and the branch if it is merged. Cancels a task that has never run | Every state but Working | `nook task clean` |
 
 - **The daemon decides.** A dialog stays open until the daemon has answered. If the task has changed in the meantime and the daemon refuses, the dialog says why, and nothing else happens.
-- **Approve** lists every reason why the task needs you and says how many you have not looked at, also from the board. It can be confirmed once the reasons of the last run have been read.
+- **Approve** lists every reason why the task needs you and says how many you have not looked at, also from the board. It can be confirmed once the reasons of the last run have been shown.
 - **Run again** starts with what you wrote for the task. After a rejection, your reason is added below it. The agent is that of the last run until you choose another one.
-- **New task** takes the prompt, and after `tab` the agent, the name of the branch, and the scope. Patterns of the scope are separated by spaces, so a pattern with a space in it needs `nook run --scope`. The agent that you chose last is chosen again until you leave `nook`.
-- After an action in the details, they stay open and show the new state. On the board, the next task that needs you is chosen, or the new task after `n`.
+- **New task** takes the prompt, and after `tab` the agent, the name of the branch, and the scope. Patterns of the scope are separated by spaces, so a pattern with a space in it needs `nook run --scope`.
+- After an action in the details, they stay open and show the new state. On the board, the next task that needs you is chosen once this one does not need you anymore, and the new task after `n`.
 
 | Key in a dialog | What it does |
 |---|---|
@@ -120,7 +120,7 @@ A click outside closes a dialog too, but not one in which you wrote something.
 `:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `retry`, `recheck`, or `clean`. It is always about the chosen task.
 
 - Text after `new`, `approve`, and `retry` is put into the dialog: `:new Fix the login`.
-- `:reject <reason>` rejects the task at once.
+- `:reject <reason>` rejects the task at once. If another task was chosen while you typed, nothing happens.
 - `:q` or `:quit` leaves.
 
 ## Keys in a text field

@@ -50,6 +50,11 @@ struct Says {
 pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) -> Option<(u16, u16)> {
     let mut form = app.form.take()?;
     let cursor = draw_form(app, &mut form, canvas, screen);
+    // Without room for a dialog, nothing was shown.
+    let task = form.task().filter(|_| app.hits.form.is_some());
+    form.shown = task
+        .filter(|&task| matches!(app.known(task), Known::Results(_)))
+        .and_then(|task| app.known_revision(task));
     app.form = Some(form);
     cursor
 }

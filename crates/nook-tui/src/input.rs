@@ -28,6 +28,11 @@ impl App {
     /// Does what an event of the terminal asks for.
     pub(crate) fn event(&mut self, event: Event) {
         match event {
+            // An `enter` that is held does not confirm the dialog that it opened.
+            Event::Key(key)
+                if key.kind == KeyEventKind::Repeat
+                    && key.code == KeyCode::Enter
+                    && key.modifiers.is_empty() => {}
             Event::Key(key) if matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat) => {
                 self.key(key);
             }
@@ -36,6 +41,7 @@ impl App {
             Event::Key(_) | Event::FocusGained | Event::FocusLost | Event::Resize(..) => {}
         }
         if self.bottom == Bottom::Keys
+            && self.form.is_none()
             && let Some(later) = self.later.take()
         {
             self.bottom = later;
@@ -64,6 +70,10 @@ impl App {
                 return;
             }
             self.bottom = Bottom::Keys;
+            if key.code == KeyCode::Esc && self.form.is_some() {
+                // It only takes the question back, and keeps what was written.
+                return;
+            }
         }
         if pressed == Some(LeaveKey::CtrlC) {
             self.bottom = Bottom::Leave(LeaveKey::CtrlC);
@@ -128,8 +138,11 @@ impl App {
         match char {
             ' ' => self.menu = Some(0),
             '/' => self.bottom = Bottom::Find(Field::line()),
-            ':' => self.bottom = Bottom::Command(Field::line()),
-            'n' => self.open_form(Purpose::New, ""),
+            ':' => {
+                self.bottom = Bottom::Command(Field::line());
+                self.command_for = self.current();
+            }
+            'n' => self.open_form(Purpose::New, "", ""),
             _ if !char.is_ascii() => self.bottom = Bottom::Wrong(LETTER_HINT.to_owned()),
             _ => {
                 if let Some(action) = Action::ALL.into_iter().find(|it| it.key() == char) {
@@ -248,9 +261,15 @@ impl App {
         let (name, rest) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
         let (name, rest): (String, _) = (name.nfkc().collect(), rest.trim());
         let action = Action::ALL.into_iter().find(|it| it.name() == name);
+        if action.is_some() && self.command_for != self.current() {
+            self.bottom = Bottom::Wrong(format!(
+                "Another task was chosen meanwhile. Nothing happened. Type :{name} again."
+            ));
+            return;
+        }
         match (name.as_str(), action) {
             ("q" | "quit", _) if rest.is_empty() => self.leave = true,
-            ("new", _) => self.open_form(Purpose::New, rest),
+            ("new", _) => self.open_form(Purpose::New, "", rest),
             (_, Some(Action::Reject)) if !rest.is_empty() => {
                 self.act_at_once(Action::Reject, rest);
             }

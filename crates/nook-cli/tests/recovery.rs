@@ -9,7 +9,7 @@
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -17,7 +17,7 @@ use std::time::Duration;
 use nook_core::daemon::Daemon;
 use nook_core::event::{Event, ProcessGroupStarted, StateChanged, TaskCreated};
 use nook_core::paths::NookDir;
-use nook_core::project::{ProjectName, register};
+use nook_core::project::ProjectName;
 use nook_core::protocol::PROTOCOL_VERSION;
 use nook_core::recovery::{REASON, boot_id};
 use nook_core::store::EventStore;
@@ -37,11 +37,10 @@ fn project() -> ProjectName {
 }
 
 /// Registers a repository under `home` as the project `app`.
-fn register_project(home: &Path) -> NookDir {
-    let nook = NookDir::new(home.join(".nook"));
-    let repo = TestRepo::init(home.join("repo"));
-    register(&nook, project(), repo.path()).expect("the project should be registered");
-    nook
+fn register_project(home: &TempHome) -> NookDir {
+    let repo = TestRepo::init(home.path().join("repo"));
+    home.register_project("app", repo.path());
+    NookDir::new(home.nook_dir())
 }
 
 /// Creates a task with `start` and applies `triggers` to it in order.
@@ -127,7 +126,7 @@ fn only_tasks_left_preparing_running_or_verifying_become_error() {
         Run, RunAtLimit,
     };
     let home = TempHome::new();
-    let nook = register_project(home.path());
+    let nook = register_project(&home);
     let mut store = EventStore::open(&nook, &project()).expect("the store should open");
     let before = [
         create_task(&mut store, RunAtLimit, &[]),
@@ -232,7 +231,7 @@ fn crashing_daemon_fixture() {
 #[test]
 fn a_killed_daemon_leaves_its_running_task_to_the_next_one() {
     let home = TempHome::new();
-    let nook = register_project(home.path());
+    let nook = register_project(&home);
     let mut fixture = Command::new(std::env::current_exe().expect("the test binary has a path"))
         .args([
             FIXTURE,
@@ -298,7 +297,7 @@ fn a_killed_daemon_leaves_its_running_task_to_the_next_one() {
 /// Commits a `nook.toml` with one slot and `agent`, and leaves `count` queued
 /// tasks in the event store.
 fn queue_tasks(home: &TempHome, agent: &FakeAgent, count: usize) -> EventStore {
-    let nook = register_project(home.path());
+    let nook = register_project(home);
     let script = agent.write_to(home.path());
     let repo = TestRepo::init(home.path().join("repo"));
     repo.git(&["config", "user.name", "Dev"]);

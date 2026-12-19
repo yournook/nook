@@ -75,3 +75,23 @@ fn command_environment_inner() {
     assert_eq!(vars["GIT_CONFIG_GLOBAL"], "/dev/null");
     assert_eq!(vars["GIT_CONFIG_SYSTEM"], "/dev/null");
 }
+
+#[test]
+fn register_project_appends_entries_in_the_format_from_before_display_names() {
+    let home = TempHome::new();
+    for name in ["one", "two"] {
+        std::fs::create_dir_all(home.path().join(name).join(".git")).unwrap();
+    }
+
+    home.register_project("app", &home.path().join("one"));
+    home.register_project("web", &home.path().join("two"));
+
+    let root = home.path().display();
+    assert_eq!(
+        std::fs::read_to_string(home.nook_dir().join("projects.toml")).unwrap(),
+        format!(
+            "[projects.app]\ngit_dir = \"{root}/one/.git\"\n\n\
+             [projects.web]\ngit_dir = \"{root}/two/.git\"\n\n"
+        )
+    );
+}

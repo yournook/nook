@@ -68,7 +68,8 @@ pub struct TaskVariables<'a> {
     pub id: TaskId,
     /// `NOOK_WORKTREE`.
     pub worktree: &'a Path,
-    /// `NOOK_PROJECT`.
+    /// `NOOK_PROJECT`. This is the internal name of the project, not the name
+    /// shown on the screen, which people can change.
     pub project: &'a ProjectName,
     /// `NOOK_BRANCH`.
     pub branch: &'a str,

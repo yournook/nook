@@ -1,4 +1,6 @@
 use std::ffi::OsStr;
+use std::fs::{self, OpenOptions};
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -48,6 +50,38 @@ impl TempHome {
     #[must_use]
     pub fn nook_dir(&self) -> PathBuf {
         self.path.join(".nook")
+    }
+
+    /// Registers the repository at `repo` under the internal name `name`, so
+    /// that a test knows the directories of the project under `.nook`.
+    ///
+    /// It appends an entry to `<home>/.nook/projects.toml` in the format that
+    /// nook wrote before projects had a display name: a key and a `git_dir`.
+    /// The project shows its key as its display name. Create `repo` first, and
+    /// call this once per project, without running `nook init` for the same
+    /// repository.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the repository has no `.git` directory, or if the registry
+    /// cannot be written.
+    pub fn register_project(&self, name: &str, repo: &Path) {
+        let git_dir = repo
+            .join(".git")
+            .canonicalize()
+            .expect("the repository should have a .git directory");
+        fs::create_dir_all(self.nook_dir()).expect("the data directory should be created");
+        let mut registry = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(self.nook_dir().join("projects.toml"))
+            .expect("the registry should be opened");
+        write!(
+            registry,
+            "[projects.{name}]\ngit_dir = {:?}\n\n",
+            git_dir.to_str().expect("the path should be UTF-8")
+        )
+        .expect("the registry should be written");
     }
 
     /// Builds a command to run with this home as its whole environment:

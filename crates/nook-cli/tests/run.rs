@@ -2,6 +2,7 @@
 
 mod common;
 
+use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
@@ -12,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use common::{LONG, StopDaemon};
 use nook_core::paths::NookDir;
-use nook_core::project::{ProjectName, register};
+use nook_core::project::ProjectName;
 use nook_core::protocol::{PROTOCOL_VERSION, Request, Response};
 use nook_core::status::TaskReport;
 use nook_core::store::EventStore;
@@ -50,8 +51,7 @@ impl Fixture {
             agent.path().display()
         ));
         repo.commit("initial commit");
-        register(&NookDir::new(home.nook_dir()), project(), repo.path())
-            .expect("the project should be registered");
+        home.register_project("app", repo.path());
         Self { home, repo, agent }
     }
 
@@ -66,6 +66,16 @@ impl Fixture {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         command
+    }
+
+    /// `nook` with `args`, in the repository.
+    fn nook(&self, args: &[&str]) -> Output {
+        self.home
+            .command(env!("CARGO_BIN_EXE_nook"))
+            .args(args)
+            .current_dir(self.repo.path())
+            .output()
+            .expect("nook should run")
     }
 
     fn output(&self, args: &[&str]) -> Output {
@@ -153,6 +163,64 @@ fn the_status_names_the_commit_of_the_worktree_and_of_the_configuration() {
     assert_eq!(task["checks"][0]["config_commit"], *main);
     assert_eq!(task["checks"][0].get("base_commit"), None);
     assert_eq!(task["diff"]["base_commit"], *develop);
+}
+
+#[test]
+fn renaming_the_project_while_a_task_runs_moves_nothing() {
+    let agent = FakeAgent::new()
+        .write("ready", "")
+        .step(Step::WaitForFile(PathBuf::from("gate")))
+        .write("added", "x\n");
+    let fixture = Fixture::new(&agent, "", "true");
+    let _stop = StopDaemon(&fixture.home);
+    let nook = fixture.home.nook_dir();
+    let worktree = nook.join("worktrees/app/nook-1");
+    let logs = nook.join("projects/app/logs/1");
+    let database = nook.join("projects/app/nook.db");
+    fixture.output(&[]);
+    wait_until(LONG, || {
+        if worktree.join("ready").exists() {
+            Ok(())
+        } else {
+            Err(fixture.tasks())
+        }
+    });
+
+    let renamed = fixture.nook(&["project", "rename", "Shop API"]);
+    assert!(renamed.status.success(), "{}", stderr_of(&renamed));
+    assert_eq!(
+        stdout_of(&renamed),
+        "renamed the project \"app\" to \"Shop API\"\n"
+    );
+    fixture.wait_for_states(&[TaskState::Running]);
+    // The agent goes on, and the task is found under the new name.
+    let json: serde_json::Value =
+        serde_json::from_slice(&fixture.nook(&["status", "--json"]).stdout)
+            .expect("the output is JSON");
+    assert_eq!(json["project"], "app");
+    assert_eq!(json["project_name"], "Shop API");
+    assert_eq!(json["tasks"][0]["state"], "running");
+
+    fs::write(worktree.join("gate"), "").expect("the gate should be opened");
+    fixture.wait_for_states(&[TaskState::Passed]);
+
+    let status = fixture.nook(&["status", "1", "--json"]);
+    let json: serde_json::Value =
+        serde_json::from_slice(&status.stdout).expect("the output is JSON");
+    assert_eq!(json["project"], "app");
+    assert_eq!(json["task"]["state"], "passed");
+    assert_eq!(json["task"]["worktree"], worktree.to_str().expect("UTF-8"));
+    assert!(worktree.join("added").is_file());
+    assert!(logs.join("agent.stdout").is_file());
+    assert!(logs.join("check-1.stdout").is_file());
+    assert!(database.is_file());
+    for parent in ["projects", "worktrees"] {
+        let entries: Vec<_> = fs::read_dir(nook.join(parent))
+            .expect("the directory should be read")
+            .map(|entry| entry.expect("an entry").file_name())
+            .collect();
+        assert_eq!(entries, ["app"], "{parent}");
+    }
 }
 
 #[test]
@@ -420,7 +488,7 @@ fn outside_a_project_it_fails_without_starting_a_daemon() {
 
     assert_eq!(output.status.code(), Some(1));
     assert!(
-        stderr_of(&output).contains("run `nook init <project-name>`"),
+        stderr_of(&output).contains("run `nook init` in it"),
         "{}",
         stderr_of(&output)
     );

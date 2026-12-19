@@ -461,6 +461,7 @@ dependencies = [
 name = "nook-core"
 version = "0.1.0"
 dependencies = [
+ "fastrand",
  "nook-test-support",
  "proptest",
  "rusqlite",

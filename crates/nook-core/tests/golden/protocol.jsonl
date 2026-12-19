@@ -1,5 +1,5 @@
 # requests
-{"type":"hello","protocol":5}
+{"type":"hello","protocol":6}
 {"type":"ping"}
 {"type":"run","project":"app","branch":"feature/x","prompt":"fix \"it\"\nnow"}
 {"type":"wait","project":"app","task":7}
@@ -7,10 +7,12 @@
 {"type":"list_tasks","project":"app"}
 {"type":"show_task","project":"app","task":7}
 {"type":"clean_task","project":"app","task":7}
+{"type":"subscribe","project":"app"}
+{"type":"subscribe","project":"app","after":41}
 {"type":"delete_logs","project":"app","task":7}
 {"type":"delete_logs","project":"app"}
 # responses
-{"type":"welcome","protocol":5,"version":"0.1.0"}
+{"type":"welcome","protocol":6,"version":"0.1.0"}
 {"type":"pong"}
 {"type":"task","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1"}
 {"type":"interrupt_requested"}
@@ -21,6 +23,10 @@
 {"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"removed the worktree and kept the branch because it has commits not merged into main"},"worktree":"/n/worktrees/app/nook-7","outcome":{"branch_kept":{"unmerged":{"base":"main"}}}}
 {"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"kept the branch because the task's worktree was not found"},"worktree":"/n/worktrees/app/nook-7","outcome":{"branch_kept":"worktree_not_found"}}
 {"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"found no worktree or branch to remove"},"worktree":"/n/worktrees/app/nook-7","outcome":"nothing_found"}
+{"type":"snapshot","seq":41,"tasks":[{"id":7,"branch":"nook/7","state":"verifying","reason":"the agent exited","prompt":"fix \"it\"\nnow","state_since_ms":1700000000123,"running_check":{"name":"test","number":2,"total":3}},{"id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1","prompt":null,"state_since_ms":1700000000123,"running_check":null}]}
+{"type":"snapshot","seq":0,"tasks":[]}
+{"type":"slots","max_parallel":3,"used":1}
+{"type":"slots","max_parallel":null,"used":0}
 {"type":"logs_deleted","tasks":[7]}
 {"type":"error","code":"request_failed","message":"no task 7"}
 {"type":"error","code":"invalid_json","message":"expected value at line 1 column 1"}
@@ -29,3 +35,12 @@
 {"type":"error","code":"handshake_required","message":"send hello first"}
 {"type":"error","code":"line_too_long","message":"the line is too long"}
 {"type":"error","code":"version_mismatch","daemon_protocol":1,"client_protocol":2,"active_tasks":0,"message":"the daemon speaks protocol 1, but the client speaks protocol 2"}
+{"type":"event","seq":1,"task":7,"recorded_at_ms":1700000000001,"kind":"task_created","data":{"branch":"nook/7","worktree":"/n/worktrees/app/nook-7","state":"queued","reason":"waiting for one of 1 slots","prompt":"fix \"it\""}}
+{"type":"event","seq":2,"task":7,"recorded_at_ms":1700000000002,"kind":"state_changed","data":{"from":"queued","to":"preparing","reason":"a slot became free"}}
+{"type":"event","seq":3,"task":7,"recorded_at_ms":1700000000003,"kind":"check_started","data":{"name":"test","number":1,"total":2}}
+{"type":"event","seq":4,"task":7,"recorded_at_ms":1700000000004,"kind":"check_result","data":{"name":"test","outcome":"failed","exit_code":1,"duration_ms":1234,"commit":"c0ffee","config_commit":"c0f1","env_hash":"e1"}}
+{"type":"event","seq":5,"task":7,"recorded_at_ms":1700000000005,"kind":"commit_recorded","data":{"commit":"c0ffee","created":true}}
+{"type":"event","seq":6,"task":7,"recorded_at_ms":1700000000006,"kind":"diff_summary_recorded","data":{"base_commit":"ba5e","files":[{"path":"src/lib.rs","added":10,"deleted":2}]}}
+{"type":"event","seq":7,"task":7,"recorded_at_ms":1700000000007,"kind":"process_group_started","data":{"pgid":4242,"boot_id":"b007"}}
+{"type":"event","seq":8,"task":7,"recorded_at_ms":1700000000008,"kind":"worktree_prepared","data":{"copied":[{"path":".env","sha256":"5ec2e7"}],"shared":[{"path":"target","target":"/repo/target"}]}}
+{"type":"event","seq":9,"task":7,"recorded_at_ms":1700000000009,"kind":"refs_changed","data":{"changes":[{"name":"refs/heads/main","old":"ba5e","new":null}]}}

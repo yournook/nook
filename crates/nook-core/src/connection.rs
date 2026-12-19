@@ -1,4 +1,5 @@
-//! One client connection: read a line, answer it, repeat.
+//! One client connection: read a line, answer it, repeat. A subscription ends
+//! that: it takes over the connection and only sends.
 //!
 //! Lines are read with a size limit. A line over the limit is never buffered
 //! whole: the reader keeps the first bytes, throws the rest away up to the
@@ -8,11 +9,14 @@
 use std::io;
 
 use tokio::io::{
-    AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader, split,
+    AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader, copy, sink,
+    split,
 };
 
 use crate::engine::Engine;
-use crate::protocol::{MAX_LINE_BYTES, Response, Session};
+use crate::error::describe;
+use crate::protocol::{ErrorCode, MAX_LINE_BYTES, Reply, Response, Session};
+use crate::subscription::Subscription;
 
 /// The result of reading one line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,12 +79,20 @@ pub(crate) enum Closed {
     /// The daemon sent a response for which
     /// [`Response::stops_the_daemon`] holds, so the daemon stops.
     ToStopDaemon,
+    /// A subscription could not read the event store. The daemon sent the
+    /// error and ended the connection.
+    SubscriptionFailed,
 }
 
 /// Serves one connection until the client closes it: each line gets one
 /// response line. Errors in a request are answered and never end the
 /// connection, except a version mismatch that stops the daemon: the response
 /// is written first, then the connection ends.
+///
+/// A subscription takes over the connection. From then on the daemon only
+/// writes the messages of the subscription, and reads input only to notice
+/// that the client closed the connection. It ends the connection with an error
+/// when the subscription cannot read the event store.
 ///
 /// # Errors
 ///
@@ -94,27 +106,79 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
     let mut session = Session::new();
     let mut buf = Vec::new();
     loop {
-        let response = match read_line(&mut reader, &mut buf).await? {
+        let reply = match read_line(&mut reader, &mut buf).await? {
             Line::Eof => return Ok(Closed::ByClient),
-            Line::TooLong => Response::line_too_long(),
+            Line::TooLong => Reply::One(Response::line_too_long()),
             Line::Complete => session.handle_line(engine, &buf).await,
         };
-        let mut out = serde_json::to_vec(&response).map_err(io::Error::other)?;
-        out.push(b'\n');
-        writer.write_all(&out).await?;
+        let response = match reply {
+            Reply::One(response) => response,
+            Reply::Subscription(subscription) => {
+                return follow(&mut reader, &mut writer, subscription).await;
+            }
+        };
+        write_all(&mut writer, std::slice::from_ref(&response)).await?;
         if response.stops_the_daemon() {
             return Ok(Closed::ToStopDaemon);
         }
     }
 }
 
+/// Writes the messages of `subscription` until the client closes the
+/// connection, which is noticed by reading what it sends and ignoring it, or
+/// until the subscription fails.
+async fn follow<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+    reader: &mut R,
+    writer: &mut W,
+    mut subscription: Subscription,
+) -> io::Result<Closed> {
+    let sending = async {
+        loop {
+            match subscription.next().await {
+                Ok(messages) => write_all(writer, &messages).await?,
+                Err(error) => {
+                    let failed = Response::error(ErrorCode::RequestFailed, describe(&error));
+                    write_all(writer, &[failed]).await?;
+                    return Ok(Closed::SubscriptionFailed);
+                }
+            }
+        }
+    };
+    let mut discard = sink();
+    tokio::select! {
+        closed = sending => closed,
+        // Ends with the input, or with an error on it, either way the client
+        // is gone.
+        _ = copy(reader, &mut discard) => Ok(Closed::ByClient),
+    }
+}
+
+/// Writes each message as a line, with one write for all of them.
+async fn write_all<W: AsyncWrite + Unpin>(writer: &mut W, messages: &[Response]) -> io::Result<()> {
+    let mut out = Vec::new();
+    for message in messages {
+        serde_json::to_writer(&mut out, message).map_err(io::Error::other)?;
+        out.push(b'\n');
+    }
+    writer.write_all(&out).await
+}
+
 #[cfg(test)]
 mod tests {
-    use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader, duplex};
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use nook_test_support::{TempHome, TestRepo};
+    use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, duplex};
+    use tokio::time::timeout;
 
     use super::{Closed, Line, read_line, serve};
     use crate::engine::Engine;
+    use crate::paths::NookDir;
+    use crate::project::register;
     use crate::protocol::{ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Response};
+    use crate::scheduler::Scheduler;
+    use crate::store::EventStore;
 
     async fn read_all(input: Vec<u8>) -> Vec<(Line, Vec<u8>)> {
         let mut reader = BufReader::new(input.as_slice());
@@ -278,5 +342,135 @@ mod tests {
         let (_, closed) = exchange_until_closed(Vec::new()).await;
 
         assert_eq!(closed, Closed::ByClient);
+    }
+
+    #[tokio::test]
+    async fn a_subscription_before_the_handshake_is_refused_and_the_connection_goes_on() {
+        let input = format!(
+            "{{\"type\":\"subscribe\",\"project\":\"app\"}}\n\
+             {{\"type\":\"hello\",\"protocol\":{PROTOCOL_VERSION}}}\n\
+             {{\"type\":\"ping\"}}\n"
+        );
+
+        let (responses, closed) = exchange_until_closed(input.into_bytes()).await;
+
+        assert_eq!(closed, Closed::ByClient);
+        assert_eq!(responses.len(), 3, "{responses:?}");
+        assert_eq!(code(&responses[0]), &ErrorCode::HandshakeRequired);
+        assert!(matches!(responses[1], Response::Welcome { .. }));
+        assert_eq!(responses[2], Response::Pong);
+    }
+
+    #[tokio::test]
+    async fn a_refused_subscription_is_an_error_and_the_connection_goes_on() {
+        let input = format!(
+            "{{\"type\":\"hello\",\"protocol\":{PROTOCOL_VERSION}}}\n\
+             {{\"type\":\"subscribe\",\"project\":\"nope\"}}\n\
+             {{\"type\":\"ping\"}}\n"
+        );
+
+        let (responses, closed) = exchange_until_closed(input.into_bytes()).await;
+
+        assert_eq!(closed, Closed::ByClient);
+        assert_eq!(responses.len(), 3, "{responses:?}");
+        assert_eq!(code(&responses[1]), &ErrorCode::RequestFailed);
+        assert_eq!(responses[2], Response::Pong);
+    }
+
+    #[tokio::test]
+    async fn a_client_that_closes_while_subscribed_ends_the_connection_by_the_client() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        let nook = NookDir::new(home.nook_dir());
+        register(&nook, "app".parse().unwrap(), repo.path()).unwrap();
+        let scheduler = Scheduler::new(
+            nook,
+            Arc::default(),
+            std::iter::empty::<(&str, &str)>().collect(),
+        );
+        let engine = Engine::new(scheduler);
+        let (client, server) = duplex(64 * 1024);
+        let serving = serve(server, &engine);
+        let talking = async {
+            let (read, mut write) = tokio::io::split(client);
+            let mut lines = BufReader::new(read).lines();
+            write
+                .write_all(
+                    format!(
+                        "{{\"type\":\"hello\",\"protocol\":{PROTOCOL_VERSION}}}\n\
+                         {{\"type\":\"subscribe\",\"project\":\"app\"}}\n"
+                    )
+                    .as_bytes(),
+                )
+                .await
+                .unwrap();
+            // The welcome, the snapshot, and the slots. Then the subscription
+            // waits for an event that never comes.
+            let mut responses = Vec::new();
+            for _ in 0..3 {
+                let line = lines.next_line().await.unwrap().unwrap();
+                responses.push(serde_json::from_str::<Response>(&line).unwrap());
+            }
+            assert!(matches!(responses[0], Response::Welcome { .. }));
+            assert!(matches!(responses[1], Response::Snapshot { seq: 0, .. }));
+            assert!(matches!(responses[2], Response::Slots(_)));
+            write.shutdown().await.unwrap();
+        };
+
+        let (closed, ()) = timeout(Duration::from_secs(30), async {
+            tokio::join!(serving, talking)
+        })
+        .await
+        .expect("the connection should end when the client closes it");
+
+        assert_eq!(closed.unwrap(), Closed::ByClient);
+    }
+
+    #[tokio::test]
+    async fn a_subscription_that_cannot_read_an_event_ends_with_one_error() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        let nook = NookDir::new(home.nook_dir());
+        let project = "app".parse().unwrap();
+        register(&nook, "app".parse().unwrap(), repo.path()).unwrap();
+        drop(EventStore::open(&nook, &project).unwrap());
+        rusqlite::Connection::open(nook.database(&project))
+            .unwrap()
+            .execute(
+                "INSERT INTO events (task_id, kind, data, recorded_at) \
+                 VALUES (1, 'from_the_future', '{}', 0)",
+                [],
+            )
+            .unwrap();
+        let engine = Engine::new(Scheduler::new(
+            nook,
+            Arc::default(),
+            std::iter::empty::<(&str, &str)>().collect(),
+        ));
+        let (mut client, server) = duplex(64 * 1024);
+        let talking = async {
+            let requests = format!(
+                "{{\"type\":\"hello\",\"protocol\":{PROTOCOL_VERSION}}}\n\
+                 {{\"type\":\"subscribe\",\"project\":\"app\",\"after\":0}}\n"
+            );
+            client.write_all(requests.as_bytes()).await.unwrap();
+            let mut out = String::new();
+            client.read_to_string(&mut out).await.unwrap();
+            out
+        };
+
+        let (closed, out) = timeout(Duration::from_secs(30), async {
+            tokio::join!(serve(server, &engine), talking)
+        })
+        .await
+        .expect("the daemon should end the connection");
+
+        assert_eq!(closed.unwrap(), Closed::SubscriptionFailed);
+        let responses: Vec<Response> = out
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert_eq!(responses.len(), 2, "{responses:?}");
+        assert_eq!(code(&responses[1]), &ErrorCode::RequestFailed);
     }
 }

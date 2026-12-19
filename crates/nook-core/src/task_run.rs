@@ -31,6 +31,7 @@ use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
 use crate::task_log;
+use crate::terminal::Host;
 use crate::worktree::{self, Preparation};
 
 /// One run of a task, with the configuration as it was when the run started. A
@@ -101,19 +102,33 @@ impl<'a> TaskRun<'a> {
     }
 
     /// Runs `task` to its end: from its first step if it is Preparing, and as a
-    /// recheck if it is Verifying.
-    pub(crate) async fn run(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
+    /// recheck if it is Verifying. If it is interactive, its agent runs on the
+    /// terminal of `host`, which is taken then.
+    pub(crate) async fn run(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        host: &mut Option<Host>,
+    ) -> Result<(), Error> {
         if task.state == TaskState::Verifying {
+            // No agent runs, so a client that attaches must not wait for one.
+            *host = None;
             return self.recheck(store, task).await;
         }
         store.record_config(task.id, (&self.loaded).into())?;
         let created = store.created(task.id)?;
-        let prompt = created.prompt.ok_or(Error::PromptMissing { id: task.id })?;
+        let prompt = created.prompt.as_deref();
+        if prompt.is_none() && !created.interactive {
+            return Err(Error::PromptMissing { id: task.id });
+        }
         let agent = self.loaded.config.agent(created.agent.as_deref())?;
         let base_commit = self.create_worktree(task).await?;
         self.prepare(store, task).await?;
         let before = self.look_before_agent(task).await?;
-        let task = self.run_agent(store, task, agent, &prompt, &before).await?;
+        let host = host.take_if(|_| created.interactive);
+        let task = self
+            .run_agent(store, task, agent, prompt, host, &before)
+            .await?;
         if task.state == TaskState::Verifying {
             let (recorded, changes) = self.commit(store, &task, &base_commit, &before).await?;
             let checked = Checked {
@@ -219,7 +234,8 @@ impl<'a> TaskRun<'a> {
         store: &mut EventStore,
         task: &Task,
         agent: &config::Agent,
-        prompt: &str,
+        prompt: Option<&str>,
+        host: Option<Host>,
         before: &Before,
     ) -> Result<Task, Error> {
         let run = AgentRun {
@@ -230,7 +246,11 @@ impl<'a> TaskRun<'a> {
             environment: &self.environment,
             logs: &self.logs(task, 1),
         };
-        let task = agent::run(self.supervisor, store, run, self.interruption()).await?;
+        let cancel = self.interruption();
+        let task = match host {
+            Some(host) => agent::converse(self.supervisor, store, run, host, cancel).await?,
+            None => agent::run(self.supervisor, store, run, cancel).await?,
+        };
         let changes = self.changed_refs(&task, before).await?;
         refs::record(store, task, changes)
     }

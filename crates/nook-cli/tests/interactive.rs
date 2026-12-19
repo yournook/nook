@@ -1,0 +1,664 @@
+//! Tests of `nook run --interactive` and `nook task attach`, through the binary,
+//! the daemon, and a terminal.
+
+mod common;
+
+use std::fs;
+use std::num::NonZeroU16;
+use std::path::PathBuf;
+use std::process::Command;
+
+use common::{LONG, StopDaemon, is_alive, pid_in_lock};
+use nook_client::{Attempt, Connection, SessionReader};
+use nook_core::event::Event;
+use nook_core::paths::NookDir;
+use nook_core::project::ProjectName;
+use nook_core::protocol::{Request, Response};
+use nook_core::store::EventStore;
+use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::terminal::TerminalSize;
+use nook_test_support::{
+    Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, TestRepo, stderr_of, wait_until,
+    write_executable,
+};
+use rustix::process::{Pid, Signal, kill_process};
+
+const INTERACTIVE: &str = "interactive_args = [\"--task={prompt}\", \"chat\"]\n";
+const PASSING: &str = "[[gate]]\nname = \"test\"\ncommand = \"test -e added\"\n";
+
+/// Reads one line, writes it to `added`, and exits.
+const READS_A_LINE: &str = "test -t 0 && test -t 1 && test -t 2\n\
+                            printf 'say something: '\n\
+                            read -r line\n\
+                            echo \"$line\" > added\n";
+
+/// Runs until it is stopped, with a job in the group of the agent and one that a
+/// shell with job control put in a group of its own, which ignores the hangup.
+/// Neither ends by itself.
+const LEAVES_JOBS: &str = "sleep 600 & echo $! > \"$records/child\"\n\
+     bash -c 'set -m; (trap \"\" HUP TERM; exec sleep 600) & echo $! > \"$1/job\"' \
+     bash \"$records\"\n\
+     echo $$ > \"$records/agent\"\n\
+     echo waiting\n\
+     while :; do sleep 0.05; done\n";
+
+/// The registered project `app`.
+struct Fixture {
+    home: TempHome,
+    repo: TestRepo,
+}
+
+impl Fixture {
+    /// `script` is what the agent runs. `$records` in it is a directory outside of
+    /// the worktree. `config` continues the `[[agent]]` entry of `nook.toml`.
+    fn new(script: &str, config: &str) -> Self {
+        let home = TempHome::new();
+        let agent = home.path().join("agent.sh");
+        let records = home.path().join("records");
+        fs::create_dir(&records).expect("the directory should be created");
+        write_executable(
+            &agent,
+            &format!(
+                "#!/bin/sh\nset -eu\nrecords='{}'\n{script}",
+                records.display()
+            ),
+        );
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.git(&["config", "user.name", "Dev"]);
+        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.write_nook_toml(&format!(
+            "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n{config}",
+            agent.display()
+        ));
+        repo.commit("initial commit");
+        home.register_project("app", repo.path());
+        Self { home, repo }
+    }
+
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
+        command.args(args).current_dir(self.repo.path());
+        command
+    }
+
+    /// Runs `nook` with `args` on a new terminal.
+    fn terminal(&self, args: &[&str]) -> Terminal {
+        Terminal::spawn(self.command(args), &TerminalOptions::default())
+    }
+
+    fn store(&self) -> EventStore {
+        EventStore::open(&NookDir::new(self.home.nook_dir()), &project())
+            .expect("the store should open")
+    }
+
+    fn task(&self) -> Task {
+        self.store().task(id()).expect("the task should be read")
+    }
+
+    fn wait_until_finished(&self) -> Task {
+        wait_until(LONG, || {
+            let task = self.task();
+            let now = task.state;
+            now.is_finished().then_some(task).ok_or(now)
+        })
+    }
+
+    /// Waits until the task has ended as `state`, and returns the reason.
+    #[track_caller]
+    fn wait_for_end(&self, state: TaskState) -> String {
+        let task = self.wait_until_finished();
+        assert_eq!(task.state, state, "{}", task.reason);
+        task.reason
+    }
+
+    fn worktree(&self) -> PathBuf {
+        self.home.nook_dir().join("worktrees/app/nook-1")
+    }
+
+    fn record(&self, name: &str) -> PathBuf {
+        self.home.path().join("records").join(name)
+    }
+
+    fn log(&self) -> Vec<u8> {
+        let log = self
+            .home
+            .nook_dir()
+            .join("projects/app/logs/1/agent.stdout");
+        fs::read(log).expect("the log should be read")
+    }
+
+    fn connection(&self) -> Connection {
+        match nook_client::attempt(&NookDir::new(self.home.nook_dir())) {
+            Ok(Attempt::Ready(connection)) => connection,
+            _ => panic!("the daemon should answer"),
+        }
+    }
+
+    /// Starts an interactive task without a terminal.
+    fn start(&self) {
+        // Starts the daemon.
+        let status = self.command(&["status"]).output().expect("nook should run");
+        assert!(status.status.success(), "{status:?}");
+        let run = Request::RunInteractive {
+            project: project(),
+            branch: None,
+            agent: None,
+            prompt: None,
+        };
+        match self.connection().request(&run) {
+            Ok(Response::Task(task)) => assert_eq!(task.id, id()),
+            other => panic!("expected a task, got {other:?}"),
+        }
+    }
+
+    /// Waits until the agent has written the record `name`. Until then, the size of
+    /// the terminal changes all the time, so that a short timeout does not end an
+    /// agent that a busy machine starts slowly.
+    fn keep_active_until(&self, name: &str) {
+        let (_session, writer) = self
+            .connection()
+            .attach(project(), id(), size(24, 80))
+            .expect("the request is sent");
+        let mut rows = 24;
+        wait_until(LONG, || {
+            rows = if rows == 24 { 25 } else { 24 };
+            writer.resize(size(rows, 80)).expect("the size is sent");
+            self.record(name).exists().then_some(()).ok_or("no record")
+        });
+    }
+
+    /// The processes of [`LEAVES_JOBS`], once all of them run.
+    fn jobs(&self) -> Vec<Pid> {
+        ["child", "job", "agent"]
+            .map(|name| {
+                wait_until(LONG, || {
+                    fs::read_to_string(self.record(name))
+                        .ok()
+                        .and_then(|text| Pid::from_raw(text.trim().parse().ok()?))
+                        .ok_or("it has not started")
+                })
+            })
+            .to_vec()
+    }
+}
+
+fn project() -> ProjectName {
+    "app".parse().expect("the name is valid")
+}
+
+fn id() -> TaskId {
+    TaskId::new(1).expect("the ID is valid")
+}
+
+fn size(rows: u16, cols: u16) -> TerminalSize {
+    let length = |length| NonZeroU16::new(length).expect("a size is not 0");
+    TerminalSize {
+        rows: length(rows),
+        cols: length(cols),
+    }
+}
+
+/// Reads the output of a session until `until` is in it.
+fn read_until(session: &mut SessionReader, until: &[u8]) -> Vec<u8> {
+    let mut output = Vec::new();
+    while !output.windows(until.len()).any(|bytes| bytes == until) {
+        match session.next() {
+            Ok(Response::SessionOutput { bytes }) => output.extend(bytes),
+            Ok(Response::SessionResized(_)) => {}
+            other => panic!("the session ended: {other:?} after {output:?}"),
+        }
+    }
+    output
+}
+
+#[track_caller]
+fn assert_all_gone(processes: &[Pid]) {
+    wait_until(LONG, || {
+        let left: Vec<&Pid> = processes.iter().filter(|pid| is_alive(**pid)).collect();
+        if left.is_empty() { Ok(()) } else { Err(left) }
+    });
+}
+
+#[test]
+fn the_agent_reads_a_line_on_a_terminal_and_its_change_is_committed_and_checked() {
+    let script = format!("echo \"$@\" > \"$records/args\"\n{READS_A_LINE}");
+    let fixture = Fixture::new(&script, &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+    let settings = SettingsRecord::new(&fixture.home.path().join("settings"));
+    let command = settings.wrap(&fixture.command(&["run", "--interactive", "fix it"]));
+    let mut terminal = Terminal::spawn(command, &TerminalOptions::default());
+
+    terminal.wait_for_text(LONG, "say something: ");
+    assert!(terminal.modes().alternate_screen);
+    terminal.send(b"hello\r");
+    terminal.wait_for_exit(LONG);
+
+    assert_eq!(settings.exit_code(), 0, "{}", terminal.screen_text());
+    assert_eq!(settings.after(), settings.before());
+    assert_eq!(terminal.modes(), Modes::PLAIN);
+    terminal.wait_for_text(LONG, "the session has ended; task 1 is ");
+    fixture.wait_for_end(TaskState::Passed);
+    let show = ["show", "nook/1:added"];
+    assert_eq!(fixture.repo.git(&show).trim(), "hello");
+    let args = fs::read_to_string(fixture.record("args")).expect("it was written");
+    assert_eq!(args, "--task=fix it chat\n");
+    let log = String::from_utf8(fixture.log()).expect("it is UTF-8");
+    assert!(log.starts_with("say something: hello"), "{log:?}");
+}
+
+#[test]
+fn without_a_prompt_the_arguments_that_contain_it_are_left_out() {
+    let script = "printf '%s\\n' \"$#\" \"$@\" > \"$records/args\"\ntouch added\n";
+    let fixture = Fixture::new(script, &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+
+    fixture.start();
+
+    fixture.wait_for_end(TaskState::Passed);
+    let args = fs::read_to_string(fixture.record("args")).expect("it was written");
+    assert_eq!(args, "1\nchat\n");
+    let events = fixture.store().events(id()).expect("the events are read");
+    assert!(
+        events
+            .iter()
+            .all(|recorded| !matches!(recorded.event, Event::AgentPrompted(_))),
+        "{events:?}"
+    );
+}
+
+#[test]
+fn the_agent_goes_on_without_a_client_and_a_later_one_gets_the_same_screen() {
+    // Drawn over several messages, with colors, a moved cursor and cleared parts.
+    let script = "printf '\\033[2J\\033[3;5H\\033[31mred\\033[m first'\n\
+                  while [ ! -e \"$records/detached\" ]; do sleep 0.01; done\n\
+                  printf '\\033[3;9Hsecond\\033[5;1H\\033[7mdone\\033[m> '\n\
+                  read -r line\n\
+                  echo \"$line\" > added\n";
+    let fixture = Fixture::new(script, &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+    // Larger than the others, so the size changes during the session.
+    let mut first = Terminal::spawn(
+        fixture.command(&["run", "--interactive"]),
+        &TerminalOptions::default().size(40, 120),
+    );
+    first.wait_for_text(LONG, "red first");
+    let staying = fixture.terminal(&["task", "attach", "1"]);
+    staying.wait_for_text(LONG, "red first");
+
+    first.send(b"\x07q");
+    assert!(first.wait_for_exit(LONG).success());
+    first.wait_for_text(LONG, "left the agent of task 1, which goes on");
+    assert_eq!(fixture.task().state, TaskState::Running);
+    fs::write(fixture.record("detached"), "").expect("the file is written");
+    staying.wait_for_text(LONG, "done> ");
+    let mut second = fixture.terminal(&["task", "attach", "1"]);
+    second.wait_for_text(LONG, "done> ");
+
+    let drawn = |terminal: &Terminal| {
+        terminal.with_screen(|screen| (screen.contents_formatted(), screen.cursor_position()))
+    };
+    wait_until(LONG, || {
+        let (second, staying) = (drawn(&second), drawn(&staying));
+        if second == staying {
+            Ok(())
+        } else {
+            Err((second, staying))
+        }
+    });
+
+    second.send(b"bye\r");
+    assert!(second.wait_for_exit(LONG).success());
+    fixture.wait_for_end(TaskState::Passed);
+}
+
+#[test]
+fn the_agent_gets_the_size_of_the_window_and_its_changes() {
+    let script = "while [ \"$(stty size)\" != '30 90' ]; do sleep 0.01; done\n\
+                  echo 'first size'\n\
+                  while [ \"$(stty size)\" != '20 60' ]; do sleep 0.01; done\n\
+                  echo 'second size'\n\
+                  read -r line\n\
+                  touch added\n";
+    let fixture = Fixture::new(script, &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+    let options = TerminalOptions::default().size(30, 90);
+    let mut terminal = Terminal::spawn(fixture.command(&["run", "--interactive"]), &options);
+
+    terminal.wait_for_text(LONG, "first size");
+    terminal.resize(20, 60);
+    terminal.wait_for_text(LONG, "second size");
+
+    terminal.send(b"\r");
+    assert!(terminal.wait_for_exit(LONG).success());
+    fixture.wait_for_end(TaskState::Passed);
+}
+
+#[test]
+fn bytes_that_are_not_utf_8_arrive_unchanged_in_both_directions() {
+    let script = "stty raw -echo\n\
+                  printf 'ready'\n\
+                  head -c 6 > added\n\
+                  printf '\\377\\000\\200\\r\\303end'\n\
+                  head -c 1 > /dev/null\n";
+    let fixture = Fixture::new(script, &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+    fixture.start();
+    let (mut session, writer) = fixture
+        .connection()
+        .attach(project(), id(), size(24, 80))
+        .expect("the request is sent");
+
+    read_until(&mut session, b"ready");
+    let sent = b"\xfe\x00\x03\x80\n\xc3";
+    writer.input(sent).expect("the input is sent");
+    let output = read_until(&mut session, b"end");
+
+    assert_eq!(output, b"\xff\x00\x80\r\xc3end");
+    writer.input(b"x").expect("the input is sent");
+    fixture.wait_for_end(TaskState::Passed);
+    let got = fs::read(fixture.worktree().join("added")).expect("it was written");
+    assert_eq!(got, sent);
+    assert!(fixture.log().ends_with(&output));
+}
+
+#[test]
+fn a_client_that_leaves_right_after_typing_still_reaches_the_agent() {
+    let fixture = Fixture::new(READS_A_LINE, &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+    fixture.start();
+    let (mut session, writer) = fixture
+        .connection()
+        .attach(project(), id(), size(24, 80))
+        .expect("the request is sent");
+    read_until(&mut session, b"say something: ");
+
+    writer.input(b"typed\r").expect("the input is sent");
+    writer.detach();
+
+    fixture.wait_for_end(TaskState::Passed);
+}
+
+/// Pastes more than the agent, which reads nothing, and the daemon take. Then the
+/// client has to end by `leave`, and the terminal has to be given back.
+#[track_caller]
+fn assert_can_leave_a_busy_agent(leave: impl FnOnce(&Terminal)) {
+    let script = "echo waiting\nwhile :; do sleep 0.05; done\n";
+    let fixture = Fixture::new(script, &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+    let mut terminal = fixture.terminal(&["run", "--interactive"]);
+    terminal.wait_for_text(LONG, "waiting");
+
+    terminal.send(&vec![b'x'; 1_000_000]);
+    leave(&terminal);
+
+    assert!(terminal.wait_for_exit(LONG).success());
+    terminal.wait_for_text(LONG, "left the agent of task 1");
+    assert_eq!(terminal.modes(), Modes::PLAIN);
+    assert_eq!(fixture.task().state, TaskState::Running);
+}
+
+#[test]
+fn the_keys_to_leave_work_while_the_agent_does_not_read() {
+    assert_can_leave_a_busy_agent(|terminal| terminal.send(b"\x07q"));
+}
+
+#[test]
+fn a_signal_ends_the_client_while_the_agent_does_not_read() {
+    assert_can_leave_a_busy_agent(|terminal| {
+        let client = Pid::from_raw(terminal.pid().cast_signed()).expect("the pid is valid");
+        kill_process(client, Signal::TERM).expect("the signal is sent");
+    });
+}
+
+/// On Linux, a process that has exited stays in its session until its parent reaps
+/// it. The parent here has left the session, so nook does not stop it.
+#[test]
+fn a_job_that_nobody_reaps_does_not_spoil_a_session() {
+    let script = "perl -e 'use POSIX; if (!fork) { setpgid(0, 0); exec qw(sleep 600) } \
+                  setsid(); open(F, q(>), $ARGV[0]); print F $$; close F; sleep 600' \
+                  \"$records/parent\" &\n\
+                  while [ ! -s \"$records/parent\" ]; do sleep 0.01; done\n\
+                  touch added\n";
+    let fixture = Fixture::new(script, &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+
+    fixture.start();
+
+    let task = fixture.wait_until_finished();
+    let parent = fs::read_to_string(fixture.record("parent")).expect("it was written");
+    let parent = Pid::from_raw(parent.parse().expect("it is a number")).expect("it is valid");
+    kill_process(parent, Signal::KILL).expect("it has left the session, so it still runs");
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+}
+
+#[test]
+fn stopping_the_task_stops_every_process_of_the_session() {
+    let fixture = Fixture::new(LEAVES_JOBS, &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+    let mut terminal = fixture.terminal(&["run", "--interactive"]);
+    terminal.wait_for_text(LONG, "waiting");
+    let jobs = fixture.jobs();
+
+    let stop = fixture.command(&["task", "stop", "1"]).output();
+
+    assert!(stop.expect("nook should run").status.success());
+    assert_all_gone(&jobs);
+    let reason = fixture.wait_for_end(TaskState::Error);
+    assert_eq!(reason, "the agent was interrupted by the user");
+    assert!(terminal.wait_for_exit(LONG).success());
+    terminal.wait_for_text(LONG, "the session has ended; task 1 is error");
+    assert_eq!(terminal.modes(), Modes::PLAIN);
+}
+
+#[test]
+fn the_timeout_stops_every_process_of_the_session() {
+    let config = format!("timeout = \"2s\"\n{INTERACTIVE}{PASSING}");
+    let fixture = Fixture::new(LEAVES_JOBS, &config);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.start();
+    fixture.keep_active_until("agent");
+    let jobs = fixture.jobs();
+
+    let reason = fixture.wait_for_end(TaskState::Error);
+
+    assert_eq!(
+        reason,
+        "the agent timed out after 2s without input or output"
+    );
+    assert_all_gone(&jobs);
+}
+
+#[test]
+fn an_agent_that_goes_on_printing_does_not_time_out() {
+    // Runs for longer than the timeout.
+    let script = "touch \"$records/started\"\nfor i in $(seq 50); do echo \"$i\"; sleep 0.1; done\ntouch added\n";
+    let config = format!("timeout = \"4s\"\n{INTERACTIVE}{PASSING}");
+    let fixture = Fixture::new(script, &config);
+    let _stop = StopDaemon(&fixture.home);
+
+    fixture.start();
+    fixture.keep_active_until("started");
+
+    fixture.wait_for_end(TaskState::Passed);
+}
+
+#[test]
+fn stopping_the_daemon_stops_every_process_of_the_session() {
+    let fixture = Fixture::new(LEAVES_JOBS, &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+    let mut terminal = fixture.terminal(&["run", "--interactive"]);
+    terminal.wait_for_text(LONG, "waiting");
+    let jobs = fixture.jobs();
+    let daemon = pid_in_lock(&fixture.home).expect("the daemon runs");
+
+    kill_process(daemon, Signal::TERM).expect("the signal is sent");
+
+    assert_all_gone(&[daemon]);
+    assert_all_gone(&jobs);
+    assert_eq!(fixture.task().state, TaskState::Error);
+    terminal.wait_for_exit(LONG);
+    assert_eq!(terminal.modes(), Modes::PLAIN);
+}
+
+#[test]
+fn an_agent_that_exits_with_code_0_because_the_daemon_stops_has_not_succeeded() {
+    let script = "trap 'exit 0' TERM\necho > \"$records/agent\"\n\
+                  while :; do sleep 0.05; done\n";
+    let fixture = Fixture::new(script, &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+    fixture.start();
+    wait_until(LONG, || {
+        fixture.record("agent").exists().then_some(()).ok_or("")
+    });
+    let daemon = pid_in_lock(&fixture.home).expect("the daemon runs");
+
+    kill_process(daemon, Signal::TERM).expect("the signal is sent");
+
+    assert_all_gone(&[daemon]);
+    let reason = fixture.wait_for_end(TaskState::Error);
+    assert_eq!(reason, "the daemon stopped while the agent ran");
+}
+
+#[test]
+fn a_daemon_that_was_killed_leaves_no_process_once_the_next_one_runs() {
+    let fixture = Fixture::new(LEAVES_JOBS, &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+    fixture.start();
+    let jobs = fixture.jobs();
+    let daemon = pid_in_lock(&fixture.home).expect("the daemon runs");
+    kill_process(daemon, Signal::KILL).expect("the signal is sent");
+    assert_all_gone(&[daemon]);
+
+    let run = fixture.command(&["run", "--interactive"]);
+    let terminal = Terminal::spawn(run, &TerminalOptions::default());
+
+    assert_all_gone(&jobs);
+    fixture.wait_for_end(TaskState::Error);
+    drop(terminal);
+}
+
+#[test]
+fn an_agent_that_fails_ends_the_task_with_an_error() {
+    let fixture = Fixture::new("exit 3\n", &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+
+    fixture.start();
+
+    let reason = fixture.wait_for_end(TaskState::Error);
+    assert_eq!(reason, "the agent exited with code 3");
+}
+
+#[test]
+fn a_session_whose_agent_never_starts_ends_for_the_client() {
+    let config = format!("{INTERACTIVE}{PASSING}[worktree]\nsetup = \"sleep 1; exit 7\"\n");
+    let fixture = Fixture::new("", &config);
+    let _stop = StopDaemon(&fixture.home);
+
+    let mut terminal = fixture.terminal(&["run", "--interactive"]);
+
+    terminal.wait_for_exit(LONG);
+    fixture.wait_for_end(TaskState::Error);
+    assert_eq!(terminal.modes(), Modes::PLAIN);
+    terminal.wait_for_text(LONG, "session has ended");
+}
+
+#[test]
+fn an_agent_without_interactive_args_is_refused_before_a_task_is_created() {
+    let fixture = Fixture::new("", PASSING);
+    let _stop = StopDaemon(&fixture.home);
+
+    let mut terminal = fixture.terminal(&["run", "--interactive", "fix it"]);
+
+    assert_eq!(terminal.wait_for_exit(LONG).code(), Some(1));
+    let text = terminal.screen_text().replace('\n', "");
+    assert!(text.contains("add `interactive_args`"), "{text}");
+    assert!(text.contains("nook.toml"), "{text}");
+    assert_eq!(fixture.store().tasks().expect("they are read"), []);
+}
+
+#[test]
+fn a_prompt_that_the_agent_would_not_get_is_refused() {
+    let config = format!("interactive_args = [\"chat\"]\n{PASSING}");
+    let fixture = Fixture::new("", &config);
+    let _stop = StopDaemon(&fixture.home);
+
+    let mut terminal = fixture.terminal(&["run", "--interactive", "fix it"]);
+
+    assert_eq!(terminal.wait_for_exit(LONG).code(), Some(1));
+    terminal.wait_for_text(LONG, "does not get a prompt");
+    assert_eq!(fixture.store().tasks().expect("they are read"), []);
+}
+
+#[test]
+fn without_a_terminal_nothing_is_started() {
+    let fixture = Fixture::new("", &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+
+    let output = fixture.command(&["run", "--interactive"]).output();
+
+    let output = output.expect("nook should run");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(stderr_of(&output).contains("needs a terminal"));
+    assert!(pid_in_lock(&fixture.home).is_none());
+}
+
+#[test]
+fn an_agent_that_is_not_interactive_has_no_terminal_and_no_input() {
+    let script = "if test -t 0 || test -t 1 || test -t 2; then exit 4; fi\n\
+                  if (: < /dev/tty) 2> /dev/null; then exit 5; fi\n\
+                  test -z \"$(cat)\"\n\
+                  touch added\n";
+    let config = format!("args = [\"{{prompt}}\"]\n{INTERACTIVE}{PASSING}");
+    let fixture = Fixture::new(script, &config);
+    let _stop = StopDaemon(&fixture.home);
+
+    // From a terminal, which the agent must not get.
+    let mut terminal = fixture.terminal(&["run", "fix it", "--wait"]);
+    let status = terminal.wait_for_exit(LONG);
+    assert!(status.success(), "{}", terminal.screen_text());
+
+    let mut attach = fixture.terminal(&["task", "attach", "1"]);
+    assert_eq!(attach.wait_for_exit(LONG).code(), Some(1));
+    attach.wait_for_text(LONG, "task 1 is not interactive");
+}
+
+#[test]
+fn a_session_that_has_ended_cannot_be_attached_to() {
+    let fixture = Fixture::new("touch added\n", &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+    fixture.start();
+    fixture.wait_for_end(TaskState::Passed);
+
+    let mut attach = fixture.terminal(&["task", "attach", "1"]);
+
+    assert_eq!(attach.wait_for_exit(LONG).code(), Some(1));
+    attach.wait_for_text(LONG, "its session has ended");
+}
+
+#[test]
+fn a_client_does_not_wait_for_the_checks_of_a_recheck() {
+    let gate = "[[gate]]\nname = \"test\"\ncommand = '''r=../../../../records; \
+                if test -e $r/hold; then touch $r/held; \
+                while test -e $r/hold; do sleep 0.01; done; fi; test -e $r/held'''\n";
+    let fixture = Fixture::new("touch added\n", &format!("{INTERACTIVE}{gate}"));
+    let _stop = StopDaemon(&fixture.home);
+    fixture.start();
+    fixture.wait_for_end(TaskState::Failed);
+    fs::write(fixture.record("hold"), "").expect("the file is written");
+    let recheck = fixture
+        .command(&["task", "recheck", "1"])
+        .output()
+        .expect("nook should run");
+    assert!(recheck.status.success(), "{recheck:?}");
+    wait_until(LONG, || {
+        fixture.record("held").exists().then_some(()).ok_or("")
+    });
+
+    let mut attach = fixture.terminal(&["task", "attach", "1"]);
+
+    assert!(attach.wait_for_exit(LONG).success());
+    attach.wait_for_text(LONG, "the session has ended; task 1 is verifying");
+    fs::remove_file(fixture.record("hold")).expect("the file is removed");
+    // The result changed although the commit did not.
+    fixture.wait_for_end(TaskState::NeedsReview);
+}

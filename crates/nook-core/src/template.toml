@@ -21,9 +21,15 @@ args = [
     "--allowedTools", "Bash(cargo test *)", "Bash(cargo clippy *)",
     "--", "{prompt}",
 ]
+# The arguments for `nook run --interactive`, where you talk to the agent in your
+# terminal. Here the agent may ask you for permission. Without a prompt, an
+# argument that contains {prompt} is left out.
+interactive_args = ["--", "{prompt}"]
+# How long the agent may run. While you talk to it, only the time without any
+# input or output counts.
 timeout = "1h"
 # A text around {task}, which stands for what you wrote. The whole text replaces
-# {prompt} in `args`. Without this key, the agent gets only what you wrote.
+# {prompt} in the arguments. Without this key, the agent gets only what you wrote.
 # prompt = "{task} Add a test for every change in behavior."
 #
 # To run a skill of Claude Code, the prompt has to start with its name, such as

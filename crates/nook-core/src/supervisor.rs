@@ -3,16 +3,23 @@
 //!
 //! The design follows `docs/platform-behavior.md`, sections 1 and 2. A group is
 //! stopped with `SIGTERM`, then `SIGKILL`, and is gone once it is empty.
+//!
+//! An interactive agent runs on a pseudo-terminal and leads a session too
+//! (sections 7 and 8). A shell with job control that it starts puts its jobs in
+//! groups of their own, so after the group, every other group of the session is
+//! killed.
 
 use std::io;
 use std::process::{ExitStatus, Stdio};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use pty_process::Pty;
 use rustix::io::Errno;
 use rustix::process::{Pid, Signal, kill_process_group, test_kill_process_group};
-use tokio::process::Command;
+use tokio::process::{Child, Command};
 use tokio::sync::oneshot;
+use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep};
 
 use crate::Error;
@@ -20,6 +27,7 @@ use crate::event::ProcessGroupStarted;
 use crate::recovery::boot_id;
 use crate::store::EventStore;
 use crate::task::TaskId;
+use crate::terminal::TerminalSize;
 
 /// How long a process group gets to leave after `SIGTERM` before it is sent
 /// `SIGKILL`.
@@ -37,10 +45,13 @@ const POLL_INTERVAL: Duration = Duration::from_millis(10);
 ///
 /// A group is gone once no process is left in it. A leader that has exited but
 /// is not yet reaped still counts, so the task that waits for the leader (see
-/// [`ProcessGroup::spawn`]) must get to run before a group can be gone.
+/// [`ProcessGroup::lead`]) must get to run before a group can be gone.
 #[derive(Debug, Clone)]
 pub(crate) struct ProcessGroup {
     pgid: Pid,
+    /// Whether its leader may lead a session as well, whose other groups are then
+    /// stopped with it.
+    may_lead_session: bool,
 }
 
 /// A process that a [`Supervisor`] started as the leader of its own process
@@ -84,27 +95,56 @@ impl ProcessGroup {
             .process_group(0)
             .kill_on_drop(false)
             .stdin(Stdio::null());
-        let program = command
-            .as_std()
-            .get_program()
-            .to_string_lossy()
-            .into_owned();
-        let spawn_error = |source| Error::SpawnProcess {
-            program: program.clone(),
-            source,
+        let spawn_error = spawn_error(&command);
+        let child = command.spawn().map_err(&spawn_error)?;
+        Self::lead(child, false).map_err(spawn_error)
+    }
+
+    /// Starts `command` as the leader of a new session and process group, on a new
+    /// terminal of `size`, which is its standard input, output, and error. The
+    /// returned [`Pty`] is the other end of the terminal.
+    ///
+    /// The output has to be read until the leader has exited. On macOS, it does not
+    /// finish its exit before that.
+    fn spawn_on_terminal(
+        mut command: Command,
+        size: TerminalSize,
+    ) -> Result<(Self, Spawned, Pty), Error> {
+        // The new session is a new process group already. Asking for both fails.
+        command.kill_on_drop(false);
+        let spawn_error = spawn_error(&command);
+        let start = || {
+            let (pty, pts) = pty_process::open()?;
+            pty.resize(size.into())?;
+            let child = pty_process::Command::from(command).spawn(pts)?;
+            Ok((child, pty))
         };
-        let mut child = command.spawn().map_err(spawn_error)?;
+        let (child, pty) = start().map_err(|error: pty_process::Error| {
+            spawn_error(match error {
+                pty_process::Error::Io(error) => error,
+                error => io::Error::other(error.to_string()),
+            })
+        })?;
+        let (group, spawned) = Self::lead(child, true).map_err(spawn_error)?;
+        Ok((group, spawned, pty))
+    }
+
+    /// The group that `child` leads.
+    fn lead(mut child: Child, may_lead_session: bool) -> io::Result<(Self, Spawned)> {
         let pgid = child
             .id()
             .and_then(|id| i32::try_from(id).ok())
             .and_then(Pid::from_raw)
-            .ok_or_else(|| spawn_error(io::Error::other("the process has no valid process ID")))?;
+            .ok_or_else(|| io::Error::other("the process has no valid process ID"))?;
         let (sender, exit) = oneshot::channel();
         tokio::spawn(async move {
             // The receiver is gone when nobody waits for the process.
             let _ = sender.send(child.wait().await);
         });
-        let group = Self { pgid };
+        let group = Self {
+            pgid,
+            may_lead_session,
+        };
         let spawned = Spawned {
             pgid: group.id(),
             exit,
@@ -113,10 +153,13 @@ impl ProcessGroup {
     }
 
     /// The group `pgid` that an earlier daemon started, or `None` for an ID
-    /// that names no process group.
+    /// that names no process group. It may have been that of an interactive agent.
     pub(crate) fn orphan(pgid: u32) -> Option<Self> {
         let pgid = Pid::from_raw(i32::try_from(pgid).ok()?)?;
-        Some(Self { pgid })
+        Some(Self {
+            pgid,
+            may_lead_session: true,
+        })
     }
 
     pub(crate) fn id(&self) -> u32 {
@@ -139,13 +182,38 @@ impl ProcessGroup {
     }
 }
 
+/// Builds the function that wraps an I/O error from starting `command`.
+fn spawn_error(command: &Command) -> impl Fn(io::Error) -> Error + use<> {
+    let program = command
+        .as_std()
+        .get_program()
+        .to_string_lossy()
+        .into_owned();
+    move |source| Error::SpawnProcess {
+        program: program.clone(),
+        source,
+    }
+}
+
 /// Stops `groups`: `SIGTERM` to every group, then [`kill`] for the groups still
-/// alive after `grace`.
+/// alive after `grace`, and then [`kill_sessions`] for what is left of the
+/// sessions that their leaders led.
 ///
 /// # Errors
 ///
-/// The errors of [`kill`].
-pub(crate) async fn terminate(mut groups: Vec<ProcessGroup>, grace: Duration) -> Result<(), Error> {
+/// The errors of [`kill`] and [`kill_sessions`].
+pub(crate) async fn terminate(groups: Vec<ProcessGroup>, grace: Duration) -> Result<(), Error> {
+    let sessions = groups
+        .iter()
+        .filter(|group| group.may_lead_session)
+        .map(|group| group.pgid)
+        .collect();
+    let groups = terminate_groups(groups, grace).await;
+    let sessions = kill_sessions(sessions).await;
+    groups.and(sessions)
+}
+
+async fn terminate_groups(mut groups: Vec<ProcessGroup>, grace: Duration) -> Result<(), Error> {
     for group in &groups {
         group.send(Signal::TERM);
     }
@@ -186,6 +254,103 @@ pub(crate) async fn kill(mut groups: Vec<ProcessGroup>) -> Result<(), Error> {
     }
 }
 
+/// Sends `SIGKILL` to every process group of `sessions`, which the IDs of their
+/// leaders name, until no process is left in them.
+///
+/// # Errors
+///
+/// Returns [`Error::ListProcesses`] if the processes cannot be listed, and
+/// [`Error::ProcessGroupSurvived`] if a process is left after [`KILL_DEADLINE`].
+async fn kill_sessions(sessions: Vec<Pid>) -> Result<(), Error> {
+    if sessions.is_empty() {
+        return Ok(());
+    }
+    let deadline = Instant::now() + KILL_DEADLINE;
+    loop {
+        let sessions = sessions.clone();
+        let groups = spawn_blocking(move || groups_in(&sessions))
+            .await
+            .expect("listing the processes does not panic")
+            .map_err(Error::ListProcesses)?;
+        if groups.is_empty() {
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err(Error::ProcessGroupSurvived {
+                pgids: groups.iter().map(ProcessGroup::id).collect(),
+            });
+        }
+        for group in &groups {
+            group.send(Signal::KILL);
+        }
+        sleep(POLL_INTERVAL).await;
+    }
+}
+
+/// The process groups that have a process in one of `sessions`.
+fn groups_in(sessions: &[Pid]) -> io::Result<Vec<ProcessGroup>> {
+    let mut groups: Vec<ProcessGroup> = Vec::new();
+    for id in process_ids()? {
+        // `rustix::process::getsid` panics for a kernel thread, whose session ID is
+        // 0. An error means that the process has ended.
+        let process = Some(nix::unistd::Pid::from_raw(id));
+        let Ok(session) = nix::unistd::getsid(process) else {
+            continue;
+        };
+        if !sessions
+            .iter()
+            .any(|leader| leader.as_raw_pid() == session.as_raw())
+        {
+            continue;
+        }
+        let group = nix::unistd::getpgid(process).ok();
+        let Some(pgid) = group.and_then(|group| Pid::from_raw(group.as_raw())) else {
+            continue;
+        };
+        if groups.iter().all(|group| group.pgid != pgid) {
+            groups.push(ProcessGroup {
+                pgid,
+                may_lead_session: false,
+            });
+        }
+    }
+    Ok(groups)
+}
+
+/// The IDs of all processes, on Linux without those that have exited. One of them
+/// keeps its session until its parent reaps it, which may never happen. On macOS,
+/// `getsid` does not find it.
+fn process_ids() -> io::Result<Vec<i32>> {
+    #[cfg(target_os = "linux")]
+    let ids = std::fs::read_dir("/proc")?
+        .filter_map(|entry| {
+            let entry = entry.ok()?;
+            let id = entry.file_name().to_str()?.parse().ok()?;
+            let stat = std::fs::read(entry.path().join("stat")).ok()?;
+            // The state follows the name, which can contain any byte.
+            let name_end = stat.iter().rposition(|&byte| byte == b')')?;
+            let exited = matches!(stat.get(name_end + 2), Some(b'Z' | b'X'));
+            (!exited).then_some(id)
+        })
+        .collect();
+    #[cfg(not(target_os = "linux"))]
+    let ids = {
+        let output = std::process::Command::new("/bin/ps")
+            .args(["-A", "-o", "pid="])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()?;
+        if !output.status.success() {
+            return Err(io::Error::other(format!("ps failed: {}", output.status)));
+        }
+        String::from_utf8_lossy(&output.stdout)
+            .split_whitespace()
+            .filter_map(|id| id.parse().ok())
+            .collect()
+    };
+    Ok(ids)
+}
+
 /// Removes the groups that are gone from `groups`, polling until none is left
 /// or `timeout` has passed.
 async fn wait_until_gone(groups: &mut Vec<ProcessGroup>, timeout: Duration) {
@@ -197,6 +362,17 @@ async fn wait_until_gone(groups: &mut Vec<ProcessGroup>, timeout: Duration) {
         }
         sleep(POLL_INTERVAL).await;
     }
+}
+
+/// Records the process group of `spawned` for `task`.
+fn record(
+    store: &mut EventStore,
+    task: TaskId,
+    boot_id: String,
+    spawned: &Spawned,
+) -> Result<(), Error> {
+    let pgid = spawned.pgid;
+    store.record_process_group(task, ProcessGroupStarted { pgid, boot_id })
 }
 
 /// Whether the supervisor starts new processes.
@@ -271,27 +447,67 @@ impl Supervisor {
         // Read before the process starts, so that a failure leaves no process.
         let boot_id = boot_id().map_err(Error::ReadBootId)?;
         let spawned = self.spawn(command)?;
-        let started = ProcessGroupStarted {
-            pgid: spawned.pgid,
-            boot_id,
-        };
-        if let Err(error) = store.record_process_group(task, started) {
-            if let Err(error) = self.stop(spawned.pgid).await {
-                tracing::error!(%error, "could not stop a process group that was not recorded");
-            }
+        if let Err(error) = record(store, task, boot_id, &spawned) {
+            self.stop_unrecorded(&spawned).await;
             return Err(error);
         }
         Ok(spawned)
     }
 
+    /// Starts `command` for `task` like [`Supervisor::spawn_for_task`], but on a new
+    /// terminal of `size`. It leads a session as well, which is stopped with its
+    /// process group. The returned [`Pty`] is the other end of the terminal.
+    ///
+    /// The output has to be read until the process has exited, also while it is
+    /// being stopped. On macOS, it does not finish its exit before that.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Supervisor::spawn_for_task`].
+    pub(crate) async fn spawn_on_terminal_for_task(
+        &self,
+        store: &mut EventStore,
+        task: TaskId,
+        command: Command,
+        size: TerminalSize,
+    ) -> Result<(Spawned, Pty), Error> {
+        let boot_id = boot_id().map_err(Error::ReadBootId)?;
+        let (spawned, pty) = {
+            // Held until the process has started, so that no other step inherits
+            // the terminal and keeps it open.
+            let mut state = self.lock();
+            let State::Accepting(groups) = &mut *state else {
+                return Err(Error::DaemonStopping);
+            };
+            let (group, spawned, pty) = ProcessGroup::spawn_on_terminal(command, size)?;
+            groups.push(group);
+            (spawned, pty)
+        };
+        if let Err(error) = record(store, task, boot_id, &spawned) {
+            // Nobody reads the output, so the process could not finish its exit.
+            drop(pty);
+            self.stop_unrecorded(&spawned).await;
+            return Err(error);
+        }
+        Ok((spawned, pty))
+    }
+
+    async fn stop_unrecorded(&self, spawned: &Spawned) {
+        if let Err(error) = self.stop(spawned.pgid).await {
+            tracing::error!(%error, "could not stop a process group that was not recorded");
+        }
+    }
+
     /// Terminates the process group `pgid`, which this supervisor started, and
-    /// waits until no process is left in it. A group that [`Supervisor::shutdown`]
+    /// waits until no process is left in it, nor in the session that an interactive
+    /// agent led. A group that [`Supervisor::shutdown`]
     /// has taken over is left to it.
     ///
     /// # Errors
     ///
     /// Returns [`Error::ProcessGroupSurvived`] if the group still has a
-    /// process after `SIGKILL`. Shutdown then tries again.
+    /// process after `SIGKILL`, and [`Error::ListProcesses`] if the processes of a
+    /// session cannot be found. Shutdown then tries again.
     pub async fn stop(&self, pgid: u32) -> Result<(), Error> {
         let group = match &*self.lock() {
             State::Accepting(groups) => groups.iter().find(|group| group.id() == pgid).cloned(),

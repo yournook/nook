@@ -59,6 +59,7 @@ If the command fails, for example because the task does not exist, it prints not
     "reason": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
+    "interactive": false,
     "prompt": "Fix the login",
     "agent_prompt": "/pstack:poteto-mode Fix the login",
     "commit": "c0ffee",
@@ -143,8 +144,9 @@ If the command fails, for example because the task does not exist, it prints not
 | --- | --- | --- |
 | `worktree` | string | The worktree directory. It does not exist before the task has started or after the task was cleaned. |
 | `agent` | string or null | The name of the agent in `nook.toml` or `~/.nook/nook.toml`, or null if the task was created before Nook recorded it and has not started since. |
-| `prompt` | string or null | What the user wrote, or null if the task was created before Nook recorded it. |
-| `agent_prompt` | string or null | The whole text that the agent got: the `prompt` of the agent with what the user wrote in place of `{task}`. Null before the agent starts, and for a task that ran before Nook recorded it. |
+| `interactive` | boolean | Whether the user talks to the agent on a terminal, as with `nook run --interactive`. |
+| `prompt` | string or null | What the user wrote, or null if an interactive agent was started without a prompt, or if the task was created before Nook recorded it. |
+| `agent_prompt` | string or null | The whole text that the agent got: the `prompt` of the agent with what the user wrote in place of `{task}`. Null before the agent starts, for an interactive agent without a prompt, and for a task that ran before Nook recorded it. |
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. |
 | `runs` | number | How many times the task has run, counting the one that runs now. 1 at first, and one more each time `nook task recheck` runs the checks again. |
 | `checks` | array | The checks that have ended in every run, ordered by run and then in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |

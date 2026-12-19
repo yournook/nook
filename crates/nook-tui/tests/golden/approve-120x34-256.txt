@@ -1,7 +1,7 @@
  nook app                                                                   6 need you  4/4 running  1 queued  3 closed
 
  Que┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ✕ ━┓ 2
- ───┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, reject ends it ┃──
+ ───┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
 ╭─ ·┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
 │ Up┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃… │
 │ wa┃│ asked                                      │ │ protected file changed: Specs are approved by humans        │┃  │
@@ -26,12 +26,12 @@
     ┃│   ccccccc Limit the login attempts per em… │ │                                                             │┃
 ╭─ 1┃│   ccccccc Update the spec to 10 attempts … │ │                                                             │┃───╮
 │ ○ ┃╰──────────────────────────────── ↓ 11 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-│ ● ┃  a Approve all 5   r Reject                                                                                  ┃   │
+│ ● ┃  a Approve all 5   r Reject   i Talk to the agent                                                            ┃   │
 │ ga┃                                                                                                              ┃s  │
 │ Ad┃  space keys   q close   c recheck   D clean   tab next                j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   a approve   r reject   c recheck   D clean   n new                     h j k l move  / find
+  space keys   enter open   a approve   r reject   i talk   c recheck   D clean   n new            h j k l move  / find
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -95,9 +95,9 @@
 3:83-89 103
 3:91-94 103
 3:96-98 103
-3:100-105 103
-3:107-110 103
-3:112-113 103
+3:100-103 103
+3:105-108 103
+3:110-113 103
 3:115-115 223
 3:116-117 240
 4:0-1 237
@@ -490,6 +490,17 @@
 28:26-26 on 211
 28:27-32 233 on 211 bold
 28:33-33 on 211
+28:35-35 on 183
+28:36-36 233 on 183 bold
+28:37-37 on 183
+28:38-41 233 on 183 bold
+28:42-42 on 183
+28:43-44 233 on 183 bold
+28:45-45 on 183
+28:46-48 233 on 183 bold
+28:49-49 on 183
+28:50-54 233 on 183 bold
+28:55-55 on 183
 28:115-115 223
 28:116-118 on 234
 28:119-119 241 on 234
@@ -562,14 +573,17 @@
 33:42-47 241
 33:49-49 on 234
 33:51-51 241 bold
-33:53-59 241
-33:61-61 on 234
-33:63-63 241 bold
-33:65-69 241
-33:71-71 on 234
-33:73-73 241 bold
-33:75-77 241
-33:79-98 on 234
+33:53-56 241
+33:58-58 on 234
+33:60-60 241 bold
+33:62-68 241
+33:70-70 on 234
+33:72-72 241 bold
+33:74-78 241
+33:80-80 on 234
+33:82-82 241 bold
+33:84-86 241
+33:88-98 on 234
 33:99-99 239 on 234
 33:100-100 on 234
 33:101-101 239 on 234

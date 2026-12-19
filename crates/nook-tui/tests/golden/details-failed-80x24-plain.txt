@@ -1,6 +1,6 @@
  nook app                           4 need you  3/4 running  1 queued  1 closed
  ┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR   retry runs the agent, recheck the gates ┃
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                run again and talk go back ┃
  ┃ ✗ failed  test: exit code 101                               tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked                                                                    │┃
@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   t retry   c recheck   D clean   tab next  j k move ┃
+ ┃  space keys   q close   i talk   t retry   c recheck   D clean   tab next  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t retry   c recheck   D clean   n new      j k move
+  space keys   enter open   i talk   t retry   c recheck   D clean   n new
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -59,13 +59,12 @@
 2:29-29 dim
 2:31-31 dim
 2:33-34 dim
-2:38-42 dim
-2:44-47 dim
-2:49-51 dim
-2:53-58 dim
-2:60-66 dim
-2:68-70 dim
-2:72-76 dim
+2:51-53 dim
+2:55-59 dim
+2:61-63 dim
+2:65-68 dim
+2:70-71 dim
+2:73-76 dim
 2:78-78 bold
 3:1-1 bold
 3:3-3 bold
@@ -146,12 +145,10 @@
 21:4-8 bold
 21:17-17 bold
 21:27-27 bold
-21:37-37 bold
-21:49-49 bold
-21:59-61 bold
-21:69-69 dim
-21:71-71 dim
-21:73-76 dim
+21:36-36 bold
+21:46-46 bold
+21:58-58 bold
+21:68-70 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim
@@ -159,13 +156,12 @@
 23:15-19 dim
 23:21-24 dim
 23:28-28 dim
-23:30-34 dim
-23:38-38 dim
-23:40-46 dim
-23:50-50 dim
-23:52-56 dim
-23:60-60 dim
-23:62-64 dim
-23:71-71 dim
-23:73-73 dim
-23:75-78 dim
+23:30-33 dim
+23:37-37 dim
+23:39-43 dim
+23:47-47 dim
+23:49-55 dim
+23:59-59 dim
+23:61-65 dim
+23:69-69 dim
+23:71-73 dim

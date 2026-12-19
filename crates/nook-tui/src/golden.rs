@@ -432,6 +432,24 @@ fn the_details_of_a_task_with_a_pull_request_show_it() {
 }
 
 #[test]
+fn after_a_conversation_that_changed_nothing_the_approval_and_the_gates_are_still_there() {
+    let (mut overview, mut results) = several_signals();
+    overview.task.state = TaskState::Passed;
+    overview.task.reason =
+        "nothing changed in the conversation: the agent exited with code 0".to_owned();
+    overview.previous_state = Some(TaskState::Running);
+    overview.interactive = true;
+    results.details.task = overview.task.clone();
+    (results.details.runs, results.details.interactive) = (2, true);
+    results.details.decision = Some(Decision {
+        by: Decider::User,
+        commit: "c0de".to_owned(),
+        verdict: Verdict::Approved { reason: None },
+    });
+    details_golden("details-after-talk", &TWO, &overview, &results);
+}
+
+#[test]
 fn the_state_line_names_each_state_and_the_keys_that_come_next() {
     let (undecided, signals) = several_signals();
     let rejected = TaskOverview {

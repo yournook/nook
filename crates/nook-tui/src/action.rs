@@ -51,8 +51,7 @@ impl Action {
 
     /// Whether the transition table has this action for `state`.
     pub(crate) fn is_allowed_in(self, state: TaskState) -> bool {
-        transitions()
-            .any(|(from, trigger, _)| from == Some(state) && self.triggers().contains(&trigger))
+        allows(state, self.triggers())
     }
 
     /// The actions for a task. One that the user rejected is not checked again,
@@ -128,6 +127,11 @@ impl Action {
             Self::Retry | Self::Recheck => Hue::Blue,
         }
     }
+}
+
+/// Whether the transition table has a row for `state` and one of `triggers`.
+pub(crate) fn allows(state: TaskState, triggers: &[Trigger]) -> bool {
+    transitions().any(|(from, trigger, _)| from == Some(state) && triggers.contains(&trigger))
 }
 
 /// Whether the user rejected the task and nothing happened since.

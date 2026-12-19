@@ -19,9 +19,9 @@
  ┃│ pushed  c0de                                                             │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   D clean   tab next  j k move  ctrl+d ctrl+u scroll ┃
+ ┃  space keys   q close   i talk   D clean   tab next               j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   D clean   n new                    j k move  / find
+  space keys   enter open   i talk   D clean   n new           j k move  / find
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -177,23 +177,21 @@
 21:25-25 on panel
 21:26-26 on surface
 21:27-27 yellow on surface bold
-21:28-34 on surface
-21:35-35 on panel
-21:36-36 on surface
-21:37-39 yellow on surface bold
-21:40-45 on surface
-21:46-46 on panel
-21:47-47 dim on panel
-21:48-48 on panel
-21:49-49 dim on panel
-21:50-50 on panel
-21:51-54 dim on panel
-21:55-56 on panel
-21:57-62 dim on panel
-21:63-63 on panel
-21:64-69 dim on panel
+21:28-33 on surface
+21:34-34 on panel
+21:35-35 on surface
+21:36-36 yellow on surface bold
+21:37-43 on surface
+21:44-44 on panel
+21:45-45 on surface
+21:46-48 yellow on surface bold
+21:49-54 on surface
+21:55-68 on panel
+21:69-69 dim on panel
 21:70-70 on panel
-21:71-76 dim on panel
+21:71-71 dim on panel
+21:72-72 on panel
+21:73-76 dim on panel
 21:77-77 on panel
 21:78-78 green
 22:1-78 green
@@ -213,15 +211,21 @@
 23:27-27 on #252536
 23:28-28 #6b635b on #252536 bold
 23:29-29 on #252536
-23:30-34 #5b5e73 on #252536
-23:35-35 on #252536
-23:36-36 on #1c1c2b
-23:37-37 on #252536
-23:38-38 #6b635b on #252536 bold
-23:39-39 on #252536
-23:40-42 #5b5e73 on #252536
-23:43-43 on #252536
-23:44-62 on #1c1c2b
+23:30-33 #5b5e73 on #252536
+23:34-34 on #252536
+23:35-35 on #1c1c2b
+23:36-36 on #252536
+23:37-37 #6b635b on #252536 bold
+23:38-38 on #252536
+23:39-43 #5b5e73 on #252536
+23:44-44 on #252536
+23:45-45 on #1c1c2b
+23:46-46 on #252536
+23:47-47 #6b635b on #252536 bold
+23:48-48 on #252536
+23:49-51 #5b5e73 on #252536
+23:52-52 on #252536
+23:53-62 on #1c1c2b
 23:63-63 hover on #1c1c2b
 23:64-64 on #1c1c2b
 23:65-65 hover on #1c1c2b

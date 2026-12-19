@@ -311,7 +311,7 @@ impl App {
         };
     }
 
-    fn ensure_same_version(&self) -> Result<(), String> {
+    pub(crate) fn ensure_same_version(&self) -> Result<(), String> {
         if self.link == Link::OtherVersion {
             // Each handshake with an idle daemon of another version stops it.
             return Err(
@@ -581,6 +581,7 @@ impl App {
                 }
                 self.tell(said(purpose, &response, goes_on));
             }
+            Answer::Started { task, result } => self.talk_started(task, result),
             Answer::Finished { talk, result } => self.finish_answered(talk, result),
             Answer::Counted { talk, files } => self.counted(talk, files),
         }
@@ -862,7 +863,11 @@ mod tests {
                 purpose,
                 request,
             } => Some((form, purpose, request)),
-            Ask::Agents { .. } | Ask::Plan { .. } | Ask::Finish { .. } | Ask::Count { .. } => None,
+            Ask::Agents { .. }
+            | Ask::Plan { .. }
+            | Ask::Talk { .. }
+            | Ask::Finish { .. }
+            | Ask::Count { .. } => None,
         })
         .collect()
     }

@@ -194,6 +194,7 @@ mod tests {
                 file: ConfigFile::Project,
             }],
             protect: Vec::new(),
+            risk: Vec::new(),
             worktree: worktree(copy),
             env: Vec::new(),
         })

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::event::{CheckResult, Decision, DiffSummary, Event, Signal};
+use crate::event::{CheckResult, Decision, DiffSummary, Event, Risk, Signal};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_log::{self, LogFiles, Step};
@@ -60,6 +60,9 @@ pub struct TaskDetails {
     pub runs: u32,
     /// The checks that have ended in every run, in the order they ran.
     pub checks: Vec<CheckReport>,
+    /// The risk of the changes, once every check of the last run has ended and
+    /// none failed the task. `None` for a task that was checked before this field.
+    pub risk: Option<Risk>,
     /// Why a person has to look at the task although no check failed, in
     /// order, as found in the last run. They stay when the person has decided.
     pub signals: Vec<Signal>,
@@ -129,6 +132,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     let mut commit = None;
     let mut diff = None;
     let mut runs = vec![RunChecks::default()];
+    let mut risk = None;
     let mut signals = Vec::new();
     let mut decision = None;
     for recorded in store.events(id)? {
@@ -141,6 +145,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
                 run.running = None;
                 run.ended.push(result);
             }
+            Event::RiskJudged(judged) => risk = Some(judged),
             Event::SignalsFound(found) => signals = found.signals,
             Event::TaskCreated(created) => (agent, prompt) = (created.agent, created.prompt),
             Event::AgentPrompted(prompted) => {
@@ -149,6 +154,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
             }
             Event::StateChanged(change) => {
                 if change.starts_run() {
+                    risk = None;
                     signals.clear();
                     runs.push(RunChecks::default());
                 }
@@ -188,6 +194,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
         commit,
         runs: u32::try_from(runs.len()).unwrap_or(u32::MAX),
         checks,
+        risk,
         signals,
         decision,
         diff,
@@ -241,9 +248,9 @@ mod tests {
     use nook_test_support::TempHome;
 
     use super::{TaskDetails, details};
-    use crate::config::OnFail;
+    use crate::config::{OnFail, RiskLevel};
     use crate::event::{CheckOutcome, CheckResult, CheckStarted, Signal, SignalKind, SignalsFound};
-    use crate::event::{StateChanged, TaskCreated};
+    use crate::event::{Risk, StateChanged, TaskCreated};
     use crate::paths::NookDir;
     use crate::store::EventStore;
     use crate::task::{Task, TaskState};
@@ -344,7 +351,7 @@ mod tests {
     }
 
     #[test]
-    fn the_checks_logs_and_signals_of_several_runs_are_told_apart() {
+    fn the_checks_logs_risk_and_signals_of_several_runs_are_told_apart() {
         use CheckOutcome::Passed;
 
         let mut fixture = Fixture::new();
@@ -352,11 +359,20 @@ mod tests {
         fixture.change(Trigger::AgentSucceeded);
         fixture.check(1, 1, "fmt", Some(Passed));
         fixture.check(1, 2, "test", Some(Passed));
+        let risk = Risk {
+            level: RiskLevel::Medium,
+            rules: Vec::new(),
+        };
+        fixture
+            .store
+            .record_risk(fixture.task.id, risk.clone())
+            .unwrap();
         fixture.signal("first");
         fixture.change(Trigger::SignalsFound);
         let details = fixture.details();
         assert_eq!(details.runs, 1);
         assert_eq!(details.signals.len(), 1);
+        assert_eq!(details.risk, Some(risk));
 
         // The second run is cut short while its second check runs.
         fixture.change(Trigger::Recheck);
@@ -365,6 +381,7 @@ mod tests {
         let details = fixture.details();
         assert_eq!(details.runs, 2);
         assert_eq!(details.signals, []);
+        assert_eq!(details.risk, None);
         assert_eq!(
             logs(&details),
             [

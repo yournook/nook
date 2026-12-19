@@ -67,7 +67,7 @@ use crate::task::{Task, TaskId};
 use crate::worktree::{Cleaned, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 14;
+pub const PROTOCOL_VERSION: u32 = 15;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -531,13 +531,13 @@ mod tests {
         ErrorCode, PROTOCOL_VERSION, Reply, Request, Response, Session, TaskDetails, TaskId,
         TaskReport, VERSION, parse_request,
     };
-    use crate::config::{Agent, ConfigFile, Gate, OnFail, Protect, Worktree};
+    use crate::config::{Agent, ConfigFile, Gate, OnFail, Protect, RiskLevel, RiskRule, Worktree};
     use crate::engine::Engine;
     use crate::event::{
         AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, ConfigRecorded,
-        CopiedFile, Decider, Decision, DiffSummary, Event, FileChange, ProcessGroupStarted,
-        RecordedEvent, RefChange, RefsChanged, SharedLink, Signal, SignalKind, SignalsFound,
-        StateChanged, Subject, TaskCreated, Verdict, WorktreePrepared,
+        CopiedFile, Decider, Decision, DiffSummary, Event, FileChange, MatchedRiskRule,
+        ProcessGroupStarted, RecordedEvent, RefChange, RefsChanged, Risk, SharedLink, Signal,
+        SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict, WorktreePrepared,
     };
     use crate::status::{CheckReport, StepLog};
     use crate::subscription::{Slots, TaskOverview};
@@ -676,6 +676,17 @@ mod tests {
             .to_vec()
     }
 
+    fn sample_risk() -> Risk {
+        Risk {
+            level: RiskLevel::High,
+            rules: vec![MatchedRiskRule {
+                level: RiskLevel::High,
+                reason: "dependency change".to_owned(),
+                files: vec!["Cargo.lock".to_owned()],
+            }],
+        }
+    }
+
     fn sample_details() -> TaskDetails {
         TaskDetails {
             task: sample_task(),
@@ -697,6 +708,7 @@ mod tests {
                     result: sample_result(),
                 },
             ],
+            risk: Some(sample_risk()),
             signals: sample_signals(),
             decision: Some(Decision {
                 by: Decider::User,
@@ -770,6 +782,12 @@ mod tests {
                 paths: vec!["docs/spec/**".parse().unwrap()],
                 reason: "people approve the specs".to_owned(),
                 file: ConfigFile::Project,
+            }],
+            risk: vec![RiskRule {
+                paths: vec!["Cargo.lock".parse().unwrap()],
+                level: RiskLevel::High,
+                reason: "dependency change".to_owned(),
+                file: ConfigFile::Home,
             }],
             worktree: Worktree {
                 base: Some("main".to_owned()),
@@ -860,6 +878,7 @@ mod tests {
                 }),
             }),
             Event::ConfigRecorded(sample_config()),
+            Event::RiskJudged(sample_risk()),
         ];
         (1..)
             .zip(events)

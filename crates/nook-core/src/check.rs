@@ -144,13 +144,15 @@ pub async fn run(
         .filter_map(|check| check.failure_with(OnFail::Fail))
         .collect();
     let (trigger, reason) = if failures.is_empty() {
+        let risk = judgment::risk(run.changes, &run.config.config.risk);
         let signals = judgment::signals(&Facts {
             changes: run.changes,
             checks: &checks,
             config: run.config,
+            risk: &risk,
             earlier: run.earlier,
         });
-        judgment::judge(store, id, signals)?
+        judgment::judge(store, id, risk, signals)?
     } else {
         let reason = format!("checks failed: {}", failures.join(", "));
         (Trigger::CheckFailed, reason)

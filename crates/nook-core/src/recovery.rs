@@ -11,7 +11,7 @@
 use std::io;
 
 use crate::Error;
-use crate::event::{Event, ProcessGroupStarted, StateChanged};
+use crate::event::{Event, ProcessGroupStarted, StateChanged, current_run};
 use crate::paths::NookDir;
 use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
@@ -53,11 +53,12 @@ pub fn boot_id() -> io::Result<String> {
     Ok(id.to_owned())
 }
 
-/// The active tasks of one project, and the store to mark them Error in.
+/// The active tasks of one project, each with the run it is in, and the store
+/// to mark them Error in.
 struct Orphans {
     project: ProjectName,
     store: EventStore,
-    tasks: Vec<Task>,
+    tasks: Vec<(Task, u32)>,
 }
 
 /// Stops the process groups of the tasks that an earlier daemon left active
@@ -110,8 +111,9 @@ pub(crate) async fn recover(nook: &NookDir) -> Result<(), Error> {
         tasks,
     } in orphans
     {
-        for task in tasks {
-            task_log::trim_existing(&nook.task_logs(&project, task.id));
+        for (task, run) in tasks {
+            let logs = nook.task_logs(&project, task.id);
+            task_log::trim_existing(&task_log::run_dir(&logs, run));
             // Usually gone already. A task that had none is no failure either.
             let _ = std::fs::remove_file(nook.task_index(&project, task.id));
             let marked = StateChanged::new(task.state, Trigger::DaemonCrashed, REASON.to_owned())
@@ -151,26 +153,27 @@ fn find_orphans(
         )
     });
     let mut pgids = Vec::new();
-    for task in &tasks {
-        let last_group =
-            store
-                .events(task.id)?
-                .into_iter()
-                .rev()
-                .find_map(|recorded| match recorded.event {
-                    Event::ProcessGroupStarted(started) => Some(started),
-                    _ => None,
-                });
+    let mut with_runs = Vec::new();
+    for task in tasks {
+        let events = store.events(task.id)?;
+        let last_group = events
+            .iter()
+            .rev()
+            .find_map(|recorded| match &recorded.event {
+                Event::ProcessGroupStarted(started) => Some(started),
+                _ => None,
+            });
         if let Some(ProcessGroupStarted { pgid, boot_id }) = last_group
             && boot == Some(boot_id.as_str())
         {
-            pgids.push(pgid);
+            pgids.push(*pgid);
         }
+        with_runs.push((task, current_run(&events)));
     }
     let orphans = Orphans {
         project: project.clone(),
         store,
-        tasks,
+        tasks: with_runs,
     };
     Ok((orphans, pgids))
 }
@@ -287,6 +290,41 @@ mod tests {
         let content = std::fs::read(&log).unwrap();
         assert_eq!(content.len() as u64, task_log::LIMIT);
         assert!(content.ends_with(task_log::CUT.as_bytes()));
+    }
+
+    #[tokio::test]
+    async fn the_log_of_the_run_that_was_active_is_trimmed_and_not_that_of_an_earlier_run() {
+        let home = TempHome::new();
+        let (nook, mut store) = running_task(&home, 1, "another boot".to_owned());
+        let id = store.tasks().unwrap()[0].id;
+        for trigger in [
+            Trigger::AgentSucceeded,
+            Trigger::CheckFailed,
+            Trigger::Recheck,
+        ] {
+            let state = store.task(id).unwrap().state;
+            let change = StateChanged::new(state, trigger, "test".to_owned()).unwrap();
+            store.change_state(id, change).unwrap();
+        }
+        let logs = nook.task_logs(&"app".parse().unwrap(), id);
+        let (first, second) = (
+            logs.join("check-1.stdout"),
+            logs.join("run-2/check-1.stdout"),
+        );
+        std::fs::create_dir_all(second.parent().unwrap()).unwrap();
+        for log in [&first, &second] {
+            // Sparse files, so they take no space.
+            let file = std::fs::File::create(log).unwrap();
+            file.set_len(task_log::LIMIT * 2).unwrap();
+        }
+
+        recover(&nook).await.unwrap();
+
+        assert_eq!(
+            std::fs::metadata(&first).unwrap().len(),
+            task_log::LIMIT * 2
+        );
+        assert_eq!(std::fs::metadata(&second).unwrap().len(), task_log::LIMIT);
     }
 
     #[tokio::test]

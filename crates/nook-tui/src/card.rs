@@ -8,7 +8,7 @@ use nook_core::task::TaskState;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 
-use crate::canvas::Canvas;
+use crate::canvas::{Canvas, THICK, THIN};
 use crate::text::{fit, width};
 use crate::theme::Theme;
 
@@ -138,34 +138,6 @@ impl Progress {
         fit(&format!("{mark}{name}"), columns)
     }
 }
-
-/// The corners and lines of a card.
-struct Border {
-    top_left: &'static str,
-    top_right: &'static str,
-    bottom_left: &'static str,
-    bottom_right: &'static str,
-    horizontal: &'static str,
-    vertical: &'static str,
-}
-
-const THIN: Border = Border {
-    top_left: "╭",
-    top_right: "╮",
-    bottom_left: "╰",
-    bottom_right: "╯",
-    horizontal: "─",
-    vertical: "│",
-};
-
-const THICK: Border = Border {
-    top_left: "┏",
-    top_right: "┓",
-    bottom_left: "┗",
-    bottom_right: "┛",
-    horizontal: "━",
-    vertical: "┃",
-};
 
 /// Draws the card of `overview` into `area`, which is as wide as it is told
 /// and as tall as [`CARD_HEIGHT`].

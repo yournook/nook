@@ -208,8 +208,9 @@ enum TaskCommand {
         /// The ID of the task.
         #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
         task_id: TaskId,
-        /// `setup`, `agent`, the name of a check, or `check-<number>` [default:
-        /// list the steps].
+        /// `setup`, `agent`, the name of a check, or the ID of a step such as
+        /// `check-1`, or `run-2/check-1` for the second run [default: list the
+        /// steps]. A name is that of the latest run that has it.
         step: Option<String>,
         /// Print the standard error of the step instead.
         #[arg(long, requires = "step")]
@@ -276,6 +277,31 @@ enum TaskCommand {
     /// task is cancelled with `nook task clean` instead.
     Stop {
         /// The ID of the task to stop.
+        #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+        task_id: TaskId,
+    },
+    /// Run the checks of a task again on the commit that was checked.
+    ///
+    /// The agent does not run again. Nook reads `nook.toml` and
+    /// `~/.nook/nook.toml` again, except for `[worktree]`, which the worktree
+    /// was prepared with, so a fixed check command is used and a new `[[gate]]`
+    /// runs. Every check runs, and the state of the task is decided as for a new
+    /// task.
+    ///
+    /// A task whose check has another result than in an earlier run on the same
+    /// commit, command, and environment needs review and cannot pass without
+    /// you: running checks until they pass would hide a flaky test. `nook status`
+    /// shows the signal, and the logs of every run stay.
+    ///
+    /// Only a task that needs review, failed, or ended in an error is rechecked,
+    /// and not one that you rejected. It is refused, and nothing changes, if it
+    /// has no recorded commit, if its branch is gone or points to another commit,
+    /// if its worktree is gone or has changes, or if no slot is free. A recheck
+    /// never waits in the queue.
+    ///
+    /// Returns at once. Follow the task with `nook status`.
+    Recheck {
+        /// The ID of the task to check again.
         #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
         task_id: TaskId,
     },
@@ -403,6 +429,9 @@ fn run() -> anyhow::Result<ExitCode> {
         Some(Command::Task {
             action: TaskCommand::Stop { task_id },
         }) => task::stop(task_id)?,
+        Some(Command::Task {
+            action: TaskCommand::Recheck { task_id },
+        }) => task::recheck(task_id)?,
         Some(Command::Task {
             action: TaskCommand::Clean { task_id },
         }) => task::clean(task_id)?,

@@ -14,7 +14,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::Error;
-use crate::git::{self, untracked_path};
+use crate::git::{self, PATCH_OPTIONS, untracked_path};
+use crate::task::TaskId;
 
 /// How many changed files an error names.
 const MAX_LISTED: usize = 10;
@@ -66,6 +67,70 @@ impl TaskGit {
         Ok(git)
     }
 
+    /// Finds the repository of `worktree` for a recheck, after an agent has had
+    /// the chance to change what `.git` of the worktree points to. `repo` is any
+    /// path inside the repository of the project, and `index` as for
+    /// [`open`](Self::open).
+    ///
+    /// The worktree must belong to the repository: its Git directory is one of
+    /// the repository's `worktrees`, and the `gitdir` file in there points back
+    /// to the `.git` of this worktree. A copy of the repository, or the Git
+    /// directory of another worktree, does not do.
+    ///
+    /// The settings of the worktree itself are taken as they are. The checks of
+    /// the run that ended compared them once more after the last check.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::WorktreeGone`] if the worktree is not one of the
+    /// repository in this sense, and [`Error::Git`] if git cannot be run or a
+    /// file of the Git directory cannot be read.
+    pub fn reopen(id: TaskId, repo: &Path, worktree: &Path, index: PathBuf) -> Result<Self, Error> {
+        let gone = || Error::WorktreeGone {
+            id,
+            path: worktree.to_path_buf(),
+        };
+        let dir = |dir: &Path, which| {
+            let args = ["rev-parse", "--path-format=absolute", which];
+            git::run_git(dir, &args).map(|path| PathBuf::from(path.trim_end_matches('\n')))
+        };
+        if !worktree.is_dir() {
+            return Err(gone());
+        }
+        let (git_dir, common_dir) = (
+            dir(worktree, "--git-dir")?,
+            dir(worktree, "--git-common-dir")?,
+        );
+        let canonical = |path: &Path| path.canonicalize().map_err(|_| gone());
+        let repository = canonical(&dir(repo, "--git-common-dir")?)?;
+        let common = canonical(&common_dir)?;
+        let own = canonical(&git_dir)?;
+        if common != repository || own.parent() != Some(common.join("worktrees").as_path()) {
+            return Err(gone());
+        }
+        let pointer = read_if_exists(&own.join("gitdir"))?.ok_or_else(gone)?;
+        let pointer = PathBuf::from(String::from_utf8_lossy(&pointer).trim_end_matches('\n'));
+        let pointer = own.join(pointer);
+        // The file itself, which may be a link to somewhere else.
+        let points_back = match (pointer.parent().map(canonical), pointer.file_name()) {
+            (Some(parent), Some(name)) => parent?.join(name),
+            _ => return Err(gone()),
+        };
+        if points_back != canonical(worktree)?.join(".git") {
+            return Err(gone());
+        }
+        Self::open(worktree, index)
+    }
+
+    /// Fails if the settings of the worktree itself are not what they were when
+    /// this was opened.
+    pub(crate) fn ensure_settings_unchanged(&self) -> Result<(), Error> {
+        if self.read_own_settings()? != self.own_settings {
+            return Err(Error::WorktreeConfigChanged);
+        }
+        Ok(())
+    }
+
     /// Runs git and returns its standard output.
     pub(crate) fn run(&self, args: &[&str]) -> Result<String, Error> {
         git::output_of(args, self.command(&self.worktree, &self.index, args))
@@ -87,7 +152,7 @@ impl TaskGit {
     /// from `base_commit`, so that the agent cannot hide the lines of a file.
     /// Git before 2.41 reads them from the worktree instead.
     pub(crate) fn diff(&self, base_commit: &str, commit: &str) -> Result<Vec<u8>, Error> {
-        let args = [
+        let mut args = vec![
             "-c",
             "core.quotePath=true",
             "-c",
@@ -95,17 +160,9 @@ impl TaskGit {
             "-c",
             "diff.suppressBlankEmpty=false",
             "diff-tree",
-            "-r",
-            "--patch",
-            "--binary",
-            "--full-index",
-            "--no-renames",
-            "--no-ext-diff",
-            "--no-textconv",
-            "--ignore-submodules=none",
-            base_commit,
-            commit,
         ];
+        args.extend(PATCH_OPTIONS);
+        args.extend(["--binary", "--full-index", base_commit, commit]);
         let mut command = self.command(&self.worktree, &self.index, &args);
         command.env("GIT_ATTR_SOURCE", base_commit);
         git::bytes_of(&args, command)
@@ -114,9 +171,7 @@ impl TaskGit {
     /// Fills the index with `commit`. Entries that stay the same keep what is
     /// known about their files.
     pub(crate) fn read(&self, commit: &str) -> Result<(), Error> {
-        if self.read_own_settings()? != self.own_settings {
-            return Err(Error::WorktreeConfigChanged);
-        }
+        self.ensure_settings_unchanged()?;
         self.run(&["read-tree", "--reset", commit]).map(drop)
     }
 

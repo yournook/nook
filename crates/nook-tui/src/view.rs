@@ -10,8 +10,10 @@ use ratatui::layout::Rect;
 use ratatui::style::Style;
 
 use crate::app::{App, Board, Bottom, Group, Hits, Layout, LeaveKey, Link};
-use crate::canvas::Canvas;
+use crate::canvas::{Canvas, THIN};
 use crate::card::{self, CARD_HEIGHT, age, mark, mark_style, reason, title};
+use crate::details::Pane;
+use crate::dialog;
 use crate::field::Field;
 use crate::text::{fit, width, wrap};
 
@@ -55,6 +57,11 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
             Layout::List => list(app, &board, now, &mut canvas, body),
         }
     }
+    let above_the_bottom = Rect {
+        height: area.height.saturating_sub(1),
+        ..area
+    };
+    dialog::draw(app, now, &mut canvas, above_the_bottom);
     if area.height > 0 {
         let at = bottom(app, &board, &mut canvas, area);
         if let Some((x, y)) = at {
@@ -330,36 +337,7 @@ fn detail_box(
     let theme = &app.theme;
     let mut canvas = canvas.within(area);
     let (x, y, w, h) = (area.x, area.y, area.width, area.height);
-    let right = x + w - 1;
-    let bottom = y + h - 1;
-    canvas.repeat(x + 1, y, "─", w - 2, theme.border);
-    canvas.repeat(x + 1, bottom, "─", w - 2, theme.border);
-    for row in y..=bottom {
-        canvas.put(
-            x,
-            row,
-            if row == y {
-                "╭"
-            } else if row == bottom {
-                "╰"
-            } else {
-                "│"
-            },
-            theme.border,
-        );
-        canvas.put(
-            right,
-            row,
-            if row == y {
-                "╮"
-            } else if row == bottom {
-                "╯"
-            } else {
-                "│"
-            },
-            theme.border,
-        );
-    }
+    canvas.frame(area, &THIN, theme.border);
     let heading = fit(
         &format!("{} {}", overview.task.id, title(overview)),
         usize::from(w).saturating_sub(6),
@@ -566,6 +544,51 @@ fn age_of(overview: &TaskOverview, now: SystemTime) -> String {
     age(overview.state_since, now)
 }
 
+/// The keys that work now, with what they do.
+fn keys_of(app: &App, board: &Board) -> Vec<(&'static str, &'static str)> {
+    let mut keys = Vec::new();
+    let needs_you = board.column(Group::NeedsYou);
+    if let Some(details) = &app.details {
+        match details.pane {
+            Pane::List => keys.extend([("j k", "move"), ("l", "to the text")]),
+            Pane::Text => keys.extend([("j k", "scroll"), ("h", "to the list")]),
+        }
+        if details.has_other_stream() {
+            let other = if details.shows_stderr() {
+                "stdout"
+            } else {
+                "stderr"
+            };
+            keys.push(("e", other));
+        }
+        if needs_you.iter().any(|&id| id != details.task) {
+            keys.push(("tab", "next task"));
+        }
+        keys.extend([("q", "back"), ("ctrl+d ctrl+u", "scroll")]);
+        keys.push(("g G", "first, last"));
+        return keys;
+    }
+    if !board.is_empty() {
+        keys.push((
+            match app.layout {
+                Layout::Columns => "h j k l",
+                Layout::List => "j k",
+            },
+            "move",
+        ));
+        keys.push(("enter", "open"));
+        if !needs_you.is_empty() {
+            keys.push(("tab", "next that needs you"));
+        }
+        keys.push(("/", "find"));
+        if app.search.is_some() {
+            keys.push(("n N", "next match"));
+        }
+    }
+    keys.push(("q", "leave"));
+    keys
+}
+
 /// Draws the bottom line. Returns where the cursor belongs, if a field is open.
 fn bottom(app: &mut App, board: &Board, canvas: &mut Canvas<'_>, area: Rect) -> Option<(u16, u16)> {
     let theme = &app.theme;
@@ -583,24 +606,7 @@ fn bottom(app: &mut App, board: &Board, canvas: &mut Canvas<'_>, area: Rect) -> 
     };
     match &mut app.bottom {
         Bottom::Keys => {
-            let mut keys: Vec<(&str, &str)> = Vec::new();
-            if !board.is_empty() {
-                keys.push((
-                    match app.layout {
-                        Layout::Columns => "h j k l",
-                        Layout::List => "j k",
-                    },
-                    "move",
-                ));
-                if !board.column(Group::NeedsYou).is_empty() {
-                    keys.push(("tab", "next that needs you"));
-                }
-                keys.push(("/", "find"));
-                if app.search.is_some() {
-                    keys.push(("n N", "next match"));
-                }
-            }
-            keys.push(("q", "leave"));
+            let keys = keys_of(app, board);
             let mut x = area.x + 1;
             for (key, meaning) in keys {
                 let room = (area.x + area.width).saturating_sub(x);

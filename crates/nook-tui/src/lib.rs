@@ -13,8 +13,13 @@ mod app;
 mod canvas;
 mod card;
 mod daemon;
+mod details;
+mod dialog;
+mod doc;
 mod field;
 mod input;
+mod patch;
+mod reader;
 mod screen;
 mod terminal;
 mod text;
@@ -34,6 +39,7 @@ use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 
 use crate::app::{App, Update};
+use crate::reader::{Read, Wanted};
 use crate::terminal::{Tui, is_taken, with_terminal};
 use crate::theme::Scheme;
 
@@ -48,6 +54,8 @@ enum Message {
     Terminal(Event),
     /// The daemon told something.
     Daemon(Update),
+    /// Something that the details show was read.
+    Read(Read),
     /// The process was asked to end.
     Leave,
     /// A thread has ended.
@@ -83,6 +91,11 @@ pub fn run(
             .next()
             .map(|_| sender.send(Message::Leave));
     });
+    let (asks, asked) = mpsc::channel();
+    spawn("reader", &sender, {
+        let (nook, project) = (nook.clone(), project.clone());
+        move |sender| reader::serve(&nook, &project, &asked, &sender)
+    });
     let nook = nook.clone();
     spawn("daemon", &sender, move |sender| {
         daemon::follow(&nook, &project, connection, &sender);
@@ -98,7 +111,7 @@ pub fn run(
         drop(sender);
         let mut app = App::new(label, scheme);
         app.keyboard = keyboard;
-        event_loop(terminal, app, &receiver)
+        event_loop(terminal, app, &receiver, &asks)
     })
 }
 
@@ -141,7 +154,9 @@ fn event_loop(
     terminal: &mut Tui,
     mut app: App,
     receiver: &Receiver<Message>,
+    asks: &Sender<Option<Wanted>>,
 ) -> anyhow::Result<()> {
+    let mut asked = None;
     loop {
         if !is_taken() {
             bail!("the terminal was given back because a thread panicked");
@@ -159,12 +174,19 @@ fn event_loop(
             match message {
                 Message::Terminal(event) => app.event(event),
                 Message::Daemon(update) => app.daemon(update),
+                Message::Read(read) => app.read(read),
                 Message::Leave => return Ok(()),
                 Message::Ended(what) => bail!(what),
             }
             if app.leave {
                 return Ok(());
             }
+        }
+        let wanted = app.wanted();
+        if wanted != asked {
+            // A reader that has ended is reported as a message.
+            let _ = asks.send(wanted.clone());
+            asked = wanted;
         }
     }
 }

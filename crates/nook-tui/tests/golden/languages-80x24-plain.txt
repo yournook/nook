@@ -21,7 +21,7 @@
 
 
 
- j k move   tab next that needs you   / find   q leave
+ j k move   enter open   tab next that needs you   / find   q leave
 --- styles
 0:1-4 bold
 0:56-65 bold
@@ -62,6 +62,7 @@
 11:3-3 dim
 11:78-79 dim
 23:5-8 dim
-23:16-34 dim
-23:40-43 dim
-23:49-53 dim
+23:18-21 dim
+23:29-47 dim
+23:53-56 dim
+23:62-66 dim

@@ -3,9 +3,10 @@
 //!
 //! [`TaskRun`] holds what all steps need. Each step is a method of its own that
 //! takes what it needs from the step before, so a run can also start later than
-//! at the first one.
+//! at the first one: a recheck runs only the checks, on the commit that an
+//! earlier run verified.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tokio::sync::watch;
@@ -20,18 +21,22 @@ use crate::config::{self, LoadedConfig};
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{CommitRecorded, DiffSummary, RefChange};
+use crate::judgment::EarlierCheck;
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
+use crate::recheck::Recheck;
 use crate::refs;
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
+use crate::task_log;
 use crate::terminal::Host;
 use crate::worktree::{self, Preparation};
 
 /// One run of a task, with the configuration as it was when the run started. A
-/// later change of a `nook.toml` does not reach it.
+/// later change of a `nook.toml` does not reach it. The first run starts a task
+/// in Preparing, and a recheck starts one in Verifying.
 #[derive(Debug)]
 pub(crate) struct TaskRun<'a> {
     nook: &'a NookDir,
@@ -45,7 +50,23 @@ pub(crate) struct TaskRun<'a> {
     environment: Environment,
 }
 
-/// The repository as it was before the agent of a task started.
+/// What a run of the checks verifies, and what it compares the results with.
+#[derive(Debug, Clone, Copy)]
+struct Checked<'a> {
+    /// The commit to verify.
+    commit: &'a str,
+    /// What the task changed.
+    changes: &'a DiffSummary,
+    /// The configuration of the run.
+    loaded: &'a LoadedConfig,
+    /// The number of the run, counted from 1.
+    run: u32,
+    /// The checks of earlier runs.
+    earlier: &'a [EarlierCheck],
+}
+
+/// The repository as it was before the agent of a task started, or before the
+/// checks of a recheck.
 #[derive(Debug)]
 struct Before {
     refs: Arc<refs::Snapshot>,
@@ -80,14 +101,20 @@ impl<'a> TaskRun<'a> {
         })
     }
 
-    /// Runs the Preparing `task` from its first step to its end. If it is
-    /// interactive, its agent runs on the terminal of `host`, which is taken then.
+    /// Runs `task` to its end: from its first step if it is Preparing, and as a
+    /// recheck if it is Verifying. If it is interactive, its agent runs on the
+    /// terminal of `host`, which is taken then.
     pub(crate) async fn run(
         &self,
         store: &mut EventStore,
         task: &Task,
         host: &mut Option<Host>,
     ) -> Result<(), Error> {
+        if task.state == TaskState::Verifying {
+            // No agent runs, so a client that attaches must not wait for one.
+            *host = None;
+            return self.recheck(store, task).await;
+        }
         store.record_config(task.id, (&self.loaded).into())?;
         let created = store.created(task.id)?;
         let prompt = created.prompt.as_deref();
@@ -104,10 +131,38 @@ impl<'a> TaskRun<'a> {
             .await?;
         if task.state == TaskState::Verifying {
             let (recorded, changes) = self.commit(store, &task, &base_commit, &before).await?;
-            self.run_checks(store, &task, &recorded.commit, &changes, &before)
-                .await?;
+            let checked = Checked {
+                commit: &recorded.commit,
+                changes: &changes,
+                loaded: &self.loaded,
+                run: 1,
+                earlier: &[],
+            };
+            self.run_checks(store, &task, checked, &before).await?;
         }
         Ok(())
+    }
+
+    /// Runs every check again on the commit that the last run verified, as the
+    /// next run of the Verifying `task`. The worktree was prepared with the
+    /// settings of the first run, so they are kept and the rest is read again.
+    async fn recheck(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
+        let events = store.events(task.id)?;
+        let recheck = Recheck::read(task, &events)?;
+        let mut loaded = self.loaded.clone();
+        if let Some(worktree) = recheck.worktree {
+            loaded.config.worktree = worktree;
+        }
+        store.record_config(task.id, (&loaded).into())?;
+        let before = self.look_before_recheck(task).await?;
+        let checked = Checked {
+            commit: &recheck.commit,
+            changes: &recheck.changes,
+            loaded: &loaded,
+            run: recheck.run,
+            earlier: &recheck.earlier,
+        };
+        self.run_checks(store, task, checked, &before).await
     }
 
     /// Creates the branch and the worktree, and returns the commit they start
@@ -135,19 +190,38 @@ impl<'a> TaskRun<'a> {
             repo: &repo,
             config: &self.loaded.config.worktree,
             environment: &self.environment,
-            logs: &self.logs(task),
+            logs: &self.logs(task, 1),
         };
         worktree::prepare(self.supervisor, store, preparation, self.interruption()).await
     }
 
     async fn look_before_agent(&self, task: &Task) -> Result<Before, Error> {
+        let worktree = task.worktree.clone();
+        self.look_before(task, move |_, index| TaskGit::open(&worktree, index))
+            .await
+    }
+
+    /// Like [`look_before_agent`](Self::look_before_agent), for a recheck, where
+    /// an agent has had the chance to change what the worktree points to.
+    async fn look_before_recheck(&self, task: &Task) -> Result<Before, Error> {
+        let (id, worktree) = (task.id, task.worktree.clone());
+        self.look_before(task, move |git_dir, index| {
+            TaskGit::reopen(id, git_dir, &worktree, index)
+        })
+        .await
+    }
+
+    async fn look_before(
+        &self,
+        task: &Task,
+        open: impl FnOnce(&Path, PathBuf) -> Result<TaskGit, Error> + Send + 'static,
+    ) -> Result<Before, Error> {
         let (lock, git_dir) = (self.nook.project_lock(self.project), self.git_dir.clone());
         let index = self.nook.task_index(self.project, task.id);
-        let worktree = task.worktree.clone();
         with_store(self.nook, self.project, move |store| {
             Ok(Before {
                 refs: Arc::new(refs::Snapshot::take(store, &lock, &git_dir)?),
-                git: Arc::new(TaskGit::open(&worktree, index)?),
+                git: Arc::new(open(&git_dir, index)?),
             })
         })
         .await
@@ -170,7 +244,7 @@ impl<'a> TaskRun<'a> {
             agent,
             prompt,
             environment: &self.environment,
-            logs: &self.logs(task),
+            logs: &self.logs(task, 1),
         };
         let cancel = self.interruption();
         let task = match host {
@@ -195,26 +269,26 @@ impl<'a> TaskRun<'a> {
         commit::run(store, task, base_commit, config, &before.git, &diff).await
     }
 
-    /// Runs every check on `commit`, which the worktree of the Verifying `task`
-    /// has to hold, and records the verdict. `changes` is what the task changed.
+    /// Runs every check on `checked.commit`, which the worktree of the Verifying
+    /// `task` has to hold, and records the verdict.
     async fn run_checks(
         &self,
         store: &mut EventStore,
         task: &Task,
-        commit: &str,
-        changes: &DiffSummary,
+        checked: Checked<'_>,
         before: &Before,
     ) -> Result<(), Error> {
         let run = CheckRun {
             task,
             project: self.project,
-            config: &self.loaded,
-            commit,
+            config: checked.loaded,
+            commit: checked.commit,
             git: &before.git,
             environment: &self.environment,
-            logs: &self.logs(task),
+            logs: &self.logs(task, checked.run),
             diff: &self.diff(task),
-            changes,
+            changes: checked.changes,
+            earlier: checked.earlier,
         };
         let changed_refs = self.changed_refs(task, before);
         check::run(
@@ -244,8 +318,9 @@ impl<'a> TaskRun<'a> {
         })
     }
 
-    fn logs(&self, task: &Task) -> PathBuf {
-        self.nook.task_logs(self.project, task.id)
+    /// The log directory of run `run` of `task`.
+    fn logs(&self, task: &Task, run: u32) -> PathBuf {
+        task_log::run_dir(&self.nook.task_logs(self.project, task.id), run)
     }
 
     fn diff(&self, task: &Task) -> PathBuf {

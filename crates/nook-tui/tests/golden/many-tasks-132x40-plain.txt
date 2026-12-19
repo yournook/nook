@@ -37,7 +37,7 @@
 │                                                                                                                                  │
 │                                                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- h j k l move   tab next that needs you   / find   q leave
+ h j k l move   enter open   tab next that needs you   / find   q leave
 --- styles
 0:1-4 bold
 0:97-107 bold
@@ -183,6 +183,7 @@
 37:131-131 dim
 38:0-131 dim
 39:9-12 dim
-39:20-38 dim
-39:44-47 dim
-39:53-57 dim
+39:22-25 dim
+39:33-51 dim
+39:57-60 dim
+39:66-70 dim

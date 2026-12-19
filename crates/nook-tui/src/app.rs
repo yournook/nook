@@ -7,7 +7,10 @@ use nook_core::task::{TaskId, TaskState};
 use ratatui::layout::Rect;
 
 use crate::card::reason;
+use crate::details::{Details, Looked};
+use crate::dialog::DialogHits;
 use crate::field::Field;
+use crate::reader::{Read, Wanted};
 use crate::terminal::Keyboard;
 use crate::text::fold;
 use crate::theme::{Scheme, Theme};
@@ -224,6 +227,8 @@ pub(crate) struct Hits {
     pub(crate) columns: Vec<(Rect, Group)>,
     /// The area of the list.
     pub(crate) list: Option<Rect>,
+    /// The details, if they are open.
+    pub(crate) dialog: Option<DialogHits>,
 }
 
 #[derive(Debug)]
@@ -240,6 +245,11 @@ pub(crate) struct App {
     pub(crate) scroll: [usize; 4],
     /// The first row that is shown of the list.
     pub(crate) list_scroll: usize,
+    /// The details that are open over the board.
+    pub(crate) details: Option<Details>,
+    pub(crate) looked: Looked,
+    /// The last number that was given to something that has to be read.
+    last_number: u64,
     pub(crate) bottom: Bottom,
     /// What the last search looked for, as it was typed.
     pub(crate) search: Option<String>,
@@ -260,6 +270,9 @@ impl App {
             anchor: None,
             scroll: [0; 4],
             list_scroll: 0,
+            details: None,
+            looked: Looked::new(),
+            last_number: 0,
             bottom: Bottom::Keys,
             search: None,
             layout: Layout::Columns,
@@ -291,8 +304,19 @@ impl App {
         match update {
             Update::Message(Response::Error { message, .. }) => self.link = Link::Lost(message),
             Update::Message(message) => {
-                if matches!(message, Response::Snapshot { .. }) {
-                    self.link = Link::Live;
+                let about = match &message {
+                    Response::Snapshot { .. } => {
+                        self.link = Link::Live;
+                        self.details.as_ref().map(|details| details.task)
+                    }
+                    Response::Event(recorded) => Some(recorded.task),
+                    _ => None,
+                };
+                let number = self.next_number();
+                if let Some(details) = &mut self.details
+                    && about == Some(details.task)
+                {
+                    details.outdated(number);
                 }
                 self.live.apply(message);
             }
@@ -302,9 +326,59 @@ impl App {
         self.sync();
     }
 
+    /// Takes in what the reader has read.
+    pub(crate) fn read(&mut self, read: Read) {
+        if let Some(details) = &mut self.details {
+            match read {
+                Read::Results { task, results } if task == details.task => {
+                    details.take_results(results);
+                }
+                Read::Results { .. } => {}
+                Read::Text { reading, text } => details.take_text(reading, text),
+            }
+        }
+        self.settle_details();
+    }
+
+    /// What the reader has to read for the open details.
+    pub(crate) fn wanted(&self) -> Option<Wanted> {
+        self.details.as_ref().map(Details::wanted)
+    }
+
+    fn next_number(&mut self) -> u64 {
+        self.last_number += 1;
+        self.last_number
+    }
+
+    /// Opens the details of the selected task, unless they are open.
+    pub(crate) fn open_details(&mut self) {
+        let Some(id) = self.selected else {
+            return;
+        };
+        if self.details.as_ref().is_none_or(|open| open.task != id) {
+            let number = self.next_number();
+            self.details = Some(Details::new(id, number));
+        }
+    }
+
+    /// Makes the open details fit what was read and what is chosen.
+    pub(crate) fn settle_details(&mut self) {
+        let number = self.next_number();
+        if let Some(details) = &mut self.details {
+            details.settle(number);
+            details.note_looked(&mut self.looked);
+        }
+    }
+
     /// Makes the selection fit the tasks: the task is followed wherever it
-    /// goes, and if it leaves the board, the task at its place is chosen.
+    /// goes, and if it leaves the board, the task at its place is chosen. The
+    /// details of a task that is gone are closed.
     pub(crate) fn sync(&mut self) {
+        if let Some(details) = &self.details
+            && self.live.task(details.task).is_none()
+        {
+            self.details = None;
+        }
         let board = self.board();
         if let Some(position) = self.selected.and_then(|id| board.position(id)) {
             self.anchor = Some(position);

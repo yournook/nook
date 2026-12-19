@@ -113,6 +113,26 @@ pub struct StateChanged {
     pub decision: Option<Decision>,
 }
 
+impl StateChanged {
+    /// Whether this change starts a new run of the task: a task that had ended
+    /// is active again.
+    #[must_use]
+    pub fn starts_run(&self) -> bool {
+        self.from.is_finished() && !self.to.is_finished()
+    }
+}
+
+/// The run that the last of `events` belongs to, counted from 1. A run starts
+/// with the task and with every change that makes a finished task active again,
+/// such as a recheck.
+#[must_use]
+pub fn current_run(events: &[RecordedEvent]) -> u32 {
+    let starts = events.iter().filter(
+        |recorded| matches!(&recorded.event, Event::StateChanged(change) if change.starts_run()),
+    );
+    1 + u32::try_from(starts.count()).unwrap_or(u32::MAX - 1)
+}
+
 /// A decision of a person about a task that needs review.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Decision {
@@ -466,6 +486,9 @@ pub enum SignalKind {
     /// The task added, changed, or deleted a file that a [`RiskRule`] with
     /// [`RiskLevel::High`] matches.
     HighRisk,
+    /// A check had another outcome in an earlier run of the task, on the same
+    /// commit, with the same command and the same environment.
+    ResultChanged,
 }
 
 impl SignalKind {
@@ -478,6 +501,7 @@ impl SignalKind {
             Self::GateNotPassed => "gate_not_passed",
             Self::ProtectedFileChanged => "protected_file_changed",
             Self::HighRisk => "high_risk",
+            Self::ResultChanged => "result_changed",
         }
     }
 }
@@ -552,5 +576,69 @@ pub(crate) mod millis {
         deserializer: D,
     ) -> Result<Duration, D::Error> {
         u64::deserialize(deserializer).map(Duration::from_millis)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::UNIX_EPOCH;
+
+    use super::{Event, RecordedEvent, StateChanged, current_run};
+    use crate::task::TaskId;
+    use crate::task::TaskState::{self, Error, Failed, NeedsReview, Passed, Running, Verifying};
+
+    fn change(from: TaskState, to: TaskState) -> StateChanged {
+        StateChanged {
+            from,
+            to,
+            reason: "test".to_owned(),
+            decision: None,
+        }
+    }
+
+    fn recorded(seq: u64, event: Event) -> RecordedEvent {
+        RecordedEvent {
+            seq,
+            task: TaskId::new(1).unwrap(),
+            recorded_at: UNIX_EPOCH,
+            event,
+        }
+    }
+
+    #[test]
+    fn a_run_starts_when_a_task_that_has_ended_is_active_again() {
+        for (from, to, starts) in [
+            (Running, Verifying, false),
+            (Verifying, Failed, false),
+            (Failed, Verifying, true),
+            (NeedsReview, Verifying, true),
+            (Error, Verifying, true),
+            (NeedsReview, Passed, false),
+        ] {
+            assert_eq!(change(from, to).starts_run(), starts, "{from} to {to}");
+        }
+    }
+
+    #[test]
+    fn the_run_is_counted_from_the_events_alone() {
+        let changes = [
+            (Running, Verifying),
+            (Verifying, Failed),
+            (Failed, Verifying),
+            (Verifying, NeedsReview),
+            (NeedsReview, Verifying),
+            (Verifying, Error),
+        ];
+        let events: Vec<RecordedEvent> = changes
+            .into_iter()
+            .zip(1..)
+            .map(|((from, to), seq)| recorded(seq, Event::StateChanged(change(from, to))))
+            .collect();
+
+        let runs: Vec<u32> = (0..=events.len())
+            .map(|end| current_run(&events[..end]))
+            .collect();
+
+        assert_eq!(runs, [1, 1, 1, 2, 2, 3, 3]);
     }
 }

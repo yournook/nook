@@ -7,8 +7,8 @@
 use std::path::Path;
 
 use crate::Error;
-use crate::branch::resolve_branch;
-use crate::event::{Decider, Decision, Event, StateChanged, Verdict};
+use crate::branch::ensure_at;
+use crate::event::{Decider, Decision, Event, RecordedEvent, StateChanged, Verdict};
 use crate::lock::ProjectLock;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -50,17 +50,9 @@ pub fn decide(
             state: task.state,
         });
     }
-    let commit = last_commit(store, id)?.ok_or(Error::CommitMissing { id })?;
+    let commit = last_commit(&store.events(id)?).ok_or(Error::CommitMissing { id })?;
     if matches!(verdict, Verdict::Approved { .. }) {
-        let current = resolve_branch(repo, &task.branch)?;
-        if current != commit {
-            return Err(Error::BranchMoved {
-                id,
-                branch: task.branch,
-                checked: commit,
-                current,
-            });
-        }
+        ensure_at(repo, id, &task.branch, &commit, "approved")?;
     }
     let decision = Decision {
         by: Decider::User,
@@ -70,14 +62,13 @@ pub fn decide(
     store.change_state(id, StateChanged::decided(task.state, decision)?)
 }
 
-/// The last commit that was recorded for the task.
-fn last_commit(store: &EventStore, id: TaskId) -> Result<Option<String>, Error> {
-    Ok(store
-        .events(id)?
-        .into_iter()
+/// The last commit that was recorded in `events`, which are those of one task.
+pub(crate) fn last_commit(events: &[RecordedEvent]) -> Option<String> {
+    events
+        .iter()
         .rev()
-        .find_map(|recorded| match recorded.event {
-            Event::CommitRecorded(recorded) => Some(recorded.commit),
+        .find_map(|recorded| match &recorded.event {
+            Event::CommitRecorded(recorded) => Some(recorded.commit.clone()),
             _ => None,
-        }))
+        })
 }

@@ -634,3 +634,31 @@ fn a_session_that_has_ended_cannot_be_attached_to() {
     assert_eq!(attach.wait_for_exit(LONG).code(), Some(1));
     attach.wait_for_text(LONG, "its session has ended");
 }
+
+#[test]
+fn a_client_does_not_wait_for_the_checks_of_a_recheck() {
+    let gate = "[[gate]]\nname = \"test\"\ncommand = '''r=../../../../records; \
+                if test -e $r/hold; then touch $r/held; \
+                while test -e $r/hold; do sleep 0.01; done; fi; test -e $r/held'''\n";
+    let fixture = Fixture::new("touch added\n", &format!("{INTERACTIVE}{gate}"));
+    let _stop = StopDaemon(&fixture.home);
+    fixture.start();
+    fixture.wait_for_end(TaskState::Failed);
+    fs::write(fixture.record("hold"), "").expect("the file is written");
+    let recheck = fixture
+        .command(&["task", "recheck", "1"])
+        .output()
+        .expect("nook should run");
+    assert!(recheck.status.success(), "{recheck:?}");
+    wait_until(LONG, || {
+        fixture.record("held").exists().then_some(()).ok_or("")
+    });
+
+    let mut attach = fixture.terminal(&["task", "attach", "1"]);
+
+    assert!(attach.wait_for_exit(LONG).success());
+    attach.wait_for_text(LONG, "the session has ended; task 1 is verifying");
+    fs::remove_file(fixture.record("hold")).expect("the file is removed");
+    // The result changed although the commit did not.
+    fixture.wait_for_end(TaskState::NeedsReview);
+}

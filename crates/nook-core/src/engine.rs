@@ -53,6 +53,9 @@ pub enum Command {
         task: TaskId,
         verdict: Verdict,
     },
+    /// Runs the checks of a task that has ended again, as [`Scheduler::recheck`]
+    /// does.
+    RecheckTask { project: ProjectName, task: TaskId },
     /// Deletes the logs of Cleaned tasks, as [`Scheduler::delete_logs`] does.
     DeleteLogs {
         project: ProjectName,
@@ -191,6 +194,11 @@ impl Engine {
             } => self
                 .scheduler
                 .decide(project, task, verdict)
+                .await
+                .map(Response::from),
+            Command::RecheckTask { project, task } => self
+                .scheduler
+                .recheck(project, task)
                 .await
                 .map(Response::from),
             Command::DeleteLogs { project, task } => self

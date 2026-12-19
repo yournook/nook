@@ -518,7 +518,7 @@ mod tests {
         ErrorCode, PROTOCOL_VERSION, Reply, Request, Response, Session, TaskDetails, TaskId,
         TaskReport, VERSION, parse_request,
     };
-    use crate::config::{Agent, ConfigFile, Gate, OnFail, Worktree};
+    use crate::config::{Agent, ConfigFile, Gate, OnFail, Protect, Worktree};
     use crate::engine::Engine;
     use crate::event::{
         AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, ConfigRecorded,
@@ -723,6 +723,11 @@ mod tests {
                 command: "cargo test".to_owned(),
                 timeout: Duration::from_secs(30),
                 on_fail: OnFail::Review,
+                file: ConfigFile::Project,
+            }],
+            protect: vec![Protect {
+                paths: vec!["docs/spec/**".parse().unwrap()],
+                reason: "people approve the specs".to_owned(),
                 file: ConfigFile::Project,
             }],
             worktree: Worktree {

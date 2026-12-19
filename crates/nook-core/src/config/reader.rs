@@ -9,7 +9,8 @@ use std::time::Duration;
 use toml::{Table, Value};
 
 use super::settings::{Settings, WorktreeSettings};
-use super::{Agent, ConfigFile, ConfigIssue, Gate, OnFail, PROMPT, TASK};
+use super::{Agent, ConfigFile, ConfigIssue, Gate, OnFail, PROMPT, Protect, TASK};
+use crate::pattern::{InvalidPattern, PathPattern};
 
 const DEFAULT_AGENT_TIMEOUT: Duration = Duration::from_hours(1);
 const DEFAULT_CHECK_TIMEOUT: Duration = Duration::from_mins(10);
@@ -96,12 +97,20 @@ impl Reader {
         self.unknown_keys(
             Some(root),
             "",
-            &["max_parallel", "agent", "gate", "worktree", "env"],
+            &[
+                "max_parallel",
+                "agent",
+                "gate",
+                "protect",
+                "worktree",
+                "env",
+            ],
         );
         Settings {
             max_parallel: self.max_parallel(root),
             agents: self.agents(root),
             gates: self.gates(root),
+            protect: self.protect(root),
             worktree: self.worktree(root),
             env: self.env(root),
         }
@@ -241,6 +250,29 @@ impl Reader {
         entries
     }
 
+    fn protect(&mut self, root: &Table) -> Vec<Protect> {
+        let expected = "an array of tables";
+        let list = self.get(Some(root), "", "protect", expected, Value::as_array);
+        let mut rules = Vec::new();
+        for (index, entry) in list.into_iter().flatten().enumerate() {
+            let path = format!("protect[{index}]");
+            let Some(table) = entry.as_table() else {
+                self.issue(
+                    path,
+                    format!("expected a table, found {}", entry.type_str()),
+                );
+                continue;
+            };
+            self.unknown_keys(Some(table), &path, &["paths", "reason"]);
+            rules.push(Protect {
+                paths: self.required_patterns(table, &path, "paths"),
+                reason: self.required_text(Some(table), &path, "reason"),
+                file: self.file,
+            });
+        }
+        rules
+    }
+
     fn worktree(&mut self, root: &Table) -> WorktreeSettings {
         let table = self.table(Some(root), "", "worktree");
         self.unknown_keys(
@@ -364,6 +396,26 @@ impl Reader {
             }
         }
         Some(strings)
+    }
+
+    /// An array of patterns that must be present and not empty.
+    fn required_patterns(&mut self, table: &Table, path: &str, key: &str) -> Vec<PathPattern> {
+        match table.get(key) {
+            None => self.issue(join(path, key), "is required"),
+            Some(Value::Array(list)) if list.is_empty() => {
+                self.issue(join(path, key), "must not be empty");
+            }
+            Some(_) => {}
+        }
+        let mut patterns = Vec::new();
+        let texts = self.strings(Some(table), path, key);
+        for (item_path, text) in texts.into_iter().flatten() {
+            match text.parse() {
+                Ok(pattern) => patterns.push(pattern),
+                Err(error) => self.issue(item_path, InvalidPattern::to_string(&error)),
+            }
+        }
+        patterns
     }
 
     /// An optional array of paths that must stay inside the repository.

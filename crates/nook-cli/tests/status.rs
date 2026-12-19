@@ -10,10 +10,11 @@ use std::process::Output;
 use std::time::Duration;
 
 use common::{LONG, StopDaemon};
-use nook_core::config::OnFail;
+use nook_core::config::{OnFail, RiskLevel};
 use nook_core::event::{
     AgentPrompted, CheckOutcome, CheckResult, CommitRecorded, Decider, Decision, DiffSummary,
-    FileChange, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
+    FileChange, MatchedRiskRule, Risk, Signal, SignalKind, SignalsFound, StateChanged, Subject,
+    TaskCreated, Verdict,
 };
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
@@ -104,6 +105,9 @@ impl Fixture {
         for check in task.checks {
             store.record_check(id, check).expect("recorded");
         }
+        if let Some(risk) = task.risk {
+            store.record_risk(id, risk).expect("recorded");
+        }
         if !task.signals.is_empty() {
             let found = SignalsFound {
                 signals: task.signals,
@@ -159,6 +163,7 @@ impl Fixture {
                 agent_prompt: Some("explain the login"),
                 files: Some(Vec::new()),
                 checks: vec![check("fmt", CheckOutcome::Passed, Some(0), 340)],
+                risk: Some(low_risk()),
                 steps: &["agent", "check-1"],
                 ..Recorded::new(TaskState::Passed, "every check passed")
             },
@@ -220,6 +225,7 @@ impl Fixture {
                 ..Recorded::new(TaskState::NeedsReview, "every check passed, but")
             },
             gate_not_passed(),
+            high_risk(),
         ]
         .map(|task| self.record(task))
         .to_vec()
@@ -236,6 +242,7 @@ struct Recorded {
     reason: &'static str,
     files: Option<Vec<FileChange>>,
     checks: Vec<CheckResult>,
+    risk: Option<Risk>,
     signals: Vec<Signal>,
     /// What a person decided. The task is recorded in `state` and then
     /// decided about, so `state` must be Needs review.
@@ -254,6 +261,7 @@ impl Recorded {
             reason,
             files: None,
             checks: Vec::new(),
+            risk: None,
             signals: Vec::new(),
             decision: None,
             steps: &[],
@@ -296,6 +304,51 @@ fn gate_not_passed() -> Recorded {
         ..Recorded::new(
             TaskState::NeedsReview,
             "the gate \"mutants\" exited with code 2",
+        )
+    }
+}
+
+fn low_risk() -> Risk {
+    Risk {
+        level: RiskLevel::Low,
+        rules: Vec::new(),
+    }
+}
+
+/// A task that two risk rules match, one of them with high risk. The reason of the
+/// other one tries to control the terminal.
+fn high_risk() -> Recorded {
+    let rule = |level, reason: &str, files: &[&str]| MatchedRiskRule {
+        level,
+        reason: reason.to_owned(),
+        files: files.iter().map(|&file| file.to_owned()).collect(),
+    };
+    Recorded {
+        files: Some(changed_files()),
+        checks: vec![check("fmt", CheckOutcome::Passed, Some(0), 340)],
+        risk: Some(Risk {
+            level: RiskLevel::High,
+            rules: vec![
+                rule(RiskLevel::High, "public API", &["src/lib.rs"]),
+                rule(
+                    RiskLevel::Medium,
+                    "\u{1b}[31mred",
+                    &["src/lib.rs", "logo.png"],
+                ),
+            ],
+        }),
+        signals: vec![Signal {
+            kind: SignalKind::HighRisk,
+            subject: Some(Subject::File {
+                path: "src/lib.rs".to_owned(),
+                line: None,
+            }),
+            detail: "the risk is high because src/lib.rs changed (public API)".to_owned(),
+        }],
+        steps: &["agent", "check-1"],
+        ..Recorded::new(
+            TaskState::NeedsReview,
+            "every check passed, but the risk is high because src/lib.rs changed (public API)",
         )
     }
 }

@@ -20,7 +20,7 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 
 ## What Nook protects
 
-**The verdict belongs to the commit.** A task is Passed only if there is at least one check, every check from the trusted settings passed, and the worktree held the recorded commit when each of them started. If something speaks against trusting that result, the task is Needs review instead. So far, this is a task that changed nothing, that has no check, in which a check with `on_fail = "review"` did not pass, or that changed a protected file. Only a person makes such a task Passed, with `nook task approve`. The approval is about the commit that was checked, and it is refused if the task branch no longer points to that commit. Nook records who decided, why, and about which commit.
+**The verdict belongs to the commit.** A task is Passed only if there is at least one check, every check from the trusted settings passed, and the worktree held the recorded commit when each of them started. If something speaks against trusting that result, the task is Needs review instead. So far, this is a task that changed nothing, that has no check, in which a check with `on_fail = "review"` did not pass, that changed a protected file, or whose risk is high. Only a person makes such a task Passed, with `nook task approve`. The approval is about the commit that was checked, and it is refused if the task branch no longer points to that commit. Nook records who decided, why, and about which commit.
 
 - Nook finds the Git directory of the worktree before the agent starts, and keeps using it. It compares files through an index of its own.
 - If a file differs from the commit, or is neither in it nor ignored, no further check starts, and the task is an Error.
@@ -28,6 +28,8 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 - A repository inside the worktree is refused unless the base branch has a submodule there. The files of a submodule must match the commit that the task branch names.
 
 **Protected files need a person.** If a task adds, changes, or deletes a file that a `[[protect]]` rule matches, or the `nook.toml`, it cannot become Passed on its own. The rules come from the settings of the task, so an agent that removes a rule does not escape it. Nook compares the commit that the task started from with the commit that the checks ran on. It does not stop the agent from writing the file.
+
+**A change with high risk needs a person.** If a task adds, changes, or deletes a file that a `[[risk.rule]]` with `level = "high"` matches, it cannot become Passed on its own either. These rules come from the settings of the task as well. A rule with `low` or `medium` only shows its level and reason in `nook status <task-id>`.
 
 **A task keeps its settings.** Nook reads both `nook.toml` files when a task leaves the queue and records the result with the task. A later change of either file does not reach the task.
 

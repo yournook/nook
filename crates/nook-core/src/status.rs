@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::event::{CheckResult, Decision, DiffSummary, Event, Signal};
+use crate::event::{CheckResult, Decision, DiffSummary, Event, Risk, Signal};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_log::{self, LogFiles, Step};
@@ -60,6 +60,9 @@ pub struct TaskDetails {
     pub commit: Option<String>,
     /// The checks that have ended, in the order they ran.
     pub checks: Vec<CheckReport>,
+    /// The risk of the changes, once every check has ended and none failed the
+    /// task. `None` for a task that was checked before this field.
+    pub risk: Option<Risk>,
     /// Why a person has to look at the task although no check failed, in
     /// order. They stay when the person has decided.
     pub signals: Vec<Signal>,
@@ -113,6 +116,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     let mut diff = None;
     let mut checks: Vec<CheckReport> = Vec::new();
     let mut running_check = None;
+    let mut risk = None;
     let mut signals = Vec::new();
     let mut decision = None;
     for recorded in store.events(id)? {
@@ -127,6 +131,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
                     result,
                 });
             }
+            Event::RiskJudged(judged) => risk = Some(judged),
             Event::SignalsFound(found) => signals = found.signals,
             Event::TaskCreated(created) => {
                 (agent, prompt) = (created.agent, created.prompt);
@@ -156,6 +161,7 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
         agent_prompt,
         commit,
         checks,
+        risk,
         signals,
         decision,
         diff,

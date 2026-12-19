@@ -27,7 +27,7 @@ use tokio::sync::watch;
 use crate::Error;
 use crate::event::{
     AgentPrompted, CheckResult, CheckStarted, CommitRecorded, ConfigRecorded, DiffSummary, Event,
-    ProcessGroupStarted, RecordedEvent, RefsChanged, SignalsFound, StateChanged, TaskCreated,
+    ProcessGroupStarted, RecordedEvent, RefsChanged, Risk, SignalsFound, StateChanged, TaskCreated,
     WorktreePrepared, from_millis, to_millis,
 };
 use crate::paths::NookDir;
@@ -127,6 +127,8 @@ UPDATE tasks SET previous_state = (
     // The signal `gate_not_passed`.
     "",
     // The signal `protected_file_changed`.
+    "",
+    // The `risk_judged` event and the signal `high_risk`.
     "",
     // `interactive` in the `task_created` event, which an older nook would
     // ignore and run the agent without a terminal.
@@ -559,6 +561,16 @@ impl EventStore {
         self.record(id, &Event::ConfigRecorded(config))
     }
 
+    /// Records the risk of a task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn record_risk(&mut self, id: TaskId, risk: Risk) -> Result<(), Error> {
+        self.record(id, &Event::RiskJudged(risk))
+    }
+
     /// Records every signal that was found for a task.
     ///
     /// # Errors
@@ -781,6 +793,7 @@ fn apply_to_tasks(
         | Event::RefsChanged(_)
         | Event::AgentPrompted(_)
         | Event::SignalsFound(_)
+        | Event::RiskJudged(_)
         | Event::ConfigRecorded(_) => {}
     }
     Ok(())

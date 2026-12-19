@@ -9,7 +9,9 @@ use std::time::Duration;
 use toml::{Table, Value};
 
 use super::settings::{Settings, WorktreeSettings};
-use super::{Agent, ConfigFile, ConfigIssue, Gate, OnFail, PROMPT, Protect, TASK};
+use super::{
+    Agent, ConfigFile, ConfigIssue, Gate, OnFail, PROMPT, Protect, RiskLevel, RiskRule, TASK,
+};
 use crate::pattern::{InvalidPattern, PathPattern};
 
 const DEFAULT_AGENT_TIMEOUT: Duration = Duration::from_hours(1);
@@ -102,6 +104,7 @@ impl Reader {
                 "agent",
                 "gate",
                 "protect",
+                "risk",
                 "worktree",
                 "env",
             ],
@@ -111,6 +114,7 @@ impl Reader {
             agents: self.agents(root),
             gates: self.gates(root),
             protect: self.protect(root),
+            risk: self.risk(root),
             worktree: self.worktree(root),
             env: self.env(root),
         }
@@ -266,26 +270,46 @@ impl Reader {
     }
 
     fn protect(&mut self, root: &Table) -> Vec<Protect> {
-        let expected = "an array of tables";
-        let list = self.get(Some(root), "", "protect", expected, Value::as_array);
-        let mut rules = Vec::new();
-        for (index, entry) in list.into_iter().flatten().enumerate() {
-            let path = format!("protect[{index}]");
-            let Some(table) = entry.as_table() else {
-                self.issue(
-                    path,
-                    format!("expected a table, found {}", entry.type_str()),
-                );
-                continue;
-            };
-            self.unknown_keys(Some(table), &path, &["paths", "reason"]);
-            rules.push(Protect {
+        self.tables(Some(root), "", "protect", &["paths", "reason"])
+            .into_iter()
+            .map(|(path, table)| Protect {
                 paths: self.required_patterns(table, &path, "paths"),
                 reason: self.required_text(Some(table), &path, "reason"),
                 file: self.file,
-            });
+            })
+            .collect()
+    }
+
+    fn risk(&mut self, root: &Table) -> Vec<RiskRule> {
+        let table = self.table(Some(root), "", "risk");
+        self.unknown_keys(table, "risk", &["rule"]);
+        self.tables(table, "risk", "rule", &["paths", "level", "reason"])
+            .into_iter()
+            .map(|(path, table)| RiskRule {
+                paths: self.required_patterns(table, &path, "paths"),
+                level: self.risk_level(table, &path),
+                reason: self.required_text(Some(table), &path, "reason"),
+                file: self.file,
+            })
+            .collect()
+    }
+
+    /// The `level` of a risk rule, which must be present. Returns `Low` after
+    /// reporting.
+    fn risk_level(&mut self, table: &Table, path: &str) -> RiskLevel {
+        let text = self.required_text(Some(table), path, "level");
+        match text.as_str() {
+            "low" => return RiskLevel::Low,
+            "medium" => return RiskLevel::Medium,
+            "high" => return RiskLevel::High,
+            // Already reported.
+            "" => {}
+            other => self.issue(
+                join(path, "level"),
+                format!("unknown value {other:?}, expected \"low\", \"medium\", or \"high\""),
+            ),
         }
-        rules
+        RiskLevel::Low
     }
 
     fn worktree(&mut self, root: &Table) -> WorktreeSettings {
@@ -367,6 +391,32 @@ impl Reader {
 
     fn table<'a>(&mut self, table: Option<&'a Table>, path: &str, key: &str) -> Option<&'a Table> {
         self.get(table, path, key, "a table", Value::as_table)
+    }
+
+    /// An optional array of tables with no keys but `known`, each with its key
+    /// path, such as `protect[0]`.
+    fn tables<'a>(
+        &mut self,
+        table: Option<&'a Table>,
+        path: &str,
+        key: &str,
+        known: &[&str],
+    ) -> Vec<(String, &'a Table)> {
+        let list = self.get(table, path, key, "an array of tables", Value::as_array);
+        let mut tables = Vec::new();
+        for (index, entry) in list.into_iter().flatten().enumerate() {
+            let path = format!("{}[{index}]", join(path, key));
+            if let Some(table) = entry.as_table() {
+                self.unknown_keys(Some(table), &path, known);
+                tables.push((path, table));
+            } else {
+                self.issue(
+                    path,
+                    format!("expected a table, found {}", entry.type_str()),
+                );
+            }
+        }
+        tables
     }
 
     /// An optional string that, when present, must not be blank. Returns it trimmed.

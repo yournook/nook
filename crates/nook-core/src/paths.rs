@@ -16,7 +16,8 @@
 //! │   ├── git.lock                  # held while worktrees or branches change
 //! │   ├── index-<task-id>           # the files of an active task, for git
 //! │   ├── logs/<task-id>/               # setup, agent, check-1, check-2, …
-//! │                                    # each as <name>.stdout, <name>.stderr
+//! │                                    # each as <name>.stdout, <name>.stderr,
+//! │                                    # and check-1.files/ for what it writes
 //! │   └── diffs/<task-id>.diff          # what the task changed
 //! └── worktrees/<project>/<dir-name>/
 //! ```

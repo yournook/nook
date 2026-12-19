@@ -1,10 +1,14 @@
 //! Running the checks of a task and deciding whether it passed.
 //!
-//! The checks run one after another in the task's worktree, in the order of
-//! the settings, each as the leader of its own process group. All of them run
-//! even if one fails. Only their exit codes and timeouts decide whether the task
-//! failed, never what the agent said. If all of them passed, the signals decide
-//! whether the task is Passed or needs review.
+//! The checks run one after another in the task's worktree, each as the leader
+//! of its own process group. First come those with [`OnFail::Fail`], in the order
+//! of the settings. All of them run even if one fails, and the task is then
+//! Failed. Only their exit codes and timeouts decide that, never what the agent
+//! said.
+//!
+//! If all of them passed, those with [`OnFail::Review`] run in the same way. One
+//! that does not pass is a signal. The signals decide whether the task is Passed
+//! or needs review.
 //!
 //! However a check ends, its whole process group is stopped before the next
 //! one starts, so that a process it left behind cannot affect another check.
@@ -25,11 +29,11 @@ use tokio::process::Command;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
-use crate::config::{self, LoadedConfig};
-use crate::environment::Environment;
+use crate::config::{self, LoadedConfig, OnFail};
+use crate::environment::{CheckVariables, Environment};
 use crate::error::{describe, describe_exit};
 use crate::event::{CheckOutcome, CheckResult, CheckStarted, DiffSummary, RefChange, StateChanged};
-use crate::judgment::{self, Facts};
+use crate::judgment::{self, EndedCheck, Facts};
 use crate::prepared;
 use crate::project::ProjectName;
 use crate::refs;
@@ -72,21 +76,23 @@ pub struct CheckRun<'a> {
 ///
 /// Each command runs with `/bin/sh -c` in the worktree, with its standard input
 /// closed. A check passes if it exits with code 0. It fails if it exits in any
-/// other way or runs longer than its timeout. The task is Failed if a check did
-/// not pass. Otherwise it is Needs review if there is a signal, and Passed if
-/// there is none.
+/// other way or runs longer than its timeout. The task is Failed if a check with
+/// [`OnFail::Fail`] did not pass, and those with [`OnFail::Review`] then do not
+/// run. Otherwise it is Needs review if there is a signal, and Passed if there
+/// is none.
 ///
 /// The output of the first check goes to `check-1.stdout` and `check-1.stderr`
 /// in the log directory, that of the second to `check-2.stdout` and
 /// `check-2.stderr`, and so on. The files are numbered because the name of a
 /// check can hold characters that a file name cannot. The recorded results of
-/// the task are in the same order.
+/// the task are in the same order. Each check also gets an empty directory there
+/// as `NOOK_CHECK_DIR`, so that the files it writes do not change the worktree.
 ///
 /// The task moves to Error, and the remaining checks do not run, if the worktree
 /// does not match the commit when a check is about to start, a log of the check
-/// cannot be opened, the check cannot be started, its process group cannot
-/// be stopped, its result cannot be recorded, or the supervisor shuts down or
-/// `cancel` completes while it runs.
+/// cannot be opened, its directory cannot be created, the check cannot be started,
+/// its process group cannot be stopped, its result cannot be recorded, or the
+/// supervisor shuts down or `cancel` completes while it runs.
 ///
 /// The checks run code that the agent wrote, so `changed_refs` is awaited after
 /// the last one, and the refs it returns move the task to Error.
@@ -108,7 +114,7 @@ pub async fn run(
         tracing::info!(task = %id, %trigger, reason, "the checks ended");
         StateChanged::new(TaskState::Verifying, trigger, reason)
     };
-    let (results, failures) = match run_all(supervisor, store, &run, pin!(cancel)).await {
+    let checks = match run_all(supervisor, store, &run, pin!(cancel)).await {
         Ok(ended) => ended,
         Err((trigger, reason)) => {
             let task = store.change_state(id, end(trigger, reason)?)?;
@@ -119,10 +125,14 @@ pub async fn run(
     if task.state != TaskState::Verifying {
         return Ok(task);
     }
+    let failures: Vec<String> = checks
+        .iter()
+        .filter_map(|check| check.failure_with(OnFail::Fail))
+        .collect();
     let (trigger, reason) = if failures.is_empty() {
         let signals = judgment::signals(&Facts {
             changes: run.changes,
-            checks: &results,
+            checks: &checks,
             config: run.config,
         });
         judgment::judge(store, id, signals)?
@@ -133,21 +143,27 @@ pub async fn run(
     store.change_state(id, end(trigger, reason)?)
 }
 
-/// Runs the checks and returns their results and how each one that did not pass
-/// failed, or what kept them from running to the end and why.
+/// Runs the checks and returns how each one ended, or what kept them from running
+/// to the end and why.
 async fn run_all(
     supervisor: &Supervisor,
     store: &mut EventStore,
     run: &CheckRun<'_>,
     mut cancel: Pin<&mut impl Future<Output = ()>>,
-) -> Result<(Vec<CheckResult>, Vec<String>), (Trigger, String)> {
-    let mut results = Vec::new();
-    let mut failures = Vec::new();
-    for (number, check) in (1..).zip(&run.config.config.gates) {
+) -> Result<Vec<EndedCheck>, (Trigger, String)> {
+    let mut gates: Vec<&config::Gate> = run.config.config.gates.iter().collect();
+    // The sort is stable, so the order of the settings is kept otherwise.
+    gates.sort_by_key(|gate| gate.on_fail);
+    let mut ended: Vec<EndedCheck> = Vec::new();
+    let mut failed = false;
+    for (number, check) in (1..).zip(gates) {
+        if failed && check.on_fail == OnFail::Review {
+            break;
+        }
         match run_one(supervisor, store, run, number, check, cancel.as_mut()).await {
-            Ok((result, failure)) => {
-                results.push(result);
-                failures.extend(failure.map(|failure| format!("{:?} {failure}", check.name)));
+            Ok(check) => {
+                failed |= check.failure_with(OnFail::Fail).is_some();
+                ended.push(check);
             }
             Err(error @ Error::Interrupted { .. }) => {
                 return Err((Trigger::Interrupted, describe(&error)));
@@ -164,12 +180,11 @@ async fn run_all(
             }
         }
     }
-    Ok((results, failures))
+    Ok(ended)
 }
 
 /// Runs `check`, the `number`th from 1, to its end, stops what is left of its
-/// process group, and records the result. Returns the result and how the check
-/// failed, or `None` if it passed.
+/// process group, and records the result.
 async fn run_one(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -177,7 +192,7 @@ async fn run_one(
     number: usize,
     check: &config::Gate,
     cancel: Pin<&mut impl Future<Output = ()>>,
-) -> Result<(CheckResult, Option<String>), Error> {
+) -> Result<EndedCheck, Error> {
     let (git, commit) = (run.git.clone(), run.commit.to_owned());
     let prepared: Vec<PathBuf> = prepared::paths(&run.config.config.worktree).collect();
     spawn_blocking(move || git.ensure_matches(&commit, &prepared))
@@ -227,6 +242,7 @@ async fn run_one(
     tracing::info!(task = %run.task.id, check = check.name, ?outcome, ?duration, "a check ended");
     let result = CheckResult {
         name: check.name.clone(),
+        on_fail: check.on_fail,
         outcome,
         exit_code,
         duration,
@@ -235,18 +251,25 @@ async fn run_one(
         env_hash: run.environment.hash().to_string(),
     };
     store.record_check(run.task.id, result.clone())?;
-    Ok((result, failure))
+    Ok(EndedCheck { result, failure })
 }
 
 fn command(run: &CheckRun<'_>, number: usize, check: &config::Gate) -> Result<StepCommand, Error> {
     let mut command = Command::new("/bin/sh");
     command.args(["-c", &check.command]);
+    let step = task_log::check_step(number);
+    let dir = task_log::check_dir(run.logs, &step);
     let surroundings = Surroundings {
         task: run.task,
         project: run.project,
         environment: run.environment,
         logs: run.logs,
-        diff: Some(run.diff),
+        check: Some(CheckVariables {
+            diff: run.diff,
+            dir: &dir,
+        }),
     };
-    surroundings.apply(command, &task_log::check_step(number))
+    let command = surroundings.apply(command, &step)?;
+    task_log::create_check_dir(&dir)?;
+    Ok(command)
 }

@@ -104,6 +104,17 @@ impl Agent {
     }
 }
 
+/// What happens if a gate does not pass. The gates run in this order.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OnFail {
+    /// The task is Failed.
+    #[default]
+    Fail,
+    /// A person has to look at the task. For a check of the tests themselves.
+    Review,
+}
+
 /// One `[[gate]]` entry: a check with a name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Gate {
@@ -114,6 +125,10 @@ pub struct Gate {
     /// How long the check may take.
     #[serde(rename = "timeout_ms", with = "millis")]
     pub timeout: Duration,
+    /// What happens if the check does not pass. Events older than this field
+    /// have only gates that fail the task.
+    #[serde(default)]
+    pub on_fail: OnFail,
     /// The file that the entry is from.
     pub file: ConfigFile,
 }
@@ -298,7 +313,7 @@ mod tests {
     use nook_test_support::{TempHome, TestRepo, git};
 
     use super::reader::parse_duration;
-    use super::{Config, ConfigFile, ConfigIssue, LoadedConfig, Settings};
+    use super::{Config, ConfigFile, ConfigIssue, LoadedConfig, OnFail, Settings};
     use crate::Error;
     use crate::paths::NookDir;
 
@@ -1043,6 +1058,15 @@ mod tests {
         );
         let plain = parse(MINIMAL).unwrap();
         assert_eq!(plain.agents[0].prompt_for(task), task);
+    }
+
+    #[test]
+    fn a_gate_fails_the_task_unless_it_says_otherwise() {
+        let on_fail = |text: &str| parse(text).unwrap().gates[0].on_fail;
+        assert_eq!(on_fail(MINIMAL), OnFail::Fail);
+        assert_eq!(on_fail(TWO_AGENTS), OnFail::Fail);
+        let review = TWO_AGENTS.replace("\"fail\"", "\"review\"");
+        assert_eq!(on_fail(&review), OnFail::Review);
     }
 
     #[test]

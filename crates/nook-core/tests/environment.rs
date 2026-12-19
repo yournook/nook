@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use nook_core::Error;
 use nook_core::config::{Config, ConfigFile, Settings};
 use nook_core::daemon::Daemon;
-use nook_core::environment::{Environment, TASK_VARIABLES, TaskVariables};
+use nook_core::environment::{CheckVariables, Environment, TASK_VARIABLES, TaskVariables};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::task::TaskId;
@@ -85,7 +85,7 @@ fn daemon_fixture() {
                 worktree: &worktree,
                 project: &project,
                 branch: &format!("nook/{task}"),
-                diff: None,
+                check: None,
             },
         );
         let status = daemon
@@ -194,7 +194,7 @@ async fn an_env_override_wins_over_the_login_shell() {
         worktree: home.path(),
         project: &project,
         branch: "nook/1",
-        diff: None,
+        check: None,
     };
 
     let from_login = output_of(&login, &task, r#"printf %s "$SHARED""#).await;
@@ -206,28 +206,34 @@ async fn an_env_override_wins_over_the_login_shell() {
 }
 
 #[tokio::test]
-async fn checks_and_agents_see_the_task_variables_and_only_checks_the_diff() {
+async fn checks_and_agents_see_the_task_variables_and_only_checks_their_own() {
     let home = TempHome::new();
     let worktree = home.path().join("worktree");
     std::fs::create_dir(&worktree).unwrap();
     let shell = stand_in_shell(home.path(), PROFILE);
-    // A daemon that a check of another nook started can inherit a `NOOK_DIFF`.
-    let stale = [("NOOK_DIFF".to_owned(), "/stale".to_owned())].into();
+    // A daemon that a check of another nook started can inherit these.
+    let stale = ["NOOK_DIFF", "NOOK_CHECK_DIR"]
+        .map(|name| (name.to_owned(), "/stale".to_owned()))
+        .into();
     let environment = Environment::from_shell(&shell, DEADLINE)
         .await
         .unwrap()
         .with_overrides(&stale);
     let project: ProjectName = "demo".parse().unwrap();
     let diff = home.path().join("42.diff");
+    let dir = home.path().join("check-1.files");
     let task = TaskVariables {
         id: TaskId::new(42).unwrap(),
         worktree: &worktree,
         project: &project,
         branch: "feature/login",
-        diff: None,
+        check: None,
     };
     let for_check = TaskVariables {
-        diff: Some(&diff),
+        check: Some(CheckVariables {
+            diff: &diff,
+            dir: &dir,
+        }),
         ..task
     };
     let mut expected: BTreeMap<String, String> = [
@@ -260,6 +266,7 @@ async fn checks_and_agents_see_the_task_variables_and_only_checks_the_diff() {
 
     assert_eq!(task_variables(agent.env()), expected);
     expected.insert("NOOK_DIFF".to_owned(), diff.display().to_string());
+    expected.insert("NOOK_CHECK_DIR".to_owned(), dir.display().to_string());
     assert_eq!(task_variables(check), expected);
 }
 

@@ -14,6 +14,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_MUTANTS_VERSION: 27.1.0
 
 jobs:
   check:
@@ -29,6 +30,9 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+        with:
+          # The cache also holds the installed cargo-mutants.
+          key: cargo-mutants-${{ env.CARGO_MUTANTS_VERSION }}
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
@@ -36,6 +40,10 @@ jobs:
       # The experiments have their own workflow, platform-experiments.yml.
       - name: Test with an unwritable HOME
         run: scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments
+      - name: Install cargo-mutants
+        run: cargo install cargo-mutants --version "=$CARGO_MUTANTS_VERSION" --locked
+      - name: Test the gate with the real cargo-mutants
+        run: cargo test -p nook-cli --test mutants --locked -- --ignored
 
   msrv:
     name: MSRV

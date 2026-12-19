@@ -1,4 +1,4 @@
-//! Deciding whether a task without a failed check can be trusted.
+//! Deciding whether a task that no check failed can be trusted.
 //!
 //! Checks that pass do not show that a change is right. What speaks against it
 //! is a [`Signal`]. A task without one is Passed, and a task with at least one is
@@ -10,11 +10,12 @@
 //! always give the same signals. A new kind is a new module, a line in that
 //! list, and a new [`SignalKind`](crate::event::SignalKind).
 
+mod gate_not_passed;
 mod no_gate;
 mod nothing_changed;
 
 use crate::Error;
-use crate::config::LoadedConfig;
+use crate::config::{LoadedConfig, OnFail};
 use crate::event::{CheckResult, DiffSummary, Signal, SignalKind, SignalsFound};
 use crate::store::EventStore;
 use crate::task::TaskId;
@@ -25,16 +26,39 @@ use crate::transition::Trigger;
 pub struct Facts<'a> {
     /// What the task changed compared to its base commit.
     pub changes: &'a DiffSummary,
-    /// The result of every check, in the order they ran.
-    pub checks: &'a [CheckResult],
+    /// Every check, in the order they ran.
+    pub checks: &'a [EndedCheck],
     /// The configuration that the task ran with.
     pub config: &'a LoadedConfig,
+}
+
+/// A check that has ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EndedCheck {
+    /// The recorded result.
+    pub result: CheckResult,
+    /// How the check failed, such as `exited with code 1`, or `None` if it
+    /// passed.
+    pub failure: Option<String>,
+}
+
+impl EndedCheck {
+    /// The name of the check and how it failed, or `None` if it passed or if
+    /// that does not lead to `on_fail`.
+    pub(crate) fn failure_with(&self, on_fail: OnFail) -> Option<String> {
+        let failure = self.failure.as_ref()?;
+        (self.result.on_fail == on_fail).then(|| format!("{:?} {failure}", self.result.name))
+    }
 }
 
 /// Finds the signals of one kind.
 type Detector = fn(&Facts<'_>) -> Vec<Signal>;
 
-const DETECTORS: &[Detector] = &[nothing_changed::detect, no_gate::detect];
+const DETECTORS: &[Detector] = &[
+    nothing_changed::detect,
+    no_gate::detect,
+    gate_not_passed::detect,
+];
 
 /// Every signal in `facts`, in the order of [`Signal`].
 #[must_use]
@@ -49,7 +73,7 @@ fn run(detectors: &[Detector], facts: &Facts<'_>) -> Vec<Signal> {
 }
 
 /// Records `signals` as one event, if there are any, and returns how the task
-/// `id`, whose checks all passed, ends and why.
+/// `id`, which no check failed, ends and why.
 ///
 /// # Errors
 ///
@@ -64,13 +88,14 @@ pub(crate) fn judge(
     }
     let details: Vec<&str> = signals.iter().map(|signal| &*signal.detail).collect();
     let details = details.join(", ");
-    let reason = if signals
-        .iter()
-        .any(|signal| signal.kind == SignalKind::NoGate)
-    {
-        details
-    } else {
+    let every_check_passed = signals.iter().all(|signal| match signal.kind {
+        SignalKind::NothingChanged => true,
+        SignalKind::NoGate | SignalKind::GateNotPassed => false,
+    });
+    let reason = if every_check_passed {
         format!("every check passed, but {details}")
+    } else {
+        details
     };
     store.record_signals(id, SignalsFound { signals })?;
     Ok((Trigger::SignalsFound, reason))
@@ -163,6 +188,18 @@ mod tests {
             let signals = vec![in_line(9), in_line(10)];
             assert_eq!(events, [Event::SignalsFound(SignalsFound { signals })]);
         }
+    }
+
+    #[test]
+    fn the_reason_does_not_say_that_checks_passed_if_one_did_not() {
+        let ((trigger, reason), _) = judged(vec![Signal {
+            kind: SignalKind::GateNotPassed,
+            subject: None,
+            detail: "the gate \"mutants\" exited with code 2".to_owned(),
+        }]);
+
+        assert_eq!(trigger, Trigger::SignalsFound);
+        assert_eq!(reason, "the gate \"mutants\" exited with code 2");
     }
 
     #[test]

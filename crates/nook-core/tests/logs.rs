@@ -93,12 +93,14 @@ async fn run_task(files: &[(&str, &[u8])], setup: &str, agent: &str, checks: [&s
     }
 }
 
-/// Every file in `dir` with its contents.
+/// Every file in `dir` with its contents, without the directories for what the
+/// checks write.
 fn read_all(dir: &Path) -> BTreeMap<String, Vec<u8>> {
     fs::read_dir(dir)
         .unwrap()
+        .map(Result::unwrap)
+        .filter(|entry| entry.file_type().unwrap().is_file())
         .map(|entry| {
-            let entry = entry.unwrap();
             let name = entry.file_name().into_string().unwrap();
             (name, fs::read(entry.path()).unwrap())
         })

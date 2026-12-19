@@ -12,7 +12,7 @@ use tokio::process::Command;
 use tokio::time::{Instant, sleep};
 
 use crate::Error;
-use crate::environment::{Environment, TaskVariables};
+use crate::environment::{CheckVariables, Environment, TaskVariables};
 use crate::project::ProjectName;
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
@@ -26,8 +26,8 @@ pub(crate) struct Surroundings<'a> {
     pub(crate) project: &'a ProjectName,
     pub(crate) environment: &'a Environment,
     pub(crate) logs: &'a Path,
-    /// The file with the diff of the task, once there is one.
-    pub(crate) diff: Option<&'a Path>,
+    /// What only a check gets.
+    pub(crate) check: Option<CheckVariables<'a>>,
 }
 
 /// A command that is ready to run as a step, with what limits its logs.
@@ -50,7 +50,7 @@ impl Surroundings<'_> {
                 worktree: &self.task.worktree,
                 project: self.project,
                 branch: &self.task.branch,
-                diff: self.diff,
+                check: self.check,
             },
         );
         Ok(StepCommand { command, trimmer })

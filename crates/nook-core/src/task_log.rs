@@ -210,6 +210,30 @@ pub(crate) fn redirect(command: &mut Command, logs: &Path, name: &str) -> Result
     Ok(Trimmer::start([stdout, stderr]))
 }
 
+/// The directory in `logs` for the files that the check `step` writes. It is
+/// deleted with the logs.
+pub(crate) fn check_dir(logs: &Path, step: &str) -> PathBuf {
+    logs.join(format!("{step}.files"))
+}
+
+/// Creates the empty directory `path`, replacing that of an earlier run. It is
+/// accessible only by its owner.
+///
+/// # Errors
+///
+/// Returns [`Error::CheckDirectory`] if the directory cannot be created, or the
+/// earlier one cannot be deleted.
+pub(crate) fn create_check_dir(path: &Path) -> Result<(), Error> {
+    match fs::remove_dir_all(path) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => DirBuilder::new().mode(0o700).create(path),
+    }
+    .map_err(|source| Error::CheckDirectory {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
 /// Opens an empty file for appending. On Linux, a process that opens
 /// `/dev/stdout` gets its own offset in the file. Without append mode, it and
 /// the other processes would overwrite each other's output.

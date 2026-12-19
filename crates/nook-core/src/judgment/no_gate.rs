@@ -23,7 +23,7 @@ mod tests {
     use super::super::Facts;
     use super::super::tests::facts;
     use super::detect;
-    use crate::config::{ConfigFile, Gate};
+    use crate::config::{ConfigFile, Gate, OnFail};
     use crate::event::{DiffSummary, SignalKind};
 
     #[test]
@@ -41,6 +41,7 @@ mod tests {
                 name: "test".to_owned(),
                 command: "true".to_owned(),
                 timeout: Duration::from_secs(1),
+                on_fail: OnFail::Fail,
                 file: ConfigFile::Home,
             });
             let config = &config;

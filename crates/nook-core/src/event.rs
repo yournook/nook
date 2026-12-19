@@ -24,7 +24,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::{Agent, Gate, LoadedConfig, Worktree};
+use crate::config::{Agent, Gate, LoadedConfig, OnFail, Worktree};
 use crate::task::{TaskId, TaskState};
 
 /// Something that happened to a task.
@@ -62,7 +62,8 @@ pub enum Event {
     /// A check is about to run.
     #[serde(rename = "check_started")]
     CheckStarted(CheckStarted),
-    /// No check failed, but something speaks against trusting the result.
+    /// No check failed the task, but something speaks against trusting the
+    /// result.
     #[serde(rename = "signals_found")]
     SignalsFound(SignalsFound),
     /// The configuration of the task was fixed, right after the task left the
@@ -141,6 +142,10 @@ pub enum Verdict {
 pub struct CheckResult {
     /// The name of the check.
     pub name: String,
+    /// What it means for the task if the check did not pass. Events older than
+    /// this field have only checks that fail the task.
+    #[serde(default)]
+    pub on_fail: OnFail,
     /// How the check ended.
     pub outcome: CheckOutcome,
     /// The exit code, if the check exited on its own.
@@ -164,9 +169,10 @@ pub struct CheckStarted {
     /// The name of the check.
     pub name: String,
     /// The position of the check among the checks of the task, from 1, in the
-    /// order of the settings.
+    /// order they run.
     pub number: u32,
-    /// How many checks the task has.
+    /// How many checks the task has, with those that do not run if an earlier
+    /// one fails the task.
     pub total: u32,
 }
 
@@ -347,8 +353,8 @@ pub struct SignalsFound {
     pub signals: Vec<Signal>,
 }
 
-/// A fact that keeps a task whose checks all passed from being Passed until a
-/// person has looked at it.
+/// A fact that keeps a task that no check failed from being Passed until a person
+/// has looked at it.
 ///
 /// Signals are ordered by their kind, in the order of [`SignalKind`], then by
 /// their subject, and then by their detail.
@@ -413,6 +419,8 @@ pub enum SignalKind {
     NothingChanged,
     /// The task has no gate.
     NoGate,
+    /// A gate with [`OnFail::Review`] did not pass.
+    GateNotPassed,
 }
 
 impl SignalKind {
@@ -422,6 +430,7 @@ impl SignalKind {
         match self {
             Self::NothingChanged => "nothing_changed",
             Self::NoGate => "no_gate",
+            Self::GateNotPassed => "gate_not_passed",
         }
     }
 }

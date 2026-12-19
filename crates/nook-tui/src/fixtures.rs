@@ -129,6 +129,7 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         worktree: PathBuf::from("/worktree"),
         agent: Some("claude".to_owned()),
         prompt: overview.prompt.clone(),
+        scope: Vec::new(),
         agent_prompt: overview.prompt.clone(),
         commit: None,
         runs: 1,

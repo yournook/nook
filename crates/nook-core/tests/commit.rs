@@ -1,7 +1,8 @@
 //! Committing what the agent changed (#20), with shell scripts as fake agents
 //! in the worktrees of real repositories.
 
-use std::path::Path;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -85,6 +86,18 @@ impl Fixture {
 
     /// Prepares the worktree, runs `agent` in it, and commits what it left.
     async fn run(&mut self, agent: FakeAgent) -> Result<CommitRecorded, Error> {
+        let (task, git) = self.run_agent(agent).await;
+        self.commit(&task, &git).await
+    }
+
+    async fn commit(&mut self, task: &Task, git: &Arc<TaskGit>) -> Result<CommitRecorded, Error> {
+        let diff = self.diff_path();
+        commit::run(&mut self.store, task, &self.base, &self.config, git, &diff).await
+    }
+
+    /// Prepares the worktree and runs `agent` in it. The returned task is
+    /// Verifying.
+    async fn run_agent(&mut self, agent: FakeAgent) -> (Task, Arc<TaskGit>) {
         let supervisor = Supervisor::new();
         let logs = self.nook.task_logs(&self.project, self.task.id);
         let path = std::env::var("PATH").unwrap();
@@ -123,7 +136,15 @@ impl Fixture {
             .await
             .unwrap();
         assert_eq!(task.state, TaskState::Verifying, "{}", task.reason);
-        commit::run(&mut self.store, &task, &self.base, &self.config, &git).await
+        (task, git)
+    }
+
+    fn diff_path(&self) -> PathBuf {
+        self.nook.task_diff(&self.project, self.task.id)
+    }
+
+    fn diff(&self) -> String {
+        std::fs::read_to_string(self.diff_path()).unwrap()
     }
 
     fn worktree(&self) -> &Path {
@@ -414,4 +435,137 @@ async fn an_agent_that_leaves_the_task_branch_moves_the_task_to_error() {
         assert_eq!(fixture.branch_head(), fixture.base);
         assert_eq!(fixture.recorded_commits(), []);
     }
+}
+
+#[tokio::test]
+async fn the_diff_file_holds_an_added_a_changed_and_a_deleted_file() {
+    let mut fixture = Fixture::new(&[("changed", b"1\n2\n"), ("deleted", b"gone\n")]);
+    let agent = FakeAgent::new()
+        .write("added", "new\n")
+        .commit("by the agent")
+        .write("changed", "1\ntwo\n")
+        .step(delete("deleted"));
+
+    fixture.run(agent).await.unwrap();
+
+    let blob = |revision: &str, path: &str| {
+        let object = format!("{revision}:{path}");
+        fixture.repo.git(&["rev-parse", &object])
+    };
+    let (base, head) = (fixture.base.as_str(), fixture.branch_head());
+    let none = "0".repeat(40);
+    let expected = format!(
+        "diff --git a/added b/added\n\
+         new file mode 100644\n\
+         index {none}..{added}\n\
+         --- /dev/null\n\
+         +++ b/added\n\
+         @@ -0,0 +1 @@\n\
+         +new\n\
+         diff --git a/changed b/changed\n\
+         index {before}..{after} 100644\n\
+         --- a/changed\n\
+         +++ b/changed\n\
+         @@ -1,2 +1,2 @@\n \
+         1\n\
+         -2\n\
+         +two\n\
+         diff --git a/deleted b/deleted\n\
+         deleted file mode 100644\n\
+         index {deleted}..{none}\n\
+         --- a/deleted\n\
+         +++ /dev/null\n\
+         @@ -1 +0,0 @@\n\
+         -gone\n",
+        added = blob(&head, "added"),
+        before = blob(base, "changed"),
+        after = blob(&head, "changed"),
+        deleted = blob(base, "deleted"),
+    );
+    assert_eq!(fixture.diff(), expected);
+    let path = fixture.diff_path();
+    assert_eq!(fixture.repo.head(), fixture.base);
+    fixture
+        .repo
+        .git(&["apply", "--check", path.to_str().unwrap()]);
+    let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode(&path), 0o600);
+    assert_eq!(mode(path.parent().unwrap()), 0o700);
+}
+
+/// The diff is applied in another repository, because `git apply` takes the
+/// contents of a binary file from the repository if they are there.
+#[tokio::test]
+async fn the_diff_file_reproduces_files_that_are_binary_or_not_utf_8() {
+    let files: [(&str, &[u8]); 3] = [
+        (".gitattributes", b"image binary\n"),
+        ("image", b"\x00\x01\xff"),
+        ("latin-1", b"caf\xe9\n"),
+    ];
+    let mut fixture = Fixture::new(&files);
+    let agent = FakeAgent::new()
+        .write("image", "new contents")
+        .step(run_git(&["mv", "latin-1", "with space \u{e9}"]));
+
+    fixture.run(agent).await.unwrap();
+
+    let other = TestRepo::init(fixture.home.path().join("other"));
+    other.write("README", "readme\n");
+    for (path, contents) in files {
+        other.write(path, contents);
+    }
+    other.commit("the same files");
+    let path = fixture.diff_path();
+    other.git(&["apply", "--index", path.to_str().unwrap()]);
+    let tree = format!("{}^{{tree}}", fixture.branch_head());
+    assert_eq!(
+        other.git(&["write-tree"]),
+        fixture.repo.git(&["rev-parse", &tree])
+    );
+}
+
+#[tokio::test]
+async fn the_diff_file_is_empty_when_the_agent_changes_nothing() {
+    let mut fixture = Fixture::new(&[]);
+
+    fixture.run(FakeAgent::new()).await.unwrap();
+
+    assert_eq!(fixture.diff(), "");
+}
+
+#[tokio::test]
+async fn the_diff_file_has_only_the_changes_of_the_task_when_the_base_branch_moves() {
+    let mut fixture = Fixture::new(&[]);
+    let (task, git) = fixture
+        .run_agent(FakeAgent::new().write("by-the-task", "x\n"))
+        .await;
+    fixture.repo.write("by-a-person", "x\n");
+    let moved = fixture.repo.commit("move the base branch");
+    assert_ne!(moved, fixture.base);
+
+    fixture.commit(&task, &git).await.unwrap();
+
+    let diff = fixture.diff();
+    let files: Vec<&str> = diff
+        .lines()
+        .filter(|line| line.starts_with("diff "))
+        .collect();
+    assert_eq!(files, ["diff --git a/by-the-task b/by-the-task"]);
+}
+
+#[tokio::test]
+async fn a_diff_file_that_cannot_be_written_moves_the_task_to_error() {
+    let mut fixture = Fixture::new(&[]);
+    std::fs::create_dir_all(fixture.diff_path()).unwrap();
+
+    let error = fixture.run(FakeAgent::new()).await.unwrap_err();
+
+    assert!(matches!(error, Error::WriteTaskDiff { .. }), "{error:?}");
+    let task = fixture.store.task(fixture.task.id).unwrap();
+    assert_eq!(task.state, TaskState::Error);
+    assert!(
+        task.reason.contains("could not write the diff"),
+        "{}",
+        task.reason
+    );
 }

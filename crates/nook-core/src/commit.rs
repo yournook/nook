@@ -14,7 +14,10 @@
 //! No hook runs and the commit is not signed: a hook could change or refuse the
 //! commit, and a signing program could wait for a passphrase that nobody types.
 
-use std::path::PathBuf;
+use std::fs::{DirBuilder, OpenOptions};
+use std::io::{self, Write as _};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tokio::task::spawn_blocking;
@@ -29,7 +32,9 @@ use crate::task_git::TaskGit;
 use crate::transition::Trigger;
 
 /// Commits the changes left in the worktree of `task`, if there are any, and
-/// records the commit to verify and its diff summary against `base_commit`.
+/// records the commit to verify and its diff summary against `base_commit`. The
+/// whole diff goes to the file `diff`, which only its owner can read. The file
+/// is empty if nothing changed.
 ///
 /// `base_commit` is the commit that [`worktree::create`](crate::worktree::create)
 /// returned, `config` the configuration the worktree was prepared with, and `git`
@@ -45,7 +50,8 @@ use crate::transition::Trigger;
 /// branch checked out, [`Error::NestedRepository`] if it left a new repository in
 /// the worktree, [`Error::WorktreeConfigChanged`] if it changed the configuration
 /// of the worktree, [`Error::Git`] if git cannot be run or a git command
-/// fails, and the errors of recording in the store.
+/// fails, [`Error::WriteTaskDiff`] if the diff cannot be written, and the errors
+/// of recording in the store.
 ///
 /// # Panics
 ///
@@ -56,8 +62,9 @@ pub async fn run(
     base_commit: &str,
     config: &config::Worktree,
     git: &Arc<TaskGit>,
+    diff: &Path,
 ) -> Result<CommitRecorded, Error> {
-    let result = commit_and_record(store, task, base_commit, config, git).await;
+    let result = commit_and_record(store, task, base_commit, config, git, diff).await;
     if let Err(error) = &result {
         let change = StateChanged::new(
             TaskState::Verifying,
@@ -75,12 +82,17 @@ async fn commit_and_record(
     base_commit: &str,
     config: &config::Worktree,
     git: &Arc<TaskGit>,
+    diff: &Path,
 ) -> Result<CommitRecorded, Error> {
     let (recorded, summary) = {
         let (git, task, base_commit) = (git.clone(), task.clone(), base_commit.to_owned());
+        let diff = diff.to_path_buf();
         let prepared: Vec<PathBuf> = config.copy.iter().chain(&config.shared).cloned().collect();
         spawn_blocking(move || {
             let recorded = commit(&git, &task, &base_commit, &prepared)?;
+            let patch = git.diff(&base_commit, &recorded.commit)?;
+            write_private(&diff, &patch)
+                .map_err(|source| Error::WriteTaskDiff { path: diff, source })?;
             let summary = diff_summary(&git, base_commit, &recorded.commit)?;
             Ok::<_, Error>((recorded, summary))
         })
@@ -183,6 +195,21 @@ fn diff_summary(git: &TaskGit, base_commit: String, commit: &str) -> Result<Diff
             detail: "unexpected output".to_owned(),
         })?;
     Ok(DiffSummary { base_commit, files })
+}
+
+/// Writes a file that only its owner can access, and its directory if needed.
+/// What an earlier run wrote is replaced.
+fn write_private(path: &Path, contents: &[u8]) -> io::Result<()> {
+    if let Some(dir) = path.parent() {
+        DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
+    }
+    OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(path)?
+        .write_all(contents)
 }
 
 /// Parses `<added>\t<deleted>\t<path>`, where both counts of a binary file

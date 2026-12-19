@@ -94,9 +94,14 @@ pub(crate) fn run_git(dir: &Path, args: &[&str]) -> Result<String, Error> {
 
 /// Runs `command`, which is git with `args`, with the result of [`run_git`].
 pub(crate) fn output_of(args: &[&str], command: Command) -> Result<String, Error> {
+    bytes_of(args, command).map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// Like [`output_of`], but keeps output that is not UTF-8 as it is.
+pub(crate) fn bytes_of(args: &[&str], command: Command) -> Result<Vec<u8>, Error> {
     let output = start(args, command)?;
     if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+        Ok(output.stdout)
     } else {
         Err(failure(args, &output.stderr))
     }

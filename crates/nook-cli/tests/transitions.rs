@@ -17,7 +17,7 @@ use std::process::{Child, Command, Output, Stdio};
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
-use nook_core::project::{ProjectName, register};
+use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::task::TaskState::{
     self, Cleaned, Error, Failed, Passed, Preparing, Queued, Running, Verifying,
@@ -93,8 +93,7 @@ impl Fixture {
             config.replace("{waiting}", &waiting.path().to_string_lossy())
         ));
         repo.commit("initial commit");
-        register(&NookDir::new(home.nook_dir()), project(), repo.path())
-            .expect("the project should be registered");
+        home.register_project("app", repo.path());
         Self { home, repo }
     }
 

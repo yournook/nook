@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use nook_core::paths::NookDir;
+use nook_core::project::Registry;
 use nook_core::protocol::{Request, Response};
 use nook_core::status::TaskReport;
 use nook_core::task::TaskId;
@@ -14,7 +15,7 @@ use crate::{client, current_project};
 /// what that did.
 pub fn clean(id: TaskId) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
-    let project = current_project(&nook)?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
     let mut connection = client::connect(&nook)?;
     match connection.request(&Request::CleanTask { project, task: id })? {
         Response::TaskCleaned {
@@ -31,7 +32,7 @@ pub fn clean(id: TaskId) -> anyhow::Result<()> {
 /// directory, or of every Cleaned task if `id` is `None`, and prints which.
 pub fn delete_logs(id: Option<TaskId>) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
-    let project = current_project(&nook)?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
     let mut connection = client::connect(&nook)?;
     let deleted = match connection.request(&Request::DeleteLogs { project, task: id })? {
         Response::LogsDeleted { tasks } => tasks,

@@ -178,7 +178,7 @@ fn find_orphans(
 #[cfg(test)]
 mod tests {
     use std::os::unix::process::CommandExt;
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
     use std::process::Stdio;
 
     use nook_test_support::{TempHome, TestRepo, kill_process_group, live_processes_in_group};
@@ -186,7 +186,6 @@ mod tests {
     use super::{REASON, boot_id, recover};
     use crate::event::{ProcessGroupStarted, StateChanged, TaskCreated};
     use crate::paths::NookDir;
-    use crate::project::register;
     use crate::store::EventStore;
     use crate::task::TaskState;
     use crate::task_log;
@@ -203,11 +202,11 @@ mod tests {
 
     /// A store of the project `app`, registered from a repository in `home`,
     /// with one Running task whose last process group is `pgid` of `boot`.
-    fn running_task(home: &Path, pgid: u32, boot: String) -> (NookDir, EventStore) {
-        let nook = NookDir::new(home.join(".nook"));
-        let repo = TestRepo::init(home.join("repo"));
+    fn running_task(home: &TempHome, pgid: u32, boot: String) -> (NookDir, EventStore) {
+        let nook = NookDir::new(home.nook_dir());
+        let repo = TestRepo::init(home.path().join("repo"));
         let project = "app".parse().unwrap();
-        register(&nook, "app".parse().unwrap(), repo.path()).unwrap();
+        home.register_project("app", repo.path());
         let mut store = EventStore::open(&nook, &project).unwrap();
         let task = store
             .create_task(|id| {
@@ -259,7 +258,7 @@ mod tests {
     async fn a_group_of_this_boot_is_stopped() {
         let home = TempHome::new();
         let group = sleep_group();
-        let (nook, store) = running_task(home.path(), group.0, boot_id().unwrap());
+        let (nook, store) = running_task(&home, group.0, boot_id().unwrap());
 
         recover(&nook).await.unwrap();
 
@@ -274,7 +273,7 @@ mod tests {
     #[tokio::test]
     async fn a_log_over_the_limit_is_trimmed() {
         let home = TempHome::new();
-        let (nook, store) = running_task(home.path(), 1, "another boot".to_owned());
+        let (nook, store) = running_task(&home, 1, "another boot".to_owned());
         let id = store.tasks().unwrap()[0].id;
         let logs = nook.task_logs(&"app".parse().unwrap(), id);
         std::fs::create_dir_all(&logs).unwrap();
@@ -295,7 +294,7 @@ mod tests {
         let home = TempHome::new();
         // The ID now names a live group of this boot, as a reused one would.
         let group = sleep_group();
-        let (nook, store) = running_task(home.path(), group.0, "another boot".to_owned());
+        let (nook, store) = running_task(&home, group.0, "another boot".to_owned());
 
         recover(&nook).await.unwrap();
 

@@ -59,6 +59,9 @@ pub struct CheckRun<'a> {
     /// The log directory of the task, from
     /// [`NookDir::task_logs`](crate::paths::NookDir::task_logs).
     pub logs: &'a Path,
+    /// The file with the diff of the task, which every check gets as
+    /// `NOOK_DIFF`. [`commit::run`](crate::commit::run) wrote it.
+    pub diff: &'a Path,
 }
 
 /// Runs every check of a Verifying task and returns the task, which is then
@@ -222,6 +225,7 @@ fn command(run: &CheckRun<'_>, number: usize, check: &config::Gate) -> Result<St
         project: run.project,
         environment: run.environment,
         logs: run.logs,
+        diff: Some(run.diff),
     };
     surroundings.apply(command, &task_log::check_step(number))
 }

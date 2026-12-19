@@ -6,7 +6,7 @@ use std::io::{self, Write as _};
 use anyhow::Context;
 use nook_core::event::{CheckOutcome, CheckResult, DiffSummary, FileChange};
 use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
+use nook_core::project::{DisplayName, Project, ProjectName, Registry};
 use nook_core::status::{StepLog, TaskDetails, TaskReport};
 use nook_core::task::{TaskId, TaskState};
 use serde::Serialize;
@@ -22,7 +22,10 @@ const JSON_VERSION: u32 = 2;
 #[derive(Debug, Serialize)]
 struct Output<'a, T> {
     version: u32,
+    /// The internal name of the project.
     project: &'a ProjectName,
+    /// The name shown for the project.
+    project_name: &'a DisplayName,
     #[serde(flatten)]
     content: T,
 }
@@ -41,21 +44,22 @@ struct One {
 /// the task `id`.
 pub fn status(id: Option<TaskId>, json: bool) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
-    let project = current_project(&nook)?;
+    let registry = Registry::load(&nook)?;
+    let project = current_project(&registry)?;
     let mut connection = client::connect(&nook)?;
     let text = if let Some(id) = id {
-        let task = connection.task_details(project.clone(), id)?;
+        let task = connection.task_details(project.name.clone(), id)?;
         if json {
             to_json(&project, One { task })?
         } else {
             details(&task)
         }
     } else {
-        let tasks = connection.tasks(project.clone())?;
+        let tasks = connection.tasks(project.name.clone())?;
         if json {
             to_json(&project, List { tasks })?
         } else {
-            list(&project, &tasks)
+            list(&registry.label(&project), &tasks)
         }
     };
     match io::stdout().write_all(text.as_bytes()) {
@@ -65,10 +69,11 @@ pub fn status(id: Option<TaskId>, json: bool) -> anyhow::Result<()> {
     }
 }
 
-fn to_json(project: &ProjectName, content: impl Serialize) -> anyhow::Result<String> {
+fn to_json(project: &Project, content: impl Serialize) -> anyhow::Result<String> {
     let output = Output {
         version: JSON_VERSION,
-        project,
+        project: &project.name,
+        project_name: &project.display_name,
         content,
     };
     let json = serde_json::to_string_pretty(&output).context("could not write the JSON")?;
@@ -103,9 +108,9 @@ fn indented(text: &str) -> String {
         .collect()
 }
 
-fn list(project: &ProjectName, tasks: &[TaskReport]) -> String {
+fn list(project: &str, tasks: &[TaskReport]) -> String {
     if tasks.is_empty() {
-        return format!("the project \"{project}\" has no tasks\n");
+        return format!("the project \"{}\" has no tasks\n", one_line(project));
     }
     let header = ["ID", "STATE", "BRANCH", "REASON"].map(str::to_owned);
     let rows = tasks.iter().map(|task| {

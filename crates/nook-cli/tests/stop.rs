@@ -8,7 +8,7 @@ use std::time::Duration;
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
-use nook_core::project::{ProjectName, register};
+use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, live_processes_in_group, wait_until};
@@ -45,7 +45,7 @@ fn it_stops_the_daemon_and_the_agent_and_the_next_command_starts_a_new_daemon() 
     repo.commit("initial commit");
     let nook = NookDir::new(home.nook_dir());
     let project: ProjectName = "app".parse().expect("the name is valid");
-    register(&nook, project.clone(), repo.path()).expect("the project should be registered");
+    home.register_project("app", repo.path());
     let run = home
         .command(env!("CARGO_BIN_EXE_nook"))
         .args(["run", "a prompt"])

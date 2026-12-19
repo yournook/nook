@@ -105,6 +105,7 @@ fn command(run: &AgentRun<'_>, prompt: &str) -> Result<StepCommand, Error> {
         project: run.project,
         environment: run.environment,
         logs: run.logs,
+        diff: None,
     };
     surroundings.apply(command, "agent")
 }

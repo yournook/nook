@@ -4,7 +4,7 @@ use std::process::ExitCode;
 
 use anyhow::{Context, bail};
 use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
+use nook_core::project::{ProjectName, Registry};
 use nook_core::protocol::Request;
 use nook_core::status::TaskReport;
 use nook_core::task::TaskState;
@@ -24,7 +24,7 @@ pub fn run(
     wait: bool,
 ) -> anyhow::Result<ExitCode> {
     let nook = NookDir::from_home()?;
-    let project = current_project(&nook)?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
     let connection = client::connect(&nook)?;
     let request = Request::Run {
         project: project.clone(),

@@ -2,9 +2,10 @@
 
 mod common;
 
+use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::mpsc;
 use std::thread;
@@ -12,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use common::{LONG, StopDaemon};
 use nook_core::paths::NookDir;
-use nook_core::project::{ProjectName, register};
+use nook_core::project::ProjectName;
 use nook_core::protocol::{PROTOCOL_VERSION, Request, Response};
 use nook_core::status::TaskReport;
 use nook_core::store::EventStore;
@@ -50,8 +51,7 @@ impl Fixture {
             agent.path().display()
         ));
         repo.commit("initial commit");
-        register(&NookDir::new(home.nook_dir()), project(), repo.path())
-            .expect("the project should be registered");
+        home.register_project("app", repo.path());
         Self { home, repo, agent }
     }
 
@@ -66,6 +66,16 @@ impl Fixture {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         command
+    }
+
+    /// `nook` with `args`, in the repository.
+    fn nook(&self, args: &[&str]) -> Output {
+        self.home
+            .command(env!("CARGO_BIN_EXE_nook"))
+            .args(args)
+            .current_dir(self.repo.path())
+            .output()
+            .expect("nook should run")
     }
 
     fn output(&self, args: &[&str]) -> Output {
@@ -156,6 +166,64 @@ fn the_status_names_the_commit_of_the_worktree_and_of_the_configuration() {
 }
 
 #[test]
+fn renaming_the_project_while_a_task_runs_moves_nothing() {
+    let agent = FakeAgent::new()
+        .write("ready", "")
+        .step(Step::WaitForFile(PathBuf::from("gate")))
+        .write("added", "x\n");
+    let fixture = Fixture::new(&agent, "", "true");
+    let _stop = StopDaemon(&fixture.home);
+    let nook = fixture.home.nook_dir();
+    let worktree = nook.join("worktrees/app/nook-1");
+    let logs = nook.join("projects/app/logs/1");
+    let database = nook.join("projects/app/nook.db");
+    fixture.output(&[]);
+    wait_until(LONG, || {
+        if worktree.join("ready").exists() {
+            Ok(())
+        } else {
+            Err(fixture.tasks())
+        }
+    });
+
+    let renamed = fixture.nook(&["project", "rename", "Shop API"]);
+    assert!(renamed.status.success(), "{}", stderr_of(&renamed));
+    assert_eq!(
+        stdout_of(&renamed),
+        "renamed the project \"app\" to \"Shop API\"\n"
+    );
+    fixture.wait_for_states(&[TaskState::Running]);
+    // The agent goes on, and the task is found under the new name.
+    let json: serde_json::Value =
+        serde_json::from_slice(&fixture.nook(&["status", "--json"]).stdout)
+            .expect("the output is JSON");
+    assert_eq!(json["project"], "app");
+    assert_eq!(json["project_name"], "Shop API");
+    assert_eq!(json["tasks"][0]["state"], "running");
+
+    fs::write(worktree.join("gate"), "").expect("the gate should be opened");
+    fixture.wait_for_states(&[TaskState::Passed]);
+
+    let status = fixture.nook(&["status", "1", "--json"]);
+    let json: serde_json::Value =
+        serde_json::from_slice(&status.stdout).expect("the output is JSON");
+    assert_eq!(json["project"], "app");
+    assert_eq!(json["task"]["state"], "passed");
+    assert_eq!(json["task"]["worktree"], worktree.to_str().expect("UTF-8"));
+    assert!(worktree.join("added").is_file());
+    assert!(logs.join("agent.stdout").is_file());
+    assert!(logs.join("check-1.stdout").is_file());
+    assert!(database.is_file());
+    for parent in ["projects", "worktrees"] {
+        let entries: Vec<_> = fs::read_dir(nook.join(parent))
+            .expect("the directory should be read")
+            .map(|entry| entry.expect("an entry").file_name())
+            .collect();
+        assert_eq!(entries, ["app"], "{parent}");
+    }
+}
+
+#[test]
 fn with_wait_the_exit_code_tells_the_outcome() {
     let cases = [
         (0, "true", 0, "task 1 passed: every check passed\n"),
@@ -184,6 +252,79 @@ fn with_wait_the_exit_code_tells_the_outcome() {
             format!("started task 1 on the branch nook/1\n{result}")
         );
     }
+}
+
+#[test]
+fn a_check_can_read_the_diff_of_the_task() {
+    let agent = FakeAgent::new().write("added", "new\n");
+    let fixture = Fixture::new(&agent, "", "echo $NOOK_DIFF; cat $NOOK_DIFF");
+    let _stop = StopDaemon(&fixture.home);
+
+    let output = fixture.output(&["--wait"]);
+
+    assert_eq!(output.status.code(), Some(0), "{}", stderr_of(&output));
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let log = nook
+        .task_logs(&project(), first_task())
+        .join("check-1.stdout");
+    let log = std::fs::read_to_string(log).expect("the log should be read");
+    let (path, diff) = log.split_once('\n').expect("the check prints the path");
+    let path = Path::new(path);
+    assert!(path.is_absolute(), "{log}");
+    assert!(!path.starts_with(fixture.repo.path()), "{log}");
+    assert!(!path.starts_with(&fixture.tasks()[0].worktree), "{log}");
+    assert!(diff.contains("+++ b/added\n@@ -0,0 +1 @@\n+new\n"), "{log}");
+}
+
+/// The first task runs without any configuration of the user, the second with
+/// settings that change what Git prints.
+#[test]
+fn the_diff_does_not_depend_on_the_git_configuration_of_the_user() {
+    let agent = FakeAgent::new()
+        .write("edited", "1\n\ntwo\n")
+        .write("\u{e9}", "x\n");
+    let fixture = Fixture::new(&agent, "", "true");
+    fixture.repo.write("edited", "1\n\n2\n");
+    fixture.repo.commit("add a file to edit");
+    let _stop = StopDaemon(&fixture.home);
+    let config = fixture.home.path().join(".gitconfig");
+    let run = || {
+        let output = fixture
+            .nook_run(&["--wait"])
+            .env("GIT_CONFIG_GLOBAL", &config)
+            .output()
+            .expect("nook should run");
+        assert_eq!(output.status.code(), Some(0), "{}", stderr_of(&output));
+    };
+
+    run();
+    let attributes = fixture.home.path().join("attributes");
+    std::fs::write(&attributes, "edited -diff\n").expect("the file should be written");
+    std::fs::write(
+        &config,
+        format!(
+            "[diff]\n\
+             noprefix = true\n\
+             mnemonicPrefix = true\n\
+             external = false\n\
+             suppressBlankEmpty = true\n\
+             [core]\n\
+             abbrev = 10\n\
+             quotePath = false\n\
+             attributesFile = {}\n",
+            attributes.display()
+        ),
+    )
+    .expect("the file should be written");
+    run();
+
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let [first, second] = [1, 2].map(|id| {
+        let id = TaskId::new(id).expect("the ID is valid");
+        std::fs::read_to_string(nook.task_diff(&project(), id)).expect("the diff should be read")
+    });
+    assert!(first.contains("\n-2\n+two\n"), "{first}");
+    assert_eq!(first, second);
 }
 
 #[test]
@@ -347,7 +488,7 @@ fn outside_a_project_it_fails_without_starting_a_daemon() {
 
     assert_eq!(output.status.code(), Some(1));
     assert!(
-        stderr_of(&output).contains("run `nook init <project-name>`"),
+        stderr_of(&output).contains("run `nook init` in it"),
         "{}",
         stderr_of(&output)
     );

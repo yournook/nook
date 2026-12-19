@@ -10,9 +10,10 @@
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
-//! The answer to `wait` comes only when the task has ended, and the daemon
-//! reads no other line of that connection until then. A client that wants to
-//! interrupt the task meanwhile does so on a second connection.
+//! The answer to `wait` and to an accepted `stop_task` comes only when the task
+//! has ended, and the daemon reads no other line of that connection until then.
+//! A client that wants to interrupt the task meanwhile does so on a second
+//! connection.
 //!
 //! `subscribe` follows the events of one project. A refused one, for a project
 //! that does not exist or an `after` that is past the last event, gets an
@@ -66,7 +67,7 @@ use crate::task::{Task, TaskId};
 use crate::worktree::{Cleaned, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 12;
+pub const PROTOCOL_VERSION: u32 = 13;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -106,6 +107,15 @@ pub enum Request {
     /// Interrupts an active task and cancels a queued one. It answers
     /// [`Response::InterruptRequested`].
     Interrupt {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+    },
+    /// Stops an active task and waits until it has ended. It answers
+    /// [`Response::Task`] then. It is refused if the task is queued or has
+    /// ended.
+    StopTask {
         /// The project of the task.
         project: ProjectName,
         /// The ID of the task.
@@ -174,12 +184,13 @@ pub enum Request {
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 12] = [
+    const TYPES: [&'static str; 13] = [
         "hello",
         "ping",
         "run",
         "wait",
         "interrupt",
+        "stop_task",
         "list_tasks",
         "show_task",
         "clean_task",
@@ -203,8 +214,8 @@ pub enum Response {
     },
     /// The answer to [`Request::Ping`].
     Pong,
-    /// The task that [`Request::Run`] created, [`Request::Wait`] waited for, or
-    /// [`Request::DecideTask`] decided about.
+    /// The task that [`Request::Run`] created, [`Request::Wait`] waited for,
+    /// [`Request::StopTask`] stopped, or [`Request::DecideTask`] decided about.
     Task(TaskReport),
     /// The answer to [`Request::Interrupt`]. The task may still be stopping, or
     /// may have ended before the request.
@@ -425,6 +436,7 @@ impl Session {
             },
             Request::Wait { project, task } => Command::Wait { project, task },
             Request::Interrupt { project, task } => Command::Interrupt { project, task },
+            Request::StopTask { project, task } => Command::StopTask { project, task },
             Request::ListTasks { project } => Command::ListTasks { project },
             Request::ShowTask { project, task } => Command::ShowTask { project, task },
             Request::CleanTask { project, task } => Command::CleanTask { project, task },
@@ -537,6 +549,10 @@ mod tests {
                 task: TaskId::new(7).unwrap(),
             },
             Request::Interrupt {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+            },
+            Request::StopTask {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
             },

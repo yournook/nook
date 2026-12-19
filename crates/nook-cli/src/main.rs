@@ -235,6 +235,20 @@ enum TaskCommand {
         #[arg(long, required = true, value_parser = NonEmptyStringValueParser::new())]
         reason: String,
     },
+    /// Stop an active task, so that it ends in an error.
+    ///
+    /// Stops setup, the agent, or the check that runs, with every process in
+    /// its process group, and waits until the task has ended. Processes that
+    /// ignore SIGTERM are killed after 5 seconds. The next queued task then
+    /// starts.
+    ///
+    /// The task keeps its worktree and branch, until you clean it. A queued
+    /// task is cancelled with `nook task clean` instead.
+    Stop {
+        /// The ID of the task to stop.
+        #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+        task_id: TaskId,
+    },
     /// Remove the worktree of a finished task, or cancel a queued task.
     ///
     /// The branch is deleted only if it is merged into the base branch. A
@@ -342,6 +356,9 @@ fn run() -> anyhow::Result<ExitCode> {
         Some(Command::Task {
             action: TaskCommand::Reject { task_id, reason },
         }) => task::decide(task_id, Verdict::Rejected { reason })?,
+        Some(Command::Task {
+            action: TaskCommand::Stop { task_id },
+        }) => task::stop(task_id)?,
         Some(Command::Task {
             action: TaskCommand::Clean { task_id },
         }) => task::clean(task_id)?,

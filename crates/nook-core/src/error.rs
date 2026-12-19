@@ -177,8 +177,9 @@ pub enum Error {
     },
     /// The project was to be removed, but some of its tasks have not ended.
     #[error(
-        "the project was not removed, because {}; wait until every task has ended, or cancel \
-         a queued one with `nook task clean <task-id>`",
+        "the project was not removed, because {}; wait until every task has ended, stop an \
+         active one with `nook task stop <task-id>`, or cancel a queued one with \
+         `nook task clean <task-id>`",
         format_tasks(.tasks)
     )]
     ProjectBusy { tasks: Vec<(TaskId, TaskState)> },
@@ -297,6 +298,9 @@ pub enum Error {
         checked: String,
         current: String,
     },
+    /// A task that is not active was to be stopped.
+    #[error("task {id} is {state}; {}", describe_not_stoppable(*.id, *.state))]
+    NotStoppable { id: TaskId, state: TaskState },
     /// The logs of a task that is not Cleaned were to be deleted.
     #[error("task {id} is {state}; only the logs of a cleaned task can be deleted")]
     NotCleaned { id: TaskId, state: TaskState },
@@ -498,6 +502,14 @@ fn format_projects(projects: &[Project]) -> String {
         .map(|project| format!("{} ({})", project.name, project.git_dir.display()))
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+fn describe_not_stoppable(id: TaskId, state: TaskState) -> String {
+    if state == TaskState::Queued {
+        format!("it has not started, so cancel it with `nook task clean {id}`")
+    } else {
+        "only a preparing, running, or verifying task can be stopped".to_owned()
+    }
 }
 
 fn format_tasks(tasks: &[(TaskId, TaskState)]) -> String {

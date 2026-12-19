@@ -12,6 +12,8 @@ use nook_core::config::load_project;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
+use nook_core::pull_request::Plan;
+use nook_core::task::TaskId;
 
 use crate::Message;
 use crate::form::Purpose;
@@ -27,6 +29,8 @@ pub(crate) enum Ask {
     },
     /// Read the names of the agents.
     Agents { form: u64 },
+    /// Ask the daemon what a pull request of `task` would be.
+    Plan { form: u64, task: TaskId },
 }
 
 #[derive(Debug)]
@@ -41,6 +45,11 @@ pub(crate) enum Answer {
         form: u64,
         /// The first one is the default.
         agents: Result<Vec<String>, String>,
+    },
+    Plan {
+        form: u64,
+        /// What would be done, or what is missing.
+        plan: Result<Box<Plan>, String>,
     },
 }
 
@@ -72,6 +81,15 @@ pub(crate) fn serve(
                         .map(|(_, loaded)| loaded.config.agents)
                         .map(|agents| agents.into_iter().map(|agent| agent.name).collect())
                         .map_err(|error| format!("{:#}", anyhow::Error::from(error))),
+                },
+                Ask::Plan { form, task } => Answer::Plan {
+                    form,
+                    plan: send(&nook, &Request::PlanPullRequest { project, task })
+                        .and_then(|response| match response {
+                            Response::PullRequestPlan(plan) => Ok(plan),
+                            other => Err(unexpected(other)),
+                        })
+                        .map_err(|error| format!("{error:#}")),
                 },
             };
             // The UI may be gone.

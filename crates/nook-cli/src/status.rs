@@ -147,6 +147,7 @@ fn details(details: &TaskDetails) -> String {
         signals,
         decision,
         diff,
+        pull_request,
         logs,
     } = details;
     let agent = agent.as_ref().map(|agent| agent_line(agent, *interactive));
@@ -165,6 +166,9 @@ fn details(details: &TaskDetails) -> String {
     }
     if let Some(commit) = commit {
         facts.push(["commit", commit]);
+    }
+    if let Some(open) = pull_request {
+        facts.push(["pull request", &open.url]);
     }
     let runs_text = runs.to_string();
     if *runs > 1 {

@@ -313,6 +313,60 @@ pub enum Error {
     /// A task that needs review has no commit that a decision could be about.
     #[error("task {id} has no recorded commit")]
     CommitMissing { id: TaskId },
+    /// Only the changes of a Passed task are pushed.
+    #[error("task {id} is {state}, and only a passed task gets a pull request")]
+    NotPassed { id: TaskId, state: TaskState },
+    /// There is nothing that a pull request could show.
+    #[error("task {id} changed nothing, so there is nothing for a pull request")]
+    NothingToPush { id: TaskId },
+    /// Everything was pushed already.
+    #[error("pull request #{number} already has every commit of task {id}")]
+    PullRequestUpToDate { id: TaskId, number: u64 },
+    /// The same task is being pushed for another request.
+    #[error("task {id} is being pushed")]
+    PushInProgress { id: TaskId },
+    /// The repository, the base branch, the commit, or the pull request is not the
+    /// one that the user confirmed.
+    #[error(
+        "task {id} would go elsewhere than you confirmed, so nothing was pushed; look at it again"
+    )]
+    PushTargetChanged { id: TaskId },
+    /// The title of a pull request is blank.
+    #[error("a pull request needs a title")]
+    MissingTitle,
+    /// The repository has no remote to push to.
+    #[error(
+        "the repository has no remote \"origin\" to push to; add one with `git remote add origin <url>`"
+    )]
+    NoRemote,
+    /// A push would go to more than one repository.
+    #[error("the remote \"origin\" has several push URLs, and Nook pushes to one repository only")]
+    SeveralPushUrls,
+    /// The remote is not a repository on GitHub.
+    #[error("the remote \"origin\" is not on github.com, so there is no pull request: {url}")]
+    NotOnGitHub { url: String },
+    /// Nook asks GitHub with the GitHub CLI.
+    #[error(
+        "the GitHub CLI `gh` was not found; install it from https://cli.github.com and run `gh auth login`"
+    )]
+    GitHubCliMissing,
+    /// The GitHub CLI has no login.
+    #[error("you are not logged in to GitHub; run `gh auth login`")]
+    GitHubLoginMissing,
+    /// GitHub does not tell whether the repository is missing or hidden.
+    #[error(
+        "GitHub has no repository {repository} that your login can see; `gh auth status` shows the login"
+    )]
+    NoAccessToRepository { repository: String },
+    /// GitHub did not do what it was asked for.
+    #[error("GitHub did not answer as expected: {detail}")]
+    GitHub { detail: String },
+    /// Git could not push, or the other side refused.
+    #[error("{branch} was not pushed, and nothing was forced: {detail}")]
+    PushFailed { branch: String, detail: String },
+    /// The push is done and the rest is not.
+    #[error("{branch} was pushed, but no pull request was opened; try again to open it")]
+    PullRequestNotOpened { branch: String, source: Box<Error> },
     /// The branch of a task no longer points to the commit that was checked.
     #[error(
         "the branch {branch:?} of task {id} points to {current}, but the commit that was checked is \
@@ -323,7 +377,7 @@ pub enum Error {
         branch: String,
         checked: String,
         current: String,
-        /// What was refused, in the past tense: `approved` or `rechecked`.
+        /// What was refused, in the past tense: `approved`, `rechecked`, or `pushed`.
         action: &'static str,
     },
     /// A task that cannot be checked again was to be rechecked.

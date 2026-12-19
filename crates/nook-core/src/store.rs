@@ -21,14 +21,15 @@ use rusqlite::types::Type;
 use rusqlite::{
     Connection, ErrorCode, OptionalExtension, Params, Row, TransactionBehavior, params,
 };
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tokio::sync::watch;
 
 use crate::Error;
 use crate::event::{
     AgentPrompted, CheckResult, CheckStarted, CommitRecorded, ConfigRecorded, DiffSummary, Event,
-    ProcessGroupStarted, RecordedEvent, RefsChanged, Risk, SignalsFound, StateChanged, TaskCreated,
-    WorktreeCreated, WorktreePrepared, from_millis, to_millis,
+    ProcessGroupStarted, PullRequest, RecordedEvent, RefsChanged, Risk, SignalsFound, StateChanged,
+    TaskCreated, WorktreeCreated, WorktreePrepared, from_millis, to_millis,
 };
 use crate::paths::NookDir;
 use crate::project::ProjectName;
@@ -144,6 +145,25 @@ UPDATE tasks SET previous_state = (
     "",
     // The signal `ref_changed`.
     "",
+    // The `pull_request_recorded` event, and what decides whether a pull request
+    // can be opened. A last diff without files means that nothing changed.
+    r"
+ALTER TABLE tasks ADD COLUMN commit_hash TEXT;
+ALTER TABLE tasks ADD COLUMN pull_request TEXT;
+
+UPDATE tasks SET commit_hash = (
+    SELECT CASE
+        WHEN last.kind = 'commit_recorded' OR json_array_length(last.data, '$.files') > 0 THEN (
+            SELECT json_extract(data, '$.commit') FROM events
+            WHERE task_id = tasks.id AND kind = 'commit_recorded'
+            ORDER BY seq DESC LIMIT 1
+        )
+    END
+    FROM events AS last
+    WHERE last.task_id = tasks.id AND last.kind IN ('commit_recorded', 'diff_summary_recorded')
+    ORDER BY last.seq DESC LIMIT 1
+);
+",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -157,7 +177,7 @@ const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM ev
 /// The columns of the tasks table, in the order `task_from_row` reads them and
 /// `apply_to_tasks` binds them.
 const TASK_COLUMNS: &str = "id, branch, worktree, state, reason, created_at, prompt, state_since, running_check, \
-     previous_state";
+     previous_state, commit_hash, pull_request";
 
 /// The tasks of a project and the last event they are derived from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -659,6 +679,20 @@ impl EventStore {
         self.record(id, &Event::SignalsFound(found))
     }
 
+    /// Records the pull request that has the changes of a task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn record_pull_request(
+        &mut self,
+        id: TaskId,
+        pull_request: PullRequest,
+    ) -> Result<(), Error> {
+        self.record(id, &Event::PullRequestRecorded(pull_request))
+    }
+
     /// Appends an event that does not change the state of the task.
     fn record(&mut self, id: TaskId, event: &Event) -> Result<(), Error> {
         let path = &self.path;
@@ -830,7 +864,7 @@ fn apply_to_tasks(
         Event::TaskCreated(created) => {
             conn.execute(
                 &format!(
-                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL)"
+                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL, NULL, NULL)"
                 ),
                 params![
                     id,
@@ -864,9 +898,29 @@ fn apply_to_tasks(
                 params![id],
             )?;
         }
-        Event::CommitRecorded(_)
-        | Event::DiffSummaryRecorded(_)
-        | Event::ProcessGroupStarted(_)
+        Event::CommitRecorded(recorded) => {
+            conn.execute(
+                "UPDATE tasks SET commit_hash = ?2 WHERE id = ?1",
+                params![id, recorded.commit],
+            )?;
+        }
+        Event::DiffSummaryRecorded(summary) => {
+            if summary.files.is_empty() {
+                conn.execute(
+                    "UPDATE tasks SET commit_hash = NULL WHERE id = ?1",
+                    params![id],
+                )?;
+            }
+        }
+        Event::PullRequestRecorded(pull_request) => {
+            let pull_request = serde_json::to_string(pull_request)
+                .map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))?;
+            conn.execute(
+                "UPDATE tasks SET pull_request = ?2 WHERE id = ?1",
+                params![id, pull_request],
+            )?;
+        }
+        Event::ProcessGroupStarted(_)
         | Event::WorktreeCreated(_)
         | Event::WorktreePrepared(_)
         | Event::RefsChanged(_)
@@ -1040,15 +1094,20 @@ fn task_from_row(row: &Row<'_>) -> rusqlite::Result<Task> {
         created_at: from_millis(row.get(5)?),
         prompt: row.get(6)?,
         state_since: from_millis(row.get(7)?),
-        running_check: row
-            .get::<_, Option<String>>(8)?
-            .map(|text| serde_json::from_str(&text))
-            .transpose()
-            .map_err(|error| {
-                rusqlite::Error::FromSqlConversionFailure(8, Type::Text, error.into())
-            })?,
+        running_check: json_from_row(row, 8)?,
         previous_state: row.get(9)?,
+        commit: row.get(10)?,
+        pull_request: json_from_row(row, 11)?,
     })
+}
+
+fn json_from_row<T: DeserializeOwned>(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<T>> {
+    row.get::<_, Option<String>>(column)?
+        .map(|text| serde_json::from_str(&text))
+        .transpose()
+        .map_err(|error| {
+            rusqlite::Error::FromSqlConversionFailure(column, Type::Text, error.into())
+        })
 }
 
 trait InDatabase<T> {
@@ -1080,8 +1139,8 @@ mod tests {
     use crate::config::OnFail;
     use crate::event::{
         AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile,
-        Decider, Decision, DiffSummary, Event, FileChange, RefChange, RefsChanged, SharedLink,
-        Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
+        Decider, Decision, DiffSummary, Event, FileChange, PullRequest, RefChange, RefsChanged,
+        SharedLink, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
         WorktreePrepared, from_millis,
     };
     use crate::paths::NookDir;
@@ -1989,6 +2048,95 @@ INSERT INTO tasks VALUES
         let rebuilt = store.tasks().unwrap();
         assert_eq!(rebuilt[0].previous_state, tasks[0].previous_state);
         assert_eq!(rebuilt[1].previous_state, tasks[1].previous_state);
+    }
+
+    /// What tells whether a pull request can be opened, for a task with a commit, one
+    /// that changed nothing after all, and one without a commit.
+    #[test]
+    fn a_database_before_pull_requests_gets_the_commit_from_the_last_diff() {
+        let fixture = Fixture::new();
+        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
+        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
+        let before = MIGRATIONS
+            .iter()
+            .position(|migration| migration.contains("commit_hash"))
+            .unwrap();
+        for migration in &MIGRATIONS[..before] {
+            old.execute_batch(migration).unwrap();
+        }
+        old.pragma_update(None, "user_version", before).unwrap();
+        let commit = |hash: &str| format!(r#"{{"commit":"{hash}","created":true}}"#);
+        let file = r#"{"path":"a","added":1,"deleted":0}"#;
+        let diff = |files: &str| format!(r#"{{"base_commit":"ba5e","files":[{files}]}}"#);
+        for (id, events) in [
+            (
+                1,
+                vec![
+                    ("commit_recorded", commit("c1")),
+                    ("diff_summary_recorded", diff(file)),
+                ],
+            ),
+            (
+                2,
+                vec![
+                    ("commit_recorded", commit("c1")),
+                    ("diff_summary_recorded", diff(file)),
+                    ("commit_recorded", commit("c2")),
+                    ("diff_summary_recorded", diff("")),
+                ],
+            ),
+            (3, vec![]),
+        ] {
+            let created = format!(
+                r#"{{"branch":"b{id}","worktree":"/w{id}","state":"preparing","reason":"r"}}"#
+            );
+            for (kind, data) in std::iter::once(("task_created", created)).chain(events) {
+                old.execute(
+                    "INSERT INTO events (task_id, kind, data, recorded_at) \
+                     VALUES (?1, ?2, ?3, 1000)",
+                    rusqlite::params![id, kind, data],
+                )
+                .unwrap();
+            }
+            old.execute(
+                "INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since) \
+                 VALUES (?1, ?2, ?3, 'preparing', 'r', 1000, 1000)",
+                rusqlite::params![id, format!("b{id}"), format!("/w{id}")],
+            )
+            .unwrap();
+        }
+        drop(old);
+
+        let mut store = fixture.open();
+
+        let tasks = store.tasks().unwrap();
+        let commits: Vec<_> = tasks.iter().map(|task| task.commit.as_deref()).collect();
+        assert_eq!(commits, [Some("c1"), None, None]);
+        store.rebuild().unwrap();
+        assert_eq!(store.tasks().unwrap(), tasks);
+    }
+
+    #[test]
+    fn the_last_pull_request_of_a_task_is_kept_and_rebuilt() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        assert_eq!(store.task(id).unwrap().pull_request, None);
+        let pull_request = |commit: &str| PullRequest {
+            number: 40,
+            url: "https://github.com/yournook/app/pull/40".to_owned(),
+            title: "Fix \"it\"".to_owned(),
+            commit: commit.to_owned(),
+        };
+
+        for commit in ["c1", "c2"] {
+            store.record_pull_request(id, pull_request(commit)).unwrap();
+        }
+
+        let task = store.task(id).unwrap();
+        assert_eq!(task.pull_request, Some(pull_request("c2")));
+        store.rebuild().unwrap();
+        assert_eq!(store.task(id).unwrap(), task);
     }
 
     #[test]

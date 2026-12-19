@@ -6,10 +6,11 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use nook_core::commits::TaskCommit;
 use nook_core::config::{OnFail, RiskLevel};
 use nook_core::event::{
-    CheckOutcome, CheckResult, CheckStarted, DiffSummary, FileChange, MatchedRiskRule, Risk,
-    Signal, SignalKind, Subject,
+    CheckOutcome, CheckResult, CheckStarted, DiffSummary, FileChange, MatchedRiskRule, PullRequest,
+    Risk, Signal, SignalKind, Subject,
 };
 use nook_core::protocol::Response;
+use nook_core::pull_request::{Plan, Target};
 use nook_core::status::{CheckReport, StepLog, TaskDetails, TaskReport};
 use nook_core::subscription::{Slots, TaskOverview};
 use nook_core::task::{TaskId, TaskState};
@@ -70,7 +71,46 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         state_since: now() - Duration::from_secs(seconds),
         previous_state: None,
         running_check: None,
+        commit: match state {
+            TaskState::NeedsReview | TaskState::Passed | TaskState::Failed => {
+                Some("c0de".to_owned())
+            }
+            _ => None,
+        },
+        pull_request: None,
     }
+}
+
+/// The pull request 40 of task `id`, which has the commit of [`task`].
+pub(crate) fn pull_request(id: u64) -> PullRequest {
+    PullRequest {
+        number: 40,
+        url: "https://github.com/yournook/app/pull/40".to_owned(),
+        title: format!("Task number {id}"),
+        commit: "c0de".to_owned(),
+    }
+}
+
+/// What the daemon would do for the pull request of task `id`, into the open one
+/// with the number `open` if there is one.
+pub(crate) fn plan(id: u64, open: Option<u64>) -> Box<Plan> {
+    Box::new(Plan {
+        target: Target {
+            repository: "yournook/app".to_owned(),
+            base: "main".to_owned(),
+            commit: "c0de".to_owned(),
+            pull_request: open,
+        },
+        branch: format!("nook/{id}"),
+        commits: 2,
+        from_base: 0,
+        title: "Use the new logger in the mailer".to_owned(),
+        body: "Use the new logger in the mailer.\n\nKeep the messages as they are.\n\n\
+               Checked by Nook:\n\n\
+               - gates: ✓ format ✓ lint ✓ test ✓ mutation\n\
+               - approved: nothing needed a person\n"
+            .to_owned(),
+    })
 }
 
 pub(crate) fn verifying(id: u64, gate: (u32, u32, &str), seconds: u64) -> TaskOverview {
@@ -169,6 +209,7 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         signals: Vec::new(),
         decision: None,
         diff: None,
+        pull_request: overview.pull_request.clone(),
         logs: vec![log("setup", "setup", true), log("agent", "agent", true)],
     };
     Results {
@@ -556,14 +597,21 @@ pub(crate) fn text_like_the_design(source: &Source) -> [String; 2] {
 }
 
 /// Presses a key for each of `keys`, and gives a dialog that asks for them the agents
-/// of a `nook.toml`.
+/// of a `nook.toml`, or what a pull request would be.
 pub(crate) fn press_keys(app: &mut App, keys: &str) {
     for key in keys.chars() {
         app.event(Event::Key(KeyCode::Char(key).into()));
     }
-    if let Some(Ask::Agents { form }) = app.asks.pop() {
-        let agents = ["claude", "codex", "tests"].map(str::to_owned);
-        let agents = Ok(agents.to_vec());
-        app.answered(Answer::Agents { form, agents });
+    match app.asks.pop() {
+        Some(Ask::Agents { form }) => {
+            let agents = ["claude", "codex", "tests"].map(str::to_owned);
+            let agents = Ok(agents.to_vec());
+            app.answered(Answer::Agents { form, agents });
+        }
+        Some(Ask::Plan { form, task }) => {
+            let plan = Ok(plan(task.get(), None));
+            app.answered(Answer::Plan { form, plan });
+        }
+        _ => {}
     }
 }

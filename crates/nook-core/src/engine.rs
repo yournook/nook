@@ -10,6 +10,7 @@ use crate::event::Verdict;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::protocol::{ErrorCode, Response};
+use crate::pull_request::Target;
 use crate::scheduler::Scheduler;
 use crate::status::TaskReport;
 use crate::subscription::Subscription;
@@ -65,6 +66,18 @@ pub enum Command {
         task: TaskId,
         prompt: Option<String>,
         agent: Option<String>,
+    },
+    /// Finds out what opening a pull request would do, as
+    /// [`Scheduler::plan_pull_request`] does.
+    PlanPullRequest { project: ProjectName, task: TaskId },
+    /// Pushes a task and opens its pull request, as
+    /// [`Scheduler::open_pull_request`] does.
+    OpenPullRequest {
+        project: ProjectName,
+        task: TaskId,
+        target: Target,
+        title: String,
+        draft: bool,
     },
     /// Deletes the logs of Cleaned tasks, as [`Scheduler::delete_logs`] does.
     DeleteLogs {
@@ -141,6 +154,7 @@ impl Engine {
     }
 
     /// Runs `command` and returns the response to send to the client.
+    #[expect(clippy::too_many_lines, reason = "it has one arm for each command")]
     pub async fn handle(&self, command: Command) -> Response {
         let result = match command {
             Command::Ping => Ok(Response::Pong),
@@ -221,6 +235,22 @@ impl Engine {
             } => self
                 .scheduler
                 .retry(project, task, prompt, agent)
+                .await
+                .map(Response::from),
+            Command::PlanPullRequest { project, task } => self
+                .scheduler
+                .plan_pull_request(project, task)
+                .await
+                .map(Response::from),
+            Command::OpenPullRequest {
+                project,
+                task,
+                target,
+                title,
+                draft,
+            } => self
+                .scheduler
+                .open_pull_request(project, task, target, title, draft)
                 .await
                 .map(Response::from),
             Command::DeleteLogs { project, task } => self

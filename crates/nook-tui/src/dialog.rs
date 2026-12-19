@@ -149,7 +149,9 @@ pub(crate) fn draw(
             ..foot_row
         };
         let reasons = details.signals(&app.looked).0;
-        large_buttons(&mut canvas, look, area, (&large, reasons), button_hits);
+        let has_pull_request = overview.pull_request.is_some();
+        let actions = (&large[..], reasons, has_pull_request);
+        large_buttons(&mut canvas, look, area, actions, button_hits);
         let (all, moves) = keys_of(details, &small, others_wait);
         foot(&mut canvas, look, foot_row, &all, moves, button_hits);
     }
@@ -196,15 +198,17 @@ fn areas(body: Rect, narrow: bool) -> (Rect, Rect) {
 }
 
 /// Draws `actions` as filled buttons in `row`. `reasons` is how many the task has for
-/// the user.
+/// the user, and `has_pull_request` is whether Nook opened one.
 fn large_buttons(
     canvas: &mut Canvas<'_>,
     look: Look,
     row: Rect,
-    (actions, reasons): (&[Action], usize),
+    (actions, reasons, has_pull_request): (&[Action], usize, bool),
     hits: &mut ButtonHits,
 ) {
     let name = |action| match action {
+        Action::PullRequest if has_pull_request => "Push to the pull request".to_owned(),
+        Action::PullRequest => "Open a pull request".to_owned(),
         Action::Approve if reasons > 1 => format!("Approve all {reasons}"),
         Action::Approve => "Approve".to_owned(),
         Action::Reject => "Reject".to_owned(),

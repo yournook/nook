@@ -8,13 +8,16 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
+use nook_core::config::OnFail;
+use nook_core::event::PullRequest;
 use nook_core::task::TaskId;
 use ratatui::buffer::Buffer;
 use ratatui::style::{Color, Modifier};
 
 use crate::app::App;
 use crate::fixtures::{
-    app, give_results, like_the_design, open, press_keys, render, text_like_the_design,
+    app, changed, checked, give_results, like_the_design, open, press_keys, pull_request, put,
+    render, results, text_like_the_design,
 };
 use crate::text::width;
 use crate::theme::Scheme;
@@ -113,6 +116,25 @@ fn after(mut app: App, keys: &str) -> App {
     app
 }
 
+/// The details of task 11, which has a pull request.
+fn with_pull_request(scheme: Scheme, size: (u16, u16)) -> App {
+    let mut app = chosen(scheme, size, 11);
+    let mut overview = app.selected_task().unwrap().clone();
+    overview.pull_request = Some(PullRequest {
+        title: "Use the new logger in the mailer".to_owned(),
+        ..pull_request(11)
+    });
+    put(&mut app, overview.clone());
+    let files = [
+        ("src/mailer.rs", Some((12, 5))),
+        ("src/log.rs", Some((3, 0))),
+    ];
+    let results = changed(results(&overview), &["Use the new logger"], &files);
+    let results = checked(results, "test", 0, OnFail::Fail);
+    open(&mut app, results, &text_like_the_design);
+    app
+}
+
 /// The board with the task `id` chosen.
 fn chosen(scheme: Scheme, size: (u16, u16), id: u64) -> App {
     let mut app = board(scheme, size);
@@ -152,6 +174,8 @@ fn write_pictures() {
                 ("clean", after(board(scheme, size), "D")),
                 ("retry", after(chosen(scheme, size, 17), "t")),
                 ("stop", after(chosen(scheme, size, 20), "s")),
+                ("pull-request", after(chosen(scheme, size, 11), "p")),
+                ("details-pull-request", with_pull_request(scheme, size)),
                 ("no-task", app(scheme, vec![])),
             ] {
                 let scheme = format!("{scheme:?}").to_lowercase();

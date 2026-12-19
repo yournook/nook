@@ -22,6 +22,7 @@ pub mod pattern;
 mod prepared;
 pub mod project;
 pub mod protocol;
+pub mod pull_request;
 mod recheck;
 pub mod recovery;
 mod refs;

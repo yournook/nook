@@ -25,13 +25,13 @@
     ┃│   The tests were wrong                     │ │                                                             │┃
     ┃│ commits  2                                 │ │                                                             │┃
 ╭─ 1┃│   ccccccc Add the rate limit               │ │                                                             │┃───╮
-│ ● ┃│   ccccccc Fix the test                     │ │                                                             │┃   │
-│ ● ┃╰───────────────────────────────── ↓ 7 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+│ ● ┃╰───────────────────────────────── ↓ 8 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+│ ● ┃  p Open a pull request                                                                                       ┃   │
 │ ga┃                                                                                                              ┃s  │
 │ Ta┃  space keys   q close   D clean   tab next                            j k move  ctrl+d ctrl+u scroll  / find ┃   │
 ╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
 
-  space keys   enter open   D clean   n new                                                        h j k l move  / find
+  space keys   enter open   p pull request   D clean   n new                                       h j k l move  / find
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -305,10 +305,12 @@
 27:1-1 on #1c1c2b
 27:2-2 #6b635b on #1c1c2b
 27:3-3 on #1c1c2b
-27:4-5 green
-27:50-50 green
-27:52-52 line
-27:114-114 line
+27:4-38 green
+27:40-40 dim
+27:42-42 dim
+27:44-47 dim
+27:49-50 green
+27:52-114 line
 27:115-115 green
 27:116-118 on #1c1c2b
 27:119-119 #4e6356 on #1c1c2b
@@ -316,12 +318,18 @@
 28:1-1 on #1c1c2b
 28:2-2 #6b635b on #1c1c2b
 28:3-3 on #1c1c2b
-28:4-38 green
-28:40-40 dim
-28:42-42 dim
-28:44-47 dim
-28:49-50 green
-28:52-114 line
+28:4-4 green
+28:6-6 on green
+28:7-7 ink on green bold
+28:8-8 on green
+28:9-12 ink on green bold
+28:13-13 on green
+28:14-14 ink on green bold
+28:15-15 on green
+28:16-19 ink on green bold
+28:20-20 on green
+28:21-27 ink on green bold
+28:28-28 on green
 28:115-115 green
 28:116-118 on #1c1c2b
 28:119-119 #4e6356 on #1c1c2b
@@ -392,15 +400,23 @@
 33:27-27 on #252536
 33:28-28 #6b635b on #252536 bold
 33:29-29 on #252536
-33:30-34 #5b5e73 on #252536
-33:35-35 on #252536
-33:36-36 on #1c1c2b
-33:37-37 on #252536
-33:38-38 #6b635b on #252536 bold
-33:39-39 on #252536
-33:40-42 #5b5e73 on #252536
-33:43-43 on #252536
-33:44-98 on #1c1c2b
+33:30-33 #5b5e73 on #252536
+33:34-34 on #252536
+33:35-41 #5b5e73 on #252536
+33:42-42 on #252536
+33:43-43 on #1c1c2b
+33:44-44 on #252536
+33:45-45 #6b635b on #252536 bold
+33:46-46 on #252536
+33:47-51 #5b5e73 on #252536
+33:52-52 on #252536
+33:53-53 on #1c1c2b
+33:54-54 on #252536
+33:55-55 #6b635b on #252536 bold
+33:56-56 on #252536
+33:57-59 #5b5e73 on #252536
+33:60-60 on #252536
+33:61-98 on #1c1c2b
 33:99-99 hover on #1c1c2b
 33:100-100 on #1c1c2b
 33:101-101 hover on #1c1c2b

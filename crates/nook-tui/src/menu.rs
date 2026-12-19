@@ -73,6 +73,10 @@ impl App {
                     },
                     Action::Retry => "run again".to_owned(),
                     Action::Recheck => "run the gates again".to_owned(),
+                    Action::PullRequest => match &overview.pull_request {
+                        Some(open) => format!("push to PR #{}", open.number),
+                        None => "open a pull request".to_owned(),
+                    },
                     Action::Clean if is_cancelled_by_cleaning(overview) => "cancel".to_owned(),
                     Action::Clean => "remove the worktree".to_owned(),
                     Action::Reject | Action::Stop => action.name().to_owned(),

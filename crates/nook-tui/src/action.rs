@@ -1,7 +1,8 @@
 //! What a person can do to a task.
 //!
 //! Which action a state allows is not decided here. Each action names its rows of
-//! the transition table, and the table says in which states they are.
+//! the transition table, and the table says in which states they are. Opening a pull
+//! request changes no state, so `nook-core` is asked whether there is something to push.
 
 use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskState;
@@ -18,17 +19,20 @@ pub(crate) enum Action {
     Stop,
     Retry,
     Recheck,
+    /// Push the branch and open a pull request, or push to the one that is open.
+    PullRequest,
     Clean,
 }
 
 impl Action {
     /// In the order in which they are offered.
-    pub(crate) const ALL: [Self; 6] = [
+    pub(crate) const ALL: [Self; 7] = [
         Self::Approve,
         Self::Reject,
         Self::Stop,
         Self::Retry,
         Self::Recheck,
+        Self::PullRequest,
         Self::Clean,
     ];
 
@@ -40,6 +44,7 @@ impl Action {
             Self::Stop => &[Trigger::Interrupted],
             Self::Retry => &[Trigger::Retry],
             Self::Recheck => &[Trigger::Recheck],
+            Self::PullRequest => &[],
             Self::Clean => &[Trigger::Clean, Trigger::Cancel],
         }
     }
@@ -55,8 +60,10 @@ impl Action {
     pub(crate) fn offered(overview: &TaskOverview) -> Vec<Self> {
         let state = overview.task.state;
         let mut all = Self::ALL.to_vec();
-        all.retain(|&action| {
-            action.is_allowed_in(state) && !(action == Self::Recheck && was_rejected(overview))
+        all.retain(|&action| match action {
+            Self::PullRequest => overview.commit_to_push().is_ok(),
+            Self::Recheck if was_rejected(overview) => false,
+            _ => action.is_allowed_in(state),
         });
         all
     }
@@ -69,6 +76,7 @@ impl Action {
             Self::Stop => "s",
             Self::Retry => "t",
             Self::Recheck => "c",
+            Self::PullRequest => "p",
             Self::Clean => "D",
         }
     }
@@ -85,13 +93,18 @@ impl Action {
             Self::Stop => "stop",
             Self::Retry => "retry",
             Self::Recheck => "recheck",
+            Self::PullRequest => "pr",
             Self::Clean => "clean",
         }
     }
 
     /// A small button for it.
     pub(crate) fn button(self) -> Button {
-        Button::new(KeyCode::Char(self.key()), self.label(), self.name())
+        let name = match self {
+            Self::PullRequest => "pull request",
+            _ => self.name(),
+        };
+        Button::new(KeyCode::Char(self.key()), self.label(), name)
     }
 
     /// What is said of a task that it cannot be.
@@ -102,6 +115,7 @@ impl Action {
             Self::Stop => "stopped",
             Self::Retry => "run again",
             Self::Recheck => "checked again",
+            Self::PullRequest => "put into a pull request",
             Self::Clean => "cleaned",
         }
     }
@@ -109,7 +123,7 @@ impl Action {
     /// The color of its dialog and of its large button.
     pub(crate) fn hue(self) -> Hue {
         match self {
-            Self::Approve => Hue::Green,
+            Self::Approve | Self::PullRequest => Hue::Green,
             Self::Reject | Self::Stop | Self::Clean => Hue::Red,
             Self::Retry | Self::Recheck => Hue::Blue,
         }
@@ -151,6 +165,10 @@ mod tests {
         ('D', &[Trigger::Clean, Trigger::Cancel]),
     ];
 
+    /// The keys of `TRIGGERS`, and the one for a pull request, which is allowed where
+    /// there is something to push.
+    const KEYS: [char; 7] = ['a', 'r', 's', 't', 'c', 'p', 'D'];
+
     /// The details of a task in `state`, also of one that is not on the board.
     fn details_in(state: TaskState) -> App {
         let overview = task(1, TaskState::Running, "", 1);
@@ -164,17 +182,21 @@ mod tests {
     #[test]
     fn every_state_offers_what_the_transition_table_allows_and_nothing_else() {
         for state in states() {
-            let allowed: Vec<char> = TRIGGERS
-                .into_iter()
-                .filter(|(_, triggers)| {
+            let in_the_table = |key| {
+                let triggers = TRIGGERS.into_iter().find(|(known, _)| *known == key);
+                triggers.is_some_and(|(_, triggers)| {
                     transitions().any(|(from, trigger, _)| {
                         from == Some(state) && triggers.contains(&trigger)
                     })
                 })
-                .map(|(key, _)| key)
-                .collect();
+            };
+            let mut allowed = KEYS.to_vec();
+            allowed.retain(|&key| match key {
+                'p' => state == TaskState::Passed,
+                _ => in_the_table(key),
+            });
             let mut by_key = Vec::new();
-            for (key, _) in TRIGGERS {
+            for key in KEYS {
                 let mut app = details_in(state);
                 app.event(Event::Key(KeyCode::Char(key).into()));
                 if app.form.is_some() {
@@ -193,9 +215,9 @@ mod tests {
             let buttons = app.hits.buttons.iter();
             let mut buttons: Vec<char> = buttons
                 .filter_map(|(_, key)| key.code.as_char())
-                .filter(|key| TRIGGERS.iter().any(|(known, _)| known == key))
+                .filter(|key| KEYS.contains(key))
                 .collect();
-            buttons.sort_by_key(|key| TRIGGERS.iter().position(|(known, _)| known == key));
+            buttons.sort_by_key(|key| KEYS.iter().position(|known| known == key));
             assert_eq!(buttons, allowed, "the buttons in {state}");
         }
     }

@@ -78,6 +78,10 @@ pub enum Event {
     /// for a task that runs several times.
     #[serde(rename = "worktree_created")]
     WorktreeCreated(WorktreeCreated),
+    /// The commit of the task was pushed and is in an open pull request. Recorded
+    /// after each push, once GitHub has told which pull request it is.
+    #[serde(rename = "pull_request_recorded")]
+    PullRequestRecorded(PullRequest),
 }
 
 /// The data of [`Event::TaskCreated`].
@@ -247,6 +251,19 @@ pub struct CommitRecorded {
     /// Whether nook made the commit. `false` means there were no changes left
     /// to commit and `commit` is the head of the task branch as it was.
     pub created: bool,
+}
+
+/// A pull request on GitHub that has the changes of a task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PullRequest {
+    /// Its number in the repository.
+    pub number: u64,
+    /// Its page.
+    pub url: String,
+    /// Its title when it was recorded.
+    pub title: String,
+    /// The last commit of the task that Nook pushed to it.
+    pub commit: String,
 }
 
 /// The data of [`Event::DiffSummaryRecorded`].

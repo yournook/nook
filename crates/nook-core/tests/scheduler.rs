@@ -8,7 +8,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nook_core::Error;
-use nook_core::daemon::Supervisor;
 use nook_core::environment::Environment;
 use nook_core::event::{
     CheckOutcome, CheckResult, CommitRecorded, Event, RecordedEvent, StateChanged, TaskCreated,
@@ -17,6 +16,7 @@ use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::scheduler::Scheduler;
 use nook_core::store::EventStore;
+use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Outcome};
@@ -302,7 +302,7 @@ async fn the_same_checks_on_the_same_input_record_the_same_input() {
         let inputs: Vec<_> = fixture
             .check_results(&task)
             .into_iter()
-            .map(|result| (result.commit, result.base_commit, result.env_hash))
+            .map(|result| (result.commit, result.config_commit, result.env_hash))
             .collect();
         assert_eq!(
             inputs,

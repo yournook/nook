@@ -8,12 +8,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_core::daemon::Supervisor;
 use nook_core::environment::Environment;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::scheduler::Scheduler;
 use nook_core::store::EventStore;
+use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::worktree;
 use nook_test_support::{TempHome, TestRepo};

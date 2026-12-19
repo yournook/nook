@@ -8,14 +8,14 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
-use nook_test_support::TempHome;
+use nook_test_support::{TempHome, stderr_of};
 use rustix::process::getsid;
 
 fn nook_dir_of(home: &TempHome) -> PathBuf {
@@ -50,10 +50,6 @@ fn nook_start(home: &TempHome) -> Command {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     command
-}
-
-fn stderr_of(output: &Output) -> String {
-    String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
 /// A connection to a daemon.

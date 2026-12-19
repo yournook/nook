@@ -29,9 +29,9 @@ use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 
 use crate::Error;
+use crate::branch::BranchName;
 use crate::project::ProjectName;
 use crate::task::TaskId;
-use crate::worktree::BranchName;
 
 /// Returns the nook data directory, `~/.nook`, without creating it.
 ///
@@ -99,7 +99,7 @@ impl NookDir {
     /// The lock file the running daemon holds, so that only one daemon runs
     /// per data directory.
     #[must_use]
-    pub fn daemon_lock(&self) -> PathBuf {
+    pub(crate) fn daemon_lock(&self) -> PathBuf {
         self.root.join("daemon.lock")
     }
 
@@ -111,19 +111,19 @@ impl NookDir {
 
     /// The project registry.
     #[must_use]
-    pub fn projects_file(&self) -> PathBuf {
+    pub(crate) fn projects_file(&self) -> PathBuf {
         self.root.join("projects.toml")
     }
 
     /// The lock file held while the project registry is rewritten.
     #[must_use]
-    pub fn projects_lock(&self) -> PathBuf {
+    pub(crate) fn projects_lock(&self) -> PathBuf {
         self.root.join("projects.toml.lock")
     }
 
     /// The directory holding the data of `project`.
     #[must_use]
-    pub fn project_dir(&self, project: &ProjectName) -> PathBuf {
+    pub(crate) fn project_dir(&self, project: &ProjectName) -> PathBuf {
         self.root.join("projects").join(project.as_str())
     }
 
@@ -173,9 +173,9 @@ mod tests {
     use nook_test_support::{TempHome, TestRepo};
 
     use super::NookDir;
+    use crate::branch::BranchName;
     use crate::project::ProjectName;
     use crate::task::TaskId;
-    use crate::worktree::BranchName;
 
     #[test]
     fn paths_follow_the_layout() {

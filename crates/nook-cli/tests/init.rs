@@ -136,8 +136,8 @@ fn two_repositories_with_the_same_folder_name_get_data_directories_of_their_own(
     let nook = NookDir::new(home.nook_dir());
     assert_ne!(projects[0].name, projects[1].name);
     assert_ne!(
-        nook.project_dir(&projects[0].name),
-        nook.project_dir(&projects[1].name)
+        nook.database(&projects[0].name),
+        nook.database(&projects[1].name)
     );
     assert_ne!(
         nook.worktrees(&projects[0].name),

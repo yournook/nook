@@ -18,7 +18,9 @@ use nook_core::protocol::{PROTOCOL_VERSION, Request, Response};
 use nook_core::status::TaskReport;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
-use nook_test_support::{AgentScript, FakeAgent, Step, TempHome, TestRepo, wait_until};
+use nook_test_support::{
+    AgentScript, FakeAgent, Step, TempHome, TestRepo, stderr_of, stdout_of, wait_until,
+};
 use rustix::process::{Pid, Signal, kill_process};
 
 /// The registered project `app` with one slot.
@@ -113,14 +115,6 @@ fn first_task() -> TaskId {
 fn send_sigint(nook: &Child) {
     let pid = Pid::from_raw(nook.id().cast_signed()).expect("the pid is valid");
     kill_process(pid, Signal::INT).expect("SIGINT should be sent");
-}
-
-fn stdout_of(output: &Output) -> String {
-    String::from_utf8_lossy(&output.stdout).into_owned()
-}
-
-fn stderr_of(output: &Output) -> String {
-    String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
 #[test]

@@ -136,12 +136,10 @@ impl DisplayName {
     }
 
     /// The name of a folder, made valid: bytes that are not UTF-8 and control
-    /// characters become U+FFFD, and a blank or missing name becomes
-    /// `project`.
-    fn from_folder(folder: Option<&OsStr>) -> Self {
+    /// characters become U+FFFD, and a blank name becomes `project`.
+    fn from_folder(folder: &OsStr) -> Self {
         let name: String = folder
-            .map(OsStr::to_string_lossy)
-            .unwrap_or_default()
+            .to_string_lossy()
             .chars()
             .map(|char| if char.is_control() { '\u{FFFD}' } else { char })
             .collect();
@@ -252,7 +250,7 @@ impl Registry {
     /// The project whose Git directory is `git_dir`, as returned by
     /// [`find_repository`].
     #[must_use]
-    pub fn find_by_git_dir(&self, git_dir: &Path) -> Option<Project> {
+    pub(crate) fn find_by_git_dir(&self, git_dir: &Path) -> Option<Project> {
         self.projects
             .values()
             .find(|project| project.git_dir == git_dir)
@@ -428,7 +426,7 @@ fn register_with(
         Some(folder) => folder.to_path_buf(),
         None => worktree_root(dir)?,
     };
-    let folder_name = folder.file_name();
+    let folder_name = folder.file_name().unwrap_or_default();
 
     let _lock = lock_registry(nook)?;
 
@@ -436,7 +434,7 @@ fn register_with(
     if let Some(existing) = registry.find_by_git_dir(&git_dir) {
         return Ok(Registration::AlreadyRegistered(existing));
     }
-    let base = internal_name_base(&folder_name.unwrap_or_default().to_string_lossy());
+    let base = internal_name_base(&folder_name.to_string_lossy());
     let name = loop {
         let candidate: ProjectName = format!("{base}-{}", suffix())
             .parse()
@@ -770,13 +768,12 @@ mod tests {
         use std::os::unix::ffi::OsStrExt;
 
         for (folder, expected) in [
-            (Some(OsStr::new("My App")), "My App"),
-            (Some(OsStr::new("日本語")), "日本語"),
-            (Some(OsStr::new("a\nb")), "a\u{FFFD}b"),
-            (Some(OsStr::from_bytes(b"caf\xe9")), "caf\u{FFFD}"),
-            (Some(OsStr::new("  ")), "project"),
-            (Some(OsStr::new("")), "project"),
-            (None, "project"),
+            (OsStr::new("My App"), "My App"),
+            (OsStr::new("日本語"), "日本語"),
+            (OsStr::new("a\nb"), "a\u{FFFD}b"),
+            (OsStr::from_bytes(b"caf\xe9"), "caf\u{FFFD}"),
+            (OsStr::new("  "), "project"),
+            (OsStr::new(""), "project"),
         ] {
             assert_eq!(DisplayName::from_folder(folder).as_str(), expected);
         }

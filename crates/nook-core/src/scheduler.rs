@@ -27,23 +27,19 @@ use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::sleep;
 
 use crate::Error;
-use crate::agent::{self, AgentRun};
-use crate::check::{self, CheckRun};
-use crate::commit;
-use crate::config::{self, LoadedConfig};
-use crate::daemon::Supervisor;
+use crate::branch::{BranchName, base_branch};
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{StateChanged, TaskCreated};
 use crate::paths::NookDir;
-use crate::project::{Project, ProjectName, Registry};
-use crate::refs;
+use crate::project::{ProjectName, Registry};
 use crate::status::{self, TaskDetails};
 use crate::store::EventStore;
+use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
-use crate::task_git::TaskGit;
+use crate::task_run::{TaskRun, load, with_store};
 use crate::transition::Trigger;
-use crate::worktree::{self, BranchName, Cleaned, Preparation};
+use crate::worktree::{self, Cleaned};
 
 /// How long to wait before the event store is tried again after it failed.
 const STORE_RETRY: Duration = Duration::from_secs(1);
@@ -83,14 +79,6 @@ impl Running {
     }
 }
 
-/// Completes when the task is interrupted, also if it already was.
-async fn interruption(mut interrupted: watch::Receiver<bool>) {
-    if interrupted.wait_for(|&yes| yes).await.is_err() {
-        // The scheduler closed, so no interruption can come anymore.
-        std::future::pending::<()>().await;
-    }
-}
-
 impl Scheduler {
     /// A scheduler that has started nothing. `environment` is the one that the
     /// `[env]` of each project is applied to.
@@ -114,7 +102,7 @@ impl Scheduler {
     ///
     /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
     /// [`Error::ProjectNotFound`] if there is no such project, and the errors
-    /// of [`config::load`], [`BranchName::parse`] and
+    /// of [`config::load`](crate::config::load), [`BranchName::parse`] and
     /// [`EventStore::request_task`].
     ///
     /// # Panics
@@ -225,7 +213,7 @@ impl Scheduler {
     /// Panics if reading the event store panics.
     pub async fn tasks(&self, project: &ProjectName) -> Result<Vec<Task>, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
-        self.with_store(project, EventStore::tasks).await
+        with_store(&self.0.nook, project, EventStore::tasks).await
     }
 
     /// Everything that was recorded about the result of a task so far.
@@ -245,8 +233,10 @@ impl Scheduler {
     ) -> Result<TaskDetails, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         let logs = self.0.nook.task_logs(project, id);
-        self.with_store(project, move |store| status::details(store, &logs, id))
-            .await
+        with_store(&self.0.nook, project, move |store| {
+            status::details(store, &logs, id)
+        })
+        .await
     }
 
     /// Interrupts a task and returns without waiting for its end. An active
@@ -298,7 +288,7 @@ impl Scheduler {
     /// # Errors
     ///
     /// Returns [`Error::ProjectNotFound`] if there is no such project, and the
-    /// errors of [`config::load`] and [`worktree::clean`].
+    /// errors of [`config::load`](crate::config::load) and [`worktree::clean`].
     ///
     /// # Panics
     ///
@@ -312,7 +302,7 @@ impl Scheduler {
 
     fn clean_now(&self, project: &ProjectName, id: TaskId) -> Result<Cleaned, Error> {
         let (registered, loaded) = load(&self.0.nook, project)?;
-        let base = worktree::base_branch(&registered.git_dir, &loaded.config)?;
+        let base = base_branch(&registered.git_dir, &loaded.config)?;
         let mut store = EventStore::open(&self.0.nook, project)?;
         // `running` is not locked: git may take long, and if a queued task
         // starts meanwhile, the store refuses to cancel it.
@@ -424,7 +414,16 @@ impl Scheduler {
     ) -> Result<(), Error> {
         let steps = async {
             let mut store = EventStore::open(&self.0.nook, project)?;
-            self.run_steps(&mut store, project, task, interrupted).await
+            let Inner {
+                nook,
+                supervisor,
+                environment,
+                ..
+            } = &*self.0;
+            TaskRun::load(nook, supervisor, environment, interrupted, project)
+                .await?
+                .run(&mut store, task)
+                .await
         };
         let Err(error) = steps.await else {
             return Ok(());
@@ -434,106 +433,6 @@ impl Scheduler {
             record_error(&this.0.nook, &project, id, reason.clone())
         })
         .await
-    }
-
-    async fn run_steps(
-        &self,
-        store: &mut EventStore,
-        project: &ProjectName,
-        task: &Task,
-        interrupted: &watch::Receiver<bool>,
-    ) -> Result<(), Error> {
-        let cancel = || interruption(interrupted.clone());
-        let prompt = store.prompt(task.id)?;
-        let (git_dir, repo, loaded, base_commit) = {
-            let (nook, name, task) = (self.0.nook.clone(), project.clone(), task.clone());
-            spawn_blocking(move || {
-                let (project, loaded) = load(&nook, &name)?;
-                let base = worktree::base_branch(&project.git_dir, &loaded.config)?;
-                let lock = nook.project_lock(&name);
-                let base_commit = worktree::create(&lock, &project.git_dir, &task, &base)?;
-                let repo = worktree::main_worktree(&project.git_dir)?;
-                Ok::<_, Error>((project.git_dir, repo, loaded, base_commit))
-            })
-            .await
-            .expect("creating a worktree does not panic")?
-        };
-        let config = &loaded.config;
-        let environment = self.0.environment.with_overrides(&config.env);
-        let logs = self.0.nook.task_logs(project, task.id);
-        let supervisor = &*self.0.supervisor;
-        let preparation = Preparation {
-            task,
-            project,
-            repo: &repo,
-            config: &config.worktree,
-            environment: &environment,
-            logs: &logs,
-        };
-        worktree::prepare(supervisor, store, preparation, cancel()).await?;
-
-        let lock = self.0.nook.project_lock(project);
-        let index = self.0.nook.task_index(project, task.id);
-        let (before, git) = self
-            .with_store(project, {
-                let (lock, git_dir, worktree) =
-                    (lock.clone(), git_dir.clone(), task.worktree.clone());
-                move |store| {
-                    let before = refs::Snapshot::take(store, &lock, &git_dir)?;
-                    Ok((Arc::new(before), Arc::new(TaskGit::open(&worktree, index)?)))
-                }
-            })
-            .await?;
-        let changes = async || {
-            let (before, lock, git_dir) = (before.clone(), lock.clone(), git_dir.clone());
-            self.with_store(project, move |store| before.changes(store, &lock, &git_dir))
-                .await
-                .inspect_err(|error| {
-                    tracing::error!(
-                        task = %task.id,
-                        error = describe(error),
-                        "could not compare the refs"
-                    );
-                })
-        };
-        let run = AgentRun {
-            task,
-            project,
-            agent: &config.agent,
-            prompt: &prompt,
-            environment: &environment,
-            logs: &logs,
-        };
-        let task = agent::run(supervisor, store, run, cancel()).await?;
-        let task = refs::record(store, task, changes().await?)?;
-        if task.state == TaskState::Verifying {
-            let recorded = commit::run(store, &task, &base_commit, &config.worktree, &git).await?;
-            let run = CheckRun {
-                task: &task,
-                project,
-                checks: &config.checks,
-                commit: &recorded.commit,
-                base_commit: &loaded.base_commit,
-                git: &git,
-                prepared: &config.worktree,
-                environment: &environment,
-                logs: &logs,
-            };
-            check::run(supervisor, store, run, changes(), cancel()).await?;
-        }
-        Ok(())
-    }
-
-    /// Runs `work` with the store of `project` where it may block.
-    async fn with_store<T: Send + 'static>(
-        &self,
-        project: &ProjectName,
-        work: impl FnOnce(&EventStore) -> Result<T, Error> + Send + 'static,
-    ) -> Result<T, Error> {
-        let (nook, project) = (self.0.nook.clone(), project.clone());
-        spawn_blocking(move || work(&EventStore::open(&nook, &project)?))
-            .await
-            .expect("reading the store and the refs does not panic")
     }
 
     /// Repeats `work` where it may block until it ends in anything but a failure
@@ -615,15 +514,6 @@ fn record_error(
     Ok(())
 }
 
-/// The project `name` and its configuration, as committed on the default
-/// branch of its repository.
-fn load(nook: &NookDir, name: &ProjectName) -> Result<(Project, LoadedConfig), Error> {
-    let project = Registry::load(nook)?.find_by_name(name)?;
-    let branch = config::default_branch(&project.git_dir)?;
-    let loaded = config::load(&project.git_dir, &branch)?;
-    Ok((project, loaded))
-}
-
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -634,13 +524,13 @@ mod tests {
     use tokio::time::{resume, timeout};
 
     use super::{STORE_RETRY, Scheduler};
-    use crate::daemon::Supervisor;
+    use crate::branch::BranchName;
     use crate::event::TaskCreated;
     use crate::paths::NookDir;
     use crate::project::ProjectName;
     use crate::store::EventStore;
+    use crate::supervisor::Supervisor;
     use crate::task::TaskState;
-    use crate::worktree::BranchName;
 
     /// The paused clock moves on only when every task is idle and no blocking
     /// work runs. The timeout therefore passes exactly when both the scheduler

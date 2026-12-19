@@ -60,6 +60,7 @@ use serde_json::Value;
 use crate::VERSION;
 use crate::engine::{Command, Engine};
 use crate::event::{RecordedEvent, Verdict};
+use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::status::{TaskDetails, TaskReport};
 use crate::subscription::{Slots, Subscription, TaskOverview};
@@ -67,7 +68,7 @@ use crate::task::{Task, TaskId};
 use crate::worktree::{Cleaned, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 15;
+pub const PROTOCOL_VERSION: u32 = 16;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -94,6 +95,10 @@ pub enum Request {
         /// The name of a configured agent, or the default one if missing.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<String>,
+        /// The files that the task is expected to change. A change of another one
+        /// makes its risk high. Nothing is judged if it is missing or empty.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        scope: Vec<PathPattern>,
         /// What the user wrote.
         prompt: String,
     },
@@ -439,11 +444,13 @@ impl Session {
                 project,
                 branch,
                 agent,
+                scope,
                 prompt,
             } => Command::Run {
                 project,
                 branch,
                 agent,
+                scope,
                 prompt,
             },
             Request::Wait { project, task } => Command::Wait { project, task },
@@ -555,6 +562,7 @@ mod tests {
                 project: "app".parse().unwrap(),
                 branch: Some("feature/x".to_owned()),
                 agent: Some("plain".to_owned()),
+                scope: vec!["src/**".parse().unwrap()],
                 prompt: "fix \"it\"\nnow".to_owned(),
             },
             Request::Wait {
@@ -692,6 +700,7 @@ mod tests {
             task: sample_task(),
             worktree: "/n/worktrees/app/nook-7".into(),
             agent: Some("plain".to_owned()),
+            scope: vec!["src/**".parse().unwrap()],
             prompt: Some("fix it".to_owned()),
             agent_prompt: Some("/skill fix it".to_owned()),
             commit: Some("c0ffee".to_owned()),
@@ -819,6 +828,7 @@ mod tests {
                 reason: "waiting for one of 1 slots".to_owned(),
                 agent: Some("plain".to_owned()),
                 prompt: Some("fix \"it\"".to_owned()),
+                scope: vec!["src/**".parse().unwrap()],
             }),
             Event::StateChanged(StateChanged {
                 from: TaskState::Queued,

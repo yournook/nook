@@ -44,6 +44,7 @@ use crate::error::describe;
 use crate::event::{StateChanged, TaskCreated, Verdict};
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
+use crate::pattern::PathPattern;
 use crate::prepared;
 use crate::project::{self, ProjectName, Registry};
 use crate::recheck::{self, Recheck};
@@ -118,7 +119,8 @@ impl Scheduler {
     /// returns it without waiting for it: Preparing if a slot is free, and
     /// Queued otherwise. `branch` is the name of the branch to create and
     /// defaults to [`BranchName::for_task`]. `agent` is the name of a configured
-    /// agent and defaults to the first one.
+    /// agent and defaults to the first one. `scope` are the files that the task is
+    /// expected to change, and empty if that is not to be judged.
     ///
     /// # Errors
     ///
@@ -136,10 +138,11 @@ impl Scheduler {
         project: ProjectName,
         branch: Option<String>,
         agent: Option<String>,
+        scope: Vec<PathPattern>,
         prompt: String,
     ) -> Result<Task, Error> {
         let this = self.clone();
-        spawn_blocking(move || this.request_now(&project, branch, agent.as_deref(), prompt))
+        spawn_blocking(move || this.request_now(&project, branch, agent.as_deref(), scope, prompt))
             .await
             .expect("creating a task does not panic")
     }
@@ -149,6 +152,7 @@ impl Scheduler {
         project: &ProjectName,
         branch: Option<String>,
         agent: Option<&str>,
+        scope: Vec<PathPattern>,
         prompt: String,
     ) -> Result<Task, Error> {
         let (registered, loaded) = load(&self.0.nook, project)?;
@@ -170,8 +174,12 @@ impl Scheduler {
                 _ => format!("waiting for one of {limit} slots"),
             };
             let worktree = self.0.nook.task_worktree(project, &branch);
-            TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)
-                .map(|created| created.with_agent(agent).with_prompt(prompt))
+            TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason).map(|created| {
+                created
+                    .with_agent(agent)
+                    .with_prompt(prompt)
+                    .with_scope(scope)
+            })
         })?;
         if task.state == TaskState::Preparing {
             running.start(self, project, task.clone());

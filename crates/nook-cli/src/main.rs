@@ -23,6 +23,7 @@ use nook_core::daemon::Daemon;
 use nook_core::event::Verdict;
 use nook_core::logging::{self, LogSink};
 use nook_core::paths::NookDir;
+use nook_core::pattern::PathPattern;
 use nook_core::project::{self, DisplayName, Project, Registration, Registry};
 use nook_core::protocol::{Request, Response};
 use nook_core::task::TaskId;
@@ -90,6 +91,16 @@ enum Command {
         /// first one in nook.toml, or else the first one in ~/.nook/nook.toml].
         #[arg(long, value_name = "NAME")]
         agent: Option<String>,
+        /// A pattern for the files that you expect the task to change, such as
+        /// "src/**". Repeat it for more.
+        ///
+        /// A task that changes a file that no pattern matches has a high risk and
+        /// needs review. This does not stop the agent from changing the file, and
+        /// the agent is not told about it. Patterns are written as in [[protect]]
+        /// of nook.toml. Put them in quotes, so that the shell does not expand
+        /// them.
+        #[arg(long, value_name = "PATTERN")]
+        scope: Vec<PathPattern>,
         /// Wait until the task ends and print the result.
         ///
         /// Ctrl-C interrupts the task, or cancels it if it is still queued. A
@@ -100,9 +111,9 @@ enum Command {
     /// Show the tasks of the current project.
     ///
     /// Lists every task with its state, its branch, and the reason for the
-    /// state. With a task ID, shows the agent, what you wrote, the whole text
-    /// that the agent got if it differs, the check results, why the task needs
-    /// review, the changed files, and the log files of that task.
+    /// state. With a task ID, shows the agent, the scope, what you wrote, the
+    /// whole text that the agent got if it differs, the check results, why the
+    /// task needs review, the changed files, and the log files of that task.
     ///
     /// The exit code does not depend on the state of a task.
     Status {
@@ -345,8 +356,9 @@ fn run() -> anyhow::Result<ExitCode> {
             prompt,
             branch,
             agent,
+            scope,
             wait,
-        }) => return run::run(prompt, branch, agent, wait),
+        }) => return run::run(prompt, branch, agent, scope, wait),
         Some(Command::Status { task_id, json }) => status::status(task_id, json)?,
         Some(Command::Project {
             action: ProjectCommand::Rename { name },

@@ -4,6 +4,7 @@ use std::process::ExitCode;
 
 use anyhow::{Context, bail};
 use nook_core::paths::NookDir;
+use nook_core::pattern::PathPattern;
 use nook_core::project::{ProjectName, Registry};
 use nook_core::protocol::Request;
 use nook_core::status::TaskReport;
@@ -22,6 +23,7 @@ pub fn run(
     prompt: String,
     branch: Option<String>,
     agent: Option<String>,
+    scope: Vec<PathPattern>,
     wait: bool,
 ) -> anyhow::Result<ExitCode> {
     let nook = NookDir::from_home()?;
@@ -31,6 +33,7 @@ pub fn run(
         project: project.clone(),
         branch,
         agent,
+        scope,
         prompt,
     };
     if !wait {

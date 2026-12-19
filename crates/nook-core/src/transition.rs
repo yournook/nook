@@ -10,6 +10,7 @@ use std::path::PathBuf;
 
 use crate::Error;
 use crate::event::{Decision, StateChanged, TaskCreated, Verdict};
+use crate::pattern::PathPattern;
 use crate::task::TaskState;
 
 /// Something that happened to a task and may move it to another state.
@@ -227,6 +228,7 @@ impl TaskCreated {
             reason: require_reason(None, trigger, reason)?,
             prompt: None,
             agent: None,
+            scope: Vec::new(),
         })
     }
 
@@ -246,6 +248,12 @@ impl TaskCreated {
             prompt: Some(prompt),
             ..self
         }
+    }
+
+    /// This task with `scope` as the files that the user expects it to change.
+    #[must_use]
+    pub fn with_scope(self, scope: Vec<PathPattern>) -> Self {
+        Self { scope, ..self }
     }
 }
 

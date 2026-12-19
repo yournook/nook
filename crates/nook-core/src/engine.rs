@@ -7,6 +7,7 @@
 
 use crate::error::describe;
 use crate::event::Verdict;
+use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::protocol::{ErrorCode, Response};
 use crate::scheduler::Scheduler;
@@ -24,6 +25,7 @@ pub enum Command {
         project: ProjectName,
         branch: Option<String>,
         agent: Option<String>,
+        scope: Vec<PathPattern>,
         prompt: String,
     },
     /// Waits for the end of a task, as [`Scheduler::wait`] does.
@@ -113,10 +115,11 @@ impl Engine {
                 project,
                 branch,
                 agent,
+                scope,
                 prompt,
             } => self
                 .scheduler
-                .request(project, branch, agent, prompt)
+                .request(project, branch, agent, scope, prompt)
                 .await
                 .map(Response::from),
             Command::Wait { project, task } => self

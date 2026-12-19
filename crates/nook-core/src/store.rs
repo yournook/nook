@@ -132,6 +132,8 @@ UPDATE tasks SET previous_state = (
     "",
     // The signal `result_changed`.
     "",
+    // The `scope` in the `task_created` event, which an older nook would ignore.
+    "",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -1058,6 +1060,7 @@ mod tests {
             reason: "started".to_owned(),
             prompt: None,
             agent: None,
+            scope: Vec::new(),
         }
     }
 

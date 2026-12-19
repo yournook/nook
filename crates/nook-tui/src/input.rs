@@ -7,10 +7,14 @@ use ratatui::layout::Position;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::app::{App, Bottom, Layout, LeaveKey};
+use crate::details::{Details, Pane};
 use crate::field::{Field, Typed};
 
 /// What is said when `esc` is pressed on the board.
 const ESCAPE_HINT: &str = "Press q twice to leave nook. The tasks keep running.";
+
+/// How far the wheel moves a text.
+const WHEEL_ROWS: isize = 3;
 
 /// What is said when a key of the board is a letter of another script.
 const LETTER_HINT: &str = "The keys are English letters. Switch the input to English.";
@@ -26,6 +30,7 @@ impl App {
             Event::Paste(text) => self.paste(&text),
             Event::Key(_) | Event::FocusGained | Event::FocusLost | Event::Resize(..) => {}
         }
+        self.settle_details();
     }
 
     fn key(&mut self, mut key: KeyEvent) {
@@ -58,7 +63,13 @@ impl App {
                 // With exact keys, `ctrl+c` on a Russian keyboard is a letter of
                 // its script too.
                 let other_script = matches!(key.code, KeyCode::Char(char) if !char.is_ascii());
-                if !modified || other_script {
+                if self.details.is_some() {
+                    if !modified || other_script {
+                        self.details_key(key);
+                    } else if key.modifiers == KeyModifiers::CONTROL {
+                        self.half_page(key.code);
+                    }
+                } else if !modified || other_script {
                     self.board_key(key);
                 }
             }
@@ -79,6 +90,7 @@ impl App {
             KeyCode::Tab if shift => self.next_that_needs_you(false),
             KeyCode::Tab => self.next_that_needs_you(true),
             KeyCode::BackTab => self.next_that_needs_you(false),
+            KeyCode::Enter => self.open_details(),
             KeyCode::Char('n') => self.find_again(true),
             KeyCode::Char('N') => self.find_again(false),
             KeyCode::Char(char) if !char.is_ascii() => {
@@ -86,6 +98,60 @@ impl App {
             }
             _ => {}
         }
+    }
+
+    /// `ctrl+d` and `ctrl+u` move the text of the details, whichever part has the
+    /// keys.
+    fn half_page(&mut self, code: KeyCode) {
+        let down = match code {
+            KeyCode::Char('d') => true,
+            KeyCode::Char('u') => false,
+            _ => return,
+        };
+        if let Some(pager) = self.details.as_mut().and_then(Details::pager) {
+            pager.half_page(down);
+        }
+    }
+
+    fn details_key(&mut self, key: KeyEvent) {
+        let Some(details) = &mut self.details else {
+            return;
+        };
+        match key.code {
+            KeyCode::Char('q') | KeyCode::Esc => {
+                if details.pane == Pane::Text {
+                    details.pane = Pane::List;
+                } else {
+                    self.details = None;
+                }
+            }
+            KeyCode::Char('j') | KeyCode::Down => details.move_by(1),
+            KeyCode::Char('k') | KeyCode::Up => details.move_by(-1),
+            // The second `g` of `g g` changes nothing.
+            KeyCode::Char('g') | KeyCode::Home => details.move_to_end(false),
+            KeyCode::Char('G') | KeyCode::End => details.move_to_end(true),
+            KeyCode::Char('l') | KeyCode::Right | KeyCode::Enter => details.pane = Pane::Text,
+            KeyCode::Char('h') | KeyCode::Left => details.pane = Pane::List,
+            KeyCode::Char('e') => details.switch_stream(),
+            KeyCode::Tab if key.modifiers.contains(KeyModifiers::SHIFT) => self.next_details(false),
+            KeyCode::Tab => self.next_details(true),
+            KeyCode::BackTab => self.next_details(false),
+            KeyCode::Char(':') => self.bottom = Bottom::Command(Field::line()),
+            KeyCode::Char(char) if !char.is_ascii() => {
+                self.bottom = Bottom::Message(LETTER_HINT.to_owned());
+            }
+            _ => {}
+        }
+    }
+
+    /// Opens the details of the next task that needs the user.
+    fn next_details(&mut self, forward: bool) {
+        // From the task on the screen, also if it is not on the board anymore.
+        if let Some(details) = &self.details {
+            self.selected = Some(details.task);
+        }
+        self.next_that_needs_you(forward);
+        self.open_details();
     }
 
     fn find_again(&mut self, forward: bool) {
@@ -136,6 +202,10 @@ impl App {
 
     fn mouse(&mut self, mouse: MouseEvent) {
         let position = Position::new(mouse.column, mouse.row);
+        if self.details.is_some() {
+            self.details_mouse(mouse.kind, position);
+            return;
+        }
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => {
                 let hit = self
@@ -144,12 +214,49 @@ impl App {
                     .iter()
                     .find(|(area, _)| area.contains(position))
                     .map(|&(_, id)| id);
-                if let Some(id) = hit {
-                    self.select(id);
+                match hit {
+                    Some(id) if self.selected == Some(id) => self.open_details(),
+                    Some(id) => self.select(id),
+                    None => {}
                 }
             }
             MouseEventKind::ScrollUp => self.wheel(position, -1),
             MouseEventKind::ScrollDown => self.wheel(position, 1),
+            _ => {}
+        }
+    }
+
+    fn details_mouse(&mut self, kind: MouseEventKind, position: Position) {
+        let (Some(details), Some(hits)) = (&mut self.details, &self.hits.dialog) else {
+            return;
+        };
+        let in_text = hits.text.contains(position);
+        let in_list = hits.list.contains(position);
+        match kind {
+            MouseEventKind::Down(MouseButton::Left) => {
+                if hits.cross.contains(position) || !hits.frame.contains(position) {
+                    self.details = None;
+                } else if in_text {
+                    details.pane = Pane::Text;
+                } else if in_list {
+                    details.pane = Pane::List;
+                    if let Some(at) = hits.item(position) {
+                        details.choose(at);
+                    }
+                }
+            }
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
+                let direction = if kind == MouseEventKind::ScrollUp {
+                    -1
+                } else {
+                    1
+                };
+                if in_list {
+                    details.step(direction);
+                } else if in_text && let Some(pager) = details.pager() {
+                    pager.scroll(direction * WHEEL_ROWS);
+                }
+            }
             _ => {}
         }
     }

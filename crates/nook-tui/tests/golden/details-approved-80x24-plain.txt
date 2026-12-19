@@ -1,0 +1,91 @@
+ nook app                           3 need you  3/4 running  1 queued  1 closed
+ ┏━ ✓  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ✕ ━┓
+ ┃ ✓agent ✓gates ✓you ·PR                                                     ┃
+ ┃ ✓ ready  approved by you: The tests were wrong               tab next task ┃m
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃m
+ ┃│ asked                                                                    │┃h
+ ┃│▌  Task number 18                                                  claude │┃
+ ┃│ why it needed you                                                        │┃m
+ ┃│ ● protected file changed                                                 │┃m
+ ┃│   tests/login.rs                                                         │┃s
+ ┃│ ● high risk                                                              │┃
+ ┃│   crates/server/src/authentication/session/login.rs                      │┃s
+ ┃╰────────────────────────────────────────────────────────────── ↓ 22 more ─╯┃
+▌┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃m
+ ┃│ Task number 18                                                           │┃h
+ ┃│ with a second line                                                       │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ j k move   l to the text   tab next task   q back   ctrl+d ctrl+u scroll   g G
+--- styles
+0:1-8 dim
+0:36-45 dim
+0:48-58 dim
+0:61-68 dim
+0:71-78 dim
+1:4-4 bold
+1:7-20 bold
+1:59-71 dim
+1:75-75 bold
+2:3-24 dim
+3:3-9 bold
+3:64-76 dim
+3:79-79 dim
+4:2-77 bold
+4:79-79 dim
+5:2-8 bold
+5:77-77 bold
+5:79-79 dim
+6:2-2 bold
+6:3-3 reversed
+6:6-19 bold
+6:70-75 dim
+6:77-77 bold
+7:2-20 bold
+7:77-77 bold
+7:79-79 dim
+8:2-4 bold
+8:77-77 bold
+8:79-79 dim
+9:2-2 bold
+9:77-77 bold
+9:79-79 dim
+10:2-4 bold
+10:77-77 bold
+11:2-2 bold
+11:77-77 bold
+11:79-79 dim
+12:2-64 bold
+12:66-74 dim
+12:76-77 bold
+13:0-0 dim
+13:2-3 dim
+13:5-18 bold
+13:20-77 dim
+13:79-79 dim
+14:2-2 dim
+14:77-77 dim
+14:79-79 dim
+15:2-2 dim
+15:77-77 dim
+16:2-2 dim
+16:77-77 dim
+17:2-2 dim
+17:77-77 dim
+18:2-2 dim
+18:77-77 dim
+19:2-2 dim
+19:77-77 dim
+20:2-2 dim
+20:77-77 dim
+21:2-77 dim
+23:5-8 dim
+23:14-24 dim
+23:32-40 dim
+23:46-49 dim
+23:67-72 dim

@@ -21,7 +21,7 @@
  ▸ 36  Task number 36                   the agent works                      58m
  ▸ 31  Task number 31                   the agent works                      50m
  ↓ 22 more
- j k move   tab next that needs you   / find   q leave
+ j k move   enter open   tab next that needs you   / find   q leave
 --- styles
 0:1-4 bold
 0:45-55 bold
@@ -87,6 +87,7 @@
 21:77-79 dim
 22:1-9 dim
 23:5-8 dim
-23:16-34 dim
-23:40-43 dim
-23:49-53 dim
+23:18-21 dim
+23:29-47 dim
+23:53-56 dim
+23:62-66 dim

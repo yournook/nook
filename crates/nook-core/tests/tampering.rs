@@ -80,7 +80,10 @@ impl Fixture {
                 let task = self.store.task(id).unwrap();
                 if matches!(
                     task.state,
-                    TaskState::Passed | TaskState::Failed | TaskState::Error
+                    TaskState::NeedsReview
+                        | TaskState::Passed
+                        | TaskState::Failed
+                        | TaskState::Error
                 ) {
                     return task;
                 }
@@ -226,12 +229,12 @@ async fn a_check_cannot_hide_a_change_from_the_next_one() {
 }
 
 #[tokio::test]
-async fn a_check_that_moves_another_branch_makes_the_task_an_error() {
+async fn a_check_that_moves_another_branch_sends_the_task_to_review() {
     let fixture = Fixture::new(&["git update-ref refs/heads/main HEAD"]);
 
     let task = fixture.run("echo changed > code").await;
 
-    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
     assert!(task.reason.contains("refs/heads/main"), "{}", task.reason);
 }
 

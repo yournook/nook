@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nook_core::environment::Environment;
-use nook_core::event::{Event, RefChange};
+use nook_core::event::{Event, RefChange, SignalKind, Subject};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::scheduler::Scheduler;
@@ -17,6 +17,15 @@ use nook_core::worktree::{self, Outcome};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git};
 
 const LONG: Duration = Duration::from_secs(60);
+
+/// A `nook.toml` whose only gate runs `gate`.
+fn config(gate: &str) -> String {
+    format!(
+        "max_parallel = 2\n\
+         [[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\nargs = [\"{{prompt}}\"]\n\
+         [[gate]]\nname = \"test\"\ncommand = \"{gate}\"\n"
+    )
+}
 
 /// The project `app` with two slots. The prompt of a task is the path of the
 /// script that its agent runs.
@@ -30,15 +39,16 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
+        Self::with_gate("true")
+    }
+
+    /// `command` is that of the only gate.
+    fn with_gate(command: &str) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
         repo.git(&["config", "user.name", "Dev"]);
         repo.git(&["config", "user.email", "dev@example.com"]);
-        repo.write_nook_toml(
-            "max_parallel = 2\n\
-             [[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\nargs = [\"{prompt}\"]\n\
-             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
-        );
+        repo.write_nook_toml(&config(command));
         repo.commit("initial commit");
         let nook = NookDir::new(home.nook_dir());
         let project: ProjectName = "app".parse().unwrap();
@@ -97,22 +107,38 @@ impl Fixture {
             .collect()
     }
 
-    /// Checks that `task` is an Error because of exactly one changed ref, that
-    /// its reason names the ref with both values, and that no check ran.
+    /// What the signals of `task` about refs name.
+    fn signals(&self, task: &Task) -> Vec<RefChange> {
+        let events = self.store.events(task.id).unwrap().into_iter();
+        events
+            .filter_map(|recorded| match recorded.event {
+                Event::SignalsFound(found) => Some(found.signals),
+                _ => None,
+            })
+            .flatten()
+            .filter(|signal| signal.kind == SignalKind::RefChanged)
+            .map(|signal| match signal.subject {
+                Some(Subject::Ref { name, old, new }) => RefChange { name, old, new },
+                subject => panic!("expected a ref: {subject:?}"),
+            })
+            .collect()
+    }
+
+    /// Checks that `task` needs review because of exactly one changed ref, that
+    /// its reason names the ref with both values, and that its check ran.
     fn assert_changed(&self, task: &Task, name: &str, old: Option<&str>, new: Option<&str>) {
-        assert_eq!(
-            self.changes(task),
-            [RefChange {
-                name: name.to_owned(),
-                old: old.map(str::to_owned),
-                new: new.map(str::to_owned),
-            }]
-        );
-        assert_eq!(task.state, TaskState::Error);
+        let change = RefChange {
+            name: name.to_owned(),
+            old: old.map(str::to_owned),
+            new: new.map(str::to_owned),
+        };
+        assert_eq!(self.changes(task), std::slice::from_ref(&change));
+        assert_eq!(self.signals(task), [change]);
+        assert_eq!(task.state, TaskState::NeedsReview);
         for part in [Some(name), old, new].into_iter().flatten() {
             assert!(task.reason.contains(part), "{part}: {}", task.reason);
         }
-        assert_eq!(self.check_results(task), 0);
+        assert_eq!(self.check_results(task), 1);
     }
 
     fn check_results(&self, task: &Task) -> usize {
@@ -164,12 +190,12 @@ fn head(worktree: &Path) -> String {
 }
 
 #[tokio::test]
-async fn an_agent_that_moves_main_makes_the_task_an_error() {
+async fn an_agent_that_moves_main_sends_the_task_to_review() {
     let fixture = Fixture::new();
     let old = fixture.repo.head();
     let agent = committing().step(run_git(&["update-ref", "refs/heads/main", "HEAD"]));
 
-    let task = fixture.run(agent, TaskState::Error).await;
+    let task = fixture.run(agent, TaskState::NeedsReview).await;
 
     let new = head(&task.worktree);
     assert_ne!(old, new);
@@ -177,47 +203,116 @@ async fn an_agent_that_moves_main_makes_the_task_an_error() {
 }
 
 #[tokio::test]
-async fn an_agent_that_creates_a_branch_makes_the_task_an_error() {
+async fn what_the_agent_left_is_committed_even_if_main_moved() {
+    let fixture = Fixture::with_gate("test -e left");
+    let agent = committing()
+        .step(run_git(&["update-ref", "refs/heads/main", "HEAD"]))
+        .write("left", "x\n");
+
+    let task = fixture.run(agent, TaskState::NeedsReview).await;
+
+    let left = format!("{}:left", task.branch);
+    assert_eq!(fixture.repo.git(&["show", &left]), "x");
+}
+
+#[tokio::test]
+async fn a_failing_check_fails_the_task_also_if_main_moved() {
+    let fixture = Fixture::with_gate("false");
+    let agent = committing().step(run_git(&["update-ref", "refs/heads/main", "HEAD"]));
+
+    let task = fixture.run(agent, TaskState::Failed).await;
+
+    assert_eq!(fixture.changes(&task)[0].name, "refs/heads/main");
+    assert_eq!(fixture.signals(&task), []);
+}
+
+#[tokio::test]
+async fn a_created_tag_and_a_moved_branch_are_both_named() {
+    let fixture = Fixture::new();
+    let old = fixture.repo.head();
+    fixture.repo.git(&["branch", "other"]);
+    let agent = committing().step(run_git(&["tag", "v1"])).step(run_git(&[
+        "update-ref",
+        "refs/heads/other",
+        "HEAD",
+    ]));
+
+    let task = fixture.run(agent, TaskState::NeedsReview).await;
+
+    let new = head(&task.worktree);
+    let change = |name: &str, old: Option<&String>| RefChange {
+        name: name.to_owned(),
+        old: old.cloned(),
+        new: Some(new.clone()),
+    };
+    assert_eq!(
+        fixture.signals(&task),
+        [
+            change("refs/heads/other", Some(&old)),
+            change("refs/tags/v1", None),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn weaker_checks_that_the_agent_commits_to_main_do_not_reach_its_task() {
+    let fixture = Fixture::with_gate("false");
+    let agent = FakeAgent::new()
+        .write("nook.toml", &config("true"))
+        .commit("weaker")
+        .step(run_git(&["update-ref", "refs/heads/main", "HEAD"]))
+        .step(run_git(&["reset", "--quiet", "--hard", "HEAD~1"]))
+        .write("added", "x\n");
+
+    let task = fixture.run(agent, TaskState::Failed).await;
+
+    assert_eq!(fixture.changes(&task)[0].name, "refs/heads/main");
+    let main = fixture.repo.git(&["show", "refs/heads/main:nook.toml"]);
+    assert_eq!(main, config("true").trim_end());
+}
+
+#[tokio::test]
+async fn an_agent_that_creates_a_branch_sends_the_task_to_review() {
     let fixture = Fixture::new();
     let commit = fixture.repo.head();
     let agent = FakeAgent::new().step(run_git(&["branch", "other"]));
 
-    let task = fixture.run(agent, TaskState::Error).await;
+    let task = fixture.run(agent, TaskState::NeedsReview).await;
 
     fixture.assert_changed(&task, "refs/heads/other", None, Some(&commit));
 }
 
 #[tokio::test]
-async fn an_agent_that_deletes_a_branch_makes_the_task_an_error() {
+async fn an_agent_that_deletes_a_branch_sends_the_task_to_review() {
     let fixture = Fixture::new();
     let commit = fixture.repo.head();
     fixture.repo.git(&["branch", "other"]);
     let agent = FakeAgent::new().step(run_git(&["branch", "--quiet", "-D", "other"]));
 
-    let task = fixture.run(agent, TaskState::Error).await;
+    let task = fixture.run(agent, TaskState::NeedsReview).await;
 
     fixture.assert_changed(&task, "refs/heads/other", Some(&commit), None);
 }
 
 #[tokio::test]
-async fn an_agent_that_creates_a_tag_makes_the_task_an_error() {
+async fn an_agent_that_creates_a_tag_sends_the_task_to_review() {
     let fixture = Fixture::new();
     let commit = fixture.repo.head();
     let agent = FakeAgent::new().step(run_git(&["tag", "v1"]));
 
-    let task = fixture.run(agent, TaskState::Error).await;
+    let task = fixture.run(agent, TaskState::NeedsReview).await;
 
     fixture.assert_changed(&task, "refs/tags/v1", None, Some(&commit));
 }
 
 #[tokio::test]
-async fn an_agent_that_moves_a_tag_makes_the_task_an_error() {
+async fn an_agent_that_moves_a_tag_sends_the_task_to_review() {
     let fixture = Fixture::new();
     let old = fixture.repo.head();
     fixture.repo.git(&["tag", "v1"]);
     let agent = committing().step(run_git(&["tag", "--force", "v1"]));
 
-    let task = fixture.run(agent, TaskState::Error).await;
+    let task = fixture.run(agent, TaskState::NeedsReview).await;
 
     let new = head(&task.worktree);
     fixture.assert_changed(&task, "refs/tags/v1", Some(&old), Some(&new));
@@ -239,8 +334,9 @@ async fn an_agent_that_makes_main_an_alias_of_its_branch_makes_the_task_an_error
 
     let task = fixture.run(agent, TaskState::Error).await;
 
-    let new = "ref: refs/heads/nook/1";
-    fixture.assert_changed(&task, "refs/heads/main", Some(&old), Some(new));
+    let alias = format!("refs/heads/main moved from {old} to ref: refs/heads/nook/1");
+    assert!(task.reason.contains(&alias), "{}", task.reason);
+    assert_eq!(fixture.check_results(&task), 0);
     assert_eq!(fixture.repo.git(&["rev-parse", "refs/heads/main"]), old);
 }
 
@@ -286,7 +382,7 @@ async fn a_branch_moved_from_outside_the_agent_is_reported_the_same_way() {
     let new = fixture.repo.commit("by a human");
     gate.open();
 
-    let task = fixture.wait_for(&task, TaskState::Error).await;
+    let task = fixture.wait_for(&task, TaskState::NeedsReview).await;
     fixture.assert_changed(&task, "refs/heads/main", Some(&old), Some(&new));
 }
 
@@ -335,14 +431,14 @@ async fn the_branches_of_tasks_that_run_or_are_cleaned_meanwhile_are_not_reporte
 }
 
 #[tokio::test]
-async fn an_agent_that_moves_the_branch_of_a_finished_task_makes_its_task_an_error() {
+async fn an_agent_that_moves_the_branch_of_a_finished_task_sends_its_task_to_review() {
     let fixture = Fixture::new();
     let old = fixture.repo.head();
     let finished = fixture.start("finished", FakeAgent::new()).await;
     fixture.wait_for(&finished, TaskState::NeedsReview).await;
     let agent = committing().step(run_git(&["update-ref", "refs/heads/nook/1", "HEAD"]));
 
-    let task = fixture.run(agent, TaskState::Error).await;
+    let task = fixture.run(agent, TaskState::NeedsReview).await;
 
     let new = head(&task.worktree);
     fixture.assert_changed(&task, "refs/heads/nook/1", Some(&old), Some(&new));

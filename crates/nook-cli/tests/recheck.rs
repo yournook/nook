@@ -800,3 +800,27 @@ fn a_task_is_stopped_during_a_recheck() {
     assert_eq!(log_of(&details, "run-2/check-1")["ended"], true);
     fixture.assert_no_process_left(1);
 }
+
+#[test]
+fn a_recheck_does_not_hide_a_ref_that_changed_in_an_earlier_run() {
+    let tag = ["tag", "v1"].map(str::to_owned).to_vec();
+    let agent = adds_a_file().step(Step::Git(tag));
+    let gate = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
+    let fixture = Fixture::new(&agent, gate);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.run(6);
+
+    let details = fixture.recheck(1);
+
+    let commit = fixture.repo.head();
+    let detail = format!("refs/tags/v1 was created at {commit} while the task ran");
+    assert_eq!(details["state"], "needs_review");
+    assert_eq!(
+        details["signals"],
+        json!([{
+            "kind": "ref_changed",
+            "subject": { "type": "ref", "name": "refs/tags/v1", "old": null, "new": commit },
+            "detail": detail,
+        }])
+    );
+}

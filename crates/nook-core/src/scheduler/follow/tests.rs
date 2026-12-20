@@ -232,6 +232,27 @@ impl Fixture {
         commit
     }
 
+    /// Makes the pushes of task 1 look `ago` older, as if that time had passed.
+    fn push_earlier(&self, ago: Duration) {
+        let database = NookDir::new(self.home.nook_dir()).database(&project());
+        let database = rusqlite::Connection::open(database).unwrap();
+        let ago = ago.as_millis();
+        // The events are append-only, so the trigger that says so steps aside meanwhile.
+        database
+            .execute_batch(&format!(
+                "BEGIN;
+                 DROP TRIGGER events_are_not_updated;
+                 UPDATE events SET recorded_at = recorded_at - {ago}
+                     WHERE task_id = 1 AND kind = 'pull_request_recorded';
+                 CREATE TRIGGER events_are_not_updated BEFORE UPDATE ON events
+                 BEGIN
+                     SELECT RAISE(ABORT, 'events are append-only');
+                 END;
+                 COMMIT;"
+            ))
+            .unwrap();
+    }
+
     /// The diff that the gate got last.
     fn diff(&self) -> String {
         fs::read_to_string(self.home.path().join("diff")).unwrap()
@@ -321,6 +342,21 @@ async fn the_status_goes_through_checks_and_reviews_and_the_task_stays_passed() 
     let events = fixture.events();
     fixture.round().await;
     assert_eq!(fixture.events(), events);
+}
+
+#[tokio::test]
+async fn a_pull_request_without_checks_is_ready_two_minutes_after_the_push() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.round().await;
+    assert_eq!(fixture.readiness(), "▸ waits for GitHub");
+
+    fixture.push_earlier(Duration::from_secs(100));
+    fixture.round().await;
+    assert_eq!(fixture.readiness(), "▸ waits for GitHub");
+
+    fixture.push_earlier(Duration::from_secs(20));
+    fixture.round().await;
+    assert_eq!(fixture.readiness(), "✓ ready to merge");
 }
 
 #[tokio::test]

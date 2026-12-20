@@ -573,6 +573,24 @@ mod tests {
     }
 
     #[test]
+    fn a_cut_list_that_shows_a_failed_or_running_check_gets_no_other() {
+        use PullRequestCheckOutcome::{Failed, Running};
+
+        for (state, listed, outcome) in [
+            ("FAILURE", "FAILURE", Failed),
+            ("ERROR", "ERROR", Failed),
+            ("PENDING", "PENDING", Running),
+            ("EXPECTED", "EXPECTED", Running),
+        ] {
+            let nodes = json!([{
+                "__typename": "StatusContext", "context": "shown", "state": listed, "targetUrl": null,
+            }]);
+            let cut = read(with_checks(pull(), state, true, &nodes));
+            assert_eq!(checks(&cut), [("shown", outcome, None)], "{state}");
+        }
+    }
+
+    #[test]
     fn a_draft_and_the_rules_of_the_repository_are_read() {
         let read_with = |merge_state: &str, review: Value| {
             let mut pull = pull();

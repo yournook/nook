@@ -436,6 +436,26 @@ mod tests {
     }
 
     #[test]
+    fn github_has_decided_nothing_about_a_commit_it_does_not_know_yet() {
+        let known = PullRequestStatus {
+            rules: Rules::NeedsApproval,
+            ..with_check(decided(), PullRequestCheckOutcome::Failed)
+        };
+        let behind = known.clone().before_checks("f00d".to_owned());
+        assert_eq!(
+            behind,
+            PullRequestStatus {
+                commit: "f00d".to_owned(),
+                mergeability: Mergeability::Unknown,
+                checks: Vec::new(),
+                rules: Rules::Unknown,
+                checks_registered: false,
+                ..known
+            }
+        );
+    }
+
+    #[test]
     fn a_commit_without_checks_has_none_two_minutes_after_the_push() {
         let pushed = UNIX_EPOCH + Duration::from_secs(1000);
         let settled = |commit: &str, waited: u64| {

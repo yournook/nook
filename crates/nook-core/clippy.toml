@@ -1,0 +1,9 @@
+disallowed-methods = [
+    { path = "std::process::Command::spawn", reason = "the process can inherit a pipe of another one; use `crate::spawn`" },
+    { path = "std::process::Command::output", reason = "the process can inherit a pipe of another one; use `crate::spawn`" },
+    { path = "std::process::Command::status", reason = "the process can inherit a pipe of another one; use `crate::spawn`" },
+    { path = "tokio::process::Command::spawn", reason = "the process can inherit a pipe of another one; use `crate::spawn`" },
+    { path = "tokio::process::Command::output", reason = "the process can inherit a pipe of another one; use `crate::spawn`" },
+    { path = "tokio::process::Command::status", reason = "the process can inherit a pipe of another one; use `crate::spawn`" },
+    { path = "pty_process::Command::spawn", reason = "the process can inherit a pipe of another one; use `crate::spawn`" },
+]

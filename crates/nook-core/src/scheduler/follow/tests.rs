@@ -6,7 +6,9 @@ use std::num::NonZeroU16;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use nook_test_support::{FakeGitHub, Merge, TempHome, TestRepo, wait_until, write_executable};
+use nook_test_support::{
+    FakeGitHub, Merge, TempHome, TestRepo, wait_until, wait_while, write_executable,
+};
 use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::{advance, pause, sleep};
 

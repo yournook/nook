@@ -13,8 +13,8 @@ use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_test_support::{
-    FakeAgent, Step, TempHome, TestRepo, git, live_processes_in_group, stderr_of, stdout_of,
-    wait_until,
+    FakeAgent, Step, TempHome, TestRepo, git, live_processes_in_group, run_until_stopped,
+    stderr_of, stdout_of, wait_until,
 };
 use rustix::process::{Signal, kill_process};
 use serde_json::{Value, json};
@@ -26,7 +26,10 @@ const FLAKY: &str = "n=$(cat '{counter}' 2>/dev/null || echo 0); echo $((n + 1))
 
 /// A check that passes once `go` exists in the home directory, and until then
 /// signals that it runs in its check directory and waits to be stopped.
-const WAITS_FOR_GO: &str = "test -e '{go}' || { touch \"$NOOK_CHECK_DIR/ready\"; exec sleep 600; }";
+fn waits_for_go() -> String {
+    let runs = run_until_stopped();
+    format!("test -e '{{go}}' || {{ touch \"$NOOK_CHECK_DIR/ready\"; exec {runs}; }}")
+}
 
 /// The sentence of the signal for a check that failed first and passes now.
 const CHANGED: &str =
@@ -220,9 +223,10 @@ impl Fixture {
     }
 
     /// A project whose agent changes nothing, and whose check is
-    /// [`WAITS_FOR_GO`].
+    /// [`waits_for_go`].
     fn waiting() -> Self {
-        let gate = format!("[[gate]]\nname = \"test\"\ncommand = \"\"\"{WAITS_FOR_GO}\"\"\"\n");
+        let waits = waits_for_go();
+        let gate = format!("[[gate]]\nname = \"test\"\ncommand = \"\"\"{waits}\"\"\"\n");
         Self::new(&FakeAgent::new(), &gate)
     }
 

@@ -183,7 +183,9 @@ mod tests {
     use std::path::PathBuf;
     use std::process::Stdio;
 
-    use nook_test_support::{TempHome, TestRepo, kill_process_group, live_processes_in_group};
+    use nook_test_support::{
+        TempHome, TestRepo, kill_process_group, live_processes_in_group, run_until_stopped,
+    };
 
     use super::{REASON, boot_id, recover};
     use crate::event::{ProcessGroupStarted, StateChanged, TaskCreated};
@@ -236,11 +238,11 @@ mod tests {
         (nook, store)
     }
 
-    /// A `sleep` that leads its own group and is reaped by a thread once it
+    /// A process that leads its own group and is reaped by a thread once it
     /// dies, as a group left by an earlier daemon would be reaped by `init`.
-    fn sleep_group() -> KillGroup {
-        let mut child = std::process::Command::new("sleep")
-            .arg("600")
+    fn group_of_one() -> KillGroup {
+        let mut child = std::process::Command::new("sh")
+            .args(["-c", &format!("exec {}", run_until_stopped())])
             .process_group(0)
             .stdin(Stdio::null())
             .spawn()
@@ -259,7 +261,7 @@ mod tests {
     #[tokio::test]
     async fn a_group_of_this_boot_is_stopped() {
         let home = TempHome::new();
-        let group = sleep_group();
+        let group = group_of_one();
         let (nook, store) = running_task(&home, group.0, boot_id().unwrap());
 
         recover(&nook).await.unwrap();
@@ -330,7 +332,7 @@ mod tests {
     async fn a_group_of_another_boot_is_not_signalled() {
         let home = TempHome::new();
         // The ID now names a live group of this boot, as a reused one would.
-        let group = sleep_group();
+        let group = group_of_one();
         let (nook, store) = running_task(&home, group.0, "another boot".to_owned());
 
         recover(&nook).await.unwrap();

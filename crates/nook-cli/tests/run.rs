@@ -119,7 +119,7 @@ fn send_sigint(nook: &Child) {
 
 #[test]
 fn without_wait_it_returns_while_the_agent_still_sleeps() {
-    let agent = FakeAgent::new().step(Step::Sleep(Duration::from_secs(60)));
+    let agent = FakeAgent::new().step(Step::RunUntilStopped);
     let fixture = Fixture::new(&agent, "", "true");
     let _stop = StopDaemon(&fixture.home);
 
@@ -369,7 +369,7 @@ fn the_help_documents_the_exit_codes() {
 
 #[test]
 fn sigint_cancels_a_queued_task_and_leaves_the_running_one() {
-    let agent = FakeAgent::new().step(Step::Sleep(Duration::from_secs(600)));
+    let agent = FakeAgent::new().step(Step::RunUntilStopped);
     let fixture = Fixture::new(&agent, "", "true");
     let _stop = StopDaemon(&fixture.home);
     let first = fixture.output(&[]);

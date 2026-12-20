@@ -20,7 +20,7 @@ use nook_core::status::TaskReport;
 use nook_core::store::EventStore;
 use nook_core::subscription::{Slots, TaskOverview};
 use nook_core::task::{TaskId, TaskState};
-use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, wait_until};
+use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, wait_until, wait_while};
 use rustix::process::{Pid, Signal, kill_process};
 
 const LONG: Duration = Duration::from_secs(30);
@@ -364,7 +364,7 @@ fn nook_toml(agent: &Path, max_parallel: usize, checks: &[(&str, &str)]) -> Stri
 
 /// A shell command that waits until `path` exists.
 fn wait_for(path: &Path) -> String {
-    format!("while [ ! -e '{}' ]; do sleep 0.01; done", path.display())
+    wait_while(&format!("[ ! -e '{}' ]", path.display()))
 }
 
 /// A home with a daemon and the projects registered in it.

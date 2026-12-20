@@ -282,7 +282,7 @@ async fn a_fix_waits_for_a_slot() {
     fixture.fail_check("it broke\n");
     fixture.plan().await.unwrap();
     let gate = fixture.home.path().join("go");
-    let waits = format!("while [ ! -e '{}' ]; do sleep 0.02; done", gate.display());
+    let waits = wait_while(&format!("[ ! -e '{}' ]", gate.display()));
     for _ in 0..10 {
         let scheduler = &fixture.scheduler;
         let requested = scheduler.request(project(), None, None, Vec::new(), waits.clone());

@@ -16,7 +16,9 @@ use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
-use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git, wait_until, write_executable};
+use nook_test_support::{
+    FakeAgent, Step, TempHome, TestRepo, git, wait_until, wait_while, write_executable,
+};
 use proptest::prelude::*;
 use proptest::sample::{select, subsequence};
 use proptest::test_runner::{Config, TestRunner};
@@ -31,12 +33,12 @@ const MAY: &str =
 
 /// Runs at the start of every step, with the name of the step. The test decides
 /// with files in the home directory whether the step waits and whether it fails.
-const STEP: &str = "#!/bin/sh
-echo \"$1\"
-touch \"$HOME/at-$1\"
-while [ -e \"$HOME/hold-$1\" ]; do sleep 0.01; done
-test ! -e \"$HOME/fail-$1\"
-";
+fn step() -> String {
+    format!(
+        "#!/bin/sh\necho \"$1\"\ntouch \"$HOME/at-$1\"\n{}\ntest ! -e \"$HOME/fail-$1\"\n",
+        wait_while("[ -e \"$HOME/hold-$1\" ]")
+    )
+}
 
 const LIB: &str = "\
 #[test]
@@ -58,7 +60,7 @@ impl Fixture {
     /// `config` follows the agent in `nook.toml`.
     fn new(config: &str) -> Self {
         let home = TempHome::new();
-        write_executable(&home.path().join("step.sh"), STEP);
+        write_executable(&home.path().join("step.sh"), &step());
         let repo = TestRepo::init(home.path().join("repo"));
         repo.git(&["config", "user.name", "Dev"]);
         repo.git(&["config", "user.email", "dev@example.com"]);

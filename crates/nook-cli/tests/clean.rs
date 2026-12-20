@@ -4,7 +4,6 @@ mod common;
 
 use std::path::PathBuf;
 use std::process::Output;
-use std::time::Duration;
 
 use common::{LONG, StopDaemon};
 use nook_core::paths::NookDir;
@@ -127,7 +126,7 @@ fn a_branch_with_unmerged_commits_is_kept() {
 fn a_queued_task_is_cancelled_and_a_running_one_is_refused() {
     let agent = FakeAgent::new()
         .write("ready", "")
-        .step(Step::Sleep(Duration::from_secs(600)));
+        .step(Step::RunUntilStopped);
     let fixture = Fixture::new(&agent);
     let _stop = StopDaemon(&fixture.home);
     fixture.nook_ok(&["run", "a prompt"]);

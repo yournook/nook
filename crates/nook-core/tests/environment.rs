@@ -20,7 +20,8 @@ use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::task::TaskId;
 use nook_test_support::{
-    FakeAgent, Step, TempHome, live_processes_in_group, wait_until, write_executable,
+    FakeAgent, Step, TempHome, live_processes_in_group, run_until_stopped, wait_until,
+    write_executable,
 };
 use tokio::process::Command;
 
@@ -278,7 +279,11 @@ async fn a_login_shell_that_hangs_is_stopped_after_the_timeout() {
     let pid_file = home.path().join("pid");
     let shell = stand_in_shell(
         home.path(),
-        &format!("#!/bin/sh\necho $$ > '{}'\nsleep 600\n", pid_file.display()),
+        &format!(
+            "#!/bin/sh\necho $$ > '{}'\n{}\n",
+            pid_file.display(),
+            run_until_stopped()
+        ),
     );
     let timeout = Duration::from_secs(2);
 

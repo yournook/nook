@@ -33,11 +33,17 @@ impl Fixture {
     /// its agent runs.
     async fn start_another(&self, script: &str) -> TaskId {
         let started = self.home.path().join("started");
+        let go = self.home.path().join("go");
         // It also ends if the test fails, because the directory is deleted then.
-        let script = format!(
-            "touch '{0}'; while [ -e '{0}' ] && [ ! -e '{1}' ]; do sleep 0.02; done; {script}",
+        let waits = format!(
+            "[ -e '{}' ] && [ ! -e '{}' ]",
             started.display(),
-            self.home.path().join("go").display()
+            go.display()
+        );
+        let script = format!(
+            "touch '{}'; {}; {script}",
+            started.display(),
+            wait_while(&waits)
         );
         let scheduler = &self.scheduler;
         let requested = scheduler.request(project(), None, None, Vec::new(), script);

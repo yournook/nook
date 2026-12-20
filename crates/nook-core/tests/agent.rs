@@ -21,9 +21,6 @@ use nook_test_support::{
 /// another reason ends with a timeout and fails the test.
 const LONG: Duration = Duration::from_secs(60);
 
-/// Longer than [`LONG`], for a process that only ends when it is killed.
-const FOREVER: Duration = Duration::from_secs(600);
-
 struct Fixture {
     home: TempHome,
     supervisor: Supervisor,
@@ -221,7 +218,7 @@ async fn an_agent_whose_log_cannot_be_opened_does_not_start() {
 #[tokio::test]
 async fn a_process_the_agent_leaves_behind_is_stopped_before_verifying() {
     let agent = FakeAgent::new()
-        .step(Step::Background(vec![Step::Sleep(FOREVER)]))
+        .step(Step::Background(vec![Step::RunUntilStopped]))
         .exit(0);
     let mut fixture = Fixture::new(&agent);
 
@@ -237,10 +234,10 @@ async fn a_process_the_agent_leaves_behind_is_stopped_before_verifying() {
 fn stubborn_agent() -> FakeAgent {
     FakeAgent::new()
         .step(Step::IgnoreSigterm)
-        .step(Step::Background(vec![Step::Sleep(FOREVER)]))
-        .step(Step::Background(vec![Step::Sleep(FOREVER)]))
+        .step(Step::Background(vec![Step::RunUntilStopped]))
+        .step(Step::Background(vec![Step::RunUntilStopped]))
         .write("ready", "")
-        .step(Step::Sleep(FOREVER))
+        .step(Step::RunUntilStopped)
 }
 
 #[tokio::test]

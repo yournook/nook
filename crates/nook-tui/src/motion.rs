@@ -86,7 +86,8 @@ mod tests {
     use super::{AT_REST, Mark, Motion, TURN};
     use crate::app::App;
     use crate::fixtures::{
-        app, give_results, named, now, open, render_at, task, text, third_gate_runs, verifying,
+        app, give_results, last_gate_waits, named, now, open, render_at, task, text,
+        third_gate_runs, verifying,
     };
     use crate::projects::LIST_WIDTH;
     use crate::screen::Screen;
@@ -337,6 +338,28 @@ mod tests {
             assert_eq!(waits(&mut app, size), Duration::from_millis(70));
             app.has_motion = false;
             assert_eq!(waits(&mut app, size), TICK);
+        }
+    }
+
+    #[test]
+    fn a_gate_that_waits_does_not_turn_and_shows_no_time() {
+        for size in SIZES {
+            let (overview, results) = last_gate_waits(None);
+            let mut board = app(Scheme::Dark, vec![overview.clone()]);
+            screen(&mut board, 0, size);
+            board.settle_details();
+            give_results(&mut board, results.clone());
+            let mut details = app(Scheme::Dark, vec![overview]);
+            screen(&mut details, 0, size);
+            open(&mut details, results, &named);
+            for app in [&mut board, &mut details] {
+                let first = screen(app, 0, size);
+                assert_eq!(marks(&first), [""; 0], "{}", text(&first));
+                for millis in [100, 1000, 30_000] {
+                    assert_eq!(changes(&first, &screen(app, millis, size)), []);
+                }
+                assert_eq!(waits(app, size), TICK);
+            }
         }
     }
 

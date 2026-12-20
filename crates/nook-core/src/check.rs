@@ -22,6 +22,11 @@
 //! on the same code is a signal, so that running checks until they pass does not
 //! hide a flaky test.
 //!
+//! A check whose gate is exclusive first waits until no other one of any project
+//! runs, see [`crate::exclusive`]. Its timeout counts from its start. If the task is
+//! stopped or the daemon stops while it waits, it never starts, and the task ends as
+//! if the check had been running.
+//!
 //! Each check is recorded as started just before it runs, so that a client
 //! can show which one runs. Each result is recorded with what it ran against:
 //! the commit, the commit that the configuration was read from, and the hash of
@@ -38,7 +43,11 @@ use crate::Error;
 use crate::config::{self, LoadedConfig, OnFail};
 use crate::environment::{CheckVariables, Environment};
 use crate::error::{describe, describe_exit};
-use crate::event::{CheckOutcome, CheckResult, CheckStarted, DiffSummary, RefChange, StateChanged};
+use crate::event::{
+    CheckOutcome, CheckResult, CheckStarted, CheckWaiting, DiffSummary, OtherTask, RefChange,
+    StateChanged,
+};
+use crate::exclusive::{Line, Place};
 use crate::judgment::{self, EarlierCheck, EndedCheck, Facts};
 use crate::note;
 use crate::prepared;
@@ -82,6 +91,8 @@ pub struct CheckRun<'a> {
     pub changes: &'a DiffSummary,
     /// The checks of earlier runs, oldest first. Empty for the first run.
     pub earlier: &'a [EarlierCheck],
+    /// Where the exclusive checks of the daemon wait for their turn.
+    pub line: &'a Line,
 }
 
 /// Runs every check of a Verifying task and returns the task, which is then
@@ -105,7 +116,7 @@ pub struct CheckRun<'a> {
 /// does not match the commit when a check is about to start, a log of the check
 /// cannot be opened, its directory cannot be created, the check cannot be started,
 /// its process group cannot be stopped, its result cannot be recorded, or the
-/// supervisor shuts down or `cancel` completes while it runs.
+/// supervisor shuts down or `cancel` completes while it runs or waits for its turn.
 ///
 /// The settings of the worktree are compared once more after the last check,
 /// and a change moves the task to Error in the same way.
@@ -253,22 +264,26 @@ async fn run_one(
     run: &CheckRun<'_>,
     number: usize,
     check: &config::Gate,
-    cancel: Pin<&mut impl Future<Output = ()>>,
+    mut cancel: Pin<&mut impl Future<Output = ()>>,
 ) -> Result<EndedCheck, Error> {
+    let position = CheckStarted {
+        name: check.name.clone(),
+        number: u32::try_from(number).unwrap_or(u32::MAX),
+        total: u32::try_from(run.config.config.gates.len()).unwrap_or(u32::MAX),
+    };
+    // Kept until the result is recorded. However this ends, the drop passes the turn on.
+    let _turn = if check.exclusive {
+        Some(wait_for_turn(supervisor, store, run, &position, cancel.as_mut()).await?)
+    } else {
+        None
+    };
     let (git, commit) = (run.git.clone(), run.commit.to_owned());
     let prepared: Vec<PathBuf> = prepared::paths(&run.config.config.worktree).collect();
     spawn_blocking(move || git.ensure_matches(&commit, &prepared))
         .await
         .expect("comparing the worktree does not panic")?;
     let command = command(run, number, check)?;
-    store.record_check_started(
-        run.task.id,
-        CheckStarted {
-            name: check.name.clone(),
-            number: u32::try_from(number).unwrap_or(u32::MAX),
-            total: u32::try_from(run.config.config.gates.len()).unwrap_or(u32::MAX),
-        },
-    )?;
+    store.record_check_started(run.task.id, position)?;
     let ended = step::run(
         supervisor,
         store,
@@ -294,11 +309,7 @@ async fn run_one(
             None,
             Some(format!("timed out after {:?}", check.timeout)),
         ),
-        End::Interrupted | End::Finished => {
-            return Err(Error::Interrupted {
-                step: format!("the check {:?}", check.name),
-            });
-        }
+        End::Interrupted | End::Finished => return Err(interrupted(&check.name)),
     };
     let duration = ended.duration;
     tracing::info!(task = %run.task.id, check = check.name, ?outcome, ?duration, "a check ended");
@@ -314,6 +325,51 @@ async fn run_one(
     };
     store.record_check(run.task.id, result.clone())?;
     Ok(EndedCheck { result, failure })
+}
+
+/// Waits until no other exclusive check runs, and records which task the one at
+/// `position` waits for meanwhile. The check may run until the returned place is
+/// dropped.
+async fn wait_for_turn(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    run: &CheckRun<'_>,
+    position: &CheckStarted,
+    mut cancel: Pin<&mut impl Future<Output = ()>>,
+) -> Result<Place, Error> {
+    let place = run.line.join((run.project.clone(), run.task.id));
+    while let Some(holder) = place.waits_for() {
+        let (project, task) = &holder;
+        let waiting = CheckWaiting {
+            name: position.name.clone(),
+            number: position.number,
+            total: position.total,
+            waits_for: OtherTask {
+                project: (project != run.project).then(|| project.clone()),
+                task: *task,
+            },
+        };
+        tracing::info!(task = %run.task.id, "{waiting}");
+        store.record_check_waiting(run.task.id, waiting)?;
+        tokio::select! {
+            // A check whose task was stopped never starts, even if its turn comes at
+            // the same moment.
+            biased;
+            () = cancel.as_mut() => return Err(interrupted(&position.name)),
+            () = place.ended(&holder) => {}
+        }
+        // The shutdown has stopped the check that had the turn.
+        if supervisor.is_stopping() {
+            return Err(Error::DaemonStopping);
+        }
+    }
+    Ok(place)
+}
+
+fn interrupted(check: &str) -> Error {
+    Error::Interrupted {
+        step: format!("the check {check:?}"),
+    }
 }
 
 fn command(run: &CheckRun<'_>, number: usize, check: &config::Gate) -> Result<StepCommand, Error> {

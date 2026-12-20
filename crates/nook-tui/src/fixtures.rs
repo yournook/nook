@@ -7,8 +7,9 @@ use nook_core::changes::{Change, ChangesSoFar, Content, FileSoFar};
 use nook_core::commits::TaskCommit;
 use nook_core::config::{OnFail, RiskLevel};
 use nook_core::event::{
-    AgentNote, CheckOutcome, CheckResult, CheckStarted, DiffSummary, Event as Recorded, FileChange,
-    MatchedRiskRule, PullRequest, RecordedEvent, Risk, Signal, SignalKind, Subject,
+    AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, DiffSummary,
+    Event as Recorded, FileChange, MatchedRiskRule, OtherTask, PullRequest, RecordedEvent, Risk,
+    Signal, SignalKind, Subject,
 };
 use nook_core::fix::{Fault, FaultReport, FixPlan};
 use nook_core::issue::{Issue, OpenIssue, OpenIssues};
@@ -79,6 +80,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
             branch: format!("nook/{id}"),
             state,
             reason: reason.to_owned(),
+            waiting_check: None,
         },
         prompt: Some(format!("Task number {id}\nwith a second line")),
         interactive: false,
@@ -544,6 +546,25 @@ pub(crate) fn verifying(id: u64, gate: (u32, u32, &str), seconds: u64) -> TaskOv
         previous_state: Some(TaskState::Running),
         ..task(id, TaskState::Verifying, "the agent exited", seconds)
     }
+}
+
+/// A task whose last gate `name` waits for that of task 19 of the project `of`, or of
+/// its own project.
+pub(crate) fn waiting(id: u64, name: &str, of: Option<&str>, seconds: u64) -> TaskOverview {
+    let mut overview = TaskOverview {
+        running_check: None,
+        ..verifying(id, (4, 4, name), seconds)
+    };
+    overview.task.waiting_check = Some(Box::new(CheckWaiting {
+        name: name.to_owned(),
+        number: 4,
+        total: 4,
+        waits_for: OtherTask {
+            project: of.map(|name| name.parse().unwrap()),
+            task: TaskId::new(19).unwrap(),
+        },
+    }));
+    overview
 }
 
 /// A project that is registered as `name`, in `/code/<name>`.
@@ -1099,6 +1120,21 @@ pub(crate) fn third_gate_runs() -> (TaskOverview, Results) {
         name: "test".to_owned(),
         since: now() - Duration::from_secs(80),
     });
+    (overview, results)
+}
+
+/// Task 21 while its last gate waits for that of task 19 of the project `of`, or of its
+/// own project.
+pub(crate) fn last_gate_waits(of: Option<&str>) -> (TaskOverview, Results) {
+    let overview = TaskOverview {
+        prompt: Some("Sort the results by date".to_owned()),
+        ..waiting(21, "mutants", of, 140)
+    };
+    let files = [("src/search.rs", Some((12, 4)))];
+    let mut results = changed(results(&overview), &["Sort the results"], &files);
+    for name in ["format", "lint", "test"] {
+        results = checked(results, name, 0, OnFail::Fail);
+    }
     (overview, results)
 }
 

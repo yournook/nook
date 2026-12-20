@@ -8,7 +8,7 @@ use nook_client::text::one_line;
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
 use nook_core::event::{
-    AgentNote, CheckOutcome, DiffSummary, PullRequest, Risk, Signal, Subject, Verdict,
+    AgentNote, CheckOutcome, CheckWaiting, DiffSummary, PullRequest, Risk, Signal, Subject, Verdict,
 };
 use nook_core::note::NOTE_LEFT;
 use nook_core::project::ProjectName;
@@ -37,6 +37,7 @@ pub(crate) enum Tone {
     Bad,
     Good,
     Busy,
+    Quiet,
 }
 
 impl Tone {
@@ -46,6 +47,7 @@ impl Tone {
             Self::Bad => Hue::Red,
             Self::Good => Hue::Green,
             Self::Busy => Hue::Blue,
+            Self::Quiet => Hue::Dim,
         }
     }
 }
@@ -69,6 +71,8 @@ enum ItemId {
     Commit(String),
     File(String),
     Step(String),
+    /// The gate that waits for that of another task.
+    WaitingGate,
     /// The note of a run that is no signal, or not anymore.
     Note(u32),
     /// The last message of the agent of a run.
@@ -637,6 +641,9 @@ impl Status {
             TaskState::Queued => ("queued", reason(overview, now)),
             TaskState::Running if overview.interactive => ("talking with you", String::new()),
             TaskState::Preparing | TaskState::Running => ("working", reason(overview, now)),
+            TaskState::Verifying if overview.task.waiting_check.is_some() => {
+                ("the gates wait", reason(overview, now))
+            }
             TaskState::Verifying => ("the gates run", reason(overview, now)),
             TaskState::NeedsReview => {
                 let plural = if total == 1 { "" } else { "s" };
@@ -892,6 +899,8 @@ fn gates(results: &Results, run: u32) -> Option<Section> {
     let unfinished = details.logs.iter().filter(|log| {
         log.run == run && is_gate(log) && checks().all(|check| check.step != log.step)
     });
+    let waiting = details.task.waiting_check.as_deref();
+    let waiting = waiting.filter(|_| run == details.runs);
     let items: Vec<Item> = checks()
         .map(|check| gate(details, check))
         .chain(unfinished.map(|log| {
@@ -902,6 +911,7 @@ fn gates(results: &Results, run: u32) -> Option<Section> {
                 ..step(log)
             }
         }))
+        .chain(waiting.map(waiting_gate))
         .collect();
     let title = if details.runs == 1 {
         "gates".to_owned()
@@ -1313,6 +1323,20 @@ fn gate(details: &TaskDetails, check: &CheckReport) -> Item {
             ItemId::Step(check.step.clone()),
             format!("{}{how}", result.name),
             log_of(details, &check.step),
+        )
+    }
+}
+
+/// The item of a gate that waits for the one of another task, and has no log yet.
+fn waiting_gate(check: &CheckWaiting) -> Item {
+    let why = "Only one gate with exclusive = true runs at a time, over all projects.\n\
+               Its time limit counts from its start.";
+    Item {
+        mark: Some((Mark::Still("·"), Tone::Quiet)),
+        ..Item::new(
+            ItemId::WaitingGate,
+            check.to_string(),
+            Show::Text(format!("{check}\n\n{why}\n")),
         )
     }
 }

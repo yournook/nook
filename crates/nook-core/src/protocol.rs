@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":32}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":34}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
@@ -100,7 +100,7 @@ use crate::usage::{Usage, Watcher};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 33;
+pub const PROTOCOL_VERSION: u32 = 34;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -988,11 +988,12 @@ mod tests {
     use crate::config::{Agent, ConfigFile, Gate, OnFail, Protect, RiskLevel, RiskRule, Worktree};
     use crate::engine::Engine;
     use crate::event::{
-        AgentNote, AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded,
-        ConfigRecorded, CopiedFile, Decider, Decision, DiffSummary, Event, FileChange,
-        MatchedRiskRule, ProcessGroupStarted, PullRequest, PushFailed, RecordedEvent, RefChange,
-        RefsChanged, Retry, Risk, SharedLink, Signal, SignalKind, SignalsFound, StateChanged,
-        Subject, TaskCreated, Verdict, WorktreeCreated, WorktreePrepared,
+        AgentNote, AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CheckWaiting,
+        CommitRecorded, ConfigRecorded, CopiedFile, Decider, Decision, DiffSummary, Event,
+        FileChange, MatchedRiskRule, OtherTask, ProcessGroupStarted, PullRequest, PushFailed,
+        RecordedEvent, RefChange, RefsChanged, Retry, Risk, SharedLink, Signal, SignalKind,
+        SignalsFound, StateChanged, Subject, TaskCreated, Verdict, WorktreeCreated,
+        WorktreePrepared,
     };
     use crate::fix::{Fault, FaultReport, FixPlan};
     use crate::issue::{Issue, OpenIssue, OpenIssues};
@@ -1208,6 +1209,19 @@ mod tests {
             branch: "nook/7".to_owned(),
             state: TaskState::Failed,
             reason: "checks failed: \"test\" exited with code 1".to_owned(),
+            waiting_check: None,
+        }
+    }
+
+    fn sample_waiting(project: Option<&str>) -> CheckWaiting {
+        CheckWaiting {
+            name: "mutants".to_owned(),
+            number: 2,
+            total: 3,
+            waits_for: OtherTask {
+                project: project.map(|name| name.parse().unwrap()),
+                task: TaskId::new(19).unwrap(),
+            },
         }
     }
 
@@ -1413,6 +1427,7 @@ mod tests {
                 command: "cargo test".to_owned(),
                 timeout: Duration::from_secs(30),
                 on_fail: OnFail::Review,
+                exclusive: true,
                 file: ConfigFile::Project,
             }],
             protect: vec![Protect {
@@ -1475,6 +1490,8 @@ mod tests {
                 number: 1,
                 total: 2,
             }),
+            Event::CheckWaiting(sample_waiting(None)),
+            Event::CheckWaiting(sample_waiting(Some("web"))),
             Event::CheckResult(sample_details().checks.remove(0).result),
             Event::CommitRecorded(CommitRecorded {
                 commit: "c0ffee".to_owned(),
@@ -1790,6 +1807,12 @@ mod tests {
                         }))
                     },
                     TaskOverview {
+                        task: TaskReport {
+                            state: TaskState::Verifying,
+                            reason: "the agent exited".to_owned(),
+                            waiting_check: Some(Box::new(sample_waiting(Some("web")))),
+                            ..sample_task()
+                        },
                         prompt: None,
                         ..sample_overview(None)
                     },

@@ -42,7 +42,7 @@ For a task [from an issue](#tasks-from-an-issue), the issue follows the number o
 
 | Mark | Of a task | Of a step in `✓agent ✓gates ?you ·PR` |
 |---|---|---|
-| `·` | Queued | Not yet |
+| `·` | Queued, or its gate [waits for another task](#exclusive-gates) | Not yet |
 | `⠹`, which turns | Working | Runs now |
 | `?` | Needs review, or a pull request that needs you | Waits for you |
 | `✓` | Passed, or merged | Done |
@@ -459,6 +459,26 @@ A gate is a command that judges a change, such as the tests of your project. You
 - A task can be Needs review although every gate passed, for example because it changed nothing, changed a protected file, or removed a test, or because the agent left [a note](#what-the-agent-tells-you). Each such reason is a signal in the details.
 - `~/.nook/nook.toml` has settings for every project. If the `nook.toml` of a project has any `[[gate]]`, only those run.
 - `c` runs the gates again on the same commit, and `t` lets the agent [fix what did not pass](#fix-what-is-wrong).
+
+### Exclusive gates
+
+Heavy gates that run at the same time slow each other down until they run out of time. Give such a gate `exclusive = true`:
+
+```toml
+[[gate]]
+name = "mutants"
+command = "scripts/mutants.sh"
+timeout = "45m"
+on_fail = "review"
+exclusive = true
+```
+
+At most one exclusive gate runs at a time, over all projects. The default is `false`.
+
+- **It waits for its turn.** The gates start in the order in which they began to wait. The card, the details, and `nook status` say what a gate waits for, such as `mutants waits for task 19`, or `mutants waits for task 19 of web` if that task is in another project.
+- **Its `timeout` counts from its start,** not while it waits.
+- **The task stays Verifying and keeps its slot.** `s` stops it, and its gate never starts. If the daemon stops, the task ends in an error, like one whose gate runs. `c` runs its gates again.
+- **It does not reserve the machine.** Other programs, the agents, and the gates without `exclusive` go on at the same time.
 
 ## Agents
 

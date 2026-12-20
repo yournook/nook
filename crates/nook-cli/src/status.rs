@@ -164,7 +164,10 @@ fn rows(tasks: &[&TaskReport]) -> String {
             task.id.to_string(),
             task.state.to_string(),
             one_line(&task.branch),
-            one_line(&task.reason),
+            match &task.waiting_check {
+                Some(waiting) => one_line(&waiting.to_string()),
+                None => one_line(&task.reason),
+            },
         ]
     });
     table("", &[header].into_iter().chain(rows).collect::<Vec<_>>())
@@ -237,6 +240,10 @@ fn details(details: &TaskDetails) -> String {
     } = details;
     let agent = agent.as_ref().map(|agent| agent_line(agent, *interactive));
     let mut facts = vec![["reason", &task.reason], ["branch", &task.branch]];
+    let waiting = task.waiting_check.as_ref().map(ToString::to_string);
+    if let Some(waiting) = &waiting {
+        facts.insert(0, ["waiting", waiting]);
+    }
     let worktree = worktree.to_string_lossy();
     if task.state != TaskState::Queued && !task.state.is_closed() {
         facts.push(["worktree", &worktree]);
@@ -297,22 +304,28 @@ fn details(details: &TaskDetails) -> String {
     if let Some(diff) = diff {
         let _ = write!(text, "\n{}", changes(diff));
     }
-    if !logs.is_empty() {
-        let rows: Vec<_> = logs
-            .iter()
-            .map(|log| {
-                let name = one_line(&log.name);
-                let name = if log.run > 1 {
-                    format!("{name} (run {})", log.run)
-                } else {
-                    name
-                };
-                [name, log_files(log)]
-            })
-            .collect();
-        let _ = write!(text, "\nlogs\n{}", table("  ", &rows));
-    }
+    text.push_str(&log_section(logs));
     text
+}
+
+/// The files of the logs of every run, if there are any.
+fn log_section(logs: &[StepLog]) -> String {
+    if logs.is_empty() {
+        return String::new();
+    }
+    let rows: Vec<_> = logs
+        .iter()
+        .map(|log| {
+            let name = one_line(&log.name);
+            let name = if log.run > 1 {
+                format!("{name} (run {})", log.run)
+            } else {
+                name
+            };
+            [name, log_files(log)]
+        })
+        .collect();
+    format!("\nlogs\n{}", table("  ", &rows))
 }
 
 /// What the agent was asked to do, with the agent and the prompt of each run if it

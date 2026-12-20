@@ -12,9 +12,9 @@ use std::time::{Duration, UNIX_EPOCH};
 use common::{LONG, StopDaemon};
 use nook_core::config::{OnFail, RiskLevel};
 use nook_core::event::{
-    AgentPrompted, CheckOutcome, CheckResult, CommitRecorded, Decider, Decision, DiffSummary,
-    Event, FileChange, MatchedRiskRule, PullRequest, Risk, Signal, SignalKind, SignalsFound,
-    StateChanged, Subject, TaskCreated, Verdict,
+    AgentPrompted, CheckOutcome, CheckResult, CheckWaiting, CommitRecorded, Decider, Decision,
+    DiffSummary, Event, FileChange, MatchedRiskRule, OtherTask, PullRequest, Risk, Signal,
+    SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
 };
 use nook_core::issue::Issue;
 use nook_core::note::FORM;
@@ -116,6 +116,9 @@ impl Fixture {
         }
         for check in task.checks {
             store.record_check(id, check).expect("recorded");
+        }
+        if let Some(waiting) = task.waiting {
+            store.record_check_waiting(id, waiting).expect("recorded");
         }
         if let Some(risk) = task.risk {
             store.record_risk(id, risk).expect("recorded");
@@ -243,6 +246,8 @@ impl Fixture {
             high_risk(),
             needs_the_user_on_github(),
             merged(),
+            waits_for(None),
+            waits_for(Some("web")),
         ]
         .map(|task| self.record(task))
         .to_vec()
@@ -260,6 +265,8 @@ struct Recorded {
     reason: &'static str,
     files: Option<Vec<FileChange>>,
     checks: Vec<CheckResult>,
+    /// The check that waits after those.
+    waiting: Option<CheckWaiting>,
     risk: Option<Risk>,
     signals: Vec<Signal>,
     /// What a person decided. The task is recorded in `state` and then
@@ -282,6 +289,7 @@ impl Recorded {
             reason,
             files: None,
             checks: Vec::new(),
+            waiting: None,
             risk: None,
             signals: Vec::new(),
             decision: None,
@@ -313,6 +321,25 @@ fn needs_the_user_on_github() -> Recorded {
             }),
         )),
         ..Recorded::new(TaskState::Passed, "every check passed")
+    }
+}
+
+/// A task whose second check waits for that of task 19 of `project`, or of its own one.
+fn waits_for(project: Option<&str>) -> Recorded {
+    Recorded {
+        files: Some(changed_files()),
+        checks: vec![check("fmt", CheckOutcome::Passed, Some(0), 340)],
+        waiting: Some(CheckWaiting {
+            name: "mutants".to_owned(),
+            number: 2,
+            total: 2,
+            waits_for: OtherTask {
+                project: project.map(|name| name.parse().expect("the name is valid")),
+                task: TaskId::new(19).expect("the ID is valid"),
+            },
+        }),
+        steps: &["agent", "check-1"],
+        ..Recorded::new(TaskState::Verifying, "the agent exited with code 0")
     }
 }
 

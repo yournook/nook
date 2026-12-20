@@ -22,13 +22,15 @@ If the command fails, for example because the task does not exist, it prints not
       "id": 1,
       "branch": "nook/1",
       "state": "failed",
-      "reason": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s"
+      "reason": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
+      "waiting_check": null
     },
     {
       "id": 2,
       "branch": "feature/login",
       "state": "running",
-      "reason": "the worktree is ready"
+      "reason": "the worktree is ready",
+      "waiting_check": null
     }
   ]
 }
@@ -44,6 +46,15 @@ If the command fails, for example because the task does not exist, it prints not
 | `branch` | string | The branch of the task. |
 | `state` | string | `queued`, `preparing`, `running`, `verifying`, `needs_review`, `passed`, `failed`, `error`, `merged`, `cleaned`, or `dropped`. |
 | `reason` | string | Why the task is in that state. For `needs_review`, it contains the `detail` of every signal. For `dropped`, it is the note of the user, or that they dropped it, and the commit with the changes that were not committed before. The wording can change. |
+| `waiting_check` | object or null | The check of a `verifying` task that waits because [only one exclusive gate](terminal-ui.md#exclusive-gates) runs at a time, or null if none waits. The check that waits has not started, so it is not among the `checks` or `logs` of the task. |
+
+`waiting_check`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `name` | string | The name of the gate. |
+| `number`, `total` | number | Which check of the task it is, from 1, and how many the task has. |
+| `waits_for` | object | The task whose exclusive gate runs now. `task` is its ID. `project` is the internal name of its project, or null if it is in the same project. It changes when the turn goes to another task that came first. |
 
 ## One task
 
@@ -57,6 +68,7 @@ If the command fails, for example because the task does not exist, it prints not
     "branch": "nook/1",
     "state": "failed",
     "reason": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
+    "waiting_check": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
     "interactive": false,
@@ -211,7 +223,7 @@ If the command fails, for example because the task does not exist, it prints not
 }
 ```
 
-`task` has the fields `id`, `branch`, `state`, and `reason` from the list, and these fields:
+`task` has the fields `id`, `branch`, `state`, `reason`, and `waiting_check` from the list, and these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -388,7 +400,8 @@ Each item of `logs`:
     "id": 1,
     "branch": "nook/1",
     "state": "passed",
-    "reason": "every check passed"
+    "reason": "every check passed",
+    "waiting_check": null
   },
   "pull_request": {
     "number": 1,

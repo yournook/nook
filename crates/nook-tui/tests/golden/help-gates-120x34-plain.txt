@@ -11,12 +11,12 @@
           │ The line on a card     │ on_fail     What happens if it does not pass.                           │unused… │
           │ Gates                  │ "fail"      The task is Failed.                                         │ passed │
           │ Approve, reject, drop  │ "review"    You judge the result. It runs after the other gates passed. │────────╯
-          │ Talking to the agent   │ no gate     Nothing was checked: you decide.                            │
-          │ GitHub                 │                                                                         │
-          │ Agents                 │ settings    ~/.nook/nook.toml is for every project. A project with      │
-          │ Keys                   │             gates of its own uses only those.                           │
-          │                        │                                                                         │
-          │                        │                                                                         │
+          │ Talking to the agent   │ exclusive   With true, it waits while another such gate runs, in any    │
+          │ GitHub                 │             project.                                                    │
+          │ Agents                 │ no gate     Nothing was checked: you decide.                            │
+          │ Keys                   │                                                                         │
+          │                        │ settings    ~/.nook/nook.toml is for every project. A project with      │
+          │                        │             gates of its own uses only those.                           │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -152,21 +152,22 @@
 12:110-118 dim
 13:10-10 bold
 13:35-35 dim
-13:37-38 bold
-13:40-43 bold
+13:37-45 bold
 13:109-109 bold
 14:10-10 bold
 14:35-35 dim
 14:109-109 bold
 15:10-10 bold
 15:35-35 dim
-15:37-44 bold
+15:37-38 bold
+15:40-43 bold
 15:109-109 bold
 16:10-10 bold
 16:35-35 dim
 16:109-109 bold
 17:10-10 bold
 17:35-35 dim
+17:37-44 bold
 17:109-109 bold
 18:10-10 bold
 18:35-35 dim

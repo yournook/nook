@@ -922,6 +922,7 @@ mod tests {
                 branch: "nook/7".to_owned(),
                 state: TaskState::Passed,
                 reason: String::new(),
+                waiting_check: None,
             },
             worktree: PathBuf::new(),
             agent: None,

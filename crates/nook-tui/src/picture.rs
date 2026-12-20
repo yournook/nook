@@ -22,14 +22,14 @@ use ratatui::style::{Color, Modifier};
 use crate::app::{App, Bottom};
 use crate::fixtures::{
     app, asked_screens, changed, checked, failed_after, failed_and_in_conflict, first_try, github,
-    give_results, in_state, like_the_design, like_the_design_with_pull_requests, main_moved_on,
-    managing, mika_asks_for_changes, no_plan, no_project, note_screens, open, press_keys,
-    pull_request, pull_request_of_a_retry, put, render, results, review_details,
+    give_results, in_state, last_gate_waits, like_the_design, like_the_design_with_pull_requests,
+    main_moved_on, managing, mika_asks_for_changes, no_plan, no_project, note_screens, open,
+    press_keys, pull_request, pull_request_of_a_retry, put, render, results, review_details,
     talking_like_the_design, tell, test_fails_on_github, text_like_the_design, third_gate_runs,
     usage, verifying,
 };
 use crate::parts::control;
-use crate::reader::Source;
+use crate::reader::{Results, Source};
 use crate::session::What;
 use crate::text::width;
 use crate::theme::Scheme;
@@ -206,19 +206,29 @@ fn usage_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> 
     ]
 }
 
-/// The pictures of what runs: a gate under the board and in the details, and the board
-/// while the motion is off. The marks are those of the time of every drawing here.
+/// The pictures of what runs: a gate under the board and in the details, the same for one
+/// that waits for that of another task, and the board while the motion is off. The marks
+/// are those of the time of every drawing here.
 fn running_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
-    let gate = || {
-        let (overview, results) = third_gate_runs();
-        let mut app = chosen(scheme, size, 19);
+    let gate = |(overview, results): (TaskOverview, Results)| {
+        let mut app = board(scheme, size);
+        let id = overview.task.id;
         put(&mut app, overview);
+        app.spaces.shown_mut().select(id);
         app.settle_details();
         (app, results)
     };
-    let (mut under_the_board, results) = gate();
-    give_results(&mut under_the_board, results);
-    let (mut in_the_details, results) = gate();
+    let with_results = |(mut app, results)| {
+        give_results(&mut app, results);
+        app
+    };
+    let under_the_board = with_results(gate(third_gate_runs()));
+    let waits = |of| with_results(gate(last_gate_waits(of)));
+    let (mut waits_in_the_details, results) = gate(last_gate_waits(Some("web")));
+    open(&mut waits_in_the_details, results, &|_| {
+        [String::new(), String::new()]
+    });
+    let (mut in_the_details, results) = gate(third_gate_runs());
     let log = "running 212 tests\ntest date::a_leap_year ... ok\ntest date::a_week ... ok\n";
     let read = |_: &Source| [log.to_owned(), String::new()];
     open(&mut in_the_details, results, &read);
@@ -227,6 +237,9 @@ fn running_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)
     vec![
         ("board-gate-runs", under_the_board),
         ("details-gate-runs", in_the_details),
+        ("board-gate-waits", waits(None)),
+        ("board-gate-waits-elsewhere", waits(Some("web"))),
+        ("details-gate-waits-elsewhere", waits_in_the_details),
         ("board-motion-off", still),
     ]
 }

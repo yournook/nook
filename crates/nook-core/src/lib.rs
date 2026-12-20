@@ -24,6 +24,7 @@ pub mod engine;
 pub mod environment;
 pub mod error;
 pub mod event;
+pub mod exclusive;
 pub mod fix;
 mod git;
 pub mod init;

@@ -3,6 +3,7 @@
 //! Each request has a connection and a thread of its own, because stopping a task is
 //! answered only once the task has ended.
 
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender};
@@ -10,6 +11,7 @@ use std::thread;
 
 use anyhow::bail;
 use nook_client::{Attempt, attempt, unexpected};
+use nook_core::Error;
 use nook_core::config::load_project;
 use nook_core::fix::FixPlan;
 use nook_core::init::{self, Initialized};
@@ -53,7 +55,12 @@ pub(crate) enum Ask {
     /// Ask the daemon for the open issues of the repository of `project`.
     Issues { form: u64, project: ProjectName },
     /// Look for the Git repositories that can be added as projects, below `home`.
-    Repositories { form: u64, home: Option<PathBuf> },
+    /// The one in the folder `first` is the first of them.
+    Repositories {
+        form: u64,
+        home: Option<PathBuf>,
+        first: Option<PathBuf>,
+    },
     /// Change the projects. `form` is the number of the dialog about a project.
     Project { form: u64, work: Work },
     /// Open a page in the browser.
@@ -209,9 +216,9 @@ pub(crate) fn serve(nook: &NookDir, asks: &Receiver<Ask>, updates: &Sender<Messa
                         })
                         .map_err(|error| format!("{error:#}")),
                 },
-                Ask::Repositories { form, home } => Answer::Repositories {
+                Ask::Repositories { form, home, first } => Answer::Repositories {
                     form,
-                    found: find_repositories(&nook, home.as_deref()),
+                    found: find_repositories(&nook, home.as_deref(), first),
                 },
                 Ask::Project { form, work } => Answer::Project {
                     form,
@@ -270,15 +277,27 @@ fn said(error: impl Into<anyhow::Error>) -> String {
     format!("{:#}", error.into())
 }
 
-/// The Git repositories to offer, beside the registered ones and below `home`.
+/// The Git repositories to offer: the one in the folder `first` unless it is
+/// registered, and then those beside the registered ones and below `home`.
 pub(crate) fn find_repositories(
     nook: &NookDir,
     home: Option<&Path>,
+    first: Option<PathBuf>,
 ) -> Result<Vec<PathBuf>, String> {
     let home = home.ok_or("The home directory is not known.")?;
     let registry = Registry::load(nook).map_err(said)?;
     let registered: Vec<PathBuf> = registry.projects().map(|project| project.git_dir).collect();
-    Ok(repositories::find(home, &registered))
+    let mut found = repositories::find(home, &registered);
+    if let Some(first) = first
+        && let Err(Error::ProjectNotRegistered { repository }) = registry.resolve(&first)
+    {
+        // The folder may be another worktree of a repository that was found.
+        found.retain(|folder| {
+            !fs::canonicalize(folder.join(".git")).is_ok_and(|git_dir| git_dir == repository)
+        });
+        found.insert(0, first);
+    }
+    Ok(found)
 }
 
 /// The projects as the registry has them, in the order they were added, each with
@@ -370,6 +389,8 @@ fn send(nook: &NookDir, request: &Request) -> anyhow::Result<Response> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use nook_core::init::NookToml;
     use nook_core::paths::NookDir;
     use nook_core::project::{DisplayName, ProjectName, Registry};
@@ -404,19 +425,40 @@ mod tests {
         let blog = TestRepo::init(home.path().join("code/blog"));
         let nook = nook(&home);
 
-        let found = find_repositories(&nook, Some(home.path())).unwrap();
+        let found = find_repositories(&nook, Some(home.path()), None).unwrap();
         assert_eq!(found, [blog.path(), shop.path()]);
 
         change_projects(&nook, Work::Add(blog.path().to_path_buf())).unwrap();
-        let found = find_repositories(&nook, Some(home.path())).unwrap();
+        let found = find_repositories(&nook, Some(home.path()), None).unwrap();
         assert_eq!(found, [shop.path()], "a project in the list is not offered");
+    }
+
+    #[test]
+    fn the_repository_to_offer_first_is_there_once_until_it_is_registered() {
+        let home = TempHome::new();
+        let blog = TestRepo::init(home.path().join("code/blog"));
+        let shop = TestRepo::init(home.path().join("code/shop"));
+        shop.write("README", "hi").commit("init");
+        let worktree = home.path().join("code/topic");
+        shop.git(&["worktree", "add", "-b", "topic", worktree.to_str().unwrap()]);
+        let nook = nook(&home);
+        let found = |first: &Path| {
+            find_repositories(&nook, Some(home.path()), Some(first.to_owned())).unwrap()
+        };
+
+        assert_eq!(found(shop.path()), [shop.path(), blog.path()]);
+        assert_eq!(found(&worktree), [worktree.as_path(), blog.path()]);
+
+        change_projects(&nook, Work::Add(shop.path().to_path_buf())).unwrap();
+        assert_eq!(found(shop.path()), [blog.path()]);
+        assert_eq!(found(&worktree), [blog.path()]);
     }
 
     #[test]
     fn repositories_are_not_found_without_a_home_directory() {
         let home = TempHome::new();
 
-        let found = find_repositories(&nook(&home), None);
+        let found = find_repositories(&nook(&home), None, None);
 
         assert_eq!(found, Err("The home directory is not known.".to_owned()));
     }

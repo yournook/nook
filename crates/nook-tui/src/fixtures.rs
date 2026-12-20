@@ -418,7 +418,7 @@ pub(crate) fn project(name: &str) -> Project {
 
 /// The spaces of projects with these `names`, the first one shown.
 pub(crate) fn spaces(names: &[&str]) -> Spaces {
-    let mut spaces = Spaces::new("none".parse().unwrap());
+    let mut spaces = Spaces::new();
     for name in names {
         spaces.insert(&project(name), (*name).to_owned());
     }
@@ -456,7 +456,7 @@ pub(crate) fn app(scheme: Scheme, tasks: Vec<TaskOverview>) -> App {
 /// An app that follows several projects, `(name, label, tasks)` for each, in this
 /// order, with the first one shown. Each has its tasks as after a snapshot.
 pub(crate) fn projects_app(scheme: Scheme, projects: &[(&str, &str, Vec<TaskOverview>)]) -> App {
-    let mut spaces = Spaces::new("none".parse().unwrap());
+    let mut spaces = Spaces::new();
     for (name, label, _) in projects {
         spaces.insert(&project(name), (*label).to_owned());
     }
@@ -478,7 +478,7 @@ pub(crate) fn projects_app(scheme: Scheme, projects: &[(&str, &str, Vec<TaskOver
 
 /// An app without a project.
 pub(crate) fn no_project(scheme: Scheme) -> App {
-    let spaces = Spaces::new("none".parse().unwrap());
+    let spaces = Spaces::new();
     App::new(spaces, Theme::new(scheme, Depth::Exact))
 }
 

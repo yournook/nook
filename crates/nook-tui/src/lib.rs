@@ -28,6 +28,7 @@ mod help_view;
 mod input;
 mod issues;
 mod issues_view;
+mod last;
 mod menu;
 mod notify;
 mod parts;
@@ -102,11 +103,24 @@ enum Message {
     Ended(String),
 }
 
+/// What the directory in which the user starts the UI is to nook.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Start {
+    /// It is in the repository of this project.
+    Project(ProjectName),
+    /// It is in a repository that is not registered, whose working tree has this
+    /// root.
+    Unregistered(PathBuf),
+    /// It is in no repository that nook can use.
+    Elsewhere,
+}
+
 /// Shows the tasks of every project of `registry` on the terminal until the user
-/// leaves, beginning with the board of `shown`. The tasks go on running.
+/// leaves. The tasks go on running.
 ///
-/// `connection` is a connection to the daemon, which follows `shown`. The other
-/// projects connect on their own.
+/// It begins with the board of the project of `start`, or else with the one that was
+/// open last, or else with the first one. `connection` is a connection to the daemon,
+/// which follows that project. The other projects connect on their own.
 ///
 /// # Errors
 ///
@@ -115,7 +129,7 @@ enum Message {
 pub fn run(
     nook: &NookDir,
     registry: &Registry,
-    shown: &ProjectName,
+    start: Start,
     connection: Connection,
 ) -> anyhow::Result<()> {
     let theme = Theme::detect(
@@ -146,12 +160,20 @@ pub fn run(
         let nook = nook.clone();
         move |sender| asker::serve(&nook, &work, &sender)
     });
-    let mut spaces = Spaces::new(shown.clone());
+    let mut spaces = Spaces::new();
     for project in registry.in_order_added() {
         let label = registry.label(&project);
         spaces.insert(&project, label);
     }
-    spaces.show(shown);
+    let (first, unregistered) = match start {
+        Start::Project(project) => (Some(project), None),
+        Start::Unregistered(folder) => (last::load(nook), Some(folder)),
+        Start::Elsewhere => (last::load(nook), None),
+    };
+    // If that project is gone, the first one stays shown.
+    if let Some(project) = first {
+        spaces.show(&project);
+    }
     let followers = Followers {
         nook: nook.clone(),
         other_version: Arc::new(OtherVersion::default()),
@@ -161,7 +183,7 @@ pub fn run(
     for space in spaces.iter() {
         // The given connection is for the shown project, and the others connect at
         // once.
-        let first = connection.take_if(|_| space.project == *shown);
+        let first = connection.take_if(|_| space.number == spaces.shown().number);
         followers.start(space.to_follow(), first);
     }
     with_terminal(|terminal, keyboard| {
@@ -176,6 +198,9 @@ pub fn run(
         let mut app = App::new(spaces, theme);
         app.keyboard = keyboard;
         app.home = home();
+        if let Some(folder) = unregistered {
+            app.started_in_unregistered(folder);
+        }
         let in_tmux = notify::is_tmux(
             std::env::var_os("TMUX").as_deref(),
             std::env::var_os("TERM").as_deref(),
@@ -355,6 +380,9 @@ mod picture;
 
 /// Has the threads do what the app wants.
 fn pass_on(app: &mut App, sessions: &mut Sessions, todo: &Sender<Ask>, followers: &Followers) {
+    if let Some(project) = app.newly_open() {
+        last::save(&followers.nook, &project);
+    }
     for command in app.to_session.drain(..) {
         sessions.run(command);
     }

@@ -256,8 +256,9 @@ pub(crate) struct Spaces {
 }
 
 impl Spaces {
-    /// No project yet. `name` is only the name of the space that stands in.
-    pub(crate) fn new(name: ProjectName) -> Self {
+    /// No project yet.
+    pub(crate) fn new() -> Self {
+        let name: ProjectName = "none".parse().expect("the name is valid");
         let stand_in = Project {
             display_name: DisplayName::from(&name),
             name,
@@ -410,7 +411,7 @@ mod tests {
     }
 
     fn spaces(names: &[&str]) -> Spaces {
-        let mut spaces = Spaces::new("none".parse().unwrap());
+        let mut spaces = Spaces::new();
         for name in names {
             spaces.insert(
                 &project(name, &format!("/code/{name}/.git")),
@@ -449,7 +450,7 @@ mod tests {
 
     #[test]
     fn the_folder_is_the_parent_of_a_git_directory_called_dot_git_and_else_the_git_directory() {
-        let mut spaces = Spaces::new("none".parse().unwrap());
+        let mut spaces = Spaces::new();
         spaces.insert(&project("api", "/code/api/.git"), "api".to_owned());
         spaces.insert(&project("bare", "/code/bare.git"), "bare".to_owned());
 
@@ -603,7 +604,7 @@ mod tests {
 
     #[test]
     fn the_first_project_that_is_added_is_shown() {
-        let mut spaces = Spaces::new("none".parse().unwrap());
+        let mut spaces = Spaces::new();
 
         let fitted = spaces.fit(&listed(&[("api", "api")]));
 

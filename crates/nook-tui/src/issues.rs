@@ -888,7 +888,7 @@ mod tests {
                 "asked  from GitHub",
                 "#52 Login has no rate limit",
                 "https://github.com/yournook/app/issues/52",
-                "The whole text that the agent got:",
+                "│ the prompt",
                 "Keep it short.",
             ] {
                 shows(&mut app, line);

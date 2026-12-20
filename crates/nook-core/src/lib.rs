@@ -30,6 +30,7 @@ pub mod pull_request;
 mod recheck;
 pub mod recovery;
 mod refs;
+pub mod repositories;
 mod retry;
 pub mod rust_tests;
 pub mod scheduler;

@@ -3,17 +3,17 @@
  ▌│ The columns            │ agent       It works on a branch of its own.    │m
   │ The projects           │ gates       Your commands judge the change.     │m
   │ The line on a card     │ you         You decide, if something was found. │h
-  │ Gates                  │ PR          The change goes to a pull request.  │h
+  │ Gates                  │ PR          ✓ once it can be merged now.        │h
   │ Approve, reject, drop  │                                                 │m
   │ Talking to the agent   │ ⠹ ▸         runs now; it turns if nook runs it  │h
  W│ GitHub                 │ ?           waits for you                       │
   │ Agents                 │ ✓           done                                │s
   │ Keys                   │ ✗ !         did not pass, or had an error       │m
   │                        │ · -         not yet, or not needed              │m
-  │                        │                                                 │m
- Q│                        │ ▌ ▸         In front of a row: it is chosen.    │
-  │                        │ ↑ ↓ …       There is more than fits.            │m
- R│                        │                                                 │
+  │                        │ ·           a rule of GitHub stops the merge    │m
+ Q│                        │                                                 │
+  │                        │ ▌ ▸         In front of a row: it is chosen.    │m
+ R│                        │ ↑ ↓ …       There is more than fits.            │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui.md#the-marks-on-a-card             │
@@ -102,23 +102,24 @@
 11:78-78 dim
 12:2-2 bold
 12:27-27 dim
+12:29-29 bold
 12:77-77 bold
 12:78-78 dim
 13:1-1 bold | dim
 13:2-2 bold
 13:27-27 dim
-13:29-29 bold
-13:31-31 bold
 13:77-77 bold
 14:2-2 bold
 14:27-27 dim
 14:29-29 bold
 14:31-31 bold
-14:33-33 bold
 14:77-77 bold
 14:78-78 dim
 15:1-2 bold
 15:27-27 dim
+15:29-29 bold
+15:31-31 bold
+15:33-33 bold
 15:77-77 bold
 16:2-2 bold
 16:27-27 dim

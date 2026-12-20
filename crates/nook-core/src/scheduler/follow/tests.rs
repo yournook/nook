@@ -17,7 +17,8 @@ use crate::event::SignalKind;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::pull_request::{
-    Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus, ReviewVerdict,
+    Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus, Readiness,
+    ReviewVerdict,
 };
 use crate::scheduler::Scheduler;
 use crate::status::TaskDetails;
@@ -170,6 +171,15 @@ impl Fixture {
         problems.map(|problem| problem.to_string()).collect()
     }
 
+    /// What the card of task 1 says after the number of its open pull request.
+    #[track_caller]
+    fn readiness(&self) -> String {
+        match self.task().pull_request_readiness() {
+            Readiness::Open(open) => open.to_string(),
+            other => panic!("not open: {other:?}"),
+        }
+    }
+
     fn status(&self) -> PullRequestStatus {
         self.task().pull_request_status.expect("GitHub was asked")
     }
@@ -247,12 +257,17 @@ async fn the_status_goes_through_checks_and_reviews_and_the_task_stays_passed() 
         outcomes
     };
 
+    // Right after the push, GitHub may only not have registered the checks yet.
+    fixture.round().await;
+    assert_eq!(fixture.readiness(), "▸ waits for GitHub");
+
     fixture
         .github
         .set_checks(1, &[("build", Some("SUCCESS")), ("test", None)]);
     fixture.round().await;
     assert_eq!(fixture.problems(), Vec::<String>::new());
     assert_eq!(verdict(&fixture), [Passed, Running]);
+    assert_eq!(fixture.readiness(), "▸ checks run");
 
     fixture.github.set_job_log(101, "it broke\n");
     let failed = [("build", Some("SUCCESS")), ("test", Some("FAILURE"))];
@@ -275,6 +290,14 @@ async fn the_status_goes_through_checks_and_reviews_and_the_task_stays_passed() 
     fixture.github.set_checks(1, &passed);
     fixture.round().await;
     assert_eq!(fixture.problems(), Vec::<String>::new());
+    assert_eq!(fixture.readiness(), "✓ ready to merge");
+
+    // A draft is no problem, but GitHub does not merge it.
+    fixture.github.set_draft(1, true);
+    fixture.round().await;
+    assert_eq!(fixture.readiness(), "✓ checks passed, draft");
+    assert_eq!(fixture.problems(), Vec::<String>::new());
+    fixture.github.set_draft(1, false);
 
     for conclusion in ["CANCELLED", "TIMED_OUT", "ACTION_REQUIRED"] {
         fixture.github.set_checks(1, &[("test", Some(conclusion))]);

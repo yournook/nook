@@ -301,7 +301,12 @@ impl Round<'_> {
         let last_answer = match pace.last_answer {
             Some(time) => time,
             // An earlier daemon heard it.
-            None => self.last_recorded_answer(task)?,
+            None => self.last_recorded(task, |event| {
+                matches!(
+                    event,
+                    Event::PullRequestObserved(_) | Event::PullRequestRecorded(_)
+                )
+            })?,
         };
         let unreachable = PullRequestUnreachable {
             last_answer,
@@ -312,14 +317,15 @@ impl Round<'_> {
             .record_about_pull_request(task.id, pull_request, event)
     }
 
-    fn last_recorded_answer(&self, task: &Task) -> Result<SystemTime, Error> {
+    /// When the last event of `task` that `is_it` was recorded, or when the task entered
+    /// its state if there is none.
+    fn last_recorded(
+        &self,
+        task: &Task,
+        is_it: impl Fn(&Event) -> bool,
+    ) -> Result<SystemTime, Error> {
         let events = self.store.events(task.id)?;
-        let last = events.iter().rev().find(|recorded| {
-            matches!(
-                recorded.event,
-                Event::PullRequestObserved(_) | Event::PullRequestRecorded(_)
-            )
-        });
+        let last = events.iter().rev().find(|recorded| is_it(&recorded.event));
         Ok(last.map_or(task.state_since, |recorded| recorded.recorded_at))
     }
 
@@ -337,6 +343,11 @@ impl Round<'_> {
         }
         if let Some(known) = known {
             status = status.after(known);
+        }
+        if !status.checks_registered {
+            let pushed =
+                self.last_recorded(task, |event| matches!(event, Event::PullRequestRecorded(_)))?;
+            status.settle_checks(&pull_request.commit, pushed, SystemTime::now());
         }
         self.find_conflict(&mut status, known);
         self.keep_logs(github, task.id, &mut status, known);

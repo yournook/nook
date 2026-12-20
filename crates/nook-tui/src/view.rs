@@ -924,7 +924,7 @@ fn task_row(
     canvas.put(cell(title_at), y, &text, title_style);
     let reason_at = start + title_width + 1;
     if reason_at < end {
-        let text = fit_reason(overview, now, end - 1 - reason_at);
+        let text = fit_reason(overview, now, end - 1 - reason_at, true);
         canvas.put(cell(reason_at), y, &text, reason_style);
     }
     if end < whole {

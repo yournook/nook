@@ -5,7 +5,7 @@
 
 use std::fmt;
 use std::path::PathBuf;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
@@ -38,6 +38,40 @@ pub struct PullRequestStatus {
     pub comments: Vec<Comment>,
     /// Whether GitHub has more checks, reviews, or comments than were asked for.
     pub has_more: bool,
+    /// Whether it is a draft, which GitHub does not merge. False for one that was recorded
+    /// before this field.
+    #[serde(default)]
+    pub is_draft: bool,
+    /// What the rules of the repository say about a merge of `commit`.
+    #[serde(default)]
+    pub rules: Rules,
+    /// Whether GitHub has registered the checks of `commit`: it lists one, or it had
+    /// [`CHECKS_REGISTERED_WITHIN`] after the push to do so. Until then, a commit without
+    /// checks may only not have them yet.
+    #[serde(default)]
+    pub checks_registered: bool,
+}
+
+/// How long GitHub may take after a push to register the checks of the commit. One that
+/// has none by then has none.
+pub(crate) const CHECKS_REGISTERED_WITHIN: Duration = Duration::from_secs(120);
+
+/// What the rules of a repository say about merging a pull request, apart from its checks
+/// and conflicts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Rules {
+    /// GitHub has not decided yet, or was not asked about it.
+    #[default]
+    Unknown,
+    /// None of them stops the merge.
+    Met,
+    /// An approval is missing that the repository requires.
+    NeedsApproval,
+    /// The repository requires the branch to be up to date with its base, and it is behind.
+    Behind,
+    /// Another rule stops it, such as a check that is required and has not passed.
+    Blocked,
 }
 
 /// Whether a pull request is open.
@@ -176,6 +210,10 @@ impl PullRequestStatus {
         if self.mergeability == Mergeability::Unknown {
             self.mergeability = before.mergeability.clone();
         }
+        if self.rules == Rules::Unknown {
+            self.rules = before.rules;
+        }
+        self.checks_registered |= before.checks_registered;
         for check in &mut self.checks {
             let failed_before = before
                 .checks
@@ -204,7 +242,18 @@ impl PullRequestStatus {
             commit,
             mergeability: Mergeability::Unknown,
             checks: Vec::new(),
+            rules: Rules::Unknown,
+            checks_registered: false,
             ..self
+        }
+    }
+
+    /// Counts the checks of `commit` as registered if GitHub had long enough for it
+    /// between `pushed`, when Nook pushed the commit, and `now`.
+    pub(crate) fn settle_checks(&mut self, commit: &str, pushed: SystemTime, now: SystemTime) {
+        let waited = now.duration_since(pushed).unwrap_or_default();
+        if self.commit == commit && waited >= CHECKS_REGISTERED_WITHIN {
+            self.checks_registered = true;
         }
     }
 }

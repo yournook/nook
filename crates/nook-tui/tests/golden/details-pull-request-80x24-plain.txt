@@ -1,7 +1,7 @@
  nook app  ? help                   3 need you  3/4 running  1 queued  1 closed
  ┏━ ✓  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                    merging stays with you ┃
- ┃ ✓ ready  PR #40                                             tab next task  ┃
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                    merging stays with you ┃
+ ┃ ✓ ready  PR #40 ▸ waits for GitHub                          tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked                                                                    │┃
  ┃│   Task number 11                                                  claude │┃

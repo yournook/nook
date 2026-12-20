@@ -77,6 +77,8 @@ pub struct Config {
     pub protect: Vec<Protect>,
     /// The rules for the risk of a task, those of `~/.nook/nook.toml` first.
     pub risk: Vec<RiskRule>,
+    /// Whether Nook pushes a task that passed and opens its pull request on its own.
+    pub auto_pull_request: bool,
     /// How task worktrees are created and prepared.
     pub worktree: Worktree,
     /// Environment variables added to, or overriding, the inherited ones.
@@ -733,6 +735,23 @@ mod tests {
                 ],
             ),
         ]);
+    }
+
+    #[test]
+    fn each_file_can_turn_off_the_pull_requests_of_nook_and_neither_can_turn_them_on() {
+        let (off, on) = (
+            "[pull_request]\nauto = false",
+            "[pull_request]\nauto = true",
+        );
+        let print = |config: &Config| config.auto_pull_request.to_string();
+        assert_merged(&[
+            (off, on, print, ["true", "false", "true", "false"]),
+            (on, off, print, ["true", "true", "false", "false"]),
+        ]);
+        assert_eq!(
+            issue_paths("[pull_request]\nauto = \"no\"\ndraft = true"),
+            ["pull_request.draft", "pull_request.auto"]
+        );
     }
 
     /// `[[key]]` entries with these names, whose command is `command`.

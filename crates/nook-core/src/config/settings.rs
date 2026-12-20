@@ -23,6 +23,7 @@ pub struct Settings {
     pub(super) gates: Vec<Gate>,
     pub(super) protect: Vec<Protect>,
     pub(super) risk: Vec<RiskRule>,
+    pub(super) auto_pull_request: Option<bool>,
     pub(super) worktree: WorktreeSettings,
     pub(super) env: BTreeMap<String, String>,
 }
@@ -81,6 +82,8 @@ impl Config {
     ///   `home`, so that one file shows which gates run.
     /// - The rules for protected files and for the risk of both apply, so that a
     ///   project cannot turn off those of `home`.
+    /// - Nook opens pull requests on its own only if neither file turns that off, so
+    ///   that a project cannot turn it on against `home`.
     #[must_use]
     pub fn merge(home: Settings, project: Settings) -> Self {
         let mut agents = project.agents;
@@ -110,6 +113,8 @@ impl Config {
             gates,
             protect: protect_rules,
             risk: risk_rules,
+            auto_pull_request: project.auto_pull_request.unwrap_or(true)
+                && home.auto_pull_request.unwrap_or(true),
             worktree: Worktree {
                 base: ours.base.or(theirs.base),
                 setup: ours.setup.or(theirs.setup),

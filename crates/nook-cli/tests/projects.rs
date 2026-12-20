@@ -28,7 +28,8 @@ impl Fixture {
         repo.git(&["config", "user.email", "dev@example.com"]);
         repo.write_nook_toml(&format!(
             "max_parallel = 1\n[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\
-             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
+             [[gate]]\nname = \"test\"\ncommand = \"true\"\n\
+             [pull_request]\nauto = false\n",
             agent.path().display()
         ));
         repo.commit("initial commit");

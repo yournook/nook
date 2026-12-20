@@ -132,6 +132,7 @@ $ nook status 1 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "push_failed": null,
     "logs": []
   }
 }
@@ -171,6 +172,7 @@ $ nook status 2 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "push_failed": null,
     "logs": [
       {
         "step": "setup",
@@ -219,6 +221,7 @@ $ nook status 3 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "push_failed": null,
     "logs": [
       {
         "step": "setup",
@@ -302,6 +305,7 @@ $ nook status 4 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "push_failed": null,
     "logs": [
       {
         "step": "agent",
@@ -385,6 +389,7 @@ $ nook status 5 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "push_failed": null,
     "logs": [
       {
         "step": "agent",
@@ -504,6 +509,7 @@ $ nook status 6 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "push_failed": null,
     "logs": [
       {
         "step": "setup",
@@ -592,6 +598,7 @@ $ nook status 7 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "push_failed": null,
     "logs": [
       {
         "step": "setup",
@@ -654,6 +661,7 @@ $ nook status 8 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "push_failed": null,
     "logs": [
       {
         "step": "agent",
@@ -758,6 +766,7 @@ $ nook status 9 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "push_failed": null,
     "logs": [
       {
         "step": "agent",
@@ -875,6 +884,7 @@ $ nook status 10 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "push_failed": null,
     "logs": [
       {
         "step": "agent",
@@ -992,6 +1002,7 @@ $ nook status 11 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "push_failed": null,
     "logs": [
       {
         "step": "agent",
@@ -1096,6 +1107,7 @@ $ nook status 12 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "push_failed": null,
     "logs": [
       {
         "step": "agent",
@@ -1215,6 +1227,7 @@ $ nook status 13 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "push_failed": null,
     "logs": [
       {
         "step": "agent",
@@ -1338,6 +1351,7 @@ $ nook status 14 --json
       "last_answer_ms": 1700000000000,
       "detail": "gh: Bad \u001b[31mGateway (HTTP 502)"
     },
+    "push_failed": null,
     "logs": []
   }
 }
@@ -1441,6 +1455,7 @@ $ nook status 15 --json
       "has_more": false
     },
     "pull_request_unreachable": null,
+    "push_failed": null,
     "logs": []
   }
 }

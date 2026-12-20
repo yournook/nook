@@ -1,5 +1,6 @@
-//! Tests of pushing a task and opening its pull request in the terminal UI, against a
-//! real daemon, a fake agent, and a GitHub that is a directory.
+//! Tests of pushing a task and opening its pull request, when the user asks for it in the
+//! terminal UI and when Nook does it on its own, against a real daemon, a fake agent, and a
+//! GitHub that is a directory.
 
 mod common;
 
@@ -13,6 +14,7 @@ use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{
     FakeAgent, FakeGitHub, TempHome, Terminal, TerminalOptions, TestRepo, git, wait_until,
+    write_executable,
 };
 use rustix::process::{Signal, kill_process};
 use serde_json::{Value, json};
@@ -31,7 +33,18 @@ struct Fixture {
 }
 
 impl Fixture {
+    /// Nothing is pushed until the user asks.
     fn new() -> Self {
+        Self::with("[pull_request]\nauto = false\n")
+    }
+
+    /// Nook pushes a task that has passed.
+    fn automatic() -> Self {
+        Self::with("")
+    }
+
+    /// With more `settings` in the `nook.toml` of the repository.
+    fn with(settings: &str) -> Self {
         let home = TempHome::new();
         let github = FakeGitHub::new(home.path());
         let agent = FakeAgent::new().write("added", "x\n").write_to(home.path());
@@ -40,7 +53,7 @@ impl Fixture {
         repo.git(&["config", "user.email", "dev@example.com"]);
         repo.write_nook_toml(&format!(
             "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\
-             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
+             [[gate]]\nname = \"test\"\ncommand = \"true\"\n{settings}",
             agent.path().display()
         ));
         repo.commit("initial commit");
@@ -72,18 +85,80 @@ impl Fixture {
 
     /// Starts the daemon and lets task 1 pass.
     fn passed(&self) -> StopDaemon<'_> {
+        let stop = self.started();
+        self.wait_for_state(TaskState::Passed);
+        stop
+    }
+
+    /// Starts the daemon and task 1.
+    fn started(&self) -> StopDaemon<'_> {
         self.nook(&["daemon", "start"]);
         let stop = StopDaemon(&self.home);
         self.nook(&["run", "Add the file\n\nIt is \"empty\"."]);
+        stop
+    }
+
+    #[track_caller]
+    fn wait_for_state(&self, state: TaskState) {
         wait_until(LONG, || {
             let task = self.store().task(id()).unwrap();
-            if task.state == TaskState::Passed {
-                Ok(())
-            } else {
-                Err(task.reason)
-            }
+            (task.state == state).then_some(()).ok_or(task.reason)
         });
-        stop
+    }
+
+    /// Waits until task 1 is in a pull request with the commit that was checked.
+    #[track_caller]
+    fn wait_for_pull_request(&self) -> PullRequest {
+        wait_until(LONG, || {
+            let task = self.store().task(id()).unwrap();
+            let has_it = |open: &PullRequest| Some(&open.commit) == task.commit.as_ref();
+            match task.pull_request {
+                Some(open) if task.state == TaskState::Passed && has_it(&open) => Ok(open),
+                _ => Err(format!("{:?}", (task.reason, task.push_failed))),
+            }
+        })
+    }
+
+    /// Waits until Nook has given up pushing task 1, and returns why.
+    #[track_caller]
+    fn wait_for_failure(&self) -> String {
+        wait_until(LONG, || {
+            let task = self.store().task(id()).unwrap();
+            let failed = task.push_failed.filter(|_| task.state == TaskState::Passed);
+            failed.map(|failed| failed.detail).ok_or(task.reason)
+        })
+    }
+
+    /// Lets the agent of task 1 write something else in another run.
+    fn run_again(&self) {
+        let agent = FakeAgent::new().write("added", "y\n");
+        let _ = agent.write_to(self.home.path());
+        self.nook(&["task", "drop", "1"]);
+        self.nook(&["task", "retry", "1"]);
+    }
+
+    fn kill_daemon(&self) {
+        let daemon = pid_in_lock(&self.home).expect("the daemon runs");
+        kill_process(daemon, Signal::KILL).expect("the daemon is killed");
+        wait_until(LONG, || {
+            (!is_alive(daemon)).then_some(()).ok_or("it is alive")
+        });
+    }
+
+    fn wait_for_push(&self) {
+        wait_until(LONG, || {
+            self.github.a_push_arrived().then_some(()).ok_or("no push")
+        });
+    }
+
+    /// A commit on GitHub, on a branch with the name of the one of task 1.
+    fn take_the_branch(&self) -> String {
+        let remote = self.github.repository();
+        let tree = git(&remote, &["rev-parse", "main^{tree}"]);
+        let args = ["commit-tree", &tree, "-p", "main", "-m", "Other"];
+        let other = git(&remote, &args);
+        git(&remote, &["update-ref", "refs/heads/nook/1", &other]);
+        other
     }
 
     /// The terminal UI, once it shows task 1.
@@ -250,13 +325,7 @@ fn a_rejected_push_is_not_forced_and_the_dialog_says_why() {
     let fixture = Fixture::new();
     let _stop = fixture.passed();
     // Another commit on a branch of the same name, with settings that ask to force.
-    let remote = fixture.github.repository();
-    let tree = git(&remote, &["rev-parse", "main^{tree}"]);
-    let other = git(
-        &remote,
-        &["commit-tree", &tree, "-p", "main", "-m", "Other"],
-    );
-    git(&remote, &["update-ref", "refs/heads/nook/1", &other]);
+    let other = fixture.take_the_branch();
     let forced = "+refs/heads/*:refs/heads/*";
     fixture.repo.git(&["config", "remote.origin.push", forced]);
     fixture.repo.git(&["config", "push.followTags", "true"]);
@@ -349,19 +418,9 @@ fn a_daemon_that_ends_during_the_push_leaves_no_pull_request_that_does_not_exist
     fixture.github.hold_pushes(true);
     open(&terminal, INTO);
     terminal.send(b"\r");
-    wait_until(LONG, || {
-        fixture
-            .github
-            .a_push_arrived()
-            .then_some(())
-            .ok_or("no push")
-    });
+    fixture.wait_for_push();
 
-    let daemon = pid_in_lock(&fixture.home).expect("the daemon runs");
-    kill_process(daemon, Signal::KILL).expect("the daemon is killed");
-    wait_until(LONG, || {
-        (!is_alive(daemon)).then_some(()).ok_or("it is alive")
-    });
+    fixture.kill_daemon();
     fixture.nook(&["daemon", "start"]);
 
     assert_eq!(fixture.recorded(), []);
@@ -389,13 +448,7 @@ fn a_project_is_not_removed_while_a_task_is_being_pushed() {
     fixture.github.hold_pushes(true);
     open(&terminal, INTO);
     terminal.send(b"\r");
-    wait_until(LONG, || {
-        fixture
-            .github
-            .a_push_arrived()
-            .then_some(())
-            .ok_or("no push")
-    });
+    fixture.wait_for_push();
     let registry = || fs::read(fixture.home.nook_dir().join("projects.toml")).unwrap();
     let before = registry();
 
@@ -432,13 +485,7 @@ fn a_project_is_not_removed_from_the_list_while_a_task_is_being_pushed() {
     fixture.github.hold_pushes(true);
     open(&terminal, INTO);
     terminal.send(b"\r");
-    wait_until(LONG, || {
-        fixture
-            .github
-            .a_push_arrived()
-            .then_some(())
-            .ok_or("no push")
-    });
+    fixture.wait_for_push();
     // The dialog of the pull request is closed, and the push goes on.
     terminal.send(b"\x1b");
     terminal.wait_for(LONG, |screen| {
@@ -499,4 +546,227 @@ fn later_commits_go_to_the_same_pull_request() {
     let recorded = fixture.recorded();
     assert_eq!(recorded.last().unwrap().commit, commit);
     assert_eq!(recorded.len(), 2);
+}
+
+#[test]
+fn a_task_that_passes_gets_a_pull_request_without_a_key() {
+    let fixture = Fixture::automatic();
+    let _stop = fixture.started();
+
+    let open = fixture.wait_for_pull_request();
+
+    let commit = fixture.checked();
+    assert_eq!(fixture.github.branch("nook/1"), Some(commit.clone()));
+    assert_eq!((open.number, &open.commit), (1, &commit));
+    let requests = fixture.github.pull_requests();
+    assert_eq!(requests.len(), 1);
+    let request: Value = serde_json::from_str(&requests[0]).unwrap();
+    let body = "Add the file\n\nIt is \"empty\".\n\nChecked by Nook:\n\n\
+                - gates: ✓ test\n- approved: nothing needed a person\n";
+    let expected = json!({
+        "title": "Add the file",
+        "head": "nook/1",
+        "base": "main",
+        "body": body,
+        "draft": false,
+    });
+    assert_eq!(request, expected);
+    fixture.terminal().wait_for_text(LONG, "✓PR");
+}
+
+#[test]
+fn an_approved_task_gets_a_pull_request_without_a_key() {
+    let fixture = Fixture::with("[[protect]]\npaths = [\"added\"]\nreason = \"Look at it\"\n");
+    let _stop = fixture.started();
+    fixture.wait_for_state(TaskState::NeedsReview);
+    assert!(!fixture.github.a_push_arrived());
+
+    fixture.nook(&["task", "approve", "1", "--reason", "It is fine"]);
+
+    let open = fixture.wait_for_pull_request();
+    assert_eq!(open.commit, fixture.checked());
+    assert_eq!(fixture.github.branch("nook/1"), Some(open.commit));
+    let request = fixture.github.pull_requests().remove(0);
+    assert!(request.contains("by a person: It is fine"), "{request}");
+}
+
+#[test]
+fn a_retry_that_passes_goes_to_the_same_pull_request() {
+    let fixture = Fixture::automatic();
+    let _stop = fixture.started();
+    let first = fixture.wait_for_pull_request();
+
+    fixture.run_again();
+    let second = wait_until(LONG, || {
+        let open = fixture.recorded().pop().expect("there is the first one");
+        (open.commit != first.commit).then_some(open).ok_or("old")
+    });
+
+    assert_eq!(second.number, first.number);
+    assert_eq!(second.commit, fixture.checked());
+    assert_eq!(fixture.github.pull_requests().len(), 1);
+    // The second push goes on from the first one, so nothing was forced.
+    let pushes = fixture.github.pushes();
+    let zero = "0".repeat(40);
+    let expected = [(&zero, &first.commit), (&first.commit, &second.commit)]
+        .map(|(old, new)| format!("{old} {new} refs/heads/nook/1"));
+    assert_eq!(pushes, expected);
+    let args = ["merge-base", "--is-ancestor", &first.commit, &second.commit];
+    git(&fixture.github.repository(), &args);
+}
+
+#[test]
+fn a_commit_after_the_gates_is_not_pushed_and_the_card_says_why() {
+    let fixture = Fixture::automatic();
+    // The branch moves when Nook asks GitHub, which is after the gates and before the push.
+    let gh = fixture.home.path().join("github/bin/gh");
+    let real = gh.with_file_name("real-gh");
+    fs::rename(&gh, &real).unwrap();
+    // The script is in a file beside the program.
+    fs::rename(gh.with_extension("body"), real.with_extension("body")).unwrap();
+    let repo = fixture.repo.path().display();
+    let script = format!(
+        "#!/bin/sh\nset -eu\ncd '{repo}'\n\
+         later=$(git commit-tree 'nook/1^{{tree}}' -p nook/1 -m Later)\n\
+         git update-ref refs/heads/nook/1 \"$later\"\nexec '{}' \"$@\"\n",
+        real.display()
+    );
+    write_executable(&gh, &script);
+
+    let _stop = fixture.started();
+    let why = fixture.wait_for_failure();
+
+    assert!(why.contains("so the task was not pushed"), "{why}");
+    fixture.assert_nothing_happened();
+    let terminal = fixture.terminal();
+    terminal.wait_for_text(LONG, "no PR: the branch");
+    terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "so the task was not pushed");
+    terminal.wait_for_text(LONG, "p tries again");
+}
+
+#[test]
+fn after_a_rejected_push_the_card_says_why_and_p_pushes_once() {
+    let fixture = Fixture::automatic();
+    let other = fixture.take_the_branch();
+    let _stop = fixture.started();
+
+    let why = fixture.wait_for_failure();
+
+    assert!(why.contains("[rejected]"), "{why}");
+    assert_eq!(fixture.github.branch("nook/1"), Some(other));
+    fixture.assert_nothing_happened();
+    let status = fixture.nook(&["status", "1"]);
+    assert!(
+        status.contains("no pull request  nook/1 was not pushed"),
+        "{status}"
+    );
+    let terminal = fixture.terminal();
+    terminal.wait_for_text(LONG, "no PR: nook/1 was not pushed");
+
+    let remote = fixture.github.repository();
+    git(&remote, &["update-ref", "-d", "refs/heads/nook/1"]);
+    open(&terminal, INTO);
+    confirm(&terminal, "Task 1 is in pull request #1.");
+
+    terminal.wait_for_text(LONG, "✓PR");
+    assert_eq!(fixture.store().task(id()).unwrap().push_failed, None);
+    assert_eq!(fixture.github.pushes().len(), 1);
+    assert_eq!(fixture.github.pull_requests().len(), 1);
+}
+
+#[test]
+fn after_only_the_opening_failed_p_opens_it_and_pushes_nothing() {
+    let fixture = Fixture::automatic();
+    fixture.github.refuse(Some("No"));
+    let _stop = fixture.started();
+
+    let why = fixture.wait_for_failure();
+
+    assert!(
+        why.contains("nook/1 was pushed, but no pull request"),
+        "{why}"
+    );
+    assert!(why.contains("(HTTP 422) No"), "{why}");
+    assert_eq!(fixture.recorded(), []);
+    assert_eq!(fixture.github.pushes().len(), 1);
+    let terminal = fixture.terminal();
+    terminal.wait_for_text(LONG, "no PR: nook/1 was pushed, but");
+
+    fixture.github.refuse(None);
+    open(&terminal, INTO);
+    confirm(&terminal, "Task 1 is in pull request #1.");
+    assert_eq!(fixture.github.pushes().len(), 1);
+    assert_eq!(fixture.github.pull_requests().len(), 1);
+}
+
+#[test]
+fn a_daemon_that_starts_after_the_push_opens_the_one_pull_request() {
+    let fixture = Fixture::automatic();
+    fixture.github.hold_pushes(true);
+    let _stop = fixture.started();
+    fixture.wait_for_push();
+    fixture.kill_daemon();
+    fixture.github.hold_pushes(false);
+    wait_until(LONG, || {
+        fixture.github.branch("nook/1").ok_or("the push goes on")
+    });
+
+    // The push is done, and nothing claims a pull request.
+    assert_eq!(fixture.github.pull_requests(), Vec::<String>::new());
+    assert_eq!(fixture.recorded(), []);
+
+    fixture.nook(&["daemon", "start"]);
+    assert_eq!(fixture.wait_for_pull_request().number, 1);
+    assert_eq!(fixture.github.pushes().len(), 1);
+    assert_eq!(fixture.github.pull_requests().len(), 1);
+    assert_eq!(fixture.recorded().len(), 1);
+}
+
+#[test]
+fn with_the_setting_off_nothing_is_pushed_until_p_and_later_tasks_are_once_it_is_on() {
+    let fixture = Fixture::automatic();
+    let settings = fixture.home.nook_dir().join("nook.toml");
+    fs::write(&settings, "[pull_request]\nauto = false\n").unwrap();
+    let _stop = fixture.passed();
+    fixture.nook(&["run", "Another task", "--wait"]);
+    fixture.assert_nothing_happened();
+
+    // Only what runs from now on is pushed.
+    fs::remove_file(&settings).unwrap();
+    fixture.nook(&["run", "A third task", "--wait"]);
+    wait_until(LONG, || {
+        fixture.github.branch("nook/3").ok_or("not pushed yet")
+    });
+    assert_eq!(fixture.github.branch("nook/1"), None);
+    assert_eq!(fixture.github.branch("nook/2"), None);
+    assert_eq!(fixture.recorded(), []);
+
+    let terminal = fixture.terminal();
+    terminal.send(b"G");
+    open(&terminal, INTO);
+    confirm(&terminal, "is in pull request #2.");
+}
+
+#[test]
+fn another_pull_request_is_not_opened_for_one_that_was_closed() {
+    let fixture = Fixture::automatic();
+    let _stop = fixture.started();
+    fixture.wait_for_pull_request();
+    // Nook has asked about it, and does not again for a minute.
+    wait_until(LONG, || {
+        let task = fixture.store().task(id()).unwrap();
+        task.pull_request_status.map(|_| ()).ok_or("not asked yet")
+    });
+    fixture.github.close(1);
+
+    fixture.run_again();
+    let why = fixture.wait_for_failure();
+
+    assert_eq!(
+        why,
+        "pull request #1 is not open anymore, so nothing was pushed"
+    );
+    assert_eq!(fixture.github.pushes().len(), 1);
+    assert_eq!(fixture.github.pull_requests().len(), 1);
 }

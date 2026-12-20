@@ -133,15 +133,22 @@ pub(crate) fn reason(overview: &TaskOverview, now: SystemTime) -> String {
     }
 }
 
-/// What a Passed task says about its pull request, if it has one.
+/// What a Passed task says about its pull request, or why it has none.
 fn passed_reason(overview: &TaskOverview, now: SystemTime) -> String {
     let Some(open) = &overview.pull_request else {
-        return overview.task.reason.clone();
+        return match &overview.push_failed {
+            Some(failed) => format!("no PR: {}", failed.detail),
+            None => overview.task.reason.clone(),
+        };
     };
     let number = open.number;
     let mut text = match overview.pull_request_problems().first() {
         Some(problem) => format!("PR #{number} {problem}"),
-        None if !has_every_commit(open, overview) => format!("PR #{number} lacks the last commit"),
+        None if !has_every_commit(open, overview) => {
+            let why = overview.push_failed.as_ref();
+            let why = why.map_or_else(String::new, |failed| format!(": {}", failed.detail));
+            format!("PR #{number} lacks the last commit{why}")
+        }
         None => {
             let how = overview.pull_request_status.as_ref().and_then(how_it_goes);
             how.map_or_else(
@@ -297,6 +304,7 @@ pub(crate) fn draw(
 mod tests {
     use std::time::Duration;
 
+    use nook_core::event::PushFailed;
     use nook_core::subscription::TaskOverview;
     use nook_core::task::TaskState;
 
@@ -369,6 +377,30 @@ mod tests {
             TaskState::Error,
         ] {
             assert_eq!(reason(&task(1, state, "recorded", 1), now()), "recorded");
+        }
+    }
+
+    #[test]
+    fn a_task_that_could_not_be_pushed_says_why_and_stays_ready() {
+        let failed = PushFailed {
+            commit: "1a7e".to_owned(),
+            detail: "no remote".to_owned(),
+        };
+        for (open, says) in [
+            (None, "no PR: no remote"),
+            (
+                Some(pull_request(1)),
+                "PR #40 lacks the last commit: no remote",
+            ),
+        ] {
+            let overview = TaskOverview {
+                commit: Some("1a7e".to_owned()),
+                pull_request: open,
+                push_failed: Some(failed.clone()),
+                ..task(1, TaskState::Passed, "recorded", 1)
+            };
+            assert_eq!(reason(&overview, now()), says);
+            assert_eq!(Group::of(&overview), Some(Group::Ready));
         }
     }
 

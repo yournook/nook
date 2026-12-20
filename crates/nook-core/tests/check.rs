@@ -93,6 +93,7 @@ impl Fixture {
                     gates: Vec::new(),
                     protect: Vec::new(),
                     risk: Vec::new(),
+                    auto_pull_request: true,
                     worktree: config::Worktree {
                         base: None,
                         setup: None,

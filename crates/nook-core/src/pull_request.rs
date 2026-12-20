@@ -8,6 +8,9 @@
 //! `gh` run with the environment of the login shell and without that of the
 //! project, whose `[env]` is made for the agent.
 //!
+//! Nook does both on its own when a task has passed, see `scheduler/push.rs`, and when the
+//! user asks for it.
+//!
 //! Nothing is recorded before GitHub has told which pull request has the commit. A
 //! push that was cut short is therefore simply done again: Git pushes only what is
 //! missing, and a pull request that is open for the branch is used and not opened
@@ -122,6 +125,22 @@ pub fn commit_to_push<'a>(
     }
 }
 
+/// Whether Nook may push `task` without being asked: its pull request lacks a commit that
+/// passed, or there is none yet. One that is closed or merged is left to the user, and so
+/// is a push that failed.
+pub(crate) fn is_left_to_nook(task: &Task) -> bool {
+    let status = task.pull_request_status.as_ref();
+    task.push_failed.is_none()
+        && status.is_none_or(|status| status.state == PullRequestState::Open)
+        && commit_to_push(
+            (task.id, task.state),
+            task.commit.as_deref(),
+            task.pull_request.as_ref(),
+            status,
+        )
+        .is_ok()
+}
+
 /// The task to push and what that needs.
 #[derive(Debug)]
 pub(crate) struct Push<'a> {
@@ -219,6 +238,23 @@ impl Push<'_> {
         store.record_push(self.id, pull_request.clone(), status)?;
         tracing::info!(task = %self.id, url = pull_request.url, "pushed the task to its pull request");
         Ok((task, pull_request))
+    }
+
+    /// Pushes the task without being asked: what [`Push::plan`] finds, to the pull
+    /// request of the task if it has one.
+    pub(crate) fn open_unasked(
+        &self,
+        store: &mut EventStore,
+        details: &TaskDetails,
+    ) -> Result<(), Error> {
+        let Plan { target, title, .. } = self.plan(store, details)?;
+        if let Some(PullRequest { number, .. }) = details.pull_request
+            && target.pull_request != Some(number)
+        {
+            return Err(Error::PullRequestNotOpen { number });
+        }
+        self.open(store, details, &target, &title, false)?;
+        Ok(())
     }
 
     /// The task, where it would be pushed, and the open pull request of its branch.

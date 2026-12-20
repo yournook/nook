@@ -8,7 +8,7 @@ use std::time::SystemTime;
 use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, ValueRef};
 use serde::{Deserialize, Serialize};
 
-use crate::event::{CheckStarted, PullRequest};
+use crate::event::{CheckStarted, PullRequest, PushFailed};
 use crate::issue::Issue;
 use crate::pull_request::{PullRequestStatus, PullRequestUnreachable};
 
@@ -229,6 +229,8 @@ pub struct Task {
     pub pull_request_status: Option<PullRequestStatus>,
     /// Why that is old, if GitHub does not answer anymore.
     pub pull_request_unreachable: Option<PullRequestUnreachable>,
+    /// Why Nook did not push the commit on its own, if it tried and failed.
+    pub push_failed: Option<PushFailed>,
     /// The issue that the user started the task from, as they read it.
     pub issue: Option<Issue>,
 }

@@ -89,6 +89,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         pull_request: None,
         pull_request_status: None,
         pull_request_unreachable: None,
+        push_failed: None,
         issue: None,
     }
 }
@@ -663,6 +664,7 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         pull_request: overview.pull_request.clone(),
         pull_request_status: overview.pull_request_status.clone(),
         pull_request_unreachable: overview.pull_request_unreachable.clone(),
+        push_failed: overview.push_failed.clone(),
         issue: overview.issue.clone(),
         logs: vec![log("setup", "setup", true), log("agent", "agent", true)],
     };

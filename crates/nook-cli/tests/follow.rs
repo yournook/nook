@@ -49,7 +49,8 @@ impl Fixture {
         repo.write_nook_toml(&format!(
             "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"work\", \"{{prompt}}\"]\n\
              interactive_args = [\"talk\", \"{{prompt}}\"]\n\
-             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
+             [[gate]]\nname = \"test\"\ncommand = \"true\"\n\
+             [pull_request]\nauto = false\n",
             agent.display()
         ));
         repo.commit("initial commit");

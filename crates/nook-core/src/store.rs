@@ -28,8 +28,8 @@ use tokio::sync::watch;
 use crate::Error;
 use crate::event::{
     AgentPrompted, CheckResult, CheckStarted, CommitRecorded, ConfigRecorded, DiffSummary, Event,
-    ProcessGroupStarted, PullRequest, RecordedEvent, RefsChanged, Risk, SignalsFound, StateChanged,
-    TaskCreated, WorktreeCreated, WorktreePrepared, from_millis, to_millis,
+    ProcessGroupStarted, PullRequest, PushFailed, RecordedEvent, RefsChanged, Risk, SignalsFound,
+    StateChanged, TaskCreated, WorktreeCreated, WorktreePrepared, from_millis, to_millis,
 };
 use crate::paths::NookDir;
 use crate::project::ProjectName;
@@ -204,6 +204,8 @@ CREATE UNIQUE INDEX tasks_by_active_branch ON tasks (branch)
 CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree)
     WHERE state NOT IN ('cleaned', 'dropped', 'merged');
 ",
+    // The `push_failed` event.
+    "ALTER TABLE tasks ADD COLUMN push_failed TEXT;",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -218,7 +220,7 @@ const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM ev
 /// `apply_to_tasks` binds them.
 const TASK_COLUMNS: &str = "id, branch, worktree, state, reason, created_at, prompt, state_since, running_check, \
      previous_state, interactive, commit_hash, pull_request, issue, \
-     pull_request_status, pull_request_unreachable";
+     pull_request_status, pull_request_unreachable, push_failed";
 
 /// The tasks of a project and the last event they are derived from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -768,6 +770,19 @@ impl EventStore {
         })
     }
 
+    /// Records that Nook could not push a task on its own, unless the task is not Passed
+    /// with that commit anymore.
+    pub(crate) fn record_push_failed(
+        &mut self,
+        id: TaskId,
+        failed: PushFailed,
+    ) -> Result<(), Error> {
+        let commit = failed.commit.clone();
+        self.record_if(id, &[Event::PushFailed(failed)], |task| {
+            task.state == TaskState::Passed && task.commit == Some(commit)
+        })
+    }
+
     /// Appends an event that does not change the state of the task.
     fn record(&mut self, id: TaskId, event: &Event) -> Result<(), Error> {
         self.record_if(id, std::slice::from_ref(event), |_| true)
@@ -956,7 +971,7 @@ fn apply_to_tasks(
             let issue = created.issue.as_ref().map(to_json).transpose()?;
             conn.execute(
                 &format!(
-                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL, ?8, NULL, NULL, ?9, NULL, NULL)"
+                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL, ?8, NULL, NULL, ?9, NULL, NULL, NULL)"
                 ),
                 params![
                     id,
@@ -974,7 +989,8 @@ fn apply_to_tasks(
         Event::StateChanged(change) => {
             conn.execute(
                 "UPDATE tasks SET state = ?2, reason = ?3, state_since = ?4, running_check = NULL, \
-                 previous_state = ?5, interactive = COALESCE(?6, interactive) WHERE id = ?1",
+                 previous_state = ?5, interactive = COALESCE(?6, interactive), push_failed = NULL \
+                 WHERE id = ?1",
                 params![
                     id,
                     change.to,
@@ -986,11 +1002,7 @@ fn apply_to_tasks(
             )?;
         }
         Event::CheckStarted(started) => {
-            let started = to_json(started)?;
-            conn.execute(
-                "UPDATE tasks SET running_check = ?2 WHERE id = ?1",
-                params![id, started],
-            )?;
+            set_column(conn, id, "running_check", started)?;
         }
         Event::CheckResult(_) => {
             conn.execute(
@@ -1016,7 +1028,7 @@ fn apply_to_tasks(
             let pull_request = to_json(pull_request)?;
             conn.execute(
                 "UPDATE tasks SET pull_request = ?2, pull_request_status = NULL, \
-                 pull_request_unreachable = NULL WHERE id = ?1",
+                 pull_request_unreachable = NULL, push_failed = NULL WHERE id = ?1",
                 params![id, pull_request],
             )?;
         }
@@ -1029,11 +1041,10 @@ fn apply_to_tasks(
             )?;
         }
         Event::PullRequestUnreachable(unreachable) => {
-            let unreachable = to_json(unreachable)?;
-            conn.execute(
-                "UPDATE tasks SET pull_request_unreachable = ?2 WHERE id = ?1",
-                params![id, unreachable],
-            )?;
+            set_column(conn, id, "pull_request_unreachable", unreachable)?;
+        }
+        Event::PushFailed(failed) => {
+            set_column(conn, id, "push_failed", failed)?;
         }
         Event::ProcessGroupStarted(_)
         | Event::WorktreeCreated(_)
@@ -1044,6 +1055,20 @@ fn apply_to_tasks(
         | Event::RiskJudged(_)
         | Event::ConfigRecorded(_) => {}
     }
+    Ok(())
+}
+
+/// Puts `value` as JSON into `column` of task `id`.
+fn set_column(
+    conn: &Connection,
+    id: TaskId,
+    column: &str,
+    value: &impl serde::Serialize,
+) -> rusqlite::Result<()> {
+    conn.execute(
+        &format!("UPDATE tasks SET {column} = ?2 WHERE id = ?1"),
+        params![id, to_json(value)?],
+    )?;
     Ok(())
 }
 
@@ -1226,6 +1251,7 @@ fn task_from_row(row: &Row<'_>) -> rusqlite::Result<Task> {
         issue: json_from_row(row, 13)?,
         pull_request_status: json_from_row(row, 14)?,
         pull_request_unreachable: json_from_row(row, 15)?,
+        push_failed: json_from_row(row, 16)?,
     })
 }
 

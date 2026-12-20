@@ -190,6 +190,14 @@ fn pull_request_facts(details: &TaskDetails) -> Vec<(&'static str, String)> {
         open.map(|open| ("pull request", open.url.clone())),
         status.map(|status| ("on GitHub", pull_request_line(status, &problems))),
         unreachable.map(|unreachable| ("no answer", unreachable.detail.clone())),
+        details.push_failed.as_ref().map(|failed| {
+            let name = if open.is_some() {
+                "not pushed"
+            } else {
+                "no pull request"
+            };
+            (name, failed.detail.clone())
+        }),
     ];
     facts.into_iter().flatten().collect()
 }
@@ -215,6 +223,7 @@ fn details(details: &TaskDetails) -> String {
         pull_request: _,
         pull_request_status: _,
         pull_request_unreachable: _,
+        push_failed: _,
         logs,
     } = details;
     let agent = agent.as_ref().map(|agent| agent_line(agent, *interactive));

@@ -157,6 +157,7 @@ mod tests {
             pull_request: None,
             pull_request_status: None,
             pull_request_unreachable: None,
+            push_failed: None,
             interactive: false,
             issue: None,
         }
@@ -216,6 +217,7 @@ mod tests {
             }],
             protect: Vec::new(),
             risk: Vec::new(),
+            auto_pull_request: true,
             worktree: worktree(copy),
             env: Vec::new(),
         })

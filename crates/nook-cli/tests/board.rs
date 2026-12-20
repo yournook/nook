@@ -43,7 +43,8 @@ fn committed_repo(home: &TempHome, dir: &str, agent: &Path) -> TestRepo {
     repo.write_nook_toml(&format!(
         "max_parallel = 2\n\
          [[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
-         [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
+         [[gate]]\nname = \"test\"\ncommand = \"true\"\n\
+             [pull_request]\nauto = false\n",
         agent.display()
     ));
     repo.commit("initial commit");

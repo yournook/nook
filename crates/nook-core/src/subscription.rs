@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 
 use crate::Error;
-use crate::event::{CheckStarted, Event, PullRequest, RecordedEvent, unix_millis};
+use crate::event::{CheckStarted, Event, PullRequest, PushFailed, RecordedEvent, unix_millis};
 use crate::issue::Issue;
 use crate::project::ProjectName;
 use crate::protocol::Response;
@@ -63,6 +63,8 @@ pub struct TaskOverview {
     pub pull_request_status: Option<PullRequestStatus>,
     /// Why that is old, if GitHub does not answer anymore.
     pub pull_request_unreachable: Option<PullRequestUnreachable>,
+    /// Why Nook did not push the commit on its own, if it tried and failed.
+    pub push_failed: Option<PushFailed>,
     /// The issue that the user started the task from, as they read it.
     pub issue: Option<Issue>,
 }
@@ -108,6 +110,7 @@ impl From<Task> for TaskOverview {
             pull_request: task.pull_request.clone(),
             pull_request_status: task.pull_request_status.clone(),
             pull_request_unreachable: task.pull_request_unreachable.clone(),
+            push_failed: task.push_failed.clone(),
             issue: task.issue.clone(),
             task: task.into(),
         }
@@ -218,6 +221,7 @@ impl LiveTasks {
                     pull_request: None,
                     pull_request_status: None,
                     pull_request_unreachable: None,
+                    push_failed: None,
                     issue: created.issue,
                 };
                 self.tasks.insert(id, overview);
@@ -230,6 +234,7 @@ impl LiveTasks {
                     overview.state_since = recorded_at;
                     overview.previous_state = Some(change.from);
                     overview.running_check = None;
+                    overview.push_failed = None;
                 }
             }
             Event::CheckStarted(started) => {
@@ -259,6 +264,7 @@ impl LiveTasks {
                     overview.pull_request = Some(pull_request);
                     overview.pull_request_status = None;
                     overview.pull_request_unreachable = None;
+                    overview.push_failed = None;
                 }
             }
             Event::PullRequestObserved(status) => {
@@ -270,6 +276,11 @@ impl LiveTasks {
             Event::PullRequestUnreachable(unreachable) => {
                 if let Some(overview) = self.tasks.get_mut(&id) {
                     overview.pull_request_unreachable = Some(unreachable);
+                }
+            }
+            Event::PushFailed(failed) => {
+                if let Some(overview) = self.tasks.get_mut(&id) {
+                    overview.push_failed = Some(failed);
                 }
             }
             Event::ProcessGroupStarted(_)
@@ -394,7 +405,7 @@ mod tests {
     use super::{LiveTasks, Slots, TaskOverview};
     use crate::event::{
         CheckOutcome, CheckResult, CheckStarted, CommitRecorded, DiffSummary, Event, FileChange,
-        PullRequest, Retry, StateChanged, TaskCreated,
+        PullRequest, PushFailed, Retry, StateChanged, TaskCreated,
     };
     use crate::paths::NookDir;
     use crate::protocol::Response;
@@ -402,7 +413,7 @@ mod tests {
         Mergeability, PullRequestState, PullRequestStatus, PullRequestUnreachable,
     };
     use crate::store::EventStore;
-    use crate::task::{Task, TaskState};
+    use crate::task::{Task, TaskId, TaskState};
 
     /// What the store is asked to do. A task is named by its position among
     /// the tasks, so that every operation makes sense after the ones before.
@@ -433,6 +444,9 @@ mod tests {
             task: usize,
             number: u64,
         },
+        FailToPush {
+            task: usize,
+        },
         /// With whether GitHub answers.
         AskAboutPullRequest {
             task: usize,
@@ -453,6 +467,7 @@ mod tests {
                 .prop_map(|(task, files)| Operation::Diff { task, files }),
             1 => (any::<usize>(), 1..4u64)
                 .prop_map(|(task, number)| Operation::OpenPullRequest { task, number }),
+            2 => any::<usize>().prop_map(|task| Operation::FailToPush { task }),
             2 => (any::<usize>(), any::<bool>())
                 .prop_map(|(task, answers)| Operation::AskAboutPullRequest { task, answers }),
         ]
@@ -493,6 +508,28 @@ mod tests {
         store
             .record_about_pull_request(task.id, open, event)
             .unwrap();
+    }
+
+    fn fail_to_push(store: &mut EventStore, id: TaskId) {
+        let failed = PushFailed {
+            commit: "c0ffee".to_owned(),
+            detail: "no remote".to_owned(),
+        };
+        store.record_push_failed(id, failed).unwrap();
+    }
+
+    fn end_check(store: &mut EventStore, id: TaskId) {
+        let result = CheckResult {
+            name: "check".to_owned(),
+            on_fail: crate::config::OnFail::Fail,
+            outcome: CheckOutcome::Passed,
+            exit_code: Some(0),
+            duration: Duration::from_millis(5),
+            commit: "c0ffee".to_owned(),
+            config_commit: "ba5e".to_owned(),
+            env_hash: "e1".to_owned(),
+        };
+        store.record_check(id, result).unwrap();
     }
 
     fn run(store: &mut EventStore, operation: &Operation) {
@@ -548,17 +585,7 @@ mod tests {
             }
             Operation::EndCheck { task } => {
                 if let Some(id) = pick(*task) {
-                    let result = CheckResult {
-                        name: "check".to_owned(),
-                        on_fail: crate::config::OnFail::Fail,
-                        outcome: CheckOutcome::Passed,
-                        exit_code: Some(0),
-                        duration: Duration::from_millis(5),
-                        commit: "c0ffee".to_owned(),
-                        config_commit: "ba5e".to_owned(),
-                        env_hash: "e1".to_owned(),
-                    };
-                    store.record_check(id, result).unwrap();
+                    end_check(store, id);
                 }
             }
             Operation::Commit { task } => {
@@ -587,6 +614,11 @@ mod tests {
             Operation::OpenPullRequest { task, number } => {
                 if let Some(id) = pick(*task) {
                     store.record_pull_request(id, opened(*number)).unwrap();
+                }
+            }
+            Operation::FailToPush { task } => {
+                if let Some(id) = pick(*task) {
+                    fail_to_push(store, id);
                 }
             }
             Operation::AskAboutPullRequest { task, answers } => {

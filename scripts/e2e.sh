@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Runs two real tasks with Claude Code on a fresh clone of this repository: one
-# that must end Passed and one that must end Failed. Exits with 0 only if both
-# end as expected.
+# Runs four real tasks with Claude Code on a fresh clone of this repository: one
+# that must end Passed, one that must end Failed, and two that must end in Needs
+# review, because of a protected file and of a gate with `on_fail = "review"`. It
+# approves the first of those two, which must make it Passed, and rejects the
+# other, which must make it Failed. Exits with 0 only if every case ends as
+# expected.
 #
 # Needs cargo, cargo-mutants, cargo-nextest, jq, and Claude Code with a login in your home
 # directory, and uses that account. It tests the commit that is checked out, not
@@ -29,7 +32,7 @@ clone="$tmp/nook"
 nook="$tmp/bin/nook"
 export HOME="$tmp/home"
 export SHELL=/bin/sh
-# Shared by the build and both tasks, so the dependencies are compiled once.
+# Shared by the build and the tasks, so the dependencies are compiled once.
 export CARGO_TARGET_DIR="$tmp/target"
 mkdir -p "$HOME/bin" "$tmp/bin"
 
@@ -67,6 +70,7 @@ git remote remove origin
 git checkout --quiet -B main
 git config user.name "Nook E2E"
 git config user.email "e2e@example.invalid"
+tested="$(git rev-parse HEAD)"
 echo "testing $(git log -1 --format='%h %s')"
 
 cargo build --quiet --locked --package nook-cli
@@ -100,6 +104,17 @@ run_task() {
     expect "nook run --wait exited with $2" test "$code" -eq "$2"
 }
 
+# configure <message>: commits the nook.toml of the tested commit with the settings
+# on stdin in place of its gates. So nothing that an earlier case committed is
+# left, and no gate judges what Claude Code wrote.
+configure() {
+    {
+        git show "$tested:nook.toml" | awk '/^\[/ { gate = /^\[\[gate\]\]/ } !gate'
+        cat
+    } >nook.toml
+    git commit --quiet --message "$1" nook.toml
+}
+
 echo "== passing case"
 run_task 1 0
 expect "the task passed" jq -e '.task.state == "passed"' <<<"$json"
@@ -128,8 +143,48 @@ status="$("$nook" status)"
 echo "$status"
 expect "nook status names the check" grep -E '^2 +failed .*"always-fails"' <<<"$status"
 
+echo "== protected file case"
+configure "Protect the file that the prompt asks to change" <<'EOF'
+
+[[gate]]
+name = "always-passes"
+command = "true"
+
+[[protect]]
+paths = ["crates/nook-cli/src/run.rs"]
+reason = "A person looks at every change"
+EOF
+run_task 3 6
+expect "the task needs review" jq -e '.task.state == "needs_review"' <<<"$json"
+expect "the protected file is a signal" jq -e \
+    'any(.task.signals[]; .kind == "protected_file_changed"
+        and .subject.path == "crates/nook-cli/src/run.rs")' <<<"$json"
+expect "nook task approve exited with 0" "$nook" task approve 3
+json="$("$nook" status 3 --json)"
+expect "the approved task passed" \
+    jq -e '.task.state == "passed" and .task.decision.verdict == "approved"' <<<"$json"
+
+echo "== review gate case"
+configure "Add a check that always fails and asks for a review" <<'EOF'
+
+[[gate]]
+name = "always-needs-review"
+command = "false"
+on_fail = "review"
+EOF
+run_task 4 6
+expect "the task needs review" jq -e '.task.state == "needs_review"' <<<"$json"
+expect "the check \"always-needs-review\" is a signal" jq -e \
+    'any(.task.signals[]; .kind == "gate_not_passed"
+        and .subject.name == "always-needs-review")' <<<"$json"
+expect "nook task reject exited with 0" \
+    "$nook" task reject 4 --reason "rejected by the end-to-end check"
+json="$("$nook" status 4 --json)"
+expect "the rejected task failed" \
+    jq -e '.task.state == "failed" and .task.decision.verdict == "rejected"' <<<"$json"
+
 if [[ $failures -ne 0 ]]; then
     echo "$failures expectations were not met"
     exit 1
 fi
-echo "both cases ended as expected"
+echo "all four cases ended as expected"

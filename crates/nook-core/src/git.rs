@@ -5,6 +5,7 @@ use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
 use crate::Error;
+use crate::spawn;
 
 /// Variables that would make git use a repository other than the one `-C`
 /// points to, when inherited from the environment.
@@ -71,7 +72,7 @@ pub(crate) fn set_up(command: &mut Command, dir: &Path) {
 }
 
 fn start(args: &[&str], mut command: Command) -> Result<Output, Error> {
-    command.output().map_err(|error| Error::Git {
+    spawn::output(&mut command).map_err(|error| Error::Git {
         command: args.join(" "),
         detail: error.to_string(),
     })
@@ -137,12 +138,11 @@ pub(crate) fn bytes_up_to(
         command: args.join(" "),
         detail: error.to_string(),
     };
-    let mut child = command
+    command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(io_error)?;
+        .stderr(Stdio::piped());
+    let mut child = spawn::spawn_blocking(&mut command).map_err(io_error)?;
     let mut bytes = Vec::new();
     let read = match child.stdout.take() {
         // The pipe is closed afterwards, which ends a git that has more.

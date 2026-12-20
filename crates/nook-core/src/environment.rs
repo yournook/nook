@@ -24,6 +24,7 @@ use tokio::process::Command;
 
 use crate::Error;
 use crate::project::ProjectName;
+use crate::spawn::spawn;
 use crate::supervisor::{ProcessGroup, kill};
 use crate::task::TaskId;
 
@@ -160,8 +161,7 @@ impl Environment {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
-        let child = command
-            .spawn()
+        let child = spawn(&mut command)
             .map_err(|error| failed(format!("it could not be started: {error}"), b""))?;
         let group = child.id().and_then(ProcessGroup::orphan);
         let Ok(output) = tokio::time::timeout(timeout, child.wait_with_output()).await else {

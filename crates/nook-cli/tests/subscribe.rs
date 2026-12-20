@@ -2,8 +2,8 @@
 //! the daemon binary and its socket.
 
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
-use std::io::{BufRead, BufReader, Write};
+use std::fmt::{Debug, Write as _};
+use std::io::{self, BufRead, BufReader, Write};
 use std::num::NonZeroUsize;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
@@ -98,26 +98,37 @@ impl Client {
             .expect("the request should be sent");
     }
 
-    /// The next message, or `None` if the daemon closed the connection.
-    fn try_receive(&mut self) -> Option<Response> {
+    /// The next message, `None` if the daemon closed the connection, or an error
+    /// if neither came in time.
+    fn read(&mut self) -> io::Result<Option<Response>> {
         let mut line = String::new();
-        self.0
-            .read_line(&mut line)
-            .expect("a message or the end of the stream should come");
+        self.0.read_line(&mut line)?;
         // A line that the daemon had not finished when it closed is no message.
-        line.ends_with('\n').then(|| {
+        Ok(line.ends_with('\n').then(|| {
             serde_json::from_str(&line).unwrap_or_else(|error| panic!("{error}: {line:?}"))
-        })
+        }))
     }
 
+    /// The next message, or `None` if the daemon closed the connection.
+    #[track_caller]
+    fn try_receive(&mut self) -> Option<Response> {
+        self.read()
+            .expect("a message or the end of the stream should come")
+    }
+
+    #[track_caller]
     fn receive(&mut self) -> Response {
         self.try_receive()
             .expect("the daemon should not have closed the connection")
     }
 
+    #[track_caller]
     fn request(&mut self, request: &Request) -> Response {
         self.send(request);
-        self.receive()
+        match self.read() {
+            Ok(Some(response)) => response,
+            other => panic!("no answer to {}: {other:?}", shortened(request)),
+        }
     }
 
     fn run(&mut self, project: &ProjectName, prompt: &str) -> TaskReport {
@@ -206,16 +217,54 @@ impl Received {
         }
     }
 
-    /// Reads messages until `done` holds.
-    fn read_until(&mut self, client: &mut Client, done: impl Fn(&Self) -> bool) {
+    /// Reads messages until `done` holds, which `wanted` describes.
+    #[track_caller]
+    fn read_until(&mut self, client: &mut Client, wanted: &str, done: impl Fn(&Self) -> bool) {
         while !done(self) {
-            self.absorb(client.receive());
+            match client.read() {
+                Ok(Some(response)) => self.absorb(response),
+                Ok(None) => panic!(
+                    "the daemon closed the connection before {wanted}, after {}",
+                    self.summary()
+                ),
+                Err(error) => panic!(
+                    "no message came while waiting for {wanted} ({error}), after {}",
+                    self.summary()
+                ),
+            }
         }
     }
 
     /// Reads messages until the event `seq` has come.
+    #[track_caller]
     fn read_to(&mut self, client: &mut Client, seq: u64) {
-        self.read_until(client, |received| received.seq >= seq);
+        self.read_until(client, &format!("event {seq}"), |received| {
+            received.seq >= seq
+        });
+    }
+
+    /// Everything that was received, with one line for each event.
+    fn summary(&self) -> String {
+        let snapshot = self
+            .snapshot
+            .as_ref()
+            .map(|(seq, tasks)| (seq, tasks.len()));
+        let mut text = format!(
+            "a snapshot (event, tasks) {snapshot:?}, {:?}, and {} events:",
+            self.slots,
+            self.events.len()
+        );
+        for recorded in &self.events {
+            write!(
+                text,
+                "\n{} task {}: {}",
+                recorded.seq,
+                recorded.task,
+                shortened(&recorded.event)
+            )
+            .expect("writing to a string does not fail");
+        }
+        text
     }
 
     fn snapshot_seq(&self) -> u64 {
@@ -246,6 +295,15 @@ impl Received {
 
     fn has_event(&self, wanted: impl Fn(&RecordedEvent) -> bool) -> bool {
         self.events.iter().any(wanted)
+    }
+}
+
+/// `value` for a message of a test, without the rest of a long prompt.
+fn shortened(value: &impl Debug) -> String {
+    let text = format!("{value:?}");
+    match text.char_indices().nth(200) {
+        Some((end, _)) => format!("{}...", &text[..end]),
+        None => text,
     }
 }
 
@@ -443,7 +501,9 @@ fn a_client_that_subscribes_while_tasks_are_created_gets_every_event_once() {
         }
         subscriber.send_subscribe(&project.name, None);
         let mut received = Received::after(None);
-        received.read_until(&mut subscriber, |received| received.ended_tasks() == 8);
+        received.read_until(&mut subscriber, "the end of 8 tasks", |received| {
+            received.ended_tasks() == 8
+        });
         for number in 1..=8 {
             control.wait(&project.name, task_id(number));
         }
@@ -487,7 +547,9 @@ fn a_client_that_resumes_after_its_last_event_gets_exactly_the_missed_ones() {
     let mut seen = Received::after(None);
     let first = control.run(&project.name, "first").id;
     control.wait(&project.name, first);
-    seen.read_until(&mut subscriber, |received| received.ended_tasks() == 1);
+    seen.read_until(&mut subscriber, "the end of the first task", |received| {
+        received.ended_tasks() == 1
+    });
     let last_seen = seen.seq;
     drop(subscriber);
 
@@ -612,7 +674,7 @@ fn the_stream_ends_when_the_daemon_stops_even_for_a_client_that_does_not_read() 
     let running = control.run(&project.name, "runs until the daemon stops").id;
     queue_and_cancel(&mut control, &project.name, 30);
     let mut received = Received::after(None);
-    received.read_until(&mut reading, |received| {
+    received.read_until(&mut reading, "the start of the agent", |received| {
         received.has_event(|recorded| {
             matches!(&recorded.event, Event::StateChanged(change)
                 if recorded.task == running && change.to == TaskState::Running)
@@ -668,7 +730,7 @@ fn a_client_sees_the_name_and_position_of_the_check_that_runs() {
         })
     };
 
-    received.read_until(&mut subscriber, started(1));
+    received.read_until(&mut subscriber, "the start of check 1", started(1));
     // The first check waits for its file, so it still runs.
     let mut fresh = world.subscriber(&project, None);
     let during_first = overview(&mut fresh);
@@ -676,7 +738,7 @@ fn a_client_sees_the_name_and_position_of_the_check_that_runs() {
     assert_eq!(during_first.running_check, running_check(1, "lint"));
     assert_eq!(during_first.prompt.as_deref(), Some("check it"));
     open(&first_gate);
-    received.read_until(&mut subscriber, started(2));
+    received.read_until(&mut subscriber, "the start of check 2", started(2));
     let mut fresh = world.subscriber(&project, None);
     assert_eq!(overview(&mut fresh).running_check, running_check(2, "test"));
     open(&second_gate);
@@ -704,7 +766,9 @@ fn the_slots_follow_the_tasks_and_a_new_limit_shows_with_the_next_event() {
     let mut subscriber = world.subscriber(&project, None);
     let mut received = Received::after(None);
     // The first message is the snapshot, and the slots come with it.
-    received.read_until(&mut subscriber, |received| !received.slots.is_empty());
+    received.read_until(&mut subscriber, "the first slots", |received| {
+        !received.slots.is_empty()
+    });
     assert_eq!(
         received.slots,
         [Slots {
@@ -728,7 +792,11 @@ fn the_slots_follow_the_tasks_and_a_new_limit_shows_with_the_next_event() {
         });
         groups == 2 && third_queued && received.slots.iter().any(|slots| slots.used == 2)
     };
-    received.read_until(&mut subscriber, agents_run);
+    received.read_until(
+        &mut subscriber,
+        "two running agents, a third task, and two used slots",
+        agents_run,
+    );
     assert!(
         received
             .slots
@@ -740,7 +808,7 @@ fn the_slots_follow_the_tasks_and_a_new_limit_shows_with_the_next_event() {
     project.repo.commit("raise the limit");
     let before = received.events.len();
     control.run(&project.name, "four");
-    received.read_until(&mut subscriber, |received| {
+    received.read_until(&mut subscriber, "the new limit", |received| {
         received
             .slots
             .iter()
@@ -753,9 +821,14 @@ fn the_slots_follow_the_tasks_and_a_new_limit_shows_with_the_next_event() {
     );
 
     open(&gate);
-    received.read_until(&mut subscriber, |received| {
-        received.ended_tasks() == 4 && received.slots.last().is_some_and(|slots| slots.used == 0)
-    });
+    received.read_until(
+        &mut subscriber,
+        "the end of 4 tasks and no used slot",
+        |received| {
+            received.ended_tasks() == 4
+                && received.slots.last().is_some_and(|slots| slots.used == 0)
+        },
+    );
     assert_eq!(
         received.events,
         project.events_after(received.snapshot_seq())
@@ -772,7 +845,9 @@ fn a_nook_toml_that_cannot_be_read_gives_no_limit_and_the_stream_goes_on() {
     let task = control.run(&project.name, "runs while the file breaks").id;
     let mut subscriber = world.subscriber(&project, None);
     let mut received = Received::after(None);
-    received.read_until(&mut subscriber, |received| !received.slots.is_empty());
+    received.read_until(&mut subscriber, "the first slots", |received| {
+        !received.slots.is_empty()
+    });
     assert_eq!(received.slots[0].max_parallel, limit(1));
 
     project.repo.write_nook_toml("this is not = = toml");
@@ -780,9 +855,14 @@ fn a_nook_toml_that_cannot_be_read_gives_no_limit_and_the_stream_goes_on() {
     open(&gate);
     control.wait(&project.name, task);
 
-    received.read_until(&mut subscriber, |received| {
-        received.ended_tasks() == 1 && received.slots.last().is_some_and(|slots| slots.used == 0)
-    });
+    received.read_until(
+        &mut subscriber,
+        "the end of the task and no used slot",
+        |received| {
+            received.ended_tasks() == 1
+                && received.slots.last().is_some_and(|slots| slots.used == 0)
+        },
+    );
     assert_eq!(
         received.slots.last().map(|slots| slots.max_parallel),
         Some(None)

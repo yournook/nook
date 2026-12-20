@@ -71,7 +71,7 @@ If the gate "mutants" did not pass, its output lists the changes to the code tha
 
 The gate tries each change to the code in up to two passes. The first one runs only the tests of the crate that was changed, and the output says how many changes they caught in each crate. The second one runs the tests of all crates that make up `nook`, on what is left, and only its list counts. The output of the first pass is in `first-pass.log`, next to the results. It is printed only if the first pass failed, for example because a test fails on the unchanged code.
 
-When every change was tried with all tests at once, the gate took 22 minutes for 135 changes. With many more, it can run past its timeout, and then the list is not complete, or missing if the first pass did not end.
+On four changes of `main`, the two passes took between 8 % and 59 % less time than one pass with all tests, with the same result: 151 s instead of 259 s for 33 changes in `nook-core`, and 297 s instead of 731 s for 31 changes in `nook-tui`, where one pass with all tests also ran out of time on 8 changes. With many more, it can run past its timeout, and then the list is not complete, or missing if the first pass did not end.
 
 In this gate, a single test fails after 5 minutes, so a change that makes a test run forever counts as noticed. If the gate fails before it tries any change, look for such a test in its output. At its end, and also when Nook stops it, the gate stops every process that its tests left and deletes their temporary files. Those are in a directory `/tmp/nkm.…` of its own, so other gates can run at the same time. If something kills the script itself without asking it to stop first, that directory stays, and you can delete it.
 

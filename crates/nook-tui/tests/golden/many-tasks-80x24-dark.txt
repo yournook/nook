@@ -1,4 +1,4 @@
- nook app                                    16 need you  8/4 running  8 queued
+ nook app  ? help                            16 need you  8/4 running  8 queued
  Needs you 16
   ✗ 40  Task number 40                    because of the test                1h
   ✗ 35  Task number 35                    because of the test               56m
@@ -27,7 +27,11 @@
 0:1-4 mauve on panel bold
 0:5-5 on panel
 0:6-8 on panel bold
-0:9-43 on panel
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-43 on panel
 0:44-44 on yellow
 0:45-46 ink on yellow bold
 0:47-47 on yellow

@@ -1,6 +1,6 @@
- nook app                                                                                nothing needs you  0/4 running
+ nook app  ? help                                                                        nothing needs you  0/4 running
                      │
-  Pr┏━ closed  0 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ✕ ━┓
+  Pr┏━ closed  0 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
     ┃ No task is closed yet.                                                                                       ┃
 ▌ 1 ┃                                                                                                              ┃
 ▌   ┃                                                                                                              ┃
@@ -35,6 +35,8 @@
 --- styles
 0:1-4 dim
 0:6-8 dim
+0:11-11 dim
+0:13-16 dim
 0:89-95 dim
 0:97-101 dim
 0:103-105 dim
@@ -46,7 +48,9 @@
 2:7-12 bold
 2:15-15 bold
 2:17-21 bold
-2:23-110 bold
+2:23-106 bold
+2:108-108 bold
+2:110-110 bold
 2:112-112 bold
 2:114-115 bold
 3:4-4 bold

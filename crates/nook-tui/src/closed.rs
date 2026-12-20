@@ -12,7 +12,7 @@ use crate::app::{App, Bottom, Layout};
 use crate::canvas::{Canvas, THICK};
 use crate::card::{age, mark, reason, state_hue, title};
 use crate::dialog::frame_in;
-use crate::parts::{Button, Look, cross, edge_hint, foot, row_ground, titled};
+use crate::parts::{Button, Look, edge_hint, foot, help_and_cross, row_ground, titled};
 use crate::text::{fit, width};
 use crate::theme::Hue;
 
@@ -176,7 +176,7 @@ pub(crate) fn draw(
     titled(&mut canvas, frame, &THICK, theme.edge(Hue::Blue), heading);
     let mut hits = ClosedHits {
         frame,
-        cross: cross(&mut canvas, look, frame),
+        cross: help_and_cross(&mut canvas, look, frame, &mut app.hits.buttons),
         ..ClosedHits::default()
     };
 

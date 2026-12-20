@@ -1,6 +1,6 @@
- nook app                                                                   5 need you  4/4 running  1 queued  3 closed
+ nook app  ? help                                                           5 need you  4/4 running  1 queued  3 closed
                      │
-  Pr┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ✕ ━┓ 3
+  Pr┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 3
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                                                      merging stays with you ┃──
 ▌ 1 ┃ ✓ ready  PR #40 checks run                                                                    tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… ┃
@@ -35,6 +35,8 @@
 --- styles
 0:1-4 dim
 0:6-8 dim
+0:11-11 dim
+0:13-16 dim
 0:76-76 dim
 0:78-81 dim
 0:83-85 dim
@@ -52,11 +54,13 @@
 2:17-24 bold
 2:26-30 bold
 2:32-40 bold
-2:42-95 bold
-2:97-100 dim
-2:102-103 dim
-2:105-105 dim
-2:107-108 dim
+2:42-91 bold
+2:93-96 dim
+2:98-99 dim
+2:101-101 dim
+2:103-104 dim
+2:106-106 bold
+2:108-108 bold
 2:110-110 bold
 2:112-112 bold
 2:114-115 bold

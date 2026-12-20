@@ -1,4 +1,4 @@
- nook app                                                                                                           3 need you  3/4 running  1 queued  1 closed
+ nook app  ? help                                                                                                   3 need you  3/4 running  1 queued  1 closed
                      │
   Projects           │ Queued                 1   Working                        3   Needs you                               3   Ready                       1
                      │ ────────────────────────   ────────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ─────────────────────────────
@@ -43,7 +43,11 @@
 0:1-4 mauve on panel bold
 0:5-5 on panel
 0:6-8 on panel bold
-0:9-114 on panel
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-114 on panel
 0:115-115 on yellow
 0:116-116 ink on yellow bold
 0:117-117 on yellow

@@ -25,9 +25,6 @@ pub(crate) const CARD_HEIGHT: u16 = 4;
 /// The narrowest card that shows how far its task is.
 const WIDTH_FOR_STEPS: u16 = 27;
 
-/// The narrowest card that shows the issue of its task.
-const WIDTH_FOR_ISSUE: u16 = 35;
-
 /// The mark of a task. The three states of a task that works share one, and
 /// its card says which of them it is. Color is never the only difference.
 pub(crate) fn mark(overview: &TaskOverview) -> &'static str {
@@ -143,6 +140,9 @@ fn passed_reason(overview: &TaskOverview, now: SystemTime) -> String {
     };
     let number = open.number;
     let mut text = match overview.pull_request_problems().first() {
+        Some(problem) if changed_nothing(overview) => {
+            format!("the agent changed nothing, PR #{number} {problem}")
+        }
         Some(problem) => format!("PR #{number} {problem}"),
         None if !has_every_commit(open, overview) => {
             let why = overview.push_failed.as_ref();
@@ -162,6 +162,11 @@ fn passed_reason(overview: &TaskOverview, now: SystemTime) -> String {
         text = format!("{text}, as of {ago} ago");
     }
     text
+}
+
+/// Whether the agent was to fix the Passed task and changed nothing.
+fn changed_nothing(overview: &TaskOverview) -> bool {
+    overview.previous_state == Some(TaskState::Running) && !overview.interactive
 }
 
 /// What GitHub says of an open pull request that needs nothing, if it says anything.
@@ -238,6 +243,23 @@ impl Progress {
     }
 }
 
+/// The issue of the task, as the top line of its card shows it after the number of the
+/// task. `has_room` says whether a text fits, with the age at its right or without it.
+/// The user looks for a task by its issue, so the word `issue` and then the age go
+/// before the number of the issue does.
+fn issue_label(
+    overview: &TaskOverview,
+    has_room: impl Fn(Option<&str>, bool) -> bool,
+) -> Option<String> {
+    let short = format!("#{}", overview.issue.as_ref()?.number);
+    let long = format!("issue {short}");
+    if has_room(Some(&long), true) {
+        Some(long)
+    } else {
+        has_room(Some(&short), false).then_some(short)
+    }
+}
+
 /// Draws the card of `overview` into `area`, which is as wide as it is told
 /// and as tall as [`CARD_HEIGHT`].
 pub(crate) fn draw(
@@ -266,21 +288,29 @@ pub(crate) fn draw(
     row_ground(canvas, look, area, chosen);
     canvas.frame(area, border, line);
 
-    // The top: the mark and the number, and the age on the right.
+    // The top: the mark, the number, the issue, and the age on the right.
     canvas.put(x + 2, y, &format!(" {} ", mark(overview)), theme.bold(hue));
-    let id = overview.task.id;
-    let number = match &overview.issue {
-        Some(issue) if w >= WIDTH_FOR_ISSUE => format!("{id} · issue #{}", issue.number),
-        _ => id.to_string(),
-    };
-    let number = fit(&number, between.saturating_sub(4));
-    canvas.put(x + 5, y, &number, dim);
-    if 4 + width(&number) < between {
-        canvas.put(x + 5 + columns(&number), y, " ", dim);
-    }
+    let number = fit(&overview.task.id.to_string(), between.saturating_sub(4));
     let age = format!(" {} ", age(overview.state_since, now));
-    // There is a line between the two.
-    if 4 + width(&number) + 1 + width(&age) < between {
+    // There is a line between any two of them.
+    let has_room = |issue: Option<&str>, with_age: bool| {
+        let issue = issue.map_or(0, |issue| 3 + width(issue));
+        let age = if with_age { 1 + width(&age) } else { 0 };
+        4 + width(&number) + issue + age < between
+    };
+    let issue = issue_label(overview, has_room);
+    let issue = issue.as_deref();
+    let mut end = x + 5 + canvas.put(x + 5, y, &number, dim);
+    if let Some(issue) = issue {
+        canvas.put(end, y, " ", dim);
+        // The line of the border stays in the cell between the two spaces.
+        end += 2;
+        end += canvas.put(end, y, &format!(" {issue}"), dim);
+    }
+    if has_room(issue, false) {
+        canvas.put(end, y, " ", dim);
+    }
+    if has_room(issue, true) {
         canvas.put(right - 1 - columns(&age), y, &age, dim);
     }
 
@@ -305,17 +335,24 @@ mod tests {
     use std::time::Duration;
 
     use nook_core::event::PushFailed;
+    use nook_core::issue::Issue;
     use nook_core::subscription::TaskOverview;
     use nook_core::task::TaskState;
 
     use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
+    use ratatui::buffer::Buffer;
+    use ratatui::layout::Rect;
 
-    use super::{Progress, age, mark, reason, state_hue, title, waits_on_pull_request};
+    use super::{
+        CARD_HEIGHT, Progress, age, draw, mark, reason, state_hue, title, waits_on_pull_request,
+    };
     use crate::app::Group;
+    use crate::canvas::Canvas;
     use crate::fixtures::{
         conflicting, github, in_state, now, pull_request, task, unreachable_for, verifying,
         with_check, with_review, with_status,
     };
+    use crate::parts::Look;
     use crate::theme::{Depth, Hue, Scheme, Theme};
 
     #[test]
@@ -487,6 +524,73 @@ mod tests {
             progress(&reviewed(TaskState::Failed)),
             "✓agent ✓gates ✗you ·PR"
         );
+    }
+
+    /// The top line of a card that is `w` cells wide.
+    fn top(overview: &TaskOverview, w: u16, chosen: bool) -> String {
+        let area = Rect::new(0, 0, w, CARD_HEIGHT);
+        let mut buffer = Buffer::empty(area);
+        let look = Look {
+            theme: Theme::new(Scheme::Plain, Depth::Exact),
+            pointer: None,
+        };
+        let mut canvas = Canvas::new(&mut buffer);
+        draw(&mut canvas, area, overview, chosen, now(), look);
+        (0..w).map(|x| buffer[(x, 0)].symbol()).collect()
+    }
+
+    /// Task 4, which has been running for 3 minutes.
+    fn running(issue: Option<u64>) -> TaskOverview {
+        TaskOverview {
+            issue: issue.map(|number| Issue {
+                number,
+                ..crate::fixtures::issue(52)
+            }),
+            ..task(4, TaskState::Running, "", 180)
+        }
+    }
+
+    #[test]
+    fn a_card_shows_the_issue_as_long_as_there_is_room() {
+        let overview = running(Some(176));
+        for (w, expected) in [
+            (40, "╭─ ▸ 4 ─ issue #176 ────────────── 3m ─╮"),
+            (28, "╭─ ▸ 4 ─ issue #176 ── 3m ─╮"),
+            (27, "╭─ ▸ 4 ─ #176 ─────── 3m ─╮"),
+            (22, "╭─ ▸ 4 ─ #176 ── 3m ─╮"),
+            // The age goes before the issue does.
+            (21, "╭─ ▸ 4 ─ #176 ──────╮"),
+            (17, "╭─ ▸ 4 ─ #176 ──╮"),
+            (16, "╭─ ▸ 4 ─── 3m ─╮"),
+        ] {
+            assert_eq!(top(&overview, w, false), expected, "{w}");
+        }
+    }
+
+    #[test]
+    fn the_line_between_the_numbers_is_that_of_the_border() {
+        let overview = running(Some(176));
+        for (w, expected) in [
+            (40, "┏━ ▸ 4 ━ issue #176 ━━━━━━━━━━━━━━ 3m ━┓"),
+            (22, "┏━ ▸ 4 ━ #176 ━━ 3m ━┓"),
+            (17, "┏━ ▸ 4 ━ #176 ━━┓"),
+            (16, "┏━ ▸ 4 ━━━ 3m ━┓"),
+        ] {
+            assert_eq!(top(&overview, w, true), expected, "{w}");
+        }
+    }
+
+    #[test]
+    fn a_card_without_an_issue_shows_the_number_and_the_age() {
+        for (w, expected) in [
+            (40, "╭─ ▸ 4 ─────────────────────────── 3m ─╮"),
+            (15, "╭─ ▸ 4 ── 3m ─╮"),
+            (14, "╭─ ▸ 4 ──────╮"),
+            (10, "╭─ ▸ 4 ──╮"),
+            (9, "╭─ ▸ 4──╮"),
+        ] {
+            assert_eq!(top(&running(None), w, false), expected, "{w}");
+        }
     }
 
     /// The steps of a task as text.

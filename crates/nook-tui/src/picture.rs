@@ -11,6 +11,7 @@ use std::path::Path;
 use nook_core::config::OnFail;
 use nook_core::event::PullRequest;
 use nook_core::protocol::Response;
+use nook_core::pull_request::PullRequestState;
 use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskId;
 use ratatui::buffer::Buffer;
@@ -19,10 +20,10 @@ use ratatui::style::{Color, Modifier};
 
 use crate::app::App;
 use crate::fixtures::{
-    app, changed, checked, give_results, like_the_design, like_the_design_with_pull_requests,
-    main_moved_on, managing, mika_asks_for_changes, no_project, open, press_keys, pull_request,
-    put, render, results, review_details, talking_like_the_design, tell, test_fails_on_github,
-    text_like_the_design, verifying,
+    app, changed, checked, failed_and_in_conflict, github, give_results, in_state, like_the_design,
+    like_the_design_with_pull_requests, main_moved_on, managing, mika_asks_for_changes, no_project,
+    open, press_keys, pull_request, put, render, results, review_details, talking_like_the_design,
+    tell, test_fails_on_github, text_like_the_design, verifying,
 };
 use crate::parts::control;
 use crate::reader::Source;
@@ -162,7 +163,12 @@ fn with_pull_requests(scheme: Scheme, size: (u16, u16)) -> App {
 /// The pictures of what GitHub says about the pull request of a task.
 fn pull_request_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let details = |name, status| (name, review_details(scheme, size, status));
+    let closed = in_state(github(), PullRequestState::Closed);
+    let fix = |status, keys| after(review_details(scheme, size, status), keys);
     vec![
+        ("fix-pull-request", fix(failed_and_in_conflict(), "t")),
+        ("fix-edit", after(fix(failed_and_in_conflict(), "t"), "e")),
+        ("fix-closed", fix(closed, "t")),
         ("board-pull-request", with_pull_requests(scheme, size)),
         details("details-pull-request-changes", mika_asks_for_changes()),
         details("details-pull-request-failed", test_fails_on_github()),
@@ -240,7 +246,8 @@ fn write_pictures() {
                 ("closed-keys", after(board(scheme, size), "v ")),
                 ("closed-retry", after(board(scheme, size), "vt")),
                 ("no-closed", after(app(scheme, vec![]), "v")),
-                ("retry", after(chosen(scheme, size, 17), "t")),
+                ("fix", after(chosen(scheme, size, 17), "t")),
+                ("retry", after(chosen(scheme, size, 17), "tt")),
                 ("stop", after(chosen(scheme, size, 20), "s")),
                 ("pull-request", after(chosen(scheme, size, 11), "p")),
                 ("details-pull-request", with_pull_request(scheme, size)),

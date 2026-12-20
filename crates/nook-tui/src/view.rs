@@ -15,7 +15,7 @@ use crate::action::Action;
 use crate::app::{App, Board, Bottom, Group, Hits, Layout, LeaveKey, Link};
 use crate::canvas::{Canvas, THIN};
 use crate::card::{self, CARD_HEIGHT, age, hue_of, mark, reason, text_styles, title};
-use crate::details::{about_of, checked_run, kind_of, was_looked_at};
+use crate::details::{about_of, kind_of, was_looked_at};
 use crate::parts::{Button, ButtonHits, Look, buttons, columns, foot, message, row_ground, titled};
 use crate::projects::{DOCK_WIDTH, LIST_WIDTH};
 use crate::reader::Results;
@@ -47,6 +47,9 @@ const BELOW_BODY: u16 = 2;
 
 /// The most columns for what a signal in the box is about.
 const ABOUT_WIDTH: usize = 34;
+
+/// The fewest columns that the issue leaves to the title in a row of the list.
+const TITLE_BESIDE_ISSUE: usize = 8;
 
 /// Draws the screen, and notes where things are for the mouse.
 pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
@@ -616,7 +619,7 @@ fn gates(
     let ended = details
         .checks
         .iter()
-        .filter(|check| check.run == checked_run(details))
+        .filter(|check| check.run == details.checked_run())
         .map(|check| match check.result.outcome {
             CheckOutcome::Passed => ("✓", &*check.result.name, Hue::Green),
             CheckOutcome::Failed | CheckOutcome::TimedOut => ("✗", &*check.result.name, Hue::Red),
@@ -800,9 +803,21 @@ fn task_row(
     } else {
         room
     };
+    let issue = overview.issue.as_ref();
+    let issue = issue.map_or(String::new(), |issue| format!("#{}", issue.number));
+    // The issue takes its room from the title of its row alone, so that the others
+    // stay where they are. A line separates the two numbers, as on a card.
+    let title_at = 4 + id_width + 3 + width(&issue) + 1;
+    let title_at = if !issue.is_empty() && title_at + TITLE_BESIDE_ISSUE <= start + title_width {
+        canvas.put(cell(4 + id_width + 1), y, "─", theme.fg(Hue::Line));
+        canvas.put(cell(4 + id_width + 3), y, &issue, dim);
+        title_at
+    } else {
+        start
+    };
     let [title_style, reason_style] = text_styles(theme, overview, chosen);
-    let text = fit(title(overview), title_width);
-    canvas.put(cell(start), y, &text, title_style);
+    let text = fit(title(overview), start + title_width - title_at);
+    canvas.put(cell(title_at), y, &text, title_style);
     let reason_at = start + title_width + 1;
     if reason_at < end {
         let text = fit(&reason(overview, now), end - 1 - reason_at);
@@ -898,8 +913,8 @@ mod tests {
     use crate::app::{App, Update};
     use crate::details::Pane;
     use crate::fixtures::{
-        app, blank_app, checked, conflicting, controls, from_daemon, github, give_results, named,
-        now, open, render, results, several_signals, task, text, verifying, with_check,
+        app, blank_app, checked, conflicting, controls, from_daemon, github, give_results, issue,
+        named, now, open, render, results, several_signals, task, text, verifying, with_check,
         with_review, with_status,
     };
     use crate::theme::Scheme;
@@ -1052,7 +1067,7 @@ mod tests {
         let mut failed = app(Scheme::Plain, vec![task(1, TaskState::Failed, "", 1)]);
         let line = bottom(&mut failed, 100);
         assert!(
-            line.contains("enter open   i talk   t retry   c recheck   D drop   n new"),
+            line.contains("enter open   t fix   i talk   c recheck   D drop   n new"),
             "{line:?}"
         );
 
@@ -1447,6 +1462,27 @@ mod tests {
         for line in lines(&mut app, 60, 30) {
             assert!(crate::text::width(&line) <= 60, "{line:?}");
         }
+    }
+
+    #[test]
+    fn the_list_shows_the_issue_beside_the_number_if_the_title_keeps_some_room() {
+        let mut with_issue = task(4, TaskState::Running, "", 180);
+        with_issue.issue = Some(issue(52));
+        let tasks = vec![with_issue, task(12, TaskState::Running, "", 180)];
+        let mut app = app(Scheme::Plain, tasks);
+
+        let mut row = |width, number: &str| {
+            let rows = lines(&mut app, width, 24);
+            let found = rows.iter().find(|row| row.contains(number));
+            found.unwrap_or_else(|| panic!("{rows:#?}")).clone()
+        };
+        // The reasons and the ages stay in their columns, and the other title too.
+        let wide = |start: &str| format!("{start:<42}{:<35}3m", "the agent works");
+        assert_eq!(row(80, "▸ 12"), wide(" ▌▸ 12  Task number 12"));
+        assert_eq!(row(80, "▸  4"), wide("  ▸  4 ─ #52 Task number 4"));
+        // 8 cells for the title, and one fewer.
+        assert_eq!(row(24, "▸  4"), "  ▸  4 ─ #52 Task nu…3m");
+        assert_eq!(row(23, "▸  4"), "  ▸  4  Task number…3m");
     }
 
     #[test]

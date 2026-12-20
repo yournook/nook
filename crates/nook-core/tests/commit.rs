@@ -137,9 +137,15 @@ impl Fixture {
             environment: &environment,
             logs: &logs,
         };
-        let task = agent::run(&supervisor, &mut self.store, run, std::future::pending())
-            .await
-            .unwrap();
+        let task = agent::run(
+            &supervisor,
+            &mut self.store,
+            run,
+            std::future::pending(),
+            std::future::ready(None),
+        )
+        .await
+        .unwrap();
         assert_eq!(task.state, TaskState::Verifying, "{}", task.reason);
         (task, git)
     }

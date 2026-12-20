@@ -194,7 +194,9 @@ impl App {
             'O' => self.open_page(),
             _ if !char.is_ascii() => self.bottom = Bottom::Wrong(LETTER_HINT.to_owned()),
             _ => {
-                if let Some(action) = Action::ALL.into_iter().find(|it| it.key() == char) {
+                let space = self.spaces.shown();
+                let overview = self.current().and_then(|id| space.live.task(id));
+                if let Some(action) = Action::of_key(char, overview) {
                     self.act(action, "");
                 }
             }

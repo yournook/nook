@@ -103,7 +103,14 @@ A chosen row of a list has the background `surface` over its whole width. In the
 
 - **Columns.** From 100 columns on, there are four. They take 20%, 26%, 32%, and 22% of the width. If nothing is queued, that column folds to 11 cells, and the others take 29%, 45%, and 26% of the rest.
 - **Headings.** Name and number are in bold in the color of the column: Queued `dim`, Working `blue`, Needs you `yellow`, Ready `green`. The rule below has the same color, and is `━` for Needs you and `─` for the others. One empty row is above the headings.
-- **Cards.** A card has four rows, and one empty row follows it. Top line: the mark in its color, the number, the number of the issue if there is room, `run 2` if it ran more than once, and at the right the age, all in `dim`. Then the title, bold if the task needs you or is chosen. Then the reason: `yellow` or `red` if the task needs you, and `dim` otherwise. Bottom line: the steps, if the card is at least 27 cells wide.
+- **Cards.** A card has four rows, and one empty row follows it. Top line: the mark in its color, the number, the issue, `run 2` if it ran more than once, and at the right the age, all in `dim`. The line of the border separates them. Then the title, bold if the task needs you or is chosen. Then the reason: `yellow` or `red` if the task needs you, and `dim` otherwise. Bottom line: the steps, if the card is at least 27 cells wide.
+- **The issue on a card.** It is `issue #176`, or `#176` where there is no room for the word. If there is still not enough room, the age goes first, and the number of the issue last. `#176` alone is always an issue, because a pull request is always written `PR #191`. The numbers are not separated by `·`, which is the mark of a step that has not run yet:
+
+  ```
+  ╭─ ▸ 4 ─ issue #176 ──── 3m ─╮
+  ╭─ ▸ 4 ─ #176 ──── 3m ─╮
+  ```
+
 - **Border of a card.** `line`, or `red` for Failed and Error. The chosen card has a thick border in the color of its state and the background `surface`.
 - **More tasks than fit.** `↓ 3 more` is below the last card and `↑2` in the heading, in `dim`.
 - **The box below.** Six rows with the background `panel` and a border in the color of the state. It has the signals, each with `●` or `○`, its kind in bold, and what it is about in `dim`. Then the gates, with the number of commits and files at the right, and then the issue and the prompt.
@@ -112,6 +119,8 @@ A chosen row of a list has the background `surface` over its whole width. In the
 Below 100 columns the board is one list, with Needs you first, then Working, Queued, and Ready:
 
 ![The board in 80 columns, as one list with a heading for each group](images/terminal-ui/board-80-columns.png)
+
+A row has the mark, the number, the issue, the title, the reason, and the age. The issue is `#176` without the word, with a `─` in `line` before it: `▸ 4 ─ #176 Fix the crash`. It takes its room from the title of its own row, and is left out if fewer than 8 cells would remain for the title.
 
 ### Projects
 
@@ -140,11 +149,11 @@ Below 100 columns the board is one list, with Needs you first, then Working, Que
 - **Text.** The border is `blue` while it has the keys. The title is bold `blue`. The reason is in the first row, in bold `yellow` on `note`, and `▸` points at the line that it is about.
 - **Diff.** An added line is `green` on `added`, a removed line `red` on `removed`, and an `@@` line `cyan`. The background goes over the whole width, not only behind the text.
 - **Log.** Text in `text`, and lines that report a failure in `red`. What was found with `/` is `ink` on `yellow`.
-- **Actions.** From 26 rows inside the frame on, a row of filled buttons is above the last one: `Approve all 6`, `Reject`, `Talk to the agent`, `Open on GitHub`, and in other states `Run again`, `Open a pull request`, or `Stop`. With fewer rows, they are small buttons in the last row.
+- **Actions.** From 26 rows inside the frame on, a row of filled buttons is above the last one: `Approve all 6`, `Reject`, `Talk to the agent`, `Open on GitHub`, and in other states `Fix`, `Run again`, `Open a pull request`, or `Stop`. With fewer rows, they are small buttons in the last row.
 
 A failed task looks the same in `red`:
 
-![The details of a failed task, with the buttons to run it again and to talk to the agent](images/terminal-ui/failed-task.png)
+![The details of a failed task, with the buttons to fix it and to talk to the agent](images/terminal-ui/failed-task.png)
 
 A pull request is an item of the list. Names are `mauve`, and a request for changes is `yellow`:
 
@@ -185,6 +194,12 @@ Start a task, written by hand or from an issue on GitHub. The chosen tab and the
 ![The open issues of the repository in the dialog for a new task](images/terminal-ui/new-task-from-an-issue.png)
 
 Below the agents are the branch and the scope, each a field of one row with its name before it and a hint in `dim` while it is empty. The row with the keys has its name in bold `yellow`.
+
+Fix what is wrong. Each fault is in bold `text`, with up to three lines about it in `dim`. Below are what the agent gets and what happens then, in `text`, and in `yellow` how many comments were left out. The last row also has the other ways to go on as small buttons:
+
+![The dialog that fixes a pull request, with a conflict and a failed check](images/terminal-ui/fix.png)
+
+`e` takes the lines about the faults away and shows the prompt and the agents, as for a new task. If something else went wrong in the meantime, a row in bold `yellow` says that the text is from before.
 
 Run a task again: like a new task, in `blue`, with the prompt and the agents. Check it again: `blue`. Stop it, cancel it, or remove its worktree: `red`. These three have no field. They say in `text` what happens and in `dim` what is refused.
 

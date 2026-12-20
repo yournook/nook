@@ -12,13 +12,14 @@ use crate::Error;
 use crate::bases::Bases;
 use crate::branch::resolve_branch;
 use crate::config::{LoadedConfig, Worktree};
-use crate::event::{Event, RecordedEvent, WorktreePrepared, current_run};
+use crate::event::{Event, RecordedEvent, StateChanged, WorktreePrepared, current_run};
 use crate::git::git_line;
 use crate::judgment::EarlierCheck;
 use crate::prepared;
 use crate::recheck::earlier_checks;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
+use crate::transition::Trigger;
 use crate::worktree::has_worktree;
 
 /// What was recorded about the runs of a task, up to the one that its events end
@@ -32,13 +33,15 @@ pub(crate) struct History {
     /// Whether the task was created for that. A retry runs as the task was created,
     /// also after a conversation.
     pub(crate) created_interactive: bool,
-    /// The state in which the user started a conversation, if the run that the events
-    /// end in is one.
-    pub(crate) conversation_from: Option<TaskState>,
+    /// What happens to the task if the run that the events end in changes nothing, if
+    /// that is not for the gates to say: it is as it was before the run.
+    pub(crate) if_unchanged: Option<Trigger>,
     /// What the user wrote when they created the task.
     pub(crate) first_prompt: Option<String>,
-    /// What the user wrote for the last run of the agent.
+    /// What the user wrote or confirmed for the last run of the agent.
     pub(crate) prompt: Option<String>,
+    /// The last one of them that is not from a fix, most of which Nook writes.
+    pub(crate) asked: Option<String>,
     /// The agent of the last run that has one.
     pub(crate) agent: Option<String>,
     /// The commit that the task branch started at. `None` if nook has not
@@ -102,16 +105,19 @@ impl History {
                     history.created_interactive = created.interactive;
                     history.first_prompt.clone_from(&created.prompt);
                     history.prompt.clone_from(&created.prompt);
+                    history.asked.clone_from(&created.prompt);
                     history.agent.clone_from(&created.agent);
                 }
                 Event::StateChanged(change) => {
                     history.interactive = change.interactive().unwrap_or(history.interactive);
                     if change.starts_run() {
-                        history.conversation_from =
-                            change.starts_conversation().then_some(change.from);
+                        history.if_unchanged = if_unchanged(change);
                     }
                     if let Some(retry) = &change.retry {
                         history.prompt.clone_from(&retry.prompt);
+                        if retry.fix.is_empty() {
+                            history.asked.clone_from(&retry.prompt);
+                        }
                         history.agent = Some(retry.agent.clone());
                     }
                     if change.from == TaskState::Preparing {
@@ -228,6 +234,16 @@ impl History {
                 command: format!("merge-base {head} {base_head}"),
                 detail: "the branches have no common commit".to_owned(),
             })
+    }
+}
+
+/// What happens to the task if the run that starts with `change` changes nothing.
+fn if_unchanged(change: &StateChanged) -> Option<Trigger> {
+    let is_fix = { change.retry.as_ref() }.is_some_and(|retry| !retry.fix.is_empty());
+    match change.from {
+        TaskState::Passed => Some(Trigger::NothingChanged),
+        TaskState::Failed if is_fix => Some(Trigger::NothingFixed),
+        _ => None,
     }
 }
 

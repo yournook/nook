@@ -18,6 +18,7 @@ use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::{self, Write as _};
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 
 use tokio::task::spawn_blocking;
@@ -45,6 +46,10 @@ pub(crate) const INTERVAL: Duration = Duration::from_secs(60);
 
 /// The most intervals from one try to the next while GitHub does not answer.
 const LONGEST_PAUSE: u32 = 10;
+
+/// Tells the files that are being written apart, because the user can let Nook ask while
+/// it asks on its own.
+static WRITES: AtomicU64 = AtomicU64::new(0);
 
 /// How often the log of a failed job is asked for. GitHub may have it a little later than
 /// the result, or never.
@@ -136,6 +141,41 @@ impl Scheduler {
                 );
             }
         }
+    }
+
+    /// Asks GitHub about the pull request of the task `id` now, if it has one that was not
+    /// merged. One that was closed can be open again, or its reason may have come later.
+    pub(super) fn ask_about(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
+        let registry = Registry::load(&self.0.nook)?;
+        let registered = registry.find_by_name(project)?;
+        let store = self.open_store(project)?;
+        let task = store.task(id)?;
+        let known = task.pull_request_status.as_ref().map(|known| known.state);
+        let Some(pull_request) = task.pull_request.clone() else {
+            return Ok(());
+        };
+        if task.state.is_closed() || known == Some(PullRequestState::Merged) {
+            return Ok(());
+        }
+        let Some(repository) = pull_request::repository_with(&pull_request) else {
+            return Ok(());
+        };
+        let github = GitHub {
+            environment: &self.0.environment,
+            repository: &repository,
+        };
+        let mut answers = github.status_of(&[pull_request.number])?;
+        let Some(answer) = answers.remove(&pull_request.number) else {
+            return Ok(());
+        };
+        let mut round = Round {
+            scheduler: self,
+            project,
+            repo: &registered.git_dir,
+            store,
+            log_tries: &mut HashMap::new(),
+        };
+        round.observe(&github, &task, &pull_request, answer)
     }
 
     /// Closes the task `id` if its `pull_request` was merged and has everything of it.
@@ -441,7 +481,8 @@ fn keep_log(path: &Path, log: &[u8]) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
     }
-    let partial = path.with_extension("partial");
+    let write = WRITES.fetch_add(1, Ordering::Relaxed);
+    let partial = path.with_extension(format!("{write}.partial"));
     OpenOptions::new()
         .create(true)
         .write(true)

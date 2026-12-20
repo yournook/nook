@@ -19,7 +19,7 @@ use nook_client::Attempt;
 use nook_core::event::{Event, PullRequest};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::protocol::Request;
+use nook_core::protocol::{Request, Response};
 use nook_core::store::EventStore;
 use nook_core::task::TaskId;
 use nook_core::task::TaskState::{
@@ -38,7 +38,7 @@ use serde_json::Value;
 type Row = (Option<TaskState>, Trigger, &'static str, &'static str);
 
 #[rustfmt::skip]
-const CAUSED_BY: [Row; 49] = [
+const CAUSED_BY: [Row; 54] = [
     (None, Trigger::Run, "a slot was free", "a_task_passes"),
     (None, Trigger::RunAtLimit, "waiting for one of 1 slots", "queued_tasks_start_or_are_cancelled"),
     (Some(Queued), Trigger::SlotFreed, "a slot became free", "queued_tasks_start_or_are_cancelled"),
@@ -73,6 +73,11 @@ const CAUSED_BY: [Row; 49] = [
     (Some(Error), Trigger::Retry, "the user asked for a retry", "a_task_that_ended_in_an_error_is_retried"),
     (Some(Failed), Trigger::RetryAtLimit, "the user asked for a retry, which waits for one of 1 slots", "retries_wait_for_a_slot"),
     (Some(Error), Trigger::RetryAtLimit, "the user asked for a retry, which waits for one of 1 slots", "retries_wait_for_a_slot"),
+    (Some(Passed), Trigger::Fix, "the user asked for a fix: the pull request was closed", "tasks_are_fixed_or_wait_for_a_slot"),
+    (Some(Failed), Trigger::Fix, "the user asked for a fix: gate did not pass: test", "tasks_are_fixed_or_wait_for_a_slot"),
+    (Some(Passed), Trigger::FixAtLimit, "the user asked for a fix: the pull request was closed", "tasks_are_fixed_or_wait_for_a_slot"),
+    (Some(Failed), Trigger::FixAtLimit, "the user asked for a fix: gate did not pass: test", "tasks_are_fixed_or_wait_for_a_slot"),
+    (Some(Running), Trigger::NothingFixed, "the agent changed nothing", "tasks_are_fixed_or_wait_for_a_slot"),
     (Some(NeedsReview), Trigger::Talk, "the user started a conversation", "every_stopped_task_is_talked_about"),
     (Some(Passed), Trigger::Talk, "the user started a conversation", "every_stopped_task_is_talked_about"),
     (Some(Failed), Trigger::Talk, "the user started a conversation", "every_stopped_task_is_talked_about"),
@@ -183,6 +188,55 @@ impl Fixture {
                 Err(status)
             }
         });
+    }
+
+    /// Records that task `id` has `number` as its pull request, with the last commit.
+    fn record_pull_request(&self, id: u64, number: u64) {
+        let pull_request = PullRequest {
+            number,
+            url: format!("https://github.com/yournook/app/pull/{number}"),
+            title: "t".to_owned(),
+            commit: self.repo.git(&["rev-parse", &format!("nook/{id}")]),
+        };
+        let mut store = EventStore::open(&NookDir::new(self.home.nook_dir()), &project())
+            .expect("the store should open");
+        let task = TaskId::new(id).expect("it is not 0");
+        let recorded = store.record_pull_request(task, pull_request);
+        recorded.expect("it should be recorded");
+    }
+
+    /// Sends `request` to the daemon as the terminal UI does.
+    #[track_caller]
+    fn request(&self, request: &Request) -> Response {
+        let nook = NookDir::new(self.home.nook_dir());
+        let Ok(Attempt::Ready(mut connection)) = nook_client::attempt(&nook) else {
+            panic!("the daemon should answer");
+        };
+        connection.request(request).expect("it should not refuse")
+    }
+
+    /// Confirms everything that is wrong with task `id`, and returns its state then.
+    #[track_caller]
+    fn fix(&self, id: u64) -> TaskState {
+        let (project, task) = (project(), TaskId::new(id).expect("it is not 0"));
+        let plan = self.request(&Request::PlanFix {
+            project: project.clone(),
+            task,
+        });
+        let Response::FixPlan(plan) = plan else {
+            panic!("another answer: {plan:?}");
+        };
+        let fixed = self.request(&Request::FixTask {
+            project,
+            task,
+            faults: plan.faults(),
+            prompt: plan.prompt,
+            agent: None,
+        });
+        let Response::Task(report) = fixed else {
+            panic!("another answer: {fixed:?}");
+        };
+        report.state
     }
 
     fn worktree(&self, id: u64) -> PathBuf {
@@ -337,17 +391,7 @@ on_fail = "review"
         let branch = format!("nook/{id}");
         fixture.repo.git(&["push", "-q", remote, &branch]);
         let number = github.open(&branch);
-        let pull_request = PullRequest {
-            number,
-            url: format!("https://github.com/yournook/app/pull/{number}"),
-            title: "t".to_owned(),
-            commit: fixture.repo.git(&["rev-parse", &branch]),
-        };
-        let mut store = EventStore::open(&NookDir::new(fixture.home.nook_dir()), &project())
-            .expect("the store should open");
-        let task = TaskId::new(id).expect("it is not 0");
-        let recorded = store.record_pull_request(task, pull_request);
-        recorded.expect("it should be recorded");
+        fixture.record_pull_request(id, number);
 
         github.merge(number, Merge::Commit);
 
@@ -678,6 +722,45 @@ fn retries_wait_for_a_slot() {
     fixture.wait_for_state(2, Passed);
     fixture.assert_status(1, Failed, "checks failed: \"test\" exited with code 1");
     fixture.assert_caused("retries_wait_for_a_slot");
+}
+
+#[test]
+fn tasks_are_fixed_or_wait_for_a_slot() {
+    // Task 2 fails, and 3 keeps the only slot. The agent does the same again, which
+    // changes nothing.
+    let config = r#"args = ["{prompt}"]
+[worktree]
+setup = 'test $NOOK_TASK_ID != 3 || exec {waiting}'
+[[gate]]
+name = "test"
+command = "test $NOOK_TASK_ID != 2"
+"#;
+    let fixture = Fixture::new(&FakeAgent::new().write("added", "x\n"), config);
+    let github = FakeGitHub::new(fixture.home.path());
+    let remote = github.repository();
+    let remote = remote.to_str().expect("the path is UTF-8");
+    let mut start = fixture.command(&["daemon", "start"]);
+    start.env("SHELL", "/bin/sh");
+    assert!(start.status().expect("nook should run").success());
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "a prompt", "--wait"], 0);
+    fixture.nook(&["run", "a prompt", "--wait"], 4);
+    fixture.repo.git(&["push", "-q", remote, "main", "nook/1"]);
+    let number = github.open("nook/1");
+    fixture.record_pull_request(1, number);
+    github.close(number);
+
+    for (id, state) in [(1, Passed), (2, Failed)] {
+        assert_eq!(fixture.fix(id), Preparing);
+        fixture.wait_for_state(id, state);
+    }
+    fixture.nook(&["run", "a prompt"], 0);
+    fixture.wait_until_ready(3);
+    for id in [1, 2] {
+        assert_eq!(fixture.fix(id), Queued);
+    }
+
+    fixture.assert_caused("tasks_are_fixed_or_wait_for_a_slot");
 }
 
 #[test]

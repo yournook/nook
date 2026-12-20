@@ -10,11 +10,12 @@ use nook_core::event::{
     CheckOutcome, CheckResult, CheckStarted, DiffSummary, Event as Recorded, FileChange,
     MatchedRiskRule, PullRequest, RecordedEvent, Risk, Signal, SignalKind, Subject,
 };
+use nook_core::fix::{Fault, FaultReport, FixPlan};
 use nook_core::issue::{Issue, OpenIssue, OpenIssues};
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::Response;
 use nook_core::pull_request::{
-    Comment, Conflict, Mergeability, Plan, PullRequestCheck, PullRequestCheckOutcome,
+    Comment, Conflict, Mergeability, Plan, Problem, PullRequestCheck, PullRequestCheckOutcome,
     PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Target,
 };
 use nook_core::status::{CheckReport, StepLog, TaskDetails, TaskReport};
@@ -250,6 +251,7 @@ pub(crate) fn with_comment(
         path: place.map(|(path, _)| path.to_owned()),
         line: place.map(|(_, line)| line),
         body: body.to_owned(),
+        by_member: true,
     });
     status
 }
@@ -346,6 +348,52 @@ pub(crate) fn plan(id: u64, open: Option<u64>) -> Box<Plan> {
     })
 }
 
+/// What would be fixed of the chosen task, as the daemon finds it.
+pub(crate) fn fix_plan(app: &App) -> FixPlan {
+    let overview = app
+        .current()
+        .and_then(|id| app.spaces.shown().live.task(id));
+    let overview = overview.expect("a task is chosen");
+    let report = |fault: Fault, details: &[&str]| FaultReport {
+        fault,
+        details: details.iter().map(|&line| line.to_owned()).collect(),
+    };
+    let said = ["mika: The limit has to stay configurable."];
+    let mut faults = Vec::new();
+    if overview.task.state == TaskState::Failed {
+        let gate = Fault::GateNotPassed {
+            name: "test".to_owned(),
+        };
+        faults.push(report(gate, &["test export::quotes_a_comma ... FAILED"]));
+    }
+    for problem in overview.pull_request_problems() {
+        faults.push(match problem {
+            Problem::Closed => report(Fault::Closed, &said),
+            Problem::Conflict(base) => {
+                let base = base.to_owned();
+                report(Fault::Conflict { base }, &["src/mailer.rs"])
+            }
+            Problem::ChangesRequested(by) => {
+                let by = by.into_iter().map(str::to_owned).collect();
+                report(Fault::ChangesRequested { by }, &said)
+            }
+            Problem::ChecksFailed(names) => {
+                let name = names.join(", ");
+                let line = "test login_locks_after_5_attempts ... FAILED";
+                report(Fault::CheckFailed { name }, &[line])
+            }
+            Problem::Merged => continue,
+        });
+    }
+    let task = overview.task.id;
+    FixPlan {
+        pull_request: overview.pull_request.as_ref().map(|open| open.number),
+        prompt: format!("Fix what is wrong with task {task}.\n\n## What the user asked for\n"),
+        ignored_comments: 0,
+        faults,
+    }
+}
+
 pub(crate) fn verifying(id: u64, gate: (u32, u32, &str), seconds: u64) -> TaskOverview {
     TaskOverview {
         running_check: Some(CheckStarted {
@@ -370,7 +418,7 @@ pub(crate) fn project(name: &str) -> Project {
 
 /// The spaces of projects with these `names`, the first one shown.
 pub(crate) fn spaces(names: &[&str]) -> Spaces {
-    let mut spaces = Spaces::new("none".parse().unwrap());
+    let mut spaces = Spaces::new();
     for name in names {
         spaces.insert(&project(name), (*name).to_owned());
     }
@@ -408,7 +456,7 @@ pub(crate) fn app(scheme: Scheme, tasks: Vec<TaskOverview>) -> App {
 /// An app that follows several projects, `(name, label, tasks)` for each, in this
 /// order, with the first one shown. Each has its tasks as after a snapshot.
 pub(crate) fn projects_app(scheme: Scheme, projects: &[(&str, &str, Vec<TaskOverview>)]) -> App {
-    let mut spaces = Spaces::new("none".parse().unwrap());
+    let mut spaces = Spaces::new();
     for (name, label, _) in projects {
         spaces.insert(&project(name), (*label).to_owned());
     }
@@ -430,7 +478,7 @@ pub(crate) fn projects_app(scheme: Scheme, projects: &[(&str, &str, Vec<TaskOver
 
 /// An app without a project.
 pub(crate) fn no_project(scheme: Scheme) -> App {
-    let spaces = Spaces::new("none".parse().unwrap());
+    let spaces = Spaces::new();
     App::new(spaces, Theme::new(scheme, Depth::Exact))
 }
 
@@ -1138,6 +1186,11 @@ pub(crate) fn main_moved_on() -> PullRequestStatus {
     conflicting(status, Some(&["src/export.ts", "src/main.ts"]))
 }
 
+/// What GitHub says when a check failed and `main` changed a file of the task.
+pub(crate) fn failed_and_in_conflict() -> PullRequestStatus {
+    conflicting(test_fails_on_github(), Some(&["src/export.ts"]))
+}
+
 /// Gives `overview`, which passed, the pull request 40 of the pictures with `status`.
 fn with_github(overview: &mut TaskOverview, status: PullRequestStatus) {
     let title = title_of(overview);
@@ -1281,6 +1334,10 @@ pub(crate) fn press_keys(app: &mut App, keys: &str) {
         Some(Ask::Issues { form, .. }) => {
             let issues = Ok(issues());
             app.answered(Answer::Issues { form, issues });
+        }
+        Some(Ask::FixPlan { form, .. }) => {
+            let plan = Ok(Box::new(fix_plan(app)));
+            app.answered(Answer::FixPlan { form, plan });
         }
         Some(Ask::Plan { form, task, .. }) => {
             let plan = Ok(plan(task.get(), None));

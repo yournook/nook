@@ -42,6 +42,19 @@ pub(crate) const CUT: &str = "\n[nook: output over the limit of 64 MiB was cut o
 /// the line that says so.
 pub const SETTLED: u64 = LIMIT - CUT.len() as u64;
 
+/// What a line has in it if it reports a failure.
+const FAILURES: [&[u8]; 3] = [b"FAILED", b"panicked", b"MISSED"];
+
+/// Whether `line` of a log looks like the report of a failure.
+#[must_use]
+pub fn reports_failure(line: &[u8]) -> bool {
+    let has = |word: &[u8]| line.windows(word.len()).any(|part| part == word);
+    let is_error = line
+        .get(..5)
+        .is_some_and(|start| start.eq_ignore_ascii_case(b"error"));
+    is_error || FAILURES.into_iter().any(has)
+}
+
 /// How often the log files of a running process are trimmed.
 const TRIM_INTERVAL: Duration = Duration::from_millis(100);
 

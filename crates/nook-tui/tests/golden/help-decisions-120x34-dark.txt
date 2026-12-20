@@ -2,7 +2,7 @@
                      │
   Projects           │ Queued         1   Working              4   Needs you                  6   Ready              2
                      │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ────────── 0s ─╮ ┏━ ? 18 ━━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────── 5h ─╮
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ────────── 0s ─╮ ┏━ ? 18 ━ issue #52 ━━━ 12m ━┓ ╭─ ✓ 11 ──────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread message… │ ┃ Add rate limiting to the … ┃ │ Use the new logge… │
           ╭─ help ─────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮ passed │
           │                        │                                                                         │────────╯
@@ -10,7 +10,7 @@
           │ The projects           │ a approve   Accepts every reason. Its branch is then pushed, never      │─── 1d ─╮
           │ The line on a card     │             merged.                                                     │unused… │
           │ Gates                  │ r reject    Says what is wrong. The task stays.                         │ passed │
-          │ Approve, reject, drop  │ t again     The agent goes on from what is there.                       │────────╯
+          │ Approve, reject, drop  │ t fix       The agent fixes what is wrong, or runs again.               │────────╯
           │ Talking to the agent   │ c recheck   Only the gates run again.                                   │
           │ GitHub                 │ s stop      Stops the agent or the gates.                               │
           │ Agents                 │ D drop      Ends it. Keeps its branch and logs.                         │
@@ -103,7 +103,13 @@
 4:70-70 on surface
 4:71-72 dim on surface
 4:73-73 on surface
-4:74-88 yellow on surface
+4:74-74 yellow on surface
+4:75-75 on surface
+4:76-80 dim on surface
+4:81-81 on surface
+4:82-84 dim on surface
+4:85-85 on surface
+4:86-88 yellow on surface
 4:89-89 on surface
 4:90-92 dim on surface
 4:93-93 on surface
@@ -215,8 +221,8 @@
 12:36-36 on panel
 12:37-37 blue on panel bold
 12:38-38 on panel
-12:39-43 blue on panel bold
-12:44-108 on panel
+12:39-41 blue on panel bold
+12:42-108 on panel
 12:109-109 blue on panel
 12:110-118 line
 13:10-10 blue on panel

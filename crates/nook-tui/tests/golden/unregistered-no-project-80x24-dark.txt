@@ -1,0 +1,109 @@
+ nook  ? help
+                     │
+  Projects           │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │    No projects yet. n adds one.
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+  + add a project    │ shop is not in nook. n adds it.
+  n add   space keys
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-6 on surface
+0:7-7 yellow on surface bold
+0:8-13 on surface
+0:14-79 on panel
+1:0-20 on panel
+1:21-21 yellow on panel bold
+2:0-1 on panel
+2:2-9 mauve on panel bold
+2:10-20 on panel
+2:21-21 yellow on panel bold
+3:0-20 on panel
+3:21-21 yellow on panel bold
+4:0-20 on panel
+4:21-21 yellow on panel bold
+5:0-20 on panel
+5:21-21 yellow on panel bold
+6:0-20 on panel
+6:21-21 yellow on panel bold
+7:0-20 on panel
+7:21-21 yellow on panel bold
+8:0-20 on panel
+8:21-21 yellow on panel bold
+9:0-20 on panel
+9:21-21 yellow on panel bold
+10:0-20 on panel
+10:21-21 yellow on panel bold
+11:0-20 on panel
+11:21-21 yellow on panel bold
+12:0-20 on panel
+12:21-21 yellow on panel bold
+12:26-27 bold
+12:29-36 bold
+12:38-41 bold
+12:43-43 bold
+12:45-48 bold
+12:50-53 bold
+13:0-20 on panel
+13:21-21 yellow on panel bold
+14:0-20 on panel
+14:21-21 yellow on panel bold
+15:0-20 on panel
+15:21-21 yellow on panel bold
+16:0-20 on panel
+16:21-21 yellow on panel bold
+17:0-20 on panel
+17:21-21 yellow on panel bold
+18:0-20 on panel
+18:21-21 yellow on panel bold
+19:0-20 on panel
+19:21-21 yellow on panel bold
+20:0-20 on panel
+20:21-21 yellow on panel bold
+21:0-20 on panel
+21:21-21 yellow on panel bold
+22:0-1 on panel
+22:2-2 dim on panel
+22:3-3 on panel
+22:4-6 dim on panel
+22:7-7 on panel
+22:8-8 dim on panel
+22:9-9 on panel
+22:10-16 dim on panel
+22:17-20 on panel
+22:21-21 yellow on panel bold
+22:23-26 green bold
+22:28-29 green bold
+22:31-33 green bold
+22:35-36 green bold
+22:38-42 green bold
+22:44-44 green bold
+22:46-49 green bold
+22:51-53 green bold
+23:0-0 on panel
+23:1-1 on surface
+23:2-2 yellow on surface bold
+23:3-7 on surface
+23:8-8 on panel
+23:9-9 on surface
+23:10-14 yellow on surface bold
+23:15-20 on surface
+23:21-79 on panel

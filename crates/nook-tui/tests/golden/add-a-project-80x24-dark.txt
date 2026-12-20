@@ -1,6 +1,6 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │ing to the login e… every check passed, but Specs ar… 12m
+  Projects           │limiting to the lo… every check passed, but Specs ar… 12m
   ╭─ Add a project ────────────────────────────────────────────────────── ✕ ─╮m
 ▌ │ A Git repository on this computer. Find it, or write its path.           │h
 ▌ │                                                                          │h
@@ -58,11 +58,10 @@
 2:2-9 mauve on panel bold
 2:10-20 on panel
 2:21-21 yellow on panel bold
-2:22-24 #767a91 bold
-2:26-27 #767a91 bold
-2:29-31 #767a91 bold
-2:33-37 #767a91 bold
-2:39-40 #767a91 bold
+2:22-29 #767a91 bold
+2:31-32 #767a91 bold
+2:34-36 #767a91 bold
+2:38-40 #767a91 bold
 2:42-46 #8c806f
 2:48-52 #8c806f
 2:54-60 #8c806f

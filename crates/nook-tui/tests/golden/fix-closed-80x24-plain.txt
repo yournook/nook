@@ -1,0 +1,190 @@
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR       fix does it another way, D drops it ┃
+ ┃ ? undecided  PR #40 was closed without a merge              tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked  from GitHub                                                       │┃
+ ┃│   #47 Delete accounts that were never confirmed                   claude │┃
+ ┃╭─ PR #40 was closed. Do task 12 again? ─────────────────────────────── ✕ ─╮┃
+ ┃│ The pull request was closed without a merge                              │┃
+ ┃│   mika: The limit has to stay configurable.                              │┃
+ ┃│                                                                          │┃
+ ┃│ The agent gets the comments and does the task again in another way.      │┃
+ ┃│ Then all gates run. The result needs a new pull request.                 │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│  enter do it again   e edit   i talk   D drop   esc cancel               │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃│                                                                          │┃
+ ┃│ checks on GitHub  none                                                   │┃
+ ┃╰─────────────────────────────────────────────────────────────── 1-5 of 9 ─╯┃
+ ┃                                                                            ┃
+ ┃  space keys   q close   t fix   p pull request   i talk   D drop  j k move ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   t fix   p pull request   i talk   D drop   n new
+--- styles
+0:1-4 dim
+0:6-8 dim
+0:11-11 dim
+0:13-16 dim
+0:36-36 dim
+0:38-41 dim
+0:43-45 dim
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-2 bold
+1:4-4 bold
+1:6-7 bold
+1:9-9 bold
+1:12-17 bold
+1:19-26 bold
+1:28-32 bold
+1:34-42 bold
+1:44-54 bold
+1:56-59 dim
+1:61-62 dim
+1:64-64 dim
+1:66-67 dim
+1:69-69 bold
+1:71-71 bold
+1:73-73 bold
+1:75-75 bold
+1:77-78 bold
+2:1-1 bold
+2:11-11 dim
+2:21-21 dim
+2:23-23 dim
+2:25-27 dim
+2:29-29 dim
+2:31-31 bold
+2:33-34 bold
+2:42-44 dim
+2:46-49 dim
+2:51-52 dim
+2:54-60 dim
+2:62-65 dim
+2:67-67 dim
+2:69-73 dim
+2:75-76 dim
+2:78-78 bold
+3:1-1 bold
+3:3-3 bold
+3:5-13 bold
+3:63-65 bold
+3:78-78 bold
+4:1-3 bold
+4:5-8 bold
+4:10-78 bold
+5:1-2 bold
+5:4-8 bold
+5:11-14 bold
+5:16-21 bold
+5:77-78 bold
+6:1-2 bold
+6:70-75 dim
+6:77-78 bold
+7:1-3 bold
+7:5-6 bold
+7:8-10 bold
+7:12-14 bold
+7:16-22 bold
+7:24-25 bold
+7:27-30 bold
+7:32-33 bold
+7:35-40 bold
+7:42-72 bold
+7:74-74 bold
+7:76-78 bold
+8:1-2 bold
+8:4-6 bold
+8:8-11 bold
+8:13-19 bold
+8:21-23 bold
+8:25-30 bold
+8:32-38 bold
+8:40-40 bold
+8:42-46 bold
+8:77-78 bold
+9:1-2 bold
+9:6-10 dim
+9:12-14 dim
+9:16-20 dim
+9:22-24 dim
+9:26-27 dim
+9:29-32 dim
+9:34-46 dim
+9:77-78 bold
+10:1-2 bold
+10:77-78 bold
+11:1-2 bold
+11:77-78 bold
+12:1-2 bold
+12:77-78 bold
+13:1-2 bold
+13:77-78 bold
+14:1-2 bold
+14:77-78 bold
+15:1-2 bold
+15:4-4 reversed
+15:5-9 bold | reversed
+15:10-10 reversed
+15:11-12 bold | reversed
+15:13-13 reversed
+15:14-15 bold | reversed
+15:16-16 reversed
+15:17-21 bold | reversed
+15:22-22 reversed
+15:25-25 bold
+15:34-34 bold
+15:43-43 bold
+15:52-54 bold
+15:77-78 bold
+16:1-78 bold
+17:1-1 bold
+17:2-2 dim
+17:77-77 dim
+17:78-78 bold
+18:1-1 bold
+18:2-2 dim
+18:77-77 dim
+18:78-78 bold
+19:1-1 bold
+19:2-65 dim
+19:67-69 dim
+19:71-72 dim
+19:74-74 dim
+19:76-77 dim
+19:78-78 bold
+20:1-1 bold
+20:78-78 bold
+21:1-1 bold
+21:4-8 bold
+21:17-17 bold
+21:27-27 bold
+21:35-35 bold
+21:52-52 bold
+21:61-61 bold
+21:69-69 dim
+21:71-71 dim
+21:73-76 dim
+21:78-78 bold
+22:1-78 bold
+23:2-6 dim
+23:8-11 dim
+23:15-19 dim
+23:21-24 dim
+23:28-28 dim
+23:30-32 dim
+23:36-36 dim
+23:38-41 dim
+23:43-49 dim
+23:53-53 dim
+23:55-58 dim
+23:62-62 dim
+23:64-67 dim
+23:71-71 dim
+23:73-75 dim

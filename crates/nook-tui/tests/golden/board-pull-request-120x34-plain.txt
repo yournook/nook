@@ -7,7 +7,7 @@
                      ││ waits for a s… │ │ setup                │ ┃ PR #40 CI failed: test     ┃ │ PR #40 checks run  │
                      │╰────────────────╯ ╰──────────────────────╯ ┗ ✓agent ✓gates -you ?PR ━━━━┛ ╰────────────────────╯
                      │
-                     │                   ╭─ ▸ 21 ───────── 21m ─╮ ╭─ ? 18 ─────────────── 12m ─╮
+                     │                   ╭─ ▸ 21 ───────── 21m ─╮ ╭─ ? 18 ─ issue #52 ─── 12m ─╮
                      │                   │ Rework the settings… │ │ Add rate limiting to the … │
                      │                   │ the agent works      │ │ every check passed, but S… │
                      │                   ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯
@@ -17,7 +17,7 @@
                      │                   │ the agent works      │ │ every check passed, but l… │
                      │                   ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯
                      │
-                     │                   ╭─ ▸ 19 ────────── 1m ─╮ ╭─ ? 14 ──────────────── 1h ─╮
+                     │                   ╭─ ▸ 19 ────────── 1m ─╮ ╭─ ? 14 ─ issue #55 ──── 1h ─╮
                      │                   │ Replace the hand-wr… │ │ Fix the crash when the co… │
                      │                   │ gate 2 of 4: lint    │ │ the task changed nothing   │
                      │                   ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯
@@ -31,7 +31,7 @@
                      ││ Show the plan on the invoice                                                                   │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   i talk   D drop   n new   o task                                       h j k l move  / find
+  space keys   enter open   t fix   i talk   D drop   n new   o task                               h j k l move  / find
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -144,7 +144,10 @@
 9:66-67 dim
 9:69-69 bold
 9:71-72 dim
-9:74-88 dim
+9:74-74 dim
+9:76-80 dim
+9:82-84 dim
+9:86-88 dim
 9:90-92 dim
 9:94-95 dim
 10:21-21 dim
@@ -220,7 +223,10 @@
 19:66-67 dim
 19:69-69 bold
 19:71-72 dim
-19:74-89 dim
+19:74-74 dim
+19:76-80 dim
+19:82-84 dim
+19:86-89 dim
 19:91-92 dim
 19:94-95 dim
 20:21-21 dim
@@ -283,9 +289,10 @@
 33:2-6 bold
 33:15-19 bold
 33:28-28 bold
-33:37-37 bold
-33:46-46 bold
+33:36-36 bold
+33:45-45 bold
 33:54-54 bold
+33:62-62 bold
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

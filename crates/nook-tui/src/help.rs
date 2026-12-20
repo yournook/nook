@@ -165,8 +165,8 @@ const DECISIONS: Page = Page {
             ),
             colored("r reject", "Says what is wrong. The task stays.", Hue::Red),
             colored(
-                "t again",
-                "The agent goes on from what is there.",
+                "t fix",
+                "The agent fixes what is wrong, or runs again.",
                 Hue::Blue,
             ),
             colored("c recheck", "Only the gates run again.", Hue::Blue),
@@ -214,7 +214,7 @@ const GITHUB: Page = Page {
         says(
             "review",
             "If it asks for changes, or a check fails, the task needs you. \
-                 Talk to the agent.",
+                 t lets the agent fix it, i talks to it.",
         ),
         says("merge", "You do it on GitHub. Then nook closes the task."),
         says("#40", "A number of GitHub. Task 18 is one of nook."),

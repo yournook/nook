@@ -148,13 +148,13 @@ pub(crate) fn button(overview: &TaskOverview) -> Option<Button> {
     Some(Button::new(KeyCode::Char('i'), "i", name))
 }
 
-/// The place of the conversation among `actions`: after the decisions and the pull
-/// request.
+/// The place of the conversation among `actions`: after the decisions, a fix, and the
+/// pull request.
 pub(crate) fn place_among(actions: &[Action]) -> usize {
     let decides = |action: &&Action| {
         matches!(
             action,
-            Action::Approve | Action::Reject | Action::PullRequest
+            Action::Approve | Action::Reject | Action::Fix | Action::PullRequest
         )
     };
     actions.iter().take_while(decides).count()

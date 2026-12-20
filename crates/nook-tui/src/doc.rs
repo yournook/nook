@@ -9,6 +9,7 @@ use std::cell::Cell;
 use std::ops::Range;
 
 use nook_client::text::one_line;
+use nook_core::task_log::reports_failure;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::text::{fold, wrap};
@@ -18,9 +19,6 @@ const MAX_LINE: usize = 4096;
 
 /// What a tab is drawn as.
 const TAB: &str = "    ";
-
-/// What a line of a log has in it if it reports a failure.
-const FAILURES: [&[u8]; 3] = [b"FAILED", b"panicked", b"MISSED"];
 
 /// How the lines of a [`Doc`] are to be read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -189,12 +187,7 @@ impl Doc {
         }
         let text = &self.bytes[self.starts[line]..];
         if self.kind == Kind::Log {
-            let text = self.line(line);
-            let has = |word: &[u8]| text.windows(word.len()).any(|part| part == word);
-            let is_error = text
-                .get(..5)
-                .is_some_and(|start| start.eq_ignore_ascii_case(b"error"));
-            return if is_error || FAILURES.into_iter().any(has) {
+            return if reports_failure(self.line(line)) {
                 LineKind::Failure
             } else {
                 LineKind::Plain

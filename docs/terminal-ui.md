@@ -1,12 +1,21 @@
 # The terminal UI
 
-`nook` without a command opens the board of the project of the current directory: its tasks, as they change. Beside it is the list of all your [projects](#projects). This page says how the board, the projects, the details of a task, the dialogs, and the text fields work, and what depends on your terminal. The text of the UI is English.
+`nook` without a command opens the board of a project: its tasks, as they change. Beside it is the list of all your [projects](#projects). This page says how the board, the projects, the details of a task, the dialogs, and the text fields work, and what depends on your terminal. The text of the UI is English.
 
 [terminal-ui-design.md](terminal-ui-design.md) describes how the terminal UI is meant to look. Not all of it is built yet. This page describes what is.
 
 ## Starting and leaving
 
-- In a repository that is not registered, `nook` asks whether to add it. Yes does the same as `nook init`.
+- `nook` opens in every directory and asks nothing. The directory only decides which board is shown first:
+
+  | Where `nook` starts | What it shows first |
+  |---|---|
+  | In a registered repository, or in one of its worktrees | The board of that project |
+  | In a repository that is not registered | The board that was open last, and which keys add the repository |
+  | Anywhere else, also in a directory that was deleted | The board that was open last |
+  | Anywhere, while no project is registered | The empty board and the list of projects, where `n` adds one |
+
+- If the project whose board was open last was removed, the first project of the list is shown. If you use several terminal UIs at the same time, the last one that opened another board counts.
 - When the input or the output is not a terminal, `nook` prints the help instead.
 - Leave with `q` pressed twice, `ctrl+c` pressed twice, or `:q`. The tasks keep running.
 - `?` [explains](#help) the words and marks of the screen that you see.
@@ -28,6 +37,8 @@ From 100 columns on, the groups are columns. From 118 columns on, the list of pr
 ### The marks on a card
 
 A card shows the mark and the number of the task, how long it has been in its state, the first line of its prompt, what it is doing or why it stopped, and how far it is.
+
+For a task [from an issue](#tasks-from-an-issue), the issue follows the number of the task: `4 ─ issue #176`. A narrow card and the list show only `4 ─ #176`. A pull request is always written `PR #191`, so `#176` alone is the issue. A very narrow card leaves out the age before the issue.
 
 | Mark | Of a task | Of a step in `✓agent ✓gates ?you ·PR` |
 |---|---|---|
@@ -93,7 +104,7 @@ Either the board or the list has the keys. The other one steps back: the board f
 
 A click on a project opens its board. A click on the name of the project in the first row, or on the number of tasks elsewhere, opens the list. Each project keeps its chosen card.
 
-**Adding.** The dialog lists the Git repositories that Nook finds, and what you type narrows the list. Nook looks beside the repositories of your projects, and in your home directory down to four levels. It skips hidden folders, `node_modules`, `target`, and the folders `Library`, `Applications`, `Desktop`, `Documents`, `Downloads`, `Movies`, `Music`, `Pictures`, and `Public` of your home directory. For a repository that is not listed, type its path, beginning with `/` or `~`. Adding does the same as `nook init`: if the project gets a new `nook.toml`, review it and commit it to the default branch.
+**Adding.** The dialog lists the Git repositories that Nook finds, and what you type narrows the list. If you started `nook` in a repository that is not registered, it is the first one. Nothing is registered until you confirm. Nook looks beside the repositories of your projects, and in your home directory down to four levels. It skips hidden folders, `node_modules`, `target`, and the folders `Library`, `Applications`, `Desktop`, `Documents`, `Downloads`, `Movies`, `Music`, `Pictures`, and `Public` of your home directory. For a repository that is not listed, type its path, beginning with `/` or `~`. Adding does the same as `nook init`: if the project gets a new `nook.toml`, review it and commit it to the default branch.
 
 **Removing.** Nook no longer shows the project and runs no tasks in it. Nothing is deleted, and when you add the repository again, its tasks are back. A project with a task that is queued, runs, or is being pushed is not removed, and the dialog says which task it is.
 
@@ -125,7 +136,7 @@ The details open over the board. The list has everything there is to look at, an
 A click on an item chooses it, a click on the text gives it the keys, and a click on `✕` or outside closes the details. The wheel moves what is under the pointer.
 
 - A signal with `●` is one that you have not looked at, and `○` marks one that you have. Nook remembers it until you leave `nook`. The signals of a new commit, of a recheck, of a retry, or after a conversation have to be looked at again.
-- After a recheck, a retry, or a conversation, the gates of the last run are shown first, and those of the earlier runs at the end. If a conversation about a Passed task changed nothing, no gate ran, so the gates of the run before are first. What was asked is that of the last run.
+- After a recheck, a retry, or a conversation, the gates of the last run are shown first, and those of the earlier runs at the end. If a conversation about a Passed task changed nothing, no gate ran, so the gates of the run before are first. What was asked is that of the last run, also if it was a fix.
 - `▸` in front of a line of the text marks the line that was found, or the one that the chosen signal is about.
 - If a log has only a standard error, that is shown.
 - The log of a step that runs is followed while its end is in view. Scroll up to stay at a place, and press `G` to follow it again.
@@ -156,7 +167,8 @@ Each key but `i` opens a dialog, and nothing happens before you confirm it with 
 | `r` | Rejects the task. It needs a reason | Needs review | `nook task reject` |
 | `s` | Stops the setup, the agent, or the gates | Working | `nook task stop` |
 | `i` | Starts [a conversation](#a-conversation-about-a-task-that-has-stopped) with the agent about the task, at once | Needs review, Failed, Error, or Passed | |
-| `t` | Runs the agent again in the same worktree, with a prompt that you can change. A dropped task gets a new worktree from its branch | Failed, Error, or Dropped | `nook task retry` |
+| `t` | Lets the agent [fix what is wrong](#fix-what-is-wrong) | Failed, or Passed with a pull request that needs you | |
+| `t` | Runs the agent again in the same worktree, with a prompt that you can change. A dropped task gets a new worktree from its branch | Failed after you rejected the task, Error, or Dropped. For another Failed task, press `t` again in the dialog for a fix | `nook task retry` |
 | `c` | Runs the gates again on the same commit | Needs review, Failed, or Error, if there is a commit and you did not reject the task | `nook task recheck` |
 | `p` | Pushes the task and opens a [pull request](#pull-requests) | Passed, if it has commits that its pull request lacks | `nook task pr`, which does not ask |
 | `D` | Drops the task, with a note if you write one: removes the worktree and keeps the branch and the logs. Cancels a task that has never run | Every open state but Working | `nook task drop` |
@@ -176,11 +188,41 @@ Each key but `i` opens a dialog, and nothing happens before you confirm it with 
 | `shift+tab` | Goes to the previous row. For a new task, switches between writing it and the [open issues](#tasks-from-an-issue) |
 | `left`, `right` | Chooses another agent, in its row |
 | `space` | Chooses whether you talk with the agent, or turns the draft on or off, in its row |
-| `up`, `down` | Scrolls the reasons, or the text of a pull request, if they do not fit |
+| `up`, `down` | Scrolls the reasons, what is wrong, or the text of a pull request, if they do not fit |
 
 A click outside closes a dialog too, but not one in which you wrote something.
 
 `space` lists what you can do on the screen that you see. Press the key of an entry, choose it with `up`, `down`, and `enter`, or click it. `esc`, `space`, or a click outside closes the list.
+
+## Fix what is wrong
+
+If it is clear what is wrong with a task, `t` says what it is and what the agent will get. `enter` starts the agent without a conversation, in the same worktree and on the same branch. Nook never starts a fix on its own.
+
+| What is wrong | What the agent gets |
+|---|---|
+| A gate did not pass | The end of its log |
+| A check of the pull request failed | The end of its log |
+| The pull request conflicts with its base branch | The commit to merge and the files in conflict |
+| A review requests changes | The comments of the pull request |
+| The pull request was closed without a merge | The comments of the pull request. It does the task again in another way |
+
+The dialog lists everything that is wrong, and one fix is for all of it. The agent also gets what you asked for in the first place. Nook writes the prompt from fixed texts, not with an AI.
+
+| Key in the dialog | What it does |
+|---|---|
+| `enter` | Starts the fix |
+| `e` | Shows the whole prompt, to change it or to choose another agent first |
+| `i` | Starts [a conversation](#a-conversation-about-a-task-that-has-stopped) instead |
+| `t` | Runs a Failed task again with the prompt that you wrote for it |
+| `D` | Drops the task, if its pull request was closed |
+| `esc` | Does nothing |
+
+- **All gates run again,** and the result is judged like any other change. An approval from before does not count for the new commit. If the task is Passed, Nook pushes the commit to the same pull request, unless you set `auto = false`. If that one was closed, a new one is opened. Nothing is pushed if the task is not Passed.
+- **The details show what the fix changed,** in a section of its own.
+- **If the agent changed nothing,** the card says so, nothing is pushed, and the task still needs you.
+- **Nook asks GitHub again** when you open the dialog and when you press `enter`. If nothing is wrong anymore, or something else is, no agent starts, and the dialog says why. If GitHub does not answer, what it said last counts.
+- **Of a long log,** the agent gets at most the last 16 KiB, and less if there are many logs. The prompt then says that the log was cut and where the file is.
+- **Only comments of people who belong to the repository** are in the prompt: its owner, members of its organization, and collaborators. Anyone can comment in a public repository, and nobody watches the agent while it works. The dialog says how many comments were left out. You can add one with `e`.
 
 ## Tasks from an issue
 
@@ -255,7 +297,7 @@ What the agent has changed since the conversation started is at the right of its
 When a task passes, or you approve it, Nook pushes its branch and opens a pull request without being asked. When the task passes again with a new commit, Nook pushes that to the same pull request. Nook never merges and never forces a push.
 
 - If it fails, the task stays Passed and in Ready. The card says why, such as `no PR: nook/1 was not pushed`, the details have the whole reason, and Nook does not try again on its own. `p` does.
-- If the pull request was closed or merged, Nook does not open another one. `p` does.
+- If the pull request was closed or merged, Nook does not open another one, unless you let the agent [do a closed one again](#fix-what-is-wrong). `p` does.
 - A daemon that starts again goes on with a push that was cut short, and opens no second pull request.
 
 To push only with `p` or `nook task pr`, turn this off in `~/.nook/nook.toml` for every project, or in the `nook.toml` of a repository for that one:
@@ -284,13 +326,14 @@ Nook asks GitHub about once a minute, and right after a push. The details show t
 
 | The card says | What you can do |
 |---|---|
-| `PR #40 conflicts with main` | `i`: the agent gets the commit of the base branch and the files in conflict, and merges it into the branch of the task |
-| `PR #40 changes requested` | `i`: the agent gets the comments that are not resolved |
-| `PR #40 CI failed: test` | `i`: the agent gets the log of the failed check. Or run the check again on GitHub |
-| `PR #40 was closed without a merge` | `p` opens another pull request, and `D` drops the task |
+| `PR #40 conflicts with main` | `t`: the agent merges the base branch into the branch of the task and solves the conflict |
+| `PR #40 changes requested` | `t`: the agent does what the comments that are not resolved ask for |
+| `PR #40 CI failed: test` | `t`: the agent gets the log of the failed check and fixes it. Or run the check again on GitHub |
+| `PR #40 was closed without a merge` | `t`: the agent does the task again in another way. `p` opens another pull request if there are new commits, and `D` drops the task |
 | `PR #40 was merged, but the task is open` | The task has commits that the pull request lacked. `p` opens another one for them, and `D` drops the task |
 
-- **After the conversation** all gates run again. If the task is Passed, its new commit goes to the same pull request. Nothing is fixed until you ask.
+- **`t` is [a fix](#fix-what-is-wrong)** that the agent does alone. With `i`, you talk with the agent about the same things.
+- **After both,** all gates run again. If the task is Passed, its new commit goes to the same pull request. Nothing is fixed until you ask.
 - **It goes back to Ready on its own** when nothing is wrong anymore, for example after a check passed that was run again. Until then it stays where it is, also while that check runs or while GitHub has not decided about a conflict. A request for changes is answered by a push, and counts again with the next review.
 - **Every check counts,** also one that GitHub does not require. One that was cancelled or timed out has failed, and one that was skipped has passed. Only people who can write to the repository can request changes.
 - **When the pull request is merged,** the task is closed as merged and leaves the board. Its worktree is removed, and its local branch and its logs stay. Changes that were not committed are committed to the branch first. A task that ended in an error after its last push stays, because it can hold work that was never checked.
@@ -309,7 +352,7 @@ A gate is a command that judges a change, such as the tests of your project. You
 - A task without any gate is Needs review, because nothing was checked.
 - A task can be Needs review although every gate passed, for example because it changed nothing, changed a protected file, or removed a test. Each such reason is a signal in the details.
 - `~/.nook/nook.toml` has settings for every project. If the `nook.toml` of a project has any `[[gate]]`, only those run.
-- `c` runs the gates again on the same commit, and `t` runs the agent again.
+- `c` runs the gates again on the same commit, and `t` lets the agent [fix what did not pass](#fix-what-is-wrong).
 
 ## Agents
 
@@ -336,7 +379,7 @@ A click on `✕` or outside closes it too. The screen behind it is as it was. In
 
 ## Commands
 
-`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `retry`, `recheck`, `pr`, or `drop`. `:talk` does the same as `i`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
+`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `fix`, `retry`, `recheck`, `pr`, or `drop`. `:talk` does the same as `i`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
 
 - Text after `new`, `approve`, `retry`, and `drop` is put into the dialog: `:new Fix the login`.
 - `:reject <reason>` rejects the task at once. If another task was chosen while you typed, nothing happens.

@@ -8,8 +8,8 @@
   │ Talking to the agent   │ issue       n and then shift+tab lists the open │h
  W│ GitHub                 │             issues.                             │
   │ Agents                 │ review      If it asks for changes, or a check  │s
-  │ Keys                   │             fails, the task needs you. Talk to  │m
-  │                        │             the agent.                          │m
+  │ Keys                   │             fails, the task needs you. t lets   │m
+  │                        │             the agent fix it, i talks to it.    │m
   │                        │ merge       You do it on GitHub. Then nook      │m
  Q│                        │             closes the task.                    │
   │                        │ #40         A number of GitHub. Task 18 is one  │m

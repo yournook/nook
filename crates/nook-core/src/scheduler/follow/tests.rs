@@ -25,6 +25,8 @@ use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
 use crate::terminal::TerminalSize;
 
+mod fix;
+
 const LONG: Duration = Duration::from_secs(60);
 
 /// What the agent runs. Alone, it runs its prompt as a shell script. In a conversation, it
@@ -51,6 +53,11 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
+        Self::with_gate("true")
+    }
+
+    /// With `gate` as a second command of the gate.
+    fn with_gate(gate: &str) -> Self {
         let home = TempHome::new();
         let github = FakeGitHub::new(home.path());
         let agent = home.path().join("agent.sh");
@@ -67,7 +74,7 @@ impl Fixture {
             "max_parallel = 10\n\
              [[agent]]\nname = \"fake\"\ncommand = \"{agent}\"\nargs = [\"work\", \"{{prompt}}\"]\n\
              interactive_args = [\"talk\", \"{{prompt}}\"]\n\
-             [[gate]]\nname = \"test\"\ncommand = \"cp \\\"$NOOK_DIFF\\\" '{dir}/diff'\"\n\
+             [[gate]]\nname = \"test\"\ncommand = '''cp \"$NOOK_DIFF\" '{dir}/diff' && {gate}'''\n\
              [[protect]]\npaths = [\"guarded\"]\nreason = \"It is guarded\"\n"
         ));
         repo.write("code", "base\n");

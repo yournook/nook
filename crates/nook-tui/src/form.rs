@@ -5,6 +5,7 @@
 
 use nook_client::text::one_line;
 use nook_core::event::Verdict;
+use nook_core::fix::{Fault, FixPlan};
 use nook_core::pattern::PathPattern;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
@@ -78,6 +79,7 @@ pub(crate) struct Form {
     /// The agent that the user chose.
     chosen: Option<String>,
     pub(crate) pull_request: ForPullRequest,
+    pub(crate) fix: ForFix,
     /// Where the text of a new task comes from.
     pub(crate) way: Way,
     pub(crate) picker: Picker,
@@ -102,6 +104,19 @@ pub(crate) struct ForPullRequest {
     /// Whether that was drawn.
     pub(crate) is_shown: bool,
     pub(crate) draft: bool,
+}
+
+/// What only the dialog for a fix has.
+#[derive(Debug, Default)]
+pub(crate) struct ForFix {
+    /// What is wrong, or why nothing can be fixed, once the daemon has answered.
+    pub(crate) plan: Option<Result<Box<FixPlan>, String>>,
+    /// Whether that was drawn.
+    pub(crate) is_shown: bool,
+    /// Whether the user changes what the agent is told.
+    pub(crate) edits: bool,
+    /// Whether the text of the user is about what was wrong before.
+    pub(crate) is_old: bool,
 }
 
 impl Form {
@@ -136,6 +151,7 @@ impl Form {
             agents: None,
             chosen: None,
             pull_request: ForPullRequest::default(),
+            fix: ForFix::default(),
             way: Way::Write,
             picker: Picker::new(),
             talks: false,
@@ -161,9 +177,12 @@ impl Form {
             Purpose::New if self.way == Way::Pick => &[Row::Find],
             Purpose::New => &[Row::Text, Row::Agent, Row::Talk, Row::Branch, Row::Scope],
             Purpose::Act(Action::Retry, _) => &[Row::Text, Row::Agent],
+            Purpose::Act(Action::Fix, _) if self.fix.edits => &[Row::Text, Row::Agent],
             Purpose::Act(Action::Approve | Action::Reject | Action::Drop, _) => &[Row::Text],
             Purpose::Act(Action::PullRequest, _) if self.opens_one() => &[Row::Text, Row::Draft],
-            Purpose::Act(Action::Stop | Action::Recheck | Action::PullRequest, _) => &[],
+            Purpose::Act(Action::Stop | Action::Fix | Action::Recheck | Action::PullRequest, _) => {
+                &[]
+            }
         }
     }
 
@@ -172,10 +191,35 @@ impl Form {
         matches!(&self.pull_request.plan, Some(Ok(plan)) if plan.target.pull_request.is_none())
     }
 
-    /// Whether the dialog is for a pull request and GitHub has not answered yet.
+    /// Whether the dialog cannot say yet what would be done.
     fn waits_for_plan(&self) -> bool {
-        matches!(self.purpose, Purpose::Act(Action::PullRequest, _))
-            && self.pull_request.plan.is_none()
+        match self.purpose {
+            Purpose::Act(Action::PullRequest, _) => self.pull_request.plan.is_none(),
+            Purpose::Act(Action::Fix, _) => self.fix.plan.is_none(),
+            _ => false,
+        }
+    }
+
+    /// Whether the daemon said what is missing for what the dialog is about.
+    pub(crate) fn lacks_something(&self) -> bool {
+        matches!(self.pull_request.plan, Some(Err(_))) || matches!(self.fix.plan, Some(Err(_)))
+    }
+
+    /// Takes in what is wrong with the task. A text that the user changed stays.
+    fn take_fix_plan(&mut self, plan: Result<Box<FixPlan>, String>) {
+        if let Ok(plan) = &plan {
+            let mut prompt = Field::lines();
+            prompt.insert(&plan.prompt);
+            let is_new = prompt.text() != self.first;
+            if self.text.text() == self.first {
+                prompt.text().clone_into(&mut self.first);
+                self.text = prompt;
+            } else if is_new {
+                self.fix.is_old = true;
+            }
+        }
+        self.fix.plan = Some(plan);
+        self.fix.is_shown = false;
     }
 
     /// Takes in what GitHub says. What the user wrote stays.
@@ -192,6 +236,12 @@ impl Form {
         if self.row.is_none_or(|row| !self.rows().contains(&row)) {
             self.row = self.rows().first().copied();
         }
+    }
+
+    /// Whether a pull request that was closed is to be done again.
+    pub(crate) fn is_about_closed(&self) -> bool {
+        let plan = self.fix.plan.as_ref().and_then(|plan| plan.as_ref().ok());
+        plan.is_some_and(|plan| plan.faults().contains(&Fault::Closed))
     }
 
     fn next_row(&mut self, forward: bool) {
@@ -281,14 +331,17 @@ impl App {
             return;
         };
         let (id, state) = (overview.task.id, overview.task.state);
-        if !Action::offered(overview).contains(&action) {
+        if !action.is_possible(overview) {
             let done = action.done();
+            let is_fix = action == Action::Fix;
             let nothing_to_push = match action {
                 Action::PullRequest => overview.commit_to_push().err(),
                 _ => None,
             };
             let why = if let Some(error) = nothing_to_push {
                 sentence(&error.to_string())
+            } else if is_fix {
+                format!("Nothing is wrong with task {id} that its agent could fix.")
             } else if action.is_allowed_in(state) {
                 format!("You rejected task {id}, so it cannot be {done}.")
             } else {
@@ -310,6 +363,14 @@ impl App {
 
     pub(crate) fn open_form(&mut self, purpose: Purpose, first: &str, typed: &str) {
         let mut form = Form::new(self.next_number(), purpose, first, typed);
+        self.ask_for_agents(&form);
+        self.ask_for_plan(&mut form);
+        self.form = Some(form);
+        self.bottom = Bottom::Keys;
+    }
+
+    /// Reads which agents there are, if `form` has a row for them.
+    fn ask_for_agents(&mut self, form: &Form) {
         if form.rows().contains(&Row::Agent) {
             let project = self.spaces.shown().project.clone();
             self.asks.push(Ask::Agents {
@@ -317,28 +378,59 @@ impl App {
                 project,
             });
         }
-        self.ask_for_plan(&mut form);
-        self.form = Some(form);
-        self.bottom = Bottom::Keys;
     }
 
-    /// Finds out what a pull request would be, if `form` is for one.
+    /// Finds out what a pull request or a fix would be, if `form` is for one.
     fn ask_for_plan(&mut self, form: &mut Form) {
-        let Purpose::Act(Action::PullRequest, task) = form.purpose else {
+        let Purpose::Act(action @ (Action::PullRequest | Action::Fix), task) = form.purpose else {
             return;
         };
-        form.pull_request.plan = match self.ensure_same_version() {
-            Ok(()) => {
-                let (form, project) = (form.number, self.spaces.shown().project.clone());
-                self.asks.push(Ask::Plan {
-                    form,
+        let error = self.ensure_same_version().err();
+        let (number, project) = (form.number, self.spaces.shown().project.clone());
+        if action == Action::Fix {
+            form.fix.plan = error.clone().map(Err);
+        } else {
+            form.pull_request.plan = error.clone().map(Err);
+        }
+        if error.is_none() {
+            self.asks.push(if action == Action::Fix {
+                Ask::FixPlan {
+                    form: number,
                     project,
                     task,
-                });
-                None
+                }
+            } else {
+                Ask::Plan {
+                    form: number,
+                    project,
+                    task,
+                }
+            });
+        }
+    }
+
+    /// Does what `key` does in the dialog for a fix, as long as no field has the keys.
+    /// Returns whether the dialog is done.
+    fn fix_key(&mut self, form: &mut Form, key: char) -> bool {
+        match key {
+            'e' if matches!(form.fix.plan, Some(Ok(_))) => {
+                form.fix.edits = true;
+                form.row = Some(Row::Text);
+                self.ask_for_agents(form);
+                return false;
             }
-            Err(error) => Some(Err(error)),
-        };
+            'i' => self.talk_to_current(),
+            't' if self.can_run_as_asked(form) => self.act(Action::Retry, ""),
+            'D' if form.is_about_closed() => self.act(Action::Drop, ""),
+            _ => return false,
+        }
+        true
+    }
+
+    /// Whether the dialog for a fix also leads to a run with the prompt of the task.
+    pub(crate) fn can_run_as_asked(&self, form: &Form) -> bool {
+        let task = form.task().and_then(|id| self.spaces.shown().live.task(id));
+        task.is_some_and(|overview| Action::Retry.is_possible(overview))
     }
 
     pub(crate) fn ensure_same_version(&self) -> Result<(), String> {
@@ -390,10 +482,20 @@ impl App {
                 let shift = key.modifiers.contains(KeyModifiers::SHIFT);
                 let scrolls = matches!(
                     form.purpose,
-                    Purpose::Act(Action::Approve | Action::PullRequest, _)
+                    Purpose::Act(Action::Approve | Action::PullRequest | Action::Fix, _)
                 );
                 let picks = form.way == Way::Pick;
                 let is_back = code == KeyCode::BackTab || (code == KeyCode::Tab && shift);
+                if let KeyCode::Char(key) = code
+                    && form.row.is_none()
+                    && matches!(form.purpose, Purpose::Act(Action::Fix, _))
+                {
+                    if self.fix_key(&mut form, key) {
+                        return;
+                    }
+                    self.form = Some(form);
+                    return;
+                }
                 match code {
                     _ if is_back && form.purpose == Purpose::New => self.switch_tab(&mut form),
                     KeyCode::Down if picks => form.picker.step(1),
@@ -413,8 +515,10 @@ impl App {
                         form.talks = !form.talks;
                     }
                     // The drawing stops at the last reason.
-                    KeyCode::Down if scrolls => form.scroll += 1,
-                    KeyCode::Up if scrolls => form.scroll = form.scroll.saturating_sub(1),
+                    KeyCode::Down if scrolls && !form.fix.edits => form.scroll += 1,
+                    KeyCode::Up if scrolls && !form.fix.edits => {
+                        form.scroll = form.scroll.saturating_sub(1);
+                    }
                     _ => {
                         if let Some(field) = form.field_mut() {
                             let before = field.text().to_owned();
@@ -436,7 +540,7 @@ impl App {
         if form.sending || form.waits_for_plan() {
             return;
         }
-        if matches!(form.pull_request.plan, Some(Err(_))) {
+        if form.lacks_something() {
             // What was missing may be there now.
             form.error = None;
             self.ask_for_plan(form);
@@ -555,6 +659,7 @@ impl App {
                     agent: agent(),
                 }
             }
+            Action::Fix => return request_for_fix(form, project, task, agent()),
             Action::PullRequest => return request_for_pull_request(form, project, task),
             Action::Drop => Request::DropTask {
                 project,
@@ -594,6 +699,13 @@ impl App {
                     open.take_plan(plan.map_err(|error| sentence(&one_line(&error))));
                 }
             }
+            Answer::FixPlan { form, plan } => {
+                if is_open(self, form)
+                    && let Some(open) = &mut self.form
+                {
+                    open.take_fix_plan(plan.map_err(|error| sentence(&one_line(&error))));
+                }
+            }
             Answer::Issues { form, issues } => {
                 if is_open(self, form)
                     && let Some(open) = &mut self.form
@@ -612,7 +724,8 @@ impl App {
                 if let Some(mut open) = self.form.take() {
                     open.sending = false;
                     open.error = Some(one_line(&error));
-                    // A part of it may be done, such as the push.
+                    // A part of it may be done, such as the push, or something else may be
+                    // wrong by now.
                     self.ask_for_plan(&mut open);
                     self.form = Some(open);
                 }
@@ -835,6 +948,35 @@ impl App {
     }
 }
 
+fn request_for_fix(
+    form: &Form,
+    project: ProjectName,
+    task: TaskId,
+    agent: Option<String>,
+) -> Result<Request, String> {
+    let plan = form.fix.plan.as_ref().filter(|_| form.fix.is_shown);
+    let Some(Ok(plan)) = plan else {
+        return Err("What is wrong has just been read. Look at it first.".to_owned());
+    };
+    let text = form.text.text();
+    if text.trim().is_empty() {
+        return Err("The prompt is empty.".to_owned());
+    }
+    // The field does not keep every character as it was.
+    let is_changed = text != form.first;
+    Ok(Request::FixTask {
+        project,
+        task,
+        faults: plan.faults(),
+        prompt: if is_changed {
+            text.to_owned()
+        } else {
+            plan.prompt.clone()
+        },
+        agent,
+    })
+}
+
 fn request_for_pull_request(
     form: &Form,
     project: ProjectName,
@@ -906,6 +1048,10 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
             ));
         }
         Purpose::Act(Action::Stop, _) => format!("Stopped task {id}."),
+        Purpose::Act(Action::Fix, _) if waits => {
+            format!("Task {id} waits for a slot to be fixed.")
+        }
+        Purpose::Act(Action::Fix, _) => format!("The agent fixes task {id}."),
         Purpose::Act(Action::Retry, _) if waits => {
             format!("Task {id} waits for a slot to run again.")
         }
@@ -930,8 +1076,11 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
 #[cfg(test)]
 mod tests {
     use nook_core::event::Verdict;
+    use nook_core::fix::FixPlan;
     use nook_core::protocol::{Request, Response};
-    use nook_core::pull_request::Plan;
+    use nook_core::pull_request::{
+        Plan, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
+    };
     use nook_core::status::TaskReport;
     use nook_core::subscription::TaskOverview;
     use nook_core::task::{TaskId, TaskState};
@@ -941,11 +1090,12 @@ mod tests {
     };
     use ratatui::layout::Rect;
 
+    use crate::action::Action;
     use crate::app::{App, Bottom};
     use crate::asker::{Answer, Ask};
     use crate::fixtures::{
-        app, give_results, named, open, plan, pull_request, put, render, results, several_signals,
-        task, text,
+        app, conflicting, fix_plan, github, give_results, in_state, named, open, plan,
+        pull_request, put, render, results, several_signals, task, text, with_check, with_status,
     };
     use crate::theme::Scheme;
 
@@ -1010,6 +1160,7 @@ mod tests {
             } => Some((form, purpose, request)),
             Ask::Agents { .. }
             | Ask::Plan { .. }
+            | Ask::FixPlan { .. }
             | Ask::Issues { .. }
             | Ask::Repositories { .. }
             | Ask::Project { .. }
@@ -1064,6 +1215,178 @@ mod tests {
         let plan = plan.map_err(str::to_owned);
         app.answered(Answer::Plan { form, plan });
         screen(app, (120, 34))
+    }
+
+    /// Answers what would be fixed, and draws it.
+    #[track_caller]
+    fn give_fix_plan(app: &mut App, plan: Result<FixPlan, &str>) -> String {
+        let Some(Ask::FixPlan { form, task, .. }) = app.asks.pop() else {
+            panic!("the daemon was not asked");
+        };
+        assert_eq!(task, id(1));
+        let plan = plan.map(Box::new).map_err(str::to_owned);
+        app.answered(Answer::FixPlan { form, plan });
+        screen(app, (120, 34))
+    }
+
+    /// A task whose pull request is as GitHub says in `status`, with the dialog for a
+    /// fix open, and what would be fixed.
+    fn fixing(status: PullRequestStatus) -> (App, FixPlan) {
+        let mut app = app(Scheme::Plain, vec![with_status(1, status, 60)]);
+        render(&mut app, 120, 34);
+        let plan = fix_plan(&app);
+        type_keys(&mut app, "t");
+        (app, plan)
+    }
+
+    fn closed() -> PullRequestStatus {
+        in_state(github(), PullRequestState::Closed)
+    }
+
+    fn failed_and_in_conflict() -> PullRequestStatus {
+        conflicting(
+            with_check(github(), "test", PullRequestCheckOutcome::Failed),
+            Some(&["src/mailer.rs"]),
+        )
+    }
+
+    #[test]
+    fn enter_alone_accepts_a_fix_once_the_user_saw_what_is_wrong() {
+        let (mut app, plan) = fixing(failed_and_in_conflict());
+        assert!(screen(&mut app, (120, 34)).contains("Looking at what is wrong…"));
+        press(&mut app, KeyCode::Enter);
+        assert!(matches!(app.asks[..], [Ask::FixPlan { .. }]));
+
+        let Some(Ask::FixPlan { form, .. }) = app.asks.pop() else {
+            panic!("the daemon was not asked");
+        };
+        app.answered(Answer::FixPlan {
+            form,
+            plan: Ok(Box::new(plan.clone())),
+        });
+        press(&mut app, KeyCode::Enter);
+        nothing_sent(&mut app);
+
+        let shown = screen(&mut app, (120, 34));
+        for part in [
+            "Fix PR #40?",
+            "Conflict with main",
+            "src/mailer.rs",
+            "CI failed: test",
+            "test login_locks_after_5_attempts ... FAILED",
+            "Then all gates run.",
+        ] {
+            assert!(shown.contains(part), "{part}: {shown}");
+        }
+        press(&mut app, KeyCode::Enter);
+        let Request::FixTask {
+            task,
+            faults,
+            prompt,
+            agent,
+            ..
+        } = only_request(&mut app).2
+        else {
+            panic!("another request");
+        };
+        assert_eq!((task, agent), (id(1), None));
+        assert_eq!(faults, plan.faults());
+        assert_eq!(prompt, plan.prompt);
+    }
+
+    #[test]
+    fn the_prompt_of_a_fix_can_be_changed_before_it_is_sent() {
+        let (mut app, plan) = fixing(failed_and_in_conflict());
+        give_fix_plan(&mut app, Ok(plan.clone()));
+        type_keys(&mut app, "e");
+        give_agents(&mut app, &["claude", "codex"]);
+        type_keys(&mut app, "Keep it short, i.e. tiny.");
+        screen(&mut app, (120, 34));
+        press(&mut app, KeyCode::Enter);
+
+        let Request::FixTask { prompt, .. } = only_request(&mut app).2 else {
+            panic!("another request");
+        };
+        assert_eq!(prompt, format!("{}Keep it short, i.e. tiny.", plan.prompt));
+    }
+
+    #[test]
+    fn a_fix_that_is_not_needed_any_more_says_why_and_starts_nothing() {
+        let (mut app, plan) = fixing(failed_and_in_conflict());
+        give_fix_plan(&mut app, Ok(plan));
+        press(&mut app, KeyCode::Enter);
+        let (form, purpose, _) = only_request(&mut app);
+        let why = "there is nothing left to fix about task 1, so no agent was started";
+        app.answered(Answer::Done {
+            project: app.spaces.shown().project.clone(),
+            form,
+            purpose,
+            result: Err(why.to_owned()),
+        });
+
+        let shown = give_fix_plan(&mut app, Err(why));
+
+        assert!(shown.contains("There is nothing left to fix"), "{shown}");
+        // Another enter only looks again.
+        press(&mut app, KeyCode::Enter);
+        assert!(matches!(app.asks[..], [Ask::FixPlan { .. }]));
+    }
+
+    #[test]
+    fn something_else_that_went_wrong_meanwhile_keeps_the_text_of_the_user() {
+        let (mut app, mut plan) = fixing(failed_and_in_conflict());
+        give_fix_plan(&mut app, Ok(plan.clone()));
+        type_keys(&mut app, "eMine");
+        app.asks.clear();
+        screen(&mut app, (120, 34));
+        press(&mut app, KeyCode::Enter);
+        let (form, purpose, _) = only_request(&mut app);
+        app.answered(Answer::Done {
+            project: app.spaces.shown().project.clone(),
+            form,
+            purpose,
+            result: Err("something else is wrong".to_owned()),
+        });
+        plan.faults.remove(0);
+        plan.prompt = "Another prompt".to_owned();
+
+        let shown = give_fix_plan(&mut app, Ok(plan));
+
+        assert!(shown.contains("Mine"), "{shown}");
+        assert!(
+            shown.contains("You wrote this before something else went wrong."),
+            "{shown}"
+        );
+    }
+
+    #[test]
+    fn the_dialog_for_a_fix_leads_to_a_conversation_and_to_dropping_a_closed_one() {
+        let (mut app, mut plan) = fixing(closed());
+        plan.ignored_comments = 2;
+        let shown = give_fix_plan(&mut app, Ok(plan));
+        assert!(shown.contains("2 comments are left out"), "{shown}");
+        assert!(
+            shown.contains("PR #40 was closed. Do task 1 again?"),
+            "{shown}"
+        );
+        assert!(shown.contains("needs a new pull request"), "{shown}");
+        type_keys(&mut app, "D");
+        press(&mut app, KeyCode::Enter);
+        let request = only_request(&mut app).2;
+        assert!(matches!(request, Request::DropTask { .. }), "{request:?}");
+
+        // Only a closed pull request can be dropped from here.
+        let (mut app, plan) = fixing(failed_and_in_conflict());
+        give_fix_plan(&mut app, Ok(plan));
+        type_keys(&mut app, "D");
+        let is_fix = |app: &App| {
+            let form = app.form.as_ref();
+            form.is_some_and(|form| matches!(form.purpose, super::Purpose::Act(Action::Fix, _)))
+        };
+        assert!(is_fix(&app));
+        type_keys(&mut app, "i");
+        assert!(app.form.is_none());
+        assert!(matches!(app.asks.last(), Some(Ask::Talk { task, .. }) if *task == id(1)));
     }
 
     #[test]
@@ -1585,8 +1908,9 @@ mod tests {
             let mut results = results(&overview);
             results.details.agent = Some("codex".to_owned());
             give_results(&mut app, results);
-            press(&mut app, KeyCode::Char('t'));
+            type_keys(&mut app, "tt");
             give_agents(&mut app, &["claude", "codex"]);
+            app.asks.clear();
             type_keys(&mut app, keys);
             press(&mut app, KeyCode::Enter);
             match only_request(&mut app).2 {
@@ -1832,7 +2156,10 @@ mod tests {
             overview.previous_state = previous_state;
             let mut app = app(Scheme::Plain, vec![overview]);
             render(&mut app, 120, 34);
-            press(&mut app, KeyCode::Char('t'));
+            // What the user rejected has nothing to fix.
+            let keys = if previous_state.is_some() { "t" } else { "tt" };
+            type_keys(&mut app, keys);
+            app.asks.retain(|ask| !matches!(ask, Ask::FixPlan { .. }));
             press(&mut app, KeyCode::Enter);
             let request = only_request(&mut app).2;
             assert!(matches!(request, Request::RetryTask { prompt: None, .. }));
@@ -1845,7 +2172,7 @@ mod tests {
         overview.prompt = Some("a\r\nb".to_owned());
         let mut app = app(Scheme::Plain, vec![overview]);
         render(&mut app, 120, 34);
-        press(&mut app, KeyCode::Char('t'));
+        type_keys(&mut app, "tt");
         press(&mut app, KeyCode::Enter);
         let request = only_request(&mut app).2;
         assert!(matches!(request, Request::RetryTask { prompt: None, .. }));

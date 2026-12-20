@@ -148,13 +148,14 @@ mod tests {
     use nook_core::config::Notify;
     use nook_core::event::{Event, RecordedEvent, StateChanged};
     use nook_core::protocol::Response;
+    use nook_core::pull_request::PullRequestState;
     use nook_core::task::{TaskId, TaskState};
     use ratatui::crossterm::event::Event as Input;
 
     use super::{GATHER, Notifier, is_tmux};
     use crate::app::{App, Update};
     use crate::fixtures::{
-        self, github, mika_asks_for_changes, now, observe, spaces, task, with_status,
+        self, github, in_state, mika_asks_for_changes, now, observe, spaces, task, with_status,
     };
     use crate::theme::{Depth, Scheme, Theme};
 
@@ -288,6 +289,28 @@ mod tests {
         change(&mut app, WEB, 1, interrupted);
         snapshot(&mut app, API, TaskState::Failed);
         assert_eq!(sent(&mut app), "");
+    }
+
+    #[test]
+    fn a_fix_that_changed_nothing_is_told_and_the_end_of_a_conversation_is_not() {
+        for interactive in [false, true] {
+            let mut app = app();
+            let status = in_state(github(), PullRequestState::Closed);
+            let mut running = with_status(1, status, 5);
+            running.task.state = TaskState::Running;
+            running.interactive = interactive;
+            let space = app.spaces.by_number_mut(WEB).unwrap();
+            space.apply(Response::Snapshot {
+                seq: 1,
+                tasks: vec![running],
+            });
+            let back = StateChanged {
+                from: TaskState::Running,
+                ..to(TaskState::Passed)
+            };
+            change(&mut app, WEB, 1, back);
+            assert_eq!(sent(&mut app).is_empty(), interactive);
+        }
     }
 
     #[test]

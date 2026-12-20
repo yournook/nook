@@ -12,6 +12,7 @@ use crate::Error;
 use crate::event::{
     CheckResult, Decision, DiffSummary, Event, PullRequest, PushFailed, RecordedEvent, Risk, Signal,
 };
+use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable};
@@ -115,6 +116,17 @@ impl TaskDetails {
             self.pull_request_status.as_ref(),
         )
     }
+
+    /// The run whose gates say what the state of the task is: the last one, or an earlier
+    /// one if the task is as it was because a conversation or a fix changed nothing.
+    #[must_use]
+    pub fn checked_run(&self) -> u32 {
+        let last = self.checks.last().map(|check| check.run);
+        match (self.task.state, last) {
+            (TaskState::Passed | TaskState::Failed, Some(run)) => run,
+            _ => self.runs,
+        }
+    }
 }
 
 /// One run of the agent, which may still be waiting to start.
@@ -129,6 +141,9 @@ pub struct AgentReport {
     pub prompt: Option<String>,
     /// The whole text that the agent got, once it was started with one.
     pub agent_prompt: Option<String>,
+    /// What the agent was to fix, if the user let it fix something. The prompt is then the
+    /// one that they confirmed.
+    pub fix: Vec<Fault>,
 }
 
 impl AgentReport {
@@ -139,6 +154,7 @@ impl AgentReport {
             agent,
             prompt,
             agent_prompt: None,
+            fix: Vec::new(),
         }
     }
 }
@@ -220,8 +236,8 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
     let mut interactive = false;
     let mut runs = vec![RunChecks::default()];
     let mut found = Found::default();
-    // What holds again if a conversation ends and nothing changed.
-    let mut before_conversation = Found::default();
+    // What holds again if an agent changed nothing.
+    let mut before_run = Found::default();
     for recorded in events {
         let run = runs.last_mut().expect("there is a run");
         match recorded.event {
@@ -249,21 +265,26 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
                 interactive = change.interactive().unwrap_or(interactive);
                 if change.starts_run() {
                     runs.push(RunChecks::default());
-                    if change.starts_conversation() {
-                        before_conversation = std::mem::take(&mut found);
+                    if change.retry.is_some() {
+                        before_run = std::mem::take(&mut found);
                     }
                     found.risk = None;
                     found.signals.clear();
                 }
-                // Only a conversation that changed nothing leads from here to there.
-                if (change.from, change.to) == (TaskState::Running, TaskState::Passed) {
-                    found = std::mem::take(&mut before_conversation);
+                // Only an agent that changed nothing leads from here to there.
+                if change.from == TaskState::Running
+                    && matches!(change.to, TaskState::Passed | TaskState::Failed)
+                {
+                    found = std::mem::take(&mut before_run);
                 }
                 found.decision = change.decision.or(found.decision);
                 if let Some(retry) = change.retry {
                     (found.commit, found.diff, found.decision) = (None, None, None);
                     let run = u32::try_from(runs.len()).unwrap_or(u32::MAX);
-                    agent_runs.push(AgentReport::new(run, Some(retry.agent), retry.prompt));
+                    agent_runs.push(AgentReport {
+                        fix: retry.fix,
+                        ..AgentReport::new(run, Some(retry.agent), retry.prompt)
+                    });
                 }
             }
             Event::ProcessGroupStarted(_)

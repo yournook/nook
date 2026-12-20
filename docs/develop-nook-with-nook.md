@@ -69,6 +69,8 @@ If a task ran more than once, `nook task log <task-id> <gate>` prints the log of
 
 If the gate "mutants" did not pass, its output lists the changes to the code that no test noticed. It is in the details, and in `nook task log <task-id> mutants`. Retry the task with a prompt that asks for the missing tests, or approve it if a test is not worth it. To retry a task that needs review, reject it first. The gate took 22 minutes to try 135 such changes. With many more, it can run past its timeout, and then the list is not complete.
 
+In this gate, a single test fails after 5 minutes, so a change that makes a test run forever counts as noticed. If the gate fails before it tries any change, look for such a test in its output. At its end, and also when Nook stops it, the gate stops every process that its tests left and deletes their temporary files. Those are in a directory `/tmp/nkm.…` of its own, so other gates can run at the same time. If something kills the script itself without asking it to stop first, that directory stays, and you can delete it.
+
 ## Follow the pull request
 
 Nook pushes a task that passed or that you approved, and opens its pull request, whichever way you started it. [Pull requests](terminal-ui.md#pull-requests) has the details, what this needs, and how to turn it off.

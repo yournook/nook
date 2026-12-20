@@ -571,7 +571,9 @@ impl Supervisor {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use nook_test_support::{TempHome, kill_process_group, live_processes_in_group, wait_until};
+    use nook_test_support::{
+        TempHome, kill_process_group, live_processes_in_group, run_until_stopped, wait_until,
+    };
     use tokio::process::Command;
 
     use super::{ProcessGroup, Supervisor, terminate};
@@ -588,23 +590,23 @@ mod tests {
         }
     }
 
-    fn sleep_command() -> Command {
-        let mut command = Command::new("sleep");
-        command.arg("600");
+    fn endless_command() -> Command {
+        let mut command = Command::new("sh");
+        command.args(["-c", &format!("exec {}", run_until_stopped())]);
         command
     }
 
     #[tokio::test]
     async fn spawn_after_shutdown_is_refused() {
         let supervisor = Supervisor::new();
-        let pgid = supervisor.spawn(sleep_command()).unwrap().pgid;
+        let pgid = supervisor.spawn(endless_command()).unwrap().pgid;
         let _cleanup = KillGroup(pgid);
 
         supervisor.shutdown().await.unwrap();
 
         assert_eq!(live_processes_in_group(pgid), Vec::<u32>::new());
         assert!(matches!(
-            supervisor.spawn(sleep_command()),
+            supervisor.spawn(endless_command()),
             Err(Error::DaemonStopping)
         ));
     }
@@ -613,13 +615,12 @@ mod tests {
     async fn terminate_kills_a_group_that_ignores_sigterm() {
         let home = TempHome::new();
         let ready = home.path().join("ready");
-        // The shell and its `sleep` both ignore SIGTERM (an ignored signal
+        // The shell and its child both ignore SIGTERM (an ignored signal
         // stays ignored across exec), so only SIGKILL stops them. The file
         // tells the test that the trap is in place.
+        let script = format!(r#"trap "" TERM; : > "$1"; {} & wait"#, run_until_stopped());
         let mut command = Command::new("sh");
-        command
-            .args(["-c", r#"trap "" TERM; : > "$1"; sleep 600 & wait"#, "sh"])
-            .arg(&ready);
+        command.args(["-c", &script, "sh"]).arg(&ready);
         let (group, _spawned) = ProcessGroup::spawn(command).unwrap();
         let pgid = group.id();
         let _cleanup = KillGroup(pgid);

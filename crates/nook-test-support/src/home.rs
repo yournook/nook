@@ -20,16 +20,19 @@ pub struct TempHome {
 }
 
 impl TempHome {
-    /// Creates a directory under `/tmp`.
+    /// Creates a directory under `/tmp`, or under the directory that the variable
+    /// `NOOK_TEST_TMP` names. `scripts/mutants.sh` sets it, to find and delete what
+    /// the tests that it killed have left.
     ///
     /// # Panics
     ///
     /// Panics if the directory cannot be created.
     #[must_use]
     pub fn new() -> Self {
+        let parent = std::env::var_os("NOOK_TEST_TMP").unwrap_or_else(|| "/tmp".into());
         let dir = tempfile::Builder::new()
             .prefix("nk")
-            .tempdir_in("/tmp")
+            .tempdir_in(parent)
             .expect("temporary home should be created");
         let path = dir
             .path()

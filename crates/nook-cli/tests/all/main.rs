@@ -40,6 +40,8 @@ mod interactive;
 mod issues;
 #[path = "../judgment.rs"]
 mod judgment;
+#[path = "../mutants_script.rs"]
+mod mutants_script;
 #[path = "../note.rs"]
 mod note;
 #[path = "../notify.rs"]

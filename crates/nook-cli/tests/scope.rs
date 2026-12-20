@@ -5,7 +5,9 @@ mod common;
 use std::process::{Output, Stdio};
 
 use common::{LONG, StopDaemon};
-use nook_test_support::{FakeAgent, TempHome, TestRepo, stderr_of, stdout_of, wait_until};
+use nook_test_support::{
+    FakeAgent, TempHome, TestRepo, run_until_stopped, stderr_of, stdout_of, wait_until,
+};
 use serde_json::{Value, json};
 
 /// The registered project `app` with one slot. Its first agent changes
@@ -28,9 +30,11 @@ impl Fixture {
         repo.write_nook_toml(&format!(
             "max_parallel = 1\n\
              [[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\
-             [[agent]]\nname = \"slow\"\ncommand = \"/bin/sleep\"\nargs = [\"600\"]\n\
+             [[agent]]\nname = \"slow\"\ncommand = \"/bin/sh\"\n\
+             args = [\"-c\", \"exec {}\"]\n\
              [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
-            agent.path().display()
+            agent.path().display(),
+            run_until_stopped()
         ));
         repo.commit("initial commit");
         home.register_project("app", repo.path());

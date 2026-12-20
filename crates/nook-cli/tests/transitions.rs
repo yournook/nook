@@ -28,7 +28,8 @@ use nook_core::task::TaskState::{
 };
 use nook_core::transition::{Trigger, transitions};
 use nook_test_support::{
-    FakeAgent, FakeGitHub, Merge, Step, TempHome, TestRepo, live_processes_in_group, wait_until,
+    FakeAgent, FakeGitHub, Merge, Step, TempHome, TestRepo, live_processes_in_group,
+    run_until_stopped, wait_until,
 };
 use rustix::process::{Pid, Signal, kill_process};
 use serde_json::Value;
@@ -573,9 +574,12 @@ fn a_task_that_needs_review_is_rejected() {
 
 #[test]
 fn checks_fail() {
-    let config = "[[gate]]\nname = \"test\"\ncommand = \"exit 9\"\n\
-                  [[gate]]\nname = \"slow\"\ncommand = \"sleep 600\"\ntimeout = \"1s\"\n";
-    let fixture = Fixture::new(&FakeAgent::new(), config);
+    let config = format!(
+        "[[gate]]\nname = \"test\"\ncommand = \"exit 9\"\n\
+         [[gate]]\nname = \"slow\"\ncommand = \"{}\"\ntimeout = \"1s\"\n",
+        run_until_stopped()
+    );
+    let fixture = Fixture::new(&FakeAgent::new(), &config);
     let _stop = StopDaemon(&fixture.home);
 
     fixture.nook(&["run", "a prompt", "--wait"], 4);
@@ -637,9 +641,12 @@ fn a_failed_task_is_rechecked() {
 fn a_task_that_ended_in_an_error_is_rechecked() {
     // The check waits until it is stopped, and passes once `go` exists.
     let go = |fixture: &Fixture| fixture.home.path().join("go");
-    let config = "[[gate]]\nname = \"test\"\n\
-                  command = 'test -e \"$HOME/go\" || { touch \"$NOOK_CHECK_DIR/ready\"; exec sleep 600; }'\n";
-    let fixture = Fixture::new(&FakeAgent::new().write("added", "x\n"), config);
+    let config = format!(
+        "[[gate]]\nname = \"test\"\ncommand = '''test -e \"$HOME/go\" || \
+         {{ touch \"$NOOK_CHECK_DIR/ready\"; exec {}; }}'''\n",
+        run_until_stopped()
+    );
+    let fixture = Fixture::new(&FakeAgent::new().write("added", "x\n"), &config);
     let _stop = StopDaemon(&fixture.home);
     fixture.nook(&["run", "a prompt"], 0);
     let ready = fixture
@@ -1129,9 +1136,11 @@ fn assert_ends_once_the_store_works(state: TaskState) {
     let agent = FakeAgent::new().step(Step::Background(vec![Step::WaitForFile(PathBuf::from(
         "never",
     ))]));
-    let config = "[worktree]\nsetup = \"true\"\n\
-                  [[gate]]\nname = \"test\"\ncommand = \"sleep 600 &\"\n";
-    let fixture = Fixture::new(&agent, config);
+    let config = format!(
+        "[worktree]\nsetup = \"true\"\n[[gate]]\nname = \"test\"\ncommand = \"{} &\"\n",
+        run_until_stopped()
+    );
+    let fixture = Fixture::new(&agent, &config);
     let _stop = StopDaemon(&fixture.home);
     let refusal = Refusal::of_transitions_from(&fixture, state);
     let mut waiting = fixture

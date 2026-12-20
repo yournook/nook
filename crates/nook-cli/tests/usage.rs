@@ -8,8 +8,8 @@ use std::process::Command;
 
 use common::{LONG, StopDaemon};
 use nook_test_support::{
-    TempHome, Terminal, TerminalOptions, TestRepo, live_processes_in_group, wait_until,
-    write_executable,
+    TempHome, Terminal, TerminalOptions, TestRepo, live_processes_in_group, run_until_stopped,
+    wait_until, write_executable,
 };
 
 /// What Claude Code answered once. The times of it are over, so a test moves them.
@@ -124,7 +124,10 @@ fn a_later_failure_keeps_the_numbers_and_the_dialog_says_why_it_failed() {
 
 #[test]
 fn the_board_shows_that_claude_is_asked_and_nothing_is_left_of_it_once_the_ui_is_gone() {
-    let fixture = Fixture::new("echo $$ > \"$0-group\"\nsleep 600 &\nwait");
+    let fixture = Fixture::new(&format!(
+        "echo $$ > \"$0-group\"\n{} &\nwait",
+        run_until_stopped()
+    ));
     let _stop = fixture.start();
     let terminal = fixture.open();
     terminal.wait_for_text(LONG, "claude  -");

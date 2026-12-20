@@ -20,8 +20,8 @@ use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
 use nook_test_support::{
-    Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, TestRepo, stderr_of, wait_until,
-    write_executable,
+    Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, TestRepo, run_until_stopped,
+    stderr_of, test_is_there, wait_until, wait_while, write_executable,
 };
 use rustix::process::{Pid, Signal, kill_process};
 
@@ -37,12 +37,18 @@ const READS_A_LINE: &str = "test -t 0 && test -t 1 && test -t 2\n\
 /// Runs until it is stopped, with a job in the group of the agent and one that a
 /// shell with job control put in a group of its own, which ignores the hangup.
 /// Neither ends by itself.
-const LEAVES_JOBS: &str = "sleep 600 & echo $! > \"$records/child\"\n\
-     bash -c 'set -m; (trap \"\" HUP TERM; exec sleep 600) & echo $! > \"$1/job\"' \
-     bash \"$records\"\n\
-     echo $$ > \"$records/agent\"\n\
-     echo waiting\n\
-     while :; do sleep 0.05; done\n";
+fn leaves_jobs() -> String {
+    let runs = run_until_stopped();
+    format!(
+        "{runs} & echo $! > \"$records/child\"\n\
+         export runs=\"exec {runs}\"\n\
+         bash -c 'set -m; (trap \"\" HUP TERM; eval \"$runs\") & echo $! > \"$1/job\"' \
+         bash \"$records\"\n\
+         echo $$ > \"$records/agent\"\n\
+         echo waiting\n{}\n",
+        wait_while(":")
+    )
+}
 
 /// The registered project `app`.
 struct Fixture {
@@ -172,7 +178,7 @@ impl Fixture {
         });
     }
 
-    /// The processes of [`LEAVES_JOBS`], once all of them run.
+    /// The processes of [`leaves_jobs`], once all of them run.
     fn jobs(&self) -> Vec<Pid> {
         ["child", "job", "agent"]
             .map(|name| {
@@ -289,12 +295,14 @@ fn without_a_prompt_the_arguments_that_contain_it_are_left_out() {
 #[test]
 fn the_agent_goes_on_without_a_client_and_a_later_one_gets_the_same_screen() {
     // Drawn over several messages, with colors, a moved cursor and cleared parts.
-    let script = "printf '\\033[2J\\033[3;5H\\033[31mred\\033[m first'\n\
-                  while [ ! -e \"$records/detached\" ]; do sleep 0.01; done\n\
-                  printf '\\033[3;9Hsecond\\033[5;1H\\033[7mdone\\033[m> '\n\
-                  read -r line\n\
-                  echo \"$line\" > added\n";
-    let fixture = Fixture::new(script, &format!("{INTERACTIVE}{PASSING}"));
+    let script = format!(
+        "printf '\\033[2J\\033[3;5H\\033[31mred\\033[m first'\n{}\n\
+         printf '\\033[3;9Hsecond\\033[5;1H\\033[7mdone\\033[m> '\n\
+         read -r line\n\
+         echo \"$line\" > added\n",
+        wait_while("[ ! -e \"$records/detached\" ]")
+    );
+    let fixture = Fixture::new(&script, &format!("{INTERACTIVE}{PASSING}"));
     let _stop = StopDaemon(&fixture.home);
     // Larger than the others, so the size changes during the session.
     let mut first = Terminal::spawn(
@@ -333,13 +341,12 @@ fn the_agent_goes_on_without_a_client_and_a_later_one_gets_the_same_screen() {
 
 #[test]
 fn the_agent_gets_the_size_of_the_window_and_its_changes() {
-    let script = "while [ \"$(stty size)\" != '30 90' ]; do sleep 0.01; done\n\
-                  echo 'first size'\n\
-                  while [ \"$(stty size)\" != '20 60' ]; do sleep 0.01; done\n\
-                  echo 'second size'\n\
-                  read -r line\n\
-                  touch added\n";
-    let fixture = Fixture::new(script, &format!("{INTERACTIVE}{PASSING}"));
+    let script = format!(
+        "{}\necho 'first size'\n{}\necho 'second size'\nread -r line\ntouch added\n",
+        wait_while("[ \"$(stty size)\" != '30 90' ]"),
+        wait_while("[ \"$(stty size)\" != '20 60' ]")
+    );
+    let fixture = Fixture::new(&script, &format!("{INTERACTIVE}{PASSING}"));
     let _stop = StopDaemon(&fixture.home);
     let options = TerminalOptions::default().size(30, 90);
     let mut terminal = Terminal::spawn(fixture.command(&["run", "--interactive"]), &options);
@@ -402,8 +409,8 @@ fn a_client_that_leaves_right_after_typing_still_reaches_the_agent() {
 /// client has to end by `leave`, and the terminal has to be given back.
 #[track_caller]
 fn assert_can_leave_a_busy_agent(leave: impl FnOnce(&Terminal)) {
-    let script = "echo waiting\nwhile :; do sleep 0.05; done\n";
-    let fixture = Fixture::new(script, &format!("{INTERACTIVE}{PASSING}"));
+    let script = format!("echo waiting\n{}\n", wait_while(":"));
+    let fixture = Fixture::new(&script, &format!("{INTERACTIVE}{PASSING}"));
     let _stop = StopDaemon(&fixture.home);
     let mut terminal = fixture.terminal(&["run", "--interactive"]);
     terminal.wait_for_text(LONG, "waiting");
@@ -434,12 +441,16 @@ fn a_signal_ends_the_client_while_the_agent_does_not_read() {
 /// it. The parent here has left the session, so nook does not stop it.
 #[test]
 fn a_job_that_nobody_reaps_does_not_spoil_a_session() {
-    let script = "perl -e 'use POSIX; if (!fork) { setpgid(0, 0); exec qw(sleep 600) } \
-                  setsid(); open(F, q(>), $ARGV[0]); print F $$; close F; sleep 600' \
-                  \"$records/parent\" &\n\
-                  while [ ! -s \"$records/parent\" ]; do sleep 0.01; done\n\
-                  touch added\n";
-    let fixture = Fixture::new(script, &format!("{INTERACTIVE}{PASSING}"));
+    let script = format!(
+        "export runs=\"exec {}\"\n\
+         perl -e 'use POSIX; if (!fork) {{ setpgid(0, 0); exec $ENV{{runs}} }} \
+         setsid(); open(F, q(>), $ARGV[0]); print F $$; close F; exec $ENV{{runs}}' \
+         \"$records/parent\" &\n{}\n\
+         touch added\n",
+        run_until_stopped(),
+        wait_while("[ ! -s \"$records/parent\" ]")
+    );
+    let fixture = Fixture::new(&script, &format!("{INTERACTIVE}{PASSING}"));
     let _stop = StopDaemon(&fixture.home);
 
     fixture.start();
@@ -453,7 +464,7 @@ fn a_job_that_nobody_reaps_does_not_spoil_a_session() {
 
 #[test]
 fn stopping_the_task_stops_every_process_of_the_session() {
-    let fixture = Fixture::new(LEAVES_JOBS, &format!("{INTERACTIVE}{PASSING}"));
+    let fixture = Fixture::new(&leaves_jobs(), &format!("{INTERACTIVE}{PASSING}"));
     let _stop = StopDaemon(&fixture.home);
     let mut terminal = fixture.terminal(&["run", "--interactive"]);
     terminal.wait_for_text(LONG, "waiting");
@@ -473,7 +484,7 @@ fn stopping_the_task_stops_every_process_of_the_session() {
 #[test]
 fn finishing_a_session_stops_its_processes_and_goes_on_to_the_checks() {
     // Exits with another code than 0 when it is told to end.
-    let script = format!("touch added\n{LEAVES_JOBS}");
+    let script = format!("touch added\n{}", leaves_jobs());
     let fixture = Fixture::new(&script, &format!("{INTERACTIVE}{PASSING}"));
     let _stop = StopDaemon(&fixture.home);
     let mut terminal = fixture.terminal(&["run", "--interactive"]);
@@ -608,14 +619,18 @@ fn the_changes_of_an_agent_are_found_while_it_runs_and_nothing_is_touched() {
 #[test]
 fn an_agent_that_never_rests_is_not_disturbed_and_seldom_looked_at() {
     // Any of these commands fails if something else holds the lock of the index.
-    let script = "count=0\n\
-                  while [ ! -e \"$records/end\" ]; do\n\
-                  count=$((count + 1)); echo $count > added; echo $count > \"new-$count\"\n\
-                  git add --all; git commit -q -m \"$count\"; git status > \"$records/status\"\n\
-                  rm \"new-$count\"; git checkout -q -- .\n\
-                  done\n\
-                  echo $count > \"$records/count\"\n";
-    let fixture = Fixture::new(script, &format!("{INTERACTIVE}{PASSING}"));
+    let script = format!(
+        "count=0\n\
+         while [ ! -e \"$records/end\" ]; do\n\
+         {} || exit 1\n\
+         count=$((count + 1)); echo $count > added; echo $count > \"new-$count\"\n\
+         git add --all; git commit -q -m \"$count\"; git status > \"$records/status\"\n\
+         rm \"new-$count\"; git checkout -q -- .\n\
+         done\n\
+         echo $count > \"$records/count\"\n",
+        test_is_there()
+    );
+    let fixture = Fixture::new(&script, &format!("{INTERACTIVE}{PASSING}"));
     let _stop = StopDaemon(&fixture.home);
     fixture.start();
     wait_until(LONG, || {
@@ -656,7 +671,7 @@ fn an_agent_that_never_rests_is_not_disturbed_and_seldom_looked_at() {
 #[test]
 fn the_timeout_stops_every_process_of_the_session() {
     let config = format!("timeout = \"2s\"\n{INTERACTIVE}{PASSING}");
-    let fixture = Fixture::new(LEAVES_JOBS, &config);
+    let fixture = Fixture::new(&leaves_jobs(), &config);
     let _stop = StopDaemon(&fixture.home);
     fixture.start();
     fixture.keep_active_until("agent");
@@ -687,7 +702,7 @@ fn an_agent_that_goes_on_printing_does_not_time_out() {
 
 #[test]
 fn stopping_the_daemon_stops_every_process_of_the_session() {
-    let fixture = Fixture::new(LEAVES_JOBS, &format!("{INTERACTIVE}{PASSING}"));
+    let fixture = Fixture::new(&leaves_jobs(), &format!("{INTERACTIVE}{PASSING}"));
     let _stop = StopDaemon(&fixture.home);
     let mut terminal = fixture.terminal(&["run", "--interactive"]);
     terminal.wait_for_text(LONG, "waiting");
@@ -705,9 +720,11 @@ fn stopping_the_daemon_stops_every_process_of_the_session() {
 
 #[test]
 fn an_agent_that_exits_with_code_0_because_the_daemon_stops_has_not_succeeded() {
-    let script = "trap 'exit 0' TERM\necho > \"$records/agent\"\n\
-                  while :; do sleep 0.05; done\n";
-    let fixture = Fixture::new(script, &format!("{INTERACTIVE}{PASSING}"));
+    let script = format!(
+        "trap 'exit 0' TERM\necho > \"$records/agent\"\n{}\n",
+        wait_while(":")
+    );
+    let fixture = Fixture::new(&script, &format!("{INTERACTIVE}{PASSING}"));
     let _stop = StopDaemon(&fixture.home);
     fixture.start();
     wait_until(LONG, || {
@@ -724,7 +741,7 @@ fn an_agent_that_exits_with_code_0_because_the_daemon_stops_has_not_succeeded() 
 
 #[test]
 fn a_daemon_that_was_killed_leaves_no_process_once_the_next_one_runs() {
-    let fixture = Fixture::new(LEAVES_JOBS, &format!("{INTERACTIVE}{PASSING}"));
+    let fixture = Fixture::new(&leaves_jobs(), &format!("{INTERACTIVE}{PASSING}"));
     let _stop = StopDaemon(&fixture.home);
     fixture.start();
     let jobs = fixture.jobs();
@@ -840,9 +857,11 @@ fn a_session_that_has_ended_cannot_be_attached_to() {
 
 #[test]
 fn a_client_does_not_wait_for_the_checks_of_a_recheck() {
-    let gate = "[[gate]]\nname = \"test\"\ncommand = '''r=../../../../records; \
-                if test -e $r/hold; then touch $r/held; \
-                while test -e $r/hold; do sleep 0.01; done; fi; test -e $r/held'''\n";
+    let gate = format!(
+        "[[gate]]\nname = \"test\"\ncommand = '''r=../../../../records; \
+         if test -e $r/hold; then touch $r/held; {}; fi; test -e $r/held'''\n",
+        wait_while("test -e $r/hold")
+    );
     let fixture = Fixture::new("touch added\n", &format!("{INTERACTIVE}{gate}"));
     let _stop = StopDaemon(&fixture.home);
     fixture.start();

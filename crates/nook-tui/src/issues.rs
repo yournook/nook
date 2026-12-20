@@ -287,7 +287,7 @@ impl App {
             return;
         };
         let url = url.to_owned();
-        self.bottom = Bottom::Message(format!("Opening {name} in the browser."));
+        self.bottom = Bottom::done(format!("Opening {name} in the browser."));
         self.asks.push(Ask::Open { url });
     }
 }

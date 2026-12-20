@@ -538,7 +538,7 @@ impl App {
                 talk.type_to_agent();
                 let bytes = encode::key(control('g'), talk.parser.screen());
                 self.type_bytes(bytes, false);
-                self.bottom = Bottom::Message("ctrl+g went to the agent.".to_owned());
+                self.bottom = Bottom::done("ctrl+g went to the agent.");
             }
             _ => {}
         }

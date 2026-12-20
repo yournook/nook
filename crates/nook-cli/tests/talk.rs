@@ -445,10 +445,13 @@ fn an_agent_reaches_the_clipboard_after_the_mouse_unless_copying_is_turned_off()
 
         terminal.send(&mouse(0, (0, 0), 'M'));
         terminal.send(&mouse(0, (0, 0), 'm'));
+        if copies {
+            // It goes away on its own, so nothing else is waited for before it.
+            terminal.wait_for_text(LONG, "Sent 1 line to the clipboard of your terminal.");
+        }
         terminal.wait_for_text(LONG, "done");
 
         if copies {
-            terminal.wait_for_text(LONG, "Sent 1 line to the clipboard of your terminal.");
             wait_until(LONG, || {
                 printed(&terminal, "\x1b]52;c;eWVz\x1b\\")
                     .then_some(())

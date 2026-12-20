@@ -155,7 +155,7 @@ pub(crate) fn on_the_board(
 ) -> Option<Rect> {
     if matches!(
         app.bottom,
-        Bottom::Message(_) | Bottom::Wrong(_) | Bottom::Leave(_)
+        Bottom::Message(_) | Bottom::Done { .. } | Bottom::Wrong(_) | Bottom::Leave(_)
     ) {
         return None;
     }
@@ -508,6 +508,7 @@ mod tests {
         let before = row(&mut app, SIZE);
         for bottom in [
             Bottom::Message(said.to_owned()),
+            Bottom::done(said),
             Bottom::Wrong(said.to_owned()),
         ] {
             app.bottom = bottom;

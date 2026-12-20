@@ -230,8 +230,15 @@ pub(crate) enum LeaveKey {
 pub(crate) enum Bottom {
     /// The keys that work now.
     Keys,
-    /// A message, until the next key.
+    /// What the user can do next, what they wait for, or something to keep, until the
+    /// next key.
     Message(String),
+    /// What was done, until the next key or until its time is over. It was first drawn
+    /// at `since`.
+    Done {
+        text: String,
+        since: Option<SystemTime>,
+    },
     /// What went wrong, until the next key.
     Wrong(String),
     /// The question whether to leave, which the same key answers.
@@ -800,7 +807,7 @@ impl App {
         let needs = board.column(Group::NeedsYou);
         let Some(last) = needs.len().checked_sub(1) else {
             if !self.go_to_a_project_that_needs_you(forward) {
-                self.bottom = Bottom::Message("No task needs you.".to_owned());
+                self.bottom = Bottom::done("No task needs you.");
             }
             return;
         };
@@ -1165,14 +1172,11 @@ mod tests {
         };
 
         app.answered(done("web"));
-        assert_eq!(
-            app.bottom,
-            Bottom::Message("web: Created task 3 on nook/3.".to_owned())
-        );
+        assert_eq!(app.bottom, Bottom::done("web: Created task 3 on nook/3."));
 
         app.answered(done("api"));
         let said = "Created task 3 on nook/3.";
-        assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
+        assert_eq!(app.bottom, Bottom::done(said));
 
         let refused = Answer::Done {
             form: 0,

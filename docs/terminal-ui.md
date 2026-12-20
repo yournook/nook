@@ -97,6 +97,13 @@ The mark is then `▸`. The setting belongs to you, so the `nook.toml` of a repo
 
 A click chooses a card, and a click on the chosen card opens its details. The wheel moves through the column under the pointer. The buttons in the last row, also those of the details, do the same as their keys when you click them.
 
+### Messages
+
+The row above the last one says what came of your last action.
+
+- **A message that only confirms something**, such as `The project is now called api.`, is at the right, and goes away after 4 seconds, or at the next key. The 4 seconds begin when the message is on the screen. A message that comes while a dialog or a field is open waits until you close it.
+- **Everything else** is at the left, and stays until the next key: what went wrong, what you can do next, such as `Rejected task 4. t runs the agent again.`, the commit that has the changes of a dropped task, and the question whether to leave.
+
 ### The usage of Claude Code
 
 If an agent of one of your projects runs Claude Code, the row above the last one says at the right how much of your plan is used, and how long it is until each limit starts again:
@@ -107,7 +114,7 @@ claude  5% 3h41m   49% 1d8h
 
 The first limit is that of 5 hours, and the second that of a week.
 
-From 80% on, or if Claude Code says so, a limit has `!` in front and stands out. If there is not enough room, only the limit that Claude Code marks is there, and then nothing. A message or a question takes the place of the usage until the next key.
+From 80% on, or if Claude Code says so, a limit has `!` in front and stands out. If there is not enough room, only the limit that Claude Code marks is there, and then nothing. [A message](#messages) or a question takes the place of the usage as long as it is there.
 
 `u`, or a click on it, opens a dialog with every limit that Claude Code reports, the time at which each one starts again, whether credits pay for more, and how old the numbers are. If they cannot be found out, the board shows nothing, and the dialog says why.
 

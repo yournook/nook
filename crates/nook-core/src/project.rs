@@ -19,14 +19,22 @@
 //! [projects.my-app-k3x9]
 //! name = "My App"
 //! git_dir = "/Users/me/src/my-app/.git"
+//! added_at_ms = 1767225600000
 //! ```
 //!
 //! An entry without `name`, as older versions of nook wrote them, shows its
 //! key as the display name. The entry is not rewritten until it is renamed.
 //!
+//! `added_at_ms` is the time at which [`register`] added the project, in
+//! milliseconds since the epoch. [`Registry::in_order_added`] orders the
+//! projects by it, the oldest first, so that a project keeps its place. An
+//! entry without it, as older versions of nook wrote them, comes before the
+//! others, and equal times are ordered by internal name.
+//!
 //! A project that was removed keeps its entry, with the time in
 //! `removed_at_ms`. Nook then acts as if the project were not registered, and
-//! [`register`] finds the entry again, with everything stored under its name.
+//! [`register`] finds the entry again, with everything stored under its name,
+//! `added_at_ms` included, so that the project returns to its place.
 //!
 //! Keys nook does not know are kept as they are, so a registry written by a
 //! newer nook can still be read and updated by an older one.
@@ -58,6 +66,7 @@ const SUFFIX_LEN: usize = 4;
 const NAME_KEY: &str = "name";
 const GIT_DIR_KEY: &str = "git_dir";
 const REMOVED_KEY: &str = "removed_at_ms";
+const ADDED_KEY: &str = "added_at_ms";
 
 /// A valid internal project name.
 ///
@@ -231,6 +240,9 @@ pub struct Registry {
     document: Table,
     projects: BTreeMap<ProjectName, Project>,
     removed: BTreeMap<ProjectName, Removed>,
+    /// When each project was added, in milliseconds since the epoch, for the
+    /// entries that have it. A removed project keeps its time.
+    added: BTreeMap<ProjectName, i64>,
 }
 
 /// A project that was removed, so that only [`register`] finds it.
@@ -263,6 +275,18 @@ impl Registry {
     /// Every registered project, ordered by internal name.
     pub fn projects(&self) -> impl Iterator<Item = Project> + '_ {
         self.projects.values().cloned()
+    }
+
+    /// Every registered project, in the order in which they were added. A
+    /// project without the time of its registration comes before the others,
+    /// and projects with the same time are ordered by internal name.
+    #[must_use]
+    pub fn in_order_added(&self) -> Vec<Project> {
+        let mut projects: Vec<_> = self.projects.values().cloned().collect();
+        // The sort is stable and `projects` is ordered by internal name, which
+        // settles equal times. A missing time is less than any time.
+        projects.sort_by_key(|project| self.added.get(&project.name).copied());
+        projects
     }
 
     /// The project registered under the internal name `name`.
@@ -357,6 +381,7 @@ impl Registry {
             .map_err(|error: toml::de::Error| error.to_string())?;
         let mut projects = BTreeMap::new();
         let mut removed = BTreeMap::new();
+        let mut added = BTreeMap::new();
         let entries = match document.get("projects") {
             None => None,
             Some(Value::Table(entries)) => Some(entries),
@@ -391,6 +416,15 @@ impl Registry {
                     ));
                 }
             };
+            match entry.get(ADDED_KEY) {
+                None => {}
+                Some(Value::Integer(at_ms)) => {
+                    added.insert(name.clone(), *at_ms);
+                }
+                Some(_) => {
+                    return Err(format!("`projects.{name}.{ADDED_KEY}` must be an integer"));
+                }
+            }
             let project = Project {
                 name: name.clone(),
                 display_name,
@@ -409,11 +443,12 @@ impl Registry {
             document,
             projects,
             removed,
+            added,
         })
     }
 
-    /// Adds a project. Its `git_dir` must be valid UTF-8.
-    fn insert(&mut self, project: Project) {
+    /// Adds a project, added at `added_at_ms`. Its `git_dir` must be valid UTF-8.
+    fn insert(&mut self, project: Project, added_at_ms: i64) {
         let path = project
             .git_dir
             .to_str()
@@ -425,6 +460,7 @@ impl Registry {
             Value::String(project.display_name.to_string()),
         );
         entry.insert(GIT_DIR_KEY.to_owned(), Value::String(path));
+        entry.insert(ADDED_KEY.to_owned(), Value::Integer(added_at_ms));
         // `parse` has checked that `projects`, if present, is a table.
         if let Value::Table(entries) = self
             .document
@@ -433,6 +469,7 @@ impl Registry {
         {
             entries.insert(project.name.as_str().to_owned(), Value::Table(entry));
         }
+        self.added.insert(project.name.clone(), added_at_ms);
         self.projects.insert(project.name.clone(), project);
     }
 
@@ -520,7 +557,11 @@ impl Registry {
 /// `display_name` is. Use [`rename`] to change the display name.
 ///
 /// A repository whose project was removed gets that project back, under the same
-/// internal name. Its display name is `display_name`, or else the one it had.
+/// internal name, and it keeps the time it was added at. Its display name is
+/// `display_name`, or else the one it had.
+///
+/// A new project gets the time it is added at, in `added_at_ms`, which
+/// [`Registry::in_order_added`] orders by.
 ///
 /// The registry is locked while it is read and rewritten, and the new file
 /// replaces the old one in a single rename, so concurrent registrations do not
@@ -589,7 +630,7 @@ fn register_with(
         display_name: display_name.unwrap_or_else(|| DisplayName::from_folder(folder_name)),
         git_dir,
     };
-    registry.insert(project.clone());
+    registry.insert(project.clone(), now_ms());
     write_atomically(&nook.projects_file(), registry.to_toml().as_bytes())?;
     tracing::info!(
         project = %project.name,
@@ -600,30 +641,28 @@ fn register_with(
     Ok(Registration::Added(project))
 }
 
-/// Changes the display name of the project of the repository that contains
-/// `dir`. Nothing else changes: the internal name, the directories under
-/// `~/.nook`, and the other keys of the entry stay as they are.
+/// Changes the display name of the project `name`. Nothing else changes: the
+/// internal name, the directories under `~/.nook`, and the other keys of the
+/// entry stay as they are. It does not need the repository, so a project whose
+/// repository is gone can be renamed.
 ///
 /// The registry is locked and replaced as in [`register`].
 ///
 /// # Errors
 ///
-/// Returns the errors of [`find_repository`], [`Error::ProjectNotRegistered`]
-/// if the repository is not registered, and [`Error::ReadRegistry`],
-/// [`Error::InvalidRegistry`] or [`Error::WriteRegistry`] if the registry
-/// cannot be read or written.
-pub fn rename(nook: &NookDir, dir: &Path, display_name: DisplayName) -> Result<Project, Error> {
-    let git_dir = find_repository(dir)?;
-
+/// Returns [`Error::ProjectNotFound`] if no project has that name, and
+/// [`Error::ReadRegistry`], [`Error::InvalidRegistry`] or
+/// [`Error::WriteRegistry`] if the registry cannot be read or written.
+pub fn rename(
+    nook: &NookDir,
+    name: &ProjectName,
+    display_name: DisplayName,
+) -> Result<Project, Error> {
     let _lock = lock_registry(nook)?;
 
     let mut registry = Registry::load(nook)?;
-    let Some(project) = registry.find_by_git_dir(&git_dir) else {
-        return Err(Error::ProjectNotRegistered {
-            repository: git_dir,
-        });
-    };
-    registry.set_display_name(&project.name, display_name.clone());
+    let project = registry.find_by_name(name)?;
+    registry.set_display_name(name, display_name.clone());
     write_atomically(&nook.projects_file(), registry.to_toml().as_bytes())?;
     tracing::info!(
         project = %project.name,
@@ -656,10 +695,7 @@ pub(crate) fn unregister(nook: &NookDir, name: &ProjectName) -> Result<Project, 
 
     let mut registry = Registry::load(nook)?;
     let project = registry.find_by_name(name)?;
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    registry.remove(name, i64::try_from(now.as_millis()).unwrap_or(i64::MAX));
+    registry.remove(name, now_ms());
     write_atomically(&nook.projects_file(), registry.to_toml().as_bytes())?;
     tracing::info!(project = %name, "removed project");
     Ok(project)
@@ -728,6 +764,14 @@ pub fn relocate(nook: &NookDir, name: &ProjectName, dir: &Path) -> Result<Reloca
         project: Project { git_dir, ..project },
         unrepaired,
     })
+}
+
+/// The time now, in milliseconds since the epoch.
+fn now_ms() -> i64 {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    i64::try_from(now.as_millis()).unwrap_or(i64::MAX)
 }
 
 /// Whether both paths lead to the same existing directory.
@@ -1389,10 +1433,8 @@ mod tests {
             ),
         )
         .unwrap();
-        let in_subdirectory = repo.join("src");
-        std::fs::create_dir(&in_subdirectory).unwrap();
 
-        let project = rename(&nook, &in_subdirectory, display("Shop API")).unwrap();
+        let project = rename(&nook, &name("app-k3x9"), display("Shop API")).unwrap();
 
         assert_eq!(project.name, name("app-k3x9"));
         assert_eq!(project.display_name, display("Shop API"));
@@ -1420,7 +1462,7 @@ mod tests {
         init_repo(&repo);
         temp.register_project("app", &repo);
 
-        rename(&nook, &repo, display("Shop")).unwrap();
+        rename(&nook, &name("app"), display("Shop")).unwrap();
 
         let project = Registry::load(&nook).unwrap().resolve(&repo).unwrap();
         assert_eq!(project.name, name("app"));
@@ -1428,18 +1470,45 @@ mod tests {
     }
 
     #[test]
-    fn rename_of_an_unregistered_repository_is_rejected() {
+    fn rename_of_an_unknown_project_is_rejected() {
         let temp = TempHome::new();
         let nook = NookDir::new(temp.nook_dir());
         let repo = temp.path().join("repo");
         init_repo(&repo);
+        let other = added(&nook, &repo, None);
+        let before = std::fs::read_to_string(nook.projects_file()).unwrap();
 
-        let error = rename(&nook, &repo, display("Shop")).unwrap_err();
-        assert!(
-            matches!(error, Error::ProjectNotRegistered { .. }),
-            "{error:?}"
+        let error = rename(&nook, &name("unknown"), display("Shop")).unwrap_err();
+
+        assert!(matches!(error, Error::ProjectNotFound { .. }), "{error:?}");
+        assert_eq!(
+            std::fs::read_to_string(nook.projects_file()).unwrap(),
+            before
         );
-        assert!(!nook.projects_file().exists());
+        assert_eq!(
+            Registry::load(&nook)
+                .unwrap()
+                .find_by_name(&other.name)
+                .unwrap(),
+            other
+        );
+    }
+
+    #[test]
+    fn a_project_whose_repository_is_gone_can_be_renamed() {
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        let repo = temp.path().join("repo");
+        init_repo(&repo);
+        let project = added(&nook, &repo, None);
+        std::fs::remove_dir_all(&repo).unwrap();
+
+        let renamed = rename(&nook, &project.name, display("Shop")).unwrap();
+
+        assert_eq!(renamed.display_name, display("Shop"));
+        assert_eq!(renamed.git_dir, project.git_dir);
+        let registry = Registry::load(&nook).unwrap();
+        assert_eq!(registry.find_by_name(&project.name).unwrap(), renamed);
     }
 
     #[test]
@@ -1603,6 +1672,94 @@ mod tests {
         );
         let registry = Registry::load(&nook).unwrap();
         assert_eq!(registry.resolve(&repo).unwrap(), renamed);
+    }
+
+    #[test]
+    fn a_new_project_is_written_with_the_time_it_was_added_at() {
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        let repo = temp.path().join("repo");
+        init_repo(&repo);
+        let before = super::now_ms();
+
+        let project = added(&nook, &repo, None);
+
+        let after = super::now_ms();
+        let text = std::fs::read_to_string(nook.projects_file()).unwrap();
+        let document: toml::Table = text.parse().unwrap();
+        let entry = document["projects"][project.name.as_str()]
+            .as_table()
+            .unwrap();
+        let at_ms = entry["added_at_ms"].as_integer().expect(&text);
+        assert!((before..=after).contains(&at_ms), "{at_ms} in {text}");
+    }
+
+    #[test]
+    fn projects_are_ordered_by_the_time_they_were_added_at() {
+        let registry = Registry::parse(
+            "[projects.c-3333]\ngit_dir = \"/src/c/.git\"\nadded_at_ms = 10\n\
+             [projects.b-2222]\ngit_dir = \"/src/b/.git\"\nadded_at_ms = 30\n\
+             [projects.a-1111]\ngit_dir = \"/src/a/.git\"\nadded_at_ms = 20\n\
+             [projects.e-5555]\ngit_dir = \"/src/e/.git\"\nadded_at_ms = 20\n\
+             [projects.z-9999]\ngit_dir = \"/src/z/.git\"\n\
+             [projects.d-4444]\ngit_dir = \"/src/d/.git\"\n\
+             [projects.f-6666]\ngit_dir = \"/src/f/.git\"\nadded_at_ms = 5\nremoved_at_ms = 1\n",
+        )
+        .unwrap();
+
+        let order: Vec<_> = registry
+            .in_order_added()
+            .into_iter()
+            .map(|project| project.name.to_string())
+            .collect();
+
+        assert_eq!(
+            order,
+            ["d-4444", "z-9999", "c-3333", "a-1111", "e-5555", "b-2222"]
+        );
+        // The other order stays as it was.
+        let by_name: Vec<_> = registry.projects().map(|project| project.name).collect();
+        assert_eq!(by_name.first(), Some(&name("a-1111")));
+    }
+
+    #[test]
+    fn projects_are_registered_in_the_order_they_are_listed() {
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        let mut expected = Vec::new();
+        for folder in ["m", "b", "x"] {
+            let repo = temp.path().join(folder);
+            init_repo(&repo);
+            expected.push(added(&nook, &repo, None));
+            // The time has a resolution of a millisecond.
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+
+        let registry = Registry::load(&nook).unwrap();
+
+        assert_eq!(registry.in_order_added(), expected);
+    }
+
+    #[test]
+    fn a_restored_project_returns_to_its_place() {
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        let mut projects = Vec::new();
+        for folder in ["x", "a", "m"] {
+            let repo = temp.path().join(folder);
+            init_repo(&repo);
+            projects.push(added(&nook, &repo, None));
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        unregister(&nook, &projects[0].name).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+
+        let registry = Registry::load(&nook).unwrap();
+        assert_eq!(registry.in_order_added(), projects[1..]);
+        register(&nook, &temp.path().join("x"), None).unwrap();
+
+        let registry = Registry::load(&nook).unwrap();
+        assert_eq!(registry.in_order_added(), projects);
     }
 
     #[test]
@@ -1803,6 +1960,10 @@ mod tests {
             (
                 "[projects.app]\ngit_dir = \"/a\"\nremoved_at_ms = true",
                 "`projects.app.removed_at_ms` must be an integer",
+            ),
+            (
+                "[projects.app]\ngit_dir = \"/a\"\nadded_at_ms = \"now\"",
+                "`projects.app.added_at_ms` must be an integer",
             ),
             (
                 "[projects.app]\ngit_dir = \"/a\"\nname = 1",

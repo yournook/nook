@@ -12,7 +12,7 @@ pub fn rename(name: DisplayName) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
     let dir = std::env::current_dir().context("could not find the current directory")?;
     let old = Registry::load(&nook)?.resolve(&dir)?;
-    let project = project::rename(&nook, &dir, name)?;
+    let project = project::rename(&nook, &old.name, name)?;
     // Another project may have the new name, which the label tells apart.
     let label = Registry::load(&nook)?.label(&project);
     println!(

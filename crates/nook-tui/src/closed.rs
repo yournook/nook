@@ -64,7 +64,7 @@ impl App {
     pub(crate) fn chosen(&self) -> Option<TaskId> {
         match &self.closed {
             Some(closed) => closed.selected,
-            None => self.selected,
+            None => self.spaces.shown().selected,
         }
     }
 
@@ -73,7 +73,7 @@ impl App {
         let Some(closed) = &mut self.closed else {
             return;
         };
-        let tasks = closed_tasks(&self.live);
+        let tasks = closed_tasks(&self.spaces.shown().live);
         let found = tasks
             .iter()
             .position(|overview| Some(overview.task.id) == closed.selected);
@@ -91,7 +91,9 @@ impl App {
     /// Moves the choice by `steps` tasks. It stops at the ends.
     fn step_closed(&mut self, steps: isize) {
         if let Some(closed) = &mut self.closed {
-            let last = closed_tasks(&self.live).len().saturating_sub(1);
+            let last = closed_tasks(&self.spaces.shown().live)
+                .len()
+                .saturating_sub(1);
             closed.at = closed.at.saturating_add_signed(steps).min(last);
             closed.selected = None;
         }
@@ -160,12 +162,12 @@ pub(crate) fn draw(
 ) -> Option<Rect> {
     let look = app.look();
     let theme = look.theme;
-    let frame = frame_in(screen, app.layout == Layout::List, &app.link);
+    let frame = frame_in(screen, app.layout == Layout::List, &app.spaces.shown().link);
     let closed = app.closed.as_mut()?;
     if frame.width < 4 || frame.height < 4 {
         return None;
     }
-    let tasks = closed_tasks(&app.live);
+    let tasks = closed_tasks(&app.spaces.shown().live);
     canvas.fill(frame, theme.ground(Hue::Ground));
     let mut canvas = canvas.within(frame);
     let plural = if tasks.len() == 1 { "" } else { "s" };
@@ -231,7 +233,9 @@ pub(crate) fn draw(
             Button::new(KeyCode::Char(' '), "space", "keys"),
             Button::new(KeyCode::Char('q'), "q", "close"),
         ];
-        let chosen = closed.selected.and_then(|id| app.live.task(id));
+        let chosen = closed
+            .selected
+            .and_then(|id| app.spaces.shown().live.task(id));
         if let Some(overview) = chosen {
             all.push(Button::new(KeyCode::Enter, "enter", "open"));
             all.extend(Action::offered(overview).into_iter().map(Action::button));
@@ -368,7 +372,7 @@ mod tests {
 
     fn open_chosen(app: &mut App) {
         let chosen = app.chosen().unwrap();
-        let overview = app.live.task(chosen).unwrap().clone();
+        let overview = app.spaces.shown().live.task(chosen).unwrap().clone();
         open(app, results(&overview), &named);
     }
 
@@ -376,7 +380,7 @@ mod tests {
     fn v_lists_the_closed_tasks_with_the_last_one_first() {
         for size in SIZES {
             let mut app = board(size);
-            let before = app.selected;
+            let before = app.spaces.shown().selected;
             press_keys(&mut app, "v");
             let shown = screen(&mut app, size);
             assert!(shown.contains("closed  3 tasks"), "{shown}");
@@ -475,6 +479,7 @@ mod tests {
         match app.asks.pop() {
             Some(Ask::Do {
                 form,
+                project: _,
                 purpose,
                 request,
             }) => (form, purpose, request),
@@ -493,13 +498,14 @@ mod tests {
         let report = running.task.clone();
         let result = Ok(Box::new(Response::Task(report)));
         app.answered(Answer::Done {
+            project: app.spaces.shown().project.clone(),
             form,
             purpose,
             result,
         });
         put(&mut app, running);
         assert!(app.closed.is_none());
-        assert_eq!(app.selected, Some(id(3)));
+        assert_eq!(app.spaces.shown().selected, Some(id(3)));
     }
 
     #[test]
@@ -515,7 +521,7 @@ mod tests {
     fn dropping_an_open_task_sends_the_note_and_goes_back_to_the_board() {
         for (typed, note) in [("", None), ("too slow", Some("too slow".to_owned()))] {
             let mut app = board(SIZES[0]);
-            app.select(id(1));
+            app.spaces.shown_mut().select(id(1));
             app.settle_details();
             open_chosen(&mut app);
             press_keys(&mut app, &format!("D{typed}"));
@@ -537,13 +543,14 @@ mod tests {
                 },
             }));
             app.answered(Answer::Done {
+                project: app.spaces.shown().project.clone(),
                 form,
                 purpose,
                 result,
             });
             put(&mut app, closed);
             assert!(app.details.is_none());
-            assert_eq!(app.selected, Some(id(2)));
+            assert_eq!(app.spaces.shown().selected, Some(id(2)));
             let Bottom::Message(said) = &app.bottom else {
                 panic!("{:?}", app.bottom);
             };

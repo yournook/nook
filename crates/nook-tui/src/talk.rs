@@ -12,6 +12,7 @@ use std::num::NonZeroU16;
 use std::time::{Duration, SystemTime};
 
 use nook_client::text::one_line;
+use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
@@ -233,7 +234,8 @@ impl App {
     /// Opens the conversation of the current task, or asks the daemon to start one, or
     /// says why there is none.
     pub(crate) fn talk_to_current(&mut self) {
-        let Some(overview) = self.current().and_then(|id| self.live.task(id)) else {
+        let space = self.spaces.shown();
+        let Some(overview) = self.current().and_then(|id| space.live.task(id)) else {
             self.bottom = Bottom::Wrong("There is no task here.".to_owned());
             return;
         };
@@ -266,35 +268,50 @@ impl App {
             self.bottom = Bottom::Wrong(why);
             return;
         }
-        if !self.starting.insert(id) {
+        let space = self.spaces.shown_mut();
+        if !space.starting.insert(id) {
             return;
         }
+        let project = space.project.clone();
         self.bottom = Bottom::Message(format!("Starting a conversation about task {id}."));
         self.asks.push(Ask::Talk {
+            project: project.clone(),
             task: id,
-            request: Request::StartConversation {
-                project: self.project.clone(),
-                task: id,
-            },
+            request: Request::StartConversation { project, task: id },
         });
     }
 
-    /// Takes in whether the daemon started a conversation about task `id`. It opens
-    /// unless the user went on to something else.
-    pub(crate) fn talk_started(&mut self, id: TaskId, result: Result<(), String>) {
-        self.starting.remove(&id);
-        let is_elsewhere = self.form.is_some()
+    /// Takes in whether the daemon started a conversation about task `id` of
+    /// `project`. It opens unless the user went on to something else, or to another
+    /// project.
+    pub(crate) fn talk_started(
+        &mut self,
+        project: &ProjectName,
+        id: TaskId,
+        result: Result<(), String>,
+    ) {
+        if let Some(space) = self.spaces.by_project_mut(project) {
+            space.starting.remove(&id);
+        }
+        let is_elsewhere = self.spaces.shown().project != *project
+            || self.form.is_some()
             || self.menu.is_some()
             || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_))
             || self.current() != Some(id);
         match result {
-            Err(error) => self.tell(Bottom::Wrong(format!(
-                "No conversation about task {id}: {}",
-                one_line(&error)
-            ))),
-            Ok(()) if is_elsewhere => self.tell(Bottom::Message(format!(
-                "The agent of task {id} waits for you. i opens the conversation."
-            ))),
+            Err(error) => self.tell_about(
+                project,
+                Bottom::Wrong(format!(
+                    "No conversation about task {id}: {}",
+                    one_line(&error)
+                )),
+            ),
+            Ok(()) if is_elsewhere => self.tell_about(
+                project,
+                Bottom::Message(format!(
+                    "The agent of task {id} waits for you. i opens the conversation."
+                )),
+            ),
             Ok(()) => {
                 self.bottom = Bottom::Keys;
                 self.open_talk(id);
@@ -304,7 +321,7 @@ impl App {
 
     /// Opens the conversation of task `id` over its details.
     pub(crate) fn open_talk(&mut self, id: TaskId) {
-        self.select(id);
+        self.spaces.shown_mut().select(id);
         self.open_details();
         self.talk = Some(Talk::new(self.next_number(), id, self.clock));
     }
@@ -332,18 +349,19 @@ impl App {
     /// Whether the user marked the open conversation as decided.
     pub(crate) fn is_decided(&self, overview: &TaskOverview) -> bool {
         let session = (overview.task.id, overview.state_since);
-        is_talking(overview) && self.decided.contains(&session)
+        is_talking(overview) && self.spaces.shown().decided.contains(&session)
     }
 
     fn set_decided(&mut self, task: TaskId, decided: bool) {
-        let Some(overview) = self.live.task(task).filter(|it| is_talking(it)) else {
+        let space = self.spaces.shown_mut();
+        let Some(overview) = space.live.task(task).filter(|it| is_talking(it)) else {
             return;
         };
         let session = (task, overview.state_since);
         if decided {
-            self.decided.insert(session);
+            space.decided.insert(session);
         } else {
-            self.decided.remove(&session);
+            space.decided.remove(&session);
         }
     }
 
@@ -447,7 +465,7 @@ impl App {
             KeyCode::Char('i') if talk.phase != Phase::Ended => {}
             KeyCode::Char('a') if runs => {
                 let id = talk.task;
-                let overview = self.live.task(id);
+                let overview = self.spaces.shown().live.task(id);
                 let decided = overview.is_some_and(|it| self.is_decided(it));
                 self.set_decided(id, !decided);
             }
@@ -469,7 +487,7 @@ impl App {
         self.asks.push(Ask::Finish {
             talk: talk.number,
             request: Request::FinishSession {
-                project: self.project.clone(),
+                project: self.spaces.shown().project.clone(),
                 task: talk.task,
             },
         });
@@ -539,6 +557,7 @@ impl App {
             match talk.size {
                 None => self.to_session.push(Command::Open {
                     number: talk.number,
+                    project: self.spaces.shown().project.clone(),
                     task: talk.task,
                     size,
                 }),
@@ -556,7 +575,7 @@ impl App {
             self.asks.push(Ask::Count {
                 talk: talk.number,
                 request: Request::CountChanges {
-                    project: self.project.clone(),
+                    project: self.spaces.shown().project.clone(),
                     task: talk.task,
                 },
             });
@@ -1011,7 +1030,7 @@ mod tests {
     fn started(app: &mut App) -> Vec<TaskId> {
         let asks = app.asks.drain(..);
         let tasks = asks.filter_map(|ask| match ask {
-            Ask::Talk { task, request } => {
+            Ask::Talk { task, request, .. } => {
                 let project = "app".parse().unwrap();
                 assert_eq!(request, Request::StartConversation { project, task });
                 Some(task)
@@ -1052,12 +1071,13 @@ mod tests {
     #[test]
     fn the_conversation_opens_once_the_daemon_has_started_it() {
         let mut app = board();
-        app.select(id(6));
+        app.spaces.shown_mut().select(id(6));
         press(&mut app, KeyCode::Char('i'));
         press(&mut app, KeyCode::Char('i'));
         assert_eq!(started(&mut app), [id(6)], "once is enough");
 
         app.answered(Answer::Started {
+            project: app.spaces.shown().project.clone(),
             task: id(6),
             result: Ok(()),
         });
@@ -1075,10 +1095,11 @@ mod tests {
     #[test]
     fn a_refused_conversation_says_why_and_can_be_asked_for_again() {
         let mut app = board();
-        app.select(id(6));
+        app.spaces.shown_mut().select(id(6));
         press(&mut app, KeyCode::Char('i'));
 
         app.answered(Answer::Started {
+            project: app.spaces.shown().project.clone(),
             task: id(6),
             result: Err("add `interactive_args`".to_owned()),
         });
@@ -1094,11 +1115,12 @@ mod tests {
     #[test]
     fn a_conversation_does_not_open_over_what_the_user_does_meanwhile() {
         let start = |app: &mut App| {
-            app.select(id(6));
+            app.spaces.shown_mut().select(id(6));
             press(app, KeyCode::Char('i'));
         };
         let accept = |app: &mut App| {
             app.answered(Answer::Started {
+                project: app.spaces.shown().project.clone(),
                 task: id(6),
                 result: Ok(()),
             });
@@ -1108,7 +1130,7 @@ mod tests {
 
         let mut app = board();
         start(&mut app);
-        app.select(id(5));
+        app.spaces.shown_mut().select(id(5));
         accept(&mut app);
         assert!(app.talk.is_none());
         assert_eq!(app.bottom, said);

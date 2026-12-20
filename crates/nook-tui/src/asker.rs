@@ -26,19 +26,28 @@ pub(crate) enum Ask {
     /// Send `request` to the daemon.
     Do {
         form: u64,
+        project: ProjectName,
         purpose: Purpose,
         request: Request,
     },
-    /// Read the names of the agents.
-    Agents { form: u64 },
+    /// Read the names of the agents of `project`.
+    Agents { form: u64, project: ProjectName },
     /// Ask the daemon what a pull request of `task` would be.
-    Plan { form: u64, task: TaskId },
-    /// Ask the daemon for the open issues of the repository.
-    Issues { form: u64 },
+    Plan {
+        form: u64,
+        project: ProjectName,
+        task: TaskId,
+    },
+    /// Ask the daemon for the open issues of the repository of `project`.
+    Issues { form: u64, project: ProjectName },
     /// Open a page in the browser.
     Open { url: String },
     /// Start a conversation about `task`.
-    Talk { task: TaskId, request: Request },
+    Talk {
+        project: ProjectName,
+        task: TaskId,
+        request: Request,
+    },
     /// End the session of an open conversation, which has the number `talk`.
     Finish { talk: u64, request: Request },
     /// Count the files that the agent of an open conversation has changed.
@@ -49,6 +58,7 @@ pub(crate) enum Ask {
 pub(crate) enum Answer {
     Done {
         form: u64,
+        project: ProjectName,
         purpose: Purpose,
         /// What the daemon answered, or why it did not do it.
         result: Result<Box<Response>, String>,
@@ -73,6 +83,7 @@ pub(crate) enum Answer {
         result: Result<(), String>,
     },
     Started {
+        project: ProjectName,
         task: TaskId,
         result: Result<(), String>,
     },
@@ -88,35 +99,36 @@ pub(crate) enum Answer {
 }
 
 /// Does what `asks` asks for until the UI is gone.
-pub(crate) fn serve(
-    nook: &NookDir,
-    project: &ProjectName,
-    asks: &Receiver<Ask>,
-    updates: &Sender<Message>,
-) {
+pub(crate) fn serve(nook: &NookDir, asks: &Receiver<Ask>, updates: &Sender<Message>) {
     for ask in asks {
-        let (nook, project, updates) = (nook.clone(), project.clone(), updates.clone());
+        let (nook, updates) = (nook.clone(), updates.clone());
         thread::spawn(move || {
             let answer = match ask {
                 Ask::Do {
                     form,
+                    project,
                     purpose,
                     request,
                 } => Answer::Done {
                     form,
+                    project,
                     purpose,
                     result: send(&nook, &request)
                         .map(Box::new)
                         .map_err(|error| format!("{error:#}")),
                 },
-                Ask::Agents { form } => Answer::Agents {
+                Ask::Agents { form, project } => Answer::Agents {
                     form,
                     agents: load_project(&nook, &project)
                         .map(|(_, loaded)| loaded.config.agents)
                         .map(|agents| agents.into_iter().map(|agent| agent.name).collect())
                         .map_err(|error| format!("{:#}", anyhow::Error::from(error))),
                 },
-                Ask::Plan { form, task } => Answer::Plan {
+                Ask::Plan {
+                    form,
+                    project,
+                    task,
+                } => Answer::Plan {
                     form,
                     plan: send(&nook, &Request::PlanPullRequest { project, task })
                         .and_then(|response| match response {
@@ -125,7 +137,7 @@ pub(crate) fn serve(
                         })
                         .map_err(|error| format!("{error:#}")),
                 },
-                Ask::Issues { form } => Answer::Issues {
+                Ask::Issues { form, project } => Answer::Issues {
                     form,
                     issues: send(&nook, &Request::ListIssues { project })
                         .and_then(|response| match response {
@@ -135,7 +147,12 @@ pub(crate) fn serve(
                         .map_err(|error| format!("{error:#}")),
                 },
                 Ask::Open { url } => Answer::Opened { result: open(&url) },
-                Ask::Talk { task, request } => Answer::Started {
+                Ask::Talk {
+                    project,
+                    task,
+                    request,
+                } => Answer::Started {
+                    project,
                     task,
                     result: match send(&nook, &request) {
                         Ok(Response::Task(_)) => Ok(()),

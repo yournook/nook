@@ -112,7 +112,7 @@ fn board(scheme: Scheme, size: (u16, u16)) -> App {
     let (tasks, results) = like_the_design();
     let chosen = results.details.task.id;
     let mut app = app(scheme, tasks);
-    app.select(chosen);
+    app.spaces.shown_mut().select(chosen);
     app.settle_details();
     render(&mut app, size.0, size.1);
     give_results(&mut app, results);
@@ -134,7 +134,7 @@ fn after(mut app: App, keys: &str) -> App {
 /// The details of task 11, which has a pull request.
 fn with_pull_request(scheme: Scheme, size: (u16, u16)) -> App {
     let mut app = chosen(scheme, size, 11);
-    let mut overview = app.selected_task().unwrap().clone();
+    let mut overview = app.spaces.shown().selected_task().unwrap().clone();
     overview.pull_request = Some(PullRequest {
         title: "Use the new logger in the mailer".to_owned(),
         ..pull_request(11)
@@ -153,7 +153,7 @@ fn with_pull_request(scheme: Scheme, size: (u16, u16)) -> App {
 /// The board with the task `id` chosen.
 fn chosen(scheme: Scheme, size: (u16, u16), id: u64) -> App {
     let mut app = board(scheme, size);
-    app.select(TaskId::new(id).unwrap());
+    app.spaces.shown_mut().select(TaskId::new(id).unwrap());
     app
 }
 
@@ -193,7 +193,7 @@ fn write_pictures() {
                 ("keys-details", after(details(scheme, size), " ")),
                 ("details-failed", {
                     let mut app = chosen(scheme, size, 17);
-                    let overview = app.selected_task().unwrap().clone();
+                    let overview = app.spaces.shown().selected_task().unwrap().clone();
                     let results = changed(
                         results(&overview),
                         &["Export the customer list"],
@@ -230,7 +230,12 @@ fn write_pictures() {
                 ("talk-checks", {
                     let mut app = talking_like_the_design(scheme, size);
                     tell(&mut app, What::Message(Response::SessionEnded));
-                    let running = app.live.task(TaskId::new(18).unwrap()).unwrap();
+                    let running = app
+                        .spaces
+                        .shown()
+                        .live
+                        .task(TaskId::new(18).unwrap())
+                        .unwrap();
                     let checks = TaskOverview {
                         prompt: running.prompt.clone(),
                         interactive: true,

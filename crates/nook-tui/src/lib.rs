@@ -1,4 +1,4 @@
-//! The terminal UI of nook: a live board of the tasks of one project.
+//! The terminal UI of nook: a live board of the tasks of each registered project.
 //!
 //! The UI is a client of the daemon, like the CLI. It reads the tasks from the
 //! messages of a subscription and has no access to the event store, and it has
@@ -32,6 +32,7 @@ mod patch;
 mod reader;
 mod screen;
 mod session;
+mod space;
 mod talk;
 mod talk_view;
 mod terminal;
@@ -39,6 +40,7 @@ mod text;
 mod theme;
 mod view;
 
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, SystemTime};
@@ -46,15 +48,17 @@ use std::time::{Duration, SystemTime};
 use anyhow::{Context, bail};
 use nook_client::Connection;
 use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
+use nook_core::project::{ProjectName, Registry};
 use ratatui::crossterm::event::{self, Event};
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 
 use crate::app::{App, Update};
 use crate::asker::{Answer, Ask};
+use crate::daemon::OtherVersion;
 use crate::reader::{Read, Wanted};
 use crate::session::{Line, Sessions};
+use crate::space::Spaces;
 use crate::terminal::{Tui, give_back, is_taken, with_terminal};
 use crate::theme::Theme;
 
@@ -71,8 +75,8 @@ const LEAVE_WITHIN: Duration = Duration::from_secs(3);
 enum Message {
     /// Something happened in the terminal.
     Terminal(Event),
-    /// The daemon told something.
-    Daemon(Update),
+    /// The daemon told something about the project of the space with this number.
+    Daemon(u64, Update),
     /// Something that the details show was read.
     Read(Read),
     /// What the user asked for was done, or was refused.
@@ -87,11 +91,11 @@ enum Message {
     Ended(String),
 }
 
-/// Shows the tasks of `project` on the terminal until the user leaves. The
-/// tasks go on running.
+/// Shows the tasks of every project of `registry` on the terminal until the user
+/// leaves, beginning with the board of `shown`. The tasks go on running.
 ///
-/// `label` is the name of the project, and `connection` is a connection to the
-/// daemon.
+/// `connection` is a connection to the daemon, which follows `shown`. The other
+/// projects connect on their own.
 ///
 /// # Errors
 ///
@@ -99,8 +103,8 @@ enum Message {
 /// ends. The terminal is restored in every case.
 pub fn run(
     nook: &NookDir,
-    project: ProjectName,
-    label: &str,
+    registry: &Registry,
+    shown: &ProjectName,
     connection: Connection,
 ) -> anyhow::Result<()> {
     let theme = Theme::detect(
@@ -123,18 +127,33 @@ pub fn run(
     });
     let (asks, asked) = mpsc::channel();
     spawn("reader", &sender, {
-        let (nook, project) = (nook.clone(), project.clone());
-        move |sender| reader::serve(&nook, &project, &asked, &sender)
+        let nook = nook.clone();
+        move |sender| reader::serve(&nook, &asked, &sender)
     });
     let (todo, work) = mpsc::channel();
     spawn("asker", &sender, {
-        let (nook, project) = (nook.clone(), project.clone());
-        move |sender| asker::serve(&nook, &project, &work, &sender)
+        let nook = nook.clone();
+        move |sender| asker::serve(&nook, &work, &sender)
     });
-    spawn("daemon", &sender, {
-        let (nook, project) = (nook.clone(), project.clone());
-        move |sender| daemon::follow(&nook, &project, connection, &sender)
-    });
+    let mut spaces = Spaces::new(shown.clone());
+    for project in registry.in_order_added() {
+        let label = registry.label(&project);
+        spaces.insert(&project, label);
+    }
+    spaces.show(shown);
+    let other_version = Arc::new(OtherVersion::default());
+    let mut connection = Some(connection);
+    for space in spaces.iter() {
+        let (nook, other_version) = (nook.clone(), Arc::clone(&other_version));
+        let (number, project) = (space.number, space.project.clone());
+        // The given connection is for the shown project, and the others connect at
+        // once.
+        let first = connection.take_if(|_| project == *shown);
+        spawn_to_end_for_good("daemon", &sender, move |sender| {
+            let space = (number, &project);
+            daemon::follow(&nook, space, first, &other_version, &sender);
+        });
+    }
     with_terminal(|terminal, keyboard| {
         spawn("input", &sender, |sender| {
             while let Ok(event) = event::read() {
@@ -143,8 +162,8 @@ pub fn run(
                 }
             }
         });
-        let sessions = Sessions::new(nook.clone(), project.clone(), sender);
-        let mut app = App::new(label, project, theme);
+        let sessions = Sessions::new(nook.clone(), sender);
+        let mut app = App::new(spaces, theme);
         app.keyboard = keyboard;
         event_loop(terminal, app, sessions, &receiver, &asks, &todo)
     })
@@ -156,10 +175,30 @@ fn spawn(
     sender: &Sender<Message>,
     work: impl FnOnce(Sender<Message>) + Send + 'static,
 ) {
+    start(name, sender, false, work);
+}
+
+/// Starts a thread that may end for good, which is not a failure. It reports only
+/// that it panicked.
+fn spawn_to_end_for_good(
+    name: &'static str,
+    sender: &Sender<Message>,
+    work: impl FnOnce(Sender<Message>) + Send + 'static,
+) {
+    start(name, sender, true, work);
+}
+
+fn start(
+    name: &'static str,
+    sender: &Sender<Message>,
+    may_end: bool,
+    work: impl FnOnce(Sender<Message>) + Send + 'static,
+) {
     let sender = sender.clone();
     thread::spawn(move || {
         let _ending = Ending {
             name,
+            may_end,
             sender: sender.clone(),
         };
         work(sender);
@@ -168,11 +207,16 @@ fn spawn(
 
 struct Ending {
     name: &'static str,
+    /// Whether the thread may end without a report. A panic is reported.
+    may_end: bool,
     sender: Sender<Message>,
 }
 
 impl Drop for Ending {
     fn drop(&mut self) {
+        if self.may_end && !thread::panicking() {
+            return;
+        }
         let how = if thread::panicking() {
             "panicked"
         } else {
@@ -213,7 +257,7 @@ fn event_loop(
         for message in messages {
             match message {
                 Message::Terminal(event) => app.event(event),
-                Message::Daemon(update) => app.daemon(update),
+                Message::Daemon(number, update) => app.daemon(number, update),
                 Message::Read(read) => app.read(read),
                 Message::Answer(answer) => app.answered(answer),
                 Message::Attached(number, line) => sessions.attached(number, line),

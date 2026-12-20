@@ -51,7 +51,7 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     app.hits = Hits::default();
     app.clock = now;
     app.layout = Layout::for_width(area.width);
-    let board = app.board();
+    let board = app.spaces.shown().board();
     let theme = app.theme;
     let mut look = app.look();
     let is_covered = app.details.is_some() || app.closed.is_some();
@@ -129,7 +129,12 @@ fn head(app: &App, board: &Board, canvas: &mut Canvas<'_>, area: Rect) -> Option
     let need = board.column(Group::NeedsYou).len();
     let running = board.column(Group::Working).len();
     let queued = board.column(Group::Queued).len();
-    let max = app.live.slots().and_then(|slots| slots.max_parallel);
+    let max = app
+        .spaces
+        .shown()
+        .live
+        .slots()
+        .and_then(|slots| slots.max_parallel);
     let mut parts: Vec<(String, Style)> = Vec::new();
     if need > 0 {
         parts.push((format!("{need} need you"), theme.bold(Hue::Yellow)));
@@ -166,7 +171,7 @@ fn head(app: &App, board: &Board, canvas: &mut Canvas<'_>, area: Rect) -> Option
     canvas.put(
         area.x + u16::try_from(label_start).unwrap_or(0),
         area.y,
-        &fit(&app.label, label_room),
+        &fit(&app.spaces.shown().label, label_room),
         theme.bold(Hue::Text),
     );
     let mut x = u16::try_from(whole.saturating_sub(counts + 1)).unwrap_or(0);
@@ -194,13 +199,13 @@ fn counts_width(parts: &[(String, Style)]) -> usize {
 
 /// What is wrong with the connection, if something is.
 fn has_notice(app: &App) -> bool {
-    matches!(app.link, Link::Lost(_) | Link::OtherVersion)
+    matches!(app.spaces.shown().link, Link::Lost(_) | Link::OtherVersion)
 }
 
 /// Says in the second row that the tasks may be out of date, also behind an open
 /// task.
 fn notice(app: &App, canvas: &mut Canvas<'_>, area: Rect) {
-    let notice = match &app.link {
+    let notice = match &app.spaces.shown().link {
         Link::Connecting | Link::Live => return,
         Link::Lost(reason) => {
             format!("Connection lost: {reason}. Tasks may be out of date.")
@@ -222,7 +227,7 @@ fn notice(app: &App, canvas: &mut Canvas<'_>, area: Rect) {
 
 /// One line in the middle of a board without a task.
 fn empty(app: &mut App, canvas: &mut Canvas<'_>, area: Rect, look: Look) {
-    let text = match app.link {
+    let text = match app.spaces.shown().link {
         Link::Connecting => "Connecting to the nook daemon…",
         Link::Live => "No open tasks.",
         Link::Lost(_) | Link::OtherVersion => return,
@@ -231,7 +236,7 @@ fn empty(app: &mut App, canvas: &mut Canvas<'_>, area: Rect, look: Look) {
     let x = area.x + (area.width - columns(&text)) / 2;
     let y = area.y + area.height / 2;
     canvas.put(x, y, &text, app.theme.bold(Hue::Text));
-    if app.link == Link::Live {
+    if app.spaces.shown().link == Link::Live {
         let button = [Button::new(KeyCode::Char('n'), "n", "new task")];
         let width = columns(" n new task ").min(area.width);
         let row = Rect {
@@ -288,7 +293,7 @@ fn board_of(
         draw_column(app, board, group, now, canvas, column, look);
         x = x.saturating_add(width);
     }
-    if has_box && let Some(overview) = app.selected_task() {
+    if has_box && let Some(overview) = app.spaces.shown().selected_task() {
         let area = Rect {
             y: cards_end,
             height: BOX_HEIGHT,
@@ -327,10 +332,11 @@ fn draw_column(
     } else {
         (room / slot).max(1)
     };
-    let at = app
+    let space = app.spaces.shown_mut();
+    let at = space
         .selected
         .and_then(|id| ids.iter().position(|&other| other == id));
-    let scroll = &mut app.scroll[group.column()];
+    let scroll = &mut space.scroll[group.column()];
     let mut first = (*scroll).min(total.saturating_sub(visible));
     if let Some(at) = at {
         if at < first {
@@ -366,7 +372,7 @@ fn draw_column(
     let mut canvas = canvas.within(area);
     let mut y = area.y;
     for &id in ids.iter().skip(first).take(visible) {
-        let Some(overview) = app.live.task(id) else {
+        let Some(overview) = app.spaces.shown().live.task(id) else {
             continue;
         };
         let card_area = Rect {
@@ -374,7 +380,7 @@ fn draw_column(
             height: CARD_HEIGHT,
             ..area
         };
-        let chosen = app.selected == Some(id);
+        let chosen = app.spaces.shown().selected == Some(id);
         card::draw(&mut canvas, card_area, overview, chosen, now, look);
         app.hits.cards.push((card_area.intersection(area), id));
         y += CARD_HEIGHT + 1;
@@ -447,7 +453,7 @@ fn signals(app: &App, results: &Results, canvas: &mut Canvas<'_>, area: Rect) {
             canvas.put(end + 1, area.y + 1, "…", dim);
             return;
         }
-        let (mark, hue) = if was_looked_at(&results.details, signal, &app.looked) {
+        let (mark, hue) = if was_looked_at(&results.details, signal, &app.spaces.shown().looked) {
             ("○", Hue::Dim)
         } else {
             ("●", Hue::Yellow)
@@ -563,8 +569,12 @@ fn list(
     };
     let at = rows
         .iter()
-        .position(|row| matches!(row, Row::Task(id) if app.selected == Some(*id)));
-    let mut first = app.list_scroll.min(total.saturating_sub(visible));
+        .position(|row| matches!(row, Row::Task(id) if app.spaces.shown().selected == Some(*id)));
+    let mut first = app
+        .spaces
+        .shown()
+        .list_scroll
+        .min(total.saturating_sub(visible));
     if let Some(at) = at {
         if at < first {
             first = at;
@@ -576,11 +586,11 @@ fn list(
             first -= 1;
         }
     }
-    app.list_scroll = first;
+    app.spaces.shown_mut().list_scroll = first;
     app.hits.list = Some(body);
 
     let widths = {
-        let tasks = || app.live.tasks();
+        let tasks = || app.spaces.shown().live.tasks();
         let ids = tasks().map(|overview| overview.task.id.to_string().len());
         let ages = tasks().map(|overview| width(&age(overview.state_since, now)));
         (ids.max().unwrap_or(1), ages.max().unwrap_or(2))
@@ -595,10 +605,10 @@ fn list(
                 canvas.put(body.x + 2 + used, y, &count.to_string(), dim);
             }
             Row::Task(id) => {
-                let Some(overview) = app.live.task(*id) else {
+                let Some(overview) = app.spaces.shown().live.task(*id) else {
                     continue;
                 };
-                let chosen = app.selected == Some(*id);
+                let chosen = app.spaces.shown().selected == Some(*id);
                 let row = Rect {
                     y,
                     height: 1,
@@ -690,7 +700,7 @@ fn buttons_of(app: &App, board: &Board) -> Vec<Button> {
     if !board.is_empty() {
         all.push(Button::new(KeyCode::Enter, "enter", "open"));
     }
-    if let Some(overview) = app.selected_task() {
+    if let Some(overview) = app.spaces.shown().selected_task() {
         let actions = Action::offered(overview);
         all.extend(talk::buttons_with(talk::button(overview), &actions));
     }
@@ -765,10 +775,10 @@ mod tests {
     use crate::app::{App, Update};
     use crate::details::Pane;
     use crate::fixtures::{
-        app, checked, give_results, named, open, render, results, several_signals, task, text,
-        verifying,
+        app, blank_app, checked, from_daemon, give_results, named, open, render, results,
+        several_signals, task, text, verifying,
     };
-    use crate::theme::{Depth, Scheme, Theme};
+    use crate::theme::Scheme;
 
     fn lines(app: &mut App, width: u16, height: u16) -> Vec<String> {
         text(&render(app, width, height))
@@ -802,15 +812,14 @@ mod tests {
 
     #[test]
     fn the_head_leaves_out_what_is_zero_but_not_the_running_and_says_4_running_without_a_limit() {
-        let mut app = App::new(
-            "app",
-            "app".parse().unwrap(),
-            Theme::new(Scheme::Plain, Depth::Exact),
+        let mut app = blank_app(Scheme::Plain);
+        from_daemon(
+            &mut app,
+            Update::Message(Response::Snapshot {
+                seq: 1,
+                tasks: vec![task(1, TaskState::Passed, "ok", 1)],
+            }),
         );
-        app.daemon(Update::Message(Response::Snapshot {
-            seq: 1,
-            tasks: vec![task(1, TaskState::Passed, "ok", 1)],
-        }));
 
         let head = lines(&mut app, 100, 30).remove(0);
 
@@ -819,20 +828,19 @@ mod tests {
         assert!(!head.contains("queued"), "{head:?}");
         assert!(!head.contains("closed"), "{head:?}");
 
-        let mut working = App::new(
-            "app",
-            "app".parse().unwrap(),
-            Theme::new(Scheme::Plain, Depth::Exact),
+        let mut working = blank_app(Scheme::Plain);
+        from_daemon(
+            &mut working,
+            Update::Message(Response::Snapshot {
+                seq: 1,
+                tasks: vec![
+                    task(1, TaskState::Running, "started", 1),
+                    task(2, TaskState::Preparing, "started", 1),
+                    task(3, TaskState::Verifying, "started", 1),
+                    task(4, TaskState::Running, "started", 1),
+                ],
+            }),
         );
-        working.daemon(Update::Message(Response::Snapshot {
-            seq: 1,
-            tasks: vec![
-                task(1, TaskState::Running, "started", 1),
-                task(2, TaskState::Preparing, "started", 1),
-                task(3, TaskState::Verifying, "started", 1),
-                task(4, TaskState::Running, "started", 1),
-            ],
-        }));
         let head = lines(&mut working, 100, 30).remove(0);
         assert!(head.ends_with("4 running"), "{head:?}");
     }
@@ -845,7 +853,10 @@ mod tests {
         );
         assert_eq!(lines(&mut app, 100, 30)[1], "");
 
-        app.daemon(Update::Lost("the daemon closed the connection".to_owned()));
+        from_daemon(
+            &mut app,
+            Update::Lost("the daemon closed the connection".to_owned()),
+        );
         let notice = lines(&mut app, 100, 30).remove(1);
 
         assert!(notice.contains("Connection lost"), "{notice:?}");
@@ -855,10 +866,13 @@ mod tests {
         );
         assert!(notice.contains("may be out of date"), "{notice:?}");
 
-        app.daemon(Update::Message(Response::Snapshot {
-            seq: 2,
-            tasks: vec![task(1, TaskState::Running, "started", 1)],
-        }));
+        from_daemon(
+            &mut app,
+            Update::Message(Response::Snapshot {
+                seq: 2,
+                tasks: vec![task(1, TaskState::Running, "started", 1)],
+            }),
+        );
         assert_eq!(
             lines(&mut app, 100, 30)[1],
             "",
@@ -870,7 +884,7 @@ mod tests {
     fn another_version_of_the_daemon_says_that_nook_was_updated_and_has_to_be_opened_again() {
         let mut app = app(Scheme::Plain, vec![]);
 
-        app.daemon(Update::OtherVersion);
+        from_daemon(&mut app, Update::OtherVersion);
         let notice = lines(&mut app, 100, 30).remove(1);
 
         assert!(notice.contains("nook was updated"), "{notice:?}");
@@ -879,11 +893,7 @@ mod tests {
 
     #[test]
     fn before_the_first_snapshot_the_board_says_it_connects_and_not_that_there_is_no_task() {
-        let mut app = App::new(
-            "app",
-            "app".parse().unwrap(),
-            Theme::new(Scheme::Plain, Depth::Exact),
-        );
+        let mut app = blank_app(Scheme::Plain);
 
         let screen = lines(&mut app, 100, 10).join("\n");
 
@@ -1071,7 +1081,7 @@ mod tests {
                 });
                 let card = rows.collect::<Vec<_>>().join("\n");
                 let mark = card.chars().find(|char| "·▸?✗!✓".contains(*char));
-                let overview = app.live.task(*id).unwrap();
+                let overview = app.spaces.shown().live.task(*id).unwrap();
                 let why = crate::card::reason(overview);
                 assert!(card.contains(&why), "{card}");
                 assert!(seen.insert((mark.unwrap(), why)), "{card}");
@@ -1079,9 +1089,9 @@ mod tests {
                     chosen.push(Some(*id));
                 }
             }
-            assert_eq!(chosen, [app.selected]);
+            assert_eq!(chosen, [app.spaces.shown().selected]);
 
-            let overview = app.selected_task().unwrap().clone();
+            let overview = app.spaces.shown().selected_task().unwrap().clone();
             open(&mut app, results(&overview), &named);
             for (key, pane) in [('h', Pane::List), ('l', Pane::Text)] {
                 app.event(Event::Key(KeyCode::Char(key).into()));
@@ -1236,7 +1246,7 @@ mod tests {
                     let at = |x, y| buffer[(x, y)].symbol().to_owned();
                     let (left, right) = (area.x, area.x + area.width - 1);
                     let (top, bottom) = (area.y, area.y + 3);
-                    let chosen = app.selected == Some(id);
+                    let chosen = app.spaces.shown().selected == Some(id);
                     let (corners, side) = if chosen {
                         (["┏", "┓", "┗", "┛"], "┃")
                     } else {

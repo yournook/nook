@@ -28,6 +28,7 @@ const FOLLOW_INTERVAL: Duration = Duration::from_millis(200);
 /// What the UI wants to have read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Wanted {
+    pub(crate) project: ProjectName,
     pub(crate) task: TaskId,
     /// Another number than before if the results have to be read again.
     pub(crate) revision: u64,
@@ -61,6 +62,7 @@ pub(crate) enum Source {
 #[derive(Debug)]
 pub(crate) enum Read {
     Results {
+        project: ProjectName,
         task: TaskId,
         /// The one of the [`Wanted`] that asked for it.
         revision: u64,
@@ -90,21 +92,15 @@ pub(crate) struct Piece {
 }
 
 /// Reads what `wanted` asks for until the UI is gone.
-pub(crate) fn serve(
-    nook: &NookDir,
-    project: &ProjectName,
-    wanted: &Receiver<Option<Wanted>>,
-    updates: &Sender<Message>,
-) {
+pub(crate) fn serve(nook: &NookDir, wanted: &Receiver<Option<Wanted>>, updates: &Sender<Message>) {
     let mut reader = Reader {
         nook,
-        project,
         other_version: false,
         commits: None,
     };
     let tell = |read| updates.send(Message::Read(read)).is_ok();
     let mut now: Option<Wanted> = None;
-    let mut results_of = None;
+    let mut results_of: Option<(ProjectName, TaskId, u64)> = None;
     let mut open = (0, [0; 2]);
     loop {
         let next = if now.as_ref().is_some_and(|now| now.grows) {
@@ -119,12 +115,17 @@ pub(crate) fn serve(
         }
         let Some(now) = &now else { continue };
 
-        if results_of != Some((now.task, now.revision)) {
-            results_of = Some((now.task, now.revision));
+        let of_now = (now.project.clone(), now.task, now.revision);
+        if results_of.as_ref() != Some(&of_now) {
+            results_of = Some(of_now);
             let results = Read::Results {
+                project: now.project.clone(),
                 task: now.task,
                 revision: now.revision,
-                results: reader.results(now.task).map(Box::new).map_err(describe),
+                results: reader
+                    .results(&now.project, now.task)
+                    .map(Box::new)
+                    .map_err(describe),
             };
             if !tell(results) {
                 return;
@@ -138,8 +139,8 @@ pub(crate) fn serve(
         let text = match source {
             Source::Log { files } => read_log(files, &mut open.1, now.grows),
             Source::File { .. } | Source::Commit { .. } if !is_new => continue,
-            Source::File { base, commit, path } => reader.file(base, commit, path),
-            Source::Commit { base, commit } => reader.commit(base, commit),
+            Source::File { base, commit, path } => reader.file(&now.project, base, commit, path),
+            Source::Commit { base, commit } => reader.commit(&now.project, base, commit),
         };
         let nothing_new = |pieces: &[Piece; 2]| {
             let mut pieces = pieces.iter();
@@ -165,23 +166,21 @@ fn describe(error: anyhow::Error) -> String {
 
 struct Reader<'a> {
     nook: &'a NookDir,
-    project: &'a ProjectName,
     /// Whether the daemon belongs to another version of nook. It is not asked
     /// again, because each handshake with an idle one stops it.
     other_version: bool,
-    /// The last commits that were listed, with the two ends they lie between.
-    commits: Option<([String; 2], Vec<TaskCommit>)>,
+    /// The last commits that were listed, of which project, with the two ends they
+    /// lie between.
+    commits: Option<(ProjectName, [String; 2], Vec<TaskCommit>)>,
 }
 
 impl Reader<'_> {
-    fn results(&mut self, task: TaskId) -> anyhow::Result<Results> {
+    fn results(&mut self, project: &ProjectName, task: TaskId) -> anyhow::Result<Results> {
         if self.other_version {
             bail!("the daemon runs another version of nook");
         }
         let details = match attempt(self.nook)? {
-            Attempt::Ready(mut connection) => {
-                connection.task_details(self.project.clone(), task)?
-            }
+            Attempt::Ready(mut connection) => connection.task_details(project.clone(), task)?,
             Attempt::NotRunning | Attempt::Stopping => bail!("the daemon does not run"),
             Attempt::OtherVersion { .. } => {
                 self.other_version = true;
@@ -190,39 +189,53 @@ impl Reader<'_> {
         };
         let commits = match (&details.diff, &details.commit) {
             (Some(diff), Some(commit)) => self
-                .commits([diff.base_commit.clone(), commit.clone()])
+                .commits(project, [diff.base_commit.clone(), commit.clone()])
                 .map_err(describe),
             _ => Ok(Vec::new()),
         };
         Ok(Results { details, commits })
     }
 
-    fn commits(&mut self, ends: [String; 2]) -> anyhow::Result<Vec<TaskCommit>> {
-        if let Some((known, commits)) = &self.commits
+    fn commits(
+        &mut self,
+        project: &ProjectName,
+        ends: [String; 2],
+    ) -> anyhow::Result<Vec<TaskCommit>> {
+        if let Some((of, known, commits)) = &self.commits
+            && of == project
             && *known == ends
         {
             return Ok(commits.clone());
         }
-        let commits = commits::list(&self.repository()?, &ends[0], &ends[1])?;
-        self.commits = Some((ends, commits.clone()));
+        let commits = commits::list(&self.repository(project)?, &ends[0], &ends[1])?;
+        self.commits = Some((project.clone(), ends, commits.clone()));
         Ok(commits)
     }
 
-    fn file(&self, base: &str, commit: &str, path: &str) -> anyhow::Result<[Piece; 2]> {
-        let raw = commits::file_patch(&self.repository()?, base, commit, path)?;
+    fn file(
+        &self,
+        project: &ProjectName,
+        base: &str,
+        commit: &str,
+        path: &str,
+    ) -> anyhow::Result<[Piece; 2]> {
+        let raw = commits::file_patch(&self.repository(project)?, base, commit, path)?;
         Ok(whole(patch::readable(&raw)))
     }
 
-    fn commit(&self, base: &str, commit: &TaskCommit) -> anyhow::Result<[Piece; 2]> {
-        let patch = commits::commit_patch(&self.repository()?, base, &commit.hash)?;
+    fn commit(
+        &self,
+        project: &ProjectName,
+        base: &str,
+        commit: &TaskCommit,
+    ) -> anyhow::Result<[Piece; 2]> {
+        let patch = commits::commit_patch(&self.repository(project)?, base, &commit.hash)?;
         Ok(whole(patch::commit(commit, &patch)))
     }
 
     /// Looked up each time, because the repository can be moved meanwhile.
-    fn repository(&self) -> anyhow::Result<PathBuf> {
-        Ok(Registry::load(self.nook)?
-            .find_by_name(self.project)?
-            .git_dir)
+    fn repository(&self, project: &ProjectName) -> anyhow::Result<PathBuf> {
+        Ok(Registry::load(self.nook)?.find_by_name(project)?.git_dir)
     }
 }
 

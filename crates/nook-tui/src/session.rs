@@ -28,6 +28,7 @@ pub(crate) enum Command {
     /// everything that comes from there.
     Open {
         number: u64,
+        project: ProjectName,
         task: TaskId,
         size: TerminalSize,
     },
@@ -64,7 +65,6 @@ pub(crate) struct Line {
 #[derive(Debug)]
 pub(crate) struct Sessions {
     nook: NookDir,
-    project: ProjectName,
     updates: Sender<Message>,
     /// The number of the session that was opened last.
     number: u64,
@@ -72,10 +72,9 @@ pub(crate) struct Sessions {
 }
 
 impl Sessions {
-    pub(crate) fn new(nook: NookDir, project: ProjectName, updates: Sender<Message>) -> Self {
+    pub(crate) fn new(nook: NookDir, updates: Sender<Message>) -> Self {
         Self {
             nook,
-            project,
             updates,
             number: 0,
             line: None,
@@ -86,10 +85,18 @@ impl Sessions {
     /// thread tells about the end.
     pub(crate) fn run(&mut self, command: Command) {
         match (command, &self.line) {
-            (Command::Open { number, task, size }, _) => {
+            (
+                Command::Open {
+                    number,
+                    project,
+                    task,
+                    size,
+                },
+                _,
+            ) => {
                 self.close();
                 self.number = number;
-                let (nook, project) = (self.nook.clone(), self.project.clone());
+                let nook = self.nook.clone();
                 let updates = self.updates.clone();
                 thread::spawn(move || {
                     let session = (number, task, size);

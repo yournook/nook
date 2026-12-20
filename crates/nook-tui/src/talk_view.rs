@@ -40,8 +40,8 @@ pub(crate) fn draw(
     let look = app.look();
     let theme = look.theme;
     let talk = app.talk.as_ref()?;
-    let overview = app.live.task(talk.task)?;
-    let frame = frame_in(screen, app.layout == Layout::List, &app.link);
+    let overview = app.spaces.shown().live.task(talk.task)?;
+    let frame = frame_in(screen, app.layout == Layout::List, &app.spaces.shown().link);
     if frame.width < 4 || frame.height < 4 {
         return None;
     }
@@ -129,7 +129,7 @@ fn status(app: &App, overview: &TaskOverview, now: SystemTime) -> (Status, Hue, 
     let next = "finish goes on to the gates";
     let of_task = || {
         let details = app.details.as_ref();
-        details.map(|details| Status::of(overview, details, &app.looked))
+        details.map(|details| Status::of(overview, details, &app.spaces.shown().looked))
     };
     let talk = app.talk.as_ref();
     // The task is still Running until the changes are committed.

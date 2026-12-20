@@ -269,7 +269,8 @@ impl App {
     /// Opens the dialog of `action`, with `text` in its field, or says why the task
     /// does not allow it.
     pub(crate) fn act(&mut self, action: Action, text: &str) {
-        let Some(overview) = self.current().and_then(|id| self.live.task(id)) else {
+        let space = self.spaces.shown();
+        let Some(overview) = self.current().and_then(|id| space.live.task(id)) else {
             self.bottom = Bottom::Wrong("There is no task here.".to_owned());
             return;
         };
@@ -304,7 +305,11 @@ impl App {
     pub(crate) fn open_form(&mut self, purpose: Purpose, first: &str, typed: &str) {
         let mut form = Form::new(self.next_number(), purpose, first, typed);
         if form.rows().contains(&Row::Agent) {
-            self.asks.push(Ask::Agents { form: form.number });
+            let project = self.spaces.shown().project.clone();
+            self.asks.push(Ask::Agents {
+                form: form.number,
+                project,
+            });
         }
         self.ask_for_plan(&mut form);
         self.form = Some(form);
@@ -318,8 +323,12 @@ impl App {
         };
         form.pull_request.plan = match self.ensure_same_version() {
             Ok(()) => {
-                let form = form.number;
-                self.asks.push(Ask::Plan { form, task });
+                let (form, project) = (form.number, self.spaces.shown().project.clone());
+                self.asks.push(Ask::Plan {
+                    form,
+                    project,
+                    task,
+                });
                 None
             }
             Err(error) => Some(Err(error)),
@@ -327,7 +336,7 @@ impl App {
     }
 
     pub(crate) fn ensure_same_version(&self) -> Result<(), String> {
-        if self.link == Link::OtherVersion {
+        if self.spaces.shown().link == Link::OtherVersion {
             // Each handshake with an idle daemon of another version stops it.
             return Err(
                 "The daemon runs another version of nook. Leave and open nook again.".into(),
@@ -429,7 +438,7 @@ impl App {
         }
         match self.request(form) {
             Ok(request) => {
-                let board = self.board();
+                let board = self.spaces.shown().board();
                 let waiting = board.column(Group::NeedsYou);
                 let at = waiting.iter().position(|&id| Some(id) == form.task());
                 form.place = at.unwrap_or(0);
@@ -437,6 +446,7 @@ impl App {
                 form.sending = true;
                 self.asks.push(Ask::Do {
                     form: form.number,
+                    project: self.spaces.shown().project.clone(),
                     purpose: form.purpose,
                     request,
                 });
@@ -447,7 +457,7 @@ impl App {
 
     fn request(&self, form: &Form) -> Result<Request, String> {
         self.ensure_same_version()?;
-        let project = self.project.clone();
+        let project = self.spaces.shown().project.clone();
         let text = form.text.text();
         let is_empty = text.trim().is_empty();
         let agent = || {
@@ -524,7 +534,7 @@ impl App {
             Action::Stop => Request::StopTask { project, task },
             Action::Recheck => Request::RecheckTask { project, task },
             Action::Retry => {
-                let overview = self.live.task(task);
+                let overview = self.spaces.shown().live.task(task);
                 let recorded = overview.and_then(|overview| overview.prompt.as_deref());
                 if is_empty && recorded.is_some() {
                     return Err("The prompt is empty.".to_owned());
@@ -590,8 +600,8 @@ impl App {
             Answer::Opened { result: Err(error) } => self.tell(Bottom::Wrong(one_line(&error))),
             Answer::Done {
                 form,
-                purpose: _,
                 result: Err(error),
+                ..
             } if is_open(self, form) => {
                 if let Some(mut open) = self.form.take() {
                     open.sending = false;
@@ -602,6 +612,7 @@ impl App {
                 }
             }
             Answer::Done {
+                project,
                 purpose,
                 result: Err(error),
                 ..
@@ -610,27 +621,33 @@ impl App {
                     Purpose::New => "No new task".to_owned(),
                     Purpose::Act(action, task) => format!("Task {task} was not {}", action.done()),
                 };
-                self.tell(Bottom::Wrong(format!("{what}: {}", one_line(&error))));
+                let wrong = Bottom::Wrong(format!("{what}: {}", one_line(&error)));
+                self.tell_about(&project, wrong);
             }
             Answer::Done {
                 form,
+                project,
                 purpose,
                 result: Ok(response),
             } => {
                 let closes = is_open(self, form);
-                let goes_on = self.can_be_pushed_after(purpose, &response);
+                let goes_on = self.can_be_pushed_after(&project, purpose, &response);
                 let (place, talks) = match &self.form {
                     Some(open) if closes => (open.place, open.talks),
                     _ => (0, false),
                 };
                 if closes {
                     self.form = None;
-                    self.follow_talks = talks;
+                    self.spaces.shown_mut().follow_talks = talks;
                     self.go_on(purpose, &response, place, goes_on);
                 }
-                self.tell(said(purpose, &response, goes_on));
+                self.tell_about(&project, said(purpose, &response, goes_on));
             }
-            Answer::Started { task, result } => self.talk_started(task, result),
+            Answer::Started {
+                project,
+                task,
+                result,
+            } => self.talk_started(&project, task, result),
             Answer::Finished { talk, result } => self.finish_answered(talk, result),
             Answer::Counted { talk, files } => self.counted(talk, files),
         }
@@ -649,7 +666,7 @@ impl App {
             self.details = None;
             self.close_talk();
             self.closed = None;
-            self.follow = Some(task.id);
+            self.spaces.shown_mut().follow = Some(task.id);
             self.sync();
             return;
         }
@@ -660,7 +677,7 @@ impl App {
             }
             // It is no longer among the closed tasks.
             Purpose::Act(Action::Retry, _) if self.closed.take().is_some() => {
-                self.follow = Some(task.id);
+                self.spaces.shown_mut().follow = Some(task.id);
                 self.sync();
                 return;
             }
@@ -669,27 +686,35 @@ impl App {
         if self.details.is_some() || goes_on || Group::of(task.state) == Some(Group::NeedsYou) {
             return;
         }
-        let board = self.board();
+        let board = self.spaces.shown().board();
         let waiting = board.column(Group::NeedsYou).iter().copied();
         let others: Vec<TaskId> = waiting.filter(|&id| id != task.id).collect();
         if let Some(last) = others.len().checked_sub(1) {
-            self.select(others[place.min(last)]);
+            self.spaces.shown_mut().select(others[place.min(last)]);
         }
     }
 
     /// Whether the user approved a task that can get a pull request now. The daemon may
     /// answer before the event of the approval comes.
-    fn can_be_pushed_after(&self, purpose: Purpose, response: &Response) -> bool {
+    fn can_be_pushed_after(
+        &self,
+        project: &ProjectName,
+        purpose: Purpose,
+        response: &Response,
+    ) -> bool {
         let (Purpose::Act(Action::Approve, id), Response::Task(task)) = (purpose, response) else {
             return false;
         };
-        self.live.task(id).is_some_and(|overview| {
-            let overview = TaskOverview {
-                task: task.clone(),
-                ..overview.clone()
-            };
-            overview.commit_to_push().is_ok()
-        })
+        let space = self.spaces.by_project(project);
+        space
+            .and_then(|space| space.live.task(id))
+            .is_some_and(|overview| {
+                let overview = TaskOverview {
+                    task: task.clone(),
+                    ..overview.clone()
+                };
+                overview.commit_to_push().is_ok()
+            })
     }
 
     /// Says `what`, or does so once the dialog or the field in the last row is closed.
@@ -699,6 +724,24 @@ impl App {
         } else {
             self.bottom = what;
         }
+    }
+
+    /// Says `what` as [`Self::tell`] does. If the board of `project` is not the one
+    /// that is shown, it begins with the label of the project, so that it is clear
+    /// where it happened.
+    pub(crate) fn tell_about(&mut self, project: &ProjectName, what: Bottom) {
+        if self.spaces.shown().project == *project {
+            return self.tell(what);
+        }
+        let label = match self.spaces.by_project(project) {
+            Some(space) => space.label.clone(),
+            None => project.to_string(),
+        };
+        self.tell(match what {
+            Bottom::Message(text) => Bottom::Message(format!("{label}: {text}")),
+            Bottom::Wrong(text) => Bottom::Wrong(format!("{label}: {text}")),
+            other => other,
+        });
     }
 
     /// Pasted text goes into the field that has the keys.
@@ -934,7 +977,7 @@ mod tests {
             ],
         );
         render(&mut app, size.0, size.1);
-        app.select(id(1));
+        app.spaces.shown_mut().select(id(1));
         app.settle_details();
         app
     }
@@ -945,6 +988,7 @@ mod tests {
         asks.filter_map(|ask| match ask {
             Ask::Do {
                 form,
+                project: _,
                 purpose,
                 request,
             } => Some((form, purpose, request)),
@@ -972,7 +1016,7 @@ mod tests {
     }
 
     fn give_agents(app: &mut App, names: &[&str]) {
-        let Some(Ask::Agents { form }) = app.asks.pop() else {
+        let Some(Ask::Agents { form, .. }) = app.asks.pop() else {
             panic!("the agents were not asked for");
         };
         let agents = names.iter().map(|&name| name.to_owned()).collect();
@@ -985,6 +1029,7 @@ mod tests {
     /// The daemon did what was asked, and the task is in `state` now.
     fn done(app: &mut App, (form, purpose, _): (u64, super::Purpose, Request), task: TaskReport) {
         app.answered(Answer::Done {
+            project: app.spaces.shown().project.clone(),
             form,
             purpose,
             result: Ok(Box::new(Response::Task(task))),
@@ -994,7 +1039,7 @@ mod tests {
     /// Answers what a pull request would be, and draws it.
     #[track_caller]
     fn give_plan(app: &mut App, plan: Result<Box<Plan>, &str>) -> String {
-        let Some(Ask::Plan { form, task }) = app.asks.pop() else {
+        let Some(Ask::Plan { form, task, .. }) = app.asks.pop() else {
             panic!("the daemon was not asked");
         };
         assert_eq!(task, id(1));
@@ -1029,7 +1074,7 @@ mod tests {
         press(&mut app, KeyCode::Enter);
 
         let expected = Request::OpenPullRequest {
-            project: app.project.clone(),
+            project: app.spaces.shown().project.clone(),
             task: id(1),
             target: plan(1, None).target,
             title: "Use the new logger in the mailer 2".to_owned(),
@@ -1041,6 +1086,7 @@ mod tests {
 
         let (form, purpose, _) = sent;
         app.answered(Answer::Done {
+            project: app.spaces.shown().project.clone(),
             form,
             purpose,
             result: Ok(Box::new(Response::PullRequest {
@@ -1096,6 +1142,7 @@ mod tests {
         press(&mut app, KeyCode::Enter);
         let (form, purpose, _) = only_request(&mut app);
         app.answered(Answer::Done {
+            project: app.spaces.shown().project.clone(),
             form,
             purpose,
             result: Err("nothing was forced".to_owned()),
@@ -1171,7 +1218,7 @@ mod tests {
         let said = "Approved task 1. p opens a pull request. Nothing is merged.";
         assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
         put(&mut app, passed);
-        assert_eq!(app.selected, Some(id(1)));
+        assert_eq!(app.spaces.shown().selected, Some(id(1)));
         type_keys(&mut app, "p");
         give_plan(&mut app, Ok(plan(1, None)));
     }
@@ -1318,6 +1365,7 @@ mod tests {
 
         let revision = app.wanted().unwrap().revision;
         app.read(crate::reader::Read::Results {
+            project: app.spaces.shown().project.clone(),
             task: overview.task.id,
             revision,
             results: Err("the daemon does not run".to_owned()),
@@ -1414,7 +1462,7 @@ mod tests {
         done(&mut app, asked, created.task.clone());
         assert!(app.form.is_none());
         put(&mut app, created);
-        assert_eq!(app.selected, Some(id(4)));
+        assert_eq!(app.spaces.shown().selected, Some(id(4)));
         assert_eq!(
             app.bottom,
             Bottom::Message("Created task 4. It waits for a slot.".to_owned())
@@ -1546,6 +1594,7 @@ mod tests {
         let (form, purpose, _) = only_request(&mut app);
 
         app.answered(Answer::Done {
+            project: app.spaces.shown().project.clone(),
             form,
             purpose,
             result: Err("task 1 is passed".to_owned()),
@@ -1554,7 +1603,7 @@ mod tests {
         let shown = screen(&mut app, (120, 34));
         assert!(shown.contains("task 1 is passed"), "{shown}");
         assert!(shown.contains(" Too slow "), "{shown}");
-        assert_eq!(app.selected, Some(id(1)));
+        assert_eq!(app.spaces.shown().selected, Some(id(1)));
         nothing_sent(&mut app);
     }
 
@@ -1575,6 +1624,7 @@ mod tests {
                 Err(_) => Bottom::Wrong("Task 1 was not stopped: it has ended".to_owned()),
             };
             app.answered(Answer::Done {
+                project: app.spaces.shown().project.clone(),
                 form,
                 purpose,
                 result,
@@ -1606,17 +1656,17 @@ mod tests {
             // Task 3 is the first and 1 the last of those that need the user.
             let mut app = board(TaskState::NeedsReview, (120, 34));
             let checking = task(3, TaskState::Verifying, "checks", 0);
-            app.select(id(3));
+            app.spaces.shown_mut().select(id(3));
             app.settle_details();
             decide(&mut app, "c", &checking, event_first);
-            assert_eq!(app.selected, Some(id(2)), "{event_first}");
+            assert_eq!(app.spaces.shown().selected, Some(id(2)), "{event_first}");
             assert!(matches!(app.bottom, Bottom::Message(_)));
 
             // A rejected task still needs the user.
             let mut rejected = task(2, TaskState::Failed, "no", 0);
             rejected.previous_state = Some(TaskState::NeedsReview);
             decide(&mut app, "rno", &rejected, event_first);
-            assert_eq!(app.selected, Some(id(2)), "{event_first}");
+            assert_eq!(app.spaces.shown().selected, Some(id(2)), "{event_first}");
 
             press(&mut app, KeyCode::Enter);
             let queued = TaskOverview {
@@ -1705,7 +1755,7 @@ mod tests {
         let mut app = board(TaskState::NeedsReview, (120, 34));
         type_keys(&mut app, ":reject Too slow");
         put(&mut app, task(1, TaskState::Cleaned, "gone", 0));
-        assert_ne!(app.selected, Some(id(1)));
+        assert_ne!(app.spaces.shown().selected, Some(id(1)));
         press(&mut app, KeyCode::Enter);
         nothing_sent(&mut app);
         assert!(matches!(app.bottom, Bottom::Wrong(_)));
@@ -1743,6 +1793,7 @@ mod tests {
         app.settle_details();
         let revision = app.wanted().unwrap().revision;
         app.read(crate::reader::Read::Results {
+            project: app.spaces.shown().project.clone(),
             task: overview.task.id,
             revision,
             results: Err("the daemon does not run".to_owned()),
@@ -1815,6 +1866,7 @@ mod tests {
         press(&mut app, KeyCode::Esc);
         type_keys(&mut app, "nabc");
         app.answered(Answer::Done {
+            project: app.spaces.shown().project.clone(),
             form,
             purpose,
             result: Err("it has ended".to_owned()),

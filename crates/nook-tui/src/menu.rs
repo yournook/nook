@@ -59,7 +59,7 @@ impl App {
     /// How many reasons the current task has for the user, if they were read.
     pub(crate) fn reasons(&self) -> Option<usize> {
         let count = match &self.details {
-            Some(details) => details.signals(&self.looked).0,
+            Some(details) => details.signals(&self.spaces.shown().looked).0,
             None => self.glance()?.details.signals.len(),
         };
         (count > 0).then_some(count)
@@ -68,7 +68,9 @@ impl App {
     /// What can be done on the screen now.
     pub(crate) fn sections(&self) -> Vec<Section> {
         let mut all = Vec::new();
-        let overview = self.current().and_then(|id| self.live.task(id));
+        let overview = self
+            .current()
+            .and_then(|id| self.spaces.shown().live.task(id));
         if let Some(overview) = overview {
             let mut entries = Vec::new();
             if self.details.is_none() {
@@ -199,7 +201,14 @@ impl App {
             self.search.is_some()
         };
         let in_closed = self.closed.is_some() && self.details.is_none();
-        if !in_closed && !self.board().column(Group::NeedsYou).is_empty() {
+        if !in_closed
+            && !self
+                .spaces
+                .shown()
+                .board()
+                .column(Group::NeedsYou)
+                .is_empty()
+        {
             all.push(does("tab", KeyCode::Tab, "next that needs you"));
             all.push(does("shift+tab", KeyCode::BackTab, "the one before"));
         }
@@ -436,7 +445,7 @@ mod tests {
         tasks.push(task(22, TaskState::Passed, "why", 1));
         let mut app = app(Scheme::Plain, tasks);
         render(&mut app, size.0, size.1);
-        app.select(TaskId::new(5).unwrap());
+        app.spaces.shown_mut().select(TaskId::new(5).unwrap());
         app.settle_details();
         render(&mut app, size.0, size.1);
         app
@@ -446,7 +455,7 @@ mod tests {
     /// its text.
     fn details(state: TaskState, size: (u16, u16), keys: &str) -> App {
         let mut app = board(TaskState::Failed, size);
-        let overview = app.selected_task().unwrap().clone();
+        let overview = app.spaces.shown().selected_task().unwrap().clone();
         let results = checked(results(&overview), "test", 1, OnFail::Fail);
         let read = |_: &Source| {
             let lines = (0..99).map(|line| format!("line {line}\n"));
@@ -547,7 +556,12 @@ mod tests {
     fn seen(app: &mut App, size: (u16, u16)) -> String {
         let screen = text(&render(app, size.0, size.1));
         let pane = app.details.as_ref().map(|details| details.pane);
-        format!("{screen}\n{:?} {:?} {}", app.selected, pane, app.leave)
+        format!(
+            "{screen}\n{:?} {:?} {}",
+            app.spaces.shown().selected,
+            pane,
+            app.leave
+        )
     }
 
     #[test]

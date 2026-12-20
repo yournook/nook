@@ -10,6 +10,7 @@ use nook_core::event::{
     Risk, Signal, SignalKind, Subject,
 };
 use nook_core::issue::{Issue, OpenIssue, OpenIssues};
+use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::Response;
 use nook_core::pull_request::{Plan, Target};
 use nook_core::status::{CheckReport, StepLog, TaskDetails, TaskReport};
@@ -26,6 +27,7 @@ use crate::app::{App, Update};
 use crate::asker::{Answer, Ask};
 use crate::reader::{Piece, Read, Results, Source};
 use crate::session::{Command, What};
+use crate::space::Spaces;
 use crate::text::width;
 use crate::theme::{Depth, Scheme, Theme};
 use crate::view::draw;
@@ -207,18 +209,50 @@ pub(crate) fn verifying(id: u64, gate: (u32, u32, &str), seconds: u64) -> TaskOv
     }
 }
 
+/// A project that is registered as `name`, in `/code/<name>`.
+pub(crate) fn project(name: &str) -> Project {
+    let name: ProjectName = name.parse().unwrap();
+    Project {
+        display_name: DisplayName::from(&name),
+        git_dir: format!("/code/{name}/.git").into(),
+        name,
+    }
+}
+
+/// The spaces of projects with these `names`, the first one shown.
+pub(crate) fn spaces(names: &[&str]) -> Spaces {
+    let mut spaces = Spaces::new("none".parse().unwrap());
+    for name in names {
+        spaces.insert(&project(name), (*name).to_owned());
+    }
+    spaces
+}
+
+/// An app that has one project, `app`, and no task and no message yet.
+pub(crate) fn blank_app(scheme: Scheme) -> App {
+    App::new(spaces(&["app"]), Theme::new(scheme, Depth::Exact))
+}
+
+/// Tells the app what the daemon says about the shown project.
+pub(crate) fn from_daemon(app: &mut App, update: Update) {
+    let number = app.spaces.shown().number;
+    app.daemon(number, update);
+}
+
 /// An app that has the `tasks`, as after a snapshot.
 pub(crate) fn app(scheme: Scheme, tasks: Vec<TaskOverview>) -> App {
-    let mut app = App::new(
-        "app",
-        "app".parse().unwrap(),
-        Theme::new(scheme, Depth::Exact),
+    let mut app = blank_app(scheme);
+    from_daemon(
+        &mut app,
+        Update::Message(Response::Snapshot { seq: 1, tasks }),
     );
-    app.daemon(Update::Message(Response::Snapshot { seq: 1, tasks }));
-    app.daemon(Update::Message(Response::Slots(Slots {
-        max_parallel: std::num::NonZeroUsize::new(4),
-        used: 0,
-    })));
+    from_daemon(
+        &mut app,
+        Update::Message(Response::Slots(Slots {
+            max_parallel: std::num::NonZeroUsize::new(4),
+            used: 0,
+        })),
+    );
     app
 }
 
@@ -237,11 +271,11 @@ pub(crate) fn states() -> Vec<TaskState> {
 
 /// Tells the app that a task is now like `overview`.
 pub(crate) fn put(app: &mut App, overview: TaskOverview) {
-    let mut tasks: Vec<TaskOverview> = app.live.tasks().cloned().collect();
+    let mut tasks: Vec<TaskOverview> = app.spaces.shown().live.tasks().cloned().collect();
     tasks.retain(|other| other.task.id != overview.task.id);
     tasks.push(overview);
     tasks.sort_by_key(|overview| overview.task.id);
-    app.daemon(Update::Message(Response::Snapshot { seq: 2, tasks }));
+    from_daemon(app, Update::Message(Response::Snapshot { seq: 2, tasks }));
 }
 
 /// Draws the app on a screen of `width` and `height`.
@@ -267,7 +301,7 @@ pub(crate) fn render_at(
 /// Opens the conversation of task `id`, whose agent runs, and has the agent print
 /// `output` on its screen. Forgets what was sent to the session.
 pub(crate) fn talk_to(app: &mut App, id: u64, size: (u16, u16), output: &[u8]) {
-    app.select(TaskId::new(id).unwrap());
+    app.spaces.shown_mut().select(TaskId::new(id).unwrap());
     app.talk_to_current();
     render(app, size.0, size.1);
     let given = app.to_session.drain(..).find_map(|command| match command {
@@ -455,6 +489,7 @@ pub(crate) fn open(app: &mut App, results: Results, read: &dyn Fn(&Source) -> [S
 pub(crate) fn give_results(app: &mut App, results: Results) {
     let wanted = app.wanted();
     app.read(Read::Results {
+        project: app.spaces.shown().project.clone(),
         task: results.details.task.id,
         revision: wanted.map_or(0, |wanted| wanted.revision),
         results: Ok(Box::new(results)),
@@ -794,16 +829,16 @@ pub(crate) fn press_keys(app: &mut App, keys: &str) {
         app.event(Event::Key(code.into()));
     }
     match app.asks.pop() {
-        Some(Ask::Agents { form }) => {
+        Some(Ask::Agents { form, .. }) => {
             let agents = ["claude", "codex", "tests"].map(str::to_owned);
             let agents = Ok(agents.to_vec());
             app.answered(Answer::Agents { form, agents });
         }
-        Some(Ask::Issues { form }) => {
+        Some(Ask::Issues { form, .. }) => {
             let issues = Ok(issues());
             app.answered(Answer::Issues { form, issues });
         }
-        Some(Ask::Plan { form, task }) => {
+        Some(Ask::Plan { form, task, .. }) => {
             let plan = Ok(plan(task.get(), None));
             app.answered(Answer::Plan { form, plan });
         }

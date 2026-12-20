@@ -7,6 +7,7 @@ use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
 use nook_core::event::{CheckOutcome, DiffSummary, PullRequest, Risk, Signal, Subject, Verdict};
 use nook_core::issue::Issue;
+use nook_core::project::ProjectName;
 use nook_core::status::{CheckReport, StepLog, TaskDetails};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
@@ -246,12 +247,13 @@ impl Details {
         }
     }
 
-    pub(crate) fn wanted(&self) -> Wanted {
+    pub(crate) fn wanted(&self, project: ProjectName) -> Wanted {
         let source = self.text.as_ref().and_then(|text| match &text.show {
             Show::Read(source) => Some(source.clone()),
             Show::Text(_) => None,
         });
         Wanted {
+            project,
             task: self.task,
             revision: self.revision,
             reading: self.text.as_ref().map_or(0, |text| text.id),
@@ -1418,7 +1420,7 @@ mod tests {
         let other = task(3, TaskState::Failed, "test: exit code 1", 60);
         let mut app = app(Scheme::Plain, vec![overview.clone(), other.clone()]);
         screen(&mut app);
-        app.select(overview.task.id);
+        app.spaces.shown_mut().select(overview.task.id);
         open(&mut app, results, &named);
 
         press(&mut app, KeyCode::Tab);

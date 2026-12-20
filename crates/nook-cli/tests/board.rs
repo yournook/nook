@@ -3,7 +3,7 @@
 
 mod common;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use common::{LONG, StopDaemon};
@@ -22,6 +22,25 @@ use serde_json::Value;
 struct Fixture {
     home: TempHome,
     repo: TestRepo,
+    /// The script of the agent of every project.
+    agent: PathBuf,
+}
+
+/// A repository `dir` in the home, registered as `project`, whose agent is the
+/// script `agent` and whose gate passes.
+fn registered_repo(home: &TempHome, dir: &str, project: &str, agent: &Path) -> TestRepo {
+    let repo = TestRepo::init(home.path().join(dir));
+    repo.git(&["config", "user.name", "Dev"]);
+    repo.git(&["config", "user.email", "dev@example.com"]);
+    repo.write_nook_toml(&format!(
+        "max_parallel = 2\n\
+         [[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
+         [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
+        agent.display()
+    ));
+    repo.commit("initial commit");
+    home.register_project(project, repo.path());
+    repo
 }
 
 impl Fixture {
@@ -30,30 +49,37 @@ impl Fixture {
     }
 
     fn in_home(home: TempHome, agent: &FakeAgent) -> Self {
-        let agent = agent.write_to(home.path());
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
-        repo.write_nook_toml(&format!(
-            "max_parallel = 2\n\
-             [[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
-             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
-            agent.path().display()
-        ));
-        repo.commit("initial commit");
-        home.register_project("app", repo.path());
-        Self { home, repo }
+        let agent = agent.write_to(home.path()).path().to_owned();
+        let repo = registered_repo(&home, "repo", "app", &agent);
+        Self { home, repo, agent }
+    }
+
+    /// Registers another project, `name`, with the same agent.
+    fn add_project(&self, name: &str) -> TestRepo {
+        registered_repo(&self.home, name, name, &self.agent)
     }
 
     fn command(&self, args: &[&str]) -> Command {
+        self.command_in(self.repo.path(), args)
+    }
+
+    fn command_in(&self, dir: &Path, args: &[&str]) -> Command {
         let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
-        command.args(args).current_dir(self.repo.path());
+        command.args(args).current_dir(dir);
         command
     }
 
     /// Runs `nook` with `args` and returns what it printed.
     fn nook(&self, args: &[&str]) -> String {
-        let output = self.command(args).output().expect("nook should run");
+        self.nook_in(self.repo.path(), args)
+    }
+
+    /// Runs `nook` with `args` in the repository `dir`.
+    fn nook_in(&self, dir: &Path, args: &[&str]) -> String {
+        let output = self
+            .command_in(dir, args)
+            .output()
+            .expect("nook should run");
         assert!(output.status.success(), "{}", stderr_of(&output));
         stdout_of(&output)
     }
@@ -263,6 +289,38 @@ fn a_task_goes_on_after_the_board_is_left_and_ends_passed() {
 
 fn open_gate(gate: &Path) {
     std::fs::write(gate, "").expect("the gate should open");
+}
+
+#[test]
+fn a_project_that_is_not_shown_is_followed_and_its_tasks_do_not_reach_the_board() {
+    let fixture = Fixture::new(&FakeAgent::new().write("change.txt", "changed\n"));
+    let _stop = fixture.daemon();
+    let other = fixture.add_project("other");
+    fixture.nook(&["run", "the task of app"]);
+    fixture.wait_for_state(1, "passed");
+    let mut terminal = fixture.board(&size(30, 120));
+    terminal.wait_for_text(LONG, "the task of app");
+
+    // Task 1 of `other` has the same number as the task of `app`, and ends while
+    // the board is open.
+    fixture.nook_in(other.path(), &["run", "the task of other"]);
+    wait_until(LONG, || {
+        let json = fixture.nook_in(other.path(), &["status", "--json"]);
+        let status: Value = serde_json::from_str(&json).expect("the output is JSON");
+        match status["tasks"][0]["state"].as_str() {
+            Some("passed") => Ok(()),
+            state => Err(state.map(str::to_owned)),
+        }
+    });
+    // The board is still alive, and still follows `app`.
+    fixture.nook(&["run", "the second task of app"]);
+    terminal.wait_for_text(LONG, "the second task of app");
+
+    let screen = terminal.screen_text();
+    assert!(screen.contains("the task of app"), "{screen}");
+    assert!(!screen.contains("the task of other"), "{screen}");
+    leave(&terminal);
+    assert!(terminal.wait_for_exit(LONG).success());
 }
 
 #[test]

@@ -184,7 +184,7 @@ fn more_tasks_than_rows_scroll_to_the_chosen_one_and_count_the_rest() {
 fn like_the_pictures(size: (u16, u16)) -> App {
     let (tasks, results) = like_the_design();
     let mut app = app(Scheme::Dark, tasks);
-    app.select(results.details.task.id);
+    app.spaces.shown_mut().select(results.details.task.id);
     app.settle_details();
     render(&mut app, size.0, size.1);
     give_results(&mut app, results);
@@ -235,7 +235,7 @@ fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
     let with_chosen = |id: u64| {
         move |size| {
             let mut app = like_the_pictures(size);
-            app.select(TaskId::new(id).unwrap());
+            app.spaces.shown_mut().select(TaskId::new(id).unwrap());
             app.settle_details();
             app
         }
@@ -381,7 +381,7 @@ fn details_golden(name: &str, themes: &[&str], overview: &TaskOverview, results:
             tasks.push(overview.clone());
             let mut app = app(Scheme::Dark, tasks);
             render(&mut app, size.0, size.1);
-            app.select(overview.task.id);
+            app.spaces.shown_mut().select(overview.task.id);
             open(&mut app, results.clone(), &named);
             app
         });
@@ -493,7 +493,7 @@ fn the_state_line_names_each_state_and_the_keys_that_come_next() {
                 vec![task(90, TaskState::Failed, "", 1), overview.clone()],
             );
             render(&mut app, size.0, size.1);
-            app.select(overview.task.id);
+            app.spaces.shown_mut().select(overview.task.id);
             let results = if overview.task.id == undecided.task.id {
                 signals.clone()
             } else {

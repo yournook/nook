@@ -4,22 +4,23 @@
 //! The UI says what it wants, as one [`Wanted`] that replaces the one before. So
 //! a user who moves fast makes the thread skip what nobody sees anymore.
 
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{self, Read as _, Seek as _, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, bail};
 use nook_client::{Attempt, attempt};
 use nook_core::commits::{self, TaskCommit};
 use nook_core::paths::NookDir;
 use nook_core::project::{ProjectName, Registry};
-use nook_core::status::TaskDetails;
+use nook_core::status::{StepLog, TaskDetails};
 use nook_core::task::TaskId;
 use nook_core::task_log::SETTLED;
 
 use crate::Message;
+use crate::details::is_gate;
 use crate::patch;
 
 /// How often a log is looked at while its step runs.
@@ -81,6 +82,31 @@ pub(crate) struct Results {
     pub(crate) details: TaskDetails,
     /// The commits, the oldest first, or why they cannot be read.
     pub(crate) commits: Result<Vec<TaskCommit>, String>,
+    pub(crate) running_gate: Option<RunningGate>,
+}
+
+/// The gate that runs, if it is known when it began.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RunningGate {
+    /// The step of its log.
+    pub(crate) step: String,
+    pub(crate) name: String,
+    pub(crate) since: SystemTime,
+}
+
+impl RunningGate {
+    /// The gate among the steps with these `logs` that has not ended. The daemon does
+    /// not tell when it began, but it creates the log of a gate right before it starts
+    /// the gate. Some file systems do not know when a file was created.
+    fn find(logs: &[StepLog]) -> Option<Self> {
+        let log = logs.iter().rfind(|log| !log.ended && is_gate(log))?;
+        let since = fs::metadata(&log.stdout).and_then(|file| file.created());
+        Some(Self {
+            step: log.step.clone(),
+            name: log.name.clone(),
+            since: since.ok()?,
+        })
+    }
 }
 
 /// The next bytes of a text.
@@ -193,7 +219,11 @@ impl Reader<'_> {
                 .map_err(describe),
             _ => Ok(Vec::new()),
         };
-        Ok(Results { details, commits })
+        Ok(Results {
+            running_gate: RunningGate::find(&details.logs),
+            details,
+            commits,
+        })
     }
 
     fn commits(
@@ -283,9 +313,36 @@ fn read_after(path: &Path, offset: &mut u64, grows: bool) -> io::Result<Piece> {
 mod tests {
     use std::fs;
 
+    use nook_core::status::StepLog;
     use nook_test_support::TempHome;
 
-    use super::read_log;
+    use super::{RunningGate, read_log};
+    use crate::fixtures::log;
+
+    #[test]
+    fn a_gate_runs_since_its_log_was_created() {
+        let home = TempHome::new();
+        let path = home.path().join("check-2.stdout");
+        fs::write(&path, "").unwrap();
+        let created = fs::metadata(&path).unwrap().created().unwrap();
+        let of = |step, name, ended| StepLog {
+            stdout: path.clone(),
+            ..log(step, name, ended)
+        };
+        let ended = [of("agent", "agent", true), of("check-1", "fmt", true)];
+        let find = |last| RunningGate::find(&[&ended[..], &[last]].concat());
+
+        let test = RunningGate {
+            step: "check-2".to_owned(),
+            name: "test".to_owned(),
+            since: created,
+        };
+        assert_eq!(find(of("check-2", "test", false)), Some(test));
+        assert_eq!(find(of("check-2", "test", true)), None);
+        assert_eq!(find(of("run-2/agent", "agent", false)), None);
+        // Without its file, nobody knows when it began.
+        assert_eq!(find(log("check-2", "test", false)), None);
+    }
 
     #[test]
     fn a_log_is_read_in_pieces_and_again_from_its_start_when_it_was_replaced() {

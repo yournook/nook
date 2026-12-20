@@ -1,7 +1,7 @@
  nook app  ? help                   5 need you  5/4 running  1 queued  3 closed
- ┏━ ▸  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 4s ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ▸ gates ─ · you ─ · PR           next: you, if anything is found ┃
- ┃ ▸ the gates run  gate 2 of 4: lint                                         ┃
+ ┏━ ⠋  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 4s ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ⠋ gates ─ · you ─ · PR           next: you, if anything is found ┃
+ ┃ ⠋ the gates run  gate 2 of 4: lint                                         ┃
  ┃╭─ the conversation has ended ─────────────────────────────────────────────╮┃
  ┃│> Keep the limit at 5 attempts, as the spec says.                         │┃
  ┃│                                                                          │┃

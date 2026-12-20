@@ -14,6 +14,7 @@ use ratatui::style::Style;
 
 use crate::app::Group;
 use crate::canvas::{Canvas, THICK, THIN};
+use crate::motion::Mark;
 use crate::parts::{Look, columns, row_ground};
 use crate::talk::is_talking;
 use crate::text::{fit, width};
@@ -27,17 +28,17 @@ const WIDTH_FOR_STEPS: u16 = 27;
 
 /// The mark of a task. The three states of a task that works share one, and
 /// its card says which of them it is. Color is never the only difference.
-pub(crate) fn mark(overview: &TaskOverview) -> &'static str {
-    match overview.task.state {
+pub(crate) fn mark(overview: &TaskOverview) -> Mark {
+    Mark::Still(match overview.task.state {
         TaskState::Queued => "·",
         TaskState::Cleaned | TaskState::Dropped => "-",
         TaskState::NeedsReview => "?",
-        TaskState::Preparing | TaskState::Running | TaskState::Verifying => "▸",
+        TaskState::Preparing | TaskState::Running | TaskState::Verifying => return Mark::Runs,
         TaskState::Failed => "✗",
         TaskState::Error => "!",
         TaskState::Passed if waits_on_pull_request(overview) => "?",
         TaskState::Passed | TaskState::Merged => "✓",
-    }
+    })
 }
 
 /// The color of a task's state.
@@ -191,7 +192,7 @@ fn has_every_commit(open: &PullRequest, overview: &TaskOverview) -> bool {
 
 /// How far a task is: the agent, the gates, the user, and the pull request.
 /// Each step has a mark.
-pub(crate) struct Progress([(&'static str, &'static str); 4]);
+pub(crate) struct Progress([(Mark, &'static str); 4]);
 
 impl Progress {
     pub(crate) fn of(overview: &TaskOverview) -> Self {
@@ -203,19 +204,20 @@ impl Progress {
             _ if is_pushed => "✓",
             _ => "·",
         };
-        let with = |agent, gates, you| {
+        let steps = |agent, gates, you| {
             Self([
                 (agent, "agent"),
                 (gates, "gates"),
-                (you, "you"),
-                (pull_request, "PR"),
+                (Mark::Still(you), "you"),
+                (Mark::Still(pull_request), "PR"),
             ])
         };
+        let with = |agent, gates, you| steps(Mark::Still(agent), Mark::Still(gates), you);
         let reviewed = overview.previous_state == Some(TaskState::NeedsReview);
         match overview.task.state {
             TaskState::Queued | TaskState::Cleaned | TaskState::Dropped => with("·", "·", "·"),
-            TaskState::Preparing | TaskState::Running => with("▸", "·", "·"),
-            TaskState::Verifying => with("✓", "▸", "·"),
+            TaskState::Preparing | TaskState::Running => steps(Mark::Runs, Mark::Still("·"), "·"),
+            TaskState::Verifying => steps(Mark::Still("✓"), Mark::Runs, "·"),
             TaskState::NeedsReview => with("✓", "✓", "?"),
             TaskState::Failed if reviewed => with("✓", "✓", "✗"),
             TaskState::Failed => with("✓", "✗", "?"),
@@ -229,15 +231,17 @@ impl Progress {
     }
 
     /// The steps as they are drawn, with `between` after the mark.
-    pub(crate) fn steps(&self, theme: Theme, between: &str) -> [(String, Style); 4] {
+    pub(crate) fn steps(&self, look: Look, between: &str) -> [(String, Style); 4] {
+        let theme = look.theme;
         self.0.map(|(mark, name)| {
             let style = match mark {
-                "✓" => theme.fg(Hue::Green),
-                "✗" | "!" => theme.bold(Hue::Red),
-                "?" => theme.bold(Hue::Yellow),
-                "▸" => theme.bold(Hue::Blue),
-                _ => theme.fg(Hue::Dim),
+                Mark::Still("✓") => theme.fg(Hue::Green),
+                Mark::Still("✗" | "!") => theme.bold(Hue::Red),
+                Mark::Still("?") => theme.bold(Hue::Yellow),
+                Mark::Runs => theme.bold(Hue::Blue),
+                Mark::Still(_) => theme.fg(Hue::Dim),
             };
+            let mark = look.motion.symbol(mark);
             (format!("{mark}{between}{name}"), style)
         })
     }
@@ -289,7 +293,8 @@ pub(crate) fn draw(
     canvas.frame(area, border, line);
 
     // The top: the mark, the number, the issue, and the age on the right.
-    canvas.put(x + 2, y, &format!(" {} ", mark(overview)), theme.bold(hue));
+    let mark = look.motion.symbol(mark(overview));
+    canvas.put(x + 2, y, &format!(" {mark} "), theme.bold(hue));
     let number = fit(&overview.task.id.to_string(), between.saturating_sub(4));
     let age = format!(" {} ", age(overview.state_since, now));
     // There is a line between any two of them.
@@ -322,7 +327,7 @@ pub(crate) fn draw(
 
     if w >= WIDTH_FOR_STEPS {
         let mut at = x + 1;
-        for (step, style) in Progress::of(overview).steps(theme, "") {
+        for (step, style) in Progress::of(overview).steps(look, "") {
             at += canvas.put(at, y + 3, " ", style);
             at += canvas.put(at, y + 3, &step, style);
         }
@@ -352,6 +357,7 @@ mod tests {
         conflicting, github, in_state, now, pull_request, task, unreachable_for, verifying,
         with_check, with_review, with_status,
     };
+    use crate::motion::{Mark, Motion};
     use crate::parts::Look;
     use crate::theme::{Depth, Hue, Scheme, Theme};
 
@@ -443,7 +449,6 @@ mod tests {
 
     #[test]
     fn a_passed_task_names_its_pull_request_and_whether_that_has_the_last_commit() {
-        let theme = Theme::new(Scheme::Plain, Depth::Exact);
         for (commit, says, step) in [
             ("c0de", "PR #40", "✓PR"),
             ("1a7e", "PR #40 lacks the last commit", "·PR"),
@@ -454,18 +459,14 @@ mod tests {
                 ..task(1, TaskState::Passed, "recorded", 1)
             };
             assert_eq!(reason(&overview, now()), says);
-            let steps = Progress::of(&overview).steps(theme, "");
+            let steps = Progress::of(&overview).steps(still(Scheme::Plain), "");
             assert_eq!(steps[3].0, step);
         }
     }
 
     #[test]
     fn progress_shows_the_agent_the_gates_the_user_and_the_pull_request() {
-        let progress = |overview: &TaskOverview| {
-            let theme = Theme::new(Scheme::Plain, Depth::Exact);
-            let steps = Progress::of(overview).steps(theme, "");
-            steps.map(|(step, _)| step).join(" ")
-        };
+        let progress = steps;
         let error = |previous| TaskOverview {
             previous_state: previous,
             ..task(1, TaskState::Error, "e", 1)
@@ -526,14 +527,23 @@ mod tests {
         );
     }
 
+    /// How things look while the motion is off.
+    fn still(scheme: Scheme) -> Look {
+        Look {
+            theme: Theme::new(scheme, Depth::Exact),
+            pointer: None,
+            motion: Motion {
+                now: now(),
+                is_on: false,
+            },
+        }
+    }
+
     /// The top line of a card that is `w` cells wide.
     fn top(overview: &TaskOverview, w: u16, chosen: bool) -> String {
         let area = Rect::new(0, 0, w, CARD_HEIGHT);
         let mut buffer = Buffer::empty(area);
-        let look = Look {
-            theme: Theme::new(Scheme::Plain, Depth::Exact),
-            pointer: None,
-        };
+        let look = still(Scheme::Plain);
         let mut canvas = Canvas::new(&mut buffer);
         draw(&mut canvas, area, overview, chosen, now(), look);
         (0..w).map(|x| buffer[(x, 0)].symbol()).collect()
@@ -595,8 +605,7 @@ mod tests {
 
     /// The steps of a task as text.
     fn steps(overview: &TaskOverview) -> String {
-        let theme = Theme::new(Scheme::Plain, Depth::Exact);
-        let steps = Progress::of(overview).steps(theme, "");
+        let steps = Progress::of(overview).steps(still(Scheme::Plain), "");
         steps.map(|(step, _)| step).join(" ")
     }
 
@@ -604,7 +613,8 @@ mod tests {
     fn each_problem_of_a_pull_request_makes_a_passed_task_need_the_user() {
         use PullRequestCheckOutcome::{Failed, RunningAgain};
         use ReviewVerdict::ChangesRequested;
-        let theme = Theme::new(Scheme::Dark, Depth::Exact);
+        let look = still(Scheme::Dark);
+        let theme = look.theme;
         let cases = [
             (
                 with_review(github(), "mika", ChangesRequested, false),
@@ -634,13 +644,13 @@ mod tests {
             // The verdict of the task does not change.
             assert_eq!(overview.task.state, TaskState::Passed);
             assert_eq!(reason(&overview, now()), says);
-            assert_eq!(mark(&overview), "?", "{says}");
+            assert_eq!(mark(&overview), Mark::Still("?"), "{says}");
             assert_eq!(state_hue(&overview), Hue::Yellow, "{says}");
             assert!(waits_on_pull_request(&overview), "{says}");
             assert_eq!(Group::of(&overview), Some(Group::NeedsYou), "{says}");
             // The gates and the user stay as they were. Only the pull request asks.
             assert_eq!(steps(&overview), "✓agent ✓gates -you ?PR", "{says}");
-            let styles = Progress::of(&overview).steps(theme, "");
+            let styles = Progress::of(&overview).steps(look, "");
             assert_eq!(styles[3].1, theme.bold(Hue::Yellow));
             assert_eq!(styles[2].1, theme.fg(Hue::Dim));
         }
@@ -677,7 +687,7 @@ mod tests {
             let overview = with_status(1, status, 60);
 
             assert_eq!(reason(&overview, now()), says);
-            assert_eq!(mark(&overview), "✓");
+            assert_eq!(mark(&overview), Mark::Still("✓"));
             assert_eq!(state_hue(&overview), Hue::Green);
             assert_eq!(Group::of(&overview), Some(Group::Ready));
             assert_eq!(steps(&overview), "✓agent ✓gates -you ✓PR");
@@ -755,7 +765,7 @@ mod tests {
         };
 
         assert_eq!(Group::of(&merged), None);
-        assert_eq!(mark(&merged), "✓");
+        assert_eq!(mark(&merged), Mark::Still("✓"));
         assert_eq!(state_hue(&merged), Hue::Mauve);
         assert_eq!(reason(&merged, now()), "PR #38");
         assert_eq!(steps(&merged), "✓agent ✓gates -you ✓PR");

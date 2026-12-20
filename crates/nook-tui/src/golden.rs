@@ -27,7 +27,7 @@ use crate::fixtures::{
     managing, many_projects, mika_asks_for_changes, named, no_plan, no_project, now, open,
     press_keys, pull_request, put, render, render_at, results, review_details, several_signals,
     talk_to, talking_like_the_design, task, tell, test_fails_on_github, text, text_like_the_design,
-    usage, verifying, with_check, with_review,
+    third_gate_runs, usage, verifying, with_check, with_review,
 };
 use crate::help::Topic;
 use crate::parts::control;
@@ -586,6 +586,19 @@ fn the_details_of_a_failed_task_begin_with_the_log_of_the_gate() {
     let results = checked(results, "lint", 1, OnFail::Review);
     let results = checked(results, "test", 101, OnFail::Fail);
     details_golden("details-failed", &ALL, &overview, &results);
+}
+
+#[test]
+fn the_gate_that_runs_shows_how_long_in_the_details_and_under_the_board() {
+    let (overview, running) = third_gate_runs();
+    details_golden("details-gate-runs", &ALL, &overview, &running);
+    golden_of("board-gate-runs", &ALL, (120, 34), || {
+        let mut app = app(Scheme::Dark, vec![overview.clone()]);
+        render(&mut app, 120, 34);
+        app.settle_details();
+        give_results(&mut app, running.clone());
+        app
+    });
 }
 
 #[test]

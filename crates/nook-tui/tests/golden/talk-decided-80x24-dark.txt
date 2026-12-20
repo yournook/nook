@@ -1,6 +1,6 @@
  nook app  ? help                   5 need you  5/4 running  1 queued  3 closed
- ┏━ ▸  Add rate limiting to the login endpo… ━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
- ┃ ▸ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
+ ┏━ ⠋  Add rate limiting to the login endpo… ━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
+ ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
  ┃ ✓ decided  3 files changed                          f end talk, run gates  ┃
  ┃╭─ the terminal of the agent, i to type ───────────────────────────────────╮┃
  ┃│> Keep the limit at 5 attempts, as the spec says.                         │┃

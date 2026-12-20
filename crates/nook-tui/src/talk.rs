@@ -948,7 +948,7 @@ mod tests {
         assert!(status(&mut app, later).contains("✓ decided"));
 
         press(&mut app, KeyCode::Enter);
-        assert!(status(&mut app, later).contains("▸ working"));
+        assert!(status(&mut app, later).contains("⠋ working"));
         assert!(status(&mut app, later + QUIET).contains("? undecided"));
     }
 
@@ -974,6 +974,8 @@ mod tests {
     #[test]
     fn the_agent_works_from_a_message_until_it_is_quiet() {
         let mut app = talk("ready");
+        // So that the mark is the same at every time.
+        app.has_motion = false;
         let start = now() + Duration::from_mins(1);
         assert!(status(&mut app, start).contains("? undecided"));
 
@@ -1278,7 +1280,7 @@ mod tests {
             task: id(5),
         };
         assert_eq!(*request, expected);
-        assert!(status(&mut app, now()).contains("▸ the session ends"));
+        assert!(status(&mut app, now()).contains("⠋ the session ends"));
 
         app.finish_answered(number, Err("the daemon does not run".to_owned()));
         assert!(matches!(&app.bottom, Bottom::Wrong(why) if why.contains("does not run")));
@@ -1291,12 +1293,12 @@ mod tests {
         let mut app = talk("bye");
         tell(&mut app, What::Message(Response::SessionEnded));
         let shown = status(&mut app, now());
-        assert!(shown.contains("▸ the session ends"), "{shown}");
+        assert!(shown.contains("⠋ the session ends"), "{shown}");
         put(&mut app, interactive(verifying(5, (2, 4, "lint"), 1)));
 
         let shown = text(&render(&mut app, SIZE.0, SIZE.1));
         assert!(
-            shown.contains("▸ the gates run  gate 2 of 4: lint"),
+            shown.contains("⠋ the gates run  gate 2 of 4: lint"),
             "{shown}"
         );
         assert!(shown.contains("the conversation has ended"), "{shown}");

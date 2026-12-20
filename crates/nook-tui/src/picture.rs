@@ -24,7 +24,7 @@ use crate::fixtures::{
     like_the_design, like_the_design_with_pull_requests, main_moved_on, managing,
     mika_asks_for_changes, no_plan, no_project, open, press_keys, pull_request, put, render,
     results, review_details, talking_like_the_design, tell, test_fails_on_github,
-    text_like_the_design, usage, verifying,
+    text_like_the_design, third_gate_runs, usage, verifying,
 };
 use crate::parts::control;
 use crate::reader::Source;
@@ -197,6 +197,31 @@ fn usage_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> 
     ]
 }
 
+/// The pictures of what runs: a gate under the board and in the details, and the board
+/// while the motion is off. The marks are those of the time of every drawing here.
+fn running_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
+    let gate = || {
+        let (overview, results) = third_gate_runs();
+        let mut app = chosen(scheme, size, 19);
+        put(&mut app, overview);
+        app.settle_details();
+        (app, results)
+    };
+    let (mut under_the_board, results) = gate();
+    give_results(&mut under_the_board, results);
+    let (mut in_the_details, results) = gate();
+    let log = "running 212 tests\ntest date::a_leap_year ... ok\ntest date::a_week ... ok\n";
+    let read = |_: &Source| [log.to_owned(), String::new()];
+    open(&mut in_the_details, results, &read);
+    let mut still = board(scheme, size);
+    still.has_motion = false;
+    vec![
+        ("board-gate-runs", under_the_board),
+        ("details-gate-runs", in_the_details),
+        ("board-motion-off", still),
+    ]
+}
+
 /// The board with the task `id` chosen.
 fn chosen(scheme: Scheme, size: (u16, u16), id: u64) -> App {
     let mut app = board(scheme, size);
@@ -311,8 +336,11 @@ fn write_pictures() {
                 ),
             ];
             let more = pull_request_pictures(scheme, size);
-            let more = more.into_iter().chain(usage_pictures(scheme, size));
-            let more = more.chain(asked_screens(scheme, size));
+            let more = more
+                .into_iter()
+                .chain(usage_pictures(scheme, size))
+                .chain(running_pictures(scheme, size))
+                .chain(asked_screens(scheme, size));
             for (name, mut app) in pictures.into_iter().chain(more) {
                 let scheme = format!("{scheme:?}").to_lowercase();
                 let file = target.join(format!("{name}-{}-{scheme}.svg", size.0));

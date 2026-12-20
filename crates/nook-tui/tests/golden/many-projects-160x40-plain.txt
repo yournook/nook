@@ -2,10 +2,10 @@
                      │
   Projects           │ Queued 0   Working                         1   Needs you                                            0   Ready                         1
                      │ ────────   ─────────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ───────────────────────────────
-  1 project-1        │           ┏━ ▸ 1 ━━━━━━━━━━━━━━━━━━━━━━ 1m ━┓                                                          ╭─ ✓ 2 ──────────────────── 1h ─╮
+  1 project-1        │           ┏━ ⠋ 1 ━━━━━━━━━━━━━━━━━━━━━━ 1m ━┓                                                          ╭─ ✓ 2 ──────────────────── 1h ─╮
     ?1  ✓1           │           ┃ Task number 1                   ┃                                                          │ Task number 2                 │
                      │           ┃ the agent works                 ┃                                                          │ all checks passed             │
-  2 project-2        │           ┗ ▸agent ·gates ·you ·PR ━━━━━━━━━┛                                                          ╰ ✓agent ✓gates -you ·PR ───────╯
+  2 project-2        │           ┗ ⠋agent ·gates ·you ·PR ━━━━━━━━━┛                                                          ╰ ✓agent ✓gates -you ·PR ───────╯
     ▸1  ✓1           │
                      │
   3 検索結果の並べ替…│

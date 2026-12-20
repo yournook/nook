@@ -2,12 +2,12 @@
                      │
   Projects           │ Queued         1   Working              4   Needs you                  6   Ready              2
                      │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ────────── 0s ─╮ ╭─ ? 18 ─ issue #52 ─── 12m ─╮ ╭─ ✓ 11 ──────── 5h ─╮
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ────────── 0s ─╮ ╭─ ? 18 ─ issue #52 ─── 12m ─╮ ╭─ ✓ 11 ──────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread message… │ │ Add rate limiting to the … │ │ Use the new logge… │
                      ││ waits for a s… │ │ setup                │ │ every check passed, but S… │ │ every check passed │
  ●2 api              │╰────────────────╯ ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯ ╰────────────────────╯
     ?2  ▸1  ✓1       │
-                     │                   ╭─ ▸ 21 ───────── 21m ─╮ ╭─ ? 16 ─────────────── 50m ─╮ ╭─ ✓ 10 ──────── 1d ─╮
+                     │                   ╭─ ⠋ 21 ───────── 21m ─╮ ╭─ ? 16 ─────────────── 50m ─╮ ╭─ ✓ 10 ──────── 1d ─╮
   3 website          │╭─ Remove app from nook ─────────────────────────────────────────────── ✕ ─╮ Remove the unused… │
     ✓1               ││ /code/app                                                                │ every check passed │
                      ││ Nook no longer shows it and runs no tasks in it.                         │────────────────────╯

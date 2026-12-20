@@ -20,6 +20,7 @@ use nook_core::task::{TaskId, TaskState};
 use crate::asked;
 use crate::card::{how_it_goes, mark, reason, waits_on_pull_request};
 use crate::doc::{Doc, Kind, LineKind, Pager};
+use crate::motion::Mark;
 use crate::patch::counts_of;
 use crate::reader::{Piece, Results, Source, Wanted};
 use crate::talk::can_start;
@@ -80,10 +81,13 @@ enum Show {
 #[derive(Debug)]
 pub(crate) struct Item {
     id: ItemId,
-    pub(crate) mark: Option<(&'static str, Tone)>,
+    pub(crate) mark: Option<(Mark, Tone)>,
     pub(crate) text: String,
     /// What is at the right end of the line.
     pub(crate) right: String,
+    /// When it began, if it is a gate that runs. Then it shows there how long that is
+    /// ago.
+    pub(crate) runs_since: Option<SystemTime>,
     /// What it is about, on a line of its own, such as a path.
     pub(crate) about: Option<String>,
     /// What is said above the text.
@@ -142,6 +146,7 @@ impl Item {
             id,
             mark: None,
             right: String::new(),
+            runs_since: None,
             about: None,
             note: None,
             unreachable: None,
@@ -590,7 +595,7 @@ impl Details {
 /// Where a task stands, on one line.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Status {
-    pub(crate) mark: &'static str,
+    pub(crate) mark: Mark,
     pub(crate) name: &'static str,
     pub(crate) more: String,
     /// What comes next. It can have text from GitHub in it.
@@ -763,7 +768,7 @@ fn sections(results: &Results) -> Vec<Section> {
     );
     all.extend(details.risk.as_ref().map(risk));
     let last = details.checked_run();
-    all.extend(gates(details, last));
+    all.extend(gates(results, last));
     all.extend(decision(details));
     if let Some(diff) = &details.diff {
         all.push(commits(results, details, fixed.len()));
@@ -775,7 +780,7 @@ fn sections(results: &Results) -> Vec<Section> {
         all.push(section("logs", Tone::Busy, before));
     }
     let earlier = (1..details.runs).rev().filter(|&run| run != last);
-    all.extend(earlier.filter_map(|run| gates(details, run)));
+    all.extend(earlier.filter_map(|run| gates(results, run)));
     all
 }
 
@@ -787,19 +792,28 @@ fn section(title: &str, tone: Tone, items: Vec<Item>) -> Section {
     }
 }
 
-fn is_gate(log: &StepLog) -> bool {
+pub(crate) fn is_gate(log: &StepLog) -> bool {
     !matches!(log.step.rsplit('/').next(), Some("setup" | "agent"))
 }
 
 /// The gates of one run of the task, if any has started.
-fn gates(details: &TaskDetails, run: u32) -> Option<Section> {
+fn gates(results: &Results, run: u32) -> Option<Section> {
+    let details = &results.details;
+    let running = results.running_gate.as_ref();
     let checks = || details.checks.iter().filter(|check| check.run == run);
     let unfinished = details.logs.iter().filter(|log| {
         log.run == run && is_gate(log) && checks().all(|check| check.step != log.step)
     });
     let items: Vec<Item> = checks()
         .map(|check| gate(details, check))
-        .chain(unfinished.map(step))
+        .chain(unfinished.map(|log| {
+            Item {
+                runs_since: running
+                    .filter(|gate| gate.step == log.step)
+                    .map(|gate| gate.since),
+                ..step(log)
+            }
+        }))
         .collect();
     let title = if details.runs == 1 {
         "gates".to_owned()
@@ -1184,8 +1198,9 @@ fn gate(details: &TaskDetails, check: &CheckReport) -> Item {
         (CheckOutcome::Failed, None) => (("✗", Tone::Bad), "  killed".to_owned()),
         (CheckOutcome::TimedOut, _) => (("✗", Tone::Bad), "  timed out".to_owned()),
     };
+    let (mark, tone) = mark;
     Item {
-        mark: Some(mark),
+        mark: Some((Mark::Still(mark), tone)),
         right: format!("{:.1}s", result.duration.as_secs_f64()),
         title: format!("log of {}", result.name),
         ..Item::new(
@@ -1204,7 +1219,7 @@ fn step(log: &StepLog) -> Item {
         log.name.clone()
     };
     Item {
-        mark: (!log.ended).then_some(("▸", Tone::Busy)),
+        mark: (!log.ended).then_some((Mark::Runs, Tone::Busy)),
         title: format!("log of {name}"),
         grows: !log.ended,
         ..Item::new(
@@ -1225,8 +1240,9 @@ fn decision(details: &TaskDetails) -> Option<Section> {
     };
     let reason = reason.unwrap_or("No reason was given.");
     let text = format!("{word}\n\n{reason}\n\ncommit {}\n", decision.commit);
+    let (mark, tone) = mark;
     let item = Item {
-        mark: Some(mark),
+        mark: Some((Mark::Still(mark), tone)),
         about: Some(reason.to_owned()),
         title: "decision".to_owned(),
         ..Item::new(ItemId::Decision, word, Show::Text(text))
@@ -1600,6 +1616,7 @@ mod tests {
             Results {
                 details: ended,
                 commits: Ok(Vec::new()),
+                running_gate: None,
             },
         );
         press(&mut app, KeyCode::Char('h'));
@@ -1639,20 +1656,20 @@ mod tests {
         ];
         let mut app = opened(overview, results, &named);
 
-        // The first `▸` of a row says that it is chosen, the second that the step runs.
+        // The `▸` of a row says that it is chosen, the mark after it that the step runs.
         let running = screen(&mut app);
-        assert!(running.contains("▸ ▸ agent  run 2 "), "{running}");
+        assert!(running.contains("▸ ⠋ agent  run 2 "), "{running}");
         assert!(running.contains(" log of agent  run 2, "), "{running}");
 
         let ended = press_and_read(&mut app, KeyCode::Char('k'));
         assert!(ended.contains("▸ setup  run 2 "), "{ended}");
-        assert!(!ended.contains("▸ ▸"), "{ended}");
-        assert!(ended.contains("  ▸ agent  run 2 "), "{ended}");
+        assert!(!ended.contains("▸ ⠋"), "{ended}");
+        assert!(ended.contains("  ⠋ agent  run 2 "), "{ended}");
         assert!(ended.contains(" log of setup  run 2, "), "{ended}");
 
         let first = press_and_read(&mut app, KeyCode::Char('k'));
         assert!(first.contains("▸ agent   "), "{first}");
-        assert!(!first.contains("▸ ▸"), "{first}");
+        assert!(!first.contains("▸ ⠋"), "{first}");
         assert!(first.contains(" log of agent, "), "{first}");
     }
 
@@ -1793,6 +1810,33 @@ mod tests {
             let screen = text(&render(&mut app, 80, 24));
             let times = screen.matches("the_name_at_the_end.rs").count();
             assert!(times >= 2, "in the list and over the text:\n{screen}");
+        }
+    }
+
+    #[test]
+    fn a_long_name_of_an_agent_leaves_room_for_what_was_asked() {
+        let overview = TaskOverview {
+            prompt: Some("Make the login work again after the session has ended".to_owned()),
+            ..task(1, TaskState::Running, "setup finished", 60)
+        };
+        let mut results = results(&overview);
+        results.details.agent = Some("claude-with-the-long-name".to_owned());
+        let mut app = opened(overview, results, &named);
+
+        for (columns, rows) in [(120, 40), (80, 24)] {
+            let shown = text(&render(&mut app, columns, rows));
+            let mut parts = shown.split(['│', '\n']);
+            let row = parts.find_map(|part| part.trim().strip_prefix("▸ "));
+            let row = row.unwrap_or_else(|| panic!("nothing is chosen on:\n{shown}"));
+            let (asked, agent) = row
+                .split_once("…  ")
+                .unwrap_or_else(|| panic!("what was asked is not cut in {row:?}:\n{shown}"));
+
+            assert!(asked.starts_with("Make the login work"), "{shown}");
+            assert!(agent.starts_with("claude-with-"), "{shown}");
+            assert!(agent.ends_with('…'), "{shown}");
+            let (used, room) = (crate::text::width(agent), crate::text::width(row));
+            assert!(used <= room / 3, "{used} of {room} columns:\n{shown}");
         }
     }
 

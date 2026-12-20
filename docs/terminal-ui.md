@@ -43,7 +43,7 @@ For a task [from an issue](#tasks-from-an-issue), the issue follows the number o
 | Mark | Of a task | Of a step in `✓agent ✓gates ?you ·PR` |
 |---|---|---|
 | `·` | Queued | Not yet |
-| `▸` | Working | Runs now |
+| `⠹`, which turns | Working | Runs now |
 | `?` | Needs review, or a pull request that needs you | Waits for you |
 | `✓` | Passed, or merged | Done |
 | `✗` | Failed | Did not pass, or you rejected it |
@@ -51,6 +51,24 @@ For a task [from an issue](#tasks-from-an-issue), the issue follows the number o
 | `-` | | Not needed: no one had to decide |
 
 `PR` is `✓` once the [pull request](#pull-requests) has the last commit of the task, and `·` before. What happens to it on GitHub is [on the card and in the details](#after-the-pull-request-is-open).
+
+### The mark that turns
+
+The mark of what Nook runs now goes through `⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏` once a second: that of a working task, of its step, of its gate, and of an agent that works in a conversation. All of them turn at the same time.
+
+- **It does not say that something moves on.** The mark also turns while an agent or a gate hangs. Beside the gate that runs is how long it has been running, such as `⠹ test 1m 20s`, in the details and in the box below the board. On a file system that does not record when a file was created, the time is missing.
+- **What does not turn.** `▸` stands for a check of a pull request that runs, because GitHub runs it, and for the number of working tasks in the list of projects.
+- **It costs little.** The screen is drawn 10 times a second only while such a mark is on it, and otherwise once. The terminal gets only the cells that changed.
+- It also turns with `NO_COLOR` and over SSH.
+
+Turn the motion off in `~/.nook/nook.toml`, and open `nook` again:
+
+```toml
+[screen]
+motion = false
+```
+
+The mark is then `▸`. The setting belongs to you, so the `nook.toml` of a repository cannot have it.
 
 ### The keys of the board
 
@@ -312,7 +330,7 @@ The line above the screen of the agent says where the conversation stands:
 
 | | What it means |
 |---|---|
-| `▸ working` | The agent got a message or prints something |
+| `⠹ working` | The agent got a message or prints something |
 | `? undecided` | The agent has been quiet for 2 seconds, so it is your turn. The number of files that changed since the start of the conversation follows |
 | `✓ decided` | You pressed `a` |
 

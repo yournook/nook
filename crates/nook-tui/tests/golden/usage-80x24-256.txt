@@ -7,10 +7,10 @@
   ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
   ! 15  Move╭─ Usage ────────────────────────────────────────── ✕ ─╮         1h
  Working 4  │ claude                                updated 0s ago │
-  ▸ 22  Show│   5 hours          ▓░░░░░░░░░░░░░     5%  11:41      │         0s
-  ▸ 21  Rewo│   week             ▓▓▓▓▓▓▓▓▓▓▓▓░░  ! 85%  Sat 16:00  │        21m
-  ▸ 20  Sort│   week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00  │         8m
-  ▸ 19  Repl│   credits          off                               │         1m
+  ⠋ 22  Show│   5 hours          ▓░░░░░░░░░░░░░     5%  11:41      │         0s
+  ⠋ 21  Rewo│   week             ▓▓▓▓▓▓▓▓▓▓▓▓░░  ! 85%  Sat 16:00  │        21m
+  ⠋ 20  Sort│   week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00  │         8m
+  ⠋ 19  Repl│   credits          off                               │         1m
  Queued 1   │                                                      │
   · 23  Upda│  r refresh   esc close                               │         1m
  Ready 2    ╰──────────────────────────────────────────────────────╯

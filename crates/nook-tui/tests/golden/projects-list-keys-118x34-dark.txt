@@ -2,7 +2,7 @@
                      │
   Projects           │ Queued 0   Working             1   Needs you                         2   Ready              1
                      │ ────────   ─────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-  1 app              │           ╭─ ▸ 3 ───────── 20s ─╮ ╭─ ? 1 ─────────────────────── 10m ─╮ ╭─ ✓ 4 ───────── 1h ─╮
+  1 app              │           ╭─ ⠋ 3 ───────── 20s ─╮ ╭─ ? 1 ─────────────────────── 10m ─╮ ╭─ ✓ 4 ───────── 1h ─╮
     ?6  ▸4  ·1  ✓2   │           │ Task number 3       │ │ Task number 1                     │ │ Task number 4      │
                      │           │ the agent works     │ │ the task changed nothing          │ │ all checks passed  │
 ▌●2 api              │           ╰─────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ───────────╯ ╰────────────────────╯

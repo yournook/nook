@@ -5,7 +5,7 @@
   │ The line on a card     │ you         You decide, if something was found. │h
   │ Gates                  │ PR          The change goes to a pull request.  │h
   │ Approve, reject, drop  │                                                 │m
-  │ Talking to the agent   │ ▸           runs now                            │h
+  │ Talking to the agent   │ ⠹ ▸         runs now; it turns if nook runs it  │h
  W│ GitHub                 │ ?           waits for you                       │
   │ Agents                 │ ✓           done                                │s
   │ Keys                   │ ✗ !         did not pass, or had an error       │m
@@ -119,7 +119,9 @@
 7:27-27 241 on 234
 7:28-28 on 234
 7:29-29 111 on 234 bold
-7:30-76 on 234
+7:30-30 on 234
+7:31-31 111 on 234 bold
+7:32-76 on 234
 7:77-77 111 on 234
 7:78-78 103
 8:1-1 111 bold

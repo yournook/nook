@@ -7,10 +7,10 @@
   ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
   ! 15  Move╭─ Usage ────────────────────────────────────────── ✕ ─╮         1h
  Working 4  │ claude                                updated 0s ago │
-  ▸ 22  Show│ usage unavailable                                    │         0s
-  ▸ 21  Rewo│ Claude Code reports no limits. That takes a login    │        21m
-  ▸ 20  Sort│ with a plan, not an API key, and a recent version of │         8m
-  ▸ 19  Repl│ Claude Code.                                         │         1m
+  ⠋ 22  Show│ usage unavailable                                    │         0s
+  ⠋ 21  Rewo│ Claude Code reports no limits. That takes a login    │        21m
+  ⠋ 20  Sort│ with a plan, not an API key, and a recent version of │         8m
+  ⠋ 19  Repl│ Claude Code.                                         │         1m
  Queued 1   │                                                      │
   · 23  Upda│  r refresh   esc close                               │         1m
  Ready 2    ╰──────────────────────────────────────────────────────╯

@@ -11,7 +11,7 @@
   │ Keys                   │             Later, i starts a new conversation. │m
   │                        │ q           Only leaves. The agent goes on.     │m
   │                        │                                                 │m
- Q│                        │ ▸ working   The agent is busy.                  │
+ Q│                        │ ⠹ working   The agent is busy.                  │
   │                        │ ? undecided The agent is quiet: your turn.      │m
  R│                        │ ✓ decided   You pressed a.                      │
   │                        │                                                 │h

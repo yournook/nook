@@ -2,22 +2,22 @@
                      │
   Projects           │ Queued         1   Working              4   Needs you                  8   Ready              1
                      │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ────────── 0s ─╮ ┏━ ? 24 ━━━━━━━━━━━━━━━ 40m ━┓ ╭─ ✓ 10 ──────── 1d ─╮
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ────────── 0s ─╮ ┏━ ? 24 ━━━━━━━━━━━━━━━ 40m ━┓ ╭─ ✓ 10 ──────── 1d ─╮
 ▌   ?8  ▸4  ·1  ✓1   ││ Update the ch… │ │ Show unread message… │ ┃ Show the plan on the invo… ┃ │ Remove the unused… │
                      ││ waits for a s… │ │ setup                │ ┃ PR #40 CI failed: test     ┃ │ PR #40 checks run  │
                      │╰────────────────╯ ╰──────────────────────╯ ┗ ✓agent ✓gates -you ?PR ━━━━┛ ╰────────────────────╯
                      │
-                     │                   ╭─ ▸ 21 ───────── 21m ─╮ ╭─ ? 18 ─ issue #52 ─── 12m ─╮
+                     │                   ╭─ ⠋ 21 ───────── 21m ─╮ ╭─ ? 18 ─ issue #52 ─── 12m ─╮
                      │                   │ Rework the settings… │ │ Add rate limiting to the … │
                      │                   │ the agent works      │ │ every check passed, but S… │
                      │                   ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯
                      │
-                     │                   ╭─ ▸ 20 ────────── 8m ─╮ ╭─ ? 16 ─────────────── 50m ─╮
+                     │                   ╭─ ⠋ 20 ────────── 8m ─╮ ╭─ ? 16 ─────────────── 50m ─╮
                      │                   │ Sort the search res… │ │ Regenerate the API client… │
                      │                   │ the agent works      │ │ every check passed, but l… │
                      │                   ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯
                      │
-                     │                   ╭─ ▸ 19 ────────── 1m ─╮ ╭─ ? 14 ─ issue #55 ──── 1h ─╮
+                     │                   ╭─ ⠋ 19 ────────── 1m ─╮ ╭─ ? 14 ─ issue #55 ──── 1h ─╮
                      │                   │ Replace the hand-wr… │ │ Fix the crash when the co… │
                      │                   │ gate 2 of 4: lint    │ │ the task changed nothing   │
                      │                   ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯

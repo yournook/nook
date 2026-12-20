@@ -11,7 +11,7 @@ use toml::{Table, Value};
 use super::settings::{Settings, WorktreeSettings};
 use super::{
     Agent, Clipboard, ConfigFile, ConfigIssue, Gate, Notify, OnFail, PROMPT, Protect, RiskLevel,
-    RiskRule, TASK,
+    RiskRule, Screen, TASK,
 };
 use crate::pattern::{InvalidPattern, PathPattern};
 
@@ -113,6 +113,7 @@ impl Reader {
                 "env",
                 "notify",
                 "clipboard",
+                "screen",
             ],
         );
         Settings {
@@ -126,6 +127,7 @@ impl Reader {
             env: self.env(root),
             notify: self.notify(root),
             clipboard: self.clipboard(root),
+            screen: self.screen(root),
         }
     }
 
@@ -342,6 +344,14 @@ impl Reader {
         let copy = self.get(table, "clipboard", "copy", "a boolean", Value::as_bool);
         Clipboard {
             copy: copy.unwrap_or(Clipboard::default().copy),
+        }
+    }
+
+    fn screen(&mut self, root: &Table) -> Screen {
+        let table = self.personal(root, "screen", &["motion"]);
+        let motion = self.get(table, "screen", "motion", "a boolean", Value::as_bool);
+        Screen {
+            motion: motion.unwrap_or(Screen::default().motion),
         }
     }
 

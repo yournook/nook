@@ -285,7 +285,7 @@ fn closed_row(
     if is_chosen {
         put(1, "▌", 1, hue);
     }
-    put(2, mark(overview), 1, hue);
+    put(2, look.motion.symbol(mark(overview)), 1, hue);
     let id = format!("{:>id_width$}", overview.task.id);
     put(4, &id, id_width, dim);
     let (title_at, state_at) = (6 + id_width, room / 2 + 1);

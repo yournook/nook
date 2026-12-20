@@ -97,6 +97,12 @@ impl Fixture {
         Terminal::spawn(self.command(&[]), options)
     }
 
+    /// Has the mark of what runs stand still.
+    fn turn_the_motion_off(&self) {
+        let settings = self.home.nook_dir().join("nook.toml");
+        std::fs::write(settings, "[screen]\nmotion = false\n").expect("the file is written");
+    }
+
     /// Starts the daemon, so that a board does not.
     fn daemon(&self) -> StopDaemon<'_> {
         self.nook(&["daemon", "start"]);
@@ -186,6 +192,7 @@ fn nook_under(shell: &Terminal) -> u32 {
 #[test]
 fn the_board_shows_the_tasks_with_the_states_and_the_reasons_of_status_json() {
     let fixture = Fixture::new(&FakeAgent::new());
+    fixture.turn_the_motion_off();
     let _stop = fixture.daemon();
     for (state, reason) in [
         (TaskState::Queued, "waiting for a slot"),
@@ -242,6 +249,96 @@ fn the_board_shows_the_tasks_with_the_states_and_the_reasons_of_status_json() {
         }
     }
     leave(&terminal);
+}
+
+#[test]
+fn the_mark_of_a_running_task_turns_unless_the_motion_is_off() {
+    for turns in [true, false] {
+        let fixture = Fixture::new(&FakeAgent::new());
+        if !turns {
+            fixture.turn_the_motion_off();
+        }
+        let _stop = fixture.daemon();
+        fixture.record(TaskState::Running, "the agent started");
+        // Without room for the list of projects, whose count has a `▸` too.
+        let terminal = fixture.board(&size(30, 100));
+        wait_for_tasks(&terminal);
+
+        // Each mark is there for 100 ms, so these are seen while nothing else happens.
+        let marks: &[&str] = if turns {
+            &["⠹", "⠴", "⠏"]
+        } else {
+            &["▸"]
+        };
+        for mark in marks {
+            terminal.wait_for_text(LONG, &format!("{mark} 1 "));
+        }
+        let output = String::from_utf8_lossy(&terminal.output()).into_owned();
+        assert_eq!(output.contains('⠹'), turns);
+        assert_eq!(output.contains('▸'), !turns);
+        leave(&terminal);
+    }
+}
+
+/// How much CPU the process has taken, in seconds, from `ps`. On macOS it counts in
+/// steps of 10 ms.
+fn cpu_seconds(pid: u32) -> f64 {
+    let output = Command::new("ps")
+        .args(["-o", "time=", "-p", &pid.to_string()])
+        .output()
+        .expect("ps should run");
+    let time = stdout_of(&output);
+    let parts = time.trim().split(':');
+    parts.fold(0.0, |sum, part| {
+        sum * 60.0 + part.parse::<f64>().expect("a part of the time is a number")
+    })
+}
+
+/// Prints the CPU time, the frames, and the bytes of open boards with three working
+/// tasks, with the motion and without it. All boards are open at the same time, so that
+/// both ways see the same load. Run it with
+///
+/// ```text
+/// cargo test --release -p nook-cli cpu_of_an_open_board -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "it measures and checks nothing"]
+fn cpu_of_an_open_board() {
+    const FOR: std::time::Duration = std::time::Duration::from_secs(40);
+    let measure = |turns: bool| {
+        let fixture = Fixture::new(&FakeAgent::new());
+        if !turns {
+            fixture.turn_the_motion_off();
+        }
+        let _stop = fixture.daemon();
+        for state in [
+            TaskState::Preparing,
+            TaskState::Running,
+            TaskState::Verifying,
+        ] {
+            fixture.record(state, "it works");
+        }
+        let terminal = fixture.board(&size(34, 120));
+        wait_for_tasks(&terminal);
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        let (cpu, bytes) = (cpu_seconds(terminal.pid()), terminal.output().len());
+        std::thread::sleep(FOR);
+        let used = cpu_seconds(terminal.pid()) - cpu;
+        let output = terminal.output();
+        let sent = String::from_utf8_lossy(&output[bytes..]).into_owned();
+        let frames = sent.matches("\x1b[?2026h").count();
+        println!(
+            "motion {turns}: {:.3}% CPU, {frames} frames, {} bytes in {FOR:?}",
+            used / FOR.as_secs_f64() * 100.0,
+            sent.len()
+        );
+        leave(&terminal);
+    };
+    std::thread::scope(|scope| {
+        for round in 0..10 {
+            scope.spawn(move || measure(round % 2 == 0));
+        }
+    });
 }
 
 #[test]

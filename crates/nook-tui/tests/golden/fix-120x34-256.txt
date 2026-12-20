@@ -2,12 +2,12 @@
                      │
   Projects           │ Queued         1   Working              4   Needs you ↑1               6   Ready              2
                      │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ────────── 0s ─╮ ╭─ ? 16 ─────────────── 50m ─╮ ╭─ ✓ 11 ──────── 5h ─╮
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ────────── 0s ─╮ ╭─ ? 16 ─────────────── 50m ─╮ ╭─ ✓ 11 ──────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread message… │ │ Regenerate the API client… │ │ Use the new logge… │
                      ││ waits for a s… │ │ setup                │ │ every check passed, but l… │ │ every check passed │
                      │╰────────────────╯ ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯ ╰────────────────────╯
                      │
-                     │                   ╭─ ▸ 21 ───────── 21m ─╮ ╭─ ? 14 ─ issue #55 ──── 1h ─╮ ╭─ ✓ 10 ──────── 1d ─╮
+                     │                   ╭─ ⠋ 21 ───────── 21m ─╮ ╭─ ? 14 ─ issue #55 ──── 1h ─╮ ╭─ ✓ 10 ──────── 1d ─╮
                      │                   │ Rework the settings… │ │ Fix the crash when the co… │ │ Remove the unused… │
                      │                   │ the agent works      │ │ the task changed nothing   │ │ every check passed │
                      │╭─ Fix task 17? ─────────────────────────────────────────────────────── ✕ ─╮────────────────────╯

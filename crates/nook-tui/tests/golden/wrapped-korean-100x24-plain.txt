@@ -21,7 +21,7 @@
 │ 검색 결과를 최신순으로 정렬하고 필터를 추가합니다 검색 결과를 최신순으로 정렬하고 필터를 추가…   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   t fix   i talk   c recheck   D drop   n new   o task       h j k l move
+  space keys   enter open   t fix   i talk   c recheck   D drop   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -196,8 +196,3 @@
 23:57-57 bold
 23:66-66 bold
 23:74-74 bold
-23:87-87 dim
-23:89-89 dim
-23:91-91 dim
-23:93-93 dim
-23:95-98 dim

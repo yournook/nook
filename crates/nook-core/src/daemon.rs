@@ -37,7 +37,7 @@ use crate::paths::NookDir;
 use crate::recovery::recover;
 use crate::scheduler::{FOLLOW_INTERVAL, Scheduler};
 use crate::supervisor::{GRACE, Supervisor};
-use crate::usage::{self, Claude};
+use crate::usage::Claude;
 
 /// How long to wait after a failed `accept` before trying again, so that a
 /// persistent failure such as running out of descriptors does not spin.
@@ -329,7 +329,10 @@ impl Daemon {
             nook: self.nook.clone(),
             environment: self.environment.clone(),
         };
-        metering.spawn(async move { meter.run(|| claude.ask(), usage::INTERVAL).await });
+        metering.spawn(async move {
+            let ask = || claude.ask(|| meter.set_asking());
+            meter.run(ask).await;
+        });
         let (terminate, interrupt) = &mut self.signals;
         // Dropping the set aborts the connections that are still open.
         let mut connections = JoinSet::new();

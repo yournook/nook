@@ -31,7 +31,7 @@
     ┃  space keys   q close   D drop   tab next   O GitHub                  j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   i talk   D drop   n new   o task                                       h j k l move  / find
+  space keys   enter open   i talk   D drop   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -303,10 +303,3 @@
 33:48-50 dim
 33:54-54 dim
 33:56-59 dim
-33:99-99 dim
-33:101-101 dim
-33:103-103 dim
-33:105-105 dim
-33:107-110 dim
-33:113-113 dim
-33:115-118 dim

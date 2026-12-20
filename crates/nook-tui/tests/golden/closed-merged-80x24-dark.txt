@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   enter open   t retry              j k move  / find ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t fix   i talk   D drop   n new   o task   j k move
+  space keys   enter open   t fix   i talk   D drop   n new   o task
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -240,10 +240,4 @@
 23:63-63 on #252536
 23:64-67 #5b5e73 on #252536
 23:68-68 on #252536
-23:69-70 on #1c1c2b
-23:71-71 hover on #1c1c2b
-23:72-72 on #1c1c2b
-23:73-73 hover on #1c1c2b
-23:74-74 on #1c1c2b
-23:75-78 hover on #1c1c2b
-23:79-79 on #1c1c2b
+23:69-79 on #1c1c2b

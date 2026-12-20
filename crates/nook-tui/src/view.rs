@@ -113,7 +113,6 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     if is_covered || !field_is_open {
         foot_of(app, &board, &mut canvas, look, last);
     }
-    usage_row(app, &mut canvas, look, area, last);
     let mut in_the_terminal = None;
     if is_covered {
         app.hits.buttons.clear();
@@ -171,40 +170,23 @@ fn turns_in(board: &Board, canvas: &Canvas<'_>, motion: Motion) -> Option<Durati
     turns.then(|| motion.next_turn())
 }
 
-/// The row above the last one, where the usage of Claude Code is at the right.
-fn usage_row(app: &mut App, canvas: &mut Canvas<'_>, look: Look, area: Rect, last: Rect) {
-    // Without this many rows, that row is not free.
-    if last.y < area.y + ABOVE_CARDS {
-        return;
-    }
-    let beside = if app.shows_the_list() { LIST_WIDTH } else { 0 };
+/// The last row: what can be done now, and at the right the usage of Claude Code, whose
+/// place does not depend on the buttons.
+fn foot_of(app: &mut App, board: &Board, canvas: &mut Canvas<'_>, look: Look, last: Rect) {
+    let all = if app.list_has_keys() {
+        projects_view::buttons(app)
+    } else {
+        buttons_of(app, board)
+    };
+    canvas.fill(last, look.theme.ground(Hue::Panel));
+    let usage = usage::on_the_board(app, canvas, look, last);
     let row = Rect {
-        x: area.x + beside,
-        y: last.y - 1,
-        width: area.width.saturating_sub(beside),
+        width: usage.map_or(last.width, |usage| usage.x - last.x - 1),
         ..last
     };
-    let shown = usage::on_the_board(app, canvas, look, row);
-    // In an open field, the key would be a letter.
-    if !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
-        let button = shown.map(|area| (area, KeyCode::Char('u').into()));
-        app.hits.buttons.extend(button);
-    }
-}
-
-/// The last row: what can be done now, and the keys that only move.
-fn foot_of(app: &mut App, board: &Board, canvas: &mut Canvas<'_>, look: Look, last: Rect) {
-    let (all, moves) = if app.list_has_keys() {
-        (projects_view::buttons(app), projects_view::moves(app))
-    } else {
-        let moves = match app.layout {
-            _ if board.is_empty() => "",
-            Layout::Columns => "h j k l move  / find",
-            Layout::List => "j k move  / find",
-        };
-        (buttons_of(app, board), moves)
-    };
-    foot(canvas, look, last, &all, moves, &mut app.hits.buttons);
+    foot(canvas, look, row, &all, "", &mut app.hits.buttons);
+    let usage = usage.map(|area| (area, KeyCode::Char('u').into()));
+    app.hits.buttons.extend(usage);
 }
 
 /// What the first row has that can be clicked.
@@ -904,7 +886,7 @@ fn buttons_of(app: &App, board: &Board) -> Vec<Button> {
 /// it. Returns where the cursor belongs, if a field is open.
 fn bottom(app: &mut App, canvas: &mut Canvas<'_>, last: Rect, left: u16) -> Option<(u16, u16)> {
     let theme = app.theme;
-    // What goes away on its own is where the usage is, which comes back then.
+    // What goes away on its own is not where what stays is.
     let at_the_right = matches!(app.bottom, Bottom::Done { .. });
     let mut say = |text: &str, hue| {
         if last.y > 0 {
@@ -1120,7 +1102,7 @@ mod tests {
         let mut running = app(Scheme::Plain, vec![task(1, TaskState::Running, "", 1)]);
         let line = bottom(&mut running, 100);
         assert!(line.contains("enter open   s stop   n new"), "{line:?}");
-        assert!(line.ends_with("h j k l move  / find"), "{line:?}");
+        assert!(line.ends_with("n new   o task"), "{line:?}");
 
         let mut failed = app(Scheme::Plain, vec![task(1, TaskState::Failed, "", 1)]);
         let line = bottom(&mut failed, 100);
@@ -1131,7 +1113,7 @@ mod tests {
 
         let list = bottom(&mut failed, 80);
         assert!(list.contains("n new"), "{list:?}");
-        assert!(!list.contains("h j k l"), "{list:?}");
+        assert!(!list.contains("move"), "{list:?}");
     }
 
     #[test]

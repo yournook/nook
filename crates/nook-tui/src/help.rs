@@ -75,6 +75,7 @@ const COLUMNS: Page = Page {
             says("shift+tab", "The one before."),
             says("v", "Lists the closed tasks."),
             says("n", "Starts a new task."),
+            says("claude -", "The usage of your plan is unknown."),
         ],
     ],
 };

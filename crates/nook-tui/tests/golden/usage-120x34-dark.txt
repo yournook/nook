@@ -30,8 +30,8 @@
                      ││ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                3 commits, 6 files  │
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
-  + add a project    │                                                                    claude  5% 3h41m   ! 85% 1d8h
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task    h j k l move  / find
+  + add a project    │
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new    claude  5% 3h41m   ! 85% 1d8h
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -503,12 +503,6 @@
 32:8-8 dim
 32:10-16 dim
 32:21-21 line
-32:90-95 dim
-32:98-99 dim
-32:101-105 dim
-32:109-109 yellow bold
-32:111-113 yellow bold
-32:115-118 yellow bold
 33:0-0 on panel
 33:1-1 on surface
 33:2-6 yellow on surface bold
@@ -541,22 +535,16 @@
 33:80-80 on surface
 33:81-81 yellow on surface bold
 33:82-86 on surface
-33:87-87 on panel
-33:88-88 on surface
-33:89-89 yellow on surface bold
-33:90-95 on surface
-33:96-98 on panel
-33:99-99 dim on panel
+33:87-89 on panel
+33:90-95 dim on panel
+33:96-97 on panel
+33:98-99 dim on panel
 33:100-100 on panel
-33:101-101 dim on panel
-33:102-102 on panel
-33:103-103 dim on panel
-33:104-104 on panel
-33:105-105 dim on panel
-33:106-106 on panel
-33:107-110 dim on panel
-33:111-112 on panel
-33:113-113 dim on panel
+33:101-105 dim on panel
+33:106-108 on panel
+33:109-109 yellow on panel bold
+33:110-110 on panel
+33:111-113 yellow on panel bold
 33:114-114 on panel
-33:115-118 dim on panel
+33:115-118 yellow on panel bold
 33:119-119 on panel

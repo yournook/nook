@@ -31,7 +31,7 @@
     ┃  space keys   q close   D drop   tab next                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   p pull request   i talk   D drop   n new   o task                      h j k l move  / find
+  space keys   enter open   p pull request   i talk   D drop   n new   o task
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -426,18 +426,4 @@
 33:69-69 on 234
 33:71-71 241 bold
 33:73-76 241
-33:78-98 on 234
-33:99-99 239 on 234
-33:100-100 on 234
-33:101-101 239 on 234
-33:102-102 on 234
-33:103-103 239 on 234
-33:104-104 on 234
-33:105-105 239 on 234
-33:106-106 on 234
-33:107-110 239 on 234
-33:111-112 on 234
-33:113-113 239 on 234
-33:114-114 on 234
-33:115-118 239 on 234
-33:119-119 on 234
+33:78-119 on 234

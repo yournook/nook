@@ -13,7 +13,7 @@
   │                        │ shift+tab   The one before.                     │m
  Q│                        │ v           Lists the closed tasks.             │
   │                        │ n           Starts a new task.                  │m
- R│                        │                                                 │
+ R│                        │ claude -    The usage of your plan is unknown.  │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui.md#the-board                       │
@@ -176,7 +176,11 @@
 15:2-2 blue on panel
 15:3-26 on panel
 15:27-27 line on panel
-15:28-76 on panel
+15:28-28 on panel
+15:29-34 yellow on panel bold
+15:35-35 on panel
+15:36-36 yellow on panel bold
+15:37-76 on panel
 15:77-77 blue on panel
 16:2-2 blue on panel
 16:3-26 on panel

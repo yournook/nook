@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   s stop   tab next   e stderr              j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   s stop   n new   o task            j k move  / find
+  space keys   enter open   s stop   n new   o task
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -247,14 +247,4 @@
 23:46-46 on #e3e5ec
 23:47-50 #b0b3be on #e3e5ec
 23:51-51 on #e3e5ec
-23:52-62 on #eceef3
-23:63-63 #c1c4ce on #eceef3
-23:64-64 on #eceef3
-23:65-65 #c1c4ce on #eceef3
-23:66-66 on #eceef3
-23:67-70 #c1c4ce on #eceef3
-23:71-72 on #eceef3
-23:73-73 #c1c4ce on #eceef3
-23:74-74 on #eceef3
-23:75-78 #c1c4ce on #eceef3
-23:79-79 on #eceef3
+23:52-79 on #eceef3

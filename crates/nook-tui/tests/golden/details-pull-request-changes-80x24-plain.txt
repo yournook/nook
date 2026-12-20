@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   t fix   i talk   D drop   tab next   O GitHub      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t fix   i talk   D drop   n new   o task   j k move
+  space keys   enter open   t fix   i talk   D drop   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -175,6 +175,3 @@
 23:56-58 dim
 23:62-62 dim
 23:64-67 dim
-23:71-71 dim
-23:73-73 dim
-23:75-78 dim

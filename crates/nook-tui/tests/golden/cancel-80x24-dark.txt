@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   D drop   n new   o task            j k move  / find
+  space keys   enter open   D drop   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -222,14 +222,4 @@
 23:44-44 on surface
 23:45-45 yellow on surface bold
 23:46-51 on surface
-23:52-62 on panel
-23:63-63 dim on panel
-23:64-64 on panel
-23:65-65 dim on panel
-23:66-66 on panel
-23:67-70 dim on panel
-23:71-72 on panel
-23:73-73 dim on panel
-23:74-74 on panel
-23:75-78 dim on panel
-23:79-79 on panel
+23:52-79 on panel

@@ -26,8 +26,8 @@
 │ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                  3 commits, 6 files  │
 │ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as t…  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-                                                                     claude  ! 85% 3h41m   49% 1d8h
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task
+
+  space keys   enter open   a approve   r reject   i talk            claude  ! 85% 3h41m   49% 1d8h
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -250,18 +250,14 @@
 26:87-90 dim
 26:92-93 dim
 26:95-96 dim
-28:69-74 dim
-28:77-77 bold
-28:79-81 bold
-28:83-87 bold
-28:91-93 dim
-28:95-98 dim
 29:2-6 bold
 29:15-19 bold
 29:28-28 bold
 29:40-40 bold
 29:51-51 bold
-29:60-60 bold
-29:72-72 bold
-29:81-81 bold
-29:89-89 bold
+29:69-74 dim
+29:77-77 bold
+29:79-81 bold
+29:83-87 bold
+29:91-93 dim
+29:95-98 dim

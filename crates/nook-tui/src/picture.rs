@@ -7,6 +7,7 @@
 
 use std::fmt::Write as _;
 use std::path::Path;
+use std::time::Duration;
 
 use nook_core::config::OnFail;
 use nook_core::event::PullRequest;
@@ -18,12 +19,12 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::Event;
 use ratatui::style::{Color, Modifier};
 
-use crate::app::App;
+use crate::app::{App, Bottom};
 use crate::fixtures::{
-    app, asked_screens, changed, checked, failed_and_in_conflict, github, give_results, in_state,
-    like_the_design, like_the_design_with_pull_requests, main_moved_on, managing,
-    mika_asks_for_changes, no_plan, no_project, open, press_keys, pull_request, put, render,
-    results, review_details, talking_like_the_design, tell, test_fails_on_github,
+    app, asked_screens, changed, checked, failed_after, failed_and_in_conflict, first_try, github,
+    give_results, in_state, like_the_design, like_the_design_with_pull_requests, main_moved_on,
+    managing, mika_asks_for_changes, no_plan, no_project, open, press_keys, pull_request, put,
+    render, results, review_details, talking_like_the_design, tell, test_fails_on_github,
     text_like_the_design, third_gate_runs, usage, verifying,
 };
 use crate::parts::control;
@@ -188,11 +189,17 @@ fn usage_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> 
         app.usage = Some(usage);
         after(app, keys)
     };
+    let mut with_message = with(usage([5, 49]), "");
+    with_message.bottom = Bottom::done("The project is now called api.");
+    let failed = failed_after(Duration::from_mins(12), [5, 49]);
     vec![
         ("usage-board", with(usage([5, 49]), "")),
         ("usage-board-near", with(usage([85, 49]), "")),
+        ("usage-board-first-try", with(first_try(), "")),
+        ("usage-board-message", with_message),
         ("usage", with(usage([5, 49]), "u")),
         ("usage-near", with(usage([85, 49]), "u")),
+        ("usage-failed", with(failed, "u")),
         ("usage-unavailable", with(no_plan(), "u")),
     ]
 }

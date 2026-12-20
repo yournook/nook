@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q back   d changes   s stop                       j k scroll ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   s stop   n new   o task            j k move  / find
+  space keys   enter open   s stop   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -174,8 +174,3 @@
 23:39-41 dim
 23:45-45 dim
 23:47-50 dim
-23:63-63 dim
-23:65-65 dim
-23:67-70 dim
-23:73-73 dim
-23:75-78 dim

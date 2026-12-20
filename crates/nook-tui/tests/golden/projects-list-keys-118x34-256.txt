@@ -31,7 +31,7 @@
                      ││ Task number 1 with a second line                                                             │
                      │╰──────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  enter go to the board   n add   e edit   D remove   esc back   b hide                          j k choose a project
+  enter go to the board   n add   e edit   D remove   esc back   b hide
 --- styles
 0:0-0 on 234
 0:1-4 183 on 234 bold
@@ -282,14 +282,4 @@
 33:64-64 on 237
 33:65-65 223 on 237 bold
 33:66-71 on 237
-33:72-96 on 234
-33:97-97 103 on 234
-33:98-98 on 234
-33:99-99 103 on 234
-33:100-100 on 234
-33:101-106 103 on 234
-33:107-107 on 234
-33:108-108 103 on 234
-33:109-109 on 234
-33:110-116 103 on 234
-33:117-117 on 234
+33:72-117 on 234

@@ -37,7 +37,7 @@
                      ││ Task number 1 with a second line                                                                                                       │
   ↓ 1 more           │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   s stop   n new   o task                                                                                        h j k l move  / find
+  space keys   enter open   s stop   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -296,18 +296,4 @@
 39:44-44 on surface
 39:45-45 yellow on surface bold
 39:46-51 on surface
-39:52-138 on panel
-39:139-139 dim on panel
-39:140-140 on panel
-39:141-141 dim on panel
-39:142-142 on panel
-39:143-143 dim on panel
-39:144-144 on panel
-39:145-145 dim on panel
-39:146-146 on panel
-39:147-150 dim on panel
-39:151-152 on panel
-39:153-153 dim on panel
-39:154-154 on panel
-39:155-158 dim on panel
-39:159-159 on panel
+39:52-159 on panel

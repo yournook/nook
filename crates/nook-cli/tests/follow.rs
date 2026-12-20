@@ -92,7 +92,7 @@ impl Fixture {
         terminal.wait_for_text(LONG, "into      ");
         terminal.send(b"\r");
         terminal.wait_for_text(LONG, "Task 1 is in pull request #1.");
-        terminal.send(b"\x1b");
+        terminal.esc_until_gone(LONG, "Task 1 is in pull request #1.");
         assert_eq!(self.github.branch("nook/1"), self.task().commit);
     }
 
@@ -140,7 +140,7 @@ fn the_card_and_the_details_follow_the_checks_and_the_reviews() {
 
     fixture.github.set_checks(1, &[("build", Some("FAILURE"))]);
     terminal.wait_for_text(LONG, "✗ build");
-    terminal.send(b"\x1b");
+    terminal.esc_until_gone(LONG, "checks on GitHub");
     terminal.wait_for_text(LONG, "PR #1 CI failed: build");
     wait_for_columns(&terminal, [1, 0]);
     assert_eq!(fixture.task().state, TaskState::Passed);
@@ -158,7 +158,7 @@ fn the_card_and_the_details_follow_the_checks_and_the_reviews() {
         .github
         .set_reviews(1, &[("R2", "mika", "CHANGES_REQUESTED")]);
     terminal.wait_for_text(LONG, "changes requested by mika");
-    terminal.send(b"\x1b");
+    terminal.esc_until_gone(LONG, "checks on GitHub");
     terminal.wait_for_text(LONG, "PR #1 changes requested");
     wait_for_columns(&terminal, [1, 0]);
     assert_eq!(fixture.task().state, TaskState::Passed);

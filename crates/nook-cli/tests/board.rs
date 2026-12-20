@@ -949,10 +949,7 @@ fn a_project_with_a_queued_task_is_not_removed_and_the_dialog_says_which() {
     assert_eq!(fixture.status().len(), 3, "the project stays");
 
     open_gate(&gate);
-    terminal.send(b"\x1b");
-    terminal.wait_for(LONG, |screen| {
-        (!screen.contents().contains("Remove app from nook")).then_some(())
-    });
+    terminal.esc_until_gone(LONG, "Remove app from nook");
     assert_eq!(fixture.status().len(), 3, "the project stays");
     leave(&terminal);
     assert!(terminal.wait_for_exit(LONG).success());

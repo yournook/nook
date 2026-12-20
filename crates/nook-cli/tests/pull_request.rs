@@ -295,10 +295,7 @@ fn a_cancelled_dialog_reaches_nothing() {
     let terminal = fixture.terminal();
 
     open(&terminal, INTO);
-    terminal.send(b"\x1b");
-    terminal.wait_for(LONG, |screen| {
-        (!screen.contents().contains(TITLE)).then_some(())
-    });
+    terminal.esc_until_gone(LONG, TITLE);
 
     assert!(!fixture.github.a_push_arrived());
     fixture.assert_nothing_happened();
@@ -370,7 +367,7 @@ fn a_commit_that_the_gates_did_not_see_is_not_pushed() {
     confirm(&terminal, "so the task was not pushed");
     fixture.assert_nothing_happened();
 
-    terminal.send(b"\x1b");
+    terminal.esc_until_gone(LONG, TITLE);
     open(&terminal, "try again");
     let screen = terminal.screen_text();
     assert!(screen.contains("so the task was not pushed"), "{screen}");
@@ -390,7 +387,7 @@ fn what_is_missing_is_shown_and_enter_tries_again() {
     assert!(screen.contains("Nothing was pushed."), "{screen}");
     fixture.github.log_out(false);
     confirm(&terminal, INTO);
-    terminal.send(b"\x1b");
+    terminal.esc_until_gone(LONG, TITLE);
 
     for (url, says) in [
         ("https://me:secret@gitlab.com/a/b.git", "not on github.com"),
@@ -402,11 +399,11 @@ fn what_is_missing_is_shown_and_enter_tries_again() {
         origin(url);
         let screen = open(&terminal, says);
         assert!(!screen.contains("secret"), "{screen}");
-        terminal.send(b"\x1b");
+        terminal.esc_until_gone(LONG, TITLE);
     }
     fixture.repo.git(&["remote", "remove", "origin"]);
     open(&terminal, "The repository has no remote \"origin\"");
-    terminal.send(b"\x1b");
+    terminal.esc_until_gone(LONG, TITLE);
     fs::remove_file(fixture.home.path().join("github/bin/gh")).unwrap();
     fixture
         .repo
@@ -496,10 +493,7 @@ fn a_project_is_not_removed_from_the_list_while_a_task_is_being_pushed() {
     terminal.send(b"\r");
     fixture.wait_for_push();
     // The dialog of the pull request is closed, and the push goes on.
-    terminal.send(b"\x1b");
-    terminal.wait_for(LONG, |screen| {
-        (!screen.contents().contains(TITLE)).then_some(())
-    });
+    terminal.esc_until_gone(LONG, TITLE);
     let registry = || fs::read(fixture.home.nook_dir().join("projects.toml")).unwrap();
     let before = registry();
 
@@ -514,10 +508,7 @@ fn a_project_is_not_removed_from_the_list_while_a_task_is_being_pushed() {
     assert_eq!(registry(), before);
 
     // Nothing is lost: the push ends, and the task has its pull request.
-    terminal.send(b"\x1b");
-    terminal.wait_for(LONG, |screen| {
-        (!screen.contents().contains("Remove app from nook")).then_some(())
-    });
+    terminal.esc_until_gone(LONG, "Remove app from nook");
     fixture.github.hold_pushes(false);
     terminal.wait_for_text(LONG, "Task 1 is in pull request #1.");
     assert!(fixture.github.branch("nook/1").is_some());

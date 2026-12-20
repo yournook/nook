@@ -306,8 +306,8 @@ mod tests {
     use std::time::{Duration, Instant, UNIX_EPOCH};
 
     use nook_test_support::{
-        TempHome, TestRepo, live_processes_in_group, run_until_stopped, wait_until, wait_while,
-        write_executable,
+        TempHome, TestRepo, live_processes_in_group, run_until_stopped, test_is_there, wait_until,
+        wait_while, write_executable,
     };
     use serde_json::{Value, json};
     use tokio::task::spawn_blocking;
@@ -616,8 +616,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn one_that_nobody_waits_for_anymore_is_stopped() {
-        let fixture = Fixture::new(Some(&format!("{} &\nwait", run_until_stopped())));
+    async fn one_that_nobody_waits_for_anymore_is_stopped_while_it_starts_children() {
+        // It starts children all the time, so the kill comes while it starts one.
+        let script = format!(
+            "while {}; do {} & done",
+            test_is_there(),
+            run_until_stopped()
+        );
+        let fixture = Fixture::new(Some(&script));
 
         tokio::select! {
             finding = fixture.claude.ask(|| {}) => panic!("{finding:?}"),
@@ -625,9 +631,14 @@ mod tests {
         }
 
         let group = fixture.group();
-        wait_until(LONG, || match live_processes_in_group(group) {
-            left if left.is_empty() => Ok(()),
-            left => Err(left),
-        });
+        // Not on the thread of the runtime, which has to go on killing.
+        spawn_blocking(move || {
+            wait_until(LONG, || match live_processes_in_group(group) {
+                left if left.is_empty() => Ok(()),
+                left => Err(left),
+            });
+        })
+        .await
+        .unwrap();
     }
 }

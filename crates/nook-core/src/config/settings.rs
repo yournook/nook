@@ -8,7 +8,7 @@ use std::time::Duration;
 use toml::Table;
 
 use super::reader::Reader;
-use super::{Agent, Config, ConfigFile, Gate, Protect, RiskRule, Worktree, file_issue};
+use super::{Agent, Config, ConfigFile, Gate, Notify, Protect, RiskRule, Worktree, file_issue};
 use crate::Error;
 
 const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
@@ -26,6 +26,9 @@ pub struct Settings {
     pub(super) auto_pull_request: Option<bool>,
     pub(super) worktree: WorktreeSettings,
     pub(super) env: BTreeMap<String, String>,
+    /// How the terminal UI notifies the user. It is about the person and not about a
+    /// project, so it is not part of a [`Config`].
+    pub notify: Notify,
 }
 
 /// The `[worktree]` section of one file.

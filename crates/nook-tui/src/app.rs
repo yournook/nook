@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 use std::time::SystemTime;
 
+use nook_core::event::Event;
 use nook_core::project::ProjectName;
 use nook_core::protocol::Response;
 use nook_core::subscription::{LiveTasks, TaskOverview};
@@ -18,6 +19,7 @@ use crate::dialog::DialogHits;
 use crate::field::Field;
 use crate::form::Form;
 use crate::form_view::FormHits;
+use crate::notify::Notifier;
 use crate::parts::{ButtonHits, Look};
 use crate::project_form::ProjectForm;
 use crate::project_form_view::ProjectFormHits;
@@ -347,6 +349,8 @@ pub(crate) struct App {
     pub(crate) pointer: Option<Position>,
     /// The time of what happens now.
     pub(crate) clock: SystemTime,
+    /// What the user is told when a task begins to need them.
+    pub(crate) notifier: Notifier,
 }
 
 impl App {
@@ -378,6 +382,7 @@ impl App {
             keyboard: Keyboard::Plain,
             pointer: None,
             clock: SystemTime::now(),
+            notifier: Notifier::default(),
         }
     }
 
@@ -431,13 +436,23 @@ impl App {
         };
         let project = space.project.clone();
         let mut begins_to_need_you = false;
+        // What a snapshot shows already waited, or began to while nobody listened.
+        let is_news = matches!(
+            &update,
+            Update::Message(Response::Event(recorded))
+                if !matches!(&recorded.event, Event::StateChanged(change) if change.is_by_user())
+        );
         match update {
             Update::Message(Response::Error { message, .. }) => space.link = Link::Lost(message),
             Update::Message(message) => {
                 if matches!(message, Response::Snapshot { .. }) {
                     space.link = Link::Live;
                 }
-                begins_to_need_you = space.apply(message);
+                let tasks = space.apply(message);
+                begins_to_need_you = !tasks.is_empty();
+                if is_news {
+                    self.notifier.add(number, tasks);
+                }
             }
             Update::Lost(reason) => space.link = Link::Lost(reason),
             Update::OtherVersion => space.link = Link::OtherVersion,
@@ -862,6 +877,7 @@ mod tests {
                 reason: "changed".to_owned(),
                 decision: None,
                 retry: None,
+                interrupted: false,
             }),
         })))
     }

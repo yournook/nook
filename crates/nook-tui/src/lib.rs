@@ -27,6 +27,7 @@ mod input;
 mod issues;
 mod issues_view;
 mod menu;
+mod notify;
 mod parts;
 mod patch;
 mod project_form;
@@ -48,19 +49,21 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, bail};
 use nook_client::Connection;
+use nook_core::config::{Notify, home_settings};
 use nook_core::paths::{NookDir, nook_dir};
 use nook_core::project::{ProjectName, Registry};
 use ratatui::crossterm::event::{self, Event};
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 
-use crate::app::{App, Update};
+use crate::app::{App, Bottom, Update};
 use crate::asker::{Answer, Ask};
 use crate::daemon::OtherVersion;
+use crate::notify::Notifier;
 use crate::reader::{Read, Wanted};
 use crate::session::{Line, Sessions};
 use crate::space::{Spaces, ToFollow};
@@ -170,6 +173,17 @@ pub fn run(
         let mut app = App::new(spaces, theme);
         app.keyboard = keyboard;
         app.home = home();
+        let in_tmux = notify::is_tmux(
+            std::env::var_os("TMUX").as_deref(),
+            std::env::var_os("TERM").as_deref(),
+        );
+        match home_settings(nook) {
+            Ok(settings) => app.notifier = Notifier::new(settings.notify, in_tmux),
+            Err(error) => {
+                app.notifier = Notifier::new(Notify::default(), in_tmux);
+                app.bottom = Bottom::Wrong(error.to_string());
+            }
+        }
         event_loop(
             terminal,
             app,
@@ -285,7 +299,12 @@ fn event_loop(
         pass_on(&mut app, &mut sessions, todo, followers);
         // Everything that is waiting is taken in before the next drawing.
         let mut messages = Vec::new();
-        match receiver.recv_timeout(TICK) {
+        let patience = app
+            .notifier
+            .time_left(Instant::now())
+            .unwrap_or(TICK)
+            .min(TICK);
+        match receiver.recv_timeout(patience) {
             Ok(message) => messages.push(message),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => bail!("every thread of the UI ended"),
@@ -313,6 +332,9 @@ fn event_loop(
             }
         }
         pass_on(&mut app, &mut sessions, todo, followers);
+        if let Some(bytes) = app.notifier.due(&app.spaces, Instant::now(), app.clock) {
+            terminal.backend_mut().send(&bytes)?;
+        }
         let wanted = app.wanted();
         if wanted != asked {
             let _ = asks.send(wanted.clone());

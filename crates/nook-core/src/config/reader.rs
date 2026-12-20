@@ -10,7 +10,8 @@ use toml::{Table, Value};
 
 use super::settings::{Settings, WorktreeSettings};
 use super::{
-    Agent, ConfigFile, ConfigIssue, Gate, OnFail, PROMPT, Protect, RiskLevel, RiskRule, TASK,
+    Agent, ConfigFile, ConfigIssue, Gate, Notify, OnFail, PROMPT, Protect, RiskLevel, RiskRule,
+    TASK,
 };
 use crate::pattern::{InvalidPattern, PathPattern};
 
@@ -23,6 +24,9 @@ const AGENT_IS_A_LIST: &str =
     "[agent] is now a list: write [[agent]] and give it a `name`, such as name = \"claude\"";
 const GATE_IS_A_LIST: &str =
     "[[gate.check]] is now [[gate]]: write [[gate]] for each check and keep its keys";
+
+const NOTIFY_IS_PERSONAL: &str =
+    "belongs to each person, so it can only be set in ~/.nook/nook.toml";
 
 fn join(parent: &str, key: &str) -> String {
     if parent.is_empty() {
@@ -108,6 +112,7 @@ impl Reader {
                 "pull_request",
                 "worktree",
                 "env",
+                "notify",
             ],
         );
         Settings {
@@ -119,6 +124,7 @@ impl Reader {
             auto_pull_request: self.auto_pull_request(root),
             worktree: self.worktree(root),
             env: self.env(root),
+            notify: self.notify(root),
         }
     }
 
@@ -318,6 +324,32 @@ impl Reader {
         let table = self.table(Some(root), "", "pull_request");
         self.unknown_keys(table, "pull_request", &["auto"]);
         self.get(table, "pull_request", "auto", "a boolean", Value::as_bool)
+    }
+
+    fn notify(&mut self, root: &Table) -> Notify {
+        let default = Notify::default();
+        if self.file == ConfigFile::Project {
+            let keys = match root.get("notify") {
+                None => return default,
+                Some(Value::Table(table)) => table.keys().cloned().collect(),
+                Some(_) => Vec::new(),
+            };
+            let mut paths: Vec<String> = keys.iter().map(|key| join("notify", key)).collect();
+            if paths.is_empty() {
+                paths.push("notify".to_owned());
+            }
+            for path in paths {
+                self.issue(path, NOTIFY_IS_PERSONAL);
+            }
+            return default;
+        }
+        let table = self.table(Some(root), "", "notify");
+        self.unknown_keys(table, "notify", &["desktop", "sound"]);
+        let mut read = |key| self.get(table, "notify", key, "a boolean", Value::as_bool);
+        Notify {
+            desktop: read("desktop").unwrap_or(default.desktop),
+            sound: read("sound").unwrap_or(default.sound),
+        }
     }
 
     fn worktree(&mut self, root: &Table) -> WorktreeSettings {

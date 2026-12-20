@@ -3,8 +3,8 @@
 Nook relies on how macOS, Linux, and Git behave. This document records the
 experiments that check those assumptions, what they found on each platform, and
 the decision each result leads to. Sections 1 to 6 are for Phase 1 (#40), and
-sections 7 to 12 are for the interactive sessions of Phase 2 (#86). Section 13 is
-about terminals and section 14 about pipes. Both were measured by hand.
+sections 7 to 12 are for the interactive sessions of Phase 2 (#86). Sections 13 and
+15 are about terminals and section 14 about pipes. These were measured by hand.
 
 Each experiment is a test in `crates/nook-platform-experiments/tests/`. The
 **Platform experiments** workflow runs all of them, the slow ones included, on
@@ -486,3 +486,37 @@ Linux creates the pipe and sets the flag in one call, `pipe2`.
 **Decision.** The daemon starts every process through `nook-core/src/spawn.rs`. It
 holds one lock from the creation of the pipes until the process has started. Clippy
 refuses any other start in `nook-core`.
+
+## 15. Writing the clipboard through the terminal (#168)
+
+Measured by hand on 2026-12-20, on macOS 26.7.4. There is no test for this, for the
+same reason as in section 13. A script wrote a text of a known size as `OSC 52` to its
+terminal and compared it with the clipboard of macOS. For tmux, herdr, and SSH, it ran in
+them on a pseudo-terminal, and the bytes that they sent to the terminal around them were
+compared. The sizes are those of the text, before Base64 makes it a third longer.
+
+| | What arrived |
+| --- | --- |
+| tmux 3.8a, default configuration | nothing, neither plain nor in the passthrough of tmux |
+| tmux with `set-clipboard on`, plain | whole at 1 KB, 75 KB, and 750 KB; nothing from 1 MB on |
+| tmux with `allow-passthrough on`, in the passthrough | the same |
+| herdr 0.9.1 | herdr writes the clipboard of macOS itself: whole up to 196,000 bytes, nothing from 200,000 on |
+| herdr 0.9.1 with `SSH_CONNECTION` and `SSH_TTY` set | passed on to the terminal around it: whole at 1 KB and 75 KB, nothing at 600 KB |
+| SSH, to a server on the same machine | whole at every size up to 3 MB; 10 MB did not arrive within 4 seconds |
+| Ghostty 1.4.0 | not measured |
+| Orca 1.4.314 | not measured |
+
+- A text that is too long is dropped as a whole. No part of one arrived, and the
+  clipboard kept what it had. Nobody reports it.
+- The limit of tmux fits its `input-buffer-size` of 1 MiB, and that of herdr fits
+  256 KiB of Base64. Both are conclusions from the numbers.
+- The screen of the Mac was locked during the test. A new window of Ghostty did not
+  start its program then. In Orca nothing arrived at any size, but that says nothing
+  about Orca with an open screen. The default configuration of Ghostty has
+  `clipboard-write = allow` and a limit of 64 MiB.
+
+**Decision.** Copy with `OSC 52`, ended by `ST`, and wrap it in tmux like the
+notification of section 13, so that one setting of tmux is enough for both. Use no
+program such as `pbcopy`: over SSH it would write the clipboard of the wrong machine.
+Set no limit of our own, because the lowest one depends on what is in between. Say that
+the text was sent, and not that it was copied.

@@ -21,6 +21,7 @@ use crate::parts::{
     Button, ButtonHits, Look, buttons, buttons_at_the_right, columns, edge_hint, foot,
     help_and_cross, row_ground, titled,
 };
+use crate::select::{Place, Selection, Span, Spot};
 use crate::talk;
 use crate::text::{fit, fit_end, width, wrap};
 use crate::theme::{Hue, Theme};
@@ -41,6 +42,10 @@ pub(crate) struct DialogHits {
     pub(crate) cross: Rect,
     pub(crate) list: Rect,
     pub(crate) text: Rect,
+    /// The rows of what is said above the text, and what is said.
+    pub(crate) note: Option<(Rect, String)>,
+    /// The rows of the text itself, if there is one.
+    pub(crate) body: Option<Rect>,
     /// The rows of the items, with the place of the item among all of them.
     pub(crate) items: Vec<(Rect, usize)>,
 }
@@ -148,7 +153,8 @@ pub(crate) fn draw(
         look,
         &mut hits,
     );
-    draw_text(&mut canvas, text, details, now, theme);
+    let with = (now, theme, app.selection.as_mut());
+    draw_text(&mut canvas, text, details, with, &mut hits);
     if inner.height > 2 && !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
         let area = Rect {
             y: foot_row.y.saturating_sub(2),
@@ -578,8 +584,8 @@ fn draw_text(
     canvas: &mut Canvas<'_>,
     area: Rect,
     details: &mut Details,
-    now: SystemTime,
-    theme: Theme,
+    (now, theme, mut selection): (SystemTime, Theme, Option<&mut Selection>),
+    hits: &mut DialogHits,
 ) {
     let border = pane_border(theme, details.pane == Pane::Text, Hue::Blue);
     let Some(item) = details.current() else {
@@ -608,19 +614,18 @@ fn draw_text(
         )
     });
     let note = item.note.clone().or(silent).unwrap_or_default();
-    let note = wrap(&note, room, height / 2);
-    for line in &note {
-        let row = Rect {
-            x: area.x + 1,
-            y,
-            width: area.width - 2,
-            height: 1,
-        };
-        canvas.fill(row, theme.ground(Hue::Note));
-        canvas.put(x, y, line, theme.bold(Hue::Yellow));
-        y += 1;
-    }
-    let height = height - note.len();
+    let note_area = Rect {
+        x,
+        y,
+        width: area.width - 4,
+        height: area.height / 2,
+    };
+    let rows = wrap(&note, room, height / 2);
+    let still = still_in(&mut selection, Place::Note);
+    let note_area = draw_note(canvas, note_area, &rows, still, theme);
+    y += note_area.height;
+    hits.note = Some((note_area, note)).filter(|(area, _)| !area.is_empty());
+    let height = height - rows.len();
     let (is_log, grows) = (item.is_log(), item.grows());
 
     let said = match details.text() {
@@ -642,8 +647,11 @@ fn draw_text(
         return;
     }
     let search = details.search.clone();
-    let Some(pager) = details.pager() else {
-        return;
+    let still = still_in(&mut selection, Place::Text);
+    let (pager, span) = match (still, details.pager()) {
+        (Some(still), _) => still,
+        (None, Some(pager)) => (pager, None),
+        (None, None) => return,
     };
     let inside = Rect {
         x: area.x + 1,
@@ -651,24 +659,75 @@ fn draw_text(
         width: area.width - 2,
         height: area.bottom() - 1 - y,
     };
-    let hint = pager_rows(canvas, inside, pager, search.as_deref(), theme);
+    hits.body = Some(text_in(inside));
+    let marks = (search.as_deref(), span);
+    let hint = pager_rows(canvas, inside, pager, marks, theme);
     edge_hint(canvas, area, &hint, theme);
 }
 
+/// Draws the `rows` of what is said above the text from the top of `area` on, or what
+/// stands still of it. Returns where they are.
+fn draw_note(
+    canvas: &mut Canvas<'_>,
+    area: Rect,
+    rows: &[String],
+    still: Option<(&mut Pager, Option<Span>)>,
+    theme: Theme,
+) -> Rect {
+    let style = theme.bold(Hue::Yellow);
+    let area = Rect {
+        height: u16::try_from(rows.len()).unwrap_or(u16::MAX),
+        ..area
+    };
+    let ground = Rect {
+        x: area.x - 1,
+        width: area.width + 2,
+        ..area
+    };
+    canvas.fill(ground, theme.ground(Hue::Note));
+    if let Some((pager, span)) = still {
+        let rows = pager.view(usize::from(area.width), rows.len(), None);
+        for (row, y) in rows.iter().zip(area.y..) {
+            text_row(canvas, (area.x, y), row, span.as_ref(), style, theme);
+        }
+    } else {
+        for (row, y) in rows.iter().zip(area.y..) {
+            canvas.put(area.x, y, row, style);
+        }
+    }
+    area
+}
+
+/// The text that stands still in `place` while something is selected there, and what is.
+pub(crate) fn still_in<'a>(
+    selection: &'a mut Option<&mut Selection>,
+    place: Place,
+) -> Option<(&'a mut Pager, Option<Span>)> {
+    let selection = selection.as_mut().filter(|it| it.place == place)?;
+    let span = selection.span();
+    Some((selection.pager()?, span))
+}
+
+/// Where the text is in `area`, which has an empty column at each side.
+pub(crate) fn text_in(area: Rect) -> Rect {
+    Rect {
+        x: area.x + 1,
+        width: area.width.saturating_sub(2),
+        ..area
+    }
+}
+
 /// Draws the part of `pager` that is in view in `area`, with an empty column at each
-/// side. Returns which lines these are, or nothing if they are all.
+/// side, and with what was looked for and what is selected. Returns which lines these
+/// are, or nothing if they are all.
 pub(crate) fn pager_rows(
     canvas: &mut Canvas<'_>,
     area: Rect,
     pager: &mut Pager,
-    search: Option<&str>,
+    (search, span): (Option<&str>, Option<Span>),
     theme: Theme,
 ) -> String {
-    let area = Rect {
-        x: area.x + 1,
-        width: area.width.saturating_sub(2),
-        ..area
-    };
+    let area = text_in(area);
     if area.is_empty() {
         return String::new();
     }
@@ -688,7 +747,7 @@ pub(crate) fn pager_rows(
             canvas.put(area.x - 1, y, "▸", theme.bold(Hue::Yellow));
         }
         last = Some(row.line);
-        text_row(canvas, (area.x, y), row, style, theme);
+        text_row(canvas, (area.x, y), row, span.as_ref(), style, theme);
     }
     let total = pager.doc.len();
     match (rows.first(), rows.last()) {
@@ -699,17 +758,24 @@ pub(crate) fn pager_rows(
     }
 }
 
-/// A row of the text, with what was found in it.
+/// A row of the text, with what was found and what is selected in it.
 fn text_row(
     canvas: &mut Canvas<'_>,
     (mut x, y): (u16, u16),
     row: &TextRow,
+    span: Option<&Span>,
     style: Style,
     theme: Theme,
 ) {
     for (at, grapheme) in row.text.graphemes(true).enumerate() {
         let found = row.found.iter().any(|range| range.contains(&at));
-        let style = if found {
+        let spot = Spot {
+            line: row.line,
+            at: row.from + at,
+        };
+        let style = if span.is_some_and(|span| span.contains(&spot)) {
+            theme.selected()
+        } else if found {
             theme.filled(Hue::Yellow)
         } else {
             style

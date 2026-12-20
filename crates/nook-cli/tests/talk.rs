@@ -378,3 +378,84 @@ fn an_agent_that_is_killed_with_a_changed_terminal_leaves_that_of_the_user_intac
     assert_eq!(terminal.modes(), Modes::PLAIN);
     assert_eq!(fixture.state(), TaskState::Error);
 }
+
+/// What the mouse does at the cell (`x`, `y`) of the area of the agent.
+fn mouse(button: u8, (x, y): (u16, u16), end: char) -> Vec<u8> {
+    // The area begins in the cell (6, 6), and the terminal counts from 1.
+    format!("\x1b[<{button};{};{}{end}", x + 7, y + 7).into_bytes()
+}
+
+/// How often `terminal` was told to write its clipboard.
+fn clipboard_writes(terminal: &Terminal) -> usize {
+    let output = terminal.output();
+    let writes = output.windows(5).filter(|bytes| *bytes == b"\x1b]52;");
+    writes.count()
+}
+
+fn printed(terminal: &Terminal, bytes: &str) -> bool {
+    let output = terminal.output();
+    output
+        .windows(bytes.len())
+        .any(|part| part == bytes.as_bytes())
+}
+
+#[test]
+fn a_drag_over_the_agent_reaches_the_clipboard_of_the_terminal() {
+    let script = format!("printf 'first row\\r\\nsecond 検索'\n{}", wait_for("end"));
+    let fixture = Fixture::new(&script);
+    let _stop = fixture.daemon();
+    let terminal = fixture.talk();
+    terminal.wait_for_text(LONG, "second 検索");
+
+    terminal.send(&mouse(0, (6, 0), 'M'));
+    terminal.send(&mouse(32, (7, 1), 'M'));
+    terminal.send(&mouse(32, (8, 1), 'M'));
+    assert_eq!(clipboard_writes(&terminal), 0);
+    terminal.send(&mouse(0, (8, 1), 'm'));
+
+    terminal.wait_for_text(LONG, "Sent 2 lines to the clipboard of your terminal.");
+    // "row\nsecond 検" in Base64.
+    let expected = "\x1b]52;c;cm93CnNlY29uZCDmpJw=\x1b\\";
+    wait_until(LONG, || {
+        printed(&terminal, expected)
+            .then_some(())
+            .ok_or("nothing was sent")
+    });
+    assert_eq!(clipboard_writes(&terminal), 1);
+    fixture.release("end");
+}
+
+#[test]
+fn an_agent_reaches_the_clipboard_after_the_mouse_unless_copying_is_turned_off() {
+    for copies in [true, false] {
+        let script = format!(
+            "stty raw -echo\nprintf '\\033[?1000h\\033[?1006hready\\033]52;c;bm8=\\007'\n\
+             head -c 18 > \"$records/typed\"\n\
+             printf '\\033]52;c;eWVz\\007\\033]52;c;bm8=\\007done'\n{}",
+            wait_for("end")
+        );
+        let fixture = Fixture::new(&script);
+        if !copies {
+            let settings = fixture.home.nook_dir().join("nook.toml");
+            fs::write(settings, "[clipboard]\ncopy = false\n").expect("the file is written");
+        }
+        let _stop = fixture.daemon();
+        let terminal = fixture.talk();
+        terminal.wait_for_text(LONG, "ready");
+
+        terminal.send(&mouse(0, (0, 0), 'M'));
+        terminal.send(&mouse(0, (0, 0), 'm'));
+        terminal.wait_for_text(LONG, "done");
+
+        if copies {
+            terminal.wait_for_text(LONG, "Sent 1 line to the clipboard of your terminal.");
+            wait_until(LONG, || {
+                printed(&terminal, "\x1b]52;c;eWVz\x1b\\")
+                    .then_some(())
+                    .ok_or("nothing was sent")
+            });
+        }
+        assert_eq!(clipboard_writes(&terminal), usize::from(copies));
+        fixture.release("end");
+    }
+}

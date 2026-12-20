@@ -14,6 +14,7 @@ use nook_core::task::{TaskId, TaskState};
 
 use crate::app::Group;
 use crate::card::{reason, title};
+use crate::clipboard::osc;
 use crate::space::{Space, Spaces};
 use crate::text::fit;
 
@@ -88,7 +89,7 @@ impl Notifier {
         };
         let mut bytes = Vec::new();
         if self.settings.desktop && self.has_focus != Some(true) {
-            bytes.extend(notification(&text, self.in_tmux).into_bytes());
+            bytes.extend(osc(&format!("9;{text}"), self.in_tmux).into_bytes());
         }
         if self.settings.sound {
             bytes.push(b'\x07');
@@ -128,16 +129,6 @@ fn clean(text: &str, columns: usize) -> String {
     let words = text.split(|char: char| char.is_control() || char.is_whitespace());
     let words: Vec<&str> = words.filter(|word| !word.is_empty()).collect();
     fit(&words.join(" "), columns)
-}
-
-/// The sequence that makes the terminal show `text`, which has no control characters.
-/// tmux passes a sequence on to its terminal only in a wrapping of its own.
-fn notification(text: &str, in_tmux: bool) -> String {
-    if in_tmux {
-        format!("\x1bPtmux;\x1b\x1b]9;{text}\x1b\x1b\\\x1b\\")
-    } else {
-        format!("\x1b]9;{text}\x1b\\")
-    }
 }
 
 #[cfg(test)]

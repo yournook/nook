@@ -257,6 +257,21 @@ impl Default for Notify {
     }
 }
 
+/// The `[clipboard]` section, which only `~/.nook/nook.toml` can have: what the terminal
+/// UI does with the clipboard of the user.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Clipboard {
+    /// Whether text that is selected with the mouse is copied. Without it, nothing is
+    /// selected, and the clipboard is never written, also not for an agent.
+    pub copy: bool,
+}
+
+impl Default for Clipboard {
+    fn default() -> Self {
+        Self { copy: true }
+    }
+}
+
 /// A configuration whose project part was read from a specific commit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoadedConfig {
@@ -1362,6 +1377,33 @@ mod tests {
             let message = &issues(text)[0].message;
             assert!(message.contains("~/.nook/nook.toml"), "{message}");
         }
+    }
+
+    #[test]
+    fn only_the_home_file_turns_copying_off() {
+        let copy = |text: &str| {
+            let settings = Settings::parse(ConfigFile::Home, text).unwrap();
+            settings.clipboard.copy
+        };
+        assert!(copy(""));
+        assert!(copy("[clipboard]\ncopy = true"));
+        assert!(!copy("[clipboard]\ncopy = false"));
+
+        let wrong = "[clipboard]\ncopy = \"no\"\npaste = true";
+        let message = Settings::parse(ConfigFile::Home, wrong)
+            .unwrap_err()
+            .to_string();
+        for part in [
+            "clipboard.copy: expected a boolean",
+            "clipboard.paste: unknown key",
+        ] {
+            assert!(message.contains(part), "{message}");
+        }
+
+        let in_a_repository = "[clipboard]\ncopy = false";
+        assert_eq!(issue_paths(in_a_repository), ["clipboard.copy"]);
+        let message = &issues(in_a_repository)[0].message;
+        assert!(message.contains("~/.nook/nook.toml"), "{message}");
     }
 
     #[test]

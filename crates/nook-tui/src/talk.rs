@@ -22,11 +22,12 @@ use ratatui::crossterm::event::{
     Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::{Position, Rect};
-use vt100::Parser;
+use vt100::{MouseProtocolMode, Parser};
 
 use crate::action::{Action, allows};
 use crate::app::{App, Bottom, Layout, waits_for_you};
 use crate::asker::Ask;
+use crate::clipboard::FromAgent;
 use crate::encode;
 use crate::input::LETTER_HINT;
 use crate::parts::{Button, control};
@@ -46,6 +47,10 @@ const QUIET: Duration = Duration::from_secs(2);
 /// What an agent that waited prints this soon after something was typed only shows
 /// what was typed.
 const ECHO: Duration = Duration::from_millis(500);
+
+/// What the agent writes to the clipboard this soon after the button of the mouse was
+/// released in its screen is what the user has selected there.
+const COPIES_WITHIN: Duration = Duration::from_secs(1);
 
 /// What `f` does: what ends, and what follows. The same happens when the agent exits.
 pub(crate) const END: &str = "end talk, run gates";
@@ -74,13 +79,16 @@ pub(crate) struct Talk {
     pub(crate) number: u64,
     pub(crate) task: TaskId,
     pub(crate) phase: Phase,
-    pub(crate) parser: Parser,
+    pub(crate) parser: Parser<FromAgent>,
     /// The size that the agent was given last, once there was one to give.
     size: Option<TerminalSize>,
     /// When the agent last did something on its own, or got a message.
     active_at: Option<SystemTime>,
     /// When the agent was last given a reason to draw without working.
     stirred_at: SystemTime,
+    /// When the agent was told that the button of the mouse was released, as long as it
+    /// may write the clipboard for that.
+    released_at: Option<SystemTime>,
     /// What the agent has changed so far.
     pub(crate) changes: TalkChanges,
     /// The part that the user chose with `d`. `None` is the usual one, see
@@ -116,6 +124,8 @@ pub(crate) struct TalkHits {
     pub(crate) screen: Rect,
     /// The changes with their border, if they are shown.
     pub(crate) changes: Option<Rect>,
+    /// The text of the changes, if there is one.
+    pub(crate) changes_text: Option<Rect>,
 }
 
 /// Whether the user can talk to the agent of the task now.
@@ -195,10 +205,11 @@ impl Talk {
             number,
             task,
             phase: Phase::Waiting,
-            parser: Parser::new(rows, cols, SCROLLBACK),
+            parser: Parser::new_with_callbacks(rows, cols, SCROLLBACK, FromAgent::default()),
             size: None,
             active_at: None,
             stirred_at: now,
+            released_at: None,
             changes: TalkChanges::default(),
             chosen: None,
         }
@@ -207,6 +218,12 @@ impl Talk {
     /// Whether the user can go on talking.
     pub(crate) fn is_open(&self) -> bool {
         matches!(self.phase, Phase::Typing | Phase::Beside)
+    }
+
+    /// Whether the agent gets what the mouse does in its screen.
+    pub(crate) fn agent_has_the_mouse(&self) -> bool {
+        let mode = self.parser.screen().mouse_protocol_mode();
+        self.is_open() && mode != MouseProtocolMode::None
     }
 
     /// Whether the agent seems to work. It says nothing about that itself, so this
@@ -251,7 +268,7 @@ impl Talk {
     }
 
     /// Shows `rows` more rows of what scrolled away from the terminal, or fewer.
-    fn scroll_terminal(&mut self, rows: isize) {
+    pub(crate) fn scroll_terminal(&mut self, rows: isize) {
         let screen = self.parser.screen_mut();
         let at = screen.scrollback().saturating_add_signed(rows);
         screen.set_scrollback(at);
@@ -467,6 +484,7 @@ impl App {
         };
         match event {
             Event::Key(key) if key.kind != KeyEventKind::Release => {
+                talk.released_at = None;
                 self.bottom = Bottom::Keys;
                 if *key == control('g') {
                     talk.phase = Phase::Beside;
@@ -488,6 +506,7 @@ impl App {
                 self.type_bytes(bytes, is_message);
             }
             Event::Paste(text) => {
+                talk.released_at = None;
                 self.bottom = Bottom::Keys;
                 let screen = talk.parser.screen();
                 let bytes = encode::paste(text, screen);
@@ -615,6 +634,14 @@ impl App {
             What::Message(Response::SessionOutput { bytes }) => {
                 talk.parser.process(&bytes);
                 talk.printed(now);
+                let copied = talk.parser.callbacks_mut().take();
+                let may_copy = is_within(talk.released_at, COPIES_WITHIN, now);
+                if let Some(text) = copied.filter(|_| may_copy)
+                    && self.copy(&text)
+                    && let Some(talk) = &mut self.talk
+                {
+                    talk.released_at = None;
+                }
             }
             What::Message(_) => talk.phase = Phase::Ended,
             What::Lost(why) => {
@@ -700,6 +727,10 @@ impl App {
         }
         if is_click && talk.is_open() {
             talk.type_to_agent();
+        }
+        let is_release = mouse.kind == MouseEventKind::Up(MouseButton::Left);
+        if is_release && typing && talk.agent_has_the_mouse() {
+            talk.released_at = Some(self.clock);
         }
         let at = (position.x - hits.screen.x, position.y - hits.screen.y);
         let bytes = if typing {

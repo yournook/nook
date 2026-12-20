@@ -14,6 +14,7 @@ mod app;
 mod asker;
 mod canvas;
 mod card;
+mod clipboard;
 mod closed;
 mod daemon;
 mod details;
@@ -39,6 +40,7 @@ mod projects;
 mod projects_view;
 mod reader;
 mod screen;
+mod select;
 mod session;
 mod space;
 mod talk;
@@ -59,7 +61,7 @@ use std::time::{Duration, Instant, SystemTime};
 use anyhow::{Context, bail};
 use jiff::tz::TimeZone;
 use nook_client::Connection;
-use nook_core::config::{Notify, home_settings};
+use nook_core::config::{Settings, home_settings};
 use nook_core::paths::{NookDir, nook_dir};
 use nook_core::project::{ProjectName, Registry};
 use nook_core::usage::Usage;
@@ -69,6 +71,7 @@ use signal_hook::iterator::Signals;
 
 use crate::app::{App, Bottom, Update};
 use crate::asker::{Answer, Ask};
+use crate::clipboard::Clipboard;
 use crate::daemon::OtherVersion;
 use crate::notify::Notifier;
 use crate::reader::{Read, Wanted};
@@ -215,13 +218,12 @@ pub fn run(
             std::env::var_os("TMUX").as_deref(),
             std::env::var_os("TERM").as_deref(),
         );
-        match home_settings(nook) {
-            Ok(settings) => app.notifier = Notifier::new(settings.notify, in_tmux),
-            Err(error) => {
-                app.notifier = Notifier::new(Notify::default(), in_tmux);
-                app.bottom = Bottom::Wrong(error.to_string());
-            }
-        }
+        let settings = home_settings(nook).unwrap_or_else(|error| {
+            app.bottom = Bottom::Wrong(error.to_string());
+            Settings::default()
+        });
+        app.notifier = Notifier::new(settings.notify, in_tmux);
+        app.clipboard = Clipboard::new(settings.clipboard, in_tmux);
         event_loop(
             terminal,
             app,
@@ -334,6 +336,7 @@ fn event_loop(
         }
         terminal.draw(|frame| view::draw(&mut app, SystemTime::now(), frame))?;
         app.settle_talk();
+        app.settle_selection();
         pass_on(&mut app, &mut sessions, todo, followers);
         // Everything that is waiting is taken in before the next drawing.
         let mut messages = Vec::new();
@@ -341,6 +344,7 @@ fn event_loop(
             .notifier
             .time_left(Instant::now())
             .unwrap_or(TICK)
+            .min(app.selects_again_in().unwrap_or(TICK))
             .min(TICK);
         match receiver.recv_timeout(patience) {
             Ok(message) => messages.push(message),
@@ -370,7 +374,11 @@ fn event_loop(
                 return Ok(());
             }
         }
+        app.go_on_selecting();
         pass_on(&mut app, &mut sessions, todo, followers);
+        if let Some(bytes) = app.clipboard.take() {
+            terminal.backend_mut().send(&bytes)?;
+        }
         if let Some(bytes) = app.notifier.due(&app.spaces, Instant::now(), app.clock) {
             terminal.backend_mut().send(&bytes)?;
         }

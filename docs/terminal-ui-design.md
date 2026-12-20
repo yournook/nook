@@ -72,6 +72,10 @@ Both have the background `panel`.
 - A message takes the row above the last one: bold `green`, or bold `red` if something went wrong.
 - At the right end of that row is the usage of Claude Code, in `dim`: `claude  5% 3h41m   49% 1d8h`. The 5 hours are first and the week second, without their names. A limit from 80% on has `!` in front and is bold `yellow`. Below the room for both, only the active limit is there, and then nothing. It has no bars. While there is a message or a question, it is not there.
 
+### Selected text
+
+What a drag with the mouse selects is `ink` on `blue`, in place of the colors of the text. Without color it is reversed and underlined, because the text of an agent can be reversed already. Only the characters of the text are marked, not the empty rest of a row. When the button is released, the marks go away, and a message says how many lines were sent to the clipboard of the terminal.
+
 ### Buttons
 
 - A button is one row: a space, the key in bold `yellow`, a space, the name in `text`, and a space, on `surface`. One cell separates two buttons. Under the pointer, the background is `hover` and the name is bold.

@@ -15,6 +15,7 @@ use ratatui::layout::{Position, Rect};
 
 use crate::asker::Ask;
 use crate::card::{reason, waits_on_pull_request};
+use crate::clipboard::Clipboard;
 use crate::closed::{Closed, ClosedHits, closed_tasks};
 use crate::details::Details;
 use crate::dialog::DialogHits;
@@ -28,6 +29,7 @@ use crate::project_form::ProjectForm;
 use crate::project_form_view::ProjectFormHits;
 use crate::projects::{ProjectHits, ProjectList};
 use crate::reader::{Read, Results, Wanted};
+use crate::select::{Press, Selection};
 use crate::session::Command;
 use crate::space::{Spaces, ToFollow};
 use crate::talk::{Talk, TalkHits};
@@ -374,6 +376,11 @@ pub(crate) struct App {
     pub(crate) clock: SystemTime,
     /// What the user is told when a task begins to need them.
     pub(crate) notifier: Notifier,
+    /// What is selected while the button of the mouse is held.
+    pub(crate) selection: Option<Selection>,
+    /// The last press that can select, for a double and a triple click.
+    pub(crate) last_press: Option<Press>,
+    pub(crate) clipboard: Clipboard,
 }
 
 impl App {
@@ -412,6 +419,9 @@ impl App {
             pointer: None,
             clock: SystemTime::now(),
             notifier: Notifier::default(),
+            selection: None,
+            last_press: None,
+            clipboard: Clipboard::default(),
         }
     }
 

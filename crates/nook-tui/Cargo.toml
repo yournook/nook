@@ -11,6 +11,7 @@ repository.workspace = true
 nook-client.workspace = true
 nook-core.workspace = true
 anyhow.workspace = true
+base64.workspace = true
 jiff = { workspace = true, features = ["tz-system", "tzdb-zoneinfo"] }
 ratatui.workspace = true
 signal-hook.workspace = true

@@ -158,6 +158,8 @@ The details open over the board. The list has everything there is to look at, an
 
 A click on an item chooses it, a click on the text gives it the keys, and a click on `✕` or outside closes the details. The wheel moves what is under the pointer.
 
+A drag over the text or over the reason above it [copies it](#copying-text).
+
 - A signal with `●` is one that you have not looked at, and `○` marks one that you have. Nook remembers it until you leave `nook`. The signals of a new commit, of a recheck, of a retry, or after a conversation have to be looked at again.
 - After a recheck, a retry, or a conversation, the gates of the last run are shown first, and those of the earlier runs at the end. If a conversation about a Passed task changed nothing, no gate ran, so the gates of the run before are first. What was asked is that of the last run, also if it was a fix.
 - `▸` in front of a line of the text marks the line that was found, or the one that the chosen signal is about.
@@ -306,7 +308,7 @@ The line above the screen of the agent says where the conversation stands:
 - **Decided** is a note for yourself. Only you set it, and the next message that you send with `enter` takes it away. The gates run with or without it. Nook forgets it when you leave `nook`.
 - **The end.** When the agent exits by itself, the same happens as after `f`. Claude Code exits when you type `/exit` to it, so the last row says `type /exit end talk, run gates` while you type. A click on that does the same as `f`. After `f`, the exit code of the agent does not matter. If it exits by itself with another code than 0, the task is Error. The screen stays open and shows the gate that runs and then the result. `s` stops the task without running the gates.
 - **The size.** The agent gets the size of its area and draws again when your window changes. If it is also open elsewhere, the last one that was opened or changed sets the size.
-- **The mouse.** The agent gets clicks and the wheel if it asks for them. Otherwise the wheel scrolls. Over the changes the wheel always scrolls them, also while you type, and a click on them stops typing.
+- **The mouse.** The agent gets clicks and the wheel if it asks for them. Otherwise the wheel scrolls, and a drag [copies text](#copying-text). Over the changes the wheel always scrolls them, also while you type, and a click on them stops typing.
 - **Colors.** What the agent draws keeps its own colors. With `NO_COLOR`, only bold, underlined, and reversed text is left.
 
 ### The changes
@@ -473,6 +475,37 @@ Your terminal decides what arrives. Nook sends the notification as `OSC 9` and t
 | herdr | Dropped | Passed on | Leave `sound` on |
 
 [platform-behavior.md](platform-behavior.md#13-notifications-through-the-terminal-143) has what was measured.
+
+## Copying text
+
+Drag over a text with the mouse, and let go: the text is in your clipboard. This works in the text of [the details](#the-details-of-a-task), also in those of a closed task, on the screen of the agent, and in the changes beside it.
+
+- **More than one screen.** Hold the button beyond the upper or the lower edge, or turn the wheel, and the text scrolls. The further away the pointer is, the faster it goes.
+- **A word, a line.** Click twice for a word, and three times for a line. Both are copied too. A path is one word.
+- **What is copied** is the text alone, without borders and marks, and without a line break where Nook only wrapped a long line. Escape sequences and other control characters are removed. An agent that breaks its lines itself gives them to you with those breaks.
+- **What you see stays.** While you hold the button, the text stands still, even if the log grows or the agent prints. `esc` ends the selection and copies nothing.
+- **An agent that asks for the mouse** gets the drag, and selects on its own. What it writes to the clipboard within a second after you let go of the button is passed on, once. Everything else that an agent writes there is dropped, also after a key, and it can never read your clipboard.
+- **The selection of your terminal** still works. In most terminals, hold `shift` while you drag. It takes everything in its way, also the borders.
+
+Copying is on. Turn it off in `~/.nook/nook.toml`, and open `nook` again:
+
+```toml
+[clipboard]
+copy = false
+```
+
+Then Nook selects nothing and never writes the clipboard, also not for an agent. Like the notifications, this belongs to you, so the `nook.toml` of a repository cannot have it.
+
+Nook asks your terminal to write the clipboard (`OSC 52`), so it also works over SSH. No terminal answers, so the last row says that the text was sent, not that it arrived. If it did not, the clipboard has what it had before.
+
+| Terminal | What to turn on | The longest text |
+|---|---|---|
+| Ghostty | Nothing. `clipboard-write` is `allow` unless you changed it | 64 MiB, according to its configuration |
+| Orca | Not measured yet. It has a setting that lets programs write the clipboard | |
+| tmux | `set -g allow-passthrough on` | Less than 1 MB |
+| herdr | Nothing | Less than 200 KB |
+
+[platform-behavior.md](platform-behavior.md#15-writing-the-clipboard-through-the-terminal-168) has what was measured.
 
 ## What depends on the terminal
 

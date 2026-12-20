@@ -25,6 +25,7 @@ use tokio::time::{Instant, sleep};
 use crate::Error;
 use crate::event::ProcessGroupStarted;
 use crate::recovery::boot_id;
+use crate::spawn;
 use crate::store::EventStore;
 use crate::task::TaskId;
 use crate::terminal::TerminalSize;
@@ -96,7 +97,7 @@ impl ProcessGroup {
             .kill_on_drop(false)
             .stdin(Stdio::null());
         let spawn_error = spawn_error(&command);
-        let child = command.spawn().map_err(&spawn_error)?;
+        let child = spawn::spawn(&mut command).map_err(&spawn_error)?;
         Self::lead(child, false).map_err(spawn_error)
     }
 
@@ -113,13 +114,7 @@ impl ProcessGroup {
         // The new session is a new process group already. Asking for both fails.
         command.kill_on_drop(false);
         let spawn_error = spawn_error(&command);
-        let start = || {
-            let (pty, pts) = pty_process::open()?;
-            pty.resize(size.into())?;
-            let child = pty_process::Command::from(command).spawn(pts)?;
-            Ok((child, pty))
-        };
-        let (child, pty) = start().map_err(|error: pty_process::Error| {
+        let (child, pty) = spawn::spawn_on_terminal(command, size).map_err(|error| {
             spawn_error(match error {
                 pty_process::Error::Io(error) => error,
                 error => io::Error::other(error.to_string()),
@@ -363,11 +358,8 @@ fn process_ids() -> io::Result<Vec<i32>> {
         .collect();
     #[cfg(not(target_os = "linux"))]
     let ids = {
-        let output = std::process::Command::new("/bin/ps")
-            .args(["-A", "-o", "pid="])
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output()?;
+        let mut ps = std::process::Command::new("/bin/ps");
+        let output = spawn::output(ps.args(["-A", "-o", "pid="]))?;
         if !output.status.success() {
             return Err(io::Error::other(format!("ps failed: {}", output.status)));
         }
@@ -501,8 +493,6 @@ impl Supervisor {
     ) -> Result<(Spawned, Pty), Error> {
         let boot_id = boot_id().map_err(Error::ReadBootId)?;
         let (spawned, pty) = {
-            // Held until the process has started, so that no other step inherits
-            // the terminal and keeps it open.
             let mut state = self.lock();
             let State::Accepting(groups) = &mut *state else {
                 return Err(Error::DaemonStopping);

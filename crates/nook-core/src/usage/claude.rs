@@ -23,6 +23,7 @@ use crate::error::{describe, describe_exit};
 use crate::fix::plain;
 use crate::paths::NookDir;
 use crate::project::Registry;
+use crate::spawn::spawn;
 use crate::supervisor::{KillOnDrop, ProcessGroup};
 
 /// How long an answer may take. It usually takes 2 to 5 seconds.
@@ -134,11 +135,9 @@ async fn run(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let mut command = Command::from(command);
-    let mut child = command
-        .process_group(0)
-        .kill_on_drop(true)
-        .spawn()
-        .map_err(|error| format!("{program} could not be started: {error}"))?;
+    command.process_group(0).kill_on_drop(true);
+    let mut child =
+        spawn(&mut command).map_err(|error| format!("{program} could not be started: {error}"))?;
     let group = child
         .id()
         .and_then(ProcessGroup::orphan)

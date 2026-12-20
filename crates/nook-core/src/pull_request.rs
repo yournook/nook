@@ -39,6 +39,7 @@ use crate::fix::replaces_closed;
 use crate::git::{git_line, run_git, set_up};
 use crate::issue::Issue;
 use crate::lock::ProjectLock;
+use crate::spawn::spawn;
 use crate::status::TaskDetails;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -620,12 +621,13 @@ fn query_value(text: &str) -> String {
 /// Runs `command` with `input` for at most `limit`. It is killed after that.
 fn run(command: Command, input: &[u8], limit: Duration) -> io::Result<Output> {
     Handle::current().block_on(async {
-        let mut child = tokio::process::Command::from(command)
+        let mut command = tokio::process::Command::from(command);
+        command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .kill_on_drop(true)
-            .spawn()?;
+            .kill_on_drop(true);
+        let mut child = spawn(&mut command)?;
         if let Some(mut stdin) = child.stdin.take() {
             // A program that has ended already says itself why.
             let _ = stdin.write_all(input).await;

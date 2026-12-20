@@ -1,0 +1,283 @@
+ nook app                                                                   6 need you  4/4 running  1 queued  3 closed
+                     │
+  Projects           │ Queued         1   Working              4   Needs you ↑1               6   Ready              2
+                     │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ────────── 0s ─╮ ╭─ ? 16 ─────────────── 50m ─╮ ╭─ ✓ 11 ──────── 5h ─╮
+▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread message… │ │ Regenerate the API client… │ │ Use the new logge… │
+                     ││ waits for a s… │ │ setup                │ │ every check passed, but l… │ │ every check passed │
+                     │╰────────────────╯ ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯ ╰────────────────────╯
+                     │
+                     │                   ╭─ ▸ 21 ───────── 21m ─╮ ╭─ ? 14 ──────────────── 1h ─╮ ╭─ ✓ 10 ──────── 1d ─╮
+                     │                   │ Rework the settings… │ │ Fix the crash when the co… │ │ Remove the unused… │
+                     │                   │ the agent works      │ │ the task changed nothing   │ │ every check passed │
+                     │╭─ Fix task 17? ─────────────────────────────────────────────────────── ✕ ─╮────────────────────╯
+                     ││ Gate did not pass: test                                                  │
+                     ││   test export::quotes_a_comma ... FAILED                                 │
+                     ││                                                                          │
+                     ││ The agent gets the log of test and fixes it.                             │
+                     ││ Then all gates run.                                                      │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││  enter fix   e edit   i talk   t run as asked   esc cancel               │
+                     │╰──────────────────────────────────────────────────────────────────────────╯
+                     │                   ╰──────────────────────╯ ┗ ✓agent ✗gates ?you ·PR ━━━━┛
+                     │                                              ↓ 1 more
+                     │
+                     │
+                     │╭─ 17 Export the customer list as CSV ───────────────────────────────────────────────────────────╮
+                     ││ test: exit code 101                                                                            │
+                     ││                                                                                                │
+                     ││                                                                                                │
+                     ││ issue #49  Export the customer list as CSV                                                     │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   t fix   i talk   c recheck   D drop   n new   o task                   h j k l move  / find
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:75-75 reversed
+0:76-76 bold | reversed
+0:77-77 reversed
+0:78-81 bold | reversed
+0:82-82 reversed
+0:83-85 bold | reversed
+0:86-86 reversed
+0:88-90 dim
+0:92-98 dim
+0:101-101 dim
+0:103-108 dim
+0:111-111 dim
+0:113-118 dim
+1:21-21 dim
+2:2-9 bold
+2:21-21 dim
+2:23-28 bold | dim
+2:38-38 bold | dim
+2:42-48 bold
+2:63-63 bold
+2:67-71 bold
+2:73-75 bold
+2:77-78 dim
+2:94-94 bold
+2:98-102 bold
+2:117-117 bold
+3:21-21 dim
+3:23-38 dim
+4:0-0 dim
+4:2-2 dim
+4:4-6 bold
+4:21-23 dim
+4:25-25 bold | dim
+4:27-28 dim
+4:30-33 dim
+4:35-36 dim
+4:38-39 dim
+4:41-42 dim
+4:44-44 bold
+4:46-47 dim
+4:49-58 dim
+4:60-61 dim
+4:63-64 dim
+4:66-67 dim
+4:69-69 bold
+4:71-72 dim
+4:74-88 dim
+4:90-92 dim
+4:94-95 dim
+4:97-98 dim
+4:100-100 bold
+4:102-103 dim
+4:105-112 dim
+4:114-115 dim
+4:117-118 dim
+5:0-0 dim
+5:3-3 reversed
+5:4-5 bold | reversed
+5:6-6 reversed
+5:12-13 dim
+5:21-22 dim
+5:39-39 dim
+5:41-41 dim
+5:64-64 dim
+5:66-66 dim
+5:68-77 bold
+5:79-81 bold
+5:83-85 bold
+5:87-93 bold
+5:95-95 dim
+5:97-97 dim
+5:118-118 dim
+6:21-22 dim
+6:24-28 dim
+6:30-32 dim
+6:34-34 dim
+6:36-37 dim
+6:39-39 dim
+6:41-41 dim
+6:43-47 dim
+6:64-64 dim
+6:66-66 dim
+6:95-95 dim
+6:97-97 dim
+6:99-103 dim
+6:105-109 dim
+6:111-116 dim
+6:118-118 dim
+7:21-39 dim
+7:41-64 dim
+7:66-66 dim
+7:82-85 bold
+7:87-89 dim
+7:91-95 dim
+7:97-118 dim
+8:21-21 dim
+9:21-21 dim
+9:41-42 dim
+9:44-44 bold
+9:46-47 dim
+9:49-57 dim
+9:59-61 dim
+9:63-64 dim
+9:66-67 dim
+9:69-69 bold
+9:71-72 dim
+9:74-89 dim
+9:91-92 dim
+9:94-95 dim
+9:97-98 dim
+9:100-100 bold
+9:102-103 dim
+9:105-112 dim
+9:114-115 dim
+9:117-118 dim
+10:21-21 dim
+10:41-41 dim
+10:64-64 dim
+10:66-66 dim
+10:68-70 bold
+10:72-74 bold
+10:76-80 bold
+10:82-85 bold
+10:87-89 bold
+10:91-93 bold
+10:95-95 dim
+10:97-97 dim
+10:118-118 dim
+11:21-21 dim
+11:41-41 dim
+11:43-45 dim
+11:47-51 dim
+11:53-57 dim
+11:64-64 dim
+11:66-66 dim
+11:95-95 dim
+11:97-97 dim
+11:99-103 dim
+11:105-109 dim
+11:111-116 dim
+11:118-118 dim
+12:21-21 dim
+12:22-23 bold
+12:25-27 bold
+12:29-32 bold
+12:34-36 bold
+12:38-92 bold
+12:94-94 bold
+12:96-97 bold
+12:98-118 dim
+13:21-21 dim
+13:22-22 bold
+13:24-27 bold
+13:29-31 bold
+13:33-35 bold
+13:37-41 bold
+13:43-46 bold
+13:97-97 bold
+14:21-21 dim
+14:22-22 bold
+14:26-29 dim
+14:31-52 dim
+14:54-56 dim
+14:58-63 dim
+14:97-97 bold
+15:21-21 dim
+15:22-22 bold
+15:97-97 bold
+16:21-21 dim
+16:22-22 bold
+16:97-97 bold
+17:21-21 dim
+17:22-22 bold
+17:97-97 bold
+18:21-21 dim
+18:22-22 bold
+18:97-97 bold
+19:21-21 dim
+19:22-22 bold
+19:97-97 bold
+20:21-21 dim
+20:22-22 bold
+20:24-24 reversed
+20:25-29 bold | reversed
+20:30-30 reversed
+20:31-33 bold | reversed
+20:34-34 reversed
+20:37-37 bold
+20:46-46 bold
+20:55-55 bold
+20:72-74 bold
+20:97-97 bold
+21:21-21 dim
+21:22-97 bold
+22:21-21 dim
+22:41-64 dim
+22:66-66 bold
+22:75-80 bold
+22:82-85 bold
+22:87-89 dim
+22:91-95 bold
+23:21-21 dim
+23:68-68 dim
+23:70-70 dim
+23:72-75 dim
+24:21-21 dim
+25:21-21 dim
+26:21-21 dim
+26:25-26 bold
+26:28-33 bold
+26:35-37 bold
+26:39-46 bold
+26:48-51 bold
+26:53-54 bold
+26:56-58 bold
+27:21-21 dim
+28:21-21 dim
+29:21-21 dim
+30:21-21 dim
+30:35-40 dim
+30:42-44 dim
+30:46-53 dim
+30:55-58 dim
+30:60-61 dim
+30:63-65 dim
+31:21-21 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
+33:2-6 bold
+33:15-19 bold
+33:28-28 bold
+33:36-36 bold
+33:45-45 bold
+33:57-57 bold
+33:66-66 bold
+33:74-74 bold
+33:99-99 dim
+33:101-101 dim
+33:103-103 dim
+33:105-105 dim
+33:107-110 dim
+33:113-113 dim
+33:115-118 dim

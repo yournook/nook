@@ -17,6 +17,9 @@ pub(crate) enum Action {
     Approve,
     Reject,
     Stop,
+    /// Let the agent fix what is wrong with the task or its pull request.
+    Fix,
+    /// Run the agent again with the prompt of the task.
     Retry,
     Recheck,
     /// Push the branch and open a pull request, or push to the one that is open.
@@ -26,10 +29,11 @@ pub(crate) enum Action {
 
 impl Action {
     /// In the order in which they are offered.
-    pub(crate) const ALL: [Self; 7] = [
+    pub(crate) const ALL: [Self; 8] = [
         Self::Approve,
         Self::Reject,
         Self::Stop,
+        Self::Fix,
         Self::Retry,
         Self::Recheck,
         Self::PullRequest,
@@ -42,6 +46,7 @@ impl Action {
             Self::Approve => &[Trigger::Approve],
             Self::Reject => &[Trigger::Reject],
             Self::Stop => &[Trigger::Interrupted],
+            Self::Fix => &[Trigger::Fix],
             Self::Retry => &[Trigger::Retry],
             Self::Recheck => &[Trigger::Recheck],
             Self::PullRequest => &[],
@@ -54,17 +59,36 @@ impl Action {
         allows(state, self.triggers())
     }
 
-    /// The actions for a task. One that the user rejected is not checked again,
+    /// Whether the task allows it. One that the user rejected is not checked again,
     /// because the gates do not judge what the user decided.
-    pub(crate) fn offered(overview: &TaskOverview) -> Vec<Self> {
-        let state = overview.task.state;
-        let mut all = Self::ALL.to_vec();
-        all.retain(|&action| match action {
+    pub(crate) fn is_possible(self, overview: &TaskOverview) -> bool {
+        match self {
             Self::PullRequest => overview.commit_to_push().is_ok(),
+            Self::Fix => overview.can_be_fixed(),
             Self::Recheck if was_rejected(overview) => false,
-            _ => action.is_allowed_in(state),
-        });
+            _ => self.is_allowed_in(overview.task.state),
+        }
+    }
+
+    /// The actions that are shown for a task. The dialog of a fix leads to another run
+    /// with the prompt of the task, which has the same key.
+    pub(crate) fn offered(overview: &TaskOverview) -> Vec<Self> {
+        let mut all = Self::ALL.to_vec();
+        all.retain(|action| action.is_possible(overview));
+        if all.contains(&Self::Fix) {
+            all.retain(|action| *action != Self::Retry);
+        }
         all
+    }
+
+    /// What `key` does to a task, or would do if the task allowed it.
+    pub(crate) fn of_key(key: char, overview: Option<&TaskOverview>) -> Option<Self> {
+        let mut of_key = Self::ALL.to_vec();
+        of_key.retain(|action| action.key() == key);
+        let mut possible = of_key.iter().copied();
+        possible
+            .find(|action| overview.is_some_and(|overview| action.is_possible(overview)))
+            .or(of_key.last().copied())
     }
 
     /// The key, as it is shown.
@@ -73,7 +97,7 @@ impl Action {
             Self::Approve => "a",
             Self::Reject => "r",
             Self::Stop => "s",
-            Self::Retry => "t",
+            Self::Fix | Self::Retry => "t",
             Self::Recheck => "c",
             Self::PullRequest => "p",
             Self::Drop => "D",
@@ -90,6 +114,7 @@ impl Action {
             Self::Approve => "approve",
             Self::Reject => "reject",
             Self::Stop => "stop",
+            Self::Fix => "fix",
             Self::Retry => "retry",
             Self::Recheck => "recheck",
             Self::PullRequest => "pr",
@@ -112,6 +137,7 @@ impl Action {
             Self::Approve => "approved",
             Self::Reject => "rejected",
             Self::Stop => "stopped",
+            Self::Fix => "fixed",
             Self::Retry => "run again",
             Self::Recheck => "checked again",
             Self::PullRequest => "put into a pull request",
@@ -124,7 +150,7 @@ impl Action {
         match self {
             Self::Approve | Self::PullRequest => Hue::Green,
             Self::Reject | Self::Stop | Self::Drop => Hue::Red,
-            Self::Retry | Self::Recheck => Hue::Blue,
+            Self::Fix | Self::Retry | Self::Recheck => Hue::Blue,
         }
     }
 }

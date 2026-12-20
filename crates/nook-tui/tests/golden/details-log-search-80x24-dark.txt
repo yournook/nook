@@ -1,6 +1,6 @@
  nook app                                               1 need you  0/4 running
  ┏━ 1 of 1  Task number 17 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 17 · 25m ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                run again and talk go back ┃
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                      fix and talk go back ┃
  ┃ ✗ failed  test: exit code 101                                              ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked                                                                    │┃
@@ -19,9 +19,9 @@
  ┃│ error: test failed, to rerun pass `--lib`                                │┃
  ┃╰─────────────────────────────────────────────────────────────── 2-6 of 6 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   n next match   i talk   t retry   c recheck        ┃
+ ┃  space keys   q close   n next match   t fix   i talk   c recheck          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk   t retry   c recheck   D drop   n new
+  space keys   enter open   t fix   i talk   c recheck   D drop   n new
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -70,8 +70,7 @@
 2:29-29 line
 2:31-31 dim
 2:33-34 dim
-2:51-53 dim
-2:55-59 dim
+2:57-59 dim
 2:61-63 dim
 2:65-68 dim
 2:70-71 dim
@@ -197,16 +196,16 @@
 21:40-40 on panel
 21:41-41 on surface
 21:42-42 yellow on surface bold
-21:43-48 on surface
-21:49-49 on panel
-21:50-50 on surface
-21:51-51 yellow on surface bold
-21:52-58 on surface
-21:59-59 on panel
-21:60-60 on surface
-21:61-61 yellow on surface bold
-21:62-70 on surface
-21:71-77 on panel
+21:43-47 on surface
+21:48-48 on panel
+21:49-49 on surface
+21:50-50 yellow on surface bold
+21:51-56 on surface
+21:57-57 on panel
+21:58-58 on surface
+21:59-59 yellow on surface bold
+21:60-68 on surface
+21:69-77 on panel
 21:78-78 red
 22:1-78 red
 23:0-0 on #1c1c2b
@@ -225,30 +224,30 @@
 23:27-27 on #252536
 23:28-28 #6b635b on #252536 bold
 23:29-29 on #252536
-23:30-33 #5b5e73 on #252536
-23:34-34 on #252536
-23:35-35 on #1c1c2b
-23:36-36 on #252536
-23:37-37 #6b635b on #252536 bold
-23:38-38 on #252536
-23:39-43 #5b5e73 on #252536
+23:30-32 #5b5e73 on #252536
+23:33-33 on #252536
+23:34-34 on #1c1c2b
+23:35-35 on #252536
+23:36-36 #6b635b on #252536 bold
+23:37-37 on #252536
+23:38-41 #5b5e73 on #252536
+23:42-42 on #252536
+23:43-43 on #1c1c2b
 23:44-44 on #252536
-23:45-45 on #1c1c2b
+23:45-45 #6b635b on #252536 bold
 23:46-46 on #252536
-23:47-47 #6b635b on #252536 bold
-23:48-48 on #252536
-23:49-55 #5b5e73 on #252536
+23:47-53 #5b5e73 on #252536
+23:54-54 on #252536
+23:55-55 on #1c1c2b
 23:56-56 on #252536
-23:57-57 on #1c1c2b
+23:57-57 #6b635b on #252536 bold
 23:58-58 on #252536
-23:59-59 #6b635b on #252536 bold
-23:60-60 on #252536
-23:61-64 #5b5e73 on #252536
+23:59-62 #5b5e73 on #252536
+23:63-63 on #252536
+23:64-64 on #1c1c2b
 23:65-65 on #252536
-23:66-66 on #1c1c2b
+23:66-66 #6b635b on #252536 bold
 23:67-67 on #252536
-23:68-68 #6b635b on #252536 bold
-23:69-69 on #252536
-23:70-72 #5b5e73 on #252536
-23:73-73 on #252536
-23:74-79 on #1c1c2b
+23:68-70 #5b5e73 on #252536
+23:71-71 on #252536
+23:72-79 on #1c1c2b

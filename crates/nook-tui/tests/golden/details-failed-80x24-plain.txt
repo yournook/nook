@@ -1,6 +1,6 @@
  nook app                           4 need you  3/4 running  1 queued  1 closed
  ┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                run again and talk go back ┃
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                      fix and talk go back ┃
  ┃ ✗ failed  test: exit code 101                               tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked                                                                    │┃
@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   i talk   t retry   c recheck   D drop   tab next   ┃
+ ┃  space keys   q close   t fix   i talk   c recheck   D drop   tab next     ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk   t retry   c recheck   D drop   n new
+  space keys   enter open   t fix   i talk   c recheck   D drop   n new
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -59,8 +59,7 @@
 2:29-29 dim
 2:31-31 dim
 2:33-34 dim
-2:51-53 dim
-2:55-59 dim
+2:57-59 dim
 2:61-63 dim
 2:65-68 dim
 2:70-71 dim
@@ -145,10 +144,10 @@
 21:4-8 bold
 21:17-17 bold
 21:27-27 bold
-21:36-36 bold
-21:46-46 bold
-21:58-58 bold
-21:67-69 bold
+21:35-35 bold
+21:44-44 bold
+21:56-56 bold
+21:65-67 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim
@@ -156,12 +155,12 @@
 23:15-19 dim
 23:21-24 dim
 23:28-28 dim
-23:30-33 dim
-23:37-37 dim
-23:39-43 dim
-23:47-47 dim
-23:49-55 dim
-23:59-59 dim
-23:61-64 dim
-23:68-68 dim
-23:70-72 dim
+23:30-32 dim
+23:36-36 dim
+23:38-41 dim
+23:45-45 dim
+23:47-53 dim
+23:57-57 dim
+23:59-62 dim
+23:66-66 dim
+23:68-70 dim

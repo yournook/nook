@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   i talk   D drop   n new   o task   j k move  / find
+  space keys   enter open   t fix   i talk   D drop   n new   o task   j k move
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -233,26 +233,26 @@
 23:26-26 on panel
 23:27-27 on surface
 23:28-28 yellow on surface bold
-23:29-34 on surface
-23:35-35 on panel
-23:36-36 on surface
-23:37-37 yellow on surface bold
-23:38-43 on surface
-23:44-44 on panel
-23:45-45 on surface
-23:46-46 yellow on surface bold
-23:47-51 on surface
+23:29-33 on surface
+23:34-34 on panel
+23:35-35 on surface
+23:36-36 yellow on surface bold
+23:37-42 on surface
+23:43-43 on panel
+23:44-44 on surface
+23:45-45 yellow on surface bold
+23:46-51 on surface
 23:52-52 on panel
 23:53-53 on surface
 23:54-54 yellow on surface bold
-23:55-60 on surface
-23:61-62 on panel
-23:63-63 dim on panel
-23:64-64 on panel
-23:65-65 dim on panel
-23:66-66 on panel
-23:67-70 dim on panel
-23:71-72 on panel
+23:55-59 on surface
+23:60-60 on panel
+23:61-61 on surface
+23:62-62 yellow on surface bold
+23:63-68 on surface
+23:69-70 on panel
+23:71-71 dim on panel
+23:72-72 on panel
 23:73-73 dim on panel
 23:74-74 on panel
 23:75-78 dim on panel

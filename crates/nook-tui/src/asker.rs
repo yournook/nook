@@ -11,6 +11,7 @@ use std::thread;
 use anyhow::bail;
 use nook_client::{Attempt, attempt, unexpected};
 use nook_core::config::load_project;
+use nook_core::fix::FixPlan;
 use nook_core::init::{self, Initialized};
 use nook_core::issue::OpenIssues;
 use nook_core::paths::NookDir;
@@ -38,6 +39,12 @@ pub(crate) enum Ask {
     Agents { form: u64, project: ProjectName },
     /// Ask the daemon what a pull request of `task` would be.
     Plan {
+        form: u64,
+        project: ProjectName,
+        task: TaskId,
+    },
+    /// Ask the daemon what is wrong with `task` and what its agent would be told.
+    FixPlan {
         form: u64,
         project: ProjectName,
         task: TaskId,
@@ -103,6 +110,11 @@ pub(crate) enum Answer {
         form: u64,
         /// What would be done, or what is missing.
         plan: Result<Box<Plan>, String>,
+    },
+    FixPlan {
+        form: u64,
+        /// What would be fixed, or why nothing can be.
+        plan: Result<Box<FixPlan>, String>,
     },
     Issues {
         form: u64,
@@ -180,6 +192,14 @@ pub(crate) fn serve(nook: &NookDir, asks: &Receiver<Ask>, updates: &Sender<Messa
                         })
                         .map_err(|error| format!("{error:#}")),
                 },
+                Ask::FixPlan {
+                    form,
+                    project,
+                    task,
+                } => Answer::FixPlan {
+                    form,
+                    plan: plan_fix(&nook, project, task),
+                },
                 Ask::Issues { form, project } => Answer::Issues {
                     form,
                     issues: send(&nook, &Request::ListIssues { project })
@@ -231,6 +251,13 @@ pub(crate) fn serve(nook: &NookDir, asks: &Receiver<Ask>, updates: &Sender<Messa
             // The UI may be gone.
             let _ = updates.send(Message::Answer(answer));
         });
+    }
+}
+
+fn plan_fix(nook: &NookDir, project: ProjectName, task: TaskId) -> Result<Box<FixPlan>, String> {
+    match send(nook, &Request::PlanFix { project, task }).map_err(said)? {
+        Response::FixPlan(plan) => Ok(plan),
+        other => Err(unexpected(other).to_string()),
     }
 }
 

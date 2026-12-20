@@ -1,7 +1,7 @@
  nook app                                                                                       1 need you  0/4 running
                      │
   Pr┏━ 1 of 1  Task number 17 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 17 · 25m ━ ✕ ━┓ 0
-    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                  run again and talk go back ┃──
+    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                        fix and talk go back ┃──
 ▌ 1 ┃ ✗ failed  test: exit code 101                                                                                ┃
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃
     ┃│ asked                                      │ │ running 3 tests                                             │┃
@@ -26,12 +26,12 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃───╮
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  t Run again   i Talk to the agent                                                                           ┃   │
+    ┃  t Fix   i Talk to the agent                                                                                 ┃   │
     ┃                                                                                                              ┃t  │
     ┃  space keys   q close   n next match   c recheck   D drop             j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   i talk   t retry   c recheck   D drop   n new   o task                 h j k l move  / find
+  space keys   enter open   t fix   i talk   c recheck   D drop   n new   o task                   h j k l move  / find
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -68,8 +68,7 @@
 3:32-32 dim
 3:34-34 dim
 3:36-37 dim
-3:88-90 dim
-3:92-96 dim
+3:94-96 dim
 3:98-100 dim
 3:102-105 dim
 3:107-108 dim
@@ -226,19 +225,17 @@
 28:8-8 reversed
 28:9-11 bold | reversed
 28:12-12 reversed
-28:13-17 bold | reversed
-28:18-18 reversed
-28:20-20 reversed
-28:21-21 bold | reversed
-28:22-22 reversed
-28:23-26 bold | reversed
-28:27-27 reversed
-28:28-29 bold | reversed
-28:30-30 reversed
-28:31-33 bold | reversed
+28:14-14 reversed
+28:15-15 bold | reversed
+28:16-16 reversed
+28:17-20 bold | reversed
+28:21-21 reversed
+28:22-23 bold | reversed
+28:24-24 reversed
+28:25-27 bold | reversed
+28:28-28 reversed
+28:29-33 bold | reversed
 28:34-34 reversed
-28:35-39 bold | reversed
-28:40-40 reversed
 28:115-115 bold
 28:119-119 dim
 29:4-4 bold
@@ -273,17 +270,17 @@
 33:15-19 dim
 33:21-24 dim
 33:28-28 dim
-33:30-33 dim
-33:37-37 dim
-33:39-43 dim
-33:47-47 dim
-33:49-55 dim
-33:59-59 dim
-33:61-64 dim
-33:68-68 dim
-33:70-72 dim
-33:76-76 dim
-33:78-81 dim
+33:30-32 dim
+33:36-36 dim
+33:38-41 dim
+33:45-45 dim
+33:47-53 dim
+33:57-57 dim
+33:59-62 dim
+33:66-66 dim
+33:68-70 dim
+33:74-74 dim
+33:76-79 dim
 33:99-99 dim
 33:101-101 dim
 33:103-103 dim

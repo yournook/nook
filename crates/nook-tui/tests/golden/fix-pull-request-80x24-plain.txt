@@ -1,0 +1,164 @@
+ nook app                           6 need you  4/4 running  1 queued  3 closed
+ ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━ task 12 · 2h ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR             fix lets the agent merge main ┃
+ ┃ ? undecided  PR #40 conflicts with main                     tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃╭─ Fix PR #40? ──────────────────────────────────────────────────────── ✕ ─╮┃
+ ┃│ Conflict with main                                                       │┃
+ ┃│   src/mailer.rs                                                          │┃
+ ┃│ CI failed: test                                                          │┃
+ ┃│   test login_locks_after_5_attempts ... FAILED                           │┃
+ ┃│                                                                          │┃
+ ┃│ The agent gets the files in conflict and the log of test and fixes all   │┃
+ ┃│ of it in one run.                                                        │┃
+ ┃│ Then all gates run.                                                      │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│  enter fix   e edit   i talk   esc cancel                                │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃│ checks on GitHub  ✓ build  ✗ test  ▸ lint                                │┃
+ ┃╰────────────────────────────────────────────────────────────── 1-5 of 12 ─╯┃
+ ┃                                                                            ┃
+ ┃  space keys   q close   t fix   i talk   D drop   tab next   O GitHub      ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   t fix   i talk   D drop   n new   o task   j k move
+--- styles
+0:1-4 dim
+0:6-8 dim
+0:36-36 dim
+0:38-41 dim
+0:43-45 dim
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-2 bold
+1:4-4 bold
+1:6-7 bold
+1:9-9 bold
+1:12-17 bold
+1:19-26 bold
+1:28-32 bold
+1:34-42 bold
+1:44-58 bold
+1:60-63 dim
+1:65-66 dim
+1:68-68 dim
+1:70-71 dim
+1:73-73 bold
+1:75-75 bold
+1:77-78 bold
+2:1-1 bold
+2:11-11 dim
+2:21-21 dim
+2:23-23 dim
+2:25-27 dim
+2:29-29 dim
+2:31-31 bold
+2:33-34 bold
+2:48-50 dim
+2:52-55 dim
+2:57-59 dim
+2:61-65 dim
+2:67-71 dim
+2:73-76 dim
+2:78-78 bold
+3:1-1 bold
+3:3-3 bold
+3:5-13 bold
+3:63-65 bold
+3:78-78 bold
+4:1-3 bold
+4:5-8 bold
+4:10-78 bold
+5:1-3 bold
+5:5-7 bold
+5:9-10 bold
+5:12-15 bold
+5:17-72 bold
+5:74-74 bold
+5:76-78 bold
+6:1-2 bold
+6:4-11 bold
+6:13-16 bold
+6:18-21 bold
+6:77-78 bold
+7:1-2 bold
+7:6-18 dim
+7:77-78 bold
+8:1-2 bold
+8:4-5 bold
+8:7-13 bold
+8:15-18 bold
+8:77-78 bold
+9:1-2 bold
+9:6-9 dim
+9:11-38 dim
+9:40-42 dim
+9:44-49 dim
+9:77-78 bold
+10:1-2 bold
+10:77-78 bold
+11:1-2 bold
+11:77-78 bold
+12:1-2 bold
+12:77-78 bold
+13:1-2 bold
+13:77-78 bold
+14:1-2 bold
+14:77-78 bold
+15:1-2 bold
+15:77-78 bold
+16:1-2 bold
+16:4-4 reversed
+16:5-9 bold | reversed
+16:10-10 reversed
+16:11-13 bold | reversed
+16:14-14 reversed
+16:17-17 bold
+16:26-26 bold
+16:35-37 bold
+16:77-78 bold
+17:1-78 bold
+18:1-1 bold
+18:2-2 dim
+18:77-77 dim
+18:78-78 bold
+19:1-1 bold
+19:2-64 dim
+19:66-68 dim
+19:70-71 dim
+19:73-74 dim
+19:76-77 dim
+19:78-78 bold
+20:1-1 bold
+20:78-78 bold
+21:1-1 bold
+21:4-8 bold
+21:17-17 bold
+21:27-27 bold
+21:35-35 bold
+21:44-44 bold
+21:53-55 bold
+21:64-64 bold
+21:78-78 bold
+22:1-78 bold
+23:2-6 dim
+23:8-11 dim
+23:15-19 dim
+23:21-24 dim
+23:28-28 dim
+23:30-32 dim
+23:36-36 dim
+23:38-41 dim
+23:45-45 dim
+23:47-50 dim
+23:54-54 dim
+23:56-58 dim
+23:62-62 dim
+23:64-67 dim
+23:71-71 dim
+23:73-73 dim
+23:75-78 dim

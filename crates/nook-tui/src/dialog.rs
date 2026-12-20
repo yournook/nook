@@ -256,6 +256,7 @@ fn large_buttons(
         Action::Approve => "Approve".to_owned(),
         Action::Reject => "Reject".to_owned(),
         Action::Stop => "Stop".to_owned(),
+        Action::Fix => "Fix".to_owned(),
         Action::Retry => "Run again".to_owned(),
         Action::Recheck => "Check again".to_owned(),
         Action::Drop => "Drop".to_owned(),

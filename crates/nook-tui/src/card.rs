@@ -143,6 +143,9 @@ fn passed_reason(overview: &TaskOverview, now: SystemTime) -> String {
     };
     let number = open.number;
     let mut text = match overview.pull_request_problems().first() {
+        Some(problem) if changed_nothing(overview) => {
+            format!("the agent changed nothing, PR #{number} {problem}")
+        }
         Some(problem) => format!("PR #{number} {problem}"),
         None if !has_every_commit(open, overview) => {
             let why = overview.push_failed.as_ref();
@@ -162,6 +165,11 @@ fn passed_reason(overview: &TaskOverview, now: SystemTime) -> String {
         text = format!("{text}, as of {ago} ago");
     }
     text
+}
+
+/// Whether the agent was to fix the Passed task and changed nothing.
+fn changed_nothing(overview: &TaskOverview) -> bool {
+    overview.previous_state == Some(TaskState::Running) && !overview.interactive
 }
 
 /// What GitHub says of an open pull request that needs nothing, if it says anything.

@@ -1,12 +1,12 @@
  nook app  ? help                   8 need you  4/4 running  1 queued  4 closed
  Needs you 8
  ▌? 24  Show the plan on the invoice      PR #40 CI failed: test            40m
-  ? 18  Add rate limiting to the login e… every check passed, but Specs ar… 12m
+  ? 18 ─ #52 Add rate limiting to the lo… every check passed, but Specs ar… 12m
   ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
-  ? 14  Fix the crash when the config fi… the task changed nothing           1h
-  ? 12  Delete accounts never confirmed   PR #40 changes requested           2h
+  ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
+  ? 12 ─ #47 Delete accounts never confi… PR #40 changes requested           2h
   ? 11  Use the new logger in the mailer  PR #40 conflicts with main         5h
-  ✗ 17  Export the customer list as CSV   test: exit code 101               25m
+  ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
   ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
  Working 4
   ▸ 22  Show unread messages in the side… setup                              0s
@@ -87,13 +87,14 @@
 2:79-79 on surface
 3:2-2 yellow bold
 3:4-5 dim
-3:8-10 bold
-3:12-15 bold
-3:17-24 bold
-3:26-27 bold
-3:29-31 bold
-3:33-37 bold
-3:39-40 bold
+3:7-7 line
+3:9-11 dim
+3:13-15 bold
+3:17-20 bold
+3:22-29 bold
+3:31-32 bold
+3:34-36 bold
+3:38-40 bold
 3:42-46 yellow
 3:48-52 yellow
 3:54-60 yellow
@@ -118,13 +119,14 @@
 4:76-78 dim
 5:2-2 yellow bold
 5:4-5 dim
-5:8-10 bold
-5:12-14 bold
-5:16-20 bold
-5:22-25 bold
-5:27-29 bold
-5:31-36 bold
-5:38-40 bold
+5:7-7 line
+5:9-11 dim
+5:13-15 bold
+5:17-19 bold
+5:21-25 bold
+5:27-30 bold
+5:32-34 bold
+5:36-40 bold
 5:42-44 yellow
 5:46-49 yellow
 5:51-57 yellow
@@ -132,10 +134,12 @@
 5:77-78 dim
 6:2-2 yellow bold
 6:4-5 dim
-6:8-13 bold
-6:15-22 bold
-6:24-28 bold
-6:30-38 bold
+6:7-7 line
+6:9-11 dim
+6:13-18 bold
+6:20-27 bold
+6:29-33 bold
+6:35-40 bold
 6:42-43 yellow
 6:45-47 yellow
 6:49-55 yellow
@@ -158,12 +162,13 @@
 7:77-78 dim
 8:2-2 red bold
 8:4-5 dim
-8:8-13 bold
-8:15-17 bold
-8:19-26 bold
-8:28-31 bold
-8:33-34 bold
-8:36-38 bold
+8:7-7 line
+8:9-11 dim
+8:13-18 bold
+8:20-22 bold
+8:24-31 bold
+8:33-36 bold
+8:38-40 bold
 8:42-46 red
 8:48-51 red
 8:53-56 red

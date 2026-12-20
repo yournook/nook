@@ -2,7 +2,7 @@
                      │
   Projects           │ Queued         1   Working             4   Needs you                 6   Ready              2
                      │ ────────────────   ─────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ───────── 0s ─╮ ┏━ ? 18 ━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────── 5h ─╮
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ───────── 0s ─╮ ┏━ ? 18 ━ issue #52 ━━ 12m ━┓ ╭─ ✓ 11 ──────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread messag… │ ┃ Add rate limiting to the… ┃ │ Use the new logge… │
                      ││ waits for a s… │ │ setup               │ ┃ every check passed, but … ┃ │ every check passed │
  ●2 api              │╰────────────────╯ ╰─────────────────────╯ ┗ ✓agent ✓gates ?you ·PR ━━━┛ ╰────────────────────╯
@@ -12,12 +12,12 @@
     ✓1               │                   │ the agent works     │ │ every check passed, but … │ │ every check passed │
                      │                   ╰─────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ───╯ ╰────────────────────╯
   4 docs             │
-    no open tasks    │                   ╭─ ▸ 20 ───────── 8m ─╮ ╭─ ? 14 ─────────────── 1h ─╮
+    no open tasks    │                   ╭─ ▸ 20 ───────── 8m ─╮ ╭─ ? 14 ─ issue #55 ─── 1h ─╮
                      │                   │ Sort the search re… │ │ Fix the crash when the c… │
                      │                   │ the agent works     │ │ the task changed nothing  │
                      │                   ╰─────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ───╯
                      │
-                     │                   ╭─ ▸ 19 ───────── 1m ─╮ ╭─ ? 12 ─────────────── 2h ─╮
+                     │                   ╭─ ▸ 19 ───────── 1m ─╮ ╭─ ? 12 ─ issue #47 ─── 2h ─╮
                      │                   │ Replace the hand-w… │ │ Delete accounts never co… │
                      │                   │ gate 2 of 4: lint   │ │ every check passed, but … │
                      │                   ╰─────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ───╯
@@ -81,7 +81,10 @@
 4:65-66 bold
 4:68-68 bold
 4:70-71 dim
-4:73-86 bold
+4:73-73 bold
+4:75-79 dim
+4:81-83 dim
+4:85-86 bold
 4:88-90 dim
 4:92-93 bold
 4:95-96 dim
@@ -203,7 +206,10 @@
 14:65-66 dim
 14:68-68 bold
 14:70-71 dim
-14:73-87 dim
+14:73-73 dim
+14:75-79 dim
+14:81-83 dim
+14:85-87 dim
 14:89-90 dim
 14:92-93 dim
 15:21-21 dim
@@ -242,7 +248,10 @@
 19:65-66 dim
 19:68-68 bold
 19:70-71 dim
-19:73-87 dim
+19:73-73 dim
+19:75-79 dim
+19:81-83 dim
+19:85-87 dim
 19:89-90 dim
 19:92-93 dim
 20:21-21 dim

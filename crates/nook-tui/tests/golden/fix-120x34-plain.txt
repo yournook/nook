@@ -7,7 +7,7 @@
                      ││ waits for a s… │ │ setup                │ │ every check passed, but l… │ │ every check passed │
                      │╰────────────────╯ ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯ ╰────────────────────╯
                      │
-                     │                   ╭─ ▸ 21 ───────── 21m ─╮ ╭─ ? 14 ──────────────── 1h ─╮ ╭─ ✓ 10 ──────── 1d ─╮
+                     │                   ╭─ ▸ 21 ───────── 21m ─╮ ╭─ ? 14 ─ issue #55 ──── 1h ─╮ ╭─ ✓ 10 ──────── 1d ─╮
                      │                   │ Rework the settings… │ │ Fix the crash when the co… │ │ Remove the unused… │
                      │                   │ the agent works      │ │ the task changed nothing   │ │ every check passed │
                      │╭─ Fix task 17? ─────────────────────────────────────────────────────── ✕ ─╮────────────────────╯
@@ -142,7 +142,10 @@
 9:66-67 dim
 9:69-69 bold
 9:71-72 dim
-9:74-89 dim
+9:74-74 dim
+9:76-80 dim
+9:82-84 dim
+9:86-89 dim
 9:91-92 dim
 9:94-95 dim
 9:97-98 dim

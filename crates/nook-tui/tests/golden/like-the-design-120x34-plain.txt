@@ -2,7 +2,7 @@
                      │
   Projects           │ Queued         1   Working              4   Needs you                  6   Ready              2
                      │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ────────── 0s ─╮ ┏━ ? 18 ━━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────── 5h ─╮
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ────────── 0s ─╮ ┏━ ? 18 ━ issue #52 ━━━ 12m ━┓ ╭─ ✓ 11 ──────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread message… │ ┃ Add rate limiting to the … ┃ │ Use the new logge… │
                      ││ waits for a s… │ │ setup                │ ┃ every check passed, but S… ┃ │ every check passed │
                      │╰────────────────╯ ╰──────────────────────╯ ┗ ✓agent ✓gates ?you ·PR ━━━━┛ ╰────────────────────╯
@@ -12,12 +12,12 @@
                      │                   │ the agent works      │ │ every check passed, but l… │ │ every check passed │
                      │                   ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯ ╰────────────────────╯
                      │
-                     │                   ╭─ ▸ 20 ────────── 8m ─╮ ╭─ ? 14 ──────────────── 1h ─╮
+                     │                   ╭─ ▸ 20 ────────── 8m ─╮ ╭─ ? 14 ─ issue #55 ──── 1h ─╮
                      │                   │ Sort the search res… │ │ Fix the crash when the co… │
                      │                   │ the agent works      │ │ the task changed nothing   │
                      │                   ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯
                      │
-                     │                   ╭─ ▸ 19 ────────── 1m ─╮ ╭─ ? 12 ──────────────── 2h ─╮
+                     │                   ╭─ ▸ 19 ────────── 1m ─╮ ╭─ ? 12 ─ issue #47 ──── 2h ─╮
                      │                   │ Replace the hand-wr… │ │ Delete accounts never con… │
                      │                   │ gate 2 of 4: lint    │ │ every check passed, but h… │
                      │                   ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯
@@ -81,7 +81,10 @@
 4:66-67 bold
 4:69-69 bold
 4:71-72 dim
-4:74-88 bold
+4:74-74 bold
+4:76-80 dim
+4:82-84 dim
+4:86-88 bold
 4:90-92 dim
 4:94-95 bold
 4:97-98 dim
@@ -194,7 +197,10 @@
 14:66-67 dim
 14:69-69 bold
 14:71-72 dim
-14:74-89 dim
+14:74-74 dim
+14:76-80 dim
+14:82-84 dim
+14:86-89 dim
 14:91-92 dim
 14:94-95 dim
 15:21-21 dim
@@ -233,7 +239,10 @@
 19:66-67 dim
 19:69-69 bold
 19:71-72 dim
-19:74-89 dim
+19:74-74 dim
+19:76-80 dim
+19:82-84 dim
+19:86-89 dim
 19:91-92 dim
 19:94-95 dim
 20:21-21 dim

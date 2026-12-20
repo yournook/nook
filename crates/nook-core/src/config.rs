@@ -173,6 +173,10 @@ pub struct Gate {
     /// have only gates that fail the task.
     #[serde(default)]
     pub on_fail: OnFail,
+    /// Whether the check runs only while no other exclusive one does, in any
+    /// project of the daemon. Events older than this field have no such gates.
+    #[serde(default)]
+    pub exclusive: bool,
     /// The file that the entry is from.
     pub file: ConfigFile,
 }
@@ -1474,6 +1478,24 @@ mod tests {
     }
 
     #[test]
+    fn a_gate_is_exclusive_only_if_it_says_so() {
+        let gate = |line: &str| {
+            let text = TWO_AGENTS.replace("on_fail = \"fail\"", line);
+            parse(&text).unwrap().gates.remove(0)
+        };
+        assert!(!gate("").exclusive);
+        assert!(!gate("exclusive = false").exclusive);
+        assert!(gate("exclusive = true").exclusive);
+
+        // Nook recorded gates without the field before there was one.
+        let mut recorded = serde_json::to_value(gate("exclusive = true")).unwrap();
+        assert_eq!(recorded["exclusive"], true);
+        recorded.as_object_mut().unwrap().remove("exclusive");
+        let old: super::Gate = serde_json::from_value(recorded).unwrap();
+        assert!(!old.exclusive);
+    }
+
+    #[test]
     fn invalid_entries_of_the_lists_are_reported_with_their_key_path() {
         let cases = [
             ("name = \"plain\"", "name = \"pstack\"", "agent[1].name"),
@@ -1482,6 +1504,11 @@ mod tests {
             ("{prompt}", "prompt", "agent[0].args"),
             ("\"fail\"", "\"explode\"", "gate[0].on_fail"),
             ("\"fail\"", "1", "gate[0].on_fail"),
+            (
+                "on_fail = \"fail\"",
+                "exclusive = \"yes\"",
+                "gate[0].exclusive",
+            ),
         ];
         for (valid, invalid, path) in cases {
             let text = TWO_AGENTS.replace(valid, invalid);

@@ -25,6 +25,7 @@ use crate::decision::last_commit;
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{CommitRecorded, DiffSummary, RefChange, WorktreeCreated};
+use crate::exclusive::Line;
 use crate::judgment::EarlierCheck;
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
@@ -50,6 +51,8 @@ use crate::worktree::{self, Preparation};
 pub(crate) struct TaskRun<'a> {
     nook: &'a NookDir,
     supervisor: &'a Supervisor,
+    /// Where the exclusive checks of every project wait for their turn.
+    line: &'a Line,
     /// Holds `true` once the user has interrupted the task.
     interrupted: &'a watch::Receiver<bool>,
     project: &'a ProjectName,
@@ -89,6 +92,7 @@ impl<'a> TaskRun<'a> {
     pub(crate) async fn load(
         nook: &'a NookDir,
         supervisor: &'a Supervisor,
+        line: &'a Line,
         environment: &Environment,
         interrupted: &'a watch::Receiver<bool>,
         project: &'a ProjectName,
@@ -102,6 +106,7 @@ impl<'a> TaskRun<'a> {
         Ok(Self {
             nook,
             supervisor,
+            line,
             interrupted,
             project,
             git_dir,
@@ -390,6 +395,7 @@ impl<'a> TaskRun<'a> {
             diff: &self.diff(task),
             changes: checked.changes,
             earlier: checked.earlier,
+            line: self.line,
         };
         let changed_refs = self.changed_refs(task, before);
         check::run(

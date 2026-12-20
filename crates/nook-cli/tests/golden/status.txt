@@ -13,6 +13,8 @@ ID  STATE         BRANCH         REASON
 12  needs_review  nook/12        the gate "mutants" exited with code 2
 13  needs_review  nook/13        every check passed, but the risk is high because src/lib.rs changed (public API)
 14  passed        nook/14        every check passed
+16  verifying     nook/16        mutants waits for task 19
+17  verifying     nook/17        mutants waits for task 19 of web
 
 2 closed tasks, see `nook status --closed`
 
@@ -297,4 +299,42 @@ task 15 merged
 changed files (2)
   +10 -2  src/lib.rs
   binary  logo.png
+
+$ nook status 16
+task 16 verifying
+  waiting   mutants waits for task 19
+  reason    the agent exited with code 0
+  branch    nook/16
+  worktree  /home/dev/.nook/worktrees/app/nook-16
+  commit    c0ffee
+
+checks
+  fmt  passed in 0.3s
+
+changed files (2)
+  +10 -2  src/lib.rs
+  binary  logo.png
+
+logs
+  agent  /home/dev/.nook/projects/app/logs/16/agent.{stdout,stderr}
+  fmt    /home/dev/.nook/projects/app/logs/16/check-1.{stdout,stderr}
+
+$ nook status 17
+task 17 verifying
+  waiting   mutants waits for task 19 of web
+  reason    the agent exited with code 0
+  branch    nook/17
+  worktree  /home/dev/.nook/worktrees/app/nook-17
+  commit    c0ffee
+
+checks
+  fmt  passed in 0.3s
+
+changed files (2)
+  +10 -2  src/lib.rs
+  binary  logo.png
+
+logs
+  agent  /home/dev/.nook/projects/app/logs/17/agent.{stdout,stderr}
+  fmt    /home/dev/.nook/projects/app/logs/17/check-1.{stdout,stderr}
 

@@ -140,6 +140,10 @@ const GATES: Page = Page {
                 "\"review\"",
                 "You judge the result. It runs after the other gates passed.",
             ),
+            says(
+                "exclusive",
+                "With true, it waits while another such gate runs, in any project.",
+            ),
             says("no gate", "Nothing was checked: you decide."),
         ],
         &[says(

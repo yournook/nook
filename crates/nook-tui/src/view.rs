@@ -14,7 +14,7 @@ use ratatui::style::{Modifier, Style};
 use crate::action::Action;
 use crate::app::{App, Board, Bottom, Group, Hits, Layout, LeaveKey, Link};
 use crate::canvas::{Canvas, THIN};
-use crate::card::{self, CARD_HEIGHT, age, hue_of, mark, reason, text_styles, title};
+use crate::card::{self, CARD_HEIGHT, age, fit_reason, hue_of, mark, reason, text_styles, title};
 use crate::details::{fit_about, kind_of, was_looked_at};
 use crate::motion::{Mark, Motion};
 use crate::parts::{Button, ButtonHits, Look, buttons, columns, foot, message, row_ground, titled};
@@ -652,7 +652,9 @@ fn gates(
         let mark = motion.symbol(Mark::Runs);
         (mark, &*check.name, time.unwrap_or_default(), Hue::Cyan)
     });
-    let mut all: Vec<_> = ended.chain(runs).collect();
+    let waits = overview.task.waiting_check.as_ref();
+    let waits = waits.map(|check| ("·", &*check.name, String::new(), Hue::Dim));
+    let mut all: Vec<_> = ended.chain(runs).chain(waits).collect();
     let room = usize::from(at.saturating_sub(row.x + 2));
     let mut x = row.x + canvas.put(row.x, row.y, "gates", dim) + 2;
     if all.is_empty() {
@@ -852,7 +854,7 @@ fn task_row(
     canvas.put(cell(title_at), y, &text, title_style);
     let reason_at = start + title_width + 1;
     if reason_at < end {
-        let text = fit(&reason(overview, now), end - 1 - reason_at);
+        let text = fit_reason(overview, now, end - 1 - reason_at);
         canvas.put(cell(reason_at), y, &text, reason_style);
     }
     if end < whole {

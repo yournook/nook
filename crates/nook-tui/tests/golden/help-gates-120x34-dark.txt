@@ -11,12 +11,12 @@
           │ The line on a card     │ on_fail     What happens if it does not pass.                           │unused… │
           │ Gates                  │ "fail"      The task is Failed.                                         │ passed │
           │ Approve, reject, drop  │ "review"    You judge the result. It runs after the other gates passed. │────────╯
-          │ Talking to the agent   │ no gate     Nothing was checked: you decide.                            │
-          │ GitHub                 │                                                                         │
-          │ Agents                 │ settings    ~/.nook/nook.toml is for every project. A project with      │
-          │ Keys                   │             gates of its own uses only those.                           │
-          │                        │                                                                         │
-          │                        │                                                                         │
+          │ Talking to the agent   │ exclusive   With true, it waits while another such gate runs, in any    │
+          │ GitHub                 │             project.                                                    │
+          │ Agents                 │ no gate     Nothing was checked: you decide.                            │
+          │ Keys                   │                                                                         │
+          │                        │ settings    ~/.nook/nook.toml is for every project. A project with      │
+          │                        │             gates of its own uses only those.                           │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -217,10 +217,8 @@
 13:11-34 on panel
 13:35-35 line on panel
 13:36-36 on panel
-13:37-38 yellow on panel bold
-13:39-39 on panel
-13:40-43 yellow on panel bold
-13:44-108 on panel
+13:37-45 yellow on panel bold
+13:46-108 on panel
 13:109-109 blue on panel
 14:10-10 blue on panel
 14:11-34 on panel
@@ -231,8 +229,10 @@
 15:11-34 on panel
 15:35-35 line on panel
 15:36-36 on panel
-15:37-44 yellow on panel bold
-15:45-108 on panel
+15:37-38 yellow on panel bold
+15:39-39 on panel
+15:40-43 yellow on panel bold
+15:44-108 on panel
 15:109-109 blue on panel
 16:10-10 blue on panel
 16:11-34 on panel
@@ -242,7 +242,9 @@
 17:10-10 blue on panel
 17:11-34 on panel
 17:35-35 line on panel
-17:36-108 on panel
+17:36-36 on panel
+17:37-44 yellow on panel bold
+17:45-108 on panel
 17:109-109 blue on panel
 18:10-10 blue on panel
 18:11-34 on panel

@@ -1,0 +1,171 @@
+ nook app  ? help                   3 need you  4/4 running  1 queued  1 closed
+ ┏━ ·  Sort the results by date ━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 2m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ · gates ─ · you ─ · PR           next: you, if anything is found ┃
+ ┃ · the gates wait  mutants waits for task 19                 tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│ ▸ Sort the results by date                                        claude │┃
+ ┃│ gates                                                                    │┃
+ ┃│   ✓ format                                                          2.3s │┃
+ ┃│   ✓ lint                                                            2.3s │┃
+ ┃│   ✓ test                                                            2.3s │┃
+ ┃│   · mutants waits for task 19                                            │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 7 more ─╯┃
+ ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
+ ┃│ Sort the results by date                                                 │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  space keys   q close   s stop   tab next   j k move  ctrl+d ctrl+u scroll ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   s stop   n new   o task
+--- styles
+0:1-4 dim
+0:6-8 dim
+0:11-11 dim
+0:13-16 dim
+0:36-36 dim
+0:38-41 dim
+0:43-45 dim
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-2 bold
+1:4-4 bold
+1:7-10 bold
+1:12-14 bold
+1:16-22 bold
+1:24-25 bold
+1:27-30 bold
+1:32-54 bold
+1:56-59 dim
+1:61-62 dim
+1:64-64 dim
+1:66-67 dim
+1:69-69 bold
+1:71-71 bold
+1:73-73 bold
+1:75-75 bold
+1:77-78 bold
+2:1-1 bold
+2:11-11 dim
+2:13-13 dim
+2:15-19 dim
+2:21-21 dim
+2:23-23 dim
+2:25-27 dim
+2:29-29 dim
+2:31-31 dim
+2:33-34 dim
+2:46-50 dim
+2:52-55 dim
+2:57-58 dim
+2:60-67 dim
+2:69-70 dim
+2:72-76 dim
+2:78-78 bold
+3:1-1 bold
+3:3-3 bold
+3:5-7 bold
+3:9-13 bold
+3:15-18 bold
+3:63-65 bold
+3:78-78 bold
+4:1-3 bold
+4:5-8 bold
+4:10-78 bold
+5:1-2 bold
+5:4-8 bold
+5:77-78 bold
+6:1-2 bold
+6:6-9 bold
+6:11-13 bold
+6:15-21 bold
+6:23-24 bold
+6:26-29 bold
+6:70-75 dim
+6:77-78 bold
+7:1-2 bold
+7:4-8 bold
+7:77-78 bold
+8:1-2 bold
+8:6-6 bold
+8:72-75 dim
+8:77-78 bold
+9:1-2 bold
+9:6-6 bold
+9:72-75 dim
+9:77-78 bold
+10:1-2 bold
+10:6-6 bold
+10:72-75 dim
+10:77-78 bold
+11:1-2 bold
+11:6-6 bold | dim
+11:77-78 bold
+12:1-65 bold
+12:67-67 dim
+12:69-69 dim
+12:71-74 dim
+12:76-78 bold
+13:1-1 bold
+13:2-3 dim
+13:5-8 bold
+13:10-12 bold
+13:14-18 bold
+13:20-77 dim
+13:78-78 bold
+14:1-1 bold
+14:2-2 dim
+14:77-77 dim
+14:78-78 bold
+15:1-1 bold
+15:2-2 dim
+15:77-77 dim
+15:78-78 bold
+16:1-1 bold
+16:2-2 dim
+16:77-77 dim
+16:78-78 bold
+17:1-1 bold
+17:2-2 dim
+17:77-77 dim
+17:78-78 bold
+18:1-1 bold
+18:2-2 dim
+18:77-77 dim
+18:78-78 bold
+19:1-1 bold
+19:2-77 dim
+19:78-78 bold
+20:1-1 bold
+20:78-78 bold
+21:1-1 bold
+21:4-8 bold
+21:17-17 bold
+21:27-27 bold
+21:36-38 bold
+21:47-47 dim
+21:49-49 dim
+21:51-54 dim
+21:57-62 dim
+21:64-69 dim
+21:71-76 dim
+21:78-78 bold
+22:1-78 bold
+23:2-6 dim
+23:8-11 dim
+23:15-19 dim
+23:21-24 dim
+23:28-28 dim
+23:30-33 dim
+23:37-37 dim
+23:39-41 dim
+23:45-45 dim
+23:47-50 dim

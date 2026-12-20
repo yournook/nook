@@ -6,13 +6,13 @@
   │ Gates                  │ "fail"      The task is Failed.                 │h
   │ Approve, reject, drop  │ "review"    You judge the result. It runs after │m
   │ Talking to the agent   │             the other gates passed.             │h
- W│ GitHub                 │ no gate     Nothing was checked: you decide.    │
-  │ Agents                 │                                                 │s
-  │ Keys                   │ settings    ~/.nook/nook.toml is for every      │m
-  │                        │             project. A project with gates of    │m
-  │                        │             its own uses only those.            │m
- Q│                        │                                                 │
+ W│ GitHub                 │ exclusive   With true, it waits while another   │
+  │ Agents                 │             such gate runs, in any project.     │s
+  │ Keys                   │ no gate     Nothing was checked: you decide.    │m
   │                        │                                                 │m
+  │                        │ settings    ~/.nook/nook.toml is for every      │m
+ Q│                        │             project. A project with gates of    │
+  │                        │             its own uses only those.            │m
  R│                        │                                                 │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
@@ -75,8 +75,7 @@
 7:78-78 dim
 8:1-2 bold
 8:27-27 dim
-8:29-30 bold
-8:32-35 bold
+8:29-37 bold
 8:77-77 bold
 9:2-2 bold
 9:27-27 dim
@@ -84,7 +83,8 @@
 9:78-78 dim
 10:2-2 bold
 10:27-27 dim
-10:29-36 bold
+10:29-30 bold
+10:32-35 bold
 10:77-77 bold
 10:78-78 dim
 11:2-2 bold
@@ -93,6 +93,7 @@
 11:78-78 dim
 12:2-2 bold
 12:27-27 dim
+12:29-36 bold
 12:77-77 bold
 12:78-78 dim
 13:1-1 bold | dim

@@ -50,6 +50,7 @@ Nook paints every cell, also the background, so the theme or the transparency of
 | Preparing, Running | `⠹`, which turns | `blue` |
 | In a conversation with the user | `⠹`, which turns | `mauve` |
 | Verifying | `⠹`, which turns | `cyan` |
+| Verifying, while its gate waits for another task | `·` | `cyan` |
 | Needs review, or its pull request needs the user | `?` | `yellow` |
 | Failed | `✗` | `red` |
 | Error | `!` | `red` |
@@ -66,6 +67,7 @@ The steps `agent`, `gates`, `you`, and `PR` take the same marks: `✓` green, `�
 - The mark of what Nook runs goes through `⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏`, 100 ms each, so it goes around once a second. Each is one cell wide. This page writes `⠹` for all of them.
 - It follows from the time alone, so all marks on the screen are the same and turn together. Its color does not change, and nothing blinks: that looks like a warning.
 - What Nook does not run stands still: `▸` is the mark of a check that GitHub runs. It is also that of the number of working tasks of a project, which is not the mark of a task.
+- A gate that waits for the one of another task is `·` in `dim` and has no time, because it does not run yet. If `mutants waits for task 19` does not fit on a card, the name of the gate is cut first: `mut… waits for task 19`.
 - With the motion turned off, `▸` takes the place of the mark that turns.
 - The pictures were made before it turned, and show `▸`.
 

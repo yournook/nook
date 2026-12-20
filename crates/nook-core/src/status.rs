@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::event::{
-    AgentNote, CheckResult, Decision, DiffSummary, Event, PullRequest, PushFailed, RecordedEvent,
-    Risk, Signal,
+    AgentNote, CheckResult, CheckWaiting, Decision, DiffSummary, Event, PullRequest, PushFailed,
+    RecordedEvent, Risk, Signal,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -33,6 +33,8 @@ pub struct TaskReport {
     pub state: TaskState,
     /// Why the task is in that state.
     pub reason: String,
+    /// The check of a Verifying task that waits for that of another task, if one does.
+    pub waiting_check: Option<Box<CheckWaiting>>,
 }
 
 impl From<Task> for TaskReport {
@@ -42,6 +44,7 @@ impl From<Task> for TaskReport {
             branch: task.branch,
             state: task.state,
             reason: task.reason,
+            waiting_check: task.waiting_check,
         }
     }
 }
@@ -282,6 +285,7 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
             }
             Event::AgentPrompted(_)
             | Event::NoteLeft(_)
+            | Event::CheckWaiting(_)
             | Event::ProcessGroupStarted(_)
             | Event::WorktreeCreated(_)
             | Event::WorktreePrepared(_)

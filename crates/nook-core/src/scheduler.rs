@@ -23,6 +23,10 @@
 //! waiting, so it starts also if every slot is in use. The project then has more
 //! active tasks than its limit, and no other task starts until there are fewer again.
 //!
+//! At most one exclusive check runs at a time, over the tasks of every project. The
+//! others wait in the order in which they got there, see [`crate::exclusive`], and
+//! their tasks keep their slots.
+//!
 //! A client can wait until a task has ended and can interrupt one. The state in
 //! the event store decides both; the scheduler only wakes the waiting clients
 //! and passes the interruption to the step that runs.
@@ -61,6 +65,7 @@ use crate::decision;
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{PullRequest, Retry, StateChanged, TaskCreated, Verdict, current_run};
+use crate::exclusive::Line;
 use crate::issue::{self, Issue, OpenIssues};
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
@@ -96,6 +101,8 @@ struct Inner {
     nook: NookDir,
     supervisor: Arc<Supervisor>,
     environment: Environment,
+    /// Where the exclusive checks of every project wait for their turn.
+    line: Line,
     /// The tasks that are running, or `None` once closed. Locked while a task
     /// is started, so that no task becomes active after the close.
     running: Mutex<Option<Running>>,
@@ -248,6 +255,7 @@ impl Scheduler {
             nook,
             supervisor,
             environment,
+            line: Line::default(),
             running: Mutex::new(Some(Running::default())),
             ended: watch::Sender::new(()),
             recorded: watch::Sender::new(()),
@@ -1616,9 +1624,10 @@ impl Scheduler {
                 nook,
                 supervisor,
                 environment,
+                line,
                 ..
             } = &*self.0;
-            TaskRun::load(nook, supervisor, environment, interrupted, project)
+            TaskRun::load(nook, supervisor, line, environment, interrupted, project)
                 .await?
                 .run(&mut store, task, &mut host, &changes)
                 .await
@@ -1743,6 +1752,9 @@ impl Scheduler {
             .unwrap_or_else(PoisonError::into_inner)
     }
 }
+
+#[cfg(test)]
+mod exclusive_tests;
 
 #[cfg(test)]
 mod tests {

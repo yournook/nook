@@ -28,6 +28,7 @@ use crate::config::{Agent, Gate, LoadedConfig, OnFail, Protect, RiskLevel, RiskR
 use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
+use crate::project::ProjectName;
 use crate::pull_request::{PullRequestStatus, PullRequestUnreachable};
 use crate::task::{TaskId, TaskState, TaskTitle};
 
@@ -70,6 +71,10 @@ pub enum Event {
     /// A check is about to run.
     #[serde(rename = "check_started")]
     CheckStarted(CheckStarted),
+    /// An exclusive check cannot start yet, because that of another task runs.
+    /// Recorded again when the turn goes to a third task.
+    #[serde(rename = "check_waiting")]
+    CheckWaiting(CheckWaiting),
     /// No check failed the task, but something speaks against trusting the
     /// result.
     #[serde(rename = "signals_found")]
@@ -291,6 +296,40 @@ pub struct CheckStarted {
     /// How many checks the task has, with those that do not run if an earlier
     /// one fails the task.
     pub total: u32,
+}
+
+/// The data of [`Event::CheckWaiting`]. Its text is what the user reads, such as
+/// `mutants waits for task 19`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CheckWaiting {
+    /// The name of the check that waits.
+    pub name: String,
+    /// The position of the check, as in [`CheckStarted`].
+    pub number: u32,
+    /// How many checks the task has, as in [`CheckStarted`].
+    pub total: u32,
+    /// The task whose exclusive check runs.
+    pub waits_for: OtherTask,
+}
+
+/// A task that another one waits for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OtherTask {
+    /// Its project, or `None` if it is the one of the task that waits.
+    pub project: Option<ProjectName>,
+    /// Its ID, which only its project knows.
+    pub task: TaskId,
+}
+
+impl fmt::Display for CheckWaiting {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let OtherTask { project, task } = &self.waits_for;
+        write!(f, "{} waits for task {task}", self.name)?;
+        match project {
+            Some(project) => write!(f, " of {project}"),
+            None => Ok(()),
+        }
+    }
 }
 
 /// How a check ended.

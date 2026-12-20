@@ -117,6 +117,7 @@ mod tests {
                 command: "cargo test".to_owned(),
                 timeout: Duration::from_secs(1),
                 on_fail: OnFail::Fail,
+                exclusive: false,
                 file: ConfigFile::Project,
             }];
             let checks = [EndedCheck {

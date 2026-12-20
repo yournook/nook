@@ -42,6 +42,7 @@ mod tests {
                 command: "true".to_owned(),
                 timeout: Duration::from_secs(1),
                 on_fail: OnFail::Fail,
+                exclusive: false,
                 file: ConfigFile::Home,
             });
             let config = &config;

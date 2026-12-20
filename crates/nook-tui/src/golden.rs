@@ -24,7 +24,7 @@ use crate::canvas::Canvas;
 use crate::field::Field;
 use crate::fixtures::{
     LANGUAGES, app, asked_screens, changed, checked, failed_after, failed_and_in_conflict,
-    first_try, four_projects, github, give_results, in_state, like_the_design,
+    first_try, four_projects, github, give_results, in_state, last_gate_waits, like_the_design,
     like_the_design_with_pull_requests, main_moved_on, managing, many_projects,
     mika_asks_for_changes, named, no_plan, no_project, note_screens, now, open, press_keys,
     pull_request, put, render, render_at, results, review_details, several_signals, talk_to,
@@ -631,6 +631,23 @@ fn the_gate_that_runs_shows_how_long_in_the_details_and_under_the_board() {
         give_results(&mut app, running.clone());
         app
     });
+}
+
+#[test]
+fn a_gate_that_waits_says_for_which_task_in_the_details_and_on_the_board() {
+    for (name, of) in [("gate-waits", None), ("gate-waits-elsewhere", Some("web"))] {
+        let (overview, results) = last_gate_waits(of);
+        details_golden(&format!("details-{name}"), &ALL, &overview, &results);
+        for size in SIZES {
+            golden_of(&format!("board-{name}"), &ALL, size, || {
+                let mut app = app(Scheme::Dark, vec![overview.clone()]);
+                render(&mut app, size.0, size.1);
+                app.settle_details();
+                give_results(&mut app, results.clone());
+                app
+            });
+        }
+    }
 }
 
 #[test]

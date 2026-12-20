@@ -34,6 +34,8 @@ pub(crate) fn mark(overview: &TaskOverview) -> Mark {
         TaskState::Queued => "·",
         TaskState::Cleaned | TaskState::Dropped => "-",
         TaskState::NeedsReview => "?",
+        // Nook runs nothing for it now.
+        TaskState::Verifying if overview.task.waiting_check.is_some() => "·",
         TaskState::Preparing | TaskState::Running | TaskState::Verifying => return Mark::Runs,
         TaskState::Failed => "✗",
         TaskState::Error => "!",
@@ -117,9 +119,12 @@ pub(crate) fn reason(overview: &TaskOverview, now: SystemTime) -> String {
         TaskState::Preparing => "setup".to_owned(),
         TaskState::Running if overview.interactive => "talking with you".to_owned(),
         TaskState::Running => "the agent works".to_owned(),
-        TaskState::Verifying => match &overview.running_check {
-            Some(check) => format!("gate {} of {}: {}", check.number, check.total, check.name),
-            None => "verifying".to_owned(),
+        TaskState::Verifying => match (&overview.task.waiting_check, &overview.running_check) {
+            (Some(waiting), _) => waiting.to_string(),
+            (None, Some(check)) => {
+                format!("gate {} of {}: {}", check.number, check.total, check.name)
+            }
+            (None, None) => "verifying".to_owned(),
         },
         TaskState::NeedsReview => match &overview.note {
             Some(note) => note_first(note, &overview.task.reason),
@@ -137,6 +142,21 @@ pub(crate) fn reason(overview: &TaskOverview, now: SystemTime) -> String {
         | TaskState::Merged => overview.task.reason.clone(),
         TaskState::Passed => passed_reason(overview, now),
     }
+}
+
+/// The [`reason`] in at most `room` columns. The name of a gate that waits is cut first,
+/// because the task that it waits for is at the end.
+pub(crate) fn fit_reason(overview: &TaskOverview, now: SystemTime, room: usize) -> String {
+    let reason = reason(overview, now);
+    let waiting = overview.task.waiting_check.as_deref();
+    let Some((name, rest)) = waiting.and_then(|waiting| {
+        let rest = reason.strip_prefix(&waiting.name)?;
+        Some((&waiting.name, rest))
+    }) else {
+        return fit(&reason, room);
+    };
+    let name = fit(name, room.saturating_sub(width(rest)));
+    fit(format!("{name}{rest}").trim_start(), room)
 }
 
 /// Why a task with the `note` needs the user. The note is at the end of `reason`, where a
@@ -238,7 +258,7 @@ impl Progress {
         match overview.task.state {
             TaskState::Queued | TaskState::Cleaned | TaskState::Dropped => with("·", "·", "·"),
             TaskState::Preparing | TaskState::Running => steps(Mark::Runs, Mark::Still("·"), "·"),
-            TaskState::Verifying => steps(Mark::Still("✓"), Mark::Runs, "·"),
+            TaskState::Verifying => steps(Mark::Still("✓"), mark(overview), "·"),
             TaskState::NeedsReview => with("✓", "✓", "?"),
             TaskState::Failed if reviewed => with("✓", "✓", "✗"),
             TaskState::Failed => with("✓", "✗", "?"),
@@ -341,9 +361,12 @@ pub(crate) fn draw(
     }
 
     let styles = text_styles(theme, overview, chosen);
-    let texts = [title(overview).to_owned(), reason(overview, now)];
+    let texts = [
+        fit(title(overview), between),
+        fit_reason(overview, now, between),
+    ];
     for ((text, style), y) in texts.iter().zip(styles).zip(y + 1..) {
-        canvas.put(x + 2, y, &fit(text, between), style);
+        canvas.put(x + 2, y, text, style);
     }
 
     if w >= WIDTH_FOR_STEPS {
@@ -370,16 +393,18 @@ mod tests {
     use ratatui::layout::Rect;
 
     use super::{
-        CARD_HEIGHT, Progress, age, draw, mark, reason, state_hue, title, waits_on_pull_request,
+        CARD_HEIGHT, Progress, age, draw, fit_reason, mark, reason, state_hue, title,
+        waits_on_pull_request,
     };
     use crate::app::Group;
     use crate::canvas::Canvas;
     use crate::fixtures::{
-        conflicting, github, in_state, now, pull_request, task, unreachable_for, verifying,
-        with_check, with_review, with_status,
+        LANGUAGES, conflicting, github, in_state, now, pull_request, task, unreachable_for,
+        verifying, waiting, with_check, with_review, with_status,
     };
     use crate::motion::{Mark, Motion};
     use crate::parts::Look;
+    use crate::text::width;
     use crate::theme::{Depth, Hue, Scheme, Theme};
 
     #[test]
@@ -468,6 +493,46 @@ mod tests {
             reason(&task(1, TaskState::Verifying, "recorded", 1), now()),
             "verifying"
         );
+    }
+
+    #[test]
+    fn a_task_whose_gate_waits_stands_still_and_says_for_which_task() {
+        let here = waiting(21, "mutants", None, 1);
+        assert_eq!(reason(&here, now()), "mutants waits for task 19");
+        assert_eq!(mark(&here), Mark::Still("·"));
+        assert_eq!(steps(&here), "✓agent ·gates ·you ·PR");
+
+        let elsewhere = waiting(21, "mutants", Some("web"), 1);
+        let said = reason(&elsewhere, now());
+        assert_eq!(said, "mutants waits for task 19 of web");
+    }
+
+    #[test]
+    fn the_name_of_a_gate_that_waits_is_cut_before_the_task_that_it_waits_for() {
+        let fitted = |of, room| fit_reason(&waiting(21, "mutants", of, 1), now(), room);
+        assert_eq!(fitted(None, 25), "mutants waits for task 19");
+        assert_eq!(fitted(None, 24), "mutan… waits for task 19");
+        assert_eq!(fitted(None, 19), "… waits for task 19");
+        assert_eq!(fitted(None, 18), "waits for task 19");
+        assert_eq!(fitted(None, 16), "waits for task …");
+        let web = Some("web");
+        assert_eq!(fitted(web, 32), "mutants waits for task 19 of web");
+        assert_eq!(fitted(web, 31), "mutan… waits for task 19 of web");
+        assert_eq!(fitted(web, 22), "waits for task 19 of …");
+
+        for (language, name) in LANGUAGES {
+            for room in 0..60 {
+                let text = fit_reason(&waiting(21, name, None, 1), now(), room);
+                assert!(width(&text) <= room, "{language}, {room}: {text}");
+                let is_whole = text.ends_with("waits for task 19");
+                assert_eq!(is_whole, room >= 17, "{language}, {room}: {text}");
+            }
+        }
+        let hostile = waiting(21, "a\u{1b}[31m\u{202e}b", None, 1);
+        let text = fit_reason(&hostile, now(), 60);
+        assert_eq!(text, r"a\u{1b}[31m\u{202e}b waits for task 19");
+        let other = task(1, TaskState::Error, "agent: exit code 1", 1);
+        assert_eq!(fit_reason(&other, now(), 8), "agent: …");
     }
 
     #[test]

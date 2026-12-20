@@ -74,11 +74,18 @@ timeout = "10m"
 # those passed. This one changes the code that the task added, and tells whether a
 # test notices. It needs https://mutants.rs. $NOOK_DIFF is the diff of the task, and
 # $NOOK_CHECK_DIR is a directory outside the worktree for files that a gate writes.
+#
+# With exclusive = true, a gate runs only while no other gate with it does, over all
+# projects. Until then it waits, and that time does not count toward its `timeout`.
+# This is for a gate that needs the machine for itself. Other programs, the agents,
+# and the gates without it still use the machine at the same time. The default is
+# false.
 # [[gate]]
 # name = "mutants"
 # command = 'cargo mutants --in-diff "$NOOK_DIFF" --output "$NOOK_CHECK_DIR"'
 # timeout = "30m"
 # on_fail = "review"
+# exclusive = true
 
 # Nook pushes a task that passed and opens its pull request on GitHub. With this, it
 # waits until you press `p` in the terminal UI or run `nook task pr <task-id>`. It is

@@ -9,7 +9,7 @@ use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, Value
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::event::{CheckStarted, PullRequest, PushFailed};
+use crate::event::{CheckStarted, CheckWaiting, PullRequest, PushFailed};
 use crate::issue::Issue;
 use crate::pull_request::{PullRequestStatus, PullRequestUnreachable};
 
@@ -275,6 +275,9 @@ pub struct Task {
     pub previous_state: Option<TaskState>,
     /// The check that runs now, if one does. Only a Verifying task has one.
     pub running_check: Option<CheckStarted>,
+    /// The check that waits for that of another task, if one does. A task has never
+    /// both this and a `running_check`.
+    pub waiting_check: Option<Box<CheckWaiting>>,
     /// The commit with the changes of the task, or `None` as long as there is none
     /// and if nothing changed.
     pub commit: Option<String>,

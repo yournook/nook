@@ -27,10 +27,10 @@ use tokio::sync::watch;
 
 use crate::Error;
 use crate::event::{
-    AgentNote, AgentPrompted, CheckResult, CheckStarted, CommitRecorded, ConfigRecorded,
-    DiffSummary, Event, ProcessGroupStarted, PullRequest, PushFailed, RecordedEvent, RefsChanged,
-    Risk, SignalsFound, StateChanged, TaskCreated, WorktreeCreated, WorktreePrepared, from_millis,
-    to_millis,
+    AgentNote, AgentPrompted, CheckResult, CheckStarted, CheckWaiting, CommitRecorded,
+    ConfigRecorded, DiffSummary, Event, ProcessGroupStarted, PullRequest, PushFailed,
+    RecordedEvent, RefsChanged, Risk, SignalsFound, StateChanged, TaskCreated, WorktreeCreated,
+    WorktreePrepared, from_millis, to_millis,
 };
 use crate::paths::NookDir;
 use crate::project::ProjectName;
@@ -214,6 +214,9 @@ CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree)
     "ALTER TABLE tasks ADD COLUMN title TEXT;",
     // The `note_left` event and the signal `note_left`.
     "ALTER TABLE tasks ADD COLUMN note TEXT;",
+    // The `check_waiting` event, and `exclusive` in the gates of the `config_recorded`
+    // event.
+    "ALTER TABLE tasks ADD COLUMN waiting_check TEXT;",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -228,7 +231,7 @@ const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM ev
 /// `apply_to_tasks` binds them.
 const TASK_COLUMNS: &str = "id, branch, worktree, state, reason, created_at, prompt, state_since, running_check, \
      previous_state, interactive, commit_hash, pull_request, issue, \
-     pull_request_status, pull_request_unreachable, push_failed, title, note";
+     pull_request_status, pull_request_unreachable, push_failed, title, note, waiting_check";
 
 /// The tasks of a project and the last event they are derived from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -586,6 +589,16 @@ impl EventStore {
     /// [`Error::Database`] if SQLite fails.
     pub fn record_check_started(&mut self, id: TaskId, started: CheckStarted) -> Result<(), Error> {
         self.record(id, &Event::CheckStarted(started))
+    }
+
+    /// Records that a check waits for that of another task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn record_check_waiting(&mut self, id: TaskId, waiting: CheckWaiting) -> Result<(), Error> {
+        self.record(id, &Event::CheckWaiting(waiting))
     }
 
     /// Records the result of a check.
@@ -982,7 +995,7 @@ fn apply_to_tasks(
             let issue = created.issue.as_ref().map(to_json).transpose()?;
             conn.execute(
                 &format!(
-                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL, ?8, NULL, NULL, ?9, NULL, NULL, NULL, ?10, NULL)"
+                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL, ?8, NULL, NULL, ?9, NULL, NULL, NULL, ?10, NULL, NULL)"
                 ),
                 params![
                     id,
@@ -1001,7 +1014,8 @@ fn apply_to_tasks(
         Event::StateChanged(change) => {
             conn.execute(
                 "UPDATE tasks SET state = ?2, reason = ?3, state_since = ?4, running_check = NULL, \
-                 previous_state = ?5, interactive = COALESCE(?6, interactive), push_failed = NULL, \
+                 waiting_check = NULL, previous_state = ?5, \
+                 interactive = COALESCE(?6, interactive), push_failed = NULL, \
                  note = CASE WHEN ?7 THEN NULL ELSE note END WHERE id = ?1",
                 params![
                     id,
@@ -1020,15 +1034,9 @@ fn apply_to_tasks(
                 params![id, note.first_line()],
             )?;
         }
-        Event::CheckStarted(started) => {
-            set_column(conn, id, "running_check", started)?;
-        }
-        Event::CheckResult(_) => {
-            conn.execute(
-                "UPDATE tasks SET running_check = NULL WHERE id = ?1",
-                params![id],
-            )?;
-        }
+        Event::CheckStarted(started) => set_check(conn, id, Some(started), None)?,
+        Event::CheckWaiting(waiting) => set_check(conn, id, None, Some(waiting))?,
+        Event::CheckResult(_) => set_check(conn, id, None, None)?,
         Event::CommitRecorded(recorded) => {
             conn.execute(
                 "UPDATE tasks SET commit_hash = ?2 WHERE id = ?1",
@@ -1074,6 +1082,24 @@ fn apply_to_tasks(
         | Event::RiskJudged(_)
         | Event::ConfigRecorded(_) => {}
     }
+    Ok(())
+}
+
+/// Says which check of task `id` runs or waits now, if one does.
+fn set_check(
+    conn: &Connection,
+    id: TaskId,
+    running: Option<&CheckStarted>,
+    waiting: Option<&CheckWaiting>,
+) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE tasks SET running_check = ?2, waiting_check = ?3 WHERE id = ?1",
+        params![
+            id,
+            running.map(to_json).transpose()?,
+            waiting.map(to_json).transpose()?,
+        ],
+    )?;
     Ok(())
 }
 
@@ -1273,6 +1299,7 @@ fn task_from_row(row: &Row<'_>) -> rusqlite::Result<Task> {
         push_failed: json_from_row(row, 16)?,
         given_title: title_from_row(row, 17)?,
         note: row.get(18)?,
+        waiting_check: json_from_row(row, 19)?,
     })
 }
 
@@ -1322,10 +1349,10 @@ mod tests {
     use crate::Error;
     use crate::config::OnFail;
     use crate::event::{
-        AgentNote, AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded,
-        CopiedFile, Decider, Decision, DiffSummary, Event, FileChange, PullRequest, RefChange,
-        RefsChanged, SharedLink, Signal, SignalKind, SignalsFound, StateChanged, Subject,
-        TaskCreated, Verdict, WorktreePrepared, from_millis,
+        AgentNote, AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CheckWaiting,
+        CommitRecorded, CopiedFile, Decider, Decision, DiffSummary, Event, FileChange, OtherTask,
+        PullRequest, RefChange, RefsChanged, SharedLink, Signal, SignalKind, SignalsFound,
+        StateChanged, Subject, TaskCreated, Verdict, WorktreePrepared, from_millis,
     };
     use crate::issue::Issue;
     use crate::paths::NookDir;
@@ -2502,6 +2529,57 @@ INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since)
         store.record_note(tasks[0].id, note("look")).unwrap();
         let task = store.task(tasks[0].id).unwrap();
         assert_eq!(task.note.as_deref(), Some("look"));
+    }
+
+    #[test]
+    fn a_database_from_before_exclusive_checks_keeps_its_tasks_and_can_record_a_wait() {
+        let fixture = Fixture::new();
+        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
+        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
+        let before = MIGRATIONS
+            .iter()
+            .position(|migration| migration.contains("COLUMN waiting_check"))
+            .unwrap();
+        for migration in &MIGRATIONS[..before] {
+            old.execute_batch(migration).unwrap();
+        }
+        old.pragma_update(None, "user_version", before).unwrap();
+        old.execute_batch(
+            r#"
+INSERT INTO events (task_id, kind, data, recorded_at) VALUES
+(1, 'task_created', '{"branch":"b1","worktree":"/w1","state":"verifying","reason":"r"}', 1000),
+(1, 'check_started', '{"name":"test","number":1,"total":2}', 1000);
+INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since, running_check)
+VALUES (1, 'b1', '/w1', 'verifying', 'r', 1000, 1000, '{"name":"test","number":1,"total":2}');
+"#,
+        )
+        .unwrap();
+        drop(old);
+
+        let mut store = fixture.open();
+
+        let tasks = store.tasks().unwrap();
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0].running_check.as_ref().unwrap().name, "test");
+        assert_eq!(tasks[0].waiting_check, None);
+        store.rebuild().unwrap();
+        assert_eq!(store.tasks().unwrap(), tasks);
+
+        let waiting = CheckWaiting {
+            name: "mutants".to_owned(),
+            number: 2,
+            total: 2,
+            waits_for: OtherTask {
+                project: Some("web".parse().unwrap()),
+                task: TaskId::new(19).unwrap(),
+            },
+        };
+        let id = tasks[0].id;
+        store.record_check_waiting(id, waiting.clone()).unwrap();
+        let task = store.task(id).unwrap();
+        assert_eq!(task.waiting_check.as_deref(), Some(&waiting));
+        store.rebuild().unwrap();
+        assert_eq!(store.task(id).unwrap(), task);
     }
 
     #[test]

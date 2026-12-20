@@ -13,6 +13,7 @@ use nook_core::event::{
     CheckOutcome, CheckResult, DiffSummary, Event, FileChange, Signal, SignalKind, StateChanged,
     Subject, TaskCreated,
 };
+use nook_core::exclusive::Line;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
@@ -121,6 +122,7 @@ impl Fixture {
             diff: &self.diff,
             changes: &self.changes,
             earlier: &[],
+            line: &Line::default(),
         };
         let returned = check::run(
             &self.supervisor,
@@ -196,6 +198,7 @@ fn check(name: &str, command: &str) -> config::Gate {
         command: command.to_owned(),
         timeout: LONG,
         on_fail: OnFail::Fail,
+        exclusive: false,
         file: config::ConfigFile::Project,
     }
 }
@@ -604,6 +607,7 @@ async fn a_shutdown_during_a_check_moves_the_task_to_error() {
             diff: &fixture.diff,
             changes: &fixture.changes,
             earlier: &[],
+            line: &Line::default(),
         };
         let shutdown = async {
             while !ready.exists() {

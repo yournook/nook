@@ -22,7 +22,8 @@ use tokio::sync::watch;
 
 use crate::Error;
 use crate::event::{
-    CheckStarted, Event, PullRequest, PushFailed, RecordedEvent, StateChanged, unix_millis,
+    CheckStarted, CheckWaiting, Event, PullRequest, PushFailed, RecordedEvent, StateChanged,
+    unix_millis,
 };
 use crate::issue::Issue;
 use crate::project::ProjectName;
@@ -123,6 +124,7 @@ impl TaskOverview {
         self.state_since = at;
         self.previous_state = Some(change.from);
         self.running_check = None;
+        self.task.waiting_check = None;
         self.push_failed = None;
         if change.decision.is_some() {
             self.note = None;
@@ -232,6 +234,19 @@ impl LiveTasks {
         self.slots
     }
 
+    /// Says which check of task `id` runs or waits now, if one does.
+    fn set_check(
+        &mut self,
+        id: TaskId,
+        running: Option<CheckStarted>,
+        waiting: Option<CheckWaiting>,
+    ) {
+        if let Some(overview) = self.tasks.get_mut(&id) {
+            overview.running_check = running;
+            overview.task.waiting_check = waiting.map(Box::new);
+        }
+    }
+
     fn fold(&mut self, recorded: RecordedEvent) {
         let RecordedEvent {
             task: id,
@@ -247,6 +262,7 @@ impl LiveTasks {
                         branch: created.branch,
                         state: created.state,
                         reason: created.reason,
+                        waiting_check: None,
                     },
                     prompt: created.prompt,
                     interactive: created.interactive,
@@ -273,16 +289,9 @@ impl LiveTasks {
                     overview.note = Some(note.first_line());
                 }
             }
-            Event::CheckStarted(started) => {
-                if let Some(overview) = self.tasks.get_mut(&id) {
-                    overview.running_check = Some(started);
-                }
-            }
-            Event::CheckResult(_) => {
-                if let Some(overview) = self.tasks.get_mut(&id) {
-                    overview.running_check = None;
-                }
-            }
+            Event::CheckStarted(started) => self.set_check(id, Some(started), None),
+            Event::CheckWaiting(waiting) => self.set_check(id, None, Some(waiting)),
+            Event::CheckResult(_) => self.set_check(id, None, None),
             Event::CommitRecorded(recorded) => {
                 if let Some(overview) = self.tasks.get_mut(&id) {
                     overview.commit = Some(recorded.commit);
@@ -440,9 +449,9 @@ mod tests {
 
     use super::{LiveTasks, Slots, TaskOverview};
     use crate::event::{
-        AgentNote, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, Decider, Decision,
-        DiffSummary, Event, FileChange, PullRequest, PushFailed, Retry, StateChanged, TaskCreated,
-        Verdict,
+        AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, CommitRecorded, Decider,
+        Decision, DiffSummary, Event, FileChange, OtherTask, PullRequest, PushFailed, Retry,
+        StateChanged, TaskCreated, Verdict,
     };
     use crate::paths::NookDir;
     use crate::protocol::Response;
@@ -471,6 +480,10 @@ mod tests {
             task: usize,
         },
         StartCheck {
+            task: usize,
+            number: u32,
+        },
+        WaitWithCheck {
             task: usize,
             number: u32,
         },
@@ -507,6 +520,8 @@ mod tests {
             2 => any::<usize>().prop_map(|task| Operation::LeaveNote { task }),
             2 => (any::<usize>(), 1..4u32)
                 .prop_map(|(task, number)| Operation::StartCheck { task, number }),
+            2 => (any::<usize>(), 1..4u32)
+                .prop_map(|(task, number)| Operation::WaitWithCheck { task, number }),
             2 => any::<usize>().prop_map(|task| Operation::EndCheck { task }),
             1 => any::<usize>().prop_map(|task| Operation::Commit { task }),
             1 => (any::<usize>(), 0..2usize)
@@ -609,6 +624,18 @@ mod tests {
         store.record_push_failed(id, failed).unwrap();
     }
 
+    fn waiting(number: u32, project: Option<&str>) -> CheckWaiting {
+        CheckWaiting {
+            name: format!("check {number}"),
+            number,
+            total: 3,
+            waits_for: OtherTask {
+                project: project.map(|name| name.parse().unwrap()),
+                task: TaskId::new(19).unwrap(),
+            },
+        }
+    }
+
     fn end_check(store: &mut EventStore, id: TaskId) {
         let result = CheckResult {
             name: "check".to_owned(),
@@ -670,6 +697,13 @@ mod tests {
                         total: 3,
                     };
                     store.record_check_started(id, started).unwrap();
+                }
+            }
+            Operation::WaitWithCheck { task, number } => {
+                if let Some(id) = pick(*task) {
+                    store
+                        .record_check_waiting(id, waiting(*number, None))
+                        .unwrap();
                 }
             }
             Operation::EndCheck { task } => {
@@ -787,6 +821,39 @@ mod tests {
         assert_eq!(note_after(Operation::LeaveNote { task: 0 }), look);
         assert_eq!(note_after(failed), look);
         assert_eq!(note_after(Operation::Decide { task: 0 }), None);
+    }
+
+    #[test]
+    fn a_check_waits_until_it_starts_or_the_task_is_in_another_state() {
+        let home = TempHome::new();
+        let nook = NookDir::new(home.nook_dir());
+        let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+        run(&mut store, &Operation::Create(None));
+        let mut checks_after = |operation| {
+            run(&mut store, &operation);
+            let task = store.tasks().unwrap().remove(0);
+            let waits = task.waiting_check.map(|waiting| waiting.to_string());
+            (waits, task.running_check.map(|running| running.name))
+        };
+        let wait = |number| Operation::WaitWithCheck { task: 0, number };
+        let waits = |number| (Some(format!("check {number} waits for task 19")), None);
+
+        assert_eq!(checks_after(wait(1)), waits(1));
+        let start = Operation::StartCheck { task: 0, number: 1 };
+        assert_eq!(checks_after(start), (None, Some("check 1".to_owned())));
+        assert_eq!(checks_after(Operation::EndCheck { task: 0 }), (None, None));
+        assert_eq!(checks_after(wait(2)), waits(2));
+        let stop = Operation::Move {
+            task: 0,
+            to: TaskState::Error,
+            interactive: None,
+        };
+        assert_eq!(checks_after(stop), (None, None));
+
+        assert_eq!(
+            waiting(1, Some("web")).to_string(),
+            "check 1 waits for task 19 of web"
+        );
     }
 
     #[test]

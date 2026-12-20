@@ -1,6 +1,7 @@
 //! Drawing the conversation with an interactive agent and what it has changed, in place
 //! of the details of its task.
 
+use std::ops::Range;
 use std::time::SystemTime;
 
 use nook_core::subscription::TaskOverview;
@@ -14,9 +15,12 @@ use crate::app::{App, Bottom, Layout};
 use crate::canvas::{Canvas, THICK, THIN};
 use crate::card::{hue_of, mark};
 use crate::details::Status;
-use crate::dialog::{frame_in, pager_rows, pane_border, status_line, steps_line, top_line};
+use crate::dialog::{
+    frame_in, pager_rows, pane_border, status_line, steps_line, still_in, text_in, top_line,
+};
 use crate::form::Known;
 use crate::parts::{Button, control, edge_hint, foot, titled};
+use crate::select::{Place, Selection};
 use crate::talk::{self, END, Part, Phase, Talk, TalkHits, buttons_with, can_start, is_talking};
 use crate::text::{width, wrap};
 use crate::theme::{Hue, Theme};
@@ -100,7 +104,8 @@ pub(crate) fn draw(
         None
     } else {
         let has_the_keys = changes.is_some() && part == Part::Terminal;
-        draw_terminal(&mut canvas, terminal, talk, has_the_keys, theme)
+        let selection = app.selection.as_mut();
+        draw_terminal(&mut canvas, terminal, talk, selection, has_the_keys, theme)
     };
 
     let last = row(inner.bottom() - 1);
@@ -108,14 +113,19 @@ pub(crate) fn draw(
         let (all, moves) = keys_of(app, overview, part);
         foot(&mut canvas, look, last, &all, moves, &mut app.hits.buttons);
     }
-    if let (Some(area), Some(talk)) = (changes, &mut app.talk) {
-        draw_changes(&mut canvas, area, talk, part == Part::Changes, theme);
-    }
+    let changes_text = match (changes, &mut app.talk) {
+        (Some(area), Some(talk)) => {
+            let (is_chosen, selection) = (part == Part::Changes, app.selection.as_mut());
+            draw_changes(&mut canvas, area, talk, selection, is_chosen, theme)
+        }
+        _ => None,
+    };
     app.hits.talk = Some(TalkHits {
         frame,
         cross,
         screen: inside(terminal),
         changes,
+        changes_text,
     });
     Some(Drawn { last, cursor })
 }
@@ -148,6 +158,7 @@ fn draw_terminal(
     canvas: &mut Canvas<'_>,
     area: Rect,
     talk: &Talk,
+    selection: Option<&mut Selection>,
     has_the_keys: bool,
     theme: Theme,
 ) -> Option<(u16, u16)> {
@@ -166,8 +177,9 @@ fn draw_terminal(
     let title = (title, theme.bold(Hue::Mauve));
     titled(canvas, area, border, line, title);
     let inside = inside(area);
-    let agent = talk.parser.screen();
-    draw_screen(&mut canvas.within(inside), theme, inside, agent);
+    let still = selection.and_then(Selection::agent);
+    let (agent, marks) = still.unwrap_or_else(|| (talk.parser.screen(), Vec::new()));
+    draw_screen(&mut canvas.within(inside), theme, inside, (agent, &marks));
     let back = agent.scrollback();
     if back > 0 {
         edge_hint(canvas, area, &format!("↓ {back} more"), theme);
@@ -179,14 +191,15 @@ fn draw_terminal(
 }
 
 /// Draws what the agent has changed. `is_chosen` is whether the keys are for it while
-/// the user does not type.
+/// the user does not type. Returns where their text is, if there is one.
 fn draw_changes(
     canvas: &mut Canvas<'_>,
     area: Rect,
     talk: &mut Talk,
+    mut selection: Option<&mut Selection>,
     is_chosen: bool,
     theme: Theme,
-) {
+) -> Option<Rect> {
     let has_ended = talk.phase == Phase::Ended;
     let name = if has_ended {
         "changes"
@@ -213,12 +226,15 @@ fn draw_changes(
         for (line, y) in lines.iter().zip(inside.y..) {
             canvas.put(inside.x + 1, y, line, theme.fg(Hue::Dim));
         }
-        return;
+        return None;
     }
-    if let Some(pager) = talk.changes.pager() {
-        let hint = pager_rows(canvas, inside, pager, None, theme);
-        edge_hint(canvas, area, &hint, theme);
-    }
+    let (pager, span) = match still_in(&mut selection, Place::Changes) {
+        Some(still) => still,
+        None => (talk.changes.pager()?, None),
+    };
+    let hint = pager_rows(canvas, inside, pager, (None, span), theme);
+    edge_hint(canvas, area, &hint, theme);
+    Some(text_in(inside))
 }
 
 /// Where the conversation stands, in which color, and what the user can say about it.
@@ -324,10 +340,17 @@ fn keys_of(app: &App, overview: &TaskOverview, part: Part) -> (Vec<Button>, &'st
     (all, moves)
 }
 
-/// Draws what the agent has on its `screen`.
-fn draw_screen(canvas: &mut Canvas<'_>, theme: Theme, area: Rect, screen: &Screen) {
+/// Draws what the agent has on its `screen`. `marks` has the cells of each row that are
+/// selected, if any are.
+fn draw_screen(
+    canvas: &mut Canvas<'_>,
+    theme: Theme,
+    area: Rect,
+    (screen, marks): (&Screen, &[Range<usize>]),
+) {
     let (rows, columns) = screen.size();
     for row in 0..rows.get().min(area.height) {
+        let marked = marks.get(usize::from(row));
         for column in 0..columns.get().min(area.width) {
             let Some(cell) = screen.cell(row, column) else {
                 continue;
@@ -336,7 +359,13 @@ fn draw_screen(canvas: &mut Canvas<'_>, theme: Theme, area: Rect, screen: &Scree
                 continue;
             }
             let (x, y) = (area.x + column, area.y + row);
-            canvas.put(x, y, symbol(cell), style(theme, cell));
+            let is_marked = marked.is_some_and(|marked| marked.contains(&usize::from(column)));
+            let style = if is_marked {
+                theme.selected()
+            } else {
+                style(theme, cell)
+            };
+            canvas.put(x, y, symbol(cell), style);
         }
     }
 }

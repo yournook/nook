@@ -32,7 +32,7 @@ impl App {
             Event::FocusLost => self.notifier.has_focus = Some(false),
             _ => {}
         }
-        if self.talk_event(&event) {
+        if self.ends_selection(&event) || self.talk_event(&event) {
             return;
         }
         match event {
@@ -377,6 +377,16 @@ impl App {
     fn mouse(&mut self, mouse: MouseEvent) {
         let position = Position::new(mouse.column, mouse.row);
         self.pointer = Some(position);
+        if self.select_with(mouse) {
+            return;
+        }
+        self.click_or_move(mouse, position);
+        if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
+            self.begin_to_select(position);
+        }
+    }
+
+    fn click_or_move(&mut self, mouse: MouseEvent, position: Position) {
         if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
             let mut buttons = self.hits.buttons.iter();
             if let Some(&(_, key)) = buttons.find(|(area, _)| area.contains(position)) {
@@ -539,8 +549,8 @@ mod tests {
 
     use crate::app::{App, Bottom};
     use crate::fixtures::{
-        app, checked, give_results, like_the_design, open, put, render, results, task, text,
-        verifying,
+        app, checked, give_results, like_the_design, managing, open, put, render, results,
+        talking_like_the_design, task, text, verifying,
     };
     use crate::reader::Source;
     use crate::theme::Scheme;
@@ -1362,6 +1372,36 @@ mod tests {
                 "Tab"
             ]
         );
+    }
+
+    #[test]
+    fn a_click_anywhere_does_the_same_as_without_copying_and_copies_nothing() {
+        let mut screens = with_buttons();
+        let talking = || talking_like_the_design(Scheme::Dark, (132, 40));
+        screens.push(("a conversation", Box::new(talking)));
+        screens.push(("the projects", Box::new(|| managing(Scheme::Dark))));
+        for (name, make) in screens {
+            let clicked = |copies: bool, (x, y): (u16, u16)| {
+                let mut app = make();
+                app.clipboard.copies = copies;
+                render(&mut app, 132, 40);
+                mouse(&mut app, MouseEventKind::Down(MouseButton::Left), x, y);
+                render(&mut app, 132, 40);
+                mouse(&mut app, MouseEventKind::Up(MouseButton::Left), x, y);
+                assert_eq!(app.clipboard.take(), None, "{name}: {x}, {y}");
+                let sent = format!("{:?} {:?}", app.to_session, app.asks);
+                (render(&mut app, 132, 40), sent, app.leave)
+            };
+            let mut app = make();
+            render(&mut app, 132, 40);
+            let buttons = app.hits.buttons.iter().map(|(area, _)| (area.x, area.y));
+            let grid = (0..40)
+                .step_by(6)
+                .flat_map(|y| (y % 5..132).step_by(29).map(move |x| (x, y)));
+            for at in buttons.chain(grid).collect::<Vec<_>>() {
+                assert!(clicked(true, at) == clicked(false, at), "{name}: {at:?}");
+            }
+        }
     }
 
     #[test]

@@ -12,7 +12,7 @@ use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::assert_golden;
 use ratatui::buffer::{Buffer, Cell};
-use ratatui::crossterm::event::Event;
+use ratatui::crossterm::event::{Event, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Modifier, Style};
 use unicode_segmentation::UnicodeSegmentation;
@@ -516,6 +516,39 @@ fn details_golden(name: &str, themes: &[&str], overview: &TaskOverview, results:
             app
         });
     }
+}
+
+#[test]
+fn what_is_selected_is_marked_in_the_text_and_on_the_screen_of_the_agent() {
+    let size = (120, 34);
+    // From the fourth column of the second row to the middle of the fourth one.
+    let select = |mut app: App, area: fn(&App) -> Rect| {
+        app.clipboard.copies = true;
+        render(&mut app, size.0, size.1);
+        let area = area(&app);
+        for (kind, column, row) in [
+            (MouseEventKind::Down(MouseButton::Left), 3, 1),
+            (MouseEventKind::Drag(MouseButton::Left), 20, 3),
+        ] {
+            app.event(Event::Mouse(MouseEvent {
+                kind,
+                column: area.x + column,
+                row: area.y + row,
+                modifiers: KeyModifiers::NONE,
+            }));
+        }
+        app
+    };
+    golden_of("select-diff", &ALL, size, || {
+        let mut app = like_the_pictures(size);
+        let (_, results) = like_the_design();
+        open(&mut app, results, &text_like_the_design);
+        select(app, |app| app.hits.dialog.as_ref().unwrap().body.unwrap())
+    });
+    golden_of("select-agent", &ALL, size, || {
+        let app = talking_like_the_design(Scheme::Dark, size);
+        select(app, |app| app.hits.talk.as_ref().unwrap().screen)
+    });
 }
 
 #[test]

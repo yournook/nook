@@ -210,6 +210,15 @@ impl Theme {
         }
     }
 
+    /// Text that is selected with the mouse. Without colors it is reversed, and
+    /// underlined, because what it is on can be reversed already.
+    pub(crate) fn selected(self) -> Style {
+        match self.palette {
+            Some(_) => self.filled(Hue::Blue),
+            None => self.filled(Hue::Blue).add_modifier(Modifier::UNDERLINED),
+        }
+    }
+
     /// Moves the colors of a cell towards the ground, so that `kept` percent of
     /// them stay, as behind an open task.
     pub(crate) fn fade(self, cell: &mut Cell, kept: u32) {

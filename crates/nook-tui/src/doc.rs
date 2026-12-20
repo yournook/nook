@@ -8,7 +8,7 @@
 use std::cell::Cell;
 use std::ops::Range;
 
-use nook_client::text::one_line;
+use nook_client::text::{lines, one_line};
 use nook_core::task_log::reports_failure;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -50,7 +50,7 @@ pub(crate) enum LineKind {
 }
 
 /// Bytes with an index of their lines.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Doc {
     kind: Kind,
     bytes: Vec<u8>,
@@ -171,6 +171,38 @@ impl Doc {
         rows
     }
 
+    /// The graphemes of a line as they are drawn, for copying them. A tab is in the first
+    /// of the spaces that it is drawn as, and the others are empty.
+    pub(crate) fn cells(&self, line: usize) -> Vec<String> {
+        let text = String::from_utf8_lossy(self.line(line));
+        let mut tabs = Vec::new();
+        let mut end = 0;
+        for part in text.split('\t') {
+            end += lines(part).len();
+            tabs.push(end..end + TAB.len());
+            end += TAB.len();
+        }
+        // Nothing follows the last part.
+        tabs.pop();
+        let shown = one_line(&text.replace('\t', TAB));
+        let cells = shown.grapheme_indices(true).map(|(at, grapheme)| {
+            let next = tabs.partition_point(|tab| tab.end <= at);
+            match tabs.get(next) {
+                Some(tab) if tab.start == at => "\t",
+                Some(tab) if tab.contains(&at) && grapheme == " " => "",
+                _ => grapheme,
+            }
+            .to_owned()
+        });
+        cells.collect()
+    }
+
+    /// Whether the next line only goes on with this one, which is very long.
+    pub(crate) fn goes_on(&self, line: usize) -> bool {
+        let next = self.starts.get(line + 1);
+        next.is_some_and(|&next| next < self.bytes.len() && self.bytes[next - 1] != b'\n')
+    }
+
     /// What a line is. The rest of a very long line is what its beginning is.
     pub(crate) fn line_kind(&self, mut line: usize) -> LineKind {
         if self.kind == Kind::Plain {
@@ -264,13 +296,15 @@ enum Top {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Row {
     pub(crate) line: usize,
+    /// How many graphemes of the line are in the rows before.
+    pub(crate) from: usize,
     pub(crate) text: String,
     /// The graphemes that were looked for, by their places.
     pub(crate) found: Vec<Range<usize>>,
 }
 
 /// A [`Doc`] and the part of it that is in view.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Pager {
     pub(crate) doc: Doc,
     top: Top,
@@ -401,12 +435,18 @@ impl Pager {
             let wrapped = self.doc.rows(line, columns);
             let mut found = needle.map_or(Vec::new(), |needle| found_in(&wrapped, needle));
             found.resize(wrapped.len(), Vec::new());
-            let all = wrapped.into_iter().zip(found).skip(skip);
-            shown.extend(all.take(rows - shown.len()).map(|(text, found)| Row {
-                line,
-                text,
-                found,
-            }));
+            let mut next = 0;
+            let all = wrapped.into_iter().zip(found).map(|(text, found)| {
+                let from = next;
+                next += text.graphemes(true).count();
+                Row {
+                    line,
+                    from,
+                    text,
+                    found,
+                }
+            });
+            shown.extend(all.skip(skip).take(rows - shown.len()));
             if shown.len() == rows {
                 break;
             }

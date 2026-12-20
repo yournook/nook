@@ -647,6 +647,7 @@ pub(crate) fn render_at(
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal.draw(|frame| draw(app, now, frame)).unwrap();
     app.settle_talk();
+    app.settle_selection();
     terminal
 }
 

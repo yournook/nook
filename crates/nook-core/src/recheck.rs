@@ -160,6 +160,7 @@ mod tests {
             push_failed: None,
             interactive: false,
             issue: None,
+            given_title: None,
         }
     }
 

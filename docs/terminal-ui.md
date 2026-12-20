@@ -332,11 +332,12 @@ auto = false
 
 If either file turns it off, it is off. Turning it on again pushes only tasks that run after that.
 
-`p` asks GitHub and then shows the repository, the branch, the number of commits, and the text that Nook writes: your prompt, the gates, and who approved the task. You can change the title, and open the pull request as a draft. `enter` pushes the branch and opens it. The title and the text are those that Nook uses on its own, and it opens no drafts.
+`p` asks GitHub and then shows the repository, the branch, the number of commits, and the text that Nook writes: the gates, who approved the task, and your prompt. You can change the title, and open the pull request as a draft. `enter` pushes the branch and opens it. The title and the text are those that Nook uses on its own, and it opens no drafts.
 
 For both:
 
 - It needs a remote `origin` on github.com and the [GitHub CLI](https://cli.github.com) with a login (`gh auth login`). If something is missing, the dialog or the card says what.
+- The title is the one of `nook run --title`, or else the first line of the prompt. Your prompt is in a closed block at the end of the text, because it is written for the agent.
 - For a task from an issue, the text begins with `Closes #52.`, so that GitHub closes the issue when the pull request is merged into the default branch. The text of the issue is left out, and what you added to it follows. If you changed the text of the issue itself, your whole prompt follows.
 - Only the commit that the gates ran on is pushed. If the branch has moved since, nothing is pushed.
 - If the branch already has an open pull request, the commits go to that one, and its title and text stay.

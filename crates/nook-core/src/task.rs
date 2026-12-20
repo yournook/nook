@@ -8,6 +8,7 @@ use std::time::SystemTime;
 use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, ValueRef};
 use serde::{Deserialize, Serialize};
 
+use crate::Error;
 use crate::event::{CheckStarted, PullRequest, PushFailed};
 use crate::issue::Issue;
 use crate::pull_request::{PullRequestStatus, PullRequestUnreachable};
@@ -193,6 +194,60 @@ impl FromSql for TaskState {
     }
 }
 
+/// The longest title that GitHub takes, in characters.
+const LONGEST_TITLE: usize = 256;
+
+/// The title that the user gave a task, for people who read its pull request and its
+/// commits. It is one line that is not blank, without control characters, and short
+/// enough for GitHub.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct TaskTitle(String);
+
+impl TaskTitle {
+    /// The title as a string.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl FromStr for TaskTitle {
+    type Err = Error;
+
+    fn from_str(title: &str) -> Result<Self, Error> {
+        let title = title.trim();
+        let invalid = |reason: &'static str| Error::InvalidTaskTitle {
+            title: title.to_owned(),
+            reason,
+        };
+        if title.is_empty() {
+            return Err(invalid("it is blank"));
+        }
+        if title.chars().any(char::is_control) {
+            return Err(invalid("it contains a control character"));
+        }
+        if title.chars().count() > LONGEST_TITLE {
+            return Err(invalid("it is longer than 256 characters"));
+        }
+        Ok(Self(title.to_owned()))
+    }
+}
+
+impl TryFrom<String> for TaskTitle {
+    type Error = Error;
+
+    fn try_from(title: String) -> Result<Self, Error> {
+        title.parse()
+    }
+}
+
+impl From<TaskTitle> for String {
+    fn from(title: TaskTitle) -> Self {
+        title.0
+    }
+}
+
 /// The current state of a task, as derived from its events.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Task {
@@ -233,11 +288,29 @@ pub struct Task {
     pub push_failed: Option<PushFailed>,
     /// The issue that the user started the task from, as they read it.
     pub issue: Option<Issue>,
+    /// The title that the user gave the task, if they did. [`Task::title`] is never
+    /// missing.
+    pub given_title: Option<TaskTitle>,
+}
+
+impl Task {
+    /// What the task is about, in one line for people: the title that the user gave it, or
+    /// else the first line of the prompt that is not blank, or else the branch.
+    #[must_use]
+    pub fn title(&self) -> String {
+        if let Some(given) = &self.given_title {
+            return given.as_str().to_owned();
+        }
+        let mut lines = self.prompt.iter().flat_map(|prompt| prompt.lines());
+        let first = lines.find(|line| !line.trim().is_empty());
+        let title = first.unwrap_or(&self.branch).trim();
+        title.chars().take(LONGEST_TITLE).collect()
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::TaskState;
+    use super::{LONGEST_TITLE, TaskState, TaskTitle};
 
     #[test]
     fn state_names_round_trip() {
@@ -249,5 +322,16 @@ mod tests {
             );
         }
         assert!("Running".parse::<TaskState>().is_err());
+    }
+
+    #[test]
+    fn a_title_is_one_line_that_github_takes() {
+        let title = |text: &str| text.parse::<TaskTitle>().map(String::from);
+        assert_eq!(title(" Add \"it\" ").unwrap(), "Add \"it\"");
+        let longest = "é".repeat(LONGEST_TITLE);
+        assert_eq!(title(&longest).unwrap(), longest);
+        for invalid in ["", " \n", "Two\nlines", "\u{1b}[31mRed", &(longest + "é")] {
+            assert!(title(invalid).is_err(), "{invalid:?}");
+        }
     }
 }

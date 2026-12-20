@@ -226,11 +226,7 @@ fn a_retry_that_fixes_the_check_passes_with_the_commits_of_both_runs() {
     assert_eq!(details["runs"], 2);
     assert_eq!(
         fixture.commits_since(&base),
-        [
-            "the first run",
-            "nook: commit the changes of task 1",
-            "the second run"
-        ]
+        ["the first run", "a prompt", "the second run"]
     );
     assert_eq!(details["diff"]["base_commit"], base);
     assert_eq!(changed(&details), ["code", "first"]);
@@ -522,6 +518,7 @@ fn a_task_in_any_other_state_is_refused() {
                 agent: Some("fake".to_owned()),
                 interactive: false,
                 issue: None,
+                title: None,
                 scope: Vec::new(),
             }
         };
@@ -730,11 +727,7 @@ fn a_dropped_task_goes_on_from_its_branch_in_a_new_worktree() {
     assert_eq!(details["diff"]["base_commit"], base);
     assert_eq!(
         fixture.commits_since(&base),
-        [
-            "the first run",
-            "nook: commit the changes of task 1",
-            "the second run"
-        ]
+        ["the first run", "a prompt", "the second run"]
     );
     // What the agent of the second run found.
     let seen = fs::read_to_string(fixture.worktree(1).join("seen")).expect("the log is there");

@@ -34,7 +34,7 @@ use crate::event::{
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::pull_request::PullRequestStatus;
-use crate::task::{Task, TaskId, TaskState};
+use crate::task::{Task, TaskId, TaskState, TaskTitle};
 use crate::transition::Trigger;
 
 /// How long to wait for another connection to release the database.
@@ -209,6 +209,8 @@ CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree)
     // `fix` in the `retry` of the `state_changed` event, and one that moves a task from
     // Passed to Preparing. An older nook would push no other pull request for it.
     "",
+    // The `title` in the `task_created` event, which an older nook would ignore.
+    "ALTER TABLE tasks ADD COLUMN title TEXT;",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -223,7 +225,7 @@ const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM ev
 /// `apply_to_tasks` binds them.
 const TASK_COLUMNS: &str = "id, branch, worktree, state, reason, created_at, prompt, state_since, running_check, \
      previous_state, interactive, commit_hash, pull_request, issue, \
-     pull_request_status, pull_request_unreachable, push_failed";
+     pull_request_status, pull_request_unreachable, push_failed, title";
 
 /// The tasks of a project and the last event they are derived from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -967,7 +969,7 @@ fn apply_to_tasks(
             let issue = created.issue.as_ref().map(to_json).transpose()?;
             conn.execute(
                 &format!(
-                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL, ?8, NULL, NULL, ?9, NULL, NULL, NULL)"
+                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL, ?8, NULL, NULL, ?9, NULL, NULL, NULL, ?10)"
                 ),
                 params![
                     id,
@@ -979,6 +981,7 @@ fn apply_to_tasks(
                     created.prompt,
                     created.interactive,
                     issue,
+                    created.title.as_ref().map(TaskTitle::as_str),
                 ],
             )?;
         }
@@ -1248,7 +1251,17 @@ fn task_from_row(row: &Row<'_>) -> rusqlite::Result<Task> {
         pull_request_status: json_from_row(row, 14)?,
         pull_request_unreachable: json_from_row(row, 15)?,
         push_failed: json_from_row(row, 16)?,
+        given_title: title_from_row(row, 17)?,
     })
+}
+
+fn title_from_row(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<TaskTitle>> {
+    row.get::<_, Option<String>>(column)?
+        .map(TaskTitle::try_from)
+        .transpose()
+        .map_err(|error| {
+            rusqlite::Error::FromSqlConversionFailure(column, Type::Text, error.into())
+        })
 }
 
 fn json_from_row<T: DeserializeOwned>(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<T>> {
@@ -1331,6 +1344,7 @@ mod tests {
             scope: Vec::new(),
             interactive: false,
             issue: None,
+            title: None,
         }
     }
 
@@ -2380,6 +2394,22 @@ VALUES (1, 'b', '/w', 'passed', 'r', 1000, 2000,
         assert_eq!(tasks[0].id, id);
         assert_eq!(tasks[0].issue, Some(issue));
         assert_eq!(tasks[1].issue, None);
+        store.rebuild().unwrap();
+        assert_eq!(store.tasks().unwrap(), tasks);
+    }
+
+    #[test]
+    fn the_title_of_a_task_is_kept_and_rebuilt() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let title = Some("Fix \"it\"".parse().unwrap());
+        let with_title = created("nook/1").with_title(title.clone());
+        store.create_task(|_| with_title).unwrap();
+        store.create_task(|_| created("nook/2")).unwrap();
+
+        let tasks = store.tasks().unwrap();
+        assert_eq!(tasks[0].given_title, title);
+        assert_eq!(tasks[1].given_title, None);
         store.rebuild().unwrap();
         assert_eq!(store.tasks().unwrap(), tasks);
     }

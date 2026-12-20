@@ -565,6 +565,7 @@ impl App {
         }
     }
 
+    #[expect(clippy::too_many_lines, reason = "it has one arm for each action")]
     fn request(&self, form: &Form) -> Result<Request, String> {
         self.ensure_same_version()?;
         let project = self.spaces.shown().project.clone();
@@ -597,6 +598,7 @@ impl App {
                         scope,
                         prompt: (!is_empty).then(|| text.to_owned()),
                         issue,
+                        title: None,
                     }
                 } else {
                     Request::Run {
@@ -606,6 +608,7 @@ impl App {
                         scope,
                         prompt: text.to_owned(),
                         issue,
+                        title: None,
                     }
                 });
             }
@@ -1796,6 +1799,7 @@ mod tests {
             scope: vec!["src/**".parse().unwrap(), "docs/*.md".parse().unwrap()],
             prompt: prompt.to_owned(),
             issue: None,
+            title: None,
         };
         assert_eq!(asked.2, expected);
 
@@ -1838,6 +1842,7 @@ mod tests {
                 scope: Vec::new(),
                 prompt: None,
                 issue: None,
+                title: None,
             };
             assert_eq!(asked.2, expected);
 

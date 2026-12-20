@@ -15,10 +15,10 @@ use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::protocol::{ErrorCode, Response};
 use crate::pull_request::Target;
-use crate::scheduler::{Scheduler, Work};
+use crate::scheduler::{NewTask, Scheduler, Work};
 use crate::status::TaskReport;
 use crate::subscription::Subscription;
-use crate::task::TaskId;
+use crate::task::{TaskId, TaskTitle};
 use crate::terminal::{Attachment, TerminalSize};
 use crate::usage::{Meter, Watcher};
 
@@ -35,6 +35,7 @@ pub enum Command {
         scope: Vec<PathPattern>,
         prompt: String,
         issue: Option<Issue>,
+        title: Option<TaskTitle>,
     },
     /// Creates an interactive task, as [`Scheduler::request_interactive`] does.
     RunInteractive {
@@ -44,6 +45,7 @@ pub enum Command {
         scope: Vec<PathPattern>,
         prompt: Option<String>,
         issue: Option<Issue>,
+        title: Option<TaskTitle>,
     },
     /// Ends the session of an interactive task, as [`Scheduler::finish_session`]
     /// does.
@@ -226,8 +228,19 @@ impl Engine {
                 scope,
                 prompt,
                 issue,
+                title,
             } => scheduler
-                .request_from(project, branch, agent, scope, Work::Prompt(prompt), issue)
+                .request_new(
+                    project,
+                    NewTask {
+                        branch,
+                        agent,
+                        scope,
+                        work: Work::Prompt(prompt),
+                        issue,
+                        title,
+                    },
+                )
                 .await
                 .map(Response::from),
             Command::RunInteractive {
@@ -237,14 +250,18 @@ impl Engine {
                 scope,
                 prompt,
                 issue,
+                title,
             } => scheduler
-                .request_from(
+                .request_new(
                     project,
-                    branch,
-                    agent,
-                    scope,
-                    Work::Conversation(prompt),
-                    issue,
+                    NewTask {
+                        branch,
+                        agent,
+                        scope,
+                        work: Work::Conversation(prompt),
+                        issue,
+                        title,
+                    },
                 )
                 .await
                 .map(Response::from),

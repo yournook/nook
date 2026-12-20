@@ -132,6 +132,7 @@ impl Fixture {
                 scope: Vec::new(),
                 interactive: false,
                 issue: None,
+                title: None,
             }
         };
         let task = self.store().create_task(created);

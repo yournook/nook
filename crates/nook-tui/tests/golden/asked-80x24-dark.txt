@@ -12,11 +12,11 @@
  ┃│   ccccccc Use the new logger                                             │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 5 more ─╯┃
  ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
- ┃│ Nook added text before and after the prompt. See below.                  │┃
+ ┃│ Nook added text after the prompt. See below.                             │┃
+ ┃│ Nook added before the prompt: /pstack:poteto-mode                        │┃
  ┃│                                                                          │┃
  ┃│ Use the new logger in the mailer                                         │┃
  ┃│                                                                          │┃
- ┃│ The old one writes to a file that nobody reads.                          │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-5 of 9 ─╯┃
  ┃                                                                            ┃
  ┃  space keys   q close   p pull request   i talk   D drop   tab next        ┃
@@ -164,17 +164,21 @@
 14:4-7 dim
 14:9-13 dim
 14:15-18 dim
-14:20-25 dim
-14:27-29 dim
-14:31-35 dim
-14:37-39 dim
-14:41-47 dim
-14:49-51 dim
-14:53-58 dim
+14:20-24 dim
+14:26-28 dim
+14:30-36 dim
+14:38-40 dim
+14:42-47 dim
 14:77-77 line
 14:78-78 green
 15:1-1 green
 15:2-2 line
+15:4-7 dim
+15:9-13 dim
+15:15-20 dim
+15:22-24 dim
+15:26-32 dim
+15:34-52 dim
 15:77-77 line
 15:78-78 green
 16:0-0 on #252536

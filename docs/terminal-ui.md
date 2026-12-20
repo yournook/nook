@@ -200,12 +200,25 @@ A drag over the text or over the reason above it [copies it](#copying-text).
 
 `o` shows the prompt that you wrote. If the agent ran more than once, the prompt of every run is there, the last one first, each with the number of its run and its agent. The first line says how many runs there are, such as `2 runs, last one first · Nook added text after the prompt`. Scroll down for the earlier ones.
 
-- **What Nook added.** An agent can get more than your prompt, because its `prompt` in `nook.toml` is [a text around it](#agents), and because Nook tells an agent that works alone [how to leave a note](#what-the-agent-tells-you). Then the first line says so, and what came before and after your prompt is below it.
+- **What Nook added.** An agent can get more than your prompt, because its `prompt` in `nook.toml` is [a text around it](#agents), and because Nook tells an agent that works alone [how to leave a note](#what-the-agent-tells-you). What came before your prompt is above it, and what came after is below it, so you read both in the order in which the agent got them:
+
+  ```text
+  Nook added text after the prompt. See below.
+  Nook added before the prompt: /pstack:poteto-mode
+
+  Use the new logger in the mailer
+
+  Nook added after the prompt:
+  Nook, which started you, adds this: nobody can answer you while you work. …
+  ```
+
+  The first line says that there is a text after the prompt, because that can be out of view. If the task is from an issue, the issue comes first, so the line also says if there is a text before the prompt.
+- **A long text before the prompt.** In the last run only its beginning is there, after `Nook added before the prompt, see the whole text:`, so that the start of your prompt stays in view. The next item in the list has the rest. The earlier runs have no such item, so nothing is cut there.
 - **The whole text.** If the agent of the last run got more than the prompt, `the whole text for the agent` is the next item in the list. It shows that text as one piece, with the prompt in its place. `nook status <task-id>` prints the whole text of every run.
-- **When the parts cannot be told apart.** If your prompt is not in the text as you wrote it, or is in there more than once, the whole text is below the prompt instead.
+- **When the parts cannot be told apart.** If your prompt is not in the text as you wrote it, or is in there more than once, the first line says that the agent got another text, and the whole text is below the prompt.
 - **The same prompt again.** If an earlier run had the same prompt as a later one, only the number of that run is there.
-- **A fix.** It says what was to be fixed. Nook wrote the prompt, and you confirmed it.
-- **A conversation about a task that has stopped.** The prompt is the last one that you wrote. What Nook told the agent before and after it is below.
+- **A fix.** The line above the prompt says what was to be fixed, such as `Nook wrote this prompt to fix: conflict with main`. You confirmed that prompt before the fix started.
+- **A conversation about a task that has stopped.** The prompt is the last one that you wrote. What Nook told the agent is before and after it.
 - **A task from before Nook recorded the prompts** says `No prompt was recorded`. So does a conversation that you started without one.
 
 ### What the agent tells you

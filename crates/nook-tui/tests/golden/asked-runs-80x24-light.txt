@@ -12,12 +12,12 @@
  ┃│   ccccccc Use the new logger                                             │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 5 more ─╯┃
  ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
- ┃│ 2 runs, last one first · Nook added text before and after the prompt     │┃
+ ┃│ 2 runs, last one first · Nook added text after the prompt                │┃
  ┃│ run 2, the last one  claude-poteto                                       │┃
- ┃│ Log the address of the receiver too                                      │┃
+ ┃│ Nook added before the prompt: /pstack:poteto-mode                        │┃
  ┃│                                                                          │┃
- ┃│ Support needs it to find a lost mail.                                    │┃
- ┃╰────────────────────────────────────────────────────────────── 1-5 of 16 ─╯┃
+ ┃│ Log the address of the receiver too                                      │┃
+ ┃╰────────────────────────────────────────────────────────────── 1-5 of 18 ─╯┃
  ┃                                                                            ┃
  ┃  space keys   q close   p pull request   i talk   D drop   tab next        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
@@ -174,11 +174,9 @@
 14:29-32 dim
 14:34-38 dim
 14:40-43 dim
-14:45-50 dim
-14:52-54 dim
-14:56-60 dim
-14:62-64 dim
-14:66-71 dim
+14:45-49 dim
+14:51-53 dim
+14:55-60 dim
 14:77-77 line
 14:78-78 green
 15:1-1 green
@@ -194,6 +192,12 @@
 16:0-0 on #e3e5ec
 16:1-1 green
 16:2-2 line
+16:4-7 dim
+16:9-13 dim
+16:15-20 dim
+16:22-24 dim
+16:26-32 dim
+16:34-52 dim
 16:77-77 line
 16:78-78 green
 16:79-79 on #e3e5ec

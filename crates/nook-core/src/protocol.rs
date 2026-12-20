@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":29}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":30}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
@@ -59,6 +59,10 @@
 //! own, for a second connection. A client that shows the changes asks again and
 //! again, and the daemon decides how often it looks at the worktree.
 //!
+//! `watch_usage` takes over the connection as well. The daemon sends a `usage` message
+//! with what it knows, and another one each time that this changes. It finds out the
+//! usage only while a client watches.
+//!
 //! The bytes of a terminal need not be UTF-8, so they are sent as Base64.
 //!
 //! The handshake messages (`hello`, `welcome` and the `version_mismatch`
@@ -92,10 +96,11 @@ use crate::status::{TaskDetails, TaskReport};
 use crate::subscription::{Slots, Subscription, TaskOverview};
 use crate::task::{Task, TaskId};
 use crate::terminal::{Attachment, TerminalSize};
+use crate::usage::{Usage, Watcher};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 29;
+pub const PROTOCOL_VERSION: u32 = 30;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -362,6 +367,13 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         after: Option<u64>,
     },
+    /// Follows how much of the plan of Claude Code is used, and takes over the
+    /// connection. It answers with [`Response::Usage`], again and again.
+    WatchUsage,
+    /// Asks Claude Code for the usage now. It answers [`Response::RefreshRequested`]
+    /// without waiting for it. Those who watch get what comes of it. Nothing happens if
+    /// it is being asked already, or if no client watches.
+    RefreshUsage,
     /// Deletes the logs of one closed task, or of all of them. It answers
     /// [`Response::LogsDeleted`].
     DeleteLogs {
@@ -383,7 +395,7 @@ pub enum Request {
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 26] = [
+    const TYPES: [&'static str; 28] = [
         "hello",
         "ping",
         "run",
@@ -408,6 +420,8 @@ impl Request {
         "open_pull_request",
         "start_conversation",
         "subscribe",
+        "watch_usage",
+        "refresh_usage",
         "delete_logs",
         "remove_project",
     ];
@@ -534,6 +548,10 @@ pub enum Response {
     Event(Box<RecordedEvent>),
     /// The slots of the project, in a subscription.
     Slots(Slots),
+    /// The usage, for a client that sent [`Request::WatchUsage`].
+    Usage(Usage),
+    /// The answer to [`Request::RefreshUsage`].
+    RefreshRequested,
     /// The terminal of a session got this size, after the output before it.
     SessionResized(TerminalSize),
     /// The agent printed something on the terminal of a session.
@@ -700,6 +718,8 @@ pub enum Reply {
     /// Send the messages of this subscription from now on, and read no more
     /// requests.
     Subscription(Subscription),
+    /// Send the usage from now on, and read no more requests.
+    Usage(Watcher),
     /// Connect the client with this session from now on.
     Session(Attachment),
 }
@@ -744,6 +764,13 @@ impl Session {
                 task,
                 size,
             } => return self.attach(engine, project, task, size).await,
+            Request::WatchUsage => {
+                return match self {
+                    Self::Ready => Reply::Usage(engine.watch_usage()),
+                    Self::AwaitingHello => Reply::One(handshake_required()),
+                };
+            }
+            Request::RefreshUsage => Command::RefreshUsage,
             Request::Ping => Command::Ping,
             Request::Run {
                 project,
@@ -960,6 +987,7 @@ mod tests {
     use crate::status::{AgentReport, CheckReport, StepLog};
     use crate::subscription::{Slots, TaskOverview};
     use crate::task::TaskState;
+    use crate::usage::{Answer, Finding, Limit, LimitKind, Report, Usage};
     use crate::worktree::{DropOutcome, KeptBecause, Outcome};
 
     fn sample_retry(prompt: Option<&str>, agent: Option<&str>) -> Request {
@@ -1111,6 +1139,8 @@ mod tests {
                 project: "app".parse().unwrap(),
                 after: Some(41),
             },
+            Request::WatchUsage,
+            Request::RefreshUsage,
             Request::DeleteLogs {
                 project: "app".parse().unwrap(),
                 task: Some(TaskId::new(7).unwrap()),
@@ -1123,6 +1153,16 @@ mod tests {
                 project: "app".parse().unwrap(),
             },
         ]
+    }
+
+    fn sample_usage(finding: Finding) -> Response {
+        Response::Usage(Usage {
+            asking: false,
+            answer: Some(Answer {
+                at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+                finding,
+            }),
+        })
     }
 
     fn sample_size() -> TerminalSize {
@@ -1758,6 +1798,36 @@ mod tests {
                 pull_request: Box::new(sample_pull_request()),
             },
             Response::ProjectRemoved,
+            Response::Usage(Usage {
+                asking: true,
+                answer: None,
+            }),
+            sample_usage(Finding::Reported(Report {
+                limits: vec![
+                    Limit {
+                        kind: LimitKind::FiveHours,
+                        name: "5 hours".to_owned(),
+                        percent: 85,
+                        resets_at: Some(UNIX_EPOCH + Duration::from_hours(472_225)),
+                        is_active: true,
+                        is_near: true,
+                    },
+                    Limit {
+                        kind: LimitKind::Other,
+                        name: "week (Fable)".to_owned(),
+                        percent: 0,
+                        resets_at: None,
+                        is_active: false,
+                        is_near: false,
+                    },
+                ],
+                credits: Some(false),
+            })),
+            sample_usage(Finding::Unavailable {
+                reason: "Claude Code exited with code 1.".to_owned(),
+            }),
+            sample_usage(Finding::NotUsed),
+            Response::RefreshRequested,
             Response::SessionResized(sample_size()),
             Response::SessionOutput {
                 bytes: b"\xff\x00\x1b[m".to_vec(),

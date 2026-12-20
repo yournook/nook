@@ -714,8 +714,8 @@ impl App {
                     open.picker.take(issues);
                 }
             }
-            Answer::Opened { result: Ok(()) } => {}
-            Answer::Opened { result: Err(error) } => self.tell(Bottom::Wrong(one_line(&error))),
+            Answer::Tried(Ok(())) => {}
+            Answer::Tried(Err(error)) => self.tell(Bottom::Wrong(one_line(&error))),
             Answer::Done {
                 form,
                 result: Err(error),
@@ -1164,6 +1164,7 @@ mod tests {
             | Ask::Issues { .. }
             | Ask::Repositories { .. }
             | Ask::Project { .. }
+            | Ask::RefreshUsage
             | Ask::Open { .. }
             | Ask::Talk { .. }
             | Ask::Finish { .. }

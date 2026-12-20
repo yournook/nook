@@ -17,6 +17,7 @@ path = "tests/all/main.rs"
 base64.workspace = true
 fastrand.workspace = true
 glob.workspace = true
+jiff = { workspace = true, features = ["serde"] }
 nix.workspace = true
 proc-macro2.workspace = true
 pty-process.workspace = true

@@ -16,8 +16,8 @@
 │  O         issue #52 on GitHub       w         projects                  │
 │ move                                 b         hide or show the list     │ 5h
 │  j k       card                      1-9       go to a project           │ 1d
-│  gg G      first, last card          q q       leave nook                │
-│  ctrl+d/u  3 cards down, up                                              │
+│  gg G      first, last card          u         usage of your plan        │
+│  ctrl+d/u  3 cards down, up          q q       leave nook                │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
@@ -266,9 +266,7 @@
 18:25-28 103 on 234
 18:29-38 on 234
 18:39-39 223 on 234 bold
-18:40-40 on 234
-18:41-41 223 on 234 bold
-18:42-74 on 234
+18:40-74 on 234
 18:75-75 223 on 234
 19:0-0 223 on 234
 19:1-2 on 234
@@ -281,7 +279,11 @@
 19:21-25 103 on 234
 19:26-26 on 234
 19:27-28 103 on 234
-19:29-74 on 234
+19:29-38 on 234
+19:39-39 223 on 234 bold
+19:40-40 on 234
+19:41-41 223 on 234 bold
+19:42-74 on 234
 19:75-75 223 on 234
 20:0-0 223 on 234
 20:1-74 on 234

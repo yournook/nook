@@ -9,17 +9,17 @@
           │ The columns            │ space       Lists what you can do here.                                 │
           │ The projects           │ ?           Explains the words and marks.                               │─── 1d ─╮
           │ The line on a card     │ enter       Opens what is chosen.                                       │unused… │
-          │ Gates                  │ q esc       Goes one step back.                                         │ passed │
-          │ Approve, reject, drop  │ ctrl+c x2   Leaves nook. On the board, q q too.                         │────────╯
-          │ Talking to the agent   │                                                                         │
-          │ GitHub                 │ h j k l     Move, like the arrows.                                      │
-          │ Agents                 │ gg G        Go to the first, and to the last.                           │
-          │ Keys                   │ ctrl+d/u    Moves further down, or up.                                  │
+          │ Gates                  │ u           How much of your plan is used.                              │ passed │
+          │ Approve, reject, drop  │ q esc       Goes one step back.                                         │────────╯
+          │ Talking to the agent   │ ctrl+c x2   Leaves nook. On the board, q q too.                         │
+          │ GitHub                 │                                                                         │
+          │ Agents                 │ h j k l     Move, like the arrows.                                      │
+          │ Keys                   │ gg G        Go to the first, and to the last.                           │
+          │                        │ ctrl+d/u    Moves further down, or up.                                  │
           │                        │ / n N       Finds. Then goes on, or back.                               │
           │                        │ :           Takes a command, such as :new.                              │
           │                        │ ✕           Closes, as a click outside does. The rest can be clicked    │
           │                        │             too.                                                        │
-          │                        │                                                                         │
           │                        │                                                                         │
           │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui.md          │
           │                        │ #keys-outside-a-text-field                                              │
@@ -200,9 +200,7 @@
 11:35-35 line on panel
 11:36-36 on panel
 11:37-37 yellow on panel bold
-11:38-38 on panel
-11:39-41 yellow on panel bold
-11:42-108 on panel
+11:38-108 on panel
 11:109-109 blue on panel
 11:111-116 dim
 11:118-118 line
@@ -210,38 +208,38 @@
 12:11-34 on panel
 12:35-35 line on panel
 12:36-36 on panel
-12:37-42 yellow on panel bold
-12:43-43 on panel
-12:44-45 yellow on panel bold
-12:46-108 on panel
+12:37-37 yellow on panel bold
+12:38-38 on panel
+12:39-41 yellow on panel bold
+12:42-108 on panel
 12:109-109 blue on panel
 12:110-118 line
 13:10-10 blue on panel
 13:11-34 on panel
 13:35-35 line on panel
-13:36-108 on panel
+13:36-36 on panel
+13:37-42 yellow on panel bold
+13:43-43 on panel
+13:44-45 yellow on panel bold
+13:46-108 on panel
 13:109-109 blue on panel
 14:10-10 blue on panel
 14:11-34 on panel
 14:35-35 line on panel
-14:36-36 on panel
-14:37-37 yellow on panel bold
-14:38-38 on panel
-14:39-39 yellow on panel bold
-14:40-40 on panel
-14:41-41 yellow on panel bold
-14:42-42 on panel
-14:43-43 yellow on panel bold
-14:44-108 on panel
+14:36-108 on panel
 14:109-109 blue on panel
 15:10-10 blue on panel
 15:11-34 on panel
 15:35-35 line on panel
 15:36-36 on panel
-15:37-38 yellow on panel bold
-15:39-39 on panel
-15:40-40 yellow on panel bold
-15:41-108 on panel
+15:37-37 yellow on panel bold
+15:38-38 on panel
+15:39-39 yellow on panel bold
+15:40-40 on panel
+15:41-41 yellow on panel bold
+15:42-42 on panel
+15:43-43 yellow on panel bold
+15:44-108 on panel
 15:109-109 blue on panel
 16:10-10 blue on panel
 16:11-11 on surface
@@ -250,26 +248,28 @@
 16:34-34 on panel
 16:35-35 line on panel
 16:36-36 on panel
-16:37-44 yellow on panel bold
-16:45-108 on panel
+16:37-38 yellow on panel bold
+16:39-39 on panel
+16:40-40 yellow on panel bold
+16:41-108 on panel
 16:109-109 blue on panel
 17:10-10 blue on panel
 17:11-34 on panel
 17:35-35 line on panel
 17:36-36 on panel
-17:37-37 yellow on panel bold
-17:38-38 on panel
-17:39-39 yellow on panel bold
-17:40-40 on panel
-17:41-41 yellow on panel bold
-17:42-108 on panel
+17:37-44 yellow on panel bold
+17:45-108 on panel
 17:109-109 blue on panel
 18:10-10 blue on panel
 18:11-34 on panel
 18:35-35 line on panel
 18:36-36 on panel
 18:37-37 yellow on panel bold
-18:38-108 on panel
+18:38-38 on panel
+18:39-39 yellow on panel bold
+18:40-40 on panel
+18:41-41 yellow on panel bold
+18:42-108 on panel
 18:109-109 blue on panel
 19:10-10 blue on panel
 19:11-34 on panel
@@ -281,7 +281,9 @@
 20:10-10 blue on panel
 20:11-34 on panel
 20:35-35 line on panel
-20:36-108 on panel
+20:36-36 on panel
+20:37-37 yellow on panel bold
+20:38-108 on panel
 20:109-109 blue on panel
 21:10-10 blue on panel
 21:11-34 on panel

@@ -76,5 +76,7 @@ mod talk;
 mod task_stop;
 #[path = "../transitions.rs"]
 mod transitions;
+#[path = "../usage.rs"]
+mod usage;
 #[path = "../weakened_tests.rs"]
 mod weakened_tests;

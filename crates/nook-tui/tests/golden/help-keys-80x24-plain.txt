@@ -3,17 +3,17 @@
  ▌│ The columns            │ space       Lists what you can do here.         │m
   │ The projects           │ ?           Explains the words and marks.       │m
   │ The line on a card     │ enter       Opens what is chosen.               │h
-  │ Gates                  │ q esc       Goes one step back.                 │h
-  │ Approve, reject, drop  │ ctrl+c x2   Leaves nook. On the board, q q too. │m
-  │ Talking to the agent   │                                                 │h
- W│ GitHub                 │ h j k l     Move, like the arrows.              │
-  │ Agents                 │ gg G        Go to the first, and to the last.   │s
-  │ Keys                   │ ctrl+d/u    Moves further down, or up.          │m
+  │ Gates                  │ u           How much of your plan is used.      │h
+  │ Approve, reject, drop  │ q esc       Goes one step back.                 │m
+  │ Talking to the agent   │ ctrl+c x2   Leaves nook. On the board, q q too. │h
+ W│ GitHub                 │                                                 │
+  │ Agents                 │ h j k l     Move, like the arrows.              │s
+  │ Keys                   │ gg G        Go to the first, and to the last.   │m
+  │                        │ ctrl+d/u    Moves further down, or up.          │m
   │                        │ / n N       Finds. Then goes on, or back.       │m
-  │                        │ :           Takes a command, such as :new.      │m
- Q│                        │ ✕           Closes, as a click outside does.    │
-  │                        │             The rest can be clicked too.        │m
- R│                        │                                                 │
+ Q│                        │ :           Takes a command, such as :new.      │
+  │                        │ ✕           Closes, as a click outside does.    │m
+ R│                        │             The rest can be clicked too.        │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui.md#keys-outside-a-text-field       │
@@ -62,48 +62,48 @@
 5:2-2 bold
 5:27-27 dim
 5:29-29 bold
-5:31-33 bold
 5:77-77 bold
 5:78-78 dim
 6:2-2 bold
 6:27-27 dim
-6:29-34 bold
-6:36-37 bold
+6:29-29 bold
+6:31-33 bold
 6:77-77 bold
 6:78-78 dim
 7:2-2 bold
 7:27-27 dim
+7:29-34 bold
+7:36-37 bold
 7:77-77 bold
 7:78-78 dim
 8:1-2 bold
 8:27-27 dim
-8:29-29 bold
-8:31-31 bold
-8:33-33 bold
-8:35-35 bold
 8:77-77 bold
 9:2-2 bold
 9:27-27 dim
-9:29-30 bold
-9:32-32 bold
+9:29-29 bold
+9:31-31 bold
+9:33-33 bold
+9:35-35 bold
 9:77-77 bold
 9:78-78 dim
 10:2-2 bold
 10:4-7 bold
 10:27-27 dim
-10:29-36 bold
+10:29-30 bold
+10:32-32 bold
 10:77-77 bold
 10:78-78 dim
 11:2-2 bold
 11:27-27 dim
-11:29-29 bold
-11:31-31 bold
-11:33-33 bold
+11:29-36 bold
 11:77-77 bold
 11:78-78 dim
 12:2-2 bold
 12:27-27 dim
 12:29-29 bold
+12:31-31 bold
+12:33-33 bold
 12:77-77 bold
 12:78-78 dim
 13:1-1 bold | dim
@@ -113,6 +113,7 @@
 13:77-77 bold
 14:2-2 bold
 14:27-27 dim
+14:29-29 bold
 14:77-77 bold
 14:78-78 dim
 15:1-2 bold

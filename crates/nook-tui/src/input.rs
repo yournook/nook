@@ -78,7 +78,9 @@ impl App {
                 return;
             }
             self.bottom = Bottom::Keys;
-            if key.code == KeyCode::Esc && (self.has_dialog() || self.help.is_some()) {
+            if key.code == KeyCode::Esc
+                && (self.has_dialog() || self.help.is_some() || self.shows_usage)
+            {
                 // It only takes the question back, and keeps what was written.
                 return;
             }
@@ -90,6 +92,11 @@ impl App {
         if let Some(topic) = self.help {
             self.bottom = Bottom::Keys;
             self.help_key(topic, key);
+            return;
+        }
+        if self.shows_usage {
+            self.bottom = Bottom::Keys;
+            self.usage_key(key);
             return;
         }
         if self.form.is_some() {
@@ -166,6 +173,7 @@ impl App {
             KeyCode::BackTab => self.next_that_needs_you(false),
             KeyCode::Enter => self.open_details(),
             KeyCode::Char('v') => self.open_closed(),
+            KeyCode::Char('u') => self.shows_usage = true,
             KeyCode::Char('w') => self.give_the_list_the_keys(),
             KeyCode::Char('b') => self.switch_the_list(),
             KeyCode::Char(digit @ '1'..='9') => self.go_to_project(digit),
@@ -378,6 +386,10 @@ impl App {
         }
         if let Some(topic) = self.help {
             self.help_mouse(topic, mouse.kind, position);
+            return;
+        }
+        if self.shows_usage {
+            self.usage_mouse(mouse.kind, position);
             return;
         }
         if self.form.is_some() {

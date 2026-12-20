@@ -21,9 +21,9 @@ use ratatui::style::{Color, Modifier};
 use crate::app::App;
 use crate::fixtures::{
     app, changed, checked, failed_and_in_conflict, github, give_results, in_state, like_the_design,
-    like_the_design_with_pull_requests, main_moved_on, managing, mika_asks_for_changes, no_project,
-    open, press_keys, pull_request, put, render, results, review_details, talking_like_the_design,
-    tell, test_fails_on_github, text_like_the_design, verifying,
+    like_the_design_with_pull_requests, main_moved_on, managing, mika_asks_for_changes, no_plan,
+    no_project, open, press_keys, pull_request, put, render, results, review_details,
+    talking_like_the_design, tell, test_fails_on_github, text_like_the_design, usage, verifying,
 };
 use crate::parts::control;
 use crate::reader::Source;
@@ -180,6 +180,22 @@ fn pull_request_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str,
     ]
 }
 
+/// The pictures of the usage of Claude Code.
+fn usage_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
+    let with = |usage, keys| {
+        let mut app = board(scheme, size);
+        app.usage = Some(usage);
+        after(app, keys)
+    };
+    vec![
+        ("usage-board", with(usage([5, 49]), "")),
+        ("usage-board-near", with(usage([85, 49]), "")),
+        ("usage", with(usage([5, 49]), "u")),
+        ("usage-near", with(usage([85, 49]), "u")),
+        ("usage-unavailable", with(no_plan(), "u")),
+    ]
+}
+
 /// The board with the task `id` chosen.
 fn chosen(scheme: Scheme, size: (u16, u16), id: u64) -> App {
     let mut app = board(scheme, size);
@@ -294,6 +310,7 @@ fn write_pictures() {
                 ),
             ];
             let more = pull_request_pictures(scheme, size);
+            let more = more.into_iter().chain(usage_pictures(scheme, size));
             for (name, mut app) in pictures.into_iter().chain(more) {
                 let scheme = format!("{scheme:?}").to_lowercase();
                 let file = target.join(format!("{name}-{}-{scheme}.svg", size.0));

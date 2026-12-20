@@ -14,7 +14,6 @@
                      │
                      │                   ╭─ ▸ 20 ────────── 8m ─╮ ╭─ ? 14 ─ issue #55 ──── 1h ─╮
                      │                   │ Sort the search res… │ │ Fix the crash when the co… │
-                     │                   │ the agent works      │ │ the task changed nothing   │
 ╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
 │ task 18                             move                                go                                     │
 │  enter     open                      h l       column                    tab       next that needs you         │
@@ -24,9 +23,10 @@
 │  c         run the gates again                                           :         type a command              │
 │  D         drop                                                          ?         what it all means           │
 │  o         what was asked                                                v         closed tasks                │
-│  O         issue #52 on GitHub                                           w         projects                    │─────╮
-│                                                                          b         hide or show the list       │     │
-│                                                                          1-9       go to a project             │  …  │
+│  O         issue #52 on GitHub                                           w         projects                    │
+│                                                                          b         hide or show the list       │─────╮
+│                                                                          1-9       go to a project             │     │
+│                                                                          u         usage of your plan          │  …  │
 │                                                                          q q       leave nook                  │les  │
 │                                                                                                                │as…  │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │─────╯
@@ -280,85 +280,90 @@
 15:87-89 bold
 15:91-93 bold
 15:95-95 line
-16:21-21 line
-16:41-41 line
-16:43-45 dim
-16:47-51 dim
-16:53-57 dim
-16:64-64 line
-16:66-66 line
-16:68-70 yellow
-16:72-75 yellow
-16:77-83 yellow
-16:85-91 yellow
-16:95-95 line
-17:0-1 yellow on panel
-17:2-2 on panel
-17:3-6 yellow on panel bold
-17:7-7 on panel
-17:8-10 yellow on panel bold
-17:11-11 on panel
-17:12-14 yellow on panel bold
-17:15-15 on panel
-17:16-17 yellow on panel bold
-17:18-18 on panel
-17:19-22 yellow on panel bold
-17:23-23 on panel
-17:24-113 yellow on panel
+16:0-1 yellow on panel
+16:2-2 on panel
+16:3-6 yellow on panel bold
+16:7-7 on panel
+16:8-10 yellow on panel bold
+16:11-11 on panel
+16:12-14 yellow on panel bold
+16:15-15 on panel
+16:16-17 yellow on panel bold
+16:18-18 on panel
+16:19-22 yellow on panel bold
+16:23-23 on panel
+16:24-113 yellow on panel
+17:0-0 yellow on panel
+17:1-1 on panel
+17:2-5 blue on panel bold
+17:6-6 on panel
+17:7-8 blue on panel bold
+17:9-37 on panel
+17:38-41 blue on panel bold
+17:42-73 on panel
+17:74-75 blue on panel bold
+17:76-112 on panel
+17:113-113 yellow on panel
 18:0-0 yellow on panel
 18:1-1 on panel
-18:2-5 blue on panel bold
-18:6-6 on panel
-18:7-8 blue on panel bold
-18:9-37 on panel
-18:38-41 blue on panel bold
-18:42-73 on panel
-18:74-75 blue on panel bold
-18:76-112 on panel
+18:2-2 on surface
+18:3-7 yellow on surface bold
+18:8-12 on surface
+18:13-16 on surface bold
+18:17-36 on surface
+18:37-38 on panel
+18:39-39 yellow on panel bold
+18:40-40 on panel
+18:41-41 yellow on panel bold
+18:42-48 on panel
+18:49-54 dim on panel
+18:55-74 on panel
+18:75-77 yellow on panel bold
+18:78-112 on panel
 18:113-113 yellow on panel
 19:0-0 yellow on panel
-19:1-1 on panel
-19:2-2 on surface
-19:3-7 yellow on surface bold
-19:8-12 on surface
-19:13-16 on surface bold
-19:17-36 on surface
-19:37-38 on panel
+19:1-2 on panel
+19:3-3 yellow on panel bold
+19:4-38 on panel
 19:39-39 yellow on panel bold
 19:40-40 on panel
 19:41-41 yellow on panel bold
 19:42-48 on panel
-19:49-54 dim on panel
-19:55-74 on panel
-19:75-77 yellow on panel bold
-19:78-112 on panel
+19:49-52 dim on panel
+19:53-74 on panel
+19:75-83 yellow on panel bold
+19:84-112 on panel
 19:113-113 yellow on panel
 20:0-0 yellow on panel
 20:1-2 on panel
 20:3-3 yellow on panel bold
 20:4-38 on panel
-20:39-39 yellow on panel bold
-20:40-40 on panel
-20:41-41 yellow on panel bold
-20:42-48 on panel
-20:49-52 dim on panel
-20:53-74 on panel
-20:75-83 yellow on panel bold
-20:84-112 on panel
+20:39-40 yellow on panel bold
+20:41-41 on panel
+20:42-42 yellow on panel bold
+20:43-48 on panel
+20:49-54 dim on panel
+20:55-55 on panel
+20:56-59 dim on panel
+20:60-60 on panel
+20:61-64 dim on panel
+20:65-74 on panel
+20:75-75 yellow on panel bold
+20:76-112 on panel
 20:113-113 yellow on panel
 21:0-0 yellow on panel
 21:1-2 on panel
 21:3-3 yellow on panel bold
 21:4-38 on panel
-21:39-40 yellow on panel bold
-21:41-41 on panel
-21:42-42 yellow on panel bold
-21:43-48 on panel
-21:49-54 dim on panel
-21:55-55 on panel
-21:56-59 dim on panel
-21:60-60 on panel
-21:61-64 dim on panel
+21:39-46 yellow on panel bold
+21:47-48 on panel
+21:49-49 dim on panel
+21:50-50 on panel
+21:51-55 dim on panel
+21:56-56 on panel
+21:57-61 dim on panel
+21:62-62 on panel
+21:63-64 dim on panel
 21:65-74 on panel
 21:75-75 yellow on panel bold
 21:76-112 on panel
@@ -366,17 +371,7 @@
 22:0-0 yellow on panel
 22:1-2 on panel
 22:3-3 yellow on panel bold
-22:4-38 on panel
-22:39-46 yellow on panel bold
-22:47-48 on panel
-22:49-49 dim on panel
-22:50-50 on panel
-22:51-55 dim on panel
-22:56-56 on panel
-22:57-61 dim on panel
-22:62-62 on panel
-22:63-64 dim on panel
-22:65-74 on panel
+22:4-74 on panel
 22:75-75 yellow on panel bold
 22:76-112 on panel
 22:113-113 yellow on panel
@@ -402,31 +397,29 @@
 25:76-112 on panel
 25:113-113 yellow on panel
 26:0-0 yellow on panel
-26:1-2 on panel
-26:3-3 yellow on panel bold
-26:4-74 on panel
+26:1-74 on panel
 26:75-75 yellow on panel bold
 26:76-112 on panel
 26:113-119 yellow on panel
 27:0-0 yellow on panel
 27:1-74 on panel
-27:75-75 yellow on panel bold
-27:76-112 on panel
+27:75-77 yellow on panel bold
+27:78-84 on panel
+27:85-86 dim on panel
+27:87-87 on panel
+27:88-89 dim on panel
+27:90-90 on panel
+27:91-91 dim on panel
+27:92-92 on panel
+27:93-99 dim on panel
+27:100-112 on panel
 27:113-113 yellow on panel
 27:114-118 on panel
 27:119-119 yellow on panel
 28:0-0 yellow on panel
 28:1-74 on panel
-28:75-77 yellow on panel bold
-28:78-84 on panel
-28:85-86 dim on panel
-28:87-87 on panel
-28:88-89 dim on panel
-28:90-90 on panel
-28:91-91 dim on panel
-28:92-92 on panel
-28:93-99 dim on panel
-28:100-112 on panel
+28:75-75 yellow on panel bold
+28:76-112 on panel
 28:113-113 yellow on panel
 28:114-115 on panel
 28:116-116 dim on panel

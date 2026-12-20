@@ -3,17 +3,17 @@
  ▌│ The columns            │ space       Lists what you can do here.         │m
   │ The projects           │ ?           Explains the words and marks.       │m
   │ The line on a card     │ enter       Opens what is chosen.               │h
-  │ Gates                  │ q esc       Goes one step back.                 │h
-  │ Approve, reject, drop  │ ctrl+c x2   Leaves nook. On the board, q q too. │m
-  │ Talking to the agent   │                                                 │h
- W│ GitHub                 │ h j k l     Move, like the arrows.              │
-  │ Agents                 │ gg G        Go to the first, and to the last.   │s
-  │ Keys                   │ ctrl+d/u    Moves further down, or up.          │m
+  │ Gates                  │ u           How much of your plan is used.      │h
+  │ Approve, reject, drop  │ q esc       Goes one step back.                 │m
+  │ Talking to the agent   │ ctrl+c x2   Leaves nook. On the board, q q too. │h
+ W│ GitHub                 │                                                 │
+  │ Agents                 │ h j k l     Move, like the arrows.              │s
+  │ Keys                   │ gg G        Go to the first, and to the last.   │m
+  │                        │ ctrl+d/u    Moves further down, or up.          │m
   │                        │ / n N       Finds. Then goes on, or back.       │m
-  │                        │ :           Takes a command, such as :new.      │m
- Q│                        │ ✕           Closes, as a click outside does.    │
-  │                        │             The rest can be clicked too.        │m
- R│                        │                                                 │
+ Q│                        │ :           Takes a command, such as :new.      │
+  │                        │ ✕           Closes, as a click outside does.    │m
+ R│                        │             The rest can be clicked too.        │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui.md#keys-outside-a-text-field       │
@@ -94,49 +94,47 @@
 5:27-27 line on panel
 5:28-28 on panel
 5:29-29 yellow on panel bold
-5:30-30 on panel
-5:31-33 yellow on panel bold
-5:34-76 on panel
+5:30-76 on panel
 5:77-77 blue on panel
 5:78-78 dim
 6:2-2 blue on panel
 6:3-26 on panel
 6:27-27 line on panel
 6:28-28 on panel
-6:29-34 yellow on panel bold
-6:35-35 on panel
-6:36-37 yellow on panel bold
-6:38-76 on panel
+6:29-29 yellow on panel bold
+6:30-30 on panel
+6:31-33 yellow on panel bold
+6:34-76 on panel
 6:77-77 blue on panel
 6:78-78 dim
 7:2-2 blue on panel
 7:3-26 on panel
 7:27-27 line on panel
-7:28-76 on panel
+7:28-28 on panel
+7:29-34 yellow on panel bold
+7:35-35 on panel
+7:36-37 yellow on panel bold
+7:38-76 on panel
 7:77-77 blue on panel
 7:78-78 dim
 8:1-1 blue bold
 8:2-2 blue on panel
 8:3-26 on panel
 8:27-27 line on panel
-8:28-28 on panel
-8:29-29 yellow on panel bold
-8:30-30 on panel
-8:31-31 yellow on panel bold
-8:32-32 on panel
-8:33-33 yellow on panel bold
-8:34-34 on panel
-8:35-35 yellow on panel bold
-8:36-76 on panel
+8:28-76 on panel
 8:77-77 blue on panel
 9:2-2 blue on panel
 9:3-26 on panel
 9:27-27 line on panel
 9:28-28 on panel
-9:29-30 yellow on panel bold
-9:31-31 on panel
-9:32-32 yellow on panel bold
-9:33-76 on panel
+9:29-29 yellow on panel bold
+9:30-30 on panel
+9:31-31 yellow on panel bold
+9:32-32 on panel
+9:33-33 yellow on panel bold
+9:34-34 on panel
+9:35-35 yellow on panel bold
+9:36-76 on panel
 9:77-77 blue on panel
 9:78-78 dim
 10:2-2 blue on panel
@@ -146,20 +144,18 @@
 10:26-26 on panel
 10:27-27 line on panel
 10:28-28 on panel
-10:29-36 yellow on panel bold
-10:37-76 on panel
+10:29-30 yellow on panel bold
+10:31-31 on panel
+10:32-32 yellow on panel bold
+10:33-76 on panel
 10:77-77 blue on panel
 10:78-78 dim
 11:2-2 blue on panel
 11:3-26 on panel
 11:27-27 line on panel
 11:28-28 on panel
-11:29-29 yellow on panel bold
-11:30-30 on panel
-11:31-31 yellow on panel bold
-11:32-32 on panel
-11:33-33 yellow on panel bold
-11:34-76 on panel
+11:29-36 yellow on panel bold
+11:37-76 on panel
 11:77-77 blue on panel
 11:78-78 dim
 12:2-2 blue on panel
@@ -167,7 +163,11 @@
 12:27-27 line on panel
 12:28-28 on panel
 12:29-29 yellow on panel bold
-12:30-76 on panel
+12:30-30 on panel
+12:31-31 yellow on panel bold
+12:32-32 on panel
+12:33-33 yellow on panel bold
+12:34-76 on panel
 12:77-77 blue on panel
 12:78-78 dim
 13:1-1 dim bold
@@ -181,7 +181,9 @@
 14:2-2 blue on panel
 14:3-26 on panel
 14:27-27 line on panel
-14:28-76 on panel
+14:28-28 on panel
+14:29-29 yellow on panel bold
+14:30-76 on panel
 14:77-77 blue on panel
 14:78-78 dim
 15:1-1 green bold

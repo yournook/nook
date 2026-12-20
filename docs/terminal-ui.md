@@ -71,12 +71,32 @@ For a task [from an issue](#tasks-from-an-issue), the issue follows the number o
 | `a`, `r`, `s`, `t`, `c`, `p`, `D` | [Does something with the chosen task](#what-you-can-do-with-a-task) |
 | `o` | Shows [what was asked](#tasks-from-an-issue) in the details of the chosen task |
 | `O` | Opens the pull request of the chosen task on GitHub, or else its issue |
+| `u` | Shows [how much of your plan is used](#the-usage-of-claude-code) |
 | `v` | Lists [the closed tasks](#the-closed-tasks), as a click on their number in the first row does |
 | `space` | Lists what you can do here, with the keys |
 | `?` | Opens [the help](#help) |
 | `:` | Takes [a command](#commands) |
 
 A click chooses a card, and a click on the chosen card opens its details. The wheel moves through the column under the pointer. The buttons in the last row, also those of the details, do the same as their keys when you click them.
+
+### The usage of Claude Code
+
+If an agent of one of your projects runs Claude Code, the row above the last one says at the right how much of your plan is used, and how long it is until each limit starts again:
+
+```text
+claude  5h 5% 3h41m   week 49% 1d8h
+```
+
+From 80% on, or if Claude Code says so, a limit has `!` in front and stands out. If there is not enough room, only the limit that Claude Code marks is there, and then nothing. A message or a question takes the place of the usage until the next key.
+
+`u`, or a click on it, opens a dialog with every limit that Claude Code reports, the time at which each one starts again, whether credits pay for more, and how old the numbers are. If they cannot be found out, the board shows nothing, and the dialog says why.
+
+| Key | What it does |
+|---|---|
+| `r` | Asks Claude Code again |
+| `u`, `q`, `esc`, a click on `✕` or outside | Closes the dialog |
+
+Nook asks Claude Code itself, with `claude -p /usage`, when the first terminal UI opens, every 5 minutes while one is open, and when you press `r`. It calls no model, costs nothing, and takes no slot. It runs in the data directory of Nook, outside your repositories, without your hooks, plugins, and MCP servers, and leaves no session behind. Nook does not read your login. It uses the command and the `[env]` of the first agent whose command is `claude` or an absolute path that ends in `/claude`, whatever the agent is called. The numbers need a login with a plan: with an API key there are none.
 
 ## Projects
 
@@ -99,6 +119,7 @@ Either the board or the list has the keys. The other one steps back: the board f
 | `e` | Changes the name of the project on the screen |
 | `D` | Removes the project from Nook |
 | `b` | Hides the list |
+| `u` | Shows [how much of your plan is used](#the-usage-of-claude-code) |
 | `space` | Lists what you can do here, with the keys |
 | `?` | Opens [the help](#help) |
 

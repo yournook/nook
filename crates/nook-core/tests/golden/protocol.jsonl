@@ -1,5 +1,5 @@
 # requests
-{"type":"hello","protocol":29}
+{"type":"hello","protocol":30}
 {"type":"ping"}
 {"type":"run","project":"app","branch":"feature/x","agent":"plain","scope":["src/**"],"prompt":"fix \"it\"\nnow","issue":{"number":52,"url":"https://github.com/yournook/app/issues/52","title":"Fix it","body":"Now."}}
 {"type":"run_interactive","project":"app","branch":"feature/x","agent":"plain","scope":["src/**"],"prompt":"fix it","issue":{"number":52,"url":"https://github.com/yournook/app/issues/52","title":"Fix it","body":"Now."}}
@@ -29,6 +29,8 @@
 {"type":"start_conversation","project":"app","task":7}
 {"type":"subscribe","project":"app"}
 {"type":"subscribe","project":"app","after":41}
+{"type":"watch_usage"}
+{"type":"refresh_usage"}
 {"type":"delete_logs","project":"app","task":7}
 {"type":"delete_logs","project":"app"}
 {"type":"remove_project","project":"app"}
@@ -36,7 +38,7 @@
 {"type":"input","bytes":"/wAN"}
 {"type":"resize","rows":24,"cols":80}
 # responses
-{"type":"welcome","protocol":29,"version":"0.1.0"}
+{"type":"welcome","protocol":30,"version":"0.1.0"}
 {"type":"pong"}
 {"type":"task","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1"}
 {"type":"interrupt_requested"}
@@ -64,6 +66,11 @@
 {"type":"pull_request_plan","target":{"repository":"yournook/app","base":"main","commit":"c0ffee","pull_request":40},"branch":"nook/7","commits":3,"from_base":1,"title":"Fix it","body":"fix it\n"}
 {"type":"pull_request","task":{"id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1"},"pull_request":{"number":40,"url":"https://github.com/yournook/app/pull/40","title":"Fix it","commit":"c0ffee"}}
 {"type":"project_removed"}
+{"type":"usage","asking":true,"answer":null}
+{"type":"usage","asking":false,"answer":{"at_ms":1700000000000,"finding":"reported","limits":[{"kind":"five_hours","name":"5 hours","percent":85,"resets_at_ms":1700010000000,"is_active":true,"is_near":true},{"kind":"other","name":"week (Fable)","percent":0,"resets_at_ms":null,"is_active":false,"is_near":false}],"credits":false}}
+{"type":"usage","asking":false,"answer":{"at_ms":1700000000000,"finding":"unavailable","reason":"Claude Code exited with code 1."}}
+{"type":"usage","asking":false,"answer":{"at_ms":1700000000000,"finding":"not_used"}}
+{"type":"refresh_requested"}
 {"type":"session_resized","rows":24,"cols":80}
 {"type":"session_output","bytes":"/wAbW20="}
 {"type":"session_ended"}

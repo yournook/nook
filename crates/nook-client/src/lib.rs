@@ -124,6 +124,18 @@ impl Connection {
         })
     }
 
+    /// Follows how much of the plan of Claude Code is used. The connection is used up.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request cannot be sent.
+    pub fn watch_usage(mut self) -> anyhow::Result<Subscription> {
+        send(&mut self.reader, &Request::WatchUsage).context("could not talk to the daemon")?;
+        Ok(Subscription {
+            reader: self.reader,
+        })
+    }
+
     /// Attaches to the session of the interactive task `id` of `project`, whose
     /// terminal gets `size`. The connection is used up.
     ///
@@ -167,7 +179,7 @@ impl Connection {
     }
 }
 
-/// The messages of a project that a client follows. See
+/// The messages of a project, or about the usage, that a client follows. See
 /// [`nook_core::protocol`] for their order.
 #[derive(Debug)]
 pub struct Subscription {

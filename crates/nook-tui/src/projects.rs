@@ -249,6 +249,7 @@ impl App {
                 self.projects.hidden |= self.projects.is_wide && !self.spaces.is_empty();
                 self.give_the_board_the_keys();
             }
+            KeyCode::Char('u') => self.shows_usage = true,
             KeyCode::Char(' ') => self.menu = Some(0),
             KeyCode::Char('?') => self.open_help(),
             KeyCode::Char('n') => self.open_project_form(Change::Add),
@@ -915,7 +916,8 @@ mod tests {
                 let keys_of_the_board = !app.list_has_keys()
                     || matches!(app.bottom, Bottom::Leave(_))
                     || app.project_form.is_some()
-                    || app.help.is_some();
+                    || app.help.is_some()
+                    || app.shows_usage;
                 assert!(keys_of_the_board, "{}", entry.label);
             }
         }

@@ -182,6 +182,34 @@ impl ProcessGroup {
     }
 }
 
+/// Sends `SIGKILL` to a group when it is dropped, for a group whose work can be given
+/// up at any time.
+#[derive(Debug)]
+pub(crate) struct KillOnDrop(Option<ProcessGroup>);
+
+impl KillOnDrop {
+    pub(crate) fn new(group: ProcessGroup) -> Self {
+        Self(Some(group))
+    }
+
+    /// Kills the group and waits until it is gone, as [`kill`] does.
+    pub(crate) async fn kill(mut self) -> Result<(), Error> {
+        // Once it is gone, its ID can be that of another group.
+        match self.0.take() {
+            Some(group) => kill(vec![group]).await,
+            None => Ok(()),
+        }
+    }
+}
+
+impl Drop for KillOnDrop {
+    fn drop(&mut self) {
+        if let Some(group) = &self.0 {
+            group.send(Signal::KILL);
+        }
+    }
+}
+
 /// Builds the function that wraps an I/O error from starting `command`.
 fn spawn_error(command: &Command) -> impl Fn(io::Error) -> Error + use<> {
     let program = command

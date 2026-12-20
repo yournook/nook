@@ -1,4 +1,4 @@
-//! The threads that follow the daemon, one for each project.
+//! The threads that follow the daemon: one for each project, and one for the usage.
 
 use std::io;
 use std::sync::atomic::Ordering;
@@ -97,6 +97,31 @@ pub(crate) fn follow(
                 }
             }
         }
+    }
+}
+
+/// Passes on the usage of Claude Code, for as long as the UI is there. Like [`follow`],
+/// it never starts a daemon, and it ends for good if that is of another version.
+pub(crate) fn watch_usage(nook: &NookDir, other_version: &OtherVersion, updates: &Sender<Message>) {
+    loop {
+        // What goes wrong is told by the threads that follow the projects.
+        match try_the_daemon(nook, other_version) {
+            Ok(Tried::Ready(connection)) => {
+                if let Ok(mut messages) = connection.watch_usage() {
+                    while let Ok(Response::Usage(usage)) = messages.next() {
+                        if updates.send(Message::Usage(Some(usage))).is_err() {
+                            return;
+                        }
+                    }
+                }
+                if updates.send(Message::Usage(None)).is_err() {
+                    return;
+                }
+            }
+            Ok(Tried::OtherVersion) => return,
+            Ok(Tried::Nothing) | Err(_) => {}
+        }
+        thread::sleep(RETRY);
     }
 }
 

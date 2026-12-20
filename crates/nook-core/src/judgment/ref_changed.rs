@@ -1,6 +1,7 @@
 //! Another branch or tag, or a shared Git setting, changed while the task ran.
 //!
-//! Nook cannot tell whether the agent or a person changed it. A setting is here
+//! Nook cannot tell whether the agent or a person changed it. A branch that moved
+//! in another worktree is not here, see [`refs`](crate::refs). A setting is here
 //! only if it changed in an earlier run, because the run itself ends in an Error.
 
 use super::Facts;

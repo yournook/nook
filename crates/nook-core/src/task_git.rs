@@ -218,6 +218,11 @@ impl TaskGit {
         &self.worktree
     }
 
+    /// The Git directory of the worktree itself.
+    pub(crate) fn git_dir(&self) -> &Path {
+        &self.git_dir
+    }
+
     /// Takes out of the index what is at or below the `prepared` paths, unless `HEAD`
     /// has it.
     ///

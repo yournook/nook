@@ -443,3 +443,175 @@ async fn an_agent_that_moves_the_branch_of_a_finished_task_sends_its_task_to_rev
     let new = head(&task.worktree);
     fixture.assert_changed(&task, "refs/heads/nook/1", Some(&old), Some(&new));
 }
+
+/// Checks out the new branch `name` in a worktree of its own.
+fn add_worktree(fixture: &Fixture, name: &str) -> PathBuf {
+    let path = fixture.home.path().join(name);
+    fixture.repo.git(&[
+        "worktree",
+        "add",
+        "--quiet",
+        "-b",
+        name,
+        path.to_str().unwrap(),
+    ]);
+    path
+}
+
+/// Commits to what is checked out in `worktree` and returns the commit.
+fn commit_in(worktree: &Path, message: &str) -> String {
+    git(
+        worktree,
+        &["commit", "--quiet", "--allow-empty", "-m", message],
+    );
+    head(worktree)
+}
+
+#[tokio::test]
+async fn commits_in_another_worktree_do_not_send_the_task_to_review() {
+    let fixture = Fixture::new();
+    let other = add_worktree(&fixture, "other");
+    let gate = fixture.gate();
+    let task = fixture.start("agent", committing().step(gate.step())).await;
+    fixture.wait_for(&task, TaskState::Running).await;
+
+    commit_in(&other, "one");
+    commit_in(&other, "two");
+    gate.open();
+
+    let task = fixture.wait_for(&task, TaskState::Passed).await;
+    assert_eq!(fixture.changes(&task), []);
+}
+
+#[tokio::test]
+async fn commits_in_the_main_worktree_do_not_either_if_it_is_not_on_the_default_branch() {
+    let fixture = Fixture::new();
+    fixture.repo.git(&["switch", "--quiet", "-c", "feature"]);
+    let gate = fixture.gate();
+    let task = fixture.start("agent", committing().step(gate.step())).await;
+    fixture.wait_for(&task, TaskState::Running).await;
+
+    commit_in(fixture.repo.path(), "by a human");
+    gate.open();
+
+    let task = fixture.wait_for(&task, TaskState::Passed).await;
+    assert_eq!(fixture.changes(&task), []);
+}
+
+#[tokio::test]
+async fn an_agent_that_moves_the_branch_of_another_worktree_sends_the_task_to_review() {
+    let fixture = Fixture::new();
+    let old = fixture.repo.head();
+    add_worktree(&fixture, "other");
+    let agent = committing().step(run_git(&["update-ref", "refs/heads/other", "HEAD"]));
+
+    let task = fixture.run(agent, TaskState::NeedsReview).await;
+
+    let new = head(&task.worktree);
+    fixture.assert_changed(&task, "refs/heads/other", Some(&old), Some(&new));
+}
+
+#[tokio::test]
+async fn an_agent_that_moves_the_branch_of_the_main_worktree_sends_the_task_to_review() {
+    let fixture = Fixture::new();
+    let old = fixture.repo.head();
+    fixture.repo.git(&["switch", "--quiet", "-c", "feature"]);
+    let agent = committing().step(run_git(&["update-ref", "refs/heads/feature", "HEAD"]));
+
+    let task = fixture.run(agent, TaskState::NeedsReview).await;
+
+    let new = head(&task.worktree);
+    fixture.assert_changed(&task, "refs/heads/feature", Some(&old), Some(&new));
+}
+
+#[tokio::test]
+async fn a_commit_on_top_of_what_the_agent_moved_does_not_hide_it() {
+    let fixture = Fixture::new();
+    let old = fixture.repo.head();
+    let other = add_worktree(&fixture, "other");
+    let gate = fixture.gate();
+    let moved = fixture.home.path().join("moved");
+    let agent = committing()
+        .step(run_git(&["update-ref", "refs/heads/other", "HEAD"]))
+        .write(moved.to_str().unwrap(), "")
+        .step(gate.step());
+    let task = fixture.start("agent", agent).await;
+    let wait = async {
+        while !moved.exists() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(LONG, wait).await.unwrap();
+
+    let new = commit_in(&other, "by a human");
+    gate.open();
+
+    let task = fixture.wait_for(&task, TaskState::NeedsReview).await;
+    fixture.assert_changed(&task, "refs/heads/other", Some(&old), Some(&new));
+}
+
+#[tokio::test]
+async fn an_agent_that_commits_to_another_branch_in_its_own_worktree_sends_the_task_to_review() {
+    let fixture = Fixture::new();
+    let old = fixture.repo.head();
+    fixture.repo.git(&["branch", "other"]);
+    let agent = FakeAgent::new()
+        .step(run_git(&["switch", "--quiet", "other"]))
+        .write("added", "x\n")
+        .commit("by the agent")
+        .step(run_git(&["switch", "--quiet", "nook/1"]));
+
+    let task = fixture.run(agent, TaskState::NeedsReview).await;
+
+    let new = fixture.repo.git(&["rev-parse", "refs/heads/other"]);
+    fixture.assert_changed(&task, "refs/heads/other", Some(&old), Some(&new));
+}
+
+#[tokio::test]
+async fn an_agent_that_commits_in_a_worktree_it_added_sends_the_task_to_review() {
+    let fixture = Fixture::new();
+    let old = fixture.repo.head();
+    fixture.repo.git(&["branch", "other"]);
+    let added = fixture.home.path().join("added");
+    let added = added.to_str().unwrap();
+    let agent = FakeAgent::new()
+        .step(run_git(&["worktree", "add", "--quiet", added, "other"]))
+        .step(run_git(&[
+            "-C",
+            added,
+            "commit",
+            "--quiet",
+            "--allow-empty",
+            "-m",
+            "by the agent",
+        ]));
+
+    let task = fixture.run(agent, TaskState::NeedsReview).await;
+
+    let new = fixture.repo.git(&["rev-parse", "refs/heads/other"]);
+    fixture.assert_changed(&task, "refs/heads/other", Some(&old), Some(&new));
+}
+
+#[tokio::test]
+async fn a_commit_to_the_default_branch_in_another_worktree_sends_the_task_to_review() {
+    let fixture = Fixture::new();
+    let old = fixture.repo.head();
+    fixture.repo.git(&["switch", "--quiet", "-c", "feature"]);
+    let other = fixture.home.path().join("other");
+    fixture.repo.git(&[
+        "worktree",
+        "add",
+        "--quiet",
+        other.to_str().unwrap(),
+        "main",
+    ]);
+    let gate = fixture.gate();
+    let task = fixture.start("agent", committing().step(gate.step())).await;
+    fixture.wait_for(&task, TaskState::Running).await;
+
+    let new = commit_in(&other, "by a human");
+    gate.open();
+
+    let task = fixture.wait_for(&task, TaskState::NeedsReview).await;
+    fixture.assert_changed(&task, "refs/heads/main", Some(&old), Some(&new));
+}

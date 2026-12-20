@@ -8,13 +8,13 @@
           │                        │                                                                         │────────╯
           │ The columns            │ PR          Nook pushes a task that passed, and opens one.              │
           │ The projects           │ p           Does so by hand, once you confirm.                          │─── 1d ─╮
-          │ The line on a card     │ O           Opens the pull request or the issue on GitHub.              │unused… │
+          │ The line on a card     │ O           Opens the PR or issue on GitHub.                            │unused… │
           │ Gates                  │ issue       n and then ctrl+t lists the open issues.                    │ passed │
-          │ Approve, reject, drop  │ review      If it asks for changes, or a check fails, the task needs    │────────╯
-          │ Talking to the agent   │             you. t lets the agent fix it, i talks to it.                │
-          │ GitHub                 │ merge       You do it on GitHub. Then nook closes the task.             │
-          │ Agents                 │ #40         A number of GitHub. Task 18 is one of nook.                 │
-          │ Keys                   │                                                                         │
+          │ Approve, reject, drop  │ I           Opens an issue from a note.                                 │────────╯
+          │ Talking to the agent   │ review      If it asks for changes, or a check fails, the task needs    │
+          │ GitHub                 │             you. t lets the agent fix it, i talks to it.                │
+          │ Agents                 │ merge       You do it on GitHub. Then nook closes the task.             │
+          │ Keys                   │ #40         A number of GitHub. Task 18 is one of nook.                 │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -208,14 +208,16 @@
 12:11-34 on panel
 12:35-35 line on panel
 12:36-36 on panel
-12:37-42 yellow on panel bold
-12:43-108 on panel
+12:37-37 yellow on panel bold
+12:38-108 on panel
 12:109-109 blue on panel
 12:110-118 line
 13:10-10 blue on panel
 13:11-34 on panel
 13:35-35 line on panel
-13:36-108 on panel
+13:36-36 on panel
+13:37-42 yellow on panel bold
+13:43-108 on panel
 13:109-109 blue on panel
 14:10-10 blue on panel
 14:11-11 on surface
@@ -223,21 +225,21 @@
 14:18-33 on surface
 14:34-34 on panel
 14:35-35 line on panel
-14:36-36 on panel
-14:37-41 yellow on panel bold
-14:42-108 on panel
+14:36-108 on panel
 14:109-109 blue on panel
 15:10-10 blue on panel
 15:11-34 on panel
 15:35-35 line on panel
 15:36-36 on panel
-15:37-39 yellow on panel bold
-15:40-108 on panel
+15:37-41 yellow on panel bold
+15:42-108 on panel
 15:109-109 blue on panel
 16:10-10 blue on panel
 16:11-34 on panel
 16:35-35 line on panel
-16:36-108 on panel
+16:36-36 on panel
+16:37-39 yellow on panel bold
+16:40-108 on panel
 16:109-109 blue on panel
 17:10-10 blue on panel
 17:11-34 on panel

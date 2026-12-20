@@ -206,6 +206,8 @@ impl LiveTasks {
             | Response::FixPlan(_)
             | Response::PullRequestPlan(_)
             | Response::PullRequest { .. }
+            | Response::IssueDraft(_)
+            | Response::IssueOpened { .. }
             | Response::LogsDeleted { .. }
             | Response::ProjectRemoved
             | Response::Usage(_)
@@ -336,6 +338,7 @@ impl LiveTasks {
             | Event::ChecksPlanned(_)
             | Event::SignalsFound(_)
             | Event::RiskJudged(_)
+            | Event::IssueOpened(_)
             | Event::ConfigRecorded(_) => {}
         }
     }

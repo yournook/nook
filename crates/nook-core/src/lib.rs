@@ -33,6 +33,7 @@ pub mod judgment;
 pub mod lock;
 pub mod logging;
 pub mod note;
+pub mod note_issue;
 pub mod paths;
 pub mod pattern;
 mod prepared;

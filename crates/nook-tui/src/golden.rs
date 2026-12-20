@@ -295,7 +295,7 @@ fn what_was_asked_has_every_run_and_what_nook_added() {
 #[test]
 fn a_note_of_the_agent_is_on_the_card_in_the_details_and_in_the_question() {
     for size in SIZES {
-        for at in 0..4 {
+        for at in 0..5 {
             let screen = || {
                 let mut screens = note_screens(Scheme::Dark, size).into_iter();
                 screens.nth(at).unwrap()

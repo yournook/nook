@@ -1,0 +1,127 @@
+ nook app  ? help                   7 need you  4/4 running  1 queued  3 closed
+ ┏╭─ Open an issue from the note of task 11? ──────────────────────────── ✕ ─╮┓
+ ┃│ in        yournook/app                                                   │┃
+ ┃│ Anyone who can read yournook/app can read it. Enter sends it.            │┃
+ ┃│                                                                          │┃
+ ┃│ title    A retry can hang in the mailer                                  │┃
+ ┃│                                                                          │┃
+ ┃│ The text, as it is sent. ↑ ↓ go through all of it.                       │┃
+ ┃│  A retry can hang in the mailer                                          │┃
+ ┃│                                                                          │┃
+ ┃│  If the server closes the connection while send() waits, the loop in s   │┃
+ ┃│  rc/mailer.rs never ends. I did not change it, because the task is abo   │┃
+ ┃│  ut the logger. It needs an issue of its own.                            │┃
+ ┃│                                                                          │┃
+ ┃│  ---                                                                     │┃
+ ┃│  From a note that the agent of Nook task 11 left in run 1, on the bran   │┃
+ ┃│  ch `nook/11`.                                                           │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│  enter open issue   esc cancel   tab next                                │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+--- styles
+0:1-4 dim
+0:6-8 dim
+0:11-11 dim
+0:13-16 dim
+0:36-36 dim
+0:38-41 dim
+0:43-45 dim
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-3 bold
+1:5-8 bold
+1:10-11 bold
+1:13-17 bold
+1:19-22 bold
+1:24-26 bold
+1:28-31 bold
+1:33-34 bold
+1:36-39 bold
+1:41-43 bold
+1:45-72 bold
+1:74-74 bold
+1:76-78 bold
+2:1-2 bold
+2:77-78 bold
+3:1-2 bold
+3:4-9 dim
+3:11-13 dim
+3:15-17 dim
+3:19-22 dim
+3:24-35 dim
+3:37-39 dim
+3:41-44 dim
+3:46-48 dim
+3:50-54 dim
+3:56-60 dim
+3:62-64 dim
+3:77-78 bold
+4:1-2 bold
+4:77-78 bold
+5:1-2 bold
+5:4-8 bold
+5:77-78 bold
+6:1-2 bold
+6:77-78 bold
+7:1-2 bold
+7:77-78 bold
+8:1-2 bold
+8:77-78 bold
+9:1-2 bold
+9:77-78 bold
+10:1-2 bold
+10:77-78 bold
+11:1-2 bold
+11:77-78 bold
+12:1-2 bold
+12:77-78 bold
+13:1-2 bold
+13:77-78 bold
+14:1-2 bold
+14:77-78 bold
+15:1-2 bold
+15:77-78 bold
+16:1-2 bold
+16:77-78 bold
+17:1-2 bold
+17:77-78 bold
+18:1-2 bold
+18:77-78 bold
+19:1-2 bold
+19:77-78 bold
+20:1-2 bold
+20:4-4 reversed
+20:5-9 bold | reversed
+20:10-10 reversed
+20:11-14 bold | reversed
+20:15-15 reversed
+20:16-20 bold | reversed
+20:21-21 reversed
+20:24-26 bold
+20:37-39 dim
+20:41-44 dim
+20:77-78 bold
+21:1-78 bold
+22:1-78 bold
+23:2-6 dim
+23:8-11 dim
+23:15-19 dim
+23:21-24 dim
+23:28-28 dim
+23:30-36 dim
+23:40-40 dim
+23:42-47 dim
+23:51-51 dim
+23:53-56 dim
+23:60-60 dim
+23:62-68 dim
+23:72-72 dim
+23:74-77 dim

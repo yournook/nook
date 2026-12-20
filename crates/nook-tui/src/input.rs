@@ -199,6 +199,7 @@ impl App {
             'i' => self.talk_to_current(),
             'o' => self.show_asked(),
             'O' => self.open_page(),
+            'I' => self.offer_issue_from_chosen_note(),
             _ if !char.is_ascii() => self.bottom = Bottom::Wrong(LETTER_HINT.to_owned()),
             _ => {
                 let space = self.spaces.shown();
@@ -256,6 +257,13 @@ impl App {
             KeyCode::Char('N') => self.find_in_text(None, false),
             code => self.common_key(code),
         }
+    }
+
+    /// Offers an issue from the note that is chosen in the details, or else from the
+    /// last note of the task without one.
+    fn offer_issue_from_chosen_note(&mut self) {
+        let run = self.details.as_ref().and_then(Details::chosen_note);
+        self.offer_issue(run);
     }
 
     /// Opens the details of the next task that needs the user.
@@ -332,7 +340,8 @@ impl App {
         let (name, rest) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
         let (name, rest): (String, _) = (name.nfkc().collect(), rest.trim());
         let action = Action::ALL.into_iter().find(|it| it.name() == name);
-        if (action.is_some() || name == "talk") && self.command_for != self.current() {
+        let is_for_task = action.is_some() || name == "talk" || name == "issue";
+        if is_for_task && self.command_for != self.current() {
             self.bottom = Bottom::Wrong(format!(
                 "Another task was chosen meanwhile. Nothing happened. Type :{name} again."
             ));
@@ -341,6 +350,7 @@ impl App {
         match (name.as_str(), action) {
             ("q" | "quit", _) if rest.is_empty() => self.leave = true,
             ("talk", _) if rest.is_empty() => self.talk_to_current(),
+            ("issue", _) if rest.is_empty() => self.offer_issue_from_chosen_note(),
             ("closed", _) if rest.is_empty() => self.open_closed(),
             ("help", _) if rest.is_empty() => self.open_help(),
             ("new", _) => self.open_form(Purpose::New, "", rest),

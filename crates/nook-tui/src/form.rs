@@ -6,6 +6,7 @@
 use nook_client::text::one_line;
 use nook_core::event::Verdict;
 use nook_core::fix::{Fault, FixPlan};
+use nook_core::note_issue::IssueDraft;
 use nook_core::pattern::PathPattern;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
@@ -33,9 +34,18 @@ pub(crate) const KEPT: &str = "Still open, to keep what you wrote. esc closes it
 pub(crate) enum Purpose {
     New,
     Act(Action, TaskId),
+    /// Open an issue on GitHub from a note of the agent of the task.
+    Issue(TaskId),
 }
 
 impl Purpose {
+    pub(crate) fn task(self) -> Option<TaskId> {
+        match self {
+            Self::New => None,
+            Self::Act(_, task) | Self::Issue(task) => Some(task),
+        }
+    }
+
     /// Whether the text is a single line: a note or a title.
     pub(crate) fn has_one_line(self) -> bool {
         matches!(
@@ -59,6 +69,8 @@ pub(crate) enum Row {
     Draft,
     /// What the user looks for among the issues.
     Find,
+    /// The title of an issue.
+    Title,
 }
 
 #[derive(Debug)]
@@ -83,6 +95,7 @@ pub(crate) struct Form {
     chosen: Option<String>,
     pub(crate) pull_request: ForPullRequest,
     pub(crate) fix: ForFix,
+    pub(crate) issue: ForIssue,
     /// Where the text of a new task comes from.
     pub(crate) way: Way,
     pub(crate) picker: Picker,
@@ -122,6 +135,32 @@ pub(crate) struct ForFix {
     pub(crate) is_old: bool,
 }
 
+/// What only the dialog for an issue has. Its text is in [`Form::text`].
+#[derive(Debug)]
+pub(crate) struct ForIssue {
+    /// The run whose note it is from, or `None` for the last note without an issue.
+    pub(crate) run: Option<u32>,
+    /// What Nook drafted, or why there is nothing to draft, once the daemon has answered.
+    pub(crate) draft: Option<Result<Box<IssueDraft>, String>>,
+    /// Whether that was drawn.
+    pub(crate) is_shown: bool,
+    pub(crate) title: Field,
+    /// What was in the title before the user changed it.
+    first_title: String,
+}
+
+impl Default for ForIssue {
+    fn default() -> Self {
+        Self {
+            run: None,
+            draft: None,
+            is_shown: false,
+            title: Field::line(),
+            first_title: String::new(),
+        }
+    }
+}
+
 impl Form {
     /// `first` is what Nook puts into the field, and `typed` is what the user wrote
     /// for it already, which replaces that.
@@ -156,6 +195,7 @@ impl Form {
             chosen: None,
             pull_request: ForPullRequest::default(),
             fix: ForFix::default(),
+            issue: ForIssue::default(),
             way: Way::Write,
             picker: Picker::new(),
             talks: false,
@@ -170,10 +210,7 @@ impl Form {
     }
 
     pub(crate) fn task(&self) -> Option<TaskId> {
-        match self.purpose {
-            Purpose::New => None,
-            Purpose::Act(_, task) => Some(task),
-        }
+        self.purpose.task()
     }
 
     pub(crate) fn rows(&self) -> &'static [Row] {
@@ -187,6 +224,10 @@ impl Form {
             Purpose::Act(Action::Stop | Action::Fix | Action::Recheck | Action::PullRequest, _) => {
                 &[]
             }
+            Purpose::Issue(_) if matches!(self.issue.draft, Some(Ok(_))) => {
+                &[Row::Title, Row::Text]
+            }
+            Purpose::Issue(_) => &[],
         }
     }
 
@@ -200,13 +241,38 @@ impl Form {
         match self.purpose {
             Purpose::Act(Action::PullRequest, _) => self.pull_request.plan.is_none(),
             Purpose::Act(Action::Fix, _) => self.fix.plan.is_none(),
+            Purpose::Issue(_) => self.issue.draft.is_none(),
             _ => false,
         }
     }
 
     /// Whether the daemon said what is missing for what the dialog is about.
     pub(crate) fn lacks_something(&self) -> bool {
-        matches!(self.pull_request.plan, Some(Err(_))) || matches!(self.fix.plan, Some(Err(_)))
+        matches!(self.pull_request.plan, Some(Err(_)))
+            || matches!(self.fix.plan, Some(Err(_)))
+            || matches!(self.issue.draft, Some(Err(_)))
+    }
+
+    /// Takes in what Nook drafted from the note. What the user wrote stays.
+    fn take_issue_draft(&mut self, draft: Result<Box<IssueDraft>, String>) {
+        if let Ok(draft) = &draft {
+            if self.text.text() == self.first {
+                self.text = Field::lines();
+                self.text.insert(&draft.body);
+                self.text.text().clone_into(&mut self.first);
+            }
+            let title = &mut self.issue;
+            if title.title.text() == title.first_title {
+                title.title = Field::line();
+                title.title.insert(&draft.title);
+                title.title.text().clone_into(&mut title.first_title);
+            }
+        }
+        self.issue.draft = Some(draft);
+        self.issue.is_shown = false;
+        if self.row.is_none_or(|row| !self.rows().contains(&row)) {
+            self.row = self.rows().first().copied();
+        }
     }
 
     /// Takes in what is wrong with the task. A text that the user changed stays.
@@ -262,6 +328,7 @@ impl Form {
             Row::Branch => Some(&mut self.branch),
             Row::Scope => Some(&mut self.scope),
             Row::Find => Some(&mut self.picker.find),
+            Row::Title => Some(&mut self.issue.title),
             Row::Agent | Row::Talk | Row::Draft => None,
         }
     }
@@ -269,6 +336,7 @@ impl Form {
     /// Whether closing the dialog would lose something that the user wrote.
     pub(crate) fn has_text(&self) -> bool {
         self.text.text() != self.first
+            || self.issue.title.text() != self.issue.first_title
             || self.picker.has_text()
             || self.own_branch().is_some()
             || !self.scope.text().is_empty()
@@ -399,8 +467,61 @@ impl App {
         }
     }
 
-    /// Finds out what a pull request or a fix would be, if `form` is for one.
+    /// Opens the dialog for an issue from the note of the agent in `run`, or by
+    /// default from its last note without an issue. Says why not if the results that
+    /// were read show that there is no such note.
+    pub(crate) fn offer_issue(&mut self, run: Option<u32>) {
+        let space = self.spaces.shown();
+        let Some(overview) = self.current().and_then(|id| space.live.task(id)) else {
+            self.bottom = Bottom::Wrong("There is no task here.".to_owned());
+            return;
+        };
+        let id = overview.task.id;
+        if overview.note.is_none() {
+            self.bottom = Bottom::Wrong(format!("The agent of task {id} left no note."));
+            return;
+        }
+        if let Known::Results(results) = self.known(id) {
+            let with_note =
+                results.details.agent_runs.iter().filter(|report| {
+                    report.note.is_some() && run.is_none_or(|run| report.run == run)
+                });
+            let notes: Vec<_> = with_note.collect();
+            let without_issue = notes.iter().find(|report| report.issue.is_none());
+            let why = match (notes.last(), without_issue) {
+                (None, _) => Some(format!("The agent of task {id} left no note.")),
+                (Some(report), None) => report.issue.as_ref().map(|issue| {
+                    format!("Issue #{} was opened from this note already.", issue.number)
+                }),
+                (Some(_), Some(_)) => None,
+            };
+            if let Some(why) = why {
+                self.bottom = Bottom::Wrong(why);
+                return;
+            }
+        }
+        let mut form = Form::new(self.next_number(), Purpose::Issue(id), "", "");
+        form.issue.run = run;
+        self.ask_for_plan(&mut form);
+        self.form = Some(form);
+        self.bottom = Bottom::Keys;
+    }
+
+    /// Finds out what a pull request, a fix, or an issue would be, if `form` is for one.
     fn ask_for_plan(&mut self, form: &mut Form) {
+        if let Purpose::Issue(task) = form.purpose {
+            let error = self.ensure_same_version().err();
+            form.issue.draft = error.clone().map(Err);
+            if error.is_none() {
+                self.asks.push(Ask::IssueDraft {
+                    form: form.number,
+                    project: self.spaces.shown().project.clone(),
+                    task,
+                    run: form.issue.run,
+                });
+            }
+            return;
+        }
         let Purpose::Act(action @ (Action::PullRequest | Action::Fix), task) = form.purpose else {
             return;
         };
@@ -600,6 +721,7 @@ impl App {
         };
         let (action, task) = match form.purpose {
             Purpose::Act(action, task) => (action, task),
+            Purpose::Issue(task) => return request_for_issue(form, project, task),
             Purpose::New => {
                 if is_empty && !form.talks {
                     return Err("The prompt is empty.".to_owned());
@@ -706,6 +828,10 @@ impl App {
     }
 
     /// Takes in what the asking thread answers.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "it has one arm for each kind of answer"
+    )]
     pub(crate) fn answered(&mut self, answer: Answer) {
         let is_open = |app: &Self, number| {
             let open = app.form.as_ref();
@@ -731,6 +857,13 @@ impl App {
                     && let Some(open) = &mut self.form
                 {
                     open.take_fix_plan(plan.map_err(|error| sentence(&one_line(&error))));
+                }
+            }
+            Answer::IssueDraft { form, draft } => {
+                if is_open(self, form)
+                    && let Some(open) = &mut self.form
+                {
+                    open.take_issue_draft(draft.map_err(|error| sentence(&one_line(&error))));
                 }
             }
             Answer::Issues { form, issues } => {
@@ -766,6 +899,7 @@ impl App {
                 let what = match purpose {
                     Purpose::New => "No new task".to_owned(),
                     Purpose::Act(action, task) => format!("Task {task} was not {}", action.done()),
+                    Purpose::Issue(task) => format!("No issue was opened from task {task}"),
                 };
                 let wrong = Bottom::Wrong(format!("{what}: {}", one_line(&error)));
                 self.tell_about(&project, wrong);
@@ -1041,6 +1175,29 @@ fn request_for_pull_request(
     })
 }
 
+/// The issue exactly as the dialog shows it, to the repository that it names. Only
+/// the spaces around the title go.
+fn request_for_issue(form: &Form, project: ProjectName, task: TaskId) -> Result<Request, String> {
+    let draft = form.issue.draft.as_ref().filter(|_| form.issue.is_shown);
+    let Some(Ok(draft)) = draft else {
+        return Err("The issue has just been drafted. Look at it first.".to_owned());
+    };
+    let title = form.issue.title.text().trim();
+    if title.is_empty() {
+        return Err("The title is empty.".to_owned());
+    }
+    Ok(Request::OpenIssue {
+        project,
+        task,
+        confirmed: IssueDraft {
+            run: draft.run,
+            repository: draft.repository.clone(),
+            title: title.to_owned(),
+            body: form.text.text().to_owned(),
+        },
+    })
+}
+
 /// `text` with a capital letter at its start.
 pub(crate) fn sentence(text: &str) -> String {
     let mut chars = text.chars();
@@ -1060,6 +1217,13 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
             ));
         }
         Response::TaskDropped { task, outcome, .. } => (task, Some(outcome)),
+        Response::IssueOpened(opened) => {
+            let number = opened.issue.number;
+            return Bottom::done(match purpose.task() {
+                Some(task) => format!("Opened issue #{number} from the note of task {task}."),
+                None => format!("Opened issue #{number}."),
+            });
+        }
         other => {
             let error = nook_client::unexpected(other.clone());
             return Bottom::Wrong(one_line(&error.to_string()));
@@ -1068,6 +1232,10 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
     let id = task.id;
     let waits = task.state == TaskState::Queued;
     let text = match purpose {
+        Purpose::Issue(_) => {
+            let error = nook_client::unexpected(response.clone());
+            return Bottom::Wrong(one_line(&error.to_string()));
+        }
         Purpose::New if waits => {
             format!("Created task {id} on {}. It waits for a slot.", task.branch)
         }
@@ -1139,11 +1307,15 @@ mod tests {
     use crate::app::{App, Bottom};
     use crate::asker::{Answer, Ask};
     use crate::fixtures::{
-        app, conflicting, fix_plan, github, give_results, in_state, named, open, plan,
-        pull_request, put, render, results, several_signals, task, text, with_check, with_status,
+        LANGUAGES, app, conflicting, fix_plan, github, give_draft, give_results, in_state, named,
+        note_draft, open, plan, pull_request, put, render, results, several_signals, task, text,
+        with_a_note, with_check, with_status,
     };
     use crate::parts::control;
+    use crate::reader::Results;
     use crate::theme::Scheme;
+    use nook_core::event::{IssueOpened, NoteIssue};
+    use nook_core::note_issue::IssueDraft;
 
     const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];
 
@@ -1178,12 +1350,16 @@ mod tests {
         text(&render(app, size.0, size.1))
     }
 
-    /// A task in each state that allows something, with task 1 in `state` chosen.
+    /// A task in each state that allows something, with task 1 in `state` chosen. Its
+    /// agent left a note.
     fn board(state: TaskState, size: (u16, u16)) -> App {
         let mut app = app(
             Scheme::Plain,
             vec![
-                task(1, state, "why", 1),
+                TaskOverview {
+                    note: Some("The mailer can hang".to_owned()),
+                    ..task(1, state, "why", 1)
+                },
                 task(2, TaskState::NeedsReview, "why", 1),
                 task(3, TaskState::NeedsReview, "why", 1),
             ],
@@ -1207,6 +1383,7 @@ mod tests {
             Ask::Agents { .. }
             | Ask::Plan { .. }
             | Ask::FixPlan { .. }
+            | Ask::IssueDraft { .. }
             | Ask::Issues { .. }
             | Ask::Repositories { .. }
             | Ask::Project { .. }
@@ -1625,8 +1802,266 @@ mod tests {
         give_plan(&mut app, Ok(plan(1, None)));
     }
 
+    /// The task with a note, with its details open at `size`.
+    fn noting(size: (u16, u16)) -> (App, Results) {
+        let (overview, results) = with_a_note();
+        let mut app = app(Scheme::Plain, vec![overview]);
+        render(&mut app, size.0, size.1);
+        open(&mut app, results.clone(), &named);
+        (app, results)
+    }
+
+    fn issue_61() -> NoteIssue {
+        NoteIssue {
+            number: 61,
+            url: "https://github.com/yournook/app/issues/61".to_owned(),
+        }
+    }
+
+    /// What the user wrote into the dialog for an issue: more in the title and the text.
+    fn write_more(app: &mut App) {
+        type_keys(app, " now");
+        press(app, KeyCode::Tab);
+        type_keys(app, "Mine.");
+    }
+
+    #[test]
+    fn an_issue_goes_out_as_the_dialog_shows_it_with_the_title_of_the_user() {
+        for size in SIZES {
+            let (mut app, results) = noting(size);
+            type_keys(&mut app, "I");
+            assert!(screen(&mut app, size).contains("Drafting the issue from the note…"));
+            let asked = app.asks.iter().find_map(|ask| match ask {
+                Ask::IssueDraft { task, run, .. } => Some((*task, *run)),
+                _ => None,
+            });
+            assert_eq!(asked, Some((id(11), Some(1))));
+            let draft = note_draft(&results);
+            give_draft(&mut app, Ok(draft.clone()));
+            press(&mut app, KeyCode::Enter);
+            let why = "The issue has just been drafted. Look at it first.";
+            nothing_sent_yet(&mut app, why);
+
+            let shown = screen(&mut app, size);
+            for part in [
+                "Open an issue from the note of task 11?",
+                "in        yournook/app",
+                "Anyone who can read yournook/app can read it.",
+                "If the server closes the connection",
+                "From a note that the agent of Nook task 11",
+                "enter open issue",
+            ] {
+                assert!(shown.contains(part), "{size:?} {part}: {shown}");
+            }
+            let mut lines = shown.lines();
+            let title = lines.find(|line| line.contains("title "));
+            assert!(
+                title.is_some_and(|line| line.contains("A retry can hang in the mailer")),
+                "{shown}"
+            );
+
+            // The title is the first field, and the user writes another one.
+            app.event(Event::Key(KeyEvent::new(
+                KeyCode::Char('u'),
+                KeyModifiers::CONTROL,
+            )));
+            type_keys(&mut app, "  Mailer retry hangs ");
+            press(&mut app, KeyCode::Tab);
+            type_keys(&mut app, "Also in 2.1.");
+            let shown = screen(&mut app, size);
+            assert!(shown.contains("Mailer retry hangs"), "{shown}");
+            press(&mut app, KeyCode::Enter);
+
+            let sent = only_request(&mut app);
+            let expected = Request::OpenIssue {
+                project: app.spaces.shown().project.clone(),
+                task: id(11),
+                confirmed: IssueDraft {
+                    title: "Mailer retry hangs".to_owned(),
+                    body: format!("{}Also in 2.1.", draft.body),
+                    ..draft.clone()
+                },
+            };
+            assert_eq!(sent.2, expected);
+            assert!(screen(&mut app, size).contains("Opening the issue…"));
+
+            let (form, purpose, _) = sent;
+            let opened = IssueOpened {
+                run: 1,
+                issue: issue_61(),
+            };
+            app.answered(Answer::Done {
+                project: app.spaces.shown().project.clone(),
+                form,
+                purpose,
+                result: Ok(Box::new(Response::IssueOpened(opened))),
+            });
+            assert!(app.form.is_none());
+            let said = "Opened issue #61 from the note of task 11.";
+            assert_eq!(app.bottom, Bottom::done(said));
+
+            // Once the details know of it, it is beside the note, and not opened twice.
+            let mut results = results.clone();
+            results.details.agent_runs[0].issue = Some(issue_61());
+            give_results(&mut app, results);
+            let shown = screen(&mut app, size);
+            assert!(shown.contains("issue #61"), "{shown}");
+            type_keys(&mut app, "I");
+            assert!(app.form.is_none());
+            let twice = "Issue #61 was opened from this note already.";
+            assert_eq!(app.bottom, Bottom::Wrong(twice.to_owned()));
+        }
+    }
+
+    #[test]
+    fn what_stops_github_is_shown_in_the_dialog_and_what_the_user_wrote_stays() {
+        let not_opened = "no issue was opened in yournook/app: ";
+        for why in [
+            "the GitHub CLI `gh` was not found; install it from https://cli.github.com and run \
+             `gh auth login`",
+            "you are not logged in to GitHub; run `gh auth login`",
+            "GitHub did not answer as expected: Issues are disabled for this repo (HTTP 410)",
+        ] {
+            let (mut app, results) = noting((120, 34));
+            type_keys(&mut app, "I");
+            let draft = note_draft(&results);
+            give_draft(&mut app, Ok(draft.clone()));
+            screen(&mut app, (120, 34));
+            write_more(&mut app);
+            press(&mut app, KeyCode::Enter);
+            let (form, purpose, _) = only_request(&mut app);
+            let error = format!("{not_opened}{why}");
+            app.answered(Answer::Done {
+                project: app.spaces.shown().project.clone(),
+                form,
+                purpose,
+                result: Err(error.clone()),
+            });
+
+            // Nook drafts again, because the note may have an issue by now.
+            give_draft(&mut app, Ok(draft.clone()));
+            let shown = screen(&mut app, (120, 34));
+            assert_eq!(app.form.as_ref().unwrap().error, Some(error), "{shown}");
+            for part in [not_opened, "A retry can hang in the mailer now", "Mine."] {
+                assert!(shown.contains(part), "{why}, {part}: {shown}");
+            }
+            press(&mut app, KeyCode::Enter);
+            let Request::OpenIssue { confirmed, .. } = only_request(&mut app).2 else {
+                panic!("another request");
+            };
+            assert_eq!(confirmed.title, "A retry can hang in the mailer now");
+            assert_eq!(confirmed.body, format!("{}Mine.", draft.body));
+        }
+    }
+
+    #[test]
+    fn a_note_that_cannot_be_drafted_says_why_and_enter_drafts_again() {
+        let (mut app, results) = noting((80, 24));
+        type_keys(&mut app, "I");
+        give_draft(&mut app, Err("the repository has no remote on GitHub"));
+        let shown = screen(&mut app, (80, 24));
+        for part in [
+            "The repository has no remote on GitHub",
+            "Nothing was sent to GitHub.",
+            "enter try again",
+        ] {
+            assert!(shown.contains(part), "{part}: {shown}");
+        }
+        press(&mut app, KeyCode::Enter);
+        assert!(
+            matches!(app.asks[..], [Ask::IssueDraft { .. }]),
+            "{:?}",
+            app.asks
+        );
+        give_draft(&mut app, Ok(note_draft(&results)));
+        assert!(screen(&mut app, (80, 24)).contains("enter open issue"));
+    }
+
+    #[test]
+    fn a_path_in_the_home_folder_is_pointed_out_and_can_still_be_sent() {
+        let (mut app, results) = noting((80, 24));
+        app.home = Some("/Users/mika".into());
+        type_keys(&mut app, "I");
+        give_draft(&mut app, Ok(note_draft(&results)));
+        let warning = "! It names a path in your home folder: /Users/mika/app/log.txt.";
+        assert!(!screen(&mut app, (80, 24)).contains("! It names a path"));
+
+        press(&mut app, KeyCode::Tab);
+        type_keys(&mut app, "See /Users/mika/app/log.txt");
+        let shown = screen(&mut app, (80, 24));
+        assert!(shown.contains(warning), "{shown}");
+        press(&mut app, KeyCode::Enter);
+        let request = only_request(&mut app).2;
+        assert!(matches!(request, Request::OpenIssue { .. }), "{request:?}");
+    }
+
+    #[test]
+    fn the_key_for_an_issue_says_why_a_task_has_no_note_to_open_one_from() {
+        let overview = task(1, TaskState::NeedsReview, "why", 1);
+        let mut app = app(Scheme::Plain, vec![overview.clone()]);
+        render(&mut app, 120, 34);
+        give_results(&mut app, results(&overview));
+        type_keys(&mut app, "I");
+        assert!(app.form.is_none());
+        let why = "The agent of task 1 left no note.";
+        assert_eq!(app.bottom, Bottom::Wrong(why.to_owned()));
+        nothing_sent(&mut app);
+    }
+
+    #[test]
+    fn the_text_of_an_issue_has_as_many_rows_as_it_needs() {
+        let (x69, x70) = ("x".repeat(69), "x".repeat(70));
+        for (body, rows) in [("a\nb", 2), ("a\nb\n", 3), (x69.as_str(), 1), (&x70, 2)] {
+            for size in SIZES {
+                let (mut app, results) = noting(size);
+                type_keys(&mut app, "I");
+                let draft = IssueDraft {
+                    body: body.to_owned(),
+                    ..note_draft(&results)
+                };
+                give_draft(&mut app, Ok(draft));
+                let shown = screen(&mut app, size);
+                let hits = app.hits.form.as_ref().unwrap();
+                let mut all = hits.rows.iter();
+                let text = all.find(|(_, row)| *row == super::Row::Text).unwrap().0;
+                assert_eq!(text.height, rows, "{body:?} {size:?}: {shown}");
+                assert!(shown.contains(&body[body.len() - 1..]), "{shown}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_dialog_for_an_issue_keeps_its_frame_in_every_language() {
+        for (language, line) in LANGUAGES {
+            for size in SIZES {
+                let (mut app, results) = noting(size);
+                type_keys(&mut app, "I");
+                let draft = IssueDraft {
+                    title: line.repeat(4),
+                    body: format!("{}\n\n{line}\n", line.repeat(9)),
+                    ..note_draft(&results)
+                };
+                give_draft(&mut app, Ok(draft));
+                let buffer = render(&mut app, size.0, size.1);
+                let frame = app.hits.form.as_ref().unwrap().frame;
+                let right = frame.right() - 1;
+                let edge = buffer[(right, frame.y + 1)].symbol().to_owned();
+                assert_ne!(edge, " ");
+                for y in frame.y + 1..frame.bottom() - 1 {
+                    let symbol = buffer[(right, y)].symbol();
+                    assert_eq!(
+                        symbol,
+                        edge,
+                        "{language} {size:?} row {y}: {}",
+                        text(&buffer)
+                    );
+                }
+            }
+        }
+    }
+
     /// The key of each dialog, with a state that allows it.
-    const DIALOGS: [(char, TaskState); 8] = [
+    const DIALOGS: [(char, TaskState); 9] = [
         ('n', TaskState::Passed),
         ('a', TaskState::NeedsReview),
         ('r', TaskState::NeedsReview),
@@ -1635,6 +2070,7 @@ mod tests {
         ('c', TaskState::Failed),
         ('p', TaskState::Passed),
         ('D', TaskState::Passed),
+        ('I', TaskState::NeedsReview),
     ];
 
     #[test]
@@ -2140,6 +2576,7 @@ mod tests {
         for (key, state) in DIALOGS {
             let name = match key {
                 'n' => "new",
+                'I' => "issue",
                 key => {
                     let mut all = crate::action::Action::ALL.into_iter();
                     all.find(|action| action.key() == key).unwrap().name()

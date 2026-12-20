@@ -223,8 +223,9 @@ const GITHUB: Page = Page {
     groups: &[&[
         says("PR", "Nook pushes a task that passed, and opens one."),
         says("p", "Does so by hand, once you confirm."),
-        says("O", "Opens the pull request or the issue on GitHub."),
+        says("O", "Opens the PR or issue on GitHub."),
         says("issue", "n and then ctrl+t lists the open issues."),
+        says("I", "Opens an issue from a note."),
         says(
             "review",
             "If it asks for changes, or a check fails, the task needs you. \

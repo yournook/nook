@@ -28,9 +28,9 @@ use tokio::sync::watch;
 use crate::Error;
 use crate::event::{
     AgentNote, AgentPrompted, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
-    CommitRecorded, ConfigRecorded, DiffSummary, Event, ProcessGroupStarted, PullRequest,
-    PushFailed, RecordedEvent, RefsChanged, Risk, SignalsFound, StateChanged, TaskCreated,
-    WorktreeCreated, WorktreePrepared, from_millis, to_millis,
+    CommitRecorded, ConfigRecorded, DiffSummary, Event, IssueOpened, ProcessGroupStarted,
+    PullRequest, PushFailed, RecordedEvent, RefsChanged, Risk, SignalsFound, StateChanged,
+    TaskCreated, WorktreeCreated, WorktreePrepared, from_millis, to_millis,
 };
 use crate::paths::NookDir;
 use crate::project::ProjectName;
@@ -728,6 +728,16 @@ impl EventStore {
         self.record(id, &Event::NoteLeft(note))
     }
 
+    /// Records the issue that the user opened from a note.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub(crate) fn record_issue(&mut self, id: TaskId, opened: IssueOpened) -> Result<(), Error> {
+        self.record(id, &Event::IssueOpened(opened))
+    }
+
     /// Records the configuration that a task runs with.
     ///
     /// # Errors
@@ -1097,6 +1107,7 @@ fn apply_to_tasks(
         | Event::ChecksPlanned(_)
         | Event::SignalsFound(_)
         | Event::RiskJudged(_)
+        | Event::IssueOpened(_)
         | Event::ConfigRecorded(_) => {}
     }
     Ok(())

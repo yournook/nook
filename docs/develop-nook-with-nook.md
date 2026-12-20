@@ -28,13 +28,15 @@ The daemon reads your login shell when it starts. If you change your `PATH` or y
 2. Start the task. Name the branch after the issue, and name the files that you expect to change.
 
    ```sh
-   nook run --branch add-a-flag --scope "crates/nook-cli/**" --scope CHANGELOG.md \
+   nook run --branch add-a-flag --scope "crates/nook-cli/**" --scope docs/status-json.md \
        "Add the flag --example to nook status, as issue #123 describes: ..."
    ```
 
    The agent cannot read GitHub, so put what it needs from the issue into the prompt. To talk to the agent instead, add `--interactive`.
 
 3. Follow the task with `nook`, or with `nook status <task-id>`.
+
+A change does not write a changelog, so do not add a `CHANGELOG.md`. The subject of each commit says what changed for a user, because the notes of a release are written from it.
 
 ## Decide
 

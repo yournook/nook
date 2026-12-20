@@ -35,7 +35,7 @@ use crate::engine::Engine;
 use crate::environment::Environment;
 use crate::paths::NookDir;
 use crate::recovery::recover;
-use crate::scheduler::Scheduler;
+use crate::scheduler::{FOLLOW_INTERVAL, Scheduler};
 use crate::supervisor::{GRACE, Supervisor};
 
 /// How long to wait after a failed `accept` before trying again, so that a
@@ -218,6 +218,7 @@ pub struct Daemon {
     environment: Environment,
     listener: UnixListener,
     socket: PathBuf,
+    follow_interval: Duration,
 }
 
 impl Daemon {
@@ -273,7 +274,18 @@ impl Daemon {
             environment,
             listener,
             socket: nook.socket(),
+            follow_interval: FOLLOW_INTERVAL,
         })
+    }
+
+    /// Asks GitHub about the pull requests of the tasks once per `interval`, for a test
+    /// that cannot wait for the usual one.
+    #[must_use]
+    pub fn follow_every(self, interval: Duration) -> Self {
+        Self {
+            follow_interval: interval,
+            ..self
+        }
     }
 
     /// The environment loaded from the login shell at start, before a
@@ -290,9 +302,9 @@ impl Daemon {
     }
 
     /// Starts the queued tasks that an earlier daemon left, as far as slots are
-    /// free, then serves clients until `SIGTERM` or `SIGINT`, or until a client
-    /// of another protocol version meets a daemon with no active task. Then it
-    /// removes the socket, starts no more queued tasks, shuts the supervisor
+    /// free, follows the pull requests on GitHub, and serves clients until
+    /// `SIGTERM` or `SIGINT`, or until a client of another protocol version
+    /// meets a daemon with no active task. Then it removes the socket, starts no more queued tasks, shuts the supervisor
     /// down, lets the tasks it stopped record how they ended, and returns. Open
     /// connections end when it returns. The lock is released when the daemon
     /// is dropped on return.
@@ -302,6 +314,10 @@ impl Daemon {
     /// Returns the error of [`Supervisor::shutdown`].
     pub async fn run(mut self) -> Result<(), Error> {
         self.scheduler.start_queued().await;
+        // Dropping the set aborts it.
+        let mut following = JoinSet::new();
+        let scheduler = self.scheduler.clone();
+        following.spawn(scheduler.follow_pull_requests(self.follow_interval));
         let (terminate, interrupt) = &mut self.signals;
         // Dropping the set aborts the connections that are still open.
         let mut connections = JoinSet::new();

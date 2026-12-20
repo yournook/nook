@@ -4,6 +4,9 @@
 use std::time::SystemTime;
 
 use nook_core::event::PullRequest;
+use nook_core::pull_request::{
+    PullRequestCheck, PullRequestCheckOutcome, PullRequestStatus, Review, ReviewVerdict,
+};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskState;
 use ratatui::layout::Rect;
@@ -25,29 +28,32 @@ const WIDTH_FOR_STEPS: u16 = 27;
 /// The narrowest card that shows the issue of its task.
 const WIDTH_FOR_ISSUE: u16 = 35;
 
-/// The mark of a state. The three states of a task that works share one, and
+/// The mark of a task. The three states of a task that works share one, and
 /// its card says which of them it is. Color is never the only difference.
-pub(crate) fn mark(state: TaskState) -> &'static str {
-    match state {
+pub(crate) fn mark(overview: &TaskOverview) -> &'static str {
+    match overview.task.state {
         TaskState::Queued => "·",
         TaskState::Cleaned | TaskState::Dropped => "-",
         TaskState::NeedsReview => "?",
         TaskState::Preparing | TaskState::Running | TaskState::Verifying => "▸",
         TaskState::Failed => "✗",
         TaskState::Error => "!",
-        TaskState::Passed => "✓",
+        TaskState::Passed if waits_on_pull_request(overview) => "?",
+        TaskState::Passed | TaskState::Merged => "✓",
     }
 }
 
-/// The color of a state.
-pub(crate) fn state_hue(state: TaskState) -> Hue {
-    match state {
+/// The color of a task's state.
+pub(crate) fn state_hue(overview: &TaskOverview) -> Hue {
+    match overview.task.state {
         TaskState::Queued | TaskState::Cleaned | TaskState::Dropped => Hue::Dim,
         TaskState::Preparing | TaskState::Running => Hue::Blue,
         TaskState::Verifying => Hue::Cyan,
         TaskState::NeedsReview => Hue::Yellow,
         TaskState::Failed | TaskState::Error => Hue::Red,
+        TaskState::Passed if waits_on_pull_request(overview) => Hue::Yellow,
         TaskState::Passed => Hue::Green,
+        TaskState::Merged => Hue::Mauve,
     }
 }
 
@@ -56,23 +62,28 @@ pub(crate) fn hue_of(overview: &TaskOverview) -> Hue {
     if is_talking(overview) {
         Hue::Mauve
     } else {
-        state_hue(overview.task.state)
+        state_hue(overview)
     }
 }
 
-pub(crate) fn needs_you(state: TaskState) -> bool {
-    Group::of(state) == Some(Group::NeedsYou)
+pub(crate) fn needs_you(overview: &TaskOverview) -> bool {
+    Group::of(overview) == Some(Group::NeedsYou)
+}
+
+/// Whether the verdict of the task is Passed, and its pull request needs the user.
+pub(crate) fn waits_on_pull_request(overview: &TaskOverview) -> bool {
+    overview.task.state == TaskState::Passed && needs_you(overview)
 }
 
 /// The styles of the title and the reason of a task, on a card and in the list.
-pub(crate) fn text_styles(theme: Theme, state: TaskState, chosen: bool) -> [Style; 2] {
-    let title = if chosen || needs_you(state) {
+pub(crate) fn text_styles(theme: Theme, overview: &TaskOverview, chosen: bool) -> [Style; 2] {
+    let title = if chosen || needs_you(overview) {
         theme.bold(Hue::Text)
     } else {
         theme.fg(Hue::Text)
     };
-    let reason = if needs_you(state) {
-        state_hue(state)
+    let reason = if needs_you(overview) {
+        state_hue(overview)
     } else {
         Hue::Dim
     };
@@ -101,8 +112,8 @@ pub(crate) fn title(overview: &TaskOverview) -> &str {
         .unwrap_or(&overview.task.branch)
 }
 
-/// What the task is doing, or why it is where it is.
-pub(crate) fn reason(overview: &TaskOverview) -> String {
+/// What the task is doing, or why it is where it is, as of `now`.
+pub(crate) fn reason(overview: &TaskOverview, now: SystemTime) -> String {
     match overview.task.state {
         TaskState::Preparing => "setup".to_owned(),
         TaskState::Running if overview.interactive => "talking with you".to_owned(),
@@ -116,12 +127,46 @@ pub(crate) fn reason(overview: &TaskOverview) -> String {
         | TaskState::Failed
         | TaskState::Error
         | TaskState::Cleaned
-        | TaskState::Dropped => overview.task.reason.clone(),
-        TaskState::Passed => match &overview.pull_request {
-            Some(open) if has_every_commit(open, overview) => format!("PR #{}", open.number),
-            Some(open) => format!("PR #{} lacks the last commit", open.number),
-            None => overview.task.reason.clone(),
-        },
+        | TaskState::Dropped
+        | TaskState::Merged => overview.task.reason.clone(),
+        TaskState::Passed => passed_reason(overview, now),
+    }
+}
+
+/// What a Passed task says about its pull request, if it has one.
+fn passed_reason(overview: &TaskOverview, now: SystemTime) -> String {
+    let Some(open) = &overview.pull_request else {
+        return overview.task.reason.clone();
+    };
+    let number = open.number;
+    let mut text = match overview.pull_request_problems().first() {
+        Some(problem) => format!("PR #{number} {problem}"),
+        None if !has_every_commit(open, overview) => format!("PR #{number} lacks the last commit"),
+        None => {
+            let how = overview.pull_request_status.as_ref().and_then(how_it_goes);
+            how.map_or_else(
+                || format!("PR #{number}"),
+                |how| format!("PR #{number} {how}"),
+            )
+        }
+    };
+    if let Some(unreachable) = &overview.pull_request_unreachable {
+        let ago = age(unreachable.last_answer, now);
+        text = format!("{text}, as of {ago} ago");
+    }
+    text
+}
+
+/// What GitHub says of an open pull request that needs nothing, if it says anything.
+pub(crate) fn how_it_goes(status: &PullRequestStatus) -> Option<&'static str> {
+    let runs = |check: &PullRequestCheck| check.outcome == PullRequestCheckOutcome::Running;
+    let approves = |review: &Review| review.verdict == ReviewVerdict::Approved;
+    if status.checks.iter().any(runs) {
+        Some("checks run")
+    } else if status.reviews.iter().any(approves) {
+        Some("approved")
+    } else {
+        None
     }
 }
 
@@ -140,7 +185,12 @@ impl Progress {
     pub(crate) fn of(overview: &TaskOverview) -> Self {
         let open = overview.pull_request.as_ref();
         let is_pushed = open.is_some_and(|open| has_every_commit(open, overview));
-        let pull_request = if is_pushed { "✓" } else { "·" };
+        let pull_request = match overview.task.state {
+            TaskState::Merged => "✓",
+            _ if waits_on_pull_request(overview) => "?",
+            _ if is_pushed => "✓",
+            _ => "·",
+        };
         let with = |agent, gates, you| {
             Self([
                 (agent, "agent"),
@@ -161,8 +211,8 @@ impl Progress {
                 with("✓", "!", "?")
             }
             TaskState::Error => with("!", "·", "?"),
-            TaskState::Passed if reviewed => with("✓", "✓", "✓"),
-            TaskState::Passed => with("✓", "✓", "-"),
+            TaskState::Passed | TaskState::Merged if reviewed => with("✓", "✓", "✓"),
+            TaskState::Passed | TaskState::Merged => with("✓", "✓", "-"),
         }
     }
 
@@ -210,7 +260,7 @@ pub(crate) fn draw(
     canvas.frame(area, border, line);
 
     // The top: the mark and the number, and the age on the right.
-    canvas.put(x + 2, y, &format!(" {} ", mark(state)), theme.bold(hue));
+    canvas.put(x + 2, y, &format!(" {} ", mark(overview)), theme.bold(hue));
     let id = overview.task.id;
     let number = match &overview.issue {
         Some(issue) if w >= WIDTH_FOR_ISSUE => format!("{id} · issue #{}", issue.number),
@@ -227,8 +277,8 @@ pub(crate) fn draw(
         canvas.put(right - 1 - columns(&age), y, &age, dim);
     }
 
-    let styles = text_styles(theme, state, chosen);
-    let texts = [title(overview).to_owned(), reason(overview)];
+    let styles = text_styles(theme, overview, chosen);
+    let texts = [title(overview).to_owned(), reason(overview, now)];
     for ((text, style), y) in texts.iter().zip(styles).zip(y + 1..) {
         canvas.put(x + 2, y, &fit(text, between), style);
     }
@@ -250,9 +300,15 @@ mod tests {
     use nook_core::subscription::TaskOverview;
     use nook_core::task::TaskState;
 
-    use super::{Progress, age, reason, title};
-    use crate::fixtures::{now, pull_request, task, verifying};
-    use crate::theme::{Depth, Scheme, Theme};
+    use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
+
+    use super::{Progress, age, mark, reason, state_hue, title, waits_on_pull_request};
+    use crate::app::Group;
+    use crate::fixtures::{
+        conflicting, github, in_state, now, pull_request, task, unreachable_for, verifying,
+        with_check, with_review, with_status,
+    };
+    use crate::theme::{Depth, Hue, Scheme, Theme};
 
     #[test]
     fn an_age_is_in_the_largest_whole_unit() {
@@ -289,16 +345,16 @@ mod tests {
 
     #[test]
     fn the_reason_of_a_task_that_works_says_what_it_does() {
-        let reason_of = |state| reason(&task(1, state, "recorded", 1));
+        let reason_of = |state| reason(&task(1, state, "recorded", 1), now());
 
         assert_eq!(reason_of(TaskState::Preparing), "setup");
         assert_eq!(reason_of(TaskState::Running), "the agent works");
         assert_eq!(
-            reason(&verifying(1, (2, 4, "lint"), 1)),
+            reason(&verifying(1, (2, 4, "lint"), 1), now()),
             "gate 2 of 4: lint"
         );
         assert_eq!(
-            reason(&task(1, TaskState::Verifying, "recorded", 1)),
+            reason(&task(1, TaskState::Verifying, "recorded", 1), now()),
             "verifying"
         );
     }
@@ -312,7 +368,7 @@ mod tests {
             TaskState::Failed,
             TaskState::Error,
         ] {
-            assert_eq!(reason(&task(1, state, "recorded", 1)), "recorded");
+            assert_eq!(reason(&task(1, state, "recorded", 1), now()), "recorded");
         }
     }
 
@@ -328,7 +384,7 @@ mod tests {
                 pull_request: Some(pull_request(1)),
                 ..task(1, TaskState::Passed, "recorded", 1)
             };
-            assert_eq!(reason(&overview), says);
+            assert_eq!(reason(&overview, now()), says);
             let steps = Progress::of(&overview).steps(theme, "");
             assert_eq!(steps[3].0, step);
         }
@@ -399,5 +455,173 @@ mod tests {
             progress(&reviewed(TaskState::Failed)),
             "✓agent ✓gates ✗you ·PR"
         );
+    }
+
+    /// The steps of a task as text.
+    fn steps(overview: &TaskOverview) -> String {
+        let theme = Theme::new(Scheme::Plain, Depth::Exact);
+        let steps = Progress::of(overview).steps(theme, "");
+        steps.map(|(step, _)| step).join(" ")
+    }
+
+    #[test]
+    fn each_problem_of_a_pull_request_makes_a_passed_task_need_the_user() {
+        use PullRequestCheckOutcome::{Failed, RunningAgain};
+        use ReviewVerdict::ChangesRequested;
+        let theme = Theme::new(Scheme::Dark, Depth::Exact);
+        let cases = [
+            (
+                with_review(github(), "mika", ChangesRequested, false),
+                "PR #40 changes requested",
+            ),
+            (
+                with_check(github(), "test", Failed),
+                "PR #40 CI failed: test",
+            ),
+            (
+                with_check(with_check(github(), "build", Failed), "test", RunningAgain),
+                "PR #40 CI failed: build, test",
+            ),
+            (conflicting(github(), None), "PR #40 conflicts with main"),
+            (
+                in_state(github(), PullRequestState::Closed),
+                "PR #40 was closed without a merge",
+            ),
+            (
+                in_state(github(), PullRequestState::Merged),
+                "PR #40 was merged, but the task is open",
+            ),
+        ];
+        for (status, says) in cases {
+            let overview = with_status(1, status, 60);
+
+            // The verdict of the task does not change.
+            assert_eq!(overview.task.state, TaskState::Passed);
+            assert_eq!(reason(&overview, now()), says);
+            assert_eq!(mark(&overview), "?", "{says}");
+            assert_eq!(state_hue(&overview), Hue::Yellow, "{says}");
+            assert!(waits_on_pull_request(&overview), "{says}");
+            assert_eq!(Group::of(&overview), Some(Group::NeedsYou), "{says}");
+            // The gates and the user stay as they were. Only the pull request asks.
+            assert_eq!(steps(&overview), "✓agent ✓gates -you ?PR", "{says}");
+            let styles = Progress::of(&overview).steps(theme, "");
+            assert_eq!(styles[3].1, theme.bold(Hue::Yellow));
+            assert_eq!(styles[2].1, theme.fg(Hue::Dim));
+        }
+    }
+
+    #[test]
+    fn a_pull_request_that_needs_nothing_leaves_the_task_ready() {
+        use PullRequestCheckOutcome::{Passed, Running};
+        use ReviewVerdict::{Approved, ChangesRequested};
+        let cases = [
+            (github(), "PR #40"),
+            (with_check(github(), "test", Passed), "PR #40"),
+            (with_check(github(), "lint", Running), "PR #40 checks run"),
+            (
+                with_review(github(), "mika", Approved, false),
+                "PR #40 approved",
+            ),
+            (
+                with_review(
+                    with_check(github(), "lint", Running),
+                    "mika",
+                    Approved,
+                    false,
+                ),
+                "PR #40 checks run",
+            ),
+            // Changes that the agent has answered no longer count.
+            (
+                with_review(github(), "mika", ChangesRequested, true),
+                "PR #40",
+            ),
+        ];
+        for (status, says) in cases {
+            let overview = with_status(1, status, 60);
+
+            assert_eq!(reason(&overview, now()), says);
+            assert_eq!(mark(&overview), "✓");
+            assert_eq!(state_hue(&overview), Hue::Green);
+            assert_eq!(Group::of(&overview), Some(Group::Ready));
+            assert_eq!(steps(&overview), "✓agent ✓gates -you ✓PR");
+        }
+    }
+
+    #[test]
+    fn what_github_said_about_an_older_commit_does_not_count() {
+        let status = with_review(github(), "mika", ReviewVerdict::ChangesRequested, false);
+        // The task has a commit that the pull request lacks.
+        let overview = TaskOverview {
+            commit: Some("1a7e".to_owned()),
+            ..with_status(1, status, 60)
+        };
+
+        assert_eq!(reason(&overview, now()), "PR #40 lacks the last commit");
+        assert_eq!(Group::of(&overview), Some(Group::Ready));
+        assert_eq!(steps(&overview), "✓agent ✓gates -you ·PR");
+        // A pull request that is closed lacks the commit, but needs the user.
+        let closed = TaskOverview {
+            pull_request_status: Some(in_state(github(), PullRequestState::Closed)),
+            ..overview
+        };
+        assert_eq!(Group::of(&closed), Some(Group::NeedsYou));
+    }
+
+    #[test]
+    fn a_task_that_waits_or_runs_is_grouped_by_its_state_alone() {
+        let status = with_review(github(), "mika", ReviewVerdict::ChangesRequested, false);
+        for (state, group) in [
+            (TaskState::Queued, Some(Group::Queued)),
+            (TaskState::Running, Some(Group::Working)),
+            (TaskState::Verifying, Some(Group::Working)),
+            (TaskState::Merged, None),
+            (TaskState::Cleaned, None),
+        ] {
+            let overview = TaskOverview {
+                task: task(1, state, "recorded", 1).task,
+                ..with_status(1, status.clone(), 60)
+            };
+
+            assert_eq!(Group::of(&overview), group, "{state}");
+        }
+    }
+
+    #[test]
+    fn a_card_says_how_long_ago_github_last_answered() {
+        let read = |overview: &TaskOverview| reason(overview, now());
+        let quiet = unreachable_for(with_status(1, github(), 60), 12 * 60 + 30);
+        let asks = unreachable_for(
+            with_status(
+                2,
+                with_review(github(), "mika", ReviewVerdict::ChangesRequested, false),
+                60,
+            ),
+            3 * 3600,
+        );
+        let none = TaskOverview {
+            pull_request: None,
+            ..unreachable_for(task(3, TaskState::Passed, "every check passed", 60), 60)
+        };
+
+        assert_eq!(read(&quiet), "PR #40, as of 12m ago");
+        assert_eq!(read(&asks), "PR #40 changes requested, as of 3h ago");
+        assert_eq!(read(&none), "every check passed");
+        assert_eq!(Group::of(&quiet), Some(Group::Ready));
+    }
+
+    #[test]
+    fn a_merged_task_is_off_the_board_and_has_every_step_done() {
+        let merged = TaskOverview {
+            previous_state: Some(TaskState::Passed),
+            pull_request: Some(pull_request(9)),
+            ..task(9, TaskState::Merged, "PR #38", 2 * 86400)
+        };
+
+        assert_eq!(Group::of(&merged), None);
+        assert_eq!(mark(&merged), "✓");
+        assert_eq!(state_hue(&merged), Hue::Mauve);
+        assert_eq!(reason(&merged, now()), "PR #38");
+        assert_eq!(steps(&merged), "✓agent ✓gates -you ✓PR");
     }
 }

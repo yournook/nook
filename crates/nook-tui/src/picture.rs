@@ -19,8 +19,10 @@ use ratatui::style::{Color, Modifier};
 
 use crate::app::App;
 use crate::fixtures::{
-    app, changed, checked, give_results, like_the_design, open, press_keys, pull_request, put,
-    render, results, talking_like_the_design, tell, text_like_the_design, verifying,
+    app, changed, checked, give_results, like_the_design, like_the_design_with_pull_requests,
+    main_moved_on, mika_asks_for_changes, open, press_keys, pull_request, put, render, results,
+    review_details, talking_like_the_design, tell, test_fails_on_github, text_like_the_design,
+    verifying,
 };
 use crate::parts::control;
 use crate::reader::Source;
@@ -150,6 +152,28 @@ fn with_pull_request(scheme: Scheme, size: (u16, u16)) -> App {
     app
 }
 
+/// The board of [`like_the_design_with_pull_requests`].
+fn with_pull_requests(scheme: Scheme, size: (u16, u16)) -> App {
+    let mut app = app(scheme, like_the_design_with_pull_requests());
+    render(&mut app, size.0, size.1);
+    app
+}
+
+/// The pictures of what GitHub says about the pull request of a task.
+fn pull_request_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
+    let details = |name, status| (name, review_details(scheme, size, status));
+    vec![
+        ("board-pull-request", with_pull_requests(scheme, size)),
+        details("details-pull-request-changes", mika_asks_for_changes()),
+        details("details-pull-request-failed", test_fails_on_github()),
+        details("details-pull-request-conflict", main_moved_on()),
+        (
+            "closed-merged",
+            after(with_pull_requests(scheme, size), "v"),
+        ),
+    ]
+}
+
 /// The board with the task `id` chosen.
 fn chosen(scheme: Scheme, size: (u16, u16), id: u64) -> App {
     let mut app = board(scheme, size);
@@ -168,7 +192,7 @@ fn write_pictures() {
         (Scheme::Plain, "#dddddd", "#000000"),
     ] {
         for size in [(120, 34), (80, 24)] {
-            for (name, mut app) in vec![
+            let pictures = vec![
                 ("board", board(scheme, size)),
                 ("details", details(scheme, size)),
                 ("approve", after(details(scheme, size), "a")),
@@ -246,7 +270,9 @@ fn write_pictures() {
                         "nShow a warning when the trial ends in 3 days\t\t ",
                     ),
                 ),
-            ] {
+            ];
+            let more = pull_request_pictures(scheme, size);
+            for (name, mut app) in pictures.into_iter().chain(more) {
                 let scheme = format!("{scheme:?}").to_lowercase();
                 let file = target.join(format!("{name}-{}-{scheme}.svg", size.0));
                 let picture = svg(&render(&mut app, size.0, size.1), ink, paper);

@@ -1,0 +1,561 @@
+//! Asking GitHub for the pull requests of a repository, in one request.
+
+use std::collections::HashMap;
+use std::fmt::Write as _;
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use super::GitHub;
+use super::status::{
+    Comment, Conflict, Mergeability, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
+    PullRequestStatus, Review, ReviewVerdict,
+};
+use crate::Error;
+
+/// How many pull requests one request asks for. GitHub limits how much one may ask for.
+pub(crate) const BATCH: usize = 20;
+
+/// The longest text of a comment that is kept, in characters. GitHub has the rest.
+const LONGEST_COMMENT: usize = 4000;
+
+/// What is asked about each pull request. Only people who can write to the repository
+/// can request changes, because anyone can review in a public one.
+const FIELDS: &str = "fragment fields on PullRequest {
+  state mergeable headRefOid baseRefName
+  baseRef { target { oid } }
+  latestOpinionatedReviews(first: 30, writersOnly: true) {
+    pageInfo { hasNextPage } nodes { id state author { login } }
+  }
+  reviews(last: 30) { pageInfo { hasPreviousPage } nodes { body author { login } } }
+  reviewThreads(last: 50) {
+    pageInfo { hasPreviousPage }
+    nodes {
+      isResolved path line
+      comments(first: 10) { pageInfo { hasNextPage } nodes { body author { login } } }
+    }
+  }
+  comments(last: 30) { pageInfo { hasPreviousPage } nodes { body author { login } } }
+  commits(last: 1) { nodes { commit { oid statusCheckRollup {
+    state
+    contexts(first: 100) {
+      pageInfo { hasNextPage }
+      nodes {
+        __typename
+        ... on CheckRun {
+          name status conclusion databaseId detailsUrl checkSuite { app { slug } }
+        }
+        ... on StatusContext { context state targetUrl }
+      }
+    }
+  } } } }
+}";
+
+impl GitHub<'_> {
+    /// What GitHub says about the pull requests `numbers`, at most [`BATCH`]. One that it
+    /// says nothing about is missing.
+    pub(crate) fn status_of(
+        &self,
+        numbers: &[u64],
+    ) -> Result<HashMap<u64, PullRequestStatus>, Error> {
+        let mut query =
+            "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {"
+                .to_owned();
+        for number in numbers {
+            let _ = write!(
+                query,
+                " p{number}: pullRequest(number: {number}) {{ ...fields }}"
+            );
+        }
+        query += " } } ";
+        query += FIELDS;
+        let (owner, name) = self.repository.split_once('/').unwrap_or_default();
+        let request = json!({ "query": query, "variables": { "owner": owner, "name": name } });
+        let mut answer: Answer = self.graphql(&request)?;
+        let mut pulls = answer.data.repository.take().unwrap_or_default();
+        Ok(numbers
+            .iter()
+            .filter_map(|&number| {
+                let pull = pulls.remove(&format!("p{number}"))??;
+                Some((number, pull.into()))
+            })
+            .collect())
+    }
+
+    /// The log of the job `job` on GitHub Actions.
+    pub(crate) fn job_log(&self, job: u64) -> Result<Vec<u8>, Error> {
+        self.read(&format!("actions/jobs/{job}/logs"))
+    }
+
+    fn graphql<T: for<'de> Deserialize<'de>>(&self, request: &Value) -> Result<T, Error> {
+        let args = ["graphql", "--input", "-"];
+        let output = self.call(&args, request.to_string().as_bytes())?;
+        // `gh` fails also if only one of the pull requests cannot be read.
+        serde_json::from_slice(&output.stdout).map_err(|error| {
+            self.failure(&output).unwrap_or_else(|| Error::GitHub {
+                detail: format!("the answer cannot be read: {error}"),
+            })
+        })
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct Answer {
+    data: Data,
+}
+
+#[derive(Debug, Deserialize)]
+struct Data {
+    repository: Option<HashMap<String, Option<Pull>>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Pull {
+    state: PullState,
+    mergeable: String,
+    head_ref_oid: String,
+    base_ref_name: String,
+    base_ref: Option<Ref>,
+    latest_opinionated_reviews: Option<List<Opinion>>,
+    reviews: Option<List<Said>>,
+    review_threads: List<Thread>,
+    comments: List<Said>,
+    commits: Nodes<CommitNode>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+enum PullState {
+    Open,
+    Closed,
+    Merged,
+}
+
+#[derive(Debug, Deserialize)]
+struct Ref {
+    target: Option<Target>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Target {
+    oid: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct Nodes<T> {
+    nodes: Vec<T>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct List<T> {
+    page_info: PageInfo,
+    nodes: Vec<T>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+#[derive(Default)]
+struct PageInfo {
+    has_next_page: bool,
+    has_previous_page: bool,
+}
+
+impl PageInfo {
+    fn has_more(&self) -> bool {
+        self.has_next_page || self.has_previous_page
+    }
+}
+
+/// The author is missing if the account was deleted.
+#[derive(Debug, Deserialize)]
+struct Author {
+    login: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct Opinion {
+    id: String,
+    state: String,
+    author: Option<Author>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Said {
+    body: String,
+    author: Option<Author>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Thread {
+    is_resolved: bool,
+    path: String,
+    line: Option<u64>,
+    comments: List<Said>,
+}
+
+#[derive(Debug, Deserialize)]
+struct CommitNode {
+    commit: Commit,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Commit {
+    oid: String,
+    status_check_rollup: Option<Rollup>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Rollup {
+    state: String,
+    contexts: List<Context>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "__typename")]
+enum Context {
+    #[serde(rename_all = "camelCase")]
+    CheckRun {
+        name: String,
+        status: String,
+        conclusion: Option<String>,
+        database_id: Option<u64>,
+        details_url: Option<String>,
+        check_suite: Option<Suite>,
+    },
+    #[serde(rename_all = "camelCase")]
+    StatusContext {
+        context: String,
+        state: String,
+        target_url: Option<String>,
+    },
+}
+
+#[derive(Debug, Deserialize)]
+struct Suite {
+    app: Option<App>,
+}
+
+#[derive(Debug, Deserialize)]
+struct App {
+    slug: String,
+}
+
+impl From<Pull> for PullRequestStatus {
+    fn from(pull: Pull) -> Self {
+        let base_commit = pull.base_ref.and_then(|base| base.target);
+        let base_commit = base_commit.map(|target| target.oid);
+        let mergeability = match (pull.mergeable.as_str(), &base_commit) {
+            ("MERGEABLE", _) => Mergeability::Clean,
+            ("CONFLICTING", Some(base_commit)) => Mergeability::Conflict(Conflict {
+                base_commit: base_commit.clone(),
+                files: None,
+            }),
+            _ => Mergeability::Unknown,
+        };
+        let reviews = pull.latest_opinionated_reviews;
+        let mut has_more = reviews
+            .as_ref()
+            .is_some_and(|list| list.page_info.has_more())
+            || pull
+                .reviews
+                .as_ref()
+                .is_some_and(|list| list.page_info.has_more())
+            || pull.review_threads.page_info.has_more()
+            || pull.comments.page_info.has_more();
+
+        let mut comments = Vec::new();
+        for said in pull.reviews.into_iter().flat_map(|list| list.nodes) {
+            comments.extend(said.comment(None, None));
+        }
+        let threads = pull.review_threads.nodes.into_iter();
+        for thread in threads.filter(|thread| !thread.is_resolved) {
+            has_more |= thread.comments.page_info.has_more();
+            for said in thread.comments.nodes {
+                comments.extend(said.comment(Some(&thread.path), thread.line));
+            }
+        }
+        for said in pull.comments.nodes {
+            comments.extend(said.comment(None, None));
+        }
+
+        let commit = pull.commits.nodes.into_iter().next();
+        // The list can be behind the branch for a moment.
+        let rollup = commit
+            .filter(|node| node.commit.oid == pull.head_ref_oid)
+            .and_then(|node| node.commit.status_check_rollup);
+        let checks = rollup.map_or_else(Vec::new, |rollup| {
+            has_more |= rollup.contexts.page_info.has_more();
+            rollup.checks()
+        });
+        Self {
+            state: match pull.state {
+                PullState::Open => PullRequestState::Open,
+                PullState::Closed => PullRequestState::Closed,
+                PullState::Merged => PullRequestState::Merged,
+            },
+            commit: pull.head_ref_oid,
+            base: pull.base_ref_name,
+            base_commit,
+            mergeability,
+            checks,
+            reviews: reviews
+                .into_iter()
+                .flat_map(|list| list.nodes)
+                .filter_map(Opinion::review)
+                .collect(),
+            comments,
+            has_more,
+        }
+    }
+}
+
+impl Rollup {
+    fn checks(self) -> Vec<PullRequestCheck> {
+        let is_cut = self.contexts.page_info.has_more();
+        let mut checks: Vec<PullRequestCheck> = self
+            .contexts
+            .nodes
+            .into_iter()
+            .map(Context::check)
+            .collect();
+        let failed = |check: &PullRequestCheck| check.outcome == PullRequestCheckOutcome::Failed;
+        // One that is not in the list must not go unnoticed.
+        if is_cut
+            && matches!(self.state.as_str(), "FAILURE" | "ERROR")
+            && !checks.iter().any(failed)
+        {
+            checks.push(PullRequestCheck {
+                name: "a check that only GitHub lists".to_owned(),
+                outcome: PullRequestCheckOutcome::Failed,
+                url: None,
+                job: None,
+                log: None,
+            });
+        }
+        checks
+    }
+}
+
+impl Context {
+    fn check(self) -> PullRequestCheck {
+        use PullRequestCheckOutcome::{Failed, Passed, Running};
+
+        match self {
+            Self::CheckRun {
+                name,
+                status,
+                conclusion,
+                database_id,
+                details_url,
+                check_suite,
+            } => {
+                let app = check_suite.and_then(|suite| suite.app);
+                let is_action = app.is_some_and(|app| app.slug == "github-actions");
+                PullRequestCheck {
+                    name: clean(&name),
+                    outcome: match conclusion.as_deref() {
+                        _ if status != "COMPLETED" => Running,
+                        Some("SUCCESS" | "NEUTRAL" | "SKIPPED") => Passed,
+                        _ => Failed,
+                    },
+                    url: details_url,
+                    job: database_id.filter(|_| is_action),
+                    log: None,
+                }
+            }
+            Self::StatusContext {
+                context,
+                state,
+                target_url,
+            } => PullRequestCheck {
+                name: clean(&context),
+                outcome: match state.as_str() {
+                    "SUCCESS" => Passed,
+                    "PENDING" | "EXPECTED" => Running,
+                    _ => Failed,
+                },
+                url: target_url,
+                job: None,
+                log: None,
+            },
+        }
+    }
+}
+
+impl Opinion {
+    fn review(self) -> Option<Review> {
+        let verdict = match self.state.as_str() {
+            "APPROVED" => ReviewVerdict::Approved,
+            "CHANGES_REQUESTED" => ReviewVerdict::ChangesRequested,
+            _ => return None,
+        };
+        Some(Review {
+            id: self.id,
+            author: login(self.author),
+            verdict,
+            is_answered: false,
+        })
+    }
+}
+
+impl Said {
+    /// This as a comment, unless it has no text, as most approvals.
+    fn comment(self, path: Option<&str>, line: Option<u64>) -> Option<Comment> {
+        let text = clean(self.body.trim());
+        if text.is_empty() {
+            return None;
+        }
+        let mut body: String = text.chars().take(LONGEST_COMMENT).collect();
+        if body.len() < text.len() {
+            body.push('…');
+        }
+        Some(Comment {
+            author: login(self.author),
+            path: path.map(clean),
+            line,
+            body,
+        })
+    }
+}
+
+fn login(author: Option<Author>) -> String {
+    author.map_or_else(|| "ghost".to_owned(), |author| author.login)
+}
+
+/// `text` without the control characters that could change a terminal.
+fn clean(text: &str) -> String {
+    text.chars()
+        .filter(|&char| !char.is_control() || matches!(char, '\n' | '\t'))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn list(nodes: &Value) -> Value {
+        json!({ "pageInfo": { "hasNextPage": false }, "nodes": nodes })
+    }
+
+    fn pull() -> Value {
+        json!({
+            "state": "OPEN", "mergeable": "MERGEABLE", "headRefOid": "c1", "baseRefName": "main",
+            "baseRef": { "target": { "oid": "b1" } },
+            "latestOpinionatedReviews": list(&json!([])),
+            "reviews": list(&json!([])),
+            "reviewThreads": list(&json!([])),
+            "comments": list(&json!([])),
+            "commits": { "nodes": [] },
+        })
+    }
+
+    fn with_checks(mut pull: Value, state: &str, has_more: bool, nodes: &Value) -> Value {
+        let contexts = json!({ "pageInfo": { "hasNextPage": has_more }, "nodes": nodes });
+        let rollup = json!({ "state": state, "contexts": contexts });
+        pull["commits"] =
+            json!({ "nodes": [{ "commit": { "oid": "c1", "statusCheckRollup": rollup } }] });
+        pull
+    }
+
+    fn read(pull: Value) -> PullRequestStatus {
+        serde_json::from_value::<Pull>(pull).unwrap().into()
+    }
+
+    fn checks(status: &PullRequestStatus) -> Vec<(&str, PullRequestCheckOutcome, Option<u64>)> {
+        let checks = status.checks.iter();
+        checks
+            .map(|check| (check.name.as_str(), check.outcome, check.job))
+            .collect()
+    }
+
+    #[test]
+    fn every_kind_of_check_is_read() {
+        use PullRequestCheckOutcome::{Failed, Passed, Running};
+
+        let run = |name: &str, status: &str, conclusion: Option<&str>, app: &str| {
+            json!({
+                "__typename": "CheckRun", "name": name, "status": status,
+                "conclusion": conclusion, "databaseId": 7, "detailsUrl": null,
+                "checkSuite": { "app": { "slug": app } },
+            })
+        };
+        let context = |name: &str, state: &str| json!({ "__typename": "StatusContext", "context": name, "state": state, "targetUrl": null });
+        let nodes = json!([
+            run("action", "COMPLETED", Some("FAILURE"), "github-actions"),
+            run("app", "COMPLETED", Some("NEUTRAL"), "other"),
+            run("queued", "QUEUED", None, "other"),
+            run("stale", "COMPLETED", Some("STALE"), "other"),
+            context("ok", "SUCCESS"),
+            context("waits", "EXPECTED"),
+            context("broken", "ERROR"),
+        ]);
+
+        let status = read(with_checks(pull(), "FAILURE", false, &nodes));
+
+        assert_eq!(
+            checks(&status),
+            [
+                ("action", Failed, Some(7)),
+                ("app", Passed, None),
+                ("queued", Running, None),
+                ("stale", Failed, None),
+                ("ok", Passed, None),
+                ("waits", Running, None),
+                ("broken", Failed, None),
+            ]
+        );
+        assert!(!status.has_more);
+    }
+
+    #[test]
+    fn a_failed_check_that_is_not_in_the_list_is_noticed() {
+        let nodes = json!([{
+            "__typename": "StatusContext", "context": "ok", "state": "SUCCESS", "targetUrl": null,
+        }]);
+
+        let cut = read(with_checks(pull(), "FAILURE", true, &nodes));
+        assert!(cut.has_more);
+        assert!(cut.checks[1].outcome.counts_as_failed());
+
+        let running = read(with_checks(pull(), "PENDING", true, &nodes));
+        assert_eq!(running.checks.len(), 1);
+    }
+
+    #[test]
+    fn checks_of_another_commit_than_the_last_do_not_count() {
+        let nodes = json!([{
+            "__typename": "StatusContext", "context": "old", "state": "ERROR", "targetUrl": null,
+        }]);
+        let mut behind = with_checks(pull(), "ERROR", false, &nodes);
+        behind["headRefOid"] = json!("c2");
+
+        assert_eq!(read(behind).checks, []);
+    }
+
+    #[test]
+    fn what_github_leaves_out_is_not_an_error() {
+        let mut bare = pull();
+        bare["baseRef"] = Value::Null;
+        bare["mergeable"] = json!("CONFLICTING");
+        bare["latestOpinionatedReviews"] = Value::Null;
+        bare["reviews"] = list(&json!([{ "body": " ", "author": { "login": "mika" } }]));
+        bare["comments"] = list(&json!([{ "body": "a".repeat(5000), "author": null }]));
+
+        let status = read(bare);
+
+        assert_eq!(status.mergeability, Mergeability::Unknown);
+        assert_eq!(status.reviews, []);
+        let [comment] = status.comments.as_slice() else {
+            panic!(
+                "an approval without a text is no comment: {:?}",
+                status.comments
+            )
+        };
+        assert_eq!(comment.author, "ghost");
+        assert_eq!(comment.body, "a".repeat(LONGEST_COMMENT) + "…");
+    }
+}

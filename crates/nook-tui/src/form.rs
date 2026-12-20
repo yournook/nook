@@ -9,6 +9,7 @@ use nook_core::pattern::PathPattern;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::Plan;
+use nook_core::status::TaskReport;
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 use nook_core::worktree::DropOutcome;
@@ -18,6 +19,7 @@ use ratatui::layout::Position;
 use crate::action::{Action, was_rejected};
 use crate::app::{App, Bottom, Group, Link};
 use crate::asker::{Answer, Ask};
+use crate::card::needs_you;
 use crate::field::Field;
 use crate::issues::{Picker, Way};
 
@@ -666,7 +668,8 @@ impl App {
             }
             _ => {}
         }
-        if self.details.is_some() || goes_on || Group::of(task.state) == Some(Group::NeedsYou) {
+        let needs_you = self.told(task).is_some_and(|task| needs_you(&task));
+        if self.details.is_some() || goes_on || needs_you {
             return;
         }
         let board = self.board();
@@ -680,15 +683,19 @@ impl App {
     /// Whether the user approved a task that can get a pull request now. The daemon may
     /// answer before the event of the approval comes.
     fn can_be_pushed_after(&self, purpose: Purpose, response: &Response) -> bool {
-        let (Purpose::Act(Action::Approve, id), Response::Task(task)) = (purpose, response) else {
+        let (Purpose::Act(Action::Approve, _), Response::Task(task)) = (purpose, response) else {
             return false;
         };
-        self.live.task(id).is_some_and(|overview| {
-            let overview = TaskOverview {
-                task: task.clone(),
-                ..overview.clone()
-            };
-            overview.commit_to_push().is_ok()
+        self.told(task)
+            .is_some_and(|overview| overview.commit_to_push().is_ok())
+    }
+
+    /// The task as it is when it is in the state that `task` says.
+    fn told(&self, task: &TaskReport) -> Option<TaskOverview> {
+        let overview = self.live.task(task.id)?;
+        Some(TaskOverview {
+            task: task.clone(),
+            ..overview.clone()
         })
     }
 

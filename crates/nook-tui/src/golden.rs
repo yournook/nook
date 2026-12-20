@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 use nook_core::config::OnFail;
 use nook_core::event::{Decider, Decision, Verdict};
 use nook_core::protocol::Response;
+use nook_core::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::assert_golden;
@@ -20,9 +21,11 @@ use crate::app::App;
 use crate::canvas::Canvas;
 use crate::field::Field;
 use crate::fixtures::{
-    LANGUAGES, app, changed, checked, give_results, like_the_design, named, now, open, press_keys,
-    pull_request, put, render, render_at, results, several_signals, talk_to,
-    talking_like_the_design, task, tell, text, text_like_the_design, verifying,
+    LANGUAGES, app, changed, checked, github, give_results, like_the_design,
+    like_the_design_with_pull_requests, main_moved_on, mika_asks_for_changes, named, now, open,
+    press_keys, pull_request, put, render, render_at, results, review_details, several_signals,
+    talk_to, talking_like_the_design, task, tell, test_fails_on_github, text, text_like_the_design,
+    verifying, with_check, with_review,
 };
 use crate::parts::control;
 use crate::reader::Results;
@@ -321,6 +324,53 @@ fn the_closed_tasks_are_a_list_over_the_board() {
     after_keys("closed-keys", &TWO, like_the_pictures, "v ");
     after_keys("closed-retry", &TWO, like_the_pictures, "vt");
     after_keys("no-closed", &TWO, |_| app(Scheme::Dark, vec![]), "v");
+}
+
+#[test]
+fn a_board_shows_which_pull_requests_need_the_user_and_which_do_not() {
+    for size in SIZES {
+        golden(
+            "board-pull-request",
+            &TWO,
+            &like_the_design_with_pull_requests(),
+            0,
+            size,
+        );
+    }
+}
+
+#[test]
+fn the_details_of_a_pull_request_say_what_github_says_and_what_waits_for_the_user() {
+    let cases = [
+        ("details-pull-request-changes", mika_asks_for_changes()),
+        ("details-pull-request-failed", test_fails_on_github()),
+        ("details-pull-request-conflict", main_moved_on()),
+        (
+            "details-pull-request-running",
+            with_check(github(), "lint", PullRequestCheckOutcome::Running),
+        ),
+        (
+            "details-pull-request-approved",
+            with_review(github(), "mika", ReviewVerdict::Approved, false),
+        ),
+    ];
+    for (name, status) in cases {
+        for size in SIZES {
+            golden_of(name, &TWO, size, || {
+                review_details(Scheme::Dark, size, status.clone())
+            });
+        }
+    }
+}
+
+#[test]
+fn the_closed_tasks_have_the_merged_ones() {
+    let make = |size: (u16, u16)| {
+        let mut app = app(Scheme::Dark, like_the_design_with_pull_requests());
+        render(&mut app, size.0, size.1);
+        app
+    };
+    after_keys("closed-merged", &TWO, make, "v");
 }
 
 #[test]

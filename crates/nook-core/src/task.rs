@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::event::{CheckStarted, PullRequest};
 use crate::issue::Issue;
+use crate::pull_request::{PullRequestStatus, PullRequestUnreachable};
 
 /// The ID of a task, a sequential number per project starting at 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -93,10 +94,13 @@ pub enum TaskState {
     /// The user gave the task up. Its worktree is removed and its branch kept, so
     /// that it can run again.
     Dropped,
+    /// Its pull request was merged on GitHub. Its worktree is removed and its branch
+    /// kept.
+    Merged,
 }
 
 impl TaskState {
-    pub(crate) const ALL: [Self; 10] = [
+    pub(crate) const ALL: [Self; 11] = [
         Self::Queued,
         Self::Preparing,
         Self::Running,
@@ -107,6 +111,7 @@ impl TaskState {
         Self::Error,
         Self::Cleaned,
         Self::Dropped,
+        Self::Merged,
     ];
 
     /// Whether the task has ended, so that nothing more happens to it unless
@@ -120,7 +125,8 @@ impl TaskState {
             | Self::Failed
             | Self::Error
             | Self::Cleaned
-            | Self::Dropped => true,
+            | Self::Dropped
+            | Self::Merged => true,
         }
     }
 
@@ -128,7 +134,7 @@ impl TaskState {
     /// branch and its worktree.
     #[must_use]
     pub fn is_closed(self) -> bool {
-        matches!(self, Self::Cleaned | Self::Dropped)
+        matches!(self, Self::Cleaned | Self::Dropped | Self::Merged)
     }
 
     /// The stored name of the state.
@@ -145,6 +151,7 @@ impl TaskState {
             Self::Error => "error",
             Self::Cleaned => "cleaned",
             Self::Dropped => "dropped",
+            Self::Merged => "merged",
         }
     }
 }
@@ -218,6 +225,10 @@ pub struct Task {
     pub commit: Option<String>,
     /// The pull request that Nook opened for the task, if it did.
     pub pull_request: Option<PullRequest>,
+    /// What GitHub said about that pull request last, if it was asked already.
+    pub pull_request_status: Option<PullRequestStatus>,
+    /// Why that is old, if GitHub does not answer anymore.
+    pub pull_request_unreachable: Option<PullRequestUnreachable>,
     /// The issue that the user started the task from, as they read it.
     pub issue: Option<Issue>,
 }

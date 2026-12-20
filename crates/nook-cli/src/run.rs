@@ -140,6 +140,7 @@ fn outcome(state: TaskState) -> &'static str {
         TaskState::Error => "ended in an error",
         TaskState::Cleaned => "was removed",
         TaskState::Dropped => "was dropped",
+        TaskState::Merged => "was merged",
         other => other.as_str(),
     }
 }

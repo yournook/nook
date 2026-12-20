@@ -640,7 +640,13 @@ mod tests {
         type_keys(&mut from_closed, "vo");
         crate::fixtures::give_results(&mut from_closed, closed_results);
 
-        for mut app in [from_board, from_details, from_talk, from_closed] {
+        let apps = [
+            Box::new(from_board),
+            Box::new(from_details),
+            Box::new(from_talk),
+            Box::new(from_closed),
+        ];
+        for mut app in apps {
             for line in [
                 "asked  from GitHub",
                 "#52 Login has no rate limit",

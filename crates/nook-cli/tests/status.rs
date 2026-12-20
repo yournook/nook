@@ -7,18 +7,22 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Output;
-use std::time::Duration;
+use std::time::{Duration, UNIX_EPOCH};
 
 use common::{LONG, StopDaemon};
 use nook_core::config::{OnFail, RiskLevel};
 use nook_core::event::{
     AgentPrompted, CheckOutcome, CheckResult, CommitRecorded, Decider, Decision, DiffSummary,
-    FileChange, MatchedRiskRule, Risk, Signal, SignalKind, SignalsFound, StateChanged, Subject,
-    TaskCreated, Verdict,
+    Event, FileChange, MatchedRiskRule, PullRequest, Risk, Signal, SignalKind, SignalsFound,
+    StateChanged, Subject, TaskCreated, Verdict,
 };
 use nook_core::issue::Issue;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
+use nook_core::pull_request::{
+    Comment, Conflict, Mergeability, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
+    PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict,
+};
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{
@@ -46,6 +50,8 @@ impl Fixture {
         self.home
             .command(env!("CARGO_BIN_EXE_nook"))
             .args(args)
+            // The pull requests that the tests record are not on GitHub.
+            .env("NOOK_FOLLOW_EVERY_MS", "3600000")
             .current_dir(self.repo.path())
             .output()
             .expect("nook should run")
@@ -116,6 +122,23 @@ impl Fixture {
                 signals: task.signals,
             };
             store.record_signals(id, found).expect("recorded");
+        }
+        if let Some((status, unreachable)) = task.on_github {
+            let pull_request = PullRequest {
+                number: 40,
+                url: "https://github.com/yournook/app/pull/40".to_owned(),
+                title: "Fix the login".to_owned(),
+                commit: "c0ffee".to_owned(),
+            };
+            store
+                .record_pull_request(id, pull_request.clone())
+                .expect("recorded");
+            let observed = Event::PullRequestObserved(Box::new(status));
+            let unreachable = unreachable.map(Event::PullRequestUnreachable);
+            for event in [observed].into_iter().chain(unreachable) {
+                let recorded = store.record_about_pull_request(id, &pull_request, event);
+                recorded.expect("recorded");
+            }
         }
         if let Some(decision) = task.decision {
             let change = StateChanged::decided(task.state, decision).expect("a valid decision");
@@ -207,28 +230,16 @@ impl Fixture {
                     "every check passed, but nothing changed compared to the base commit ba5e",
                 )
             },
-            Recorded {
-                files: Some(Vec::new()),
-                checks: vec![check("fmt", CheckOutcome::Passed, Some(0), 340)],
-                signals: signals(),
-                decision: Some(decision(Verdict::Approved {
-                    reason: Some("the empty change is intended".to_owned()),
-                })),
-                steps: &["agent", "check-1"],
-                ..Recorded::new(TaskState::NeedsReview, "every check passed, but")
-            },
-            Recorded {
-                files: Some(Vec::new()),
-                checks: vec![check("fmt", CheckOutcome::Passed, Some(0), 340)],
-                signals: signals(),
-                decision: Some(decision(Verdict::Rejected {
-                    reason: "not wanted:\n\u{1b}[31mred".to_owned(),
-                })),
-                steps: &["agent", "check-1"],
-                ..Recorded::new(TaskState::NeedsReview, "every check passed, but")
-            },
+            decided(Verdict::Approved {
+                reason: Some("the empty change is intended".to_owned()),
+            }),
+            decided(Verdict::Rejected {
+                reason: "not wanted:\n\u{1b}[31mred".to_owned(),
+            }),
             gate_not_passed(),
             high_risk(),
+            needs_the_user_on_github(),
+            merged(),
         ]
         .map(|task| self.record(task))
         .to_vec()
@@ -251,6 +262,8 @@ struct Recorded {
     /// What a person decided. The task is recorded in `state` and then
     /// decided about, so `state` must be Needs review.
     decision: Option<Decision>,
+    /// What GitHub says about its pull request, and why it says nothing newer.
+    on_github: Option<(PullRequestStatus, Option<PullRequestUnreachable>)>,
     /// The steps that have a log.
     steps: &'static [&'static str],
 }
@@ -269,8 +282,84 @@ impl Recorded {
             risk: None,
             signals: Vec::new(),
             decision: None,
+            on_github: None,
             steps: &[],
         }
+    }
+}
+
+fn decided(verdict: Verdict) -> Recorded {
+    Recorded {
+        files: Some(Vec::new()),
+        checks: vec![check("fmt", CheckOutcome::Passed, Some(0), 340)],
+        signals: signals(),
+        decision: Some(decision(verdict)),
+        steps: &["agent", "check-1"],
+        ..Recorded::new(TaskState::NeedsReview, "every check passed, but")
+    }
+}
+
+fn needs_the_user_on_github() -> Recorded {
+    Recorded {
+        files: Some(changed_files()),
+        on_github: Some((
+            on_github(PullRequestState::Open),
+            Some(PullRequestUnreachable {
+                last_answer: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+                detail: "gh: Bad \u{1b}[31mGateway (HTTP 502)".to_owned(),
+            }),
+        )),
+        ..Recorded::new(TaskState::Passed, "every check passed")
+    }
+}
+
+fn merged() -> Recorded {
+    Recorded {
+        files: Some(changed_files()),
+        on_github: Some((on_github(PullRequestState::Merged), None)),
+        ..Recorded::new(TaskState::Merged, "PR #40")
+    }
+}
+
+/// A pull request with one of everything that can be said about it.
+fn on_github(state: PullRequestState) -> PullRequestStatus {
+    let check = |name: &str, outcome, job: Option<u64>| PullRequestCheck {
+        name: name.to_owned(),
+        outcome,
+        url: Some("https://github.com/yournook/app/actions/runs/1".to_owned()),
+        job,
+        log: job.map(|job| {
+            PathBuf::from(format!(
+                "/home/dev/.nook/projects/app/logs/1/pull-request/{job}.log"
+            ))
+        }),
+    };
+    PullRequestStatus {
+        state,
+        commit: "c0ffee".to_owned(),
+        base: "main".to_owned(),
+        base_commit: Some("ba5e2".to_owned()),
+        mergeability: Mergeability::Conflict(Conflict {
+            base_commit: "ba5e2".to_owned(),
+            files: Some(vec!["src/login.rs".to_owned()]),
+        }),
+        checks: vec![
+            check("build", PullRequestCheckOutcome::Passed, None),
+            check("test", PullRequestCheckOutcome::Failed, Some(2)),
+        ],
+        reviews: vec![Review {
+            id: "PRR_1".to_owned(),
+            author: "mika".to_owned(),
+            verdict: ReviewVerdict::ChangesRequested,
+            is_answered: false,
+        }],
+        comments: vec![Comment {
+            author: "mika".to_owned(),
+            path: Some("src/login.rs".to_owned()),
+            line: Some(12),
+            body: "Why 3?".to_owned(),
+        }],
+        has_more: false,
     }
 }
 
@@ -481,6 +570,7 @@ fn the_documented_json_examples_are_the_real_output() {
             check("test", CheckOutcome::Failed, Some(101), 12_340),
             check("e2e", CheckOutcome::TimedOut, None, 600_000),
         ],
+        on_github: Some((on_github(PullRequestState::Open), None)),
         steps: &["agent", "check-1", "check-2"],
         ..Recorded::new(
             TaskState::Failed,

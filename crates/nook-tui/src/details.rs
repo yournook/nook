@@ -1842,6 +1842,33 @@ mod tests {
     }
 
     #[test]
+    fn a_long_name_of_an_agent_leaves_room_for_what_was_asked() {
+        let overview = TaskOverview {
+            prompt: Some("Make the login work again after the session has ended".to_owned()),
+            ..task(1, TaskState::Running, "setup finished", 60)
+        };
+        let mut results = results(&overview);
+        results.details.agent = Some("claude-with-the-long-name".to_owned());
+        let mut app = opened(overview, results, &named);
+
+        for (columns, rows) in [(120, 40), (80, 24)] {
+            let shown = text(&render(&mut app, columns, rows));
+            let mut parts = shown.split(['│', '\n']);
+            let row = parts.find_map(|part| part.trim().strip_prefix("▸ "));
+            let row = row.unwrap_or_else(|| panic!("nothing is chosen on:\n{shown}"));
+            let (asked, agent) = row
+                .split_once("…  ")
+                .unwrap_or_else(|| panic!("what was asked is not cut in {row:?}:\n{shown}"));
+
+            assert!(asked.starts_with("Make the login work"), "{shown}");
+            assert!(agent.starts_with("claude-with-"), "{shown}");
+            assert!(agent.ends_with('…'), "{shown}");
+            let (used, room) = (crate::text::width(agent), crate::text::width(row));
+            assert!(used <= room / 3, "{used} of {room} columns:\n{shown}");
+        }
+    }
+
+    #[test]
     fn slash_finds_in_the_text_and_n_and_shift_n_go_on_from_either_part() {
         let overview = task(1, TaskState::Running, "setup finished", 60);
         let mut running = results(&overview);

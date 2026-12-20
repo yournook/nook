@@ -2,7 +2,7 @@
                      │
   Projects           │ Queued                 1   Working                        4   Needs you                               6   Ready                       2
                      │ ────────────────────────   ────────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ─────────────────────────────
-▌ 1 app              │╭─ · 23 ──────────── 1m ─╮ ╭─ ▸ 22 ──────────────────── 0s ─╮ ┏━ ? 18 · issue #52 ━━━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ───────────────── 5h ─╮
+▌ 1 app              │╭─ · 23 ──────────── 1m ─╮ ╭─ ▸ 22 ──────────────────── 0s ─╮ ┏━ ? 18 ━ issue #52 ━━━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ───────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the changelog … │ │ Show unread messages in the s… │ ┃ Add rate limiting to the login endpoint ┃ │ Use the new logger in the … │
                      ││ waits for a slot       │ │ setup                          │ ┃ every check passed, but Specs are appr… ┃ │ every check passed          │
  ●2 api              │╰────────────────────────╯ ╰ ▸agent ·gates ·you ·PR ────────╯ ┗ ✓agent ✓gates ?you ·PR ━━━━━━━━━━━━━━━━━┛ ╰ ✓agent ✓gates -you ·PR ─────╯
@@ -12,17 +12,17 @@
     ✓1               │                           │ the agent works                │ │ every check passed, but lint: passed b… │ │ every check passed          │
                      │                           ╰ ▸agent ·gates ·you ·PR ────────╯ ╰ ✓agent ✓gates ?you ·PR ─────────────────╯ ╰ ✓agent ✓gates -you ·PR ─────╯
   4 docs             │
-    no open tasks    │                           ╭─ ▸ 20 ──────────────────── 8m ─╮ ╭─ ? 14 · issue #55 ───────────────── 1h ─╮
+    no open tasks    │                           ╭─ ▸ 20 ──────────────────── 8m ─╮ ╭─ ? 14 ─ issue #55 ───────────────── 1h ─╮
                      │                           │ Sort the search results by ne… │ │ Fix the crash when the config file is … │
                      │                           │ the agent works                │ │ the task changed nothing                │
                      │                           ╰ ▸agent ·gates ·you ·PR ────────╯ ╰ ✓agent ✓gates ?you ·PR ─────────────────╯
                      │
-                     │                           ╭─ ▸ 19 ──────────────────── 1m ─╮ ╭─ ? 12 · issue #47 ───────────────── 2h ─╮
+                     │                           ╭─ ▸ 19 ──────────────────── 1m ─╮ ╭─ ? 12 ─ issue #47 ───────────────── 2h ─╮
                      │                           │ Replace the hand-written date… │ │ Delete accounts never confirmed         │
                      │                           │ gate 2 of 4: lint              │ │ every check passed, but high risk: del… │
                      │                           ╰ ✓agent ▸gates ·you ·PR ────────╯ ╰ ✓agent ✓gates ?you ·PR ─────────────────╯
                      │
-                     │                                                              ╭─ ✗ 17 · issue #49 ──────────────── 25m ─╮
+                     │                                                              ╭─ ✗ 17 ─ issue #49 ──────────────── 25m ─╮
                      │                                                              │ Export the customer list as CSV         │
                      │                                                              │ test: exit code 101                     │
                      │                                                              ╰ ✓agent ✗gates ?you ·PR ─────────────────╯
@@ -109,7 +109,7 @@
 4:88-88 on surface
 4:89-90 dim on surface
 4:91-91 on surface
-4:92-92 dim on surface
+4:92-92 yellow on surface
 4:93-93 on surface
 4:94-98 dim on surface
 4:99-99 on surface
@@ -313,7 +313,7 @@
 14:84-85 line
 14:87-87 yellow bold
 14:89-90 dim
-14:92-92 dim
+14:92-92 line
 14:94-98 dim
 14:100-102 dim
 14:104-120 line
@@ -369,7 +369,7 @@
 19:84-85 line
 19:87-87 yellow bold
 19:89-90 dim
-19:92-92 dim
+19:92-92 line
 19:94-98 dim
 19:100-102 dim
 19:104-120 line
@@ -419,7 +419,7 @@
 24:84-85 red
 24:87-87 red bold
 24:89-90 dim
-24:92-92 dim
+24:92-92 red
 24:94-98 dim
 24:100-102 dim
 24:104-119 red

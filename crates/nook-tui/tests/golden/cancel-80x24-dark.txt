@@ -1,9 +1,9 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  Needs you 6
-  ? 18  Add rate limiting to the login e… every check passed, but Specs ar… 12m
+  ? 18 ─ #52 Add rate limiting to the lo… every check passed, but Specs ar… 12m
   ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
-  ? 14  Fix the crash when the config fi… the task changed nothing           1h
-  ? 12  Delete accounts never confirmed   every check passed, but high ris…  2h
+  ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
+  ? 12 ─ #47 Delete accounts never confi… every check passed, but high ris…  2h
   ╭─ Cancel task 23? ──────────────────────────────────────────────────── ✕ ─╮m
   │ Update the changelog for 0.4.0                                           │h
  W│                                                                          │
@@ -57,13 +57,14 @@
 1:11-11 dim
 2:2-2 yellow bold
 2:4-5 dim
-2:8-10 bold
-2:12-15 bold
-2:17-24 bold
-2:26-27 bold
-2:29-31 bold
-2:33-37 bold
-2:39-40 bold
+2:7-7 line
+2:9-11 dim
+2:13-15 bold
+2:17-20 bold
+2:22-29 bold
+2:31-32 bold
+2:34-36 bold
+2:38-40 bold
 2:42-46 yellow
 2:48-52 yellow
 2:54-60 yellow
@@ -88,13 +89,14 @@
 3:76-78 dim
 4:2-2 yellow bold
 4:4-5 dim
-4:8-10 bold
-4:12-14 bold
-4:16-20 bold
-4:22-25 bold
-4:27-29 bold
-4:31-36 bold
-4:38-40 bold
+4:7-7 line
+4:9-11 dim
+4:13-15 bold
+4:17-19 bold
+4:21-25 bold
+4:27-30 bold
+4:32-34 bold
+4:36-40 bold
 4:42-44 yellow
 4:46-49 yellow
 4:51-57 yellow
@@ -102,10 +104,12 @@
 4:77-78 dim
 5:2-2 yellow bold
 5:4-5 dim
-5:8-13 bold
-5:15-22 bold
-5:24-28 bold
-5:30-38 bold
+5:7-7 line
+5:9-11 dim
+5:13-18 bold
+5:20-27 bold
+5:29-33 bold
+5:35-40 bold
 5:42-46 yellow
 5:48-52 yellow
 5:54-60 yellow

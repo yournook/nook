@@ -122,7 +122,7 @@ pub(crate) fn is_taken() -> bool {
 /// Undoes what [`with_terminal`] did. Only the first call does anything, so
 /// that leaving the alternate screen a second time cannot move the cursor to
 /// where it was saved, over a message.
-fn give_back() {
+pub(crate) fn give_back() {
     if TAKEN.swap(false, Ordering::SeqCst) {
         // Nothing can be done about a terminal that cannot be written to.
         // The alternate screen has its own setting of the keys.

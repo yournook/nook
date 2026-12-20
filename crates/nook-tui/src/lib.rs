@@ -55,12 +55,16 @@ use crate::app::{App, Update};
 use crate::asker::{Answer, Ask};
 use crate::reader::{Read, Wanted};
 use crate::session::{Line, Sessions};
-use crate::terminal::{Tui, is_taken, with_terminal};
+use crate::terminal::{Tui, give_back, is_taken, with_terminal};
 use crate::theme::Theme;
 
 /// How long the loop waits for a message before it draws again, so that the
 /// ages of the tasks move.
 const TICK: Duration = Duration::from_secs(1);
+
+/// How long the UI has to end after a signal. It is more than the 2 s that
+/// crossterm waits for a terminal that does not tell what its keyboard can do.
+const LEAVE_WITHIN: Duration = Duration::from_secs(3);
 
 /// Everything that makes the UI do something.
 #[derive(Debug)]
@@ -110,6 +114,11 @@ pub fn run(
     spawn("signal", &sender, move |sender| {
         if signals.forever().next().is_some() {
             let _ = sender.send(Message::Leave);
+            // crossterm never returns from a question to a terminal that is
+            // gone, so the loop that takes the message may never start.
+            thread::sleep(LEAVE_WITHIN);
+            give_back();
+            std::process::exit(1);
         }
     });
     let (asks, asked) = mpsc::channel();

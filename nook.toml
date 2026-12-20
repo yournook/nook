@@ -35,13 +35,12 @@ name = "test"
 command = "scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments"
 timeout = "30m"
 
-# Needs https://mutants.rs. --no-config ignores a .cargo/mutants.toml, with which
-# an agent could leave out its own code. --test-package adds the tests of the
-# other packages, because tests in nook-cli cover much of nook-core.
+# The script says what it runs and why. The timeout is twice the time that a
+# change with 135 mutants took.
 [[gate]]
 name = "mutants"
-command = 'cargo mutants --no-config --jobs 2 --test-package nook-cli,nook-client,nook-core,nook-tui --in-diff "$NOOK_DIFF" --output "$NOOK_CHECK_DIR"'
-timeout = "1h"
+command = "scripts/mutants.sh"
+timeout = "45m"
 on_fail = "review"
 
 [[protect]]

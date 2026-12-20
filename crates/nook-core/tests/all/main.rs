@@ -1,0 +1,38 @@
+//! Every integration test of this crate, in one binary.
+//!
+//! macOS checks each new executable on its first run, one at a time, at about
+//! 0.3 s each. With one binary per file, `cargo mutants` waited for about 40 of
+//! these checks for every mutant.
+
+#![allow(clippy::duplicate_mod, reason = "the files share the module `common`")]
+
+#[path = "../agent.rs"]
+mod agent;
+#[path = "../check.rs"]
+mod check;
+#[path = "../clean.rs"]
+mod clean;
+#[path = "../commit.rs"]
+mod commit;
+#[path = "../daemon_shutdown.rs"]
+mod daemon_shutdown;
+#[path = "../environment.rs"]
+mod environment;
+#[path = "../logs.rs"]
+mod logs;
+#[path = "../prepare.rs"]
+mod prepare;
+#[path = "../refs.rs"]
+mod refs;
+#[path = "../repository_config.rs"]
+mod repository_config;
+#[path = "../scheduler.rs"]
+mod scheduler;
+#[path = "../serialize.rs"]
+mod serialize;
+#[path = "../store_processes.rs"]
+mod store_processes;
+#[path = "../tampering.rs"]
+mod tampering;
+#[path = "../worktree.rs"]
+mod worktree;

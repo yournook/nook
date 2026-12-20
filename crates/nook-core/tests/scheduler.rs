@@ -553,4 +553,8 @@ async fn a_task_that_is_queued_for_a_retry_is_not_cancelled_by_an_interruption()
     let cleaned = fixture.scheduler.clean(project.clone(), id).await.unwrap();
     assert_eq!(cleaned.outcome, Outcome::BranchDeleted);
     assert!(!first.worktree.exists());
+
+    // An agent that still waits would outlive the test.
+    fixture.open_gate();
+    fixture.wait_for(&[TaskState::Cleaned, Failed]).await;
 }

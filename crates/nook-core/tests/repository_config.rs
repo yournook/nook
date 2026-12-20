@@ -69,3 +69,25 @@ fn the_gates_that_fail_a_task_are_the_commands_of_ci() {
     expected.sort_unstable();
     assert_eq!(in_ci, expected);
 }
+
+/// A file that `tests/all/main.rs` does not name is not compiled, and its tests
+/// never run.
+#[test]
+fn every_test_file_belongs_to_a_test_binary() {
+    for name in ["nook-cli", "nook-core"] {
+        let package = root().join("crates").join(name);
+        let read = |path: &str| fs::read_to_string(package.join(path)).expect("the file exists");
+        let (main, manifest) = (read("tests/all/main.rs"), read("Cargo.toml"));
+        for entry in fs::read_dir(package.join("tests")).expect("there are tests") {
+            let path = entry.expect("the entry is readable").path();
+            if path.extension().is_some_and(|extension| extension == "rs") {
+                let file = path.file_name().expect("the file has a name").display();
+                assert!(
+                    main.contains(&format!("#[path = \"../{file}\"]"))
+                        || manifest.contains(&format!("path = \"tests/{file}\"")),
+                    "{name}/tests/all/main.rs does not name {file}"
+                );
+            }
+        }
+    }
+}

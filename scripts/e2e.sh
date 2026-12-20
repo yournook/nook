@@ -3,7 +3,7 @@
 # that must end Passed and one that must end Failed. Exits with 0 only if both
 # end as expected.
 #
-# Needs cargo, cargo-mutants, jq, and Claude Code with a login in your home
+# Needs cargo, cargo-mutants, cargo-nextest, jq, and Claude Code with a login in your home
 # directory, and uses that account. It tests the commit that is checked out, not
 # uncommitted changes. Nook runs with a temporary HOME, so it does not use
 # ~/.nook. Only the agent gets the real HOME, because Claude Code finds its login
@@ -12,7 +12,7 @@
 # If a case ends in another way, the temporary directory with the logs is kept.
 set -euo pipefail
 
-for tool in cargo cargo-mutants claude git jq rustc; do
+for tool in cargo cargo-mutants cargo-nextest claude git jq rustc; do
     command -v "$tool" >/dev/null || { echo "error: $tool is not installed" >&2; exit 1; }
 done
 

@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 
+use nook_core::branch::BranchName;
 use nook_core::issue::{Issue, OpenIssue, OpenIssues};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskId;
@@ -138,6 +139,7 @@ impl Form {
             Way::Issue(_) | Way::Pick => {}
         }
         self.first.clear();
+        self.suggest_branch("");
         self.row = self.rows().first().copied();
     }
 
@@ -152,12 +154,14 @@ impl Form {
         self.row = self.rows().first().copied();
     }
 
-    /// Shows the text of `issue`, or what the user made of it before.
+    /// Shows the text of `issue`, or what the user made of it before. The branch gets its
+    /// name from the title, unless the user has typed one, also for another issue.
     fn show_issue(&mut self, issue: Issue) {
         let mut text = Field::lines();
         text.insert(&issue.text());
         text.text().clone_into(&mut self.first);
         self.text = self.picker.drafts.remove(&issue.number).unwrap_or(text);
+        self.suggest_branch(BranchName::for_issue(&issue).as_str());
         self.way = Way::Issue(issue);
         self.row = self.rows().first().copied();
     }
@@ -291,7 +295,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use nook_core::issue::{Issue, OpenIssue, OpenIssues};
-    use nook_core::protocol::Request;
+    use nook_core::protocol::{Request, Response};
     use nook_core::subscription::TaskOverview;
     use nook_core::task::{TaskId, TaskState};
     use ratatui::crossterm::event::{
@@ -419,6 +423,138 @@ mod tests {
         let run = runs.next().expect("no task was asked for");
         assert!(runs.next().is_none());
         run
+    }
+
+    /// The dialog for a new task from the issue that `keys` find.
+    fn from_the_issue(keys: &str) -> App {
+        let mut app = picking(Ok(issues()));
+        type_keys(&mut app, keys);
+        press(&mut app, KeyCode::Enter);
+        app
+    }
+
+    /// Goes back to the issues and chooses the one that `keys` find.
+    fn choose_another(app: &mut App, keys: &str) {
+        switch(app);
+        app.event(Event::Key(control('u')));
+        type_keys(app, keys);
+        press(app, KeyCode::Enter);
+    }
+
+    /// Goes from the prompt to the branch, and takes away what is in its field.
+    fn clear_branch(app: &mut App) {
+        for _ in 0..3 {
+            press(app, KeyCode::Tab);
+        }
+        app.event(Event::Key(control('u')));
+    }
+
+    /// What is in the field for the branch.
+    fn branch(app: &App) -> &str {
+        app.form.as_ref().unwrap().branch.text()
+    }
+
+    /// Starts the task and returns the branch that is asked for.
+    #[track_caller]
+    fn branch_asked_for(app: &mut App) -> Option<String> {
+        press(app, KeyCode::Enter);
+        match app.asks.pop() {
+            Some(Ask::Do {
+                request: Request::Run { branch, .. } | Request::RunInteractive { branch, .. },
+                ..
+            }) => branch,
+            other => panic!("no task was asked for: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_branch_named_after_the_title_is_shown_and_left_to_the_daemon_to_be_free() {
+        let mut app = from_the_issue("accents");
+        shows(&mut app, "branch   search-ignores-accents ");
+        assert_eq!(branch_asked_for(&mut app), None);
+
+        // Also for a conversation.
+        let mut app = from_the_issue("accents");
+        press(&mut app, KeyCode::Tab);
+        press(&mut app, KeyCode::Tab);
+        press(&mut app, KeyCode::Char(' '));
+        assert_eq!(branch_asked_for(&mut app), None);
+    }
+
+    #[test]
+    fn a_branch_that_the_user_names_is_sent_and_an_empty_field_says_what_it_means() {
+        let mut app = from_the_issue("accents");
+        for _ in 0..3 {
+            press(&mut app, KeyCode::Tab);
+        }
+        type_keys(&mut app, "-again");
+        let asked = branch_asked_for(&mut app);
+        assert_eq!(asked.as_deref(), Some("search-ignores-accents-again"));
+
+        let mut app = from_the_issue("accents");
+        clear_branch(&mut app);
+        shows(&mut app, "search-ignores-accents, unless you name one");
+        assert_eq!(branch_asked_for(&mut app), None);
+    }
+
+    #[test]
+    fn a_branch_from_a_title_goes_with_its_issue_and_one_that_the_user_typed_stays() {
+        let mut app = from_the_issue("accents");
+        choose_another(&mut app, "receipt");
+        assert_eq!(branch(&app), "send-a-receipt-after-a-payment");
+        switch(&mut app);
+        switch(&mut app);
+        assert_eq!(branch(&app), "");
+        shows(&mut app, "nook/<id>, unless you name one");
+
+        let mut app = from_the_issue("accents");
+        clear_branch(&mut app);
+        type_keys(&mut app, "mine");
+        choose_another(&mut app, "receipt");
+        shows(&mut app, "branch   mine ");
+        assert_eq!(branch_asked_for(&mut app).as_deref(), Some("mine"));
+    }
+
+    #[test]
+    fn only_a_branch_that_the_user_typed_keeps_the_dialog_open_after_a_click_outside() {
+        for (name, is_open) in [("", false), ("mine", true)] {
+            let mut app = from_the_issue("accents");
+            if !name.is_empty() {
+                clear_branch(&mut app);
+                type_keys(&mut app, name);
+            }
+            screen(&mut app);
+            click(&mut app, Rect::new(0, 0, 1, 1));
+            assert_eq!(app.form.is_some(), is_open, "{name:?}");
+        }
+    }
+
+    #[test]
+    fn the_whole_name_that_a_task_got_is_said_on_a_narrow_screen() {
+        let mut app = from_the_issue("accents");
+        press(&mut app, KeyCode::Enter);
+        let Some(Ask::Do {
+            form,
+            project,
+            purpose,
+            ..
+        }) = app.asks.pop()
+        else {
+            panic!("no task was asked for");
+        };
+        // The longest name from a title, with the number that the daemon added.
+        let name = format!("{}-2", "a".repeat(55));
+        let mut created = task(100, TaskState::Preparing, "a slot was free", 0).task;
+        created.branch.clone_from(&name);
+        app.answered(Answer::Done {
+            form,
+            project,
+            purpose,
+            result: Ok(Box::new(Response::Task(created))),
+        });
+        let screen = text(&render(&mut app, 80, 24));
+        let said = format!("Created task 100 on {name}.");
+        assert!(screen.contains(&said), "no {said:?} on:\n{screen}");
     }
 
     #[test]

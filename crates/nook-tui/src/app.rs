@@ -1141,11 +1141,12 @@ mod tests {
         app.answered(done("web"));
         assert_eq!(
             app.bottom,
-            Bottom::Message("web: Created task 3.".to_owned())
+            Bottom::Message("web: Created task 3 on nook/3.".to_owned())
         );
 
         app.answered(done("api"));
-        assert_eq!(app.bottom, Bottom::Message("Created task 3.".to_owned()));
+        let said = "Created task 3 on nook/3.";
+        assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
 
         let refused = Answer::Done {
             form: 0,

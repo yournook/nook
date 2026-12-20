@@ -25,14 +25,14 @@ The daemon reads your login shell when it starts. If you change your `PATH` or y
 ## Run a task
 
 1. Update your local `main`. Nook fetches nothing: a task starts from the local branch and uses the `nook.toml` that is committed there.
-2. Start the task, in one of the two ways below. Name the branch after the issue, and name the files that you expect to change as the scope.
+2. Start the task, in one of the two ways below. Name the files that you expect to change as the scope. The branch is named after the issue: the terminal UI does it, and with `nook run` you do it yourself.
 3. Follow the task on the board, or with `nook status <task-id>`.
 
 A change does not write a changelog, so do not add a `CHANGELOG.md`. The subject of each commit says what changed for a user, because the notes of a release are written from it. The commit that Nook makes gets the title of the task as its subject.
 
 ### From the terminal UI
 
-Press `n`, and then `ctrl+t` to [choose the issue](terminal-ui.md#tasks-from-an-issue). Its title and text become the prompt. The agent cannot read GitHub, so add what else it needs, such as a comment of the issue. `tab` goes to the branch and the scope, and `enter` starts the task.
+Press `n`, and then `ctrl+t` to [choose the issue](terminal-ui.md#tasks-from-an-issue). Its title and text become the prompt, and its title the [name of the branch](terminal-ui.md#tasks-from-an-issue). The agent cannot read GitHub, so add what else it needs, such as a comment of the issue. `tab` goes to the branch and the scope, and `enter` starts the task.
 
 To talk to the agent instead, turn on [`Talk with the agent`](terminal-ui.md#talking-with-the-agent) in the same dialog.
 

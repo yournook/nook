@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":31}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":32}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
@@ -100,7 +100,7 @@ use crate::usage::{Usage, Watcher};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 31;
+pub const PROTOCOL_VERSION: u32 = 32;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -121,7 +121,9 @@ pub enum Request {
     Run {
         /// The project to run the task in.
         project: ProjectName,
-        /// The branch to create for the task, or the default one if missing.
+        /// The branch to create for the task. If it is missing, the daemon chooses a
+        /// free name after the title of the issue, or names the branch after the ID of
+        /// the task if there is no issue.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         branch: Option<String>,
         /// The name of a configured agent, or the default one if missing.
@@ -147,7 +149,9 @@ pub enum Request {
     RunInteractive {
         /// The project to run the task in.
         project: ProjectName,
-        /// The branch to create for the task, or the default one if missing.
+        /// The branch to create for the task. If it is missing, the daemon chooses a
+        /// free name after the title of the issue, or names the branch after the ID of
+        /// the task if there is no issue.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         branch: Option<String>,
         /// The name of a configured agent, or the default one if missing.

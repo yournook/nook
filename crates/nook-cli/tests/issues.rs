@@ -167,6 +167,9 @@ fn a_task_keeps_the_issue_that_it_was_started_from_and_its_pull_request_closes_i
             .nook(&["status", "1"])
             .contains("#52 Limit the login")
     );
+    // The terminal UI hears of the state later than the store has it, and refuses the
+    // keys until then.
+    terminal.wait_for_text(LONG, "✓ 1 ");
     terminal.send(b"o");
     terminal.wait_for_text(LONG, "asked  from GitHub");
     terminal.wait_for_text(LONG, "The whole text that the agent got:");

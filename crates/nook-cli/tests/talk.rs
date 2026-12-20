@@ -128,7 +128,12 @@ fn a_task_that_has_stopped_is_talked_about_again_with_i() {
     terminal.wait_for_text(LONG, "I have read it");
     let told = String::from_utf8(fixture.recorded("told")).expect("it is UTF-8");
     assert!(told.contains("passed: every check passed"), "{told}");
+    // The gate waits again, so that the result of the first time is gone from the screen
+    // before the second one is waited for.
+    fs::remove_file(fixture.record("checked")).expect("the record is there");
     terminal.send(b"two\r");
+    terminal.wait_for_text(LONG, "the gates run  gate 1 of 1: test");
+    fixture.release("checked");
     terminal.wait_for_text(LONG, "✓ ready  every check passed");
     let show = ["show", "nook/1:added"];
     assert_eq!(fixture.repo.git(&show).trim(), "two");

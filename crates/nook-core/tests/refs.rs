@@ -18,17 +18,21 @@ use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git};
 
 const LONG: Duration = Duration::from_secs(60);
 
-/// A `nook.toml` whose only gate runs `gate`.
+/// A `nook.toml` with two slots whose only gate runs `gate`.
 fn config(gate: &str) -> String {
+    config_with_slots(2, gate)
+}
+
+fn config_with_slots(slots: usize, gate: &str) -> String {
     format!(
-        "max_parallel = 2\n\
+        "max_parallel = {slots}\n\
          [[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\nargs = [\"{{prompt}}\"]\n\
          [[gate]]\nname = \"test\"\ncommand = \"{gate}\"\n"
     )
 }
 
-/// The project `app` with two slots. The prompt of a task is the path of the
-/// script that its agent runs.
+/// The project `app`, with two slots unless a test asks for another number. The
+/// prompt of a task is the path of the script that its agent runs.
 struct Fixture {
     home: TempHome,
     repo: TestRepo,
@@ -44,11 +48,19 @@ impl Fixture {
 
     /// `command` is that of the only gate.
     fn with_gate(command: &str) -> Self {
+        Self::with_config(&config(command))
+    }
+
+    fn with_slots(slots: usize) -> Self {
+        Self::with_config(&config_with_slots(slots, "true"))
+    }
+
+    fn with_config(config: &str) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
         repo.git(&["config", "user.name", "Dev"]);
         repo.git(&["config", "user.email", "dev@example.com"]);
-        repo.write_nook_toml(&config(command));
+        repo.write_nook_toml(config);
         repo.commit("initial commit");
         let nook = NookDir::new(home.nook_dir());
         let project: ProjectName = "app".parse().unwrap();
@@ -87,6 +99,14 @@ impl Fixture {
         let task = self.store.task(task.id).unwrap();
         assert!(in_time, "expected {expected:?}, last saw {task:?}");
         task
+    }
+
+    /// Waits until `task` has ended in any state, so that a wrong one fails the test
+    /// at once.
+    async fn wait_for_end(&self, task: &Task) -> Task {
+        let end = self.scheduler.wait(&self.project, task.id);
+        let ended = tokio::time::timeout(LONG, end).await;
+        ended.expect("the task ends").unwrap()
     }
 
     /// Runs `agent` in a task that must end in `expected`.
@@ -442,6 +462,59 @@ async fn an_agent_that_moves_the_branch_of_a_finished_task_sends_its_task_to_rev
 
     let new = head(&task.worktree);
     fixture.assert_changed(&task, "refs/heads/nook/1", Some(&old), Some(&new));
+}
+
+#[tokio::test]
+async fn an_agent_that_moves_the_branch_of_a_new_queued_task_sends_its_task_to_review() {
+    let fixture = Fixture::with_slots(1);
+    let old = fixture.repo.head();
+    fixture.repo.git(&["branch", "nook/2"]);
+    let gate = fixture.gate();
+    let agent =
+        committing()
+            .step(gate.step())
+            .step(run_git(&["update-ref", "refs/heads/nook/2", "HEAD"]));
+    let task = fixture.start("agent", agent).await;
+    fixture.wait_for(&task, TaskState::Running).await;
+
+    let queued = fixture.start("queued", FakeAgent::new()).await;
+    assert_eq!(queued.state, TaskState::Queued);
+    assert_eq!(queued.branch, "nook/2");
+    gate.open();
+
+    let task = fixture.wait_for_end(&task).await;
+    let new = head(&task.worktree);
+    fixture.assert_changed(&task, "refs/heads/nook/2", Some(&old), Some(&new));
+    // It cannot create its branch. Waited for, so that nothing outlives the test.
+    fixture.wait_for(&queued, TaskState::Error).await;
+}
+
+/// It may have run since the other task started, so its branch may have moved.
+#[tokio::test]
+async fn the_branch_of_a_task_that_is_queued_for_a_retry_is_not_reported() {
+    let fixture = Fixture::with_slots(1);
+    let retried = fixture.start("retried", FakeAgent::new().exit(1)).await;
+    fixture.wait_for(&retried, TaskState::Error).await;
+    let gate = fixture.gate();
+    let agent =
+        committing()
+            .step(gate.step())
+            .step(run_git(&["update-ref", "refs/heads/nook/1", "HEAD"]));
+    let task = fixture.start("agent", agent).await;
+    fixture.wait_for(&task, TaskState::Running).await;
+
+    let project = fixture.project.clone();
+    let retry = fixture.scheduler.retry(project, retried.id, None, None);
+    assert_eq!(retry.await.unwrap().state, TaskState::Queued);
+    gate.open();
+
+    let task = fixture.wait_for_end(&task).await;
+    let moved = fixture.repo.git(&["rev-parse", "refs/heads/nook/1"]);
+    assert_eq!(moved, head(&task.worktree));
+    assert_eq!(fixture.changes(&task), []);
+    assert_eq!(task.state, TaskState::Passed);
+    // Waited for, so that nothing outlives the test.
+    fixture.wait_for(&retried, TaskState::Error).await;
 }
 
 /// Checks out the new branch `name` in a worktree of its own.

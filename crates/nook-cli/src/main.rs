@@ -21,13 +21,13 @@ use clap::{ArgGroup, CommandFactory, Parser, Subcommand, value_parser};
 use nook_client::text::{lines, one_line};
 use nook_client::{self as client, EXIT_ALREADY_RUNNING};
 use nook_core::Error;
-use nook_core::config;
 use nook_core::daemon::Daemon;
 use nook_core::event::Verdict;
+use nook_core::init::{self, Initialized, NookToml};
 use nook_core::logging::{self, LogSink};
 use nook_core::paths::NookDir;
 use nook_core::pattern::PathPattern;
-use nook_core::project::{self, DisplayName, Project, Registration, Registry};
+use nook_core::project::{DisplayName, Project, Registration, Registry};
 use nook_core::protocol::{Request, Response};
 use nook_core::task::TaskId;
 use rustix::process::{Pid, Signal, getpid, kill_process, setsid, test_kill_process};
@@ -589,10 +589,12 @@ fn current_project(registry: &Registry) -> anyhow::Result<Project> {
 /// has, so that a run that stopped between the two steps can be completed.
 fn init(name: Option<DisplayName>) -> anyhow::Result<()> {
     let dir = std::env::current_dir().context("could not find the current directory")?;
-    let root = project::worktree_root(&dir)?;
     let nook = NookDir::from_home()?;
-    let home = config::home_settings(&nook)?;
-    match project::register(&nook, &dir, name.clone())? {
+    let Initialized {
+        registration,
+        nook_toml,
+    } = init::init(&nook, &dir, name.clone())?;
+    match registration {
         Registration::Added(project) => println!(
             "registered {} as the project \"{}\"",
             one_line(&project.git_dir.to_string_lossy()),
@@ -619,20 +621,18 @@ fn init(name: Option<DisplayName>) -> anyhow::Result<()> {
             );
         }
     }
-    let path = root.join("nook.toml");
-    if home.has_agent_and_gate() && path.symlink_metadata().is_err() {
-        println!(
+    match nook_toml? {
+        NookToml::NotNeeded => println!(
             "created no nook.toml, because ~/.nook/nook.toml has an agent and a gate\n\
              To change a setting for this project, commit a nook.toml to the default branch."
-        );
-    } else if config::create_template(&root)? {
-        println!(
+        ),
+        NookToml::Created(path) => println!(
             "created {}\n\
              Review it, then commit it to the default branch. Nook reads it only from there.",
             path.display()
-        );
-    } else {
-        println!("kept the existing {}", path.display());
+        ),
+        NookToml::Kept(path) => println!("kept the existing {}", path.display()),
+        NookToml::Untouched => unreachable!("a different name was refused above"),
     }
     Ok(())
 }

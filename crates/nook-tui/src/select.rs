@@ -818,7 +818,7 @@ mod tests {
         mouse(&mut app, MouseEventKind::Up(LEFT), to);
 
         let expected = format!("from\nblank \t\n{half} b\nuntil");
-        assert!(copied(&mut app) == Some(expected));
+        assert_eq!(copied(&mut app), Some(expected));
     }
 
     #[test]

@@ -59,7 +59,7 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 
 **Following a pull request changes nothing on GitHub.** While a task has an open pull request, Nook asks GitHub about it through `gh`, and only reads. If there is a conflict, it fetches the one commit of the base branch that conflicts and moves no branch or tag. What GitHub says never changes a verdict. Two things happen without you: a merged task is closed and its worktree is removed, after what was not committed has been committed to its branch, and the logs of failed jobs are saved beside those of the task. Nothing is fixed or sent to an agent until you ask.
 
-**Output cannot control your terminal.** While you talk to an interactive agent, Nook draws the screen that the output makes, and does not pass the output on. Nook escapes control characters, and characters that change the direction of text, in what it prints for people. Log files, `--json`, and the output of `nook task log` and `nook task diff` into a file or a pipe hold the original text. `--json` escapes control characters as JSON requires.
+**Output cannot control your terminal.** While you talk to an interactive agent, Nook draws the screen that the output makes, and does not pass the output on. The names, titles, and reasons in a notification lose their control characters first. Nook escapes control characters, and characters that change the direction of text, in what it prints for people. Log files, `--json`, and the output of `nook task log` and `nook task diff` into a file or a pipe hold the original text. `--json` escapes control characters as JSON requires.
 
 ## What Nook does not protect against
 

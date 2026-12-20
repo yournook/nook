@@ -8,8 +8,8 @@
     ┃│   Use the new l│ in        yournook/app                                                   │                │┃──╯
     ┃│ why it needs yo│ Anyone who can read yournook/app can read it. Enter sends it.            │                │┃
     ┃│ ▸ note left    │                                                                          │nd() waits, the │┃
-    ┃│   A retry can h│ title    A retry can hang in the mailer                                  │ change it, bec │┃
-    ┃│ gates          │                                                                          │an issue of its │┃
+    ┃│   A retry can h│ title    A retry can hang in the mailer                                  │change it,      │┃
+    ┃│ gates          │                                                                          │ds an issue of  │┃
     ┃│   ✓ test       │ The text, as it is sent. ↑ ↓ go through all of it.                       │                │┃
     ┃│ what the agent │  A retry can hang in the mailer                                          │                │┃
     ┃│   last message │                                                                          │                │┃

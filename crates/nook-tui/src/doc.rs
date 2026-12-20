@@ -12,7 +12,7 @@ use nook_client::text::{lines, one_line};
 use nook_core::task_log::reports_failure;
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::text::{fold, wrap};
+use crate::text::{fit_row, fold, word_rows, wrap};
 
 /// The most bytes of one line. What follows is shown as another line.
 const MAX_LINE: usize = 4096;
@@ -29,6 +29,15 @@ pub(crate) enum Kind {
     Patch,
     /// Lines that were given with their kinds, as in [`Doc::add`].
     Styled,
+}
+
+/// Where the rows of a line may end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Breaks {
+    /// At any column, for a log or a patch, where each column counts.
+    Anywhere,
+    /// Between words, for what a person or an agent wrote in sentences.
+    BetweenWords,
 }
 
 /// What a line of a patch or a log is.
@@ -53,6 +62,7 @@ pub(crate) enum LineKind {
 #[derive(Debug, Clone)]
 pub(crate) struct Doc {
     kind: Kind,
+    breaks: Breaks,
     bytes: Vec<u8>,
     /// Where each line begins. The last one may be empty and not begun yet.
     starts: Vec<usize>,
@@ -67,6 +77,7 @@ impl Doc {
     pub(crate) fn new(kind: Kind) -> Self {
         Self {
             kind,
+            breaks: Breaks::Anywhere,
             bytes: Vec::new(),
             starts: vec![0],
             formatted: Cell::new(0),
@@ -81,6 +92,11 @@ impl Doc {
             doc.add(kind, text);
         }
         doc
+    }
+
+    /// The same text, with its rows broken as `breaks` says.
+    pub(crate) fn broken(self, breaks: Breaks) -> Self {
+        Self { breaks, ..self }
     }
 
     /// Adds one line to a text of [`Kind::Styled`]. A line break in it is a space.
@@ -159,12 +175,16 @@ impl Doc {
         None
     }
 
-    /// The rows of a line, at least one, each at most `columns` wide.
+    /// The rows of a line, at least one, each at most `columns` wide but for the spaces
+    /// that hang after a row that is broken between words.
     fn rows(&self, line: usize, columns: usize) -> Vec<String> {
         let bytes = self.line(line);
         self.formatted.set(self.formatted.get() + bytes.len());
         let text = String::from_utf8_lossy(bytes).replace('\t', TAB);
-        let mut rows = wrap(&text, columns, usize::MAX);
+        let mut rows = match self.breaks {
+            Breaks::Anywhere => wrap(&text, columns, usize::MAX),
+            Breaks::BetweenWords => word_rows(&text, columns),
+        };
         if rows.is_empty() {
             rows.push(String::new());
         }
@@ -444,7 +464,7 @@ impl Pager {
                 Row {
                     line,
                     from,
-                    text,
+                    text: fit_row(&text, columns),
                     found,
                 }
             });
@@ -526,7 +546,7 @@ impl Pager {
 mod tests {
     use unicode_segmentation::UnicodeSegmentation;
 
-    use super::{Doc, Kind, LineKind, MAX_LINE, Pager};
+    use super::{Breaks, Doc, Kind, LineKind, MAX_LINE, Pager};
     use crate::text::fold;
 
     fn doc(bytes: &[u8]) -> Doc {
@@ -686,6 +706,61 @@ mod tests {
         let mut empty = Pager::new(doc(b""), false);
         assert!(!empty.find("a", true));
         assert!(!empty.find("a", false));
+    }
+
+    fn prose(text: &str) -> Pager {
+        Pager::new(doc(text.as_bytes()).broken(Breaks::BetweenWords), false)
+    }
+
+    #[test]
+    fn a_text_in_sentences_is_broken_between_words_and_a_log_at_the_last_column() {
+        let text = "alpha beta gamma\n";
+        assert_eq!(view(&mut prose(text), 10, 5), ["alpha beta", "gamma"]);
+        assert_eq!(view(&mut prose(text), 11, 5), ["alpha beta ", "gamma"]);
+        assert_eq!(view(&mut prose(text), 16, 5), ["alpha beta gamma"]);
+        let log = &mut Pager::new(doc(text.as_bytes()), false);
+        assert_eq!(view(log, 10, 5), ["alpha beta", " gamma"]);
+        // The space at the end of a row is not drawn, but it is in the line.
+        let rows = prose(text).view(10, 5, None);
+        let froms: Vec<usize> = rows.iter().map(|row| row.from).collect();
+        assert_eq!(froms, [0, 11]);
+        let rows = prose(text).view(5, 5, None);
+        let froms: Vec<usize> = rows.iter().map(|row| row.from).collect();
+        assert_eq!(froms, [0, 6, 11]);
+    }
+
+    #[test]
+    fn scrolling_and_another_width_go_by_the_rows_between_words() {
+        let mut pager = prose("one two three\nfour\n");
+        assert_eq!(view(&mut pager, 7, 2), ["one two", "three"]);
+        pager.scroll(1);
+        assert_eq!(view(&mut pager, 7, 2), ["three", "four"]);
+        pager.scroll(-1);
+        pager.half_page(true);
+        assert_eq!(view(&mut pager, 7, 2), ["three", "four"]);
+        // In fewer columns the same text has more rows, each a word.
+        pager.go_to_start();
+        assert_eq!(view(&mut pager, 5, 4), ["one ", "two ", "three", "four"]);
+        pager.scroll(2);
+        assert_eq!(view(&mut pager, 5, 2), ["three", "four"]);
+        pager.go_to_end();
+        assert_eq!(view(&mut pager, 13, 2), ["one two three", "four"]);
+        assert_eq!(view(&mut pager, 4, 3), ["thre", "e", "four"]);
+    }
+
+    #[test]
+    fn what_was_found_over_a_break_between_words_is_marked_in_both_rows() {
+        let mut pager = prose("alpha beta gamma\nbeta\n");
+        let needle = fold("BETA GAMMA");
+        assert!(pager.find(&needle, true));
+        let rows = pager.view(10, 5, Some(&needle));
+        let found: Vec<Vec<(usize, usize)>> = { rows.iter() }
+            .map(|row| row.found.iter().map(|at| (at.start, at.end)).collect())
+            .collect();
+        // The space that hangs after the first row is the eleventh grapheme.
+        assert_eq!(found, [vec![(6, 11)], vec![(0, 5)], vec![]]);
+        assert!(pager.points_at(0));
+        assert!(!pager.find(&fold("beta  gamma"), true));
     }
 
     #[test]

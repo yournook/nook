@@ -423,7 +423,7 @@ mod tests {
     use crate::Error;
     use crate::bases::Bases;
     use crate::event::{Event, RecordedEvent};
-    use crate::pull_request::{Mergeability, PullRequestState, PullRequestStatus};
+    use crate::pull_request::{Mergeability, PullRequestState, PullRequestStatus, Rules};
     use crate::task::TaskId;
     use crate::task_git::TaskGit;
 
@@ -660,6 +660,9 @@ mod tests {
             reviews: Vec::new(),
             comments: Vec::new(),
             has_more: false,
+            is_draft: false,
+            rules: Rules::Unknown,
+            checks_registered: false,
         };
         let bases = Bases::read(&[RecordedEvent {
             seq: 1,

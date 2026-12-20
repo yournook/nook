@@ -2,10 +2,10 @@
                      │
   Pr┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 3
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                                                      merging stays with you ┃──
-▌ 1 ┃ ✓ ready  PR #40 approved                                                                      tab next task  ┃ ━┓
+▌ 1 ┃ ✓ ready  PR #40 ✓ ready to merge                                                              tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… ┃
-    ┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃  ┃
-    ┃│   #47 Delete accounts that were n…  claude │ │ approved, nook/12 into main, 1 commit                       │┃━━┛
+    ┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃… ┃
+    ┃│   #47 Delete accounts that were n…  claude │ │ ✓ ready to merge, nook/12 into main, 1 commit               │┃━━┛
     ┃│ pull request                               │ │ closes issue #47                                            │┃
     ┃│ ▸ #40 Delete accounts never confirmed      │ │                                                             │┃ ─╮
     ┃│ gates                                      │ │ checks on GitHub  none                                      │┃… │
@@ -105,6 +105,7 @@
 6:52-52 dim
 6:114-114 dim
 6:115-115 bold
+6:116-116 dim
 6:118-118 dim
 7:4-5 bold
 7:43-48 dim

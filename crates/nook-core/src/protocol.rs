@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":35}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":37}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
@@ -101,7 +101,7 @@ use crate::usage::{Usage, Watcher};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 36;
+pub const PROTOCOL_VERSION: u32 = 37;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -1048,7 +1048,8 @@ mod tests {
     use crate::note_issue::IssueDraft;
     use crate::pull_request::{
         Comment, Conflict, Mergeability, Plan, PullRequestCheck, PullRequestCheckOutcome,
-        PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Target,
+        PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
+        Target,
     };
     use crate::status::{AgentReport, CheckReport, StepLog, UnfinishedCheck, UnfinishedState};
     use crate::subscription::{Slots, TaskOverview};
@@ -1806,6 +1807,9 @@ mod tests {
                 },
             ],
             has_more: false,
+            is_draft: true,
+            rules: Rules::NeedsApproval,
+            checks_registered: true,
         }
     }
 

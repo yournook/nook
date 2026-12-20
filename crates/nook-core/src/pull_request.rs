@@ -17,6 +17,7 @@
 //! twice.
 
 mod answer;
+mod readiness;
 mod status;
 
 use std::fmt::Write as _;
@@ -47,10 +48,12 @@ use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 
 pub(crate) use answer::BATCH;
+pub(crate) use readiness::readiness;
+pub use readiness::{Checks, Open, Readiness, Stop};
 pub(crate) use status::problems;
 pub use status::{
     Comment, Conflict, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome,
-    PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict,
+    PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
 };
 
 /// The remote that Nook pushes to.

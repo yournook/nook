@@ -17,7 +17,8 @@ use crate::event::SignalKind;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::pull_request::{
-    Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus, ReviewVerdict,
+    Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus, Readiness,
+    ReviewVerdict,
 };
 use crate::scheduler::Scheduler;
 use crate::status::TaskDetails;
@@ -170,6 +171,15 @@ impl Fixture {
         problems.map(|problem| problem.to_string()).collect()
     }
 
+    /// What the card of task 1 says after the number of its open pull request.
+    #[track_caller]
+    fn readiness(&self) -> String {
+        match self.task().pull_request_readiness() {
+            Readiness::Open(open) => open.to_string(),
+            other => panic!("not open: {other:?}"),
+        }
+    }
+
     fn status(&self) -> PullRequestStatus {
         self.task().pull_request_status.expect("GitHub was asked")
     }
@@ -222,6 +232,27 @@ impl Fixture {
         commit
     }
 
+    /// Makes the pushes of task 1 look `ago` older, as if that time had passed.
+    fn push_earlier(&self, ago: Duration) {
+        let database = NookDir::new(self.home.nook_dir()).database(&project());
+        let database = rusqlite::Connection::open(database).unwrap();
+        let ago = ago.as_millis();
+        // The events are append-only, so the trigger that says so steps aside meanwhile.
+        database
+            .execute_batch(&format!(
+                "BEGIN;
+                 DROP TRIGGER events_are_not_updated;
+                 UPDATE events SET recorded_at = recorded_at - {ago}
+                     WHERE task_id = 1 AND kind = 'pull_request_recorded';
+                 CREATE TRIGGER events_are_not_updated BEFORE UPDATE ON events
+                 BEGIN
+                     SELECT RAISE(ABORT, 'events are append-only');
+                 END;
+                 COMMIT;"
+            ))
+            .unwrap();
+    }
+
     /// The diff that the gate got last.
     fn diff(&self) -> String {
         fs::read_to_string(self.home.path().join("diff")).unwrap()
@@ -247,12 +278,17 @@ async fn the_status_goes_through_checks_and_reviews_and_the_task_stays_passed() 
         outcomes
     };
 
+    // Right after the push, GitHub may only not have registered the checks yet.
+    fixture.round().await;
+    assert_eq!(fixture.readiness(), "▸ waits for GitHub");
+
     fixture
         .github
         .set_checks(1, &[("build", Some("SUCCESS")), ("test", None)]);
     fixture.round().await;
     assert_eq!(fixture.problems(), Vec::<String>::new());
     assert_eq!(verdict(&fixture), [Passed, Running]);
+    assert_eq!(fixture.readiness(), "▸ checks run");
 
     fixture.github.set_job_log(101, "it broke\n");
     let failed = [("build", Some("SUCCESS")), ("test", Some("FAILURE"))];
@@ -275,6 +311,14 @@ async fn the_status_goes_through_checks_and_reviews_and_the_task_stays_passed() 
     fixture.github.set_checks(1, &passed);
     fixture.round().await;
     assert_eq!(fixture.problems(), Vec::<String>::new());
+    assert_eq!(fixture.readiness(), "✓ ready to merge");
+
+    // A draft is no problem, but GitHub does not merge it.
+    fixture.github.set_draft(1, true);
+    fixture.round().await;
+    assert_eq!(fixture.readiness(), "✓ checks passed, draft");
+    assert_eq!(fixture.problems(), Vec::<String>::new());
+    fixture.github.set_draft(1, false);
 
     for conclusion in ["CANCELLED", "TIMED_OUT", "ACTION_REQUIRED"] {
         fixture.github.set_checks(1, &[("test", Some(conclusion))]);
@@ -298,6 +342,21 @@ async fn the_status_goes_through_checks_and_reviews_and_the_task_stays_passed() 
     let events = fixture.events();
     fixture.round().await;
     assert_eq!(fixture.events(), events);
+}
+
+#[tokio::test]
+async fn a_pull_request_without_checks_is_ready_two_minutes_after_the_push() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.round().await;
+    assert_eq!(fixture.readiness(), "▸ waits for GitHub");
+
+    fixture.push_earlier(Duration::from_secs(100));
+    fixture.round().await;
+    assert_eq!(fixture.readiness(), "▸ waits for GitHub");
+
+    fixture.push_earlier(Duration::from_secs(20));
+    fixture.round().await;
+    assert_eq!(fixture.readiness(), "✓ ready to merge");
 }
 
 #[tokio::test]

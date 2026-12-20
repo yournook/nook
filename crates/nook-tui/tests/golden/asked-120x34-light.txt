@@ -12,13 +12,13 @@
     ┃│ commits  1                                 │ │ The old one writes to a file that nobody reads.             │┃d │
     ┃│   ccccccc Use the new logger               │ │                                                             │┃──╯
     ┃│ changes  1 file                            │ │ Nook added after the prompt:                                │┃
-    ┃│   src/mailer.rs                     +12 -5 │ │ Nook, which started you, adds this: nobody can answer you w │┃
-    ┃│ logs                                       │ │ hile you work. If you found something outside this task tha │┃
-    ┃│   setup                                    │ │ t a person has to deal with, or could not make a decision t │┃
-    ┃│   agent                                    │ │ hat is theirs, end your last message with a note: a line wi │┃
-    ┃│                                            │ │ th <nook-note>, then what they have to know, then a line wi │┃
-    ┃│                                            │ │ th </nook-note>. A report of what you did is no note. Most  │┃
-    ┃│                                            │ │ tasks need none, so leave it out then.                      │┃
+    ┃│   src/mailer.rs                     +12 -5 │ │ Nook, which started you, adds this: nobody can answer you   │┃
+    ┃│ logs                                       │ │ while you work. If you found something outside this task    │┃
+    ┃│   setup                                    │ │ that a person has to deal with, or could not make a         │┃
+    ┃│   agent                                    │ │ decision that is theirs, end your last message with a note: │┃
+    ┃│                                            │ │ a line with <nook-note>, then what they have to know, then  │┃
+    ┃│                                            │ │ a line with </nook-note>. A report of what you did is no    │┃
+    ┃│                                            │ │ note. Most tasks need none, so leave it out then.           │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -250,95 +250,88 @@
 14:97-99 dim
 14:101-106 dim
 14:108-110 dim
-14:112-112 dim
 14:114-114 line
 14:115-115 green
 15:4-5 green
 15:7-10 blue bold
 15:50-50 green
 15:52-52 line
-15:54-57 dim
-15:59-61 dim
-15:63-67 dim
-15:69-70 dim
-15:72-74 dim
-15:76-80 dim
-15:82-90 dim
-15:92-98 dim
-15:100-103 dim
-15:105-108 dim
-15:110-112 dim
+15:54-58 dim
+15:60-62 dim
+15:64-68 dim
+15:70-71 dim
+15:73-75 dim
+15:77-81 dim
+15:83-91 dim
+15:93-99 dim
+15:101-104 dim
+15:106-109 dim
 15:114-114 line
 15:115-115 green
 16:4-5 green
 16:50-50 green
 16:52-52 line
-16:54-54 dim
-16:56-56 dim
-16:58-63 dim
-16:65-67 dim
-16:69-70 dim
-16:72-75 dim
-16:77-81 dim
-16:83-84 dim
-16:86-90 dim
-16:92-94 dim
-16:96-99 dim
-16:101-101 dim
-16:103-110 dim
-16:112-112 dim
+16:54-57 dim
+16:59-59 dim
+16:61-66 dim
+16:68-70 dim
+16:72-73 dim
+16:75-78 dim
+16:80-84 dim
+16:86-87 dim
+16:89-93 dim
+16:95-97 dim
+16:99-102 dim
+16:104-104 dim
 16:114-114 line
 16:115-115 green
 17:4-5 green
 17:50-50 green
 17:52-52 line
-17:54-56 dim
-17:58-59 dim
-17:61-67 dim
-17:69-71 dim
-17:73-76 dim
-17:78-81 dim
-17:83-89 dim
-17:91-94 dim
-17:96-96 dim
-17:98-102 dim
-17:104-104 dim
-17:106-109 dim
-17:111-112 dim
+17:54-61 dim
+17:63-66 dim
+17:68-69 dim
+17:71-77 dim
+17:79-81 dim
+17:83-86 dim
+17:88-91 dim
+17:93-99 dim
+17:101-104 dim
+17:106-106 dim
+17:108-112 dim
 17:114-114 line
 17:115-115 green
 18:4-5 green
 18:50-50 green
 18:52-52 line
-18:54-55 dim
-18:57-68 dim
-18:70-73 dim
-18:75-78 dim
-18:80-83 dim
-18:85-88 dim
-18:90-91 dim
-18:93-97 dim
-18:99-102 dim
-18:104-104 dim
-18:106-109 dim
-18:111-112 dim
+18:54-54 dim
+18:56-59 dim
+18:61-64 dim
+18:66-77 dim
+18:79-82 dim
+18:84-87 dim
+18:89-92 dim
+18:94-97 dim
+18:99-100 dim
+18:102-106 dim
+18:108-111 dim
 18:114-114 line
 18:115-115 green
 19:4-5 green
 19:50-50 green
 19:52-52 line
-19:54-55 dim
-19:57-69 dim
-19:71-71 dim
-19:73-78 dim
-19:80-81 dim
-19:83-86 dim
-19:88-90 dim
-19:92-94 dim
-19:96-97 dim
-19:99-100 dim
-19:102-106 dim
-19:108-111 dim
+19:54-54 dim
+19:56-59 dim
+19:61-64 dim
+19:66-78 dim
+19:80-80 dim
+19:82-87 dim
+19:89-90 dim
+19:92-95 dim
+19:97-99 dim
+19:101-103 dim
+19:105-106 dim
+19:108-109 dim
 19:114-114 line
 19:115-115 green
 20:4-5 green
@@ -347,11 +340,13 @@
 20:54-58 dim
 20:60-63 dim
 20:65-69 dim
-20:71-72 dim
-20:74-78 dim
-20:80-81 dim
-20:83-85 dim
-20:87-91 dim
+20:71-74 dim
+20:76-80 dim
+20:82-83 dim
+20:85-89 dim
+20:91-92 dim
+20:94-96 dim
+20:98-102 dim
 20:114-114 line
 20:115-115 green
 21:4-5 green

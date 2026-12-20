@@ -177,8 +177,9 @@ impl ProcessGroup {
     }
 }
 
-/// Sends `SIGKILL` to a group when it is dropped, for a group whose work can be given
-/// up at any time.
+/// Kills a group when it is dropped, for a group whose work can be given up at any
+/// time. A task goes on as [`kill`] does, and says so in the log if the group is not
+/// gone then.
 #[derive(Debug)]
 pub(crate) struct KillOnDrop(Option<ProcessGroup>);
 
@@ -199,8 +200,17 @@ impl KillOnDrop {
 
 impl Drop for KillOnDrop {
     fn drop(&mut self) {
-        if let Some(group) = &self.0 {
-            group.send(Signal::KILL);
+        let Some(group) = self.0.take() else {
+            return;
+        };
+        // At once, in case the runtime is shutting down and runs no task anymore.
+        group.send(Signal::KILL);
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            runtime.spawn(async move {
+                if let Err(error) = kill(vec![group]).await {
+                    tracing::warn!(%error, "a process group that nobody waits for is left");
+                }
+            });
         }
     }
 }

@@ -14,13 +14,13 @@
     ┃│ changes  1 file                            │ │ Support needs it to find a lost mail.                       │┃
     ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
     ┃│ logs                                       │ │ Nook added after the prompt:                                │┃
-    ┃│   setup                                    │ │ Nook, which started you, adds this: nobody can answer you w │┃
-    ┃│   agent                                    │ │ hile you work. If you found something outside this task tha │┃
-    ┃│                                            │ │ t a person has to deal with, or could not make a decision t │┃
-    ┃│                                            │ │ hat is theirs, end your last message with a note: a line wi │┃
-    ┃│                                            │ │ th <nook-note>, then what they have to know, then a line wi │┃
-    ┃│                                            │ │ th </nook-note>. A report of what you did is no note. Most  │┃
-    ┃│                                            │ │ tasks need none, so leave it out then.                      │┃
+    ┃│   setup                                    │ │ Nook, which started you, adds this: nobody can answer you   │┃
+    ┃│   agent                                    │ │ while you work. If you found something outside this task    │┃
+    ┃│                                            │ │ that a person has to deal with, or could not make a         │┃
+    ┃│                                            │ │ decision that is theirs, end your last message with a note: │┃
+    ┃│                                            │ │ a line with <nook-note>, then what they have to know, then  │┃
+    ┃│                                            │ │ a line with </nook-note>. A report of what you did is no    │┃
+    ┃│                                            │ │ note. Most tasks need none, so leave it out then.           │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │ run 1  claude-rules                                         │┃
     ┃│                                            │ │ Nook added before the prompt:                               │┃
@@ -283,94 +283,87 @@
 16:97-99 dim
 16:101-106 dim
 16:108-110 dim
-16:112-112 dim
 16:114-114 line
 16:115-115 green
 17:4-5 green
 17:50-50 green
 17:52-52 line
-17:54-57 dim
-17:59-61 dim
-17:63-67 dim
-17:69-70 dim
-17:72-74 dim
-17:76-80 dim
-17:82-90 dim
-17:92-98 dim
-17:100-103 dim
-17:105-108 dim
-17:110-112 dim
+17:54-58 dim
+17:60-62 dim
+17:64-68 dim
+17:70-71 dim
+17:73-75 dim
+17:77-81 dim
+17:83-91 dim
+17:93-99 dim
+17:101-104 dim
+17:106-109 dim
 17:114-114 line
 17:115-115 green
 18:4-5 green
 18:50-50 green
 18:52-52 line
-18:54-54 dim
-18:56-56 dim
-18:58-63 dim
-18:65-67 dim
-18:69-70 dim
-18:72-75 dim
-18:77-81 dim
-18:83-84 dim
-18:86-90 dim
-18:92-94 dim
-18:96-99 dim
-18:101-101 dim
-18:103-110 dim
-18:112-112 dim
+18:54-57 dim
+18:59-59 dim
+18:61-66 dim
+18:68-70 dim
+18:72-73 dim
+18:75-78 dim
+18:80-84 dim
+18:86-87 dim
+18:89-93 dim
+18:95-97 dim
+18:99-102 dim
+18:104-104 dim
 18:114-114 line
 18:115-115 green
 19:4-5 green
 19:50-50 green
 19:52-52 line
-19:54-56 dim
-19:58-59 dim
-19:61-67 dim
-19:69-71 dim
-19:73-76 dim
-19:78-81 dim
-19:83-89 dim
-19:91-94 dim
-19:96-96 dim
-19:98-102 dim
-19:104-104 dim
-19:106-109 dim
-19:111-112 dim
+19:54-61 dim
+19:63-66 dim
+19:68-69 dim
+19:71-77 dim
+19:79-81 dim
+19:83-86 dim
+19:88-91 dim
+19:93-99 dim
+19:101-104 dim
+19:106-106 dim
+19:108-112 dim
 19:114-114 line
 19:115-115 green
 20:4-5 green
 20:50-50 green
 20:52-52 line
-20:54-55 dim
-20:57-68 dim
-20:70-73 dim
-20:75-78 dim
-20:80-83 dim
-20:85-88 dim
-20:90-91 dim
-20:93-97 dim
-20:99-102 dim
-20:104-104 dim
-20:106-109 dim
-20:111-112 dim
+20:54-54 dim
+20:56-59 dim
+20:61-64 dim
+20:66-77 dim
+20:79-82 dim
+20:84-87 dim
+20:89-92 dim
+20:94-97 dim
+20:99-100 dim
+20:102-106 dim
+20:108-111 dim
 20:114-114 line
 20:115-115 green
 21:4-5 green
 21:50-50 green
 21:52-52 line
-21:54-55 dim
-21:57-69 dim
-21:71-71 dim
-21:73-78 dim
-21:80-81 dim
-21:83-86 dim
-21:88-90 dim
-21:92-94 dim
-21:96-97 dim
-21:99-100 dim
-21:102-106 dim
-21:108-111 dim
+21:54-54 dim
+21:56-59 dim
+21:61-64 dim
+21:66-78 dim
+21:80-80 dim
+21:82-87 dim
+21:89-90 dim
+21:92-95 dim
+21:97-99 dim
+21:101-103 dim
+21:105-106 dim
+21:108-109 dim
 21:114-114 line
 21:115-115 green
 22:4-5 green
@@ -379,11 +372,13 @@
 22:54-58 dim
 22:60-63 dim
 22:65-69 dim
-22:71-72 dim
-22:74-78 dim
-22:80-81 dim
-22:83-85 dim
-22:87-91 dim
+22:71-74 dim
+22:76-80 dim
+22:82-83 dim
+22:85-89 dim
+22:91-92 dim
+22:94-96 dim
+22:98-102 dim
 22:114-114 line
 22:115-115 green
 23:4-5 green

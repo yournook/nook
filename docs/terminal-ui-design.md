@@ -168,9 +168,9 @@ Below 100 columns, the list is above the text and has nine rows:
 ![The terminal of the agent at the left with a thick border, and its changes at the right](images/terminal-ui/talk-to-the-agent.png)
 
 - The terminal of the agent takes 52% of the width, and the changes take the rest. Below 100 columns only one of them is shown, and `d` switches.
-- **Status.** The row below the steps says where the conversation stands: `▸ working` in `mauve`, `? undecided` in `yellow`, or `✓ decided` in `green`, and the number of changed files. At its right is the button for the next step: `it is decided`, and then `finish and check`. While the keys go to the agent, its key is `ctrl+g a` or `ctrl+g f`.
+- **Status.** The row below the steps says where the conversation stands: `▸ working` in `mauve`, `? undecided` in `yellow`, or `✓ decided` in `green`, and the number of changed files. At its right is the button for the next step: `it is decided`, and then `end talk, run gates`. While the keys go to the agent, its key is `ctrl+g a` or `ctrl+g f`.
 - **After the end.** The frame has the color of the state, and the status row says what that of the details says. What the agent printed last stays.
-- While the keys go to the agent, its border is thick and `mauve`, and the last row shows only how to stop typing and how to finish. Otherwise its border is thin and `line`, and that of the changes is `blue`.
+- While the keys go to the agent, its border is thick and `mauve`, and the last row shows only how to stop typing and how to end the conversation: `type /exit end talk, run gates`. At its right is `other keys go to the agent`, or `keys go to the agent` below 100 columns. Otherwise its border is thin and `line`, and that of the changes is `blue`.
 - What the agent draws keeps its own colors. The mock draws a simple conversation in its place.
 
 ![The terminal of the agent in 80 columns](images/terminal-ui/talk-to-the-agent-80-columns.png)

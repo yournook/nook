@@ -17,7 +17,7 @@ use crate::details::Status;
 use crate::dialog::{frame_in, pager_rows, pane_border, status_line, steps_line, top_line};
 use crate::form::Known;
 use crate::parts::{Button, control, edge_hint, foot, titled};
-use crate::talk::{self, Part, Phase, Talk, TalkHits, buttons_with, can_start, is_talking};
+use crate::talk::{self, END, Part, Phase, Talk, TalkHits, buttons_with, can_start, is_talking};
 use crate::text::{width, wrap};
 use crate::theme::{Hue, Theme};
 
@@ -223,7 +223,7 @@ fn draw_changes(
 
 /// Where the conversation stands, in which color, and what the user can say about it.
 fn status(app: &App, overview: &TaskOverview, now: SystemTime) -> (Status, Hue, Vec<Button>) {
-    let next = "finish goes on to the gates";
+    let next = "next: the gates";
     let of_task = || {
         let details = app.details.as_ref();
         details.map(|details| Status::of(overview, details, &app.spaces.shown().looked, now))
@@ -254,7 +254,7 @@ fn status(app: &App, overview: &TaskOverview, now: SystemTime) -> (Status, Hue, 
         let more = "its changes are committed, and then the gates run";
         ("▸", "the session ends", more.to_owned(), Hue::Mauve, None)
     } else if is_decided {
-        let button = button('f', ["f", "ctrl+g f"], "finish and check");
+        let button = button('f', ["f", "ctrl+g f"], END);
         let more = match talk.changed() {
             Some(files) => changed(files),
             None => String::new(),
@@ -295,15 +295,20 @@ fn keys_of(app: &App, overview: &TaskOverview, part: Part) -> (Vec<Button>, &'st
     if talk.is_some_and(|talk| talk.phase == Phase::Typing) {
         let all = vec![
             Button::new(control('g'), "ctrl+g", "stop typing"),
-            Button::new(KeyCode::Char('f'), "/exit", "finish and check"),
+            Button::new(KeyCode::Char('f'), "type /exit", END),
         ];
-        return (all, "other keys go to the agent");
+        let others = match app.layout {
+            Layout::Columns => "other keys go to the agent",
+            // 80 columns have no room for more.
+            Layout::List => "keys go to the agent",
+        };
+        return (all, others);
     }
     let mut all = vec![Button::new(KeyCode::Char(' '), "space", "keys")];
     if talk.is_some() {
         all.extend([
             Button::new(KeyCode::Char('i'), "i", "type"),
-            Button::new(KeyCode::Char('f'), "f", "finish"),
+            Button::new(KeyCode::Char('f'), "f", END),
         ]);
     }
     all.push(Button::new(KeyCode::Char('q'), "q", "back"));

@@ -1,10 +1,10 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │ing to the login e… every check passed, but Specs ar… 12m
+  Projects           │limiting to the lo… every check passed, but Specs ar… 12m
                      │ API client from t… every check passed, but lint: pa… 50m
-▌ 1 app              │when the config fi… the task changed nothing           1h
-▌   ?6  ▸4  ·1  ✓2   │s never confirmed   every check passed, but high ris…  2h
-                     │tomer list as CSV   test: exit code 101               25m
+▌ 1 app              │rash when the conf… the task changed nothing           1h
+▌   ?6  ▸4  ·1  ✓2   │counts never confi… every check passed, but high ris…  2h
+                     │e customer list as… test: exit code 101               25m
  ●2 api              │oads to a backgrou… agent: exit code 1                 1h
     ?2  ▸1  ✓1       │
                      │ssages in the side… setup                              0s
@@ -58,11 +58,10 @@
 2:2-9 mauve on panel bold
 2:10-20 on panel
 2:21-21 yellow on panel bold
-2:22-24 #767a91 bold
-2:26-27 #767a91 bold
-2:29-31 #767a91 bold
-2:33-37 #767a91 bold
-2:39-40 #767a91 bold
+2:22-29 #767a91 bold
+2:31-32 #767a91 bold
+2:34-36 #767a91 bold
+2:38-40 #767a91 bold
 2:42-46 #8c806f
 2:48-52 #8c806f
 2:54-60 #8c806f
@@ -91,9 +90,9 @@
 4:7-20 on surface
 4:21-21 yellow on panel bold
 4:22-25 #767a91 bold
-4:27-29 #767a91 bold
-4:31-36 #767a91 bold
-4:38-40 #767a91 bold
+4:27-30 #767a91 bold
+4:32-34 #767a91 bold
+4:36-40 #767a91 bold
 4:42-44 #8c806f
 4:46-49 #8c806f
 4:51-57 #8c806f
@@ -112,9 +111,9 @@
 5:16-17 green on surface
 5:18-20 on surface
 5:21-21 yellow on panel bold
-5:22-22 #767a91 bold
-5:24-28 #767a91 bold
-5:30-38 #767a91 bold
+5:22-27 #767a91 bold
+5:29-33 #767a91 bold
+5:35-40 #767a91 bold
 5:42-46 #8c806f
 5:48-52 #8c806f
 5:54-60 #8c806f
@@ -124,10 +123,10 @@
 5:77-78 #56586d
 6:0-20 on panel
 6:21-21 yellow on panel bold
-6:22-26 #767a91 bold
-6:28-31 #767a91 bold
-6:33-34 #767a91 bold
-6:36-38 #767a91 bold
+6:22-22 #767a91 bold
+6:24-31 #767a91 bold
+6:33-36 #767a91 bold
+6:38-40 #767a91 bold
 6:42-46 #89556b
 6:48-51 #89556b
 6:53-56 #89556b

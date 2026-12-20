@@ -1468,7 +1468,6 @@ mod tests {
     fn the_list_shows_the_issue_beside_the_number_if_the_title_keeps_some_room() {
         let mut with_issue = task(4, TaskState::Running, "", 180);
         with_issue.issue = Some(issue(52));
-        with_issue.runs = 2;
         let tasks = vec![with_issue, task(12, TaskState::Running, "", 180)];
         let mut app = app(Scheme::Plain, tasks);
 

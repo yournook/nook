@@ -2,7 +2,7 @@
                      │
   Projects           │ Queued         1   Working              4   Needs you                  6   Ready              2
                      │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ────────── 0s ─╮ ┏━ ? 18 ━━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────── 5h ─╮
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ────────── 0s ─╮ ┏━ ? 18 ━ issue #52 ━━━ 12m ━┓ ╭─ ✓ 11 ──────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread message… │ ┃ Add rate limiting to the … ┃ │ Use the new logge… │
                      ││ waits for a s… │ │ setup                │ ┃ every check passed, but S… ┃ │ every check passed │
                      │╰────────────────╯ ╰──────────────────────╯ ┗ ✓agent ✓gates ?you ·PR ━━━━┛ ╰────────────────────╯
@@ -103,7 +103,13 @@
 4:70-70 on surface
 4:71-72 dim on surface
 4:73-73 on surface
-4:74-88 yellow on surface
+4:74-74 yellow on surface
+4:75-75 on surface
+4:76-80 dim on surface
+4:81-81 on surface
+4:82-84 dim on surface
+4:85-85 on surface
+4:86-88 yellow on surface
 4:89-89 on surface
 4:90-92 dim on surface
 4:93-93 on surface

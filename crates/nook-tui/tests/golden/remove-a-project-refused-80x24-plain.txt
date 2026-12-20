@@ -1,8 +1,8 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │ing to the login e… every check passed, but Specs ar… 12m
+  Projects           │limiting to the lo… every check passed, but Specs ar… 12m
                      │ API client from t… every check passed, but lint: pa… 50m
-▌ 1 app              │when the config fi… the task changed nothing           1h
+▌ 1 app              │rash when the conf… the task changed nothing           1h
 ▌ ╭─ Remove app from nook ─────────────────────────────────────────────── ✕ ─╮h
   │ /code/app                                                                │m
  ●│ Nook no longer shows it and runs no tasks in it.                         │h
@@ -42,11 +42,10 @@
 1:21-21 bold
 2:2-9 bold
 2:21-21 bold
-2:22-24 dim
-2:26-27 dim
-2:29-31 dim
-2:33-37 dim
-2:39-40 dim
+2:22-29 dim
+2:31-32 dim
+2:34-36 dim
+2:38-40 dim
 2:42-46 dim
 2:48-52 dim
 2:54-60 dim
@@ -71,9 +70,9 @@
 4:4-6 bold
 4:21-21 bold
 4:22-25 dim
-4:27-29 dim
-4:31-36 dim
-4:38-40 dim
+4:27-30 dim
+4:32-34 dim
+4:36-40 dim
 4:42-44 dim
 4:46-49 dim
 4:51-57 dim

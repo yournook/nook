@@ -1,10 +1,10 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │ing to the login e… every check passed, but Specs ar… 12m
+  Projects           │limiting to the lo… every check passed, but Specs ar… 12m
                      │ API client from t… every check passed, but lint: pa… 50m
-▌ 1 app              │when the config fi… the task changed nothing           1h
-▌   ?6  ▸4  ·1  ✓2   │s never confirmed   every check passed, but high ris…  2h
-                     │tomer list as CSV   test: exit code 101               25m
+▌ 1 app              │rash when the conf… the task changed nothing           1h
+▌   ?6  ▸4  ·1  ✓2   │counts never confi… every check passed, but high ris…  2h
+                     │e customer list as… test: exit code 101               25m
  ●2 api              │oads to a backgrou… agent: exit code 1                 1h
     ?2  ▸1  ✓1       │
                      │ssages in the side… setup                              0s
@@ -42,11 +42,10 @@
 1:21-21 bold
 2:2-9 bold
 2:21-21 bold
-2:22-24 dim
-2:26-27 dim
-2:29-31 dim
-2:33-37 dim
-2:39-40 dim
+2:22-29 dim
+2:31-32 dim
+2:34-36 dim
+2:38-40 dim
 2:42-46 dim
 2:48-52 dim
 2:54-60 dim
@@ -71,9 +70,9 @@
 4:4-6 bold
 4:21-21 bold
 4:22-25 dim
-4:27-29 dim
-4:31-36 dim
-4:38-40 dim
+4:27-30 dim
+4:32-34 dim
+4:36-40 dim
 4:42-44 dim
 4:46-49 dim
 4:51-57 dim
@@ -85,9 +84,9 @@
 5:6-6 reversed
 5:12-13 dim
 5:21-21 bold
-5:22-22 dim
-5:24-28 dim
-5:30-38 dim
+5:22-27 dim
+5:29-33 dim
+5:35-40 dim
 5:42-46 dim
 5:48-52 dim
 5:54-60 dim
@@ -96,10 +95,10 @@
 5:71-74 dim
 5:77-78 dim
 6:21-21 bold
-6:22-26 dim
-6:28-31 dim
-6:33-34 dim
-6:36-38 dim
+6:22-22 dim
+6:24-31 dim
+6:33-36 dim
+6:38-40 dim
 6:42-46 dim
 6:48-51 dim
 6:53-56 dim

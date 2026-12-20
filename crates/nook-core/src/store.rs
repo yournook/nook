@@ -209,18 +209,6 @@ CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree)
     // `fix` in the `retry` of the `state_changed` event, and one that moves a task from
     // Passed to Preparing. An older nook would push no other pull request for it.
     "",
-    // How often the task ran, which a client that follows the project shows. A run
-    // starts when a task that had ended is active or queued again.
-    r"
-ALTER TABLE tasks ADD COLUMN runs INTEGER NOT NULL DEFAULT 1;
-
-UPDATE tasks SET runs = 1 + (
-    SELECT COUNT(*) FROM events
-    WHERE task_id = tasks.id AND kind = 'state_changed'
-        AND json_extract(data, '$.from') NOT IN ('queued', 'preparing', 'running', 'verifying')
-        AND json_extract(data, '$.to') IN ('queued', 'preparing', 'running', 'verifying')
-);
-",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -235,7 +223,7 @@ const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM ev
 /// `apply_to_tasks` binds them.
 const TASK_COLUMNS: &str = "id, branch, worktree, state, reason, created_at, prompt, state_since, running_check, \
      previous_state, interactive, commit_hash, pull_request, issue, \
-     pull_request_status, pull_request_unreachable, push_failed, runs";
+     pull_request_status, pull_request_unreachable, push_failed";
 
 /// The tasks of a project and the last event they are derived from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -979,7 +967,7 @@ fn apply_to_tasks(
             let issue = created.issue.as_ref().map(to_json).transpose()?;
             conn.execute(
                 &format!(
-                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL, ?8, NULL, NULL, ?9, NULL, NULL, NULL, 1)"
+                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL, ?8, NULL, NULL, ?9, NULL, NULL, NULL)"
                 ),
                 params![
                     id,
@@ -997,8 +985,8 @@ fn apply_to_tasks(
         Event::StateChanged(change) => {
             conn.execute(
                 "UPDATE tasks SET state = ?2, reason = ?3, state_since = ?4, running_check = NULL, \
-                 previous_state = ?5, interactive = COALESCE(?6, interactive), push_failed = NULL, \
-                 runs = runs + ?7 WHERE id = ?1",
+                 previous_state = ?5, interactive = COALESCE(?6, interactive), push_failed = NULL \
+                 WHERE id = ?1",
                 params![
                     id,
                     change.to,
@@ -1006,7 +994,6 @@ fn apply_to_tasks(
                     recorded_at,
                     change.from,
                     change.interactive(),
-                    change.starts_run(),
                 ],
             )?;
         }
@@ -1261,7 +1248,6 @@ fn task_from_row(row: &Row<'_>) -> rusqlite::Result<Task> {
         pull_request_status: json_from_row(row, 14)?,
         pull_request_unreachable: json_from_row(row, 15)?,
         push_failed: json_from_row(row, 16)?,
-        runs: row.get(17)?,
     })
 }
 
@@ -2266,54 +2252,6 @@ INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since)
             [rebuilt[0].interactive, rebuilt[1].interactive],
             [false, true]
         );
-    }
-
-    #[test]
-    fn an_older_database_gets_how_often_each_task_ran() {
-        let fixture = Fixture::new();
-        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
-        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
-        let before = MIGRATIONS
-            .iter()
-            .position(|migration| migration.contains("ADD COLUMN runs"))
-            .unwrap();
-        for migration in &MIGRATIONS[..before] {
-            old.execute_batch(migration).unwrap();
-        }
-        old.pragma_update(None, "user_version", before).unwrap();
-        // Task 1 ran once and was approved. Task 2 was retried, and then checked again.
-        old.execute_batch(
-            r#"
-INSERT INTO events (task_id, kind, data, recorded_at) VALUES
-(1, 'task_created', '{"branch":"b1","worktree":"/w1","state":"queued","reason":"r"}', 1000),
-(1, 'state_changed', '{"from":"queued","to":"preparing","reason":"r"}', 1000),
-(1, 'state_changed', '{"from":"preparing","to":"running","reason":"r"}', 1000),
-(1, 'state_changed', '{"from":"running","to":"verifying","reason":"r"}', 1000),
-(1, 'state_changed', '{"from":"verifying","to":"needs_review","reason":"r"}', 1000),
-(1, 'state_changed', '{"from":"needs_review","to":"passed","reason":"r"}', 1000),
-(2, 'task_created', '{"branch":"b2","worktree":"/w2","state":"preparing","reason":"r"}', 1000),
-(2, 'state_changed', '{"from":"preparing","to":"error","reason":"r"}', 1000),
-(2, 'state_changed', '{"from":"error","to":"queued","reason":"r"}', 1000),
-(2, 'state_changed', '{"from":"queued","to":"preparing","reason":"r"}', 1000),
-(2, 'state_changed', '{"from":"preparing","to":"failed","reason":"r"}', 1000),
-(2, 'state_changed', '{"from":"failed","to":"verifying","reason":"r"}', 1000);
-INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since) VALUES
-(1, 'b1', '/w1', 'passed', 'r', 1000, 1000),
-(2, 'b2', '/w2', 'verifying', 'r', 1000, 1000);
-"#,
-        )
-        .unwrap();
-        drop(old);
-
-        let mut store = fixture.open();
-
-        let runs = |store: &EventStore| -> Vec<u32> {
-            let tasks = store.tasks().unwrap();
-            tasks.iter().map(|task| task.runs).collect()
-        };
-        assert_eq!(runs(&store), [1, 3]);
-        store.rebuild().unwrap();
-        assert_eq!(runs(&store), [1, 3]);
     }
 
     #[test]

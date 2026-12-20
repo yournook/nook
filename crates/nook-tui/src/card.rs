@@ -243,30 +243,21 @@ impl Progress {
     }
 }
 
-/// What follows the number of the task in the top line of its card: its issue, and
-/// its run if it ran more than once. `has_room` says whether parts fit, with the age
-/// at their right or without it. The user looks for a task by its issue, so the word
-/// `issue`, the run, and the age go before the number of the issue does.
-fn after_the_number(
+/// The issue of the task, as the top line of its card shows it after the number of the
+/// task. `has_room` says whether a text fits, with the age at its right or without it.
+/// The user looks for a task by its issue, so the word `issue` and then the age go
+/// before the number of the issue does.
+fn issue_label(
     overview: &TaskOverview,
-    has_room: impl Fn(&[String], bool) -> bool,
-) -> Vec<String> {
-    let run = (overview.runs > 1).then(|| format!("run {}", overview.runs));
-    let short = overview.issue.as_ref().map(|it| format!("#{}", it.number));
-    let long = short.as_ref().map(|short| format!("issue {short}"));
-    let parts = |issue: &Option<String>, run: &Option<String>| -> Vec<String> {
-        issue.iter().chain(run).cloned().collect()
-    };
-    let choices = [
-        (parts(&long, &run), true),
-        (parts(&short, &run), true),
-        (parts(&short, &None), true),
-        (parts(&short, &None), false),
-    ];
-    let mut choices = choices.into_iter();
-    choices
-        .find(|(parts, with_age)| has_room(parts, *with_age))
-        .map_or_else(Vec::new, |(parts, _)| parts)
+    has_room: impl Fn(Option<&str>, bool) -> bool,
+) -> Option<String> {
+    let short = format!("#{}", overview.issue.as_ref()?.number);
+    let long = format!("issue {short}");
+    if has_room(Some(&long), true) {
+        Some(long)
+    } else {
+        has_room(Some(&short), false).then_some(short)
+    }
 }
 
 /// Draws the card of `overview` into `area`, which is as wide as it is told
@@ -297,28 +288,29 @@ pub(crate) fn draw(
     row_ground(canvas, look, area, chosen);
     canvas.frame(area, border, line);
 
-    // The top: the mark, the number, the issue and the run, and the age on the right.
+    // The top: the mark, the number, the issue, and the age on the right.
     canvas.put(x + 2, y, &format!(" {} ", mark(overview)), theme.bold(hue));
     let number = fit(&overview.task.id.to_string(), between.saturating_sub(4));
     let age = format!(" {} ", age(overview.state_since, now));
     // There is a line between any two of them.
-    let has_room = |parts: &[String], with_age: bool| {
-        let parts: usize = parts.iter().map(|part| 3 + width(part)).sum();
+    let has_room = |issue: Option<&str>, with_age: bool| {
+        let issue = issue.map_or(0, |issue| 3 + width(issue));
         let age = if with_age { 1 + width(&age) } else { 0 };
-        4 + width(&number) + parts + age < between
+        4 + width(&number) + issue + age < between
     };
-    let parts = after_the_number(overview, has_room);
+    let issue = issue_label(overview, has_room);
+    let issue = issue.as_deref();
     let mut end = x + 5 + canvas.put(x + 5, y, &number, dim);
-    for part in &parts {
+    if let Some(issue) = issue {
         canvas.put(end, y, " ", dim);
         // The line of the border stays in the cell between the two spaces.
         end += 2;
-        end += canvas.put(end, y, &format!(" {part}"), dim);
+        end += canvas.put(end, y, &format!(" {issue}"), dim);
     }
-    if has_room(&parts, false) {
+    if has_room(issue, false) {
         canvas.put(end, y, " ", dim);
     }
-    if has_room(&parts, true) {
+    if has_room(issue, true) {
         canvas.put(right - 1 - columns(&age), y, &age, dim);
     }
 
@@ -548,20 +540,19 @@ mod tests {
     }
 
     /// Task 4, which has been running for 3 minutes.
-    fn running(issue: Option<u64>, runs: u32) -> TaskOverview {
+    fn running(issue: Option<u64>) -> TaskOverview {
         TaskOverview {
             issue: issue.map(|number| Issue {
                 number,
                 ..crate::fixtures::issue(52)
             }),
-            runs,
             ..task(4, TaskState::Running, "", 180)
         }
     }
 
     #[test]
     fn a_card_shows_the_issue_as_long_as_there_is_room() {
-        let overview = running(Some(176), 1);
+        let overview = running(Some(176));
         for (w, expected) in [
             (40, "╭─ ▸ 4 ─ issue #176 ────────────── 3m ─╮"),
             (28, "╭─ ▸ 4 ─ issue #176 ── 3m ─╮"),
@@ -577,27 +568,11 @@ mod tests {
     }
 
     #[test]
-    fn a_card_shows_the_issue_and_the_run_as_long_as_there_is_room() {
-        let overview = running(Some(176), 2);
-        for (w, expected) in [
-            (40, "╭─ ▸ 4 ─ issue #176 ─ run 2 ────── 3m ─╮"),
-            (36, "╭─ ▸ 4 ─ issue #176 ─ run 2 ── 3m ─╮"),
-            (35, "╭─ ▸ 4 ─ #176 ─ run 2 ─────── 3m ─╮"),
-            (30, "╭─ ▸ 4 ─ #176 ─ run 2 ── 3m ─╮"),
-            (29, "╭─ ▸ 4 ─ #176 ───────── 3m ─╮"),
-            (17, "╭─ ▸ 4 ─ #176 ──╮"),
-            (16, "╭─ ▸ 4 ─── 3m ─╮"),
-        ] {
-            assert_eq!(top(&overview, w, false), expected, "{w}");
-        }
-    }
-
-    #[test]
     fn the_line_between_the_numbers_is_that_of_the_border() {
-        let overview = running(Some(176), 2);
+        let overview = running(Some(176));
         for (w, expected) in [
-            (40, "┏━ ▸ 4 ━ issue #176 ━ run 2 ━━━━━━ 3m ━┓"),
-            (30, "┏━ ▸ 4 ━ #176 ━ run 2 ━━ 3m ━┓"),
+            (40, "┏━ ▸ 4 ━ issue #176 ━━━━━━━━━━━━━━ 3m ━┓"),
+            (22, "┏━ ▸ 4 ━ #176 ━━ 3m ━┓"),
             (17, "┏━ ▸ 4 ━ #176 ━━┓"),
             (16, "┏━ ▸ 4 ━━━ 3m ━┓"),
         ] {
@@ -606,18 +581,15 @@ mod tests {
     }
 
     #[test]
-    fn a_card_without_an_issue_shows_the_number_and_the_age_and_a_second_run() {
-        for (runs, w, expected) in [
-            (1, 40, "╭─ ▸ 4 ─────────────────────────── 3m ─╮"),
-            (1, 15, "╭─ ▸ 4 ── 3m ─╮"),
-            (1, 14, "╭─ ▸ 4 ──────╮"),
-            (1, 10, "╭─ ▸ 4 ──╮"),
-            (1, 9, "╭─ ▸ 4──╮"),
-            (2, 40, "╭─ ▸ 4 ─ run 2 ─────────────────── 3m ─╮"),
-            (2, 23, "╭─ ▸ 4 ─ run 2 ── 3m ─╮"),
-            (2, 22, "╭─ ▸ 4 ───────── 3m ─╮"),
+    fn a_card_without_an_issue_shows_the_number_and_the_age() {
+        for (w, expected) in [
+            (40, "╭─ ▸ 4 ─────────────────────────── 3m ─╮"),
+            (15, "╭─ ▸ 4 ── 3m ─╮"),
+            (14, "╭─ ▸ 4 ──────╮"),
+            (10, "╭─ ▸ 4 ──╮"),
+            (9, "╭─ ▸ 4──╮"),
         ] {
-            assert_eq!(top(&running(None, runs), w, false), expected, "{runs} {w}");
+            assert_eq!(top(&running(None), w, false), expected, "{w}");
         }
     }
 

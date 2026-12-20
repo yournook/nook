@@ -104,10 +104,10 @@ A chosen row of a list has the background `surface` over its whole width. In the
 - **Columns.** From 100 columns on, there are four. They take 20%, 26%, 32%, and 22% of the width. If nothing is queued, that column folds to 11 cells, and the others take 29%, 45%, and 26% of the rest.
 - **Headings.** Name and number are in bold in the color of the column: Queued `dim`, Working `blue`, Needs you `yellow`, Ready `green`. The rule below has the same color, and is `━` for Needs you and `─` for the others. One empty row is above the headings.
 - **Cards.** A card has four rows, and one empty row follows it. Top line: the mark in its color, the number, the issue, `run 2` if it ran more than once, and at the right the age, all in `dim`. The line of the border separates them. Then the title, bold if the task needs you or is chosen. Then the reason: `yellow` or `red` if the task needs you, and `dim` otherwise. Bottom line: the steps, if the card is at least 27 cells wide.
-- **The issue on a card.** It is `issue #176`, or `#176` where there is no room for the word. If there is still not enough room, `run 2` goes first, then the age, and the number of the issue last. `#176` alone is always an issue, because a pull request is always written `PR #191`. The numbers are not separated by `·`, which is the mark of a step that has not run yet:
+- **The issue on a card.** It is `issue #176`, or `#176` where there is no room for the word. If there is still not enough room, the age goes first, and the number of the issue last. `#176` alone is always an issue, because a pull request is always written `PR #191`. The numbers are not separated by `·`, which is the mark of a step that has not run yet:
 
   ```
-  ╭─ ▸ 4 ─ issue #176 ─ run 2 ──── 3m ─╮
+  ╭─ ▸ 4 ─ issue #176 ──── 3m ─╮
   ╭─ ▸ 4 ─ #176 ──── 3m ─╮
   ```
 
@@ -120,7 +120,7 @@ Below 100 columns the board is one list, with Needs you first, then Working, Que
 
 ![The board in 80 columns, as one list with a heading for each group](images/terminal-ui/board-80-columns.png)
 
-A row has the mark, the number, the issue, the title, the reason, and the age. The issue is `#176` without the word, with a `─` in `line` before it: `▸ 4 ─ #176 Fix the crash`. It takes its room from the title of its own row, and is left out if fewer than 8 cells would remain for the title. A row does not show `run 2`.
+A row has the mark, the number, the issue, the title, the reason, and the age. The issue is `#176` without the word, with a `─` in `line` before it: `▸ 4 ─ #176 Fix the crash`. It takes its room from the title of its own row, and is left out if fewer than 8 cells would remain for the title.
 
 ### Projects
 

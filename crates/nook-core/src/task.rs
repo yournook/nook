@@ -231,8 +231,6 @@ pub struct Task {
     pub pull_request_unreachable: Option<PullRequestUnreachable>,
     /// Why Nook did not push the commit on its own, if it tried and failed.
     pub push_failed: Option<PushFailed>,
-    /// How often the task ran, counted from 1.
-    pub runs: u32,
     /// The issue that the user started the task from, as they read it.
     pub issue: Option<Issue>,
 }

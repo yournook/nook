@@ -24,9 +24,9 @@ use crate::field::Field;
 use crate::fixtures::{
     LANGUAGES, app, changed, checked, failed_and_in_conflict, four_projects, github, give_results,
     in_state, like_the_design, like_the_design_with_pull_requests, main_moved_on, managing,
-    many_projects, mika_asks_for_changes, named, no_project, now, open, press_keys, pull_request,
-    put, render, render_at, results, review_details, several_signals, talk_to,
-    talking_like_the_design, task, tell, test_fails_on_github, text, text_like_the_design,
+    many_projects, mika_asks_for_changes, named, no_plan, no_project, now, open, press_keys,
+    pull_request, put, render, render_at, results, review_details, several_signals, talk_to,
+    talking_like_the_design, task, tell, test_fails_on_github, text, text_like_the_design, usage,
     verifying, with_check, with_review,
 };
 use crate::help::Topic;
@@ -199,6 +199,12 @@ fn like_the_pictures(size: (u16, u16)) -> App {
     app.settle_details();
     render(&mut app, size.0, size.1);
     give_results(&mut app, results);
+    app
+}
+
+fn with_usage(size: (u16, u16), shares: [u32; 2]) -> App {
+    let mut app = like_the_pictures(size);
+    app.usage = Some(usage(shares));
     app
 }
 
@@ -404,6 +410,32 @@ fn the_closed_tasks_have_the_merged_ones() {
         app
     };
     after_keys("closed-merged", &TWO, make, "v");
+}
+
+#[test]
+fn the_usage_is_above_the_last_row_and_stands_out_from_80_percent_on() {
+    for (name, shares) in [("usage-low", [5, 49]), ("usage-high", [85, 49])] {
+        for size in [(80, 24), (100, 30), (118, 34), (160, 40)] {
+            golden_of(name, &TWO, size, || with_usage(size, shares));
+        }
+    }
+}
+
+#[test]
+fn the_dialog_of_the_usage_has_a_bar_for_each_limit_or_says_why_there_is_none() {
+    for size in SIZES {
+        golden_of("usage", &ALL, size, || {
+            let mut app = with_usage(size, [5, 85]);
+            press_keys(&mut app, "u");
+            app
+        });
+        golden_of("usage-unavailable", &TWO, size, || {
+            let mut app = like_the_pictures(size);
+            app.usage = Some(no_plan());
+            press_keys(&mut app, "u");
+            app
+        });
+    }
 }
 
 #[test]

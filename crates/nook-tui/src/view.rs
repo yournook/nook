@@ -23,6 +23,7 @@ use crate::text::{fit, fit_end, width, wrap};
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue, Theme};
 use crate::{
     closed, dialog, form_view, help_view, menu, project_form_view, projects_view, talk, talk_view,
+    usage,
 };
 
 /// How tall the box under the board is, with its border.
@@ -62,10 +63,8 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     let theme = app.theme;
     let mut look = app.look();
     let is_covered = app.details.is_some() || app.closed.is_some();
-    if is_covered {
-        // The board behind an open task or list cannot be clicked.
-        look.pointer = None;
-    }
+    // The board behind an open task or list cannot be clicked.
+    look.pointer = look.pointer.filter(|_| !is_covered);
     let has_keys = app.list_has_keys();
     let beside = if app.is_docked() { LIST_WIDTH } else { 0 };
     let board_area = Rect {
@@ -113,6 +112,7 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     if is_covered || !field_is_open {
         foot_of(app, &board, &mut canvas, look, last);
     }
+    usage_row(app, &mut canvas, look, area, last);
     let mut in_the_terminal = None;
     if is_covered {
         app.hits.buttons.clear();
@@ -149,12 +149,34 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     let in_a_form = in_a_form.or(project_form_view::draw(app, &mut canvas, area));
     menu::draw(app, &mut canvas, area);
     help_view::draw(app, &mut canvas, area);
+    usage::draw(app, &mut canvas, area);
     let cursor = bottom(app, &mut canvas, last, said)
         .or(in_a_form)
         .or(in_the_terminal);
     canvas.fit(theme);
     if let Some((x, y)) = cursor {
         frame.set_cursor_position((x, y));
+    }
+}
+
+/// The row above the last one, where the usage of Claude Code is at the right.
+fn usage_row(app: &mut App, canvas: &mut Canvas<'_>, look: Look, area: Rect, last: Rect) {
+    // Without this many rows, that row is not free.
+    if last.y < area.y + ABOVE_CARDS {
+        return;
+    }
+    let beside = if app.shows_the_list() { LIST_WIDTH } else { 0 };
+    let row = Rect {
+        x: area.x + beside,
+        y: last.y - 1,
+        width: area.width.saturating_sub(beside),
+        ..last
+    };
+    let shown = usage::on_the_board(app, canvas, look, row);
+    // In an open field, the key would be a letter.
+    if !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
+        let button = shown.map(|area| (area, KeyCode::Char('u').into()));
+        app.hits.buttons.extend(button);
     }
 }
 

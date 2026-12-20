@@ -70,6 +70,7 @@ Both have the background `panel`.
 - The first row has `nook` in bold `mauve`, the name of the project in bold, and the button `? help`. At the right are the numbers: `6 need you` in bold on the background `yellow`, or `nothing needs you` in `dim`, and the rest in `dim`. While the list of projects is hidden, `●+2 elsewhere` in bold `yellow` follows: the tasks that need you in the other projects, with `●` if one of them has it in the list.
 - The last row has the buttons of what can be done now, and at the right, in `dim`, the keys that only move. If there is no room, the keys that move go first.
 - A message takes the row above the last one: bold `green`, or bold `red` if something went wrong.
+- At the right end of that row is the usage of Claude Code, in `dim`: `claude  5% 3h41m   49% 1d8h`. The 5 hours are first and the week second, without their names. A limit from 80% on has `!` in front and is bold `yellow`. Below the room for both, only the active limit is there, and then nothing. It has no bars. While there is a message or a question, it is not there.
 
 ### Buttons
 
@@ -202,6 +203,20 @@ Fix what is wrong. Each fault is in bold `text`, with up to three lines about it
 `e` takes the lines about the faults away and shows the prompt and the agents, as for a new task. If something else went wrong in the meantime, a row in bold `yellow` says that the text is from before.
 
 Run a task again: like a new task, in `blue`, with the prompt and the agents. Check it again: `blue`. Stop it, cancel it, or remove its worktree: `red`. These three have no field. They say in `text` what happens and in `dim` what is refused.
+
+The usage of Claude Code, at most 56 cells wide, in `blue`. It only shows something, so its last row has `r refresh` and `esc close`. Each limit has its name in `text`, a bar of 14 cells with `▓` in `text` and `░` in `line`, its share, and the time of its reset in `dim`. From 80% on, the bar is `yellow`, and the share is bold `yellow` with `!` in front. A limit whose reset has passed has no bar and no share. `usage unavailable` is bold `red`, with the reason below:
+
+```text
+╭─ Usage ────────────────────────────────────────── ✕ ─╮
+│ claude                                updated 2m ago │
+│   5 hours          ▓░░░░░░░░░░░░░     5%  20:10      │
+│   week             ▓▓▓▓▓▓▓░░░░░░░    49%  Tue 00:00  │
+│   week (Fable)     ░░░░░░░░░░░░░░     0%  Tue 00:00  │
+│   credits          off                               │
+│                                                      │
+│  r refresh   esc close                               │
+╰──────────────────────────────────────────────────────╯
+```
 
 Open a pull request:
 

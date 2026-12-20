@@ -37,6 +37,7 @@ use crate::paths::NookDir;
 use crate::recovery::recover;
 use crate::scheduler::{FOLLOW_INTERVAL, Scheduler};
 use crate::supervisor::{GRACE, Supervisor};
+use crate::usage::{self, Claude};
 
 /// How long to wait after a failed `accept` before trying again, so that a
 /// persistent failure such as running out of descriptors does not spin.
@@ -211,6 +212,7 @@ fn bind_socket(nook: &NookDir) -> Result<UnixListener, Error> {
 #[derive(Debug)]
 pub struct Daemon {
     _lock: DaemonLock,
+    nook: NookDir,
     supervisor: Arc<Supervisor>,
     scheduler: Scheduler,
     signals: (SignalStream, SignalStream),
@@ -267,6 +269,7 @@ impl Daemon {
         let scheduler = Scheduler::new(nook.clone(), Arc::clone(&supervisor), environment.clone());
         Ok(Self {
             _lock: lock,
+            nook: nook.clone(),
             supervisor,
             scheduler: scheduler.clone(),
             signals,
@@ -302,10 +305,10 @@ impl Daemon {
     }
 
     /// Starts the queued tasks that an earlier daemon left, as far as slots are
-    /// free, pushes the tasks that pass, follows the pull requests on GitHub, and
-    /// serves clients until `SIGTERM` or `SIGINT`, or until a client of another
-    /// protocol version meets a daemon with no active task. Then it removes the
-    /// socket, starts no more queued tasks, shuts the supervisor down, lets the
+    /// free, pushes the tasks that pass, follows the pull requests on GitHub, finds out
+    /// the usage of Claude Code while a client shows it, and serves clients until
+    /// `SIGTERM` or `SIGINT`, or until a client of another protocol version meets a
+    /// daemon with no active task. Then it removes the socket, starts no more queued tasks, shuts the supervisor down, lets the
     /// tasks it stopped record how they ended, and returns. Open connections end
     /// when it returns. The lock is released when the daemon is dropped on return.
     ///
@@ -319,6 +322,14 @@ impl Daemon {
         on_github.spawn(self.scheduler.clone().push_passed_tasks());
         let scheduler = self.scheduler.clone();
         on_github.spawn(scheduler.follow_pull_requests(self.follow_interval));
+        // Dropping it kills a Claude Code that is being asked.
+        let mut metering = JoinSet::new();
+        let meter = Arc::clone(self.engine.meter());
+        let claude = Claude {
+            nook: self.nook.clone(),
+            environment: self.environment.clone(),
+        };
+        metering.spawn(async move { meter.run(|| claude.ask(), usage::INTERVAL).await });
         let (terminate, interrupt) = &mut self.signals;
         // Dropping the set aborts the connections that are still open.
         let mut connections = JoinSet::new();

@@ -20,6 +20,7 @@ use crate::error::describe;
 use crate::protocol::{ErrorCode, MAX_LINE_BYTES, Reply, Response, Session, SessionInput};
 use crate::subscription::Subscription;
 use crate::terminal::Attachment;
+use crate::usage::Watcher;
 
 /// The result of reading one line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -125,6 +126,7 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
             Reply::Subscription(subscription) => {
                 return follow(&mut reader, &mut writer, subscription).await;
             }
+            Reply::Usage(watcher) => return show_usage(&mut reader, &mut writer, watcher).await,
             Reply::Session(attachment) => {
                 return converse(&mut reader, &mut writer, attachment).await;
             }
@@ -161,6 +163,25 @@ async fn follow<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
         closed = sending => closed,
         // Ends with the input, or with an error on it, either way the client
         // is gone.
+        _ = copy(reader, &mut discard) => Ok(Closed::ByClient),
+    }
+}
+
+/// Writes the usage whenever it changes, until the client closes the connection.
+async fn show_usage<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+    reader: &mut R,
+    writer: &mut W,
+    mut watcher: Watcher,
+) -> io::Result<Closed> {
+    let sending = async {
+        loop {
+            let usage = watcher.next().await;
+            write_all(writer, &[Response::Usage(usage)]).await?;
+        }
+    };
+    let mut discard = sink();
+    tokio::select! {
+        closed = sending => closed,
         _ = copy(reader, &mut discard) => Ok(Closed::ByClient),
     }
 }

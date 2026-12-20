@@ -43,6 +43,10 @@ fn explains() -> Entry {
     does("?", KeyCode::Char('?'), "what it all means")
 }
 
+fn shows_usage() -> Entry {
+    does("u", KeyCode::Char('u'), "usage of your plan")
+}
+
 fn leaves() -> Entry {
     Entry {
         label: "ctrl+c x2",
@@ -99,7 +103,11 @@ impl App {
         });
         all.push(Section {
             title: "go".to_owned(),
-            entries: vec![explains(), does("q q", KeyCode::Char('q'), "leave nook")],
+            entries: vec![
+                shows_usage(),
+                explains(),
+                does("q q", KeyCode::Char('q'), "leave nook"),
+            ],
         });
         all
     }
@@ -291,6 +299,7 @@ impl App {
             all.push(does("w", KeyCode::Char('w'), "projects"));
             all.push(does("b", KeyCode::Char('b'), "hide or show the list"));
             all.push(moves("1-9", "go to a project"));
+            all.push(shows_usage());
         }
         if self.details.is_some() || self.closed.is_some() {
             all.push(leaves());

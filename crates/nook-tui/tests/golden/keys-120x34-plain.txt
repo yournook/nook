@@ -14,7 +14,6 @@
                      │
                      │                   ╭─ ▸ 20 ────────── 8m ─╮ ╭─ ? 14 ─ issue #55 ──── 1h ─╮
                      │                   │ Sort the search res… │ │ Fix the crash when the co… │
-                     │                   │ the agent works      │ │ the task changed nothing   │
 ╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
 │ task 18                             move                                go                                     │
 │  enter     open                      h l       column                    tab       next that needs you         │
@@ -24,9 +23,10 @@
 │  c         run the gates again                                           :         type a command              │
 │  D         drop                                                          ?         what it all means           │
 │  o         what was asked                                                v         closed tasks                │
-│  O         issue #52 on GitHub                                           w         projects                    │─────╮
-│                                                                          b         hide or show the list       │     │
-│                                                                          1-9       go to a project             │  …  │
+│  O         issue #52 on GitHub                                           w         projects                    │
+│                                                                          b         hide or show the list       │─────╮
+│                                                                          1-9       go to a project             │     │
+│                                                                          u         usage of your plan          │  …  │
 │                                                                          q q       leave nook                  │les  │
 │                                                                                                                │as…  │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │─────╯
@@ -214,58 +214,54 @@
 15:87-89 bold
 15:91-93 bold
 15:95-95 dim
-16:21-21 dim
-16:41-41 dim
-16:43-45 dim
-16:47-51 dim
-16:53-57 dim
-16:64-64 dim
-16:66-66 dim
-16:95-95 dim
-17:0-1 bold
-17:3-6 bold
-17:8-10 bold
-17:12-14 bold
-17:16-17 bold
-17:19-22 bold
-17:24-113 bold
+16:0-1 bold
+16:3-6 bold
+16:8-10 bold
+16:12-14 bold
+16:16-17 bold
+16:19-22 bold
+16:24-113 bold
+17:0-0 bold
+17:2-5 bold
+17:7-8 bold
+17:38-41 bold
+17:74-75 bold
+17:113-113 bold
 18:0-0 bold
-18:2-5 bold
-18:7-8 bold
-18:38-41 bold
-18:74-75 bold
+18:3-7 bold
+18:13-16 bold
+18:39-39 bold
+18:41-41 bold
+18:49-54 dim
+18:75-77 bold
 18:113-113 bold
 19:0-0 bold
-19:3-7 bold
-19:13-16 bold
+19:3-3 bold
 19:39-39 bold
 19:41-41 bold
-19:49-54 dim
-19:75-77 bold
+19:49-52 dim
+19:75-83 bold
 19:113-113 bold
 20:0-0 bold
 20:3-3 bold
-20:39-39 bold
-20:41-41 bold
-20:49-52 dim
-20:75-83 bold
+20:39-40 bold
+20:42-42 bold
+20:49-54 dim
+20:56-59 dim
+20:61-64 dim
+20:75-75 bold
 20:113-113 bold
 21:0-0 bold
 21:3-3 bold
-21:39-40 bold
-21:42-42 bold
-21:49-54 dim
-21:56-59 dim
-21:61-64 dim
+21:39-46 bold
+21:49-49 dim
+21:51-55 dim
+21:57-61 dim
+21:63-64 dim
 21:75-75 bold
 21:113-113 bold
 22:0-0 bold
 22:3-3 bold
-22:39-46 bold
-22:49-49 dim
-22:51-55 dim
-22:57-61 dim
-22:63-64 dim
 22:75-75 bold
 22:113-113 bold
 23:0-0 bold
@@ -281,18 +277,17 @@
 25:75-75 bold
 25:113-113 bold
 26:0-0 bold
-26:3-3 bold
 26:75-75 bold
 26:113-113 bold
 27:0-0 bold
-27:75-75 bold
+27:75-77 bold
+27:85-86 dim
+27:88-89 dim
+27:91-91 dim
+27:93-99 dim
 27:113-113 bold
 28:0-0 bold
-28:75-77 bold
-28:85-86 dim
-28:88-89 dim
-28:91-91 dim
-28:93-99 dim
+28:75-75 bold
 28:113-113 bold
 28:116-116 dim
 29:0-0 bold

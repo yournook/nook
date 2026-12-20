@@ -47,6 +47,7 @@ pub mod task_log;
 mod task_run;
 pub mod terminal;
 pub mod transition;
+pub mod usage;
 pub mod worktree;
 
 pub use error::Error;

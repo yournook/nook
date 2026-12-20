@@ -252,6 +252,7 @@ const KEYS: Page = Page {
             says("space", "Lists what you can do here."),
             says("?", "Explains the words and marks."),
             says("enter", "Opens what is chosen."),
+            says("u", "How much of your plan is used."),
             says("q esc", "Goes one step back."),
             says("ctrl+c x2", "Leaves nook. On the board, q q too."),
         ],
@@ -799,7 +800,7 @@ mod tests {
         let size = (80, 24);
         let mut app = with_keys(app(Scheme::Plain, vec![]), size, "?\n");
         let result = Err("No browser could be opened.".to_owned());
-        app.answered(Answer::Opened { result });
+        app.answered(Answer::Tried(result));
 
         let screen = text(&render(&mut app, size.0, size.1));
         assert!(screen.contains("No browser could be opened."), "{screen}");

@@ -5,6 +5,8 @@
 //! reaches it through [`crate::protocol::Session`], and the TUI of a later
 //! phase can call it directly.
 
+use std::sync::Arc;
+
 use crate::error::describe;
 use crate::event::Verdict;
 use crate::fix::Fault;
@@ -18,6 +20,7 @@ use crate::status::TaskReport;
 use crate::subscription::Subscription;
 use crate::task::TaskId;
 use crate::terminal::{Attachment, TerminalSize};
+use crate::usage::{Meter, Watcher};
 
 /// A command that the engine runs once a client has done its handshake.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -114,6 +117,8 @@ pub enum Command {
     /// Starts a conversation about a task that has stopped, as
     /// [`Scheduler::start_conversation`] does.
     StartConversation { project: ProjectName, task: TaskId },
+    /// Asks for the usage of Claude Code now, as [`Engine::watch_usage`] then tells.
+    RefreshUsage,
     /// Deletes the logs of closed tasks, as [`Scheduler::delete_logs`] does.
     DeleteLogs {
         project: ProjectName,
@@ -127,13 +132,17 @@ pub enum Command {
 #[derive(Debug)]
 pub struct Engine {
     scheduler: Scheduler,
+    meter: Arc<Meter>,
 }
 
 impl Engine {
     /// An engine that runs its tasks with `scheduler`.
     #[must_use]
     pub fn new(scheduler: Scheduler) -> Self {
-        Self { scheduler }
+        Self {
+            scheduler,
+            meter: Arc::default(),
+        }
     }
 
     /// An engine that has no project and no task.
@@ -141,7 +150,7 @@ impl Engine {
     pub(crate) fn idle() -> Self {
         Self::new(Scheduler::new(
             crate::paths::NookDir::new("/nonexistent"),
-            std::sync::Arc::default(),
+            Arc::default(),
             std::iter::empty::<(&str, &str)>().collect(),
         ))
     }
@@ -171,6 +180,18 @@ impl Engine {
             .map_err(|error| Response::error(ErrorCode::RequestFailed, describe(&error)))
     }
 
+    /// Follows how much of the plan of Claude Code is used. It is found out only while
+    /// someone does, and once the daemon runs.
+    #[must_use]
+    pub fn watch_usage(&self) -> Watcher {
+        self.meter.watch()
+    }
+
+    /// What finds out the usage.
+    pub(crate) fn meter(&self) -> &Arc<Meter> {
+        &self.meter
+    }
+
     /// Attaches a client to the session of a task, as [`Scheduler::attach`] does.
     ///
     /// # Errors
@@ -194,6 +215,10 @@ impl Engine {
         let scheduler = &self.scheduler;
         let result = match command {
             Command::Ping => Ok(Response::Pong),
+            Command::RefreshUsage => {
+                self.meter.refresh();
+                Ok(Response::RefreshRequested)
+            }
             Command::Run {
                 project,
                 branch,

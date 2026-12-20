@@ -4,11 +4,13 @@
 use std::path::PathBuf;
 use std::time::SystemTime;
 
+use jiff::tz::TimeZone;
 use nook_core::event::Event;
 use nook_core::project::ProjectName;
 use nook_core::protocol::Response;
 use nook_core::subscription::{LiveTasks, TaskOverview};
 use nook_core::task::{TaskId, TaskState};
+use nook_core::usage::Usage;
 use ratatui::layout::{Position, Rect};
 
 use crate::asker::Ask;
@@ -32,6 +34,7 @@ use crate::talk::{Talk, TalkHits};
 use crate::terminal::Keyboard;
 use crate::text::fold;
 use crate::theme::{Hue, Theme};
+use crate::usage::UsageHits;
 
 /// The width from which the board has four columns. Below it, there is one
 /// list.
@@ -279,6 +282,8 @@ pub(crate) struct Hits {
     pub(crate) menu: Option<(Rect, Vec<(Rect, usize)>)>,
     /// The help, if it is open.
     pub(crate) help: Option<HelpHits>,
+    /// The dialog with the usage, if it is open.
+    pub(crate) usage: Option<UsageHits>,
     /// The list of projects, if it is drawn.
     pub(crate) projects: ProjectHits,
 }
@@ -340,6 +345,13 @@ pub(crate) struct App {
     /// The topic that the help shows, if it is open. It is over everything else, and
     /// what is behind it stays as it is.
     pub(crate) help: Option<Topic>,
+    /// What the daemon knows of the usage of Claude Code, or `None` without a
+    /// connection to it.
+    pub(crate) usage: Option<Usage>,
+    /// Whether the dialog with the usage is open, over everything else.
+    pub(crate) shows_usage: bool,
+    /// Where the user is, for the time of a reset.
+    pub(crate) zone: TimeZone,
     /// What the asking thread has to do, until it is given to it.
     pub(crate) asks: Vec<Ask>,
     /// The last number that was given to something that has to be read or asked.
@@ -383,6 +395,9 @@ impl App {
             to_follow: Vec::new(),
             menu: None,
             help: None,
+            usage: None,
+            shows_usage: false,
+            zone: TimeZone::UTC,
             asks: Vec::new(),
             last_number: 0,
             bottom: Bottom::Keys,
@@ -400,10 +415,10 @@ impl App {
         }
     }
 
-    /// Whether a dialog, the list of keys, or the help is over the screen. They take
-    /// the keys, and what is behind them cannot be clicked.
+    /// Whether a dialog, the list of keys, the usage, or the help is over the screen.
+    /// They take the keys, and what is behind them cannot be clicked.
     pub(crate) fn is_covered(&self) -> bool {
-        self.has_dialog() || self.menu.is_some() || self.help.is_some()
+        self.has_dialog() || self.menu.is_some() || self.help.is_some() || self.shows_usage
     }
 
     /// How things are drawn that only a dialog, the list of keys, or the help can

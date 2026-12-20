@@ -23,6 +23,7 @@ use nook_core::subscription::{Slots, TaskOverview};
 use nook_core::task::{TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
 use nook_core::transition::transitions;
+use nook_core::usage::{Answer as UsageAnswer, Finding, Limit, LimitKind, Report, Usage};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
@@ -94,6 +95,44 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         push_failed: None,
         issue: None,
     }
+}
+
+/// What the daemon has just found out about the usage.
+pub(crate) fn found(finding: Finding) -> Usage {
+    Usage {
+        asking: false,
+        answer: Some(UsageAnswer { at: now(), finding }),
+    }
+}
+
+/// What the daemon says if Claude Code has no plan.
+pub(crate) fn no_plan() -> Usage {
+    found(Finding::Unavailable {
+        reason: "Claude Code reports no limits. That takes a login with a plan, not an API key, \
+                 and a recent version of Claude Code."
+            .to_owned(),
+    })
+}
+
+/// The usage with these shares of the 5 hours and of the week, which is the active one.
+pub(crate) fn usage([five_hours, week]: [u32; 2]) -> Usage {
+    let limit = |kind, name: &str, percent, minutes| Limit {
+        kind,
+        name: name.to_owned(),
+        percent,
+        resets_at: Some(now() + Duration::from_mins(minutes)),
+        is_active: kind == LimitKind::Week,
+        is_near: percent >= 80,
+    };
+    let (session, rest) = (3 * 60 + 41, 32 * 60);
+    found(Finding::Reported(Report {
+        limits: vec![
+            limit(LimitKind::FiveHours, "5 hours", five_hours, session),
+            limit(LimitKind::Week, "week", week, rest),
+            limit(LimitKind::Other, "week (Fable)", 0, rest),
+        ],
+        credits: Some(false),
+    }))
 }
 
 /// The open issues of the pictures in `docs/terminal-ui-design.md`.

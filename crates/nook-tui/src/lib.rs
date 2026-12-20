@@ -47,6 +47,7 @@ mod talk_view;
 mod terminal;
 mod text;
 mod theme;
+mod usage;
 mod view;
 
 use std::path::{Path, PathBuf};
@@ -56,10 +57,12 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, bail};
+use jiff::tz::TimeZone;
 use nook_client::Connection;
 use nook_core::config::{Notify, home_settings};
 use nook_core::paths::{NookDir, nook_dir};
 use nook_core::project::{ProjectName, Registry};
+use nook_core::usage::Usage;
 use ratatui::crossterm::event::{self, Event};
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
@@ -89,6 +92,8 @@ enum Message {
     Terminal(Event),
     /// The daemon told something about the project of the space with this number.
     Daemon(u64, Update),
+    /// What the daemon knows of the usage of Claude Code, or `None` if it is gone.
+    Usage(Option<Usage>),
     /// Something that the details show was read.
     Read(Read),
     /// What the user asked for was done, or was refused.
@@ -186,6 +191,10 @@ pub fn run(
         let first = connection.take_if(|_| space.number == spaces.shown().number);
         followers.start(space.to_follow(), first);
     }
+    spawn_to_end_for_good("usage", &sender, {
+        let (nook, other_version) = (nook.clone(), Arc::clone(&followers.other_version));
+        move |sender| daemon::watch_usage(&nook, &other_version, &sender)
+    });
     with_terminal(|terminal, keyboard| {
         spawn("input", &sender, |sender| {
             while let Ok(event) = event::read() {
@@ -198,6 +207,7 @@ pub fn run(
         let mut app = App::new(spaces, theme);
         app.keyboard = keyboard;
         app.home = home();
+        app.zone = TimeZone::system();
         if let Some(folder) = unregistered {
             app.started_in_unregistered(folder);
         }
@@ -343,6 +353,7 @@ fn event_loop(
             match message {
                 Message::Terminal(event) => app.event(event),
                 Message::Daemon(number, update) => app.daemon(number, update),
+                Message::Usage(usage) => app.usage = usage,
                 Message::Read(read) => app.read(read),
                 Message::Answer(answer) => app.answered(answer),
                 Message::Attached(number, line) => sessions.attached(number, line),

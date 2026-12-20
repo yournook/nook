@@ -63,6 +63,8 @@ pub(crate) enum Ask {
     },
     /// Change the projects. `form` is the number of the dialog about a project.
     Project { form: u64, work: Work },
+    /// Have the daemon ask for the usage of Claude Code now.
+    RefreshUsage,
     /// Open a page in the browser.
     Open { url: String },
     /// Start a conversation about `task`.
@@ -141,10 +143,8 @@ pub(crate) enum Answer {
         /// done.
         result: Result<Changed, String>,
     },
-    Opened {
-        /// What went wrong.
-        result: Result<(), String>,
-    },
+    /// Of something that shows by itself that it worked: what went wrong.
+    Tried(Result<(), String>),
     Started {
         project: ProjectName,
         task: TaskId,
@@ -158,6 +158,14 @@ pub(crate) enum Answer {
         talk: u64,
         answer: Answered,
     },
+}
+
+fn refresh_usage(nook: &NookDir) -> Result<(), String> {
+    match send(nook, &Request::RefreshUsage) {
+        Ok(Response::RefreshRequested) => Ok(()),
+        Ok(other) => Err(unexpected(other).to_string()),
+        Err(error) => Err(format!("{error:#}")),
+    }
 }
 
 /// Does what `asks` asks for until the UI is gone.
@@ -175,9 +183,7 @@ pub(crate) fn serve(nook: &NookDir, asks: &Receiver<Ask>, updates: &Sender<Messa
                     form,
                     project,
                     purpose,
-                    result: send(&nook, &request)
-                        .map(Box::new)
-                        .map_err(|error| format!("{error:#}")),
+                    result: send(&nook, &request).map(Box::new).map_err(said),
                 },
                 Ask::Agents { form, project } => Answer::Agents {
                     form,
@@ -225,7 +231,8 @@ pub(crate) fn serve(nook: &NookDir, asks: &Receiver<Ask>, updates: &Sender<Messa
                     change: work.change(),
                     result: change_projects(&nook, work),
                 },
-                Ask::Open { url } => Answer::Opened { result: open(&url) },
+                Ask::RefreshUsage => Answer::Tried(refresh_usage(&nook)),
+                Ask::Open { url } => Answer::Tried(open(&url)),
                 Ask::Talk {
                     project,
                     task,

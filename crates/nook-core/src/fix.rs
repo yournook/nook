@@ -556,7 +556,7 @@ fn without_time(line: &str) -> &str {
 }
 
 /// `text` without escape sequences and other control characters.
-fn plain(text: &str) -> String {
+pub(crate) fn plain(text: &str) -> String {
     let mut plain = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
     while let Some(char) = chars.next() {

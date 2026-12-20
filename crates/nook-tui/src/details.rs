@@ -1615,6 +1615,41 @@ mod tests {
     }
 
     #[test]
+    fn the_log_of_a_step_has_its_name_as_heading_and_a_mark_until_the_step_ended() {
+        let overview = task(1, TaskState::Running, "setup finished", 60);
+        let mut results = results(&overview);
+        results.details.runs = 2;
+        results.details.logs = vec![
+            log("agent", "agent", true),
+            StepLog {
+                run: 2,
+                ..log("run-2/setup", "setup", true)
+            },
+            StepLog {
+                run: 2,
+                ..log("run-2/agent", "agent", false)
+            },
+        ];
+        let mut app = opened(overview, results, &named);
+
+        // The first `▸` of a row says that it is chosen, the second that the step runs.
+        let running = screen(&mut app);
+        assert!(running.contains("▸ ▸ agent  run 2 "), "{running}");
+        assert!(running.contains(" log of agent  run 2, "), "{running}");
+
+        let ended = press_and_read(&mut app, KeyCode::Char('k'));
+        assert!(ended.contains("▸ setup  run 2 "), "{ended}");
+        assert!(!ended.contains("▸ ▸"), "{ended}");
+        assert!(ended.contains("  ▸ agent  run 2 "), "{ended}");
+        assert!(ended.contains(" log of setup  run 2, "), "{ended}");
+
+        let first = press_and_read(&mut app, KeyCode::Char('k'));
+        assert!(first.contains("▸ agent   "), "{first}");
+        assert!(!first.contains("▸ ▸"), "{first}");
+        assert!(first.contains(" log of agent, "), "{first}");
+    }
+
+    #[test]
     fn after_a_recheck_the_signal_shows_the_log_of_the_last_run() {
         let (overview, first) = several_signals();
         let mut again = first.clone();

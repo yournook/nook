@@ -9,6 +9,10 @@
 //! and often it was a person who pulled, so the task goes on. The change is a
 //! signal that keeps the task from being Passed on its own.
 //!
+//! A branch that only moved by commands in another worktree is left out, see
+//! [`elsewhere`]. The default branch is not, because later tasks take their
+//! settings from it.
+//!
 //! The settings are compared in the same way, because a worktree shares them
 //! too: the configuration, the hooks, the files in `info`, and which branch is
 //! the default one. They decide what Git commits and reports, and what runs in
@@ -19,6 +23,8 @@
 //! to a branch is expected if the task that owns it was active or was closed
 //! in the meantime. The branch of a task that had already finished is compared
 //! like any other.
+
+mod elsewhere;
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -38,6 +44,11 @@ use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::{file_error, read_if_exists};
 use crate::transition::Trigger;
 
+use elsewhere::OtherWorktrees;
+
+/// The name of the setting that holds the name of the default branch.
+const DEFAULT_BRANCH: &str = "the default branch";
+
 /// The branches and tags of a repository, and the states of the tasks that may
 /// change them.
 #[derive(Debug)]
@@ -47,6 +58,8 @@ pub(crate) struct Snapshot {
     /// The state of each task and since when, so that a task that ran in between
     /// and ended in the same state is told apart from one that did not run.
     states: HashMap<TaskId, (TaskState, SystemTime)>,
+    /// Only those that existed, so that one that the agent adds does not count.
+    others: OtherWorktrees,
 }
 
 impl Snapshot {
@@ -54,8 +67,14 @@ impl Snapshot {
     ///
     /// `repo` is the Git directory of the original repository. A worktree
     /// would not do, because the agent can point it to another repository.
-    /// `lock` is the lock file of the project.
-    pub(crate) fn take(store: &EventStore, lock: &Path, repo: &Path) -> Result<Self, Error> {
+    /// `lock` is the lock file of the project, and `own` the Git directory of the
+    /// worktree of the task.
+    pub(crate) fn take(
+        store: &EventStore,
+        lock: &Path,
+        repo: &Path,
+        own: &Path,
+    ) -> Result<Self, Error> {
         // Cleaning a task deletes its branch, and dropping one may commit to it.
         // Each records that as one step under the lock.
         let _lock = ProjectLock::acquire(lock)?;
@@ -67,11 +86,17 @@ impl Snapshot {
             .map(|task| (task.id, (task.state, task.state_since)))
             .collect();
         let refs = read(repo)?;
-        Ok(Self { refs, states })
+        let others = OtherWorktrees::find(repo, own)?;
+        Ok(Self {
+            refs,
+            states,
+            others,
+        })
     }
 
     /// The refs that differ from this snapshot, ordered by name, without the
-    /// branches that tasks were expected to change.
+    /// branches that tasks were expected to change and those that moved in another
+    /// worktree.
     pub(crate) fn changes(
         &self,
         store: &EventStore,
@@ -101,9 +126,23 @@ impl Snapshot {
                 });
             }
         }
-        changes.retain(|change| !self.is_expected(&change.name, &tasks));
+        changes.retain(|change| {
+            !self.is_expected(&change.name, &tasks) && !self.moved_elsewhere(change)
+        });
         changes.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(changes)
+    }
+
+    /// Whether `change` is a branch, other than the default one, that moved in
+    /// another worktree.
+    fn moved_elsewhere(&self, change: &RefChange) -> bool {
+        let branch = change.name.strip_prefix("refs/heads/");
+        let default = self.refs.get(DEFAULT_BRANCH).map(String::as_str);
+        let moved = branch != default && self.others.moved(change);
+        if moved {
+            tracing::info!(%change, "a branch moved in another worktree");
+        }
+        moved
     }
 
     /// Whether `name` is the branch of one of `tasks` that is active, or that was
@@ -292,7 +331,7 @@ fn read_settings(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
     // later tasks use.
     match default_branch(repo) {
         Ok(branch) => {
-            settings.insert("the default branch".to_owned(), branch);
+            settings.insert(DEFAULT_BRANCH.to_owned(), branch);
         }
         Err(Error::DefaultBranchNotFound) => {}
         Err(error) => return Err(error),

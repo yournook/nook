@@ -1,0 +1,208 @@
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ ┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                      next: a pull request ┃
+ ┃ ✓ ready  every check passed                                 tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│ ▸ fix: CI failed: test, conflict with main                 claude-poteto │┃
+ ┃│   the whole text for the agent                                           │┃
+ ┃│ gates  run 1 of 2                                                        │┃
+ ┃│   ✓ test                                                            2.3s │┃
+ ┃│ commits  1                                                               │┃
+ ┃│   ccccccc Use the new logger                                             │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 5 more ─╯┃
+ ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
+ ┃│ 2 runs, last one first · Nook added text before the prompt               │┃
+ ┃│ run 2, the last one  claude-poteto                                       │┃
+ ┃│ fix: CI failed: test, conflict with main                                 │┃
+ ┃│ Nook wrote this prompt, and you confirmed it.                            │┃
+ ┃│                                                                          │┃
+ ┃╰────────────────────────────────────────────────────────────── 1-5 of 19 ─╯┃
+ ┃                                                                            ┃
+ ┃  space keys   q close   p pull request   i talk   D drop   tab next        ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   p pull request   i talk   D drop   n new   o task
+--- styles
+0:1-4 dim
+0:6-8 dim
+0:11-11 dim
+0:13-16 dim
+0:36-36 dim
+0:38-41 dim
+0:43-45 dim
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-2 bold
+1:4-4 bold
+1:7-9 bold
+1:11-13 bold
+1:15-17 bold
+1:19-24 bold
+1:26-27 bold
+1:29-31 bold
+1:33-38 bold
+1:40-54 bold
+1:56-59 dim
+1:61-62 dim
+1:64-64 dim
+1:66-67 dim
+1:69-69 bold
+1:71-71 bold
+1:73-73 bold
+1:75-75 bold
+1:77-78 bold
+2:1-1 bold
+2:11-11 dim
+2:21-21 dim
+2:23-23 dim
+2:25-27 dim
+2:29-29 dim
+2:31-31 dim
+2:33-34 dim
+2:57-61 dim
+2:63-63 dim
+2:65-68 dim
+2:70-76 dim
+2:78-78 bold
+3:1-1 bold
+3:3-3 bold
+3:5-9 bold
+3:63-65 bold
+3:78-78 bold
+4:1-3 bold
+4:5-8 bold
+4:10-78 bold
+5:1-2 bold
+5:4-8 bold
+5:77-78 bold
+6:1-2 bold
+6:6-9 bold
+6:11-12 bold
+6:14-20 bold
+6:22-26 bold
+6:28-35 bold
+6:37-40 bold
+6:42-45 bold
+6:63-75 dim
+6:77-78 bold
+7:1-2 bold
+7:77-78 bold
+8:1-2 bold
+8:4-8 bold
+8:11-13 bold
+8:15-15 bold
+8:17-18 bold
+8:20-20 bold
+8:77-78 bold
+9:1-2 bold
+9:6-6 bold
+9:72-75 dim
+9:77-78 bold
+10:1-2 bold
+10:4-10 bold
+10:13-13 bold
+10:77-78 bold
+11:1-2 bold
+11:77-78 bold
+12:1-65 bold
+12:67-67 dim
+12:69-69 dim
+12:71-74 dim
+12:76-78 bold
+13:1-1 bold
+13:2-3 dim
+13:5-8 bold
+13:10-12 bold
+13:14-18 bold
+13:20-77 dim
+13:78-78 bold
+14:1-1 bold
+14:2-2 dim
+14:4-4 dim
+14:6-10 dim
+14:12-15 dim
+14:17-19 dim
+14:21-25 dim
+14:27-27 dim
+14:29-32 dim
+14:34-38 dim
+14:40-43 dim
+14:45-50 dim
+14:52-54 dim
+14:56-61 dim
+14:77-77 dim
+14:78-78 bold
+15:1-1 bold
+15:2-2 dim
+15:4-6 bold
+15:8-9 bold
+15:11-13 bold
+15:15-18 bold
+15:20-22 bold
+15:25-37 bold
+15:77-77 dim
+15:78-78 bold
+16:1-1 bold
+16:2-2 dim
+16:4-7 dim
+16:9-10 dim
+16:12-18 dim
+16:20-24 dim
+16:26-33 dim
+16:35-38 dim
+16:40-43 dim
+16:77-77 dim
+16:78-78 bold
+17:1-1 bold
+17:2-2 dim
+17:4-7 dim
+17:9-13 dim
+17:15-18 dim
+17:20-26 dim
+17:28-30 dim
+17:32-34 dim
+17:36-44 dim
+17:46-48 dim
+17:77-77 dim
+17:78-78 bold
+18:1-1 bold
+18:2-2 dim
+18:77-77 dim
+18:78-78 bold
+19:1-1 bold
+19:2-64 dim
+19:66-68 dim
+19:70-71 dim
+19:73-74 dim
+19:76-77 dim
+19:78-78 bold
+20:1-1 bold
+20:78-78 bold
+21:1-1 bold
+21:4-8 bold
+21:17-17 bold
+21:27-27 bold
+21:44-44 bold
+21:53-53 bold
+21:62-64 bold
+21:78-78 bold
+22:1-78 bold
+23:2-6 dim
+23:8-11 dim
+23:15-19 dim
+23:21-24 dim
+23:28-28 dim
+23:30-33 dim
+23:35-41 dim
+23:45-45 dim
+23:47-50 dim
+23:54-54 dim
+23:56-59 dim
+23:63-63 dim
+23:65-67 dim
+23:71-71 dim
+23:73-76 dim

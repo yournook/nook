@@ -86,10 +86,10 @@ impl Scheduler {
                     triggers: (Trigger::Fix, Trigger::FixAtLimit),
                     reason: format!("the user asked for a fix: {}", what.join("; ")),
                     retry: Retry {
-                        prompt: Some(prompt),
+                        prompt: Some(prompt.clone()),
                         agent: agent.name.clone(),
                         interactive: Some(false),
-                        fix: confirmed,
+                        fix: confirmed.clone(),
                     },
                 })
             })

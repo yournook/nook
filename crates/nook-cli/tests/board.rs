@@ -1031,6 +1031,8 @@ fn a_project_with_a_queued_task_is_not_removed_and_the_dialog_says_which() {
     for prompt in ["first", "second", "third"] {
         fixture.nook(&["run", prompt]);
     }
+    // The third one can be queued while the first one still prepares.
+    fixture.wait_for_state(1, "running");
     fixture.wait_for_state(3, "queued");
     let mut terminal = fixture.board(&size(40, 140));
     terminal.wait_for_text(LONG, "third");

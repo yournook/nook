@@ -8,7 +8,6 @@ use nook_client::text::one_line;
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
 use nook_core::event::{CheckOutcome, DiffSummary, PullRequest, Risk, Signal, Subject, Verdict};
-use nook_core::issue::Issue;
 use nook_core::project::ProjectName;
 use nook_core::pull_request::{
     Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
@@ -18,6 +17,7 @@ use nook_core::status::{CheckReport, StepLog, TaskDetails};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 
+use crate::asked;
 use crate::card::{how_it_goes, mark, reason, waits_on_pull_request};
 use crate::doc::{Doc, Kind, LineKind, Pager};
 use crate::motion::Mark;
@@ -57,6 +57,7 @@ type LookedAt = (TaskId, u32, Option<String>, Signal);
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum ItemId {
     Asked,
+    WholeText,
     Signal(Signal),
     Reason,
     RiskRule(usize),
@@ -705,7 +706,7 @@ fn sections(results: &Results) -> Vec<Section> {
             "asked"
         },
         Tone::Busy,
-        vec![asked(details)],
+        asked_items(details),
     )];
 
     if !details.signals.is_empty() {
@@ -1127,54 +1128,25 @@ fn changes(details: &TaskDetails, diff: &DiffSummary) -> Section {
     section(&title, Tone::Busy, files.collect())
 }
 
-/// The issue as it was when the user started the task, and what the agent got.
-fn asked_from(details: &TaskDetails, issue: &Issue) -> Item {
-    let name = format!("#{} {}", issue.number, issue.title);
-    let body = format!("{}\n\n{}", issue.url, issue.body);
-    let from = format!("{name}\n{}", body.trim_end());
-    let (heading, got) = match (&details.agent_prompt, &details.prompt) {
-        (Some(whole), _) => ("The whole text that the agent got:", Some(whole)),
-        (None, prompt) => ("The text for the agent:", prompt.as_ref()),
+/// What was asked, and the whole text of the last run if Nook added something to it.
+fn asked_items(details: &TaskDetails) -> Vec<Item> {
+    let (name, title) = match &details.issue {
+        Some(issue) => (
+            format!("#{} {}", issue.number, issue.title),
+            format!("issue #{}", issue.number),
+        ),
+        None => (asked::name(details), "what was asked".to_owned()),
     };
-    let text = match got {
-        Some(got) if *got == issue.text() => {
-            format!("{from}\n\n{heading}\n\nThe same, nothing added.")
-        }
-        Some(got) => format!("{from}\n\n{heading}\n\n{got}"),
-        None => from,
-    };
-    Item {
-        title: format!("issue #{}", issue.number),
+    let mut items = vec![Item {
+        title,
         right: details.agent.clone().unwrap_or_default(),
-        ..Item::new(ItemId::Asked, name, Show::Text(text))
-    }
-}
-
-fn asked(details: &TaskDetails) -> Item {
-    if let Some(issue) = &details.issue {
-        return asked_from(details, issue);
-    }
-    let prompt = details.prompt.as_deref().unwrap_or("not recorded");
-    let first = prompt.lines().map(str::trim).find(|line| !line.is_empty());
-    let fix = details.agent_runs.last().map_or(&[][..], |run| &run.fix);
-    let fix: Vec<String> = fix.iter().map(ToString::to_string).collect();
-    let name = if fix.is_empty() {
-        first.unwrap_or("nothing").to_owned()
-    } else {
-        format!("fix: {}", fix.join(", "))
-    };
-    let mut text = prompt.trim_end().to_owned();
-    if let Some(whole) = &details.agent_prompt
-        && details.prompt.as_ref() != Some(whole)
-    {
-        text += "\n\nThe whole text that the agent got:\n\n";
-        text += whole;
-    }
-    Item {
-        title: "what was asked".to_owned(),
-        right: details.agent.clone().unwrap_or_default(),
-        ..Item::new(ItemId::Asked, name, Show::Text(text))
-    }
+        ..Item::new(ItemId::Asked, name, Show::Styled(asked::lines(details)))
+    }];
+    items.extend(asked::whole(details).map(|whole| {
+        let show = Show::Text(whole.to_owned());
+        Item::new(ItemId::WholeText, "the whole text for the agent", show)
+    }));
+    items
 }
 
 /// The item of a signal. It shows what the signal is about: the file in the

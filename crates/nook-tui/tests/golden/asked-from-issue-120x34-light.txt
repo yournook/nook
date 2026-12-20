@@ -13,12 +13,12 @@
     ┃│   tests/legacy_login.rs                    │ │ Limit the attempts per email address. The spec in docs/spec │┃──╯
     ┃│ ● high risk  A dependency changed          │ │ /auth.md says 5 attempts.                                   │┃
     ┃│   Cargo.lock                               │ │                                                             │┃
-    ┃│ ● gate not passed  mutation: exit code 2   │ │ The whole text that the agent got:                          │┃
-    ┃│   mutation                                 │ │                                                             │┃
-    ┃│ ● result changed  test: exit code 101 bef… │ │ Add rate limiting to the login endpoint                     │┃
-    ┃│   test                                     │ │                                                             │┃
-    ┃│ gates                                      │ │ An attacker can try passwords as fast as the server answers │┃
-    ┃│   ✓ format                            2.3s │ │ .                                                           │┃
+    ┃│ ● gate not passed  mutation: exit code 2   │ │ the prompt                                                  │┃
+    ┃│   mutation                                 │ │ Add rate limiting to the login endpoint                     │┃
+    ┃│ ● result changed  test: exit code 101 bef… │ │                                                             │┃
+    ┃│   test                                     │ │ An attacker can try passwords as fast as the server answers │┃
+    ┃│ gates                                      │ │ .                                                           │┃
+    ┃│   ✓ format                            2.3s │ │                                                             │┃
     ┃│   ✓ lint                              2.3s │ │                                                             │┃
     ┃│   ✓ test                              2.3s │ │                                                             │┃
     ┃│   ✗ mutation  exit code 2             2.3s │ │                                                             │┃
@@ -247,6 +247,8 @@
 15:46-46 dim
 15:50-50 yellow
 15:52-52 line
+15:54-56 blue bold
+15:58-63 blue bold
 15:114-114 line
 15:115-115 yellow
 16:4-5 yellow

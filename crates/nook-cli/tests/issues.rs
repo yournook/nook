@@ -178,8 +178,13 @@ fn a_task_keeps_the_issue_that_it_was_started_from_and_its_pull_request_closes_i
     terminal.wait_for_text(LONG, "✓ 1 ");
     terminal.send(b"o");
     terminal.wait_for_text(LONG, "asked  from GitHub");
-    terminal.wait_for_text(LONG, "The whole text that the agent got:");
-    assert!(!terminal.screen_text().contains("Something else"));
+    terminal.wait_for_text(LONG, "│ the prompt ");
+    terminal.wait_for_text(LONG, "│ See @someone, fixes #7. Keep it short. ");
+    let screen = terminal.screen_text();
+    assert!(!screen.contains("Something else"), "{screen}");
+    // The agent got nothing but the prompt, so nothing is said about another text.
+    assert!(!screen.contains("Nook added"), "{screen}");
+    assert!(!screen.contains("whole text"), "{screen}");
 
     terminal.send(b"O");
     wait_until(LONG, || {

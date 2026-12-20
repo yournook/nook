@@ -15,7 +15,7 @@
           │ GitHub                 │ s stop      Stops the agent or the gates.                               │
           │ Agents                 │ D drop      Ends it. Keeps its branch and logs.                         │
           │ Keys                   │                                                                         │
-          │                        │ o           Shows what was asked.                                       │
+          │                        │ o           Shows what was asked in every run, and what nook added.     │
           │                        │ e           Shows the other output of a log.                            │
           │                        │                                                                         │
           │                        │                                                                         │

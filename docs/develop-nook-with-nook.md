@@ -28,6 +28,8 @@ The daemon reads your login shell when it starts. If you change your `PATH` or y
 2. Start the task, in one of the two ways below. Name the branch after the issue, and name the files that you expect to change as the scope.
 3. Follow the task on the board, or with `nook status <task-id>`.
 
+A change does not write a changelog, so do not add a `CHANGELOG.md`. The subject of each commit says what changed for a user, because the notes of a release are written from it.
+
 ### From the terminal UI
 
 Press `n`, and then `shift+tab` to [choose the issue](terminal-ui.md#tasks-from-an-issue). Its title and text become the prompt. The agent cannot read GitHub, so add what else it needs, such as a comment of the issue. `tab` goes to the branch and the scope, and `enter` starts the task.
@@ -37,7 +39,7 @@ To talk to the agent instead, turn on [`Talk with the agent`](terminal-ui.md#tal
 ### From the commands
 
 ```sh
-nook run --branch add-a-flag --scope "crates/nook-cli/**" --scope CHANGELOG.md \
+nook run --branch add-a-flag --scope "crates/nook-cli/**" --scope docs/status-json.md \
     "Add the flag --example to nook status, as issue #123 describes: ..."
 ```
 
@@ -62,9 +64,16 @@ If the gate "mutants" did not pass, its output lists the changes to the code tha
 
 Nook pushes a task that passed or that you approved, and opens its pull request, whichever way you started it. [Pull requests](terminal-ui.md#pull-requests) has the details, what this needs, and how to turn it off.
 
-1. Find the pull request in the details of the task, or in `nook status <task-id>`. If Nook could not open one, the reason is there too. Repair the cause, and press `p` in the terminal UI, or [open it yourself](#open-the-pull-request-yourself).
+1. Find the pull request in the details of the task, or in `nook status <task-id>`. If Nook could not push the task or open the pull request, the reason is there too. Repair the cause, and press `p` in the terminal UI, or run `nook task pr <task-id>`. If you turned the automatic push off, do the same for each task that passed.
+
+   ```sh
+   nook task pr 12 --title "Add --example to nook status"
+   ```
+
+   The command prints what it pushes where, does not ask, and ends with the address of the pull request. `--draft` opens the pull request as a draft. `p` does the same after a dialog.
+
 2. Complete its description on GitHub. The text begins with `Closes #123.` if you chose the issue in the terminal UI. Add that if you started the task with `nook run`.
-3. If CI or the review asks for a change, let the agent make it. When the task has passed again, Nook pushes the new commit to the same pull request. It does not push what you commit to the branch yourself, because the gates did not run on that.
+3. If CI or the review asks for a change, let the agent make it. When the task has passed again, Nook pushes the new commit to the same pull request. If that is turned off or failed, `p` or `nook task pr <task-id>` does it. Nook does not push what you commit to the branch yourself, because the gates did not run on that.
    - In the terminal UI, press `i` and talk to the agent. Nook [tells it](terminal-ui.md#after-the-pull-request-is-open) what is wrong.
    - With commands, drop the task and retry it, because a task that passed cannot be retried directly. Its branch stays, and the agent goes on from there. Put what is wrong into the prompt.
 
@@ -74,17 +83,3 @@ Nook pushes a task that passed or that you approved, and opens its pull request,
      ```
 
 4. After the merge, Nook closes the task on its own and removes its worktree, which holds several gigabytes of build output. It keeps the local branch. Update your local `main`, and delete the branch with `git branch -d add-a-flag`.
-
-### Open the pull request yourself
-
-Do this for a passed task without a pull request if you do not want to press `p`, for example because you turned the automatic pull requests off.
-
-1. In your clone, push the branch and open the pull request. Put `Closes #123` and the output of `nook status <task-id>` into its description.
-
-   ```sh
-   git push -u origin add-a-flag
-   gh pr create --head add-a-flag
-   ```
-
-2. Nook does not follow this pull request. If it needs a change, drop and retry the task as above, and push the branch again once the task has passed.
-3. After the merge, update your local `main`, and run `nook task clean <task-id>`. This removes the worktree and the merged branch.

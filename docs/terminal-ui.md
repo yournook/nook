@@ -158,7 +158,7 @@ Each key but `i` opens a dialog, and nothing happens before you confirm it with 
 | `i` | Starts [a conversation](#a-conversation-about-a-task-that-has-stopped) with the agent about the task, at once | Needs review, Failed, Error, or Passed | |
 | `t` | Runs the agent again in the same worktree, with a prompt that you can change. A dropped task gets a new worktree from its branch | Failed, Error, or Dropped | `nook task retry` |
 | `c` | Runs the gates again on the same commit | Needs review, Failed, or Error, if there is a commit and you did not reject the task | `nook task recheck` |
-| `p` | Pushes the task and opens a [pull request](#pull-requests) | Passed, if it has commits that its pull request lacks | |
+| `p` | Pushes the task and opens a [pull request](#pull-requests) | Passed, if it has commits that its pull request lacks | `nook task pr`, which does not ask |
 | `D` | Drops the task, with a note if you write one: removes the worktree and keeps the branch and the logs. Cancels a task that has never run | Every open state but Working | `nook task drop` |
 
 - **The daemon decides.** A dialog stays open until the daemon has answered. If the task has changed in the meantime and the daemon refuses, the dialog says why, and nothing else happens.
@@ -222,7 +222,8 @@ Every key and everything you paste goes to the agent, also `ctrl+c` and `esc`. O
 | `a` | Marks the conversation as decided, or takes that back |
 | `f` | Ends the session. Nook commits the changes and runs the gates |
 | `q`, `esc` | Goes back to the details. The agent goes on |
-| `j`, `k`, `down`, `up`, `ctrl+d`, `ctrl+u` | Scrolls back to what the agent printed before, and forward again |
+| `d` | Shows [the changes](#the-changes) in place of the screen of the agent, or goes back. In a window of 100 columns or more both are there, and `d` chooses the one that the next keys scroll |
+| `j`, `k`, `down`, `up`, `ctrl+d`, `ctrl+u`, `g g`, `G` | Scrolls the changes, or what the agent printed before |
 | `s`, `n`, `o`, `O`, `space`, `?`, `:` | As in the details |
 
 The line above the screen of the agent says where the conversation stands:
@@ -230,15 +231,24 @@ The line above the screen of the agent says where the conversation stands:
 | | What it means |
 |---|---|
 | `▸ working` | The agent got a message or prints something |
-| `? undecided` | The agent has been quiet for 2 seconds, so it is your turn. The number of files that differ from the start of the task follows |
+| `? undecided` | The agent has been quiet for 2 seconds, so it is your turn. The number of files that changed since the start of the conversation follows |
 | `✓ decided` | You pressed `a` |
 
 - **Working or waiting** is a guess. An agent does not say whether it waits for you, so Nook goes by what it prints. One that thinks without moving anything on its screen looks as if it waited.
 - **Decided** is a note for yourself. Only you set it, and the next message that you send with `enter` takes it away. The gates run with or without it. Nook forgets it when you leave `nook`.
 - **The end.** When the agent exits by itself, for example after `/exit`, the same happens as after `f`. After `f`, the exit code of the agent does not matter. If it exits by itself with another code than 0, the task is Error. The screen stays open and shows the gate that runs and then the result. `s` stops the task without running the gates.
 - **The size.** The agent gets the size of its area and draws again when your window changes. If it is also open elsewhere, the last one that was opened or changed sets the size.
-- **The mouse.** The agent gets clicks and the wheel if it asks for them. Otherwise the wheel scrolls.
+- **The mouse.** The agent gets clicks and the wheel if it asks for them. Otherwise the wheel scrolls. Over the changes the wheel always scrolls them, also while you type, and a click on them stops typing.
 - **Colors.** What the agent draws keeps its own colors. With `NO_COLOR`, only bold, underlined, and reversed text is left.
+
+### The changes
+
+What the agent has changed since the conversation started is at the right of its screen. Below 100 columns it has no room there, and `ctrl+g` and then `d` shows it in place of the screen.
+
+- **What counts.** Every file that is not as it was when the conversation started, whether the agent committed it or not, and new files too. What an earlier run of the task changed does not count. If the agent merges the base branch for a pull request, what others changed there does not count either, and the files are then compared with the merged commit.
+- **When.** Nook looks at the files by itself, at most once a second. If that takes long, for example in a large repository, it waits four times as long before the next time. It looks for the last time while the gates run.
+- **Nothing is touched.** Nook changes nothing in the worktree, in the index, or on the branch, so it does not get in the way of the Git commands of the agent.
+- **What is not shown.** Files that Git ignores never are. A binary file and one that is larger than 1 MB have only a line that says so. After 500 files or 2 MB of changed lines, one line says how many more files there are.
 
 ## Pull requests
 
@@ -248,7 +258,7 @@ When a task passes, or you approve it, Nook pushes its branch and opens a pull r
 - If the pull request was closed or merged, Nook does not open another one. `p` does.
 - A daemon that starts again goes on with a push that was cut short, and opens no second pull request.
 
-To push only with `p`, turn this off in `~/.nook/nook.toml` for every project, or in the `nook.toml` of a repository for that one:
+To push only with `p` or `nook task pr`, turn this off in `~/.nook/nook.toml` for every project, or in the `nook.toml` of a repository for that one:
 
 ```toml
 [pull_request]

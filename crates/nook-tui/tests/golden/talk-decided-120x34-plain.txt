@@ -3,32 +3,32 @@
   Pr┏━ ▸  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓ 2
     ┃ ▸ agent ─ · gates ─ · you ─ · PR                                                 finish goes on to the gates ┃──
 ▌ 1 ┃ ✓ decided  3 files changed                                                               f finish and check  ┃ ─╮
-▌   ┃╭─ the terminal of the agent, i to type ─────────────────────────────────────────────────────────────────────╮┃… │
-    ┃│> Keep the limit at 5 attempts, as the spec says.                                                           │┃d │
-    ┃│                                                                                                            │┃──╯
-    ┃│● Done. The limit is 5, as the spec says. I restored                                                        │┃
-    ┃│  docs/spec/auth.md and both tests, and they pass.                                                          │┃ ─╮
-    ┃│    Edit src/rate_limit.rs (+1 -1)                                                                          │┃… │
-    ┃│    Restore docs/spec/auth.md, tests/legacy_login.rs                                                        │┃d │
-    ┃│  The new dependency in Cargo.lock is still there. Is that fine?                                            │┃──╯
-    ┃│                                                                                                            │┃
-    ┃│────────────────────────────────────────────────────────────                                                │┃
-    ┃│>                                                                                                           │┃
-    ┃│                                                                                                            │┃
-    ┃│                                                                                                            │┃
-    ┃│                                                                                                            │┃
-    ┃│                                                                                                            │┃
-    ┃│                                                                                                            │┃
-    ┃│                                                                                                            │┃
-    ┃│                                                                                                            │┃
-    ┃│                                                                                                            │┃
-    ┃│                                                                                                            │┃
-    ┃│                                                                                                            │┃
-    ┃│                                                                                                            │┃───╮
-    ┃│                                                                                                            │┃   │
-    ┃╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯┃   │
+▌   ┃╭─ the terminal of the agent, i to type ────────────────╮ ╭─ changes so far  3 files ────────────────────────╮┃… │
+    ┃│> Keep the limit at 5 attempts, as the spec says.      │ │ M docs/spec/auth.md  +2 -0                       │┃d │
+    ┃│                                                       │ │ @@ -41,3 +41,5 @@                                │┃──╯
+    ┃│● Done. The limit is 5, as the spec says. I restored   │ │  ## Failed logins                                │┃
+    ┃│  docs/spec/auth.md and both tests, and they pass.     │ │                                                  │┃ ─╮
+    ┃│    Edit src/rate_limit.rs (+1 -1)                     │ │ +After 5 failed attempts within a minute, the ad │┃… │
+    ┃│    Restore docs/spec/auth.md, tests/legacy_login.rs   │ │ dress is refused                                 │┃d │
+    ┃│  The new dependency in Cargo.lock is still there. Is t│ │ +for 15 minutes.                                 │┃──╯
+    ┃│hat fine?                                              │ │  The answer does not say whether the account exi │┃
+    ┃│                                                       │ │ sts.                                             │┃
+    ┃│───────────────────────────────────────────────────────│ │                                                  │┃
+    ┃│─────                                                  │ │ M src/rate_limit.rs  +1 -1                       │┃
+    ┃│>                                                      │ │ @@ -12,7 +12,7 @@ impl RateLimit {               │┃
+    ┃│                                                       │ │      /// How often one address can try to log in │┃
+    ┃│                                                       │ │ .                                                │┃
+    ┃│                                                       │ │      pub fn attempts(&self) -> u32 {             │┃
+    ┃│                                                       │ │ -        10                                      │┃
+    ┃│                                                       │ │ +        5                                       │┃
+    ┃│                                                       │ │      }                                           │┃
+    ┃│                                                       │ │                                                  │┃
+    ┃│                                                       │ │      /// How long it waits after the last one.   │┃
+    ┃│                                                       │ │                                                  │┃───╮
+    ┃│                                                       │ │ A tests/legacy_login.rs  +9 -0                   │┃   │
+    ┃╰───────────────────────────────────────────────────────╯ ╰───────────────────────────────────── 1-19 of 31 ─╯┃   │
     ┃                                                                                                              ┃   │
-    ┃  space keys   i type   f finish   q back   s stop                                                 j k scroll ┃…  │
+    ┃  space keys   i type   f finish   q back   d terminal   s stop                        j k scroll the changes ┃…  │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   i go on talking   s stop   n new   o task                              h j k l move  / find
@@ -110,8 +110,14 @@
 5:35-35 bold
 5:37-38 bold
 5:40-43 bold
-5:45-114 dim
-5:115-115 bold
+5:45-61 dim
+5:63-64 bold
+5:66-72 bold
+5:74-75 bold
+5:77-79 bold
+5:82-82 bold
+5:84-88 bold
+5:90-115 bold
 5:116-116 dim
 5:118-118 dim
 6:4-4 bold
@@ -126,107 +132,145 @@
 6:41-43 dim
 6:45-48 dim
 6:50-54 dim
-6:114-114 dim
-6:115-115 bold
+6:61-61 dim
+6:63-63 bold
+6:65-65 bold
+6:67-83 bold
+6:86-87 bold
+6:89-90 bold
+6:114-115 bold
 6:116-116 dim
 6:118-118 dim
 7:4-4 bold
 7:5-5 dim
-7:114-114 dim
-7:115-115 bold
+7:61-61 dim
+7:63-63 bold
+7:114-115 bold
 7:116-118 dim
 8:4-4 bold
 8:5-5 dim
-8:114-114 dim
-8:115-115 bold
+8:61-61 dim
+8:63-63 bold
+8:114-115 bold
 9:4-4 bold
 9:5-5 dim
-9:114-114 dim
-9:115-115 bold
+9:61-61 dim
+9:63-63 bold
+9:114-115 bold
 9:117-118 dim
 10:4-4 bold
 10:5-5 dim
-10:114-114 dim
-10:115-115 bold
+10:61-61 dim
+10:63-63 bold
+10:114-115 bold
 10:116-116 dim
 10:118-118 dim
 11:4-4 bold
 11:5-5 dim
-11:114-114 dim
-11:115-115 bold
+11:61-61 dim
+11:63-63 bold
+11:114-115 bold
 11:116-116 dim
 11:118-118 dim
 12:4-4 bold
 12:5-5 dim
-12:114-114 dim
-12:115-115 bold
+12:61-61 dim
+12:63-63 bold
+12:114-115 bold
 12:116-118 dim
 13:4-4 bold
 13:5-5 dim
-13:114-114 dim
-13:115-115 bold
+13:61-61 dim
+13:63-63 bold
+13:114-115 bold
 14:4-4 bold
 14:5-5 dim
-14:114-114 dim
-14:115-115 bold
+14:61-61 dim
+14:63-63 bold
+14:114-115 bold
 15:4-4 bold
 15:5-5 dim
-15:6-6 bold
-15:114-114 dim
-15:115-115 bold
+15:61-61 dim
+15:63-63 bold
+15:114-115 bold
 16:4-4 bold
 16:5-5 dim
-16:114-114 dim
-16:115-115 bold
+16:61-61 dim
+16:63-63 bold
+16:65-65 bold
+16:67-83 bold
+16:86-87 bold
+16:89-90 bold
+16:114-115 bold
 17:4-4 bold
 17:5-5 dim
-17:114-114 dim
-17:115-115 bold
+17:6-6 bold
+17:61-61 dim
+17:63-63 bold
+17:114-115 bold
 18:4-4 bold
 18:5-5 dim
-18:114-114 dim
-18:115-115 bold
+18:61-61 dim
+18:63-63 bold
+18:114-115 bold
 19:4-4 bold
 19:5-5 dim
-19:114-114 dim
-19:115-115 bold
+19:61-61 dim
+19:63-63 bold
+19:114-115 bold
 20:4-4 bold
 20:5-5 dim
-20:114-114 dim
-20:115-115 bold
+20:61-61 dim
+20:63-63 bold
+20:114-115 bold
 21:4-4 bold
 21:5-5 dim
-21:114-114 dim
-21:115-115 bold
+21:61-61 dim
+21:63-63 bold
+21:114-115 bold
 22:4-4 bold
 22:5-5 dim
-22:114-114 dim
-22:115-115 bold
+22:61-61 dim
+22:63-63 bold
+22:114-115 bold
 23:4-4 bold
 23:5-5 dim
-23:114-114 dim
-23:115-115 bold
+23:61-61 dim
+23:63-63 bold
+23:114-115 bold
 24:4-4 bold
 24:5-5 dim
-24:114-114 dim
-24:115-115 bold
+24:61-61 dim
+24:63-63 bold
+24:114-115 bold
 25:4-4 bold
 25:5-5 dim
-25:114-114 dim
-25:115-115 bold
+25:61-61 dim
+25:63-63 bold
+25:114-115 bold
 26:4-4 bold
 26:5-5 dim
-26:114-114 dim
-26:115-115 bold
+26:61-61 dim
+26:63-63 bold
+26:114-115 bold
 26:116-119 dim
 27:4-4 bold
 27:5-5 dim
-27:114-114 dim
-27:115-115 bold
+27:61-61 dim
+27:63-63 bold
+27:65-65 bold
+27:67-87 bold
+27:90-91 bold
+27:93-94 bold
+27:114-115 bold
 27:119-119 dim
 28:4-4 bold
-28:5-114 dim
-28:115-115 bold
+28:5-61 dim
+28:63-100 bold
+28:102-105 dim
+28:107-108 dim
+28:110-111 dim
+28:113-115 bold
 28:119-119 dim
 29:4-4 bold
 29:115-115 bold
@@ -237,9 +281,12 @@
 30:29-29 bold
 30:40-40 bold
 30:49-49 bold
-30:104-104 dim
-30:106-106 dim
-30:108-113 dim
+30:62-62 bold
+30:92-92 dim
+30:94-94 dim
+30:96-101 dim
+30:103-105 dim
+30:107-113 dim
 30:115-115 bold
 30:116-116 dim
 30:119-119 dim

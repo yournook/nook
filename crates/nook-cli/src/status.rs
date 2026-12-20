@@ -5,7 +5,8 @@ use std::fmt::Write as _;
 use anyhow::Context;
 use nook_core::config::OnFail;
 use nook_core::event::{
-    CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, Risk, Subject, Verdict,
+    CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, PullRequest, Risk,
+    Subject, Verdict,
 };
 use nook_core::paths::NookDir;
 use nook_core::pattern::PathPattern;
@@ -46,6 +47,13 @@ struct One {
     task: TaskDetails,
 }
 
+/// What `nook task pr --json` prints.
+#[derive(Debug, Serialize)]
+pub struct Pushed {
+    pub task: TaskReport,
+    pub pull_request: PullRequest,
+}
+
 /// Prints the tasks of the project of the current directory, or only the `closed`
 /// ones, or the details of the task `id`.
 pub fn status(id: Option<TaskId>, closed: bool, json: bool) -> anyhow::Result<()> {
@@ -76,7 +84,8 @@ pub fn status(id: Option<TaskId>, closed: bool, json: bool) -> anyhow::Result<()
     terminal::print(&text)
 }
 
-fn to_json(project: &Project, content: impl Serialize) -> anyhow::Result<String> {
+/// `content` as the JSON that `--json` prints for `project`.
+pub fn to_json(project: &Project, content: impl Serialize) -> anyhow::Result<String> {
     let output = Output {
         version: JSON_VERSION,
         project: &project.name,
@@ -88,7 +97,7 @@ fn to_json(project: &Project, content: impl Serialize) -> anyhow::Result<String>
 }
 
 /// Aligns the columns of `rows`, except for the last one.
-fn table<const N: usize>(indent: &str, rows: &[[String; N]]) -> String {
+pub fn table<const N: usize>(indent: &str, rows: &[[String; N]]) -> String {
     let mut widths = [0; N];
     for row in rows {
         for (width, cell) in widths.iter_mut().zip(row) {
@@ -109,7 +118,7 @@ fn table<const N: usize>(indent: &str, rows: &[[String; N]]) -> String {
 }
 
 /// Every line of `text`, indented, with control characters escaped.
-fn indented(text: &str) -> String {
+pub fn indented(text: &str) -> String {
     text.lines()
         .map(|line| format!("  {}", one_line(line)).trim_end().to_owned() + "\n")
         .collect()

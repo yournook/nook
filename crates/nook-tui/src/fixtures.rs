@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use nook_core::changes::{Change, ChangesSoFar, Content, FileSoFar};
 use nook_core::commits::TaskCommit;
 use nook_core::config::{OnFail, RiskLevel};
 use nook_core::event::{
@@ -608,8 +609,52 @@ pub(crate) fn talking_like_the_design(scheme: Scheme, size: (u16, u16)) -> App {
     talk_to(&mut app, 18, size, output.as_bytes());
     give_results(&mut app, results);
     let number = app.talk.as_ref().unwrap().number;
-    app.counted(number, Some(3));
+    app.changes_answered(number, Ok((1, Some(changes_like_the_design()))));
     app
+}
+
+/// What the agent of [`talking_like_the_design`] has changed.
+fn changes_like_the_design() -> ChangesSoFar {
+    let limit = "@@ -12,7 +12,7 @@ impl RateLimit {\n     /// How often one address can try to log in.\n     \
+                 pub fn attempts(&self) -> u32 {\n-        10\n+        5\n     }\n \n     \
+                 /// How long it waits after the last one.\n";
+    let spec = "@@ -41,3 +41,5 @@\n ## Failed logins\n \n+After 5 failed attempts within a minute, the \
+                address is refused\n+for 15 minutes.\n The answer does not say whether the account exists.\n";
+    let test = "@@ -0,0 +1,9 @@\n+//! Clients from before version 2 log in without a token.\n+\n\
+                +use app::login;\n+\n+#[test]\n+fn an_old_client_can_log_in() {\n\
+                +    let answer = login(\"dev\", None);\n+    assert!(answer.is_ok());\n+}\n";
+    ChangesSoFar {
+        files: vec![
+            so_far("docs/spec/auth.md", Change::Modified, (2, 0), spec),
+            so_far("src/rate_limit.rs", Change::Modified, (1, 1), limit),
+            so_far("tests/legacy_login.rs", Change::Added, (9, 0), test),
+        ],
+        total: 3,
+    }
+}
+
+/// This many lines that begin with `name` and have a number each.
+pub(crate) fn numbered(name: &str, lines: u64) -> String {
+    let lines: Vec<String> = (1..=lines).map(|line| format!("{name} {line}\n")).collect();
+    lines.concat()
+}
+
+/// A file with the patch `lines`, which adds and deletes this many lines.
+pub(crate) fn so_far(
+    path: &str,
+    change: Change,
+    (added, deleted): (u64, u64),
+    lines: &str,
+) -> FileSoFar {
+    FileSoFar {
+        path: path.to_owned(),
+        change,
+        content: Content::Lines {
+            added,
+            deleted,
+            patch: lines.as_bytes().to_vec(),
+        },
+    }
 }
 
 /// Whether `char` can change what the terminal shows or the direction of the text.

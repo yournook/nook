@@ -372,6 +372,38 @@ enum TaskCommand {
         #[arg(long, value_name = "NAME")]
         agent: Option<String>,
     },
+    /// Push a passed task and open its pull request on GitHub.
+    ///
+    /// Nook does this on its own when a task passes. Use this command if that is
+    /// turned off with `auto = false` under `[pull_request]`, if it failed, or if
+    /// the pull request was closed and you want another one.
+    ///
+    /// Prints the repository, the branch, the number of commits, the title, and the
+    /// text, and then pushes without asking. The last line is the address of the pull
+    /// request. If the branch already has an open one, the commits go to that one, and
+    /// its title and text stay.
+    ///
+    /// Only the commit that the checks ran on is pushed. It is refused, and nothing is
+    /// pushed, if the task is not Passed, if its branch has moved since the checks ran,
+    /// or if the pull request already has every commit. Nothing is forced, and nothing
+    /// is merged.
+    ///
+    /// It needs a remote `origin` on github.com and the GitHub CLI, `gh`, with a login.
+    Pr {
+        /// The ID of the task.
+        #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+        task_id: TaskId,
+        /// The title of a new pull request [default: the first line of what you wrote
+        /// for the task].
+        #[arg(long, value_name = "TEXT", value_parser = NonEmptyStringValueParser::new())]
+        title: Option<String>,
+        /// Open a new pull request as a draft.
+        #[arg(long)]
+        draft: bool,
+        /// Print only JSON, in the shape that docs/status-json.md describes.
+        #[arg(long)]
+        json: bool,
+    },
     /// Give up a task that is queued or has ended.
     ///
     /// Removes the worktree and keeps the branch and the logs. What is not
@@ -499,58 +531,7 @@ fn run() -> anyhow::Result<ExitCode> {
         Some(Command::Project {
             action: ProjectCommand::Relocate { project },
         }) => relocate::relocate(&project)?,
-        Some(Command::Task {
-            action:
-                TaskCommand::Log {
-                    task_id,
-                    step,
-                    stderr,
-                    follow,
-                },
-        }) => {
-            let choice = step.map(|step| LogChoice {
-                step,
-                stderr,
-                follow,
-            });
-            task::log(task_id, choice)?;
-        }
-        Some(Command::Task {
-            action: TaskCommand::Attach { task_id },
-        }) => task::attach(task_id)?,
-        Some(Command::Task {
-            action: TaskCommand::Diff { task_id, stat },
-        }) => task::diff(task_id, stat)?,
-        Some(Command::Task {
-            action: TaskCommand::Approve { task_id, reason },
-        }) => task::decide(task_id, Verdict::Approved { reason })?,
-        Some(Command::Task {
-            action: TaskCommand::Reject { task_id, reason },
-        }) => task::decide(task_id, Verdict::Rejected { reason })?,
-        Some(Command::Task {
-            action: TaskCommand::Stop { task_id },
-        }) => task::stop(task_id)?,
-        Some(Command::Task {
-            action: TaskCommand::Recheck { task_id },
-        }) => task::recheck(task_id)?,
-        Some(Command::Task {
-            action:
-                TaskCommand::Retry {
-                    task_id,
-                    prompt,
-                    agent,
-                },
-        }) => task::retry(task_id, prompt, agent)?,
-        Some(Command::Task {
-            action: TaskCommand::Drop { task_id, note },
-        }) => task::drop_task(task_id, note)?,
-        Some(Command::Task {
-            action: TaskCommand::Clean { task_id },
-        }) => task::clean(task_id)?,
-        // The parser makes sure that the ID is missing only with `--all`.
-        Some(Command::Task {
-            action: TaskCommand::DeleteLogs { task_id, all: _ },
-        }) => task::delete_logs(task_id)?,
+        Some(Command::Task { action }) => run_task_command(action)?,
         Some(Command::Daemon {
             action: DaemonCommand::Run { new_session },
         }) => run_daemon(new_session)?,
@@ -562,6 +543,49 @@ fn run() -> anyhow::Result<ExitCode> {
         }) => stop_daemon()?,
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn run_task_command(action: TaskCommand) -> anyhow::Result<()> {
+    match action {
+        TaskCommand::Log {
+            task_id,
+            step,
+            stderr,
+            follow,
+        } => {
+            let choice = step.map(|step| LogChoice {
+                step,
+                stderr,
+                follow,
+            });
+            task::log(task_id, choice)
+        }
+        TaskCommand::Attach { task_id } => task::attach(task_id),
+        TaskCommand::Diff { task_id, stat } => task::diff(task_id, stat),
+        TaskCommand::Approve { task_id, reason } => {
+            task::decide(task_id, Verdict::Approved { reason })
+        }
+        TaskCommand::Reject { task_id, reason } => {
+            task::decide(task_id, Verdict::Rejected { reason })
+        }
+        TaskCommand::Stop { task_id } => task::stop(task_id),
+        TaskCommand::Recheck { task_id } => task::recheck(task_id),
+        TaskCommand::Retry {
+            task_id,
+            prompt,
+            agent,
+        } => task::retry(task_id, prompt, agent),
+        TaskCommand::Pr {
+            task_id,
+            title,
+            draft,
+            json,
+        } => task::open_pull_request(task_id, title, draft, json),
+        TaskCommand::Drop { task_id, note } => task::drop_task(task_id, note),
+        TaskCommand::Clean { task_id } => task::clean(task_id),
+        // The parser makes sure that the ID is missing only with `--all`.
+        TaskCommand::DeleteLogs { task_id, all: _ } => task::delete_logs(task_id),
+    }
 }
 
 /// Opens the board if input and output are a terminal, and prints the help

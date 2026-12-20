@@ -19,7 +19,7 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   i type   f finish   q back   s stop               j k scroll ┃
+ ┃  space keys   i type   f finish   q back   d changes   s stop   j k scroll ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i go on talking   s stop   n new   o task  j k move
 --- styles
@@ -221,8 +221,12 @@
 21:44-44 on panel
 21:45-45 on surface
 21:46-46 yellow on surface bold
-21:47-52 on surface
-21:53-66 on panel
+21:47-55 on surface
+21:56-56 on panel
+21:57-57 on surface
+21:58-58 yellow on surface bold
+21:59-64 on surface
+21:65-66 on panel
 21:67-67 dim on panel
 21:68-68 on panel
 21:69-69 dim on panel

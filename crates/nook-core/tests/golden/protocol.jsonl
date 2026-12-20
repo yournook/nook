@@ -1,5 +1,5 @@
 # requests
-{"type":"hello","protocol":27}
+{"type":"hello","protocol":28}
 {"type":"ping"}
 {"type":"run","project":"app","branch":"feature/x","agent":"plain","scope":["src/**"],"prompt":"fix \"it\"\nnow","issue":{"number":52,"url":"https://github.com/yournook/app/issues/52","title":"Fix it","body":"Now."}}
 {"type":"run_interactive","project":"app","branch":"feature/x","agent":"plain","scope":["src/**"],"prompt":"fix it","issue":{"number":52,"url":"https://github.com/yournook/app/issues/52","title":"Fix it","body":"Now."}}
@@ -7,7 +7,7 @@
 {"type":"attach","project":"app","task":7,"rows":24,"cols":80}
 {"type":"wait","project":"app","task":7}
 {"type":"finish_session","project":"app","task":7}
-{"type":"count_changes","project":"app","task":7}
+{"type":"show_changes","project":"app","task":7,"known":4}
 {"type":"interrupt","project":"app","task":7}
 {"type":"stop_task","project":"app","task":7}
 {"type":"list_tasks","project":"app"}
@@ -34,12 +34,13 @@
 {"type":"input","bytes":"/wAN"}
 {"type":"resize","rows":24,"cols":80}
 # responses
-{"type":"welcome","protocol":27,"version":"0.1.0"}
+{"type":"welcome","protocol":28,"version":"0.1.0"}
 {"type":"pong"}
 {"type":"task","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1"}
 {"type":"interrupt_requested"}
 {"type":"finish_requested"}
-{"type":"changes_counted","files":3}
+{"type":"changes","computation":4,"changes":null}
+{"type":"changes","computation":5,"changes":{"files":[{"path":"a.txt","change":"added","content":{"kind":"lines","added":1,"deleted":0,"patch":"QEAgLTAsMCArMSBAQAoraGVsbG8K"}},{"path":"b.png","change":"deleted","content":{"kind":"binary"}},{"path":"big","change":"modified","content":{"kind":"too_large","bytes":1073741824}},{"path":"other/","change":"added","content":{"kind":"repository"}},{"path":"secret","change":"added","content":{"kind":"unreadable"}}],"total":6}}
 {"type":"tasks","tasks":[{"id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1"}]}
 {"type":"task_details","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1","worktree":"/n/worktrees/app/nook-7","agent":"plain","interactive":true,"prompt":"fix it","issue":{"number":52,"url":"https://github.com/yournook/app/issues/52","title":"Fix it","body":"Now."},"scope":["src/**"],"agent_prompt":"/skill fix it","agent_runs":[{"run":1,"agent":"plain","prompt":"fix it","agent_prompt":"/skill fix it"}],"commit":"c0ffee","runs":2,"checks":[{"step":"check-1","run":1,"name":"test","on_fail":"fail","outcome":"failed","exit_code":1,"duration_ms":1234,"commit":"c0ffee","config_commit":"c0f1","env_hash":"e1"},{"step":"run-2/check-1","run":2,"name":"test","on_fail":"fail","outcome":"failed","exit_code":1,"duration_ms":1234,"commit":"c0ffee","config_commit":"c0f1","env_hash":"e1"}],"risk":{"level":"high","rules":[{"level":"high","reason":"dependency change","files":["Cargo.lock"]}]},"signals":[{"kind":"nothing_changed","detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"file","path":"src/lib.rs","line":12},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"file","path":"src/lib.rs"},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"check","name":"test"},"detail":"nothing changed compared to the base commit ba5e"},{"kind":"nothing_changed","subject":{"type":"ref","name":"refs/heads/main","old":"ba5e","new":null},"detail":"nothing changed compared to the base commit ba5e"}],"decision":{"by":"user","commit":"c0ffee","verdict":"rejected","reason":"the change is wrong"},"diff":{"base_commit":"ba5e","files":[{"path":"src/lib.rs","added":10,"deleted":2}]},"pull_request":{"number":40,"url":"https://github.com/yournook/app/pull/40","title":"Fix it","commit":"c0ffee"},"pull_request_status":{"state":"open","commit":"c0ffee","base":"main","base_commit":"ba5e2","mergeability":{"state":"conflict","base_commit":"ba5e2","files":["src/lib.rs"]},"checks":[{"name":"build","outcome":"passed","url":"https://github.com/yournook/app/actions/runs/1/job/2","job":null,"log":null},{"name":"test","outcome":"failed","url":"https://github.com/yournook/app/actions/runs/1/job/2","job":2,"log":"/n/projects/app/logs/7/pull-request/2.log"},{"name":"lint","outcome":"running","url":"https://github.com/yournook/app/actions/runs/1/job/2","job":null,"log":null},{"name":"docs","outcome":"running_again","url":"https://github.com/yournook/app/actions/runs/1/job/2","job":null,"log":null}],"reviews":[{"id":"PRR_1","author":"mika","verdict":"changes_requested","is_answered":false},{"id":"PRR_2","author":"noor","verdict":"approved","is_answered":true}],"comments":[{"author":"mika","path":"src/lib.rs","line":12,"body":"Why 3?"},{"author":"noor","path":null,"line":null,"body":"Nice."}],"has_more":false},"pull_request_unreachable":{"last_answer_ms":1700000000456,"detail":"no answer after 60 seconds"},"push_failed":{"commit":"c0ffee","detail":"the repository has no remote"},"logs":[{"step":"check-1","run":1,"name":"test","ended":true,"stdout":"/n/projects/app/logs/7/check-1.stdout","stderr":"/n/projects/app/logs/7/check-1.stderr"},{"step":"run-2/check-1","run":2,"name":"test","ended":true,"stdout":"/n/projects/app/logs/7/run-2/check-1.stdout","stderr":"/n/projects/app/logs/7/run-2/check-1.stderr"}]}
 {"type":"task_cleaned","task":{"id":7,"branch":"nook/7","state":"cleaned","reason":"cancelled while queued"},"worktree":"/n/worktrees/app/nook-7","outcome":"cancelled"}

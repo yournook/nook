@@ -16,7 +16,7 @@ use crate::app::{App, Bottom, Group, Layout, Link};
 use crate::canvas::{Canvas, THICK, THIN};
 use crate::card::{Progress, age, hue_of, mark, title, waits_on_pull_request};
 use crate::details::{Details, Item, Looked, Pane, Status, TextState, Tone};
-use crate::doc::{LineKind, Row as TextRow};
+use crate::doc::{LineKind, Pager, Row as TextRow};
 use crate::parts::{
     Button, ButtonHits, Look, buttons, buttons_at_the_right, columns, edge_hint, foot,
     help_and_cross, row_ground, titled,
@@ -644,31 +644,57 @@ fn draw_text(
     let Some(pager) = details.pager() else {
         return;
     };
-    let rows = pager.view(room, height, search.as_deref());
+    let inside = Rect {
+        x: area.x + 1,
+        y,
+        width: area.width - 2,
+        height: area.bottom() - 1 - y,
+    };
+    let hint = pager_rows(canvas, inside, pager, search.as_deref(), theme);
+    edge_hint(canvas, area, &hint, theme);
+}
+
+/// Draws the part of `pager` that is in view in `area`, with an empty column at each
+/// side. Returns which lines these are, or nothing if they are all.
+pub(crate) fn pager_rows(
+    canvas: &mut Canvas<'_>,
+    area: Rect,
+    pager: &mut Pager,
+    search: Option<&str>,
+    theme: Theme,
+) -> String {
+    let area = Rect {
+        x: area.x + 1,
+        width: area.width.saturating_sub(2),
+        ..area
+    };
+    if area.is_empty() {
+        return String::new();
+    }
+    let rows = pager.view(usize::from(area.width), usize::from(area.height), search);
     let mut last = None;
-    for (row, y) in rows.iter().zip(y..) {
+    for (row, y) in rows.iter().zip(area.y..) {
         let (style, ground) = line_style(theme, pager.doc.line_kind(row.line));
         if let Some(ground) = ground {
-            let area = Rect {
-                x,
+            let row = Rect {
                 y,
-                width: area.width - 4,
                 height: 1,
+                ..area
             };
-            canvas.fill(area, theme.ground(ground));
+            canvas.fill(row, theme.ground(ground));
         }
         if pager.points_at(row.line) && last != Some(row.line) {
-            canvas.put(x - 1, y, "▸", theme.bold(Hue::Yellow));
+            canvas.put(area.x - 1, y, "▸", theme.bold(Hue::Yellow));
         }
         last = Some(row.line);
-        text_row(canvas, (x, y), row, style, theme);
+        text_row(canvas, (area.x, y), row, style, theme);
     }
     let total = pager.doc.len();
-    if let (Some(first), Some(last)) = (rows.first(), rows.last())
-        && (first.line > 0 || last.line + 1 < total)
-    {
-        let hint = format!("{}-{} of {total}", first.line + 1, last.line + 1);
-        edge_hint(canvas, area, &hint, theme);
+    match (rows.first(), rows.last()) {
+        (Some(first), Some(last)) if first.line > 0 || last.line + 1 < total => {
+            format!("{}-{} of {total}", first.line + 1, last.line + 1)
+        }
+        _ => String::new(),
     }
 }
 

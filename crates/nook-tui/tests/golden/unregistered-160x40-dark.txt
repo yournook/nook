@@ -37,7 +37,7 @@
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as the server answers.                       │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │ shop is not in nook. w and then n adds it.
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task                                            h j k l move  / find
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -603,18 +603,4 @@
 39:88-88 on surface
 39:89-89 yellow on surface bold
 39:90-95 on surface
-39:96-138 on panel
-39:139-139 dim on panel
-39:140-140 on panel
-39:141-141 dim on panel
-39:142-142 on panel
-39:143-143 dim on panel
-39:144-144 on panel
-39:145-145 dim on panel
-39:146-146 on panel
-39:147-150 dim on panel
-39:151-152 on panel
-39:153-153 dim on panel
-39:154-154 on panel
-39:155-158 dim on panel
-39:159-159 on panel
+39:96-159 on panel

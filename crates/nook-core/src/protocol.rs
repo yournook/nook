@@ -1862,6 +1862,7 @@ mod tests {
             })),
             sample_usage(Finding::Unavailable {
                 reason: "Claude Code exited with code 1.".to_owned(),
+                earlier: None,
             }),
             sample_usage(Finding::NotUsed),
             Response::RefreshRequested,

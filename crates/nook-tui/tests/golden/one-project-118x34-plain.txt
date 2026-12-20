@@ -31,7 +31,7 @@
                      ││ Task number 9 with a second line                                                             │
                      │╰──────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task  h j k l move  / find
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -227,10 +227,3 @@
 33:72-72 bold
 33:81-81 bold
 33:89-89 bold
-33:97-97 dim
-33:99-99 dim
-33:101-101 dim
-33:103-103 dim
-33:105-108 dim
-33:111-111 dim
-33:113-116 dim

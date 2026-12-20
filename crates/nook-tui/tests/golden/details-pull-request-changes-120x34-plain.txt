@@ -31,7 +31,7 @@
     ┃  space keys   q close   D drop   tab next                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   t fix   i talk   D drop   n new   o task                               h j k l move  / find
+  space keys   enter open   t fix   i talk   D drop   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -322,10 +322,3 @@
 33:56-58 dim
 33:62-62 dim
 33:64-67 dim
-33:99-99 dim
-33:101-101 dim
-33:103-103 dim
-33:105-105 dim
-33:107-110 dim
-33:113-113 dim
-33:115-118 dim

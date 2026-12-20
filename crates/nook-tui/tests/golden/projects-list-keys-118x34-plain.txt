@@ -31,7 +31,7 @@
                      ││ Task number 1 with a second line                                                             │
                      │╰──────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  enter go to the board   n add   e edit   D remove   esc back   b hide                          j k choose a project
+  enter go to the board   n add   e edit   D remove   esc back   b hide
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -224,8 +224,3 @@
 33:43-43 bold
 33:54-56 bold
 33:65-65 bold
-33:97-97 dim
-33:99-99 dim
-33:101-106 dim
-33:108-108 dim
-33:110-116 dim

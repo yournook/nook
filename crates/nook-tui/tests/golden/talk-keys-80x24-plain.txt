@@ -21,7 +21,7 @@
 │                                                                          │  ┃
 │  press a key, or ↑ ↓ and enter    esc  close                             │  ┃
 ╰──────────────────────────────────────────────────────────────────────────╯━━┛
-  space keys   enter open   i go on talking   s stop   n new   o task  j k move
+  space keys   enter open   i go on talking   s stop   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -237,6 +237,3 @@
 23:57-59 dim
 23:63-63 dim
 23:65-68 dim
-23:71-71 dim
-23:73-73 dim
-23:75-78 dim

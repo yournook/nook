@@ -17,7 +17,7 @@
           │ Keys                   │ shift+tab   The one before.                                             │
           │                        │ v           Lists the closed tasks.                                     │
           │                        │ n           Starts a new task.                                          │
-          │                        │                                                                         │
+          │                        │ claude -    The usage of your plan is unknown.                          │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -31,7 +31,7 @@
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task    h j k l move  / find
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -264,7 +264,11 @@
 19:10-10 blue on panel
 19:11-34 on panel
 19:35-35 line on panel
-19:36-108 on panel
+19:36-36 on panel
+19:37-42 yellow on panel bold
+19:43-43 on panel
+19:44-44 yellow on panel bold
+19:45-108 on panel
 19:109-109 blue on panel
 20:10-10 blue on panel
 20:11-34 on panel
@@ -460,18 +464,4 @@
 33:88-88 on surface
 33:89-89 yellow on surface bold
 33:90-95 on surface
-33:96-98 on panel
-33:99-99 dim on panel
-33:100-100 on panel
-33:101-101 dim on panel
-33:102-102 on panel
-33:103-103 dim on panel
-33:104-104 on panel
-33:105-105 dim on panel
-33:106-106 on panel
-33:107-110 dim on panel
-33:111-112 on panel
-33:113-113 dim on panel
-33:114-114 on panel
-33:115-118 dim on panel
-33:119-119 on panel
+33:96-119 on panel

@@ -76,13 +76,14 @@ The steps `agent`, `gates`, `you`, and `PR` take the same marks: `✓` green, `�
 Both have the background `panel`.
 
 - The first row has `nook` in bold `mauve`, the name of the project in bold, and the button `? help`. At the right are the numbers: `6 need you` in bold on the background `yellow`, or `nothing needs you` in `dim`, and the rest in `dim`. While the list of projects is hidden, `●+2 elsewhere` in bold `yellow` follows: the tasks that need you in the other projects, with `●` if one of them has it in the list.
-- The last row has the buttons of what can be done now, and at the right, in `dim`, the keys that only move. If there is no room, the keys that move go first.
-- A message takes the row above the last one: bold `green`, or bold `red` if something went wrong.
-- At the right end of that row is the usage of Claude Code, in `dim`: `claude  5% 3h41m   49% 1d8h`. The 5 hours are first and the week second, without their names. A limit from 80% on has `!` in front and is bold `yellow`. Below the room for both, only the active limit is there, and then nothing. It has no bars. While there is a message or a question, it is not there.
+- The last row has the buttons of what can be done now. In the details, in the closed tasks, and in a conversation, the keys that only move are at the right, in `dim`, and go first if there is no room. On the board, `space` and `?` have those keys, and the usage of Claude Code is there instead.
+- The usage is at the right end of the last row of the board, in `dim`: `claude  5% 3h41m   49% 1d8h`. The 5 hours are first and the week second, without their names. A limit from 80% on has `!` in front and is bold `yellow`. Below 100 columns, only the active limit is there. Without numbers it is `claude  -`. It has no bars. Numbers from before a failure look like any others, and after 30 minutes the hyphen takes their place.
+- The place of the usage does not depend on the chosen task. Two empty cells are before it. The last buttons that do not fit beside it are left out. The usage goes only where not even `space keys` would fit beside it.
+- A message takes the row above the last one: bold `green`, or bold `red` if something went wrong. One that only confirms what was done goes away 4 seconds after it was first drawn. One that says what went wrong, what the user can do next, or something to keep, such as a commit, stays until the next key. What goes away on its own is at the right end of the row. What stays is at the left. A message that is too long for the row ends in `…`.
 
 ### Selected text
 
-What a drag with the mouse selects is `ink` on `blue`, in place of the colors of the text. Without color it is reversed and underlined, because the text of an agent can be reversed already. Only the characters of the text are marked, not the empty rest of a row. When the button is released, the marks go away, and a message says how many lines were sent to the clipboard of the terminal.
+What a drag with the mouse selects is `ink` on `blue`, in place of the colors of the text. Without color it is reversed and underlined, because the text of an agent can be reversed already. Only the characters of the text are marked, not the empty rest of a row. When the button is released, the marks go away, and a message says for 4 seconds how many lines were sent to the clipboard of the terminal.
 
 ### Buttons
 
@@ -230,6 +231,8 @@ The usage of Claude Code, at most 56 cells wide, in `blue`. It only shows someth
 │  r refresh   esc close                               │
 ╰──────────────────────────────────────────────────────╯
 ```
+
+If a later try failed, the numbers stay with their own age at the top. After an empty row, `last try failed 1m ago` is below them in bold `red`, with the reason in `text`. While Claude Code is asked again, `asking…` follows the age.
 
 Open a pull request:
 

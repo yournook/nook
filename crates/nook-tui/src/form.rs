@@ -883,6 +883,16 @@ impl App {
         }
     }
 
+    /// Says what waited, if no dialog and no field is open and nothing else is said.
+    pub(crate) fn say_what_waited(&mut self) {
+        if self.bottom == Bottom::Keys
+            && !self.has_dialog()
+            && let Some(later) = self.later.take()
+        {
+            self.bottom = later;
+        }
+    }
+
     /// Says `what` as [`Self::tell`] does. If the board of `project` is not the one
     /// that is shown, it begins with the label of the project, so that it is clear
     /// where it happened.
@@ -896,6 +906,7 @@ impl App {
         };
         self.tell(match what {
             Bottom::Message(text) => Bottom::Message(format!("{label}: {text}")),
+            Bottom::Done { text, .. } => Bottom::done(format!("{label}: {text}")),
             Bottom::Wrong(text) => Bottom::Wrong(format!("{label}: {text}")),
             other => other,
         });
@@ -1056,7 +1067,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
     };
     let id = task.id;
     let waits = task.state == TaskState::Queued;
-    Bottom::Message(match purpose {
+    let text = match purpose {
         Purpose::New if waits => {
             format!("Created task {id} on {}. It waits for a slot.", task.branch)
         }
@@ -1099,7 +1110,12 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
             }
             _ => format!("Dropped task {id}. v shows the closed tasks."),
         },
-    })
+    };
+    match purpose {
+        // They say what comes next, or which commit has the changes.
+        Purpose::Act(Action::Approve | Action::Reject | Action::Drop, _) => Bottom::Message(text),
+        _ => Bottom::done(text),
+    }
 }
 
 #[cfg(test)]
@@ -1854,7 +1870,7 @@ mod tests {
         assert_eq!(app.spaces.shown().selected, Some(id(4)));
         assert_eq!(
             app.bottom,
-            Bottom::Message("Created task 4 on nook/4. It waits for a slot.".to_owned())
+            Bottom::done("Created task 4 on nook/4. It waits for a slot.")
         );
     }
 
@@ -1999,6 +2015,41 @@ mod tests {
     }
 
     #[test]
+    fn what_the_user_can_do_next_stays_and_what_is_only_confirmed_goes_away() {
+        let answer = |purpose, state| {
+            let response = Response::Task(task(1, state, "why", 1).task);
+            super::said(purpose, &response, false)
+        };
+        let act = |action| super::Purpose::Act(action, id(1));
+        let ended = TaskState::Error;
+        for (purpose, state, said) in [
+            (super::Purpose::New, ended, "Created task 1 on nook/1."),
+            (act(Action::Stop), ended, "Stopped task 1."),
+            (act(Action::Fix), ended, "The agent fixes task 1."),
+            (act(Action::Retry), ended, "Task 1 runs again."),
+            (act(Action::PullRequest), ended, "Pushed task 1."),
+            (
+                act(Action::Recheck),
+                ended,
+                "The gates of task 1 run again.",
+            ),
+        ] {
+            assert_eq!(answer(purpose, state), Bottom::done(said));
+        }
+        for (action, said) in [
+            (
+                Action::Approve,
+                "Approved task 1. Nothing is merged. Merging stays with you.",
+            ),
+            (Action::Reject, "Rejected task 1. t runs the agent again."),
+            (Action::Drop, "Dropped task 1. v shows the closed tasks."),
+        ] {
+            let stays = Bottom::Message(said.to_owned());
+            assert_eq!(answer(act(action), ended), stays);
+        }
+    }
+
+    #[test]
     fn an_answer_after_the_dialog_was_closed_is_still_said() {
         for result in [Ok(()), Err("it has ended".to_owned())] {
             let mut app = board(TaskState::Running, (120, 34));
@@ -2011,7 +2062,7 @@ mod tests {
             let stopped = task(1, TaskState::Error, "stopped", 0).task;
             let result = result.map(|()| Box::new(Response::Task(stopped)));
             let expected = match &result {
-                Ok(_) => Bottom::Message("Stopped task 1.".to_owned()),
+                Ok(_) => Bottom::done("Stopped task 1."),
                 Err(_) => Bottom::Wrong("Task 1 was not stopped: it has ended".to_owned()),
             };
             app.answered(Answer::Done {
@@ -2051,7 +2102,7 @@ mod tests {
             app.settle_details();
             decide(&mut app, "c", &checking, event_first);
             assert_eq!(app.spaces.shown().selected, Some(id(2)), "{event_first}");
-            assert!(matches!(app.bottom, Bottom::Message(_)));
+            assert_eq!(app.bottom, Bottom::done("The gates of task 3 run again."));
 
             // A rejected task still needs the user.
             let mut rejected = task(2, TaskState::Failed, "no", 0);

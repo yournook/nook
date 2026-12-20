@@ -26,8 +26,8 @@
 │ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                  3 commits, 6 files  │
 │ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as t…  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-                                                                        claude  5% 3h41m   49% 1d8h
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task
+
+  space keys   enter open   a approve   r reject   i talk   c recheck   claude  5% 3h41m   49% 1d8h
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -395,11 +395,6 @@
 26:97-98 on panel
 26:99-99 yellow on panel
 27:0-99 yellow on panel
-28:72-77 dim
-28:80-81 dim
-28:83-87 dim
-28:91-93 dim
-28:95-98 dim
 29:0-0 on panel
 29:1-1 on surface
 29:2-6 yellow on surface bold
@@ -424,16 +419,14 @@
 29:59-59 on surface
 29:60-60 yellow on surface bold
 29:61-69 on surface
-29:70-70 on panel
-29:71-71 on surface
-29:72-72 yellow on surface bold
-29:73-78 on surface
-29:79-79 on panel
-29:80-80 on surface
-29:81-81 yellow on surface bold
-29:82-86 on surface
-29:87-87 on panel
-29:88-88 on surface
-29:89-89 yellow on surface bold
-29:90-95 on surface
-29:96-99 on panel
+29:70-71 on panel
+29:72-77 dim on panel
+29:78-79 on panel
+29:80-81 dim on panel
+29:82-82 on panel
+29:83-87 dim on panel
+29:88-90 on panel
+29:91-93 dim on panel
+29:94-94 on panel
+29:95-98 dim on panel
+29:99-99 on panel

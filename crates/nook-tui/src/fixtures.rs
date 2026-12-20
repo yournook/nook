@@ -24,7 +24,7 @@ use nook_core::subscription::{Slots, TaskOverview};
 use nook_core::task::{TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
 use nook_core::transition::transitions;
-use nook_core::usage::{Answer as UsageAnswer, Finding, Limit, LimitKind, Report, Usage};
+use nook_core::usage::{Answer as UsageAnswer, Earlier, Finding, Limit, LimitKind, Report, Usage};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
@@ -184,6 +184,34 @@ pub(crate) fn no_plan() -> Usage {
         reason: "Claude Code reports no limits. That takes a login with a plan, not an API key, \
                  and a recent version of Claude Code."
             .to_owned(),
+        earlier: None,
+    })
+}
+
+/// What the daemon says while it asks Claude Code for the first time.
+pub(crate) fn first_try() -> Usage {
+    Usage {
+        asking: true,
+        answer: None,
+    }
+}
+
+/// What the daemon says if a try has just failed, so long after Claude Code told the
+/// numbers of [`usage`].
+pub(crate) fn failed_after(age: Duration, shares: [u32; 2]) -> Usage {
+    let Some(UsageAnswer {
+        finding: Finding::Reported(report),
+        ..
+    }) = usage(shares).answer
+    else {
+        unreachable!()
+    };
+    found(Finding::Unavailable {
+        reason: "Claude Code did not answer within 120s.".to_owned(),
+        earlier: Some(Earlier {
+            at: now() - age,
+            report,
+        }),
     })
 }
 

@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   s stop   tab next   e stderr              j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   s stop   n new   o task            j k move  / find
+  space keys   enter open   s stop   n new   o task
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -227,14 +227,4 @@
 23:43-43 on 234
 23:45-45 241 bold
 23:47-50 241
-23:52-62 on 234
-23:63-63 239 on 234
-23:64-64 on 234
-23:65-65 239 on 234
-23:66-66 on 234
-23:67-70 239 on 234
-23:71-72 on 234
-23:73-73 239 on 234
-23:74-74 on 234
-23:75-78 239 on 234
-23:79-79 on 234
+23:52-79 on 234

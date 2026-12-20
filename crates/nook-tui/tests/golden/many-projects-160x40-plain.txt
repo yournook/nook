@@ -37,7 +37,7 @@
                      ││ Task number 1 with a second line                                                                                                       │
   ↓ 1 more           │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   s stop   n new   o task                                                                                        h j k l move  / find
+  space keys   enter open   s stop   n new   o task
 --- styles
 0:1-4 bold
 0:6-14 bold
@@ -185,10 +185,3 @@
 39:28-28 bold
 39:37-37 bold
 39:45-45 bold
-39:139-139 dim
-39:141-141 dim
-39:143-143 dim
-39:145-145 dim
-39:147-150 dim
-39:153-153 dim
-39:155-158 dim

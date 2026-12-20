@@ -723,7 +723,10 @@ pub(crate) mod tests {
             for &key in keys {
                 press(&mut app, key);
             }
-            if matches!(app.bottom, Bottom::Wrong(_) | Bottom::Message(_)) {
+            if matches!(
+                app.bottom,
+                Bottom::Wrong(_) | Bottom::Message(_) | Bottom::Done { .. }
+            ) {
                 app.bottom = Bottom::Keys;
             }
             seen(&mut app, size) != seen(&mut make(), size)

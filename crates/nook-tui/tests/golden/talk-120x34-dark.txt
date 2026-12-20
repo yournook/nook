@@ -31,7 +31,7 @@
     ┃  ctrl+g stop typing   type /exit end talk, run gates                              other keys go to the agent ┃…  │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   i go on talking   s stop   n new   o task                              h j k l move  / find
+  space keys   enter open   i go on talking   s stop   n new   o task
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -435,18 +435,4 @@
 33:64-64 on #252536
 33:65-68 #5b5e73 on #252536
 33:69-69 on #252536
-33:70-98 on #1c1c2b
-33:99-99 hover on #1c1c2b
-33:100-100 on #1c1c2b
-33:101-101 hover on #1c1c2b
-33:102-102 on #1c1c2b
-33:103-103 hover on #1c1c2b
-33:104-104 on #1c1c2b
-33:105-105 hover on #1c1c2b
-33:106-106 on #1c1c2b
-33:107-110 hover on #1c1c2b
-33:111-112 on #1c1c2b
-33:113-113 hover on #1c1c2b
-33:114-114 on #1c1c2b
-33:115-118 hover on #1c1c2b
-33:119-119 on #1c1c2b
+33:70-119 on #1c1c2b

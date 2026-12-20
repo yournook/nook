@@ -2116,6 +2116,21 @@ mod tests {
             let times = screen.matches("the_name_at_the_end.rs").count();
             assert!(times >= 2, "in the list and over the text:\n{screen}");
         }
+        press(&mut app, KeyCode::Char('a'));
+        let screen = text(&render(&mut app, 80, 24));
+        assert!(screen.contains("the_name_at_the_end.rs"), "{screen}");
+        assert!(screen.contains("Approve task 1?"), "{screen}");
+    }
+
+    #[test]
+    fn a_long_note_fills_its_row_in_the_list_and_does_not_leave_it() {
+        let (overview, mut results) = with_a_note();
+        results.details.signals[0].detail = format!("{NOTE_LEFT}{}", "x".repeat(200));
+        let mut app = opened(overview, results, &named);
+        for (width, height) in [(120, 34), (80, 24)] {
+            let screen = text(&render(&mut app, width, height));
+            assert!(screen.contains("xxx… │"), "{screen}");
+        }
     }
 
     #[test]

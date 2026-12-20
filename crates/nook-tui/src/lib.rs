@@ -41,6 +41,7 @@ mod project_form_view;
 mod projects;
 mod projects_view;
 mod reader;
+mod said;
 mod screen;
 mod select;
 mod session;
@@ -331,6 +332,7 @@ fn patience(app: &App, now: Instant) -> Duration {
         app.notifier.time_left(now),
         app.selects_again_in(),
         app.turns_in,
+        app.message_goes_in(),
     ];
     earlier.into_iter().flatten().fold(TICK, Duration::min)
 }

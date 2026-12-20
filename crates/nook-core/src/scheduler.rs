@@ -1296,14 +1296,14 @@ impl Scheduler {
     }
 
     /// Removes `project` from nook, as [`project::unregister`] does, unless one
-    /// of its tasks is queued or active.
+    /// of its tasks is queued or active, or is being pushed.
     ///
     /// # Errors
     ///
     /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
     /// [`Error::ProjectNotFound`] if there is no such project,
-    /// [`Error::ProjectBusy`] if a task has not ended, and the errors of reading
-    /// the event store and of writing the registry.
+    /// [`Error::ProjectBusy`] if a task has not ended or is being pushed, and the
+    /// errors of reading the event store and of writing the registry.
     ///
     /// # Panics
     ///
@@ -1320,17 +1320,27 @@ impl Scheduler {
         // Held to the end, so that no task is created meanwhile.
         let running = self.running();
         running.as_ref().ok_or(Error::DaemonStopping)?;
-        if self.0.nook.database(project).exists() {
-            let tasks: Vec<_> = self
-                .open_store(project)?
+        let tasks: Vec<_> = if self.0.nook.database(project).exists() {
+            self.open_store(project)?
                 .tasks()?
                 .into_iter()
                 .filter(|task| !task.state.is_finished())
                 .map(|task| (task.id, task.state))
-                .collect();
-            if !tasks.is_empty() {
-                return Err(Error::ProjectBusy { tasks });
-            }
+                .collect()
+        } else {
+            Vec::new()
+        };
+        // A push goes on in a task that has ended, and after the project is gone
+        // it would have nothing to record its pull request in.
+        let mut pushing: Vec<_> = running
+            .iter()
+            .flat_map(|running| &running.pushing)
+            .filter(|(name, _)| name == project)
+            .map(|(_, id)| *id)
+            .collect();
+        pushing.sort_unstable();
+        if !tasks.is_empty() || !pushing.is_empty() {
+            return Err(Error::ProjectBusy { tasks, pushing });
         }
         project::unregister(&self.0.nook, project)?;
         Ok(())

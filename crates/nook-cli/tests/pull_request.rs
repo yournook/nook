@@ -381,6 +381,49 @@ fn a_daemon_that_ends_during_the_push_leaves_no_pull_request_that_does_not_exist
 }
 
 #[test]
+fn a_project_is_not_removed_while_a_task_is_being_pushed() {
+    let fixture = Fixture::new();
+    let _stop = fixture.passed();
+    let terminal = fixture.terminal();
+    fixture.github.hold_pushes(true);
+    open(&terminal, INTO);
+    terminal.send(b"\r");
+    wait_until(LONG, || {
+        fixture
+            .github
+            .a_push_arrived()
+            .then_some(())
+            .ok_or("no push")
+    });
+    let registry = || fs::read(fixture.home.nook_dir().join("projects.toml")).unwrap();
+    let before = registry();
+
+    let output = fixture
+        .command(&["project", "remove"])
+        .output()
+        .expect("nook should run");
+
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("task 1 is being pushed"), "{stderr}");
+    assert_eq!(registry(), before);
+
+    fixture.github.hold_pushes(false);
+    // The push is over when the pull request is recorded, and the daemon stops
+    // counting it a moment later.
+    wait_until(LONG, || {
+        let output = fixture.command(&["project", "remove"]).output().unwrap();
+        if output.status.success() {
+            Ok(())
+        } else {
+            Err(String::from_utf8_lossy(&output.stderr).into_owned())
+        }
+    });
+    assert_eq!(fixture.recorded().len(), 1);
+    assert_ne!(registry(), before);
+}
+
+#[test]
 fn later_commits_go_to_the_same_pull_request() {
     let fixture = Fixture::new();
     let _stop = fixture.passed();

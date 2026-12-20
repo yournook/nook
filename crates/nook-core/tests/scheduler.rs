@@ -480,11 +480,12 @@ async fn a_project_is_only_removed_once_every_task_has_ended() {
 
     let error = remove().await.unwrap_err();
 
-    let Error::ProjectBusy { tasks } = &error else {
+    let Error::ProjectBusy { tasks, pushing } = &error else {
         panic!("{error:?}");
     };
     let ids = tasks.iter().map(|(id, state)| (id.get(), *state));
     assert_eq!(ids.collect::<Vec<_>>(), [(1, Running), (2, Queued)]);
+    assert_eq!(*pushing, []);
     assert_eq!(std::fs::read(&registry).unwrap(), before);
     assert_eq!(fixture.states(), [Running, Queued]);
 

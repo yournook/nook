@@ -1,19 +1,19 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ i           Opens the conversation, or types.   │m
-  │ The projects           │ ctrl+g      Stops typing, so that the keys of   │m
-  │ The line on a card     │             nook work. All others go to the     │h
-  │ Gates                  │             agent, esc too.                     │h
-  │ Approve, reject, drop  │ d           Goes to the changes of the agent,   │m
-  │ Talking to the agent   │             and back.                           │h
- W│ GitHub                 │ a           Marks it as decided, for yourself.  │
-  │ Agents                 │ f           Ends it, and the gates run.         │s
-  │ Keys                   │                                                 │m
-  │                        │ ▸ working   The agent is busy.                  │m
-  │                        │ ? undecided The agent is quiet: your turn.      │m
- Q│                        │ ✓ decided   You pressed a.                      │
+  │ The projects           │ ctrl+g      Stops typing, so nook has the keys. │m
+  │ The line on a card     │             Until then the agent gets them all. │h
+  │ Gates                  │ d           Shows the changes, or goes back.    │h
+  │ Approve, reject, drop  │ a           Marks it as decided, for yourself.  │m
+  │ Talking to the agent   │ f           Ends the conversation, commits the  │h
+ W│ GitHub                 │             changes, and runs the gates. If the │
+  │ Agents                 │             task passes, a pull request opens.  │s
+  │ Keys                   │             Later, i starts a new conversation. │m
+  │                        │ q           Only leaves. The agent goes on.     │m
   │                        │                                                 │m
- R│                        │                                                 │
+ Q│                        │ ▸ working   The agent is busy.                  │
+  │                        │ ? undecided The agent is quiet: your turn.      │m
+ R│                        │ ✓ decided   You pressed a.                      │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui.md#talking-with-the-agent          │
@@ -60,6 +60,7 @@
 4:78-78 dim
 5:2-2 bold
 5:27-27 dim
+5:29-29 bold
 5:77-77 bold
 5:78-78 dim
 6:2-2 bold
@@ -73,15 +74,14 @@
 7:15-17 bold
 7:19-23 bold
 7:27-27 dim
+7:29-29 bold
 7:77-77 bold
 7:78-78 dim
 8:1-2 bold
 8:27-27 dim
-8:29-29 bold
 8:77-77 bold
 9:2-2 bold
 9:27-27 dim
-9:29-29 bold
 9:77-77 bold
 9:78-78 dim
 10:2-2 bold
@@ -91,13 +91,10 @@
 11:2-2 bold
 11:27-27 dim
 11:29-29 bold
-11:31-37 bold
 11:77-77 bold
 11:78-78 dim
 12:2-2 bold
 12:27-27 dim
-12:29-29 bold
-12:31-39 bold
 12:77-77 bold
 12:78-78 dim
 13:1-1 bold | dim
@@ -108,10 +105,14 @@
 13:77-77 bold
 14:2-2 bold
 14:27-27 dim
+14:29-29 bold
+14:31-39 bold
 14:77-77 bold
 14:78-78 dim
 15:1-2 bold
 15:27-27 dim
+15:29-29 bold
+15:31-37 bold
 15:77-77 bold
 16:2-2 bold
 16:27-27 dim

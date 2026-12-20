@@ -8,7 +8,7 @@ use crate::app::{App, Group, Layout};
 use crate::canvas::{Canvas, THIN};
 use crate::details::{Details, Pane};
 use crate::parts::{control, row_ground, titled};
-use crate::talk::{can_start, is_open, place_among};
+use crate::talk::{END, can_start, is_open, place_among};
 use crate::text::fit;
 use crate::theme::Hue;
 
@@ -139,7 +139,7 @@ impl App {
                     entries.extend([
                         does("i", KeyCode::Char('i'), "type to the agent"),
                         does("a", KeyCode::Char('a'), decided),
-                        does("f", KeyCode::Char('f'), "finish and check"),
+                        does("f", KeyCode::Char('f'), END),
                     ]);
                 }
                 _ => {}

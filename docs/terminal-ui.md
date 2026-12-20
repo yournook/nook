@@ -285,8 +285,8 @@ Every key and everything you paste goes to the agent, also `ctrl+c` and `esc`. O
 | `i`, `enter` | Types to the agent again |
 | `ctrl+g` | Sends `ctrl+g` to the agent and types again |
 | `a` | Marks the conversation as decided, or takes that back |
-| `f` | Ends the session. Nook commits the changes and runs the gates |
-| `q`, `esc` | Goes back to the details. The agent goes on |
+| `f` | `end talk, run gates`: ends the conversation. Nook commits the changes and runs the gates. If the task passes, Nook pushes it and opens [its pull request](#pull-requests). Later, `i` starts [another conversation](#a-conversation-about-a-task-that-has-stopped) |
+| `q`, `esc` | Goes back to the details and ends nothing. The agent goes on, and `i` comes back to it |
 | `d` | Shows [the changes](#the-changes) in place of the screen of the agent, or goes back. In a window of 100 columns or more both are there, and `d` chooses the one that the next keys scroll |
 | `j`, `k`, `down`, `up`, `ctrl+d`, `ctrl+u`, `g g`, `G` | Scrolls the changes, or what the agent printed before |
 | `s`, `n`, `o`, `O`, `space`, `?`, `:` | As in the details |
@@ -301,7 +301,7 @@ The line above the screen of the agent says where the conversation stands:
 
 - **Working or waiting** is a guess. An agent does not say whether it waits for you, so Nook goes by what it prints. One that thinks without moving anything on its screen looks as if it waited.
 - **Decided** is a note for yourself. Only you set it, and the next message that you send with `enter` takes it away. The gates run with or without it. Nook forgets it when you leave `nook`.
-- **The end.** When the agent exits by itself, for example after `/exit`, the same happens as after `f`. After `f`, the exit code of the agent does not matter. If it exits by itself with another code than 0, the task is Error. The screen stays open and shows the gate that runs and then the result. `s` stops the task without running the gates.
+- **The end.** When the agent exits by itself, the same happens as after `f`. Claude Code exits when you type `/exit` to it, so the last row says `type /exit end talk, run gates` while you type. A click on that does the same as `f`. After `f`, the exit code of the agent does not matter. If it exits by itself with another code than 0, the task is Error. The screen stays open and shows the gate that runs and then the result. `s` stops the task without running the gates.
 - **The size.** The agent gets the size of its area and draws again when your window changes. If it is also open elsewhere, the last one that was opened or changed sets the size.
 - **The mouse.** The agent gets clicks and the wheel if it asks for them. Otherwise the wheel scrolls. Over the changes the wheel always scrolls them, also while you type, and a click on them stops typing.
 - **Colors.** What the agent draws keeps its own colors. With `NO_COLOR`, only bold, underlined, and reversed text is left.

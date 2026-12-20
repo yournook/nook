@@ -188,12 +188,18 @@ const TALKING: Page = Page {
             says("i", "Opens the conversation, or types."),
             says(
                 "ctrl+g",
-                "Stops typing, so that the keys of nook work. All others go to \
-                         the agent, esc too.",
+                "Stops typing, so nook has the keys. Until then the agent gets \
+                         them all.",
             ),
-            says("d", "Goes to the changes of the agent, and back."),
+            says("d", "Shows the changes, or goes back."),
             says("a", "Marks it as decided, for yourself."),
-            says("f", "Ends it, and the gates run."),
+            says(
+                "f",
+                "Ends the conversation, commits the changes, and runs the gates. \
+                         If the task passes, a pull request opens. Later, i starts a \
+                         new conversation.",
+            ),
+            says("q", "Only leaves. The agent goes on."),
         ],
         &[
             colored("▸ working", "The agent is busy.", Hue::Mauve),

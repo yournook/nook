@@ -47,6 +47,9 @@ const QUIET: Duration = Duration::from_secs(2);
 /// what was typed.
 const ECHO: Duration = Duration::from_millis(500);
 
+/// What `f` does: what ends, and what follows. The same happens when the agent exits.
+pub(crate) const END: &str = "end talk, run gates";
+
 /// The conversations that the user marked as decided, each with the task and the
 /// time at which its agent started.
 pub(crate) type Decided = BTreeSet<(TaskId, SystemTime)>;
@@ -1505,6 +1508,63 @@ mod tests {
         click(&mut app, control('g'));
         assert!(!is_typing(&app));
         assert_eq!(typed(&mut app), b"");
+    }
+
+    #[test]
+    fn the_screen_says_what_ends_and_what_follows() {
+        for size in [SIZE, (80, 24)] {
+            let mut app = board();
+            talk_to(&mut app, 5, size, b"ready");
+            let mut seen = Vec::new();
+            let mut see = |app: &mut App, wanted: &str| {
+                let screen = shown(app, size);
+                assert!(screen.contains(wanted), "{size:?} {wanted}: {screen}");
+                seen.push(screen);
+            };
+            see(&mut app, " type /exit end talk, run gates ");
+            see(&mut app, "keys go to the agent");
+            see(&mut app, "next: the gates");
+
+            press(&mut app, control('g'));
+            see(&mut app, " f end talk, run gates   q back ");
+            press(&mut app, KeyCode::Char(' '));
+            see(&mut app, " f         end talk, run gates ");
+            press(&mut app, KeyCode::Esc);
+
+            press(&mut app, KeyCode::Char('a'));
+            let decided = shown(&mut app, size);
+            let named = decided.matches(" f end talk, run gates ").count();
+            assert_eq!(named, 2, "in the status and in the last row: {decided}");
+            press(&mut app, KeyCode::Char('i'));
+            see(&mut app, " ctrl+g f end talk, run gates ");
+
+            seen.push(decided);
+            for screen in seen {
+                assert!(!screen.to_lowercase().contains("finish"), "{screen}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_click_on_what_to_type_ends_the_conversation() {
+        for size in [SIZE, (80, 24)] {
+            let mut app = board();
+            talk_to(&mut app, 5, size, b"ready");
+            let screen = shown(&mut app, size);
+            let mut rows = screen.lines().zip(0..);
+            let (before, row) = rows
+                .find_map(|(line, row)| Some((line.split_once("/exit")?.0, row)))
+                .unwrap();
+            let column = u16::try_from(before.chars().count()).unwrap();
+            app.asks.clear();
+
+            let click = MouseEventKind::Down(MouseButton::Left);
+            mouse(&mut app, click, (column, row));
+
+            let asks = &app.asks;
+            assert!(matches!(asks[..], [Ask::Finish { .. }]), "{asks:?}");
+            assert_eq!(typed(&mut app), b"");
+        }
     }
 
     #[test]

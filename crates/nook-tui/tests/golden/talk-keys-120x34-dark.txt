@@ -1,7 +1,7 @@
  nook app  ? help                                                           5 need you  5/4 running  1 queued  3 closed
                      │
   Pr┏━ ▸  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓ 2
-    ┃ ▸ agent ─ · gates ─ · you ─ · PR                                                 finish goes on to the gates ┃──
+    ┃ ▸ agent ─ · gates ─ · you ─ · PR                                                             next: the gates ┃──
 ▌ 1 ┃ ? undecided  your turn, 3 files changed                                                     a it is decided  ┃ ─╮
 ▌   ┃╭─ the terminal of the agent, i to type ────────────────╮ ╭─ changes so far  3 files ────────────────────────╮┃… │
     ┃│> Keep the limit at 5 attempts, as the spec says.      │ │ M docs/spec/auth.md  +2 -0                       │┃d │
@@ -24,7 +24,7 @@
 │ task 18                             move                                go                                     ││┃
 │  i         type to the agent         j k       scroll the changes        q         back to the details         ││┃
 │  a         it is decided             gg G      to its start, its end     ctrl+g    send ctrl+g, and type       ││┃
-│  f         finish and check          ctrl+d/u  by half of its height     n         new task                    ││┃───╮
+│  f         end talk, run gates       ctrl+d/u  by half of its height     n         new task                    ││┃───╮
 │  s         stop                      d         scroll the terminal       :         type a command              ││┃   │
 │  o         what was asked                                                ?         what it all means           │╯┃   │
 │  O         issue #52 on GitHub                                           ctrl+c x2 leave nook                  │ ┃   │
@@ -105,10 +105,7 @@
 3:32-32 line
 3:34-34 dim
 3:36-37 dim
-3:87-92 dim
-3:94-97 dim
-3:99-100 dim
-3:102-103 dim
+3:99-103 dim
 3:105-107 dim
 3:109-113 dim
 3:115-115 mauve

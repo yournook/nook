@@ -7,18 +7,18 @@
           ╭─ help ─────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮ passed │
           │                        │                                                                         │────────╯
           │ The columns            │ i           Opens the conversation, or types.                           │
-          │ The projects           │ ctrl+g      Stops typing, so that the keys of nook work. All others go  │─── 1d ─╮
-          │ The line on a card     │             to the agent, esc too.                                      │unused… │
-          │ Gates                  │ d           Goes to the changes of the agent, and back.                 │ passed │
+          │ The projects           │ ctrl+g      Stops typing, so nook has the keys. Until then the agent    │─── 1d ─╮
+          │ The line on a card     │             gets them all.                                              │unused… │
+          │ Gates                  │ d           Shows the changes, or goes back.                            │ passed │
           │ Approve, reject, drop  │ a           Marks it as decided, for yourself.                          │────────╯
-          │ Talking to the agent   │ f           Ends it, and the gates run.                                 │
-          │ GitHub                 │                                                                         │
-          │ Agents                 │ ▸ working   The agent is busy.                                          │
-          │ Keys                   │ ? undecided The agent is quiet: your turn.                              │
+          │ Talking to the agent   │ f           Ends the conversation, commits the changes, and runs the    │
+          │ GitHub                 │             gates. If the task passes, a pull request opens. Later, i   │
+          │ Agents                 │             starts a new conversation.                                  │
+          │ Keys                   │ q           Only leaves. The agent goes on.                             │
+          │                        │                                                                         │
+          │                        │ ▸ working   The agent is busy.                                          │
+          │                        │ ? undecided The agent is quiet: your turn.                              │
           │                        │ ✓ decided   You pressed a.                                              │
-          │                        │                                                                         │
-          │                        │                                                                         │
-          │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui.md          │
@@ -162,27 +162,28 @@
 14:109-109 bold
 15:10-10 bold
 15:35-35 dim
-15:37-37 bold
-15:39-45 bold
 15:109-109 bold
 16:10-10 bold
 16:35-35 dim
 16:37-37 bold
-16:39-47 bold
 16:109-109 bold
 17:10-10 bold
 17:35-35 dim
-17:37-37 bold
-17:39-45 bold
 17:109-109 bold
 18:10-10 bold
 18:35-35 dim
+18:37-37 bold
+18:39-45 bold
 18:109-109 bold
 19:10-10 bold
 19:35-35 dim
+19:37-37 bold
+19:39-47 bold
 19:109-109 bold
 20:10-10 bold
 20:35-35 dim
+20:37-37 bold
+20:39-45 bold
 20:109-109 bold
 21:10-10 bold
 21:35-35 dim

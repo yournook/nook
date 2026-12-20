@@ -1,6 +1,6 @@
  nook app  ? help                   5 need you  5/4 running  1 queued  3 closed
  ┏━ ▸  Add rate limiting to the login endpo… ━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
- ┃ ▸ agent ─ · gates ─ · you ─ · PR               finish goes on to the gates ┃
+ ┃ ▸ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
  ┃ ? undecided  your turn, 3 files changed            ctrl+g a it is decided  ┃
  ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃
  ┃┃> Keep the limit at 5 attempts, as the spec says.                         ┃┃
@@ -19,7 +19,7 @@
  ┃┃                                                                          ┃┃
  ┃┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛┃
  ┃                                                                            ┃
- ┃  ctrl+g stop typing   /exit finish and check    other keys go to the agent ┃
+ ┃  ctrl+g stop typing   type /exit end talk, run gates  keys go to the agent ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i go on talking   s stop   n new   o task  j k move
 --- styles
@@ -70,10 +70,7 @@
 2:29-29 dim
 2:31-31 dim
 2:33-34 dim
-2:50-55 dim
-2:57-60 dim
-2:62-63 dim
-2:65-66 dim
+2:62-66 dim
 2:68-70 dim
 2:72-76 dim
 2:78-78 bold
@@ -133,8 +130,8 @@
 20:78-78 bold
 21:1-1 bold
 21:4-9 bold
-21:25-29 bold
-21:51-55 dim
+21:25-28 bold
+21:30-34 bold
 21:57-60 dim
 21:62-63 dim
 21:65-66 dim

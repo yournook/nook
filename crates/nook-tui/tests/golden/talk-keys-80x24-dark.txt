@@ -1,6 +1,6 @@
  nook app  ? help                   5 need you  5/4 running  1 queued  3 closed
  ┏━ ▸  Add rate limiting to the login endpo… ━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
- ┃ ▸ agent ─ · gates ─ · you ─ · PR               finish goes on to the gates ┃
+ ┃ ▸ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
  ┃ ? undecided  your turn, 3 files changed                   a it is decided  ┃
  ┃╭─ the terminal of the agent, i to type ───────────────────────────────────╮┃
  ┃│> Keep the limit at 5 attempts, as the spec says.                         │┃
@@ -9,7 +9,7 @@
 │ task 18                             go                                   │ │┃
 │  i         type to the agent         q         back to the details       │ │┃
 │  a         it is decided             ctrl+g    send ctrl+g, and type     │ │┃
-│  f         finish and check          n         new task                  │ │┃
+│  f         end talk, run gates       n         new task                  │ │┃
 │  s         stop                      :         type a command            │ │┃
 │  o         what was asked            ?         what it all means         │ │┃
 │  O         issue #52 on GitHub       ctrl+c x2 leave nook                │ │┃
@@ -19,7 +19,7 @@
 │  ctrl+d/u  by half of its height                                         │ │┃
 │  d         show the changes                                              │─╯┃
 │                                                                          │  ┃
-│  press a key, or ↑ ↓ and enter    esc  close                             │l ┃
+│  press a key, or ↑ ↓ and enter    esc  close                             │  ┃
 ╰──────────────────────────────────────────────────────────────────────────╯━━┛
   space keys   enter open   i go on talking   s stop   n new   o task  j k move
 --- styles
@@ -92,10 +92,7 @@
 2:29-29 line
 2:31-31 dim
 2:33-34 dim
-2:50-55 dim
-2:57-60 dim
-2:62-63 dim
-2:65-66 dim
+2:62-66 dim
 2:68-70 dim
 2:72-76 dim
 2:78-78 mauve
@@ -326,8 +323,7 @@
 21:41-45 dim on panel
 21:46-74 on panel
 21:75-75 yellow on panel
-21:76-76 dim on panel
-21:77-77 on panel
+21:76-77 on panel
 21:78-78 mauve
 22:0-75 yellow on panel
 22:76-78 mauve

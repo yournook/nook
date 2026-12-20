@@ -1,7 +1,7 @@
  nook app  ? help                                                                        nothing needs you  1/4 running
                      │
   Pr┏━ ▸  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 8m ━ ? ━ ✕ ━┓ 0
-    ┃ ▸ agent ─ · gates ─ · you ─ · PR                                                 finish goes on to the gates ┃──
+    ┃ ▸ agent ─ · gates ─ · you ─ · PR                                                             next: the gates ┃──
 ▌ 1 ┃ ? undecided  your turn                                                               ctrl+g a it is decided  ┃
 ▌   ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ╭─ changes so far ─────────────────────────────────╮┃
     ┃┃red bright orange exact                                ┃ │ Reading the changes…                             │┃
@@ -28,7 +28,7 @@
     ┃┃                                                       ┃ │                                                  │┃   │
     ┃┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰──────────────────────────────────────────────────╯┃   │
     ┃                                                                                                              ┃   │
-    ┃  ctrl+g stop typing   /exit finish and check                                      other keys go to the agent ┃   │
+    ┃  ctrl+g stop typing   type /exit end talk, run gates                              other keys go to the agent ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   i go on talking   s stop   n new   o task                              h j k l move  / find
@@ -72,10 +72,7 @@
 3:32-32 dim
 3:34-34 dim
 3:36-37 dim
-3:87-92 dim
-3:94-97 dim
-3:99-100 dim
-3:102-103 dim
+3:99-103 dim
 3:105-107 dim
 3:109-113 dim
 3:115-115 bold
@@ -230,7 +227,8 @@
 29:119-119 dim
 30:4-4 bold
 30:7-12 bold
-30:28-32 bold
+30:28-31 bold
+30:33-37 bold
 30:88-92 dim
 30:94-97 dim
 30:99-100 dim

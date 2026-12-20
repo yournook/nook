@@ -1,6 +1,6 @@
  nook app  ? help                   5 need you  5/4 running  1 queued  3 closed
  ┏━ ▸  Add rate limiting to the login endpo… ━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
- ┃ ▸ agent ─ · gates ─ · you ─ · PR               finish goes on to the gates ┃
+ ┃ ▸ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
  ┃ ? undecided  your turn, 3 files changed                   a it is decided  ┃
  ┃╭─ changes so far  3 files ────────────────────────────────────────────────╮┃
  ┃│ M docs/spec/auth.md  +2 -0                                               │┃
@@ -19,7 +19,7 @@
  ┃│ +        5                                                               │┃
  ┃╰───────────────────────────────────────────────────────────── 1-14 of 31 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   i type   f finish   q back   d terminal   s stop  j k scroll ┃
+ ┃  space keys   i type   f end talk, run gates   q back   d terminal         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i go on talking   s stop   n new   o task  j k move
 --- styles
@@ -92,10 +92,7 @@
 2:29-29 line
 2:31-31 dim
 2:33-34 dim
-2:50-55 dim
-2:57-60 dim
-2:62-63 dim
-2:65-66 dim
+2:62-66 dim
 2:68-70 dim
 2:72-76 dim
 2:78-78 mauve
@@ -253,26 +250,16 @@
 21:24-24 on panel
 21:25-25 on surface
 21:26-26 yellow on surface bold
-21:27-34 on surface
-21:35-35 on panel
-21:36-36 on surface
-21:37-37 yellow on surface bold
-21:38-43 on surface
-21:44-44 on panel
-21:45-45 on surface
-21:46-46 yellow on surface bold
-21:47-56 on surface
+21:27-47 on surface
+21:48-48 on panel
+21:49-49 on surface
+21:50-50 yellow on surface bold
+21:51-56 on surface
 21:57-57 on panel
 21:58-58 on surface
 21:59-59 yellow on surface bold
-21:60-65 on surface
-21:66-66 on panel
-21:67-67 dim on panel
-21:68-68 on panel
-21:69-69 dim on panel
-21:70-70 on panel
-21:71-76 dim on panel
-21:77-77 on panel
+21:60-69 on surface
+21:70-77 on panel
 21:78-78 mauve
 22:1-78 mauve
 23:0-0 on #1c1c2b

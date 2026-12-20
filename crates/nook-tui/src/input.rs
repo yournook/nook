@@ -78,13 +78,18 @@ impl App {
                 return;
             }
             self.bottom = Bottom::Keys;
-            if key.code == KeyCode::Esc && self.has_dialog() {
+            if key.code == KeyCode::Esc && (self.has_dialog() || self.help.is_some()) {
                 // It only takes the question back, and keeps what was written.
                 return;
             }
         }
         if pressed == Some(LeaveKey::CtrlC) {
             self.bottom = Bottom::Leave(LeaveKey::CtrlC);
+            return;
+        }
+        if let Some(topic) = self.help {
+            self.bottom = Bottom::Keys;
+            self.help_key(topic, key);
             return;
         }
         if self.form.is_some() {
@@ -177,6 +182,7 @@ impl App {
         };
         match char {
             ' ' => self.menu = Some(0),
+            '?' => self.open_help(),
             '/' => self.bottom = Bottom::Find(Field::line()),
             ':' => {
                 self.bottom = Bottom::Command(Field::line());
@@ -327,6 +333,7 @@ impl App {
             ("q" | "quit", _) if rest.is_empty() => self.leave = true,
             ("talk", _) if rest.is_empty() => self.talk_to_current(),
             ("closed", _) if rest.is_empty() => self.open_closed(),
+            ("help", _) if rest.is_empty() => self.open_help(),
             ("new", _) => self.open_form(Purpose::New, "", rest),
             (_, Some(Action::Reject)) if !rest.is_empty() => {
                 self.act_at_once(Action::Reject, rest);
@@ -366,6 +373,10 @@ impl App {
                 self.key(key);
                 return;
             }
+        }
+        if let Some(topic) = self.help {
+            self.help_mouse(topic, mouse.kind, position);
+            return;
         }
         if self.form.is_some() {
             self.form_mouse(mouse.kind, position);
@@ -1323,6 +1334,7 @@ mod tests {
             names,
             [
                 "Char(' ')",
+                "Char('?')",
                 "Char('D')",
                 "Char('O')",
                 "Char('c')",

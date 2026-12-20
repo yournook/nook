@@ -1,4 +1,4 @@
- nook app                                                                                nothing needs you  0/4 running
+ nook app  ? help                                                                        nothing needs you  0/4 running
                      │
   Projects           │
                      │
@@ -37,7 +37,11 @@
 0:1-4 mauve on panel bold
 0:5-5 on panel
 0:6-8 on panel bold
-0:9-88 on panel
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-88 on panel
 0:89-95 dim on panel
 0:96-96 on panel
 0:97-101 dim on panel

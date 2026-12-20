@@ -234,6 +234,7 @@ impl App {
                 self.give_the_board_the_keys();
             }
             KeyCode::Char(' ') => self.menu = Some(0),
+            KeyCode::Char('?') => self.open_help(),
             KeyCode::Char('n') => self.open_project_form(Change::Add),
             KeyCode::Char('e') if !self.spaces.is_empty() => {
                 let project = self.spaces.shown().project.clone();
@@ -880,7 +881,8 @@ mod tests {
                 app.event(Input::Key(key));
                 let keys_of_the_board = !app.list_has_keys()
                     || matches!(app.bottom, Bottom::Leave(_))
-                    || app.project_form.is_some();
+                    || app.project_form.is_some()
+                    || app.help.is_some();
                 assert!(keys_of_the_board, "{}", entry.label);
             }
         }

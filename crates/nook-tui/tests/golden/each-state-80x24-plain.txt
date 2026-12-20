@@ -1,4 +1,4 @@
- nook app                           3 need you  3/4 running  1 queued  1 closed
+ nook app  ? help                   3 need you  3/4 running  1 queued  1 closed
  Needs you 3
  ▌? 9   Task number 9                     the task changed nothing          12m
   ✗ 6   Task number 6                     test: exit code 101               25m
@@ -25,6 +25,7 @@
 --- styles
 0:1-4 bold
 0:6-8 bold
+0:11-11 bold
 0:35-35 reversed
 0:36-36 bold | reversed
 0:37-37 reversed

@@ -1,6 +1,6 @@
- nook app                                                                                nothing needs you  0/4 running
+ nook app  ? help                                                                        nothing needs you  0/4 running
                      │
-  Pr┏━ closed  0 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ✕ ━┓
+  Pr┏━ closed  0 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
     ┃ No task is closed yet.                                                                                       ┃
 ▌ 1 ┃                                                                                                              ┃
 ▌   ┃                                                                                                              ┃
@@ -37,7 +37,13 @@
 0:1-4 #5b4e74 on #1c1c2b bold
 0:5-5 on #1c1c2b
 0:6-8 #5b5e73 on #1c1c2b bold
-0:9-88 on #1c1c2b
+0:9-9 on #1c1c2b
+0:10-10 on #252536
+0:11-11 #6b635b on #252536 bold
+0:12-12 on #252536
+0:13-16 #5b5e73 on #252536
+0:17-17 on #252536
+0:18-88 on #1c1c2b
 0:89-95 hover on #1c1c2b
 0:96-96 on #1c1c2b
 0:97-101 hover on #1c1c2b
@@ -54,7 +60,11 @@
 2:7-12 blue bold
 2:15-15 blue bold
 2:17-21 blue bold
-2:23-110 blue
+2:23-106 blue
+2:107-107 on surface
+2:108-108 yellow on surface bold
+2:109-109 on surface
+2:110-110 blue
 2:111-111 on surface
 2:112-112 on surface bold
 2:113-113 on surface

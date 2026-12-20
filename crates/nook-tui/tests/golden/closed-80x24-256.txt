@@ -1,5 +1,5 @@
- nook app                           6 need you  4/4 running  1 queued  3 closed
- ┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ✕ ━┓
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ ┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
  ┃ Their worktrees are gone. A dropped task can run again from its branch.    ┃
  ┃                                                                            ┃
  ┃ ▌- 9  Try another HTML sanitizer      dropped  superseded by task 18    1d ┃
@@ -27,7 +27,10 @@
 0:1-4 60 on 234 bold
 0:5-5 on 234
 0:6-8 241 on 234 bold
-0:9-34 on 234
+0:9-9 on 234
+0:11-11 241 bold
+0:13-16 241
+0:18-34 on 234
 0:35-35 on 241
 0:36-36 234 on 241 bold
 0:37-37 on 241
@@ -52,7 +55,11 @@
 1:4-9 111 bold
 1:12-12 111 bold
 1:14-18 111 bold
-1:20-73 111
+1:20-69 111
+1:70-70 on 237
+1:71-71 223 on 237 bold
+1:72-72 on 237
+1:73-73 111
 1:74-74 on 237
 1:75-75 on 237 bold
 1:76-76 on 237

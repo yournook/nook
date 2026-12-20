@@ -1,6 +1,6 @@
- nook app                                                                                nothing needs you  1/4 running
+ nook app  ? help                                                                        nothing needs you  1/4 running
                      │
-  Pr┏━ ▸  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 8m ━ ✕ ━┓ 0
+  Pr┏━ ▸  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 8m ━ ? ━ ✕ ━┓ 0
     ┃ ▸ agent ─ · gates ─ · you ─ · PR                                                 finish goes on to the gates ┃──
 ▌ 1 ┃ ? undecided  your turn                                                               ctrl+g a it is decided  ┃
 ▌   ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃
@@ -37,7 +37,13 @@
 0:1-4 #c6adea on #eceef3 bold
 0:5-5 on #eceef3
 0:6-8 #b0b3be on #eceef3 bold
-0:9-88 on #eceef3
+0:9-9 on #eceef3
+0:10-10 on #e3e5ec
+0:11-11 #cdbc9f on #e3e5ec bold
+0:12-12 on #e3e5ec
+0:13-16 #b0b3be on #e3e5ec
+0:17-17 on #e3e5ec
+0:18-88 on #eceef3
 0:89-95 #c1c4ce on #eceef3
 0:96-96 on #eceef3
 0:97-101 #c1c4ce on #eceef3
@@ -55,11 +61,15 @@
 2:10-13 mauve bold
 2:15-20 mauve bold
 2:22-22 mauve bold
-2:24-96 mauve
-2:98-101 dim
-2:103-103 dim
-2:105-105 dim
-2:107-108 dim
+2:24-92 mauve
+2:94-97 dim
+2:99-99 dim
+2:101-101 dim
+2:103-104 dim
+2:106-106 mauve
+2:107-107 on surface
+2:108-108 yellow on surface bold
+2:109-109 on surface
 2:110-110 mauve
 2:111-111 on surface
 2:112-112 on surface bold

@@ -1,4 +1,4 @@
- nook app                           6 need you  4/4 running  1 queued  3 closed
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  N╭─ Open a pull request for task 11? ─────────────────────────────────── ✕ ─╮
   │ push      nook/11 to yournook/app, 2 commits                             │m
   │ into      main                                                           │m
@@ -25,6 +25,7 @@
 --- styles
 0:1-4 bold
 0:6-8 bold
+0:11-11 bold
 0:35-35 reversed
 0:36-36 bold | reversed
 0:37-37 reversed

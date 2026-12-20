@@ -19,6 +19,7 @@ use crate::dialog::DialogHits;
 use crate::field::Field;
 use crate::form::Form;
 use crate::form_view::FormHits;
+use crate::help::{HelpHits, Topic};
 use crate::notify::Notifier;
 use crate::parts::{ButtonHits, Look};
 use crate::project_form::ProjectForm;
@@ -276,6 +277,8 @@ pub(crate) struct Hits {
     /// The list of what can be done, if it is open: its frame, and the rows that
     /// can be chosen, with their places among all of them.
     pub(crate) menu: Option<(Rect, Vec<(Rect, usize)>)>,
+    /// The help, if it is open.
+    pub(crate) help: Option<HelpHits>,
     /// The list of projects, if it is drawn.
     pub(crate) projects: ProjectHits,
 }
@@ -329,6 +332,9 @@ pub(crate) struct App {
     pub(crate) to_follow: Vec<ToFollow>,
     /// The list of what can be done, with the place of the chosen entry.
     pub(crate) menu: Option<usize>,
+    /// The topic that the help shows, if it is open. It is over everything else, and
+    /// what is behind it stays as it is.
+    pub(crate) help: Option<Topic>,
     /// What the asking thread has to do, until it is given to it.
     pub(crate) asks: Vec<Ask>,
     /// The last number that was given to something that has to be read or asked.
@@ -369,6 +375,7 @@ impl App {
             home: None,
             to_follow: Vec::new(),
             menu: None,
+            help: None,
             asks: Vec::new(),
             last_number: 0,
             bottom: Bottom::Keys,
@@ -386,12 +393,17 @@ impl App {
         }
     }
 
-    /// How things are drawn that only a dialog or the list of keys can cover.
-    /// What is behind one of them cannot be clicked.
+    /// Whether a dialog, the list of keys, or the help is over the screen. They take
+    /// the keys, and what is behind them cannot be clicked.
+    pub(crate) fn is_covered(&self) -> bool {
+        self.has_dialog() || self.menu.is_some() || self.help.is_some()
+    }
+
+    /// How things are drawn that only a dialog, the list of keys, or the help can
+    /// cover.
     pub(crate) fn look(&self) -> Look {
-        let is_covered = self.has_dialog() || self.menu.is_some();
         Look {
-            pointer: self.pointer.filter(|_| !is_covered),
+            pointer: self.pointer.filter(|_| !self.is_covered()),
             ..self.look_on_top()
         }
     }

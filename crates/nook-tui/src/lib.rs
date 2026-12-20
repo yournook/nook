@@ -23,6 +23,8 @@ mod encode;
 mod field;
 mod form;
 mod form_view;
+mod help;
+mod help_view;
 mod input;
 mod issues;
 mod issues_view;

@@ -1,6 +1,6 @@
- nook app                                                                   6 need you  4/4 running  1 queued  3 closed
+ nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
-  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ✕ ━┓ 2
+  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
 ▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ issue #52 ─────────────────────────────────────────────────╮┃… │
@@ -37,7 +37,10 @@
 0:1-4 60 on 234 bold
 0:5-5 on 234
 0:6-8 241 on 234 bold
-0:9-74 on 234
+0:9-9 on 234
+0:11-11 241 bold
+0:13-16 241
+0:18-74 on 234
 0:75-75 on 241
 0:76-76 234 on 241 bold
 0:77-77 on 241
@@ -71,11 +74,15 @@
 2:36-38 223 bold
 2:40-44 223 bold
 2:46-53 223 bold
-2:55-94 223
-2:96-99 103
-2:101-102 103
-2:104-104 103
-2:106-108 103
+2:55-90 223
+2:92-95 103
+2:97-98 103
+2:100-100 103
+2:102-104 103
+2:106-106 223
+2:107-107 on 237
+2:108-108 223 on 237 bold
+2:109-109 on 237
 2:110-110 223
 2:111-111 on 237
 2:112-112 on 237 bold

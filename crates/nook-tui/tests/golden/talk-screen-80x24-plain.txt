@@ -1,5 +1,5 @@
- nook app                                        nothing needs you  1/4 running
- ┏━ ▸  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 8m ━ ✕ ━┓
+ nook app  ? help                                nothing needs you  1/4 running
+ ┏━ ▸  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 8m ━ ? ━ ✕ ━┓
  ┃ ▸ agent ─ · gates ─ · you ─ · PR               finish goes on to the gates ┃
  ┃ ? undecided  your turn                             ctrl+g a it is decided  ┃
  ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃
@@ -25,6 +25,8 @@
 --- styles
 0:1-4 dim
 0:6-8 dim
+0:11-11 dim
+0:13-16 dim
 0:49-55 dim
 0:57-61 dim
 0:63-65 dim
@@ -35,11 +37,13 @@
 1:7-10 bold
 1:12-17 bold
 1:19-19 bold
-1:21-59 bold
-1:61-64 dim
-1:66-66 dim
-1:68-68 dim
-1:70-71 dim
+1:21-55 bold
+1:57-60 dim
+1:62-62 dim
+1:64-64 dim
+1:66-67 dim
+1:69-69 bold
+1:71-71 bold
 1:73-73 bold
 1:75-75 bold
 1:77-78 bold

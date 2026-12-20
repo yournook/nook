@@ -386,6 +386,8 @@ fn a_task_without_a_ready_worktree_or_an_agent_that_can_talk_is_refused() {
     let _stop = StopDaemon(&fixture.home);
     fixture.nook(&["run", "--wait", WORKS], 5);
     fixture.nook(&["run", "--wait", "--agent", "mute", WORKS], 0);
+    // Nook tries to push the task after `--wait` has ended, and records why it cannot.
+    wait_until(LONG, || fixture.task(2).push_failed.ok_or("no push yet"));
 
     fixture.assert_refused(1, "the worktree of task 1 was never ready");
     fixture.assert_refused(2, "add `interactive_args`");

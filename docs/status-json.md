@@ -74,7 +74,8 @@ If the command fails, for example because the task does not exist, it prints not
         "run": 1,
         "agent": "pstack",
         "prompt": "Fix the login",
-        "agent_prompt": "/pstack:poteto-mode Fix the login"
+        "agent_prompt": "/pstack:poteto-mode Fix the login",
+        "fix": []
       }
     ],
     "commit": "c0ffee",
@@ -170,7 +171,8 @@ If the command fails, for example because the task does not exist, it prints not
           "author": "mika",
           "path": "src/login.rs",
           "line": 12,
-          "body": "Why 3?"
+          "body": "Why 3?",
+          "by_member": true
         }
       ],
       "has_more": false
@@ -219,13 +221,13 @@ If the command fails, for example because the task does not exist, it prints not
 | `scope` | array | The patterns of `nook run --scope` for the files that the user expects the task to change, as written. Empty if the user gave none. |
 | `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`. For a conversation about a task that has stopped, what Nook told the agent about the task. Null before the agent starts, for an interactive agent without a prompt, and for a task that ran before Nook recorded it. |
 | `agent_runs` | array | Every run of the agent, in order. A run that is a recheck has no item. `agent`, `prompt`, and `agent_prompt` above are those of the last item. |
-| `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry` starts or queues a new run, or a conversation starts. If a conversation about a passed task ends and nothing changed, it is the one from before again, and so are `risk`, `signals`, `decision`, and `diff`. |
-| `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task retry`, and each conversation about a task that has stopped. |
+| `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry` or a fix starts or queues a new run, or a conversation starts. If a conversation about a passed task or a fix of it ends and nothing changed, it is the one from before again, and so are `risk`, `signals`, `decision`, and `diff`. |
+| `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task retry`, each fix, and each conversation about a task that has stopped. |
 | `checks` | array | The checks that have ended in every run, ordered by run and then in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |
 | `risk` | object or null | How much harm the changes do if they are wrong. As judged in the last run. Null if a check with `on_fail` `fail` did not pass, if the checks have not ended, or if the task was checked before Nook recorded it. |
 | `signals` | array | Why a person has to look at the task although no check failed it, as found in the last run. A new run starts with none. Empty if nothing was found, if a check with `on_fail` `fail` did not pass, or if the checks have not ended. |
-| `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is merged, cleaned, or dropped. Null again after a retry and while a conversation goes on, because it was about the earlier commit. |
-| `diff` | object or null | The changes of all runs of the task, or null before they are recorded. Null again when a retry starts or is queued, or a conversation starts. |
+| `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is merged, cleaned, or dropped. Null again after a retry or a fix and while a conversation goes on, because it was about the earlier commit. |
+| `diff` | object or null | The changes of all runs of the task, or null before they are recorded. Null again when a retry or a fix starts or is queued, or a conversation starts. |
 | `pull_request` | object or null | The pull request that Nook opened or pushed to last, or null if there is none. |
 | `pull_request_status` | object or null | What GitHub said about `pull_request` last, or null if it has not answered yet. A problem of the pull request does not change `state`. |
 | `pull_request_unreachable` | object or null | Why GitHub does not say anything new about `pull_request`, or null if it answered the last time that Nook asked. |
@@ -238,6 +240,7 @@ Each item of `agent_runs`:
 | --- | --- | --- |
 | `run` | number | The run of the task, from 1. |
 | `agent`, `prompt`, `agent_prompt` | string or null | As the fields of `task` with the same names, for this run. |
+| `fix` | array | What the agent was to fix, if the user let it fix something in the terminal UI, and empty otherwise. `prompt` is then the one that the user confirmed. Each item has a `kind`: `gate_not_passed` or `check_failed` with the `name` of the gate or the check, `conflict` with the `base` branch, `changes_requested` with `by`, the people who request them, or `closed`. |
 
 Each item of `checks`:
 
@@ -325,7 +328,7 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 | `mergeability` | object | Whether it can be merged. `state` is `clean`, `conflict`, or `unknown` while GitHub has not decided. A `conflict` also has `base_commit`, the commit of the base branch that it conflicts with, and `files`, the paths in conflict, or null if Nook could not find them out. |
 | `checks` | array | Every check of the last commit, also those that GitHub does not require. Each has a `name`; an `outcome`, which is `running`, `running_again` after it failed, `passed`, or `failed`; a `url` or null; `job`, the number of its job in GitHub Actions or null; and `log`, the file with the end of the log of a failed job, or null. |
 | `reviews` | array | The last opinion of every person who can write to the repository. Each has the `id` of the review, its `author`, a `verdict`, which is `approved` or `changes_requested`, and `is_answered`, whether Nook has pushed since. |
-| `comments` | array | The comments of reviews that are not resolved, and those of the conversation. Each has an `author`, a `path` and a `line` or null, and a `body`. |
+| `comments` | array | The comments of reviews that are not resolved, and those of the conversation. Each has an `author`, a `path` and a `line` or null, a `body`, and `by_member`, which is whether the author is the owner, a member, or a collaborator of the repository, and false if GitHub did not say so yet. |
 | `has_more` | boolean | Whether GitHub has more checks, reviews, or comments than these. |
 
 `pull_request_unreachable`:

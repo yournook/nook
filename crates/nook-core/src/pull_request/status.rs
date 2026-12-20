@@ -145,6 +145,10 @@ pub struct Comment {
     pub line: Option<u64>,
     /// Its text. A long one ends with `…`.
     pub body: String,
+    /// Whether its author belongs to the repository: its owner, a member of its
+    /// organization, or a collaborator. False for one that was recorded before this field.
+    #[serde(default)]
+    pub by_member: bool,
 }
 
 /// Why the status of a pull request is old. Recorded when asking GitHub begins to fail.

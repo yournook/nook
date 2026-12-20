@@ -38,6 +38,7 @@ use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
 use crate::task_log;
 use crate::terminal::Host;
+use crate::transition::Trigger;
 use crate::worktree::{self, Preparation};
 
 /// One run of a task, with the configuration as it was when the run started. A
@@ -138,17 +139,13 @@ impl<'a> TaskRun<'a> {
         let host = host.take_if(|_| history.interactive);
         let opening =
             conversation::opening(task, &self.nook.task_logs(self.project, task.id), &events);
-        // The commit that holds everything there is, if the task was Passed.
-        let passed = history
-            .conversation_from
-            .filter(|&from| from == TaskState::Passed)
-            .and_then(|_| last_commit(&events));
+        // The commit that holds everything there is, if it was checked already.
+        let checked = history.if_unchanged.zip(last_commit(&events));
         let prepared = prepared::paths(&loaded.config.worktree).collect();
         let unchanged = async {
-            match passed {
-                Some(commit) => self.is_unchanged(task, commit, prepared, &before).await,
-                None => false,
-            }
+            let (trigger, commit) = checked?;
+            let is_unchanged = self.is_unchanged(task, commit, prepared, &before).await;
+            is_unchanged.then_some(trigger)
         };
         let run = AgentRun {
             task,
@@ -274,21 +271,21 @@ impl<'a> TaskRun<'a> {
     }
 
     /// Runs the agent in the prepared worktree. The returned task is Verifying
-    /// or Error, or Passed if `unchanged` gave true after a conversation.
+    /// or Error, or where the trigger leads that `unchanged` gave.
     async fn run_agent(
         &self,
         store: &mut EventStore,
         run: AgentRun<'_>,
         host: Option<Host>,
         before: &Before,
-        unchanged: impl Future<Output = bool>,
+        unchanged: impl Future<Output = Option<Trigger>>,
     ) -> Result<Task, Error> {
         let cancel = self.interruption();
         let task = match host {
             Some(host) => {
                 agent::converse(self.supervisor, store, run, host, cancel, unchanged).await?
             }
-            None => agent::run(self.supervisor, store, run, cancel).await?,
+            None => agent::run(self.supervisor, store, run, cancel, unchanged).await?,
         };
         let changes = self.changed_refs(&task, before).await?;
         refs::record(store, task, changes)

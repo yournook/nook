@@ -423,6 +423,17 @@ pub enum Error {
          retried"
     )]
     NotRetryable { id: TaskId, state: TaskState },
+    /// Nothing is wrong with the task that its agent could fix, or not anymore.
+    #[error("there is nothing left to fix about task {id}, so no agent was started")]
+    NothingToFix { id: TaskId },
+    /// Something else is wrong with the task than the user confirmed.
+    #[error(
+        "something else is wrong with task {id} by now, so no agent was started; look at it again"
+    )]
+    FaultsChanged { id: TaskId },
+    /// Nook could not find out what a pull request conflicts with.
+    #[error("Nook could not get the last commit of {base} from GitHub; try again in a moment")]
+    BaseCommitMissing { base: String },
     /// A conversation was to start about a task that has not stopped, or is closed.
     #[error("task {id} is {state}; {}", describe_no_conversation(*.state))]
     NoConversation { id: TaskId, state: TaskState },

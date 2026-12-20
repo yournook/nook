@@ -68,6 +68,10 @@ impl<'a> AgentRun<'a> {
 /// agent cannot be started, exits in any other way, runs longer than
 /// its `timeout`, or is still running when `cancel` completes.
 ///
+/// `unchanged` is awaited once the agent has exited with code 0 and no process of it is
+/// left. If the agent changed nothing and that needs no check, it gives what happens to
+/// the task instead.
+///
 /// The program is started directly, without a shell, with only the arguments
 /// of the configuration. The whole text that replaces `{prompt}` in them is
 /// recorded before the start. Its output goes to `agent.stdout` and `agent.stderr` in
@@ -84,6 +88,7 @@ pub async fn run(
     store: &mut EventStore,
     run: AgentRun<'_>,
     cancel: impl Future<Output = ()>,
+    unchanged: impl Future<Output = Option<Trigger>>,
 ) -> Result<Task, Error> {
     let prompt = begin(store, &run)?;
     let (id, timeout) = (run.task.id, run.agent.timeout);
@@ -92,7 +97,12 @@ pub async fn run(
         Ok(command) => step::run(supervisor, store, id, command, timeout, cancel).await,
         Err(error) => Err(error),
     };
-    let (trigger, reason) = outcome(ended, &format!("{timeout:?}"));
+    let (mut trigger, mut reason) = outcome(ended, &format!("{timeout:?}"));
+    if trigger == Trigger::AgentSucceeded
+        && let Some(instead) = unchanged.await
+    {
+        (trigger, reason) = (instead, "the agent changed nothing".to_owned());
+    }
     finish(store, id, trigger, reason)
 }
 
@@ -102,7 +112,7 @@ pub async fn run(
 /// with.
 ///
 /// `unchanged` is awaited once the agent has ended and no process of it is left. If it
-/// gives true, the task is Passed, however the agent ended.
+/// gives a trigger, that is what happens to the task, however the agent ended.
 ///
 /// The `timeout` of the agent counts only the time without input and output. All
 /// that the terminal shows goes to `agent.stdout`. The session ends for the
@@ -117,7 +127,7 @@ pub(crate) async fn converse(
     run: AgentRun<'_>,
     mut host: Host,
     cancel: impl Future<Output = ()>,
-    unchanged: impl Future<Output = bool>,
+    unchanged: impl Future<Output = Option<Trigger>>,
 ) -> Result<Task, Error> {
     let prompt = begin(store, &run)?;
     let (id, timeout) = (run.task.id, run.agent.timeout);
@@ -133,9 +143,9 @@ pub(crate) async fn converse(
     };
     let is_over = ended.as_ref().map_or(true, |ended| ended.stopped.is_ok());
     let (mut trigger, mut reason) = outcome(ended, &format!("{timeout:?} without input or output"));
-    if is_over && unchanged.await {
+    if is_over && let Some(instead) = unchanged.await {
         reason = format!("nothing changed in the conversation: {reason}");
-        trigger = Trigger::NothingChanged;
+        trigger = instead;
     }
     finish(store, id, trigger, reason)
 }

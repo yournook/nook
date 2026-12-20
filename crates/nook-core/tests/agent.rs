@@ -92,6 +92,7 @@ impl Fixture {
                 logs: &self.logs,
             },
             cancel,
+            std::future::ready(None),
         )
         .await
         .unwrap();

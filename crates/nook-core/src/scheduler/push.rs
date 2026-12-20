@@ -21,7 +21,7 @@ use crate::config::load_project;
 use crate::error::describe;
 use crate::event::{Event, PushFailed, RecordedEvent};
 use crate::project::{ProjectName, Registry};
-use crate::pull_request::is_left_to_nook;
+use crate::pull_request::{is_left_to_nook, lacks_commit};
 use crate::task::TaskId;
 
 impl Scheduler {
@@ -71,8 +71,9 @@ impl Scheduler {
     fn tasks_to_push_of(&self, project: &ProjectName) -> Result<Vec<TaskId>, Error> {
         let store = self.open_store(project)?;
         let mut found = Vec::new();
-        for task in store.tasks()?.iter().filter(|task| is_left_to_nook(task)) {
-            if ran_with_auto(&store.events(task.id)?) {
+        for task in store.tasks()?.iter().filter(|task| lacks_commit(task)) {
+            let events = store.events(task.id)?;
+            if is_left_to_nook(task, &events) && ran_with_auto(&events) {
                 found.push(task.id);
             }
         }
@@ -107,7 +108,9 @@ impl Scheduler {
         let mut store = self.open_store(project)?;
         // Another push may have ended since the task was found.
         let task = store.task(id)?;
-        let Some(commit) = task.commit.clone().filter(|_| is_left_to_nook(&task)) else {
+        let events = store.events(id)?;
+        let is_left = is_left_to_nook(&task, &events);
+        let Some(commit) = task.commit.clone().filter(|_| is_left) else {
             return Ok(());
         };
         let pushed = self.with_push(project, id, |push, store, details| {

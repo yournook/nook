@@ -316,8 +316,12 @@ fn agent_sections(runs: &[AgentReport]) -> String {
         let rows: Vec<_> = runs
             .iter()
             .map(|run| {
-                let agent = run.agent.as_deref().unwrap_or("unknown");
-                [format!("run {}", run.run), one_line(agent)]
+                let mut agent = one_line(run.agent.as_deref().unwrap_or("unknown"));
+                if !run.fix.is_empty() {
+                    let faults: Vec<_> = run.fix.iter().map(ToString::to_string).collect();
+                    let _ = write!(agent, "  fix: {}", one_line(&faults.join(", ")));
+                }
+                [format!("run {}", run.run), agent]
             })
             .collect();
         let _ = write!(text, "\nagents\n{}", table("  ", &rows));

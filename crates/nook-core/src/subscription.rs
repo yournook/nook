@@ -85,6 +85,20 @@ impl TaskOverview {
         )
     }
 
+    /// Whether something is wrong with the task that its agent can fix: a gate, unless a
+    /// person rejected the task, or its pull request. [`crate::fix`] says what.
+    #[must_use]
+    pub fn can_be_fixed(&self) -> bool {
+        match self.task.state {
+            TaskState::Failed => self.previous_state != Some(TaskState::NeedsReview),
+            TaskState::Passed => {
+                let problems = self.pull_request_problems();
+                problems.iter().any(|problem| *problem != Problem::Merged)
+            }
+            _ => false,
+        }
+    }
+
     /// Why the pull request of the task needs the user, with the most important reason
     /// first. The verdict of the task is not one of them, and stays what it is.
     #[must_use]
@@ -168,6 +182,7 @@ impl LiveTasks {
             | Response::TaskCleaned { .. }
             | Response::OpenIssues(_)
             | Response::TaskDropped { .. }
+            | Response::FixPlan(_)
             | Response::PullRequestPlan(_)
             | Response::PullRequest { .. }
             | Response::LogsDeleted { .. }
@@ -567,6 +582,7 @@ mod tests {
                             prompt: None,
                             agent: "plain".to_owned(),
                             interactive: Some(interactive),
+                            fix: Vec::new(),
                         }),
                     };
                     // Moving a closed task back may find its branch taken.

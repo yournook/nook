@@ -249,6 +249,7 @@ pub(crate) fn with_comment(
         path: place.map(|(path, _)| path.to_owned()),
         line: place.map(|(_, line)| line),
         body: body.to_owned(),
+        by_member: true,
     });
     status
 }

@@ -119,7 +119,8 @@ $ nook status 1 --json
         "run": 1,
         "agent": "pstack",
         "prompt": "fix the login",
-        "agent_prompt": null
+        "agent_prompt": null,
+        "fix": []
       }
     ],
     "commit": null,
@@ -159,7 +160,8 @@ $ nook status 2 --json
         "run": 1,
         "agent": null,
         "prompt": null,
-        "agent_prompt": null
+        "agent_prompt": null,
+        "fix": []
       }
     ],
     "commit": null,
@@ -208,7 +210,8 @@ $ nook status 3 --json
         "run": 1,
         "agent": "pstack",
         "prompt": "fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
-        "agent_prompt": "/skill fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n"
+        "agent_prompt": "/skill fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
+        "fix": []
       }
     ],
     "commit": null,
@@ -265,7 +268,8 @@ $ nook status 4 --json
         "run": 1,
         "agent": null,
         "prompt": null,
-        "agent_prompt": null
+        "agent_prompt": null,
+        "fix": []
       }
     ],
     "commit": "c0ffee",
@@ -357,7 +361,8 @@ $ nook status 5 --json
         "run": 1,
         "agent": "plain",
         "prompt": "explain the login",
-        "agent_prompt": "explain the login"
+        "agent_prompt": "explain the login",
+        "fix": []
       }
     ],
     "commit": "c0ffee",
@@ -433,7 +438,8 @@ $ nook status 6 --json
         "run": 1,
         "agent": null,
         "prompt": null,
-        "agent_prompt": null
+        "agent_prompt": null,
+        "fix": []
       }
     ],
     "commit": "c0ffee",
@@ -585,7 +591,8 @@ $ nook status 7 --json
         "run": 1,
         "agent": null,
         "prompt": null,
-        "agent_prompt": null
+        "agent_prompt": null,
+        "fix": []
       }
     ],
     "commit": null,
@@ -634,7 +641,8 @@ $ nook status 8 --json
         "run": 1,
         "agent": null,
         "prompt": null,
-        "agent_prompt": null
+        "agent_prompt": null,
+        "fix": []
       }
     ],
     "commit": "c0ffee",
@@ -697,7 +705,8 @@ $ nook status 9 --json
         "run": 1,
         "agent": null,
         "prompt": null,
-        "agent_prompt": null
+        "agent_prompt": null,
+        "fix": []
       }
     ],
     "commit": "c0ffee",
@@ -810,7 +819,8 @@ $ nook status 10 --json
         "run": 1,
         "agent": null,
         "prompt": null,
-        "agent_prompt": null
+        "agent_prompt": null,
+        "fix": []
       }
     ],
     "commit": "c0ffee",
@@ -928,7 +938,8 @@ $ nook status 11 --json
         "run": 1,
         "agent": null,
         "prompt": null,
-        "agent_prompt": null
+        "agent_prompt": null,
+        "fix": []
       }
     ],
     "commit": "c0ffee",
@@ -1046,7 +1057,8 @@ $ nook status 12 --json
         "run": 1,
         "agent": null,
         "prompt": null,
-        "agent_prompt": null
+        "agent_prompt": null,
+        "fix": []
       }
     ],
     "commit": "c0ffee",
@@ -1159,7 +1171,8 @@ $ nook status 13 --json
         "run": 1,
         "agent": null,
         "prompt": null,
-        "agent_prompt": null
+        "agent_prompt": null,
+        "fix": []
       }
     ],
     "commit": "c0ffee",
@@ -1271,7 +1284,8 @@ $ nook status 14 --json
         "run": 1,
         "agent": null,
         "prompt": null,
-        "agent_prompt": null
+        "agent_prompt": null,
+        "fix": []
       }
     ],
     "commit": "c0ffee",
@@ -1342,7 +1356,8 @@ $ nook status 14 --json
           "author": "mika",
           "path": "src/login.rs",
           "line": 12,
-          "body": "Why 3?"
+          "body": "Why 3?",
+          "by_member": true
         }
       ],
       "has_more": false
@@ -1378,7 +1393,8 @@ $ nook status 15 --json
         "run": 1,
         "agent": null,
         "prompt": null,
-        "agent_prompt": null
+        "agent_prompt": null,
+        "fix": []
       }
     ],
     "commit": "c0ffee",
@@ -1449,7 +1465,8 @@ $ nook status 15 --json
           "author": "mika",
           "path": "src/login.rs",
           "line": 12,
-          "body": "Why 3?"
+          "body": "Why 3?",
+          "by_member": true
         }
       ],
       "has_more": false

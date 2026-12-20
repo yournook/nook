@@ -27,15 +27,15 @@ const FIELDS: &str = "fragment fields on PullRequest {
   latestOpinionatedReviews(first: 30, writersOnly: true) {
     pageInfo { hasNextPage } nodes { id state author { login } }
   }
-  reviews(last: 30) { pageInfo { hasPreviousPage } nodes { body author { login } } }
+  reviews(last: 30) { pageInfo { hasPreviousPage } nodes { ...said } }
   reviewThreads(last: 50) {
     pageInfo { hasPreviousPage }
     nodes {
       isResolved path line
-      comments(first: 10) { pageInfo { hasNextPage } nodes { body author { login } } }
+      comments(first: 10) { pageInfo { hasNextPage } nodes { ...said } }
     }
   }
-  comments(last: 30) { pageInfo { hasPreviousPage } nodes { body author { login } } }
+  comments(last: 30) { pageInfo { hasPreviousPage } nodes { ...said } }
   commits(last: 1) { nodes { commit { oid statusCheckRollup {
     state
     contexts(first: 100) {
@@ -49,7 +49,8 @@ const FIELDS: &str = "fragment fields on PullRequest {
       }
     }
   } } } }
-}";
+}
+fragment said on Comment { body authorAssociation author { login } }";
 
 impl GitHub<'_> {
     /// What GitHub says about the pull requests `numbers`, at most [`BATCH`]. One that it
@@ -184,6 +185,8 @@ struct Opinion {
 #[derive(Debug, Deserialize)]
 struct Said {
     body: String,
+    #[serde(rename = "authorAssociation")]
+    association: Option<String>,
     author: Option<Author>,
 }
 
@@ -418,6 +421,10 @@ impl Said {
             path: path.map(clean),
             line,
             body,
+            by_member: matches!(
+                self.association.as_deref(),
+                Some("OWNER" | "MEMBER" | "COLLABORATOR")
+            ),
         })
     }
 }

@@ -261,8 +261,12 @@ fn named_rows(
         };
         let at = match which {
             Row::Branch => {
-                let hint = "nook/<id>, unless you name one";
-                field(canvas, theme, value, &mut form.branch, hint)
+                let name = match form.suggested.as_str() {
+                    "" => "nook/<id>",
+                    name => name,
+                };
+                let hint = format!("{name}, unless you name one");
+                field(canvas, theme, value, &mut form.branch, &hint)
             }
             Row::Scope => {
                 let hint = "any file, or patterns: src/** docs/*.md";

@@ -164,7 +164,7 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
     // The agent, past the conversation and the branch, and the scope.
     terminal.send(b"\t\x1b[C\t\t\tsrc/**");
     terminal.wait_for_text(LONG, "src/**");
-    confirm(&terminal, "Created task 1.");
+    confirm(&terminal, "Created task 1 on nook/1.");
     fixture.wait_for(1, review, 1);
     assert_eq!(fixture.fake.args(), [PROMPT]);
     // The new task is the only one.

@@ -194,9 +194,16 @@ fn remove_worktree_and_branch(
             base: base.to_owned(),
         }));
     }
-    let branch_ref = format!("refs/heads/{}", task.branch);
-    run_git(repo, &["update-ref", "-d", &branch_ref, &branch_commit])?;
+    delete_branch(repo, &task.branch, &branch_commit)?;
     Ok(Outcome::BranchDeleted)
+}
+
+/// Deletes the local branch `branch` if it still points to `commit`. Git compares and
+/// deletes in one step, so a commit made in between is not lost. If the branch is an alias
+/// of another one, only the alias is deleted.
+pub(super) fn delete_branch(repo: &Path, branch: &str, commit: &str) -> Result<(), Error> {
+    let name = format!("refs/heads/{branch}");
+    run_git(repo, &["update-ref", "--no-deref", "-d", &name, commit]).map(drop)
 }
 
 /// Removes `worktree`, with the files and links at `untracked_prepared` in it. Git
@@ -274,7 +281,7 @@ fn last_prepared(store: &EventStore, id: TaskId) -> Result<Option<WorktreePrepar
 }
 
 /// The commit of the local branch `branch`, or `None` if it does not exist.
-fn branch_commit(repo: &Path, branch: &str) -> Result<Option<String>, Error> {
+pub(super) fn branch_commit(repo: &Path, branch: &str) -> Result<Option<String>, Error> {
     match resolve_branch(repo, branch) {
         Ok(commit) => Ok(Some(commit)),
         Err(Error::BranchNotFound { .. }) => Ok(None),
@@ -285,25 +292,28 @@ fn branch_commit(repo: &Path, branch: &str) -> Result<Option<String>, Error> {
 /// Whether `git worktree list` has an entry with the task's branch and the
 /// task's stored worktree path.
 pub(crate) fn has_worktree(repo: &Path, task: &Task) -> Result<bool, Error> {
+    Ok(worktrees_on(repo, &task.branch)?.contains(&canonical(&task.worktree)))
+}
+
+/// The worktrees in `git worktree list` that have the local branch `branch` checked out.
+pub(super) fn worktrees_on(repo: &Path, branch: &str) -> Result<Vec<PathBuf>, Error> {
     let args = ["worktree", "list", "--porcelain", "-z"];
     let output = run(repo, &args)?;
     if !output.status.success() {
         return Err(failure(&args, &output.stderr));
     }
-    let expected_branch = format!("refs/heads/{}", task.branch);
-    let wanted = canonical(&task.worktree);
+    let expected_branch = format!("refs/heads/{branch}");
+    let mut found = Vec::new();
     // In each entry, the `worktree` field comes before the `branch` field.
     let mut listed: Option<PathBuf> = None;
     for field in output.stdout.split(|&byte| byte == 0) {
         if let Some(path) = field.strip_prefix(b"worktree ") {
             listed = Some(canonical(Path::new(OsStr::from_bytes(path))));
-        } else if field.strip_prefix(b"branch ") == Some(expected_branch.as_bytes())
-            && listed.as_ref() == Some(&wanted)
-        {
-            return Ok(true);
+        } else if field.strip_prefix(b"branch ") == Some(expected_branch.as_bytes()) {
+            found.extend(listed.take());
         }
     }
-    Ok(false)
+    Ok(found)
 }
 
 /// The canonical form of `path`, which git prints for worktrees. If `path` no
@@ -315,4 +325,43 @@ fn canonical(path: &Path) -> PathBuf {
             _ => Err(error),
         })
         .unwrap_or_else(|_| path.to_path_buf())
+}
+
+#[cfg(test)]
+mod tests {
+    use nook_test_support::{TempHome, TestRepo};
+
+    use super::{branch_commit, delete_branch};
+    use crate::Error;
+
+    #[test]
+    fn a_branch_that_moved_after_it_was_compared_is_not_deleted() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        let compared = repo.write("file", "one").commit("one");
+        repo.git(&["switch", "-q", "-c", "task"]);
+        let moved = repo.write("file", "two").commit("two");
+        repo.git(&["switch", "-q", "main"]);
+
+        let deleted = delete_branch(repo.path(), "task", &compared);
+
+        assert!(matches!(deleted, Err(Error::Git { .. })), "{deleted:?}");
+        let commit = branch_commit(repo.path(), "task").unwrap();
+        assert_eq!(commit, Some(moved.clone()));
+        delete_branch(repo.path(), "task", &moved).unwrap();
+        assert_eq!(branch_commit(repo.path(), "task").unwrap(), None);
+    }
+
+    #[test]
+    fn the_branch_that_an_alias_points_to_is_not_deleted() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        let commit = repo.write("file", "one").commit("one");
+        repo.git(&["symbolic-ref", "refs/heads/task", "refs/heads/main"]);
+
+        delete_branch(repo.path(), "task", &commit).unwrap();
+
+        let branches = repo.git(&["for-each-ref", "--format=%(refname)"]);
+        assert_eq!(branches, "refs/heads/main");
+    }
 }

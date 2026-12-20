@@ -234,6 +234,55 @@ fn a_log_is_printed_byte_for_byte_by_the_name_of_the_check() {
 }
 
 #[test]
+fn the_logs_of_every_run_can_be_printed_after_a_retry() {
+    let says = |text: &str| {
+        FakeAgent::new()
+            .step(Step::Stdout(format!("agent {text}")))
+            .write("added", text)
+    };
+    // The gate fails, so that the task can be retried.
+    let gate = (
+        "test",
+        "cat added; printf 'error ' >&2; cat added >&2; exit 1",
+    );
+    let fixture = Fixture::new(&says("one"), &[gate]);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "a prompt", "--wait"]);
+    assert_eq!(fixture.state(), TaskState::Failed);
+    let _ = says("two").write_to(fixture.home.path());
+    fixture.bytes(&["task", "retry", "1"]);
+    wait_until(LONG, || {
+        let steps = fixture.text(&["task", "log", "1"]);
+        let is_over = steps.contains("run-2/check-1") && fixture.state() == TaskState::Failed;
+        is_over.then_some(()).ok_or(steps)
+    });
+
+    for (args, expected) in [
+        (&["agent"][..], "agent two"),
+        (&["agent", "--run", "1"], "agent one"),
+        (&["agent", "--run", "2"], "agent two"),
+        (&["test"], "two"),
+        (&["test", "--run", "1"], "one"),
+        (&["test", "--run", "1", "--stderr"], "error one"),
+        (&["test", "--run", "1", "--follow"], "one"),
+        (&["test", "--run", "2"], "two"),
+    ] {
+        let args = [&["task", "log", "1"], args].concat();
+        assert_eq!(fixture.text(&args), expected, "{args:?}");
+    }
+
+    let error = fixture.error(&["task", "log", "1", "agent", "--run", "3"]);
+    assert!(
+        error.contains("task 1 has no run 3; its runs are: 1, 2"),
+        "{error}"
+    );
+    let error = fixture.error(&["task", "log", "1", "nope", "--run", "1"]);
+    assert!(error.contains("no log of \"nope\" in run 1"), "{error}");
+    let output = fixture.nook(&["task", "log", "1", "--run", "1"]);
+    assert_eq!(output.status.code(), Some(2), "a run needs a step");
+}
+
+#[test]
 fn a_terminal_shows_control_characters_escaped() {
     let agent = FakeAgent::new().write("added", "\tx\u{1b}[2J\n");
     let fixture = Fixture::new(

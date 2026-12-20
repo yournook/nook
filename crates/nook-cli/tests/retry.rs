@@ -247,9 +247,28 @@ fn a_retry_that_fixes_the_check_passes_with_the_commits_of_both_runs() {
         outcomes,
         [(&json!(1), &json!("failed")), (&json!(2), &json!("passed"))]
     );
-    let text = stdout_of(&fixture.nook(&["status", "1"], 0));
-    assert!(text.contains("\n  runs      2\n"), "{text}");
+    // Nook tries to push it on its own, which fails without a remote. The rows
+    // are the same before that and after.
+    let status = || stdout_of(&fixture.nook(&["status", "1"], 0));
+    let text = status();
+    assert_eq!(fact(&text, "runs"), Some("2"), "{text}");
     assert!(text.contains("\n  agent (run 2)  "), "{text}");
+    wait_until(LONG, || fixture.task(1).push_failed.ok_or("no push yet"));
+    let text = status();
+    assert_eq!(fact(&text, "runs"), Some("2"), "{text}");
+    let failed = fact(&text, "no pull request").unwrap_or_default();
+    assert!(failed.starts_with("the repository has no remote"), "{text}");
+}
+
+/// The value of the row `name` in the first table of `nook status <id>`.
+fn fact<'a>(text: &'a str, name: &str) -> Option<&'a str> {
+    let rows = text
+        .lines()
+        .skip(1)
+        .map_while(|line| line.strip_prefix("  "));
+    rows.filter_map(|row| row.split_once("  "))
+        .find(|(found, _)| *found == name)
+        .map(|(_, value)| value.trim_start())
 }
 
 #[test]

@@ -7,23 +7,23 @@
     ┃│ asked                                      │ │ 2 runs, last one first · Nook added text after the prompt   │┃d ┃
     ┃│ ▸ fix: CI failed: test, co…  claude-poteto │ │ run 2, the last one  claude-poteto                          │┃━━┛
     ┃│   the whole text for the agent             │ │ Nook added before the prompt: /pstack:poteto-mode           │┃
-    ┃│ gates  run 1 of 2                          │ │ Nook wrote this prompt to fix: CI failed: test, conflict wi │┃ ─╮
-    ┃│   ✓ test                              2.3s │ │ th main                                                     │┃… │
-    ┃│ commits  1                                 │ │ Fix what is wrong with task 11. An agent worked on it befor │┃d │
-    ┃│   ccccccc Use the new logger               │ │ e you, in this worktree and on the branch nook/11.          │┃──╯
+    ┃│ gates  run 1 of 2                          │ │ Nook wrote this prompt to fix: CI failed: test, conflict    │┃ ─╮
+    ┃│   ✓ test                              2.3s │ │ with main                                                   │┃… │
+    ┃│ commits  1                                 │ │ Fix what is wrong with task 11. An agent worked on it       │┃d │
+    ┃│   ccccccc Use the new logger               │ │ before you, in this worktree and on the branch nook/11.     │┃──╯
     ┃│ changes  1 file                            │ │                                                             │┃
     ┃│   src/mailer.rs                     +12 -5 │ │ ## The pull request conflicts with main                     │┃
     ┃│ logs                                       │ │                                                             │┃
     ┃│   setup                                    │ │ Merge origin/main.                                          │┃
     ┃│   agent                                    │ │                                                             │┃
     ┃│                                            │ │ Nook added after the prompt:                                │┃
-    ┃│                                            │ │ Nook, which started you, adds this: nobody can answer you w │┃
-    ┃│                                            │ │ hile you work. If you found something outside this task tha │┃
-    ┃│                                            │ │ t a person has to deal with, or could not make a decision t │┃
-    ┃│                                            │ │ hat is theirs, end your last message with a note: a line wi │┃
-    ┃│                                            │ │ th <nook-note>, then what they have to know, then a line wi │┃
-    ┃│                                            │ │ th </nook-note>. A report of what you did is no note. Most  │┃
-    ┃│                                            │ │ tasks need none, so leave it out then.                      │┃
+    ┃│                                            │ │ Nook, which started you, adds this: nobody can answer you   │┃
+    ┃│                                            │ │ while you work. If you found something outside this task    │┃
+    ┃│                                            │ │ that a person has to deal with, or could not make a         │┃
+    ┃│                                            │ │ decision that is theirs, end your last message with a note: │┃
+    ┃│                                            │ │ a line with <nook-note>, then what they have to know, then  │┃
+    ┃│                                            │ │ a line with </nook-note>. A report of what you did is no    │┃
+    ┃│                                            │ │ note. Most tasks need none, so leave it out then.           │┃
     ┃│                                            │ │                                                             │┃───╮
     ┃╰────────────────────────────────────────────╯ ╰──────────────────────────────────────────────── 1-13 of 22 ─╯┃   │
     ┃  p Open a pull request   i Talk to the agent                                                                 ┃   │
@@ -217,7 +217,6 @@
 9:88-94 dim
 9:96-100 dim
 9:102-109 dim
-9:111-112 dim
 9:114-114 line
 9:115-115 green
 9:117-118 #323345
@@ -226,8 +225,8 @@
 10:45-48 dim
 10:50-50 green
 10:52-52 line
-10:54-55 dim
-10:57-60 dim
+10:54-57 dim
+10:59-62 dim
 10:114-114 line
 10:115-115 green
 10:116-116 #5b5e73
@@ -301,94 +300,87 @@
 19:97-99 dim
 19:101-106 dim
 19:108-110 dim
-19:112-112 dim
 19:114-114 line
 19:115-115 green
 20:4-5 green
 20:50-50 green
 20:52-52 line
-20:54-57 dim
-20:59-61 dim
-20:63-67 dim
-20:69-70 dim
-20:72-74 dim
-20:76-80 dim
-20:82-90 dim
-20:92-98 dim
-20:100-103 dim
-20:105-108 dim
-20:110-112 dim
+20:54-58 dim
+20:60-62 dim
+20:64-68 dim
+20:70-71 dim
+20:73-75 dim
+20:77-81 dim
+20:83-91 dim
+20:93-99 dim
+20:101-104 dim
+20:106-109 dim
 20:114-114 line
 20:115-115 green
 21:4-5 green
 21:50-50 green
 21:52-52 line
-21:54-54 dim
-21:56-56 dim
-21:58-63 dim
-21:65-67 dim
-21:69-70 dim
-21:72-75 dim
-21:77-81 dim
-21:83-84 dim
-21:86-90 dim
-21:92-94 dim
-21:96-99 dim
-21:101-101 dim
-21:103-110 dim
-21:112-112 dim
+21:54-57 dim
+21:59-59 dim
+21:61-66 dim
+21:68-70 dim
+21:72-73 dim
+21:75-78 dim
+21:80-84 dim
+21:86-87 dim
+21:89-93 dim
+21:95-97 dim
+21:99-102 dim
+21:104-104 dim
 21:114-114 line
 21:115-115 green
 22:4-5 green
 22:50-50 green
 22:52-52 line
-22:54-56 dim
-22:58-59 dim
-22:61-67 dim
-22:69-71 dim
-22:73-76 dim
-22:78-81 dim
-22:83-89 dim
-22:91-94 dim
-22:96-96 dim
-22:98-102 dim
-22:104-104 dim
-22:106-109 dim
-22:111-112 dim
+22:54-61 dim
+22:63-66 dim
+22:68-69 dim
+22:71-77 dim
+22:79-81 dim
+22:83-86 dim
+22:88-91 dim
+22:93-99 dim
+22:101-104 dim
+22:106-106 dim
+22:108-112 dim
 22:114-114 line
 22:115-115 green
 23:4-5 green
 23:50-50 green
 23:52-52 line
-23:54-55 dim
-23:57-68 dim
-23:70-73 dim
-23:75-78 dim
-23:80-83 dim
-23:85-88 dim
-23:90-91 dim
-23:93-97 dim
-23:99-102 dim
-23:104-104 dim
-23:106-109 dim
-23:111-112 dim
+23:54-54 dim
+23:56-59 dim
+23:61-64 dim
+23:66-77 dim
+23:79-82 dim
+23:84-87 dim
+23:89-92 dim
+23:94-97 dim
+23:99-100 dim
+23:102-106 dim
+23:108-111 dim
 23:114-114 line
 23:115-115 green
 24:4-5 green
 24:50-50 green
 24:52-52 line
-24:54-55 dim
-24:57-69 dim
-24:71-71 dim
-24:73-78 dim
-24:80-81 dim
-24:83-86 dim
-24:88-90 dim
-24:92-94 dim
-24:96-97 dim
-24:99-100 dim
-24:102-106 dim
-24:108-111 dim
+24:54-54 dim
+24:56-59 dim
+24:61-64 dim
+24:66-78 dim
+24:80-80 dim
+24:82-87 dim
+24:89-90 dim
+24:92-95 dim
+24:97-99 dim
+24:101-103 dim
+24:105-106 dim
+24:108-109 dim
 24:114-114 line
 24:115-115 green
 25:4-5 green
@@ -397,11 +389,13 @@
 25:54-58 dim
 25:60-63 dim
 25:65-69 dim
-25:71-72 dim
-25:74-78 dim
-25:80-81 dim
-25:83-85 dim
-25:87-91 dim
+25:71-74 dim
+25:76-80 dim
+25:82-83 dim
+25:85-89 dim
+25:91-92 dim
+25:94-96 dim
+25:98-102 dim
 25:114-114 line
 25:115-115 green
 26:4-5 green

@@ -16,7 +16,7 @@
  ┃│ run 2, the last one  claude-poteto                                       │┃
  ┃│ Nook added before the prompt: /pstack:poteto-mode                        │┃
  ┃│ Nook wrote this prompt to fix: CI failed: test, conflict with main       │┃
- ┃│ Fix what is wrong with task 11. An agent worked on it before you, in thi │┃
+ ┃│ Fix what is wrong with task 11. An agent worked on it before you, in     │┃
  ┃╰────────────────────────────────────────────────────────────── 1-5 of 22 ─╯┃
  ┃                                                                            ┃
  ┃  space keys   q close   p pull request   i talk   D drop   tab next        ┃

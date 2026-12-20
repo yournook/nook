@@ -10,9 +10,9 @@
     ┃│ ○ note left                                │ │ A retry can hang in the mailer                              │┃
     ┃│   A retry can hang in the mailer           │ │                                                             │┃
     ┃│ gates                                      │ │ If the server closes the connection while send() waits, the │┃
-    ┃│   ✓ test                              2.3s │ │  loop in src/mailer.rs never ends. I did not change it, bec │┃
-    ┃│ what the agent said                        │ │ ause the task is about the logger. It needs an issue of its │┃
-    ┃│ ▸ last message                             │ │  own.                                                       │┃
+    ┃│   ✓ test                              2.3s │ │ loop in src/mailer.rs never ends. I did not change it,      │┃
+    ┃│ what the agent said                        │ │ because the task is about the logger. It needs an issue of  │┃
+    ┃│ ▸ last message                             │ │ its own.                                                    │┃
     ┃│ commits  1                                 │ │ </nook-note>                                                │┃
     ┃│   ccccccc Use the new logger               │ │                                                             │┃
     ┃│ changes  1 file                            │ │                                                             │┃

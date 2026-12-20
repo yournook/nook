@@ -22,7 +22,7 @@ use nook_core::task::{TaskId, TaskState};
 
 use crate::asked;
 use crate::card::{mark, reason, waits_on_pull_request};
-use crate::doc::{Doc, Kind, LineKind, Pager};
+use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
 use crate::motion::Mark;
 use crate::patch::counts_of;
 use crate::reader::{Piece, Results, Source, Wanted};
@@ -113,19 +113,20 @@ pub(crate) struct Item {
     grows: bool,
 }
 
-/// The text that `show` is, or `None` if it has to be read.
+/// The text that `show` is, or `None` if it has to be read. What is read is a log or a
+/// patch, where each column counts. Everything else was written in sentences, also the
+/// code blocks and tables in what an agent said, so it is broken between words.
 fn doc_of(show: &Show) -> Option<Doc> {
-    match show {
-        Show::Read(_) => None,
+    let doc = match show {
+        Show::Read(_) => return None,
         Show::Text(text) => {
             let mut doc = Doc::new(Kind::Plain);
             doc.push(text.as_bytes());
-            Some(doc)
+            doc
         }
-        Show::Styled(lines) => Some(Doc::styled(
-            lines.iter().map(|(kind, text)| (*kind, text.as_str())),
-        )),
-    }
+        Show::Styled(lines) => Doc::styled(lines.iter().map(|(kind, text)| (*kind, text.as_str()))),
+    };
+    Some(doc.broken(Breaks::BetweenWords))
 }
 
 /// Whether the user has looked at `signal` of the task.
@@ -1423,7 +1424,10 @@ fn log_of(details: &TaskDetails, step: &str) -> Show {
 #[cfg(test)]
 mod tests {
     use nook_core::config::OnFail;
-    use nook_core::event::{AgentNote, PushFailed, SignalKind, Subject};
+    use nook_core::event::{
+        AgentNote, Decider, Decision, PushFailed, SignalKind, Subject, Verdict,
+    };
+    use nook_core::issue::Issue;
     use nook_core::note::{LastMessage, NOTE_LEFT};
     use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
     use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails, UnfinishedState};
@@ -1433,7 +1437,7 @@ mod tests {
         Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
     };
 
-    use super::Pane;
+    use super::{ItemId, Pane, Show};
     use crate::app::App;
     use crate::fixtures::{
         LANGUAGES, agent_run, answer, app, asked_in, changed, checked, conflicting, controls,
@@ -1689,6 +1693,83 @@ mod tests {
             press(&mut app, KeyCode::Esc);
             press_keys(&mut app, "j");
             check(&mut app);
+        }
+    }
+
+    #[test]
+    fn what_was_written_in_sentences_is_broken_between_words_in_120_and_80_columns() {
+        const SAID: &str = "If the server closes the connection while send() waits, the loop \
+                            in src/mailer.rs never ends. I did not change it, because the task \
+                            is about the logger, and a retry needs an issue of its own.";
+        let (mut overview, mut results) = with_a_note();
+        overview.pull_request = Some(crate::fixtures::pull_request(11));
+        let status = with_comment(github(), "mika", Some(("src/mailer.rs", 12)), SAID);
+        overview.pull_request_status = Some(status.clone());
+        let details = &mut results.details;
+        details.pull_request.clone_from(&overview.pull_request);
+        details.pull_request_status = Some(status);
+        details.prompt = Some(SAID.to_owned());
+        details.agent_runs[0].prompt = Some(SAID.to_owned());
+        details.issue = Some(Issue {
+            body: SAID.to_owned(),
+            ..crate::fixtures::issue(52)
+        });
+        details.decision = Some(Decision {
+            by: Decider::User,
+            commit: "c0de".to_owned(),
+            verdict: Verdict::Rejected {
+                reason: SAID.to_owned(),
+            },
+        });
+        details.agent_runs[0].last_message = Some(LastMessage {
+            text: format!("Done.\n\n{SAID}"),
+            is_cut: false,
+        });
+        for (columns, rows) in [(120, 34), (80, 24)] {
+            let mut app = opened(overview.clone(), results.clone(), &named);
+            let mut broken = Vec::new();
+            let count = app.details.as_ref().unwrap().items().count();
+            for at in 0..count {
+                app.details.as_mut().unwrap().choose(at);
+                app.settle_details();
+                render(&mut app, columns, rows);
+                let item = app.details.as_ref().unwrap().current().unwrap();
+                if matches!(item.show, Show::Read(_)) {
+                    continue;
+                }
+                let id = item.id.clone();
+                let body = app.hits.dialog.as_ref().unwrap().body.unwrap();
+                let width = usize::from(body.width);
+                let pager = app.details.as_mut().unwrap().pager().unwrap();
+                pager.go_to_start();
+                let shown = pager.view(width, 10_000, None);
+                for line in 0..pager.doc.len() {
+                    let rows: Vec<_> = shown.iter().filter(|row| row.line == line).collect();
+                    let cells = pager.doc.cells(line);
+                    let mut ends: Vec<usize> = rows.iter().skip(1).map(|row| row.from).collect();
+                    ends.push(cells.len());
+                    let whole: Vec<String> = { rows.iter().zip(ends) }
+                        .map(|(row, end)| cells[row.from..end].concat())
+                        .collect();
+                    for (row, whole) in rows.iter().zip(&whole) {
+                        assert_eq!(row.text, crate::text::fit_row(whole, width), "{id:?}");
+                    }
+                    crate::fixtures::assert_between_words(&whole, width);
+                    if whole.len() > 1 {
+                        broken.push(id.clone());
+                    }
+                }
+            }
+            let note = |id: &ItemId| matches!(id, ItemId::Signal(_));
+            assert!(broken.iter().any(note), "in {columns}: {broken:?}");
+            for id in [
+                ItemId::Asked,
+                ItemId::PullRequest,
+                ItemId::Decision,
+                ItemId::Message(1),
+            ] {
+                assert!(broken.contains(&id), "{id:?} in {columns}: {broken:?}");
+            }
         }
     }
 

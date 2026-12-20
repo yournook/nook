@@ -62,8 +62,9 @@ Exit codes:
   6  With --wait: no check failed, but the task needs review.";
 
 const WITHOUT_COMMAND: &str = "\
-Without a command, nook opens the board of the project of the current directory.
-That needs a terminal for both input and output. Elsewhere it prints this help.";
+Without a command, nook opens the board, in any directory. It begins with the
+project of the current directory, or else with the one whose board was open last.
+That needs a terminal for both input and output. Without one, it prints this help.";
 
 #[derive(Debug, Parser)]
 #[command(name = "nook", version = nook_core::VERSION, about, after_help = WITHOUT_COMMAND)]

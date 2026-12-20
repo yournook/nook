@@ -670,6 +670,22 @@ fn without_a_project_the_board_says_so_and_the_list_has_the_keys() {
 }
 
 #[test]
+fn a_repository_that_is_not_registered_is_named_with_the_keys_that_add_it() {
+    for size in PROJECT_SIZES {
+        for (name, make) in [
+            ("unregistered", four_projects as fn(Scheme) -> App),
+            ("unregistered-no-project", no_project),
+        ] {
+            golden_of(name, &TWO, size, || {
+                let mut app = make(Scheme::Dark);
+                app.started_in_unregistered("/home/dev/code/shop".into());
+                app
+            });
+        }
+    }
+}
+
+#[test]
 fn one_project_is_a_list_of_one_beside_a_board_that_keeps_its_columns() {
     for size in PROJECT_SIZES {
         golden_of("one-project", &TWO, size, || {

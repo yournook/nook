@@ -545,24 +545,6 @@ fn the_colors_follow_the_background_of_the_terminal_and_the_environment() {
     assert!(!any_color, "no color at all: {dumb:?}");
 }
 
-#[test]
-fn nook_outside_a_repository_reports_the_error_as_other_commands_do() {
-    let home = TempHome::new();
-    let mut command = home.command(env!("CARGO_BIN_EXE_nook"));
-    command.current_dir(home.path());
-    let mut terminal = Terminal::spawn(command, &TerminalOptions::default());
-
-    let status = terminal.wait_for_exit(LONG);
-
-    assert!(!status.success());
-    let screen = terminal.screen_text();
-    assert!(
-        screen.contains("not in a Git repository") || screen.contains("not a git repository"),
-        "{screen}"
-    );
-    assert!(!home.nook_dir().join("projects.toml").exists());
-}
-
 /// A repository that no project is registered for.
 fn unregistered() -> (TempHome, TestRepo) {
     let home = TempHome::new();
@@ -574,47 +556,190 @@ fn unregistered() -> (TempHome, TestRepo) {
     (home, repo)
 }
 
-fn in_repo(home: &TempHome, repo: &TestRepo) -> Command {
+/// Opens the board in `dir`.
+fn board_in(home: &TempHome, dir: &Path) -> Terminal {
     let mut command = home.command(env!("CARGO_BIN_EXE_nook"));
-    command.current_dir(repo.path());
-    command
+    command.current_dir(dir);
+    Terminal::spawn(command, &size(30, 140))
+}
+
+/// Waits until the first row says that the board of `project` is shown.
+fn wait_for_board_of(terminal: &Terminal, project: &str) {
+    let head = format!("nook {project}");
+    terminal.wait_for(LONG, |screen| {
+        let text = screen.contents();
+        let is_shown = text.lines().next()?.contains(&head);
+        (is_shown && text.contains("No open tasks.")).then_some(())
+    });
+}
+
+fn leave_and_wait(mut terminal: Terminal) {
+    leave(&terminal);
+    assert!(terminal.wait_for_exit(LONG).success());
+}
+
+/// The projects `app` and `other`, of which the board of `other` was open last.
+fn other_was_open_last() -> (Fixture, TestRepo) {
+    let fixture = Fixture::new(&FakeAgent::new());
+    let other = fixture.add_project("other");
+    let terminal = fixture.board(&size(30, 140));
+    wait_for_board_of(&terminal, "app");
+    terminal.send(b"2");
+    wait_for_board_of(&terminal, "other");
+    leave_and_wait(terminal);
+    (fixture, other)
+}
+
+fn registry_of(home: &TempHome) -> Option<String> {
+    std::fs::read_to_string(home.nook_dir().join("projects.toml")).ok()
 }
 
 #[test]
-fn an_unregistered_repository_is_registered_after_yes_and_the_board_opens() {
+fn in_a_project_and_in_its_worktree_the_board_of_that_project_is_first() {
+    let (fixture, _other) = other_was_open_last();
+    let _stop = StopDaemon(&fixture.home);
+    let worktree = fixture.home.path().join("worktree");
+    let path = worktree.to_str().expect("the path is UTF-8");
+    fixture.repo.git(&["worktree", "add", "-b", "topic", path]);
+
+    for dir in [fixture.repo.path(), &worktree] {
+        let terminal = board_in(&fixture.home, dir);
+        wait_for_board_of(&terminal, "app");
+        leave_and_wait(terminal);
+    }
+}
+
+#[test]
+fn outside_of_a_repository_the_last_open_board_is_first_and_after_its_removal_the_first_one() {
+    let (fixture, _other) = other_was_open_last();
+    let _stop = StopDaemon(&fixture.home);
+    let outside = fixture.home.path();
+
+    let terminal = board_in(&fixture.home, outside);
+    wait_for_board_of(&terminal, "other");
+    let screen = terminal.screen_text();
+    assert!(!screen.contains("is not in nook"), "{screen}");
+    leave_and_wait(terminal);
+
+    fixture.nook(&["project", "remove", "other"]);
+    let terminal = board_in(&fixture.home, outside);
+    wait_for_board_of(&terminal, "app");
+    leave_and_wait(terminal);
+}
+
+#[test]
+fn in_a_directory_that_was_deleted_the_board_opens() {
+    let (fixture, _other) = other_was_open_last();
+    let _stop = StopDaemon(&fixture.home);
+    let gone = fixture.home.path().join("gone");
+    std::fs::create_dir(&gone).expect("the directory should be created");
+    let mut command = fixture.home.command("/bin/sh");
+    command
+        .args(["-c", "rmdir \"$1\" && exec \"$2\"", "sh"])
+        .arg(&gone)
+        .arg(env!("CARGO_BIN_EXE_nook"))
+        .current_dir(&gone);
+
+    let terminal = Terminal::spawn(command, &size(30, 140));
+
+    wait_for_board_of(&terminal, "other");
+    assert!(!gone.exists());
+    leave_and_wait(terminal);
+}
+
+#[test]
+fn in_a_repository_that_git_cannot_read_the_board_opens() {
+    let (fixture, _other) = other_was_open_last();
+    let _stop = StopDaemon(&fixture.home);
+    let broken = fixture.home.path().join("broken");
+    std::fs::create_dir(&broken).expect("the directory should be created");
+    std::fs::write(broken.join(".git"), "gitdir: /nowhere\n").expect("the file should be written");
+
+    let terminal = board_in(&fixture.home, &broken);
+
+    wait_for_board_of(&terminal, "other");
+    leave_and_wait(terminal);
+}
+
+#[test]
+fn the_board_opens_while_the_folder_of_the_last_project_is_missing() {
+    let (fixture, other) = other_was_open_last();
+    let _stop = StopDaemon(&fixture.home);
+    std::fs::rename(other.path(), fixture.home.path().join("moved"))
+        .expect("the folder should be moved");
+
+    let terminal = board_in(&fixture.home, fixture.home.path());
+
+    terminal.wait_for(LONG, |screen| {
+        screen
+            .contents()
+            .lines()
+            .next()?
+            .contains("nook other")
+            .then_some(())
+    });
+    terminal.send(b"1");
+    wait_for_board_of(&terminal, "app");
+    leave_and_wait(terminal);
+}
+
+#[test]
+fn an_unregistered_repository_shows_the_last_board_and_a_message_and_stays_as_it_is() {
+    let (fixture, _other) = other_was_open_last();
+    let _stop = StopDaemon(&fixture.home);
+    let shop = committed_repo(&fixture.home, "code/shop", &fixture.agent);
+    let before = registry_of(&fixture.home);
+
+    let terminal = board_in(&fixture.home, shop.path());
+    wait_for_board_of(&terminal, "other");
+    terminal.wait_for_text(LONG, "shop is not in nook. w and then n adds it.");
+    leave_and_wait(terminal);
+
+    assert_eq!(registry_of(&fixture.home), before);
+    assert_eq!(shop.git(&["status", "--porcelain", "--ignored"]), "");
+}
+
+#[test]
+fn without_a_project_the_empty_board_opens_in_every_directory_and_registers_nothing() {
     let (home, repo) = unregistered();
     let _stop = StopDaemon(&home);
-    let terminal = Terminal::spawn(in_repo(&home, &repo), &TerminalOptions::default());
 
-    terminal.wait_for_text(LONG, "repo is not registered with nook. Add it? [y/N] ");
-    terminal.send(b"y\r");
+    let terminal = board_in(&home, home.path());
+    wait_for_no_project(&terminal);
+    leave_and_wait(terminal);
 
-    terminal.wait_for_text(LONG, "No open tasks.");
-    assert!(repo.path().join("nook.toml").exists());
-    let registry = std::fs::read_to_string(home.nook_dir().join("projects.toml"))
-        .expect("the project is registered");
-    assert!(registry.contains("repo"), "{registry}");
-    leave(&terminal);
+    let terminal = board_in(&home, repo.path());
+    wait_for_no_project(&terminal);
+    terminal.wait_for_text(LONG, "repo is not in nook. n adds it.");
+    leave_and_wait(terminal);
+
+    assert_eq!(registry_of(&home), None);
+    assert!(!repo.path().join("nook.toml").exists());
 }
 
 #[test]
-fn an_unregistered_repository_is_left_alone_after_anything_but_yes() {
-    for answer in [&b"n\r"[..], b"\r", b"yes please\r", b"\x04"] {
-        let (home, repo) = unregistered();
-        let mut terminal = Terminal::spawn(in_repo(&home, &repo), &TerminalOptions::default());
-        terminal.wait_for_text(LONG, "repo is not registered with nook. Add it? [y/N] ");
+fn the_unregistered_repository_is_offered_first_and_enter_adds_it() {
+    let (home, repo) = unregistered();
+    let _stop = StopDaemon(&home);
+    // It comes before the other one by its path.
+    let _earlier = TestRepo::init(home.path().join("a-repo"));
+    let terminal = board_in(&home, repo.path());
+    terminal.wait_for_text(LONG, "repo is not in nook. n adds it.");
 
-        terminal.send(answer);
-        let status = terminal.wait_for_exit(LONG);
+    terminal.send(b"n");
+    terminal.wait_for(LONG, |screen| {
+        let text = screen.contents();
+        let first = text.lines().position(|line| line.contains("/repo"))?;
+        let second = text.lines().position(|line| line.contains("/a-repo"))?;
+        (first < second).then_some(())
+    });
+    assert_eq!(registry_of(&home), None, "nothing is confirmed yet");
+    terminal.send(b"\r");
 
-        assert!(status.success(), "{answer:?}: {}", terminal.screen_text());
-        assert!(!repo.path().join("nook.toml").exists(), "{answer:?}");
-        assert!(
-            !home.nook_dir().join("projects.toml").exists(),
-            "{answer:?}"
-        );
-        assert!(!home.nook_dir().join("daemon.lock").exists(), "{answer:?}");
-    }
+    terminal.wait_for_text(LONG, "Added repo.");
+    wait_for_board_of(&terminal, "repo");
+    assert!(repo.path().join("nook.toml").exists());
+    leave_and_wait(terminal);
 }
 
 /// Opens the board on a terminal that does not answer, prints the pid of the

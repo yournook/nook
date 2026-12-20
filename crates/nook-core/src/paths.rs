@@ -11,6 +11,7 @@
 //! ├── nook.toml                        # the user's settings for every project
 //! ├── projects.toml                     # internal project name → repository
 //! ├── projects.toml.lock                # held while projects.toml is rewritten
+//! ├── last-project                      # the project whose board was open last
 //! ├── projects/<project>/
 //! │   ├── nook.db
 //! │   ├── git.lock                  # held while worktrees or branches change
@@ -133,6 +134,13 @@ impl NookDir {
         self.root.join("projects.toml.lock")
     }
 
+    /// The file with the internal name of the project whose board was open last in
+    /// the terminal UI.
+    #[must_use]
+    pub fn last_project(&self) -> PathBuf {
+        self.root.join("last-project")
+    }
+
     /// The directory holding the data of `project`.
     #[must_use]
     pub(crate) fn project_dir(&self, project: &ProjectName) -> PathBuf {
@@ -237,6 +245,7 @@ mod tests {
             Path::new("/n/projects/app/git.lock")
         );
         assert_eq!(nook.projects_lock(), Path::new("/n/projects.toml.lock"));
+        assert_eq!(nook.last_project(), Path::new("/n/last-project"));
         assert_eq!(nook.worktrees(&project), Path::new("/n/worktrees/app"));
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));

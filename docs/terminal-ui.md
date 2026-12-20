@@ -1,12 +1,21 @@
 # The terminal UI
 
-`nook` without a command opens the board of the project of the current directory: its tasks, as they change. Beside it is the list of all your [projects](#projects). This page says how the board, the projects, the details of a task, the dialogs, and the text fields work, and what depends on your terminal. The text of the UI is English.
+`nook` without a command opens the board of a project: its tasks, as they change. Beside it is the list of all your [projects](#projects). This page says how the board, the projects, the details of a task, the dialogs, and the text fields work, and what depends on your terminal. The text of the UI is English.
 
 [terminal-ui-design.md](terminal-ui-design.md) describes how the terminal UI is meant to look. Not all of it is built yet. This page describes what is.
 
 ## Starting and leaving
 
-- In a repository that is not registered, `nook` asks whether to add it. Yes does the same as `nook init`.
+- `nook` opens in every directory and asks nothing. The directory only decides which board is shown first:
+
+  | Where `nook` starts | What it shows first |
+  |---|---|
+  | In a registered repository, or in one of its worktrees | The board of that project |
+  | In a repository that is not registered | The board that was open last, and which keys add the repository |
+  | Anywhere else, also in a directory that was deleted | The board that was open last |
+  | Anywhere, while no project is registered | The empty board and the list of projects, where `n` adds one |
+
+- If the project whose board was open last was removed, the first project of the list is shown. If you use several terminal UIs at the same time, the last one that opened another board counts.
 - When the input or the output is not a terminal, `nook` prints the help instead.
 - Leave with `q` pressed twice, `ctrl+c` pressed twice, or `:q`. The tasks keep running.
 - `?` [explains](#help) the words and marks of the screen that you see.
@@ -93,7 +102,7 @@ Either the board or the list has the keys. The other one steps back: the board f
 
 A click on a project opens its board. A click on the name of the project in the first row, or on the number of tasks elsewhere, opens the list. Each project keeps its chosen card.
 
-**Adding.** The dialog lists the Git repositories that Nook finds, and what you type narrows the list. Nook looks beside the repositories of your projects, and in your home directory down to four levels. It skips hidden folders, `node_modules`, `target`, and the folders `Library`, `Applications`, `Desktop`, `Documents`, `Downloads`, `Movies`, `Music`, `Pictures`, and `Public` of your home directory. For a repository that is not listed, type its path, beginning with `/` or `~`. Adding does the same as `nook init`: if the project gets a new `nook.toml`, review it and commit it to the default branch.
+**Adding.** The dialog lists the Git repositories that Nook finds, and what you type narrows the list. If you started `nook` in a repository that is not registered, it is the first one. Nothing is registered until you confirm. Nook looks beside the repositories of your projects, and in your home directory down to four levels. It skips hidden folders, `node_modules`, `target`, and the folders `Library`, `Applications`, `Desktop`, `Documents`, `Downloads`, `Movies`, `Music`, `Pictures`, and `Public` of your home directory. For a repository that is not listed, type its path, beginning with `/` or `~`. Adding does the same as `nook init`: if the project gets a new `nook.toml`, review it and commit it to the default branch.
 
 **Removing.** Nook no longer shows the project and runs no tasks in it. Nothing is deleted, and when you add the repository again, its tasks are back. A project with a task that is queued, runs, or is being pushed is not removed, and the dialog says which task it is.
 

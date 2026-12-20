@@ -110,6 +110,22 @@ impl App {
                 .is_none_or(|before| before == project)
     }
 
+    /// The project whose board is open, if that is another one than the last time.
+    /// While the list has the keys, it is the one that was left for the list, so that
+    /// moving past a project does not count.
+    pub(crate) fn newly_open(&mut self) -> Option<ProjectName> {
+        if self.spaces.is_empty() {
+            return None;
+        }
+        let open = self.choosing.as_ref();
+        let open = open.unwrap_or(&self.spaces.shown().project);
+        if self.told_open.as_ref() == Some(open) {
+            return None;
+        }
+        self.told_open = Some(open.clone());
+        self.told_open.clone()
+    }
+
     /// Gives the keys to the list, which is opened if it was hidden.
     pub(crate) fn give_the_list_the_keys(&mut self) {
         if self.list_has_keys() {
@@ -312,8 +328,8 @@ mod tests {
     use crate::app::{App, Bottom, Group, Update};
     use crate::asker::Ask;
     use crate::fixtures::{
-        four_projects, github, many_projects, no_project, projects_app, render, task, text,
-        with_check, with_status,
+        four_projects, github, many_projects, no_project, press_keys, projects_app, render, task,
+        text, with_check, with_status,
     };
     use crate::theme::Scheme;
 
@@ -694,6 +710,23 @@ mod tests {
                 assert_eq!(after, chosen, "{what}: a card was chosen");
             }
         }
+    }
+
+    #[test]
+    fn a_board_is_newly_open_once_and_not_while_the_list_moves_past_it() {
+        let mut app = four_projects(Scheme::Plain);
+        let mut open = |keys: &str| {
+            press_keys(&mut app, keys);
+            app.newly_open().map(|project| project.to_string())
+        };
+        assert_eq!(open("").as_deref(), Some("app"));
+        assert_eq!(open(""), None);
+
+        assert_eq!(open("wj"), None);
+        assert_eq!(open("j\n").as_deref(), Some("website"));
+        assert_eq!(open("1").as_deref(), Some("app"));
+
+        assert_eq!(no_project(Scheme::Plain).newly_open(), None);
     }
 
     #[test]

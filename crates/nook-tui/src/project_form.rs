@@ -18,10 +18,14 @@ use crate::asker::{Ask, Work};
 use crate::field::Field;
 use crate::form::{KEPT, sentence};
 use crate::space::Space;
-use crate::text::fold;
+use crate::text::{fit, fold};
 
 /// What a path begins with, which is said where nothing fits.
 pub(crate) const PATH_HINT: &str = "A path begins with / or ~.";
+
+/// How many columns of a message are for the name of a folder, so that what follows
+/// it is seen in 80 columns.
+const SAID_NAME: usize = 40;
 
 /// What a dialog about a project is for, and which project it is about.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -311,6 +315,20 @@ impl App {
         self.form.is_some() || self.project_form.is_some()
     }
 
+    /// Says that the repository in `folder`, where the user started the UI, is not
+    /// registered, and which keys add it.
+    pub(crate) fn started_in_unregistered(&mut self, folder: PathBuf) {
+        let name = folder.file_name().unwrap_or(folder.as_os_str());
+        let name = fit(&one_line(&name.to_string_lossy()), SAID_NAME);
+        let keys = if self.list_has_keys() {
+            "n"
+        } else {
+            "w and then n"
+        };
+        self.bottom = Bottom::Message(format!("{name} is not in nook. {keys} adds it."));
+        self.started_in = Some(folder);
+    }
+
     /// Opens the dialog that adds a project, or the one that renames or removes the
     /// project of `change`.
     pub(crate) fn open_project_form(&mut self, change: Change) {
@@ -320,6 +338,7 @@ impl App {
                 let ask = Ask::Repositories {
                     form: number,
                     home: self.home.clone(),
+                    first: self.started_in.clone(),
                 };
                 self.asks.push(ask);
                 ProjectForm::new(number, change, Field::line())
@@ -1490,6 +1509,19 @@ mod tests {
                 .tasks()
                 .count(),
             1
+        );
+    }
+
+    #[test]
+    fn the_keys_that_add_the_repository_are_seen_in_80_columns_after_a_long_name() {
+        let mut app = managing(Scheme::Plain);
+        app.started_in_unregistered(Path::new(HOME).join("a-long-name-".repeat(20)));
+
+        let screen = text(&render(&mut app, 80, 24));
+
+        assert!(
+            screen.contains("is not in nook. w and then n adds it."),
+            "{screen}"
         );
     }
 

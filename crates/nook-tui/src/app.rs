@@ -327,6 +327,11 @@ pub(crate) struct App {
     /// The home directory, which the dialogs show as `~` and where they look for
     /// repositories.
     pub(crate) home: Option<PathBuf>,
+    /// The folder of the repository in which the user started the UI, if it was not
+    /// registered then. The dialog that adds a project offers it first.
+    pub(crate) started_in: Option<PathBuf>,
+    /// The project that [`Self::newly_open`] gave last.
+    pub(crate) told_open: Option<ProjectName>,
     /// The spaces that have no thread yet that follows their projects, until the
     /// loop starts them.
     pub(crate) to_follow: Vec<ToFollow>,
@@ -373,6 +378,8 @@ impl App {
             form: None,
             project_form: None,
             home: None,
+            started_in: None,
+            told_open: None,
             to_follow: Vec::new(),
             menu: None,
             help: None,

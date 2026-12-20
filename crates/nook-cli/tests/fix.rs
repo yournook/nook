@@ -371,10 +371,7 @@ fn no_starts_nothing_and_neither_does_a_check_that_passed_meanwhile() {
     let pushes = fixture.github.pushes();
 
     offer(&terminal, &["CI failed: test"]);
-    terminal.send(b"\x1b");
-    terminal.wait_for(LONG, |screen| {
-        (!screen.contents().contains("Fix PR #1?")).then_some(())
-    });
+    terminal.esc_until_gone(LONG, "Fix PR #1?");
 
     offer(&terminal, &["Fix PR #1?"]);
     fixture.github.set_checks(1, &[("test", Some("SUCCESS"))]);

@@ -381,6 +381,25 @@ impl Terminal {
         });
     }
 
+    /// Presses `esc`, and waits until it has taken `text` from the screen.
+    ///
+    /// If another key is sent too early, the program can read it together with
+    /// the `esc`, as that key with `alt`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the screen does not show `text` before, or still shows it
+    /// after `timeout`.
+    #[track_caller]
+    pub fn esc_until_gone(&self, timeout: Duration, text: &str) {
+        let shown = self.screen_text();
+        assert!(shown.contains(text), "{text:?} is not on:\n{shown}");
+        self.send(b"\x1b");
+        self.wait_for(timeout, |screen| {
+            (!screen.contents().contains(text)).then_some(())
+        });
+    }
+
     /// Waits until the program has ended and what it printed is on the
     /// screen, and returns how it ended.
     ///

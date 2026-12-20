@@ -20,7 +20,8 @@ use nook_test_support::{
 const SIZE: (u16, u16) = (40, 132);
 
 /// The registered project `app` with an interactive agent and one gate, which waits
-/// until the record `checked` is there.
+/// until the record `checked` is there. Nothing is pushed, because the repository has no
+/// remote, and the failure would take the place of the result on the screen.
 struct Fixture {
     home: TempHome,
     repo: TestRepo,
@@ -43,7 +44,8 @@ impl Fixture {
         repo.write_nook_toml(&format!(
             "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\ninteractive_args = [\"{{prompt}}\"]\n\
              [[gate]]\nname = \"test\"\n\
-             command = \"while [ ! -e {records}/checked ]; do sleep 0.02; done; test -e added\"\n",
+             command = \"while [ ! -e {records}/checked ]; do sleep 0.02; done; test -e added\"\n\
+             [pull_request]\nauto = false\n",
             agent.display()
         ));
         repo.commit("initial commit");

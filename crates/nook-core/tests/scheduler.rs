@@ -1,6 +1,7 @@
 //! The concurrency limit and the queue (#19), and the verdict of a whole task
-//! (#21), with shell scripts as fake agents. Order and overlap are read from the
-//! sequence numbers of the events.
+//! (#21), with shell scripts as fake agents, and what a retry takes from the
+//! earlier run (#171). Order and overlap are read from the sequence numbers of the
+//! events.
 
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
@@ -10,7 +11,8 @@ use std::time::Duration;
 use nook_core::Error;
 use nook_core::environment::Environment;
 use nook_core::event::{
-    CheckOutcome, CheckResult, CommitRecorded, Event, RecordedEvent, StateChanged, TaskCreated,
+    AgentPrompted, CheckOutcome, CheckResult, CommitRecorded, DiffSummary, Event, RecordedEvent,
+    StateChanged, TaskCreated,
 };
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
@@ -20,7 +22,7 @@ use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Outcome};
-use nook_test_support::{FakeAgent, Step, TempHome, TestRepo};
+use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git};
 
 const LONG: Duration = Duration::from_secs(60);
 
@@ -85,6 +87,61 @@ impl Fixture {
                 _ => None,
             })
             .collect()
+    }
+
+    /// Makes the agent write the file `added` and succeed, and lets Git commit it.
+    fn let_agent_succeed(&self) {
+        self.repo.git(&["config", "user.name", "Dev"]);
+        self.repo.git(&["config", "user.email", "dev@example.com"]);
+        let _ = FakeAgent::new()
+            .write("added", "x\n")
+            .write_to(self.home.path());
+    }
+
+    /// Task 1, Preparing and with a worktree, as an older nook left it: neither its
+    /// agent nor the commit that its branch started at is recorded.
+    fn old_task(&mut self) -> Task {
+        let nook = NookDir::new(self.home.nook_dir());
+        let directory = nook.worktrees(&self.project).join("nook-1");
+        let created = |id| {
+            let reason = "requested".to_owned();
+            let branch = format!("nook/{id}");
+            let mut created = TaskCreated::new(Trigger::Run, branch, directory, reason).unwrap();
+            created.prompt = Some("a prompt".to_owned());
+            created
+        };
+        let task = self.store.create_task(created).unwrap();
+        let lock = nook.project_lock(&self.project);
+        worktree::create(&lock, self.repo.path(), &task, "main").unwrap();
+        task
+    }
+
+    fn change_state(&mut self, id: TaskId, triggers: &[Trigger]) {
+        for &trigger in triggers {
+            let state = self.store.task(id).unwrap().state;
+            let change = StateChanged::new(state, trigger, "test".to_owned()).unwrap();
+            self.store.change_state(id, change).unwrap();
+        }
+    }
+
+    /// Retries the task and waits for its end.
+    async fn retry(&self, id: TaskId) -> Task {
+        let retried = self.scheduler.retry(self.project.clone(), id, None, None);
+        retried.await.unwrap();
+        self.scheduler.wait(&self.project, id).await.unwrap()
+    }
+
+    /// The base commit and the paths of the last recorded diff of the task.
+    fn last_diff(&self, id: TaskId) -> (String, Vec<String>) {
+        let mut events = self.store.events(id).unwrap().into_iter().rev();
+        let summary = events
+            .find_map(|recorded| match recorded.event {
+                Event::DiffSummaryRecorded(summary) => Some(summary),
+                _ => None,
+            })
+            .expect("a diff is recorded");
+        let paths = summary.files.into_iter().map(|file| file.path);
+        (summary.base_commit, paths.collect())
     }
 
     fn open_gate(&self) {
@@ -558,4 +615,119 @@ async fn a_task_that_is_queued_for_a_retry_is_not_cancelled_by_an_interruption()
     // An agent that still waits would outlive the test.
     fixture.open_gate();
     fixture.wait_for(&[TaskState::Cleaned, Failed]).await;
+}
+
+#[tokio::test]
+async fn a_retry_runs_the_agent_that_ran_before_if_the_task_names_none() {
+    let mut fixture = Fixture::new(1);
+    let path = fixture.repo.path().join("nook.toml");
+    let text = std::fs::read_to_string(path).unwrap();
+    let other = text.replace("name = \"fake\"", "name = \"other\"");
+    let (_, other) = other.split_once("[[agent]]").unwrap();
+    let (other, _) = other.split_once("[[gate]]").unwrap();
+    fixture
+        .repo
+        .write_nook_toml(&format!("{text}[[agent]]{other}"))
+        .commit("add an agent that is not the default");
+    let id = fixture.old_task().id;
+    fixture.change_state(id, &[Trigger::PreparationSucceeded]);
+    let prompted = AgentPrompted {
+        agent: "other".to_owned(),
+        prompt: "a prompt".to_owned(),
+    };
+    fixture.store.record_agent_prompt(id, prompted).unwrap();
+    fixture.change_state(id, &[Trigger::AgentFailed]);
+    fixture.open_gate();
+
+    fixture.retry(id).await;
+
+    let events = fixture.store.events(id).unwrap().into_iter();
+    let agents: Vec<String> = events
+        .filter_map(|recorded| match recorded.event {
+            Event::AgentPrompted(prompted) => Some(prompted.agent),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(agents, ["other", "other"]);
+}
+
+/// The branch was merged since, so for Git it starts at its own head.
+#[tokio::test]
+async fn a_retry_takes_the_base_commit_of_an_old_task_from_its_diff() {
+    let mut fixture = Fixture::new(1);
+    fixture.let_agent_succeed();
+    let base_commit = fixture.repo.head();
+    let task = fixture.old_task();
+    std::fs::write(task.worktree.join("first"), "x\n").unwrap();
+    git(&task.worktree, &["add", "first"]);
+    git(&task.worktree, &["commit", "-q", "-m", "the first run"]);
+    fixture.change_state(
+        task.id,
+        &[Trigger::PreparationSucceeded, Trigger::AgentSucceeded],
+    );
+    let summary = DiffSummary {
+        base_commit: base_commit.clone(),
+        files: Vec::new(),
+    };
+    fixture.store.record_diff_summary(task.id, summary).unwrap();
+    fixture.change_state(task.id, &[Trigger::CheckFailed]);
+    fixture.repo.git(&["merge", "-q", "nook/1"]);
+
+    let ended = fixture.retry(task.id).await;
+
+    assert_eq!(ended.state, TaskState::Passed, "{}", ended.reason);
+    let paths = ["added", "first"].map(str::to_owned).to_vec();
+    assert_eq!(fixture.last_diff(task.id), (base_commit, paths));
+}
+
+/// The worktree is not prepared again, so the copy is still there and must not be
+/// committed.
+///
+/// The first run ends in a failed check and not in a failed agent. A run records
+/// Failed after it has compared the refs and the Git settings for the last time, but
+/// the Error of an agent before that, so it could take the changes below for its own.
+#[tokio::test]
+async fn a_retry_keeps_the_settings_that_the_worktree_was_prepared_with() {
+    let fixture = Fixture::new(1);
+    let path = fixture.repo.path().join("nook.toml");
+    let text = std::fs::read_to_string(path)
+        .unwrap()
+        .replace("command = \"true\"", "command = \"test -e added\"");
+    fixture
+        .repo
+        .write_nook_toml(&format!("{text}[worktree]\ncopy = [\".env\"]\n"))
+        .commit("copy a file");
+    // Not committed, so Git does not ignore the copy.
+    fixture.repo.write(".env", "A=1\n");
+    let _ = FakeAgent::new().write_to(fixture.home.path());
+    let task = fixture.request().await;
+    fixture.wait_for(&[TaskState::Failed]).await;
+    assert!(task.worktree.join(".env").exists());
+    fixture.repo.write_nook_toml(&text);
+    fixture
+        .repo
+        .git(&["commit", "-q", "-a", "-m", "copy nothing"]);
+    fixture.let_agent_succeed();
+
+    let ended = fixture.retry(task.id).await;
+
+    assert_eq!(ended.state, TaskState::Passed, "{}", ended.reason);
+    assert_eq!(fixture.last_diff(task.id).1, ["added"]);
+}
+
+/// The daemon was killed after it had created the worktree and before it recorded that.
+#[tokio::test]
+async fn a_retry_uses_a_worktree_whose_base_commit_was_not_recorded() {
+    let mut fixture = Fixture::new(1);
+    fixture.let_agent_succeed();
+    let base_commit = fixture.repo.head();
+    let id = fixture.old_task().id;
+    fixture.change_state(id, &[Trigger::DaemonCrashed]);
+    fixture.repo.write("unrelated", "x\n").commit("go on");
+
+    let ended = fixture.retry(id).await;
+
+    assert_eq!(ended.state, TaskState::Passed, "{}", ended.reason);
+    let paths = vec!["added".to_owned()];
+    assert_eq!(fixture.last_diff(id), (base_commit, paths));
 }

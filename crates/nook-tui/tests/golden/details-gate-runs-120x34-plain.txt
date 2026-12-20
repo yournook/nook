@@ -10,6 +10,7 @@
     ┃│   ✓ format                            2.3s │ │                                                             │┃
     ┃│   ✓ lint                              2.3s │ │                                                             │┃
     ┃│ ▸ ⠋ test                            1m 20s │ │                                                             │┃
+    ┃│   · mutants                                │ │                                                             │┃
     ┃│ commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Use a library for dates          │ │                                                             │┃
     ┃│ changes  1 file                            │ │                                                             │┃
@@ -17,7 +18,6 @@
     ┃│ logs                                       │ │                                                             │┃
     ┃│   setup                                    │ │                                                             │┃
     ┃│   agent                                    │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -151,39 +151,41 @@
 11:114-114 dim
 11:115-115 bold
 12:4-5 bold
-12:7-13 bold
-12:16-16 bold
+12:9-9 bold | dim
+12:11-17 dim
 12:50-50 bold
 12:52-52 dim
 12:114-114 dim
 12:115-115 bold
 13:4-5 bold
+13:7-13 bold
+13:16-16 bold
 13:50-50 bold
 13:52-52 dim
 13:114-114 dim
 13:115-115 bold
 14:4-5 bold
-14:7-13 bold
-14:16-16 bold
-14:18-21 bold
 14:50-50 bold
 14:52-52 dim
 14:114-114 dim
 14:115-115 bold
 15:4-5 bold
-15:41-43 dim
-15:45-48 dim
+15:7-13 bold
+15:16-16 bold
+15:18-21 bold
 15:50-50 bold
 15:52-52 dim
 15:114-114 dim
 15:115-115 bold
 16:4-5 bold
-16:7-10 bold
+16:41-43 dim
+16:45-48 dim
 16:50-50 bold
 16:52-52 dim
 16:114-114 dim
 16:115-115 bold
 17:4-5 bold
+17:7-10 bold
 17:50-50 bold
 17:52-52 dim
 17:114-114 dim

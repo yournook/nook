@@ -25,8 +25,8 @@ use crate::fixtures::{
     give_results, in_state, last_gate_waits, like_the_design, like_the_design_with_pull_requests,
     main_moved_on, managing, mika_asks_for_changes, no_plan, no_project, note_screens, open,
     press_keys, pull_request, pull_request_of_a_retry, put, render, results, review_details,
-    talking_like_the_design, tell, test_fails_on_github, text_like_the_design, third_gate_runs,
-    usage, verifying,
+    second_gate_failed, talking_like_the_design, tell, test_fails_on_github, text_like_the_design,
+    third_gate_runs, usage, verifying,
 };
 use crate::parts::control;
 use crate::reader::{Results, Source};
@@ -206,9 +206,10 @@ fn usage_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> 
     ]
 }
 
-/// The pictures of what runs: a gate under the board and in the details, the same for one
-/// that waits for that of another task, and the board while the motion is off. The marks
-/// are those of the time of every drawing here.
+/// The pictures of what runs: a gate under the board and in the details, where the one
+/// after it is also chosen, the same for a task whose later gates did not run and for a
+/// gate that waits for that of another task, and the board while the motion is off. The
+/// marks are those of the time of every drawing here.
 fn running_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let gate = |(overview, results): (TaskOverview, Results)| {
         let mut app = board(scheme, size);
@@ -232,11 +233,25 @@ fn running_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)
     let log = "running 212 tests\ntest date::a_leap_year ... ok\ntest date::a_week ... ok\n";
     let read = |_: &Source| [log.to_owned(), String::new()];
     open(&mut in_the_details, results, &read);
+    // The gate below the one that runs has not run yet.
+    let (mut to_come, results) = gate(third_gate_runs());
+    open(&mut to_come, results, &read);
+    press_keys(&mut to_come, "j");
+    let (mut did_not_run, results) = gate(second_gate_failed());
+    let log = "warning: unused variable: `quote`\nerror: could not compile `export`\n";
+    let read = |_: &Source| [log.to_owned(), String::new()];
+    open(&mut did_not_run, results, &read);
     let mut still = board(scheme, size);
     still.has_motion = false;
     vec![
         ("board-gate-runs", under_the_board),
         ("details-gate-runs", in_the_details),
+        ("details-gate-to-come", to_come),
+        (
+            "board-gates-did-not-run",
+            with_results(gate(second_gate_failed())),
+        ),
+        ("details-gates-did-not-run", did_not_run),
         ("board-gate-waits", waits(None)),
         ("board-gate-waits-elsewhere", waits(Some("web"))),
         ("details-gate-waits-elsewhere", waits_in_the_details),

@@ -12,9 +12,10 @@ use std::time::{Duration, UNIX_EPOCH};
 use common::{LONG, StopDaemon};
 use nook_core::config::{OnFail, RiskLevel};
 use nook_core::event::{
-    AgentPrompted, CheckOutcome, CheckResult, CheckWaiting, CommitRecorded, Decider, Decision,
-    DiffSummary, Event, FileChange, MatchedRiskRule, OtherTask, PullRequest, Risk, Signal,
-    SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
+    AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
+    CommitRecorded, Decider, Decision, DiffSummary, Event, FileChange, MatchedRiskRule, OtherTask,
+    PlannedCheck, PullRequest, Risk, Signal, SignalKind, SignalsFound, StateChanged, Subject,
+    TaskCreated, Verdict,
 };
 use nook_core::issue::Issue;
 use nook_core::note::FORM;
@@ -114,8 +115,20 @@ impl Fixture {
             };
             store.record_diff_summary(id, diff).expect("recorded");
         }
+        if !task.planned.is_empty() {
+            let planned = planned(task.planned);
+            store.record_checks_planned(id, planned).expect("recorded");
+        }
         for check in task.checks {
             store.record_check(id, check).expect("recorded");
+        }
+        if let Some((number, name)) = task.started {
+            let started = CheckStarted {
+                name: name.to_owned(),
+                number,
+                total: 4,
+            };
+            store.record_check_started(id, started).expect("recorded");
         }
         if let Some(waiting) = task.waiting {
             store.record_check_waiting(id, waiting).expect("recorded");
@@ -248,6 +261,9 @@ impl Fixture {
             merged(),
             waits_for(None),
             waits_for(Some("web")),
+            third_check(TaskState::Verifying, "the agent exited with code 0"),
+            third_check(TaskState::Error, "stopped by the user"),
+            second_check_failed(),
         ]
         .map(|task| self.record(task))
         .to_vec()
@@ -264,7 +280,11 @@ struct Recorded {
     state: TaskState,
     reason: &'static str,
     files: Option<Vec<FileChange>>,
+    /// Every check of the run, or none as in a task from before they were recorded.
+    planned: &'static [(&'static str, OnFail)],
     checks: Vec<CheckResult>,
+    /// The number and the name of the check that was started after those.
+    started: Option<(u32, &'static str)>,
     /// The check that waits after those.
     waiting: Option<CheckWaiting>,
     risk: Option<Risk>,
@@ -288,7 +308,9 @@ impl Recorded {
             state,
             reason,
             files: None,
+            planned: &[],
             checks: Vec::new(),
+            started: None,
             waiting: None,
             risk: None,
             signals: Vec::new(),
@@ -324,15 +346,71 @@ fn needs_the_user_on_github() -> Recorded {
     }
 }
 
+fn planned(checks: &[(&str, OnFail)]) -> ChecksPlanned {
+    let checks = checks.iter().map(|&(name, on_fail)| PlannedCheck {
+        name: name.to_owned(),
+        on_fail,
+    });
+    ChecksPlanned {
+        checks: checks.collect(),
+    }
+}
+
+/// Four checks, the last of which tries to control the terminal.
+const FOUR: &[(&str, OnFail)] = &[
+    ("fmt", OnFail::Fail),
+    ("clippy", OnFail::Fail),
+    ("test", OnFail::Fail),
+    ("\u{1b}[31mmutants", OnFail::Review),
+];
+
+/// A task in `state` whose third check was started and has no result.
+fn third_check(state: TaskState, reason: &'static str) -> Recorded {
+    Recorded {
+        files: Some(changed_files()),
+        planned: FOUR,
+        checks: vec![
+            check("fmt", CheckOutcome::Passed, Some(0), 340),
+            check("clippy", CheckOutcome::Passed, Some(0), 12_340),
+        ],
+        started: Some((3, "test")),
+        steps: &["agent", "check-1", "check-2", "check-3"],
+        ..Recorded::new(state, reason)
+    }
+}
+
+/// A task whose second check failed, so that the one for a review did not run.
+fn second_check_failed() -> Recorded {
+    Recorded {
+        files: Some(changed_files()),
+        planned: FOUR,
+        checks: vec![
+            check("fmt", CheckOutcome::Passed, Some(0), 340),
+            check("clippy", CheckOutcome::Failed, Some(101), 12_340),
+            check("test", CheckOutcome::Passed, Some(0), 12_340),
+        ],
+        steps: &["agent", "check-1", "check-2", "check-3"],
+        ..Recorded::new(
+            TaskState::Failed,
+            "checks failed: \"clippy\" exited with code 101",
+        )
+    }
+}
+
 /// A task whose second check waits for that of task 19 of `project`, or of its own one.
 fn waits_for(project: Option<&str>) -> Recorded {
     Recorded {
         files: Some(changed_files()),
+        planned: &[
+            ("fmt", OnFail::Fail),
+            ("mutants", OnFail::Review),
+            ("coverage", OnFail::Review),
+        ],
         checks: vec![check("fmt", CheckOutcome::Passed, Some(0), 340)],
         waiting: Some(CheckWaiting {
             name: "mutants".to_owned(),
             number: 2,
-            total: 2,
+            total: 3,
             waits_for: OtherTask {
                 project: project.map(|name| name.parse().expect("the name is valid")),
                 task: TaskId::new(19).expect("the ID is valid"),
@@ -597,6 +675,11 @@ fn the_documented_json_examples_are_the_real_output() {
             body: "It has no limit.".to_owned(),
         }),
         files: Some(changed_files()),
+        planned: &[
+            ("test", OnFail::Fail),
+            ("e2e", OnFail::Fail),
+            ("mutants", OnFail::Review),
+        ],
         checks: vec![
             check("test", CheckOutcome::Failed, Some(101), 12_340),
             check("e2e", CheckOutcome::TimedOut, None, 600_000),

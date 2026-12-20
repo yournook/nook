@@ -226,6 +226,7 @@ mod tests {
         let row = row_with(&screen(&mut app, 0, size), " gates  ");
         assert!(row.contains("⠋ mutants  "), "{row}");
         assert!(!row.contains("1m 20s"), "{row}");
+        assert!(!row.contains("· mutants"), "it began: {row}");
     }
 
     #[test]
@@ -260,6 +261,7 @@ mod tests {
             + width("✓ a gate with a long name, format  ")
             + width("✓ a gate with a long name, lint  ")
             + width("⠋ every test of the whole workspace 1m 20s  ")
+            + width("· mutants  ")
             + width("1 commit, 1 file");
         let inside = usize::from(columns - LIST_WIDTH) - 5;
         assert_eq!(inside, used);
@@ -283,7 +285,7 @@ mod tests {
         give_results(&mut app, results);
 
         let row = row_with(&screen(&mut app, 0, size), " gates  ");
-        assert!(row.contains("… 1m 20s  +2 more"), "{row}");
+        assert!(row.contains("… 1m 20s  +3 more"), "{row}");
         assert!(row.contains(" more 1 commit, 1 file"), "{row}");
     }
 

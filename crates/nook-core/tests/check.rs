@@ -281,6 +281,40 @@ async fn each_check_is_recorded_as_started_just_before_its_result() {
 }
 
 #[tokio::test]
+async fn the_names_of_all_checks_are_recorded_once_before_the_first_one_in_their_order() {
+    let mut fixture = Fixture::new();
+
+    fixture
+        .run(&[
+            review("mutants", "true"),
+            check("fmt", "exit 1"),
+            check("test", "true"),
+        ])
+        .await;
+
+    let events = fixture.store.events(fixture.task.id).unwrap().into_iter();
+    let steps: Vec<String> = events
+        .filter_map(|recorded| match recorded.event {
+            Event::ChecksPlanned(planned) => {
+                let checks = planned.checks.into_iter();
+                let names = checks.map(|check| format!("{} {:?}", check.name, check.on_fail));
+                Some(names.collect::<Vec<_>>().join(", "))
+            }
+            Event::CheckStarted(started) => Some(format!("{} starts", started.name)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        steps,
+        [
+            "fmt Fail, test Fail, mutants Review",
+            "fmt starts",
+            "test starts",
+        ]
+    );
+}
+
+#[tokio::test]
 async fn the_task_passes_when_every_check_passes() {
     let mut fixture = Fixture::new();
 

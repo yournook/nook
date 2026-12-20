@@ -27,8 +27,10 @@
 //! stopped or the daemon stops while it waits, it never starts, and the task ends as
 //! if the check had been running.
 //!
-//! Each check is recorded as started just before it runs, so that a client
-//! can show which one runs. Each result is recorded with what it ran against:
+//! The names of all checks are recorded before the first one, from the configuration
+//! of the run, so that a client can show which ones are still to come. Each check is
+//! recorded as started just before it runs, so that a client can show which one
+//! runs. Each result is recorded with what it ran against:
 //! the commit, the commit that the configuration was read from, and the hash of
 //! the environment.
 
@@ -44,8 +46,8 @@ use crate::config::{self, LoadedConfig, OnFail};
 use crate::environment::{CheckVariables, Environment};
 use crate::error::{describe, describe_exit};
 use crate::event::{
-    CheckOutcome, CheckResult, CheckStarted, CheckWaiting, DiffSummary, OtherTask, RefChange,
-    StateChanged,
+    CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned, DiffSummary, OtherTask,
+    PlannedCheck, RefChange, StateChanged,
 };
 use crate::exclusive::{Line, Place};
 use crate::judgment::{self, EarlierCheck, EndedCheck, Facts};
@@ -130,8 +132,9 @@ pub struct CheckRun<'a> {
 ///
 /// # Errors
 ///
-/// Returns the error of `changed_refs` and those of [`EventStore::change_state`], among them
-/// [`Error::TaskStateMismatch`] if the task is not Verifying. A failure of a
+/// Returns the error of `changed_refs`, those of [`EventStore::record_checks_planned`], and
+/// those of [`EventStore::change_state`], among them [`Error::TaskStateMismatch`] if the
+/// task is not Verifying. A failure of a
 /// check is not an error here: the returned task tells it.
 pub async fn run(
     supervisor: &Supervisor,
@@ -145,7 +148,14 @@ pub async fn run(
         tracing::info!(task = %id, %trigger, reason, "the checks ended");
         StateChanged::new(TaskState::Verifying, trigger, reason)
     };
-    let checks = match run_all(supervisor, store, &run, pin!(cancel)).await {
+    let gates = in_order(&run.config.config.gates);
+    let planned = gates.iter().map(|gate| PlannedCheck {
+        name: gate.name.clone(),
+        on_fail: gate.on_fail,
+    });
+    let checks = planned.collect();
+    store.record_checks_planned(id, ChecksPlanned { checks })?;
+    let checks = match run_all(supervisor, store, &run, &gates, pin!(cancel)).await {
         Ok(ended) => ended,
         Err((trigger, reason)) => {
             let task = store.change_state(id, end(trigger, reason)?)?;
@@ -203,17 +213,23 @@ async fn read_tests(run: &CheckRun<'_>) -> Result<Vec<RustFile>, Error> {
         .expect("reading the tests does not panic")
 }
 
-/// Runs the checks and returns how each one ended, or what kept them from running
+/// The gates in the order in which their checks run.
+fn in_order(gates: &[config::Gate]) -> Vec<&config::Gate> {
+    let mut gates: Vec<_> = gates.iter().collect();
+    // The sort is stable, so the order of the settings is kept otherwise.
+    gates.sort_by_key(|gate| gate.on_fail);
+    gates
+}
+
+/// Runs the checks of `gates` and returns how each one ended, or what kept them from running
 /// to the end and why.
 async fn run_all(
     supervisor: &Supervisor,
     store: &mut EventStore,
     run: &CheckRun<'_>,
+    gates: &[&config::Gate],
     mut cancel: Pin<&mut impl Future<Output = ()>>,
 ) -> Result<Vec<EndedCheck>, (Trigger, String)> {
-    let mut gates: Vec<&config::Gate> = run.config.config.gates.iter().collect();
-    // The sort is stable, so the order of the settings is kept otherwise.
-    gates.sort_by_key(|gate| gate.on_fail);
     let mut ended: Vec<EndedCheck> = Vec::new();
     let mut failed = false;
     for (number, check) in (1..).zip(gates) {

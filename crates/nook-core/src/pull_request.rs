@@ -935,6 +935,7 @@ mod tests {
             commit: None,
             runs,
             checks: Vec::new(),
+            unfinished_checks: Vec::new(),
             risk: None,
             signals: Vec::new(),
             decision: None,

@@ -546,6 +546,7 @@ fn item_line(
     let mut style = match item.signal() {
         Some(_) => theme.bold(Hue::Yellow),
         None if chosen => theme.bold(Hue::Text),
+        None if item.is_dim => theme.fg(Hue::Dim),
         None => theme.fg(Hue::Text),
     };
     if let Some((mark, tone)) = item.mark {

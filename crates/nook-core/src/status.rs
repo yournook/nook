@@ -9,9 +9,10 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
+use crate::config::OnFail;
 use crate::event::{
-    AgentNote, CheckResult, CheckWaiting, Decision, DiffSummary, Event, PullRequest, PushFailed,
-    RecordedEvent, Risk, Signal,
+    AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary, Event, PlannedCheck,
+    PullRequest, PushFailed, RecordedEvent, Risk, Signal,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -84,6 +85,9 @@ pub struct TaskDetails {
     pub runs: u32,
     /// The checks that have ended in every run, in the order they ran.
     pub checks: Vec<CheckReport>,
+    /// The checks without a result in every run, in the order they run, which is after
+    /// `checks`. A run that began before Nook recorded the names of its checks has none.
+    pub unfinished_checks: Vec<UnfinishedCheck>,
     /// The risk of the changes, once every check of the last run has ended and
     /// none failed the task. `None` for a task that was checked before this field.
     pub risk: Option<Risk>,
@@ -184,6 +188,36 @@ pub struct CheckReport {
     pub result: CheckResult,
 }
 
+/// A check that has no result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnfinishedCheck {
+    /// The step of the check, as in [`CheckReport`].
+    pub step: String,
+    /// The run that the check belongs to, counted from 1.
+    pub run: u32,
+    /// The name of the check, from the configuration of that run.
+    pub name: String,
+    /// Why it has no result.
+    pub state: UnfinishedState,
+}
+
+/// Why a check has no result.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UnfinishedState {
+    /// It runs now.
+    Running,
+    /// It was started, and the run was cut short before it ended.
+    Stopped,
+    /// It is the `waiting_check` of the task.
+    Waiting,
+    /// Its turn comes after that of the checks before it.
+    ToCome,
+    /// It never started and will not in this run: an earlier check failed the task, or
+    /// the run was cut short.
+    DidNotRun,
+}
+
 /// Where the output of one step of a task is stored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StepLog {
@@ -207,6 +241,9 @@ pub struct StepLog {
 /// What the events say about the checks of one run.
 #[derive(Debug, Default)]
 struct RunChecks {
+    /// Every check that the run is to have. Empty for a run from before they were
+    /// recorded.
+    planned: Vec<PlannedCheck>,
     /// The checks that have ended.
     ended: Vec<CheckResult>,
     /// The name of the check that was started and has no result, if there is
@@ -255,6 +292,7 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
         match recorded.event {
             Event::CommitRecorded(recorded) => found.commit = Some(recorded.commit),
             Event::DiffSummaryRecorded(summary) => found.diff = Some(summary),
+            Event::ChecksPlanned(planned) => run.planned = planned.checks,
             Event::CheckStarted(started) => run.running = Some(started.name),
             Event::CheckResult(result) => {
                 run.running = None;
@@ -297,7 +335,11 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
             | Event::ConfigRecorded(_) => {}
         }
     }
-    let (checks, logs) = reports(&runs, logs, task.state);
+    let Reports {
+        checks,
+        unfinished_checks,
+        logs,
+    } = reports(&runs, logs, &task);
     let agent_runs: Vec<AgentReport> = agent_runs
         .into_iter()
         .map(|(report, talks)| AgentReport {
@@ -334,6 +376,7 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
         commit,
         runs: u32::try_from(runs.len()).unwrap_or(u32::MAX),
         checks,
+        unfinished_checks,
         risk,
         signals,
         decision,
@@ -393,29 +436,80 @@ fn last_message(run: u32, logs: &[StepLog]) -> Option<LastMessage> {
     })
 }
 
-/// The checks that have ended and the logs of every run. `logs` is the log directory
-/// of the task, and `state` its state.
-fn reports(runs: &[RunChecks], logs: &Path, state: TaskState) -> (Vec<CheckReport>, Vec<StepLog>) {
-    let mut checks = Vec::new();
-    let mut step_logs = Vec::new();
+/// The checks and the logs of every run.
+#[derive(Debug, Default)]
+struct Reports {
+    checks: Vec<CheckReport>,
+    unfinished_checks: Vec<UnfinishedCheck>,
+    logs: Vec<StepLog>,
+}
+
+/// Describes the `runs` of `task`, whose log directory is `logs`.
+fn reports(runs: &[RunChecks], logs: &Path, task: &Task) -> Reports {
+    let mut reports = Reports::default();
     for (index, run_checks) in runs.iter().enumerate() {
         let run = u32::try_from(index + 1).unwrap_or(u32::MAX);
         let ended = run_checks.ended.iter().zip(1..);
-        checks.extend(ended.map(|(result, number)| CheckReport {
-            step: task_log::step_id(run, &task_log::check_step(number)),
-            run,
-            result: result.clone(),
-        }));
+        reports
+            .checks
+            .extend(ended.map(|(result, number)| CheckReport {
+                step: task_log::step_id(run, &task_log::check_step(number)),
+                run,
+                result: result.clone(),
+            }));
         // Only the last run can still be going on.
-        let state = (index + 1 == runs.len()).then_some(state);
+        let current = (index + 1 == runs.len()).then_some(task);
+        let state = current.map(|task| task.state);
         let files = task_log::existing(&task_log::run_dir(logs, run));
-        step_logs.extend(
+        let unfinished = unfinished_checks(run, run_checks, &files, current);
+        reports.unfinished_checks.extend(unfinished);
+        reports.logs.extend(
             files
                 .into_iter()
                 .map(|files| step_log(files, run, run_checks, state)),
         );
     }
-    (checks, step_logs)
+    reports
+}
+
+/// The planned checks of run `run` that have no result. `files` are its logs, and
+/// `current` is the task if the run is the last one, and `None` if it is over.
+fn unfinished_checks(
+    run: u32,
+    checks: &RunChecks,
+    files: &[LogFiles],
+    current: Option<&Task>,
+) -> Vec<UnfinishedCheck> {
+    let is_over = current.is_none_or(|task| task.state.is_finished());
+    let waiting = current.and_then(|task| task.waiting_check.as_ref());
+    let waiting = waiting.and_then(|waiting| usize::try_from(waiting.number).ok());
+    let has_failed = checks
+        .ended
+        .iter()
+        .any(|check| check.on_fail == OnFail::Fail && check.outcome != CheckOutcome::Passed);
+    let next = checks.ended.len() + 1;
+    let state_of = |number: usize, on_fail: OnFail| {
+        // A log can be newer than the events.
+        let has_started = (number == next && checks.running.is_some())
+            || files.iter().any(|log| log.step == Step::Check(number));
+        match (has_started, is_over) {
+            (true, true) => UnfinishedState::Stopped,
+            (true, false) => UnfinishedState::Running,
+            (false, true) => UnfinishedState::DidNotRun,
+            (false, false) if waiting == Some(number) => UnfinishedState::Waiting,
+            (false, false) if has_failed && on_fail == OnFail::Review => UnfinishedState::DidNotRun,
+            (false, false) => UnfinishedState::ToCome,
+        }
+    };
+    let planned = (1..).zip(&checks.planned).skip(checks.ended.len());
+    planned
+        .map(|(number, check)| UnfinishedCheck {
+            step: task_log::step_id(run, &task_log::check_step(number)),
+            run,
+            name: check.name.clone(),
+            state: state_of(number, check.on_fail),
+        })
+        .collect()
 }
 
 /// Describes the log `files` of a step of run `run`. `checks` are what the
@@ -463,15 +557,17 @@ mod tests {
 
     use nook_test_support::TempHome;
 
+    use super::UnfinishedState::{self, DidNotRun, Running, Stopped, ToCome, Waiting};
     use super::{TaskDetails, details};
-    use crate::config::{OnFail, RiskLevel};
+    use crate::config::OnFail::{self, Fail, Review};
+    use crate::config::RiskLevel;
     use crate::event::{
-        AgentNote, CheckOutcome, CheckResult, CheckStarted, Retry, Risk, Signal, SignalKind,
-        SignalsFound, StateChanged, TaskCreated,
+        AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned, OtherTask,
+        PlannedCheck, Retry, Risk, Signal, SignalKind, SignalsFound, StateChanged, TaskCreated,
     };
     use crate::paths::NookDir;
     use crate::store::EventStore;
-    use crate::task::{Task, TaskState};
+    use crate::task::{Task, TaskId, TaskState};
     use crate::task_log;
     use crate::transition::Trigger;
 
@@ -517,6 +613,27 @@ mod tests {
         /// Starts check `number` of `total` called `name` and, unless `ends` is
         /// `None`, ends it, and writes its logs in the directory of `run`.
         fn check(&mut self, run: u32, number: u32, name: &str, ends: Option<CheckOutcome>) {
+            self.starts(number, name);
+            if let Some(outcome) = ends {
+                self.ends(name, OnFail::Fail, outcome);
+            }
+            self.write_logs(run, number);
+        }
+
+        fn plan(&mut self, gates: &[(&str, OnFail)]) {
+            let checks = gates.iter().map(|&(name, on_fail)| PlannedCheck {
+                name: name.to_owned(),
+                on_fail,
+            });
+            let planned = ChecksPlanned {
+                checks: checks.collect(),
+            };
+            self.store
+                .record_checks_planned(self.task.id, planned)
+                .unwrap();
+        }
+
+        fn starts(&mut self, number: u32, name: &str) {
             let started = CheckStarted {
                 name: name.to_owned(),
                 number,
@@ -525,19 +642,23 @@ mod tests {
             self.store
                 .record_check_started(self.task.id, started)
                 .unwrap();
-            if let Some(outcome) = ends {
-                let result = CheckResult {
-                    name: name.to_owned(),
-                    on_fail: OnFail::Fail,
-                    outcome,
-                    exit_code: Some(0),
-                    duration: Duration::ZERO,
-                    commit: "c0ffee".to_owned(),
-                    config_commit: "c0f1".to_owned(),
-                    env_hash: "e1".to_owned(),
-                };
-                self.store.record_check(self.task.id, result).unwrap();
-            }
+        }
+
+        fn ends(&mut self, name: &str, on_fail: OnFail, outcome: CheckOutcome) {
+            let result = CheckResult {
+                name: name.to_owned(),
+                on_fail,
+                outcome,
+                exit_code: Some(0),
+                duration: Duration::ZERO,
+                commit: "c0ffee".to_owned(),
+                config_commit: "c0f1".to_owned(),
+                env_hash: "e1".to_owned(),
+            };
+            self.store.record_check(self.task.id, result).unwrap();
+        }
+
+        fn write_logs(&self, run: u32, number: u32) {
             let dir = task_log::run_dir(&self.logs, run);
             fs::create_dir_all(&dir).unwrap();
             let step = task_log::check_step(number as usize);
@@ -724,5 +845,125 @@ mod tests {
             ]
         );
         assert_eq!(details.task.state, TaskState::NeedsReview);
+        // These runs are from before the names of the checks were recorded.
+        assert_eq!(details.unfinished_checks, []);
+    }
+
+    /// A Verifying task that is to run the `gates`.
+    fn verifying(gates: &[(&str, OnFail)]) -> Fixture {
+        let mut fixture = Fixture::new();
+        fixture.change(Trigger::PreparationSucceeded);
+        fixture.change(Trigger::AgentSucceeded);
+        fixture.plan(gates);
+        fixture
+    }
+
+    /// The step, name, and state of each check without a result.
+    fn unfinished(fixture: &Fixture) -> Vec<(String, String, UnfinishedState)> {
+        let checks = fixture.details().unfinished_checks.into_iter();
+        checks
+            .map(|check| (check.step, check.name, check.state))
+            .collect()
+    }
+
+    fn is(step: &str, name: &str, state: UnfinishedState) -> (String, String, UnfinishedState) {
+        (step.to_owned(), name.to_owned(), state)
+    }
+
+    #[test]
+    fn the_checks_of_a_run_are_known_before_they_run() {
+        let mut fixture = verifying(&[("fmt", Fail), ("test", Fail), ("mutants", Review)]);
+        let to_come = [
+            is("check-1", "fmt", ToCome),
+            is("check-2", "test", ToCome),
+            is("check-3", "mutants", ToCome),
+        ];
+        assert_eq!(unfinished(&fixture), to_come);
+
+        fixture.check(1, 1, "fmt", Some(CheckOutcome::Passed));
+        assert_eq!(unfinished(&fixture), to_come[1..]);
+        fixture.check(1, 2, "test", None);
+        let runs = is("check-2", "test", Running);
+        assert_eq!(unfinished(&fixture), [runs, to_come[2].clone()]);
+    }
+
+    #[test]
+    fn a_check_runs_as_soon_as_its_event_or_its_log_is_there() {
+        let mut fixture = verifying(&[("fmt", Fail), ("test", Fail)]);
+        let expected = [is("check-1", "fmt", Running), is("check-2", "test", ToCome)];
+        fixture.write_logs(1, 1);
+        assert_eq!(unfinished(&fixture), expected);
+
+        fs::remove_dir_all(&fixture.logs).unwrap();
+        fixture.starts(1, "fmt");
+        assert_eq!(unfinished(&fixture), expected);
+    }
+
+    #[test]
+    fn after_a_check_that_failed_the_task_only_the_gates_for_review_do_not_run() {
+        for outcome in [CheckOutcome::Failed, CheckOutcome::TimedOut] {
+            let gates = [("fmt", Fail), ("test", Fail), ("mutants", Review)];
+            let mut fixture = verifying(&gates);
+            fixture.check(1, 1, "fmt", Some(outcome));
+            let mutants = is("check-3", "mutants", DidNotRun);
+            let test = is("check-2", "test", ToCome);
+            assert_eq!(unfinished(&fixture), [test, mutants.clone()]);
+
+            fixture.check(1, 2, "test", Some(CheckOutcome::Passed));
+            fixture.change(Trigger::CheckFailed);
+            assert_eq!(unfinished(&fixture), [mutants]);
+        }
+    }
+
+    #[test]
+    fn after_a_gate_for_review_that_did_not_pass_the_others_are_still_to_come() {
+        let mut fixture = verifying(&[("mutants", Review), ("coverage", Review)]);
+        fixture.starts(1, "mutants");
+        fixture.ends("mutants", Review, CheckOutcome::Failed);
+        let coverage = is("check-2", "coverage", ToCome);
+        assert_eq!(unfinished(&fixture), [coverage]);
+    }
+
+    #[test]
+    fn a_check_that_waits_for_another_task_is_not_still_to_come() {
+        let mut fixture = verifying(&[("mutants", Review), ("coverage", Review)]);
+        let waiting = CheckWaiting {
+            name: "mutants".to_owned(),
+            number: 1,
+            total: 2,
+            waits_for: OtherTask {
+                project: None,
+                task: TaskId::new(19).unwrap(),
+            },
+        };
+        { fixture.store.record_check_waiting(fixture.task.id, waiting) }.unwrap();
+        let coverage = is("check-2", "coverage", ToCome);
+        let mutants = is("check-1", "mutants", Waiting);
+        assert_eq!(unfinished(&fixture), [mutants, coverage.clone()]);
+
+        fixture.check(1, 1, "mutants", None);
+        let mutants = is("check-1", "mutants", Running);
+        assert_eq!(unfinished(&fixture), [mutants, coverage]);
+    }
+
+    #[test]
+    fn the_checks_of_a_run_that_was_cut_short_stopped_or_did_not_run() {
+        let mut fixture = verifying(&[("fmt", Fail), ("test", Fail)]);
+        fixture.check(1, 1, "fmt", None);
+        fixture.change(Trigger::Interrupted);
+        let first = [
+            is("check-1", "fmt", Stopped),
+            is("check-2", "test", DidNotRun),
+        ];
+        assert_eq!(unfinished(&fixture), first);
+
+        // Another run has other checks, and those of the first one stay as they are.
+        fixture.change(Trigger::Recheck);
+        assert_eq!(unfinished(&fixture), first);
+        fixture.plan(&[("lint", Fail)]);
+        let second = is("run-2/check-1", "lint", ToCome);
+        assert_eq!(unfinished(&fixture), [&first[..], &[second]].concat());
+        let runs = fixture.details().unfinished_checks.into_iter();
+        assert_eq!(runs.map(|check| check.run).collect::<Vec<_>>(), [1, 1, 2]);
     }
 }

@@ -2174,6 +2174,20 @@ mod tests {
     }
 
     #[test]
+    fn only_the_question_of_a_recheck_offers_the_gates_that_did_not_finish() {
+        let mut app = more_time_after("D");
+        let shown = screen(&mut app, (120, 34));
+        assert!(shown.contains("Drop task 21?"), "{shown}");
+        assert!(!shown.contains("mutants 90m"), "{shown}");
+        app.asks.clear();
+        press(&mut app, KeyCode::Enter);
+        match only_request(&mut app).2 {
+            Request::DropTask { note, .. } => assert_eq!(note, None),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
     fn a_refusal_is_shown_in_the_dialog_and_nothing_else_happens() {
         let mut app = board(TaskState::NeedsReview, (120, 34));
         type_keys(&mut app, "rToo slow");

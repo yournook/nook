@@ -9,7 +9,7 @@ use nook_core::Error;
 use nook_core::branch::{BranchName, base_branch, default_branch};
 use nook_core::config::{self};
 use nook_core::environment::Environment;
-use nook_core::event::{Event, TaskCreated};
+use nook_core::event::{Event, TaskCreated, WorktreePrepared};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
@@ -85,7 +85,9 @@ impl Fixture {
         self.nook.task_logs(&self.project, self.task.id)
     }
 
+    /// Prepares the worktree, after the earlier preparation if there was one.
     fn prepare(&mut self) -> Result<(), Error> {
+        let earlier = self.last_prepared();
         let supervisor = Supervisor::new();
         let logs = self.logs();
         tokio::runtime::Builder::new_current_thread()
@@ -100,7 +102,7 @@ impl Fixture {
                     project: &self.project,
                     repo: self.repo.path(),
                     config: &self.config,
-                    earlier: None,
+                    earlier: earlier.as_ref(),
                     environment: &self.environment,
                     logs: &logs,
                 },
@@ -111,6 +113,15 @@ impl Fixture {
     /// The task as the store has it now.
     fn stored_task(&self) -> Task {
         self.store.task(self.task.id).unwrap()
+    }
+
+    /// What the last preparation recorded.
+    fn last_prepared(&self) -> Option<WorktreePrepared> {
+        let events = self.store.events(self.task.id).unwrap().into_iter();
+        events.rev().find_map(|recorded| match recorded.event {
+            Event::WorktreePrepared(prepared) => Some(prepared),
+            _ => None,
+        })
     }
 
     fn process_groups(&self) -> Vec<u32> {
@@ -198,6 +209,23 @@ fn each_shared_entry_is_a_symlink_to_the_original_directory() {
         fs::read(fixture.task.worktree.join("a/b/cache")).unwrap(),
         b"y"
     );
+}
+
+#[test]
+fn a_shared_link_that_the_config_no_longer_names_is_kept() {
+    let mut fixture = Fixture::new("shared = [\"target\", \"a/b\"]");
+    fixture.repo.write("target/debug/out", "x");
+    fixture.repo.write("a/b/cache", "y");
+    fixture.prepare().unwrap();
+    fixture.config.shared = vec!["target".into()];
+
+    fixture.prepare().unwrap();
+
+    let shared = fixture.last_prepared().unwrap().shared;
+    let mut paths: Vec<&Path> = shared.iter().map(|link| link.path.as_path()).collect();
+    paths.sort_unstable();
+    // `target` is recorded by the second preparation, so it is not kept as well.
+    assert_eq!(paths, [Path::new("a/b"), Path::new("target")]);
 }
 
 #[test]

@@ -42,6 +42,7 @@ name = "mutants"
 command = "scripts/mutants.sh"
 timeout = "45m"
 on_fail = "review"
+exclusive = true
 
 [[protect]]
 paths = [".github/**", "scripts/**", "rustfmt.toml", "crates/nook-tui/clippy.toml"]

@@ -1,0 +1,414 @@
+ nook app  ? help                                                           4 need you  3/4 running  1 queued  1 closed
+                     │
+  Pr┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 50m ━ ? ━ ✕ ━┓ 1
+    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                        fix and talk go back ┃──
+▌ 1 ┃ ✗ failed  checks failed: "mutants" did not finish in 45m                                      tab next task  ┃ ─╮
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of mutants, standard output ───────────────────────────╮┃  │
+    ┃│ asked                                      │ │ the output in /logs/check-2.stdout                          │┃  │
+    ┃│   Task number 21                    claude │ │                                                             │┃──╯
+    ┃│ why it stopped                             │ │                                                             │┃
+    ┃│   checks failed: "mutants" did not finish… │ │                                                             │┃
+    ┃│ gates                                      │ │                                                             │┃
+    ┃│   ✓ lint                              2.3s │ │                                                             │┃
+    ┃│ ▸ ✗ mutants  did not finish in 4…  2700.0s │ │                                                             │┃
+    ┃│ commits  1                                 │ │                                                             │┃
+    ┃│   ccccccc Sort the results                 │ │                                                             │┃
+    ┃│ changes  1 file                            │ │                                                             │┃
+    ┃│   src/search.rs                     +12 -4 │ │                                                             │┃
+    ┃│ logs                                       │ │                                                             │┃
+    ┃│   setup                                    │ │                                                             │┃
+    ┃│   agent                                    │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+    ┃  t Fix   i Talk to the agent                                                                                 ┃   │
+    ┃                                                                                                              ┃e  │
+    ┃  space keys   q close   c recheck   D drop   tab next   e stderr      j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+  + add a project    │
+  space keys   enter open   t fix   i talk   c recheck   D drop   n new   o task
+--- styles
+0:0-0 on #eceef3
+0:1-4 #c6adea on #eceef3 bold
+0:5-5 on #eceef3
+0:6-8 #b0b3be on #eceef3 bold
+0:9-9 on #eceef3
+0:10-10 on #e3e5ec
+0:11-11 #cdbc9f on #e3e5ec bold
+0:12-12 on #e3e5ec
+0:13-16 #b0b3be on #e3e5ec
+0:17-17 on #e3e5ec
+0:18-74 on #eceef3
+0:75-75 on #cdbc9f
+0:76-76 #f5f6f9 on #cdbc9f bold
+0:77-77 on #cdbc9f
+0:78-81 #f5f6f9 on #cdbc9f bold
+0:82-82 on #cdbc9f
+0:83-85 #f5f6f9 on #cdbc9f bold
+0:86-86 on #cdbc9f
+0:87-87 on #eceef3
+0:88-90 #c1c4ce on #eceef3
+0:91-91 on #eceef3
+0:92-98 #c1c4ce on #eceef3
+0:99-100 on #eceef3
+0:101-101 #c1c4ce on #eceef3
+0:102-102 on #eceef3
+0:103-108 #c1c4ce on #eceef3
+0:109-110 on #eceef3
+0:111-111 #c1c4ce on #eceef3
+0:112-112 on #eceef3
+0:113-118 #c1c4ce on #eceef3
+0:119-119 on #eceef3
+1:21-21 #d2d5dd
+2:2-3 #c6adea bold
+2:4-5 red
+2:7-7 red bold
+2:9-10 red bold
+2:12-12 red bold
+2:15-18 red bold
+2:20-25 red bold
+2:27-28 red bold
+2:30-90 red
+2:92-95 dim
+2:97-98 dim
+2:100-100 dim
+2:102-104 dim
+2:106-106 red
+2:107-107 on surface
+2:108-108 yellow on surface bold
+2:109-109 on surface
+2:110-110 red
+2:111-111 on surface
+2:112-112 on surface bold
+2:113-113 on surface
+2:114-115 red
+2:117-117 #aac7a9 bold
+3:4-4 red
+3:6-6 green
+3:8-12 green
+3:14-14 line
+3:16-16 red bold
+3:18-22 red bold
+3:24-24 line
+3:26-26 yellow bold
+3:28-30 yellow bold
+3:32-32 line
+3:34-34 dim
+3:36-37 dim
+3:94-96 dim
+3:98-100 dim
+3:102-105 dim
+3:107-108 dim
+3:110-113 dim
+3:115-115 red
+3:116-117 #aac7a9
+4:0-0 #c1c4ce on #e3e5ec
+4:1-1 on #e3e5ec
+4:2-2 #c1c4ce on #e3e5ec
+4:3-3 on #e3e5ec
+4:4-4 red
+4:5-5 on panel
+4:6-6 red on panel bold
+4:7-7 on panel
+4:8-13 red on panel bold
+4:14-98 on panel
+4:99-99 on surface
+4:100-102 yellow on surface bold
+4:103-113 on surface
+4:114-114 on panel
+4:115-115 red
+4:117-118 #d2d5dd
+5:0-0 #c1c4ce on #e3e5ec
+5:1-2 on #e3e5ec
+5:3-3 on #cdbc9f
+5:4-6 red
+5:8-11 red bold
+5:13-50 red
+5:52-53 line
+5:55-57 blue bold
+5:59-60 blue bold
+5:62-69 blue bold
+5:71-78 blue bold
+5:80-85 blue bold
+5:87-114 line
+5:115-115 red
+5:118-118 #d2d5dd
+6:4-5 red
+6:7-11 blue bold
+6:50-50 red
+6:52-52 line
+6:114-114 line
+6:115-115 red
+6:118-118 #d2d5dd
+7:4-5 red
+7:43-48 dim
+7:50-50 red
+7:52-52 line
+7:114-114 line
+7:115-115 red
+7:116-118 #d2d5dd
+8:4-5 red
+8:7-9 red bold
+8:11-12 red bold
+8:14-20 red bold
+8:50-50 red
+8:52-52 line
+8:114-114 line
+8:115-115 red
+9:4-5 red
+9:50-50 red
+9:52-52 line
+9:114-114 line
+9:115-115 red
+10:4-5 red
+10:7-11 blue bold
+10:50-50 red
+10:52-52 line
+10:114-114 line
+10:115-115 red
+11:4-5 red
+11:9-9 green bold
+11:45-48 dim
+11:50-50 red
+11:52-52 line
+11:114-114 line
+11:115-115 red
+12:4-5 red
+12:6-6 on surface
+12:7-7 blue on surface
+12:8-8 on surface
+12:9-9 red on surface bold
+12:10-10 on surface
+12:11-17 red on surface bold
+12:18-19 on surface
+12:20-22 red on surface bold
+12:23-23 on surface
+12:24-26 red on surface bold
+12:27-27 on surface
+12:28-33 red on surface bold
+12:34-34 on surface
+12:35-36 red on surface bold
+12:37-37 on surface
+12:38-39 red on surface bold
+12:40-41 on surface
+12:42-48 dim on surface
+12:49-49 on surface
+12:50-50 red
+12:52-52 line
+12:114-114 line
+12:115-115 red
+13:4-5 red
+13:7-13 blue bold
+13:16-16 blue bold
+13:50-50 red
+13:52-52 line
+13:114-114 line
+13:115-115 red
+14:4-5 red
+14:50-50 red
+14:52-52 line
+14:114-114 line
+14:115-115 red
+15:4-5 red
+15:7-13 blue bold
+15:16-16 blue bold
+15:18-21 blue bold
+15:50-50 red
+15:52-52 line
+15:114-114 line
+15:115-115 red
+16:4-5 red
+16:43-45 dim
+16:47-48 dim
+16:50-50 red
+16:52-52 line
+16:114-114 line
+16:115-115 red
+17:4-5 red
+17:7-10 blue bold
+17:50-50 red
+17:52-52 line
+17:114-114 line
+17:115-115 red
+18:4-5 red
+18:50-50 red
+18:52-52 line
+18:114-114 line
+18:115-115 red
+19:4-5 red
+19:50-50 red
+19:52-52 line
+19:114-114 line
+19:115-115 red
+20:4-5 red
+20:50-50 red
+20:52-52 line
+20:114-114 line
+20:115-115 red
+21:4-5 red
+21:50-50 red
+21:52-52 line
+21:114-114 line
+21:115-115 red
+22:4-5 red
+22:50-50 red
+22:52-52 line
+22:114-114 line
+22:115-115 red
+23:4-5 red
+23:50-50 red
+23:52-52 line
+23:114-114 line
+23:115-115 red
+24:4-5 red
+24:50-50 red
+24:52-52 line
+24:114-114 line
+24:115-115 red
+25:4-5 red
+25:50-50 red
+25:52-52 line
+25:114-114 line
+25:115-115 red
+26:4-5 red
+26:50-50 red
+26:52-52 line
+26:114-114 line
+26:115-115 red
+26:116-119 #dfa1b2 on #eceef3
+27:4-50 red
+27:52-114 line
+27:115-115 red
+27:116-118 on #eceef3
+27:119-119 #dfa1b2 on #eceef3
+28:4-4 red
+28:6-6 on blue
+28:7-7 ink on blue bold
+28:8-8 on blue
+28:9-11 ink on blue bold
+28:12-12 on blue
+28:14-14 on mauve
+28:15-15 ink on mauve bold
+28:16-16 on mauve
+28:17-20 ink on mauve bold
+28:21-21 on mauve
+28:22-23 ink on mauve bold
+28:24-24 on mauve
+28:25-27 ink on mauve bold
+28:28-28 on mauve
+28:29-33 ink on mauve bold
+28:34-34 on mauve
+28:115-115 red
+28:116-118 on #eceef3
+28:119-119 #dfa1b2 on #eceef3
+29:4-4 red
+29:115-115 red
+29:116-116 #c1c4ce on #eceef3
+29:117-118 on #eceef3
+29:119-119 #dfa1b2 on #eceef3
+30:4-4 red
+30:5-5 on panel
+30:6-6 on surface
+30:7-11 yellow on surface bold
+30:12-17 on surface
+30:18-18 on panel
+30:19-19 on surface
+30:20-20 yellow on surface bold
+30:21-27 on surface
+30:28-28 on panel
+30:29-29 on surface
+30:30-30 yellow on surface bold
+30:31-39 on surface
+30:40-40 on panel
+30:41-41 on surface
+30:42-42 yellow on surface bold
+30:43-48 on surface
+30:49-49 on panel
+30:50-50 on surface
+30:51-53 yellow on surface bold
+30:54-59 on surface
+30:60-60 on panel
+30:61-61 on surface
+30:62-62 yellow on surface bold
+30:63-70 on surface
+30:71-75 on panel
+30:76-76 dim on panel
+30:77-77 on panel
+30:78-78 dim on panel
+30:79-79 on panel
+30:80-83 dim on panel
+30:84-85 on panel
+30:86-91 dim on panel
+30:92-92 on panel
+30:93-98 dim on panel
+30:99-99 on panel
+30:100-105 dim on panel
+30:106-107 on panel
+30:108-108 dim on panel
+30:109-109 on panel
+30:110-113 dim on panel
+30:114-114 on panel
+30:115-115 red
+30:116-118 on #eceef3
+30:119-119 #dfa1b2 on #eceef3
+31:4-115 red
+31:116-119 #dfa1b2 on #eceef3
+32:2-2 #c1c4ce
+32:4-6 #c1c4ce
+32:8-8 #c1c4ce
+32:10-16 #c1c4ce
+32:21-21 #d2d5dd
+33:0-0 on #eceef3
+33:1-1 on #e3e5ec
+33:2-6 #cdbc9f on #e3e5ec bold
+33:7-7 on #e3e5ec
+33:8-11 #b0b3be on #e3e5ec
+33:12-12 on #e3e5ec
+33:13-13 on #eceef3
+33:14-14 on #e3e5ec
+33:15-19 #cdbc9f on #e3e5ec bold
+33:20-20 on #e3e5ec
+33:21-24 #b0b3be on #e3e5ec
+33:25-25 on #e3e5ec
+33:26-26 on #eceef3
+33:27-27 on #e3e5ec
+33:28-28 #cdbc9f on #e3e5ec bold
+33:29-29 on #e3e5ec
+33:30-32 #b0b3be on #e3e5ec
+33:33-33 on #e3e5ec
+33:34-34 on #eceef3
+33:35-35 on #e3e5ec
+33:36-36 #cdbc9f on #e3e5ec bold
+33:37-37 on #e3e5ec
+33:38-41 #b0b3be on #e3e5ec
+33:42-42 on #e3e5ec
+33:43-43 on #eceef3
+33:44-44 on #e3e5ec
+33:45-45 #cdbc9f on #e3e5ec bold
+33:46-46 on #e3e5ec
+33:47-53 #b0b3be on #e3e5ec
+33:54-54 on #e3e5ec
+33:55-55 on #eceef3
+33:56-56 on #e3e5ec
+33:57-57 #cdbc9f on #e3e5ec bold
+33:58-58 on #e3e5ec
+33:59-62 #b0b3be on #e3e5ec
+33:63-63 on #e3e5ec
+33:64-64 on #eceef3
+33:65-65 on #e3e5ec
+33:66-66 #cdbc9f on #e3e5ec bold
+33:67-67 on #e3e5ec
+33:68-70 #b0b3be on #e3e5ec
+33:71-71 on #e3e5ec
+33:72-72 on #eceef3
+33:73-73 on #e3e5ec
+33:74-74 #cdbc9f on #e3e5ec bold
+33:75-75 on #e3e5ec
+33:76-79 #b0b3be on #e3e5ec
+33:80-80 on #e3e5ec
+33:81-119 on #eceef3

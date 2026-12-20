@@ -4,12 +4,17 @@
 //! it needs is read from the events of the task, so that a recheck never takes
 //! the state of the worktree for the truth: it only finds out whether the
 //! worktree still holds the commit.
+//!
+//! A recheck can give the gates that did not finish more time. Only they run again
+//! then, because the others have a result for the commit. The new limits apply to the
+//! later runs of the task too, and never to another task.
 
 use crate::Error;
 use crate::config::Worktree;
 use crate::decision::last_commit;
-use crate::event::{DiffSummary, Event, RecordedEvent, Verdict, current_run};
+use crate::event::{CheckOutcome, DiffSummary, Event, RecordedEvent, Verdict, current_run};
 use crate::judgment::EarlierCheck;
+use crate::limit::GateLimit;
 use crate::task::{Task, TaskState};
 
 /// What was recorded about the runs of a task that has ended.
@@ -26,6 +31,9 @@ pub(crate) struct Recheck {
     pub(crate) earlier: Vec<EarlierCheck>,
     /// The run that the events end in.
     pub(crate) run: u32,
+    /// The run before, if the user gave the checks that did not finish there more
+    /// time, so that those that finished keep their results.
+    pub(crate) goes_on_from: Option<u32>,
 }
 
 impl Recheck {
@@ -58,12 +66,22 @@ impl Recheck {
                 Event::ConfigRecorded(config) => Some(config.worktree.clone()),
                 _ => None,
             });
+        let run = current_run(events);
+        let start = events
+            .iter()
+            .rev()
+            .find_map(|recorded| match &recorded.event {
+                Event::StateChanged(change) if change.starts_run() => Some(change),
+                _ => None,
+            });
+        let goes_on = start.is_some_and(|change| !change.more_time.is_empty());
         Ok(Self {
             commit,
             changes,
             worktree,
             earlier: earlier_checks(events),
-            run: current_run(events),
+            run,
+            goes_on_from: goes_on.then(|| run - 1),
         })
     }
 }
@@ -74,22 +92,89 @@ pub(crate) fn earlier_checks(events: &[RecordedEvent]) -> Vec<EarlierCheck> {
     let mut gates = Vec::new();
     let mut earlier = Vec::new();
     let mut run = 1;
+    let mut number = 0;
     for recorded in events {
         match &recorded.event {
             Event::ConfigRecorded(config) => gates.clone_from(&config.gates),
-            Event::StateChanged(change) if change.starts_run() => run += 1,
-            Event::CheckResult(result) => earlier.push(EarlierCheck {
-                run,
-                command: gates
-                    .iter()
-                    .find(|gate| gate.name == result.name)
-                    .map(|gate| gate.command.clone()),
-                result: result.clone(),
-            }),
+            Event::StateChanged(change) if change.starts_run() => {
+                run += 1;
+                number = 0;
+            }
+            Event::CheckResult(result) => {
+                number += 1;
+                earlier.push(EarlierCheck {
+                    run,
+                    number,
+                    command: gates
+                        .iter()
+                        .find(|gate| gate.name == result.name)
+                        .map(|gate| gate.command.clone()),
+                    result: result.clone(),
+                });
+            }
             _ => {}
         }
     }
     earlier
+}
+
+/// The limits that the user gave the gates of a task, whose `events` these are: the
+/// last one for each gate.
+pub(crate) fn limits(events: &[RecordedEvent]) -> Vec<GateLimit> {
+    let mut limits: Vec<GateLimit> = Vec::new();
+    let given = events.iter().filter_map(|recorded| match &recorded.event {
+        Event::StateChanged(change) => Some(&change.more_time),
+        _ => None,
+    });
+    for limit in given.flatten() {
+        limits.retain(|earlier| earlier.name != limit.name);
+        limits.push(limit.clone());
+    }
+    limits
+}
+
+/// Fails unless each of `more_time` is a gate that did not finish in the last run of
+/// the task, whose `events` these are, and gets a limit that a `nook.toml` could have.
+/// It names each gate once.
+///
+/// # Errors
+///
+/// Returns [`Error::NoMoreTime`].
+pub(crate) fn ensure_more_time_fits(
+    task: &Task,
+    events: &[RecordedEvent],
+    more_time: &[GateLimit],
+) -> Result<(), Error> {
+    let run = current_run(events);
+    let earlier = earlier_checks(events);
+    let last_result = |name: &str| {
+        let mut of_the_run = earlier.iter().filter(|check| check.run == run);
+        of_the_run.rfind(|check| check.result.name == name)
+    };
+    for (index, limit) in more_time.iter().enumerate() {
+        let refuse = |why: String| Error::NoMoreTime {
+            id: task.id,
+            gate: limit.name.clone(),
+            why,
+        };
+        if more_time[..index]
+            .iter()
+            .any(|other| other.name == limit.name)
+        {
+            return Err(refuse("it is named twice".to_owned()));
+        }
+        if limit.timeout.is_zero() || limit.timeout > crate::limit::MAX {
+            return Err(refuse("its limit has to be from 1s to 168h".to_owned()));
+        }
+        let timed_out = last_result(&limit.name)
+            .is_some_and(|check| check.result.outcome == CheckOutcome::TimedOut);
+        if !timed_out {
+            return Err(refuse(
+                "it did not run out of time in the last run".to_owned(),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Fails unless the checks of `task` may run again: it needs review, failed, or
@@ -131,13 +216,14 @@ mod tests {
     use std::path::PathBuf;
     use std::time::{Duration, UNIX_EPOCH};
 
-    use super::{Recheck, ensure_recheckable};
+    use super::{Recheck, ensure_more_time_fits, ensure_recheckable, limits};
     use crate::Error;
     use crate::config::{ConfigFile, Gate, OnFail, Worktree};
     use crate::event::{
         CheckOutcome, CheckResult, CommitRecorded, ConfigRecorded, Decider, Decision, DiffSummary,
         Event, RecordedEvent, StateChanged, TaskCreated, Verdict,
     };
+    use crate::limit::GateLimit;
     use crate::task::{Task, TaskId, TaskState};
     use crate::transition::Trigger;
 
@@ -193,6 +279,8 @@ mod tests {
             commit: "c0ffee".to_owned(),
             config_commit: "c0f1".to_owned(),
             env_hash: "e1".to_owned(),
+            timeout: None,
+            taken_from: None,
         })
     }
 
@@ -269,6 +357,100 @@ mod tests {
                 (2, CheckOutcome::Passed, Some("make check")),
             ]
         );
+    }
+
+    fn more_time(from: TaskState, limits: &[(&str, u64)]) -> Event {
+        let limits = limits.iter().map(|(name, secs)| GateLimit {
+            name: (*name).to_owned(),
+            timeout: Duration::from_secs(*secs),
+        });
+        let change = StateChanged::new(from, Trigger::Recheck, "test".to_owned()).unwrap();
+        Event::StateChanged(change.with_more_time(limits.collect()))
+    }
+
+    #[test]
+    fn each_gate_keeps_the_last_limit_that_the_user_gave_it() {
+        let all = events(vec![
+            more_time(TaskState::NeedsReview, &[("mutants", 5400), ("e2e", 600)]),
+            changed(TaskState::Verifying, Trigger::SignalsFound),
+            more_time(TaskState::NeedsReview, &[("mutants", 10_800)]),
+        ]);
+
+        let limits: Vec<_> = { limits(&all).into_iter() }
+            .map(|limit| (limit.name, limit.timeout.as_secs()))
+            .collect();
+
+        assert_eq!(
+            limits,
+            [("e2e".to_owned(), 600), ("mutants".to_owned(), 10_800)]
+        );
+    }
+
+    #[test]
+    fn a_recheck_with_more_time_goes_on_from_the_run_before() {
+        let mut all = verified();
+        all.extend([
+            result("test", CheckOutcome::TimedOut),
+            changed(TaskState::Verifying, Trigger::CheckFailed),
+            changed(TaskState::Failed, Trigger::Recheck),
+        ]);
+        let task = task(TaskState::Verifying);
+        assert_eq!(
+            Recheck::read(&task, &events(all.clone()))
+                .unwrap()
+                .goes_on_from,
+            None
+        );
+
+        all.extend([
+            changed(TaskState::Verifying, Trigger::CheckFailed),
+            more_time(TaskState::Failed, &[("test", 120)]),
+        ]);
+        let recheck = Recheck::read(&task, &events(all)).unwrap();
+        assert_eq!((recheck.run, recheck.goes_on_from), (3, Some(2)));
+    }
+
+    #[test]
+    fn more_time_is_only_for_a_gate_that_ran_out_of_time_in_the_last_run() {
+        let mut all = vec![config("make test", ".env")];
+        all.extend(verified());
+        all.extend([
+            result("lint", CheckOutcome::TimedOut),
+            changed(TaskState::Verifying, Trigger::CheckFailed),
+            changed(TaskState::Failed, Trigger::Recheck),
+            result("lint", CheckOutcome::Passed),
+            result("test", CheckOutcome::TimedOut),
+            changed(TaskState::Verifying, Trigger::CheckFailed),
+        ]);
+        let all = events(all);
+        let task = task(TaskState::Failed);
+        let limit = |name: &str, secs: u64| GateLimit {
+            name: name.to_owned(),
+            timeout: Duration::from_secs(secs),
+        };
+        let why = |limits: &[GateLimit]| match ensure_more_time_fits(&task, &all, limits) {
+            Ok(()) => None,
+            Err(Error::NoMoreTime { gate, why, .. }) => Some(format!("{gate}: {why}")),
+            Err(error) => panic!("{error:?}"),
+        };
+
+        assert_eq!(why(&[]), None);
+        assert_eq!(why(&[limit("test", 1)]), None);
+        assert_eq!(why(&[limit("test", 604_800)]), None);
+        let out_of_range = "test: its limit has to be from 1s to 168h";
+        assert_eq!(why(&[limit("test", 0)]).as_deref(), Some(out_of_range));
+        assert_eq!(
+            why(&[limit("test", 604_801)]).as_deref(),
+            Some(out_of_range)
+        );
+        assert_eq!(
+            why(&[limit("test", 60), limit("test", 120)]).as_deref(),
+            Some("test: it is named twice")
+        );
+        // It ran out of time in run 1, but passed in the last run.
+        let finished = "it did not run out of time in the last run";
+        assert_eq!(why(&[limit("lint", 60)]), Some(format!("lint: {finished}")));
+        assert_eq!(why(&[limit("e2e", 60)]), Some(format!("e2e: {finished}")));
     }
 
     #[test]

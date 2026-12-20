@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 use crate::config::{Agent, Gate, LoadedConfig, OnFail, Protect, RiskLevel, RiskRule, Worktree};
 use crate::fix::Fault;
 use crate::issue::Issue;
+use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::pull_request::{PullRequestStatus, PullRequestUnreachable};
@@ -166,6 +167,12 @@ pub struct StateChanged {
     /// than this field.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub interrupted: bool,
+    /// The new limits of the gates that did not finish, if the person let them go on
+    /// with more time in a recheck. The other gates keep their results then. Each
+    /// limit applies to the later runs of the task too. Empty in events older than
+    /// this field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more_time: Vec<GateLimit>,
 }
 
 /// What a person asked for when they retried a task or started a conversation about
@@ -287,6 +294,31 @@ pub struct CheckResult {
     pub config_commit: String,
     /// A hash of the environment the check ran with.
     pub env_hash: String,
+    /// How long the check was allowed to take. `None` in events older than this field.
+    #[serde(
+        default,
+        rename = "timeout_ms",
+        with = "millis::optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub timeout: Option<Duration>,
+    /// The run in which the check ran, if this run took its result over instead
+    /// of running it again, because it went on with more time for the checks that
+    /// did not finish.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_from: Option<u32>,
+}
+
+impl CheckResult {
+    /// How a person reads that the check did not finish: `did not finish in 45m`.
+    /// `None` if it did, or if its limit was not recorded.
+    #[must_use]
+    pub fn did_not_finish(&self) -> Option<String> {
+        let limit = self
+            .timeout
+            .filter(|_| self.outcome == CheckOutcome::TimedOut)?;
+        Some(format!("did not finish in {}", crate::limit::show(limit)))
+    }
 }
 
 /// The data of [`Event::ChecksPlanned`].
@@ -805,6 +837,30 @@ pub(crate) mod millis {
     ) -> Result<Duration, D::Error> {
         u64::deserialize(deserializer).map(Duration::from_millis)
     }
+
+    /// The same for a duration that may be missing.
+    pub(crate) mod optional {
+        use std::time::Duration;
+
+        use serde::{Deserialize, Deserializer, Serializer};
+
+        #[expect(clippy::ref_option, reason = "serde passes a reference to the field")]
+        pub(crate) fn serialize<S: Serializer>(
+            duration: &Option<Duration>,
+            serializer: S,
+        ) -> Result<S::Ok, S::Error> {
+            match duration {
+                Some(duration) => super::serialize(duration, serializer),
+                None => serializer.serialize_none(),
+            }
+        }
+
+        pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
+            deserializer: D,
+        ) -> Result<Option<Duration>, D::Error> {
+            Option::<u64>::deserialize(deserializer).map(|millis| millis.map(Duration::from_millis))
+        }
+    }
 }
 
 #[cfg(test)]
@@ -825,6 +881,7 @@ mod tests {
             decision: None,
             retry: None,
             interrupted: false,
+            more_time: Vec::new(),
         }
     }
 

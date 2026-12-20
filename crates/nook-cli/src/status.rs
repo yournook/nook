@@ -1,6 +1,7 @@
 //! `nook status`: show the tasks of a project, as text or as JSON.
 
 use std::fmt::Write as _;
+use std::time::Duration;
 
 use anyhow::Context;
 use nook_core::config::OnFail;
@@ -8,6 +9,7 @@ use nook_core::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, PullRequest, Risk,
     Subject, Verdict,
 };
+use nook_core::limit;
 use nook_core::paths::NookDir;
 use nook_core::pattern::PathPattern;
 use nook_core::project::{DisplayName, Project, ProjectName, Registry};
@@ -231,6 +233,7 @@ fn details(details: &TaskDetails) -> String {
         runs,
         checks: _,
         unfinished_checks: _,
+        limits: _,
         risk,
         signals,
         decision,
@@ -408,7 +411,10 @@ fn check_sections(details: &TaskDetails) -> String {
     for run in 1..=runs {
         let ended = { details.checks.iter() }
             .filter(|check| check.run == run)
-            .map(|check| [one_line(&check.result.name), check_outcome(&check.result)]);
+            .map(|check| {
+                let outcome = check_outcome(&check.result, details.given_limit(&check.result));
+                [one_line(&check.result.name), outcome]
+            });
         let unfinished = { details.unfinished_checks.iter() }
             .filter(|check| check.run == run)
             .map(|check| [one_line(&check.name), unfinished_state(details, check)]);
@@ -466,16 +472,36 @@ fn check_log<'a>(details: &'a TaskDetails, name: &str) -> Option<&'a StepLog> {
     details.logs.iter().find(|log| log.step == check.step)
 }
 
-fn check_outcome(result: &CheckResult) -> String {
+/// How the check of `result` ended. `given` is the limit that the user gave it, if it
+/// ran with one.
+fn check_outcome(result: &CheckResult, given: Option<Duration>) -> String {
     let seconds = result.duration.as_secs_f64();
-    let outcome = match (result.outcome, result.exit_code) {
+    let mut outcome = match (result.outcome, result.exit_code) {
         (CheckOutcome::Passed, _) => format!("passed in {seconds:.1}s"),
         (CheckOutcome::Failed, Some(code)) => {
             format!("failed with exit code {code} after {seconds:.1}s")
         }
         (CheckOutcome::Failed, None) => format!("killed by a signal after {seconds:.1}s"),
-        (CheckOutcome::TimedOut, _) => format!("timed out after {seconds:.1}s"),
+        (CheckOutcome::TimedOut, _) => result
+            .did_not_finish()
+            .unwrap_or_else(|| format!("timed out after {seconds:.1}s")),
     };
+    match given {
+        Some(_) if result.outcome == CheckOutcome::TimedOut => {
+            outcome.push_str(", the limit that you gave");
+        }
+        Some(given) => {
+            let _ = write!(
+                outcome,
+                " with the limit {} that you gave",
+                limit::show(given)
+            );
+        }
+        None => {}
+    }
+    if let Some(run) = result.taken_from {
+        let _ = write!(outcome, ", kept from run {run}");
+    }
     match result.on_fail {
         OnFail::Fail => outcome,
         OnFail::Review => outcome + " (on_fail = \"review\")",

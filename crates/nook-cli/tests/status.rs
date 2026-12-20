@@ -482,6 +482,8 @@ fn check(name: &str, outcome: CheckOutcome, exit_code: Option<i32>, millis: u64)
         commit: "c0ffee".to_owned(),
         config_commit: "c0f1".to_owned(),
         env_hash: "e1".to_owned(),
+        timeout: Some(Duration::from_secs(600)),
+        taken_from: None,
     }
 }
 
@@ -768,7 +770,7 @@ fn a_failed_task_names_each_failed_check_and_its_logs() {
     for (name, outcome) in [
         ("fmt", "passed in "),
         ("test", "failed with exit code 9 after "),
-        ("e2e", "timed out after "),
+        ("e2e", "did not finish in 1s"),
     ] {
         assert!(
             text.lines().any(|line| line

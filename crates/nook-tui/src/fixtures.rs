@@ -924,6 +924,7 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         runs: 1,
         checks: Vec::new(),
         unfinished_checks: Vec::new(),
+        limits: Vec::new(),
         risk: None,
         signals: Vec::new(),
         decision: None,
@@ -1111,9 +1112,45 @@ pub(crate) fn checked(mut results: Results, name: &str, code: i32, on_fail: OnFa
             commit: "c0de".to_owned(),
             config_commit: "ba5e".to_owned(),
             env_hash: "hash".to_owned(),
+            timeout: None,
+            taken_from: None,
         },
     });
     results
+}
+
+/// Adds a check that was stopped at its limit of `limit`, and its log.
+pub(crate) fn timed_out(results: Results, name: &str, limit: Duration) -> Results {
+    let mut results = checked(results, name, 0, OnFail::Fail);
+    if let Some(check) = results.details.checks.last_mut() {
+        check.result.outcome = CheckOutcome::TimedOut;
+        check.result.exit_code = None;
+        check.result.duration = limit;
+        check.result.timeout = Some(limit);
+    }
+    results
+}
+
+/// Task 21, which failed because its gate `mutants` did not finish within 45 minutes,
+/// after `lint` passed.
+pub(crate) fn did_not_finish() -> (TaskOverview, Results) {
+    let overview = TaskOverview {
+        previous_state: Some(TaskState::Verifying),
+        ..task(
+            21,
+            TaskState::Failed,
+            "checks failed: \"mutants\" did not finish in 45m",
+            50 * 60,
+        )
+    };
+    let results = changed(
+        results(&overview),
+        &["Sort the results"],
+        &[("src/search.rs", Some((12, 4)))],
+    );
+    let results = checked(results, "lint", 0, OnFail::Fail);
+    let results = timed_out(results, "mutants", Duration::from_mins(45));
+    (overview, results)
 }
 
 /// Adds gates without a result to the last run, after those that have one.

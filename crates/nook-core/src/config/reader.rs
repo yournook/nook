@@ -13,11 +13,11 @@ use super::{
     Agent, Clipboard, ConfigFile, ConfigIssue, Gate, Notify, OnFail, PROMPT, Protect, RiskLevel,
     RiskRule, Screen, TASK,
 };
+use crate::limit;
 use crate::pattern::{InvalidPattern, PathPattern};
 
 const DEFAULT_AGENT_TIMEOUT: Duration = Duration::from_hours(1);
 const DEFAULT_CHECK_TIMEOUT: Duration = Duration::from_mins(10);
-const MAX_DURATION: Duration = Duration::from_hours(168);
 
 // The sections of Phase 1 are not read anymore. These say how to write them now.
 const AGENT_IS_A_LIST: &str =
@@ -33,38 +33,6 @@ fn join(parent: &str, key: &str) -> String {
     } else {
         format!("{parent}.{key}")
     }
-}
-
-pub(super) fn parse_duration(text: &str) -> Result<Duration, String> {
-    let invalid = || {
-        format!(
-            "invalid duration {text:?}: expected a positive whole number followed by \
-             s, m or h, such as \"90s\", \"10m\" or \"2h\""
-        )
-    };
-    let mut chars = text.chars();
-    let unit_secs: u64 = match chars.next_back() {
-        Some('s') => 1,
-        Some('m') => 60,
-        Some('h') => 3600,
-        _ => return Err(invalid()),
-    };
-    let digits = chars.as_str();
-    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Err(invalid());
-    }
-    let too_long = || format!("invalid duration {text:?}: must not exceed 168h");
-    let count: u64 = digits.parse().map_err(|_| too_long())?;
-    if count == 0 {
-        return Err(format!(
-            "invalid duration {text:?}: must be greater than zero"
-        ));
-    }
-    count
-        .checked_mul(unit_secs)
-        .map(Duration::from_secs)
-        .filter(|duration| *duration <= MAX_DURATION)
-        .ok_or_else(too_long)
 }
 
 /// Walks the parsed TOML and collects every problem, instead of stopping at
@@ -589,7 +557,7 @@ impl Reader {
 
     fn duration(&mut self, table: Option<&Table>, path: &str, key: &str) -> Option<Duration> {
         let text = self.get(table, path, key, "a string such as \"10m\"", Value::as_str)?;
-        parse_duration(text)
+        limit::parse(text)
             .map_err(|message| self.issue(join(path, key), message))
             .ok()
     }

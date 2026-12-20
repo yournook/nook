@@ -587,7 +587,7 @@ fn checks_fail() {
     fixture.assert_status(
         1,
         Failed,
-        "checks failed: \"test\" exited with code 9, \"slow\" timed out after 1s",
+        "checks failed: \"test\" exited with code 9, \"slow\" did not finish in 1s",
     );
     fixture.assert_no_process_left();
 

@@ -10,6 +10,7 @@ use nook_core::config::OnFail;
 use nook_core::event::{
     AgentNote, CheckOutcome, DiffSummary, PullRequest, Risk, Signal, Subject, Verdict,
 };
+use nook_core::limit;
 use nook_core::note::NOTE_LEFT;
 use nook_core::project::ProjectName;
 use nook_core::pull_request::{
@@ -1311,12 +1312,30 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
 
 fn gate(details: &TaskDetails, check: &CheckReport) -> Item {
     let result = &check.result;
-    let (mark, how) = match (result.outcome, result.exit_code) {
+    let (mark, mut how) = match (result.outcome, result.exit_code) {
         (CheckOutcome::Passed, _) => (("✓", Tone::Good), String::new()),
         (CheckOutcome::Failed, Some(code)) => (("✗", Tone::Bad), format!("  exit code {code}")),
         (CheckOutcome::Failed, None) => (("✗", Tone::Bad), "  killed".to_owned()),
-        (CheckOutcome::TimedOut, _) => (("✗", Tone::Bad), "  timed out".to_owned()),
+        (CheckOutcome::TimedOut, _) => {
+            let why = result.did_not_finish();
+            (
+                ("✗", Tone::Bad),
+                format!("  {}", why.as_deref().unwrap_or("timed out")),
+            )
+        }
     };
+    match details.given_limit(result) {
+        Some(_) if result.outcome == CheckOutcome::TimedOut => how.push_str(", your limit"),
+        Some(given) => {
+            how.push_str("  with your limit ");
+            how.push_str(&limit::show(given));
+        }
+        None => {}
+    }
+    if let Some(run) = result.taken_from {
+        how.push_str("  from run ");
+        how.push_str(&run.to_string());
+    }
     let (mark, tone) = mark;
     Item {
         mark: Some((Mark::Still(mark), tone)),

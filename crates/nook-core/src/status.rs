@@ -5,6 +5,7 @@
 //! describes that output, so a change here has to update it.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
@@ -16,9 +17,11 @@ use crate::event::{
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
+use crate::limit::{self, GateLimit};
 use crate::note::{self, LastMessage};
 use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable};
+use crate::recheck;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_log::{self, LogFiles, Step};
@@ -88,6 +91,10 @@ pub struct TaskDetails {
     /// The checks without a result in every run, in the order they run, which is after
     /// `checks`. A run that began before Nook recorded the names of its checks has none.
     pub unfinished_checks: Vec<UnfinishedCheck>,
+    /// The limits that the user gave gates of the task when they did not finish, the
+    /// last one for each gate. They apply to the runs since, instead of those of the
+    /// `nook.toml`.
+    pub limits: Vec<GateLimit>,
     /// The risk of the changes, once every check of the last run has ended and
     /// none failed the task. `None` for a task that was checked before this field.
     pub risk: Option<Risk>,
@@ -135,6 +142,31 @@ impl TaskDetails {
             (TaskState::Passed | TaskState::Failed, Some(run)) => run,
             _ => self.runs,
         }
+    }
+
+    /// The limit that the user gave the check of `result`, if it ran with one.
+    #[must_use]
+    pub fn given_limit(&self, result: &CheckResult) -> Option<Duration> {
+        let given = self.limits.iter().find(|limit| limit.name == result.name)?;
+        result.timeout.filter(|timeout| *timeout == given.timeout)
+    }
+
+    /// The checks of the run that decides the state of the task that did not finish
+    /// within their limit, each with the limit that Nook suggests for going on. They
+    /// are what the user can give more time, if the task can be checked again.
+    #[must_use]
+    pub fn did_not_finish(&self) -> Vec<GateLimit> {
+        let run = self.checked_run();
+        let checks = self.checks.iter().filter(|check| check.run == run);
+        let timed_out = checks.filter(|check| check.result.outcome == CheckOutcome::TimedOut);
+        timed_out
+            .filter_map(|check| {
+                Some(GateLimit {
+                    name: check.result.name.clone(),
+                    timeout: limit::suggested(check.result.timeout?),
+                })
+            })
+            .collect()
     }
 }
 
@@ -282,6 +314,7 @@ struct Found {
 pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> TaskDetails {
     let agent_runs = agent_runs(&events);
     let interactive = agent_runs.last().is_some_and(|(_, talks)| *talks);
+    let limits = recheck::limits(&events);
     let mut scope = Vec::new();
     let mut runs = vec![RunChecks::default()];
     let mut found = Found::default();
@@ -340,14 +373,7 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
         unfinished_checks,
         logs,
     } = reports(&runs, logs, &task);
-    let agent_runs: Vec<AgentReport> = agent_runs
-        .into_iter()
-        .map(|(report, talks)| AgentReport {
-            // The log of a conversation holds what its terminal showed.
-            last_message: last_message(report.run, &logs).filter(|_| !talks),
-            ..report
-        })
-        .collect();
+    let agent_runs = with_last_messages(agent_runs, &logs);
     let last = agent_runs.last().cloned();
     let (agent, prompt, agent_prompt) = last.map_or((None, None, None), |last| {
         (last.agent, last.prompt, last.agent_prompt)
@@ -377,6 +403,7 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
         runs: u32::try_from(runs.len()).unwrap_or(u32::MAX),
         checks,
         unfinished_checks,
+        limits,
         risk,
         signals,
         decision,
@@ -424,6 +451,17 @@ fn agent_runs(events: &[RecordedEvent]) -> Vec<(AgentReport, bool)> {
         }
     }
     reports
+}
+
+/// Each run of the agent with its last message from `logs`. A run in which the user
+/// talked to the agent has none, because its log holds what its terminal showed.
+fn with_last_messages(runs: Vec<(AgentReport, bool)>, logs: &[StepLog]) -> Vec<AgentReport> {
+    runs.into_iter()
+        .map(|(report, talks)| AgentReport {
+            last_message: last_message(report.run, logs).filter(|_| !talks),
+            ..report
+        })
+        .collect()
 }
 
 /// The last message of the agent of run `run`, if it has ended and its log is in `logs`.
@@ -654,6 +692,8 @@ mod tests {
                 commit: "c0ffee".to_owned(),
                 config_commit: "c0f1".to_owned(),
                 env_hash: "e1".to_owned(),
+                timeout: None,
+                taken_from: None,
             };
             self.store.record_check(self.task.id, result).unwrap();
         }

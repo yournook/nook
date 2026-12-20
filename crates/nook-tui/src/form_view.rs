@@ -3,6 +3,7 @@
 use nook_client::text::one_line;
 use nook_core::event::SignalKind;
 use nook_core::fix::{Fault, FixPlan};
+use nook_core::status::TaskDetails;
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 use ratatui::crossterm::event::KeyCode;
@@ -215,6 +216,7 @@ fn field_rows(form: &Form) -> u16 {
         Purpose::New | Purpose::Act(Action::Retry, _) => 7,
         Purpose::Act(Action::Fix, _) if form.fix.edits => 7,
         Purpose::Act(Action::Reject, _) => 3,
+        Purpose::Act(Action::Recheck, _) if form.more_time => 3,
         Purpose::Act(Action::Approve | Action::Drop, _) => 1,
         Purpose::Act(Action::PullRequest, _) => u16::from(!form.rows().is_empty()),
         Purpose::Act(Action::Stop | Action::Fix | Action::Recheck, _) => 0,
@@ -464,6 +466,34 @@ fn agents(
     }
 }
 
+/// What the dialog of a recheck says about the gates that did not finish.
+const MORE_TIME: [&str; 3] = [
+    "They run again on the same commit with these limits,",
+    "and go on from where they stopped if they can.",
+    "The other gates keep their results. nook.toml stays.",
+];
+
+/// [`unfinished`] for `task`, once its results are read.
+fn unfinished_of(app: &App, task: TaskId) -> Vec<String> {
+    match app.known(task) {
+        Known::Results(results) => unfinished(&results.details),
+        Known::Reading | Known::Failed(_) => Vec::new(),
+    }
+}
+
+/// A sentence for each gate of the run that decides the state of the task that did not
+/// finish within its limit.
+fn unfinished(details: &TaskDetails) -> Vec<String> {
+    let run = details.checked_run();
+    let checks = details.checks.iter().filter(|check| check.run == run);
+    checks
+        .filter_map(|check| {
+            let why = check.result.did_not_finish()?;
+            Some(format!("{} {why}.", check.result.name))
+        })
+        .collect()
+}
+
 fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
     let text = theme.fg(Hue::Text);
     let dim = theme.fg(Hue::Dim);
@@ -528,6 +558,16 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
             } else {
                 line("The prompt. The agent goes on from what is there.", text);
             }
+        }
+        Action::Recheck if form.more_time => {
+            says.title = format!("Give task {task} more time?");
+            for gate in unfinished_of(app, task) {
+                line(&gate, text);
+            }
+            for said in MORE_TIME {
+                line(said, text);
+            }
+            line("An empty field runs every gate again instead.", dim);
         }
         Action::Recheck => {
             says.title = format!("Check task {task} again?");
@@ -780,6 +820,13 @@ fn approval(app: &App, task: TaskId, theme: Theme, room: usize, says: &mut Says)
                 .any(|signal| signal.kind == SignalKind::NoteLeft)
             {
                 after("This says that you have read the note of the agent.", text);
+            }
+            let unfinished = unfinished(details);
+            for gate in &unfinished {
+                after(gate, theme.bold(Hue::Text));
+            }
+            if !unfinished.is_empty() {
+                after("It was not checked to its end. c gives it more time.", text);
             }
         }
     }

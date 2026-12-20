@@ -731,3 +731,44 @@ async fn a_retry_uses_a_worktree_whose_base_commit_was_not_recorded() {
     let paths = vec!["added".to_owned()];
     assert_eq!(fixture.last_diff(id), (base_commit, paths));
 }
+
+/// Taken for a task without a worktree, it would be started and not refused.
+///
+/// A run whose preparation fails never looks at the refs, so removing the worktree
+/// right after its Error does not disturb it.
+#[tokio::test]
+async fn a_retry_is_refused_if_a_worktree_that_was_never_ready_is_gone() {
+    let fixture = Fixture::new(1);
+    let path = fixture.repo.path().join("nook.toml");
+    let text = std::fs::read_to_string(path).unwrap();
+    fixture
+        .repo
+        .write_nook_toml(&format!("{text}[worktree]\nsetup = \"false\"\n"))
+        .commit("add a setup that fails");
+    let id = fixture.request().await.id;
+    let task = fixture.scheduler.wait(&fixture.project, id).await.unwrap();
+    let events = fixture.store.events(id).unwrap();
+    let has_base_commit = events
+        .iter()
+        .any(|recorded| matches!(recorded.event, Event::WorktreeCreated(_)));
+    assert!(has_base_commit, "{events:?}");
+    let was_ready = events.iter().any(|recorded| {
+        matches!(&recorded.event, Event::StateChanged(change) if change.to == TaskState::Running)
+    });
+    assert!(!was_ready, "{events:?}");
+    let worktree = task.worktree.to_str().unwrap();
+    fixture
+        .repo
+        .git(&["worktree", "remove", "--force", worktree]);
+
+    let retried = fixture
+        .scheduler
+        .retry(fixture.project.clone(), id, None, None);
+    let error = retried.await.unwrap_err();
+
+    assert!(
+        matches!(&error, Error::WorktreeGone { id: gone, path } if *gone == id && *path == task.worktree),
+        "{error:?}"
+    );
+    assert_eq!(fixture.store.events(id).unwrap(), events);
+}

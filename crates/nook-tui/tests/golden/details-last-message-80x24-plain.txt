@@ -1,0 +1,176 @@
+ nook app  ? help                   7 need you  4/4 running  1 queued  3 closed
+ ┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
+ ┃ ? undecided  1 reason, all looked at                                       ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ why it needs you                                                         │┃
+ ┃│ ○ note left                                                              │┃
+ ┃│   A retry can hang in the mailer                                         │┃
+ ┃│ gates                                                                    │┃
+ ┃│   ✓ test                                                            2.3s │┃
+ ┃│ what the agent said                                                      │┃
+ ┃│ ▸ last message                                                           │┃
+ ┃╰────────────────────────────────────────────────────────── ↑ 2  ↓ 7 more ─╯┃
+ ┃╭─ last message ───────────────────────────────────────────────────────────╮┃
+ ┃│ The mailer uses the new logger now, and every test passes.               │┃
+ ┃│                                                                          │┃
+ ┃│ <nook-note>                                                              │┃
+ ┃│ A retry can hang in the mailer                                           │┃
+ ┃│                                                                          │┃
+ ┃╰─────────────────────────────────────────────────────────────── 1-5 of 7 ─╯┃
+ ┃                                                                            ┃
+ ┃  space keys   q close   a approve   r reject   i talk   c recheck          ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+--- styles
+0:1-4 dim
+0:6-8 dim
+0:11-11 dim
+0:13-16 dim
+0:36-36 dim
+0:38-41 dim
+0:43-45 dim
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-2 bold
+1:4-4 bold
+1:6-7 bold
+1:9-9 bold
+1:12-14 bold
+1:16-18 bold
+1:20-22 bold
+1:24-29 bold
+1:31-32 bold
+1:34-36 bold
+1:38-43 bold
+1:45-54 bold
+1:56-59 dim
+1:61-62 dim
+1:64-64 dim
+1:66-67 dim
+1:69-69 bold
+1:71-71 bold
+1:73-73 bold
+1:75-75 bold
+1:77-78 bold
+2:1-1 bold
+2:11-11 dim
+2:21-21 dim
+2:23-23 bold
+2:25-27 bold
+2:29-29 dim
+2:31-31 dim
+2:33-34 dim
+2:46-52 dim
+2:54-57 dim
+2:59-61 dim
+2:63-66 dim
+2:68-71 dim
+2:73-76 dim
+2:78-78 bold
+3:1-1 bold
+3:3-3 bold
+3:5-13 bold
+3:78-78 bold
+4:1-3 bold
+4:5-8 bold
+4:10-78 bold
+5:1-2 bold
+5:4-6 bold
+5:8-9 bold
+5:11-15 bold
+5:17-19 bold
+5:77-78 bold
+6:1-2 bold
+6:4-4 dim
+6:6-9 bold
+6:11-14 bold
+6:77-78 bold
+7:1-2 bold
+7:77-78 bold
+8:1-2 bold
+8:4-8 bold
+8:77-78 bold
+9:1-2 bold
+9:6-6 bold
+9:72-75 dim
+9:77-78 bold
+10:1-2 bold
+10:4-7 bold
+10:9-11 bold
+10:13-17 bold
+10:19-22 bold
+10:77-78 bold
+11:1-2 bold
+11:6-9 bold
+11:11-17 bold
+11:77-78 bold
+12:1-60 bold
+12:62-62 dim
+12:64-64 dim
+12:67-67 dim
+12:69-69 dim
+12:71-74 dim
+12:76-78 bold
+13:1-1 bold
+13:2-3 dim
+13:5-8 bold
+13:10-16 bold
+13:18-77 dim
+13:78-78 bold
+14:1-1 bold
+14:2-2 dim
+14:77-77 dim
+14:78-78 bold
+15:1-1 bold
+15:2-2 dim
+15:77-77 dim
+15:78-78 bold
+16:1-1 bold
+16:2-2 dim
+16:77-77 dim
+16:78-78 bold
+17:1-1 bold
+17:2-2 dim
+17:77-77 dim
+17:78-78 bold
+18:1-1 bold
+18:2-2 dim
+18:77-77 dim
+18:78-78 bold
+19:1-1 bold
+19:2-65 dim
+19:67-69 dim
+19:71-72 dim
+19:74-74 dim
+19:76-77 dim
+19:78-78 bold
+20:1-1 bold
+20:78-78 bold
+21:1-1 bold
+21:4-8 bold
+21:17-17 bold
+21:27-27 bold
+21:39-39 bold
+21:50-50 bold
+21:59-59 bold
+21:78-78 bold
+22:1-78 bold
+23:2-6 dim
+23:8-11 dim
+23:15-19 dim
+23:21-24 dim
+23:28-28 dim
+23:30-36 dim
+23:40-40 dim
+23:42-47 dim
+23:51-51 dim
+23:53-56 dim
+23:60-60 dim
+23:62-68 dim
+23:72-72 dim
+23:74-77 dim

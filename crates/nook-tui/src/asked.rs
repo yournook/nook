@@ -4,6 +4,7 @@
 //! named in words.
 
 use nook_core::issue::Issue;
+use nook_core::note::FORM;
 use nook_core::status::{AgentReport, TaskDetails};
 
 use crate::doc::LineKind;
@@ -28,9 +29,11 @@ impl<'a> Added<'a> {
         };
         // The blanks at the end are lost when Nook puts the prompt into a longer text.
         let prompt = run.prompt.as_deref().unwrap_or_default().trim_end();
-        let at = whole.find(prompt).filter(|_| !prompt.is_empty());
-        // A short prompt can also be in what Nook wrote.
-        let Some(at) = at.filter(|&at| whole.rfind(prompt) == Some(at)) else {
+        // Nook always writes the same at the end, where the prompt is not.
+        let asked = whole.strip_suffix(FORM).unwrap_or(whole);
+        let at = asked.find(prompt).filter(|_| !prompt.is_empty());
+        // A short prompt can also be in what else Nook wrote.
+        let Some(at) = at.filter(|&at| asked.rfind(prompt) == Some(at)) else {
             return Self::Unclear(whole);
         };
         let before = whole[..at].trim();
@@ -199,6 +202,7 @@ fn prompt_lines(run: &AgentReport, later: &[AgentReport], issue: Option<&Issue>)
 
 #[cfg(test)]
 mod tests {
+    use nook_core::note::FORM;
     use nook_core::status::{AgentReport, TaskDetails};
     use nook_core::task::TaskState;
     use ratatui::crossterm::event::{Event, KeyCode};
@@ -252,6 +256,20 @@ mod tests {
         // It is there more than once.
         assert_eq!(added("fix", "/autofix fix"), unclear("/autofix fix"));
         assert_eq!(added("aa", "aaa"), unclear("aaa"));
+    }
+
+    #[test]
+    fn what_every_agent_is_told_about_notes_is_told_apart_from_the_prompt() {
+        // Each word is also in what Nook adds.
+        for prompt in ["Fix a", "task", "a note"] {
+            let whole = format!("/skill {prompt}\n\n{FORM}");
+            let run = agent_run(1, "claude", prompt, &whole);
+            let expected = Added::Around {
+                before: "/skill",
+                after: FORM,
+            };
+            assert_eq!(Added::to(&run), expected);
+        }
     }
 
     #[test]

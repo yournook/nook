@@ -4,7 +4,7 @@
     ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
 ▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ Nook added text before the prompt. See below.               │┃d ┃
+    ┃│ asked                                      │ │ Nook added text before and after the prompt. See below.     │┃d ┃
     ┃│ ▸ Use the new logger in th…  claude-poteto │ │                                                             │┃━━┛
     ┃│   the whole text for the agent             │ │ Use the new logger in the mailer                            │┃
     ┃│ gates                                      │ │                                                             │┃ ─╮
@@ -12,13 +12,13 @@
     ┃│ commits  1                                 │ │                                                             │┃d │
     ┃│   ccccccc Use the new logger               │ │ Nook added before it: /pstack:poteto-mode                   │┃──╯
     ┃│ changes  1 file                            │ │                                                             │┃
-    ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
-    ┃│ logs                                       │ │                                                             │┃
-    ┃│   setup                                    │ │                                                             │┃
-    ┃│   agent                                    │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
+    ┃│   src/mailer.rs                     +12 -5 │ │ Nook added after it: Nook, which started you, adds this: no │┃
+    ┃│ logs                                       │ │ body can answer you while you work. If you found something  │┃
+    ┃│   setup                                    │ │ outside this task that a person has to deal with, or could  │┃
+    ┃│   agent                                    │ │ not make a decision that is theirs, end your last message w │┃
+    ┃│                                            │ │ ith a note: a line with <nook-note>, then what they have to │┃
+    ┃│                                            │ │  know, then a line with </nook-note>. A report of what you  │┃
+    ┃│                                            │ │ did is no note. Most tasks need none, so leave it out then. │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -149,9 +149,11 @@
 6:65-68 dim
 6:70-75 dim
 6:77-79 dim
-6:81-87 dim
-6:89-91 dim
-6:93-98 dim
+6:81-85 dim
+6:87-89 dim
+6:91-97 dim
+6:99-101 dim
+6:103-108 dim
 6:114-114 line
 6:115-115 green
 6:116-116 #c1c4ce on #e3e5ec
@@ -234,37 +236,119 @@
 14:47-48 dim
 14:50-50 green
 14:52-52 line
+14:54-57 dim
+14:59-63 dim
+14:65-69 dim
+14:71-73 dim
+14:75-79 dim
+14:81-85 dim
+14:87-93 dim
+14:95-98 dim
+14:100-103 dim
+14:105-109 dim
+14:111-112 dim
 14:114-114 line
 14:115-115 green
 15:4-5 green
 15:7-10 blue bold
 15:50-50 green
 15:52-52 line
+15:54-57 dim
+15:59-61 dim
+15:63-68 dim
+15:70-72 dim
+15:74-78 dim
+15:80-82 dim
+15:84-88 dim
+15:90-91 dim
+15:93-95 dim
+15:97-101 dim
+15:103-111 dim
 15:114-114 line
 15:115-115 green
 16:4-5 green
 16:50-50 green
 16:52-52 line
+16:54-60 dim
+16:62-65 dim
+16:67-70 dim
+16:72-75 dim
+16:77-77 dim
+16:79-84 dim
+16:86-88 dim
+16:90-91 dim
+16:93-96 dim
+16:98-102 dim
+16:104-105 dim
+16:107-111 dim
 16:114-114 line
 16:115-115 green
 17:4-5 green
 17:50-50 green
 17:52-52 line
+17:54-56 dim
+17:58-61 dim
+17:63-63 dim
+17:65-72 dim
+17:74-77 dim
+17:79-80 dim
+17:82-88 dim
+17:90-92 dim
+17:94-97 dim
+17:99-102 dim
+17:104-110 dim
+17:112-112 dim
 17:114-114 line
 17:115-115 green
 18:4-5 green
 18:50-50 green
 18:52-52 line
+18:54-56 dim
+18:58-58 dim
+18:60-64 dim
+18:66-66 dim
+18:68-71 dim
+18:73-76 dim
+18:78-89 dim
+18:91-94 dim
+18:96-99 dim
+18:101-104 dim
+18:106-109 dim
+18:111-112 dim
 18:114-114 line
 18:115-115 green
 19:4-5 green
 19:50-50 green
 19:52-52 line
+19:55-59 dim
+19:61-64 dim
+19:66-66 dim
+19:68-71 dim
+19:73-76 dim
+19:78-90 dim
+19:92-92 dim
+19:94-99 dim
+19:101-102 dim
+19:104-107 dim
+19:109-111 dim
 19:114-114 line
 19:115-115 green
 20:4-5 green
 20:50-50 green
 20:52-52 line
+20:54-56 dim
+20:58-59 dim
+20:61-62 dim
+20:64-68 dim
+20:70-73 dim
+20:75-79 dim
+20:81-84 dim
+20:86-90 dim
+20:92-93 dim
+20:95-99 dim
+20:101-102 dim
+20:104-106 dim
+20:108-112 dim
 20:114-114 line
 20:115-115 green
 21:4-5 green

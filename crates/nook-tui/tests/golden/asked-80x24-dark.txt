@@ -12,12 +12,12 @@
  ┃│   ccccccc Use the new logger                                             │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 5 more ─╯┃
  ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
- ┃│ Nook added text before the prompt. See below.                            │┃
+ ┃│ Nook added text before and after the prompt. See below.                  │┃
  ┃│                                                                          │┃
  ┃│ Use the new logger in the mailer                                         │┃
  ┃│                                                                          │┃
  ┃│ The old one writes to a file that nobody reads.                          │┃
- ┃╰─────────────────────────────────────────────────────────────── 1-5 of 7 ─╯┃
+ ┃╰─────────────────────────────────────────────────────────────── 1-5 of 9 ─╯┃
  ┃                                                                            ┃
  ┃  space keys   q close   p pull request   i talk   D drop   tab next        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
@@ -166,9 +166,11 @@
 14:15-18 dim
 14:20-25 dim
 14:27-29 dim
-14:31-37 dim
-14:39-41 dim
-14:43-48 dim
+14:31-35 dim
+14:37-39 dim
+14:41-47 dim
+14:49-51 dim
+14:53-58 dim
 14:77-77 line
 14:78-78 green
 15:1-1 green

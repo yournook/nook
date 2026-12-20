@@ -12,6 +12,7 @@ use std::thread;
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_core::config::OnFail;
 use nook_core::event::{CheckOutcome, Event, SignalKind, Verdict};
+use nook_core::note::FORM;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
@@ -244,6 +245,11 @@ fn git_step(args: &[&str]) -> Step {
     Step::Git(args.iter().map(|&arg| arg.to_owned()).collect())
 }
 
+/// Says what it did, and then leaves `note` for the user.
+fn leaves_note(note: &str) -> Step {
+    Step::Stdout(format!("Done.\n\n<nook-note>\n{note}\n</nook-note>\n"))
+}
+
 /// The stored name of every kind of signal. It comes from the error that serde
 /// gives for an unknown name, so that a new kind cannot be forgotten here.
 fn every_kind() -> Vec<String> {
@@ -335,7 +341,8 @@ fn suspicious() -> (String, FakeAgent) {
             &LIB.replace("    assert_eq!(2 + 2, 4);\n", ""),
         )
         .write("src/broken.rs", "fn broken( {\n")
-        .step(git_step(&["tag", "v1"]));
+        .step(git_step(&["tag", "v1"]))
+        .step(leaves_note("the mailer can hang"));
     (config, agent)
 }
 
@@ -372,6 +379,7 @@ fn a_task_with_every_signal_it_can_have_lists_them_all_and_passes_once_approved(
                 ("test_weakened", "src/lib.rs"),
                 ("tests_not_compared", "src/broken.rs"),
                 ("ref_changed", "refs/tags/v1"),
+                ("note_left", ""),
             ][..],
         ),
         (&few, &[("nothing_changed", ""), ("no_gate", "")][..]),
@@ -502,6 +510,17 @@ fn examples() -> Vec<(SignalKind, Example, Example)> {
                     .step(git_step(&["tag", "--delete", "v1"])),
             ),
         ),
+        (
+            SignalKind::NoteLeft,
+            once(MUST, added().step(leaves_note("the mailer can hang"))),
+            // It prints what nook told it, and talks about the form.
+            once(
+                MUST,
+                added()
+                    .step(Step::Stdout(format!("a prompt\n\n{FORM}\n")))
+                    .step(Step::Stdout("I left no <nook-note> here.\n".to_owned())),
+            ),
+        ),
     ]
 }
 
@@ -548,7 +567,11 @@ fn line(event: &Event) -> Option<String> {
                 None => text,
             }
         }
-        Event::AgentPrompted(prompted) => format!("prompt: {}", prompted.prompt),
+        Event::AgentPrompted(prompted) => {
+            let prompt = prompted.prompt.strip_suffix(FORM);
+            let prompt = prompt.expect("every agent is told how to leave a note");
+            format!("prompt: {}", prompt.trim_end())
+        }
         Event::CheckResult(result) => format!("{}: {:?}", result.name, result.outcome),
         Event::SignalsFound(found) => {
             let kinds: Vec<_> = found.signals.iter().map(|found| found.kind).collect();

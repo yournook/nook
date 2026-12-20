@@ -21,7 +21,9 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 
 use crate::Error;
-use crate::event::{CheckStarted, Event, PullRequest, PushFailed, RecordedEvent, unix_millis};
+use crate::event::{
+    CheckStarted, Event, PullRequest, PushFailed, RecordedEvent, StateChanged, unix_millis,
+};
 use crate::issue::Issue;
 use crate::project::ProjectName;
 use crate::protocol::Response;
@@ -67,6 +69,9 @@ pub struct TaskOverview {
     pub push_failed: Option<PushFailed>,
     /// The issue that the user started the task from, as they read it.
     pub issue: Option<Issue>,
+    /// The first line of the last note that an agent left, until a person decides about
+    /// the task.
+    pub note: Option<String>,
 }
 
 impl TaskOverview {
@@ -110,6 +115,19 @@ impl TaskOverview {
             self.pull_request_status.as_ref(),
         )
     }
+
+    fn change_state(&mut self, change: StateChanged, at: SystemTime) {
+        self.interactive = change.interactive().unwrap_or(self.interactive);
+        self.task.state = change.to;
+        self.task.reason = change.reason;
+        self.state_since = at;
+        self.previous_state = Some(change.from);
+        self.running_check = None;
+        self.push_failed = None;
+        if change.decision.is_some() {
+            self.note = None;
+        }
+    }
 }
 
 impl From<Task> for TaskOverview {
@@ -126,6 +144,7 @@ impl From<Task> for TaskOverview {
             pull_request_unreachable: task.pull_request_unreachable.clone(),
             push_failed: task.push_failed.clone(),
             issue: task.issue.clone(),
+            note: task.note.clone(),
             task: task.into(),
         }
     }
@@ -240,18 +259,18 @@ impl LiveTasks {
                     pull_request_unreachable: None,
                     push_failed: None,
                     issue: created.issue,
+                    note: None,
                 };
                 self.tasks.insert(id, overview);
             }
             Event::StateChanged(change) => {
                 if let Some(overview) = self.tasks.get_mut(&id) {
-                    overview.interactive = change.interactive().unwrap_or(overview.interactive);
-                    overview.task.state = change.to;
-                    overview.task.reason = change.reason;
-                    overview.state_since = recorded_at;
-                    overview.previous_state = Some(change.from);
-                    overview.running_check = None;
-                    overview.push_failed = None;
+                    overview.change_state(change, recorded_at);
+                }
+            }
+            Event::NoteLeft(note) => {
+                if let Some(overview) = self.tasks.get_mut(&id) {
+                    overview.note = Some(note.first_line());
                 }
             }
             Event::CheckStarted(started) => {
@@ -421,8 +440,9 @@ mod tests {
 
     use super::{LiveTasks, Slots, TaskOverview};
     use crate::event::{
-        CheckOutcome, CheckResult, CheckStarted, CommitRecorded, DiffSummary, Event, FileChange,
-        PullRequest, PushFailed, Retry, StateChanged, TaskCreated,
+        AgentNote, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, Decider, Decision,
+        DiffSummary, Event, FileChange, PullRequest, PushFailed, Retry, StateChanged, TaskCreated,
+        Verdict,
     };
     use crate::paths::NookDir;
     use crate::protocol::Response;
@@ -442,6 +462,13 @@ mod tests {
             task: usize,
             to: TaskState,
             interactive: Option<bool>,
+        },
+        /// Moves the task as a person does who decides about it.
+        Decide {
+            task: usize,
+        },
+        LeaveNote {
+            task: usize,
         },
         StartCheck {
             task: usize,
@@ -476,6 +503,8 @@ mod tests {
             2 => proptest::option::of("[a-z ]{0,12}").prop_map(Operation::Create),
             4 => (any::<usize>(), select(TaskState::ALL.to_vec()), any::<Option<bool>>())
                 .prop_map(|(task, to, interactive)| Operation::Move { task, to, interactive }),
+            1 => any::<usize>().prop_map(|task| Operation::Decide { task }),
+            2 => any::<usize>().prop_map(|task| Operation::LeaveNote { task }),
             2 => (any::<usize>(), 1..4u32)
                 .prop_map(|(task, number)| Operation::StartCheck { task, number }),
             2 => any::<usize>().prop_map(|task| Operation::EndCheck { task }),
@@ -527,6 +556,51 @@ mod tests {
             .unwrap();
     }
 
+    fn move_to(store: &mut EventStore, id: TaskId, to: TaskState, interactive: Option<bool>) {
+        let from = store.task(id).unwrap().state;
+        let change = StateChanged {
+            from,
+            to,
+            reason: format!("{from} to {to}"),
+            decision: None,
+            retry: interactive.map(|interactive| Retry {
+                prompt: None,
+                agent: "plain".to_owned(),
+                interactive: Some(interactive),
+                fix: Vec::new(),
+            }),
+            interrupted: false,
+        };
+        // Moving a closed task back may find its branch taken.
+        let _ = store.change_state(id, change);
+    }
+
+    fn leave_note(store: &mut EventStore, id: TaskId) {
+        let note = AgentNote {
+            text: "look\nhere".to_owned(),
+            is_cut: false,
+            is_complete: true,
+        };
+        store.record_note(id, note).unwrap();
+    }
+
+    fn decide(store: &mut EventStore, id: TaskId) {
+        let change = StateChanged {
+            from: store.task(id).unwrap().state,
+            to: TaskState::Passed,
+            reason: "approved".to_owned(),
+            decision: Some(Decision {
+                by: Decider::User,
+                commit: "c0ffee".to_owned(),
+                verdict: Verdict::Approved { reason: None },
+            }),
+            retry: None,
+            interrupted: false,
+        };
+        // As for any other move.
+        let _ = store.change_state(id, change);
+    }
+
     fn fail_to_push(store: &mut EventStore, id: TaskId) {
         let failed = PushFailed {
             commit: "c0ffee".to_owned(),
@@ -575,22 +649,17 @@ mod tests {
                 interactive,
             } => {
                 if let Some(id) = pick(*task) {
-                    let from = store.task(id).unwrap().state;
-                    let change = StateChanged {
-                        from,
-                        to: *to,
-                        reason: format!("{from} to {to}"),
-                        decision: None,
-                        retry: interactive.map(|interactive| Retry {
-                            prompt: None,
-                            agent: "plain".to_owned(),
-                            interactive: Some(interactive),
-                            fix: Vec::new(),
-                        }),
-                        interrupted: false,
-                    };
-                    // Moving a closed task back may find its branch taken.
-                    let _ = store.change_state(id, change);
+                    move_to(store, id, *to, *interactive);
+                }
+            }
+            Operation::Decide { task } => {
+                if let Some(id) = pick(*task) {
+                    decide(store, id);
+                }
+            }
+            Operation::LeaveNote { task } => {
+                if let Some(id) = pick(*task) {
+                    leave_note(store, id);
                 }
             }
             Operation::StartCheck { task, number } => {
@@ -689,6 +758,35 @@ mod tests {
             };
             prop_assert_eq!(live.tasks().cloned().collect::<Vec<_>>(), tasks);
         }
+    }
+
+    #[test]
+    fn a_task_has_the_first_line_of_its_note_until_a_person_decides() {
+        let home = TempHome::new();
+        let nook = NookDir::new(home.nook_dir());
+        let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+        let mut live = LiveTasks::default();
+        live.apply(snapshot_message(&store));
+        let mut seq = 0;
+        let mut note_after = |operation| {
+            run(&mut store, &operation);
+            for recorded in store.events_after(seq, usize::MAX >> 1).unwrap() {
+                seq = recorded.seq;
+                live.apply(Response::Event(Box::new(recorded)));
+            }
+            live.tasks().next().unwrap().note.clone()
+        };
+        let look = Some("look".to_owned());
+        let failed = Operation::Move {
+            task: 0,
+            to: TaskState::Failed,
+            interactive: None,
+        };
+
+        assert_eq!(note_after(Operation::Create(None)), None);
+        assert_eq!(note_after(Operation::LeaveNote { task: 0 }), look);
+        assert_eq!(note_after(failed), look);
+        assert_eq!(note_after(Operation::Decide { task: 0 }), None);
     }
 
     #[test]

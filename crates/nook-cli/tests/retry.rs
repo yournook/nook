@@ -8,6 +8,7 @@ use std::process::{Output, Stdio};
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_core::event::{Event, TaskCreated};
+use nook_core::note::FORM;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
@@ -230,7 +231,7 @@ fn a_retry_that_fixes_the_check_passes_with_the_commits_of_both_runs() {
     );
     assert_eq!(details["diff"]["base_commit"], base);
     assert_eq!(changed(&details), ["code", "first"]);
-    assert_eq!(fixture.agents[1].args(), ["a prompt"]);
+    assert_eq!(fixture.agents[1].args(), [format!("a prompt\n\n{FORM}")]);
 
     // Everything about the first run is still there.
     let logs = details["logs"].as_array().expect("an array");
@@ -286,7 +287,10 @@ fn a_rejected_task_is_retried_with_another_prompt() {
     let details = fixture.retry(&["--prompt", "change something"]);
 
     assert_eq!(details["state"], "passed");
-    assert_eq!(fixture.agents[1].args(), ["change something"]);
+    assert_eq!(
+        fixture.agents[1].args(),
+        [format!("change something\n\n{FORM}")]
+    );
     assert_eq!(details["prompt"], "change something");
     let prompts: Vec<_> = details["agent_runs"]
         .as_array()
@@ -449,7 +453,7 @@ fn a_retry_at_the_limit_waits_behind_the_tasks_that_were_queued_before() {
         fixture.wait_until_ended(id);
         assert_eq!(fixture.task(id).state, TaskState::Passed, "task {id}");
     }
-    assert_eq!(fixture.agents[3].args(), ["again"]);
+    assert_eq!(fixture.agents[3].args(), [format!("again\n\n{FORM}")]);
 }
 
 #[test]

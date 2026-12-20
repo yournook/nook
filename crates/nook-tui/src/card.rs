@@ -4,6 +4,7 @@
 use std::time::SystemTime;
 
 use nook_core::event::PullRequest;
+use nook_core::note::NOTE_LEFT;
 use nook_core::pull_request::{
     PullRequestCheck, PullRequestCheckOutcome, PullRequestStatus, Review, ReviewVerdict,
 };
@@ -120,14 +121,34 @@ pub(crate) fn reason(overview: &TaskOverview, now: SystemTime) -> String {
             Some(check) => format!("gate {} of {}: {}", check.number, check.total, check.name),
             None => "verifying".to_owned(),
         },
+        TaskState::NeedsReview => match &overview.note {
+            Some(note) => note_first(note, &overview.task.reason),
+            None => overview.task.reason.clone(),
+        },
+        // Why it stopped comes first. The details have the note.
+        TaskState::Failed | TaskState::Error if overview.note.is_some() => {
+            format!("note · {}", overview.task.reason)
+        }
         TaskState::Queued
-        | TaskState::NeedsReview
         | TaskState::Failed
         | TaskState::Error
         | TaskState::Cleaned
         | TaskState::Dropped
         | TaskState::Merged => overview.task.reason.clone(),
         TaskState::Passed => passed_reason(overview, now),
+    }
+}
+
+/// Why a task with the `note` needs the user. The note is at the end of `reason`, where a
+/// card has no room for it, so it goes to the beginning, before what else was found.
+fn note_first(note: &str, reason: &str) -> String {
+    let other = reason.split(NOTE_LEFT).next().unwrap_or_default();
+    let other = other.trim_end_matches(", ");
+    // Nothing but the note was found.
+    if other.is_empty() || other.ends_with(" but ") {
+        format!("note: {note}")
+    } else {
+        format!("note: {note} · {other}")
     }
 }
 
@@ -374,6 +395,45 @@ mod tests {
         assert_eq!(ago(5 * 3600), "5h");
         assert_eq!(ago(86399), "23h");
         assert_eq!(ago(3 * 86400 + 5), "3d");
+    }
+
+    #[test]
+    fn a_note_is_the_first_thing_that_a_card_says_until_the_task_is_decided() {
+        let said = |state, text: &str| {
+            let overview = TaskOverview {
+                note: Some("the docs are wrong".to_owned()),
+                ..task(7, state, text, 1)
+            };
+            reason(&overview, now())
+        };
+        let left = "the agent left a note: the docs are wrong";
+        for (text, expected) in [
+            (
+                format!("every check passed, but {left}"),
+                "note: the docs are wrong",
+            ),
+            (left.to_owned(), "note: the docs are wrong"),
+            (
+                format!("every check passed, but the tests are protected, {left}"),
+                "note: the docs are wrong · every check passed, but the tests are protected",
+            ),
+            (
+                format!("nothing was checked, {left}, {left}"),
+                "note: the docs are wrong · nothing was checked",
+            ),
+        ] {
+            assert_eq!(said(TaskState::NeedsReview, &text), expected);
+        }
+        for state in [TaskState::Failed, TaskState::Error] {
+            assert_eq!(said(state, "exit code 1"), "note · exit code 1");
+        }
+        // It works, or nobody has to do anything.
+        assert_eq!(said(TaskState::Running, "ready"), "the agent works");
+        for state in [TaskState::Queued, TaskState::Dropped, TaskState::Cleaned] {
+            assert_eq!(said(state, "why"), "why");
+        }
+        let without = task(7, TaskState::Failed, "exit code 1", 1);
+        assert_eq!(reason(&without, now()), "exit code 1");
     }
 
     #[test]

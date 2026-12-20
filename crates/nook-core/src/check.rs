@@ -40,6 +40,7 @@ use crate::environment::{CheckVariables, Environment};
 use crate::error::{describe, describe_exit};
 use crate::event::{CheckOutcome, CheckResult, CheckStarted, DiffSummary, RefChange, StateChanged};
 use crate::judgment::{self, EarlierCheck, EndedCheck, Facts};
+use crate::note;
 use crate::prepared;
 use crate::project::ProjectName;
 use crate::refs;
@@ -161,7 +162,9 @@ pub async fn run(
             &run.config.config.risk,
             &store.created(id)?.scope,
         );
-        let ref_changes = refs::recorded(store.events(id)?);
+        let events = store.events(id)?;
+        let notes = note::unread(&events);
+        let ref_changes = refs::recorded(events);
         let signals = judgment::signals(&Facts {
             changes: run.changes,
             checks: &checks,
@@ -170,6 +173,7 @@ pub async fn run(
             earlier: run.earlier,
             rust_files: &rust_files,
             ref_changes: &ref_changes,
+            notes: &notes,
         });
         judgment::judge(store, id, risk, signals)?
     } else {

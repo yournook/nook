@@ -12,6 +12,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use common::{LONG, StopDaemon};
+use nook_core::note::FORM;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{PROTOCOL_VERSION, Request, Response};
@@ -474,7 +475,7 @@ fn the_agent_gets_the_prompt_and_works_on_the_branch_that_was_asked_for() {
     let output = fixture.output(&["--branch", "feature/x", "--wait"]);
 
     assert!(output.status.success(), "{}", stderr_of(&output));
-    assert_eq!(fixture.agent.args(), ["a prompt"]);
+    assert_eq!(fixture.agent.args(), [format!("a prompt\n\n{FORM}")]);
     assert_eq!(fixture.tasks()[0].branch, "feature/x");
     assert_eq!(fixture.repo.git(&["show", "feature/x:added"]), "x");
 }
@@ -560,8 +561,8 @@ fn each_agent_gets_the_text_of_its_own_prompt_and_the_status_shows_both_texts() 
     nook(&["run", task, "--wait"]);
     nook(&["run", task, "--wait", "--agent", "second"]);
 
-    let first_text = format!("/skill {task} (be brief)");
-    let second_text = format!("Please: {task}");
+    let first_text = format!("/skill {task} (be brief)\n\n{FORM}");
+    let second_text = format!("Please: {task}\n\n{FORM}");
     assert_eq!(first.args(), ["--", &first_text]);
     assert_eq!(second.args(), [second_text.as_str()]);
     for (id, agent, whole) in [("1", "first", first_text), ("2", "second", second_text)] {

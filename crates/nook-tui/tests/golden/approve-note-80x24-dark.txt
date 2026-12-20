@@ -1,0 +1,326 @@
+ nook app  ? help                   7 need you  4/4 running  1 queued  3 closed
+ ┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
+ ┃ ? undecided  1 reason, all looked at                                       ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃╭─ Approve task 11? ─────────────────────────────────────────────────── ✕ ─╮┃
+ ┃│ Use the new logger in the mailer                                         │┃
+ ┃│                                                                          │┃
+ ┃│ ○ note left  A retry can hang in the mailer                              │┃
+ ┃│ You have looked at every reason.                                         │┃
+ ┃│ This says that you have read the note of the agent.                      │┃
+ ┃│ Nothing is merged. Merging stays with you.                               │┃
+ ┃│                                                                          │┃
+ ┃│ Note, if you want to keep one                                            │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│  enter approve   esc cancel                                              │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  space keys   q close   a approve   r reject   i talk   c recheck          ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+--- styles
+0:0-0 on #1c1c2b
+0:1-4 #5b4e74 on #1c1c2b bold
+0:5-5 on #1c1c2b
+0:6-8 #5b5e73 on #1c1c2b bold
+0:9-9 on #1c1c2b
+0:10-10 on #252536
+0:11-11 #6b635b on #252536 bold
+0:12-12 on #252536
+0:13-16 #5b5e73 on #252536
+0:17-17 on #252536
+0:18-34 on #1c1c2b
+0:35-35 on #6b635b
+0:36-36 #191927 on #6b635b bold
+0:37-37 on #6b635b
+0:38-41 #191927 on #6b635b bold
+0:42-42 on #6b635b
+0:43-45 #191927 on #6b635b bold
+0:46-46 on #6b635b
+0:47-47 on #1c1c2b
+0:48-50 hover on #1c1c2b
+0:51-51 on #1c1c2b
+0:52-58 hover on #1c1c2b
+0:59-60 on #1c1c2b
+0:61-61 hover on #1c1c2b
+0:62-62 on #1c1c2b
+0:63-68 hover on #1c1c2b
+0:69-70 on #1c1c2b
+0:71-71 hover on #1c1c2b
+0:72-72 on #1c1c2b
+0:73-78 hover on #1c1c2b
+0:79-79 on #1c1c2b
+1:1-2 yellow
+1:4-4 yellow bold
+1:6-7 yellow bold
+1:9-9 yellow bold
+1:12-14 yellow bold
+1:16-18 yellow bold
+1:20-22 yellow bold
+1:24-29 yellow bold
+1:31-32 yellow bold
+1:34-36 yellow bold
+1:38-43 yellow bold
+1:45-54 yellow
+1:56-59 dim
+1:61-62 dim
+1:64-64 dim
+1:66-67 dim
+1:69-69 yellow
+1:70-70 on surface
+1:71-71 yellow on surface bold
+1:72-72 on surface
+1:73-73 yellow
+1:74-74 on surface
+1:75-75 on surface bold
+1:76-76 on surface
+1:77-78 yellow
+2:1-1 yellow
+2:3-3 green
+2:5-9 green
+2:11-11 line
+2:13-13 green
+2:15-19 green
+2:21-21 line
+2:23-23 yellow bold
+2:25-27 yellow bold
+2:29-29 line
+2:31-31 dim
+2:33-34 dim
+2:46-52 dim
+2:54-57 dim
+2:59-61 dim
+2:63-66 dim
+2:68-71 dim
+2:73-76 dim
+2:78-78 yellow
+3:1-1 yellow
+3:2-2 on panel
+3:3-3 yellow on panel bold
+3:4-4 on panel
+3:5-13 yellow on panel bold
+3:14-77 on panel
+3:78-78 yellow
+4:1-3 yellow
+4:5-8 yellow bold
+4:10-78 yellow
+5:1-1 yellow
+5:2-3 green on panel
+5:4-4 on panel
+5:5-11 green on panel bold
+5:12-12 on panel
+5:13-16 green on panel bold
+5:17-17 on panel
+5:18-20 green on panel bold
+5:21-21 on panel
+5:22-72 green on panel
+5:73-73 on surface
+5:74-74 on surface bold
+5:75-75 on surface
+5:76-77 green on panel
+5:78-78 yellow
+6:0-0 on #252536
+6:1-1 yellow
+6:2-2 green on panel
+6:3-3 on panel
+6:4-6 on panel bold
+6:7-7 on panel
+6:8-10 on panel bold
+6:11-11 on panel
+6:12-14 on panel bold
+6:15-15 on panel
+6:16-21 on panel bold
+6:22-22 on panel
+6:23-24 on panel bold
+6:25-25 on panel
+6:26-28 on panel bold
+6:29-29 on panel
+6:30-35 on panel bold
+6:36-76 on panel
+6:77-77 green on panel
+6:78-78 yellow
+6:79-79 on #252536
+7:1-1 yellow
+7:2-2 green on panel
+7:3-76 on panel
+7:77-77 green on panel
+7:78-78 yellow
+8:1-1 yellow
+8:2-2 green on panel
+8:3-3 on panel
+8:4-4 dim on panel
+8:5-5 on panel
+8:6-9 dim on panel
+8:10-10 on panel
+8:11-14 dim on panel
+8:15-16 on panel
+8:17-17 dim on panel
+8:18-18 on panel
+8:19-23 dim on panel
+8:24-24 on panel
+8:25-27 dim on panel
+8:28-28 on panel
+8:29-32 dim on panel
+8:33-33 on panel
+8:34-35 dim on panel
+8:36-36 on panel
+8:37-39 dim on panel
+8:40-40 on panel
+8:41-46 dim on panel
+8:47-76 on panel
+8:77-77 green on panel
+8:78-78 yellow
+9:1-1 yellow
+9:2-2 green on panel
+9:3-76 on panel
+9:77-77 green on panel
+9:78-78 yellow
+10:1-1 yellow
+10:2-2 green on panel
+10:3-76 on panel
+10:77-77 green on panel
+10:78-78 yellow
+11:1-1 yellow
+11:2-2 green on panel
+11:3-3 on panel
+11:4-10 dim on panel
+11:11-11 on panel
+11:12-13 dim on panel
+11:14-14 on panel
+11:15-21 dim on panel
+11:22-22 on panel
+11:23-29 dim on panel
+11:30-30 on panel
+11:31-35 dim on panel
+11:36-36 on panel
+11:37-40 dim on panel
+11:41-41 on panel
+11:42-45 dim on panel
+11:46-76 on panel
+11:77-77 green on panel
+11:78-78 yellow
+12:1-1 yellow
+12:2-2 green on panel
+12:3-76 on panel
+12:77-77 green on panel
+12:78-78 yellow
+13:1-1 yellow
+13:2-2 green on panel
+13:3-76 on panel
+13:77-77 green on panel
+13:78-78 yellow
+14:1-1 yellow
+14:2-2 green on panel
+14:3-3 on panel
+14:4-75 on surface
+14:76-76 on panel
+14:77-77 green on panel
+14:78-78 yellow
+15:1-1 yellow
+15:2-2 green on panel
+15:3-76 on panel
+15:77-77 green on panel
+15:78-78 yellow
+16:1-1 yellow
+16:2-2 green on panel
+16:3-76 on panel
+16:77-77 green on panel
+16:78-78 yellow
+17:1-1 yellow
+17:2-2 green on panel
+17:3-3 on panel
+17:4-4 on green
+17:5-9 ink on green bold
+17:10-10 on green
+17:11-17 ink on green bold
+17:18-18 on green
+17:19-19 on panel
+17:20-20 on surface
+17:21-23 yellow on surface bold
+17:24-31 on surface
+17:32-76 on panel
+17:77-77 green on panel
+17:78-78 yellow
+18:1-1 yellow
+18:2-77 green on panel
+18:78-78 yellow
+19:1-1 yellow
+19:2-77 line
+19:78-78 yellow
+20:1-1 yellow
+20:78-78 yellow
+21:1-1 yellow
+21:2-2 on panel
+21:3-3 on surface
+21:4-8 yellow on surface bold
+21:9-14 on surface
+21:15-15 on panel
+21:16-16 on surface
+21:17-17 yellow on surface bold
+21:18-24 on surface
+21:25-25 on panel
+21:26-26 on surface
+21:27-27 yellow on surface bold
+21:28-36 on surface
+21:37-37 on panel
+21:38-38 on surface
+21:39-39 yellow on surface bold
+21:40-47 on surface
+21:48-48 on panel
+21:49-49 on surface
+21:50-50 yellow on surface bold
+21:51-56 on surface
+21:57-57 on panel
+21:58-58 on surface
+21:59-59 yellow on surface bold
+21:60-68 on surface
+21:69-77 on panel
+21:78-78 yellow
+22:1-78 yellow
+23:0-0 on #1c1c2b
+23:1-1 on #252536
+23:2-6 #6b635b on #252536 bold
+23:7-7 on #252536
+23:8-11 #5b5e73 on #252536
+23:12-12 on #252536
+23:13-13 on #1c1c2b
+23:14-14 on #252536
+23:15-19 #6b635b on #252536 bold
+23:20-20 on #252536
+23:21-24 #5b5e73 on #252536
+23:25-25 on #252536
+23:26-26 on #1c1c2b
+23:27-27 on #252536
+23:28-28 #6b635b on #252536 bold
+23:29-29 on #252536
+23:30-36 #5b5e73 on #252536
+23:37-37 on #252536
+23:38-38 on #1c1c2b
+23:39-39 on #252536
+23:40-40 #6b635b on #252536 bold
+23:41-41 on #252536
+23:42-47 #5b5e73 on #252536
+23:48-48 on #252536
+23:49-49 on #1c1c2b
+23:50-50 on #252536
+23:51-51 #6b635b on #252536 bold
+23:52-52 on #252536
+23:53-56 #5b5e73 on #252536
+23:57-57 on #252536
+23:58-58 on #1c1c2b
+23:59-59 on #252536
+23:60-60 #6b635b on #252536 bold
+23:61-61 on #252536
+23:62-68 #5b5e73 on #252536
+23:69-69 on #252536
+23:70-70 on #1c1c2b
+23:71-71 on #252536
+23:72-72 #6b635b on #252536 bold
+23:73-73 on #252536
+23:74-77 #5b5e73 on #252536
+23:78-78 on #252536
+23:79-79 on #1c1c2b

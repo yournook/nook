@@ -17,6 +17,7 @@ use nook_core::event::{
     StateChanged, Subject, TaskCreated, Verdict,
 };
 use nook_core::issue::Issue;
+use nook_core::note::FORM;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::pull_request::{
@@ -766,8 +767,9 @@ fn the_tasks_of_a_phase_1_database_are_read_and_the_queued_one_runs() {
         }
     });
     assert_eq!(queued["agent"], "default");
-    assert_eq!(queued["agent_prompt"], "/skill was queued");
-    assert_eq!(agent.args(), ["/skill was queued"]);
+    let whole = format!("/skill was queued\n\n{FORM}");
+    assert_eq!(queued["agent_prompt"], whole);
+    assert_eq!(agent.args(), [whole]);
 }
 
 #[test]

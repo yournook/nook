@@ -26,16 +26,17 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// A project whose agent is the shell script in the prompt, with `checks`
-    /// after one another. The file `code` is tracked and holds `base`.
+    /// A project whose agent is the shell script in the prompt, without what Nook adds
+    /// to it, with `checks` after one another. The file `code` is tracked and holds
+    /// `base`.
     fn new(checks: &[&str]) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
         repo.git(&["config", "user.name", "Dev"]);
         repo.git(&["config", "user.email", "dev@example.com"]);
-        let mut config =
-            "[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\nargs = [\"-ec\", \"{prompt}\"]\n"
-                .to_owned();
+        let mut config = "[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\n\
+             args = [\"-ec\", 'eval \"${1%Nook, which started you*}\"', \"agent\", \"{prompt}\"]\n"
+            .to_owned();
         for (index, check) in checks.iter().enumerate() {
             let _ = write!(
                 config,

@@ -564,12 +564,18 @@ pub(crate) fn plain(text: &str) -> String {
             '\u{1b}' => match chars.next() {
                 // It ends with a letter or a character like it.
                 Some('[') => {
-                    chars.find(|char| matches!(char, '@'..='~'));
+                    while chars.next_if(|char| matches!(char, ' '..='?')).is_some() {}
+                    chars.next_if(|char| matches!(char, '@'..='~'));
                 }
-                // A title or a link, which ends with BEL or with ESC and a backslash.
+                // A title or a link, which ends with BEL or with ESC and a backslash. One
+                // that has no end in its line must not take the text after it along.
                 Some(']') => {
-                    chars.find(|char| matches!(char, '\u{7}' | '\u{1b}'));
-                    chars.next_if_eq(&'\\');
+                    let mut rest = chars.clone();
+                    let end = rest.find(|char| matches!(char, '\u{7}' | '\u{1b}' | '\n'));
+                    if matches!(end, Some('\u{7}' | '\u{1b}')) {
+                        rest.next_if_eq(&'\\');
+                        chars = rest;
+                    }
                 }
                 _ => {}
             },

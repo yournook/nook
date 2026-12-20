@@ -17,6 +17,7 @@
 mod gate_not_passed;
 mod high_risk;
 mod no_gate;
+mod note_left;
 mod nothing_changed;
 mod protected_file_changed;
 mod ref_changed;
@@ -29,7 +30,9 @@ pub use risk::risk;
 
 use crate::Error;
 use crate::config::{LoadedConfig, OnFail};
-use crate::event::{CheckResult, DiffSummary, RefChange, Risk, Signal, SignalKind, SignalsFound};
+use crate::event::{
+    AgentNote, CheckResult, DiffSummary, RefChange, Risk, Signal, SignalKind, SignalsFound,
+};
 use crate::rust_tests::RustFile;
 use crate::store::EventStore;
 use crate::task::TaskId;
@@ -55,6 +58,9 @@ pub struct Facts<'a> {
     /// Every ref and shared Git setting that changed while this run or an earlier
     /// one was active, oldest first.
     pub ref_changes: &'a [RefChange],
+    /// The notes of this run and of earlier ones that no person has decided about yet,
+    /// each with its run, oldest first.
+    pub notes: &'a [(u32, AgentNote)],
 }
 
 /// A check that ended in an earlier run of a task.
@@ -101,6 +107,7 @@ const DETECTORS: &[Detector] = &[
     test_weakened::detect,
     tests_not_compared::detect,
     ref_changed::detect,
+    note_left::detect,
 ];
 
 /// Every signal in `facts`, in the order of [`Signal`].
@@ -140,7 +147,8 @@ pub(crate) fn judge(
         | SignalKind::ResultChanged
         | SignalKind::TestWeakened
         | SignalKind::TestsNotCompared
-        | SignalKind::RefChanged => true,
+        | SignalKind::RefChanged
+        | SignalKind::NoteLeft => true,
         SignalKind::NoGate | SignalKind::GateNotPassed => false,
     });
     let reason = if every_check_passed {
@@ -199,6 +207,7 @@ mod tests {
             earlier: &[],
             rust_files: &[],
             ref_changes: &[],
+            notes: &[],
         })
     }
 

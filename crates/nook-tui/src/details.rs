@@ -7,7 +7,10 @@ use std::time::SystemTime;
 use nook_client::text::one_line;
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
-use nook_core::event::{CheckOutcome, DiffSummary, PullRequest, Risk, Signal, Subject, Verdict};
+use nook_core::event::{
+    AgentNote, CheckOutcome, DiffSummary, PullRequest, Risk, Signal, Subject, Verdict,
+};
+use nook_core::note::NOTE_LEFT;
 use nook_core::project::ProjectName;
 use nook_core::pull_request::{
     Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
@@ -24,7 +27,7 @@ use crate::motion::Mark;
 use crate::patch::counts_of;
 use crate::reader::{Piece, Results, Source, Wanted};
 use crate::talk::can_start;
-use crate::text::fold;
+use crate::text::{fit, fit_end, fold};
 use crate::theme::Hue;
 
 /// What a thing means, which decides its color.
@@ -66,6 +69,10 @@ enum ItemId {
     Commit(String),
     File(String),
     Step(String),
+    /// The note of a run that is no signal, or not anymore.
+    Note(u32),
+    /// The last message of the agent of a run.
+    Message(u32),
 }
 
 /// What is shown of a chosen item.
@@ -131,6 +138,20 @@ pub(crate) fn about_of(signal: &Signal) -> Option<String> {
     signal.subject.as_ref().map(|subject| match subject {
         Subject::Check { name } => name.clone(),
         Subject::File { .. } | Subject::Ref { .. } => subject.to_string(),
+        Subject::Note { .. } => {
+            let line = signal.detail.strip_prefix(NOTE_LEFT);
+            line.unwrap_or(&signal.detail).to_owned()
+        }
+    })
+}
+
+/// What [`about_of`] says in at most `room` columns. The end of a path matters most, and
+/// the beginning of a note.
+pub(crate) fn fit_about(signal: &Signal, room: usize) -> Option<String> {
+    let about = about_of(signal)?;
+    Some(match signal.subject {
+        Some(Subject::Note { .. }) => fit(&about, room),
+        _ => fit_end(&about, room),
     })
 }
 
@@ -733,6 +754,10 @@ fn sections(results: &Results) -> Vec<Section> {
         };
         all.push(section(title, tone, vec![item]));
     }
+    let notes = other_notes(details);
+    if !notes.is_empty() {
+        all.push(section("the agent left a note", Tone::Waits, notes));
+    }
     all.extend(details.push_failed.as_ref().map(|failed| {
         let title = if details.pull_request.is_some() {
             "not pushed"
@@ -770,6 +795,10 @@ fn sections(results: &Results) -> Vec<Section> {
     let last = details.checked_run();
     all.extend(gates(results, last));
     all.extend(decision(details));
+    let messages = last_messages(details);
+    if !messages.is_empty() {
+        all.push(section("what the agent said", Tone::Busy, messages));
+    }
     if let Some(diff) = &details.diff {
         all.push(commits(results, details, fixed.len()));
         all.push(changes(details, diff));
@@ -790,6 +819,65 @@ fn section(title: &str, tone: Tone, items: Vec<Item>) -> Section {
         tone,
         items,
     }
+}
+
+/// `name`, with the number of the run if there are several.
+fn of_run(details: &TaskDetails, name: &str, run: u32) -> String {
+    if details.agent_runs.len() > 1 {
+        format!("{name}  run {run}")
+    } else {
+        name.to_owned()
+    }
+}
+
+/// What is said above a note.
+fn above_note(note: &AgentNote) -> String {
+    let caveat = note.caveat();
+    let caveat = caveat.map_or_else(String::new, |caveat| format!(" ({caveat})"));
+    format!("The agent wrote this, and it can be wrong.{caveat}")
+}
+
+/// The notes that are not among the signals, because the task did not get that far or is
+/// decided, the last one first.
+fn other_notes(details: &TaskDetails) -> Vec<Item> {
+    let is_signal = |run: u32| {
+        let mut signals = details.signals.iter();
+        signals.any(|signal| signal.subject == Some(Subject::Note { run }))
+    };
+    let runs = details.agent_runs.iter().rev();
+    runs.filter(|report| !is_signal(report.run))
+        .filter_map(|report| {
+            let note = report.note.as_ref()?;
+            Some(Item {
+                title: of_run(details, "note of the agent", report.run),
+                note: Some(above_note(note)),
+                right: of_run(details, "", report.run).trim().to_owned(),
+                ..Item::new(
+                    ItemId::Note(report.run),
+                    note.first_line(),
+                    Show::Text(note.text.clone()),
+                )
+            })
+        })
+        .collect()
+}
+
+/// The last message of the agent of each run, the last one first.
+fn last_messages(details: &TaskDetails) -> Vec<Item> {
+    let runs = details.agent_runs.iter().rev();
+    runs.filter_map(|report| {
+        let message = report.last_message.as_ref()?;
+        let more = "The agent printed more before this, which is in its log.";
+        Some(Item {
+            note: message.is_cut.then(|| more.to_owned()),
+            ..Item::new(
+                ItemId::Message(report.run),
+                of_run(details, "last message", report.run),
+                Show::Text(message.text.clone()),
+            )
+        })
+    })
+    .collect()
 }
 
 pub(crate) fn is_gate(log: &StepLog) -> bool {
@@ -1150,8 +1238,26 @@ fn asked_items(details: &TaskDetails) -> Vec<Item> {
 }
 
 /// The item of a signal. It shows what the signal is about: the file in the
-/// diff, or the log of the check.
+/// diff, the log of the check, or the whole note.
 fn signal(details: &TaskDetails, signal: &Signal) -> Item {
+    let left = |run: u32| {
+        let mut runs = details.agent_runs.iter();
+        runs.find(|report| report.run == run)?.note.as_ref()
+    };
+    if let Some(Subject::Note { run }) = signal.subject
+        && let Some(note) = left(run)
+    {
+        return Item {
+            title: of_run(details, "note of the agent", run),
+            about: about_of(signal),
+            note: Some(above_note(note)),
+            ..Item::new(
+                ItemId::Signal(signal.clone()),
+                kind_of(signal),
+                Show::Text(note.text.clone()),
+            )
+        };
+    }
     let changed = |path: &str| {
         let mut files = details.diff.iter().flat_map(|diff| &diff.files);
         files.any(|file| file.path == path)
@@ -1175,7 +1281,7 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
             let text = format!("{name}\n\nbefore  {}\nafter   {}\n", held(old), held(new));
             (name.clone(), Show::Text(text))
         }
-        Some(Subject::File { .. } | Subject::Check { .. }) | None => {
+        Some(Subject::File { .. } | Subject::Check { .. } | Subject::Note { .. }) | None => {
             let text = Show::Text(signal.detail.clone());
             (kind_of(signal), text)
         }
@@ -1272,9 +1378,10 @@ fn log_of(details: &TaskDetails, step: &str) -> Show {
 
 #[cfg(test)]
 mod tests {
-    use nook_core::event::{PushFailed, SignalKind, Subject};
+    use nook_core::event::{AgentNote, PushFailed, SignalKind, Subject};
+    use nook_core::note::{LastMessage, NOTE_LEFT};
     use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
-    use nook_core::status::{CheckReport, StepLog, TaskDetails};
+    use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails};
     use nook_core::subscription::TaskOverview;
     use nook_core::task::{TaskId, TaskState};
     use ratatui::crossterm::event::{
@@ -1284,10 +1391,10 @@ mod tests {
     use super::Pane;
     use crate::app::App;
     use crate::fixtures::{
-        answer, app, changed, conflicting, controls, github, give_results, in_state, log,
-        lose_github, mika_asks_for_changes, named, observe, open, render, results, several_signals,
-        signal, task, test_fails_on_github, text, with_check, with_comment, with_log, with_review,
-        with_status,
+        LANGUAGES, agent_run, answer, app, asked_in, changed, conflicting, controls, github,
+        give_results, in_state, log, lose_github, mika_asks_for_changes, named, note, observe,
+        open, press_keys, render, results, several_signals, signal, task, test_fails_on_github,
+        text, with_a_note, with_check, with_comment, with_log, with_review, with_status,
     };
     use crate::reader::{Piece, Read, Results, Source};
     use crate::theme::Scheme;
@@ -1364,6 +1471,204 @@ mod tests {
             errors.contains("the output in /logs/check-2.stderr"),
             "{errors}"
         );
+    }
+
+    /// A run of the agent that said `message` and left `note`, if there are any.
+    fn said(run: u32, message: Option<&str>, left: Option<AgentNote>) -> AgentReport {
+        AgentReport {
+            last_message: message.map(|text| LastMessage {
+                text: text.to_owned(),
+                is_cut: false,
+            }),
+            note: left,
+            ..agent_run(run, "claude", "Fix it", "Fix it")
+        }
+    }
+
+    #[test]
+    fn the_note_is_the_first_choice_and_shows_all_of_it() {
+        let (overview, results) = with_a_note();
+        let mut app = opened(overview, results, &named);
+
+        let shown = screen(&mut app);
+        assert!(shown.contains("▸ note left"), "{shown}");
+        assert!(shown.contains("╭─ note of the agent ─"), "{shown}");
+        assert!(shown.contains("It needs an issue of its own."), "{shown}");
+        assert!(shown.contains("and it can be wrong."), "{shown}");
+        assert!(shown.contains("1 reason, all looked at"), "{shown}");
+        // It is there once, as a reason to look.
+        assert!(!shown.contains("the agent left a note "), "{shown}");
+    }
+
+    #[test]
+    fn a_long_note_keeps_its_beginning_and_a_long_path_its_end() {
+        let about = |subject, detail: &str| {
+            let signal = nook_core::event::Signal {
+                kind: SignalKind::NoteLeft,
+                subject: Some(subject),
+                detail: detail.to_owned(),
+            };
+            super::fit_about(&signal, 8).expect("a subject")
+        };
+
+        let noted = about(
+            Subject::Note { run: 1 },
+            &format!("{NOTE_LEFT}abcdefghijkl"),
+        );
+        assert_eq!(noted, "abcdefg…");
+        let path = Subject::File {
+            path: "abcdefghijkl".to_owned(),
+            line: None,
+        };
+        assert_eq!(about(path, ""), "…fghijkl");
+    }
+
+    #[test]
+    fn approving_a_note_says_that_it_was_read() {
+        let (overview, results) = with_a_note();
+        let mut app = opened(overview, results.clone(), &named);
+        press(&mut app, KeyCode::Char('a'));
+        let read = "This says that you have read the note of the agent.";
+        let shown = screen(&mut app);
+        assert!(shown.contains(read), "{shown}");
+        assert!(
+            shown.contains("note left  A retry can hang in the mailer"),
+            "{shown}"
+        );
+
+        let (other, results) = several_signals();
+        let mut app = opened(other, results, &named);
+        press(&mut app, KeyCode::Char('a'));
+        let shown = screen(&mut app);
+        assert!(shown.contains("Approve task 18"), "{shown}");
+        assert!(!shown.contains(read), "{shown}");
+    }
+
+    #[test]
+    fn the_last_message_of_every_run_can_be_read_the_last_one_first() {
+        let overview = task(1, TaskState::Passed, "every check passed", 60);
+        let runs = vec![
+            said(1, Some("It said one."), None),
+            // It printed nothing, or its log was deleted.
+            said(2, None, None),
+            said(3, Some("It said three."), None),
+        ];
+        let results = asked_in(results(&overview), runs);
+        let mut app = opened(overview.clone(), results, &named);
+        let shown = screen(&mut app);
+        let (_, last) = place(&shown, "last message  run 3");
+        let first = place(&shown, "last message  run 1");
+        assert!(last < first.1, "{shown}");
+        assert!(!shown.contains("last message  run 2"), "{shown}");
+        assert!(!shown.contains("the agent left a note"), "{shown}");
+
+        click(&mut app, first);
+        let shown = screen(&mut app);
+        assert!(shown.contains("It said one."), "{shown}");
+        assert!(!shown.contains("printed more"), "{shown}");
+
+        // The only run needs no number, and a message can be the end of more.
+        let mut only = said(1, Some("The end."), None);
+        only.last_message.as_mut().unwrap().is_cut = true;
+        let results = asked_in(crate::fixtures::results(&overview), vec![only]);
+        let mut app = opened(overview, results, &named);
+        let shown = screen(&mut app);
+        assert!(!shown.contains("last message  run"), "{shown}");
+        click(&mut app, place(&shown, "last message"));
+        let shown = screen(&mut app);
+        assert!(shown.contains("The agent printed more before"), "{shown}");
+    }
+
+    #[test]
+    fn a_note_that_is_no_signal_is_shown_too_and_says_what_is_wrong_with_it() {
+        let overview = TaskOverview {
+            note: Some("look".to_owned()),
+            ..task(1, TaskState::Failed, "test: exit code 1", 60)
+        };
+        let cut = AgentNote {
+            is_cut: true,
+            is_complete: false,
+            ..note("look here\nand there")
+        };
+        let runs = vec![
+            said(1, None, Some(note("the old one"))),
+            said(2, None, Some(cut)),
+        ];
+        let results = asked_in(results(&overview), runs);
+        let mut app = opened(overview, results, &named);
+
+        let shown = screen(&mut app);
+        assert!(shown.contains("✗ failed  note · test"), "{shown}");
+        let (_, heading) = place(&shown, "the agent left a note");
+        let last = place(&shown, "look here");
+        let (_, first) = place(&shown, "the old one");
+        assert!(heading < last.1 && last.1 < first, "{shown}");
+        for (text, run) in [("look here", "run 2"), ("the old one", "run 1")] {
+            let row = shown.lines().find(|row| row.contains(text)).unwrap();
+            assert!(row.contains(run), "{row}");
+        }
+        click(&mut app, last);
+        let shown = screen(&mut app);
+        assert!(shown.contains("note of the agent  run 2"), "{shown}");
+        for text in ["and there", "its beginning or end", "cut here"] {
+            assert!(shown.contains(text), "{text:?} is not on\n{shown}");
+        }
+    }
+
+    #[test]
+    fn what_an_agent_says_cannot_change_the_screen() {
+        let evil = "evil\u{1b}[2J\u{1b}]0;title\u{7}\u{202e}reversed\u{2066}\r\n\u{0}\u{9b}31m";
+        let (mut overview, mut results) = with_a_note();
+        overview.note = Some(evil.to_owned());
+        overview.task.reason = format!("every check passed, but {NOTE_LEFT}{evil}");
+        results.details.task = overview.task.clone();
+        results.details.agent_runs = vec![said(1, Some(evil), Some(note(evil)))];
+        results.details.signals[0].detail = format!("{NOTE_LEFT}{evil}");
+        for size in [(132, 40), (80, 24), (60, 20)] {
+            let mut app = app(Scheme::Plain, vec![overview.clone()]);
+            let check = |app: &mut App| {
+                let buffer = render(app, size.0, size.1);
+                for cell in &buffer.content {
+                    let symbol = cell.symbol();
+                    assert!(!symbol.chars().any(controls), "{symbol:?}");
+                }
+                let shown = text(&buffer);
+                assert!(shown.contains("evil\\u{1b}[2J"), "{shown}");
+            };
+            check(&mut app);
+            open(&mut app, results.clone(), &named);
+            check(&mut app);
+            press_keys(&mut app, "a");
+            check(&mut app);
+            press(&mut app, KeyCode::Esc);
+            press_keys(&mut app, "j");
+            check(&mut app);
+        }
+    }
+
+    #[test]
+    fn a_note_in_any_language_keeps_its_width() {
+        for (language, line) in LANGUAGES {
+            let (mut overview, mut results) = with_a_note();
+            overview.note = Some(line.to_owned());
+            results.details.agent_runs = vec![said(1, Some(line), Some(note(line)))];
+            results.details.signals[0].detail = format!("{NOTE_LEFT}{line}");
+            let mut app = opened(overview, results, &named);
+            for size in [(80, 24), SIZE] {
+                let shown = text(&render(&mut app, size.0, size.1));
+                // The right edge of the frame is in the same column in every row.
+                let edges: Vec<usize> = shown
+                    .lines()
+                    .filter(|line| line.contains('┃'))
+                    .map(|line| crate::text::width(&line[..line.rfind('┃').unwrap()]))
+                    .collect();
+                assert!(edges.len() > 5, "{shown}");
+                assert!(
+                    edges.iter().all(|edge| *edge == edges[0]),
+                    "{language}:\n{shown}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -1810,6 +2115,21 @@ mod tests {
             let screen = text(&render(&mut app, 80, 24));
             let times = screen.matches("the_name_at_the_end.rs").count();
             assert!(times >= 2, "in the list and over the text:\n{screen}");
+        }
+        press(&mut app, KeyCode::Char('a'));
+        let screen = text(&render(&mut app, 80, 24));
+        assert!(screen.contains("the_name_at_the_end.rs"), "{screen}");
+        assert!(screen.contains("Approve task 1?"), "{screen}");
+    }
+
+    #[test]
+    fn a_long_note_fills_its_row_in_the_list_and_does_not_leave_it() {
+        let (overview, mut results) = with_a_note();
+        results.details.signals[0].detail = format!("{NOTE_LEFT}{}", "x".repeat(200));
+        let mut app = opened(overview, results, &named);
+        for (width, height) in [(120, 34), (80, 24)] {
+            let screen = text(&render(&mut app, width, height));
+            assert!(screen.contains("xxx… │"), "{screen}");
         }
     }
 

@@ -10,10 +10,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::event::{
-    CheckResult, Decision, DiffSummary, Event, PullRequest, PushFailed, RecordedEvent, Risk, Signal,
+    AgentNote, CheckResult, Decision, DiffSummary, Event, PullRequest, PushFailed, RecordedEvent,
+    Risk, Signal,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
+use crate::note::{self, LastMessage};
 use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable};
 use crate::store::EventStore;
@@ -144,6 +146,11 @@ pub struct AgentReport {
     /// What the agent was to fix, if the user let it fix something. The prompt is then the
     /// one that they confirmed.
     pub fix: Vec<Fault>,
+    /// What the agent printed last, read from its log once it has ended. `None` for a
+    /// conversation, if it printed nothing, and if its log is gone.
+    pub last_message: Option<LastMessage>,
+    /// The note that the agent left for the user in that message, if it did.
+    pub note: Option<AgentNote>,
 }
 
 impl AgentReport {
@@ -155,6 +162,8 @@ impl AgentReport {
             prompt,
             agent_prompt: None,
             fix: Vec::new(),
+            last_message: None,
+            note: None,
         }
     }
 }
@@ -231,9 +240,9 @@ struct Found {
 /// Describes `task`, whose log directory is `logs`, as of `events`, which are those
 /// of the task up to its state.
 pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> TaskDetails {
-    let mut agent_runs: Vec<AgentReport> = Vec::new();
+    let agent_runs = agent_runs(&events);
+    let interactive = agent_runs.last().is_some_and(|(_, talks)| *talks);
     let mut scope = Vec::new();
-    let mut interactive = false;
     let mut runs = vec![RunChecks::default()];
     let mut found = Found::default();
     // What holds again if an agent changed nothing.
@@ -250,19 +259,8 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
             }
             Event::RiskJudged(judged) => found.risk = Some(judged),
             Event::SignalsFound(signals) => found.signals = signals.signals,
-            Event::TaskCreated(created) => {
-                scope = created.scope;
-                interactive = created.interactive;
-                agent_runs.push(AgentReport::new(1, created.agent, created.prompt));
-            }
-            Event::AgentPrompted(prompted) => {
-                if let Some(last) = agent_runs.last_mut() {
-                    last.agent = Some(prompted.agent);
-                    last.agent_prompt = Some(prompted.prompt);
-                }
-            }
+            Event::TaskCreated(created) => scope = created.scope,
             Event::StateChanged(change) => {
-                interactive = change.interactive().unwrap_or(interactive);
                 if change.starts_run() {
                     runs.push(RunChecks::default());
                     if change.retry.is_some() {
@@ -278,16 +276,13 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
                     found = std::mem::take(&mut before_run);
                 }
                 found.decision = change.decision.or(found.decision);
-                if let Some(retry) = change.retry {
+                if change.retry.is_some() {
                     (found.commit, found.diff, found.decision) = (None, None, None);
-                    let run = u32::try_from(runs.len()).unwrap_or(u32::MAX);
-                    agent_runs.push(AgentReport {
-                        fix: retry.fix,
-                        ..AgentReport::new(run, Some(retry.agent), retry.prompt)
-                    });
                 }
             }
-            Event::ProcessGroupStarted(_)
+            Event::AgentPrompted(_)
+            | Event::NoteLeft(_)
+            | Event::ProcessGroupStarted(_)
             | Event::WorktreeCreated(_)
             | Event::WorktreePrepared(_)
             | Event::RefsChanged(_)
@@ -299,6 +294,14 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
         }
     }
     let (checks, logs) = reports(&runs, logs, task.state);
+    let agent_runs: Vec<AgentReport> = agent_runs
+        .into_iter()
+        .map(|(report, talks)| AgentReport {
+            // The log of a conversation holds what its terminal showed.
+            last_message: last_message(report.run, &logs).filter(|_| !talks),
+            ..report
+        })
+        .collect();
     let last = agent_runs.last().cloned();
     let (agent, prompt, agent_prompt) = last.map_or((None, None, None), |last| {
         (last.agent, last.prompt, last.agent_prompt)
@@ -333,6 +336,57 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
         diff,
         logs,
     }
+}
+
+/// Every run of the agent, without its last message, and whether the user talks to the
+/// agent in it.
+fn agent_runs(events: &[RecordedEvent]) -> Vec<(AgentReport, bool)> {
+    let mut run = 1;
+    let mut interactive = false;
+    let mut reports: Vec<(AgentReport, bool)> = Vec::new();
+    for recorded in events {
+        match &recorded.event {
+            Event::TaskCreated(created) => {
+                interactive = created.interactive;
+                let report = AgentReport::new(run, created.agent.clone(), created.prompt.clone());
+                reports.push((report, interactive));
+            }
+            Event::AgentPrompted(prompted) => {
+                if let Some((last, _)) = reports.last_mut() {
+                    last.agent = Some(prompted.agent.clone());
+                    last.agent_prompt = Some(prompted.prompt.clone());
+                }
+            }
+            Event::NoteLeft(note) => {
+                if let Some((last, _)) = reports.last_mut() {
+                    last.note = Some(note.clone());
+                }
+            }
+            Event::StateChanged(change) => {
+                run += u32::from(change.starts_run());
+                interactive = change.interactive().unwrap_or(interactive);
+                if let Some(retry) = &change.retry {
+                    let report = AgentReport {
+                        fix: retry.fix.clone(),
+                        ..AgentReport::new(run, Some(retry.agent.clone()), retry.prompt.clone())
+                    };
+                    reports.push((report, interactive));
+                }
+            }
+            _ => {}
+        }
+    }
+    reports
+}
+
+/// The last message of the agent of run `run`, if it has ended and its log is in `logs`.
+fn last_message(run: u32, logs: &[StepLog]) -> Option<LastMessage> {
+    let step = task_log::step_id(run, &Step::Agent.id());
+    let log = logs.iter().find(|log| log.step == step && log.ended)?;
+    note::last_message(&log.stdout).unwrap_or_else(|error| {
+        tracing::error!(path = %log.stdout.display(), %error, "could not read a task log");
+        None
+    })
 }
 
 /// The checks that have ended and the logs of every run. `logs` is the log directory
@@ -407,8 +461,10 @@ mod tests {
 
     use super::{TaskDetails, details};
     use crate::config::{OnFail, RiskLevel};
-    use crate::event::{CheckOutcome, CheckResult, CheckStarted, Signal, SignalKind, SignalsFound};
-    use crate::event::{Risk, StateChanged, TaskCreated};
+    use crate::event::{
+        AgentNote, CheckOutcome, CheckResult, CheckStarted, Retry, Risk, Signal, SignalKind,
+        SignalsFound, StateChanged, TaskCreated,
+    };
     use crate::paths::NookDir;
     use crate::store::EventStore;
     use crate::task::{Task, TaskState};
@@ -496,6 +552,29 @@ mod tests {
             self.store.record_signals(self.task.id, found).unwrap();
         }
 
+        /// Starts another run of the agent.
+        fn retry(&mut self, trigger: Trigger, to: TaskState, interactive: bool) {
+            let change = StateChanged::new(self.task.state, trigger, "test".to_owned());
+            let change = StateChanged {
+                to,
+                retry: Some(Retry {
+                    prompt: None,
+                    agent: "plain".to_owned(),
+                    interactive: Some(interactive),
+                    fix: Vec::new(),
+                }),
+                ..change.unwrap()
+            };
+            self.task = self.store.change_state(self.task.id, change).unwrap();
+        }
+
+        /// Writes what the agent of `run` printed.
+        fn agent_says(&self, run: u32, text: &str) {
+            let dir = task_log::run_dir(&self.logs, run);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(task_log::agent_stdout(&dir), text).unwrap();
+        }
+
         fn details(&self) -> TaskDetails {
             details(&self.store, &self.logs, self.task.id).unwrap()
         }
@@ -506,6 +585,58 @@ mod tests {
         let logs = details.logs.iter();
         logs.map(|log| (&*log.step, log.run, &*log.name, log.ended))
             .collect()
+    }
+
+    #[test]
+    fn each_run_has_the_last_message_and_the_note_of_its_agent() {
+        let mut fixture = Fixture::new();
+        let messages = |fixture: &Fixture| -> Vec<(u32, Option<String>)> {
+            let runs = fixture.details().agent_runs.into_iter();
+            runs.map(|run| (run.run, run.last_message.map(|message| message.text)))
+                .collect()
+        };
+        let said = |text: &str| Some(text.to_owned());
+        fixture.change(Trigger::PreparationSucceeded);
+        fixture.agent_says(1, "working\n");
+        assert_eq!(messages(&fixture), [(1, None)], "it is not its last yet");
+
+        // The daemon was killed, so nothing says how the agent ended.
+        fixture.change(Trigger::DaemonCrashed);
+        assert_eq!(messages(&fixture), [(1, said("working"))]);
+
+        fixture.change(Trigger::Recheck);
+        fixture.change(Trigger::CheckFailed);
+        fixture.retry(Trigger::Retry, TaskState::Preparing, false);
+        fixture.change(Trigger::PreparationSucceeded);
+        fixture.agent_says(3, "second\n");
+        let note = AgentNote {
+            text: "look".to_owned(),
+            is_cut: false,
+            is_complete: true,
+        };
+        { fixture.store.record_note(fixture.task.id, note.clone()) }.unwrap();
+        fixture.change(Trigger::AgentSucceeded);
+        assert_eq!(
+            messages(&fixture),
+            [(1, said("working")), (3, said("second"))]
+        );
+
+        // The log of a conversation holds what its terminal showed.
+        fixture.change(Trigger::CheckFailed);
+        fixture.retry(Trigger::Talk, TaskState::Running, true);
+        fixture.agent_says(4, "a screen\n");
+        fixture.change(Trigger::AgentSucceeded);
+        assert_eq!(
+            messages(&fixture),
+            [(1, said("working")), (3, said("second")), (4, None)]
+        );
+        let details = fixture.details();
+        assert!(details.interactive);
+        let notes: Vec<_> = details.agent_runs.into_iter().map(|run| run.note).collect();
+        assert_eq!(notes, [None, Some(note), None]);
+
+        fs::remove_dir_all(&fixture.logs).unwrap();
+        assert_eq!(messages(&fixture), [(1, None), (3, None), (4, None)]);
     }
 
     #[test]

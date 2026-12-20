@@ -17,12 +17,14 @@ use crate::Error;
 use crate::config::{self, PROMPT};
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
-use crate::event::{AgentPrompted, StateChanged};
+use crate::event::{AgentNote, AgentPrompted, StateChanged};
+use crate::note;
 use crate::project::ProjectName;
 use crate::step::{self, End, Ended, Surroundings};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
+use crate::task_log;
 use crate::terminal::Host;
 use crate::transition::Trigger;
 
@@ -70,7 +72,11 @@ impl<'a> AgentRun<'a> {
 ///
 /// `unchanged` is awaited once the agent has exited with code 0 and no process of it is
 /// left. If the agent changed nothing and that needs no check, it gives what happens to
-/// the task instead.
+/// the task instead. A task that would be Passed again goes on to Verifying if the agent
+/// left a note.
+///
+/// After its prompt, the agent is told how to leave a note ([`crate::note`]). If it left
+/// one, that is recorded however the agent ended.
 ///
 /// The program is started directly, without a shell, with only the arguments
 /// of the configuration. The whole text that replaces `{prompt}` in them is
@@ -90,16 +96,26 @@ pub async fn run(
     cancel: impl Future<Output = ()>,
     unchanged: impl Future<Output = Option<Trigger>>,
 ) -> Result<Task, Error> {
-    let prompt = begin(store, &run)?;
+    let prompt = begin(store, &run, note::with_form)?;
     let (id, timeout) = (run.task.id, run.agent.timeout);
     let command = command(&run, &run.agent.args, prompt.as_deref());
     let ended = match run.surroundings().apply(command, "agent") {
         Ok(command) => step::run(supervisor, store, id, command, timeout, cancel).await,
         Err(error) => Err(error),
     };
+    let note = match &ended {
+        Ok(_) => read_note(&run, prompt.as_deref()),
+        Err(_) => None,
+    };
+    let has_note = note.is_some();
+    if let Some(note) = note {
+        store.record_note(id, note)?;
+    }
     let (mut trigger, mut reason) = outcome(ended, &format!("{timeout:?}"));
     if trigger == Trigger::AgentSucceeded
         && let Some(instead) = unchanged.await
+        // A task that is Passed again would hide the note.
+        && !(has_note && instead == Trigger::NothingChanged)
     {
         (trigger, reason) = (instead, "the agent changed nothing".to_owned());
     }
@@ -118,6 +134,8 @@ pub async fn run(
 /// that the terminal shows goes to `agent.stdout`. The session ends for the
 /// clients after the task has left Running.
 ///
+/// The agent can ask the user, so it is told nothing about notes, and none is read.
+///
 /// # Errors
 ///
 /// Returns the errors of [`run`].
@@ -129,7 +147,7 @@ pub(crate) async fn converse(
     cancel: impl Future<Output = ()>,
     unchanged: impl Future<Output = Option<Trigger>>,
 ) -> Result<Task, Error> {
-    let prompt = begin(store, &run)?;
+    let prompt = begin(store, &run, str::to_owned)?;
     let (id, timeout) = (run.task.id, run.agent.timeout);
     let command = run.agent.interactive_args().and_then(|args| {
         let command = command(&run, args, prompt.as_deref());
@@ -151,8 +169,13 @@ pub(crate) async fn converse(
 }
 
 /// Moves the task to Running, unless it already is, and returns the whole text for
-/// the agent, which is recorded, if it gets one.
-fn begin(store: &mut EventStore, run: &AgentRun<'_>) -> Result<Option<String>, Error> {
+/// the agent, which is recorded, if it gets one. `complete` adds what Nook tells the agent
+/// whatever the task is.
+fn begin(
+    store: &mut EventStore,
+    run: &AgentRun<'_>,
+    complete: impl FnOnce(&str) -> String,
+) -> Result<Option<String>, Error> {
     let id = run.task.id;
     let prompt = if run.task.state == TaskState::Running {
         run.prompt.map(str::to_owned)
@@ -165,6 +188,7 @@ fn begin(store: &mut EventStore, run: &AgentRun<'_>) -> Result<Option<String>, E
         store.change_state(id, change)?;
         run.prompt.map(|prompt| run.agent.prompt_for(prompt))
     };
+    let prompt = prompt.as_deref().map(complete);
     if let Some(prompt) = &prompt {
         let prompted = AgentPrompted {
             agent: run.agent.name.clone(),
@@ -173,6 +197,15 @@ fn begin(store: &mut EventStore, run: &AgentRun<'_>) -> Result<Option<String>, E
         store.record_agent_prompt(id, prompted)?;
     }
     Ok(prompt)
+}
+
+/// The note that the agent of `run` left, which got `prompt`.
+fn read_note(run: &AgentRun<'_>, prompt: Option<&str>) -> Option<AgentNote> {
+    let path = task_log::agent_stdout(run.logs);
+    note::read(&path, prompt.unwrap_or_default()).unwrap_or_else(|error| {
+        tracing::error!(path = %path.display(), %error, "could not look for a note");
+        None
+    })
 }
 
 /// What the end of the agent does to the task and why. `waited` says how long an

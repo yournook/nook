@@ -9,12 +9,12 @@
           │ The columns            │ agent       A command with a name in nook.toml, such as claude.         │
           │ The projects           │ first one   Is used unless you choose another.                          │─── 1d ─╮
           │ The line on a card     │ run 2       The task went back to an agent or to the gates.             │unused… │
-          │ Gates                  │                                                                         │ passed │
-          │ Approve, reject, drop  │ {task}      Stands for what you write, in the prompt there.             │────────╯
-          │ Talking to the agent   │ {prompt}    Stands for the whole text, in the arguments there.          │
-          │ GitHub                 │ to talk     An agent needs interactive_args.                            │
-          │ Agents                 │                                                                         │
-          │ Keys                   │                                                                         │
+          │ Gates                  │ note        The agent has to tell you something. The task goes on once  │ passed │
+          │ Approve, reject, drop  │             you approve it.                                             │────────╯
+          │ Talking to the agent   │                                                                         │
+          │ GitHub                 │ {task}      Stands for what you write, in the prompt there.             │
+          │ Agents                 │ {prompt}    Stands for the whole text, in the arguments there.          │
+          │ Keys                   │ to talk     An agent needs interactive_args.                            │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -202,33 +202,29 @@
 11:10-10 blue on panel
 11:11-34 on panel
 11:35-35 line on panel
-11:36-108 on panel
+11:36-36 on panel
+11:37-40 yellow on panel bold
+11:41-108 on panel
 11:109-109 blue on panel
 11:111-116 dim
 11:118-118 line
 12:10-10 blue on panel
 12:11-34 on panel
 12:35-35 line on panel
-12:36-36 on panel
-12:37-42 yellow on panel bold
-12:43-108 on panel
+12:36-108 on panel
 12:109-109 blue on panel
 12:110-118 line
 13:10-10 blue on panel
 13:11-34 on panel
 13:35-35 line on panel
-13:36-36 on panel
-13:37-44 yellow on panel bold
-13:45-108 on panel
+13:36-108 on panel
 13:109-109 blue on panel
 14:10-10 blue on panel
 14:11-34 on panel
 14:35-35 line on panel
 14:36-36 on panel
-14:37-38 yellow on panel bold
-14:39-39 on panel
-14:40-43 yellow on panel bold
-14:44-108 on panel
+14:37-42 yellow on panel bold
+14:43-108 on panel
 14:109-109 blue on panel
 15:10-10 blue on panel
 15:11-11 on surface
@@ -236,12 +232,18 @@
 15:18-33 on surface
 15:34-34 on panel
 15:35-35 line on panel
-15:36-108 on panel
+15:36-36 on panel
+15:37-44 yellow on panel bold
+15:45-108 on panel
 15:109-109 blue on panel
 16:10-10 blue on panel
 16:11-34 on panel
 16:35-35 line on panel
-16:36-108 on panel
+16:36-36 on panel
+16:37-38 yellow on panel bold
+16:39-39 on panel
+16:40-43 yellow on panel bold
+16:44-108 on panel
 16:109-109 blue on panel
 17:10-10 blue on panel
 17:11-34 on panel

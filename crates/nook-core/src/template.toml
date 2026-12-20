@@ -80,7 +80,7 @@ timeout = "10m"
 # on_fail = "review"
 
 # Nook pushes a task that passed and opens its pull request on GitHub. With this, it
-# waits until you press `p` in the terminal UI. It is off if this file or
-# ~/.nook/nook.toml says so.
+# waits until you press `p` in the terminal UI or run `nook task pr <task-id>`. It is
+# off if this file or ~/.nook/nook.toml says so.
 # [pull_request]
 # auto = false

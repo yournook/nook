@@ -159,7 +159,7 @@ Each key but `i` opens a dialog, and nothing happens before you confirm it with 
 | `t` | Lets the agent [fix what is wrong](#fix-what-is-wrong) | Failed, or Passed with a pull request that needs you | |
 | `t` | Runs the agent again in the same worktree, with a prompt that you can change. A dropped task gets a new worktree from its branch | Failed after you rejected the task, Error, or Dropped. For another Failed task, press `t` again in the dialog for a fix | `nook task retry` |
 | `c` | Runs the gates again on the same commit | Needs review, Failed, or Error, if there is a commit and you did not reject the task | `nook task recheck` |
-| `p` | Pushes the task and opens a [pull request](#pull-requests) | Passed, if it has commits that its pull request lacks | |
+| `p` | Pushes the task and opens a [pull request](#pull-requests) | Passed, if it has commits that its pull request lacks | `nook task pr`, which does not ask |
 | `D` | Drops the task, with a note if you write one: removes the worktree and keeps the branch and the logs. Cancels a task that has never run | Every open state but Working | `nook task drop` |
 
 - **The daemon decides.** A dialog stays open until the daemon has answered. If the task has changed in the meantime and the daemon refuses, the dialog says why, and nothing else happens.
@@ -289,7 +289,7 @@ When a task passes, or you approve it, Nook pushes its branch and opens a pull r
 - If the pull request was closed or merged, Nook does not open another one, unless you let the agent [do a closed one again](#fix-what-is-wrong). `p` does.
 - A daemon that starts again goes on with a push that was cut short, and opens no second pull request.
 
-To push only with `p`, turn this off in `~/.nook/nook.toml` for every project, or in the `nook.toml` of a repository for that one:
+To push only with `p` or `nook task pr`, turn this off in `~/.nook/nook.toml` for every project, or in the `nook.toml` of a repository for that one:
 
 ```toml
 [pull_request]

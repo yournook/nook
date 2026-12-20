@@ -1,6 +1,6 @@
-# JSON output of `nook status`
+# JSON output of `nook status` and `nook task pr`
 
-`nook status --json` prints the tasks of the current project as one JSON object. `nook status <task-id> --json` prints one task with its results. The tests in `crates/nook-cli/tests/status.rs` compare the examples on this page with the real output.
+`nook status --json` prints the tasks of the current project as one JSON object. `nook status <task-id> --json` prints one task with its results. `nook task pr <task-id> --json` prints [the pull request](#the-pull-request-of-nook-task-pr) that has the commits of the task. The tests in `status.rs` and `pull_request.rs` in `crates/nook-cli/tests` compare the examples on this page with the real output.
 
 ## Version
 
@@ -8,7 +8,7 @@
 
 ## Errors
 
-If the command fails, for example because the task does not exist, it prints nothing to standard output, prints a message to standard error, and exits with a non-zero code. The exit code does not depend on the state of a task.
+If the command fails, for example because the task does not exist, it prints nothing to standard output, prints a message to standard error, and exits with a non-zero code. The exit code of `nook status` does not depend on the state of a task. `nook task pr` fails for a task that is not `passed`.
 
 ## All tasks
 
@@ -363,3 +363,27 @@ Each item of `logs`:
 | `name` | string | The name of the gate for a check, and `setup` or `agent` otherwise. The same as `step` for a check that an older Nook ran and that has no result. |
 | `ended` | boolean | Whether the step has ended, so that its files no longer change. Every step of an earlier run has. |
 | `stdout`, `stderr` | string | The files that hold the output of the step, at most 64 MiB each. A file that was cut off there ends with the line `[nook: output over the limit of 64 MiB was cut off here]`. |
+
+## The pull request of `nook task pr`
+
+```json
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "Shop API",
+  "task": {
+    "id": 1,
+    "branch": "nook/1",
+    "state": "passed",
+    "reason": "every check passed"
+  },
+  "pull_request": {
+    "number": 1,
+    "url": "https://github.com/yournook/app/pull/1",
+    "title": "Fix the login",
+    "commit": "c0ffee"
+  }
+}
+```
+
+`task` has the same fields as an item of `tasks` in [the list](#all-tasks). `pull_request` has the fields of `pull_request` of [one task](#one-task). It is the new pull request, or the open one that the commits went to. `title` is the title that it has on GitHub, which is not that of `--title` if the pull request was open before.

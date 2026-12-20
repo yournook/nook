@@ -589,8 +589,10 @@ fn the_documented_json_examples_are_the_real_output() {
         .map(|rest| rest.split("```").next().expect("split yields one part"))
         .collect();
 
+    // `pull_request.rs` compares the third one, which is of another command.
+    assert_eq!(examples.len(), 3);
     assert_eq!(
-        examples,
+        examples[..2],
         [
             fixture.stdout(&["status", "--json"]),
             fixture.stdout(&["status", "1", "--json"]),

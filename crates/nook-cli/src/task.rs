@@ -12,6 +12,7 @@ use nook_core::event::Verdict;
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
 use nook_core::protocol::{Request, Response};
+use nook_core::pull_request::Plan;
 use nook_core::status::{StepLog, TaskReport};
 use nook_core::task::{TaskId, TaskState};
 use nook_core::task_log::SETTLED;
@@ -226,6 +227,82 @@ pub fn retry(id: TaskId, prompt: Option<String>, agent: Option<String>) -> anyho
         _ => println!("retrying task {id}"),
     }
     Ok(())
+}
+
+/// Pushes the task `id` of the project of the current directory and opens its pull
+/// request, with `title` if there is one. Says what goes where before it is pushed,
+/// and the address afterwards, or with `json` only the result.
+pub fn open_pull_request(
+    id: TaskId,
+    title: Option<String>,
+    draft: bool,
+    json: bool,
+) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?;
+    let mut connection = client::connect(&nook)?;
+    let request = Request::PlanPullRequest {
+        project: project.name.clone(),
+        task: id,
+    };
+    let mut plan = match connection.request(&request)? {
+        Response::PullRequestPlan(plan) => *plan,
+        other => return Err(client::unexpected(other)),
+    };
+    if let Some(title) = title
+        && plan.target.pull_request.is_none()
+    {
+        plan.title = title;
+    }
+    if !json {
+        terminal::print(&plan_summary(&plan, draft))?;
+    }
+    let request = Request::OpenPullRequest {
+        project: project.name.clone(),
+        task: id,
+        target: plan.target,
+        title: plan.title,
+        draft,
+    };
+    let (task, pull_request) = match connection.request(&request)? {
+        Response::PullRequest { task, pull_request } => (task, *pull_request),
+        other => return Err(client::unexpected(other)),
+    };
+    if json {
+        let pushed = status::Pushed { task, pull_request };
+        return terminal::print(&status::to_json(&project, pushed)?);
+    }
+    terminal::print(&format!("\n{}\n", one_line(&pull_request.url)))
+}
+
+/// What is pushed where, and what Nook writes into a new pull request.
+fn plan_summary(plan: &Plan, draft: bool) -> String {
+    let target = &plan.target;
+    let commits = match plan.from_base {
+        0 => plan.commits.to_string(),
+        count => format!(
+            "{}, with {count} from your {} that GitHub does not have",
+            plan.commits, target.base
+        ),
+    };
+    let into = match target.pull_request {
+        Some(number) => format!("pull request #{number}, whose title and text stay"),
+        None if draft => format!("{}, as a draft", target.base),
+        None => target.base.clone(),
+    };
+    let facts = [
+        ["repository", &target.repository],
+        ["branch", &plan.branch],
+        ["commits", &commits],
+        ["into", &into],
+        ["title", &plan.title],
+    ]
+    .map(|fact| fact.map(one_line));
+    let facts = status::table("", &facts);
+    if target.pull_request.is_some() {
+        return facts;
+    }
+    format!("{facts}\ntext\n{}", status::indented(&plan.body))
 }
 
 /// Records the decision `verdict` about the task `id` of the project of the

@@ -23,13 +23,23 @@ use crate::theme::{Hue, Theme};
 pub(crate) const WIDTH: u16 = 76;
 
 /// Where the value of a row with a name begins.
-const VALUE_AT: u16 = 8;
+pub(crate) const VALUE_AT: u16 = 8;
 
 /// How many rows an error can take.
 const ERROR_ROWS: usize = 3;
 
 /// How many rows there are for what a pull request lacks.
 const MISSING_ROWS: usize = 6;
+
+/// The frame of a dialog of this size in the middle of `screen`.
+pub(crate) fn centered(screen: Rect, width: u16, height: u16) -> Rect {
+    Rect {
+        x: screen.x + (screen.width - width) / 2,
+        y: screen.y + (screen.height - height) / 2,
+        width,
+        height,
+    }
+}
 
 /// Where the parts of the dialog were drawn the last time, for the mouse.
 #[derive(Debug, Default)]
@@ -316,7 +326,11 @@ fn main_button(app: &App, form: &Form) -> (Hue, &'static str) {
 }
 
 fn is_cancelled(app: &App, task: TaskId) -> bool {
-    app.live.task(task).is_some_and(is_cancelled_by_dropping)
+    app.spaces
+        .shown()
+        .live
+        .task(task)
+        .is_some_and(is_cancelled_by_dropping)
 }
 
 /// The keys of the row that has them, after the buttons.
@@ -446,7 +460,7 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
         }
         Purpose::Act(action, task) => (action, task),
     };
-    let overview = app.live.task(task);
+    let overview = app.spaces.shown().live.task(task);
     let name = overview.map_or("", title);
     says.before.push((fit(name, room), theme.bold(Hue::Text)));
     says.before.push((String::new(), text));
@@ -598,7 +612,7 @@ fn approval(app: &App, task: TaskId, theme: Theme, room: usize, says: &mut Says)
             let widest = kinds.iter().map(|kind| width(kind)).max().unwrap_or(0);
             let mut left = 0;
             for (signal, kind) in signals.iter().zip(&kinds) {
-                let (mark, style) = if was_looked_at(details, signal, &app.looked) {
+                let (mark, style) = if was_looked_at(details, signal, &app.spaces.shown().looked) {
                     ("○", dim)
                 } else {
                     left += 1;

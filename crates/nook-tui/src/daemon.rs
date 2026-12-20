@@ -1,55 +1,91 @@
-//! The thread that follows the daemon.
+//! The threads that follow the daemon, one for each project.
 
 use std::io;
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::Sender;
+use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
 use nook_client::{Attempt, Connection, attempt};
+use nook_core::Error;
 use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
+use nook_core::project::{ProjectName, Registry};
 use nook_core::protocol::Response;
 
 use crate::Message;
 use crate::app::Update;
+use crate::space::ToFollow;
 
 /// How long to wait before the daemon is tried again.
 const RETRY: Duration = Duration::from_millis(500);
 
-/// Follows `project` on `first`. After a loss it tries the daemon again, never
-/// starting one, and follows from a snapshot, which is all that the board
-/// needs. Ends when the UI is gone. A daemon of another version is not tried
-/// again, because each handshake with an idle one stops it.
+/// Whether the daemon belongs to another version of nook, which the threads of all
+/// projects share. Each handshake with an idle daemon of another version stops it,
+/// so once one thread has seen that, no other tries.
+pub(crate) type OtherVersion = Mutex<bool>;
+
+/// What one try at the daemon found.
+enum Tried {
+    Ready(Connection),
+    /// The daemon is not there, or goes away.
+    Nothing,
+    OtherVersion,
+}
+
+/// Follows the project of `space` on `first`, or on a connection of its own that it
+/// makes at once if there is no first. After a loss it tries the daemon again,
+/// never starting one, and follows from a snapshot, which is all that the board
+/// needs.
+///
+/// Ends for good when the UI is gone, when the daemon belongs to another version
+/// of nook, because the screen says what to do, when the project is not registered
+/// anymore, or when its space is gone. The last is checked after every message,
+/// after a loss, and before each try, so that a thread that is blocked in a read
+/// ends with the next message. The thread that runs it does not report that as a
+/// failure.
 pub(crate) fn follow(
     nook: &NookDir,
-    project: &ProjectName,
-    first: Connection,
+    space: &ToFollow,
+    first: Option<Connection>,
+    other_version: &OtherVersion,
     updates: &Sender<Message>,
 ) {
-    let tell = |update| updates.send(Message::Daemon(update)).is_ok();
-    let mut connection = Some(first);
+    let ToFollow {
+        number,
+        project,
+        gone,
+    } = space;
+    let is_gone = || gone.load(Ordering::Acquire);
+    let tell = |update| !is_gone() && updates.send(Message::Daemon(*number, update)).is_ok();
+    let mut waits = first.is_some();
+    let mut connection = first;
     let mut told = None::<String>;
     loop {
+        if is_gone() {
+            return;
+        }
         if let Some(connection) = connection.take() {
             let Some(reason) = read(connection, project, &tell) else {
                 return;
             };
             told = Some(reason.clone());
-            if !tell(Update::Lost(reason)) {
+            if !tell(Update::Lost(reason)) || is_removed(nook, project) {
                 return;
             }
         }
-        thread::sleep(RETRY);
-        match attempt(nook) {
-            Ok(Attempt::Ready(ready)) => connection = Some(ready),
-            Ok(Attempt::NotRunning | Attempt::Stopping) => {}
-            Ok(Attempt::OtherVersion { .. }) => {
+        if std::mem::replace(&mut waits, true) {
+            thread::sleep(RETRY);
+        }
+        if is_gone() {
+            return;
+        }
+        match try_the_daemon(nook, other_version) {
+            Ok(Tried::Ready(ready)) => connection = Some(ready),
+            Ok(Tried::Nothing) => {}
+            Ok(Tried::OtherVersion) => {
                 tell(Update::OtherVersion);
-                // The screen says what to do. The thread stays, because a
-                // thread that ends is taken for a failure.
-                loop {
-                    thread::park();
-                }
+                return;
             }
             Err(error) => {
                 let reason = format!("{error:#}");
@@ -62,6 +98,32 @@ pub(crate) fn follow(
             }
         }
     }
+}
+
+/// Makes one try at the daemon. The lock is held during it, so that after a
+/// handshake with a daemon of another version, which stops it, no thread makes
+/// another.
+fn try_the_daemon(nook: &NookDir, other_version: &OtherVersion) -> anyhow::Result<Tried> {
+    let mut seen = other_version.lock().unwrap_or_else(PoisonError::into_inner);
+    if *seen {
+        return Ok(Tried::OtherVersion);
+    }
+    Ok(match attempt(nook)? {
+        Attempt::Ready(ready) => Tried::Ready(ready),
+        Attempt::NotRunning | Attempt::Stopping => Tried::Nothing,
+        Attempt::OtherVersion { .. } => {
+            *seen = true;
+            Tried::OtherVersion
+        }
+    })
+}
+
+/// Whether the registry says that there is no project with this name. The daemon
+/// refuses to follow such a project. Any other trouble with the registry is not an
+/// answer.
+fn is_removed(nook: &NookDir, project: &ProjectName) -> bool {
+    let found = Registry::load(nook).and_then(|registry| registry.find_by_name(project));
+    matches!(found, Err(Error::ProjectNotFound { .. }))
 }
 
 /// Passes on the messages of a subscription until it is lost. Returns why, or
@@ -88,5 +150,90 @@ fn read(
             }
             Err(error) => return Some(error.to_string()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::mpsc;
+    use std::sync::{Arc, Mutex};
+    use std::thread;
+    use std::time::{Duration, Instant};
+
+    use nook_core::paths::NookDir;
+    use nook_test_support::TempHome;
+
+    use super::{follow, is_removed};
+    use crate::space::ToFollow;
+
+    #[test]
+    fn a_project_is_removed_only_if_the_registry_does_not_have_it() {
+        let home = TempHome::new();
+        let nook = NookDir::new(home.nook_dir());
+        fs::create_dir_all(home.nook_dir()).unwrap();
+        let name = |name: &str| name.parse().unwrap();
+        assert!(is_removed(&nook, &name("app")), "there is no registry");
+
+        fs::write(
+            home.nook_dir().join("projects.toml"),
+            "[projects.app]\ngit_dir = \"/code/app/.git\"\n",
+        )
+        .unwrap();
+        assert!(!is_removed(&nook, &name("app")));
+        assert!(is_removed(&nook, &name("web")));
+
+        fs::write(home.nook_dir().join("projects.toml"), "projects = 1\n").unwrap();
+        assert!(
+            !is_removed(&nook, &name("app")),
+            "a registry that cannot be read says nothing"
+        );
+    }
+
+    #[test]
+    fn a_thread_whose_space_is_gone_ends_by_itself_and_says_nothing_more() {
+        let home = TempHome::new();
+        let nook = NookDir::new(home.nook_dir());
+        let gone = Arc::new(AtomicBool::new(false));
+        let space = ToFollow {
+            number: 7,
+            project: "app".parse().unwrap(),
+            gone: Arc::clone(&gone),
+        };
+        let (sender, receiver) = mpsc::channel();
+        let other_version = Arc::new(Mutex::new(false));
+        let thread = thread::spawn(move || follow(&nook, &space, None, &other_version, &sender));
+
+        // It tries the daemon, which is not there, and goes on trying.
+        thread::sleep(Duration::from_millis(100));
+        assert!(!thread.is_finished(), "it follows while its space is there");
+        gone.store(true, Ordering::Release);
+
+        let waited = Instant::now();
+        while !thread.is_finished() {
+            assert!(waited.elapsed() < Duration::from_secs(5), "it did not end");
+            thread::sleep(Duration::from_millis(10));
+        }
+        thread.join().unwrap();
+        assert!(receiver.try_recv().is_err(), "it said nothing after that");
+    }
+
+    #[test]
+    fn a_thread_whose_space_was_gone_before_it_began_does_not_try_the_daemon() {
+        let home = TempHome::new();
+        let nook = NookDir::new(home.nook_dir());
+        let gone = Arc::new(AtomicBool::new(true));
+        let space = ToFollow {
+            number: 7,
+            project: "app".parse().unwrap(),
+            gone,
+        };
+        let (sender, receiver) = mpsc::channel();
+
+        follow(&nook, &space, None, &Mutex::new(false), &sender);
+
+        assert!(receiver.try_recv().is_err());
+        assert!(!home.nook_dir().exists(), "no daemon was tried or started");
     }
 }

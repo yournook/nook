@@ -25,9 +25,13 @@
 --- styles
 0:1-4 bold
 0:6-8 bold
-0:36-36 bold
-0:38-41 bold
-0:43-45 bold
+0:35-35 reversed
+0:36-36 bold | reversed
+0:37-37 reversed
+0:38-41 bold | reversed
+0:42-42 reversed
+0:43-45 bold | reversed
+0:46-46 reversed
 0:48-50 dim
 0:52-58 dim
 0:61-61 dim

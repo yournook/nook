@@ -1,0 +1,102 @@
+ nook
+                     │
+  Projects           │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │                                                       No projects yet. n adds one.
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+  + add a project    │
+  n add   space keys
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-159 on panel
+1:21-21 yellow bold
+2:2-9 mauve bold
+2:21-21 yellow bold
+3:21-21 yellow bold
+4:21-21 yellow bold
+5:21-21 yellow bold
+6:21-21 yellow bold
+7:21-21 yellow bold
+8:21-21 yellow bold
+9:21-21 yellow bold
+10:21-21 yellow bold
+11:21-21 yellow bold
+12:21-21 yellow bold
+13:21-21 yellow bold
+14:21-21 yellow bold
+15:21-21 yellow bold
+16:21-21 yellow bold
+17:21-21 yellow bold
+18:21-21 yellow bold
+19:21-21 yellow bold
+20:21-21 yellow bold
+20:77-78 bold
+20:80-87 bold
+20:89-92 bold
+20:94-94 bold
+20:96-99 bold
+20:101-104 bold
+21:21-21 yellow bold
+22:21-21 yellow bold
+23:21-21 yellow bold
+24:21-21 yellow bold
+25:21-21 yellow bold
+26:21-21 yellow bold
+27:21-21 yellow bold
+28:21-21 yellow bold
+29:21-21 yellow bold
+30:21-21 yellow bold
+31:21-21 yellow bold
+32:21-21 yellow bold
+33:21-21 yellow bold
+34:21-21 yellow bold
+35:21-21 yellow bold
+36:21-21 yellow bold
+37:21-21 yellow bold
+38:2-2 dim
+38:4-6 dim
+38:8-8 dim
+38:10-16 dim
+38:21-21 yellow bold
+39:0-0 on panel
+39:1-1 on surface
+39:2-2 yellow on surface bold
+39:3-7 on surface
+39:8-8 on panel
+39:9-9 on surface
+39:10-14 yellow on surface bold
+39:15-20 on surface
+39:21-159 on panel

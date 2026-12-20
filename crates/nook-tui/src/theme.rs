@@ -125,7 +125,10 @@ const LIGHT: Palette = [
 
 /// How much of a color stays behind an open task, in percent. The rest of the way
 /// it goes to the ground.
-const FADED: u32 = 35;
+pub(crate) const BEHIND_A_TASK: u32 = 35;
+
+/// The same for the board while the list of projects has the keys.
+pub(crate) const BESIDE_THE_LIST: u32 = 50;
 
 /// The styles that everything is drawn with.
 #[derive(Debug, Clone, Copy)]
@@ -207,8 +210,9 @@ impl Theme {
         }
     }
 
-    /// Moves the colors of a cell towards the ground, as behind an open task.
-    pub(crate) fn fade(self, cell: &mut Cell) {
+    /// Moves the colors of a cell towards the ground, so that `kept` percent of
+    /// them stay, as behind an open task.
+    pub(crate) fn fade(self, cell: &mut Cell, kept: u32) {
         let Some(palette) = self.palette else {
             cell.modifier = Modifier::DIM;
             return;
@@ -220,7 +224,7 @@ impl Theme {
             };
             let one = |part: u8, shift: u32| {
                 let ground = (ground >> shift) & 0xff;
-                let mixed = (u32::from(part) * FADED + ground * (100 - FADED) + 50) / 100;
+                let mixed = (u32::from(part) * kept + ground * (100 - kept) + 50) / 100;
                 u8::try_from(mixed).unwrap_or(u8::MAX)
             };
             Color::Rgb(one(red, 16), one(green, 8), one(blue, 0))

@@ -1,6 +1,6 @@
 # The terminal UI
 
-`nook` without a command opens the board: the tasks of the project of the current directory, as they change. This page says how the board, the details of a task, the dialogs, and the text fields work, and what depends on your terminal. The text of the UI is English.
+`nook` without a command opens the board of the project of the current directory: its tasks, as they change. Beside it is the list of all your [projects](#projects). This page says how the board, the projects, the details of a task, the dialogs, and the text fields work, and what depends on your terminal. The text of the UI is English.
 
 [terminal-ui-design.md](terminal-ui-design.md) describes how the terminal UI is meant to look. Not all of it is built yet. This page describes what is.
 
@@ -22,7 +22,7 @@ The tasks are in four groups.
 | Needs you | Nothing moves until you decide: Needs review, Failed, or Error, or Passed with a [pull request](#pull-requests) that needs you | Needs review and the pull requests, then Failed, then Error, each with the newest first |
 | Ready | Passed, and nothing is wrong with its pull request | The newest first |
 
-From 100 columns on, the groups are columns. If there are enough rows, a box below them shows the signals of the chosen task, its gates, how many commits and files it has, and its prompt. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was merged, cleaned, or dropped is not on the board. The first row counts it as closed, and `v` [lists it](#the-closed-tasks).
+From 100 columns on, the groups are columns. From 118 columns on, the list of projects is beside them. If there are enough rows, a box below them shows the signals of the chosen task, its gates, how many commits and files it has, and its prompt. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was merged, cleaned, or dropped is not on the board. The first row counts it as closed, and `v` [lists it](#the-closed-tasks).
 
 A card shows the mark and the number of the task, how long it has been in its state, the first line of its prompt, what it is doing or why it stopped, and how far it is.
 
@@ -40,10 +40,13 @@ A card shows the mark and the number of the task, how long it has been in its st
 
 | Key | What it does |
 |---|---|
-| `h`, `j`, `k`, `l`, the arrows | Moves between the cards. In the list, only up and down |
+| `h`, `j`, `k`, `l`, the arrows | Moves between the cards. In the list, only up and down. `h` from the first column goes to [the projects](#projects) |
 | `gg`, `G`, `home`, `end` | Goes to the first or the last card of the column, or of the list |
 | `ctrl+d`, `ctrl+u` | Moves down or up by three cards |
-| `tab`, `shift+tab` | Goes to the next or the previous task that needs you |
+| `tab`, `shift+tab` | Goes to the next or the previous task that needs you. If none in this project does, it goes on to the next project that has one |
+| `w` | Goes to [the projects](#projects) |
+| `1` to `9` | Goes to the project with that number |
+| `b` | Hides the list of projects, or shows it again |
 | `enter` | Opens the details of the chosen task |
 | `/` | Finds a task by its number, its prompt, its reason, or its branch |
 | `n` | Starts a new task |
@@ -57,6 +60,37 @@ A card shows the mark and the number of the task, how long it has been in its st
 | `:` | Takes [a command](#commands) |
 
 A click chooses a card, and a click on the chosen card opens its details. The wheel moves through the column under the pointer. The buttons in the last row, also those of the details, do the same as their keys when you click them.
+
+## Projects
+
+The list of projects shows every project that is registered on this computer, in the order in which you added them, and how many of its tasks need you (`?`), work (`▸`), wait for a slot (`·`), and are ready (`✓`). Nook follows all of them, whichever board you look at.
+
+The number of tasks that need you has a background while it is not zero. `●` is in front of a project in which a task began to need you since you last had its board open. Opening the board removes it. Moving past the project in the list does not. Tasks that already waited when you started `nook` do not get it.
+
+From 118 columns on, the list is beside the board, and `b` hides it. In a narrower terminal `w` opens it over the board. While the list is hidden, the first row says how many tasks need you in the other projects, for example `●+2 elsewhere`.
+
+Either the board or the list has the keys. The other one steps back: the board fades, or the edge of the list is gray. While the list has the keys, they only manage projects and never do anything to a task.
+
+| Key | What it does |
+|---|---|
+| `j`, `k`, `down`, `up` | Shows the board of the next or the previous project |
+| `gg`, `G`, `home`, `end` | Shows the board of the first or the last project |
+| `enter`, `l`, `right` | Goes to the board that is shown |
+| `1` to `9` | Goes to the board of the project with that number |
+| `esc`, `w`, `h`, `left` | Goes back to the project from before |
+| `n` | Adds a project |
+| `e` | Changes the name of the project on the screen |
+| `D` | Removes the project from Nook |
+| `b` | Hides the list |
+| `space` | Lists what you can do here, with the keys |
+
+A click on a project opens its board. A click on the name of the project in the first row, or on the number of tasks elsewhere, opens the list. Each project keeps its chosen card.
+
+**Adding.** The dialog lists the Git repositories that Nook finds, and what you type narrows the list. Nook looks beside the repositories of your projects, and in your home directory down to four levels. It skips hidden folders, `node_modules`, `target`, and the folders `Library`, `Applications`, `Desktop`, `Documents`, `Downloads`, `Movies`, `Music`, `Pictures`, and `Public` of your home directory. For a repository that is not listed, type its path, beginning with `/` or `~`. Adding does the same as `nook init`: if the project gets a new `nook.toml`, review it and commit it to the default branch.
+
+**Removing.** Nook no longer shows the project and runs no tasks in it. Nothing is deleted, and when you add the repository again, its tasks are back. A project with a task that is queued, runs, or is being pushed is not removed, and the dialog says which task it is.
+
+A project that you add, rename, or remove on the command line meanwhile is shown the next time that you start `nook`.
 
 ## The details of a task
 

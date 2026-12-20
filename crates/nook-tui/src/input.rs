@@ -44,7 +44,7 @@ impl App {
             Event::Key(_) | Event::FocusGained | Event::FocusLost | Event::Resize(..) => {}
         }
         if self.bottom == Bottom::Keys
-            && self.form.is_none()
+            && !self.has_dialog()
             && let Some(later) = self.later.take()
         {
             self.bottom = later;
@@ -55,7 +55,7 @@ impl App {
     /// Does what `key` does on the screen that is shown.
     pub(crate) fn key(&mut self, mut key: KeyEvent) {
         let types =
-            self.form.is_some() || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_));
+            self.has_dialog() || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_));
         if !types {
             key.code = half_width(key.code);
         }
@@ -73,7 +73,7 @@ impl App {
                 return;
             }
             self.bottom = Bottom::Keys;
-            if key.code == KeyCode::Esc && self.form.is_some() {
+            if key.code == KeyCode::Esc && self.has_dialog() {
                 // It only takes the question back, and keeps what was written.
                 return;
             }
@@ -87,7 +87,17 @@ impl App {
             self.form_key(key);
             return;
         }
+        if self.project_form.is_some() {
+            self.bottom = Bottom::Keys;
+            self.project_form_key(key);
+            return;
+        }
         if self.menu.is_some() && self.menu_key(key) {
+            return;
+        }
+        if self.list_has_keys() {
+            self.bottom = Bottom::Keys;
+            self.projects_key(key);
             return;
         }
         match &mut self.bottom {
@@ -130,8 +140,14 @@ impl App {
             KeyCode::Esc => self.bottom = Bottom::Message(ESCAPE_HINT.to_owned()),
             KeyCode::Char('j') | KeyCode::Down => self.step(1),
             KeyCode::Char('k') | KeyCode::Up => self.step(-1),
-            KeyCode::Char('h') | KeyCode::Left => self.sideways(false),
-            KeyCode::Char('l') | KeyCode::Right => self.sideways(true),
+            KeyCode::Char('h') | KeyCode::Left => {
+                if !self.sideways(false) {
+                    self.give_the_list_the_keys();
+                }
+            }
+            KeyCode::Char('l') | KeyCode::Right => {
+                self.sideways(true);
+            }
             // The second `g` of `g g` changes nothing.
             KeyCode::Char('g') | KeyCode::Home => self.step(isize::MIN),
             KeyCode::Char('G') | KeyCode::End => self.step(isize::MAX),
@@ -140,6 +156,9 @@ impl App {
             KeyCode::BackTab => self.next_that_needs_you(false),
             KeyCode::Enter => self.open_details(),
             KeyCode::Char('v') => self.open_closed(),
+            KeyCode::Char('w') => self.give_the_list_the_keys(),
+            KeyCode::Char('b') => self.switch_the_list(),
+            KeyCode::Char(digit @ '1'..='9') => self.go_to_project(digit),
             KeyCode::Char('n') if self.search.is_some() => self.find_again(true),
             KeyCode::Char('N') => self.find_again(false),
             code => self.common_key(code),
@@ -221,13 +240,19 @@ impl App {
 
     /// Opens the details of the next task that needs the user.
     fn next_details(&mut self, forward: bool) {
-        if !self.board().column(Group::NeedsYou).is_empty() {
+        if !self
+            .spaces
+            .shown()
+            .board()
+            .column(Group::NeedsYou)
+            .is_empty()
+        {
             // The next one is on the board, not among the closed ones.
             self.closed = None;
         }
         // From the task on the screen, also if it is not on the board anymore.
         if let Some(details) = &self.details {
-            self.selected = Some(details.task);
+            self.spaces.shown_mut().select(details.task);
         }
         self.next_that_needs_you(forward);
         self.open_details();
@@ -320,6 +345,8 @@ impl App {
     fn paste(&mut self, pasted: &str) {
         if self.form.is_some() {
             self.paste_into_form(pasted);
+        } else if self.project_form.is_some() {
+            self.paste_into_project_form(pasted);
         } else if let Bottom::Find(field) | Bottom::Command(field) = &mut self.bottom {
             field.insert(pasted);
         }
@@ -339,6 +366,10 @@ impl App {
             self.form_mouse(mouse.kind, position);
             return;
         }
+        if self.project_form.is_some() {
+            self.project_form_mouse(mouse.kind, position);
+            return;
+        }
         if self.menu.is_some() {
             self.menu_mouse(mouse.kind, position);
             return;
@@ -355,6 +386,9 @@ impl App {
             self.closed_mouse(mouse.kind, position);
             return;
         }
+        if self.projects_mouse(mouse.kind, position) {
+            return;
+        }
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => {
                 let hit = self
@@ -364,8 +398,8 @@ impl App {
                     .find(|(area, _)| area.contains(position))
                     .map(|&(_, id)| id);
                 match hit {
-                    Some(id) if self.selected == Some(id) => self.open_details(),
-                    Some(id) => self.select(id),
+                    Some(id) if self.spaces.shown().selected == Some(id) => self.open_details(),
+                    Some(id) => self.spaces.shown_mut().select(id),
                     None => {}
                 }
             }
@@ -429,8 +463,10 @@ impl App {
                 else {
                     return;
                 };
-                let board = self.board();
+                let board = self.spaces.shown().board();
                 if self
+                    .spaces
+                    .shown()
                     .selected
                     .and_then(|id| board.position(id))
                     .map(|(g, _)| g)
@@ -438,7 +474,7 @@ impl App {
                 {
                     self.step(steps);
                 } else if let Some(&first) = board.column(group).first() {
-                    self.select(first);
+                    self.spaces.shown_mut().select(first);
                 }
             }
         }
@@ -563,14 +599,18 @@ mod tests {
     #[test]
     fn another_key_takes_the_question_back_and_does_what_it_usually_does() {
         let mut app = drawn(132, 40);
-        let before = app.selected;
+        let before = app.spaces.shown().selected;
 
         press(&mut app, KeyCode::Char('q'));
         press(&mut app, KeyCode::Char('j'));
 
         assert!(!app.leave);
         assert_eq!(app.bottom, Bottom::Keys);
-        assert_ne!(app.selected, before, "the j moved the selection");
+        assert_ne!(
+            app.spaces.shown().selected,
+            before,
+            "the j moved the selection"
+        );
         press(&mut app, KeyCode::Char('q'));
         assert!(!app.leave, "the question starts again");
     }
@@ -705,7 +745,7 @@ mod tests {
         let app = drawn(132, 40);
 
         // Failed before Error.
-        assert_eq!(app.selected, Some(id(4)));
+        assert_eq!(app.spaces.shown().selected, Some(id(4)));
     }
 
     #[test]
@@ -720,32 +760,56 @@ mod tests {
         );
         render(&mut app, 132, 40);
 
-        assert_eq!(app.selected, Some(id(3)), "the first of the list: working");
+        assert_eq!(
+            app.spaces.shown().selected,
+            Some(id(3)),
+            "the first of the list: working"
+        );
     }
 
     #[test]
     fn h_and_l_go_to_the_next_column_that_is_not_empty_at_the_same_place_or_the_last() {
         let mut app = drawn(132, 40);
-        assert_eq!(app.selected, Some(id(4)));
+        assert_eq!(app.spaces.shown().selected, Some(id(4)));
 
         press(&mut app, KeyCode::Char('j'));
-        assert_eq!(app.selected, Some(id(5)), "down in Needs you");
+        assert_eq!(
+            app.spaces.shown().selected,
+            Some(id(5)),
+            "down in Needs you"
+        );
         press(&mut app, KeyCode::Char('l'));
-        assert_eq!(app.selected, Some(id(3)), "the only card of Ready");
+        assert_eq!(
+            app.spaces.shown().selected,
+            Some(id(3)),
+            "the only card of Ready"
+        );
         press(&mut app, KeyCode::Char('l'));
-        assert_eq!(app.selected, Some(id(3)), "no column to the right");
-        press(&mut app, KeyCode::Char('h'));
-        assert_eq!(app.selected, Some(id(4)), "the place in Ready, the first");
-        press(&mut app, KeyCode::Char('h'));
-        assert_eq!(app.selected, Some(id(6)), "the first of Working");
+        assert_eq!(
+            app.spaces.shown().selected,
+            Some(id(3)),
+            "no column to the right"
+        );
         press(&mut app, KeyCode::Char('h'));
         assert_eq!(
-            app.selected,
+            app.spaces.shown().selected,
+            Some(id(4)),
+            "the place in Ready, the first"
+        );
+        press(&mut app, KeyCode::Char('h'));
+        assert_eq!(
+            app.spaces.shown().selected,
+            Some(id(6)),
+            "the first of Working"
+        );
+        press(&mut app, KeyCode::Char('h'));
+        assert_eq!(
+            app.spaces.shown().selected,
             Some(id(1)),
             "Queued is the column on the left"
         );
         press(&mut app, KeyCode::Char('k'));
-        assert_eq!(app.selected, Some(id(1)), "the top stops");
+        assert_eq!(app.spaces.shown().selected, Some(id(1)), "the top stops");
     }
 
     #[test]
@@ -762,41 +826,49 @@ mod tests {
         ] {
             press(&mut keys, KeyCode::Char(letter));
             press(&mut arrows, arrow);
-            assert_eq!(keys.selected, arrows.selected);
+            assert_eq!(keys.spaces.shown().selected, arrows.spaces.shown().selected);
         }
     }
 
     #[test]
     fn the_list_goes_through_the_groups_with_j_and_k_and_has_no_columns() {
         let mut app = drawn(80, 24);
-        assert_eq!(app.selected, Some(id(4)));
+        assert_eq!(app.spaces.shown().selected, Some(id(4)));
 
-        let mut seen = vec![app.selected.unwrap().get()];
+        let mut seen = vec![app.spaces.shown().selected.unwrap().get()];
         for _ in 0..5 {
             press(&mut app, KeyCode::Char('j'));
-            seen.push(app.selected.unwrap().get());
+            seen.push(app.spaces.shown().selected.unwrap().get());
         }
         // Needs you, Working, Queued, Ready.
         assert_eq!(seen, [4, 5, 6, 2, 1, 3]);
         press(&mut app, KeyCode::Char('l'));
         press(&mut app, KeyCode::Char('h'));
-        assert_eq!(app.selected, Some(id(3)), "h and l do nothing in the list");
+        assert_eq!(
+            app.spaces.shown().selected,
+            Some(id(3)),
+            "h and l do nothing in the list"
+        );
     }
 
     #[test]
     fn tab_goes_round_the_tasks_that_need_the_user_and_shift_tab_goes_back() {
         let mut app = drawn(132, 40);
         press(&mut app, KeyCode::Char('l'));
-        assert_eq!(app.selected, Some(id(3)));
+        assert_eq!(app.spaces.shown().selected, Some(id(3)));
 
         press(&mut app, KeyCode::Tab);
-        assert_eq!(app.selected, Some(id(4)), "from outside, the first");
+        assert_eq!(
+            app.spaces.shown().selected,
+            Some(id(4)),
+            "from outside, the first"
+        );
         press(&mut app, KeyCode::Tab);
-        assert_eq!(app.selected, Some(id(5)));
+        assert_eq!(app.spaces.shown().selected, Some(id(5)));
         press(&mut app, KeyCode::Tab);
-        assert_eq!(app.selected, Some(id(4)), "round");
+        assert_eq!(app.spaces.shown().selected, Some(id(4)), "round");
         press(&mut app, KeyCode::BackTab);
-        assert_eq!(app.selected, Some(id(5)), "back, round");
+        assert_eq!(app.spaces.shown().selected, Some(id(5)), "back, round");
     }
 
     #[test]
@@ -810,7 +882,7 @@ mod tests {
         press(&mut app, KeyCode::Tab);
 
         assert_eq!(app.bottom, Bottom::Message("No task needs you.".to_owned()));
-        assert_eq!(app.selected, Some(id(1)));
+        assert_eq!(app.spaces.shown().selected, Some(id(1)));
     }
 
     #[test]
@@ -831,7 +903,7 @@ mod tests {
         ] {
             type_keys(&mut app, &format!("/{text}"));
             press(&mut app, KeyCode::Enter);
-            assert_eq!(app.selected, Some(id(found)), "{text}");
+            assert_eq!(app.spaces.shown().selected, Some(id(found)), "{text}");
             assert_eq!(app.bottom, Bottom::Keys, "{text}");
         }
     }
@@ -852,7 +924,11 @@ mod tests {
             type_keys(&mut app, &format!("/{usual}"));
             press(&mut app, KeyCode::Enter);
 
-            assert_eq!(app.selected, Some(id(1)), "{usual} in {prompt}");
+            assert_eq!(
+                app.spaces.shown().selected,
+                Some(id(1)),
+                "{usual} in {prompt}"
+            );
         }
     }
 
@@ -863,7 +939,11 @@ mod tests {
         for (key, wide) in [('l', 'ｌ'), ('h', 'ｈ'), ('j', 'ｊ'), ('k', 'ｋ')] {
             press(&mut half, KeyCode::Char(key));
             press(&mut full, KeyCode::Char(wide));
-            assert_eq!(full.selected, half.selected, "{wide}");
+            assert_eq!(
+                full.spaces.shown().selected,
+                half.spaces.shown().selected,
+                "{wide}"
+            );
         }
         press(&mut full, KeyCode::Char('\u{3000}'));
         assert_eq!(full.bottom, Bottom::Keys, "the full-width space is a space");
@@ -884,7 +964,7 @@ mod tests {
     fn a_letter_of_another_script_says_that_the_keys_are_english_letters() {
         for letter in ['й', 'あ', '検', 'ㅂ', 'ๆ', 'ش'] {
             let mut app = drawn(132, 40);
-            let before = app.selected;
+            let before = app.spaces.shown().selected;
 
             press(&mut app, KeyCode::Char(letter));
             let after_the_letter = app.bottom.clone();
@@ -902,7 +982,7 @@ mod tests {
                 panic!("{letter}: {:?}", app.bottom)
             };
             assert!(message.contains("English letters"), "{message}");
-            assert_eq!(app.selected, before);
+            assert_eq!(app.spaces.shown().selected, before);
         }
     }
 
@@ -915,7 +995,7 @@ mod tests {
 
         assert_eq!(typed(&app), "exit code 1 ");
         press(&mut app, KeyCode::Enter);
-        assert_eq!(app.selected, Some(id(5)));
+        assert_eq!(app.spaces.shown().selected, Some(id(5)));
     }
 
     #[test]
@@ -924,12 +1004,16 @@ mod tests {
         type_keys(&mut app, "/exit code");
         press(&mut app, KeyCode::Enter);
         // The list order is Needs you, Working, Queued, Ready: 4, 5, ...
-        assert_eq!(app.selected, Some(id(5)), "the first after the chosen 4");
+        assert_eq!(
+            app.spaces.shown().selected,
+            Some(id(5)),
+            "the first after the chosen 4"
+        );
 
         press(&mut app, KeyCode::Char('n'));
-        assert_eq!(app.selected, Some(id(4)), "round");
+        assert_eq!(app.spaces.shown().selected, Some(id(4)), "round");
         press(&mut app, KeyCode::Char('N'));
-        assert_eq!(app.selected, Some(id(5)));
+        assert_eq!(app.spaces.shown().selected, Some(id(5)));
     }
 
     #[test]
@@ -938,7 +1022,7 @@ mod tests {
 
         type_keys(&mut app, "/nothing like this");
         press(&mut app, KeyCode::Enter);
-        assert_eq!(app.selected, Some(id(4)));
+        assert_eq!(app.spaces.shown().selected, Some(id(4)));
         let Bottom::Wrong(message) = &app.bottom else {
             panic!("{:?}", app.bottom)
         };
@@ -953,15 +1037,15 @@ mod tests {
     #[test]
     fn the_selection_follows_its_task_into_another_column() {
         let mut app = drawn(132, 40);
-        assert_eq!(app.selected, Some(id(4)));
+        assert_eq!(app.spaces.shown().selected, Some(id(4)));
 
         let mut moved = task(4, TaskState::Passed, "approved", 1);
         moved.previous_state = Some(TaskState::Failed);
         put(&mut app, moved);
 
-        assert_eq!(app.selected, Some(id(4)));
+        assert_eq!(app.spaces.shown().selected, Some(id(4)));
         assert_eq!(
-            app.board().position(id(4)).unwrap().0,
+            app.spaces.shown().board().position(id(4)).unwrap().0,
             crate::app::Group::Ready
         );
     }
@@ -970,15 +1054,19 @@ mod tests {
     fn when_the_task_leaves_the_board_the_card_at_its_place_is_chosen() {
         let mut app = drawn(132, 40);
         press(&mut app, KeyCode::Char('j'));
-        assert_eq!(app.selected, Some(id(5)), "the second of Needs you");
+        assert_eq!(
+            app.spaces.shown().selected,
+            Some(id(5)),
+            "the second of Needs you"
+        );
 
         put(&mut app, task(5, TaskState::Cleaned, "removed", 1));
 
         // Needs you has the task 4 left, which is now the last card there.
-        assert_eq!(app.selected, Some(id(4)));
+        assert_eq!(app.spaces.shown().selected, Some(id(4)));
         put(&mut app, task(4, TaskState::Cleaned, "removed", 1));
         assert_eq!(
-            app.selected,
+            app.spaces.shown().selected,
             Some(id(6)),
             "the first of the next group of the list: Working"
         );
@@ -1004,13 +1092,13 @@ mod tests {
         for keys in ["l", "h", "j", "jl", "hh", "hhl", "lk"] {
             let mut by_keys = drawn(132, 40);
             type_keys(&mut by_keys, keys);
-            let chosen = by_keys.selected.unwrap();
+            let chosen = by_keys.spaces.shown().selected.unwrap();
 
             let mut by_mouse = drawn(132, 40);
             let (column, row) = middle_of(&by_mouse, chosen.get());
             click(&mut by_mouse, column, row);
 
-            assert_eq!(by_mouse.selected, Some(chosen), "{keys}");
+            assert_eq!(by_mouse.spaces.shown().selected, Some(chosen), "{keys}");
         }
     }
 
@@ -1021,7 +1109,7 @@ mod tests {
         let (column, row) = middle_of(&app, 1);
         click(&mut app, column, row);
 
-        assert_eq!(app.selected, Some(id(1)));
+        assert_eq!(app.spaces.shown().selected, Some(id(1)));
     }
 
     #[test]
@@ -1031,7 +1119,7 @@ mod tests {
         click(&mut app, 0, 39);
         mouse(&mut app, MouseEventKind::Up(MouseButton::Left), 5, 5);
 
-        assert_eq!(app.selected, Some(id(4)));
+        assert_eq!(app.spaces.shown().selected, Some(id(4)));
     }
 
     #[test]
@@ -1042,11 +1130,17 @@ mod tests {
 
         press(&mut by_keys, KeyCode::Char('j'));
         mouse(&mut by_wheel, MouseEventKind::ScrollDown, column, row);
-        assert_eq!(by_wheel.selected, by_keys.selected);
+        assert_eq!(
+            by_wheel.spaces.shown().selected,
+            by_keys.spaces.shown().selected
+        );
 
         press(&mut by_keys, KeyCode::Char('k'));
         mouse(&mut by_wheel, MouseEventKind::ScrollUp, column, row);
-        assert_eq!(by_wheel.selected, by_keys.selected);
+        assert_eq!(
+            by_wheel.spaces.shown().selected,
+            by_keys.spaces.shown().selected
+        );
     }
 
     #[test]
@@ -1056,7 +1150,11 @@ mod tests {
 
         mouse(&mut app, MouseEventKind::ScrollDown, column, row);
 
-        assert_eq!(app.selected, Some(id(6)), "the newest of Working");
+        assert_eq!(
+            app.spaces.shown().selected,
+            Some(id(6)),
+            "the newest of Working"
+        );
     }
 
     #[test]
@@ -1071,7 +1169,10 @@ mod tests {
         press(&mut by_keys, KeyCode::Char('k'));
         mouse(&mut by_wheel, MouseEventKind::ScrollUp, 10, 10);
 
-        assert_eq!(by_wheel.selected, by_keys.selected);
+        assert_eq!(
+            by_wheel.spaces.shown().selected,
+            by_keys.spaces.shown().selected
+        );
     }
 
     fn ctrl(app: &mut App, letter: char) {
@@ -1092,9 +1193,9 @@ mod tests {
         for size in [(132, 40), (80, 24)] {
             let mut app = column(size.0, size.1);
             // The newest is the first.
-            assert_eq!(app.selected, Some(id(8)));
+            assert_eq!(app.spaces.shown().selected, Some(id(8)));
             let mut seen = Vec::new();
-            let mut note = |app: &App| seen.push(app.selected.unwrap().get());
+            let mut note = |app: &App| seen.push(app.spaces.shown().selected.unwrap().get());
 
             for letter in ['u', 'd', 'd', 'd', 'd', 'u'] {
                 ctrl(&mut app, letter);
@@ -1122,7 +1223,7 @@ mod tests {
         ctrl(&mut app, 'd');
         ctrl(&mut app, 'u');
 
-        assert_eq!(app.selected, None);
+        assert_eq!(app.spaces.shown().selected, None);
         assert_eq!(text(&render(&mut app, 132, 40)), empty);
     }
 
@@ -1137,8 +1238,8 @@ mod tests {
                 let mut app = app(Scheme::Dark, tasks);
                 render(&mut app, 132, 40);
                 // A failed task, whose log has two streams.
-                app.select(id(17));
-                let overview = app.selected_task().unwrap().clone();
+                app.spaces.shown_mut().select(id(17));
+                let overview = app.spaces.shown().selected_task().unwrap().clone();
                 let results = checked(results(&overview), "test", 1, OnFail::Fail);
                 let read =
                     |_: &Source| ["the output, 1\nthe output, 2\n".to_owned(), "x".to_owned()];
@@ -1241,7 +1342,7 @@ mod tests {
         press(&mut app, KeyCode::Char('j'));
         assert_eq!(app.wanted().unwrap().task, id(5));
 
-        let overview = app.selected_task().unwrap().clone();
+        let overview = app.spaces.shown().selected_task().unwrap().clone();
         give_results(&mut app, results(&overview));
         let revision = app.wanted().unwrap().revision;
         press(&mut app, KeyCode::Enter);

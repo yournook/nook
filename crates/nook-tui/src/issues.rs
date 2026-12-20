@@ -189,7 +189,11 @@ impl App {
         }
         form.picker.listing = Some(match self.ensure_same_version() {
             Ok(()) => {
-                self.asks.push(Ask::Issues { form: form.number });
+                let project = self.spaces.shown().project.clone();
+                self.asks.push(Ask::Issues {
+                    form: form.number,
+                    project,
+                });
                 Listing::Reading
             }
             Err(error) => Listing::Failed(error),
@@ -202,7 +206,7 @@ impl App {
             let its = overview.issue.as_ref();
             its.is_some_and(|its| its.url == issue.url) && !overview.task.state.is_closed()
         };
-        let tasks = self.live.tasks().filter(from_it);
+        let tasks = self.spaces.shown().live.tasks().filter(from_it);
         tasks.map(|overview| overview.task.id).max()
     }
 
@@ -232,7 +236,7 @@ impl App {
         self.details = None;
         // The task is on the board, not in the list of the closed ones.
         self.closed = None;
-        self.select(task);
+        self.spaces.shown_mut().select(task);
         self.open_details();
         true
     }
@@ -255,7 +259,7 @@ impl App {
     /// The page on GitHub that the current task has, with its name: the issue while that
     /// is what is looked at or if there is no pull request, and else the pull request.
     pub(crate) fn page(&self) -> Option<(String, &str)> {
-        let overview = self.live.task(self.current()?)?;
+        let overview = self.spaces.shown().live.task(self.current()?)?;
         let details = self.details.as_ref().filter(|_| self.talk.is_none());
         let looks_at_it = details.is_some_and(Details::shows_asked);
         let (name, url) = match (&overview.issue, &overview.pull_request) {
@@ -370,7 +374,7 @@ mod tests {
     #[track_caller]
     fn give(app: &mut App, answer: Result<OpenIssues, &str>) {
         let asked = app.asks.iter().rev().find_map(|ask| match ask {
-            Ask::Issues { form } => Some(*form),
+            Ask::Issues { form, .. } => Some(*form),
             _ => None,
         });
         app.asks.clear();

@@ -201,14 +201,21 @@ pub enum Error {
         name: String,
         projects: Vec<Project>,
     },
-    /// The project was to be removed, but some of its tasks have not ended.
+    /// The project was to be removed, but some of its tasks have not ended or are
+    /// being pushed.
     #[error(
-        "the project was not removed, because {}; wait until every task has ended, stop an \
-         active one with `nook task stop <task-id>`, or cancel a queued one with \
-         `nook task drop <task-id>`",
-        format_tasks(.tasks)
+        "the project was not removed, because {}; wait until every task has ended and every \
+         push is done, stop an active task with `nook task stop <task-id>`, or cancel a \
+         queued one with `nook task drop <task-id>`",
+        format_busy(.tasks, .pushing)
     )]
-    ProjectBusy { tasks: Vec<(TaskId, TaskState)> },
+    ProjectBusy {
+        /// The tasks that are queued or active, by task ID.
+        tasks: Vec<(TaskId, TaskState)>,
+        /// The tasks that are being pushed to GitHub, by task ID. A finished task
+        /// can be among them.
+        pushing: Vec<TaskId>,
+    },
     /// The project was to be re-pointed to the repository of another one.
     #[error(
         "the repository {} is already registered as the project \"{}\"; to use it for this \
@@ -682,10 +689,15 @@ fn describe_no_conversation(state: TaskState) -> &'static str {
     }
 }
 
-fn format_tasks(tasks: &[(TaskId, TaskState)]) -> String {
+fn format_busy(tasks: &[(TaskId, TaskState)], pushing: &[TaskId]) -> String {
     tasks
         .iter()
         .map(|(id, state)| format!("task {id} is {state}"))
+        .chain(
+            pushing
+                .iter()
+                .map(|id| format!("task {id} is being pushed")),
+        )
         .collect::<Vec<_>>()
         .join(", ")
 }

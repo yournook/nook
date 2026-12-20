@@ -9,6 +9,7 @@ use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
 use nook_core::event::{CheckOutcome, DiffSummary, PullRequest, Risk, Signal, Subject, Verdict};
 use nook_core::issue::Issue;
+use nook_core::project::ProjectName;
 use nook_core::pull_request::{
     Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
     PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict,
@@ -274,12 +275,13 @@ impl Details {
         }
     }
 
-    pub(crate) fn wanted(&self) -> Wanted {
+    pub(crate) fn wanted(&self, project: ProjectName) -> Wanted {
         let source = self.text.as_ref().and_then(|text| match &text.show {
             Show::Read(source) => Some(source.clone()),
             Show::Text(_) | Show::Styled(_) => None,
         });
         Wanted {
+            project,
             task: self.task,
             revision: self.revision,
             reading: self.text.as_ref().map_or(0, |text| text.id),
@@ -1697,7 +1699,7 @@ mod tests {
         let other = task(3, TaskState::Failed, "test: exit code 1", 60);
         let mut app = app(Scheme::Plain, vec![overview.clone(), other.clone()]);
         screen(&mut app);
-        app.select(overview.task.id);
+        app.spaces.shown_mut().select(overview.task.id);
         open(&mut app, results, &named);
 
         press(&mut app, KeyCode::Tab);
@@ -2015,7 +2017,13 @@ mod tests {
         let overview = with_status(1, mika_asks_for_changes(), 60);
         let mut app = of_pull_request(overview);
         lose_github(&mut app, 1, 12 * 60 + 5);
-        let fresh = results(app.live.task(TaskId::new(1).unwrap()).unwrap());
+        let fresh = results(
+            app.spaces
+                .shown()
+                .live
+                .task(TaskId::new(1).unwrap())
+                .unwrap(),
+        );
         give_results(&mut app, fresh);
 
         let shown = screen(&mut app);
@@ -2046,7 +2054,13 @@ mod tests {
         for size in [(132, 40), (80, 24), (60, 20)] {
             let mut app = of_pull_request(overview.clone());
             lose_github(&mut app, 1, 90);
-            let results = results(app.live.task(TaskId::new(1).unwrap()).unwrap());
+            let results = results(
+                app.spaces
+                    .shown()
+                    .live
+                    .task(TaskId::new(1).unwrap())
+                    .unwrap(),
+            );
             give_results(&mut app, results);
             for key in [None, Some('l'), Some('o')] {
                 if let Some(key) = key {
@@ -2106,7 +2120,12 @@ mod tests {
         observe(&mut app, 1, approved);
 
         assert_ne!(app.wanted().unwrap().revision, revision, "it is read again");
-        let overview = app.live.task(TaskId::new(1).unwrap()).unwrap();
+        let overview = app
+            .spaces
+            .shown()
+            .live
+            .task(TaskId::new(1).unwrap())
+            .unwrap();
         assert_eq!(overview.task.state, TaskState::Passed);
         let fresh = results(overview);
         give_results(&mut app, fresh);

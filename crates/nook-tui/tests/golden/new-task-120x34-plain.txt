@@ -1,118 +1,130 @@
  nook app                                                                   6 need you  4/4 running  1 queued  3 closed
-
- Queued              1   Working                    4   Needs you                         6   Ready                  2
- ─────────────────────   ────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────
-╭─ · 23 ───────── 1m ─╮ ╭─ ▸ 22 ──────────────── 0s ─╮ ┏━ ? 18 · issue #52 ━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────── 5h ─╮
-│ Update the changel… │ │ Show unread messages in t… │ ┃ Add rate limiting to the login e… ┃ │ Use the new logger in… │
-│ waits for a slot    │ │ setup                      │ ┃ every check passed, but Specs ar… ┃ │ every check passed     │
-╰─────────────────────╭─ New task ─────────────────────────────────────────────────────────── ✕ ─╮────────────────────╯
-                      │  Write it   From a GitHub issue                                shift+tab │
-                      │                                                                          │10 ──────────── 1d ─╮
-                      │ What should the agent do?                                                │ove the unused fea… │
-                      │  Fix it                                                                  │ry check passed     │
-                      │                                                                          │────────────────────╯
-                      │                                                                          │
-                      │                                                                          │
-                      │                                                                          │
-                      │                                                                          │
-                      │                                                                          │
-                      │                                                                          │
-                      │ agent    claude   codex   tests                                          │
-                      │ [ ] Talk with the agent instead of letting it work alone                 │
-                      │ branch   nook/<id>, unless you name one                                  │
-                      │ scope    any file, or patterns: src/** docs/*.md                         │
-                      │                                                                          │
-                      │                                                                          │
-                      │  enter start   esc cancel   ctrl+j new line  tab next                    │
-╭─ 18 Add rate limitin╰──────────────────────────────────────────────────────────────────────────╯─────────────────────╮
-│ ● protected file changed docs/spec/auth.md:20   ● protected file changed tests/legacy_login.rs                       │
-│ ● high risk Cargo.lock   ● gate not passed mutation   ● result changed test                                          │
-│ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                                      3 commits, 6 files  │
-│ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as the server answers.     │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-
+                     │
+  Projects           │ Queued         1   Working              4   Needs you                  6   Ready              2
+                     │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ────────── 0s ─╮ ┏━ ? 18 ━━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────── 5h ─╮
+▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread message… │ ┃ Add rate limiting to the … ┃ │ Use the new logge… │
+                     ││ waits for a s… │ │ setup                │ ┃ every check passed, but S… ┃ │ every check passed │
+                     │╭─ New task ─────────────────────────────────────────────────────────── ✕ ─╮────────────────────╯
+                     ││  Write it   From a GitHub issue                                shift+tab │
+                     ││                                                                          │─ ✓ 10 ──────── 1d ─╮
+                     ││ What should the agent do?                                                │ Remove the unused… │
+                     ││  Fix it                                                                  │ every check passed │
+                     ││                                                                          │────────────────────╯
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││ agent    claude   codex   tests                                          │
+                     ││ [ ] Talk with the agent instead of letting it work alone                 │
+                     ││ branch   nook/<id>, unless you name one                                  │
+                     ││ scope    any file, or patterns: src/** docs/*.md                         │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││  enter start   esc cancel   ctrl+j new line  tab next                    │
+                     │╰──────────────────────────────────────────────────────────────────────────╯─────────────────────╮
+                     ││ ● protected file changed docs/spec/auth.md:20                                                  │
+                     ││ ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock                     …  │
+                     ││ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                3 commits, 6 files  │
+                     ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
   space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task    h j k l move  / find
 --- styles
 0:1-4 bold
 0:6-8 bold
-0:76-76 bold
-0:78-81 bold
-0:83-85 bold
+0:75-75 reversed
+0:76-76 bold | reversed
+0:77-77 reversed
+0:78-81 bold | reversed
+0:82-82 reversed
+0:83-85 bold | reversed
+0:86-86 reversed
 0:88-90 dim
 0:92-98 dim
 0:101-101 dim
 0:103-108 dim
 0:111-111 dim
 0:113-118 dim
-2:1-6 bold | dim
-2:21-21 bold | dim
-2:25-31 bold
-2:52-52 bold
-2:56-60 bold
-2:62-64 bold
-2:90-90 bold
-2:94-98 bold
+1:21-21 dim
+2:2-9 bold
+2:21-21 dim
+2:23-28 bold | dim
+2:38-38 bold | dim
+2:42-48 bold
+2:63-63 bold
+2:67-71 bold
+2:73-75 bold
+2:94-94 bold
+2:98-102 bold
 2:117-117 bold
-3:1-21 dim
-4:0-1 dim
-4:3-3 bold | dim
-4:5-6 dim
-4:8-16 dim
-4:18-19 dim
-4:21-22 dim
-4:24-25 dim
-4:27-27 bold
-4:29-30 dim
-4:32-47 dim
-4:49-50 dim
-4:52-53 dim
-4:55-56 bold
-4:58-58 bold
+3:21-21 dim
+3:23-38 dim
+4:0-0 dim
+4:2-2 dim
+4:4-6 bold
+4:21-23 dim
+4:25-25 bold | dim
+4:27-28 dim
+4:30-33 dim
+4:35-36 dim
+4:38-39 dim
+4:41-42 dim
+4:44-44 bold
+4:46-47 dim
+4:49-58 dim
 4:60-61 dim
-4:63-63 dim
-4:65-69 dim
-4:71-73 dim
-4:75-84 bold
-4:86-88 dim
-4:90-91 bold
-4:93-94 dim
-4:96-96 bold
-4:98-99 dim
-4:101-112 dim
+4:63-64 dim
+4:66-67 bold
+4:69-69 bold
+4:71-72 dim
+4:74-88 bold
+4:90-92 dim
+4:94-95 bold
+4:97-98 dim
+4:100-100 bold
+4:102-103 dim
+4:105-112 dim
 4:114-115 dim
 4:117-118 dim
 5:0-0 dim
-5:22-22 dim
-5:24-24 dim
-5:53-53 dim
-5:55-55 bold
-5:57-59 bold
-5:61-64 bold
-5:66-73 bold
-5:75-76 bold
-5:78-80 bold
-5:82-86 bold
-5:88-89 bold
-5:91-91 bold
-5:93-93 dim
+5:3-3 reversed
+5:4-5 bold | reversed
+5:6-6 reversed
+5:12-13 dim
+5:21-22 dim
+5:39-39 dim
+5:41-41 dim
+5:64-64 dim
+5:66-66 bold
+5:68-70 bold
+5:72-75 bold
+5:77-84 bold
+5:86-87 bold
+5:89-91 bold
+5:93-93 bold
+5:95-95 bold
+5:97-97 dim
 5:118-118 dim
-6:0-0 dim
-6:2-6 dim
-6:8-10 dim
-6:12-12 dim
-6:14-17 dim
-6:22-22 dim
-6:24-24 dim
-6:26-30 dim
-6:53-53 dim
-6:55-55 bold
-6:91-91 bold
-6:93-93 dim
-6:95-99 dim
-6:101-105 dim
-6:107-112 dim
+6:21-22 dim
+6:24-28 dim
+6:30-32 dim
+6:34-34 dim
+6:36-37 dim
+6:39-39 dim
+6:41-41 dim
+6:43-47 dim
+6:64-64 dim
+6:66-66 bold
+6:95-95 bold
+6:97-97 dim
+6:99-103 dim
+6:105-109 dim
+6:111-116 dim
 6:118-118 dim
-7:0-21 dim
+7:21-21 dim
 7:22-23 bold
 7:25-27 bold
 7:29-32 bold
@@ -120,6 +132,7 @@
 7:94-94 bold
 7:96-97 bold
 7:98-118 dim
+8:21-21 dim
 8:22-22 bold
 8:24-24 reversed
 8:25-29 bold | reversed
@@ -128,43 +141,58 @@
 8:33-33 reversed
 8:87-95 bold
 8:97-97 bold
+9:21-21 dim
 9:22-22 bold
 9:97-97 bold
-9:98-99 dim
-9:101-112 dim
+9:98-98 dim
+9:100-100 bold
+9:102-103 dim
+9:105-112 dim
 9:114-115 dim
 9:117-118 dim
+10:21-21 dim
 10:22-22 bold
 10:97-97 bold
 10:118-118 dim
+11:21-21 dim
 11:22-22 bold
 11:97-97 bold
-11:98-99 dim
-11:101-105 dim
-11:107-112 dim
+11:99-103 dim
+11:105-109 dim
+11:111-116 dim
 11:118-118 dim
+12:21-21 dim
 12:22-22 bold
 12:97-97 bold
 12:98-118 dim
+13:21-21 dim
 13:22-22 bold
 13:97-97 bold
+14:21-21 dim
 14:22-22 bold
 14:97-97 bold
+15:21-21 dim
 15:22-22 bold
 15:97-97 bold
+16:21-21 dim
 16:22-22 bold
 16:97-97 bold
+17:21-21 dim
 17:22-22 bold
 17:97-97 bold
+18:21-21 dim
 18:22-22 bold
 18:97-97 bold
+19:21-21 dim
 19:22-22 bold
 19:32-32 reversed
 19:33-38 bold | reversed
 19:39-39 reversed
 19:97-97 bold
+20:21-21 dim
 20:22-22 bold
 20:97-97 bold
+21:21-21 dim
 21:22-22 bold
 21:33-42 dim
 21:44-49 dim
@@ -172,6 +200,7 @@
 21:55-58 dim
 21:60-62 dim
 21:97-97 bold
+22:21-21 dim
 22:22-22 bold
 22:33-35 dim
 22:37-41 dim
@@ -180,10 +209,13 @@
 22:56-61 dim
 22:63-71 dim
 22:97-97 bold
+23:21-21 dim
 23:22-22 bold
 23:97-97 bold
+24:21-21 dim
 24:22-22 bold
 24:97-97 bold
+25:21-21 dim
 25:22-22 bold
 25:24-24 reversed
 25:25-29 bold | reversed
@@ -197,51 +229,50 @@
 25:69-71 dim
 25:73-76 dim
 25:97-97 bold
-26:3-4 bold
-26:6-8 bold
-26:10-13 bold
-26:15-97 bold
-27:4-12 bold
-27:14-17 bold
-27:19-25 bold
-27:27-46 dim
-27:52-60 bold
-27:62-65 bold
-27:67-73 bold
-27:75-95 dim
-28:4-7 bold
-28:9-12 bold
-28:14-23 dim
-28:29-32 bold
-28:34-36 bold
-28:38-43 bold
-28:45-52 dim
-28:58-63 bold
-28:65-71 bold
-28:73-76 dim
-29:2-6 dim
+26:21-21 dim
+26:22-97 bold
+27:21-21 dim
+27:26-34 bold
+27:36-39 bold
+27:41-47 bold
+27:49-68 dim
+28:21-21 dim
+28:26-34 bold
+28:36-39 bold
+28:41-47 bold
+28:49-69 dim
+28:75-78 bold
+28:80-83 bold
+28:85-94 dim
+28:116-116 dim
+29:21-21 dim
+29:24-28 dim
 29:99-99 dim
 29:101-108 dim
 29:110-110 dim
 29:112-116 dim
-30:13-15 dim
-30:17-20 dim
-30:22-29 dim
-30:31-32 dim
-30:34-36 dim
-30:38-42 dim
+30:21-21 dim
+30:35-37 dim
+30:39-42 dim
 30:44-51 dim
-30:54-55 dim
-30:57-64 dim
-30:66-68 dim
-30:70-72 dim
-30:74-82 dim
-30:84-85 dim
-30:87-90 dim
-30:92-93 dim
-30:95-97 dim
-30:99-104 dim
-30:106-113 dim
+30:53-54 dim
+30:56-58 dim
+30:60-64 dim
+30:66-73 dim
+30:76-77 dim
+30:79-86 dim
+30:88-90 dim
+30:92-94 dim
+30:96-104 dim
+30:106-107 dim
+30:109-112 dim
+30:114-116 dim
+31:21-21 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
 33:2-6 bold
 33:15-19 bold
 33:28-28 bold

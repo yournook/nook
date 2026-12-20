@@ -67,7 +67,7 @@ The steps `agent`, `gates`, `you`, and `PR` take the same marks: `✓` green, `�
 
 Both have the background `panel`.
 
-- The first row has `nook` in bold `mauve`, the name of the project in bold, and the button `? help`. At the right are the numbers: `6 need you` in bold `yellow`, or `nothing needs you` in `dim`, and the rest in `dim`.
+- The first row has `nook` in bold `mauve`, the name of the project in bold, and the button `? help`. At the right are the numbers: `6 need you` in bold on the background `yellow`, or `nothing needs you` in `dim`, and the rest in `dim`. While the list of projects is hidden, `●+2 elsewhere` in bold `yellow` follows: the tasks that need you in the other projects, with `●` if one of them has it in the list.
 - The last row has the buttons of what can be done now, and at the right, in `dim`, the keys that only move. If there is no room, the keys that move go first.
 - A message takes the row above the last one: bold `green`, or bold `red` if something went wrong.
 
@@ -121,9 +121,9 @@ Below 100 columns the board is one list, with Needs you first, then Working, Que
 
 ![The list of projects over the board in 80 columns](images/terminal-ui/projects-80-columns.png)
 
-- Each project has two rows and one empty row after them: its number and name, and then the numbers of its tasks, each in the color of its mark. `?` is bold.
+- Each project has two rows and one empty row after them: its number and name, and then the numbers of its tasks, each in the color of its mark. `?` and its number are bold on the background `yellow`, or reversed without color. A bold `yellow` `●` is in front of the number of a project in which a task began to need you since its board was last open.
 - The rule is `yellow` while the list has the keys, and `line` otherwise. The chosen card then has a thin border and no background.
-- The pictures do not show two things that were decided later (#107): the background behind the number of tasks that need you, and the `●` in front of a project in which a task began to need you.
+- The pictures do not show two things that were decided later (#107): the background behind the number of tasks that need you, and the `●`.
 
 ![The dialog that adds a project, with a field to find it and the repositories below](images/terminal-ui/add-a-project.png)
 

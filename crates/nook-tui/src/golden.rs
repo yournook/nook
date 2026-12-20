@@ -18,21 +18,27 @@ use ratatui::style::{Modifier, Style};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::app::App;
+use crate::asker::Answer;
 use crate::canvas::Canvas;
 use crate::field::Field;
 use crate::fixtures::{
-    LANGUAGES, app, changed, checked, github, give_results, like_the_design,
-    like_the_design_with_pull_requests, main_moved_on, mika_asks_for_changes, named, now, open,
-    press_keys, pull_request, put, render, render_at, results, review_details, several_signals,
-    talk_to, talking_like_the_design, task, tell, test_fails_on_github, text, text_like_the_design,
-    verifying, with_check, with_review,
+    LANGUAGES, app, changed, checked, four_projects, github, give_results, like_the_design,
+    like_the_design_with_pull_requests, main_moved_on, managing, many_projects,
+    mika_asks_for_changes, named, no_project, now, open, press_keys, pull_request, put, render,
+    render_at, results, review_details, several_signals, talk_to, talking_like_the_design, task,
+    tell, test_fails_on_github, text, text_like_the_design, verifying, with_check, with_review,
 };
 use crate::parts::control;
+use crate::project_form::Change;
 use crate::reader::Results;
 use crate::session::What;
 use crate::theme::{Depth, Hue, Scheme, Theme};
 
 const SIZES: [(u16, u16); 2] = [(80, 24), (120, 34)];
+
+/// The sizes of the screens with the list of projects: too narrow to have it
+/// beside the board, the narrowest that has it, and a wide one.
+const PROJECT_SIZES: [(u16, u16); 3] = [(80, 24), (118, 34), (160, 40)];
 
 /// One task in each state.
 fn each_state() -> Vec<TaskOverview> {
@@ -187,7 +193,7 @@ fn more_tasks_than_rows_scroll_to_the_chosen_one_and_count_the_rest() {
 fn like_the_pictures(size: (u16, u16)) -> App {
     let (tasks, results) = like_the_design();
     let mut app = app(Scheme::Dark, tasks);
-    app.select(results.details.task.id);
+    app.spaces.shown_mut().select(results.details.task.id);
     app.settle_details();
     render(&mut app, size.0, size.1);
     give_results(&mut app, results);
@@ -238,7 +244,7 @@ fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
     let with_chosen = |id: u64| {
         move |size| {
             let mut app = like_the_pictures(size);
-            app.select(TaskId::new(id).unwrap());
+            app.spaces.shown_mut().select(TaskId::new(id).unwrap());
             app.settle_details();
             app
         }
@@ -431,7 +437,7 @@ fn details_golden(name: &str, themes: &[&str], overview: &TaskOverview, results:
             tasks.push(overview.clone());
             let mut app = app(Scheme::Dark, tasks);
             render(&mut app, size.0, size.1);
-            app.select(overview.task.id);
+            app.spaces.shown_mut().select(overview.task.id);
             open(&mut app, results.clone(), &named);
             app
         });
@@ -543,7 +549,7 @@ fn the_state_line_names_each_state_and_the_keys_that_come_next() {
                 vec![task(90, TaskState::Failed, "", 1), overview.clone()],
             );
             render(&mut app, size.0, size.1);
-            app.select(overview.task.id);
+            app.spaces.shown_mut().select(overview.task.id);
             let results = if overview.task.id == undecided.task.id {
                 signals.clone()
             } else {
@@ -612,4 +618,130 @@ fn a_field_wraps_every_language_inside_its_border() {
             );
         }
     }
+}
+
+#[test]
+fn without_a_project_the_board_says_so_and_the_list_has_the_keys() {
+    for size in PROJECT_SIZES {
+        golden_of("no-project", &TWO, size, || no_project(Scheme::Dark));
+    }
+}
+
+#[test]
+fn one_project_is_a_list_of_one_beside_a_board_that_keeps_its_columns() {
+    for size in PROJECT_SIZES {
+        golden_of("one-project", &TWO, size, || {
+            app(Scheme::Dark, each_state())
+        });
+    }
+}
+
+#[test]
+fn more_projects_than_fit_scroll_to_the_shown_one_and_count_the_rest() {
+    for size in PROJECT_SIZES {
+        golden_of("many-projects", &TWO, size, || {
+            let mut app = many_projects(Scheme::Dark, 12, 8);
+            // Where the list is not beside the board, it is only seen with the keys.
+            if size.0 < 118 {
+                press_keys(&mut app, "w");
+            }
+            app
+        });
+    }
+}
+
+#[test]
+fn the_list_with_the_keys_has_a_yellow_edge_and_the_board_fades_and_loses_its_thick_frame() {
+    golden_of("projects-list-keys", &ALL, (118, 34), || {
+        let mut app = four_projects(Scheme::Dark);
+        // The board of `api` is shown, `app` is where the user was.
+        press_keys(&mut app, "wj");
+        app
+    });
+}
+
+#[test]
+fn the_board_with_the_keys_has_a_gray_edge_beside_it() {
+    golden_of("projects-board-keys", &ALL, (118, 34), || {
+        four_projects(Scheme::Dark)
+    });
+}
+
+#[test]
+fn in_80_columns_the_list_is_over_the_board_while_it_has_the_keys() {
+    golden_of("projects-80-columns", &ALL, (80, 24), || {
+        let mut app = four_projects(Scheme::Dark);
+        press_keys(&mut app, "w");
+        app
+    });
+}
+
+#[test]
+fn in_80_columns_the_head_says_how_many_need_you_elsewhere_and_that_one_began_to() {
+    golden_of("projects-80-head", &TWO, (80, 24), || {
+        four_projects(Scheme::Dark)
+    });
+}
+
+/// The list of projects, which has the keys, with a dialog about the project that
+/// is shown open over it: the keys that open it are `n`, `e`, or `D`.
+fn about_a_project(key: char) -> App {
+    let mut app = managing(Scheme::Dark);
+    press_keys(&mut app, &format!("w{key}"));
+    app
+}
+
+#[test]
+fn the_dialogs_that_add_rename_and_remove_a_project_say_what_they_do() {
+    for size in SIZES {
+        golden_of("add-a-project", &ALL, size, || about_a_project('n'));
+        golden_of("rename-a-project", &ALL, size, || about_a_project('e'));
+        golden_of("remove-a-project", &ALL, size, || about_a_project('D'));
+    }
+}
+
+#[test]
+fn a_dialog_about_a_project_shows_why_the_daemon_refused() {
+    let refused = "the project was not removed, because task 21 is running, task 23 is queued, \
+                   task 25 is being pushed; wait until every task has ended and every push is \
+                   done, stop an active task with `nook task stop <task-id>`, or cancel a \
+                   queued one with `nook task drop <task-id>`";
+    for size in SIZES {
+        golden_of("remove-a-project-refused", &ALL, size, || {
+            let mut app = about_a_project('D');
+            press_keys(&mut app, "\n");
+            let form = app.project_form.as_ref().map(|form| form.number);
+            let project = app.spaces.shown().project.clone();
+            app.answered(Answer::Project {
+                form: form.unwrap_or_default(),
+                change: Change::Remove(project),
+                result: Err(refused.to_owned()),
+            });
+            app
+        });
+    }
+}
+
+#[test]
+fn the_dialog_that_adds_a_project_says_when_nothing_is_found_and_when_it_still_looks() {
+    for size in SIZES {
+        golden_of("add-a-project-nothing-found", &ALL, size, || {
+            let mut app = managing(Scheme::Dark);
+            press_keys(&mut app, "w");
+            app.open_project_form(Change::Add);
+            let form = app.project_form.as_ref().map(|form| form.number);
+            let found = Ok(Vec::new());
+            app.answered(Answer::Repositories {
+                form: form.unwrap_or_default(),
+                found,
+            });
+            app
+        });
+    }
+    golden_of("add-a-project-looking", &TWO, (80, 24), || {
+        let mut app = managing(Scheme::Dark);
+        press_keys(&mut app, "w");
+        app.open_project_form(Change::Add);
+        app
+    });
 }

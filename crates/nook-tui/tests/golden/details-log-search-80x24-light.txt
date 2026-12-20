@@ -27,13 +27,15 @@
 0:1-4 #c6adea on #eceef3 bold
 0:5-5 on #eceef3
 0:6-8 #b0b3be on #eceef3 bold
-0:9-55 on #eceef3
-0:56-56 #cdbc9f on #eceef3 bold
-0:57-57 on #eceef3
-0:58-61 #cdbc9f on #eceef3 bold
-0:62-62 on #eceef3
-0:63-65 #cdbc9f on #eceef3 bold
-0:66-67 on #eceef3
+0:9-54 on #eceef3
+0:55-55 on #cdbc9f
+0:56-56 #f5f6f9 on #cdbc9f bold
+0:57-57 on #cdbc9f
+0:58-61 #f5f6f9 on #cdbc9f bold
+0:62-62 on #cdbc9f
+0:63-65 #f5f6f9 on #cdbc9f bold
+0:66-66 on #cdbc9f
+0:67-67 on #eceef3
 0:68-70 #c1c4ce on #eceef3
 0:71-71 on #eceef3
 0:72-78 #c1c4ce on #eceef3

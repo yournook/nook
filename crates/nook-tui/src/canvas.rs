@@ -127,10 +127,10 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// Fades everything that was drawn.
-    pub(crate) fn fade(&mut self, theme: Theme) {
+    /// Fades everything that was drawn, so that `kept` percent of the colors stay.
+    pub(crate) fn fade(&mut self, theme: Theme, kept: u32) {
         for position in self.clip.positions() {
-            theme.fade(&mut self.buffer[position]);
+            theme.fade(&mut self.buffer[position], kept);
         }
     }
 
@@ -143,6 +143,9 @@ impl<'a> Canvas<'a> {
     /// gives it a background.
     pub(crate) fn fill(&mut self, area: Rect, ground: Style) {
         let area = self.clip.intersection(area);
+        if area.is_empty() {
+            return;
+        }
         for y in area.top()..area.bottom() {
             for back in 1..=3.min(area.x) {
                 let cell = &mut self.buffer[(area.x - back, y)];

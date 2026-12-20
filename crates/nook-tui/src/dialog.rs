@@ -73,12 +73,12 @@ pub(crate) fn draw(
 ) -> Option<Rect> {
     let look = app.look();
     let theme = look.theme;
-    let board = app.board();
+    let board = app.spaces.shown().board();
     let narrow = app.layout == Layout::List;
     let has_page = app.page().is_some();
     let details = app.details.as_mut()?;
-    let overview = app.live.task(details.task)?;
-    let frame = frame_in(screen, narrow, &app.link);
+    let overview = app.spaces.shown().live.task(details.task)?;
+    let frame = frame_in(screen, narrow, &app.spaces.shown().link);
     if frame.width < 4 || frame.height < 4 {
         return None;
     }
@@ -107,7 +107,7 @@ pub(crate) fn draw(
         height: 1,
         ..inner
     };
-    let status = Status::of(overview, details, &app.looked, now);
+    let status = Status::of(overview, details, &app.spaces.shown().looked, now);
     steps_line(&mut canvas, row(inner.y), overview, &status.next, theme);
     let others_wait = waiting.iter().any(|&id| id != overview.task.id);
     let next: &[Button] = if others_wait && overview.task.state != TaskState::NeedsReview {
@@ -148,7 +148,7 @@ pub(crate) fn draw(
         &mut canvas,
         list,
         details,
-        &app.looked,
+        &app.spaces.shown().looked,
         hue,
         look,
         &mut hits,
@@ -159,7 +159,7 @@ pub(crate) fn draw(
             y: foot_row.y.saturating_sub(2),
             ..foot_row
         };
-        let reasons = details.signals(&app.looked).0;
+        let reasons = details.signals(&app.spaces.shown().looked).0;
         let large = LargeButtons {
             actions: &large,
             reasons,

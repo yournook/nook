@@ -1,15 +1,15 @@
  nook app                                                                   6 need you  4/4 running  1 queued  3 closed
-
- Que┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ✕ ━┓ 2
- ───┃ Their worktrees are gone. A dropped task can run again from its branch.                                      ┃──
-╭─ ·┃                                                                                                              ┃ ─╮
-│ Up┃ ▌- 9  Try another HTML sanitizer                       dropped  superseded by task 18                     1d ┃… │
-│ wa┃  - 8  Cache the rendered Markdown                      dropped  measured it, not worth the extra state    2d ┃  │
-╰───┃  - 7  Add a health check for the worker                cleaned  removed the worktree and deleted the mer… 3d ┃──╯
+                     │
+  Pr┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ✕ ━┓ 2
+    ┃ Their worktrees are gone. A dropped task can run again from its branch.                                      ┃──
+▌ 1 ┃                                                                                                              ┃ ─╮
+▌   ┃ ▌- 9  Try another HTML sanitizer                       dropped  superseded by task 18                     1d ┃… │
+    ┃  - 8  Cache the rendered Markdown                      dropped  measured it, not worth the extra state    2d ┃d │
+    ┃  - 7  Add a health check for the worker                cleaned  removed the worktree and deleted the mer… 3d ┃──╯
     ┃                 ╭─ Run task 9 again ─────────────────────────────────────────────────── ✕ ─╮                 ┃
     ┃                 │ Try another HTML sanitizer                                               │                 ┃ ─╮
     ┃                 │                                                                          │                 ┃… │
-    ┃                 │ The prompt. The agent goes on from the branch nook/9.                    │                 ┃  │
+    ┃                 │ The prompt. The agent goes on from the branch nook/9.                    │                 ┃d │
     ┃                 │  Try another HTML sanitizer                                              │                 ┃──╯
     ┃                 │                                                                          │                 ┃
     ┃                 │                                                                          │                 ┃
@@ -24,26 +24,28 @@
     ┃                 │  enter run   esc cancel   ctrl+j new line  tab next                      │                 ┃
     ┃                 ╰──────────────────────────────────────────────────────────────────────────╯                 ┃
     ┃                                                                                                              ┃
-╭─ 1┃                                                                                                              ┃───╮
-│ ev┃                                                                                                              ┃   │
-│   ┃                                                                                                              ┃   │
-│   ┃                                                                                                              ┃   │
-│ is┃  space keys   q close   enter open   t retry                                                j k move  / find ┃   │
-╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
-
+    ┃                                                                                                              ┃───╮
+    ┃                                                                                                              ┃   │
+    ┃                                                                                                              ┃   │
+    ┃                                                                                                              ┃   │
+    ┃  space keys   q close   enter open   t retry                                                j k move  / find ┃…  │
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+  + add a project    │
   space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task    h j k l move  / find
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
 0:5-5 on #1c1c2b
 0:6-8 #5b5e73 on #1c1c2b bold
-0:9-75 on #1c1c2b
-0:76-76 #6b635b on #1c1c2b bold
-0:77-77 on #1c1c2b
-0:78-81 #6b635b on #1c1c2b bold
-0:82-82 on #1c1c2b
-0:83-85 #6b635b on #1c1c2b bold
-0:86-87 on #1c1c2b
+0:9-74 on #1c1c2b
+0:75-75 on #6b635b
+0:76-76 #191927 on #6b635b bold
+0:77-77 on #6b635b
+0:78-81 #191927 on #6b635b bold
+0:82-82 on #6b635b
+0:83-85 #191927 on #6b635b bold
+0:86-86 on #6b635b
+0:87-87 on #1c1c2b
 0:88-90 hover on #1c1c2b
 0:91-91 on #1c1c2b
 0:92-98 hover on #1c1c2b
@@ -56,7 +58,8 @@
 0:112-112 on #1c1c2b
 0:113-118 hover on #1c1c2b
 0:119-119 on #1c1c2b
-2:1-3 hover bold
+1:21-21 #323345
+2:2-3 #5b4e74 bold
 2:4-5 blue
 2:7-12 blue bold
 2:15-15 blue bold
@@ -67,7 +70,6 @@
 2:113-113 on surface
 2:114-115 blue
 2:117-117 #4e6356 bold
-3:1-3 hover
 3:4-4 blue
 3:6-10 dim
 3:12-20 dim
@@ -84,13 +86,16 @@
 3:70-76 dim
 3:115-115 blue
 3:116-117 #4e6356
-4:0-1 #323345
-4:3-3 hover bold
+4:0-0 hover on #252536
+4:1-1 on #252536
+4:2-2 hover on #252536
+4:3-3 on #252536
 4:4-4 blue
 4:115-115 blue
 4:117-118 #323345
-5:0-0 #323345
-5:2-3 #5b5e73
+5:0-0 hover on #252536
+5:1-2 on #252536
+5:3-3 on #6b635b
 5:4-4 blue
 5:5-5 on surface
 5:6-7 dim on surface
@@ -120,8 +125,6 @@
 5:115-115 blue
 5:116-116 #5b5e73
 5:118-118 #323345
-6:0-0 #323345
-6:2-3 hover
 6:4-4 blue
 6:7-7 dim
 6:9-9 dim
@@ -135,8 +138,8 @@
 6:103-107 dim
 6:112-113 dim
 6:115-115 blue
+6:116-116 hover
 6:118-118 #323345
-7:0-3 #323345
 7:4-4 blue
 7:7-7 dim
 7:9-9 dim
@@ -194,6 +197,7 @@
 11:23-96 on panel
 11:97-97 blue on panel
 11:115-115 blue
+11:116-116 hover
 11:118-118 #323345
 12:4-4 blue
 12:22-22 blue on panel
@@ -301,34 +305,21 @@
 24:115-115 blue
 25:4-4 blue
 25:115-115 blue
-26:0-1 #6b635b on #1c1c2b
-26:2-2 on #1c1c2b
-26:3-3 #6b635b on #1c1c2b bold
 26:4-4 blue
 26:115-115 blue
 26:116-119 #6b635b on #1c1c2b
-27:0-0 #6b635b on #1c1c2b
-27:1-1 on #1c1c2b
-27:2-3 #6b635b on #1c1c2b
 27:4-4 blue
 27:115-115 blue
 27:116-118 on #1c1c2b
 27:119-119 #6b635b on #1c1c2b
-28:0-0 #6b635b on #1c1c2b
-28:1-3 on #1c1c2b
 28:4-4 blue
 28:115-115 blue
 28:116-118 on #1c1c2b
 28:119-119 #6b635b on #1c1c2b
-29:0-0 #6b635b on #1c1c2b
-29:1-3 on #1c1c2b
 29:4-4 blue
 29:115-115 blue
 29:116-118 on #1c1c2b
 29:119-119 #6b635b on #1c1c2b
-30:0-0 #6b635b on #1c1c2b
-30:1-1 on #1c1c2b
-30:2-3 #435375 on #1c1c2b
 30:4-4 blue
 30:5-5 on panel
 30:6-6 on surface
@@ -358,11 +349,16 @@
 30:110-113 dim on panel
 30:114-114 on panel
 30:115-115 blue
-30:116-118 on #1c1c2b
+30:116-116 hover on #1c1c2b
+30:117-118 on #1c1c2b
 30:119-119 #6b635b on #1c1c2b
-31:0-3 #6b635b on #1c1c2b
 31:4-115 blue
 31:116-119 #6b635b on #1c1c2b
+32:2-2 hover
+32:4-6 hover
+32:8-8 hover
+32:10-16 hover
+32:21-21 #323345
 33:0-0 on #1c1c2b
 33:1-1 on #252536
 33:2-6 #6b635b on #252536 bold

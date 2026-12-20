@@ -1,0 +1,309 @@
+ nook project-9                                                                                                                         0 need you  1/4 running
+                     │
+  Projects           │ Queued 0   Working                         1   Needs you                                            0   Ready                         1
+                     │ ────────   ─────────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ───────────────────────────────
+  1 project-1        │           ┏━ ▸ 1 ━━━━━━━━━━━━━━━━━━━━━━ 1m ━┓                                                          ╭─ ✓ 2 ──────────────────── 1h ─╮
+    ?1  ✓1           │           ┃ Task number 1                   ┃                                                          │ Task number 2                 │
+                     │           ┃ the agent works                 ┃                                                          │ all checks passed             │
+  2 project-2        │           ┗ ▸agent ·gates ·you ·PR ━━━━━━━━━┛                                                          ╰ ✓agent ✓gates -you ·PR ───────╯
+    ▸1  ✓1           │
+                     │
+  3 検索結果の並べ替…│
+    ▸1  ✓1           │
+                     │
+  4 project-4        │
+    ?1  ✓1           │
+                     │
+  5 a project with a…│
+    ▸1  ✓1           │
+                     │
+  6 project-6        │
+    ▸1  ✓1           │
+                     │
+  7 project-7        │
+    ?1  ✓1           │
+                     │
+  8 project-8        │
+    ▸1  ✓1           │
+                     │
+▌ 9 project-9        │
+▌   ▸1  ✓1           │
+                     │
+    project-10       │
+    ?1  ✓1           │╭─ 1 Task number 1 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+                     ││ the agent works                                                                                                                        │
+    project-11       ││                                                                                                                                        │
+    ▸1  ✓1           ││                                                                                                                                        │
+                     ││ Task number 1 with a second line                                                                                                       │
+  ↓ 1 more           │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   s stop   n new   o task                                                                                        h j k l move  / find
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-14 on panel bold
+0:15-135 on panel
+0:136-136 dim on panel
+0:137-137 on panel
+0:138-141 dim on panel
+0:142-142 on panel
+0:143-145 dim on panel
+0:146-147 on panel
+0:148-150 dim on panel
+0:151-151 on panel
+0:152-158 dim on panel
+0:159-159 on panel
+1:21-21 line
+2:2-9 mauve bold
+2:21-21 line
+2:23-28 dim bold
+2:30-30 dim bold
+2:34-40 blue bold
+2:66-66 blue bold
+2:70-74 yellow bold
+2:76-78 yellow bold
+2:123-123 yellow bold
+2:127-131 green bold
+2:157-157 green bold
+3:21-21 line
+3:23-30 dim
+3:34-66 blue
+3:70-123 yellow
+3:127-157 green
+4:2-2 dim
+4:21-21 line
+4:33-34 blue on surface
+4:35-35 on surface
+4:36-36 blue on surface bold
+4:37-37 on surface
+4:38-38 dim on surface
+4:39-39 on surface
+4:40-61 blue on surface
+4:62-62 on surface
+4:63-64 dim on surface
+4:65-65 on surface
+4:66-67 blue on surface
+4:126-127 line
+4:129-129 green bold
+4:131-131 dim
+4:133-152 line
+4:154-155 dim
+4:157-158 line
+5:3-3 on yellow
+5:4-5 ink on yellow bold
+5:6-6 on yellow
+5:8-9 green
+5:21-21 line
+5:33-33 blue on surface
+5:34-34 on surface
+5:35-38 on surface bold
+5:39-39 on surface
+5:40-45 on surface bold
+5:46-46 on surface
+5:47-47 on surface bold
+5:48-66 on surface
+5:67-67 blue on surface
+5:126-126 line
+5:158-158 line
+6:21-21 line
+6:33-33 blue on surface
+6:34-34 on surface
+6:35-37 dim on surface
+6:38-38 on surface
+6:39-43 dim on surface
+6:44-44 on surface
+6:45-49 dim on surface
+6:50-66 on surface
+6:67-67 blue on surface
+6:126-126 line
+6:128-130 dim
+6:132-137 dim
+6:139-144 dim
+6:158-158 line
+7:2-2 dim
+7:21-21 line
+7:33-33 blue on surface
+7:34-34 on surface
+7:35-40 blue on surface bold
+7:41-41 on surface
+7:42-47 dim on surface
+7:48-48 on surface
+7:49-52 dim on surface
+7:53-53 on surface
+7:54-56 dim on surface
+7:57-57 on surface
+7:58-67 blue on surface
+7:126-126 line
+7:128-133 green
+7:135-140 green
+7:142-145 dim
+7:147-149 dim
+7:151-158 line
+8:4-5 blue
+8:8-9 green
+8:21-21 line
+9:21-21 line
+10:2-2 dim
+10:5-5 on reset
+10:7-7 on reset
+10:9-9 on reset
+10:11-11 on reset
+10:13-13 on reset
+10:15-15 on reset
+10:17-17 on reset
+10:19-19 on reset
+10:21-21 line
+11:4-5 blue
+11:8-9 green
+11:21-21 line
+12:21-21 line
+13:2-2 dim
+13:21-21 line
+14:3-3 on yellow
+14:4-5 ink on yellow bold
+14:6-6 on yellow
+14:8-9 green
+14:21-21 line
+15:21-21 line
+16:2-2 dim
+16:21-21 line
+17:4-5 blue
+17:8-9 green
+17:21-21 line
+18:21-21 line
+19:2-2 dim
+19:21-21 line
+20:4-5 blue
+20:8-9 green
+20:21-21 line
+21:21-21 line
+22:2-2 dim
+22:21-21 line
+23:3-3 on yellow
+23:4-5 ink on yellow bold
+23:6-6 on yellow
+23:8-9 green
+23:21-21 line
+24:21-21 line
+25:2-2 dim
+25:21-21 line
+26:4-5 blue
+26:8-9 green
+26:21-21 line
+27:21-21 line
+28:0-0 dim on surface
+28:1-1 on surface
+28:2-2 dim on surface
+28:3-3 on surface
+28:4-12 on surface bold
+28:13-20 on surface
+28:21-21 line
+29:0-0 dim on surface
+29:1-3 on surface
+29:4-5 blue on surface
+29:6-7 on surface
+29:8-9 green on surface
+29:10-20 on surface
+29:21-21 line
+30:21-21 line
+31:21-21 line
+32:3-3 on yellow
+32:4-5 ink on yellow bold
+32:6-6 on yellow
+32:8-9 green
+32:21-21 line
+32:22-23 blue on panel
+32:24-24 on panel
+32:25-25 blue on panel bold
+32:26-26 on panel
+32:27-30 blue on panel bold
+32:31-31 on panel
+32:32-37 blue on panel bold
+32:38-38 on panel
+32:39-39 blue on panel bold
+32:40-40 on panel
+32:41-159 blue on panel
+33:21-21 line
+33:22-22 blue on panel
+33:23-23 on panel
+33:24-26 dim on panel
+33:27-27 on panel
+33:28-32 dim on panel
+33:33-33 on panel
+33:34-38 dim on panel
+33:39-158 on panel
+33:159-159 blue on panel
+34:21-21 line
+34:22-22 blue on panel
+34:23-158 on panel
+34:159-159 blue on panel
+35:4-5 blue
+35:8-9 green
+35:21-21 line
+35:22-22 blue on panel
+35:23-158 on panel
+35:159-159 blue on panel
+36:21-21 line
+36:22-22 blue on panel
+36:23-23 on panel
+36:24-27 dim on panel
+36:28-28 on panel
+36:29-34 dim on panel
+36:35-35 on panel
+36:36-36 dim on panel
+36:37-37 on panel
+36:38-41 dim on panel
+36:42-42 on panel
+36:43-43 dim on panel
+36:44-44 on panel
+36:45-50 dim on panel
+36:51-51 on panel
+36:52-55 dim on panel
+36:56-158 on panel
+36:159-159 blue on panel
+37:2-2 dim
+37:4-4 dim
+37:6-9 dim
+37:21-21 line
+37:22-159 blue on panel
+38:2-2 dim
+38:4-6 dim
+38:8-8 dim
+38:10-16 dim
+38:21-21 line
+39:0-0 on panel
+39:1-1 on surface
+39:2-6 yellow on surface bold
+39:7-12 on surface
+39:13-13 on panel
+39:14-14 on surface
+39:15-19 yellow on surface bold
+39:20-25 on surface
+39:26-26 on panel
+39:27-27 on surface
+39:28-28 yellow on surface bold
+39:29-34 on surface
+39:35-35 on panel
+39:36-36 on surface
+39:37-37 yellow on surface bold
+39:38-42 on surface
+39:43-43 on panel
+39:44-44 on surface
+39:45-45 yellow on surface bold
+39:46-51 on surface
+39:52-138 on panel
+39:139-139 dim on panel
+39:140-140 on panel
+39:141-141 dim on panel
+39:142-142 on panel
+39:143-143 dim on panel
+39:144-144 on panel
+39:145-145 dim on panel
+39:146-146 on panel
+39:147-150 dim on panel
+39:151-152 on panel
+39:153-153 dim on panel
+39:154-154 on panel
+39:155-158 dim on panel
+39:159-159 on panel

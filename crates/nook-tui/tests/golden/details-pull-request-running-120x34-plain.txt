@@ -1,20 +1,20 @@
  nook app                                                                   5 need you  4/4 running  1 queued  3 closed
-
- Que┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ✕ ━┓ 3
- ───┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                                                      merging stays with you ┃──
-╭─ ·┃ ✓ ready  PR #40 checks run                                                                    tab next task  ┃ ━┓
-│ Up┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… ┃
-│ wa┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃  ┃
-╰───┃│   #47 Delete accounts that were n…  claude │ │ checks run, nook/12 into main, 1 commit                     │┃━━┛
+                     │
+  Pr┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ✕ ━┓ 3
+    ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                                                      merging stays with you ┃──
+▌ 1 ┃ ✓ ready  PR #40 checks run                                                                    tab next task  ┃ ━┓
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… ┃
+    ┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃  ┃
+    ┃│   #47 Delete accounts that were n…  claude │ │ checks run, nook/12 into main, 1 commit                     │┃━━┛
     ┃│ pull request                               │ │ closes issue #47                                            │┃
     ┃│ ▸ #40 Delete accounts never confirmed      │ │                                                             │┃ ─╮
     ┃│ gates                                      │ │ checks on GitHub  ▸ lint                                    │┃… │
-    ┃│   ✓ test                              2.3s │ │ review            none yet                                  │┃  │
+    ┃│   ✓ test                              2.3s │ │ review            none yet                                  │┃d │
     ┃│   ✓ mutation                          2.3s │ │                                                             │┃──╯
     ┃│ commits  1                                 │ │ https://github.com/yournook/app/pull/40                     │┃
     ┃│   ccccccc Delete accounts never confirmed  │ │ pushed  c0de                                                │┃ ─╮
     ┃│ changes  2 files                           │ │                                                             │┃… │
-    ┃│   src/export.ts                      +4 -1 │ │                                                             │┃  │
+    ┃│   src/export.ts                      +4 -1 │ │                                                             │┃d │
     ┃│   src/main.ts                        +1 -0 │ │                                                             │┃──╯
     ┃│ logs                                       │ │                                                             │┃
     ┃│   setup                                    │ │                                                             │┃
@@ -24,13 +24,13 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-╭─ 1┃│                                            │ │                                                             │┃───╮
-│ PR┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-│   ┃  i Talk to the agent                                                                                         ┃   │
-│ ga┃                                                                                                              ┃s  │
-│ is┃  space keys   q close   D drop   tab next   O GitHub                  j k move  ctrl+d ctrl+u scroll  / find ┃   │
-╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
-
+    ┃│                                            │ │                                                             │┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+    ┃  i Talk to the agent                                                                                         ┃   │
+    ┃                                                                                                              ┃s  │
+    ┃  space keys   q close   D drop   tab next   O GitHub                  j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+  + add a project    │
   space keys   enter open   i talk   D drop   n new   o task                                       h j k l move  / find
 --- styles
 0:1-4 dim
@@ -44,7 +44,8 @@
 0:103-108 dim
 0:111-111 dim
 0:113-118 dim
-2:1-3 dim
+1:21-21 dim
+2:2-3 dim
 2:4-5 bold
 2:7-7 bold
 2:10-15 bold
@@ -60,7 +61,6 @@
 2:112-112 bold
 2:114-115 bold
 2:117-117 dim
-3:1-3 dim
 3:4-4 bold
 3:14-14 dim
 3:24-24 dim
@@ -73,8 +73,8 @@
 3:111-113 dim
 3:115-115 bold
 3:116-117 dim
-4:0-1 dim
-4:3-3 dim
+4:0-0 dim
+4:2-2 dim
 4:4-4 bold
 4:6-6 bold
 4:8-12 bold
@@ -82,7 +82,6 @@
 4:115-115 bold
 4:117-118 dim
 5:0-0 dim
-5:2-3 dim
 5:4-6 bold
 5:8-11 bold
 5:13-50 bold
@@ -94,8 +93,6 @@
 5:115-115 bold
 5:116-116 dim
 5:118-118 dim
-6:0-0 dim
-6:2-3 dim
 6:4-5 bold
 6:7-11 bold
 6:14-17 bold
@@ -105,7 +102,6 @@
 6:114-114 dim
 6:115-115 bold
 6:118-118 dim
-7:0-3 dim
 7:4-5 bold
 7:43-48 dim
 7:50-50 bold
@@ -146,6 +142,7 @@
 11:52-52 dim
 11:114-114 dim
 11:115-115 bold
+11:116-116 dim
 11:118-118 dim
 12:4-5 bold
 12:9-9 bold
@@ -188,6 +185,7 @@
 16:52-52 dim
 16:114-114 dim
 16:115-115 bold
+16:116-116 dim
 16:118-118 dim
 17:4-5 bold
 17:44-45 dim
@@ -238,21 +236,16 @@
 25:52-52 dim
 25:114-114 dim
 25:115-115 bold
-26:0-1 dim
-26:3-3 dim
 26:4-5 bold
 26:50-50 bold
 26:52-52 dim
 26:114-114 dim
 26:115-115 bold
 26:116-119 dim
-27:0-0 dim
-27:2-3 dim
 27:4-50 bold
 27:52-114 dim
 27:115-115 bold
 27:119-119 dim
-28:0-0 dim
 28:4-4 bold
 28:6-6 reversed
 28:7-7 bold | reversed
@@ -267,14 +260,10 @@
 28:26-26 reversed
 28:115-115 bold
 28:119-119 dim
-29:0-0 dim
-29:2-3 dim
 29:4-4 bold
 29:115-115 bold
 29:116-116 dim
 29:119-119 dim
-30:0-0 dim
-30:2-3 dim
 30:4-4 bold
 30:7-11 bold
 30:20-20 bold
@@ -291,9 +280,13 @@
 30:110-113 dim
 30:115-115 bold
 30:119-119 dim
-31:0-3 dim
 31:4-115 bold
 31:116-119 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
 33:2-6 dim
 33:8-11 dim
 33:15-19 dim

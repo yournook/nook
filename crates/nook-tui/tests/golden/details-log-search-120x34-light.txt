@@ -1,9 +1,9 @@
  nook app                                                                                       1 need you  0/4 running
-
- Que┏━ 1 of 1  Task number 17 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 17 · 25m ━ ✕ ━┓ 0
- ───┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                  run again and talk go back ┃──
-    ┃ ✗ failed  test: exit code 101                                                                                ┃
-    ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃
+                     │
+  Pr┏━ 1 of 1  Task number 17 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 17 · 25m ━ ✕ ━┓ 0
+    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                  run again and talk go back ┃──
+▌ 1 ┃ ✗ failed  test: exit code 101                                                                                ┃
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃
     ┃│ asked                                      │ │ running 3 tests                                             │┃
     ┃│   Task number 17                    claude │ │▸test login_is_limited ... ok                                │┃
     ┃│ why it stopped                             │ │ test export_has_a_header ... FAILED                         │┃
@@ -24,31 +24,34 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-╭─ 1┃│                                            │ │                                                             │┃───╮
-│ te┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-│   ┃  t Run again   i Talk to the agent                                                                           ┃   │
-│ ga┃                                                                                                              ┃t  │
-│ Ta┃  space keys   q close   n next match   c recheck   D drop             j k move  ctrl+d ctrl+u scroll  / find ┃   │
-╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
-
+    ┃│                                            │ │                                                             │┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+    ┃  t Run again   i Talk to the agent                                                                           ┃   │
+    ┃                                                                                                              ┃t  │
+    ┃  space keys   q close   n next match   c recheck   D drop             j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+  + add a project    │
   space keys   enter open   i talk   t retry   c recheck   D drop   n new   o task                 h j k l move  / find
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
 0:5-5 on #eceef3
 0:6-8 #b0b3be on #eceef3 bold
-0:9-95 on #eceef3
-0:96-96 #cdbc9f on #eceef3 bold
-0:97-97 on #eceef3
-0:98-101 #cdbc9f on #eceef3 bold
-0:102-102 on #eceef3
-0:103-105 #cdbc9f on #eceef3 bold
-0:106-107 on #eceef3
+0:9-94 on #eceef3
+0:95-95 on #cdbc9f
+0:96-96 #f5f6f9 on #cdbc9f bold
+0:97-97 on #cdbc9f
+0:98-101 #f5f6f9 on #cdbc9f bold
+0:102-102 on #cdbc9f
+0:103-105 #f5f6f9 on #cdbc9f bold
+0:106-106 on #cdbc9f
+0:107-107 on #eceef3
 0:108-110 #c1c4ce on #eceef3
 0:111-111 on #eceef3
 0:112-118 #c1c4ce on #eceef3
 0:119-119 on #eceef3
-2:1-3 #c1c4ce bold
+1:21-21 #d2d5dd
+2:2-3 #c6adea bold
 2:4-5 red
 2:7-7 red bold
 2:9-10 red bold
@@ -67,7 +70,6 @@
 2:113-113 on surface
 2:114-115 red
 2:117-117 #aac7a9 bold
-3:1-3 #c1c4ce
 3:4-4 red
 3:6-6 green
 3:8-12 green
@@ -88,6 +90,10 @@
 3:110-113 dim
 3:115-115 red
 3:116-117 #aac7a9
+4:0-0 #c1c4ce on #e3e5ec
+4:1-1 on #e3e5ec
+4:2-2 #c1c4ce on #e3e5ec
+4:3-3 on #e3e5ec
 4:4-4 red
 4:5-5 on panel
 4:6-6 red on panel bold
@@ -95,6 +101,9 @@
 4:8-13 red on panel bold
 4:14-114 on panel
 4:115-115 red
+5:0-0 #c1c4ce on #e3e5ec
+5:1-2 on #e3e5ec
+5:3-3 on #cdbc9f
 5:4-6 red
 5:8-11 red bold
 5:13-50 red
@@ -242,25 +251,17 @@
 25:52-52 line
 25:114-114 line
 25:115-115 red
-26:0-1 #dfa1b2 on #eceef3
-26:2-2 on #eceef3
-26:3-3 #dfa1b2 on #eceef3 bold
 26:4-5 red
 26:50-50 red
 26:52-52 line
 26:114-114 line
 26:115-115 red
 26:116-119 #dfa1b2 on #eceef3
-27:0-0 #dfa1b2 on #eceef3
-27:1-1 on #eceef3
-27:2-3 #dfa1b2 on #eceef3
 27:4-50 red
 27:52-114 line
 27:115-115 red
 27:116-118 on #eceef3
 27:119-119 #dfa1b2 on #eceef3
-28:0-0 #dfa1b2 on #eceef3
-28:1-3 on #eceef3
 28:4-4 red
 28:6-6 on blue
 28:7-7 ink on blue bold
@@ -283,17 +284,11 @@
 28:115-115 red
 28:116-118 on #eceef3
 28:119-119 #dfa1b2 on #eceef3
-29:0-0 #dfa1b2 on #eceef3
-29:1-1 on #eceef3
-29:2-3 #c1c4ce on #eceef3
 29:4-4 red
 29:115-115 red
 29:116-116 #c1c4ce on #eceef3
 29:117-118 on #eceef3
 29:119-119 #dfa1b2 on #eceef3
-30:0-0 #dfa1b2 on #eceef3
-30:1-1 on #eceef3
-30:2-3 #c1c4ce on #eceef3
 30:4-4 red
 30:5-5 on panel
 30:6-6 on surface
@@ -335,9 +330,13 @@
 30:115-115 red
 30:116-118 on #eceef3
 30:119-119 #dfa1b2 on #eceef3
-31:0-3 #dfa1b2 on #eceef3
 31:4-115 red
 31:116-119 #dfa1b2 on #eceef3
+32:2-2 #c1c4ce
+32:4-6 #c1c4ce
+32:8-8 #c1c4ce
+32:10-16 #c1c4ce
+32:21-21 #d2d5dd
 33:0-0 on #eceef3
 33:1-1 on #e3e5ec
 33:2-6 #cdbc9f on #e3e5ec bold

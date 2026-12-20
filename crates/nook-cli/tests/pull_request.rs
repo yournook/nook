@@ -88,7 +88,8 @@ impl Fixture {
 
     /// The terminal UI, once it shows task 1.
     fn terminal(&self) -> Terminal {
-        let size = TerminalOptions::default().size(40, 132);
+        // 22 columns more than the board needs, for the list of projects beside it.
+        let size = TerminalOptions::default().size(40, 154);
         let terminal = Terminal::spawn(self.command(&[]), &size);
         terminal.wait_for_text(LONG, "Add the file");
         terminal
@@ -378,6 +379,97 @@ fn a_daemon_that_ends_during_the_push_leaves_no_pull_request_that_does_not_exist
     confirm(&terminal, "Task 1 is in pull request #1.");
     assert_eq!(fixture.github.pushes().len(), 1);
     assert_eq!(fixture.github.pull_requests().len(), 1);
+}
+
+#[test]
+fn a_project_is_not_removed_while_a_task_is_being_pushed() {
+    let fixture = Fixture::new();
+    let _stop = fixture.passed();
+    let terminal = fixture.terminal();
+    fixture.github.hold_pushes(true);
+    open(&terminal, INTO);
+    terminal.send(b"\r");
+    wait_until(LONG, || {
+        fixture
+            .github
+            .a_push_arrived()
+            .then_some(())
+            .ok_or("no push")
+    });
+    let registry = || fs::read(fixture.home.nook_dir().join("projects.toml")).unwrap();
+    let before = registry();
+
+    let output = fixture
+        .command(&["project", "remove"])
+        .output()
+        .expect("nook should run");
+
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("task 1 is being pushed"), "{stderr}");
+    assert_eq!(registry(), before);
+
+    fixture.github.hold_pushes(false);
+    // The push is over when the pull request is recorded, and the daemon stops
+    // counting it a moment later.
+    wait_until(LONG, || {
+        let output = fixture.command(&["project", "remove"]).output().unwrap();
+        if output.status.success() {
+            Ok(())
+        } else {
+            Err(String::from_utf8_lossy(&output.stderr).into_owned())
+        }
+    });
+    assert_eq!(fixture.recorded().len(), 1);
+    assert_ne!(registry(), before);
+}
+
+#[test]
+fn a_project_is_not_removed_from_the_list_while_a_task_is_being_pushed() {
+    let fixture = Fixture::new();
+    let _stop = fixture.passed();
+    let mut terminal = fixture.terminal();
+    fixture.github.hold_pushes(true);
+    open(&terminal, INTO);
+    terminal.send(b"\r");
+    wait_until(LONG, || {
+        fixture
+            .github
+            .a_push_arrived()
+            .then_some(())
+            .ok_or("no push")
+    });
+    // The dialog of the pull request is closed, and the push goes on.
+    terminal.send(b"\x1b");
+    terminal.wait_for(LONG, |screen| {
+        (!screen.contents().contains(TITLE)).then_some(())
+    });
+    let registry = || fs::read(fixture.home.nook_dir().join("projects.toml")).unwrap();
+    let before = registry();
+
+    terminal.send(b"w");
+    terminal.send(b"D");
+    terminal.wait_for_text(LONG, "Remove app from nook");
+    terminal.send(b"\r");
+
+    terminal.wait_for_text(LONG, "task 1 is being pushed");
+    let screen = terminal.screen_text();
+    assert!(screen.contains("Remove app from nook"), "{screen}");
+    assert_eq!(registry(), before);
+
+    // Nothing is lost: the push ends, and the task has its pull request.
+    terminal.send(b"\x1b");
+    terminal.wait_for(LONG, |screen| {
+        (!screen.contents().contains("Remove app from nook")).then_some(())
+    });
+    fixture.github.hold_pushes(false);
+    terminal.wait_for_text(LONG, "Task 1 is in pull request #1.");
+    assert!(fixture.github.branch("nook/1").is_some());
+    assert_eq!(registry(), before);
+    terminal.send(b"q");
+    terminal.wait_for_text(LONG, "Press q again to leave nook.");
+    terminal.send(b"q");
+    assert!(terminal.wait_for_exit(LONG).success());
 }
 
 #[test]

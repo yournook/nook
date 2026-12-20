@@ -1,15 +1,15 @@
  nook app                                                                   6 need you  4/4 running  1 queued  3 closed
-
- Que┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ✕ ━┓ 2
- ───┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
-╭─ ·┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
-│ Up┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃… │
-│ wa┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans        │┃  │
-╰───┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                      │┃──╯
+                     │
+  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ✕ ━┓ 2
+    ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
+▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃… │
+    ┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans        │┃d │
+    ┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                      │┃──╯
     ┃│ why it needs yo╭─ Approve task 18 with all 5 reasons? ──────────────────────────────── ✕ ─╮                │┃
     ┃│ ▸ protected fil│ Add rate limiting to the login endpoint                                  │rd.             │┃ ─╮
     ┃│   docs/spec/aut│                                                                          │                │┃… │
-    ┃│ ● protected fil│ ○ protected file changed  docs/spec/auth.md:20                           │ed for 15 minut │┃  │
+    ┃│ ● protected fil│ ○ protected file changed  docs/spec/auth.md:20                           │ed for 15 minut │┃d │
     ┃│   tests/legacy_│ ● protected file changed  tests/legacy_login.rs                          │                │┃──╯
     ┃│ ● high risk  A │ ● high risk               Cargo.lock                                     │er attempts are │┃
     ┃│   Cargo.lock   │ ● gate not passed         mutation                                       │                │┃
@@ -24,13 +24,13 @@
     ┃│   ✗ mutation  e│  enter approve   esc cancel                                              │                │┃
     ┃│ commits  3     ╰──────────────────────────────────────────────────────────────────────────╯                │┃
     ┃│   ccccccc Limit the login attempts per em… │ │                                                             │┃
-╭─ 1┃│   ccccccc Update the spec to 10 attempts … │ │                                                             │┃───╮
-│ ○ ┃╰──────────────────────────────── ↓ 11 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-│ ● ┃  a Approve all 5   r Reject   i Talk to the agent                                                            ┃   │
-│ ga┃                                                                                                              ┃s  │
-│ is┃  space keys   q close   c recheck   D drop   tab next   O GitHub      j k move  ctrl+d ctrl+u scroll  / find ┃   │
-╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
-
+    ┃│   ccccccc Update the spec to 10 attempts … │ │                                                             │┃───╮
+    ┃╰──────────────────────────────── ↓ 11 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+    ┃  a Approve all 5   r Reject   i Talk to the agent                                                            ┃…  │
+    ┃                                                                                                              ┃s  │
+    ┃  space keys   q close   c recheck   D drop   tab next   O GitHub      j k move  ctrl+d ctrl+u scroll  / find ┃…  │
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+  + add a project    │
   space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task    h j k l move  / find
 --- styles
 0:1-4 dim
@@ -44,7 +44,8 @@
 0:103-108 dim
 0:111-111 dim
 0:113-118 dim
-2:1-3 dim
+1:21-21 dim
+2:2-3 dim
 2:4-5 bold
 2:7-7 bold
 2:9-10 bold
@@ -65,7 +66,6 @@
 2:112-112 bold
 2:114-115 bold
 2:117-117 dim
-3:1-3 dim
 3:4-4 bold
 3:14-14 dim
 3:24-24 dim
@@ -82,15 +82,14 @@
 3:110-113 dim
 3:115-115 bold
 3:116-117 dim
-4:0-1 dim
-4:3-3 dim
+4:0-0 dim
+4:2-2 dim
 4:4-4 bold
 4:6-6 bold
 4:8-16 bold
 4:115-115 bold
 4:117-118 dim
 5:0-0 dim
-5:2-3 dim
 5:4-6 bold
 5:8-11 bold
 5:13-50 bold
@@ -100,8 +99,6 @@
 5:115-115 bold
 5:116-116 dim
 5:118-118 dim
-6:0-0 dim
-6:2-3 dim
 6:4-5 bold
 6:7-11 bold
 6:14-17 bold
@@ -118,8 +115,8 @@
 6:100-105 bold
 6:114-114 dim
 6:115-115 bold
+6:116-116 dim
 6:118-118 dim
-7:0-3 dim
 7:4-5 bold
 7:43-48 dim
 7:50-50 bold
@@ -178,6 +175,7 @@
 11:97-97 bold
 11:114-114 dim
 11:115-115 bold
+11:116-116 dim
 11:118-118 dim
 12:4-5 bold
 12:22-22 bold
@@ -284,16 +282,12 @@
 25:52-52 dim
 25:114-114 dim
 25:115-115 bold
-26:0-1 dim
-26:3-3 dim
 26:4-5 bold
 26:50-50 bold
 26:52-52 dim
 26:114-114 dim
 26:115-115 bold
 26:116-119 dim
-27:0-0 dim
-27:2-2 dim
 27:4-37 bold
 27:39-39 dim
 27:41-42 dim
@@ -302,8 +296,6 @@
 27:52-114 dim
 27:115-115 bold
 27:119-119 dim
-28:0-0 dim
-28:2-2 dim
 28:4-4 bold
 28:6-6 reversed
 28:7-7 bold | reversed
@@ -331,15 +323,12 @@
 28:50-54 bold | reversed
 28:55-55 reversed
 28:115-115 bold
+28:116-116 dim
 28:119-119 dim
-29:0-0 dim
-29:2-3 dim
 29:4-4 bold
 29:115-115 bold
 29:116-116 dim
 29:119-119 dim
-30:0-0 dim
-30:2-3 dim
 30:4-4 bold
 30:7-11 bold
 30:20-20 bold
@@ -356,10 +345,15 @@
 30:108-108 dim
 30:110-113 dim
 30:115-115 bold
+30:116-116 dim
 30:119-119 dim
-31:0-3 dim
 31:4-115 bold
 31:116-119 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
 33:2-6 dim
 33:8-11 dim
 33:15-19 dim

@@ -10,6 +10,7 @@ use nook_core::event::{
     MatchedRiskRule, PullRequest, RecordedEvent, Risk, Signal, SignalKind, Subject,
 };
 use nook_core::issue::{Issue, OpenIssue, OpenIssues};
+use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::Response;
 use nook_core::pull_request::{
     Comment, Conflict, Mergeability, Plan, PullRequestCheck, PullRequestCheckOutcome,
@@ -29,6 +30,7 @@ use crate::app::{App, Update};
 use crate::asker::{Answer, Ask};
 use crate::reader::{Piece, Read, Results, Source};
 use crate::session::{Command, What};
+use crate::space::Spaces;
 use crate::text::width;
 use crate::theme::{Depth, Scheme, Theme};
 use crate::view::draw;
@@ -308,7 +310,7 @@ fn happened(app: &mut App, id: u64, event: Recorded) {
         recorded_at: now(),
         event,
     };
-    app.daemon(Update::Message(Response::Event(Box::new(recorded))));
+    from_daemon(app, Update::Message(Response::Event(Box::new(recorded))));
 }
 
 /// `overview` after GitHub has not answered for `seconds`, the last time at `now`.
@@ -354,18 +356,166 @@ pub(crate) fn verifying(id: u64, gate: (u32, u32, &str), seconds: u64) -> TaskOv
     }
 }
 
+/// A project that is registered as `name`, in `/code/<name>`.
+pub(crate) fn project(name: &str) -> Project {
+    let name: ProjectName = name.parse().unwrap();
+    Project {
+        display_name: DisplayName::from(&name),
+        git_dir: format!("/code/{name}/.git").into(),
+        name,
+    }
+}
+
+/// The spaces of projects with these `names`, the first one shown.
+pub(crate) fn spaces(names: &[&str]) -> Spaces {
+    let mut spaces = Spaces::new("none".parse().unwrap());
+    for name in names {
+        spaces.insert(&project(name), (*name).to_owned());
+    }
+    spaces
+}
+
+/// An app that has one project, `app`, and no task and no message yet.
+pub(crate) fn blank_app(scheme: Scheme) -> App {
+    App::new(spaces(&["app"]), Theme::new(scheme, Depth::Exact))
+}
+
+/// Tells the app what the daemon says about the shown project.
+pub(crate) fn from_daemon(app: &mut App, update: Update) {
+    let number = app.spaces.shown().number;
+    app.daemon(number, update);
+}
+
 /// An app that has the `tasks`, as after a snapshot.
 pub(crate) fn app(scheme: Scheme, tasks: Vec<TaskOverview>) -> App {
-    let mut app = App::new(
-        "app",
-        "app".parse().unwrap(),
-        Theme::new(scheme, Depth::Exact),
+    let mut app = blank_app(scheme);
+    from_daemon(
+        &mut app,
+        Update::Message(Response::Snapshot { seq: 1, tasks }),
     );
-    app.daemon(Update::Message(Response::Snapshot { seq: 1, tasks }));
-    app.daemon(Update::Message(Response::Slots(Slots {
-        max_parallel: std::num::NonZeroUsize::new(4),
-        used: 0,
-    })));
+    from_daemon(
+        &mut app,
+        Update::Message(Response::Slots(Slots {
+            max_parallel: std::num::NonZeroUsize::new(4),
+            used: 0,
+        })),
+    );
+    app
+}
+
+/// An app that follows several projects, `(name, label, tasks)` for each, in this
+/// order, with the first one shown. Each has its tasks as after a snapshot.
+pub(crate) fn projects_app(scheme: Scheme, projects: &[(&str, &str, Vec<TaskOverview>)]) -> App {
+    let mut spaces = Spaces::new("none".parse().unwrap());
+    for (name, label, _) in projects {
+        spaces.insert(&project(name), (*label).to_owned());
+    }
+    let mut app = App::new(spaces, Theme::new(scheme, Depth::Exact));
+    for (number, (_, _, tasks)) in (1..).zip(projects) {
+        let tasks = tasks.clone();
+        app.daemon(
+            number,
+            Update::Message(Response::Snapshot { seq: 1, tasks }),
+        );
+        let slots = Slots {
+            max_parallel: std::num::NonZeroUsize::new(4),
+            used: 0,
+        };
+        app.daemon(number, Update::Message(Response::Slots(slots)));
+    }
+    app
+}
+
+/// An app without a project.
+pub(crate) fn no_project(scheme: Scheme) -> App {
+    let spaces = Spaces::new("none".parse().unwrap());
+    App::new(spaces, Theme::new(scheme, Depth::Exact))
+}
+
+/// The projects of the pictures in `docs/terminal-ui-design.md`. `app` is shown.
+/// A task of `api` began to need the user while the board of `app` was open, so
+/// `api` has a mark.
+pub(crate) fn four_projects(scheme: Scheme) -> App {
+    let api = vec![
+        task(1, TaskState::NeedsReview, "the task changed nothing", 600),
+        task(2, TaskState::Failed, "test: exit code 101", 300),
+        task(3, TaskState::Running, "started", 20),
+        task(4, TaskState::Passed, "all checks passed", 3600),
+    ];
+    let website = vec![task(1, TaskState::Passed, "all checks passed", 7200)];
+    let (tasks, _) = like_the_design();
+    let mut app = projects_app(
+        scheme,
+        &[
+            ("app", "app", tasks),
+            ("api", "api", api),
+            ("website", "website", website),
+            ("docs", "docs", Vec::new()),
+        ],
+    );
+    if let Some(space) = app.spaces.by_number_mut(2) {
+        space.is_marked = true;
+    }
+    app
+}
+
+/// The home directory of the person in the tests of the dialogs about a project.
+pub(crate) const HOME: &str = "/home/dev";
+
+/// The Git repositories that the dialog that adds a project finds, in the order
+/// of the design.
+pub(crate) fn repositories() -> Vec<PathBuf> {
+    let folders = [
+        "shop/api",
+        "blog/api",
+        "src/billing",
+        "src/Design System",
+        "work/reports",
+        "work/price-importer",
+    ];
+    folders
+        .map(|folder| PathBuf::from(HOME).join(folder))
+        .to_vec()
+}
+
+/// The projects of the design, as a person who manages them has them: the home
+/// directory is known, so that paths are shown with `~`.
+pub(crate) fn managing(scheme: Scheme) -> App {
+    let mut app = four_projects(scheme);
+    app.home = Some(PathBuf::from(HOME));
+    app
+}
+
+/// `count` projects with a task or two each, of which the `shown`th is shown. The
+/// third has a label in Japanese and the fifth one that is too long.
+pub(crate) fn many_projects(scheme: Scheme, count: usize, shown: usize) -> App {
+    let names: Vec<String> = (1..=count)
+        .map(|number| format!("project-{number}"))
+        .collect();
+    let all: Vec<_> = names
+        .iter()
+        .enumerate()
+        .map(|(at, name)| {
+            let label = match at {
+                2 => "検索結果の並べ替え",
+                4 => "a project with a very long name",
+                _ => name,
+            };
+            let number = u64::try_from(at).unwrap_or(0) + 1;
+            let state = if at % 3 == 0 {
+                TaskState::NeedsReview
+            } else {
+                TaskState::Running
+            };
+            let tasks = vec![
+                task(1, state, "why", 60),
+                task(2, TaskState::Passed, "all checks passed", 600 * number),
+            ];
+            (name.as_str(), label, tasks)
+        })
+        .collect();
+    let mut app = projects_app(scheme, &all);
+    app.show(&names[shown].parse().unwrap());
     app
 }
 
@@ -384,11 +534,11 @@ pub(crate) fn states() -> Vec<TaskState> {
 
 /// Tells the app that a task is now like `overview`.
 pub(crate) fn put(app: &mut App, overview: TaskOverview) {
-    let mut tasks: Vec<TaskOverview> = app.live.tasks().cloned().collect();
+    let mut tasks: Vec<TaskOverview> = app.spaces.shown().live.tasks().cloned().collect();
     tasks.retain(|other| other.task.id != overview.task.id);
     tasks.push(overview);
     tasks.sort_by_key(|overview| overview.task.id);
-    app.daemon(Update::Message(Response::Snapshot { seq: 2, tasks }));
+    from_daemon(app, Update::Message(Response::Snapshot { seq: 2, tasks }));
 }
 
 /// Draws the app on a screen of `width` and `height`.
@@ -414,7 +564,7 @@ pub(crate) fn render_at(
 /// Opens the conversation of task `id`, whose agent runs, and has the agent print
 /// `output` on its screen. Forgets what was sent to the session.
 pub(crate) fn talk_to(app: &mut App, id: u64, size: (u16, u16), output: &[u8]) {
-    app.select(TaskId::new(id).unwrap());
+    app.spaces.shown_mut().select(TaskId::new(id).unwrap());
     app.talk_to_current();
     render(app, size.0, size.1);
     let given = app.to_session.drain(..).find_map(|command| match command {
@@ -613,6 +763,7 @@ pub(crate) fn open(app: &mut App, results: Results, read: &dyn Fn(&Source) -> [S
 pub(crate) fn give_results(app: &mut App, results: Results) {
     let wanted = app.wanted();
     app.read(Read::Results {
+        project: app.spaces.shown().project.clone(),
         task: results.details.task.id,
         revision: wanted.map_or(0, |wanted| wanted.revision),
         results: Ok(Box::new(results)),
@@ -984,7 +1135,7 @@ pub(crate) fn like_the_design_with_a_review(
 pub(crate) fn review_details(scheme: Scheme, size: (u16, u16), status: PullRequestStatus) -> App {
     let (tasks, results) = like_the_design_with_a_review(status);
     let mut app = app(scheme, tasks);
-    app.select(results.details.task.id);
+    app.spaces.shown_mut().select(results.details.task.id);
     app.settle_details();
     render(&mut app, size.0, size.1);
     open(&mut app, results, &text_like_the_design);
@@ -1071,16 +1222,20 @@ pub(crate) fn press_keys(app: &mut App, keys: &str) {
         app.event(Event::Key(code.into()));
     }
     match app.asks.pop() {
-        Some(Ask::Agents { form }) => {
+        Some(Ask::Repositories { form, .. }) => {
+            let found = Ok(repositories());
+            app.answered(Answer::Repositories { form, found });
+        }
+        Some(Ask::Agents { form, .. }) => {
             let agents = ["claude", "codex", "tests"].map(str::to_owned);
             let agents = Ok(agents.to_vec());
             app.answered(Answer::Agents { form, agents });
         }
-        Some(Ask::Issues { form }) => {
+        Some(Ask::Issues { form, .. }) => {
             let issues = Ok(issues());
             app.answered(Answer::Issues { form, issues });
         }
-        Some(Ask::Plan { form, task }) => {
+        Some(Ask::Plan { form, task, .. }) => {
             let plan = Ok(plan(task.get(), None));
             app.answered(Answer::Plan { form, plan });
         }

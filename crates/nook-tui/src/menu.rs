@@ -59,16 +59,56 @@ impl App {
     /// How many reasons the current task has for the user, if they were read.
     pub(crate) fn reasons(&self) -> Option<usize> {
         let count = match &self.details {
-            Some(details) => details.signals(&self.looked).0,
+            Some(details) => details.signals(&self.spaces.shown().looked).0,
             None => self.glance()?.details.signals.len(),
         };
         (count > 0).then_some(count)
     }
 
+    /// What can be done while the list of projects has the keys. It does not
+    /// have what can be done to a task.
+    fn sections_of_the_list(&self) -> Vec<Section> {
+        let mut all = Vec::new();
+        let mut entries = Vec::new();
+        if !self.spaces.is_empty() {
+            entries.extend([
+                does("enter", KeyCode::Enter, "go to the board"),
+                does("esc", KeyCode::Esc, "back to the project from before"),
+            ]);
+            if self.is_docked() {
+                entries.push(does("b", KeyCode::Char('b'), "hide the list"));
+            }
+        }
+        entries.push(does("n", KeyCode::Char('n'), "add a project"));
+        if !self.spaces.is_empty() {
+            entries.extend([
+                does("e", KeyCode::Char('e'), "change its name"),
+                does("D", KeyCode::Char('D'), "remove it from nook"),
+                moves("1-9", "go to a project"),
+                moves("j k", "choose a project"),
+                moves("gg G", "first, last project"),
+            ]);
+        }
+        all.push(Section {
+            title: "projects".to_owned(),
+            entries,
+        });
+        all.push(Section {
+            title: "go".to_owned(),
+            entries: vec![does("q q", KeyCode::Char('q'), "leave nook")],
+        });
+        all
+    }
+
     /// What can be done on the screen now.
     pub(crate) fn sections(&self) -> Vec<Section> {
+        if self.list_has_keys() {
+            return self.sections_of_the_list();
+        }
         let mut all = Vec::new();
-        let overview = self.current().and_then(|id| self.live.task(id));
+        let overview = self
+            .current()
+            .and_then(|id| self.spaces.shown().live.task(id));
         if let Some(overview) = overview {
             let mut entries = Vec::new();
             if self.details.is_none() {
@@ -130,7 +170,23 @@ impl App {
                 });
             }
         }
-        let entries = match &self.details {
+        let entries = self.moves_here();
+        if !entries.is_empty() {
+            all.push(Section {
+                title: "move".to_owned(),
+                entries,
+            });
+        }
+        all.push(Section {
+            title: "go".to_owned(),
+            entries: self.ways(),
+        });
+        all
+    }
+
+    /// The keys that only move, on the screen that is shown.
+    fn moves_here(&self) -> Vec<Entry> {
+        match &self.details {
             Some(_) if self.talk.is_some() => vec![
                 moves("j k", "scroll the terminal"),
                 moves("ctrl+d/u", "by half of its height"),
@@ -153,18 +209,7 @@ impl App {
                 ]);
                 entries
             }
-        };
-        if !entries.is_empty() {
-            all.push(Section {
-                title: "move".to_owned(),
-                entries,
-            });
         }
-        all.push(Section {
-            title: "go".to_owned(),
-            entries: self.ways(),
-        });
-        all
     }
 
     /// Where the user can go from here.
@@ -199,7 +244,14 @@ impl App {
             self.search.is_some()
         };
         let in_closed = self.closed.is_some() && self.details.is_none();
-        if !in_closed && !self.board().column(Group::NeedsYou).is_empty() {
+        if !in_closed
+            && !self
+                .spaces
+                .shown()
+                .board()
+                .column(Group::NeedsYou)
+                .is_empty()
+        {
             all.push(does("tab", KeyCode::Tab, "next that needs you"));
             all.push(does("shift+tab", KeyCode::BackTab, "the one before"));
         }
@@ -219,6 +271,9 @@ impl App {
         all.push(does(":", KeyCode::Char(':'), "type a command"));
         if self.details.is_none() && self.closed.is_none() {
             all.push(does("v", KeyCode::Char('v'), "closed tasks"));
+            all.push(does("w", KeyCode::Char('w'), "projects"));
+            all.push(does("b", KeyCode::Char('b'), "hide or show the list"));
+            all.push(moves("1-9", "go to a project"));
         }
         if self.details.is_some() || self.closed.is_some() {
             all.push(leaves());
@@ -436,7 +491,7 @@ mod tests {
         tasks.push(task(22, TaskState::Passed, "why", 1));
         let mut app = app(Scheme::Plain, tasks);
         render(&mut app, size.0, size.1);
-        app.select(TaskId::new(5).unwrap());
+        app.spaces.shown_mut().select(TaskId::new(5).unwrap());
         app.settle_details();
         render(&mut app, size.0, size.1);
         app
@@ -446,7 +501,7 @@ mod tests {
     /// its text.
     fn details(state: TaskState, size: (u16, u16), keys: &str) -> App {
         let mut app = board(TaskState::Failed, size);
-        let overview = app.selected_task().unwrap().clone();
+        let overview = app.spaces.shown().selected_task().unwrap().clone();
         let results = checked(results(&overview), "test", 1, OnFail::Fail);
         let read = |_: &Source| {
             let lines = (0..99).map(|line| format!("line {line}\n"));
@@ -547,7 +602,12 @@ mod tests {
     fn seen(app: &mut App, size: (u16, u16)) -> String {
         let screen = text(&render(app, size.0, size.1));
         let pane = app.details.as_ref().map(|details| details.pane);
-        format!("{screen}\n{:?} {:?} {}", app.selected, pane, app.leave)
+        format!(
+            "{screen}\n{:?} {:?} {}",
+            app.spaces.shown().selected,
+            pane,
+            app.leave
+        )
     }
 
     #[test]

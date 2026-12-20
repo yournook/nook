@@ -1,15 +1,15 @@
  nook app                                                                   6 need you  4/4 running  1 queued  3 closed
-
- Que┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ✕ ━┓ 2
- ───┃ Their worktrees are gone. A dropped task can run again from its branch.                                      ┃──
-╭─ ·┃                                                                                                              ┃ ─╮
-│ Up┃ ▌- 9  Try another HTML sanitizer                       dropped  superseded by task 18                     1d ┃… │
-│ wa┃  - 8  Cache the rendered Markdown                      dropped  measured it, not worth the extra state    2d ┃  │
-╰───┃  - 7  Add a health check for the worker                cleaned  removed the worktree and deleted the mer… 3d ┃──╯
+                     │
+  Pr┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ✕ ━┓ 2
+    ┃ Their worktrees are gone. A dropped task can run again from its branch.                                      ┃──
+▌ 1 ┃                                                                                                              ┃ ─╮
+▌   ┃ ▌- 9  Try another HTML sanitizer                       dropped  superseded by task 18                     1d ┃… │
+    ┃  - 8  Cache the rendered Markdown                      dropped  measured it, not worth the extra state    2d ┃d │
+    ┃  - 7  Add a health check for the worker                cleaned  removed the worktree and deleted the mer… 3d ┃──╯
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃ ─╮
     ┃                                                                                                              ┃… │
-    ┃                                                                                                              ┃  │
+    ┃                                                                                                              ┃d │
     ┃                                                                                                              ┃──╯
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
@@ -24,26 +24,28 @@
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-╭─ 1┃                                                                                                              ┃───╮
-│ ● ┃                                                                                                              ┃   │
-│ ● ┃                                                                                                              ┃   │
-│ ga┃                                                                                                              ┃s  │
-│ is┃  space keys   q close   enter open   t retry                                                j k move  / find ┃   │
-╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
-
+    ┃                                                                                                              ┃───╮
+    ┃                                                                                                              ┃   │
+    ┃                                                                                                              ┃…  │
+    ┃                                                                                                              ┃s  │
+    ┃  space keys   q close   enter open   t retry                                                j k move  / find ┃…  │
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+  + add a project    │
   space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task    h j k l move  / find
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
 0:5-5 on #eceef3
 0:6-8 #b0b3be on #eceef3 bold
-0:9-75 on #eceef3
-0:76-76 #cdbc9f on #eceef3 bold
-0:77-77 on #eceef3
-0:78-81 #cdbc9f on #eceef3 bold
-0:82-82 on #eceef3
-0:83-85 #cdbc9f on #eceef3 bold
-0:86-87 on #eceef3
+0:9-74 on #eceef3
+0:75-75 on #cdbc9f
+0:76-76 #f5f6f9 on #cdbc9f bold
+0:77-77 on #cdbc9f
+0:78-81 #f5f6f9 on #cdbc9f bold
+0:82-82 on #cdbc9f
+0:83-85 #f5f6f9 on #cdbc9f bold
+0:86-86 on #cdbc9f
+0:87-87 on #eceef3
 0:88-90 #c1c4ce on #eceef3
 0:91-91 on #eceef3
 0:92-98 #c1c4ce on #eceef3
@@ -56,7 +58,8 @@
 0:112-112 on #eceef3
 0:113-118 #c1c4ce on #eceef3
 0:119-119 on #eceef3
-2:1-3 #c1c4ce bold
+1:21-21 #d2d5dd
+2:2-3 #c6adea bold
 2:4-5 blue
 2:7-12 blue bold
 2:15-15 blue bold
@@ -67,7 +70,6 @@
 2:113-113 on surface
 2:114-115 blue
 2:117-117 #aac7a9 bold
-3:1-3 #c1c4ce
 3:4-4 blue
 3:6-10 dim
 3:12-20 dim
@@ -84,13 +86,16 @@
 3:70-76 dim
 3:115-115 blue
 3:116-117 #aac7a9
-4:0-1 #d2d5dd
-4:3-3 #c1c4ce bold
+4:0-0 #c1c4ce on #e3e5ec
+4:1-1 on #e3e5ec
+4:2-2 #c1c4ce on #e3e5ec
+4:3-3 on #e3e5ec
 4:4-4 blue
 4:115-115 blue
 4:117-118 #d2d5dd
-5:0-0 #d2d5dd
-5:2-3 #b0b3be
+5:0-0 #c1c4ce on #e3e5ec
+5:1-2 on #e3e5ec
+5:3-3 on #cdbc9f
 5:4-4 blue
 5:5-5 on surface
 5:6-7 dim on surface
@@ -120,8 +125,6 @@
 5:115-115 blue
 5:116-116 #b0b3be
 5:118-118 #d2d5dd
-6:0-0 #d2d5dd
-6:2-3 #c1c4ce
 6:4-4 blue
 6:7-7 dim
 6:9-9 dim
@@ -135,8 +138,8 @@
 6:103-107 dim
 6:112-113 dim
 6:115-115 blue
+6:116-116 #c1c4ce
 6:118-118 #d2d5dd
-7:0-3 #d2d5dd
 7:4-4 blue
 7:7-7 dim
 7:9-9 dim
@@ -162,6 +165,7 @@
 10:118-118 #d2d5dd
 11:4-4 blue
 11:115-115 blue
+11:116-116 #c1c4ce
 11:118-118 #d2d5dd
 12:4-4 blue
 12:115-115 blue
@@ -192,39 +196,23 @@
 24:115-115 blue
 25:4-4 blue
 25:115-115 blue
-26:0-1 #cdbc9f on #eceef3
-26:2-2 on #eceef3
-26:3-3 #cdbc9f on #eceef3 bold
 26:4-4 blue
 26:115-115 blue
 26:116-119 #cdbc9f on #eceef3
-27:0-0 #cdbc9f on #eceef3
-27:1-1 on #eceef3
-27:2-2 #cdbc9f on #eceef3
-27:3-3 on #eceef3
 27:4-4 blue
 27:115-115 blue
 27:116-118 on #eceef3
 27:119-119 #cdbc9f on #eceef3
-28:0-0 #cdbc9f on #eceef3
-28:1-1 on #eceef3
-28:2-2 #cdbc9f on #eceef3
-28:3-3 on #eceef3
 28:4-4 blue
 28:115-115 blue
-28:116-118 on #eceef3
+28:116-116 #c1c4ce on #eceef3
+28:117-118 on #eceef3
 28:119-119 #cdbc9f on #eceef3
-29:0-0 #cdbc9f on #eceef3
-29:1-1 on #eceef3
-29:2-3 #c1c4ce on #eceef3
 29:4-4 blue
 29:115-115 blue
 29:116-116 #c1c4ce on #eceef3
 29:117-118 on #eceef3
 29:119-119 #cdbc9f on #eceef3
-30:0-0 #cdbc9f on #eceef3
-30:1-1 on #eceef3
-30:2-3 #a6bdee on #eceef3
 30:4-4 blue
 30:5-5 on panel
 30:6-6 on surface
@@ -254,11 +242,16 @@
 30:110-113 dim on panel
 30:114-114 on panel
 30:115-115 blue
-30:116-118 on #eceef3
+30:116-116 #c1c4ce on #eceef3
+30:117-118 on #eceef3
 30:119-119 #cdbc9f on #eceef3
-31:0-3 #cdbc9f on #eceef3
 31:4-115 blue
 31:116-119 #cdbc9f on #eceef3
+32:2-2 #c1c4ce
+32:4-6 #c1c4ce
+32:8-8 #c1c4ce
+32:10-16 #c1c4ce
+32:21-21 #d2d5dd
 33:0-0 on #eceef3
 33:1-1 on #e3e5ec
 33:2-6 #cdbc9f on #e3e5ec bold

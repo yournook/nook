@@ -212,7 +212,7 @@ mod tests {
             assert_eq!(by_key, allowed, "{state}");
 
             let mut app = details_in(state);
-            let overview = app.live.tasks().next().unwrap();
+            let overview = app.spaces.shown().live.tasks().next().unwrap();
             let offered = Action::offered(overview).into_iter().map(Action::key);
             assert_eq!(offered.collect::<Vec<_>>(), allowed, "{state}");
             render(&mut app, 120, 34);

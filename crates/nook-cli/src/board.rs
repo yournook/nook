@@ -1,5 +1,5 @@
-//! `nook` without a command: the live board of the project of the current
-//! directory.
+//! `nook` without a command: the live board of the registered projects, beginning
+//! with the project of the current directory.
 
 use std::io::{self, BufRead, Write};
 use std::process::ExitCode;
@@ -37,14 +37,13 @@ pub fn open() -> anyhow::Result<ExitCode> {
         }
         Err(error) => return Err(error.into()),
     };
-    show(&nook, &registry, project)?;
+    show(&nook, &registry, &project)?;
     Ok(ExitCode::SUCCESS)
 }
 
-fn show(nook: &NookDir, registry: &Registry, project: Project) -> anyhow::Result<()> {
-    let label = registry.label(&project);
+fn show(nook: &NookDir, registry: &Registry, project: &Project) -> anyhow::Result<()> {
     let connection = client::connect(nook)?;
-    nook_tui::run(nook, project.name, &label, connection)
+    nook_tui::run(nook, registry, &project.name, connection)
 }
 
 /// Asks `question` and reads one line. Only `y` and `yes`, in any case, are

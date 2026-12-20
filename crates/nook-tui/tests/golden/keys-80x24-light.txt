@@ -12,10 +12,10 @@
 │  i         talk to the agent         /         find a task               │ 8m
 │  c         run the gates again       :         type a command            │ 1m
 │  D         drop                      v         closed tasks              │
-│  o         what was asked            q q       leave nook                │ 1m
-│  O         issue #52 on GitHub                                           │
-│ move                                                                     │ 5h
-│  j k       card                                                          │ 1d
+│  o         what was asked            w         projects                  │ 1m
+│  O         issue #52 on GitHub       b         hide or show the list     │
+│ move                                 1-9       go to a project           │ 5h
+│  j k       card                      q q       leave nook                │ 1d
 │  gg G      first, last card                                              │
 │  ctrl+d/u  3 cards down, up                                              │
 │                                                                          │
@@ -27,13 +27,15 @@
 0:1-4 mauve on panel bold
 0:5-5 on panel
 0:6-8 on panel bold
-0:9-35 on panel
-0:36-36 yellow on panel bold
-0:37-37 on panel
-0:38-41 yellow on panel bold
-0:42-42 on panel
-0:43-45 yellow on panel bold
-0:46-47 on panel
+0:9-34 on panel
+0:35-35 on yellow
+0:36-36 ink on yellow bold
+0:37-37 on yellow
+0:38-41 ink on yellow bold
+0:42-42 on yellow
+0:43-45 ink on yellow bold
+0:46-46 on yellow
+0:47-47 on panel
 0:48-50 dim on panel
 0:51-51 on panel
 0:52-58 dim on panel
@@ -204,20 +206,30 @@
 14:3-3 yellow on panel bold
 14:4-38 on panel
 14:39-39 yellow on panel bold
-14:40-40 on panel
-14:41-41 yellow on panel bold
-14:42-74 on panel
+14:40-74 on panel
 14:75-75 yellow on panel
 14:77-78 dim
 15:0-0 yellow on panel
 15:1-2 on panel
 15:3-3 yellow on panel bold
-15:4-74 on panel
+15:4-38 on panel
+15:39-39 yellow on panel bold
+15:40-74 on panel
 15:75-75 yellow on panel
 16:0-0 yellow on panel
 16:1-1 on panel
 16:2-5 blue on panel bold
-16:6-74 on panel
+16:6-38 on panel
+16:39-41 yellow on panel bold
+16:42-48 on panel
+16:49-50 dim on panel
+16:51-51 on panel
+16:52-53 dim on panel
+16:54-54 on panel
+16:55-55 dim on panel
+16:56-56 on panel
+16:57-63 dim on panel
+16:64-74 on panel
 16:75-75 yellow on panel
 16:77-78 dim
 17:0-0 yellow on panel
@@ -227,7 +239,11 @@
 17:5-5 yellow on panel bold
 17:6-12 on panel
 17:13-16 dim on panel
-17:17-74 on panel
+17:17-38 on panel
+17:39-39 yellow on panel bold
+17:40-40 on panel
+17:41-41 yellow on panel bold
+17:42-74 on panel
 17:75-75 yellow on panel
 17:77-78 dim
 18:0-0 yellow on panel

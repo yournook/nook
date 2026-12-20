@@ -402,17 +402,29 @@ auto = false
 
 If either file turns it off, it is off. Turning it on again pushes only tasks that run after that.
 
-`p` asks GitHub and then shows the repository, the branch, the number of commits, and the text that Nook writes: the gates, who approved the task, and your prompt. You can change the title, and open the pull request as a draft. `enter` pushes the branch and opens it. The title and the text are those that Nook uses on its own, and it opens no drafts.
+`p` asks GitHub and then shows the repository, the branch, the number of commits, and the text that Nook writes: the gates, who approved the task, and [what you asked for](#what-the-pull-request-says). You can change the title, and open the pull request as a draft. `enter` pushes the branch and opens it. The title and the text are those that Nook uses on its own, and it opens no drafts.
 
 For both:
 
 - It needs a remote `origin` on github.com and the [GitHub CLI](https://cli.github.com) with a login (`gh auth login`). If something is missing, the dialog or the card says what.
-- The title is the one of `nook run --title`, or else the first line of the prompt. Your prompt is in a closed block at the end of the text, because it is written for the agent.
-- For a task from an issue, the text begins with `Closes #52.`, so that GitHub closes the issue when the pull request is merged into the default branch. The text of the issue is left out, and what you added to it follows. If you changed the text of the issue itself, your whole prompt follows.
+- The title is the one of `nook run --title`, or else the first line of the first prompt.
 - Only the commit that the gates ran on is pushed. If the branch has moved since, nothing is pushed.
 - If the branch already has an open pull request, the commits go to that one, and its title and text stay.
 - Commits that are on your base branch but not on GitHub are pushed too, because the branch contains them. The dialog of `p` says how many there are.
 - If the push is refused, the dialog says why, and the task stays Passed. If only opening the pull request fails, `enter` tries that again and pushes nothing twice.
+
+### What the pull request says
+
+Your prompt is in a closed block at the end of the text, because it is written for the agent. What Nook or the `prompt` of an agent in `nook.toml` adds to it is left out.
+
+- **If the task had more than one run,** a line such as `runs: 3` says so, and the name of each block says which runs had that prompt. The same prompt is there only once.
+- **If you retried the task with another prompt,** the prompt of the last run comes first and the one of the first run follows. Nook cannot tell whether the last one replaces the first or only asks for a correction, such as "add a test for this". The prompts of the runs between them are left out.
+- **The prompt of [a fix](#fix-what-is-wrong) is left out,** also if you changed it, because it can have logs and comments of others in it. The line about the runs says which of them were fixes. What you asked for in the last run before the fix counts as the last prompt.
+- **What you type in a conversation** is not in the text.
+- **For a task from an issue,** the text begins with `Closes #52.`, so that GitHub closes the issue when the pull request is merged into the default branch. The text of the issue is left out, and what you added to it in the first run follows. If you changed the text of the issue itself, your whole prompt follows. If you asked for something else in the last run, that is in a closed block at the end.
+- **GitHub takes at most 65,536 characters.** If the text would be longer, Nook cuts the first prompt, and then the last one if that is not enough. A line that begins with `cut:` says so.
+
+The text is written when the pull request is opened. A later run does not change it.
 
 ### After the pull request is open
 

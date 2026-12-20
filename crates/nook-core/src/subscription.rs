@@ -584,6 +584,7 @@ mod tests {
                             interactive: Some(interactive),
                             fix: Vec::new(),
                         }),
+                        interrupted: false,
                     };
                     // Moving a closed task back may find its branch taken.
                     let _ = store.change_state(id, change);

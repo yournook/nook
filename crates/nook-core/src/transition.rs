@@ -355,6 +355,7 @@ impl StateChanged {
             reason: require_reason(Some(from), trigger, reason)?,
             decision: None,
             retry: None,
+            interrupted: trigger == Trigger::Interrupted,
         })
     }
 
@@ -718,5 +719,30 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn only_what_the_user_did_is_by_the_user() {
+        let by_user = |from, trigger| {
+            let change = StateChanged::new(from, trigger, "r".to_owned()).unwrap();
+            change.is_by_user()
+        };
+        assert!(by_user(Running, Trigger::Interrupted));
+        assert!(by_user(Verifying, Trigger::Interrupted));
+        assert!(by_user(Running, Trigger::NothingChanged));
+        assert!(!by_user(Running, Trigger::AgentFailed));
+        assert!(!by_user(Running, Trigger::AgentSucceeded));
+        assert!(!by_user(Verifying, Trigger::ChecksPassed));
+        assert!(!by_user(Verifying, Trigger::CheckFailed));
+
+        let rejected = Decision {
+            by: Decider::User,
+            commit: "c0ffee".to_owned(),
+            verdict: Verdict::Rejected {
+                reason: "no".to_owned(),
+            },
+        };
+        let change = StateChanged::decided(NeedsReview, rejected).unwrap();
+        assert!(change.is_by_user());
     }
 }

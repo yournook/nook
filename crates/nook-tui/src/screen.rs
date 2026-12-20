@@ -27,6 +27,12 @@ impl<W: Write> Screen<W> {
         }
     }
 
+    /// Writes `bytes` at once, between two frames.
+    pub(crate) fn send(&mut self, bytes: &[u8]) -> io::Result<()> {
+        self.out.write_all(bytes)?;
+        self.out.flush()
+    }
+
     /// The backend that writes to the frame. It has no state of its own.
     fn backend(&mut self) -> CrosstermBackend<&mut Vec<u8>> {
         CrosstermBackend::new(&mut self.frame)

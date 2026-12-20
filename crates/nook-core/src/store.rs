@@ -1341,6 +1341,7 @@ mod tests {
             reason: reason.to_owned(),
             decision: None,
             retry: None,
+            interrupted: false,
         }
     }
 

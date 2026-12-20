@@ -27,6 +27,11 @@ pub(crate) const LETTER_HINT: &str = "The keys are English letters. Switch the i
 impl App {
     /// Does what an event of the terminal asks for.
     pub(crate) fn event(&mut self, event: Event) {
+        match event {
+            Event::FocusGained => self.notifier.has_focus = Some(true),
+            Event::FocusLost => self.notifier.has_focus = Some(false),
+            _ => {}
+        }
         if self.talk_event(&event) {
             return;
         }

@@ -40,6 +40,8 @@ mod interactive;
 mod issues;
 #[path = "../judgment.rs"]
 mod judgment;
+#[path = "../notify.rs"]
+mod notify;
 #[path = "../output.rs"]
 mod output;
 #[path = "../projects.rs"]

@@ -1,9 +1,20 @@
 #!/usr/bin/env bash
 # Checks with cargo-mutants that the tests notice wrong code in the lines that
-# the diff $NOOK_DIFF changes. Writes its results to $NOOK_CHECK_DIR. Extra
-# arguments go to `cargo mutants`.
+# the diff $NOOK_DIFF changes. Writes its results to $NOOK_CHECK_DIR.
 #
 # Needs https://mutants.rs and https://nexte.st, and lsof on macOS.
+#
+# Most of the time goes into building, so there are two passes:
+# 1. Each mutant is tried with the tests of its own crate only. Then the crates that
+#    depend on it do not have to be built.
+# 2. The mutants that the first pass did not catch are tried with the tests of all
+#    four packages, because tests in nook-cli cover much of nook-core. Only this pass
+#    decides that a mutant was missed.
+# Each pass first runs its tests on the unchanged code. Otherwise, tests that fail for
+# another reason would count as catching every mutant.
+#
+# Extra arguments go to `cargo mutants`. Then there is only the second pass, with every
+# mutant, because an argument such as --shard would choose other mutants in each pass.
 #
 # A caught mutant kills the tests that still run, and a killed test cleans up
 # nothing. So this script stops every process that is left of its run, also when it
@@ -117,20 +128,96 @@ export CARGO_PROFILE_DEV_DEBUG=0
 #   mutant.
 # - --minimum-test-timeout leaves time for the tests that fail only after they
 #   waited for 60 s.
-# - --test-package adds the tests of the other packages, because tests in
-#   nook-cli cover much of nook-core.
 #
 # It runs in the background, because bash handles a signal only after a command in
 # the foreground has ended. Bash ignores SIGINT and SIGQUIT in the background, and the
 # tests would inherit that, so perl sets them back to the default.
+mutants=(
+    perl -e '$SIG{INT} = $SIG{QUIT} = "DEFAULT"; exec @ARGV or die "cargo: $!\n"'
+    cargo mutants --no-config --jobs 2
+    --test-tool nextest --cargo-arg=--config-file="$config"
+    --cargo-test-arg=--max-fail=1:immediate --minimum-test-timeout 120
+    --in-diff "$NOOK_DIFF" --output "$NOOK_CHECK_DIR"
+)
+results="$NOOK_CHECK_DIR/mutants.out"
+
+# The mutants in the given lists of the pass that just ran. None if it found nothing to
+# try, because then it leaves the results of the first pass where they are.
+names() {
+    local list
+    [ ! -e "$results/first-pass" ] || return 0
+    for list in "$@"; do
+        cat "$results/$list.txt" 2>/dev/null || true
+    done
+}
+
+# How many lines of the file $1 start with $2.
+count() {
+    grep -c "^$2" "$1" || true
+}
+
+second=("$@")
+if [ $# -eq 0 ]; then
+    second=(--iterate)
+    # --iterate skips what these caught, also if they are from another change.
+    rm -rf "$results" "$results.old"
+
+    # Only crates whose own tests are part of the second pass. The tests of another
+    # crate could catch a mutant that the second pass would miss. nook-client is left
+    # out because it has almost no tests of its own.
+    own=(nook-cli nook-core nook-tui)
+    log="$NOOK_CHECK_DIR/first-pass.log"
+    echo "First pass: the mutants in ${own[*]}, with the tests of their own crate. Its output is in $log"
+    exec 9> "$run/alive"
+    "${mutants[@]}" "${own[@]/#/--package=}" > "$log" 2>&1 &
+    exec 9>&-
+    code=0
+    wait $! || code=$?
+    case "$code" in
+        0 | 2 | 3) ;; # all caught, some missed, some timed out
+        *)
+            cat "$log"
+            exit "$code"
+            ;;
+    esac
+
+    names caught > "$run/caught"
+    names unviable > "$run/unviable"
+    names missed timeout | sort > "$run/left"
+    for package in "${own[@]}"; do
+        echo "$package: its own tests caught $(count "$run/caught" "crates/$package/") mutants and left $(count "$run/left" "crates/$package/")"
+    done
+    if [ -d "$results" ]; then
+        touch "$results/first-pass"
+    fi
+    echo "Second pass: the mutants that are left, with the tests of all four packages"
+fi
+
 exec 9> "$run/alive"
-perl -e '$SIG{INT} = $SIG{QUIT} = "DEFAULT"; exec @ARGV or die "cargo: $!\n"' \
-    cargo mutants --no-config --jobs 2 \
-    --test-tool nextest --cargo-arg=--config-file="$config" \
-    --cargo-test-arg=--max-fail=1:immediate --minimum-test-timeout 120 \
-    --test-package nook-cli,nook-client,nook-core,nook-tui \
-    --in-diff "$NOOK_DIFF" --output "$NOOK_CHECK_DIR" "$@" &
+"${mutants[@]}" --test-package nook-cli,nook-client,nook-core,nook-tui "${second[@]}" &
 exec 9>&-
 code=0
 wait $! || code=$?
+
+if [ $# -eq 0 ]; then
+    case "$code" in
+        0 | 2 | 3) ;;
+        *) exit "$code" ;;
+    esac
+    names caught >> "$run/caught"
+    names unviable >> "$run/unviable"
+    names missed > "$run/missed"
+    names timeout > "$run/timeout"
+    sort "$run/caught" "$run/unviable" "$run/missed" "$run/timeout" > "$run/tried"
+    # cargo-mutants chose the mutants of the second pass, so check that it left none out.
+    comm -23 "$run/left" "$run/tried" > "$run/skipped"
+    if [ -s "$run/skipped" ]; then
+        echo "mutants.sh: the second pass did not try these mutants:" >&2
+        cat "$run/skipped" >&2
+        exit 1
+    fi
+    echo "Both passes: $(count "$run/tried" "") mutants, $(count "$run/caught" "") caught," \
+        "$(count "$run/missed" "") missed, $(count "$run/timeout" "") timed out," \
+        "$(count "$run/unviable" "") unviable"
+fi
 exit "$code"

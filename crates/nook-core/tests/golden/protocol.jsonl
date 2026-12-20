@@ -93,3 +93,4 @@
 {"type":"event","seq":20,"task":7,"recorded_at_ms":1700000000020,"kind":"pull_request_unreachable","data":{"last_answer_ms":1700000000456,"detail":"no answer after 60 seconds"}}
 {"type":"event","seq":21,"task":7,"recorded_at_ms":1700000000021,"kind":"push_failed","data":{"commit":"c0ffee","detail":"the repository has no remote"}}
 {"type":"event","seq":22,"task":7,"recorded_at_ms":1700000000022,"kind":"state_changed","data":{"from":"passed","to":"merged","reason":"PR #40"}}
+{"type":"event","seq":23,"task":7,"recorded_at_ms":1700000000023,"kind":"state_changed","data":{"from":"running","to":"error","reason":"the agent was interrupted by the user","interrupted":true}}

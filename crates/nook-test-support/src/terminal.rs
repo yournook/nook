@@ -30,7 +30,7 @@ pub struct TerminalOptions {
     /// them. A program that waits for them waits in vain if not.
     pub attributes: bool,
     /// Variables to set in the environment of the program, after `TERM` is
-    /// set and `NO_COLOR` and `COLORTERM` are removed.
+    /// set and `NO_COLOR`, `TMUX`, and `COLORTERM` are removed.
     pub env: Vec<(String, String)>,
 }
 
@@ -196,7 +196,7 @@ impl Replies {
 
 impl Terminal {
     /// Runs `command` on a new terminal with `TERM=xterm-256color` and
-    /// without `NO_COLOR` and `COLORTERM`.
+    /// without `NO_COLOR`, `TMUX`, and `COLORTERM`.
     ///
     /// # Panics
     ///
@@ -206,6 +206,7 @@ impl Terminal {
         command
             .env("TERM", "xterm-256color")
             .env_remove("NO_COLOR")
+            .env_remove("TMUX")
             .env_remove("COLORTERM");
         for (name, value) in &options.env {
             command.env(name, value);

@@ -1315,6 +1315,7 @@ mod tests {
                 reason: "a slot became free".to_owned(),
                 decision: None,
                 retry: None,
+                interrupted: false,
             }),
             Event::CheckStarted(CheckStarted {
                 name: "test".to_owned(),
@@ -1367,6 +1368,7 @@ mod tests {
                     },
                 }),
                 retry: None,
+                interrupted: false,
             }),
             Event::ConfigRecorded(sample_config()),
             Event::RiskJudged(sample_risk()),
@@ -1383,6 +1385,7 @@ mod tests {
                     agent: "plain".to_owned(),
                     interactive: None,
                 }),
+                interrupted: false,
             }),
             Event::StateChanged(StateChanged {
                 from: TaskState::Passed,
@@ -1394,6 +1397,7 @@ mod tests {
                     agent: "plain".to_owned(),
                     interactive: Some(true),
                 }),
+                interrupted: false,
             }),
             Event::PullRequestRecorded(sample_pull_request()),
             Event::PullRequestObserved(Box::new(sample_status())),
@@ -1405,6 +1409,15 @@ mod tests {
                 reason: "PR #40".to_owned(),
                 decision: None,
                 retry: None,
+                interrupted: false,
+            }),
+            Event::StateChanged(StateChanged {
+                from: TaskState::Running,
+                to: TaskState::Error,
+                reason: "the agent was interrupted by the user".to_owned(),
+                decision: None,
+                retry: None,
+                interrupted: true,
             }),
         ];
         (1..)

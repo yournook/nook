@@ -137,15 +137,19 @@ impl Space {
         Counts::of(&self.live)
     }
 
-    /// Takes in a message of the subscription. Returns whether a task now needs the
-    /// user that did not before. The tasks that wait in the first snapshot are not
+    /// Takes in a message of the subscription. Returns the tasks that now need the
+    /// user and did not before. The tasks that wait in the first snapshot are not
     /// new, so they do not count. This is the one place that compares what comes with
     /// what was known, for every kind of message.
-    pub(crate) fn apply(&mut self, message: Response) -> bool {
+    pub(crate) fn apply(&mut self, message: Response) -> BTreeSet<TaskId> {
         let before = self.waiting();
         let is_snapshot = matches!(message, Response::Snapshot { .. });
         self.live.apply(message);
-        let entered = self.known && self.waiting().difference(&before).next().is_some();
+        let entered = if self.known {
+            &self.waiting() - &before
+        } else {
+            BTreeSet::new()
+        };
         self.known |= is_snapshot;
         entered
     }

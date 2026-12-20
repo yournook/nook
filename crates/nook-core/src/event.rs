@@ -144,6 +144,10 @@ pub struct StateChanged {
     /// starts a conversation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retry: Option<Retry>,
+    /// Whether the user interrupted the task with this change. `false` in events older
+    /// than this field.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub interrupted: bool,
 }
 
 /// What a person asked for when they retried a task or started a conversation about
@@ -170,6 +174,15 @@ impl StateChanged {
     #[must_use]
     pub fn starts_run(&self) -> bool {
         self.from.is_finished() && !self.to.is_finished()
+    }
+
+    /// Whether the user caused this change, so that it is no news to them: they decided,
+    /// they interrupted the task, or they ended a conversation that changed nothing,
+    /// after which the task is where it was.
+    #[must_use]
+    pub fn is_by_user(&self) -> bool {
+        let goes_back = (self.from, self.to) == (TaskState::Running, TaskState::Passed);
+        self.decision.is_some() || self.interrupted || goes_back
     }
 
     /// Whether the user started a conversation about the task with this change. Every
@@ -708,6 +721,7 @@ mod tests {
             reason: "test".to_owned(),
             decision: None,
             retry: None,
+            interrupted: false,
         }
     }
 

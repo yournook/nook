@@ -28,6 +28,7 @@ use crate::fixtures::{
     render_at, results, review_details, several_signals, talk_to, talking_like_the_design, task,
     tell, test_fails_on_github, text, text_like_the_design, verifying, with_check, with_review,
 };
+use crate::help::Topic;
 use crate::parts::control;
 use crate::project_form::Change;
 use crate::reader::Results;
@@ -382,6 +383,21 @@ fn the_closed_tasks_have_the_merged_ones() {
 #[test]
 fn the_list_of_keys_is_over_the_last_rows() {
     after_keys("keys", &ALL, like_the_pictures, " ");
+}
+
+#[test]
+fn the_help_explains_each_topic_over_the_screen() {
+    for topic in Topic::ALL {
+        let name = format!("help-{topic:?}").to_lowercase();
+        let themes: &[&str] = if topic == Topic::Card { &ALL } else { &TWO };
+        for size in SIZES {
+            golden_of(&name, themes, size, || {
+                let mut app = like_the_pictures(size);
+                app.help = Some(topic);
+                app
+            });
+        }
+    }
 }
 
 #[test]

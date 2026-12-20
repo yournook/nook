@@ -1,4 +1,4 @@
- nook app                                                                                nothing needs you  0/4 running
+ nook app  ? help                                                                        nothing needs you  0/4 running
                      │
   Projects           │
                      │
@@ -35,6 +35,7 @@
 --- styles
 0:1-4 bold
 0:6-8 bold
+0:11-11 bold
 0:89-95 dim
 0:97-101 dim
 0:103-105 dim

@@ -1,4 +1,4 @@
- nook project-9                                                                               0 need you  1/4 running
+ nook project-9  ? help                                                                       0 need you  1/4 running
                      │
   Projects           │ Queued 0   Working             1   Needs you                         0   Ready              1
                      │ ────────   ─────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
@@ -35,6 +35,7 @@
 --- styles
 0:1-4 bold
 0:6-14 bold
+0:17-17 bold
 0:94-94 dim
 0:96-99 dim
 0:101-103 dim

@@ -1,6 +1,6 @@
- nook app                                                                   3 need you  3/4 running  1 queued  1 closed
+ nook app  ? help                                                           3 need you  3/4 running  1 queued  1 closed
                      │
-  Pr┏━ ✓  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ✕ ━┓ 2
+  Pr┏━ ✓  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
 ▌ 1 ┃ ✓ ready  approved by you                                                                      tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃  ┃
@@ -35,6 +35,8 @@
 --- styles
 0:1-4 dim
 0:6-8 dim
+0:11-11 dim
+0:13-16 dim
 0:76-76 dim
 0:78-81 dim
 0:83-85 dim
@@ -51,11 +53,13 @@
 2:10-13 bold
 2:15-20 bold
 2:22-23 bold
-2:25-94 bold
-2:96-99 dim
-2:101-102 dim
-2:104-104 dim
-2:106-108 dim
+2:25-90 bold
+2:92-95 dim
+2:97-98 dim
+2:100-100 dim
+2:102-104 dim
+2:106-106 bold
+2:108-108 bold
 2:110-110 bold
 2:112-112 bold
 2:114-115 bold

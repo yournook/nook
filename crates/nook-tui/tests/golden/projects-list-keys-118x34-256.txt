@@ -1,4 +1,4 @@
- nook api                                                                                     2 need you  1/4 running
+ nook api  ? help                                                                             2 need you  1/4 running
                      │
   Projects           │ Queued 0   Working             1   Needs you                         2   Ready              1
                      │ ────────   ─────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
@@ -37,7 +37,11 @@
 0:1-4 183 on 234 bold
 0:5-5 on 234
 0:6-8 on 234 bold
-0:9-92 on 234
+0:9-9 on 234
+0:10-10 on 237
+0:11-11 223 on 237 bold
+0:12-17 on 237
+0:18-92 on 234
 0:93-93 on 223
 0:94-94 233 on 223 bold
 0:95-95 on 223

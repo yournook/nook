@@ -16,12 +16,14 @@ use crate::app::{App, Board, Bottom, Group, Hits, Layout, LeaveKey, Link};
 use crate::canvas::{Canvas, THIN};
 use crate::card::{self, CARD_HEIGHT, age, hue_of, mark, reason, text_styles, title};
 use crate::details::{about_of, checked_run, kind_of, was_looked_at};
-use crate::parts::{Button, Look, buttons, columns, foot, message, row_ground, titled};
+use crate::parts::{Button, ButtonHits, Look, buttons, columns, foot, message, row_ground, titled};
 use crate::projects::{DOCK_WIDTH, LIST_WIDTH};
 use crate::reader::Results;
 use crate::text::{fit, fit_end, width, wrap};
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue, Theme};
-use crate::{closed, dialog, form_view, menu, project_form_view, projects_view, talk, talk_view};
+use crate::{
+    closed, dialog, form_view, help_view, menu, project_form_view, projects_view, talk, talk_view,
+};
 
 /// How tall the box under the board is, with its border.
 const BOX_HEIGHT: u16 = 6;
@@ -70,10 +72,11 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     };
     let mut canvas = Canvas::new(frame.buffer_mut());
     canvas.fill(area, theme.ground(Hue::Ground));
-    let heading = head(app, &board, &mut canvas, area);
-    if let Some(count) = heading.closed {
-        let key = KeyCode::Char('v').into();
-        app.hits.buttons.push((count, key));
+    let heading = head(app, &board, &mut canvas, area, look);
+    let field_is_open = matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_));
+    if !field_is_open {
+        // In an open field, their keys would be letters.
+        app.hits.buttons.extend(heading.buttons);
     }
     if !has_keys {
         app.hits.projects.opens.extend(heading.opens);
@@ -104,7 +107,6 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
         height: area.height.min(1),
         ..area
     };
-    let field_is_open = matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_));
     if is_covered || !field_is_open {
         foot_of(app, &board, &mut canvas, look, last);
     }
@@ -136,13 +138,14 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
         ..area
     };
     notice(app, &mut canvas, beside_the_list);
-    if app.has_dialog() || app.menu.is_some() {
+    if app.is_covered() {
         app.hits.buttons.clear();
         in_the_terminal = None;
     }
     let in_a_form = form_view::draw(app, &mut canvas, area);
     let in_a_form = in_a_form.or(project_form_view::draw(app, &mut canvas, area));
     menu::draw(app, &mut canvas, area);
+    help_view::draw(app, &mut canvas, area);
     let cursor = bottom(app, &mut canvas, last, said)
         .or(in_a_form)
         .or(in_the_terminal);
@@ -169,8 +172,9 @@ fn foot_of(app: &mut App, board: &Board, canvas: &mut Canvas<'_>, look: Look, la
 
 /// What the first row has that can be clicked.
 struct HeadHits {
-    /// Where it says how many tasks are closed, which opens their list.
-    closed: Option<Rect>,
+    /// The button of the help, and where it says how many tasks are closed, which
+    /// opens their list.
+    buttons: ButtonHits,
     /// What opens the list of projects: the name of the project, and what is said
     /// about the others.
     opens: Vec<Rect>,
@@ -187,8 +191,8 @@ enum Count {
     Other,
 }
 
-/// The first row.
-fn head(app: &App, board: &Board, canvas: &mut Canvas<'_>, area: Rect) -> HeadHits {
+/// The numbers of the first row, with the most important one first.
+fn counts(app: &App, board: &Board) -> Vec<(String, Style, Count)> {
     let theme = app.theme;
     let dim = theme.fg(Hue::Dim);
     let has_projects = !app.spaces.is_empty();
@@ -231,6 +235,14 @@ fn head(app: &App, board: &Board, canvas: &mut Canvas<'_>, area: Rect) -> HeadHi
     if board.closed > 0 {
         parts.push((format!("{} closed", board.closed), dim, Count::Closed));
     }
+    parts
+}
+
+/// The first row.
+fn head(app: &App, board: &Board, canvas: &mut Canvas<'_>, area: Rect, look: Look) -> HeadHits {
+    let theme = look.theme;
+    let has_projects = !app.spaces.is_empty();
+    let mut parts = counts(app, board);
     let whole = usize::from(area.width);
     let label_start = width(" nook ");
     // Drop the counts from the right until the name of the project has some room.
@@ -239,6 +251,10 @@ fn head(app: &App, board: &Board, canvas: &mut Canvas<'_>, area: Rect) -> HeadHi
     }
     let counts = counts_width(&parts);
     let label_room = whole.saturating_sub(label_start + counts + usize::from(counts > 0) * 2 + 1);
+    // The name of the project keeps some room.
+    let help_room = usize::from(columns(" ? help ")) + 1;
+    let has_help = label_room >= help_room + 4;
+    let label_room = label_room - if has_help { help_room } else { 0 };
     let row = Rect {
         height: area.height.min(1),
         ..area
@@ -249,9 +265,16 @@ fn head(app: &App, board: &Board, canvas: &mut Canvas<'_>, area: Rect) -> HeadHi
     let label = fit(&app.spaces.shown().label, label_room);
     let used = canvas.put(label_at, area.y, &label, theme.bold(Hue::Text));
     let mut hits = HeadHits {
-        closed: None,
+        buttons: Vec::new(),
         opens: Vec::new(),
     };
+    if has_help {
+        let x = label_at + used + u16::from(used > 0);
+        let width = row.right().saturating_sub(x);
+        let place = Rect { x, width, ..row };
+        let help = [Button::new(KeyCode::Char('?'), "?", "help")];
+        buttons(canvas, look, place, &help, &mut hits.buttons);
+    }
     if has_projects {
         hits.opens.push(Rect {
             x: label_at,
@@ -276,7 +299,7 @@ fn head(app: &App, board: &Board, canvas: &mut Canvas<'_>, area: Rect) -> HeadHi
             ..row
         };
         match count {
-            Count::Closed => hits.closed = Some(area),
+            Count::Closed => hits.buttons.push((area, KeyCode::Char('v').into())),
             Count::Elsewhere => hits.opens.push(area),
             Count::NeedYou(_) | Count::Other => {}
         }
@@ -1215,7 +1238,7 @@ mod tests {
     fn what_is_under_the_pointer_is_lighter() {
         let mut app = app(Scheme::Dark, vec![task(1, TaskState::Running, "", 1)]);
         render(&mut app, 120, 34);
-        let (button, _) = app.hits.buttons[0];
+        let &(button, _) = app.hits.buttons.last().unwrap();
         let ground = |app: &mut App, x, y| {
             app.event(Event::Mouse(MouseEvent {
                 kind: MouseEventKind::Moved,

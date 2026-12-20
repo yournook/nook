@@ -1,6 +1,6 @@
- nook app                                                                   4 need you  3/4 running  1 queued  1 closed
+ nook app  ? help                                                           4 need you  3/4 running  1 queued  1 closed
                      │
-  Pr┏━ 3 of 4  Task number 22 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 22 · 1h ━ ✕ ━┓ 1
+  Pr┏━ 3 of 4  Task number 22 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 22 · 1h ━ ? ━ ✕ ━┓ 1
     ┃ ! agent ─ · gates ─ ? you ─ · PR                                                  run again and talk go back ┃──
 ▌ 1 ┃ ! stopped  agent: exit code 1                                                                 tab next task  ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ why it stopped ────────────────────────────────────────────╮┃  │
@@ -37,7 +37,13 @@
 0:1-4 #5b4e74 on #1c1c2b bold
 0:5-5 on #1c1c2b
 0:6-8 #5b5e73 on #1c1c2b bold
-0:9-74 on #1c1c2b
+0:9-9 on #1c1c2b
+0:10-10 on #252536
+0:11-11 #6b635b on #252536 bold
+0:12-12 on #252536
+0:13-16 #5b5e73 on #252536
+0:17-17 on #252536
+0:18-74 on #1c1c2b
 0:75-75 on #6b635b
 0:76-76 #191927 on #6b635b bold
 0:77-77 on #6b635b
@@ -67,11 +73,15 @@
 2:15-18 red bold
 2:20-25 red bold
 2:27-28 red bold
-2:30-95 red
-2:97-100 dim
-2:102-103 dim
-2:105-105 dim
-2:107-108 dim
+2:30-91 red
+2:93-96 dim
+2:98-99 dim
+2:101-101 dim
+2:103-104 dim
+2:106-106 red
+2:107-107 on surface
+2:108-108 yellow on surface bold
+2:109-109 on surface
 2:110-110 red
 2:111-111 on surface
 2:112-112 on surface bold

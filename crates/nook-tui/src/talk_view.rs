@@ -57,7 +57,9 @@ pub(crate) fn draw(
         Known::Results(results) => Some(results.details.runs).filter(|&runs| runs > 1),
         Known::Reading | Known::Failed(_) => None,
     };
-    let cross = top_line(&mut canvas, frame, overview, (place, hue, run), now, look);
+    let buttons = &mut app.hits.buttons;
+    let about = (place, hue, run);
+    let cross = top_line(&mut canvas, frame, overview, about, now, look, buttons);
 
     let inner = Rect {
         x: frame.x + 1,

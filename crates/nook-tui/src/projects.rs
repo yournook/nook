@@ -388,6 +388,7 @@ mod tests {
             reason: "changed".to_owned(),
             decision: None,
             retry: None,
+            interrupted: false,
         });
         let recorded = RecordedEvent {
             seq: 2,

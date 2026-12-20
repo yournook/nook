@@ -3,7 +3,8 @@
 Nook relies on how macOS, Linux, and Git behave. This document records the
 experiments that check those assumptions, what they found on each platform, and
 the decision each result leads to. Sections 1 to 6 are for Phase 1 (#40), and
-sections 7 to 12 are for the interactive sessions of Phase 2 (#86).
+sections 7 to 12 are for the interactive sessions of Phase 2 (#86). Section 13 is
+about terminals and was measured by hand.
 
 Each experiment is a test in `crates/nook-platform-experiments/tests/`. The
 **Platform experiments** workflow runs all of them, the slow ones included, on
@@ -426,3 +427,38 @@ settings of the developer, it used both.
   or session.
 - Nothing is needed for trust if the user has trusted the repository. If not, the
   question appears in the session, and a refusal ends the task as Error.
+
+## 13. Notifications through the terminal (#143)
+
+Measured by hand on 2026-12-20, on macOS 26.7.4. There is no test for this, because
+it needs the real terminals. A script sent one sequence after the other and logged
+what the terminal reported. The log of the macOS Notification Center showed which of
+them became a notification, and of which app. For tmux and herdr, the script ran in
+them on a pseudo-terminal, and the bytes that they sent to the terminal around them
+were compared.
+
+| | Ghostty 1.4.0 | Orca 1.4.314 | tmux 3.8a | herdr 0.9.1 |
+| --- | --- | --- | --- | --- |
+| `BEL` | no notification; by default a mark in the title and the Dock | a notification of Orca, "Bell in" and the workspace | passed on | passed on |
+| `OSC 9`, ended by `ST` or `BEL` | notification | nothing | dropped | dropped |
+| `OSC 777` | notification | nothing | dropped | dropped |
+| `OSC 99` | nothing | nothing | dropped | dropped |
+| An `OSC` in the passthrough of tmux (`ESC P tmux; ... ESC \`) | not tried | not tried | dropped by default, passed on with `allow-passthrough on` | not tried |
+
+- In tmux with `allow-passthrough on` inside Ghostty, the wrapped `OSC 9` and
+  `OSC 777` became notifications.
+- herdr dropped the sequences with each of `off`, `herdr`, and `terminal` as the
+  `delivery` of its own notifications.
+- Ghostty answered `CSI ? 1004 h` with the state of the focus at once. Orca said
+  nothing as long as the focus did not change. tmux asks the terminal around it only
+  with `focus-events on`.
+
+The screen was locked during the test, so the sound itself was not heard. What a
+terminal does with a `BEL` follows its settings.
+
+**Decision.** Send `OSC 9` for the notification and `BEL` for the sound, in this
+order. `OSC 9` and `OSC 777` arrive in the same places here. `OSC 9` is one text, so
+nothing in it has to be kept apart by a `;`. End it with `ST`, so that only the bell
+is a `BEL`. Begin the text with a word, because `OSC 9` with a number is a command
+of ConEmu, for example for a progress bar. Wrap it if `TMUX` is set or `TERM` begins
+with `tmux`. Send both as long as the terminal has not reported its focus.

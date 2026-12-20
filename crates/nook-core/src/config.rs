@@ -238,6 +238,25 @@ pub struct Worktree {
     pub shared: Vec<PathBuf>,
 }
 
+/// The `[notify]` section, which only `~/.nook/nook.toml` can have: how the terminal UI
+/// tells the user that a task needs them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Notify {
+    /// Whether it sends a desktop notification.
+    pub desktop: bool,
+    /// Whether it rings the bell of the terminal.
+    pub sound: bool,
+}
+
+impl Default for Notify {
+    fn default() -> Self {
+        Self {
+            desktop: true,
+            sound: true,
+        }
+    }
+}
+
 /// A configuration whose project part was read from a specific commit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoadedConfig {
@@ -416,7 +435,9 @@ mod tests {
     use nook_test_support::{TempHome, TestRepo, git};
 
     use super::reader::parse_duration;
-    use super::{Config, ConfigFile, ConfigIssue, LoadedConfig, OnFail, RiskLevel, Settings};
+    use super::{
+        Config, ConfigFile, ConfigIssue, LoadedConfig, Notify, OnFail, RiskLevel, Settings,
+    };
     use crate::Error;
     use crate::paths::NookDir;
 
@@ -1309,6 +1330,37 @@ mod tests {
         let message = error.to_string();
         for name in ["\"other\"", "\"pstack\"", "\"plain\""] {
             assert!(message.contains(name), "{message}");
+        }
+    }
+
+    #[test]
+    fn only_the_home_file_sets_how_the_user_is_notified() {
+        let home = |text: &str| Settings::parse(ConfigFile::Home, text).unwrap().notify;
+        let notify = |desktop, sound| Notify { desktop, sound };
+        assert_eq!(home(""), notify(true, true));
+        assert_eq!(home("[notify]\ndesktop = false"), notify(false, true));
+        assert_eq!(home("[notify]\nsound = false"), notify(true, false));
+
+        let wrong = "[notify]\nsound = \"loud\"\nvolume = 3";
+        let error = Settings::parse(ConfigFile::Home, wrong).unwrap_err();
+        let message = error.to_string();
+        assert!(
+            message.contains("notify.sound: expected a boolean"),
+            "{message}"
+        );
+        assert!(message.contains("notify.volume: unknown key"), "{message}");
+
+        for (text, paths) in [
+            (
+                "[notify]\ndesktop = true\nsound = false",
+                &["notify.desktop", "notify.sound"][..],
+            ),
+            ("[notify]", &["notify"]),
+            ("notify = true", &["notify"]),
+        ] {
+            assert_eq!(issue_paths(text), paths, "{text}");
+            let message = &issues(text)[0].message;
+            assert!(message.contains("~/.nook/nook.toml"), "{message}");
         }
     }
 

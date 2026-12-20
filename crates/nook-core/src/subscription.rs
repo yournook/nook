@@ -568,6 +568,7 @@ mod tests {
                             agent: "plain".to_owned(),
                             interactive: Some(interactive),
                         }),
+                        interrupted: false,
                     };
                     // Moving a closed task back may find its branch taken.
                     let _ = store.change_state(id, change);

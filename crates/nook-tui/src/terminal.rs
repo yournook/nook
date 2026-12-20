@@ -11,8 +11,9 @@ use std::thread;
 use ratatui::Terminal;
 use ratatui::crossterm::cursor::Show;
 use ratatui::crossterm::event::{
-    DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
-    KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
+    DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste,
+    EnableFocusChange, EnableMouseCapture, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
+    PushKeyboardEnhancementFlags,
 };
 use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal::{
@@ -67,8 +68,8 @@ impl Keyboard {
 type Hook = dyn Fn(&panic::PanicHookInfo<'_>) + Sync + Send + 'static;
 
 /// Runs `run` on the terminal in raw mode, on the alternate screen, with the
-/// mouse and bracketed paste on, and with exact keys if the terminal can report
-/// them. When `run` returns, fails, or panics, all of
+/// mouse, bracketed paste, and reports of the focus on, and with exact keys if
+/// the terminal can report them. When `run` returns, fails, or panics, all of
 /// it is undone and the cursor is shown, once.
 ///
 /// A panic restores the terminal before its message is printed, so that the
@@ -97,7 +98,8 @@ pub(crate) fn with_terminal<T>(
         // For a terminal that has no alternate screen and keeps its text.
         Clear(ClearType::All),
         EnableMouseCapture,
-        EnableBracketedPaste
+        EnableBracketedPaste,
+        EnableFocusChange
     )?;
     let keyboard = Keyboard::detect(std::env::var_os("TERM").as_deref());
     if keyboard == Keyboard::Exact {
@@ -131,6 +133,7 @@ pub(crate) fn give_back() {
         }
         let _ = execute!(
             io::stdout(),
+            DisableFocusChange,
             DisableBracketedPaste,
             DisableMouseCapture,
             LeaveAlternateScreen,
@@ -264,6 +267,8 @@ mod tests {
             assert_eq!(times(&terminal, "\x1b[?1049l"), 1, "{case}: left");
             assert_eq!(times(&terminal, "\x1b[?25h"), 1, "{case}: cursor shown");
             assert_eq!(times(&terminal, "\x1b[?2004l"), 1, "{case}: paste off");
+            assert_eq!(times(&terminal, "\x1b[?1004h"), 1, "{case}: focus on");
+            assert_eq!(times(&terminal, "\x1b[?1004l"), 1, "{case}: focus off");
         }
     }
 

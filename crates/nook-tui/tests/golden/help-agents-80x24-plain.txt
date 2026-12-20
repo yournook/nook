@@ -5,15 +5,15 @@
   │ The line on a card     │ first one   Is used unless you choose another.  │h
   │ Gates                  │ run 2       The task went back to an agent or   │h
   │ Approve, reject, drop  │             to the gates.                       │m
-  │ Talking to the agent   │                                                 │h
- W│ GitHub                 │ {task}      Stands for what you write, in the   │
-  │ Agents                 │             prompt there.                       │s
-  │ Keys                   │ {prompt}    Stands for the whole text, in the   │m
+  │ Talking to the agent   │ note        The agent has to tell you           │h
+ W│ GitHub                 │             something. The task goes on once    │
+  │ Agents                 │             you approve it.                     │s
+  │ Keys                   │                                                 │m
+  │                        │ {task}      Stands for what you write, in the   │m
+  │                        │             prompt there.                       │m
+ Q│                        │ {prompt}    Stands for the whole text, in the   │
   │                        │             arguments there.                    │m
-  │                        │ to talk     An agent needs interactive_args.    │m
- Q│                        │                                                 │
-  │                        │                                                 │m
- R│                        │                                                 │
+ R│                        │ to talk     An agent needs interactive_args.    │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui.md#agents                          │
@@ -71,11 +71,11 @@
 6:78-78 dim
 7:2-2 bold
 7:27-27 dim
+7:29-32 bold
 7:77-77 bold
 7:78-78 dim
 8:1-2 bold
 8:27-27 dim
-8:29-34 bold
 8:77-77 bold
 9:2-2 bold
 9:4-9 bold
@@ -84,22 +84,21 @@
 9:78-78 dim
 10:2-2 bold
 10:27-27 dim
-10:29-36 bold
 10:77-77 bold
 10:78-78 dim
 11:2-2 bold
 11:27-27 dim
+11:29-34 bold
 11:77-77 bold
 11:78-78 dim
 12:2-2 bold
 12:27-27 dim
-12:29-30 bold
-12:32-35 bold
 12:77-77 bold
 12:78-78 dim
 13:1-1 bold | dim
 13:2-2 bold
 13:27-27 dim
+13:29-36 bold
 13:77-77 bold
 14:2-2 bold
 14:27-27 dim
@@ -107,6 +106,8 @@
 14:78-78 dim
 15:1-2 bold
 15:27-27 dim
+15:29-30 bold
+15:32-35 bold
 15:77-77 bold
 16:2-2 bold
 16:27-27 dim

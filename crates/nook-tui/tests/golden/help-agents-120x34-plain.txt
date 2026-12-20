@@ -9,12 +9,12 @@
           │ The columns            │ agent       A command with a name in nook.toml, such as claude.         │
           │ The projects           │ first one   Is used unless you choose another.                          │─── 1d ─╮
           │ The line on a card     │ run 2       The task went back to an agent or to the gates.             │unused… │
-          │ Gates                  │                                                                         │ passed │
-          │ Approve, reject, drop  │ {task}      Stands for what you write, in the prompt there.             │────────╯
-          │ Talking to the agent   │ {prompt}    Stands for the whole text, in the arguments there.          │
-          │ GitHub                 │ to talk     An agent needs interactive_args.                            │
-          │ Agents                 │                                                                         │
-          │ Keys                   │                                                                         │
+          │ Gates                  │ note        The agent has to tell you something. The task goes on once  │ passed │
+          │ Approve, reject, drop  │             you approve it.                                             │────────╯
+          │ Talking to the agent   │                                                                         │
+          │ GitHub                 │ {task}      Stands for what you write, in the prompt there.             │
+          │ Agents                 │ {prompt}    Stands for the whole text, in the arguments there.          │
+          │ Keys                   │ to talk     An agent needs interactive_args.                            │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -143,29 +143,30 @@
 10:118-118 dim
 11:10-10 bold
 11:35-35 dim
+11:37-40 bold
 11:109-109 bold
 11:111-116 dim
 11:118-118 dim
 12:10-10 bold
 12:35-35 dim
-12:37-42 bold
 12:109-109 bold
 12:110-118 dim
 13:10-10 bold
 13:35-35 dim
-13:37-44 bold
 13:109-109 bold
 14:10-10 bold
 14:35-35 dim
-14:37-38 bold
-14:40-43 bold
+14:37-42 bold
 14:109-109 bold
 15:10-10 bold
 15:12-17 bold
 15:35-35 dim
+15:37-44 bold
 15:109-109 bold
 16:10-10 bold
 16:35-35 dim
+16:37-38 bold
+16:40-43 bold
 16:109-109 bold
 17:10-10 bold
 17:35-35 dim

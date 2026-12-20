@@ -5,15 +5,15 @@
   │ The line on a card     │ first one   Is used unless you choose another.  │h
   │ Gates                  │ run 2       The task went back to an agent or   │h
   │ Approve, reject, drop  │             to the gates.                       │m
-  │ Talking to the agent   │                                                 │h
- W│ GitHub                 │ {task}      Stands for what you write, in the   │
-  │ Agents                 │             prompt there.                       │s
-  │ Keys                   │ {prompt}    Stands for the whole text, in the   │m
+  │ Talking to the agent   │ note        The agent has to tell you           │h
+ W│ GitHub                 │             something. The task goes on once    │
+  │ Agents                 │             you approve it.                     │s
+  │ Keys                   │                                                 │m
+  │                        │ {task}      Stands for what you write, in the   │m
+  │                        │             prompt there.                       │m
+ Q│                        │ {prompt}    Stands for the whole text, in the   │
   │                        │             arguments there.                    │m
-  │                        │ to talk     An agent needs interactive_args.    │m
- Q│                        │                                                 │
-  │                        │                                                 │m
- R│                        │                                                 │
+ R│                        │ to talk     An agent needs interactive_args.    │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui.md#agents                          │
@@ -108,16 +108,16 @@
 7:2-2 blue on panel
 7:3-26 on panel
 7:27-27 line on panel
-7:28-76 on panel
+7:28-28 on panel
+7:29-32 yellow on panel bold
+7:33-76 on panel
 7:77-77 blue on panel
 7:78-78 dim
 8:1-1 blue bold
 8:2-2 blue on panel
 8:3-26 on panel
 8:27-27 line on panel
-8:28-28 on panel
-8:29-34 yellow on panel bold
-8:35-76 on panel
+8:28-76 on panel
 8:77-77 blue on panel
 9:2-2 blue on panel
 9:3-3 on surface
@@ -131,32 +131,30 @@
 10:2-2 blue on panel
 10:3-26 on panel
 10:27-27 line on panel
-10:28-28 on panel
-10:29-36 yellow on panel bold
-10:37-76 on panel
+10:28-76 on panel
 10:77-77 blue on panel
 10:78-78 dim
 11:2-2 blue on panel
 11:3-26 on panel
 11:27-27 line on panel
-11:28-76 on panel
+11:28-28 on panel
+11:29-34 yellow on panel bold
+11:35-76 on panel
 11:77-77 blue on panel
 11:78-78 dim
 12:2-2 blue on panel
 12:3-26 on panel
 12:27-27 line on panel
-12:28-28 on panel
-12:29-30 yellow on panel bold
-12:31-31 on panel
-12:32-35 yellow on panel bold
-12:36-76 on panel
+12:28-76 on panel
 12:77-77 blue on panel
 12:78-78 dim
 13:1-1 dim bold
 13:2-2 blue on panel
 13:3-26 on panel
 13:27-27 line on panel
-13:28-76 on panel
+13:28-28 on panel
+13:29-36 yellow on panel bold
+13:37-76 on panel
 13:77-77 blue on panel
 14:2-2 blue on panel
 14:3-26 on panel
@@ -168,7 +166,11 @@
 15:2-2 blue on panel
 15:3-26 on panel
 15:27-27 line on panel
-15:28-76 on panel
+15:28-28 on panel
+15:29-30 yellow on panel bold
+15:31-31 on panel
+15:32-35 yellow on panel bold
+15:36-76 on panel
 15:77-77 blue on panel
 16:2-2 blue on panel
 16:3-26 on panel

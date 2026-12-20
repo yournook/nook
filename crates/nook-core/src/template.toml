@@ -29,7 +29,8 @@ interactive_args = ["--", "{prompt}"]
 # input or output counts.
 timeout = "1h"
 # A text around {task}, which stands for what you wrote. The whole text replaces
-# {prompt} in the arguments. Without this key, the agent gets only what you wrote.
+# {prompt} in the arguments. Without this key, it is only what you wrote. After it,
+# Nook tells an agent that you do not talk to how to leave a note for you.
 # prompt = "{task} Add a test for every change in behavior."
 #
 # To run a skill of Claude Code, the prompt has to start with its name, such as

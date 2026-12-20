@@ -2,6 +2,7 @@
 
 use std::time::SystemTime;
 
+use nook_core::event::{Signal, Subject};
 use nook_core::pull_request::PullRequestState;
 use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskId;
@@ -15,7 +16,7 @@ use crate::action::Action;
 use crate::app::{App, Bottom, Group, Layout, Link};
 use crate::canvas::{Canvas, THICK, THIN};
 use crate::card::{Progress, age, hue_of, mark, title, waits_on_pull_request};
-use crate::details::{Details, Item, Looked, Pane, Status, TextState, Tone};
+use crate::details::{Details, Item, Looked, Pane, Status, TextState, Tone, fit_about};
 use crate::doc::{LineKind, Pager, Row as TextRow};
 use crate::motion::Motion;
 use crate::parts::{
@@ -426,7 +427,7 @@ enum Row<'a> {
     /// The first line of the item at this place.
     Item(usize, &'a Item),
     /// What the item is about.
-    About(usize, &'a str),
+    About(usize, String),
 }
 
 fn draw_list(
@@ -453,7 +454,11 @@ fn draw_list(
         rows.push(Row::Heading(&section.title, section.tone));
         for item in &section.items {
             rows.push(Row::Item(at, item));
-            rows.extend(item.about.as_deref().map(|about| Row::About(at, about)));
+            let about = item.about.as_deref().map(|about| {
+                let fitted = item.signal().and_then(|signal| fit_about(signal, room - 2));
+                Row::About(at, fitted.unwrap_or_else(|| fit_end(about, room - 2)))
+            });
+            rows.extend(about);
             at += 1;
         }
     }
@@ -494,7 +499,7 @@ fn draw_list(
             Row::Heading(..) => {}
             Row::About(_, about) => {
                 let style = theme.fg(Hue::Text);
-                canvas.put(x + 2, y, &fit_end(about, room - 2), style);
+                canvas.put(x + 2, y, about, style);
             }
             Row::Item(_, item) => {
                 let pointer = match item.signal() {
@@ -563,7 +568,9 @@ fn item_line(
         fit(&item.text, room)
     };
     let used = canvas.put(x, y, &text, style);
-    if let Some(signal) = item.signal() {
+    // What a note says is on the next line.
+    let is_note = |signal: &&Signal| matches!(signal.subject, Some(Subject::Note { .. }));
+    if let Some(signal) = item.signal().filter(|signal| !is_note(signal)) {
         let room = room.saturating_sub(usize::from(used) + 2);
         canvas.put(x + used + 2, y, &fit(&signal.detail, room), dim);
     }

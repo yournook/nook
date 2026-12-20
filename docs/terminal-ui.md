@@ -198,15 +198,39 @@ A drag over the text or over the reason above it [copies it](#copying-text).
 
 ### What was asked
 
-`o` shows the prompt that you wrote. If the agent ran more than once, the prompt of every run is there, the last one first, each with the number of its run and its agent. The first line says how many runs there are, such as `2 runs, last one first · Nook added text before the prompt`. Scroll down for the earlier ones.
+`o` shows the prompt that you wrote. If the agent ran more than once, the prompt of every run is there, the last one first, each with the number of its run and its agent. The first line says how many runs there are, such as `2 runs, last one first · Nook added text after the prompt`. Scroll down for the earlier ones.
 
-- **What Nook added.** An agent can get more than your prompt, because its `prompt` in `nook.toml` is [a text around it](#agents). Then the first line says so, and what came before and after your prompt is below it.
+- **What Nook added.** An agent can get more than your prompt, because its `prompt` in `nook.toml` is [a text around it](#agents), and because Nook tells an agent that works alone [how to leave a note](#what-the-agent-tells-you). Then the first line says so, and what came before and after your prompt is below it.
 - **The whole text.** If the agent of the last run got more than the prompt, `the whole text for the agent` is the next item in the list. It shows that text as one piece, with the prompt in its place. `nook status <task-id>` prints the whole text of every run.
 - **When the parts cannot be told apart.** If your prompt is not in the text as you wrote it, or is in there more than once, the whole text is below the prompt instead.
 - **The same prompt again.** If an earlier run had the same prompt as a later one, only the number of that run is there.
 - **A fix.** It says what was to be fixed. Nook wrote the prompt, and you confirmed it.
 - **A conversation about a task that has stopped.** The prompt is the last one that you wrote. What Nook told the agent before and after it is below.
 - **A task from before Nook recorded the prompts** says `No prompt was recorded`. So does a conversation that you started without one.
+
+### What the agent tells you
+
+Nobody can answer an agent that works alone, so what it found out is in its last message. The details have that message for every run, the last one first, under `what the agent said`. `nook task message <task-id>` prints it, and `--run 1` that of the first run.
+
+If the agent has something that needs a person, it can leave a **note** in that message: something that it found outside its task, or a decision that it could not make. The task then needs you, also if every gate passed. The card says `note:` with the first line of the note, and the details show all of it.
+
+- **`a` says that you have read it.** The task is then Passed, and Nook pushes it and opens its [pull request](#pull-requests) as without the note. Nothing is pushed before that. The note itself is not in the pull request.
+- **Other answers.** `r` rejects the task, so that the agent can do it again, and `i` starts [a conversation](#a-conversation-about-a-task-that-has-stopped), in which Nook gives the agent the note.
+- **A note stays until you decide.** `c` and another run do not take it away. If a gate did not pass, the task is Failed as always, the card has `note` in front of the reason, and the note is in the details.
+- **The agent wrote it,** and it can be wrong. It never makes a task pass.
+- **How the agent knows.** Nook adds a short text at the end of what every agent gets that works alone. [What was asked](#what-was-asked) shows it. It tells the agent to end its last message with this if it has something for you, and to leave it out otherwise:
+
+  ```text
+  <nook-note>
+  A retry can hang in the mailer.
+  </nook-note>
+  ```
+
+- **In a conversation** Nook adds no such text and looks for no note, because the agent can ask you directly.
+- **If the agent gets the form wrong,** for example without the last line, Nook still shows what is there as a note and says that it is a guess.
+- **What counts as the last message** is the end of what the agent printed, at most 16 KiB. `claude --print` prints nothing else. Of an agent that prints all that it does, you see the end of that, and the log has the rest. Nook looks for a note only there, and not in a prompt that the agent printed. It keeps at most 4 KiB of a note. If something was cut, the details say so.
+
+The text cannot be turned off or changed, because Nook reads exactly this form.
 
 ## The closed tasks
 
@@ -314,7 +338,7 @@ In the dialog for a new task, go to `Talk with the agent` with `tab` and press `
 `i` also starts a new conversation about a task that is Needs review, Failed, Error, or Passed. It opens at once, without a dialog.
 
 - **The agent** is that of the last run, in the same worktree and on the same branch, so everything that it changed is there. It is a new session, which does not remember the one before, and it needs `interactive_args` with `{prompt}` in `nook.toml`.
-- **What it is told.** Nook gives it what you asked for, why the task stopped, the gates that did not pass and where their output is, the signals, and the reason if you rejected the task. It is asked to read that and to wait for you. [`o`](#what-was-asked) shows all of it.
+- **What it is told.** Nook gives it what you asked for, why the task stopped, the gates that did not pass and where their output is, the signals, the last note that an agent left for you, and the reason if you rejected the task. It is asked to read that and to wait for you. [`o`](#what-was-asked) shows all of it.
 - **No slot is needed.** It starts also if `max_parallel` tasks run. No other task starts until fewer than `max_parallel` run again.
 - **The end** is that of every conversation: Nook commits the changes and runs the gates, and compares with the commit that the task started from. An approval from before does not count for the new commit.
 - **Nothing changed.** A Passed task is Passed again at once, with the decision it had, and no gate runs. Every other task goes through the gates again.
@@ -420,7 +444,7 @@ A gate is a command that judges a change, such as the tests of your project. You
 | `"review"` | The task is Needs review, and you judge the result. These gates run only after all the others passed |
 
 - A task without any gate is Needs review, because nothing was checked.
-- A task can be Needs review although every gate passed, for example because it changed nothing, changed a protected file, or removed a test. Each such reason is a signal in the details.
+- A task can be Needs review although every gate passed, for example because it changed nothing, changed a protected file, or removed a test, or because the agent left [a note](#what-the-agent-tells-you). Each such reason is a signal in the details.
 - `~/.nook/nook.toml` has settings for every project. If the `nook.toml` of a project has any `[[gate]]`, only those run.
 - `c` runs the gates again on the same commit, and `t` lets the agent [fix what did not pass](#fix-what-is-wrong).
 
@@ -429,7 +453,7 @@ A gate is a command that judges a change, such as the tests of your project. You
 An agent is a program that writes code, such as Claude Code. Each `[[agent]]` in `nook.toml` gives one a name and says how to start it.
 
 - The first one is used unless you choose another one in the dialog for a new task, or when you run a task again.
-- `prompt` is a text around what you write, and `{task}` in it stands for that. In `args`, `{prompt}` stands for the whole text.
+- `prompt` is a text around what you write, and `{task}` in it stands for that. In `args`, `{prompt}` stands for the whole text. If the agent works alone, it ends with [what Nook says about notes](#what-the-agent-tells-you).
 - [Talking with an agent](#talking-with-the-agent) needs `interactive_args`.
 - An agent in the `nook.toml` of a project replaces the one with the same name in `~/.nook/nook.toml`.
 

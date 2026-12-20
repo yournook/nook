@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use common::{LONG, StopDaemon};
+use nook_core::note::FORM;
 use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
@@ -397,6 +398,7 @@ fn the_agent_gets_the_prompt_as_the_user_changed_it() {
     terminal.send(b"\r");
 
     let told = fixture.wait_for_fix("fixed");
-    assert!(told.ends_with("Say fixed."), "{told}");
+    let end = format!("Say fixed.\n\n{FORM}");
+    assert!(told.ends_with(&end), "{told}");
     assert!(told.contains("Fix what is wrong with task 1."), "{told}");
 }

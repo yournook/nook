@@ -317,7 +317,7 @@ fn details(details: &TaskDetails) -> String {
 
 /// What the agent was asked to do, with the agent and the prompt of each run if it
 /// ran more than once. The whole text that it got is left out if it is what the user
-/// wrote.
+/// wrote. After that, the notes that it left.
 fn agent_sections(runs: &[AgentReport]) -> String {
     let mut text = String::new();
     let several = runs.len() > 1;
@@ -350,6 +350,19 @@ fn agent_sections(runs: &[AgentReport]) -> String {
             let title = format!("whole text for the agent{of_run}");
             let _ = write!(text, "\n{title}\n{}", indented(whole));
         }
+    }
+    for run in runs {
+        let Some(note) = &run.note else { continue };
+        let of_run = if several {
+            format!(" of run {}", run.run)
+        } else {
+            String::new()
+        };
+        let caveat = note
+            .caveat()
+            .map_or_else(String::new, |caveat| format!("  ({caveat})\n"));
+        let text_of_note = indented(&note.text);
+        let _ = write!(text, "\nnote of the agent{of_run}\n{text_of_note}{caveat}");
     }
     text
 }
@@ -461,4 +474,37 @@ fn line_counts(file: &FileChange) -> String {
 fn log_files(log: &StepLog) -> String {
     let stem = log.stdout.with_extension("");
     format!("{}.{{stdout,stderr}}", stem.display())
+}
+
+#[cfg(test)]
+mod tests {
+    use nook_core::event::AgentNote;
+    use nook_core::status::AgentReport;
+
+    use super::agent_sections;
+
+    #[test]
+    fn a_note_says_which_run_left_it_if_there_are_several() {
+        let left = |run, is_cut| AgentReport {
+            run,
+            agent: None,
+            prompt: None,
+            agent_prompt: None,
+            fix: Vec::new(),
+            last_message: None,
+            note: Some(AgentNote {
+                text: "look".to_owned(),
+                is_cut,
+                is_complete: true,
+            }),
+        };
+
+        let only = agent_sections(&[left(1, false)]);
+        assert_eq!(only, "\nnote of the agent\n  look\n");
+
+        let both = agent_sections(&[left(1, false), left(2, true)]);
+        let notes = "\nnote of the agent of run 1\n  look\n\
+             \nnote of the agent of run 2\n  look\n  (cut here, the last message has more)\n";
+        assert!(both.ends_with(notes), "{both}");
+    }
 }

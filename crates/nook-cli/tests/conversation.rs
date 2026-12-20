@@ -11,6 +11,7 @@ use std::process::Command;
 use common::{LONG, StopDaemon};
 use nook_client::{Attempt, Connection};
 use nook_core::event::{CheckOutcome, SignalKind, Verdict};
+use nook_core::note::FORM;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
@@ -20,11 +21,11 @@ use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
 use nook_test_support::{TempHome, TestRepo, wait_until, write_executable};
 
-/// What the agent runs. Alone, it runs its prompt as a shell script. In a
-/// conversation, it records what it was told and which commits it found, and runs the
-/// line that the user types.
+/// What the agent runs. Alone, it runs the first line of its prompt as a shell script,
+/// because nook adds more lines. In a conversation, it records what it was told and
+/// which commits it found, and runs the line that the user types.
 const AGENT: &str = r#"
-if [ "$1" = work ]; then eval "$2"; exit; fi
+if [ "$1" = work ]; then eval "$(printf '%s\n' "$2" | head -n 1)"; exit; fi
 git log --format=%s > "$records/commits-$NOOK_TASK_ID"
 printf '%s' "$2" > "$records/part-$NOOK_TASK_ID"
 mv "$records/part-$NOOK_TASK_ID" "$records/told-$NOOK_TASK_ID"
@@ -310,6 +311,27 @@ fn a_task_that_needs_review_still_does_if_nothing_changed() {
         outcomes,
         [(1, CheckOutcome::Passed), (2, CheckOutcome::Passed)]
     );
+}
+
+#[test]
+fn a_note_is_given_to_the_agent_of_a_conversation_which_is_not_asked_for_one() {
+    let fixture = Fixture::new(3, GOOD);
+    let _stop = StopDaemon(&fixture.home);
+    let form = "printf '<nook-note>\\nA retry can %s.\\n</nook-note>\\n'";
+    fixture.nook(&["run", "--wait", &format!("{WORKS}; {form} hang")], 6);
+
+    let told = fixture.talk(1);
+
+    assert_told(&told, &["A retry can hang."]);
+    assert!(!told.contains(FORM), "{told}");
+    // What it prints is for the user who talks to it.
+    let task = fixture.say(1, &format!("{form} wait"));
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    let details = fixture.details(1);
+    let signals: Vec<_> = details.signals.iter().map(|found| &found.detail).collect();
+    assert_eq!(signals, ["the agent left a note: A retry can hang."]);
+    assert_eq!(details.agent_runs[1].note, None);
+    assert_eq!(details.agent_runs[1].last_message, None);
 }
 
 #[test]

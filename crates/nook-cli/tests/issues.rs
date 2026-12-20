@@ -8,6 +8,7 @@ use std::process::Command;
 
 use common::{LONG, StopDaemon};
 use nook_core::issue::Issue;
+use nook_core::note::FORM;
 use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
@@ -98,7 +99,8 @@ impl Fixture {
         EventStore::open(&nook, &"app".parse().unwrap()).expect("the store should open")
     }
 
-    /// Waits until task 1 has passed. The only argument of the agent is returned.
+    /// Waits until task 1 has passed. The only argument of the agent is returned, without
+    /// what nook adds to every prompt.
     #[track_caller]
     fn passed(&self) -> String {
         wait_until(LONG, || match self.store().task(id()) {
@@ -108,7 +110,9 @@ impl Fixture {
         });
         let mut args = self.agent.args();
         assert_eq!(args.len(), 1, "{args:?}");
-        args.remove(0)
+        let whole = args.remove(0);
+        let prompt = whole.strip_suffix(&format!("\n\n{FORM}"));
+        prompt.expect("nook adds how to leave a note").to_owned()
     }
 }
 
@@ -182,9 +186,11 @@ fn a_task_keeps_the_issue_that_it_was_started_from_and_its_pull_request_closes_i
     terminal.wait_for_text(LONG, "│ See @someone, fixes #7. Keep it short. ");
     let screen = terminal.screen_text();
     assert!(!screen.contains("Something else"), "{screen}");
-    // The agent got nothing but the prompt, so nothing is said about another text.
-    assert!(!screen.contains("Nook added"), "{screen}");
-    assert!(!screen.contains("whole text"), "{screen}");
+    // The agent got nothing but the prompt and how to leave a note.
+    assert!(
+        screen.contains("Nook added text after the prompt"),
+        "{screen}"
+    );
 
     terminal.send(b"O");
     wait_until(LONG, || {

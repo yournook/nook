@@ -75,7 +75,9 @@ If the command fails, for example because the task does not exist, it prints not
         "agent": "pstack",
         "prompt": "Fix the login",
         "agent_prompt": "/pstack:poteto-mode Fix the login",
-        "fix": []
+        "fix": [],
+        "last_message": null,
+        "note": null
       }
     ],
     "commit": "c0ffee",
@@ -219,7 +221,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `prompt` | string or null | What the user wrote for the last run of the agent. For a conversation about a task that has stopped, the same as for the run before. Or null if an interactive agent runs without a prompt, or if the task was created before Nook recorded it. |
 | `issue` | object or null | The issue on GitHub that the user started the task from, or null if there is none. |
 | `scope` | array | The patterns of `nook run --scope` for the files that the user expects the task to change, as written. Empty if the user gave none. |
-| `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`. For a conversation about a task that has stopped, what Nook told the agent about the task. Null before the agent starts, for an interactive agent without a prompt, and for a task that ran before Nook recorded it. |
+| `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`, and then what Nook tells an agent that works alone [about notes](terminal-ui.md#what-the-agent-tells-you). For a conversation about a task that has stopped, what Nook told the agent about the task. Null before the agent starts, for an interactive agent without a prompt, and for a task that ran before Nook recorded it. |
 | `agent_runs` | array | Every run of the agent, in order. A run that is a recheck has no item. `agent`, `prompt`, and `agent_prompt` above are those of the last item. |
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry` or a fix starts or queues a new run, or a conversation starts. If a conversation about a passed task or a fix of it ends and nothing changed, it is the one from before again, and so are `risk`, `signals`, `decision`, and `diff`. |
 | `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task retry`, each fix, and each conversation about a task that has stopped. |
@@ -241,6 +243,16 @@ Each item of `agent_runs`:
 | `run` | number | The run of the task, from 1. |
 | `agent`, `prompt`, `agent_prompt` | string or null | As the fields of `task` with the same names, for this run. |
 | `fix` | array | What the agent was to fix, if the user let it fix something in the terminal UI, and empty otherwise. `prompt` is then the one that the user confirmed. Each item has a `kind`: `gate_not_passed` or `check_failed` with the `name` of the gate or the check, `conflict` with the `base` branch, `changes_requested` with `by`, the people who request them, or `closed`. |
+| `last_message` | object or null | The end of what the agent printed. Null before it has ended, if it printed nothing, after `nook task delete-logs`, and for a run in which the user talked to it. |
+| `note` | object or null | What the agent [left for the user](terminal-ui.md#what-the-agent-tells-you) in its last message, or null if it left nothing. It stays when the logs are deleted. |
+
+`last_message` and `note` hold what the agent wrote, which can be wrong. Escape sequences and control characters other than line breaks are removed, but characters that change the direction of text are not. Both have these fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `text` | string | The text, at most 16 KiB of a last message and 4 KiB of a note. |
+| `is_cut` | boolean | Whether there was more: before a last message, or after the text of a note. |
+| `is_complete` | boolean | Only of a note: whether the agent marked its beginning and its end. If not, what is in `text` is a guess. |
 
 Each item of `checks`:
 
@@ -276,7 +288,7 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `kind` | string | What was found. `nothing_changed`: the task has the same files as its base commit. `no_gate`: neither `nook.toml` nor `~/.nook/nook.toml` has a gate, so nothing was checked. `gate_not_passed`: a check with `on_fail` `review` did not pass. Its subject is the check. `protected_file_changed`: the task added, changed, or deleted a file that a `[[protect]]` rule matches, or `nook.toml`. Its subject is the file, and each file has one signal. A renamed file counts as a deleted and an added one. `high_risk`: the task added, changed, or deleted a file that a `[[risk.rule]]` with the level `high` matches, or that is outside the `scope` of the task. Its subject is the file, and each file has one signal. `result_changed`: a check had another outcome in an earlier run, with the same commit, the same command, and the same environment. Its subject is the check, and each check has one signal, which names the latest earlier run that differs. The name of the gate and the commit of `nook.toml` do not count. `test_weakened`: a Rust test was removed, is ignored, runs only under a condition, got or lost `#[should_panic]`, or has fewer assertions. Each test has one signal. Its subject is the file with the line of the test, in the commit of the task, or in the base commit if the test is not there any more. `tests_not_compared`: the tests of a changed Rust file could not be read, for example because it is not valid Rust. Its subject is the file. `ref_changed`: a branch or tag other than the task branch was created, deleted, or moved while the agent or the checks ran, in this run or an earlier one. Commits in another worktree do not count, unless they are on the default branch. Its subject is the ref. A Git setting is named only if it changed in an earlier run, because the run in which it changes ends in `error`. |
+| `kind` | string | What was found. `nothing_changed`: the task has the same files as its base commit. `no_gate`: neither `nook.toml` nor `~/.nook/nook.toml` has a gate, so nothing was checked. `gate_not_passed`: a check with `on_fail` `review` did not pass. Its subject is the check. `protected_file_changed`: the task added, changed, or deleted a file that a `[[protect]]` rule matches, or `nook.toml`. Its subject is the file, and each file has one signal. A renamed file counts as a deleted and an added one. `high_risk`: the task added, changed, or deleted a file that a `[[risk.rule]]` with the level `high` matches, or that is outside the `scope` of the task. Its subject is the file, and each file has one signal. `result_changed`: a check had another outcome in an earlier run, with the same commit, the same command, and the same environment. Its subject is the check, and each check has one signal, which names the latest earlier run that differs. The name of the gate and the commit of `nook.toml` do not count. `test_weakened`: a Rust test was removed, is ignored, runs only under a condition, got or lost `#[should_panic]`, or has fewer assertions. Each test has one signal. Its subject is the file with the line of the test, in the commit of the task, or in the base commit if the test is not there any more. `tests_not_compared`: the tests of a changed Rust file could not be read, for example because it is not valid Rust. Its subject is the file. `ref_changed`: a branch or tag other than the task branch was created, deleted, or moved while the agent or the checks ran, in this run or an earlier one. Commits in another worktree do not count, unless they are on the default branch. Its subject is the ref. A Git setting is named only if it changed in an earlier run, because the run in which it changes ends in `error`. `note_left`: the agent left a note for the user, in this run or in an earlier one, and nobody has approved or rejected the task since. Its subject is the note, and each run has at most one. |
 | `subject` | object, or missing | What the signal is about. Missing if it is about the whole task. |
 | `detail` | string | What was found, for a person. The wording can change. |
 
@@ -287,8 +299,9 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 | `file` | `path`, the path of a file that the task changed, relative to the root of the repository. `line`, the number of a line from 1, or missing if the signal is not about one line. |
 | `check` | `name`, the name of the gate. |
 | `ref` | `name`, the full name of a branch, a tag, or a Git setting. `old` and `new`, what it held before and after, or null if it did not exist. A branch holds the full hash of a commit, and an annotated tag that of the tag object. An alias holds `ref: ` and the name of the ref that it points to. A Git setting holds a hash of its value, and the default branch holds its name. |
+| `note` | `run`, the run of the agent that left the note. The whole note is in the item of `agent_runs` with the same `run`. |
 
-`nothing_changed` and `no_gate` have no subject, `gate_not_passed` and `result_changed` have one of the type `check`, `protected_file_changed`, `high_risk`, and `tests_not_compared` have one of the type `file` without `line`, `test_weakened` has one of the type `file` with `line`, and `ref_changed` has one of the type `ref`. To find the output of a check, take the `step` of the item of `checks` with the same `name` in the last run, and look for it in `logs`.
+`nothing_changed` and `no_gate` have no subject, `gate_not_passed` and `result_changed` have one of the type `check`, `protected_file_changed`, `high_risk`, and `tests_not_compared` have one of the type `file` without `line`, `test_weakened` has one of the type `file` with `line`, `ref_changed` has one of the type `ref`, and `note_left` has one of the type `note`. To find the output of a check, take the `step` of the item of `checks` with the same `name` in the last run, and look for it in `logs`.
 
 `decision`:
 

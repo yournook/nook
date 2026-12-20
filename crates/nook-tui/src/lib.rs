@@ -29,6 +29,8 @@ mod issues_view;
 mod menu;
 mod parts;
 mod patch;
+mod projects;
+mod projects_view;
 mod reader;
 mod screen;
 mod session;

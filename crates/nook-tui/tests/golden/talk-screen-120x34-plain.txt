@@ -1,9 +1,9 @@
  nook app                                                                                nothing needs you  1/4 running
-
- Que┏━ ▸  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 8m ━ ✕ ━┓ 0
- ───┃ ▸ agent ─ · gates ─ · you ─ · PR                                                 finish goes on to the gates ┃──
-    ┃ ? undecided  your turn                                                               ctrl+g a it is decided  ┃
-    ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃
+                     │
+  Pr┏━ ▸  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 8m ━ ✕ ━┓ 0
+    ┃ ▸ agent ─ · gates ─ · you ─ · PR                                                 finish goes on to the gates ┃──
+▌ 1 ┃ ? undecided  your turn                                                               ctrl+g a it is decided  ┃
+▌   ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃
     ┃┃red bright orange exact                                                                                     ┃┃
     ┃┃bold dim italic under reversed                                                                              ┃┃
     ┃┃    検索結果, 한국어 and ｶﾞ                                                                                 ┃┃
@@ -24,13 +24,13 @@
     ┃┃                                                                                                            ┃┃
     ┃┃                                                                                                            ┃┃
     ┃┃                                                                                                            ┃┃
-╭─ 3┃┃                                                                                                            ┃┃───╮
-│ ta┃┃                                                                                                            ┃┃   │
-│   ┃┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛┃   │
-│   ┃                                                                                                              ┃   │
-│ Ta┃  ctrl+g stop typing   /exit finish and check                                      other keys go to the agent ┃   │
-╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
-
+    ┃┃                                                                                                            ┃┃───╮
+    ┃┃                                                                                                            ┃┃   │
+    ┃┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛┃   │
+    ┃                                                                                                              ┃   │
+    ┃  ctrl+g stop typing   /exit finish and check                                      other keys go to the agent ┃   │
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+  + add a project    │
   space keys   enter open   i go on talking   s stop   n new   o task                              h j k l move  / find
 --- styles
 0:1-4 dim
@@ -40,7 +40,8 @@
 0:103-105 dim
 0:108-110 dim
 0:112-118 dim
-2:1-3 dim
+1:21-21 dim
+2:2-3 dim
 2:4-5 bold
 2:7-7 bold
 2:10-13 bold
@@ -55,7 +56,6 @@
 2:112-112 bold
 2:114-115 bold
 2:117-117 dim
-3:1-3 dim
 3:4-4 bold
 3:6-6 bold
 3:8-12 bold
@@ -76,12 +76,15 @@
 3:109-113 dim
 3:115-115 bold
 3:116-117 dim
+4:0-0 dim
+4:2-2 dim
 4:4-4 bold
 4:6-6 bold
 4:8-16 bold
 4:91-96 bold
 4:98-98 bold
 4:115-115 bold
+5:0-0 dim
 5:4-6 bold
 5:8-10 bold
 5:12-19 bold
@@ -133,25 +136,17 @@
 24:114-115 bold
 25:4-5 bold
 25:114-115 bold
-26:0-1 dim
-26:3-3 dim
 26:4-5 bold
 26:114-115 bold
 26:116-119 dim
-27:0-0 dim
-27:2-3 dim
 27:4-5 bold
 27:114-115 bold
 27:119-119 dim
-28:0-0 dim
 28:4-115 bold
 28:119-119 dim
-29:0-0 dim
 29:4-4 bold
 29:115-115 bold
 29:119-119 dim
-30:0-0 dim
-30:2-3 dim
 30:4-4 bold
 30:7-12 bold
 30:28-32 bold
@@ -163,9 +158,13 @@
 30:109-113 dim
 30:115-115 bold
 30:119-119 dim
-31:0-3 dim
 31:4-115 bold
 31:116-119 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
 33:2-6 dim
 33:8-11 dim
 33:15-19 dim

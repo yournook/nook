@@ -1,36 +1,36 @@
  nook app                                                                                nothing needs you  0/4 running
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                                                     No open tasks.
-
-                                                       n new task
-
-
-
-
-
-
-
-
-
-
-
-
-
+                     │
+  Projects           │
+                     │
+▌ 1 app              │
+▌   no open tasks    │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │                                          No open tasks.
+                     │
+                     │                                            n new task
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+  + add a project    │
   space keys   n new
 --- styles
 0:1-4 bold
@@ -40,9 +40,53 @@
 0:103-105 dim
 0:108-110 dim
 0:112-118 dim
-17:53-54 bold
-17:56-59 bold
-17:61-66 bold
-19:55-55 bold
+1:21-21 dim
+2:2-9 bold
+2:21-21 dim
+3:21-21 dim
+4:0-0 dim
+4:2-2 dim
+4:4-6 bold
+4:21-21 dim
+5:0-0 dim
+5:4-5 dim
+5:7-10 dim
+5:12-16 dim
+5:21-21 dim
+6:21-21 dim
+7:21-21 dim
+8:21-21 dim
+9:21-21 dim
+10:21-21 dim
+11:21-21 dim
+12:21-21 dim
+13:21-21 dim
+14:21-21 dim
+15:21-21 dim
+16:21-21 dim
+17:21-21 dim
+17:64-65 bold
+17:67-70 bold
+17:72-77 bold
+18:21-21 dim
+19:21-21 dim
+19:66-66 bold
+20:21-21 dim
+21:21-21 dim
+22:21-21 dim
+23:21-21 dim
+24:21-21 dim
+25:21-21 dim
+26:21-21 dim
+27:21-21 dim
+28:21-21 dim
+29:21-21 dim
+30:21-21 dim
+31:21-21 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
 33:2-6 bold
 33:15-15 bold

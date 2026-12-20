@@ -19,8 +19,9 @@ use ratatui::style::{Color, Modifier};
 
 use crate::app::App;
 use crate::fixtures::{
-    app, changed, checked, give_results, like_the_design, open, press_keys, pull_request, put,
-    render, results, talking_like_the_design, tell, text_like_the_design, verifying,
+    app, changed, checked, four_projects, give_results, like_the_design, no_project, open,
+    press_keys, pull_request, put, render, results, talking_like_the_design, tell,
+    text_like_the_design, verifying,
 };
 use crate::parts::control;
 use crate::reader::Source;
@@ -258,6 +259,36 @@ fn write_pictures() {
                 std::fs::write(&file, picture).unwrap();
                 println!("{}", file.display());
             }
+        }
+    }
+}
+
+/// The screens of the list of projects, in dark and light colors, to compare them
+/// with those of the design. They are beside the others, in the same directory.
+#[test]
+#[ignore = "it writes pictures and checks nothing"]
+fn write_pictures_of_the_projects() {
+    let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/pictures");
+    std::fs::create_dir_all(&target).unwrap();
+    for scheme in [Scheme::Dark, Scheme::Light] {
+        let screens = [
+            ("projects-list-keys", (118, 34), "wj"),
+            ("projects-board-keys", (118, 34), ""),
+            ("projects-80-head", (80, 24), ""),
+            ("projects-80-overlay", (80, 24), "w"),
+            ("projects-none", (118, 34), ""),
+        ];
+        for (name, size, keys) in screens {
+            let mut app = if name == "projects-none" {
+                no_project(scheme)
+            } else {
+                four_projects(scheme)
+            };
+            press_keys(&mut app, keys);
+            let scheme = format!("{scheme:?}").to_lowercase();
+            let file = target.join(format!("{name}-{}-{scheme}.svg", size.0));
+            std::fs::write(&file, svg(&render(&mut app, size.0, size.1), "", "")).unwrap();
+            println!("{}", file.display());
         }
     }
 }

@@ -27,13 +27,15 @@
 0:1-4 #5b4e74 on #1c1c2b bold
 0:5-5 on #1c1c2b
 0:6-8 #5b5e73 on #1c1c2b bold
-0:9-55 on #1c1c2b
-0:56-56 #6b635b on #1c1c2b bold
-0:57-57 on #1c1c2b
-0:58-61 #6b635b on #1c1c2b bold
-0:62-62 on #1c1c2b
-0:63-65 #6b635b on #1c1c2b bold
-0:66-67 on #1c1c2b
+0:9-54 on #1c1c2b
+0:55-55 on #6b635b
+0:56-56 #191927 on #6b635b bold
+0:57-57 on #6b635b
+0:58-61 #191927 on #6b635b bold
+0:62-62 on #6b635b
+0:63-65 #191927 on #6b635b bold
+0:66-66 on #6b635b
+0:67-67 on #1c1c2b
 0:68-70 hover on #1c1c2b
 0:71-71 on #1c1c2b
 0:72-78 hover on #1c1c2b

@@ -1,15 +1,15 @@
  nook app                                                                   6 need you  4/4 running  1 queued  3 closed
-
- Que┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ✕ ━┓ 2
- ───┃ Their worktrees are gone. A dropped task can run again from its branch.                                      ┃──
-╭─ ·┃                                                                                                              ┃ ─╮
-│ Up┃ ▌- 9  Try another HTML sanitizer                       dropped  superseded by task 18                     1d ┃… │
-│ wa┃  - 8  Cache the rendered Markdown                      dropped  measured it, not worth the extra state    2d ┃  │
-╰───┃  - 7  Add a health check for the worker                cleaned  removed the worktree and deleted the mer… 3d ┃──╯
+                     │
+  Pr┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ✕ ━┓ 2
+    ┃ Their worktrees are gone. A dropped task can run again from its branch.                                      ┃──
+▌ 1 ┃                                                                                                              ┃ ─╮
+▌   ┃ ▌- 9  Try another HTML sanitizer                       dropped  superseded by task 18                     1d ┃… │
+    ┃  - 8  Cache the rendered Markdown                      dropped  measured it, not worth the extra state    2d ┃d │
+    ┃  - 7  Add a health check for the worker                cleaned  removed the worktree and deleted the mer… 3d ┃──╯
     ┃                 ╭─ Run task 9 again ─────────────────────────────────────────────────── ✕ ─╮                 ┃
     ┃                 │ Try another HTML sanitizer                                               │                 ┃ ─╮
     ┃                 │                                                                          │                 ┃… │
-    ┃                 │ The prompt. The agent goes on from the branch nook/9.                    │                 ┃  │
+    ┃                 │ The prompt. The agent goes on from the branch nook/9.                    │                 ┃d │
     ┃                 │  Try another HTML sanitizer                                              │                 ┃──╯
     ┃                 │                                                                          │                 ┃
     ┃                 │                                                                          │                 ┃
@@ -24,13 +24,13 @@
     ┃                 │  enter run   esc cancel   ctrl+j new line  tab next                      │                 ┃
     ┃                 ╰──────────────────────────────────────────────────────────────────────────╯                 ┃
     ┃                                                                                                              ┃
-╭─ 1┃                                                                                                              ┃───╮
-│ ev┃                                                                                                              ┃   │
-│   ┃                                                                                                              ┃   │
-│   ┃                                                                                                              ┃   │
-│ is┃  space keys   q close   enter open   t retry                                                j k move  / find ┃   │
-╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
-
+    ┃                                                                                                              ┃───╮
+    ┃                                                                                                              ┃   │
+    ┃                                                                                                              ┃   │
+    ┃                                                                                                              ┃   │
+    ┃  space keys   q close   enter open   t retry                                                j k move  / find ┃…  │
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+  + add a project    │
   space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task    h j k l move  / find
 --- styles
 0:1-4 dim
@@ -44,7 +44,8 @@
 0:103-108 dim
 0:111-111 dim
 0:113-118 dim
-2:1-3 dim
+1:21-21 dim
+2:2-3 dim
 2:4-5 bold
 2:7-12 bold
 2:15-15 bold
@@ -53,7 +54,6 @@
 2:112-112 bold
 2:114-115 bold
 2:117-117 dim
-3:1-3 dim
 3:4-4 bold
 3:6-10 dim
 3:12-20 dim
@@ -70,13 +70,12 @@
 3:70-76 dim
 3:115-115 bold
 3:116-117 dim
-4:0-1 dim
-4:3-3 dim
+4:0-0 dim
+4:2-2 dim
 4:4-4 bold
 4:115-115 bold
 4:117-118 dim
 5:0-0 dim
-5:2-3 dim
 5:4-4 bold
 5:6-7 dim
 5:9-9 dim
@@ -93,8 +92,6 @@
 5:115-115 bold
 5:116-116 dim
 5:118-118 dim
-6:0-0 dim
-6:2-3 dim
 6:4-4 bold
 6:7-7 dim
 6:9-9 dim
@@ -108,8 +105,8 @@
 6:103-107 dim
 6:112-113 dim
 6:115-115 bold
+6:116-116 dim
 6:118-118 dim
-7:0-3 dim
 7:4-4 bold
 7:7-7 dim
 7:9-9 dim
@@ -153,6 +150,7 @@
 11:22-22 bold
 11:97-97 bold
 11:115-115 bold
+11:116-116 dim
 11:118-118 dim
 12:4-4 bold
 12:22-22 bold
@@ -219,26 +217,18 @@
 24:115-115 bold
 25:4-4 bold
 25:115-115 bold
-26:0-1 dim
-26:3-3 dim
 26:4-4 bold
 26:115-115 bold
 26:116-119 dim
-27:0-0 dim
-27:2-3 dim
 27:4-4 bold
 27:115-115 bold
 27:119-119 dim
-28:0-0 dim
 28:4-4 bold
 28:115-115 bold
 28:119-119 dim
-29:0-0 dim
 29:4-4 bold
 29:115-115 bold
 29:119-119 dim
-30:0-0 dim
-30:2-3 dim
 30:4-4 bold
 30:7-11 bold
 30:20-20 bold
@@ -250,10 +240,15 @@
 30:108-108 dim
 30:110-113 dim
 30:115-115 bold
+30:116-116 dim
 30:119-119 dim
-31:0-3 dim
 31:4-115 bold
 31:116-119 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
 33:2-6 dim
 33:8-11 dim
 33:15-19 dim

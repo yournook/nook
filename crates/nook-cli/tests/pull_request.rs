@@ -88,7 +88,8 @@ impl Fixture {
 
     /// The terminal UI, once it shows task 1.
     fn terminal(&self) -> Terminal {
-        let size = TerminalOptions::default().size(40, 132);
+        // 22 columns more than the board needs, for the list of projects beside it.
+        let size = TerminalOptions::default().size(40, 154);
         let terminal = Terminal::spawn(self.command(&[]), &size);
         terminal.wait_for_text(LONG, "Add the file");
         terminal

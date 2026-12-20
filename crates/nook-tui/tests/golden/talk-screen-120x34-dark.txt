@@ -1,9 +1,9 @@
  nook app                                                                                nothing needs you  1/4 running
-
- Que┏━ ▸  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 8m ━ ✕ ━┓ 0
- ───┃ ▸ agent ─ · gates ─ · you ─ · PR                                                 finish goes on to the gates ┃──
-    ┃ ? undecided  your turn                                                               ctrl+g a it is decided  ┃
-    ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃
+                     │
+  Pr┏━ ▸  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 8m ━ ✕ ━┓ 0
+    ┃ ▸ agent ─ · gates ─ · you ─ · PR                                                 finish goes on to the gates ┃──
+▌ 1 ┃ ? undecided  your turn                                                               ctrl+g a it is decided  ┃
+▌   ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃
     ┃┃red bright orange exact                                                                                     ┃┃
     ┃┃bold dim italic under reversed                                                                              ┃┃
     ┃┃    検索結果, 한국어 and ｶﾞ                                                                                 ┃┃
@@ -24,13 +24,13 @@
     ┃┃                                                                                                            ┃┃
     ┃┃                                                                                                            ┃┃
     ┃┃                                                                                                            ┃┃
-╭─ 3┃┃                                                                                                            ┃┃───╮
-│ ta┃┃                                                                                                            ┃┃   │
-│   ┃┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛┃   │
-│   ┃                                                                                                              ┃   │
-│ Ta┃  ctrl+g stop typing   /exit finish and check                                      other keys go to the agent ┃   │
-╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
-
+    ┃┃                                                                                                            ┃┃───╮
+    ┃┃                                                                                                            ┃┃   │
+    ┃┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛┃   │
+    ┃                                                                                                              ┃   │
+    ┃  ctrl+g stop typing   /exit finish and check                                      other keys go to the agent ┃   │
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+  + add a project    │
   space keys   enter open   i go on talking   s stop   n new   o task                              h j k l move  / find
 --- styles
 0:0-0 on #1c1c2b
@@ -48,7 +48,8 @@
 0:111-111 on #1c1c2b
 0:112-118 hover on #1c1c2b
 0:119-119 on #1c1c2b
-2:1-3 hover bold
+1:21-21 #323345
+2:2-3 #5b4e74 bold
 2:4-5 mauve
 2:7-7 mauve bold
 2:10-13 mauve bold
@@ -65,7 +66,6 @@
 2:113-113 on surface
 2:114-115 mauve
 2:117-117 #4e6356 bold
-3:1-3 hover
 3:4-4 mauve
 3:6-6 blue bold
 3:8-12 blue bold
@@ -86,6 +86,10 @@
 3:109-113 dim
 3:115-115 mauve
 3:116-117 #4e6356
+4:0-0 hover on #252536
+4:1-1 on #252536
+4:2-2 hover on #252536
+4:3-3 on #252536
 4:4-4 mauve
 4:5-5 on panel
 4:6-6 yellow on panel bold
@@ -99,6 +103,8 @@
 4:99-113 on surface
 4:114-114 on panel
 4:115-115 mauve
+5:0-0 hover on #252536
+5:1-3 on #252536
 5:4-6 mauve
 5:8-10 mauve bold
 5:12-19 mauve bold
@@ -166,33 +172,20 @@
 24:114-115 mauve
 25:4-5 mauve
 25:114-115 mauve
-26:0-1 #5b4e74 on #1c1c2b
-26:2-2 on #1c1c2b
-26:3-3 #5b4e74 on #1c1c2b bold
 26:4-5 mauve
 26:114-115 mauve
 26:116-119 #5b4e74 on #1c1c2b
-27:0-0 #5b4e74 on #1c1c2b
-27:1-1 on #1c1c2b
-27:2-3 hover on #1c1c2b
 27:4-5 mauve
 27:114-115 mauve
 27:116-118 on #1c1c2b
 27:119-119 #5b4e74 on #1c1c2b
-28:0-0 #5b4e74 on #1c1c2b
-28:1-3 on #1c1c2b
 28:4-115 mauve
 28:116-118 on #1c1c2b
 28:119-119 #5b4e74 on #1c1c2b
-29:0-0 #5b4e74 on #1c1c2b
-29:1-3 on #1c1c2b
 29:4-4 mauve
 29:115-115 mauve
 29:116-118 on #1c1c2b
 29:119-119 #5b4e74 on #1c1c2b
-30:0-0 #5b4e74 on #1c1c2b
-30:1-1 on #1c1c2b
-30:2-3 hover on #1c1c2b
 30:4-4 mauve
 30:5-5 on panel
 30:6-6 on surface
@@ -218,9 +211,13 @@
 30:115-115 mauve
 30:116-118 on #1c1c2b
 30:119-119 #5b4e74 on #1c1c2b
-31:0-3 #5b4e74 on #1c1c2b
 31:4-115 mauve
 31:116-119 #5b4e74 on #1c1c2b
+32:2-2 hover
+32:4-6 hover
+32:8-8 hover
+32:10-16 hover
+32:21-21 #323345
 33:0-0 on #1c1c2b
 33:1-1 on #252536
 33:2-6 #6b635b on #252536 bold

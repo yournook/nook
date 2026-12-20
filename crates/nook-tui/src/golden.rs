@@ -20,9 +20,10 @@ use crate::app::App;
 use crate::canvas::Canvas;
 use crate::field::Field;
 use crate::fixtures::{
-    LANGUAGES, app, changed, checked, give_results, like_the_design, named, now, open, press_keys,
-    pull_request, put, render, render_at, results, several_signals, talk_to,
-    talking_like_the_design, task, tell, text, text_like_the_design, verifying,
+    LANGUAGES, app, changed, checked, four_projects, give_results, like_the_design, many_projects,
+    named, no_project, now, open, press_keys, pull_request, put, render, render_at, results,
+    several_signals, talk_to, talking_like_the_design, task, tell, text, text_like_the_design,
+    verifying,
 };
 use crate::parts::control;
 use crate::reader::Results;
@@ -30,6 +31,10 @@ use crate::session::What;
 use crate::theme::{Depth, Hue, Scheme, Theme};
 
 const SIZES: [(u16, u16); 2] = [(80, 24), (120, 34)];
+
+/// The sizes of the screens with the list of projects: too narrow to have it
+/// beside the board, the narrowest that has it, and a wide one.
+const PROJECT_SIZES: [(u16, u16); 3] = [(80, 24), (118, 34), (160, 40)];
 
 /// One task in each state.
 fn each_state() -> Vec<TaskOverview> {
@@ -562,4 +567,67 @@ fn a_field_wraps_every_language_inside_its_border() {
             );
         }
     }
+}
+
+#[test]
+fn without_a_project_the_board_says_so_and_the_list_has_the_keys() {
+    for size in PROJECT_SIZES {
+        golden_of("no-project", &TWO, size, || no_project(Scheme::Dark));
+    }
+}
+
+#[test]
+fn one_project_is_a_list_of_one_beside_a_board_that_keeps_its_columns() {
+    for size in PROJECT_SIZES {
+        golden_of("one-project", &TWO, size, || {
+            app(Scheme::Dark, each_state())
+        });
+    }
+}
+
+#[test]
+fn more_projects_than_fit_scroll_to_the_shown_one_and_count_the_rest() {
+    for size in PROJECT_SIZES {
+        golden_of("many-projects", &TWO, size, || {
+            let mut app = many_projects(Scheme::Dark, 12, 8);
+            // Where the list is not beside the board, it is only seen with the keys.
+            if size.0 < 118 {
+                press_keys(&mut app, "w");
+            }
+            app
+        });
+    }
+}
+
+#[test]
+fn the_list_with_the_keys_has_a_yellow_edge_and_the_board_fades_and_loses_its_thick_frame() {
+    golden_of("projects-list-keys", &ALL, (118, 34), || {
+        let mut app = four_projects(Scheme::Dark);
+        // The board of `api` is shown, `app` is where the user was.
+        press_keys(&mut app, "wj");
+        app
+    });
+}
+
+#[test]
+fn the_board_with_the_keys_has_a_gray_edge_beside_it() {
+    golden_of("projects-board-keys", &ALL, (118, 34), || {
+        four_projects(Scheme::Dark)
+    });
+}
+
+#[test]
+fn in_80_columns_the_list_is_over_the_board_while_it_has_the_keys() {
+    golden_of("projects-80-columns", &ALL, (80, 24), || {
+        let mut app = four_projects(Scheme::Dark);
+        press_keys(&mut app, "w");
+        app
+    });
+}
+
+#[test]
+fn in_80_columns_the_head_says_how_many_need_you_elsewhere_and_that_one_began_to() {
+    golden_of("projects-80-head", &TWO, (80, 24), || {
+        four_projects(Scheme::Dark)
+    });
 }

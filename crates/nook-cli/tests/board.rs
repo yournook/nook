@@ -298,7 +298,8 @@ fn a_project_that_is_not_shown_is_followed_and_its_tasks_do_not_reach_the_board(
     let other = fixture.add_project("other");
     fixture.nook(&["run", "the task of app"]);
     fixture.wait_for_state(1, "passed");
-    let mut terminal = fixture.board(&size(30, 120));
+    // The list beside the board takes 22 columns, so the cards need more than 120.
+    let mut terminal = fixture.board(&size(30, 140));
     terminal.wait_for_text(LONG, "the task of app");
 
     // Task 1 of `other` has the same number as the task of `app`, and ends while
@@ -321,6 +322,55 @@ fn a_project_that_is_not_shown_is_followed_and_its_tasks_do_not_reach_the_board(
     assert!(!screen.contains("the task of other"), "{screen}");
     leave(&terminal);
     assert!(terminal.wait_for_exit(LONG).success());
+}
+
+#[test]
+fn the_list_follows_every_project_while_one_board_is_shown_and_marks_the_one_that_needs_you() {
+    // The task of `app` ends passed, and that of `other` waits for the user,
+    // because its agent changes nothing.
+    let fixture = Fixture::new(&FakeAgent::new().write("change.txt", "changed\n"));
+    let _stop = fixture.daemon();
+    let quiet = FakeAgent::new().write_to(&fixture.home.path().join("quiet"));
+    let other = registered_repo(&fixture.home, "other", "other", quiet.path());
+    fixture.nook(&["run", "the task of app"]);
+    fixture.wait_for_state(1, "passed");
+    // 140 columns have room for the list beside the board.
+    let terminal = fixture.board(&size(30, 140));
+    terminal.wait_for(LONG, |screen| {
+        let text = screen.contents();
+        let (list, board) = (text.contains("1 app"), text.contains("the task of app"));
+        let others = text.contains("2 other") && text.contains("no open tasks");
+        (list && board && others && text.contains("✓1")).then_some(())
+    });
+
+    // A task of the project that is not shown needs the user: the list says it
+    // and marks the project, and the board stays that of `app`.
+    fixture.nook_in(other.path(), &["run", "the task of other"]);
+    terminal.wait_for(LONG, |screen| {
+        let text = screen.contents();
+        (text.contains("●2 other") && text.contains("?1")).then_some(())
+    });
+    // The list of `app` follows its own events while that board is shown.
+    fixture.nook(&["run", "the second task of app"]);
+    terminal.wait_for(LONG, |screen| {
+        let text = screen.contents();
+        (text.contains("the second task of app") && text.contains("✓2")).then_some(())
+    });
+    let screen = terminal.screen_text();
+    assert!(screen.contains("●2 other"), "{screen}");
+    assert!(!screen.contains("the task of other"), "{screen}");
+
+    // `2` shows its board and takes the mark away.
+    terminal.send(b"2");
+    terminal.wait_for(LONG, |screen| {
+        let text = screen.contents();
+        let board = text.contains("the task of other") && text.contains("nook other");
+        (board && !text.contains('●')).then_some(())
+    });
+    let screen = terminal.screen_text();
+    assert!(!screen.contains("the second task of app"), "{screen}");
+    assert!(screen.contains("✓2"), "the list still counts app: {screen}");
+    leave(&terminal);
 }
 
 #[test]

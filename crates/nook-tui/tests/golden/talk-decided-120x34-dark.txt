@@ -1,15 +1,15 @@
  nook app                                                                   5 need you  5/4 running  1 queued  3 closed
-
- Que┏━ ▸  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · run 2 · 4s ━ ✕ ━┓ 2
- ───┃ ▸ agent ─ · gates ─ · you ─ · PR                                                 finish goes on to the gates ┃──
-╭─ ·┃ ✓ decided  3 files changed                                                               f finish and check  ┃ ─╮
-│ Up┃╭─ the terminal of the agent, i to type ─────────────────────────────────────────────────────────────────────╮┃… │
-│ wa┃│> Keep the limit at 5 attempts, as the spec says.                                                           │┃  │
-╰───┃│                                                                                                            │┃──╯
+                     │
+  Pr┏━ ▸  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · run 2 · 4s ━ ✕ ━┓ 2
+    ┃ ▸ agent ─ · gates ─ · you ─ · PR                                                 finish goes on to the gates ┃──
+▌ 1 ┃ ✓ decided  3 files changed                                                               f finish and check  ┃ ─╮
+▌   ┃╭─ the terminal of the agent, i to type ─────────────────────────────────────────────────────────────────────╮┃… │
+    ┃│> Keep the limit at 5 attempts, as the spec says.                                                           │┃d │
+    ┃│                                                                                                            │┃──╯
     ┃│● Done. The limit is 5, as the spec says. I restored                                                        │┃
     ┃│  docs/spec/auth.md and both tests, and they pass.                                                          │┃ ─╮
     ┃│    Edit src/rate_limit.rs (+1 -1)                                                                          │┃… │
-    ┃│    Restore docs/spec/auth.md, tests/legacy_login.rs                                                        │┃  │
+    ┃│    Restore docs/spec/auth.md, tests/legacy_login.rs                                                        │┃d │
     ┃│  The new dependency in Cargo.lock is still there. Is that fine?                                            │┃──╯
     ┃│                                                                                                            │┃
     ┃│────────────────────────────────────────────────────────────                                                │┃
@@ -24,26 +24,28 @@
     ┃│                                                                                                            │┃
     ┃│                                                                                                            │┃
     ┃│                                                                                                            │┃
-╭─ 1┃│                                                                                                            │┃───╮
-│ ta┃│                                                                                                            │┃   │
-│   ┃╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯┃   │
-│   ┃                                                                                                              ┃   │
-│ is┃  space keys   i type   f finish   q back   s stop                                                 j k scroll ┃   │
-╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
-
+    ┃│                                                                                                            │┃───╮
+    ┃│                                                                                                            │┃   │
+    ┃╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯┃   │
+    ┃                                                                                                              ┃   │
+    ┃  space keys   i type   f finish   q back   s stop                                                 j k scroll ┃…  │
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+  + add a project    │
   space keys   enter open   i go on talking   s stop   n new   o task                              h j k l move  / find
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
 0:5-5 on #1c1c2b
 0:6-8 #5b5e73 on #1c1c2b bold
-0:9-75 on #1c1c2b
-0:76-76 #6b635b on #1c1c2b bold
-0:77-77 on #1c1c2b
-0:78-81 #6b635b on #1c1c2b bold
-0:82-82 on #1c1c2b
-0:83-85 #6b635b on #1c1c2b bold
-0:86-87 on #1c1c2b
+0:9-74 on #1c1c2b
+0:75-75 on #6b635b
+0:76-76 #191927 on #6b635b bold
+0:77-77 on #6b635b
+0:78-81 #191927 on #6b635b bold
+0:82-82 on #6b635b
+0:83-85 #191927 on #6b635b bold
+0:86-86 on #6b635b
+0:87-87 on #1c1c2b
 0:88-90 hover on #1c1c2b
 0:91-91 on #1c1c2b
 0:92-98 hover on #1c1c2b
@@ -56,7 +58,8 @@
 0:112-112 on #1c1c2b
 0:113-118 hover on #1c1c2b
 0:119-119 on #1c1c2b
-2:1-3 hover bold
+1:21-21 #323345
+2:2-3 #5b4e74 bold
 2:4-5 mauve
 2:7-7 mauve bold
 2:10-12 mauve bold
@@ -80,7 +83,6 @@
 2:113-113 on surface
 2:114-115 mauve
 2:117-117 #4e6356 bold
-3:1-3 hover
 3:4-4 mauve
 3:6-6 blue bold
 3:8-12 blue bold
@@ -101,8 +103,10 @@
 3:109-113 dim
 3:115-115 mauve
 3:116-117 #4e6356
-4:0-1 #323345
-4:3-3 hover bold
+4:0-0 hover on #252536
+4:1-1 on #252536
+4:2-2 hover on #252536
+4:3-3 on #252536
 4:4-4 mauve
 4:5-5 on panel
 4:6-6 green on panel bold
@@ -115,8 +119,9 @@
 4:114-114 on panel
 4:115-115 mauve
 4:117-118 #323345
-5:0-0 #323345
-5:2-3 #5b5e73
+5:0-0 hover on #252536
+5:1-2 on #252536
+5:3-3 on #6b635b
 5:4-4 mauve
 5:5-6 line
 5:8-10 mauve bold
@@ -131,8 +136,6 @@
 5:115-115 mauve
 5:116-116 #5b5e73
 5:118-118 #323345
-6:0-0 #323345
-6:2-3 hover
 6:4-4 mauve
 6:5-5 line
 6:6-6 5
@@ -148,8 +151,8 @@
 6:50-54 dim
 6:114-114 line
 6:115-115 mauve
+6:116-116 hover
 6:118-118 #323345
-7:0-3 #323345
 7:4-4 mauve
 7:5-5 line
 7:114-114 line
@@ -177,6 +180,7 @@
 11:5-5 line
 11:114-114 line
 11:115-115 mauve
+11:116-116 hover
 11:118-118 #323345
 12:4-4 mauve
 12:5-5 line
@@ -237,39 +241,26 @@
 25:5-5 line
 25:114-114 line
 25:115-115 mauve
-26:0-1 #5b4e74 on #1c1c2b
-26:2-2 on #1c1c2b
-26:3-3 #5b4e74 on #1c1c2b bold
 26:4-4 mauve
 26:5-5 line
 26:114-114 line
 26:115-115 mauve
 26:116-119 #5b4e74 on #1c1c2b
-27:0-0 #5b4e74 on #1c1c2b
-27:1-1 on #1c1c2b
-27:2-3 hover on #1c1c2b
 27:4-4 mauve
 27:5-5 line
 27:114-114 line
 27:115-115 mauve
 27:116-118 on #1c1c2b
 27:119-119 #5b4e74 on #1c1c2b
-28:0-0 #5b4e74 on #1c1c2b
-28:1-3 on #1c1c2b
 28:4-4 mauve
 28:5-114 line
 28:115-115 mauve
 28:116-118 on #1c1c2b
 28:119-119 #5b4e74 on #1c1c2b
-29:0-0 #5b4e74 on #1c1c2b
-29:1-3 on #1c1c2b
 29:4-4 mauve
 29:115-115 mauve
 29:116-118 on #1c1c2b
 29:119-119 #5b4e74 on #1c1c2b
-30:0-0 #5b4e74 on #1c1c2b
-30:1-1 on #1c1c2b
-30:2-3 #435375 on #1c1c2b
 30:4-4 mauve
 30:5-5 on panel
 30:6-6 on surface
@@ -299,11 +290,16 @@
 30:108-113 dim on panel
 30:114-114 on panel
 30:115-115 mauve
-30:116-118 on #1c1c2b
+30:116-116 hover on #1c1c2b
+30:117-118 on #1c1c2b
 30:119-119 #5b4e74 on #1c1c2b
-31:0-3 #5b4e74 on #1c1c2b
 31:4-115 mauve
 31:116-119 #5b4e74 on #1c1c2b
+32:2-2 hover
+32:4-6 hover
+32:8-8 hover
+32:10-16 hover
+32:21-21 #323345
 33:0-0 on #1c1c2b
 33:1-1 on #252536
 33:2-6 #6b635b on #252536 bold

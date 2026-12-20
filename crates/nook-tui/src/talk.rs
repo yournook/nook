@@ -25,7 +25,7 @@ use ratatui::layout::{Position, Rect};
 use vt100::Parser;
 
 use crate::action::{Action, allows};
-use crate::app::{App, Bottom};
+use crate::app::{App, Bottom, waits_for_you};
 use crate::asker::Ask;
 use crate::encode;
 use crate::input::LETTER_HINT;
@@ -294,6 +294,7 @@ impl App {
             space.starting.remove(&id);
         }
         let is_elsewhere = self.spaces.shown().project != *project
+            || self.list_has_keys()
             || self.form.is_some()
             || self.menu.is_some()
             || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_))
@@ -306,12 +307,9 @@ impl App {
                     one_line(&error)
                 )),
             ),
-            Ok(()) if is_elsewhere => self.tell_about(
-                project,
-                Bottom::Message(format!(
-                    "The agent of task {id} waits for you. i opens the conversation."
-                )),
-            ),
+            Ok(()) if is_elsewhere => {
+                self.tell_about(project, Bottom::Message(waits_for_you(id)));
+            }
             Ok(()) => {
                 self.bottom = Bottom::Keys;
                 self.open_talk(id);

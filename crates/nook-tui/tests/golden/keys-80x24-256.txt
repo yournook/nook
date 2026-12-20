@@ -12,10 +12,10 @@
 │  i         talk to the agent         /         find a task               │ 8m
 │  c         run the gates again       :         type a command            │ 1m
 │  D         drop                      v         closed tasks              │
-│  o         what was asked            q q       leave nook                │ 1m
-│  O         issue #52 on GitHub                                           │
-│ move                                                                     │ 5h
-│  j k       card                                                          │ 1d
+│  o         what was asked            w         projects                  │ 1m
+│  O         issue #52 on GitHub       b         hide or show the list     │
+│ move                                 1-9       go to a project           │ 5h
+│  j k       card                      q q       leave nook                │ 1d
 │  gg G      first, last card                                              │
 │  ctrl+d/u  3 cards down, up                                              │
 │                                                                          │
@@ -27,13 +27,15 @@
 0:1-4 183 on 234 bold
 0:5-5 on 234
 0:6-8 on 234 bold
-0:9-35 on 234
-0:36-36 223 on 234 bold
-0:37-37 on 234
-0:38-41 223 on 234 bold
-0:42-42 on 234
-0:43-45 223 on 234 bold
-0:46-47 on 234
+0:9-34 on 234
+0:35-35 on 223
+0:36-36 233 on 223 bold
+0:37-37 on 223
+0:38-41 233 on 223 bold
+0:42-42 on 223
+0:43-45 233 on 223 bold
+0:46-46 on 223
+0:47-47 on 234
 0:48-50 103 on 234
 0:51-51 on 234
 0:52-58 103 on 234
@@ -204,20 +206,30 @@
 14:3-3 223 on 234 bold
 14:4-38 on 234
 14:39-39 223 on 234 bold
-14:40-40 on 234
-14:41-41 223 on 234 bold
-14:42-74 on 234
+14:40-74 on 234
 14:75-75 223 on 234
 14:77-78 103
 15:0-0 223 on 234
 15:1-2 on 234
 15:3-3 223 on 234 bold
-15:4-74 on 234
+15:4-38 on 234
+15:39-39 223 on 234 bold
+15:40-74 on 234
 15:75-75 223 on 234
 16:0-0 223 on 234
 16:1-1 on 234
 16:2-5 111 on 234 bold
-16:6-74 on 234
+16:6-38 on 234
+16:39-41 223 on 234 bold
+16:42-48 on 234
+16:49-50 103 on 234
+16:51-51 on 234
+16:52-53 103 on 234
+16:54-54 on 234
+16:55-55 103 on 234
+16:56-56 on 234
+16:57-63 103 on 234
+16:64-74 on 234
 16:75-75 223 on 234
 16:77-78 103
 17:0-0 223 on 234
@@ -227,7 +239,11 @@
 17:5-5 223 on 234 bold
 17:6-12 on 234
 17:13-16 103 on 234
-17:17-74 on 234
+17:17-38 on 234
+17:39-39 223 on 234 bold
+17:40-40 on 234
+17:41-41 223 on 234 bold
+17:42-74 on 234
 17:75-75 223 on 234
 17:77-78 103
 18:0-0 223 on 234

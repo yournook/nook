@@ -27,13 +27,15 @@
 0:1-4 mauve on panel bold
 0:5-5 on panel
 0:6-8 on panel bold
-0:9-44 on panel
-0:45-46 yellow on panel bold
-0:47-47 on panel
-0:48-51 yellow on panel bold
-0:52-52 on panel
-0:53-55 yellow on panel bold
-0:56-57 on panel
+0:9-43 on panel
+0:44-44 on yellow
+0:45-46 ink on yellow bold
+0:47-47 on yellow
+0:48-51 ink on yellow bold
+0:52-52 on yellow
+0:53-55 ink on yellow bold
+0:56-56 on yellow
+0:57-57 on panel
 0:58-60 dim on panel
 0:61-61 on panel
 0:62-68 dim on panel

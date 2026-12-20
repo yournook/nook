@@ -1,9 +1,9 @@
  nook app                                                                                       1 need you  0/4 running
-
- Que┏━ 1 of 1  Task number 17 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 17 · 25m ━ ✕ ━┓ 0
- ───┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                  run again and talk go back ┃──
-    ┃ ✗ failed  test: exit code 101                                                                                ┃
-    ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃
+                     │
+  Pr┏━ 1 of 1  Task number 17 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 17 · 25m ━ ✕ ━┓ 0
+    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                  run again and talk go back ┃──
+▌ 1 ┃ ✗ failed  test: exit code 101                                                                                ┃
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃
     ┃│ asked                                      │ │ running 3 tests                                             │┃
     ┃│   Task number 17                    claude │ │▸test login_is_limited ... ok                                │┃
     ┃│ why it stopped                             │ │ test export_has_a_header ... FAILED                         │┃
@@ -24,13 +24,13 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-╭─ 1┃│                                            │ │                                                             │┃───╮
-│ te┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-│   ┃  t Run again   i Talk to the agent                                                                           ┃   │
-│ ga┃                                                                                                              ┃t  │
-│ Ta┃  space keys   q close   n next match   c recheck   D drop             j k move  ctrl+d ctrl+u scroll  / find ┃   │
-╰───┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
-
+    ┃│                                            │ │                                                             │┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+    ┃  t Run again   i Talk to the agent                                                                           ┃   │
+    ┃                                                                                                              ┃t  │
+    ┃  space keys   q close   n next match   c recheck   D drop             j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+  + add a project    │
   space keys   enter open   i talk   t retry   c recheck   D drop   n new   o task                 h j k l move  / find
 --- styles
 0:1-4 dim
@@ -40,7 +40,8 @@
 0:103-105 dim
 0:108-110 dim
 0:112-118 dim
-2:1-3 dim
+1:21-21 dim
+2:2-3 dim
 2:4-5 bold
 2:7-7 bold
 2:9-10 bold
@@ -57,7 +58,6 @@
 2:112-112 bold
 2:114-115 bold
 2:117-117 dim
-3:1-3 dim
 3:4-4 bold
 3:14-14 dim
 3:16-16 bold
@@ -76,10 +76,13 @@
 3:110-113 dim
 3:115-115 bold
 3:116-117 dim
+4:0-0 dim
+4:2-2 dim
 4:4-4 bold
 4:6-6 bold
 4:8-13 bold
 4:115-115 bold
+5:0-0 dim
 5:4-6 bold
 5:8-11 bold
 5:13-50 bold
@@ -207,21 +210,16 @@
 25:52-52 dim
 25:114-114 dim
 25:115-115 bold
-26:0-1 dim
-26:3-3 dim
 26:4-5 bold
 26:50-50 bold
 26:52-52 dim
 26:114-114 dim
 26:115-115 bold
 26:116-119 dim
-27:0-0 dim
-27:2-3 dim
 27:4-50 bold
 27:52-114 dim
 27:115-115 bold
 27:119-119 dim
-28:0-0 dim
 28:4-4 bold
 28:6-6 reversed
 28:7-7 bold | reversed
@@ -243,14 +241,10 @@
 28:40-40 reversed
 28:115-115 bold
 28:119-119 dim
-29:0-0 dim
-29:2-3 dim
 29:4-4 bold
 29:115-115 bold
 29:116-116 dim
 29:119-119 dim
-30:0-0 dim
-30:2-3 dim
 30:4-4 bold
 30:7-11 bold
 30:20-20 bold
@@ -267,9 +261,13 @@
 30:110-113 dim
 30:115-115 bold
 30:119-119 dim
-31:0-3 dim
 31:4-115 bold
 31:116-119 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
 33:2-6 dim
 33:8-11 dim
 33:15-19 dim

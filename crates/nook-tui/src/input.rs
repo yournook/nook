@@ -90,6 +90,11 @@ impl App {
         if self.menu.is_some() && self.menu_key(key) {
             return;
         }
+        if self.list_has_keys() {
+            self.bottom = Bottom::Keys;
+            self.projects_key(key);
+            return;
+        }
         match &mut self.bottom {
             Bottom::Find(_) | Bottom::Command(_) => self.field_key(key),
             Bottom::Keys | Bottom::Message(_) | Bottom::Wrong(_) | Bottom::Leave(_) => {
@@ -130,8 +135,16 @@ impl App {
             KeyCode::Esc => self.bottom = Bottom::Message(ESCAPE_HINT.to_owned()),
             KeyCode::Char('j') | KeyCode::Down => self.step(1),
             KeyCode::Char('k') | KeyCode::Up => self.step(-1),
-            KeyCode::Char('h') | KeyCode::Left => self.sideways(false),
-            KeyCode::Char('l') | KeyCode::Right => self.sideways(true),
+            KeyCode::Char('h') | KeyCode::Left => {
+                // From the first column that has a task, it goes to the list of
+                // projects.
+                if !self.sideways(false) {
+                    self.give_the_list_the_keys();
+                }
+            }
+            KeyCode::Char('l') | KeyCode::Right => {
+                self.sideways(true);
+            }
             // The second `g` of `g g` changes nothing.
             KeyCode::Char('g') | KeyCode::Home => self.step(isize::MIN),
             KeyCode::Char('G') | KeyCode::End => self.step(isize::MAX),
@@ -140,6 +153,9 @@ impl App {
             KeyCode::BackTab => self.next_that_needs_you(false),
             KeyCode::Enter => self.open_details(),
             KeyCode::Char('v') => self.open_closed(),
+            KeyCode::Char('w') => self.give_the_list_the_keys(),
+            KeyCode::Char('b') => self.switch_the_list(),
+            KeyCode::Char(digit @ '1'..='9') => self.go_to_project(digit),
             KeyCode::Char('n') if self.search.is_some() => self.find_again(true),
             KeyCode::Char('N') => self.find_again(false),
             code => self.common_key(code),
@@ -359,6 +375,9 @@ impl App {
         }
         if self.closed.is_some() {
             self.closed_mouse(mouse.kind, position);
+            return;
+        }
+        if self.projects_mouse(mouse.kind, position) {
             return;
         }
         match mouse.kind {

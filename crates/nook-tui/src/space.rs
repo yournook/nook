@@ -5,6 +5,7 @@ use std::ffi::OsStr;
 use std::path::PathBuf;
 
 use nook_core::project::{Project, ProjectName};
+use nook_core::protocol::Response;
 use nook_core::subscription::{LiveTasks, TaskOverview};
 use nook_core::task::TaskId;
 
@@ -29,6 +30,12 @@ pub(crate) struct Space {
     pub(crate) folder: PathBuf,
     pub(crate) link: Link,
     pub(crate) live: LiveTasks,
+    /// Whether a snapshot has come, so that what comes later can be compared with
+    /// what was known.
+    known: bool,
+    /// Whether a task began to need the user since the board was last open. The
+    /// list of projects shows it with `●`.
+    pub(crate) is_marked: bool,
     pub(crate) selected: Option<TaskId>,
     /// Where the selected task was in its group, to choose the task that takes
     /// its place if it leaves the board.
@@ -58,6 +65,8 @@ impl Space {
             folder,
             link: Link::Connecting,
             live: LiveTasks::default(),
+            known: false,
+            is_marked: false,
             selected: None,
             anchor: None,
             scroll: [0; 4],
@@ -72,6 +81,31 @@ impl Space {
 
     pub(crate) fn board(&self) -> Board {
         Board::new(&self.live)
+    }
+
+    /// How many tasks are in each group.
+    pub(crate) fn counts(&self) -> Counts {
+        Counts::of(&self.live)
+    }
+
+    /// Takes in a message of the subscription. Returns whether a task now needs the
+    /// user that did not before. The tasks that wait in the first snapshot are not
+    /// new, so they do not count. This is the one place that compares what comes with
+    /// what was known, for every kind of message.
+    pub(crate) fn apply(&mut self, message: Response) -> bool {
+        let before = self.waiting();
+        let is_snapshot = matches!(message, Response::Snapshot { .. });
+        self.live.apply(message);
+        let entered = self.known && self.waiting().difference(&before).next().is_some();
+        self.known |= is_snapshot;
+        entered
+    }
+
+    /// The tasks that need the user.
+    fn waiting(&self) -> BTreeSet<TaskId> {
+        let tasks = self.live.tasks();
+        let waiting = tasks.filter(|it| Group::of(it.task.state) == Some(Group::NeedsYou));
+        waiting.map(|overview| overview.task.id).collect()
     }
 
     /// Makes the selection fit the tasks: the task that is followed is chosen once
@@ -120,6 +154,31 @@ impl Space {
     }
 }
 
+/// How many tasks of a project are in each group of the board.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Counts([usize; 4]);
+
+impl Counts {
+    fn of(live: &LiveTasks) -> Self {
+        let mut counts = [0; 4];
+        for overview in live.tasks() {
+            if let Some(group) = Group::of(overview.task.state) {
+                counts[group.column()] += 1;
+            }
+        }
+        Self(counts)
+    }
+
+    pub(crate) fn of_group(self, group: Group) -> usize {
+        self.0[group.column()]
+    }
+
+    /// Whether no task is open.
+    pub(crate) fn is_zero(self) -> bool {
+        self.0.iter().all(|&count| count == 0)
+    }
+}
+
 /// The projects in their order, and which one is shown.
 #[derive(Debug)]
 pub(crate) struct Spaces {
@@ -130,7 +189,8 @@ pub(crate) struct Spaces {
     last_number: u64,
     /// Stands in for the shown one while there is no project, so that nothing has
     /// to handle a missing one. It has no tasks, so nothing can be asked about it.
-    stand_in: Space,
+    /// It is boxed, so that the state of the UI stays small.
+    stand_in: Box<Space>,
 }
 
 impl Spaces {
@@ -140,7 +200,7 @@ impl Spaces {
             all: Vec::new(),
             shown: 0,
             last_number: 0,
-            stand_in: Space::new(0, name, String::new(), PathBuf::new()),
+            stand_in: Box::new(Space::new(0, name, String::new(), PathBuf::new())),
         }
     }
 
@@ -182,13 +242,31 @@ impl Spaces {
         at.is_some()
     }
 
+    pub(crate) fn is_empty(&self) -> bool {
+        self.all.is_empty()
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.all.len()
+    }
+
+    /// The place of the shown space among the others.
+    pub(crate) fn position(&self) -> usize {
+        self.shown
+    }
+
+    /// The space at `place`.
+    pub(crate) fn nth(&self, place: usize) -> Option<&Space> {
+        self.all.get(place)
+    }
+
     /// The space whose board is shown.
     pub(crate) fn shown(&self) -> &Space {
-        self.all.get(self.shown).unwrap_or(&self.stand_in)
+        self.all.get(self.shown).unwrap_or(&*self.stand_in)
     }
 
     pub(crate) fn shown_mut(&mut self) -> &mut Space {
-        self.all.get_mut(self.shown).unwrap_or(&mut self.stand_in)
+        self.all.get_mut(self.shown).unwrap_or(&mut *self.stand_in)
     }
 
     /// The space with the subscription `number`, if the project is still there.

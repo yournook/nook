@@ -1,0 +1,264 @@
+ nook app                                                                                                           3 need you  3/4 running  1 queued  1 closed
+                     │
+  Projects           │ Queued                 1   Working                        3   Needs you                               3   Ready                       1
+                     │ ────────────────────────   ────────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ─────────────────────────────
+▌ 1 app              │╭─ · 1 ──────────── 40s ─╮ ╭─ ▸ 4 ───────────────────── 1m ─╮ ┏━ ? 9 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 5 ────────────────── 5h ─╮
+▌   ?3  ▸3  ·1  ✓1   ││ Task number 1          │ │ Task number 4                  │ ┃ Task number 9                           ┃ │ Task number 5               │
+                     ││ waits for a slot       │ │ gate 2 of 4: lint              │ ┃ the task changed nothing                ┃ │ all checks passed           │
+                     │╰────────────────────────╯ ╰ ✓agent ▸gates ·you ·PR ────────╯ ┗ ✓agent ✓gates ?you ·PR ━━━━━━━━━━━━━━━━━┛ ╰ ✓agent ✓gates -you ·PR ─────╯
+                     │
+                     │                           ╭─ ▸ 3 ───────────────────── 8m ─╮ ╭─ ✗ 6 ───────────────────────────── 25m ─╮
+                     │                           │ Task number 3                  │ │ Task number 6                           │
+                     │                           │ the agent works                │ │ test: exit code 101                     │
+                     │                           ╰ ▸agent ·gates ·you ·PR ────────╯ ╰ ✓agent ✗gates ?you ·PR ─────────────────╯
+                     │
+                     │                           ╭─ ▸ 2 ───────────────────── 3s ─╮ ╭─ ! 7 ────────────────────────────── 1h ─╮
+                     │                           │ Task number 2                  │ │ Task number 7                           │
+                     │                           │ setup                          │ │ agent: exit code 1                      │
+                     │                           ╰ ▸agent ·gates ·you ·PR ────────╯ ╰ !agent ·gates ?you ·PR ─────────────────╯
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │╭─ 9 Task number 9 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+                     ││ the task changed nothing                                                                                                               │
+                     ││                                                                                                                                        │
+                     ││                                                                                                                                        │
+                     ││ Task number 9 with a second line                                                                                                       │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task                                            h j k l move  / find
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:115-115 reversed
+0:116-116 bold | reversed
+0:117-117 reversed
+0:118-121 bold | reversed
+0:122-122 reversed
+0:123-125 bold | reversed
+0:126-126 reversed
+0:128-130 dim
+0:132-138 dim
+0:141-141 dim
+0:143-148 dim
+0:151-151 dim
+0:153-158 dim
+1:21-21 dim
+2:2-9 bold
+2:21-21 dim
+2:23-28 bold | dim
+2:46-46 bold | dim
+2:50-56 bold
+2:81-81 bold
+2:85-89 bold
+2:91-93 bold
+2:125-125 bold
+2:129-133 bold
+2:157-157 bold
+3:21-21 dim
+3:23-46 dim
+4:0-0 dim
+4:2-2 dim
+4:4-6 bold
+4:21-23 dim
+4:25-25 bold | dim
+4:27-27 dim
+4:29-40 dim
+4:42-44 dim
+4:46-47 dim
+4:49-50 dim
+4:52-52 bold
+4:54-54 dim
+4:56-76 dim
+4:78-79 dim
+4:81-82 dim
+4:84-85 bold
+4:87-87 bold
+4:89-89 dim
+4:91-119 bold
+4:121-123 dim
+4:125-126 bold
+4:128-129 dim
+4:131-131 bold
+4:133-133 dim
+4:135-152 dim
+4:154-155 dim
+4:157-158 dim
+5:0-0 dim
+5:3-3 reversed
+5:4-5 bold | reversed
+5:6-6 reversed
+5:12-13 dim
+5:21-22 dim
+5:47-47 dim
+5:49-49 dim
+5:82-82 dim
+5:84-84 bold
+5:86-89 bold
+5:91-96 bold
+5:98-98 bold
+5:126-126 bold
+5:128-128 dim
+5:158-158 dim
+6:21-22 dim
+6:24-28 dim
+6:30-32 dim
+6:34-34 dim
+6:36-39 dim
+6:47-47 dim
+6:49-49 dim
+6:51-54 dim
+6:56-56 dim
+6:58-59 dim
+6:61-62 dim
+6:64-67 dim
+6:82-82 dim
+6:84-84 bold
+6:126-126 bold
+6:128-128 dim
+6:130-132 dim
+6:134-139 dim
+6:141-146 dim
+6:158-158 dim
+7:21-47 dim
+7:49-49 dim
+7:58-63 bold
+7:65-68 dim
+7:70-72 dim
+7:74-82 dim
+7:84-84 bold
+7:100-103 bold
+7:105-107 dim
+7:109-126 bold
+7:128-128 dim
+7:144-147 dim
+7:149-151 dim
+7:153-158 dim
+8:21-21 dim
+9:21-21 dim
+9:49-50 dim
+9:52-52 bold
+9:54-54 dim
+9:56-76 dim
+9:78-79 dim
+9:81-82 dim
+9:87-87 bold
+9:89-89 dim
+9:121-123 dim
+10:21-21 dim
+10:49-49 dim
+10:82-82 dim
+10:86-89 bold
+10:91-96 bold
+10:98-98 bold
+11:21-21 dim
+11:49-49 dim
+11:51-53 dim
+11:55-59 dim
+11:61-65 dim
+11:82-82 dim
+12:21-21 dim
+12:49-49 dim
+12:51-56 bold
+12:58-63 dim
+12:65-68 dim
+12:70-72 dim
+12:74-82 dim
+12:93-98 bold
+12:100-103 bold
+12:105-107 dim
+13:21-21 dim
+14:21-21 dim
+14:49-50 dim
+14:52-52 bold
+14:54-54 dim
+14:56-76 dim
+14:78-79 dim
+14:81-82 dim
+14:87-87 bold
+14:89-89 dim
+14:122-123 dim
+15:21-21 dim
+15:49-49 dim
+15:82-82 dim
+15:86-89 bold
+15:91-96 bold
+15:98-98 bold
+16:21-21 dim
+16:49-49 dim
+16:51-55 dim
+16:82-82 dim
+17:21-21 dim
+17:49-49 dim
+17:51-56 bold
+17:58-63 dim
+17:65-68 dim
+17:70-72 dim
+17:74-82 dim
+17:86-91 bold
+17:93-98 dim
+17:100-103 bold
+17:105-107 dim
+18:21-21 dim
+19:21-21 dim
+20:21-21 dim
+21:21-21 dim
+22:21-21 dim
+23:21-21 dim
+24:21-21 dim
+25:21-21 dim
+26:21-21 dim
+27:21-21 dim
+28:21-21 dim
+29:21-21 dim
+30:21-21 dim
+31:21-21 dim
+32:21-21 dim
+32:25-25 bold
+32:27-30 bold
+32:32-37 bold
+32:39-39 bold
+33:21-21 dim
+34:21-21 dim
+35:21-21 dim
+36:21-21 dim
+36:24-27 dim
+36:29-34 dim
+36:36-36 dim
+36:38-41 dim
+36:43-43 dim
+36:45-50 dim
+36:52-55 dim
+37:21-21 dim
+38:2-2 dim
+38:4-6 dim
+38:8-8 dim
+38:10-16 dim
+38:21-21 dim
+39:2-6 bold
+39:15-19 bold
+39:28-28 bold
+39:40-40 bold
+39:51-51 bold
+39:60-60 bold
+39:72-72 bold
+39:81-81 bold
+39:89-89 bold
+39:139-139 dim
+39:141-141 dim
+39:143-143 dim
+39:145-145 dim
+39:147-150 dim
+39:153-153 dim
+39:155-158 dim

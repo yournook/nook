@@ -1,0 +1,105 @@
+ nook app                           3 need you  3/4 running  1 queued  1 closed
+ Needs you 3
+ ▌? 9   Task number 9                     the task changed nothing          12m
+  ✗ 6   Task number 6                     test: exit code 101               25m
+  ! 7   Task number 7                     agent: exit code 1                 1h
+ Working 3
+  ▸ 4   Task number 4                     gate 2 of 4: lint                  1m
+  ▸ 3   Task number 3                     the agent works                    8m
+  ▸ 2   Task number 2                     setup                              3s
+ Queued 1
+  · 1   Task number 1                     waits for a slot                  40s
+ Ready 1
+  ✓ 5   Task number 5                     all checks passed                  5h
+
+
+
+
+
+
+
+
+
+
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:35-35 reversed
+0:36-36 bold | reversed
+0:37-37 reversed
+0:38-41 bold | reversed
+0:42-42 reversed
+0:43-45 bold | reversed
+0:46-46 reversed
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-5 bold
+1:7-9 bold
+1:11-11 dim
+2:2-2 bold
+2:4-4 dim
+2:8-11 bold
+2:13-18 bold
+2:20-20 bold
+2:76-78 dim
+3:2-2 bold
+3:4-4 dim
+3:8-11 bold
+3:13-18 bold
+3:20-20 bold
+3:76-78 dim
+4:2-2 bold
+4:4-4 dim
+4:8-11 bold
+4:13-18 bold
+4:20-20 bold
+4:77-78 dim
+5:1-7 bold
+5:9-9 dim
+6:2-2 bold
+6:4-4 dim
+6:42-45 dim
+6:47-47 dim
+6:49-50 dim
+6:52-53 dim
+6:55-58 dim
+6:77-78 dim
+7:2-2 bold
+7:4-4 dim
+7:42-44 dim
+7:46-50 dim
+7:52-56 dim
+7:77-78 dim
+8:2-2 bold
+8:4-4 dim
+8:42-46 dim
+8:77-78 dim
+9:1-6 bold | dim
+9:8-8 dim
+10:2-2 bold | dim
+10:4-4 dim
+10:42-46 dim
+10:48-50 dim
+10:52-52 dim
+10:54-57 dim
+10:76-78 dim
+11:1-5 bold
+11:7-7 dim
+12:2-2 bold
+12:4-4 dim
+12:42-44 dim
+12:46-51 dim
+12:53-58 dim
+12:77-78 dim
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:40-40 bold
+23:51-51 bold
+23:60-60 bold
+23:72-72 bold

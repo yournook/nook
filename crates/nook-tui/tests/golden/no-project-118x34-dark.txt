@@ -1,0 +1,83 @@
+ nook
+                     │
+  Projects           │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │                                        No projects yet.
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+  + add a project    │
+  space keys
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-117 on panel
+1:21-21 yellow bold
+2:2-9 mauve bold
+2:21-21 yellow bold
+3:21-21 yellow bold
+4:21-21 yellow bold
+5:21-21 yellow bold
+6:21-21 yellow bold
+7:21-21 yellow bold
+8:21-21 yellow bold
+9:21-21 yellow bold
+10:21-21 yellow bold
+11:21-21 yellow bold
+12:21-21 yellow bold
+13:21-21 yellow bold
+14:21-21 yellow bold
+15:21-21 yellow bold
+16:21-21 yellow bold
+17:21-21 yellow bold
+17:62-63 bold
+17:65-72 bold
+17:74-77 bold
+18:21-21 yellow bold
+19:21-21 yellow bold
+20:21-21 yellow bold
+21:21-21 yellow bold
+22:21-21 yellow bold
+23:21-21 yellow bold
+24:21-21 yellow bold
+25:21-21 yellow bold
+26:21-21 yellow bold
+27:21-21 yellow bold
+28:21-21 yellow bold
+29:21-21 yellow bold
+30:21-21 yellow bold
+31:21-21 yellow bold
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 yellow bold
+33:0-0 on panel
+33:1-1 on surface
+33:2-6 yellow on surface bold
+33:7-12 on surface
+33:13-117 on panel

@@ -65,8 +65,40 @@ impl App {
         (count > 0).then_some(count)
     }
 
+    /// What can be done while the list of projects has the keys. It does not
+    /// have what can be done to a task.
+    fn sections_of_the_list(&self) -> Vec<Section> {
+        let mut all = Vec::new();
+        if !self.spaces.is_empty() {
+            let mut entries = vec![
+                does("enter", KeyCode::Enter, "go to the board"),
+                does("esc", KeyCode::Esc, "back to the project from before"),
+            ];
+            if self.is_docked() {
+                entries.push(does("b", KeyCode::Char('b'), "hide the list"));
+            }
+            entries.extend([
+                moves("1-9", "go to a project"),
+                moves("j k", "choose a project"),
+                moves("gg G", "first, last project"),
+            ]);
+            all.push(Section {
+                title: "projects".to_owned(),
+                entries,
+            });
+        }
+        all.push(Section {
+            title: "go".to_owned(),
+            entries: vec![does("q q", KeyCode::Char('q'), "leave nook")],
+        });
+        all
+    }
+
     /// What can be done on the screen now.
     pub(crate) fn sections(&self) -> Vec<Section> {
+        if self.list_has_keys() {
+            return self.sections_of_the_list();
+        }
         let mut all = Vec::new();
         let overview = self
             .current()
@@ -132,7 +164,23 @@ impl App {
                 });
             }
         }
-        let entries = match &self.details {
+        let entries = self.moves_here();
+        if !entries.is_empty() {
+            all.push(Section {
+                title: "move".to_owned(),
+                entries,
+            });
+        }
+        all.push(Section {
+            title: "go".to_owned(),
+            entries: self.ways(),
+        });
+        all
+    }
+
+    /// The keys that only move, on the screen that is shown.
+    fn moves_here(&self) -> Vec<Entry> {
+        match &self.details {
             Some(_) if self.talk.is_some() => vec![
                 moves("j k", "scroll the terminal"),
                 moves("ctrl+d/u", "by half of its height"),
@@ -155,18 +203,7 @@ impl App {
                 ]);
                 entries
             }
-        };
-        if !entries.is_empty() {
-            all.push(Section {
-                title: "move".to_owned(),
-                entries,
-            });
         }
-        all.push(Section {
-            title: "go".to_owned(),
-            entries: self.ways(),
-        });
-        all
     }
 
     /// Where the user can go from here.
@@ -228,6 +265,9 @@ impl App {
         all.push(does(":", KeyCode::Char(':'), "type a command"));
         if self.details.is_none() && self.closed.is_none() {
             all.push(does("v", KeyCode::Char('v'), "closed tasks"));
+            all.push(does("w", KeyCode::Char('w'), "projects"));
+            all.push(does("b", KeyCode::Char('b'), "hide or show the list"));
+            all.push(moves("1-9", "go to a project"));
         }
         if self.details.is_some() || self.closed.is_some() {
             all.push(leaves());

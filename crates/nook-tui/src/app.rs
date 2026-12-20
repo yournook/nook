@@ -3,7 +3,6 @@
 
 use std::time::SystemTime;
 
-#[cfg(test)]
 use nook_core::project::ProjectName;
 use nook_core::protocol::Response;
 use nook_core::subscription::{LiveTasks, TaskOverview};
@@ -19,6 +18,7 @@ use crate::field::Field;
 use crate::form::Form;
 use crate::form_view::FormHits;
 use crate::parts::{ButtonHits, Look};
+use crate::projects::{ProjectHits, ProjectList};
 use crate::reader::{Read, Results, Wanted};
 use crate::session::Command;
 use crate::space::Spaces;
@@ -263,6 +263,8 @@ pub(crate) struct Hits {
     /// The list of what can be done, if it is open: its frame, and the rows that
     /// can be chosen, with their places among all of them.
     pub(crate) menu: Option<(Rect, Vec<(Rect, usize)>)>,
+    /// The list of projects, if it is drawn.
+    pub(crate) projects: ProjectHits,
 }
 
 /// The results of the selected task, which the box under the board shows. They are
@@ -285,6 +287,11 @@ pub(crate) struct App {
     /// The projects, and which one has its board shown. What is below belongs to the
     /// shown one, or is not about a project.
     pub(crate) spaces: Spaces,
+    /// The project that was shown before the list of projects got the keys. The
+    /// list has them while this is set.
+    pub(crate) choosing: Option<ProjectName>,
+    /// How the list of projects is placed.
+    pub(crate) projects: ProjectList,
     glance: Option<Glance>,
     /// The list of the closed tasks, if it is open over the board.
     pub(crate) closed: Option<Closed>,
@@ -325,6 +332,8 @@ impl App {
     pub(crate) fn new(spaces: Spaces, theme: Theme) -> Self {
         Self {
             spaces,
+            choosing: None,
+            projects: ProjectList::default(),
             glance: None,
             closed: None,
             details: None,
@@ -396,13 +405,15 @@ impl App {
         let Some(space) = self.spaces.by_number_mut(number) else {
             return;
         };
+        let project = space.project.clone();
+        let mut begins_to_need_you = false;
         match update {
             Update::Message(Response::Error { message, .. }) => space.link = Link::Lost(message),
             Update::Message(message) => {
                 if matches!(message, Response::Snapshot { .. }) {
                     space.link = Link::Live;
                 }
-                space.live.apply(message);
+                begins_to_need_you = space.apply(message);
             }
             Update::Lost(reason) => space.link = Link::Lost(reason),
             Update::OtherVersion => space.link = Link::OtherVersion,
@@ -412,6 +423,12 @@ impl App {
         } else {
             // A conversation is only opened where the user is.
             space.sync();
+        }
+        if begins_to_need_you
+            && !self.is_open(&project)
+            && let Some(space) = self.spaces.by_project_mut(&project)
+        {
+            space.is_marked = true;
         }
     }
 
@@ -577,7 +594,12 @@ impl App {
             self.close_talk();
         }
         if let Some(id) = self.spaces.shown_mut().sync() {
-            self.open_talk(id);
+            if self.list_has_keys() {
+                // The conversation does not open over the list of projects.
+                self.bottom = Bottom::Message(waits_for_you(id));
+            } else {
+                self.open_talk(id);
+            }
         }
         self.keep_a_closed_selection();
         self.look_at_selected();
@@ -586,9 +608,6 @@ impl App {
     /// Shows the board of `project`. What is open over the board that was shown is
     /// closed, and the glance is made again. What is chosen and how far the board is
     /// scrolled stay with each project.
-    ///
-    /// No key calls it yet.
-    #[cfg(test)]
     pub(crate) fn show(&mut self, project: &ProjectName) {
         if self.spaces.shown().project == *project || self.spaces.by_project(project).is_none() {
             return;
@@ -598,6 +617,10 @@ impl App {
         self.closed = None;
         self.menu = None;
         self.command_for = None;
+        self.search = None;
+        if matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_)) {
+            self.bottom = Bottom::Keys;
+        }
         // The dialog is about a task of the board that is left.
         self.form = None;
         self.glance = None;
@@ -630,15 +653,16 @@ impl App {
 
     /// Selects a task in the next column to the left or the right that is not
     /// empty, at the same place or the last one there. The list has no columns.
-    pub(crate) fn sideways(&mut self, to_the_right: bool) {
+    /// Returns whether there was such a column.
+    pub(crate) fn sideways(&mut self, to_the_right: bool) -> bool {
         if self.layout == Layout::List {
-            return;
+            return false;
         }
         let space = self.spaces.shown();
         let board = space.board();
         let Some((group, index)) = space.selected.and_then(|id| board.position(id)) else {
             self.sync();
-            return;
+            return false;
         };
         let columns = &Group::COLUMNS;
         let from = group.column();
@@ -650,22 +674,27 @@ impl App {
         let target = candidates
             .into_iter()
             .find(|&candidate| !board.column(candidate).is_empty());
-        if let Some(target) = target {
-            let column = board.column(target);
-            self.spaces
-                .shown_mut()
-                .select(column[index.min(column.len() - 1)]);
-        }
+        let Some(target) = target else {
+            return false;
+        };
+        let column = board.column(target);
+        self.spaces
+            .shown_mut()
+            .select(column[index.min(column.len() - 1)]);
+        true
     }
 
     /// Selects the next task that needs the user, after the selected one,
-    /// going round. Says so if there is none.
+    /// going round. If none here does, the first of the next project that has one
+    /// is chosen. Says so if there is none anywhere.
     pub(crate) fn next_that_needs_you(&mut self, forward: bool) {
         let space = self.spaces.shown();
         let board = space.board();
         let needs = board.column(Group::NeedsYou);
         let Some(last) = needs.len().checked_sub(1) else {
-            self.bottom = Bottom::Message("No task needs you.".to_owned());
+            if !self.go_to_a_project_that_needs_you(forward) {
+                self.bottom = Bottom::Message("No task needs you.".to_owned());
+            }
             return;
         };
         let at = space
@@ -720,6 +749,11 @@ impl App {
             }
         }
     }
+}
+
+/// What is said about a conversation that was not opened.
+pub(crate) fn waits_for_you(task: TaskId) -> String {
+    format!("The agent of task {task} waits for you. i opens the conversation.")
 }
 
 /// Whether the number, the prompt, the reason (as it is shown, and as it was

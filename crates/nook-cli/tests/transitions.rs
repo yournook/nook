@@ -16,18 +16,20 @@ use std::process::{Child, Command, Output, Stdio};
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_client::Attempt;
-use nook_core::event::Event;
+use nook_core::event::{Event, PullRequest};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::protocol::Request;
 use nook_core::store::EventStore;
 use nook_core::task::TaskId;
 use nook_core::task::TaskState::{
-    self, Cleaned, Dropped, Error, Failed, NeedsReview, Passed, Preparing, Queued, Running,
+    self, Cleaned, Dropped, Error, Failed, Merged, NeedsReview, Passed, Preparing, Queued, Running,
     Verifying,
 };
 use nook_core::transition::{Trigger, transitions};
-use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, live_processes_in_group, wait_until};
+use nook_test_support::{
+    FakeAgent, FakeGitHub, Merge, Step, TempHome, TestRepo, live_processes_in_group, wait_until,
+};
 use rustix::process::{Pid, Signal, kill_process};
 use serde_json::Value;
 
@@ -36,7 +38,7 @@ use serde_json::Value;
 type Row = (Option<TaskState>, Trigger, &'static str, &'static str);
 
 #[rustfmt::skip]
-const CAUSED_BY: [Row; 46] = [
+const CAUSED_BY: [Row; 49] = [
     (None, Trigger::Run, "a slot was free", "a_task_passes"),
     (None, Trigger::RunAtLimit, "waiting for one of 1 slots", "queued_tasks_start_or_are_cancelled"),
     (Some(Queued), Trigger::SlotFreed, "a slot became free", "queued_tasks_start_or_are_cancelled"),
@@ -83,6 +85,9 @@ const CAUSED_BY: [Row; 46] = [
     (Some(Error), Trigger::Drop, "note 4", "tasks_are_dropped_and_run_again"),
     (Some(Dropped), Trigger::Retry, "the user asked for a retry", "tasks_are_dropped_and_run_again"),
     (Some(Dropped), Trigger::RetryAtLimit, "the user asked for a retry, which waits for one of 1 slots", "tasks_are_dropped_and_run_again"),
+    (Some(NeedsReview), Trigger::Merge, "PR #3", "merged_tasks_are_closed"),
+    (Some(Passed), Trigger::Merge, "PR #1", "merged_tasks_are_closed"),
+    (Some(Failed), Trigger::Merge, "PR #2", "merged_tasks_are_closed"),
 ];
 
 /// A check that passes.
@@ -300,6 +305,57 @@ on_fail = "review"
     fixture.nook(&["task", "retry", "3"], 0);
     fixture.wait_for_state(3, NeedsReview);
     fixture.assert_caused("tasks_are_dropped_and_run_again");
+}
+
+#[test]
+fn merged_tasks_are_closed() {
+    // Task 2 fails, and 3 needs review.
+    let config = r#"[[gate]]
+name = "test"
+command = "test $NOOK_TASK_ID != 2"
+[[gate]]
+name = "look"
+command = "test $NOOK_TASK_ID != 3"
+on_fail = "review"
+"#;
+    let fixture = Fixture::new(&FakeAgent::new().write("added", "x\n"), config);
+    let github = FakeGitHub::new(fixture.home.path());
+    let remote = github.repository();
+    let remote = remote.to_str().expect("the path is UTF-8");
+    fixture.repo.git(&["push", "-q", remote, "main"]);
+    let mut start = fixture.command(&["daemon", "start"]);
+    start
+        .env("SHELL", "/bin/sh")
+        .env("NOOK_FOLLOW_EVERY_MS", "50");
+    assert!(start.status().expect("nook should run").success());
+    let _stop = StopDaemon(&fixture.home);
+
+    for (id, code) in [(1, 0), (2, 4), (3, 6)] {
+        fixture.nook(&["run", "a prompt", "--wait"], code);
+        // Its last run was pushed. Nook itself pushes only what passed, and the last run
+        // of a task can be another one on the same commit.
+        let branch = format!("nook/{id}");
+        fixture.repo.git(&["push", "-q", remote, &branch]);
+        let number = github.open(&branch);
+        let pull_request = PullRequest {
+            number,
+            url: format!("https://github.com/yournook/app/pull/{number}"),
+            title: "t".to_owned(),
+            commit: fixture.repo.git(&["rev-parse", &branch]),
+        };
+        let mut store = EventStore::open(&NookDir::new(fixture.home.nook_dir()), &project())
+            .expect("the store should open");
+        let task = TaskId::new(id).expect("it is not 0");
+        let recorded = store.record_pull_request(task, pull_request);
+        recorded.expect("it should be recorded");
+
+        github.merge(number, Merge::Commit);
+
+        fixture.wait_for_state(id, Merged);
+        fixture.assert_status(id, Merged, &format!("PR #{number}"));
+        assert!(!fixture.worktree(id).exists());
+    }
+    fixture.assert_caused("merged_tasks_are_closed");
 }
 
 #[test]

@@ -389,7 +389,6 @@ fn draw_column(
 /// The box under the board with more of the chosen task.
 fn box_below(app: &App, overview: &TaskOverview, canvas: &mut Canvas<'_>, area: Rect) {
     let theme = app.theme;
-    let state = overview.task.state;
     let hue = hue_of(overview);
     let mut canvas = canvas.within(area);
     canvas.fill(area, theme.ground(Hue::Panel));
@@ -409,8 +408,11 @@ fn box_below(app: &App, overview: &TaskOverview, canvas: &mut Canvas<'_>, area: 
     match results {
         Some(results) if has_signals => signals(app, results, &mut canvas, inner),
         _ => {
-            let [_, style] = text_styles(theme, state, false);
-            for (line, y) in wrap(&reason(overview), room, 2).iter().zip(inner.y..) {
+            let [_, style] = text_styles(theme, overview, false);
+            for (line, y) in wrap(&reason(overview, app.clock), room, 2)
+                .iter()
+                .zip(inner.y..)
+            {
                 canvas.put(inner.x, y, line, style);
             }
         }
@@ -643,7 +645,6 @@ fn task_row(
     look: Look,
 ) {
     let theme = look.theme;
-    let state = overview.task.state;
     let hue = hue_of(overview);
     let dim = theme.fg(Hue::Dim);
     let whole = usize::from(area.width);
@@ -653,7 +654,7 @@ fn task_row(
     if chosen {
         canvas.put(x + 1, y, "▌", theme.fg(hue));
     }
-    canvas.put(x + 2, y, mark(state), theme.bold(hue));
+    canvas.put(x + 2, y, mark(overview), theme.bold(hue));
     let id = format!("{:>id_width$}", overview.task.id);
     canvas.put(x + 4, y, &id, dim);
 
@@ -670,12 +671,12 @@ fn task_row(
     } else {
         room
     };
-    let [title_style, reason_style] = text_styles(theme, state, chosen);
+    let [title_style, reason_style] = text_styles(theme, overview, chosen);
     let text = fit(title(overview), title_width);
     canvas.put(cell(start), y, &text, title_style);
     let reason_at = start + title_width + 1;
     if reason_at < end {
-        let text = fit(&reason(overview), end - 1 - reason_at);
+        let text = fit(&reason(overview, now), end - 1 - reason_at);
         canvas.put(cell(reason_at), y, &text, reason_style);
     }
     if end < whole {
@@ -755,6 +756,7 @@ mod tests {
     use nook_core::config::OnFail;
     use nook_core::event::CheckStarted;
     use nook_core::protocol::Response;
+    use nook_core::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
     use nook_core::subscription::TaskOverview;
     use nook_core::task::TaskState;
 
@@ -765,8 +767,8 @@ mod tests {
     use crate::app::{App, Update};
     use crate::details::Pane;
     use crate::fixtures::{
-        app, checked, give_results, named, open, render, results, several_signals, task, text,
-        verifying,
+        app, checked, conflicting, controls, github, give_results, named, now, open, render,
+        results, several_signals, task, text, verifying, with_check, with_review, with_status,
     };
     use crate::theme::{Depth, Scheme, Theme};
 
@@ -1072,7 +1074,7 @@ mod tests {
                 let card = rows.collect::<Vec<_>>().join("\n");
                 let mark = card.chars().find(|char| "·▸?✗!✓".contains(*char));
                 let overview = app.live.task(*id).unwrap();
-                let why = crate::card::reason(overview);
+                let why = crate::card::reason(overview, now());
                 assert!(card.contains(&why), "{card}");
                 assert!(seen.insert((mark.unwrap(), why)), "{card}");
                 if card.contains('┏') || card.contains('▌') {
@@ -1177,9 +1179,10 @@ mod tests {
             TaskState::NeedsReview,
             TaskState::Error,
             TaskState::Passed,
+            TaskState::Merged,
         ];
         let prompts = [escapes, wide, &huge, "\n\n", escapes];
-        states
+        let mut all: Vec<TaskOverview> = states
             .into_iter()
             .enumerate()
             .map(|(index, state)| {
@@ -1200,15 +1203,16 @@ mod tests {
                 }
                 overview
             })
-            .collect()
-    }
-
-    fn controls(char: char) -> bool {
-        char.is_control()
-            || matches!(
-                char,
-                '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
-            )
+            .collect();
+        // A pull request with every kind of text that GitHub brings.
+        let said = with_check(github(), escapes, PullRequestCheckOutcome::Failed);
+        let said = with_review(said, escapes, ReviewVerdict::ChangesRequested, false);
+        let mut said = conflicting(said, Some(&[escapes]));
+        said.base = escapes.to_owned();
+        let mut hostile = with_status(20, said, 4000);
+        hostile.prompt = Some(escapes.to_owned());
+        all.push(hostile);
+        all
     }
 
     #[test]

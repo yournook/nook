@@ -10,7 +10,7 @@ use super::clean::{has_worktree, remove_worktree};
 use crate::Error;
 use crate::commit::commit;
 use crate::config::LoadedConfig;
-use crate::event::{StateChanged, WorktreeCreated};
+use crate::event::{PullRequest, StateChanged, WorktreeCreated};
 use crate::git::untracked_path;
 use crate::lock::ProjectLock;
 use crate::prepared;
@@ -128,6 +128,40 @@ pub(crate) fn drop_task(
     Ok(Dropped { task, outcome })
 }
 
+/// Closes the task `id`, whose pull request `pull_request` was merged on GitHub, as
+/// [`drop_task`] gives one up: the worktree is removed, and the branch and the logs stay.
+/// Returns `None` and changes nothing if the user has to decide: the task still runs, or
+/// has something else than the commit that Nook pushed last.
+///
+/// The caller makes sure that no run of the task goes on, and that it does not start
+/// meanwhile.
+///
+/// # Errors
+///
+/// Returns the errors of [`drop_task`], except for [`Error::NotDroppable`].
+pub(crate) fn close_merged(
+    store: &mut EventStore,
+    place: &Place<'_>,
+    id: TaskId,
+    pull_request: &PullRequest,
+) -> Result<Option<Task>, Error> {
+    let _lock = ProjectLock::acquire(place.lock)?;
+    let task = store.task(id)?;
+    let is_current = task.pull_request.as_ref() == Some(pull_request);
+    if !is_current || task.commit.as_ref() != Some(&pull_request.commit) {
+        return Ok(None);
+    }
+    let reason = format!("PR #{}", pull_request.number);
+    if StateChanged::new(task.state, Trigger::Merge, reason.clone()).is_err() {
+        return Ok(None);
+    }
+    let history = History::read(&store.events(id)?);
+    let outcome = close_worktree(store, place, &task, &history)?;
+    let reason = outcome.reason(Some(reason));
+    let change = StateChanged::new(task.state, Trigger::Merge, reason)?;
+    store.change_state(id, change).map(Some)
+}
+
 /// The caller holds the [`ProjectLock`].
 fn close_worktree(
     store: &mut EventStore,
@@ -156,7 +190,8 @@ fn close_worktree(
     let settings = history.settings(place.loaded).config.worktree;
     let prepared: Vec<PathBuf> = prepared::paths(&settings).collect();
     let unchanged = untouched_copies(&git, task, history, &prepared)?;
-    let recorded = commit(&git, task, &base_commit, &prepared)?;
+    let merged = history.bases.merged(&git, &base_commit)?;
+    let recorded = commit(&git, task, &merged, &prepared)?;
     remove_worktree(place.repo, &task.worktree, unchanged)?;
     if history.base_commit.is_none() {
         // A task from before this was recorded. A later run needs it.

@@ -6,12 +6,15 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use nook_core::commits::TaskCommit;
 use nook_core::config::{OnFail, RiskLevel};
 use nook_core::event::{
-    CheckOutcome, CheckResult, CheckStarted, DiffSummary, FileChange, MatchedRiskRule, PullRequest,
-    Risk, Signal, SignalKind, Subject,
+    CheckOutcome, CheckResult, CheckStarted, DiffSummary, Event as Recorded, FileChange,
+    MatchedRiskRule, PullRequest, RecordedEvent, Risk, Signal, SignalKind, Subject,
 };
 use nook_core::issue::{Issue, OpenIssue, OpenIssues};
 use nook_core::protocol::Response;
-use nook_core::pull_request::{Plan, Target};
+use nook_core::pull_request::{
+    Comment, Conflict, Mergeability, Plan, PullRequestCheck, PullRequestCheckOutcome,
+    PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Target,
+};
 use nook_core::status::{CheckReport, StepLog, TaskDetails, TaskReport};
 use nook_core::subscription::{Slots, TaskOverview};
 use nook_core::task::{TaskId, TaskState};
@@ -82,6 +85,8 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
             _ => None,
         },
         pull_request: None,
+        pull_request_status: None,
+        pull_request_unreachable: None,
         issue: None,
     }
 }
@@ -171,6 +176,148 @@ pub(crate) fn pull_request(id: u64) -> PullRequest {
         title: format!("Task number {id}"),
         commit: "c0de".to_owned(),
     }
+}
+
+/// What GitHub says of pull request 40 when nothing is wrong with it: open, on the
+/// commit of [`task`], into `main`, and no check, review, or comment yet.
+pub(crate) fn github() -> PullRequestStatus {
+    PullRequestStatus {
+        state: PullRequestState::Open,
+        commit: "c0de".to_owned(),
+        base: "main".to_owned(),
+        base_commit: Some("ba5e".to_owned()),
+        mergeability: Mergeability::Clean,
+        checks: Vec::new(),
+        reviews: Vec::new(),
+        comments: Vec::new(),
+        has_more: false,
+    }
+}
+
+/// `status` with a check of this `outcome`.
+pub(crate) fn with_check(
+    mut status: PullRequestStatus,
+    name: &str,
+    outcome: PullRequestCheckOutcome,
+) -> PullRequestStatus {
+    status.checks.push(PullRequestCheck {
+        name: name.to_owned(),
+        outcome,
+        url: None,
+        job: None,
+        log: None,
+    });
+    status
+}
+
+/// `status` with the log of the check `name`.
+pub(crate) fn with_log(mut status: PullRequestStatus, name: &str) -> PullRequestStatus {
+    for check in status.checks.iter_mut().filter(|check| check.name == name) {
+        check.log = Some(PathBuf::from(format!("/logs/pull-request/{name}.log")));
+    }
+    status
+}
+
+/// `status` with the review of `author`.
+pub(crate) fn with_review(
+    mut status: PullRequestStatus,
+    author: &str,
+    verdict: ReviewVerdict,
+    is_answered: bool,
+) -> PullRequestStatus {
+    status.reviews.push(Review {
+        id: format!("review-{}", status.reviews.len() + 1),
+        author: author.to_owned(),
+        verdict,
+        is_answered,
+    });
+    status
+}
+
+/// `status` with a comment of `author`, on the line of a file if `place` is given.
+pub(crate) fn with_comment(
+    mut status: PullRequestStatus,
+    author: &str,
+    place: Option<(&str, u64)>,
+    body: &str,
+) -> PullRequestStatus {
+    status.comments.push(Comment {
+        author: author.to_owned(),
+        path: place.map(|(path, _)| path.to_owned()),
+        line: place.map(|(_, line)| line),
+        body: body.to_owned(),
+    });
+    status
+}
+
+/// `status` of a pull request that conflicts with its base, in these files if they
+/// are known.
+pub(crate) fn conflicting(
+    mut status: PullRequestStatus,
+    files: Option<&[&str]>,
+) -> PullRequestStatus {
+    status.mergeability = Mergeability::Conflict(Conflict {
+        base_commit: "ba5e".to_owned(),
+        files: files.map(|files| files.iter().map(|file| (*file).to_owned()).collect()),
+    });
+    status
+}
+
+/// `status` of a pull request in `state`.
+pub(crate) fn in_state(
+    mut status: PullRequestStatus,
+    state: PullRequestState,
+) -> PullRequestStatus {
+    status.state = state;
+    status
+}
+
+/// A Passed task with pull request 40, about which GitHub said `status` last.
+pub(crate) fn with_status(id: u64, status: PullRequestStatus, seconds: u64) -> TaskOverview {
+    TaskOverview {
+        previous_state: Some(TaskState::Verifying),
+        pull_request: Some(pull_request(id)),
+        pull_request_status: Some(status),
+        ..task(id, TaskState::Passed, "every check passed", seconds)
+    }
+}
+
+/// Tells the app that GitHub said `status` of the pull request of task `id`, as an
+/// event of the subscription does.
+pub(crate) fn observe(app: &mut App, id: u64, status: PullRequestStatus) {
+    let event = Recorded::PullRequestObserved(Box::new(status));
+    happened(app, id, event);
+}
+
+/// Tells the app that GitHub has not answered for `seconds`, the last time at `now`.
+pub(crate) fn lose_github(app: &mut App, id: u64, seconds: u64) {
+    let last_answer = now() - Duration::from_secs(seconds);
+    let detail = "gh: could not resolve host".to_owned();
+    let event = Recorded::PullRequestUnreachable(PullRequestUnreachable {
+        last_answer,
+        detail,
+    });
+    happened(app, id, event);
+}
+
+/// Tells the app that `event` was recorded for task `id`.
+fn happened(app: &mut App, id: u64, event: Recorded) {
+    let recorded = RecordedEvent {
+        seq: 100,
+        task: TaskId::new(id).unwrap(),
+        recorded_at: now(),
+        event,
+    };
+    app.daemon(Update::Message(Response::Event(Box::new(recorded))));
+}
+
+/// `overview` after GitHub has not answered for `seconds`, the last time at `now`.
+pub(crate) fn unreachable_for(mut overview: TaskOverview, seconds: u64) -> TaskOverview {
+    overview.pull_request_unreachable = Some(PullRequestUnreachable {
+        last_answer: now() - Duration::from_secs(seconds),
+        detail: "gh: could not resolve host".to_owned(),
+    });
+    overview
 }
 
 /// What the daemon would do for the pull request of task `id`, into the open one
@@ -314,6 +461,15 @@ pub(crate) fn talking_like_the_design(scheme: Scheme, size: (u16, u16)) -> App {
     app
 }
 
+/// Whether `char` can change what the terminal shows or the direction of the text.
+pub(crate) fn controls(char: char) -> bool {
+    char.is_control()
+        || matches!(
+            char,
+            '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
+        )
+}
+
 /// The text of the screen, one line per row without the spaces at its end.
 pub(crate) fn text(buffer: &Buffer) -> String {
     let mut lines = Vec::new();
@@ -355,6 +511,8 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         decision: None,
         diff: None,
         pull_request: overview.pull_request.clone(),
+        pull_request_status: overview.pull_request_status.clone(),
+        pull_request_unreachable: overview.pull_request_unreachable.clone(),
         issue: overview.issue.clone(),
         logs: vec![log("setup", "setup", true), log("agent", "agent", true)],
     };
@@ -752,6 +910,125 @@ fn results_like_the_design(chosen: &TaskOverview) -> Results {
         ),
     ];
     results
+}
+
+/// What GitHub says when mika asks for changes, with the comments of the picture
+/// `pull-request-details` of the design. The checks passed.
+pub(crate) fn mika_asks_for_changes() -> PullRequestStatus {
+    use PullRequestCheckOutcome::Passed;
+    let status = with_check(with_check(github(), "build", Passed), "test", Passed);
+    let status = with_review(status, "mika", ReviewVerdict::ChangesRequested, false);
+    let status = with_comment(status, "mika", None, "Two things before this can go in.");
+    let export = Some(("src/export.ts", 73));
+    let text = "trim() also removes spaces that belong to the name.";
+    let status = with_comment(status, "mika", export, text);
+    let help = Some(("src/main.ts", 15));
+    with_comment(status, "mika", help, "Please add a line to the help text.")
+}
+
+/// What GitHub says when a check failed and its log was fetched, and another runs.
+pub(crate) fn test_fails_on_github() -> PullRequestStatus {
+    use PullRequestCheckOutcome::{Failed, Passed, Running};
+    let status = with_check(with_check(github(), "build", Passed), "test", Failed);
+    with_log(with_check(status, "lint", Running), "test")
+}
+
+/// What GitHub says when `main` changed the files of the task, and the checks passed.
+pub(crate) fn main_moved_on() -> PullRequestStatus {
+    use PullRequestCheckOutcome::Passed;
+    let status = with_check(with_check(github(), "build", Passed), "test", Passed);
+    conflicting(status, Some(&["src/export.ts", "src/main.ts"]))
+}
+
+/// Gives `overview`, which passed, the pull request 40 of the pictures with `status`.
+fn with_github(overview: &mut TaskOverview, status: PullRequestStatus) {
+    let title = title_of(overview);
+    overview.task.state = TaskState::Passed;
+    overview.task.reason = "every check passed".to_owned();
+    overview.pull_request = Some(PullRequest {
+        title,
+        ..pull_request(overview.task.id.get())
+    });
+    overview.pull_request_status = Some(status);
+}
+
+fn title_of(overview: &TaskOverview) -> String {
+    let prompt = overview.prompt.as_deref().unwrap_or_default();
+    prompt.lines().next().unwrap_or_default().to_owned()
+}
+
+/// The tasks of [`like_the_design`], and the results of task 12, which passed, and
+/// whose pull request has the `status` of GitHub, as in the picture
+/// `pull-request-details`.
+pub(crate) fn like_the_design_with_a_review(
+    status: PullRequestStatus,
+) -> (Vec<TaskOverview>, Results) {
+    let (mut tasks, _) = like_the_design();
+    let chosen = by_id(&mut tasks, 12);
+    with_github(chosen, status);
+    let files = [
+        ("src/export.ts", Some((4, 1))),
+        ("src/main.ts", Some((1, 0))),
+    ];
+    let results = changed(
+        results(chosen),
+        &["Delete accounts never confirmed"],
+        &files,
+    );
+    let results = checked(results, "test", 0, OnFail::Fail);
+    let results = checked(results, "mutation", 0, OnFail::Review);
+    (tasks, results)
+}
+
+/// The details of task 12 of [`like_the_design_with_a_review`], open over its board.
+pub(crate) fn review_details(scheme: Scheme, size: (u16, u16), status: PullRequestStatus) -> App {
+    let (tasks, results) = like_the_design_with_a_review(status);
+    let mut app = app(scheme, tasks);
+    app.select(results.details.task.id);
+    app.settle_details();
+    render(&mut app, size.0, size.1);
+    open(&mut app, results, &text_like_the_design);
+    app
+}
+
+fn by_id(tasks: &mut [TaskOverview], id: u64) -> &mut TaskOverview {
+    let found = tasks.iter_mut().find(|task| task.task.id.get() == id);
+    found.unwrap()
+}
+
+/// The tasks of [`like_the_design`], where some have a pull request that needs the
+/// user and one that does not, and another was merged.
+pub(crate) fn like_the_design_with_pull_requests() -> Vec<TaskOverview> {
+    use PullRequestCheckOutcome::{Passed, Running};
+    let (mut tasks, _) = like_the_design();
+    let new = |id, prompt: &str, state| TaskOverview {
+        prompt: Some(prompt.to_owned()),
+        previous_state: Some(TaskState::Verifying),
+        ..task(id, state, "every check passed", 40 * 60)
+    };
+    let mut failed = new(24, "Show the plan on the invoice", TaskState::Passed);
+    with_github(&mut failed, test_fails_on_github());
+    let merged = TaskOverview {
+        previous_state: Some(TaskState::Passed),
+        pull_request: Some(PullRequest {
+            number: 38,
+            ..pull_request(25)
+        }),
+        ..task(25, TaskState::Merged, "PR #38", 2 * 86400)
+    };
+    let runs = with_check(with_check(github(), "build", Passed), "lint", Running);
+    with_github(by_id(&mut tasks, 10), runs);
+    with_github(by_id(&mut tasks, 11), main_moved_on());
+    with_github(by_id(&mut tasks, 12), mika_asks_for_changes());
+    tasks.extend([
+        failed,
+        TaskOverview {
+            prompt: Some("Add a dark mode".to_owned()),
+            ..merged
+        },
+    ]);
+    tasks.sort_by_key(|overview| overview.task.id);
+    tasks
 }
 
 /// The texts of the results of [`like_the_design`].

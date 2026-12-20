@@ -248,6 +248,7 @@ impl App {
                     format!("The worktree of task {id} was never ready. t runs it again.")
                 }
                 TaskState::Cleaned => format!("Task {id} is {state}, so its worktree is gone."),
+                TaskState::Merged => format!("Task {id} was merged, so its worktree is gone."),
                 TaskState::Dropped => {
                     format!("Task {id} is {state}, so its worktree is gone. t runs it again.")
                 }
@@ -1134,6 +1135,24 @@ mod tests {
 
         assert_eq!(started(&mut app), []);
         assert!(matches!(&app.bottom, Bottom::Wrong(why) if why.contains("never ready")));
+    }
+
+    #[test]
+    fn a_merged_task_has_nothing_to_talk_about() {
+        let merged = TaskOverview {
+            previous_state: Some(TaskState::Passed),
+            ..task(6, TaskState::Merged, "PR #38", 60)
+        };
+        let mut app = app(Scheme::Plain, vec![merged]);
+        render(&mut app, SIZE.0, SIZE.1);
+        press(&mut app, KeyCode::Char('v'));
+        press(&mut app, KeyCode::Enter);
+
+        press(&mut app, KeyCode::Char('i'));
+
+        assert_eq!(started(&mut app), []);
+        let said = Bottom::Wrong("Task 6 was merged, so its worktree is gone.".to_owned());
+        assert_eq!(app.bottom, said);
     }
 
     fn mouse(app: &mut App, kind: MouseEventKind, (column, row): (u16, u16)) {

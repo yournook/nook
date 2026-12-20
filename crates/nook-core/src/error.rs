@@ -545,6 +545,13 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    /// The log of a job on GitHub could not be written.
+    #[error("could not write the log {}", path.display())]
+    WriteJobLog {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
     /// The log directory of a task could not be deleted.
     #[error("could not delete the task logs {}", path.display())]
     DeleteTaskLogs {
@@ -669,7 +676,7 @@ fn describe_not_stoppable(id: TaskId, state: TaskState) -> String {
 fn describe_no_conversation(state: TaskState) -> &'static str {
     match state {
         TaskState::Queued => "its agent has not started yet",
-        TaskState::Cleaned => "its worktree is gone",
+        TaskState::Cleaned | TaskState::Merged => "its worktree is gone",
         TaskState::Dropped => "its worktree is gone, so retry the task instead",
         _ => "a conversation starts only about a task that has stopped",
     }

@@ -92,7 +92,7 @@ use crate::terminal::{Attachment, TerminalSize};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 25;
+pub const PROTOCOL_VERSION: u32 = 26;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -330,7 +330,7 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         after: Option<u64>,
     },
-    /// Deletes the logs of one Cleaned or Dropped task, or of all of them. It answers
+    /// Deletes the logs of one closed task, or of all of them. It answers
     /// [`Response::LogsDeleted`].
     DeleteLogs {
         /// The project of the tasks.
@@ -891,7 +891,10 @@ mod tests {
         WorktreeCreated, WorktreePrepared,
     };
     use crate::issue::{Issue, OpenIssue, OpenIssues};
-    use crate::pull_request::{Plan, Target};
+    use crate::pull_request::{
+        Comment, Conflict, Mergeability, Plan, PullRequestCheck, PullRequestCheckOutcome,
+        PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Target,
+    };
     use crate::status::{AgentReport, CheckReport, StepLog};
     use crate::subscription::{Slots, TaskOverview};
     use crate::task::TaskState;
@@ -1186,6 +1189,8 @@ mod tests {
                 }],
             }),
             pull_request: Some(sample_pull_request()),
+            pull_request_status: Some(sample_status()),
+            pull_request_unreachable: Some(sample_unreachable()),
             issue: Some(sample_issue()),
             logs: vec![
                 StepLog {
@@ -1373,6 +1378,15 @@ mod tests {
                 }),
             }),
             Event::PullRequestRecorded(sample_pull_request()),
+            Event::PullRequestObserved(Box::new(sample_status())),
+            Event::PullRequestUnreachable(sample_unreachable()),
+            Event::StateChanged(StateChanged {
+                from: TaskState::Passed,
+                to: TaskState::Merged,
+                reason: "PR #40".to_owned(),
+                decision: None,
+                retry: None,
+            }),
         ];
         (1..)
             .zip(events)
@@ -1390,6 +1404,8 @@ mod tests {
             running_check,
             commit: Some("c0ffee".to_owned()),
             pull_request: Some(sample_pull_request()),
+            pull_request_status: Some(sample_status()),
+            pull_request_unreachable: Some(sample_unreachable()),
             issue: Some(sample_issue()),
         }
     }
@@ -1409,6 +1425,68 @@ mod tests {
             url: "https://github.com/yournook/app/pull/40".to_owned(),
             title: "Fix it".to_owned(),
             commit: "c0ffee".to_owned(),
+        }
+    }
+
+    fn sample_status() -> PullRequestStatus {
+        let check = |name: &str, outcome, job: Option<u64>| PullRequestCheck {
+            name: name.to_owned(),
+            outcome,
+            url: Some("https://github.com/yournook/app/actions/runs/1/job/2".to_owned()),
+            job,
+            log: job.map(|job| format!("/n/projects/app/logs/7/pull-request/{job}.log").into()),
+        };
+        PullRequestStatus {
+            state: PullRequestState::Open,
+            commit: "c0ffee".to_owned(),
+            base: "main".to_owned(),
+            base_commit: Some("ba5e2".to_owned()),
+            mergeability: Mergeability::Conflict(Conflict {
+                base_commit: "ba5e2".to_owned(),
+                files: Some(vec!["src/lib.rs".to_owned()]),
+            }),
+            checks: vec![
+                check("build", PullRequestCheckOutcome::Passed, None),
+                check("test", PullRequestCheckOutcome::Failed, Some(2)),
+                check("lint", PullRequestCheckOutcome::Running, None),
+                check("docs", PullRequestCheckOutcome::RunningAgain, None),
+            ],
+            reviews: vec![
+                Review {
+                    id: "PRR_1".to_owned(),
+                    author: "mika".to_owned(),
+                    verdict: ReviewVerdict::ChangesRequested,
+                    is_answered: false,
+                },
+                Review {
+                    id: "PRR_2".to_owned(),
+                    author: "noor".to_owned(),
+                    verdict: ReviewVerdict::Approved,
+                    is_answered: true,
+                },
+            ],
+            comments: vec![
+                Comment {
+                    author: "mika".to_owned(),
+                    path: Some("src/lib.rs".to_owned()),
+                    line: Some(12),
+                    body: "Why 3?".to_owned(),
+                },
+                Comment {
+                    author: "noor".to_owned(),
+                    path: None,
+                    line: None,
+                    body: "Nice.".to_owned(),
+                },
+            ],
+            has_more: false,
+        }
+    }
+
+    fn sample_unreachable() -> PullRequestUnreachable {
+        PullRequestUnreachable {
+            last_answer: UNIX_EPOCH + Duration::from_millis(1_700_000_000_456),
+            detail: "no answer after 60 seconds".to_owned(),
         }
     }
 

@@ -9,6 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::Error;
+use crate::bases::Bases;
 use crate::branch::resolve_branch;
 use crate::config::{LoadedConfig, Worktree};
 use crate::event::{Event, RecordedEvent, WorktreePrepared, current_run};
@@ -43,6 +44,8 @@ pub(crate) struct History {
     /// The commit that the task branch started at. `None` if nook has not
     /// created the branch, or created it before this was recorded.
     pub(crate) base_commit: Option<String>,
+    /// The commits of the base branch that the task may have merged since.
+    pub(crate) bases: Bases,
     /// How far the worktree is.
     pub(crate) readiness: Readiness,
     /// The settings of the worktree in the last run that recorded them.
@@ -89,6 +92,7 @@ impl History {
         let mut history = Self {
             run: current_run(events),
             earlier: earlier_checks(events),
+            bases: Bases::read(events),
             ..Self::default()
         };
         for recorded in events {

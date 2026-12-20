@@ -11,7 +11,7 @@ use nook_core::task::{TaskId, TaskState};
 use ratatui::layout::{Position, Rect};
 
 use crate::asker::Ask;
-use crate::card::reason;
+use crate::card::{reason, waits_on_pull_request};
 use crate::closed::{Closed, ClosedHits, closed_tasks};
 use crate::details::{Details, Looked};
 use crate::dialog::DialogHits;
@@ -72,14 +72,18 @@ impl Group {
     /// through all tasks.
     pub(crate) const LIST: [Self; 4] = [Self::NeedsYou, Self::Working, Self::Queued, Self::Ready];
 
-    /// The group of a state, or `None` for a task that is not on the board.
-    pub(crate) fn of(state: TaskState) -> Option<Self> {
-        match state {
+    /// The group of a task, or `None` for a task that is not on the board. A task that
+    /// passed needs the user as long as its pull request does.
+    pub(crate) fn of(overview: &TaskOverview) -> Option<Self> {
+        match overview.task.state {
             TaskState::Queued => Some(Self::Queued),
             TaskState::Preparing | TaskState::Running | TaskState::Verifying => Some(Self::Working),
             TaskState::NeedsReview | TaskState::Failed | TaskState::Error => Some(Self::NeedsYou),
+            TaskState::Passed if !overview.pull_request_problems().is_empty() => {
+                Some(Self::NeedsYou)
+            }
             TaskState::Passed => Some(Self::Ready),
-            TaskState::Cleaned | TaskState::Dropped => None,
+            TaskState::Cleaned | TaskState::Dropped | TaskState::Merged => None,
         }
     }
 
@@ -124,7 +128,7 @@ impl Board {
         let mut board = Self::default();
         let mut needs_you: Vec<&TaskOverview> = Vec::new();
         for overview in live.tasks() {
-            match Group::of(overview.task.state) {
+            match Group::of(overview) {
                 Some(Group::NeedsYou) => needs_you.push(overview),
                 Some(group) => board.columns[group.column()].push(overview.task.id),
                 None => board.closed += 1,
@@ -135,11 +139,13 @@ impl Board {
         for group in [Group::Working, Group::Ready] {
             board.columns[group.column()].reverse();
         }
-        // What only waits for a decision comes first, then what failed a gate,
-        // and then what went wrong.
+        // What only waits for a decision comes first, a pull request that needs
+        // the user among it, then what failed a gate, and then what went wrong.
         needs_you.sort_by_key(|overview| {
+            let is_decision =
+                overview.task.state == TaskState::NeedsReview || waits_on_pull_request(overview);
             (
-                overview.task.state != TaskState::NeedsReview,
+                !is_decision,
                 overview.task.state == TaskState::Error,
                 std::cmp::Reverse(overview.task.id),
             )
@@ -726,7 +732,7 @@ impl App {
             .find(|&id| {
                 self.live
                     .task(id)
-                    .is_some_and(|overview| contains(overview, &needle))
+                    .is_some_and(|overview| contains(overview, &needle, self.clock))
             });
         match found {
             Some(id) if self.closed.is_some() => self.select_closed(id),
@@ -740,11 +746,159 @@ impl App {
 
 /// Whether the number, the prompt, the reason (as it is shown, and as it was
 /// recorded), or the branch of the task has `needle`, which is folded, in it.
-fn contains(overview: &TaskOverview, needle: &str) -> bool {
+fn contains(overview: &TaskOverview, needle: &str, now: SystemTime) -> bool {
     let has = |text: &str| fold(text).contains(needle);
     has(&overview.task.id.to_string())
-        || has(&reason(overview))
+        || has(&reason(overview, now))
         || has(&overview.task.reason)
         || has(&overview.task.branch)
         || overview.prompt.as_deref().is_some_and(has)
+}
+
+#[cfg(test)]
+mod tests {
+    use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
+    use nook_core::subscription::TaskOverview;
+    use nook_core::task::{TaskId, TaskState};
+    use ratatui::crossterm::event::{Event, KeyCode};
+
+    use super::{Board, Group};
+    use crate::fixtures::{
+        app, conflicting, github, in_state, observe, put, render, task, text, with_check,
+        with_review, with_status,
+    };
+    use crate::theme::Scheme;
+
+    fn ids(board: &Board, group: Group) -> Vec<u64> {
+        board.column(group).iter().map(|id| id.get()).collect()
+    }
+
+    fn mixed() -> Vec<TaskOverview> {
+        let asks = with_review(github(), "mika", ReviewVerdict::ChangesRequested, false);
+        let failed = with_check(github(), "test", PullRequestCheckOutcome::Failed);
+        let runs = with_check(github(), "lint", PullRequestCheckOutcome::Running);
+        vec![
+            task(1, TaskState::Failed, "test: exit code 1", 60),
+            task(2, TaskState::Error, "agent: exit code 1", 60),
+            task(3, TaskState::NeedsReview, "a signal", 60),
+            with_status(4, asks, 60),
+            with_status(5, conflicting(github(), None), 60),
+            with_status(6, runs, 60),
+            with_status(7, in_state(github(), PullRequestState::Merged), 60),
+            task(8, TaskState::Passed, "every check passed", 60),
+            task(9, TaskState::Running, "setup finished", 60),
+            with_status(10, failed, 60),
+            TaskOverview {
+                previous_state: Some(TaskState::Passed),
+                ..task(11, TaskState::Merged, "PR #38", 86400)
+            },
+        ]
+    }
+
+    #[test]
+    fn a_pull_request_that_needs_the_user_sorts_with_the_decisions_before_what_failed() {
+        let app = app(Scheme::Plain, mixed());
+
+        let board = app.board();
+
+        // The decisions of the user come first, the newest first, then what failed,
+        // and then what went wrong.
+        assert_eq!(ids(&board, Group::NeedsYou), [10, 7, 5, 4, 3, 1, 2]);
+        assert_eq!(ids(&board, Group::Ready), [8, 6]);
+        assert_eq!(ids(&board, Group::Working), [9]);
+        // A merged task is not on the board.
+        assert_eq!(board.closed, 1);
+    }
+
+    #[test]
+    fn the_head_counts_a_pull_request_that_needs_the_user_and_tab_reaches_it() {
+        let mut app = app(Scheme::Plain, mixed());
+        let screen = text(&render(&mut app, 120, 34));
+
+        assert!(
+            screen.lines().next().unwrap().contains("7 need you"),
+            "{screen}"
+        );
+        assert!(
+            screen.lines().next().unwrap().contains("1 closed"),
+            "{screen}"
+        );
+
+        let mut reached = Vec::new();
+        for _ in 0..7 {
+            app.event(Event::Key(KeyCode::Tab.into()));
+            reached.push(app.selected.unwrap().get());
+        }
+        assert_eq!(reached, [7, 5, 4, 3, 1, 2, 10]);
+    }
+
+    #[test]
+    fn a_problem_that_goes_away_brings_the_task_back_to_ready_and_the_choice_follows() {
+        let asks = with_review(github(), "mika", ReviewVerdict::ChangesRequested, false);
+        let mut app = app(
+            Scheme::Plain,
+            vec![
+                task(1, TaskState::NeedsReview, "a signal", 60),
+                with_status(2, asks, 60),
+                task(3, TaskState::Passed, "every check passed", 60),
+            ],
+        );
+        render(&mut app, 120, 34);
+        app.select(TaskId::new(2).unwrap());
+        assert_eq!(
+            app.board().position(app.selected.unwrap()).unwrap().0,
+            Group::NeedsYou
+        );
+
+        // The agent answered, and Nook pushed.
+        let answered = with_review(github(), "mika", ReviewVerdict::ChangesRequested, true);
+        observe(&mut app, 2, answered);
+
+        assert_eq!(app.selected, TaskId::new(2));
+        let board = app.board();
+        assert_eq!(
+            board.position(TaskId::new(2).unwrap()).unwrap().0,
+            Group::Ready
+        );
+        assert_eq!(ids(&board, Group::NeedsYou), [1]);
+        let screen = text(&render(&mut app, 120, 34));
+        assert!(screen.contains("1 need you"), "{screen}");
+
+        // And it comes back when the reviewer asks again.
+        let again = with_review(
+            with_review(github(), "mika", ReviewVerdict::ChangesRequested, true),
+            "lee",
+            ReviewVerdict::ChangesRequested,
+            false,
+        );
+        observe(&mut app, 2, again);
+
+        assert_eq!(app.selected, TaskId::new(2));
+        assert_eq!(ids(&app.board(), Group::NeedsYou), [2, 1]);
+    }
+
+    #[test]
+    fn a_merged_task_leaves_the_board_without_a_key_press() {
+        let passed = with_status(2, github(), 60);
+        let mut app = app(
+            Scheme::Plain,
+            vec![task(1, TaskState::Failed, "f", 1), passed.clone()],
+        );
+        render(&mut app, 120, 34);
+        app.select(TaskId::new(2).unwrap());
+
+        put(
+            &mut app,
+            TaskOverview {
+                task: task(2, TaskState::Merged, "PR #40", 1).task,
+                previous_state: Some(TaskState::Passed),
+                ..passed
+            },
+        );
+
+        assert_eq!(ids(&app.board(), Group::Ready), Vec::<u64>::new());
+        assert_eq!(app.board().closed, 1);
+        // What was chosen moves to the task that is left.
+        assert_eq!(app.selected, TaskId::new(1));
+    }
 }

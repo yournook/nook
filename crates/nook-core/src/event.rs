@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 use crate::config::{Agent, Gate, LoadedConfig, OnFail, Protect, RiskLevel, RiskRule, Worktree};
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
+use crate::pull_request::{PullRequestStatus, PullRequestUnreachable};
 use crate::task::{TaskId, TaskState};
 
 /// Something that happened to a task.
@@ -83,6 +84,12 @@ pub enum Event {
     /// after each push, once GitHub has told which pull request it is.
     #[serde(rename = "pull_request_recorded")]
     PullRequestRecorded(PullRequest),
+    /// GitHub told something new about the pull request of the task.
+    #[serde(rename = "pull_request_observed")]
+    PullRequestObserved(Box<PullRequestStatus>),
+    /// GitHub began not to answer about the pull request of the task.
+    #[serde(rename = "pull_request_unreachable")]
+    PullRequestUnreachable(PullRequestUnreachable),
 }
 
 /// The data of [`Event::TaskCreated`].

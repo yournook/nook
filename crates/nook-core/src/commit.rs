@@ -23,6 +23,7 @@ use std::sync::Arc;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
+use crate::bases::Bases;
 use crate::config;
 use crate::error::describe;
 use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged};
@@ -32,13 +33,15 @@ use crate::task_git::TaskGit;
 use crate::transition::Trigger;
 
 /// Commits the changes left in the worktree of `task`, if there are any, and
-/// records and returns the commit to verify and its diff summary against `base_commit`. The
-/// whole diff goes to the file `diff`, which only its owner can read. The file
-/// is empty if nothing changed.
+/// records and returns the commit to verify and its diff summary. The whole diff
+/// goes to the file `diff`, which only its owner can read. The file is empty if
+/// nothing changed.
 ///
 /// `base_commit` is the commit that [`worktree::create`](crate::worktree::create)
-/// returned, `config` the configuration the worktree was prepared with, and `git`
-/// the one that was opened before the agent started.
+/// returned. The changes are counted against it, or against the newest commit of
+/// the base branch that the task has merged since, see `bases.rs`. `config` is
+/// the configuration the worktree was prepared with, and `git` the one that was
+/// opened before the agent started.
 ///
 /// If a step fails, the task, which must be Verifying, moves to Error with the
 /// failure as the reason, and the failure is returned. On success the state
@@ -84,11 +87,13 @@ async fn commit_and_record(
     git: &Arc<TaskGit>,
     diff: &Path,
 ) -> Result<(CommitRecorded, DiffSummary), Error> {
+    let bases = Bases::read(&store.events(task.id)?);
     let (recorded, summary) = {
         let (git, task, base_commit) = (git.clone(), task.clone(), base_commit.to_owned());
         let diff = diff.to_path_buf();
         let prepared: Vec<PathBuf> = config.copy.iter().chain(&config.shared).cloned().collect();
         spawn_blocking(move || {
+            let base_commit = bases.merged(&git, &base_commit)?;
             let recorded = commit(&git, &task, &base_commit, &prepared)?;
             let patch = git.diff(&base_commit, &recorded.commit)?;
             write_private(&diff, &patch)

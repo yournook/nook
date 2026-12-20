@@ -10,6 +10,7 @@ use nook_core::event::{
 use nook_core::paths::NookDir;
 use nook_core::pattern::PathPattern;
 use nook_core::project::{DisplayName, Project, ProjectName, Registry};
+use nook_core::pull_request::{Problem, PullRequestState, PullRequestStatus};
 use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails, TaskReport};
 use nook_core::task::{TaskId, TaskState};
 use serde::Serialize;
@@ -165,6 +166,34 @@ fn agent_line(agent: &str, interactive: bool) -> String {
     format!("{agent}{how}")
 }
 
+/// What GitHub says about a pull request, with what needs the user first.
+fn pull_request_line(status: &PullRequestStatus, problems: &[Problem]) -> String {
+    if problems.is_empty() {
+        let state = match status.state {
+            PullRequestState::Open => "open",
+            PullRequestState::Merged => "merged",
+            PullRequestState::Closed => "closed",
+        };
+        return state.to_owned();
+    }
+    let problems: Vec<_> = problems.iter().map(Problem::to_string).collect();
+    problems.join(", ")
+}
+
+/// The pull request of a task, what GitHub says about it, and why it says nothing newer.
+fn pull_request_facts(details: &TaskDetails) -> Vec<(&'static str, String)> {
+    let problems = details.pull_request_problems();
+    let open = details.pull_request.as_ref();
+    let status = details.pull_request_status.as_ref();
+    let unreachable = details.pull_request_unreachable.as_ref();
+    let facts = [
+        open.map(|open| ("pull request", open.url.clone())),
+        status.map(|status| ("on GitHub", pull_request_line(status, &problems))),
+        unreachable.map(|unreachable| ("no answer", unreachable.detail.clone())),
+    ];
+    facts.into_iter().flatten().collect()
+}
+
 fn details(details: &TaskDetails) -> String {
     let TaskDetails {
         task,
@@ -183,7 +212,9 @@ fn details(details: &TaskDetails) -> String {
         signals,
         decision,
         diff,
-        pull_request,
+        pull_request: _,
+        pull_request_status: _,
+        pull_request_unreachable: _,
         logs,
     } = details;
     let agent = agent.as_ref().map(|agent| agent_line(agent, *interactive));
@@ -209,9 +240,8 @@ fn details(details: &TaskDetails) -> String {
     if let Some(commit) = commit {
         facts.push(["commit", commit]);
     }
-    if let Some(open) = pull_request {
-        facts.push(["pull request", &open.url]);
-    }
+    let on_github = pull_request_facts(details);
+    facts.extend(on_github.iter().map(|(name, text)| [*name, text]));
     let runs_text = runs.to_string();
     if *runs > 1 {
         facts.push(["runs", &runs_text]);

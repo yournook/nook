@@ -26,6 +26,8 @@ mod decide;
 mod details;
 #[path = "../drop.rs"]
 mod drop;
+#[path = "../follow.rs"]
+mod follow;
 #[path = "../home_config.rs"]
 mod home_config;
 #[path = "../init.rs"]

@@ -44,6 +44,10 @@ const EXIT_TASK_NEEDS_REVIEW: u8 = 6;
 /// test that is killed leaves no daemon behind.
 const STOP_WITH_PID: &str = "NOOK_STOP_WITH_PID";
 
+/// The environment variable with how often the daemon asks GitHub about the pull
+/// requests, in milliseconds. Only for tests.
+const FOLLOW_EVERY: &str = "NOOK_FOLLOW_EVERY_MS";
+
 /// How often the daemon checks whether the process of [`STOP_WITH_PID`] is there.
 const STOP_WITH_INTERVAL: Duration = Duration::from_millis(500);
 
@@ -136,7 +140,7 @@ enum Command {
     /// Show the tasks of the current project.
     ///
     /// Lists every open task with its state, its branch, and the reason for the
-    /// state, and says how many are closed: cleaned or dropped. With a task ID,
+    /// state, and says how many are closed: merged, cleaned, or dropped. With a task ID,
     /// open or closed, shows the agent, the scope, what you wrote, the
     /// whole text that the agent got if it differs, the check results, why the
     /// task needs review, the changed files, and the log files of that task.
@@ -407,7 +411,7 @@ enum TaskCommand {
     },
     /// Delete the logs of a closed task, or of every closed task.
     ///
-    /// A task is closed once it is cleaned or dropped.
+    /// A task is closed once its pull request is merged, or it is cleaned or dropped.
     ///
     /// The logs hold the output of setup, the agent, and the checks. What
     /// `nook status` shows of the task besides them is kept.
@@ -683,6 +687,22 @@ fn stop_with_test() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// How often to ask GitHub, if [`FOLLOW_EVERY`] says it.
+fn follow_interval() -> anyhow::Result<Option<Duration>> {
+    let Some(value) = std::env::var_os(FOLLOW_EVERY) else {
+        return Ok(None);
+    };
+    let millis = value.to_str().and_then(|value| value.parse().ok());
+    millis
+        .map(|millis| Some(Duration::from_millis(millis)))
+        .with_context(|| {
+            format!(
+                "{FOLLOW_EVERY} is not a number of milliseconds: {}",
+                value.display()
+            )
+        })
+}
+
 /// Runs the daemon in the foreground, logging to `daemon.log` in the data
 /// directory. With `new_session`, it first leaves the terminal it was started
 /// from, so that no login shell, agent, or check can read from it.
@@ -691,6 +711,7 @@ fn run_daemon(new_session: bool) -> anyhow::Result<()> {
         setsid().context("could not start a new session")?;
     }
     stop_with_test()?;
+    let follow_interval = follow_interval()?;
     let nook = NookDir::from_home()?;
     nook.create()
         .with_context(|| format!("could not create {}", nook.root().display()))?;
@@ -699,7 +720,13 @@ fn run_daemon(new_session: bool) -> anyhow::Result<()> {
         .enable_all()
         .build()
         .context("could not start the async runtime")?;
-    let result = runtime.block_on(async { Daemon::start(&nook).await?.run().await });
+    let result = runtime.block_on(async {
+        let mut daemon = Daemon::start(&nook).await?;
+        if let Some(interval) = follow_interval {
+            daemon = daemon.follow_every(interval);
+        }
+        daemon.run().await
+    });
     // Dropping the runtime would wait for a git command that hangs.
     runtime.shutdown_background();
     Ok(result?)

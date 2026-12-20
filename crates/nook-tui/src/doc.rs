@@ -29,6 +29,8 @@ pub(crate) enum Kind {
     Log,
     /// The output of [`patch`](crate::patch::readable).
     Patch,
+    /// Lines that were given with their kinds, as in [`Doc::styled`].
+    Styled,
 }
 
 /// What a line of a patch or a log is.
@@ -41,6 +43,12 @@ pub(crate) enum LineKind {
     File,
     /// It reports that something went wrong.
     Failure,
+    /// It says what waits for the user.
+    Waits,
+    /// It names a person.
+    Author,
+    /// It matters less.
+    Quiet,
 }
 
 /// Bytes with an index of their lines.
@@ -53,6 +61,8 @@ pub(crate) struct Doc {
     /// How many bytes were turned into text so far. A test checks with it that a
     /// drawing does not read more than it shows.
     formatted: Cell<usize>,
+    /// The kind of each line that ends with a line break, for [`Kind::Styled`].
+    styles: Vec<LineKind>,
 }
 
 impl Doc {
@@ -62,7 +72,20 @@ impl Doc {
             bytes: Vec::new(),
             starts: vec![0],
             formatted: Cell::new(0),
+            styles: Vec::new(),
         }
+    }
+
+    /// A text of these lines, each of its own kind. A line break in a line is
+    /// a space.
+    pub(crate) fn styled<'a>(lines: impl IntoIterator<Item = (LineKind, &'a str)>) -> Self {
+        let mut doc = Self::new(Kind::Styled);
+        for (kind, text) in lines {
+            doc.push(text.replace('\n', " ").as_bytes());
+            doc.push(b"\n");
+            doc.styles.push(kind);
+        }
+        doc
     }
 
     /// Adds what comes after the bytes it has.
@@ -150,6 +173,12 @@ impl Doc {
     pub(crate) fn line_kind(&self, mut line: usize) -> LineKind {
         if self.kind == Kind::Plain {
             return LineKind::Plain;
+        }
+        if self.kind == Kind::Styled {
+            // A line that was split is of the kind of the whole.
+            let before = &self.bytes[..self.starts[line]];
+            let at = before.split(|&byte| byte == b'\n').count() - 1;
+            return self.styles.get(at).copied().unwrap_or(LineKind::Plain);
         }
         while line > 0 && self.bytes[self.starts[line] - 1] != b'\n' {
             line -= 1;
@@ -276,6 +305,13 @@ impl Pager {
             pager.go_to_start();
         }
         pager
+    }
+
+    /// Shows `doc` in place of the one it has, where the user was.
+    pub(crate) fn replace(&mut self, doc: Doc) {
+        self.doc = doc;
+        (self.found, self.about, self.wanted) = (None, None, None);
+        self.shown = (0, 0);
     }
 
     pub(crate) fn go_to_start(&mut self) {
@@ -645,5 +681,54 @@ mod tests {
             .collect();
 
         assert_eq!(failures, [false, true, true, true, false]);
+    }
+
+    #[test]
+    fn a_styled_text_keeps_the_kind_of_each_line_also_where_a_line_is_split() {
+        let long = "x".repeat(MAX_LINE + 10);
+        let doc = Doc::styled([
+            (LineKind::Waits, "first"),
+            (LineKind::Plain, "a line\nbreak is a space"),
+            (LineKind::Author, &long),
+            (LineKind::Quiet, "last"),
+        ]);
+
+        // The long line is two, and both are of its kind.
+        let kinds: Vec<LineKind> = (0..doc.len()).map(|line| doc.line_kind(line)).collect();
+        assert_eq!(
+            kinds,
+            [
+                LineKind::Waits,
+                LineKind::Plain,
+                LineKind::Author,
+                LineKind::Author,
+                LineKind::Quiet,
+            ]
+        );
+        assert_eq!(doc.rows(1, 40), ["a line break is a space"]);
+    }
+
+    #[test]
+    fn a_pager_keeps_its_place_when_it_shows_another_text() {
+        let lines = |count: usize, mark: &str| {
+            let lines: Vec<String> = (0..count).map(|line| format!("{mark} {line}")).collect();
+            Doc::styled(lines.iter().map(|line| (LineKind::Plain, line.as_str())))
+        };
+        let mut pager = Pager::new(lines(50, "old"), false);
+        view(&mut pager, 20, 5);
+        pager.scroll(10);
+
+        pager.replace(lines(50, "new"));
+
+        assert_eq!(
+            view(&mut pager, 20, 5),
+            ["new 10", "new 11", "new 12", "new 13", "new 14"]
+        );
+        // A text that is shorter than the place keeps the end in view.
+        pager.replace(lines(8, "short"));
+        assert_eq!(
+            view(&mut pager, 20, 5),
+            ["short 3", "short 4", "short 5", "short 6", "short 7"]
+        );
     }
 }

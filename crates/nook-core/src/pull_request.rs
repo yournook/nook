@@ -13,6 +13,9 @@
 //! missing, and a pull request that is open for the branch is used and not opened
 //! twice.
 
+mod answer;
+mod status;
+
 use std::io;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
@@ -25,6 +28,7 @@ use tokio::runtime::Handle;
 use tokio::time::timeout;
 
 use crate::Error;
+use crate::bases::{Bases, has_commit};
 use crate::branch::ensure_at;
 use crate::environment::Environment;
 use crate::event::{CheckOutcome, PullRequest, Verdict};
@@ -35,11 +39,21 @@ use crate::status::TaskDetails;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 
+pub(crate) use answer::BATCH;
+pub(crate) use status::problems;
+pub use status::{
+    Comment, Conflict, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome,
+    PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict,
+};
+
 /// The remote that Nook pushes to.
 const REMOTE: &str = "origin";
 
 /// How long a push may take. A hook of the repository can run meanwhile.
 const PUSH_TIMEOUT: Duration = Duration::from_mins(10);
+
+/// How long getting the base branch from GitHub may take.
+const FETCH_TIMEOUT: Duration = Duration::from_mins(2);
 
 /// How long GitHub may take to answer.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(60);
@@ -78,7 +92,8 @@ pub struct Plan {
 }
 
 /// The commit that a pull request of a task lacks: one with changes that passed, and
-/// that Nook has not pushed to the pull request yet.
+/// that Nook has not pushed to the pull request yet. One that was closed without a merge
+/// lacks every commit, because another one can take its place.
 ///
 /// # Errors
 ///
@@ -89,16 +104,20 @@ pub fn commit_to_push<'a>(
     (id, state): (TaskId, TaskState),
     commit: Option<&'a str>,
     pull_request: Option<&PullRequest>,
+    status: Option<&PullRequestStatus>,
 ) -> Result<&'a str, Error> {
     if state != TaskState::Passed {
         return Err(Error::NotPassed { id, state });
     }
     let commit = commit.ok_or(Error::NothingToPush { id })?;
+    let is_closed = status.is_some_and(|status| status.state == PullRequestState::Closed);
     match pull_request {
-        Some(pull_request) if pull_request.commit == commit => Err(Error::PullRequestUpToDate {
-            id,
-            number: pull_request.number,
-        }),
+        Some(pull_request) if pull_request.commit == commit && !is_closed => {
+            Err(Error::PullRequestUpToDate {
+                id,
+                number: pull_request.number,
+            })
+        }
         _ => Ok(commit),
     }
 }
@@ -122,9 +141,12 @@ impl Push<'_> {
     /// `details` are those of the task.
     pub(crate) fn plan(&self, store: &EventStore, details: &TaskDetails) -> Result<Plan, Error> {
         let (task, target, open) = self.find(store)?;
+        // What GitHub named as its own is there, although no remote branch knows it.
+        let seen = Bases::read(&store.events(self.id)?).on_github(self.repo)?;
         let missing = |commit: &str| {
             let remotes = format!("--remotes={REMOTE}");
-            let args = ["rev-list", "--count", commit, "--not", &remotes];
+            let mut args = vec!["rev-list", "--count", commit, "--not", &remotes];
+            args.extend(seen.iter().map(String::as_str));
             run_git(self.repo, &args).map(|count| count.trim().parse().unwrap_or(0))
         };
         let from_base = match &details.diff {
@@ -185,7 +207,16 @@ impl Push<'_> {
             title: opened.title,
             commit: target.commit.clone(),
         };
-        store.record_pull_request(self.id, pull_request.clone())?;
+        let before = task
+            .pull_request
+            .as_ref()
+            .zip(task.pull_request_status.clone());
+        let status = before
+            .filter(|(known, status)| {
+                known.number == pull_request.number && status.state == PullRequestState::Open
+            })
+            .map(|(_, status)| status.after_push(pull_request.commit.clone()));
+        store.record_push(self.id, pull_request.clone(), status)?;
         tracing::info!(task = %self.id, url = pull_request.url, "pushed the task to its pull request");
         Ok((task, pull_request))
     }
@@ -199,6 +230,7 @@ impl Push<'_> {
                 (task.id, task.state),
                 task.commit.as_deref(),
                 task.pull_request.as_ref(),
+                task.pull_request_status.as_ref(),
             )?
             .to_owned();
             ensure_at(self.repo, self.id, &task.branch, &commit, "pushed")?;
@@ -269,6 +301,45 @@ fn push_failure(stdout: &str, stderr: &str) -> String {
     } else {
         all.join(" ")
     }
+}
+
+/// The repository on GitHub that `pull_request` is in.
+pub(crate) fn repository_with(pull_request: &PullRequest) -> Option<String> {
+    let (repository, _) = pull_request.url.rsplit_once("/pull/")?;
+    parse_url(repository)
+}
+
+/// Gets `commit` from GitHub, unless the repository `repo` has it. No ref of the
+/// repository changes.
+pub(crate) fn fetch(repo: &Path, environment: &Environment, commit: &str) -> Result<(), Error> {
+    if has_commit(repo, commit)? {
+        return Ok(());
+    }
+    let mut git = Command::new("git");
+    environment.apply_alone(&mut git);
+    set_up(&mut git, repo);
+    let args = [
+        "fetch",
+        "--quiet",
+        "--no-tags",
+        "--no-write-fetch-head",
+        "--no-recurse-submodules",
+        "--no-auto-maintenance",
+        REMOTE,
+        commit,
+    ];
+    git.env("GIT_TERMINAL_PROMPT", "0").args(args);
+    let failed = |detail: String| Error::Git {
+        command: "fetch".to_owned(),
+        detail,
+    };
+    let output = run(git, &[], FETCH_TIMEOUT).map_err(|error| failed(error.to_string()))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    Err(failed(
+        String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+    ))
 }
 
 /// The repository on GitHub that a push to [`REMOTE`] goes to.
@@ -418,35 +489,59 @@ impl GitHub<'_> {
         path: &str,
         input: Option<&Value>,
     ) -> Result<T, Error> {
-        let failed = |detail: String| Error::GitHub { detail };
+        let path = format!("repos/{}/{path}", self.repository);
+        let mut args = vec![path.as_str()];
+        if input.is_some() {
+            args.extend(["--method", "POST", "--input", "-"]);
+        }
+        let input = input.map_or_else(String::new, Value::to_string);
+        let output = self.call(&args, input.as_bytes())?;
+        if let Some(error) = self.failure(&output) {
+            return Err(error);
+        }
+        serde_json::from_slice(&output.stdout).map_err(|error| Error::GitHub {
+            detail: format!("the answer cannot be read: {error}"),
+        })
+    }
+
+    /// Asks for `path` of the repository, which is not JSON.
+    fn read(&self, path: &str) -> Result<Vec<u8>, Error> {
+        let path = format!("repos/{}/{path}", self.repository);
+        let output = self.call(&[&path], &[])?;
+        self.failure(&output).map_or(Ok(output.stdout), Err)
+    }
+
+    /// Runs `gh api` with `args`.
+    fn call(&self, args: &[&str], input: &[u8]) -> Result<Output, Error> {
         let mut gh = Command::new("gh");
         self.environment
             .apply_alone(&mut gh)
             .env("GH_PROMPT_DISABLED", "1")
             .args(["api", "--hostname", "github.com"])
-            .arg(format!("repos/{}/{path}", self.repository));
-        if input.is_some() {
-            gh.args(["--method", "POST", "--input", "-"]);
-        }
-        let input = input.map_or_else(String::new, Value::to_string);
-        let output = run(gh, input.as_bytes(), ANSWER_TIMEOUT).map_err(|error| {
+            .args(args);
+        run(gh, input, ANSWER_TIMEOUT).map_err(|error| {
             if error.kind() == io::ErrorKind::NotFound {
                 Error::GitHubCliMissing
             } else {
-                failed(error.to_string())
+                Error::GitHub {
+                    detail: error.to_string(),
+                }
             }
-        })?;
+        })
+    }
+
+    /// Why `gh` failed, if it did.
+    fn failure(&self, output: &Output) -> Option<Error> {
         if output.status.success() {
-            return serde_json::from_slice(&output.stdout)
-                .map_err(|error| failed(format!("the answer cannot be read: {error}")));
+            return None;
         }
         let said = String::from_utf8_lossy(&output.stderr);
         // `gh` ends with 4 if it has no login.
         if output.status.code() == Some(4) {
-            return Err(Error::GitHubLoginMissing);
+            return Some(Error::GitHubLoginMissing);
         }
         if said.contains("(HTTP 404)") {
-            return Err(Error::NoAccessToRepository {
+            return Some(Error::NoAccessToRepository {
                 repository: self.repository.to_owned(),
             });
         }
@@ -454,11 +549,13 @@ impl GitHub<'_> {
             .lines()
             .map(|line| line.trim().trim_start_matches("gh: "));
         let lines: Vec<&str> = lines.filter(|line| !line.is_empty()).collect();
-        Err(failed(if lines.is_empty() {
-            format!("gh {}", crate::error::describe_exit(output.status))
-        } else {
-            lines.join(" ")
-        }))
+        Some(Error::GitHub {
+            detail: if lines.is_empty() {
+                format!("gh {}", crate::error::describe_exit(output.status))
+            } else {
+                lines.join(" ")
+            },
+        })
     }
 }
 
@@ -512,7 +609,7 @@ mod tests {
         let states: HashSet<TaskState> = transitions().map(|(_, _, to)| to).collect();
         assert!(states.contains(&TaskState::Passed));
         for state in states {
-            let found = commit_to_push((id, state), Some("c2"), None);
+            let found = commit_to_push((id, state), Some("c2"), None, None);
             match found {
                 Ok(commit) => assert_eq!((state, commit), (TaskState::Passed, "c2")),
                 Err(error) => {
@@ -523,7 +620,7 @@ mod tests {
         }
 
         let passed = (id, TaskState::Passed);
-        let unchanged = commit_to_push(passed, None, None);
+        let unchanged = commit_to_push(passed, None, None, None);
         assert!(matches!(unchanged, Err(Error::NothingToPush { .. })));
         let pushed = |commit: &str| PullRequest {
             number: 40,
@@ -532,10 +629,10 @@ mod tests {
             commit: commit.to_owned(),
         };
         assert_eq!(
-            commit_to_push(passed, Some("c2"), Some(&pushed("c1"))).unwrap(),
+            commit_to_push(passed, Some("c2"), Some(&pushed("c1")), None).unwrap(),
             "c2"
         );
-        let up_to_date = commit_to_push(passed, Some("c2"), Some(&pushed("c2")));
+        let up_to_date = commit_to_push(passed, Some("c2"), Some(&pushed("c2")), None);
         assert!(matches!(
             up_to_date,
             Err(Error::PullRequestUpToDate { number: 40, .. })

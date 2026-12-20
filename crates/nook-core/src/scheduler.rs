@@ -1096,14 +1096,15 @@ impl Scheduler {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let limit = loaded.config.max_parallel;
         let mut store = self.open_store(project)?;
-        // Held to the end. Taken before `running`, and never the other way
-        // round.
-        let _lock = ProjectLock::acquire(&self.0.nook.project_lock(project))?;
-        let task = store.task(id)?;
-        let events = store.events(id)?;
-        recheck::ensure_recheckable(&task, &events)?;
-        let recheck = Recheck::read(&task, &events)?;
-        self.wait_until_over(project, id)?;
+        // The lock is held to the end. It is taken before `running`, and never the
+        // other way round.
+        let (_lock, (task, recheck)) = self.lock_when_over(project, id, || {
+            let task = store.task(id)?;
+            let events = store.events(id)?;
+            recheck::ensure_recheckable(&task, &events)?;
+            let recheck = Recheck::read(&task, &events)?;
+            Ok((task, recheck))
+        })?;
 
         let repo = &registered.git_dir;
         ensure_at(repo, id, &task.branch, &recheck.commit, "rechecked")?;
@@ -1179,7 +1180,7 @@ impl Scheduler {
         agent: Option<String>,
     ) -> Result<Task, Error> {
         let this = self.clone();
-        spawn_blocking(move || this.retry_now(&project, id, prompt, agent.as_deref()))
+        spawn_blocking(move || this.retry_now(&project, id, prompt.as_deref(), agent.as_deref()))
             .await
             .expect("retrying a task does not panic")
     }
@@ -1188,12 +1189,15 @@ impl Scheduler {
         &self,
         project: &ProjectName,
         id: TaskId,
-        prompt: Option<String>,
+        prompt: Option<&str>,
         agent: Option<&str>,
     ) -> Result<Task, Error> {
         self.run_again(project, id, |store, history, config| {
             retry::ensure_retryable(&store.task(id)?)?;
-            let prompt = prompt.or_else(|| history.first_prompt.clone());
+            let prompt = prompt.map_or_else(
+                || history.first_prompt.clone(),
+                |prompt| Some(prompt.to_owned()),
+            );
             let agent = config.agent(agent.or(history.agent.as_deref()))?;
             if history.created_interactive {
                 agent.check_interactive(prompt.is_some())?;
@@ -1214,23 +1218,24 @@ impl Scheduler {
     }
 
     /// Starts or queues another run of the agent of a task that has ended, as `ask` says,
-    /// unless it refuses.
+    /// unless it refuses. `ask` is called again if it had to wait for the earlier run.
     fn run_again(
         &self,
         project: &ProjectName,
         id: TaskId,
-        ask: impl FnOnce(&EventStore, &History, &Config) -> Result<Again, Error>,
+        ask: impl Fn(&EventStore, &History, &Config) -> Result<Again, Error>,
     ) -> Result<Task, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let limit = loaded.config.max_parallel;
         let mut store = self.open_store(project)?;
-        // Held to the end. Taken before `running`, and never the other way
-        // round.
-        let _lock = ProjectLock::acquire(&self.0.nook.project_lock(project))?;
-        let task = store.task(id)?;
-        let history = History::read(&store.events(id)?);
-        let again = ask(&store, &history, &loaded.config)?;
-        self.wait_until_over(project, id)?;
+        // The lock is held to the end. It is taken before `running`, and never the
+        // other way round.
+        let (_lock, (task, history, again)) = self.lock_when_over(project, id, || {
+            let task = store.task(id)?;
+            let history = History::read(&store.events(id)?);
+            let again = ask(&store, &history, &loaded.config)?;
+            Ok((task, history, again))
+        })?;
         // Found again when the run starts.
         let repo = &registered.git_dir;
         let index = self.0.nook.task_index(project, id);
@@ -1299,18 +1304,19 @@ impl Scheduler {
     fn start_conversation_now(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let mut store = self.open_store(project)?;
-        // Held to the end. Taken before `running`, and never the other way
-        // round.
-        let _lock = ProjectLock::acquire(&self.0.nook.project_lock(project))?;
-        let task = store.task(id)?;
-        conversation::ensure_stopped(&task)?;
-        let history = History::read(&store.events(id)?);
-        if !history.is_ready() {
-            return Err(Error::NeverPrepared { id });
-        }
-        let agent = loaded.config.agent(history.agent.as_deref())?;
-        agent.check_interactive(true)?;
-        self.wait_until_over(project, id)?;
+        // The lock is held to the end. It is taken before `running`, and never the
+        // other way round.
+        let (_lock, (task, history, agent)) = self.lock_when_over(project, id, || {
+            let task = store.task(id)?;
+            conversation::ensure_stopped(&task)?;
+            let history = History::read(&store.events(id)?);
+            if !history.is_ready() {
+                return Err(Error::NeverPrepared { id });
+            }
+            let agent = loaded.config.agent(history.agent.as_deref())?;
+            agent.check_interactive(true)?;
+            Ok((task, history, agent))
+        })?;
         // Found again when the run starts.
         let repo = &registered.git_dir;
         let index = self.0.nook.task_index(project, id);
@@ -1337,28 +1343,55 @@ impl Scheduler {
         Ok(task)
     }
 
+    /// Takes the project lock once the run of task `id` that ended is over, and returns
+    /// it with what `check` returns under it.
+    ///
+    /// `check` refuses a task that has not ended. It is asked before the wait, so that a
+    /// refusal does not wait, and again after it, because another request may have
+    /// taken the lock first.
+    ///
+    /// The caller must not hold `running`.
+    fn lock_when_over<T>(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        check: impl Fn() -> Result<T, Error>,
+    ) -> Result<(ProjectLock, T), Error> {
+        let path = self.0.nook.project_lock(project);
+        loop {
+            let lock = ProjectLock::acquire(&path)?;
+            let checked = check()?;
+            // Only a holder of the lock starts another run of a task that has ended.
+            if self.is_over(project, id)? {
+                return Ok((lock, checked));
+            }
+            drop(lock);
+            self.wait_until_over(project, id)?;
+        }
+    }
+
     /// Waits until the run of task `id` that ended has let go of everything: its
     /// interrupt, which is removed after the end is recorded, and its index, which
     /// is deleted when its Git is dropped. Waits for nothing if no run is on.
     ///
-    /// The caller must not hold `running`.
+    /// The caller must not hold `running`, nor the project lock, which the run takes
+    /// after its end is recorded.
     fn wait_until_over(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
         // Subscribed before the entry is looked for, so that no end is missed.
         let mut ended = self.0.ended.subscribe();
-        let key = (project.clone(), id);
-        loop {
-            let over = {
-                let running = self.running();
-                let running = running.as_ref().ok_or(Error::DaemonStopping)?;
-                !running.controls.contains_key(&key)
-            };
-            if over {
-                return Ok(());
-            }
+        while !self.is_over(project, id)? {
             tokio::runtime::Handle::current()
                 .block_on(ended.changed())
                 .expect("the scheduler keeps the sender");
         }
+        Ok(())
+    }
+
+    /// Whether no run of task `id` is on, not even one whose end is recorded.
+    fn is_over(&self, project: &ProjectName, id: TaskId) -> Result<bool, Error> {
+        let running = self.running();
+        let running = running.as_ref().ok_or(Error::DaemonStopping)?;
+        Ok(!running.controls.contains_key(&(project.clone(), id)))
     }
 
     /// Deletes the logs of task `id`, or of every closed task of `project` if
@@ -1716,22 +1749,25 @@ mod tests {
     use std::fs;
     use std::num::NonZeroUsize;
     use std::sync::Arc;
-    use std::time::Duration;
+    use std::thread;
+    use std::time::{Duration, Instant};
 
     use nook_test_support::{FakeAgent, Step, TempHome, TestRepo};
+    use tokio::sync::oneshot;
+    use tokio::task::spawn_blocking;
     use tokio::time::{resume, timeout};
 
     use super::{NewTask, STORE_RETRY, Scheduler, Work};
     use crate::Error;
     use crate::branch::BranchName;
-    use crate::event::TaskCreated;
+    use crate::event::{Event, TaskCreated};
     use crate::issue::Issue;
     use crate::lock::ProjectLock;
     use crate::paths::NookDir;
     use crate::project::ProjectName;
     use crate::store::EventStore;
     use crate::supervisor::Supervisor;
-    use crate::task::{Task, TaskState};
+    use crate::task::{Task, TaskId, TaskState};
 
     /// The project `app`, whose agent and gate do nothing.
     struct Fixture {
@@ -1973,5 +2009,120 @@ mod tests {
         drop(lock);
         ended.changed().await.unwrap();
         assert_eq!(store.events(id).unwrap(), events);
+    }
+
+    /// Blocks until `is_so`, and panics if that takes too long.
+    #[track_caller]
+    fn block_until(what: &str, is_so: impl Fn() -> bool) {
+        let start = Instant::now();
+        while !is_so() {
+            assert!(start.elapsed() < Duration::from_secs(60), "not yet: {what}");
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    /// Interrupts a task in the step `during`, and lets `ask` ask for another run of it
+    /// when the interrupted one has recorded Error and not yet compared the refs. Goes on
+    /// with the interrupted run once `ask` waits for it, and checks that the task is then
+    /// in the state `started`.
+    ///
+    /// The store signals an event after it has recorded it, and the signal waits while
+    /// somebody looks at the channel. That holds the run, and with it the thread of the
+    /// test, so everything meanwhile is done on other threads.
+    async fn run_again_while_the_earlier_run_ends(
+        during: TaskState,
+        started: TaskState,
+        ask: fn(&Scheduler, &ProjectName, TaskId) -> Result<Task, Error>,
+    ) {
+        let (agent, gate) = match during {
+            TaskState::Running => ("exec sleep 600", "true"),
+            _ => ("true", "exec sleep 600"),
+        };
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write_nook_toml(&format!(
+            "[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\n\
+             args = [\"-c\", \"{agent}\", \"{{prompt}}\"]\n\
+             interactive_args = [\"-c\", \"{agent}\", \"{{prompt}}\"]\n\
+             [[gate]]\nname = \"test\"\ncommand = \"{gate}\"\n"
+        ));
+        repo.commit("initial commit");
+        let nook = NookDir::new(home.nook_dir());
+        let project: ProjectName = "app".parse().unwrap();
+        home.register_project("app", repo.path());
+        let store = EventStore::open(&nook, &project).unwrap();
+        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let scheduler = Scheduler::new(nook, Arc::new(Supervisor::new()), environment);
+        let mut recorded = scheduler.0.recorded.subscribe();
+        let prompt = "a prompt".to_owned();
+        let request = scheduler.request(project.clone(), None, None, Vec::new(), prompt);
+        let id = request.await.unwrap().id;
+        // Nothing else is recorded before the step ends.
+        let step_runs = async {
+            while store.task(id).unwrap().state != during
+                || !matches!(
+                    store.events(id).unwrap().last().unwrap().event,
+                    Event::ProcessGroupStarted(_)
+                )
+            {
+                recorded.changed().await.unwrap();
+            }
+        };
+        let in_time = timeout(Duration::from_secs(60), step_runs).await.is_ok();
+        assert!(in_time, "not {during}: {:?}", store.task(id).unwrap());
+
+        let (holds, held) = oneshot::channel();
+        let holder = spawn_blocking({
+            let (scheduler, project) = (scheduler.clone(), project.clone());
+            move || {
+                let recorded = scheduler.0.recorded.subscribe();
+                let signal = recorded.borrow();
+                holds.send(()).unwrap();
+                block_until("the task is in Error", || {
+                    store.task(id).unwrap().state == TaskState::Error
+                });
+                let asked = spawn_blocking({
+                    let scheduler = scheduler.clone();
+                    move || ask(&scheduler, &project, id)
+                });
+                block_until("the request waits for the earlier run", || {
+                    scheduler.0.ended.receiver_count() == 1
+                });
+                drop(signal);
+                asked
+            }
+        });
+        held.await.unwrap();
+        scheduler.interrupt_active(project.clone(), id).unwrap();
+        let mut asked = holder.await.unwrap();
+
+        let Ok(again) = timeout(Duration::from_secs(60), &mut asked).await else {
+            // Lets the request end, because the test cannot end before it.
+            drop(scheduler.close());
+            scheduler.0.ended.send_replace(());
+            panic!("the request and the earlier run wait for each other");
+        };
+        assert_eq!(again.unwrap().unwrap().state, started);
+        scheduler.stop(&project, id).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_retry_waits_for_a_run_that_has_yet_to_compare_the_refs() {
+        let ask = |scheduler: &Scheduler, project: &ProjectName, id| {
+            scheduler.retry_now(project, id, None, None)
+        };
+        run_again_while_the_earlier_run_ends(TaskState::Running, TaskState::Preparing, ask).await;
+    }
+
+    #[tokio::test]
+    async fn a_recheck_waits_for_a_run_that_has_yet_to_compare_the_refs() {
+        let ask = Scheduler::recheck_now;
+        run_again_while_the_earlier_run_ends(TaskState::Verifying, TaskState::Verifying, ask).await;
+    }
+
+    #[tokio::test]
+    async fn a_conversation_waits_for_a_run_that_has_yet_to_compare_the_refs() {
+        let ask = Scheduler::start_conversation_now;
+        run_again_while_the_earlier_run_ends(TaskState::Running, TaskState::Running, ask).await;
     }
 }

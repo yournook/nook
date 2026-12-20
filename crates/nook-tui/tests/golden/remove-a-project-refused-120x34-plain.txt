@@ -1,0 +1,366 @@
+ nook app                                                                   6 need you  4/4 running  1 queued  3 closed
+                     │
+  Projects           │ Queued         1   Working              4   Needs you                  6   Ready              2
+                     │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ────────── 0s ─╮ ╭─ ? 18 ─────────────── 12m ─╮ ╭─ ✓ 11 ──────── 5h ─╮
+▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread message… │ │ Add rate limiting to the … │ │ Use the new logge… │
+                     ││ waits for a s… │ │ setup                │ │ every check passed, but S… │ │ every check passed │
+ ●2 api              │╰────────────────╯ ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯ ╰────────────────────╯
+    ?2  ▸1  ✓1       │
+                     │                   ╭─ ▸ 21 ───────── 21m ─╮ ╭─ ? 16 ─────────────── 50m ─╮ ╭─ ✓ 10 ──────── 1d ─╮
+  3 website          │╭─ Remove app from nook ─────────────────────────────────────────────── ✕ ─╮ Remove the unused… │
+    ✓1               ││ /code/app                                                                │ every check passed │
+                     ││ Nook no longer shows it and runs no tasks in it.                         │────────────────────╯
+  4 docs             ││                                                                          │
+    no open tasks    ││ Nothing is deleted: the repository, its branches, its worktrees,         │
+                     ││ nook.toml, and the tasks stay as they are.                               │
+                     ││ Add it again with n, and its tasks are back.                             │
+                     ││ The project was not removed, because task 21 is running, task 23 is      │
+                     ││ queued, task 25 is being pushed; wait until every task has ended and     │
+                     ││ every push is done, stop an active task with `nook task stop <task-id>`, │
+                     ││ or cancel a queued one with `nook task drop <task-id>`                   │
+                     ││  enter remove   esc cancel                                               │
+                     │╰──────────────────────────────────────────────────────────────────────────╯
+                     │                                              ↓ 2 more
+                     │
+                     │
+                     │╭─ 18 Add rate limiting to the login endpoint ───────────────────────────────────────────────────╮
+                     ││ every check passed, but Specs are approved by humans                                           │
+                     ││                                                                                                │
+                     ││                                                                                                │
+                     ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  enter go to the board   n add   e edit   D remove   esc back   b hide                            j k choose a project
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:75-75 reversed
+0:76-76 bold | reversed
+0:77-77 reversed
+0:78-81 bold | reversed
+0:82-82 reversed
+0:83-85 bold | reversed
+0:86-86 reversed
+0:88-90 dim
+0:92-98 dim
+0:101-101 dim
+0:103-108 dim
+0:111-111 dim
+0:113-118 dim
+1:21-21 bold
+2:2-9 bold
+2:21-21 bold
+2:23-28 dim
+2:38-38 dim
+2:42-48 dim
+2:63-63 dim
+2:67-71 dim
+2:73-75 dim
+2:94-94 dim
+2:98-102 dim
+2:117-117 dim
+3:21-21 bold
+3:23-38 dim
+3:42-63 dim
+3:67-94 dim
+3:98-117 dim
+4:0-0 bold
+4:2-2 dim
+4:4-6 bold
+4:21-21 bold
+4:22-23 dim
+4:25-25 dim
+4:27-28 dim
+4:30-33 dim
+4:35-36 dim
+4:38-39 dim
+4:41-42 dim
+4:44-44 dim
+4:46-47 dim
+4:49-58 dim
+4:60-61 dim
+4:63-64 dim
+4:66-67 dim
+4:69-69 dim
+4:71-72 dim
+4:74-88 dim
+4:90-92 dim
+4:94-95 dim
+4:97-98 dim
+4:100-100 dim
+4:102-103 dim
+4:105-112 dim
+4:114-115 dim
+4:117-118 dim
+5:0-0 bold
+5:3-3 reversed
+5:4-5 bold | reversed
+5:6-6 reversed
+5:12-13 dim
+5:21-21 bold
+5:22-22 dim
+5:24-29 dim
+5:31-33 dim
+5:35-37 dim
+5:39-39 dim
+5:41-41 dim
+5:43-46 dim
+5:48-53 dim
+5:55-62 dim
+5:64-64 dim
+5:66-66 dim
+5:68-70 dim
+5:72-75 dim
+5:77-84 dim
+5:86-87 dim
+5:89-91 dim
+5:93-93 dim
+5:95-95 dim
+5:97-97 dim
+5:99-101 dim
+5:103-105 dim
+5:107-109 dim
+5:111-116 dim
+5:118-118 dim
+6:21-21 bold
+6:22-22 dim
+6:24-28 dim
+6:30-32 dim
+6:34-34 dim
+6:36-37 dim
+6:39-39 dim
+6:41-41 dim
+6:43-47 dim
+6:64-64 dim
+6:66-66 dim
+6:68-72 dim
+6:74-78 dim
+6:80-86 dim
+6:88-90 dim
+6:92-93 dim
+6:95-95 dim
+6:97-97 dim
+6:99-103 dim
+6:105-109 dim
+6:111-116 dim
+6:118-118 dim
+7:1-1 bold
+7:2-2 dim
+7:21-21 bold
+7:22-39 dim
+7:41-64 dim
+7:66-66 dim
+7:68-73 dim
+7:75-80 dim
+7:82-85 dim
+7:87-89 dim
+7:91-95 dim
+7:97-118 dim
+8:3-3 reversed
+8:4-5 bold | reversed
+8:6-6 reversed
+8:21-21 bold
+9:21-21 bold
+9:41-42 dim
+9:44-44 dim
+9:46-47 dim
+9:49-57 dim
+9:59-61 dim
+9:63-64 dim
+9:66-67 dim
+9:69-69 dim
+9:71-72 dim
+9:74-88 dim
+9:90-92 dim
+9:94-95 dim
+9:97-98 dim
+9:100-100 dim
+9:102-103 dim
+9:105-112 dim
+9:114-115 dim
+9:117-118 dim
+10:2-2 dim
+10:21-23 bold
+10:25-30 bold
+10:32-34 bold
+10:36-39 bold
+10:41-44 bold
+10:46-92 bold
+10:94-94 bold
+10:96-97 bold
+10:99-104 dim
+10:106-108 dim
+10:110-116 dim
+10:118-118 dim
+11:21-22 bold
+11:24-32 bold
+11:97-97 bold
+11:99-103 dim
+11:105-109 dim
+11:111-116 dim
+11:118-118 dim
+12:21-22 bold
+12:97-97 bold
+12:98-118 dim
+13:2-2 dim
+13:21-22 bold
+13:97-97 bold
+14:4-5 dim
+14:7-10 dim
+14:12-16 dim
+14:21-22 bold
+14:97-97 bold
+15:21-22 bold
+15:97-97 bold
+16:21-22 bold
+16:24-26 dim
+16:28-29 dim
+16:31-35 dim
+16:37-40 dim
+16:42-43 dim
+16:45-47 dim
+16:49-51 dim
+16:53-57 dim
+16:59-61 dim
+16:63-67 dim
+16:97-97 bold
+17:21-22 bold
+17:24-26 bold
+17:28-34 bold
+17:36-38 bold
+17:40-42 bold
+17:44-51 bold
+17:53-59 bold
+17:61-64 bold
+17:66-67 bold
+17:69-70 bold
+17:72-79 bold
+17:81-84 bold
+17:86-87 bold
+17:89-90 bold
+17:97-97 bold
+18:21-22 bold
+18:24-30 bold
+18:32-35 bold
+18:37-38 bold
+18:40-41 bold
+18:43-47 bold
+18:49-55 bold
+18:57-60 bold
+18:62-66 bold
+18:68-72 bold
+18:74-77 bold
+18:79-81 bold
+18:83-87 bold
+18:89-91 bold
+18:97-97 bold
+19:21-22 bold
+19:24-28 bold
+19:30-33 bold
+19:35-36 bold
+19:38-42 bold
+19:44-47 bold
+19:49-50 bold
+19:52-57 bold
+19:59-62 bold
+19:64-67 bold
+19:69-73 bold
+19:75-78 bold
+19:80-83 bold
+19:85-95 bold
+19:97-97 bold
+20:21-22 bold
+20:24-25 bold
+20:27-32 bold
+20:34-34 bold
+20:36-41 bold
+20:43-45 bold
+20:47-50 bold
+20:52-56 bold
+20:58-61 bold
+20:63-66 bold
+20:68-77 bold
+20:97-97 bold
+21:21-22 bold
+21:24-24 reversed
+21:25-29 bold | reversed
+21:30-30 reversed
+21:31-36 bold | reversed
+21:37-37 reversed
+21:40-42 bold
+21:97-97 bold
+22:21-97 bold
+23:21-21 bold
+23:68-68 dim
+23:70-70 dim
+23:72-75 dim
+24:21-21 bold
+25:21-21 bold
+26:21-21 bold
+26:22-23 dim
+26:25-26 dim
+26:28-30 dim
+26:32-35 dim
+26:37-44 dim
+26:46-47 dim
+26:49-51 dim
+26:53-57 dim
+26:59-66 dim
+26:68-119 dim
+27:21-21 bold
+27:22-22 dim
+27:24-28 dim
+27:30-34 dim
+27:36-42 dim
+27:44-46 dim
+27:48-52 dim
+27:54-56 dim
+27:58-65 dim
+27:67-68 dim
+27:70-75 dim
+27:119-119 dim
+28:21-21 bold
+28:22-22 dim
+28:119-119 dim
+29:21-21 bold
+29:22-22 dim
+29:119-119 dim
+30:21-21 bold
+30:22-22 dim
+30:24-28 dim
+30:30-32 dim
+30:35-37 dim
+30:39-42 dim
+30:44-51 dim
+30:53-54 dim
+30:56-58 dim
+30:60-64 dim
+30:66-73 dim
+30:76-77 dim
+30:79-86 dim
+30:88-90 dim
+30:92-94 dim
+30:96-104 dim
+30:106-107 dim
+30:109-112 dim
+30:114-116 dim
+30:119-119 dim
+31:21-21 bold
+31:22-119 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 bold
+33:2-6 bold
+33:26-26 bold
+33:34-34 bold
+33:43-43 bold
+33:54-56 bold
+33:65-65 bold
+33:99-99 dim
+33:101-101 dim
+33:103-108 dim
+33:110-110 dim
+33:112-118 dim

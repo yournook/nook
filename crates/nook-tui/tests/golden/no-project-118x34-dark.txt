@@ -15,7 +15,7 @@
                      │
                      │
                      │
-                     │                                        No projects yet.
+                     │                                  No projects yet. n adds one.
                      │
                      │
                      │
@@ -31,7 +31,7 @@
                      │
                      │
   + add a project    │
-  space keys
+  n add   space keys
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -54,9 +54,12 @@
 15:21-21 yellow bold
 16:21-21 yellow bold
 17:21-21 yellow bold
-17:62-63 bold
-17:65-72 bold
-17:74-77 bold
+17:56-57 bold
+17:59-66 bold
+17:68-71 bold
+17:73-73 bold
+17:75-78 bold
+17:80-83 bold
 18:21-21 yellow bold
 19:21-21 yellow bold
 20:21-21 yellow bold
@@ -78,6 +81,10 @@
 32:21-21 yellow bold
 33:0-0 on panel
 33:1-1 on surface
-33:2-6 yellow on surface bold
-33:7-12 on surface
-33:13-117 on panel
+33:2-2 yellow on surface bold
+33:3-7 on surface
+33:8-8 on panel
+33:9-9 on surface
+33:10-14 yellow on surface bold
+33:15-20 on surface
+33:21-117 on panel

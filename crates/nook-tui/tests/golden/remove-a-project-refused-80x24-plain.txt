@@ -1,0 +1,202 @@
+ nook app                           6 need you  4/4 running  1 queued  3 closed
+                     │
+  Projects           │ing to the login e… every check passed, but Specs ar… 12m
+                     │ API client from t… every check passed, but lint: pa… 50m
+▌ 1 app              │when the config fi… the task changed nothing           1h
+▌ ╭─ Remove app from nook ─────────────────────────────────────────────── ✕ ─╮h
+  │ /code/app                                                                │m
+ ●│ Nook no longer shows it and runs no tasks in it.                         │h
+  │                                                                          │
+  │ Nothing is deleted: the repository, its branches, its worktrees,         │s
+  │ nook.toml, and the tasks stay as they are.                               │m
+  │ Add it again with n, and its tasks are back.                             │m
+  │ The project was not removed, because task 21 is running, task 23 is      │m
+  │ queued, task 25 is being pushed; wait until every task has ended and     │
+  │ every push is done, stop an active task with `nook task stop <task-id>`, │m
+  │ or cancel a queued one with `nook task drop <task-id>`                   │
+  │  enter remove   esc cancel                                               │h
+  ╰──────────────────────────────────────────────────────────────────────────╯d
+                     │
+                     │
+                     │
+                     │
+  + add a project    │
+  enter go to the board   n add   e edit   D remove   esc back
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:35-35 reversed
+0:36-36 bold | reversed
+0:37-37 reversed
+0:38-41 bold | reversed
+0:42-42 reversed
+0:43-45 bold | reversed
+0:46-46 reversed
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:21-21 bold
+2:2-9 bold
+2:21-21 bold
+2:22-24 dim
+2:26-27 dim
+2:29-31 dim
+2:33-37 dim
+2:39-40 dim
+2:42-46 dim
+2:48-52 dim
+2:54-60 dim
+2:62-64 dim
+2:66-70 dim
+2:72-74 dim
+2:76-78 dim
+3:21-21 bold
+3:23-25 dim
+3:27-32 dim
+3:34-37 dim
+3:39-40 dim
+3:42-46 dim
+3:48-52 dim
+3:54-60 dim
+3:62-64 dim
+3:66-70 dim
+3:72-74 dim
+3:76-78 dim
+4:0-0 bold
+4:2-2 dim
+4:4-6 bold
+4:21-21 bold
+4:22-25 dim
+4:27-29 dim
+4:31-36 dim
+4:38-40 dim
+4:42-44 dim
+4:46-49 dim
+4:51-57 dim
+4:59-65 dim
+4:77-78 dim
+5:0-0 bold
+5:2-3 bold
+5:5-10 bold
+5:12-14 bold
+5:16-19 bold
+5:21-24 bold
+5:26-72 bold
+5:74-74 bold
+5:76-77 bold
+5:78-78 dim
+6:2-2 bold
+6:4-12 bold
+6:77-77 bold
+6:78-78 dim
+7:1-2 bold
+7:77-77 bold
+7:78-78 dim
+8:2-2 bold
+8:77-77 bold
+9:2-2 bold
+9:77-77 bold
+9:78-78 dim
+10:2-2 bold
+10:77-77 bold
+10:78-78 dim
+11:2-2 bold
+11:4-6 dim
+11:8-9 dim
+11:11-15 dim
+11:17-20 dim
+11:22-23 dim
+11:25-27 dim
+11:29-31 dim
+11:33-37 dim
+11:39-41 dim
+11:43-47 dim
+11:77-77 bold
+11:78-78 dim
+12:2-2 bold
+12:4-6 bold
+12:8-14 bold
+12:16-18 bold
+12:20-22 bold
+12:24-31 bold
+12:33-39 bold
+12:41-44 bold
+12:46-47 bold
+12:49-50 bold
+12:52-59 bold
+12:61-64 bold
+12:66-67 bold
+12:69-70 bold
+12:77-77 bold
+12:78-78 dim
+13:2-2 bold
+13:4-10 bold
+13:12-15 bold
+13:17-18 bold
+13:20-21 bold
+13:23-27 bold
+13:29-35 bold
+13:37-40 bold
+13:42-46 bold
+13:48-52 bold
+13:54-57 bold
+13:59-61 bold
+13:63-67 bold
+13:69-71 bold
+13:77-77 bold
+14:2-2 bold
+14:4-8 bold
+14:10-13 bold
+14:15-16 bold
+14:18-22 bold
+14:24-27 bold
+14:29-30 bold
+14:32-37 bold
+14:39-42 bold
+14:44-47 bold
+14:49-53 bold
+14:55-58 bold
+14:60-63 bold
+14:65-75 bold
+14:77-77 bold
+14:78-78 dim
+15:2-2 bold
+15:4-5 bold
+15:7-12 bold
+15:14-14 bold
+15:16-21 bold
+15:23-25 bold
+15:27-30 bold
+15:32-36 bold
+15:38-41 bold
+15:43-46 bold
+15:48-57 bold
+15:77-77 bold
+16:2-2 bold
+16:4-4 reversed
+16:5-9 bold | reversed
+16:10-10 reversed
+16:11-16 bold | reversed
+16:17-17 reversed
+16:20-22 bold
+16:77-77 bold
+16:78-78 dim
+17:2-77 bold
+17:78-78 dim
+18:21-21 bold
+19:21-21 bold
+20:21-21 bold
+21:21-21 bold
+22:2-2 dim
+22:4-6 dim
+22:8-8 dim
+22:10-16 dim
+22:21-21 bold
+23:2-6 bold
+23:26-26 bold
+23:34-34 bold
+23:43-43 bold
+23:54-56 bold

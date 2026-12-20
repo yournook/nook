@@ -312,6 +312,33 @@ pub(crate) fn four_projects(scheme: Scheme) -> App {
     app
 }
 
+/// The home directory of the person in the tests of the dialogs about a project.
+pub(crate) const HOME: &str = "/home/dev";
+
+/// The Git repositories that the dialog that adds a project finds, in the order
+/// of the design.
+pub(crate) fn repositories() -> Vec<PathBuf> {
+    let folders = [
+        "shop/api",
+        "blog/api",
+        "src/billing",
+        "src/Design System",
+        "work/reports",
+        "work/price-importer",
+    ];
+    folders
+        .map(|folder| PathBuf::from(HOME).join(folder))
+        .to_vec()
+}
+
+/// The projects of the design, as a person who manages them has them: the home
+/// directory is known, so that paths are shown with `~`.
+pub(crate) fn managing(scheme: Scheme) -> App {
+    let mut app = four_projects(scheme);
+    app.home = Some(PathBuf::from(HOME));
+    app
+}
+
 /// `count` projects with a task or two each, of which the `shown`th is shown. The
 /// third has a label in Japanese and the fifth one that is too long.
 pub(crate) fn many_projects(scheme: Scheme, count: usize, shown: usize) -> App {
@@ -918,6 +945,10 @@ pub(crate) fn press_keys(app: &mut App, keys: &str) {
         app.event(Event::Key(code.into()));
     }
     match app.asks.pop() {
+        Some(Ask::Repositories { form, .. }) => {
+            let found = Ok(repositories());
+            app.answered(Answer::Repositories { form, found });
+        }
         Some(Ask::Agents { form, .. }) => {
             let agents = ["claude", "codex", "tests"].map(str::to_owned);
             let agents = Ok(agents.to_vec());

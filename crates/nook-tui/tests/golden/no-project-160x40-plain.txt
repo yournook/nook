@@ -18,7 +18,7 @@
                      │
                      │
                      │
-                     │                                                             No projects yet.
+                     │                                                       No projects yet. n adds one.
                      │
                      │
                      │
@@ -37,7 +37,7 @@
                      │
                      │
   + add a project    │
-  space keys
+  n add   space keys
 --- styles
 0:1-4 bold
 1:21-21 bold
@@ -61,9 +61,12 @@
 18:21-21 bold
 19:21-21 bold
 20:21-21 bold
-20:83-84 bold
-20:86-93 bold
-20:95-98 bold
+20:77-78 bold
+20:80-87 bold
+20:89-92 bold
+20:94-94 bold
+20:96-99 bold
+20:101-104 bold
 21:21-21 bold
 22:21-21 bold
 23:21-21 bold
@@ -86,4 +89,5 @@
 38:8-8 dim
 38:10-16 dim
 38:21-21 bold
-39:2-6 bold
+39:2-2 bold
+39:10-14 bold

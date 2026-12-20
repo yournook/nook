@@ -226,7 +226,7 @@ impl App {
         self.talk
             .as_ref()
             .is_some_and(|talk| talk.phase == Phase::Typing)
-            && self.form.is_none()
+            && !self.has_dialog()
             && self.menu.is_none()
             && !matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_))
     }
@@ -295,7 +295,7 @@ impl App {
         }
         let is_elsewhere = self.spaces.shown().project != *project
             || self.list_has_keys()
-            || self.form.is_some()
+            || self.has_dialog()
             || self.menu.is_some()
             || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_))
             || self.current() != Some(id);

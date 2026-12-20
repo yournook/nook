@@ -7,6 +7,7 @@ use ratatui::layout::{Position, Rect};
 
 use crate::app::{App, Bottom, Group, LeaveKey};
 use crate::input::LETTER_HINT;
+use crate::project_form::Change;
 
 /// How wide the list is, with its rule at the right edge.
 pub(crate) const LIST_WIDTH: u16 = 22;
@@ -47,6 +48,8 @@ pub(crate) struct ProjectHits {
     /// What opens the list when a click is on it: the name of the project and what
     /// is said about the others, in the first row.
     pub(crate) opens: Vec<Rect>,
+    /// `+ add a project`, which a click takes for `n`.
+    pub(crate) add: Option<Rect>,
 }
 
 /// What is going on in the projects other than the shown one.
@@ -231,6 +234,15 @@ impl App {
                 self.give_the_board_the_keys();
             }
             KeyCode::Char(' ') => self.menu = Some(0),
+            KeyCode::Char('n') => self.open_project_form(Change::Add),
+            KeyCode::Char('e') if !self.spaces.is_empty() => {
+                let project = self.spaces.shown().project.clone();
+                self.open_project_form(Change::Rename(project));
+            }
+            KeyCode::Char('D') if !self.spaces.is_empty() => {
+                let project = self.spaces.shown().project.clone();
+                self.open_project_form(Change::Remove(project));
+            }
             KeyCode::Char(char) if !char.is_ascii() => {
                 self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
             }
@@ -246,9 +258,12 @@ impl App {
         match kind {
             MouseEventKind::Down(MouseButton::Left) if in_list => {
                 let row = hits.rows.iter().find(|(row, _)| row.contains(position));
+                let adds = hits.add.is_some_and(|area| area.contains(position));
                 if let Some(project) = row.map(|(_, project)| project.clone()) {
                     self.show(&project);
                     self.give_the_board_the_keys();
+                } else if adds {
+                    self.open_project_form(Change::Add);
                 }
                 true
             }
@@ -294,6 +309,7 @@ mod tests {
 
     use crate::action::Action;
     use crate::app::{App, Bottom, Update};
+    use crate::asker::Ask;
     use crate::fixtures::{
         four_projects, many_projects, no_project, projects_app, render, task, text,
     };
@@ -602,6 +618,14 @@ mod tests {
         keys
     }
 
+    /// Whether everything that the app wants done is about a project, never about
+    /// a task.
+    fn asks_nothing_for_a_task(app: &App) -> bool {
+        app.asks
+            .iter()
+            .all(|ask| matches!(ask, Ask::Repositories { .. }))
+    }
+
     #[test]
     fn while_the_list_has_the_keys_no_key_acts_on_a_task_or_opens_anything_that_asks() {
         // Every key of a task, and all the others, one by one: some of them hand the
@@ -618,9 +642,13 @@ mod tests {
                 app.event(Input::Key(key));
 
                 let what = format!("{key:?} at {size:?}");
-                assert!(app.asks.is_empty(), "{what}");
+                assert!(asks_nothing_for_a_task(&app), "{what}");
                 assert!(app.to_session.is_empty(), "{what}");
-                assert!(app.form.is_none(), "{what}: a dialog opened");
+                assert!(app.form.is_none(), "{what}: a dialog for a task opened");
+                // The keys that manage projects open a dialog about one.
+                let manages = matches!(key.code, KeyCode::Char('n' | 'e' | 'D'))
+                    && key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+                assert_eq!(app.project_form.is_some(), manages, "{what}");
                 assert!(app.details.is_none() && app.talk.is_none(), "{what}");
                 assert!(app.closed.is_none(), "{what}");
                 assert!(
@@ -652,9 +680,13 @@ mod tests {
                 app.event(Input::Key(key));
                 render(&mut app, size.0, size.1);
 
-                assert!(app.asks.is_empty() && app.to_session.is_empty(), "{key:?}");
+                assert!(asks_nothing_for_a_task(&app), "{key:?}");
+                assert!(app.to_session.is_empty(), "{key:?}");
                 assert!(app.form.is_none() && app.details.is_none(), "{key:?}");
                 assert!(app.list_has_keys(), "{key:?}");
+                // With no project, only `n` has something to do.
+                let adds = key == KeyEvent::from(KeyCode::Char('n'));
+                assert_eq!(app.project_form.is_some(), adds, "{key:?}");
             }
         }
     }
@@ -814,8 +846,9 @@ mod tests {
                 type_keys(&mut app, "w");
                 let key = entry.key.unwrap();
                 app.event(Input::Key(key));
-                let keys_of_the_board =
-                    !app.list_has_keys() || matches!(app.bottom, Bottom::Leave(_));
+                let keys_of_the_board = !app.list_has_keys()
+                    || matches!(app.bottom, Bottom::Leave(_))
+                    || app.project_form.is_some();
                 assert!(keys_of_the_board, "{}", entry.label);
             }
         }

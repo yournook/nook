@@ -44,7 +44,7 @@ impl App {
             Event::Key(_) | Event::FocusGained | Event::FocusLost | Event::Resize(..) => {}
         }
         if self.bottom == Bottom::Keys
-            && self.form.is_none()
+            && !self.has_dialog()
             && let Some(later) = self.later.take()
         {
             self.bottom = later;
@@ -55,7 +55,7 @@ impl App {
     /// Does what `key` does on the screen that is shown.
     pub(crate) fn key(&mut self, mut key: KeyEvent) {
         let types =
-            self.form.is_some() || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_));
+            self.has_dialog() || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_));
         if !types {
             key.code = half_width(key.code);
         }
@@ -73,7 +73,7 @@ impl App {
                 return;
             }
             self.bottom = Bottom::Keys;
-            if key.code == KeyCode::Esc && self.form.is_some() {
+            if key.code == KeyCode::Esc && self.has_dialog() {
                 // It only takes the question back, and keeps what was written.
                 return;
             }
@@ -85,6 +85,11 @@ impl App {
         if self.form.is_some() {
             self.bottom = Bottom::Keys;
             self.form_key(key);
+            return;
+        }
+        if self.project_form.is_some() {
+            self.bottom = Bottom::Keys;
+            self.project_form_key(key);
             return;
         }
         if self.menu.is_some() && self.menu_key(key) {
@@ -342,6 +347,8 @@ impl App {
     fn paste(&mut self, pasted: &str) {
         if self.form.is_some() {
             self.paste_into_form(pasted);
+        } else if self.project_form.is_some() {
+            self.paste_into_project_form(pasted);
         } else if let Bottom::Find(field) | Bottom::Command(field) = &mut self.bottom {
             field.insert(pasted);
         }
@@ -359,6 +366,10 @@ impl App {
         }
         if self.form.is_some() {
             self.form_mouse(mouse.kind, position);
+            return;
+        }
+        if self.project_form.is_some() {
+            self.project_form_mouse(mouse.kind, position);
             return;
         }
         if self.menu.is_some() {

@@ -21,7 +21,7 @@ use crate::projects::{DOCK_WIDTH, LIST_WIDTH};
 use crate::reader::Results;
 use crate::text::{fit, fit_end, width, wrap};
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue, Theme};
-use crate::{closed, dialog, form_view, menu, projects_view, talk, talk_view};
+use crate::{closed, dialog, form_view, menu, project_form_view, projects_view, talk, talk_view};
 
 /// How tall the box under the board is, with its border.
 const BOX_HEIGHT: u16 = 6;
@@ -137,11 +137,12 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
         ..area
     };
     notice(app, &mut canvas, beside_the_list);
-    if app.form.is_some() || app.menu.is_some() {
+    if app.has_dialog() || app.menu.is_some() {
         app.hits.buttons.clear();
         in_the_terminal = None;
     }
     let in_a_form = form_view::draw(app, &mut canvas, area);
+    let in_a_form = in_a_form.or(project_form_view::draw(app, &mut canvas, area));
     menu::draw(app, &mut canvas, area);
     let cursor = bottom(app, &mut canvas, last, said)
         .or(in_a_form)
@@ -322,7 +323,7 @@ fn notice(app: &App, canvas: &mut Canvas<'_>, area: Rect) {
 /// One line in the middle of a board without a task.
 fn empty(app: &mut App, canvas: &mut Canvas<'_>, area: Rect, look: Look) {
     let text = match app.spaces.shown().link {
-        _ if app.spaces.is_empty() => "No projects yet.",
+        _ if app.spaces.is_empty() => "No projects yet. n adds one.",
         Link::Connecting => "Connecting to the nook daemon…",
         Link::Live => "No open tasks.",
         Link::Lost(_) | Link::OtherVersion => return,

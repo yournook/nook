@@ -118,6 +118,43 @@ pub(crate) fn wrap(raw: &str, columns: usize, rows: usize) -> Vec<String> {
     lines
 }
 
+/// `raw` as at most `rows` lines of at most `columns` columns, broken between
+/// words, so that a sentence is read as one. A word that is wider than a line is
+/// cut. If there is more, the last line ends with an ellipsis.
+pub(crate) fn wrap_words(raw: &str, columns: usize, rows: usize) -> Vec<String> {
+    // What is looked at is bounded, so that a long text costs no more than a short one.
+    let looked_at = columns
+        .saturating_add(1)
+        .saturating_mul(rows)
+        .saturating_mul(CHARS_PER_COLUMN);
+    let text = one_line(&raw.chars().take(looked_at).collect::<String>());
+    let mut lines: Vec<String> = Vec::new();
+    let mut line = String::new();
+    let mut is_cut = raw.chars().nth(looked_at).is_some();
+    for word in text.split_whitespace() {
+        let word = fit(word, columns);
+        if !line.is_empty() && width(&line) + 1 + width(&word) > columns {
+            lines.push(std::mem::take(&mut line));
+            if lines.len() == rows {
+                is_cut = true;
+                break;
+            }
+        }
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        line.push_str(&word);
+    }
+    if !line.is_empty() && lines.len() < rows {
+        lines.push(line);
+    }
+    lines.truncate(rows);
+    if is_cut && let Some(last) = lines.last_mut() {
+        *last = with_ellipsis(last, columns);
+    }
+    lines
+}
+
 /// `line`, shortened at its end so that an ellipsis fits after it.
 fn with_ellipsis(line: &str, columns: usize) -> String {
     let Some(room) = columns.checked_sub(width(ELLIPSIS)) else {
@@ -231,7 +268,7 @@ pub(crate) fn fold(text: &str) -> String {
 mod tests {
     use unicode_segmentation::UnicodeSegmentation;
 
-    use super::{fit, fit_end, fold, plain, width, wrap};
+    use super::{fit, fit_end, fold, plain, width, wrap, wrap_words};
     use crate::fixtures::LANGUAGES;
 
     #[test]
@@ -304,6 +341,31 @@ mod tests {
         assert_eq!(wrap("abc", 0, 2), Vec::<String>::new());
         assert_eq!(wrap("abc", 3, 0), Vec::<String>::new());
         assert_eq!(wrap("検索結果", 3, 3), ["検", "索", "結…"]);
+    }
+
+    #[test]
+    fn a_sentence_is_wrapped_between_words_and_a_word_that_is_too_wide_is_cut() {
+        let said = "Nothing is deleted: the repository, and its branches.";
+        assert_eq!(
+            wrap_words(said, 24, 3),
+            [
+                "Nothing is deleted: the",
+                "repository, and its",
+                "branches."
+            ]
+        );
+        assert_eq!(
+            wrap_words(said, 24, 2),
+            ["Nothing is deleted: the", "repository, and its…"]
+        );
+        assert_eq!(wrap_words("a  b\nc", 5, 2), ["a b c"]);
+        assert_eq!(wrap_words("abcdefgh ij", 5, 3), ["abcd…", "ij"]);
+        assert_eq!(wrap_words("", 5, 2), Vec::<String>::new());
+        assert_eq!(wrap_words("abc", 0, 2), Vec::<String>::new());
+        assert_eq!(wrap_words("abc", 5, 0), Vec::<String>::new());
+        assert_eq!(wrap_words("検索 結果", 4, 3), ["検索", "結果"]);
+        let huge = "word ".repeat(1 << 20);
+        assert_eq!(wrap_words(&huge, 12, 2), ["word word", "word word…"]);
     }
 
     #[test]

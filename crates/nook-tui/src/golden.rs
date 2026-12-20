@@ -17,15 +17,17 @@ use ratatui::style::{Modifier, Style};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::app::App;
+use crate::asker::Answer;
 use crate::canvas::Canvas;
 use crate::field::Field;
 use crate::fixtures::{
-    LANGUAGES, app, changed, checked, four_projects, give_results, like_the_design, many_projects,
-    named, no_project, now, open, press_keys, pull_request, put, render, render_at, results,
-    several_signals, talk_to, talking_like_the_design, task, tell, text, text_like_the_design,
-    verifying,
+    LANGUAGES, app, changed, checked, four_projects, give_results, like_the_design, managing,
+    many_projects, named, no_project, now, open, press_keys, pull_request, put, render, render_at,
+    results, several_signals, talk_to, talking_like_the_design, task, tell, text,
+    text_like_the_design, verifying,
 };
 use crate::parts::control;
+use crate::project_form::Change;
 use crate::reader::Results;
 use crate::session::What;
 use crate::theme::{Depth, Hue, Scheme, Theme};
@@ -629,5 +631,68 @@ fn in_80_columns_the_list_is_over_the_board_while_it_has_the_keys() {
 fn in_80_columns_the_head_says_how_many_need_you_elsewhere_and_that_one_began_to() {
     golden_of("projects-80-head", &TWO, (80, 24), || {
         four_projects(Scheme::Dark)
+    });
+}
+
+/// The list of projects, which has the keys, with a dialog about the project that
+/// is shown open over it: the keys that open it are `n`, `e`, or `D`.
+fn about_a_project(key: char) -> App {
+    let mut app = managing(Scheme::Dark);
+    press_keys(&mut app, &format!("w{key}"));
+    app
+}
+
+#[test]
+fn the_dialogs_that_add_rename_and_remove_a_project_say_what_they_do() {
+    for size in SIZES {
+        golden_of("add-a-project", &ALL, size, || about_a_project('n'));
+        golden_of("rename-a-project", &ALL, size, || about_a_project('e'));
+        golden_of("remove-a-project", &ALL, size, || about_a_project('D'));
+    }
+}
+
+#[test]
+fn a_dialog_about_a_project_shows_why_the_daemon_refused() {
+    let refused = "the project was not removed, because task 21 is running, task 23 is queued, \
+                   task 25 is being pushed; wait until every task has ended and every push is \
+                   done, stop an active task with `nook task stop <task-id>`, or cancel a \
+                   queued one with `nook task drop <task-id>`";
+    for size in SIZES {
+        golden_of("remove-a-project-refused", &ALL, size, || {
+            let mut app = about_a_project('D');
+            press_keys(&mut app, "\n");
+            let form = app.project_form.as_ref().map(|form| form.number);
+            let project = app.spaces.shown().project.clone();
+            app.answered(Answer::Project {
+                form: form.unwrap_or_default(),
+                change: Change::Remove(project),
+                result: Err(refused.to_owned()),
+            });
+            app
+        });
+    }
+}
+
+#[test]
+fn the_dialog_that_adds_a_project_says_when_nothing_is_found_and_when_it_still_looks() {
+    for size in SIZES {
+        golden_of("add-a-project-nothing-found", &ALL, size, || {
+            let mut app = managing(Scheme::Dark);
+            press_keys(&mut app, "w");
+            app.open_project_form(Change::Add);
+            let form = app.project_form.as_ref().map(|form| form.number);
+            let found = Ok(Vec::new());
+            app.answered(Answer::Repositories {
+                form: form.unwrap_or_default(),
+                found,
+            });
+            app
+        });
+    }
+    golden_of("add-a-project-looking", &TWO, (80, 24), || {
+        let mut app = managing(Scheme::Dark);
+        press_keys(&mut app, "w");
+        app.open_project_form(Change::Add);
+        app
     });
 }

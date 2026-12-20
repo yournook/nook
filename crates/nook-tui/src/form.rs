@@ -21,6 +21,10 @@ use crate::asker::{Answer, Ask};
 use crate::field::Field;
 use crate::issues::{Picker, Way};
 
+/// What a dialog says when a click beside it would close it and lose what the user
+/// wrote.
+pub(crate) const KEPT: &str = "Still open, to keep what you wrote. esc closes it.";
+
 /// What a dialog is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Purpose {
@@ -643,6 +647,12 @@ impl App {
                 }
                 self.tell_about(&project, said(purpose, &response, goes_on));
             }
+            Answer::Repositories { form, found } => self.repositories_found(form, found),
+            Answer::Project {
+                form,
+                change,
+                result,
+            } => self.project_changed(form, &change, result),
             Answer::Started {
                 project,
                 task,
@@ -719,7 +729,7 @@ impl App {
 
     /// Says `what`, or does so once the dialog or the field in the last row is closed.
     pub(crate) fn tell(&mut self, what: Bottom) {
-        if self.form.is_some() || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_)) {
+        if self.has_dialog() || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_)) {
             self.later = Some(what);
         } else {
             self.bottom = what;
@@ -776,8 +786,7 @@ impl App {
                     if !form.has_text() {
                         self.form = None;
                     } else if !form.sending {
-                        let kept = "Still open, to keep what you wrote. esc closes it.";
-                        form.error = Some(kept.to_owned());
+                        form.error = Some(KEPT.to_owned());
                     }
                 } else if !form.sending {
                     let mut tabs = hits.tabs.iter();
@@ -846,7 +855,7 @@ fn request_for_pull_request(
 }
 
 /// `text` with a capital letter at its start.
-fn sentence(text: &str) -> String {
+pub(crate) fn sentence(text: &str) -> String {
     let mut chars = text.chars();
     let first = chars.next().map(|first| first.to_ascii_uppercase());
     first.into_iter().chain(chars).collect()
@@ -995,6 +1004,8 @@ mod tests {
             Ask::Agents { .. }
             | Ask::Plan { .. }
             | Ask::Issues { .. }
+            | Ask::Repositories { .. }
+            | Ask::Project { .. }
             | Ask::Open { .. }
             | Ask::Talk { .. }
             | Ask::Finish { .. }

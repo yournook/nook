@@ -29,6 +29,8 @@ mod issues_view;
 mod menu;
 mod parts;
 mod patch;
+mod project_form;
+mod project_form_view;
 mod projects;
 mod projects_view;
 mod reader;
@@ -42,6 +44,7 @@ mod text;
 mod theme;
 mod view;
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
@@ -49,7 +52,7 @@ use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, bail};
 use nook_client::Connection;
-use nook_core::paths::NookDir;
+use nook_core::paths::{NookDir, nook_dir};
 use nook_core::project::{ProjectName, Registry};
 use ratatui::crossterm::event::{self, Event};
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
@@ -60,7 +63,7 @@ use crate::asker::{Answer, Ask};
 use crate::daemon::OtherVersion;
 use crate::reader::{Read, Wanted};
 use crate::session::{Line, Sessions};
-use crate::space::Spaces;
+use crate::space::{Spaces, ToFollow};
 use crate::terminal::{Tui, give_back, is_taken, with_terminal};
 use crate::theme::Theme;
 
@@ -143,18 +146,17 @@ pub fn run(
         spaces.insert(&project, label);
     }
     spaces.show(shown);
-    let other_version = Arc::new(OtherVersion::default());
+    let followers = Followers {
+        nook: nook.clone(),
+        other_version: Arc::new(OtherVersion::default()),
+        sender: sender.clone(),
+    };
     let mut connection = Some(connection);
     for space in spaces.iter() {
-        let (nook, other_version) = (nook.clone(), Arc::clone(&other_version));
-        let (number, project) = (space.number, space.project.clone());
         // The given connection is for the shown project, and the others connect at
         // once.
-        let first = connection.take_if(|_| project == *shown);
-        spawn_to_end_for_good("daemon", &sender, move |sender| {
-            let space = (number, &project);
-            daemon::follow(&nook, space, first, &other_version, &sender);
-        });
+        let first = connection.take_if(|_| space.project == *shown);
+        followers.start(space.to_follow(), first);
     }
     with_terminal(|terminal, keyboard| {
         spawn("input", &sender, |sender| {
@@ -167,8 +169,42 @@ pub fn run(
         let sessions = Sessions::new(nook.clone(), sender);
         let mut app = App::new(spaces, theme);
         app.keyboard = keyboard;
-        event_loop(terminal, app, sessions, &receiver, &asks, &todo)
+        app.home = home();
+        event_loop(
+            terminal,
+            app,
+            sessions,
+            &receiver,
+            (&asks, &todo),
+            &followers,
+        )
     })
+}
+
+/// The home directory, found as the data directory is: `nook-core` has the one rule
+/// for it.
+fn home() -> Option<PathBuf> {
+    let dir = nook_dir().ok()?;
+    dir.parent().map(Path::to_path_buf)
+}
+
+/// What starts the thread that follows the project of a space, at the start and for
+/// each project that is added later.
+struct Followers {
+    nook: NookDir,
+    /// What the threads of all projects share.
+    other_version: Arc<OtherVersion>,
+    sender: Sender<Message>,
+}
+
+impl Followers {
+    /// Follows the project of `space` on `first`, or on a connection of its own.
+    fn start(&self, space: ToFollow, first: Option<Connection>) {
+        let (nook, other_version) = (self.nook.clone(), Arc::clone(&self.other_version));
+        spawn_to_end_for_good("daemon", &self.sender, move |sender| {
+            daemon::follow(&nook, &space, first, &other_version, &sender);
+        });
+    }
 }
 
 /// Starts a thread that reports to `sender` when it ends, however it ends.
@@ -236,8 +272,8 @@ fn event_loop(
     mut app: App,
     mut sessions: Sessions,
     receiver: &Receiver<Message>,
-    asks: &Sender<Option<Wanted>>,
-    todo: &Sender<Ask>,
+    (asks, todo): (&Sender<Option<Wanted>>, &Sender<Ask>),
+    followers: &Followers,
 ) -> anyhow::Result<()> {
     let mut asked = None;
     loop {
@@ -246,7 +282,7 @@ fn event_loop(
         }
         terminal.draw(|frame| view::draw(&mut app, SystemTime::now(), frame))?;
         app.settle_talk();
-        pass_on(&mut app, &mut sessions, todo);
+        pass_on(&mut app, &mut sessions, todo, followers);
         // Everything that is waiting is taken in before the next drawing.
         let mut messages = Vec::new();
         match receiver.recv_timeout(TICK) {
@@ -272,11 +308,11 @@ fn event_loop(
             }
             if app.leave {
                 // What was typed before still reaches the agent.
-                pass_on(&mut app, &mut sessions, todo);
+                pass_on(&mut app, &mut sessions, todo, followers);
                 return Ok(());
             }
         }
-        pass_on(&mut app, &mut sessions, todo);
+        pass_on(&mut app, &mut sessions, todo, followers);
         let wanted = app.wanted();
         if wanted != asked {
             let _ = asks.send(wanted.clone());
@@ -293,9 +329,12 @@ mod golden;
 mod picture;
 
 /// Has the threads do what the app wants.
-fn pass_on(app: &mut App, sessions: &mut Sessions, todo: &Sender<Ask>) {
+fn pass_on(app: &mut App, sessions: &mut Sessions, todo: &Sender<Ask>, followers: &Followers) {
     for command in app.to_session.drain(..) {
         sessions.run(command);
+    }
+    for space in app.to_follow.drain(..) {
+        followers.start(space, None);
     }
     for ask in app.asks.drain(..) {
         // A thread that has ended is reported as a message.

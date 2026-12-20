@@ -29,6 +29,14 @@ struct Fixture {
 /// A repository `dir` in the home, registered as `project`, whose agent is the
 /// script `agent` and whose gate passes.
 fn registered_repo(home: &TempHome, dir: &str, project: &str, agent: &Path) -> TestRepo {
+    let repo = committed_repo(home, dir, agent);
+    home.register_project(project, repo.path());
+    repo
+}
+
+/// A repository `dir` in the home that nook does not know, with the `nook.toml` that
+/// registered ones have, committed.
+fn committed_repo(home: &TempHome, dir: &str, agent: &Path) -> TestRepo {
     let repo = TestRepo::init(home.path().join(dir));
     repo.git(&["config", "user.name", "Dev"]);
     repo.git(&["config", "user.email", "dev@example.com"]);
@@ -39,7 +47,6 @@ fn registered_repo(home: &TempHome, dir: &str, project: &str, agent: &Path) -> T
         agent.display()
     ));
     repo.commit("initial commit");
-    home.register_project(project, repo.path());
     repo
 }
 
@@ -665,4 +672,162 @@ fn a_board_ends_if_its_terminal_is_closed_while_it_starts() {
         let _ = kill_process(board, Signal::KILL);
         std::panic::resume_unwind(failure);
     }
+}
+
+/// Waits until the board says that the list of projects has no project.
+fn wait_for_no_project(terminal: &Terminal) {
+    terminal.wait_for_text(LONG, "No projects yet. n adds one.");
+}
+
+/// Writes `text` into the field of a dialog, one key after the other.
+fn type_text(terminal: &Terminal, text: &str) {
+    for char in text.chars() {
+        terminal.send(char.to_string().as_bytes());
+    }
+}
+
+/// The agent of a project that waits at `gate`, so that its tasks stay active.
+fn waiting_agent(home: &TempHome) -> (FakeAgent, PathBuf) {
+    let gate = home.path().join("gate");
+    let agent = FakeAgent::new()
+        .step(Step::WaitForFile(gate.clone()))
+        .write("change.txt", "changed\n");
+    (agent, gate)
+}
+
+#[test]
+fn a_repository_is_added_renamed_removed_and_added_again_by_keys_and_its_tasks_are_back() {
+    let fixture = Fixture::new(&FakeAgent::new().write("change.txt", "changed\n"));
+    let _stop = fixture.daemon();
+    let shop = committed_repo(&fixture.home, "code/shop", &fixture.agent);
+    // The list beside the board takes 22 columns more than the cards need.
+    let mut terminal = fixture.board(&size(40, 140));
+    terminal.wait_for_text(LONG, "No open tasks.");
+
+    // Add it: the list has the keys, `n` opens the dialog, and the text narrows it.
+    terminal.send(b"w");
+    terminal.send(b"n");
+    terminal.wait_for_text(LONG, "Add a project");
+    terminal.wait_for_text(LONG, "~/code/shop");
+    type_text(&terminal, "shop");
+    terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "Added shop.");
+    fixture.nook_in(shop.path(), &["run", "the task of shop"]);
+    wait_until(LONG, || {
+        let json = fixture.nook_in(shop.path(), &["status", "--json"]);
+        let status: Value = serde_json::from_str(&json).expect("the output is JSON");
+        match status["tasks"][0]["state"].as_str() {
+            Some("passed") => Ok(()),
+            state => Err(state.map(str::to_owned)),
+        }
+    });
+    // The board that is shown follows the project that was just added.
+    terminal.wait_for_text(LONG, "the task of shop");
+
+    // Rename it.
+    terminal.send(b"w");
+    terminal.send(b"e");
+    terminal.wait_for_text(LONG, "Project shop");
+    terminal.send(b"\x7f\x7f\x7f\x7f");
+    type_text(&terminal, "store");
+    terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "The project is now called store.");
+    terminal.wait_for(LONG, |screen| {
+        let text = screen.contents();
+        (text.contains("store") && !text.contains("Project shop")).then_some(())
+    });
+
+    // Remove it. Nothing of the repository is deleted.
+    terminal.send(b"D");
+    terminal.wait_for_text(LONG, "Remove store from nook");
+    terminal.send(b"\r");
+    terminal.wait_for_text(
+        LONG,
+        "Removed store from nook. Its repository is as it was.",
+    );
+    terminal.wait_for(LONG, |screen| {
+        (!screen.contents().contains("the task of shop")).then_some(())
+    });
+    assert!(shop.path().join("nook.toml").exists());
+    assert!(shop.path().join(".git").exists());
+
+    // Add it again: its tasks are back.
+    terminal.send(b"n");
+    terminal.wait_for_text(LONG, "Add a project");
+    terminal.wait_for_text(LONG, "~/code/shop");
+    type_text(&terminal, "shop");
+    terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "again. Its tasks are back.");
+    terminal.wait_for_text(LONG, "the task of shop");
+
+    leave(&terminal);
+    assert!(terminal.wait_for_exit(LONG).success());
+}
+
+#[test]
+fn a_project_with_a_running_task_is_not_removed_and_the_dialog_says_why_until_the_task_ends() {
+    let home = TempHome::new();
+    let (agent, gate) = waiting_agent(&home);
+    let fixture = Fixture::in_home(home, &agent);
+    let _stop = fixture.daemon();
+    fixture.nook(&["run", "wait at the gate"]);
+    let mut terminal = fixture.board(&size(40, 140));
+    terminal.wait_for_text(LONG, "the agent works");
+
+    terminal.send(b"w");
+    terminal.send(b"D");
+    terminal.wait_for_text(LONG, "Remove app from nook");
+    terminal.send(b"\r");
+
+    terminal.wait_for_text(LONG, "task 1 is running");
+    let screen = terminal.screen_text();
+    assert!(screen.contains("Remove app from nook"), "{screen}");
+    assert!(!screen.contains("No projects yet."), "{screen}");
+    assert_eq!(fixture.status().len(), 1, "the project stays");
+
+    open_gate(&gate);
+    fixture.wait_for_state(1, "passed");
+    // The same dialog tries again, now that every task has ended.
+    terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "Removed app from nook. Its repository is as it was.");
+    wait_for_no_project(&terminal);
+    terminal.send(b"q");
+    terminal.wait_for_text(LONG, "Press q again to leave nook.");
+    terminal.send(b"q");
+    assert!(terminal.wait_for_exit(LONG).success());
+}
+
+#[test]
+fn a_project_with_a_queued_task_is_not_removed_and_the_dialog_says_which() {
+    let home = TempHome::new();
+    let (agent, gate) = waiting_agent(&home);
+    let fixture = Fixture::in_home(home, &agent);
+    let _stop = fixture.daemon();
+    // Two tasks fill the slots of the project, so that the third one waits.
+    for prompt in ["first", "second", "third"] {
+        fixture.nook(&["run", prompt]);
+    }
+    fixture.wait_for_state(3, "queued");
+    let mut terminal = fixture.board(&size(40, 140));
+    terminal.wait_for_text(LONG, "third");
+
+    terminal.send(b"w");
+    terminal.send(b"D");
+    terminal.wait_for_text(LONG, "Remove app from nook");
+    terminal.send(b"\r");
+
+    terminal.wait_for_text(LONG, "task 3 is queued");
+    let screen = terminal.screen_text();
+    assert!(screen.contains("task 1 is running"), "{screen}");
+    assert!(screen.contains("Remove app from nook"), "{screen}");
+    assert_eq!(fixture.status().len(), 3, "the project stays");
+
+    open_gate(&gate);
+    terminal.send(b"\x1b");
+    terminal.wait_for(LONG, |screen| {
+        (!screen.contents().contains("Remove app from nook")).then_some(())
+    });
+    assert_eq!(fixture.status().len(), 3, "the project stays");
+    leave(&terminal);
+    assert!(terminal.wait_for_exit(LONG).success());
 }

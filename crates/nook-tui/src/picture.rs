@@ -19,9 +19,9 @@ use ratatui::style::{Color, Modifier};
 
 use crate::app::App;
 use crate::fixtures::{
-    app, changed, checked, four_projects, give_results, like_the_design, no_project, open,
-    press_keys, pull_request, put, render, results, talking_like_the_design, tell,
-    text_like_the_design, verifying,
+    app, changed, checked, give_results, like_the_design, managing, no_project, open, press_keys,
+    pull_request, put, render, results, talking_like_the_design, tell, text_like_the_design,
+    verifying,
 };
 use crate::parts::control;
 use crate::reader::Source;
@@ -277,12 +277,18 @@ fn write_pictures_of_the_projects() {
             ("projects-80-head", (80, 24), ""),
             ("projects-80-overlay", (80, 24), "w"),
             ("projects-none", (118, 34), ""),
+            ("add-a-project", (118, 34), "wn"),
+            ("add-a-project", (80, 24), "wn"),
+            ("rename-a-project", (118, 34), "we"),
+            ("rename-a-project", (80, 24), "we"),
+            ("remove-a-project", (118, 34), "wD"),
+            ("remove-a-project", (80, 24), "wD"),
         ];
         for (name, size, keys) in screens {
             let mut app = if name == "projects-none" {
                 no_project(scheme)
             } else {
-                four_projects(scheme)
+                managing(scheme)
             };
             press_keys(&mut app, keys);
             let scheme = format!("{scheme:?}").to_lowercase();

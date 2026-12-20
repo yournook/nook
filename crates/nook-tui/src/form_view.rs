@@ -23,13 +23,23 @@ use crate::theme::{Hue, Theme};
 pub(crate) const WIDTH: u16 = 76;
 
 /// Where the value of a row with a name begins.
-const VALUE_AT: u16 = 8;
+pub(crate) const VALUE_AT: u16 = 8;
 
 /// How many rows an error can take.
 const ERROR_ROWS: usize = 3;
 
 /// How many rows there are for what a pull request lacks.
 const MISSING_ROWS: usize = 6;
+
+/// The frame of a dialog of this size in the middle of `screen`.
+pub(crate) fn centered(screen: Rect, width: u16, height: u16) -> Rect {
+    Rect {
+        x: screen.x + (screen.width - width) / 2,
+        y: screen.y + (screen.height - height) / 2,
+        width,
+        height,
+    }
+}
 
 /// Where the parts of the dialog were drawn the last time, for the mouse.
 #[derive(Debug, Default)]

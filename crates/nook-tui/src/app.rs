@@ -1,6 +1,7 @@
 //! The state of the UI. It does no I/O: messages and keys go in, and a drawing
 //! reads what it needs.
 
+use std::path::PathBuf;
 use std::time::SystemTime;
 
 use nook_core::project::ProjectName;
@@ -18,10 +19,12 @@ use crate::field::Field;
 use crate::form::Form;
 use crate::form_view::FormHits;
 use crate::parts::{ButtonHits, Look};
+use crate::project_form::ProjectForm;
+use crate::project_form_view::ProjectFormHits;
 use crate::projects::{ProjectHits, ProjectList};
 use crate::reader::{Read, Results, Wanted};
 use crate::session::Command;
-use crate::space::Spaces;
+use crate::space::{Spaces, ToFollow};
 use crate::talk::{Talk, TalkHits};
 use crate::terminal::Keyboard;
 use crate::text::fold;
@@ -260,6 +263,8 @@ pub(crate) struct Hits {
     pub(crate) talk: Option<TalkHits>,
     /// The dialog that asks before something is done, if one is open.
     pub(crate) form: Option<FormHits>,
+    /// The dialog about a project, if one is open.
+    pub(crate) project_form: Option<ProjectFormHits>,
     /// The list of what can be done, if it is open: its frame, and the rows that
     /// can be chosen, with their places among all of them.
     pub(crate) menu: Option<(Rect, Vec<(Rect, usize)>)>,
@@ -304,6 +309,16 @@ pub(crate) struct App {
     pub(crate) to_session: Vec<Command>,
     /// The dialog that asks before something is done, over everything else.
     pub(crate) form: Option<Form>,
+    /// The dialog that adds, renames, or removes a project. It is never open
+    /// together with [`Self::form`]. It is boxed, so that the state of the UI stays
+    /// small.
+    pub(crate) project_form: Option<Box<ProjectForm>>,
+    /// The home directory, which the dialogs show as `~` and where they look for
+    /// repositories. Nothing reads it from the environment but the start.
+    pub(crate) home: Option<PathBuf>,
+    /// The spaces that have no thread yet that follows their projects, until the
+    /// loop starts them.
+    pub(crate) to_follow: Vec<ToFollow>,
     /// The list of what can be done, with the place of the chosen entry.
     pub(crate) menu: Option<usize>,
     /// What the asking thread has to do, until it is given to it.
@@ -340,6 +355,9 @@ impl App {
             talk: None,
             to_session: Vec::new(),
             form: None,
+            project_form: None,
+            home: None,
+            to_follow: Vec::new(),
             menu: None,
             asks: Vec::new(),
             last_number: 0,
@@ -360,7 +378,7 @@ impl App {
     /// How things are drawn that only a dialog or the list of keys can cover.
     /// What is behind one of them cannot be clicked.
     pub(crate) fn look(&self) -> Look {
-        let is_covered = self.form.is_some() || self.menu.is_some();
+        let is_covered = self.has_dialog() || self.menu.is_some();
         Look {
             pointer: self.pointer.filter(|_| !is_covered),
             ..self.look_on_top()
@@ -612,6 +630,14 @@ impl App {
         if self.spaces.shown().project == *project || self.spaces.by_project(project).is_none() {
             return;
         }
+        self.leave_the_board();
+        self.spaces.show(project);
+        self.sync();
+    }
+
+    /// Closes what is open over the board of the shown project, and forgets what was
+    /// read for it.
+    pub(crate) fn leave_the_board(&mut self) {
         self.close_talk();
         self.details = None;
         self.closed = None;
@@ -624,8 +650,6 @@ impl App {
         // The dialog is about a task of the board that is left.
         self.form = None;
         self.glance = None;
-        self.spaces.show(project);
-        self.sync();
     }
 
     /// Selects the task `steps` places on in the column of the selected one,

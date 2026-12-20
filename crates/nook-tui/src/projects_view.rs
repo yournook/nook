@@ -26,11 +26,15 @@ const NAME_AT: u16 = 4;
 /// What the last row says while the list has the keys, in the order of the
 /// buttons.
 pub(crate) fn buttons(app: &App) -> Vec<Button> {
+    let add = Button::new(KeyCode::Char('n'), "n", "add");
     if app.spaces.is_empty() {
-        return vec![Button::new(KeyCode::Char(' '), "space", "keys")];
+        return vec![add, Button::new(KeyCode::Char(' '), "space", "keys")];
     }
     let mut all = vec![
         Button::new(KeyCode::Enter, "enter", "go to the board"),
+        add,
+        Button::new(KeyCode::Char('e'), "e", "edit"),
+        Button::new(KeyCode::Char('D'), "D", "remove"),
         Button::new(KeyCode::Esc, "esc", "back"),
     ];
     if app.is_docked() {
@@ -108,6 +112,12 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, area: Rect, look: Loo
         "+ add a project",
         theme.fg(Hue::Dim),
     );
+    app.hits.projects.add = Some(Rect {
+        y: add_row,
+        width: list.width - 1,
+        height: 1,
+        ..list
+    });
 
     let top = list.y + ABOVE_PROJECTS;
     let room = usize::from(add_row.saturating_sub(top));

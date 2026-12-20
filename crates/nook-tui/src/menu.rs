@@ -69,24 +69,30 @@ impl App {
     /// have what can be done to a task.
     fn sections_of_the_list(&self) -> Vec<Section> {
         let mut all = Vec::new();
+        let mut entries = Vec::new();
         if !self.spaces.is_empty() {
-            let mut entries = vec![
+            entries.extend([
                 does("enter", KeyCode::Enter, "go to the board"),
                 does("esc", KeyCode::Esc, "back to the project from before"),
-            ];
+            ]);
             if self.is_docked() {
                 entries.push(does("b", KeyCode::Char('b'), "hide the list"));
             }
+        }
+        entries.push(does("n", KeyCode::Char('n'), "add a project"));
+        if !self.spaces.is_empty() {
             entries.extend([
+                does("e", KeyCode::Char('e'), "change its name"),
+                does("D", KeyCode::Char('D'), "remove it from nook"),
                 moves("1-9", "go to a project"),
                 moves("j k", "choose a project"),
                 moves("gg G", "first, last project"),
             ]);
-            all.push(Section {
-                title: "projects".to_owned(),
-                entries,
-            });
         }
+        all.push(Section {
+            title: "projects".to_owned(),
+            entries,
+        });
         all.push(Section {
             title: "go".to_owned(),
             entries: vec![does("q q", KeyCode::Char('q'), "leave nook")],

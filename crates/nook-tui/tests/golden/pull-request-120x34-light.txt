@@ -2,7 +2,7 @@
                      │
   Projects           │ Queued         1   Working              4   Needs you                  6   Ready              2
                      │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ────────── 0s ─╮ ╭─ ? 18 ─ issue #52 ─── 12m ─╮ ┏━ ✓ 11 ━━━━━━━━ 5h ━┓
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ────────── 0s ─╮ ╭─ ? 18 ─ issue #52 ─── 12m ─╮ ┏━ ✓ 11 ━━━━━━━━ 5h ━┓
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread message… │ │ Add rate limiting to the … │ ┃ Use the new logge… ┃
                      │╭─ Open a pull request for task 11? ─────────────────────────────────── ✕ ─╮ every check passed ┃
                      ││ push      nook/11 to yournook/app, 2 commits                             │━━━━━━━━━━━━━━━━━━━━┛

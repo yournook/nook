@@ -1,8 +1,8 @@
  nook app  ? help                                                           5 need you  5/4 running  1 queued  3 closed
                      │
-  Pr┏━ ▸  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 4s ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ▸ gates ─ · you ─ · PR                                             next: you, if anything is found ┃──
-▌ 1 ┃ ▸ the gates run  gate 2 of 4: lint                                                                           ┃ ─╮
+  Pr┏━ ⠋  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 4s ━ ? ━ ✕ ━┓ 2
+    ┃ ✓ agent ─ ⠋ gates ─ · you ─ · PR                                             next: you, if anything is found ┃──
+▌ 1 ┃ ⠋ the gates run  gate 2 of 4: lint                                                                           ┃ ─╮
 ▌   ┃╭─ the conversation has ended ──────────────────────────╮ ╭─ changes  3 files ───────────────────────────────╮┃… │
     ┃│> Keep the limit at 5 attempts, as the spec says.      │ │ M docs/spec/auth.md  +2 -0                       │┃d │
     ┃│                                                       │ │ @@ -41,3 +41,5 @@                                │┃──╯

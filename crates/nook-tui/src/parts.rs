@@ -8,6 +8,7 @@ use ratatui::layout::{Position, Rect};
 use ratatui::style::{Modifier, Style};
 
 use crate::canvas::{Border, Canvas};
+use crate::motion::Motion;
 use crate::text::{fit, fit_end, width};
 use crate::theme::{Hue, Theme};
 
@@ -17,6 +18,8 @@ pub(crate) struct Look {
     pub(crate) theme: Theme,
     /// Where the pointer of the mouse is, if something there can be clicked.
     pub(crate) pointer: Option<Position>,
+    /// One for the whole drawing, so that all marks turn together.
+    pub(crate) motion: Motion,
 }
 
 impl Look {

@@ -9,7 +9,8 @@ use toml::Table;
 
 use super::reader::Reader;
 use super::{
-    Agent, Clipboard, Config, ConfigFile, Gate, Notify, Protect, RiskRule, Worktree, file_issue,
+    Agent, Clipboard, Config, ConfigFile, Gate, Notify, Protect, RiskRule, Screen, Worktree,
+    file_issue,
 };
 use crate::Error;
 
@@ -34,6 +35,8 @@ pub struct Settings {
     /// What the terminal UI does with the clipboard. Like [`Self::notify`], it is about
     /// the person.
     pub clipboard: Clipboard,
+    /// How the terminal UI draws. Like [`Self::notify`], it is about the person.
+    pub screen: Screen,
 }
 
 /// The `[worktree]` section of one file.

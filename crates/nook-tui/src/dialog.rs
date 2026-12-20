@@ -17,6 +17,7 @@ use crate::canvas::{Canvas, THICK, THIN};
 use crate::card::{Progress, age, hue_of, mark, title, waits_on_pull_request};
 use crate::details::{Details, Item, Looked, Pane, Status, TextState, Tone};
 use crate::doc::{LineKind, Pager, Row as TextRow};
+use crate::motion::Motion;
 use crate::parts::{
     Button, ButtonHits, Look, buttons, buttons_at_the_right, columns, edge_hint, foot,
     help_and_cross, row_ground, titled,
@@ -60,10 +61,10 @@ impl DialogHits {
 }
 
 /// Where the task is among those that need the user, or its mark.
-fn place_of(overview: &TaskOverview, waiting: &[TaskId]) -> String {
+fn place_of(overview: &TaskOverview, waiting: &[TaskId], motion: Motion) -> String {
     match waiting.iter().position(|&id| id == overview.task.id) {
         Some(at) => format!("{} of {}", at + 1, waiting.len()),
-        None => mark(overview).to_owned(),
+        None => motion.symbol(mark(overview)).to_owned(),
     }
 }
 
@@ -97,7 +98,7 @@ pub(crate) fn draw(
     canvas.frame(frame, &THICK, theme.edge(hue));
 
     let waiting = board.column(Group::NeedsYou);
-    let place = place_of(overview, waiting);
+    let place = place_of(overview, waiting, look.motion);
     let about = (&*place, hue, None);
     let button_hits = &mut app.hits.buttons;
     hits.cross = top_line(&mut canvas, frame, overview, about, now, look, button_hits);
@@ -115,7 +116,7 @@ pub(crate) fn draw(
         ..inner
     };
     let status = Status::of(overview, details, &app.spaces.shown().looked, now);
-    steps_line(&mut canvas, row(inner.y), overview, &status.next, theme);
+    steps_line(&mut canvas, row(inner.y), overview, &status.next, look);
     let others_wait = waiting.iter().any(|&id| id != overview.task.id);
     let next: &[Button] = if others_wait && overview.task.state != TaskState::NeedsReview {
         &[Button::new(KeyCode::Tab, "tab", "next task")]
@@ -363,10 +364,11 @@ pub(crate) fn steps_line(
     row: Rect,
     overview: &TaskOverview,
     next: &str,
-    theme: Theme,
+    look: Look,
 ) {
+    let theme = look.theme;
     let mut x = row.x + 1;
-    for (at, (step, style)) in Progress::of(overview).steps(theme, " ").iter().enumerate() {
+    for (at, (step, style)) in Progress::of(overview).steps(look, " ").iter().enumerate() {
         if at > 0 {
             x += canvas.put(x, row.y, " ─ ", theme.fg(Hue::Line));
         }
@@ -389,7 +391,7 @@ pub(crate) fn status_line(
 ) {
     let theme = look.theme;
     canvas.fill(row, theme.ground(Hue::Panel));
-    let name = format!("{} {}", status.mark, status.name);
+    let name = format!("{} {}", look.motion.symbol(status.mark), status.name);
     let inner = Rect {
         x: row.x + 1,
         width: row.width.saturating_sub(1),
@@ -503,7 +505,7 @@ fn draw_list(
                     None => (" ", Hue::Dim),
                 };
                 canvas.put(x, y, pointer.0, theme.fg(pointer.1));
-                item_line(canvas, (x + 2, y, room - 2), item, is_chosen(row), theme);
+                item_line(canvas, (x + 2, y, room - 2), item, is_chosen(row), look);
             }
         }
     }
@@ -533,22 +535,24 @@ fn item_line(
     (mut x, y, mut room): (u16, u16, usize),
     item: &Item,
     chosen: bool,
-    theme: Theme,
+    look: Look,
 ) {
+    let (theme, motion) = (look.theme, look.motion);
     let mut style = match item.signal() {
         Some(_) => theme.bold(Hue::Yellow),
         None if chosen => theme.bold(Hue::Text),
         None => theme.fg(Hue::Text),
     };
     if let Some((mark, tone)) = item.mark {
-        canvas.put(x, y, mark, theme.bold(tone.hue()));
+        canvas.put(x, y, motion.symbol(mark), theme.bold(tone.hue()));
         if tone == Tone::Bad {
             style = style.patch(theme.fg(Hue::Red));
         }
         (x, room) = (x + 2, room.saturating_sub(2));
     }
     let dim = theme.fg(Hue::Dim);
-    let right = fit(&item.right, room / 3);
+    let time = item.runs_since.map(|since| motion.running_for(since));
+    let right = fit(time.as_deref().unwrap_or(&item.right), room / 3);
     let used = width(&right);
     let end = x + u16::try_from(room - used).unwrap_or(0);
     canvas.put(end, y, &right, dim);

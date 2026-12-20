@@ -2,7 +2,7 @@
                      │
   Projects           │ Queued         1   Working              4   Needs you ↑1               6   Ready              2
                      │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ────────── 0s ─╮ ╭─ ? 16 ─────────────── 50m ─╮ ╭─ ✓ 11 ──────── 5h ─╮
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ────────── 0s ─╮ ╭─ ? 16 ─────────────── 50m ─╮ ╭─ ✓ 11 ──────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread message… │ │ Regenerate the API client… │ │ Use the new logge… │
                      ││ waits for a s… │ │ setup                │ │ every check passed, but l… │ │ every check passed │
                      │╰────────────────╯ ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯ ╰────────────────────╯

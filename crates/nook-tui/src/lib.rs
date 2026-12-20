@@ -31,6 +31,7 @@ mod issues;
 mod issues_view;
 mod last;
 mod menu;
+mod motion;
 mod notify;
 mod parts;
 mod patch;
@@ -224,6 +225,7 @@ pub fn run(
         });
         app.notifier = Notifier::new(settings.notify, in_tmux);
         app.clipboard = Clipboard::new(settings.clipboard, in_tmux);
+        app.has_motion = settings.screen.motion;
         event_loop(
             terminal,
             app,
@@ -321,6 +323,17 @@ impl Drop for Ending {
     }
 }
 
+/// How long the loop waits for a message before it goes on: a [`TICK`], or less if
+/// something has to happen earlier.
+fn patience(app: &App, now: Instant) -> Duration {
+    let earlier = [
+        app.notifier.time_left(now),
+        app.selects_again_in(),
+        app.turns_in,
+    ];
+    earlier.into_iter().flatten().fold(TICK, Duration::min)
+}
+
 fn event_loop(
     terminal: &mut Tui,
     mut app: App,
@@ -340,13 +353,7 @@ fn event_loop(
         pass_on(&mut app, &mut sessions, todo, followers);
         // Everything that is waiting is taken in before the next drawing.
         let mut messages = Vec::new();
-        let patience = app
-            .notifier
-            .time_left(Instant::now())
-            .unwrap_or(TICK)
-            .min(app.selects_again_in().unwrap_or(TICK))
-            .min(TICK);
-        match receiver.recv_timeout(patience) {
+        match receiver.recv_timeout(patience(&app, Instant::now())) {
             Ok(message) => messages.push(message),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => bail!("every thread of the UI ended"),

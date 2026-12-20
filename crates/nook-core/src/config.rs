@@ -272,6 +272,20 @@ impl Default for Clipboard {
     }
 }
 
+/// The `[screen]` section, which only `~/.nook/nook.toml` can have: how the terminal UI
+/// draws.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Screen {
+    /// Whether the mark of what nook runs turns. Without it, the mark stands still.
+    pub motion: bool,
+}
+
+impl Default for Screen {
+    fn default() -> Self {
+        Self { motion: true }
+    }
+}
+
 /// A configuration whose project part was read from a specific commit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoadedConfig {
@@ -1402,6 +1416,34 @@ mod tests {
 
         let in_a_repository = "[clipboard]\ncopy = false";
         assert_eq!(issue_paths(in_a_repository), ["clipboard.copy"]);
+        let message = &issues(in_a_repository)[0].message;
+        assert!(message.contains("~/.nook/nook.toml"), "{message}");
+    }
+
+    #[test]
+    fn only_the_home_file_turns_the_motion_off() {
+        let motion = |text: &str| {
+            let settings = Settings::parse(ConfigFile::Home, text).unwrap();
+            settings.screen.motion
+        };
+        assert!(motion(""));
+        assert!(motion("[screen]"));
+        assert!(motion("[screen]\nmotion = true"));
+        assert!(!motion("[screen]\nmotion = false"));
+
+        let wrong = "[screen]\nmotion = \"slow\"\nspeed = 3";
+        let message = Settings::parse(ConfigFile::Home, wrong)
+            .unwrap_err()
+            .to_string();
+        for part in [
+            "screen.motion: expected a boolean",
+            "screen.speed: unknown key",
+        ] {
+            assert!(message.contains(part), "{message}");
+        }
+
+        let in_a_repository = "[screen]\nmotion = false";
+        assert_eq!(issue_paths(in_a_repository), ["screen.motion"]);
         let message = &issues(in_a_repository)[0].message;
         assert!(message.contains("~/.nook/nook.toml"), "{message}");
     }

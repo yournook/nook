@@ -1,8 +1,8 @@
 --- 80x24
  · queued  waits for a slot                                  tab next task
- ▸ working  setup                                            tab next task
- ▸ working  the agent works                                  tab next task
- ▸ the gates run  gate 2 of 4: lint                          tab next task
+ ⠋ working  setup                                            tab next task
+ ⠋ working  the agent works                                  tab next task
+ ⠋ the gates run  gate 2 of 4: lint                          tab next task
  ✓ ready  all checks passed                                  tab next task
  ✗ failed  test: exit code 101                               tab next task
  ! stopped  agent: exit code 1                               tab next task
@@ -14,9 +14,9 @@
  ✓ ready  PR #40 lacks the last commit                       tab next task
 --- 120x34
  · queued  waits for a slot                                                                    tab next task
- ▸ working  setup                                                                              tab next task
- ▸ working  the agent works                                                                    tab next task
- ▸ the gates run  gate 2 of 4: lint                                                            tab next task
+ ⠋ working  setup                                                                              tab next task
+ ⠋ working  the agent works                                                                    tab next task
+ ⠋ the gates run  gate 2 of 4: lint                                                            tab next task
  ✓ ready  all checks passed                                                                    tab next task
  ✗ failed  test: exit code 101                                                                 tab next task
  ! stopped  agent: exit code 1                                                                 tab next task

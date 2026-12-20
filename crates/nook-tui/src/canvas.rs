@@ -134,6 +134,12 @@ impl<'a> Canvas<'a> {
         }
     }
 
+    /// Whether a cell shows `symbol`.
+    pub(crate) fn shows(&self, symbol: &str) -> bool {
+        let mut positions = self.clip.positions();
+        positions.any(|position| self.buffer[position].symbol() == symbol)
+    }
+
     /// Leaves only colors that the terminal has. Nothing can be drawn after it.
     pub(crate) fn fit(self, theme: Theme) {
         theme.fit(&mut self.buffer.content);

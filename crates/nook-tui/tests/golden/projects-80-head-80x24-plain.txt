@@ -7,10 +7,10 @@
   ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
   ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
  Working 4
-  ▸ 22  Show unread messages in the side… setup                              0s
-  ▸ 21  Rework the settings page          the agent works                   21m
-  ▸ 20  Sort the search results by newes… the agent works                    8m
-  ▸ 19  Replace the hand-written date pa… gate 2 of 4: lint                  1m
+  ⠋ 22  Show unread messages in the side… setup                              0s
+  ⠋ 21  Rework the settings page          the agent works                   21m
+  ⠋ 20  Sort the search results by newes… the agent works                    8m
+  ⠋ 19  Replace the hand-written date pa… gate 2 of 4: lint                  1m
  Queued 1
   · 23  Update the changelog for 0.4.0    waits for a slot                   1m
  Ready 2

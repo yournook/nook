@@ -1,0 +1,146 @@
+ nook app  ? help                                                                        nothing needs you  1/4 running
+                     │
+  Projects           │ Queued 0   Working              1   Needs you                          0   Ready              0
+                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
+▌ 1 app              │           ┏━ ⠋ 19 ━━━━━━━━━━ 2m ━┓
+▌   ▸1               │           ┃ Replace the hand-wr… ┃
+                     │           ┃ gate 3 of 4: test    ┃
+                     │           ┗━━━━━━━━━━━━━━━━━━━━━━┛
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │╭─ 19 Replace the hand-written date parser ──────────────────────────────────────────────────────╮
+                     ││ gate 3 of 4: test                                                                              │
+                     ││                                                                                                │
+                     ││ gates  ✓ format  ✓ lint  ⠋ test 1m 20s                                       1 commit, 1 file  │
+                     ││ Replace the hand-written date parser                                                           │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   s stop   n new   o task                                                h j k l move  / find
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:89-95 dim
+0:97-101 dim
+0:103-105 dim
+0:108-110 dim
+0:112-118 dim
+1:21-21 dim
+2:2-9 bold
+2:21-21 dim
+2:23-28 bold | dim
+2:30-30 bold | dim
+2:34-40 bold
+2:55-55 bold
+2:59-63 bold
+2:65-67 bold
+2:94-94 bold
+2:98-102 bold
+2:117-117 bold
+3:21-21 dim
+3:23-30 dim
+4:0-0 dim
+4:2-2 dim
+4:4-6 bold
+4:21-21 dim
+4:33-34 bold
+4:36-36 bold
+4:38-39 dim
+4:41-50 bold
+4:52-53 dim
+4:55-56 bold
+5:0-0 dim
+5:21-21 dim
+5:33-33 bold
+5:35-41 bold
+5:43-45 bold
+5:47-54 bold
+5:56-56 bold
+6:21-21 dim
+6:33-33 bold
+6:35-38 dim
+6:40-40 dim
+6:42-43 dim
+6:45-46 dim
+6:48-51 dim
+6:56-56 bold
+7:21-21 dim
+7:33-56 bold
+8:21-21 dim
+9:21-21 dim
+10:21-21 dim
+11:21-21 dim
+12:21-21 dim
+13:21-21 dim
+14:21-21 dim
+15:21-21 dim
+16:21-21 dim
+17:21-21 dim
+18:21-21 dim
+19:21-21 dim
+20:21-21 dim
+21:21-21 dim
+22:21-21 dim
+23:21-21 dim
+24:21-21 dim
+25:21-21 dim
+26:21-21 dim
+26:25-26 bold
+26:28-34 bold
+26:36-38 bold
+26:40-51 bold
+26:53-56 bold
+26:58-63 bold
+27:21-21 dim
+27:24-27 dim
+27:29-29 dim
+27:31-32 dim
+27:34-35 dim
+27:37-40 dim
+28:21-21 dim
+29:21-21 dim
+29:24-28 dim
+29:101-101 dim
+29:103-109 dim
+29:111-111 dim
+29:113-116 dim
+30:21-21 dim
+30:24-30 dim
+30:32-34 dim
+30:36-47 dim
+30:49-52 dim
+30:54-59 dim
+31:21-21 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
+33:2-6 bold
+33:15-19 bold
+33:28-28 bold
+33:37-37 bold
+33:45-45 bold
+33:99-99 dim
+33:101-101 dim
+33:103-103 dim
+33:105-105 dim
+33:107-110 dim
+33:113-113 dim
+33:115-118 dim

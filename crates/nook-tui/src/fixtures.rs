@@ -32,7 +32,7 @@ use ratatui::crossterm::event::{Event, KeyCode};
 use crate::app::{App, Update};
 use crate::asker::{Answer, Ask};
 use crate::parts::control;
-use crate::reader::{Piece, Read, Results, Source};
+use crate::reader::{Piece, Read, Results, RunningGate, Source};
 use crate::session::{Command, What};
 use crate::space::Spaces;
 use crate::text::width;
@@ -805,6 +805,7 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
     Results {
         details,
         commits: Ok(Vec::new()),
+        running_gate: None,
     }
 }
 
@@ -870,6 +871,25 @@ pub(crate) fn checked(mut results: Results, name: &str, code: i32, on_fail: OnFa
         },
     });
     results
+}
+
+/// Task 19 while its third gate runs, for 1 minute and 20 seconds.
+pub(crate) fn third_gate_runs() -> (TaskOverview, Results) {
+    let overview = TaskOverview {
+        prompt: Some("Replace the hand-written date parser".to_owned()),
+        ..verifying(19, (3, 4, "test"), 140)
+    };
+    let files = [("src/date.rs", Some((31, 112)))];
+    let results = changed(results(&overview), &["Use a library for dates"], &files);
+    let results = checked(results, "format", 0, OnFail::Fail);
+    let mut results = checked(results, "lint", 0, OnFail::Fail);
+    results.details.logs.push(log("check-3", "test", false));
+    results.running_gate = Some(RunningGate {
+        step: "check-3".to_owned(),
+        name: "test".to_owned(),
+        since: now() - Duration::from_secs(80),
+    });
+    (overview, results)
 }
 
 pub(crate) fn signal(kind: SignalKind, subject: Option<Subject>, detail: &str) -> Signal {

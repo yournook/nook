@@ -2,7 +2,7 @@
                      │
   Projects           │ Queued         1   Working              4   Needs you                  6   Ready              2
                      │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ────────── 0s ─╮ ┏━ ? 18 ━ issue #52 ━━━ 12m ━┓ ╭─ ✓ 11 ──────── 5h ─╮
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ────────── 0s ─╮ ┏━ ? 18 ━ issue #52 ━━━ 12m ━┓ ╭─ ✓ 11 ──────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread message… │ ┃ Add rate limiting to the … ┃ │ Use the new logge… │
           ╭─ help ─────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮ passed │
           │                        │                                                                         │────────╯
@@ -11,7 +11,7 @@
           │ The line on a card     │ you         You decide, if something was found.                         │unused… │
           │ Gates                  │ PR          The change goes to a pull request.                          │ passed │
           │ Approve, reject, drop  │                                                                         │────────╯
-          │ Talking to the agent   │ ▸           runs now                                                    │
+          │ Talking to the agent   │ ⠹ ▸         runs now; it turns if nook runs it                          │
           │ GitHub                 │ ?           waits for you                                               │
           │ Agents                 │ ✓           done                                                        │
           │ Keys                   │ ✗ !         did not pass, or had an error                               │
@@ -226,7 +226,9 @@
 13:35-35 line on panel
 13:36-36 on panel
 13:37-37 blue on panel bold
-13:38-108 on panel
+13:38-38 on panel
+13:39-39 blue on panel bold
+13:40-108 on panel
 13:109-109 blue on panel
 14:10-10 blue on panel
 14:11-34 on panel

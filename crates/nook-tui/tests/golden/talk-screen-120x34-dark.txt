@@ -1,7 +1,7 @@
  nook app  ? help                                                                        nothing needs you  1/4 running
                      │
-  Pr┏━ ▸  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 8m ━ ? ━ ✕ ━┓ 0
-    ┃ ▸ agent ─ · gates ─ · you ─ · PR                                                             next: the gates ┃──
+  Pr┏━ ⠋  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 8m ━ ? ━ ✕ ━┓ 0
+    ┃ ⠋ agent ─ · gates ─ · you ─ · PR                                                             next: the gates ┃──
 ▌ 1 ┃ ? undecided  your turn                                                               ctrl+g a it is decided  ┃
 ▌   ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ╭─ changes so far ─────────────────────────────────╮┃
     ┃┃red bright orange exact                                ┃ │ Reading the changes…                             │┃

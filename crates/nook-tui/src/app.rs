@@ -2,7 +2,7 @@
 //! reads what it needs.
 
 use std::path::PathBuf;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use jiff::tz::TimeZone;
 use nook_core::event::Event;
@@ -23,6 +23,7 @@ use crate::field::Field;
 use crate::form::Form;
 use crate::form_view::FormHits;
 use crate::help::{HelpHits, Topic};
+use crate::motion::Motion;
 use crate::notify::Notifier;
 use crate::parts::{ButtonHits, Look};
 use crate::project_form::ProjectForm;
@@ -374,6 +375,10 @@ pub(crate) struct App {
     pub(crate) pointer: Option<Position>,
     /// The time of what happens now.
     pub(crate) clock: SystemTime,
+    /// Whether the mark of what nook runs turns, as the user set it.
+    pub(crate) has_motion: bool,
+    /// How long after the last drawing such a mark turns, if one is on the screen.
+    pub(crate) turns_in: Option<Duration>,
     /// What the user is told when a task begins to need them.
     pub(crate) notifier: Notifier,
     /// What is selected while the button of the mouse is held.
@@ -418,6 +423,8 @@ impl App {
             keyboard: Keyboard::Plain,
             pointer: None,
             clock: SystemTime::now(),
+            has_motion: true,
+            turns_in: None,
             notifier: Notifier::default(),
             selection: None,
             last_press: None,
@@ -445,6 +452,15 @@ impl App {
         Look {
             theme: self.theme,
             pointer: self.pointer,
+            motion: self.motion(),
+        }
+    }
+
+    /// What moves in a drawing of now.
+    pub(crate) fn motion(&self) -> Motion {
+        Motion {
+            now: self.clock,
+            is_on: self.has_motion,
         }
     }
 

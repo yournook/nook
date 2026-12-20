@@ -4,9 +4,9 @@
   ✗ 6   Task number 6                     test: exit code 101               25m
   ! 7   Task number 7                     agent: exit code 1                 1h
  Working 3
-  ▸ 4   Task number 4                     gate 2 of 4: lint                  1m
-  ▸ 3   Task number 3                     the agent works                    8m
-  ▸ 2   Task number 2                     setup                              3s
+  ⠋ 4   Task number 4                     gate 2 of 4: lint                  1m
+  ⠋ 3   Task number 3                     the agent works                    8m
+  ⠋ 2   Task number 2                     setup                              3s
  Queued 1
   · 1   Task number 1                     waits for a slot                  40s
  Ready 1

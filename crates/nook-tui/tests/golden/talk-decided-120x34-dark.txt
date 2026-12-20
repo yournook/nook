@@ -1,7 +1,7 @@
  nook app  ? help                                                           5 need you  5/4 running  1 queued  3 closed
                      │
-  Pr┏━ ▸  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓ 2
-    ┃ ▸ agent ─ · gates ─ · you ─ · PR                                                             next: the gates ┃──
+  Pr┏━ ⠋  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓ 2
+    ┃ ⠋ agent ─ · gates ─ · you ─ · PR                                                             next: the gates ┃──
 ▌ 1 ┃ ✓ decided  3 files changed                                                            f end talk, run gates  ┃ ─╮
 ▌   ┃╭─ the terminal of the agent, i to type ────────────────╮ ╭─ changes so far  3 files ────────────────────────╮┃… │
     ┃│> Keep the limit at 5 attempts, as the spec says.      │ │ M docs/spec/auth.md  +2 -0                       │┃d │

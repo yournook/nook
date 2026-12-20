@@ -17,8 +17,8 @@
   !  9  Task number 9                     because of the test               14m
   !  4  Task number 4                     because of the test                6m
  Working 8
-  ▸ 36  Task number 36                    the agent works                   58m
-  ▸ 31  Task number 31                    the agent works                   50m
+  ⠋ 36  Task number 36                    the agent works                   58m
+  ⠋ 31  Task number 31                    the agent works                   50m
  ↓ 22 more
 
   space keys   enter open   t fix   i talk   c recheck   D drop   n new

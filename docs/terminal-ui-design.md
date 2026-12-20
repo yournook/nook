@@ -47,9 +47,9 @@ Nook paints every cell, also the background, so the theme or the transparency of
 | State | Mark | Color |
 |---|---|---|
 | Queued | `·` | `dim` |
-| Preparing, Running | `▸` | `blue` |
-| In a conversation with the user | `▸` | `mauve` |
-| Verifying | `▸` | `cyan` |
+| Preparing, Running | `⠹`, which turns | `blue` |
+| In a conversation with the user | `⠹`, which turns | `mauve` |
+| Verifying | `⠹`, which turns | `cyan` |
 | Needs review, or its pull request needs the user | `?` | `yellow` |
 | Failed | `✗` | `red` |
 | Error | `!` | `red` |
@@ -59,7 +59,15 @@ Nook paints every cell, also the background, so the theme or the transparency of
 
 The mock draws `✗` for an error too. `!` is right, because it tells the two apart without color.
 
-The steps `agent`, `gates`, `you`, and `PR` take the same marks: `✓` green, `✗` and `!` red, `?` yellow, `▸` blue, `·` and `-` dim. `✗`, `!`, `?`, and `▸` are bold.
+The steps `agent`, `gates`, `you`, and `PR` take the same marks: `✓` green, `✗` and `!` red, `?` yellow, `⠹` blue, `·` and `-` dim. `✗`, `!`, `?`, and `⠹` are bold.
+
+### The mark that turns
+
+- The mark of what Nook runs goes through `⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏`, 100 ms each, so it goes around once a second. Each is one cell wide. This page writes `⠹` for all of them.
+- It follows from the time alone, so all marks on the screen are the same and turn together. Its color does not change, and nothing blinks: that looks like a warning.
+- What Nook does not run stands still: `▸` is the mark of a check that GitHub runs. It is also that of the number of working tasks of a project, which is not the mark of a task.
+- With the motion turned off, `▸` takes the place of the mark that turns.
+- The pictures were made before it turned, and show `▸`.
 
 ## Parts
 
@@ -112,20 +120,20 @@ A chosen row of a list has the background `surface` over its whole width. In the
 - **The issue on a card.** It is `issue #176`, or `#176` where there is no room for the word. If there is still not enough room, the age goes first, and the number of the issue last. `#176` alone is always an issue, because a pull request is always written `PR #191`. The numbers are not separated by `·`, which is the mark of a step that has not run yet:
 
   ```
-  ╭─ ▸ 4 ─ issue #176 ──── 3m ─╮
-  ╭─ ▸ 4 ─ #176 ──── 3m ─╮
+  ╭─ ⠹ 4 ─ issue #176 ──── 3m ─╮
+  ╭─ ⠹ 4 ─ #176 ──── 3m ─╮
   ```
 
 - **Border of a card.** `line`, or `red` for Failed and Error. The chosen card has a thick border in the color of its state and the background `surface`.
 - **More tasks than fit.** `↓ 3 more` is below the last card and `↑2` in the heading, in `dim`.
-- **The box below.** Six rows with the background `panel` and a border in the color of the state. It has the signals, each with `●` or `○`, its kind in bold, and what it is about in `dim`. Then the gates, with the number of commits and files at the right, and then the issue and the prompt.
+- **The box below.** Six rows with the background `panel` and a border in the color of the state. It has the signals, each with `●` or `○`, its kind in bold, and what it is about in `dim`. Then the gates, with the number of commits and files at the right, and then the issue and the prompt. The gate that runs has the mark that turns and how long it has been running: `✓ format  ✓ lint  ⠹ test 1m 20s`.
 - **No task.** One bold line in the middle says so, with the button `n new task` below it.
 
 Below 100 columns the board is one list, with Needs you first, then Working, Queued, and Ready:
 
 ![The board in 80 columns, as one list with a heading for each group](images/terminal-ui/board-80-columns.png)
 
-A row has the mark, the number, the issue, the title, the reason, and the age. The issue is `#176` without the word, with a `─` in `line` before it: `▸ 4 ─ #176 Fix the crash`. It takes its room from the title of its own row, and is left out if fewer than 8 cells would remain for the title.
+A row has the mark, the number, the issue, the title, the reason, and the age. The issue is `#176` without the word, with a `─` in `line` before it: `⠹ 4 ─ #176 Fix the crash`. It takes its room from the title of its own row, and is left out if fewer than 8 cells would remain for the title.
 
 ### Projects
 
@@ -150,7 +158,7 @@ A row has the mark, the number, the issue, the title, the reason, and the age. T
 - **Place.** It leaves four columns and two rows of the board free on each side, or one column and one row below 100 columns. The thick border has the color of the state. The top line has the place among the tasks that need you (`1 of 6`) and the title, and at the right the number, the age, `?`, and `✕`.
 - **Steps.** The first row has the steps with ` ─ ` between them, and at the right, in `dim`, what comes next: `approve goes on, talk goes back`.
 - **Status.** The second row has the background `panel`. It says in bold where the task stands, in the color of the state, and then why. At the right are the buttons that come next, unless the row of actions below has them.
-- **List.** It is 46 cells wide. Its border has the color of the state while it has the keys, and `line` otherwise. Headings are bold `blue`, and bold `yellow` above the signals. A signal has `●` in `yellow` or `○` in `dim`, its kind in bold `yellow`, and why in `dim`, and what it is about in the next row. A gate that did not pass is `red`.
+- **List.** It is 46 cells wide. Its border has the color of the state while it has the keys, and `line` otherwise. Headings are bold `blue`, and bold `yellow` above the signals. A signal has `●` in `yellow` or `○` in `dim`, its kind in bold `yellow`, and why in `dim`, and what it is about in the next row. A gate that did not pass is `red`. How long a gate took is at the right end of its row in `dim`, and for the one that runs, how long it has been running.
 - **Text.** The border is `blue` while it has the keys. The title is bold `blue`. The reason is in the first row, in bold `yellow` on `note`, and `▸` points at the line that it is about.
 - **Diff.** An added line is `green` on `added`, a removed line `red` on `removed`, and an `@@` line `cyan`. The background goes over the whole width, not only behind the text.
 - **Log.** Text in `text`, and lines that report a failure in `red`. What was found with `/` is `ink` on `yellow`.
@@ -173,7 +181,7 @@ Below 100 columns, the list is above the text and has nine rows:
 ![The terminal of the agent at the left with a thick border, and its changes at the right](images/terminal-ui/talk-to-the-agent.png)
 
 - The terminal of the agent takes 52% of the width, and the changes take the rest. Below 100 columns only one of them is shown, and `d` switches.
-- **Status.** The row below the steps says where the conversation stands: `▸ working` in `mauve`, `? undecided` in `yellow`, or `✓ decided` in `green`, and the number of changed files. At its right is the button for the next step: `it is decided`, and then `end talk, run gates`. While the keys go to the agent, its key is `ctrl+g a` or `ctrl+g f`.
+- **Status.** The row below the steps says where the conversation stands: `⠹ working` in `mauve`, `? undecided` in `yellow`, or `✓ decided` in `green`, and the number of changed files. At its right is the button for the next step: `it is decided`, and then `end talk, run gates`. While the keys go to the agent, its key is `ctrl+g a` or `ctrl+g f`.
 - **After the end.** The frame has the color of the state, and the status row says what that of the details says. What the agent printed last stays.
 - While the keys go to the agent, its border is thick and `mauve`, and the last row shows only how to stop typing and how to end the conversation: `type /exit end talk, run gates`. At its right is `other keys go to the agent`, or `keys go to the agent` below 100 columns. Otherwise its border is thin and `line`, and that of the changes is `blue`.
 - What the agent draws keeps its own colors. The mock draws a simple conversation in its place.

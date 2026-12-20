@@ -2,17 +2,17 @@
                      │
   Projects           │ Queued         1   Working              3   Needs you                  3   Ready              1
                      │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │╭─ · 1 ──── 40s ─╮ ╭─ ▸ 4 ─────────── 1m ─╮ ┏━ ? 9 ━━━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 5 ───────── 5h ─╮
+▌ 1 app              │╭─ · 1 ──── 40s ─╮ ╭─ ⠋ 4 ─────────── 1m ─╮ ┏━ ? 9 ━━━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 5 ───────── 5h ─╮
 ▌   ?3  ▸3  ·1  ✓1   ││ Task number 1  │ │ Task number 4        │ ┃ Task number 9              ┃ │ Task number 5      │
                      ││ waits for a s… │ │ gate 2 of 4: lint    │ ┃ the task changed nothing   ┃ │ all checks passed  │
                      │╰────────────────╯ ╰──────────────────────╯ ┗ ✓agent ✓gates ?you ·PR ━━━━┛ ╰────────────────────╯
                      │
-                     │                   ╭─ ▸ 3 ─────────── 8m ─╮ ╭─ ✗ 6 ──────────────── 25m ─╮
+                     │                   ╭─ ⠋ 3 ─────────── 8m ─╮ ╭─ ✗ 6 ──────────────── 25m ─╮
                      │                   │ Task number 3        │ │ Task number 6              │
                      │                   │ the agent works      │ │ test: exit code 101        │
                      │                   ╰──────────────────────╯ ╰ ✓agent ✗gates ?you ·PR ────╯
                      │
-                     │                   ╭─ ▸ 2 ─────────── 3s ─╮ ╭─ ! 7 ───────────────── 1h ─╮
+                     │                   ╭─ ⠋ 2 ─────────── 3s ─╮ ╭─ ! 7 ───────────────── 1h ─╮
                      │                   │ Task number 2        │ │ Task number 7              │
                      │                   │ setup                │ │ agent: exit code 1         │
                      │                   ╰──────────────────────╯ ╰ !agent ·gates ?you ·PR ────╯

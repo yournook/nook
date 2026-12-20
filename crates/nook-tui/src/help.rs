@@ -111,7 +111,7 @@ const CARD: Page = Page {
             says("PR", "The change goes to a pull request."),
         ],
         &[
-            colored("▸", "runs now", Hue::Blue),
+            colored("⠹ ▸", "runs now; it turns if nook runs it", Hue::Blue),
             says("?", "waits for you"),
             colored("✓", "done", Hue::Green),
             colored("✗ !", "did not pass, or had an error", Hue::Red),
@@ -202,7 +202,7 @@ const TALKING: Page = Page {
             says("q", "Only leaves. The agent goes on."),
         ],
         &[
-            colored("▸ working", "The agent is busy.", Hue::Mauve),
+            colored("⠹ working", "The agent is busy.", Hue::Mauve),
             says("? undecided", "The agent is quiet: your turn."),
             colored("✓ decided", "You pressed a.", Hue::Green),
         ],
@@ -411,6 +411,7 @@ mod tests {
         put, render, several_signals, talking_like_the_design, task, text,
     };
     use crate::menu::tests::{Made, screens};
+    use crate::motion::TURN;
     use crate::parts::control;
     use crate::theme::Scheme;
 
@@ -749,7 +750,12 @@ mod tests {
         }
         marks.retain(|&mark| !borders.contains(mark) && !mark.is_alphanumeric());
 
-        for mark in "·▸?✓✗!-●○▌↓…✕".chars() {
+        // The help shows one of the marks that a running one goes through.
+        let turning: String = TURN.concat();
+        let turned = |mark| if turning.contains(mark) { '⠹' } else { mark };
+        let marks: BTreeSet<char> = marks.into_iter().map(turned).collect();
+
+        for mark in "·▸⠹?✓✗!-●○▌↓…✕".chars() {
             assert!(marks.contains(&mark), "{mark} was not drawn: {marks:?}");
         }
         for mark in marks {

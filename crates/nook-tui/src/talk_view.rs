@@ -19,6 +19,7 @@ use crate::dialog::{
     frame_in, pager_rows, pane_border, status_line, steps_line, still_in, text_in, top_line,
 };
 use crate::form::Known;
+use crate::motion::Mark;
 use crate::parts::{Button, control, edge_hint, foot, titled};
 use crate::select::{Place, Selection};
 use crate::talk::{self, END, Part, Phase, Talk, TalkHits, buttons_with, can_start, is_talking};
@@ -59,7 +60,7 @@ pub(crate) fn draw(
     canvas.fill(frame, theme.ground(Hue::Ground));
     let mut canvas = canvas.within(frame);
     canvas.frame(frame, &THICK, theme.edge(hue));
-    let place = mark(overview);
+    let place = look.motion.symbol(mark(overview));
     let run = match app.known(talk.task) {
         Known::Results(results) => Some(results.details.runs).filter(|&runs| runs > 1),
         Known::Reading | Known::Failed(_) => None,
@@ -81,7 +82,7 @@ pub(crate) fn draw(
         ..inner
     };
     let (status, hue, next) = status(app, overview, now);
-    steps_line(&mut canvas, row(inner.y), overview, &status.next, theme);
+    steps_line(&mut canvas, row(inner.y), overview, &status.next, look);
     let buttons = &mut app.hits.buttons;
     let status_row = row(inner.y + 1);
     let next = next.as_slice();
@@ -268,24 +269,28 @@ fn status(app: &App, overview: &TaskOverview, now: SystemTime) -> (Status, Hue, 
     };
     let (mark, name, more, hue, button) = if ends {
         let more = "its changes are committed, and then the gates run";
-        ("▸", "the session ends", more.to_owned(), Hue::Mauve, None)
+        let name = "the session ends";
+        (Mark::Runs, name, more.to_owned(), Hue::Mauve, None)
     } else if is_decided {
         let button = button('f', ["f", "ctrl+g f"], END);
         let more = match talk.changed() {
             Some(files) => changed(files),
             None => String::new(),
         };
-        ("✓", "decided", more, Hue::Green, Some(button))
+        let mark = Mark::Still("✓");
+        (mark, "decided", more, Hue::Green, Some(button))
     } else {
         let button = button('a', ["a", "ctrl+g a"], "it is decided");
         if talk.works(now) {
-            ("▸", "working", String::new(), Hue::Mauve, Some(button))
+            let more = String::new();
+            (Mark::Runs, "working", more, Hue::Mauve, Some(button))
         } else {
             let more = match talk.changed() {
                 Some(files) => format!("your turn, {}", changed(files)),
                 None => "your turn".to_owned(),
             };
-            ("?", "undecided", more, Hue::Yellow, Some(button))
+            let mark = Mark::Still("?");
+            (mark, "undecided", more, Hue::Yellow, Some(button))
         }
     };
     let status = Status {

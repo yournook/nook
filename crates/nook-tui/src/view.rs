@@ -1,7 +1,7 @@
 //! Drawing the whole screen: the first row, the board or the list, the box under
 //! the board, and the last rows.
 
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use nook_core::event::CheckOutcome;
 use nook_core::subscription::TaskOverview;
@@ -16,11 +16,12 @@ use crate::app::{App, Board, Bottom, Group, Hits, Layout, LeaveKey, Link};
 use crate::canvas::{Canvas, THIN};
 use crate::card::{self, CARD_HEIGHT, age, hue_of, mark, reason, text_styles, title};
 use crate::details::{about_of, kind_of, was_looked_at};
+use crate::motion::{Mark, Motion};
 use crate::parts::{Button, ButtonHits, Look, buttons, columns, foot, message, row_ground, titled};
 use crate::projects::{DOCK_WIDTH, LIST_WIDTH};
 use crate::reader::Results;
 use crate::text::{fit, fit_end, width, wrap};
-use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue, Theme};
+use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
 use crate::{
     closed, dialog, form_view, help_view, menu, project_form_view, projects_view, talk, talk_view,
     usage,
@@ -153,10 +154,21 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     let cursor = bottom(app, &mut canvas, last, said)
         .or(in_a_form)
         .or(in_the_terminal);
+    app.turns_in = turns_in(&board, &canvas, look.motion);
     canvas.fit(theme);
     if let Some((x, y)) = cursor {
         frame.set_cursor_position((x, y));
     }
+}
+
+/// How long it is until a mark on the screen turns, if one does. A dialog can be over
+/// every such mark, and a long list can have them out of view, so what counts is what
+/// was drawn.
+fn turns_in(board: &Board, canvas: &Canvas<'_>, motion: Motion) -> Option<Duration> {
+    let turns = motion.is_on
+        && !board.column(Group::Working).is_empty()
+        && canvas.shows(motion.symbol(Mark::Runs));
+    turns.then(|| motion.next_turn())
 }
 
 /// The row above the last one, where the usage of Claude Code is at the right.
@@ -571,7 +583,7 @@ fn box_below(app: &App, overview: &TaskOverview, canvas: &mut Canvas<'_>, area: 
         height: 1,
         ..inner
     };
-    gates(overview, results, theme, &mut canvas, row);
+    gates(overview, results, app.look(), &mut canvas, row);
     let asked = overview.prompt.as_deref().unwrap_or("not recorded");
     let dim = theme.fg(Hue::Dim);
     let issue = overview.issue.as_ref();
@@ -615,11 +627,12 @@ fn signals(app: &App, results: &Results, canvas: &mut Canvas<'_>, area: Rect) {
 fn gates(
     overview: &TaskOverview,
     results: Option<&Results>,
-    theme: Theme,
+    look: Look,
     canvas: &mut Canvas<'_>,
     row: Rect,
 ) {
     let Some(results) = results else { return };
+    let (theme, motion) = (look.theme, look.motion);
     let details = &results.details;
     let dim = theme.fg(Hue::Dim);
     let count = |count: usize, name: &str| {
@@ -642,12 +655,21 @@ fn gates(
         .checks
         .iter()
         .filter(|check| check.run == details.checked_run())
-        .map(|check| match check.result.outcome {
-            CheckOutcome::Passed => ("✓", &*check.result.name, Hue::Green),
-            CheckOutcome::Failed | CheckOutcome::TimedOut => ("✗", &*check.result.name, Hue::Red),
+        .map(|check| {
+            let (mark, hue) = match check.result.outcome {
+                CheckOutcome::Passed => ("✓", Hue::Green),
+                CheckOutcome::Failed | CheckOutcome::TimedOut => ("✗", Hue::Red),
+            };
+            (mark, &*check.result.name, String::new(), hue)
         });
-    let runs = overview.running_check.as_ref();
-    let runs = runs.map(|check| ("▸", &*check.name, Hue::Cyan));
+    let runs = overview.running_check.as_ref().map(|check| {
+        // The results can still be those from before this gate began.
+        let known = results.running_gate.as_ref();
+        let known = known.filter(|gate| gate.name == check.name);
+        let time = known.map(|gate| format!(" {}", motion.running_for(gate.since)));
+        let mark = motion.symbol(Mark::Runs);
+        (mark, &*check.name, time.unwrap_or_default(), Hue::Cyan)
+    });
     let mut all: Vec<_> = ended.chain(runs).collect();
     let room = usize::from(at.saturating_sub(row.x + 2));
     let mut x = row.x + canvas.put(row.x, row.y, "gates", dim) + 2;
@@ -657,18 +679,23 @@ fn gates(
         return;
     }
     let total = all.len();
-    let wanted = |gates: &[(&str, &str, Hue)]| -> usize {
-        let names = gates.iter().map(|(_, name, _)| width(name) + 4);
-        let more = if gates.len() < total { 8 } else { 0 };
-        7 + names.sum::<usize>() + more
+    let room_for_more = |shown: usize| if shown < total { 8 } else { 0 };
+    let wanted = |gates: &[(&str, &str, String, Hue)]| -> usize {
+        let names = gates
+            .iter()
+            .map(|(_, name, time, _)| width(name) + width(time) + 4);
+        7 + names.sum::<usize>() + room_for_more(gates.len())
     };
     while wanted(&all) > room + 2 && all.len() > 1 {
         let passed = all.iter().rposition(|(mark, ..)| *mark == "✓");
         all.remove(passed.unwrap_or(all.len() - 1));
     }
-    for (mark, name, hue) in &all {
+    for (mark, name, time, hue) in &all {
         let left = usize::from(at.saturating_sub(x + 4));
-        let text = format!("{mark} {}", fit(name, left));
+        let left = left.saturating_sub(room_for_more(all.len()));
+        // A long name leaves the room to the time.
+        let name = fit(name, left.saturating_sub(width(time)));
+        let text = format!("{mark} {}", fit(&format!("{name}{time}"), left));
         x += canvas.put(x, row.y, &text, theme.fg(*hue)) + 2;
     }
     if all.len() < total {
@@ -808,7 +835,8 @@ fn task_row(
     if chosen {
         canvas.put(x + 1, y, "▌", theme.fg(hue));
     }
-    canvas.put(x + 2, y, mark(overview), theme.bold(hue));
+    let mark = look.motion.symbol(mark(overview));
+    canvas.put(x + 2, y, mark, theme.bold(hue));
     let id = format!("{:>id_width$}", overview.task.id);
     canvas.put(x + 4, y, &id, dim);
 
@@ -1242,7 +1270,7 @@ mod tests {
                     cells.collect::<String>()
                 });
                 let card = rows.collect::<Vec<_>>().join("\n");
-                let mark = card.chars().find(|char| "·▸?✗!✓".contains(*char));
+                let mark = card.chars().find(|char| "·⠋?✗!✓".contains(*char));
                 let overview = app.spaces.shown().live.task(*id).unwrap();
                 let why = crate::card::reason(overview, now());
                 assert!(card.contains(&why), "{card}");
@@ -1500,11 +1528,11 @@ mod tests {
         };
         // The reasons and the ages stay in their columns, and the other title too.
         let wide = |start: &str| format!("{start:<42}{:<35}3m", "the agent works");
-        assert_eq!(row(80, "▸ 12"), wide(" ▌▸ 12  Task number 12"));
-        assert_eq!(row(80, "▸  4"), wide("  ▸  4 ─ #52 Task number 4"));
+        assert_eq!(row(80, "⠋ 12"), wide(" ▌⠋ 12  Task number 12"));
+        assert_eq!(row(80, "⠋  4"), wide("  ⠋  4 ─ #52 Task number 4"));
         // 8 cells for the title, and one fewer.
-        assert_eq!(row(24, "▸  4"), "  ▸  4 ─ #52 Task nu…3m");
-        assert_eq!(row(23, "▸  4"), "  ▸  4  Task number…3m");
+        assert_eq!(row(24, "⠋  4"), "  ⠋  4 ─ #52 Task nu…3m");
+        assert_eq!(row(23, "⠋  4"), "  ⠋  4  Task number…3m");
     }
 
     #[test]

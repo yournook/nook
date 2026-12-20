@@ -2,22 +2,22 @@
                      │
   Projects           │ Queued         1   Working              4   Needs you                  6   Ready              2
                      │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ────────── 0s ─╮ ┏━ ? 18 ━ issue #52 ━━━ 12m ━┓ ╭─ ✓ 11 ──────── 5h ─╮
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ────────── 0s ─╮ ┏━ ? 18 ━ issue #52 ━━━ 12m ━┓ ╭─ ✓ 11 ──────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread message… │ ┃ Add rate limiting to the … ┃ │ Use the new logge… │
                      ││ waits for a s… │ │ setup                │ ┃ every check passed, but S… ┃ │ every check passed │
                      │╰────────────────╯ ╰──────────────────────╯ ┗ ✓agent ✓gates ?you ·PR ━━━━┛ ╰────────────────────╯
                      │
-                     │                   ╭─ ▸ 21 ───────── 21m ─╮ ╭─ ? 16 ─────────────── 50m ─╮ ╭─ ✓ 10 ──────── 1d ─╮
+                     │                   ╭─ ⠋ 21 ───────── 21m ─╮ ╭─ ? 16 ─────────────── 50m ─╮ ╭─ ✓ 10 ──────── 1d ─╮
                      │                   │ Rework the settings… │ │ Regenerate the API client… │ │ Remove the unused… │
                      │                   │ the agent works      │ │ every check passed, but l… │ │ every check passed │
                      │                   ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯ ╰────────────────────╯
                      │
-                     │                   ╭─ ▸ 20 ────────── 8m ─╮ ╭─ ? 14 ─ issue #55 ──── 1h ─╮
+                     │                   ╭─ ⠋ 20 ────────── 8m ─╮ ╭─ ? 14 ─ issue #55 ──── 1h ─╮
                      │                   │ Sort the search res… │ │ Fix the crash when the co… │
                      │                   │ the agent works      │ │ the task changed nothing   │
                      │                   ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯
                      │
-                     │                   ╭─ ▸ 19 ────────── 1m ─╮ ╭─ ? 12 ─ issue #47 ──── 2h ─╮
+                     │                   ╭─ ⠋ 19 ────────── 1m ─╮ ╭─ ? 12 ─ issue #47 ──── 2h ─╮
                      │                   │ Replace the hand-wr… │ │ Delete accounts never con… │
                      │                   │ gate 2 of 4: lint    │ │ every check passed, but h… │
                      │                   ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯

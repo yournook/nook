@@ -20,10 +20,11 @@ use ratatui::style::{Color, Modifier};
 
 use crate::app::App;
 use crate::fixtures::{
-    app, changed, checked, failed_and_in_conflict, github, give_results, in_state, like_the_design,
-    like_the_design_with_pull_requests, main_moved_on, managing, mika_asks_for_changes, no_plan,
-    no_project, open, press_keys, pull_request, put, render, results, review_details,
-    talking_like_the_design, tell, test_fails_on_github, text_like_the_design, usage, verifying,
+    app, asked_screens, changed, checked, failed_and_in_conflict, github, give_results, in_state,
+    like_the_design, like_the_design_with_pull_requests, main_moved_on, managing,
+    mika_asks_for_changes, no_plan, no_project, open, press_keys, pull_request, put, render,
+    results, review_details, talking_like_the_design, tell, test_fails_on_github,
+    text_like_the_design, usage, verifying,
 };
 use crate::parts::control;
 use crate::reader::Source;
@@ -311,6 +312,7 @@ fn write_pictures() {
             ];
             let more = pull_request_pictures(scheme, size);
             let more = more.into_iter().chain(usage_pictures(scheme, size));
+            let more = more.chain(asked_screens(scheme, size));
             for (name, mut app) in pictures.into_iter().chain(more) {
                 let scheme = format!("{scheme:?}").to_lowercase();
                 let file = target.join(format!("{name}-{}-{scheme}.svg", size.0));

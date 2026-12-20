@@ -11,9 +11,9 @@
   │ Keys                   │ s stop      Stops the agent or the gates.       │m
   │                        │ D drop      Ends it. Keeps its branch and logs. │m
   │                        │                                                 │m
- Q│                        │ o           Shows what was asked.               │
-  │                        │ e           Shows the other output of a log.    │m
- R│                        │                                                 │
+ Q│                        │ o           Shows what was asked in every run,  │
+  │                        │             and what nook added.                │m
+ R│                        │ e           Shows the other output of a log.    │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui.md#what-you-can-do-with-a-task     │
@@ -111,11 +111,11 @@
 13:77-77 bold
 14:2-2 bold
 14:27-27 dim
-14:29-29 bold
 14:77-77 bold
 14:78-78 dim
 15:1-2 bold
 15:27-27 dim
+15:29-29 bold
 15:77-77 bold
 16:2-2 bold
 16:27-27 dim

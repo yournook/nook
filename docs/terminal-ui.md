@@ -69,7 +69,7 @@ For a task [from an issue](#tasks-from-an-issue), the issue follows the number o
 | `i` | [Talks with the agent](#talking-with-the-agent) of the chosen task: goes on with the conversation, or starts one about a task that has stopped |
 | `n`, `N` after `/` | Goes to the next or the previous task that was found. `esc` ends the search, and `n` starts a new task again |
 | `a`, `r`, `s`, `t`, `c`, `p`, `D` | [Does something with the chosen task](#what-you-can-do-with-a-task) |
-| `o` | Shows [what was asked](#tasks-from-an-issue) in the details of the chosen task |
+| `o` | Shows [what was asked](#what-was-asked) in the details of the chosen task |
 | `O` | Opens the pull request of the chosen task on GitHub, or else its issue |
 | `u` | Shows [how much of your plan is used](#the-usage-of-claude-code) |
 | `v` | Lists [the closed tasks](#the-closed-tasks), as a click on their number in the first row does |
@@ -149,7 +149,7 @@ The details open over the board. The list has everything there is to look at, an
 | `n` | Starts a new task |
 | `i` | [Talks with the agent](#talking-with-the-agent): goes on with the conversation, or starts one about a task that has stopped |
 | `a`, `r`, `s`, `t`, `c`, `p`, `D` | [Does something with the task](#what-you-can-do-with-a-task) |
-| `o` | Chooses what was asked, with the whole text that the agent got |
+| `o` | Chooses [what was asked](#what-was-asked) in every run, with what Nook added |
 | `O` | Opens the pull request of the task on GitHub, or its issue if it has no pull request or while what was asked is chosen |
 | `e` | Shows the standard error of a log instead of its standard output, and back |
 | `tab`, `shift+tab` | Opens the next or the previous task that needs you |
@@ -161,11 +161,23 @@ A click on an item chooses it, a click on the text gives it the keys, and a clic
 A drag over the text or over the reason above it [copies it](#copying-text).
 
 - A signal with `●` is one that you have not looked at, and `○` marks one that you have. Nook remembers it until you leave `nook`. The signals of a new commit, of a recheck, of a retry, or after a conversation have to be looked at again.
-- After a recheck, a retry, or a conversation, the gates of the last run are shown first, and those of the earlier runs at the end. If a conversation about a Passed task changed nothing, no gate ran, so the gates of the run before are first. What was asked is that of the last run, also if it was a fix.
+- After a recheck, a retry, or a conversation, the gates of the last run are shown first, and those of the earlier runs at the end. If a conversation about a Passed task changed nothing, no gate ran, so the gates of the run before are first.
 - `▸` in front of a line of the text marks the line that was found, or the one that the chosen signal is about.
 - If a log has only a standard error, that is shown.
 - The log of a step that runs is followed while its end is in view. Scroll up to stay at a place, and press `G` to follow it again.
 - Of a patch over 64 MiB, only the beginning is shown.
+
+### What was asked
+
+`o` shows the prompt that you wrote. If the agent ran more than once, the prompt of every run is there, the last one first, each with the number of its run and its agent. The first line says how many runs there are, such as `2 runs, last one first · Nook added text before the prompt`. Scroll down for the earlier ones.
+
+- **What Nook added.** An agent can get more than your prompt, because its `prompt` in `nook.toml` is [a text around it](#agents). Then the first line says so, and what came before and after your prompt is below it.
+- **The whole text.** If the agent of the last run got more than the prompt, `the whole text for the agent` is the next item in the list. It shows that text as one piece, with the prompt in its place. `nook status <task-id>` prints the whole text of every run.
+- **When the parts cannot be told apart.** If your prompt is not in the text as you wrote it, or is in there more than once, the whole text is below the prompt instead.
+- **The same prompt again.** If an earlier run had the same prompt as a later one, only the number of that run is there.
+- **A fix.** It says what was to be fixed. Nook wrote the prompt, and you confirmed it.
+- **A conversation about a task that has stopped.** The prompt is the last one that you wrote. What Nook told the agent before and after it is below.
+- **A task from before Nook recorded the prompts** says `No prompt was recorded`. So does a conversation that you started without one.
 
 ## The closed tasks
 
@@ -258,7 +270,7 @@ In the dialog for a new task, `ctrl+t` or a click on `From a GitHub issue` lists
 - The branch gets its name from the title, and the directory of the worktree has the same name: `Fix the login` becomes `fix-the-login`, and `Añadir el menú` becomes `anadir-el-menu`. A long title is cut at the end of a word, after at most 55 characters. If the title has a letter that is not an English one even without its accent, such as in `OAuthのログインを直す`, or if it has no letter or digit at all, the name is the number of the issue, such as `issue-52`. The same goes for a title that is only `Nook` or `HEAD`, because such a branch would be in the way of others.
 - The name is in the field for the branch, where you can change it. If you leave it as it is and it is taken, Nook adds a number, as in `fix-the-login-2`. Taken are the names of local branches, of branches on `origin` that your repository knows, and of earlier tasks. A name that you typed is used as it is, and the task does not start if it is taken. It also stays in the field if you choose another issue afterwards. Empty the field to get the name from the title.
 - An issue that a task was started from has the number of that task at the right, and `enter` opens the task. Once the task is closed, you can start another one.
-- Nook records the issue as you read it. If it changes on GitHub later, the task still shows the text from then, and below it the whole text that the agent got. `o` shows both.
+- Nook records the issue as you read it. If it changes on GitHub later, the task still shows the text from then. `o` shows it, and below it [what was asked](#what-was-asked) in every run.
 - Anyone can write an issue in a public repository. Nook removes escape sequences and other control characters from its text, and the agent gets it as one text. If the title begins with a character such as `-` or `/`, which could be an option or a command for the agent, the text begins with `Issue #52: ` instead.
 - The comments of an issue are not read.
 - The newest 1,000 entries are listed, and GitHub counts pull requests among them.
@@ -273,7 +285,7 @@ In the dialog for a new task, go to `Talk with the agent` with `tab` and press `
 `i` also starts a new conversation about a task that is Needs review, Failed, Error, or Passed. It opens at once, without a dialog.
 
 - **The agent** is that of the last run, in the same worktree and on the same branch, so everything that it changed is there. It is a new session, which does not remember the one before, and it needs `interactive_args` with `{prompt}` in `nook.toml`.
-- **What it is told.** Nook gives it what you asked for, why the task stopped, the gates that did not pass and where their output is, the signals, and the reason if you rejected the task. It is asked to read that and to wait for you. `asked` in the details shows the whole text.
+- **What it is told.** Nook gives it what you asked for, why the task stopped, the gates that did not pass and where their output is, the signals, and the reason if you rejected the task. It is asked to read that and to wait for you. [`o`](#what-was-asked) shows all of it.
 - **No slot is needed.** It starts also if `max_parallel` tasks run. No other task starts until fewer than `max_parallel` run again.
 - **The end** is that of every conversation: Nook commits the changes and runs the gates, and compares with the commit that the task started from. An approval from before does not count for the new commit.
 - **Nothing changed.** A Passed task is Passed again at once, with the decision it had, and no gate runs. Every other task goes through the gates again.

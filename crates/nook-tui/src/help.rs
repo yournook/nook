@@ -174,7 +174,10 @@ const DECISIONS: Page = Page {
             colored("D drop", "Ends it. Keeps its branch and logs.", Hue::Red),
         ],
         &[
-            says("o", "Shows what was asked."),
+            says(
+                "o",
+                "Shows what was asked in every run, and what nook added.",
+            ),
             says("e", "Shows the other output of a log."),
         ],
     ],

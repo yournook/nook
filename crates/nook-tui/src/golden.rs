@@ -22,12 +22,12 @@ use crate::asker::Answer;
 use crate::canvas::Canvas;
 use crate::field::Field;
 use crate::fixtures::{
-    LANGUAGES, app, changed, checked, failed_and_in_conflict, four_projects, github, give_results,
-    in_state, like_the_design, like_the_design_with_pull_requests, main_moved_on, managing,
-    many_projects, mika_asks_for_changes, named, no_plan, no_project, now, open, press_keys,
-    pull_request, put, render, render_at, results, review_details, several_signals, talk_to,
-    talking_like_the_design, task, tell, test_fails_on_github, text, text_like_the_design, usage,
-    verifying, with_check, with_review,
+    LANGUAGES, app, asked_screens, changed, checked, failed_and_in_conflict, four_projects, github,
+    give_results, in_state, like_the_design, like_the_design_with_pull_requests, main_moved_on,
+    managing, many_projects, mika_asks_for_changes, named, no_plan, no_project, now, open,
+    press_keys, pull_request, put, render, render_at, results, review_details, several_signals,
+    talk_to, talking_like_the_design, task, tell, test_fails_on_github, text, text_like_the_design,
+    usage, verifying, with_check, with_review,
 };
 use crate::help::Topic;
 use crate::parts::control;
@@ -270,6 +270,21 @@ fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
     after_keys("retry", &TWO, with_chosen(17), "tt");
     after_keys("cancel", &TWO, with_chosen(23), "D");
     after_keys("pull-request", &ALL, with_chosen(11), "p");
+}
+
+#[test]
+fn what_was_asked_has_every_run_and_what_nook_added() {
+    for size in SIZES {
+        for at in 0..3 {
+            let screen = || {
+                asked_screens(Scheme::Dark, size)
+                    .into_iter()
+                    .nth(at)
+                    .unwrap()
+            };
+            golden_of(screen().0, &ALL, size, || screen().1);
+        }
+    }
 }
 
 #[test]

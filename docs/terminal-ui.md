@@ -169,9 +169,9 @@ A drag over the text or over the reason above it [copies it](#copying-text).
 
 ### What was asked
 
-`o` shows the prompt that you wrote. If the agent ran more than once, the prompt of every run is there, the last one first, each with the number of its run and its agent. The first line says how many runs there are. Scroll down for the earlier ones.
+`o` shows the prompt that you wrote. If the agent ran more than once, the prompt of every run is there, the last one first, each with the number of its run and its agent. The first line says how many runs there are, such as `2 runs, last one first · Nook added text before the prompt`. Scroll down for the earlier ones.
 
-- **What Nook added.** An agent can get more than your prompt, because its `prompt` in `nook.toml` is [a text around it](#agents). Then a line at the top says so, and what came before and after your prompt is below it.
+- **What Nook added.** An agent can get more than your prompt, because its `prompt` in `nook.toml` is [a text around it](#agents). Then the first line says so, and what came before and after your prompt is below it.
 - **The whole text.** If the agent of the last run got more than the prompt, `the whole text for the agent` is the next item in the list. It shows that text as one piece, with the prompt in its place. `nook status <task-id>` prints the whole text of every run.
 - **When the parts cannot be told apart.** If your prompt is not in the text as you wrote it, or is in there more than once, the whole text is below the prompt instead.
 - **The same prompt again.** If an earlier run had the same prompt as a later one, only the number of that run is there.

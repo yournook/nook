@@ -43,17 +43,14 @@ impl<'a> Added<'a> {
     }
 
     /// What is said above the prompt, so that the user knows without scrolling.
-    fn summary(&self) -> Option<String> {
-        let place = match self {
-            Self::Nothing => return None,
-            Self::Unclear(_) => {
-                return Some("The agent got another text than the prompt. See below.".to_owned());
-            }
-            Self::Around { after: "", .. } => "before",
-            Self::Around { before: "", .. } => "after",
-            Self::Around { .. } => "before and after",
-        };
-        Some(format!("Nook added text {place} the prompt. See below."))
+    fn summary(&self) -> Option<&'static str> {
+        match self {
+            Self::Nothing => None,
+            Self::Unclear(_) => Some("The agent got another text than the prompt"),
+            Self::Around { after: "", .. } => Some("Nook added text before the prompt"),
+            Self::Around { before: "", .. } => Some("Nook added text after the prompt"),
+            Self::Around { .. } => Some("Nook added text before and after the prompt"),
+        }
     }
 
     fn lines(&self) -> Vec<Line> {
@@ -122,21 +119,28 @@ pub(crate) fn whole(details: &TaskDetails) -> Option<&str> {
     run.agent_prompt.as_deref().filter(|_| more)
 }
 
+/// The row above everything else: that there are earlier runs, and that the agent of the
+/// last one got more than the prompt. It fits into the 72 cells that the text has in 80
+/// columns, because only five rows are in view in 80x24.
+fn top_row(runs: &[AgentReport]) -> Option<String> {
+    let added = runs.last().and_then(|run| Added::to(run).summary());
+    match (runs.len(), added) {
+        (0 | 1, added) => added.map(|added| format!("{added}. See below.")),
+        (count, None) => Some(format!(
+            "Asked in {count} runs, the last one first. The rest is below."
+        )),
+        (count, Some(added)) => Some(format!("{count} runs, last one first · {added}")),
+    }
+}
+
 /// The issue that the task is from, and what every run was asked, the last one first.
 pub(crate) fn lines(details: &TaskDetails) -> Vec<Line> {
     let runs = &details.agent_runs;
     let issue = details.issue.as_ref();
     let several = runs.len() > 1;
-    let mut lines = Vec::new();
-    if several {
-        let count = runs.len();
-        lines.push(quiet(format!(
-            "Asked in {count} runs, the last one first. The rest is below."
-        )));
-    }
-    let added = runs.last().and_then(|run| Added::to(run).summary());
-    lines.extend(added.map(quiet));
-    if !lines.is_empty() {
+    let mut lines: Vec<Line> = top_row(runs).map(quiet).into_iter().collect();
+    // The heading of a run stands out without an empty row, which the prompt can use.
+    if !lines.is_empty() && (issue.is_some() || !several) {
         lines.push(blank());
     }
     if let Some(issue) = issue {
@@ -329,7 +333,6 @@ mod tests {
 
         let expected = [
             "Asked in 3 runs, the last one first. The rest is below.",
-            "",
             "run 4, the last one  claude",
             "Fix b",
             "",
@@ -360,7 +363,6 @@ mod tests {
         let again = details(vec![old, other]);
         let expected = [
             "Asked in 2 runs, the last one first. The rest is below.",
-            "",
             "run 2, the last one  unknown agent",
             "No prompt was recorded.",
             "",
@@ -402,6 +404,14 @@ mod tests {
              {longer}\n\nNook added before it: {POTETO}"
         );
         assert_eq!(shown(&more).join("\n"), expected);
+
+        let mut again = more;
+        again.agent_runs.insert(0, agent_run(1, "codex", "a", "a"));
+        again.agent_runs[1].run = 2;
+        let top = "2 runs, last one first · Nook added text before the prompt";
+        let expected = format!("{top}\n\n{the_issue}\n\nrun 2, the last one  claude\n");
+        let again = shown(&again).join("\n");
+        assert!(again.starts_with(&expected), "{again}");
     }
 
     #[test]
@@ -411,9 +421,7 @@ mod tests {
         let details = details(vec![agent_run(1, "claude", "Fix a", "Fix a"), fix]);
 
         let expected = [
-            "Asked in 2 runs, the last one first. The rest is below.",
-            "Nook added text before the prompt. See below.",
-            "",
+            "2 runs, last one first · Nook added text before the prompt",
             "run 2, the last one  claude",
             "fix: CI failed: test, conflict with main",
             "Nook wrote this prompt, and you confirmed it.",
@@ -438,9 +446,7 @@ mod tests {
         ];
 
         let expected = [
-            "Asked in 2 runs, the last one first. The rest is below.",
-            "Nook added text before and after the prompt. See below.",
-            "",
+            "2 runs, last one first · Nook added text before and after the prompt",
             "run 2, the last one  claude",
             "Fix a",
             "",
@@ -523,6 +529,57 @@ mod tests {
         let end = screen(&mut app);
         assert!(end.contains("run 1  codex"), "{end}");
         assert!(end.contains("The first prompt"), "{end}");
+    }
+
+    /// The rows of the text that are in view in 80x24.
+    fn rows_in_80x24(app: &mut App) -> Vec<String> {
+        let shown = text(&render(app, 80, 24));
+        let rows = shown
+            .lines()
+            .skip_while(|row| !row.contains("╭─ what was asked ─"));
+        let rows = rows.skip(1).take_while(|row| !row.contains('╰'));
+        rows.map(|row| row.replace(['┃', '│'], "").trim().to_owned())
+            .collect()
+    }
+
+    #[test]
+    fn in_80x24_three_rows_of_the_last_prompt_are_in_view() {
+        let last = "Fix b\n\nIt fails on Mondays.\nNobody knows why.";
+        let mut app = opened(vec![
+            agent_run(1, "codex", "Fix a", "Fix a"),
+            agent_run(2, "claude", last, &format!("/skill {last}")),
+        ]);
+
+        let expected = [
+            "2 runs, last one first · Nook added text before the prompt",
+            "run 2, the last one  claude",
+            "Fix b",
+            "",
+            "It fails on Mondays.",
+        ];
+        assert_eq!(rows_in_80x24(&mut app), expected);
+    }
+
+    #[test]
+    fn what_is_said_at_the_top_is_one_row_in_80_columns() {
+        let cases = [
+            ("/skill Fix", "Nook added text before the prompt"),
+            ("Fix it", "Nook added text after the prompt"),
+            (
+                "/skill Fix it",
+                "Nook added text before and after the prompt",
+            ),
+            ("Repair", "The agent got another text than the prompt"),
+        ];
+        for (whole, said) in cases {
+            let mut runs: Vec<_> = (1..100).map(|run| agent_run(run, "a", "b", "b")).collect();
+            runs.push(agent_run(100, "claude", "Fix", whole));
+
+            let rows = rows_in_80x24(&mut opened(runs));
+
+            assert_eq!(rows[0], format!("100 runs, last one first · {said}"));
+            assert_eq!(rows[1], "run 100, the last one  claude");
+        }
     }
 
     #[test]

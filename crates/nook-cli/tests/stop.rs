@@ -3,7 +3,6 @@
 mod common;
 
 use std::process::Output;
-use std::time::Duration;
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_core::event::Event;
@@ -31,11 +30,9 @@ fn it_stops_the_daemon_and_the_agent_and_the_next_command_starts_a_new_daemon() 
     let home = TempHome::new();
     let _stop = StopDaemon(&home);
     let agent = FakeAgent::new()
-        .step(Step::Background(vec![Step::Sleep(Duration::from_secs(
-            600,
-        ))]))
+        .step(Step::Background(vec![Step::RunUntilStopped]))
         .write("ready", "")
-        .step(Step::Sleep(Duration::from_secs(600)))
+        .step(Step::RunUntilStopped)
         .write_to(home.path());
     let repo = TestRepo::init(home.path().join("repo"));
     repo.write_nook_toml(&format!(

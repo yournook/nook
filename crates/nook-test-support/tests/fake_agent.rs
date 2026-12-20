@@ -1,5 +1,6 @@
 mod common;
 
+use std::io::{BufRead as _, BufReader};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::Path;
 use std::process::{Child, Command, Output, Stdio};
@@ -407,35 +408,54 @@ fn ignoring_sigterm_is_inherited_by_background_children() {
 
 /// A test that is killed cannot stop its agents.
 #[test]
-fn an_agent_that_waits_for_a_file_ends_when_the_test_is_gone() {
+fn agents_end_when_the_test_is_killed_while_they_wait() {
     if let Some(dir) = std::env::var_os("NOOK_WAITING_AGENT_DIR") {
-        let gate = Path::new(&dir).join("never");
+        let dir = Path::new(&dir);
         let script = FakeAgent::new()
-            .step(Step::Background(vec![Step::WaitForFile(gate)]))
-            .write_to(Path::new(&dir));
-        let status = Command::new(script.path()).status().unwrap();
-        assert!(status.success(), "{status}");
-        let pid = script.children()[0].to_string();
-        std::fs::write(Path::new(&dir).join("pid"), pid).unwrap();
+            .step(Step::Background(vec![Step::WaitForFile(dir.join("never"))]))
+            .step(Step::Background(vec![Step::RunUntilStopped]))
+            .write_to(dir);
+        let (mut agent, _group) = spawn(&script, dir);
+        assert!(agent.wait().unwrap().success());
+        let children = script.children();
+        println!("\nagents {} {} {}", agent.id(), children[0], children[1]);
+        // Waits here until it is killed, or until the test that should kill it is gone.
+        let _ = std::io::stdin().read_line(&mut String::new());
         return;
     }
     let home = TempHome::new();
-    let name = "an_agent_that_waits_for_a_file_ends_when_the_test_is_gone";
-    let status = Command::new(std::env::current_exe().unwrap())
-        .args([name, "--exact"])
+    let mut test = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "agents_end_when_the_test_is_killed_while_they_wait",
+            "--exact",
+            "--nocapture",
+        ])
         .env("NOOK_WAITING_AGENT_DIR", home.path())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
         .unwrap();
-    assert!(status.success(), "{status}");
+    let agents = BufReader::new(test.stdout.take().unwrap())
+        .lines()
+        .map_while(Result::ok)
+        .find_map(|line| line.strip_prefix("agents ").map(str::to_owned))
+        .expect("the test should print its agents");
+    let pids: Vec<u32> = agents.split(' ').map(|pid| pid.parse().unwrap()).collect();
+    let (group, children) = (pids[0], &pids[1..]);
+    let _group = KillOnDrop(group);
+    let alive = live_processes_in_group(group);
+    assert!(
+        children.iter().all(|child| alive.contains(child)),
+        "{alive:?} should contain {children:?}"
+    );
 
-    let pid = std::fs::read_to_string(home.path().join("pid")).unwrap();
+    // SIGKILL. A process that nobody has waited for still has its pid.
+    test.kill().unwrap();
+    assert_eq!(test.wait().unwrap().signal(), Some(9));
+
     wait_until(LONG, || {
-        let alive = Command::new("ps").args(["-p", &pid]).output().unwrap();
-        (!alive.status.success())
-            .then_some(())
-            .ok_or("still waiting")
+        let alive = live_processes_in_group(group);
+        if alive.is_empty() { Ok(()) } else { Err(alive) }
     });
 }
 

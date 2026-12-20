@@ -17,7 +17,9 @@ use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Preparation};
-use nook_test_support::{TempHome, TestRepo, kill_process_group, live_processes_in_group};
+use nook_test_support::{
+    TempHome, TestRepo, kill_process_group, live_processes_in_group, run_until_stopped,
+};
 
 const MINIMAL: &str = r#"
 [[agent]]
@@ -332,7 +334,7 @@ fn setup_has_the_environment_of_the_project_and_the_task_variables() {
 #[test]
 fn a_setup_past_its_timeout_is_stopped_and_stops_the_task() {
     let mut fixture = Fixture::new("");
-    fixture.config.setup = Some("sleep 600 & sleep 600".to_owned());
+    fixture.config.setup = Some(format!("{0} & {0}", run_until_stopped()));
     fixture.config.setup_timeout = Duration::from_secs(1);
 
     let error = fixture.prepare().unwrap_err();
@@ -346,9 +348,10 @@ fn a_setup_past_its_timeout_is_stopped_and_stops_the_task() {
 
 #[test]
 fn a_process_that_setup_leaves_behind_is_stopped() {
-    for (setup, succeeds) in [("sleep 600 &", true), ("sleep 600 & exit 3", false)] {
+    for (then, succeeds) in [("", true), ("exit 3", false)] {
+        let setup = format!("{} & {then}", run_until_stopped());
         let mut fixture = Fixture::new("");
-        fixture.config.setup = Some(setup.to_owned());
+        fixture.config.setup = Some(setup.clone());
 
         assert_eq!(fixture.prepare().is_ok(), succeeds, "{setup}");
 

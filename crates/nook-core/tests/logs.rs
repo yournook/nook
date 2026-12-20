@@ -16,7 +16,7 @@ use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::worktree;
-use nook_test_support::{TempHome, TestRepo};
+use nook_test_support::{TempHome, TestRepo, wait_while};
 
 const LONG: Duration = Duration::from_secs(60);
 
@@ -262,12 +262,10 @@ async fn output_of_exactly_the_limit_is_not_cut() {
 /// passes only if it sees its own log shrink.
 #[tokio::test]
 async fn a_process_that_still_runs_cannot_fill_the_disk() {
-    let check = format!(
-        "yes | head -c {}; \
-         while [ \"$(wc -c < \"$FILES/../.nook/projects/app/logs/1/check-1.stdout\")\" \
-         -gt {LIMIT} ]; do sleep 0.01; done",
-        LIMIT * 3 / 2
-    );
+    let log = "$FILES/../.nook/projects/app/logs/1/check-1.stdout";
+    let is_too_long = format!("[ \"$(wc -c < \"{log}\")\" -gt {LIMIT} ]");
+    let waits = wait_while(&is_too_long);
+    let check = format!("yes | head -c {}; {waits}", LIMIT * 3 / 2);
 
     let ended = run_task(&[], "true", "true", [&check, "true"]).await;
 

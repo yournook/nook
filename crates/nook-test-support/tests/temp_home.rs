@@ -9,6 +9,26 @@ fn temp_home_path_is_at_most_40_bytes() {
     assert!(length <= 40, "{length} bytes: {}", home.path().display());
 }
 
+/// `scripts/mutants.sh` finds what killed tests left in the directory that it names.
+#[test]
+fn temp_home_is_in_the_directory_that_nook_test_tmp_names() {
+    if let Some(parent) = std::env::var_os("NOOK_TEST_TMP_INNER") {
+        assert_eq!(
+            TempHome::new().path().parent(),
+            Some(std::path::Path::new(&parent))
+        );
+        return;
+    }
+    let parent = TempHome::new();
+    let name = "temp_home_is_in_the_directory_that_nook_test_tmp_names";
+    let output = common::run_test_in_child(name, |command| {
+        command
+            .env("NOOK_TEST_TMP", parent.path())
+            .env("NOOK_TEST_TMP_INNER", parent.path());
+    });
+    common::assert_child_passed(&output);
+}
+
 #[test]
 fn socket_path_in_the_temp_home_fits_a_macos_socket() {
     let home = TempHome::new();

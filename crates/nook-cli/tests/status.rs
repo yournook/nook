@@ -27,7 +27,8 @@ use nook_core::pull_request::{
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{
-    FakeAgent, Step, TempHome, TestRepo, assert_golden, stderr_of, stdout_of, wait_until,
+    FakeAgent, Step, TempHome, TestRepo, assert_golden, run_until_stopped, stderr_of, stdout_of,
+    wait_until,
 };
 use serde_json::Value;
 
@@ -667,8 +668,9 @@ fn a_failed_task_names_each_failed_check_and_its_logs() {
         "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\
          [[gate]]\nname = \"fmt\"\ncommand = \"true\"\n\
          [[gate]]\nname = \"test\"\ncommand = \"echo broken; exit 9\"\n\
-         [[gate]]\nname = \"e2e\"\ncommand = \"sleep 600\"\ntimeout = \"1s\"\n",
-        agent.path().display()
+         [[gate]]\nname = \"e2e\"\ncommand = \"{}\"\ntimeout = \"1s\"\n",
+        agent.path().display(),
+        run_until_stopped()
     ));
     fixture.repo.commit("add nook.toml");
     let _stop = StopDaemon(&fixture.home);

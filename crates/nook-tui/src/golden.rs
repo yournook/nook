@@ -27,9 +27,9 @@ use crate::fixtures::{
     first_try, four_projects, github, give_results, in_state, last_gate_waits, like_the_design,
     like_the_design_with_pull_requests, main_moved_on, managing, many_projects,
     mika_asks_for_changes, named, no_plan, no_project, note_screens, now, open, press_keys,
-    pull_request, put, render, render_at, results, review_details, several_signals, talk_to,
-    talking_like_the_design, task, tell, test_fails_on_github, text, text_like_the_design,
-    third_gate_runs, usage, verifying, with_check, with_review,
+    pull_request, pull_request_of_a_retry, put, render, render_at, results, review_details,
+    several_signals, talk_to, talking_like_the_design, task, tell, test_fails_on_github, text,
+    text_like_the_design, third_gate_runs, usage, verifying, with_check, with_review,
 };
 use crate::help::Topic;
 use crate::parts::control;
@@ -272,6 +272,8 @@ fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
     after_keys("retry", &TWO, with_chosen(17), "tt");
     after_keys("cancel", &TWO, with_chosen(23), "D");
     after_keys("pull-request", &ALL, with_chosen(11), "p");
+    let of_a_retry = |size| pull_request_of_a_retry(Scheme::Dark, size);
+    after_keys("pull-request-retry", &TWO, of_a_retry, "");
 }
 
 #[test]

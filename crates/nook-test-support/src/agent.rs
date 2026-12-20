@@ -4,6 +4,8 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use crate::shell::{run_until_stopped, wait_while};
+
 /// One thing a fake agent does. A [`FakeAgent`] runs its steps in order.
 ///
 /// File paths are relative to the agent's working directory.
@@ -28,8 +30,12 @@ pub enum Step {
     Stdout(String),
     /// Prints the text to standard error as it is, with no added newline.
     Stderr(String),
-    /// Waits for the duration.
+    /// Waits for the duration, also if the test is gone. For a long time, use
+    /// [`Step::RunUntilStopped`].
     Sleep(Duration),
+    /// Runs until a signal stops it, or until the process that wrote the script
+    /// is gone.
+    RunUntilStopped,
     /// Waits until a file exists at the path. A test uses it as a gate: it
     /// sees the agent waiting, acts on it, then creates the file to let the
     /// agent go on. A gate that is never created keeps the agent waiting
@@ -270,12 +276,11 @@ fn render(step: &Step, out: &mut String) {
             let _ = writeln!(out, "sleep {:.3}", duration.as_secs_f64());
         }
         Step::WaitForFile(path) => {
-            let _ = writeln!(
-                out,
-                "while [ ! -e {} ]; do kill -0 {} 2>/dev/null || exit 1; sleep 0.01; done",
-                quote(&path.to_string_lossy()),
-                std::process::id()
-            );
+            let is_missing = format!("[ ! -e {} ]", quote(&path.to_string_lossy()));
+            let _ = writeln!(out, "{}", wait_while(&is_missing));
+        }
+        Step::RunUntilStopped => {
+            let _ = writeln!(out, "{}", run_until_stopped());
         }
         Step::Background(steps) => {
             out.push_str("(\n:\n");

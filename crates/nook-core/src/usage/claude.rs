@@ -306,7 +306,8 @@ mod tests {
     use std::time::{Duration, Instant, UNIX_EPOCH};
 
     use nook_test_support::{
-        TempHome, TestRepo, live_processes_in_group, wait_until, write_executable,
+        TempHome, TestRepo, live_processes_in_group, run_until_stopped, wait_until, wait_while,
+        write_executable,
     };
     use serde_json::{Value, json};
     use tokio::task::spawn_blocking;
@@ -534,7 +535,8 @@ mod tests {
     async fn it_runs_outside_of_the_repository_with_the_flags_that_leave_nothing_behind() {
         let script = format!(
             "pwd -P > \"$home/cwd\"\nprintf '%s\\n' \"$@\" > \"$home/args\"\n\
-             echo \"$FROM_PROJECT\" > \"$home/env\"\ntouch made-here\nsleep 600 > /dev/null 2>&1 &\n{}",
+             echo \"$FROM_PROJECT\" > \"$home/env\"\ntouch made-here\n{} > /dev/null 2>&1 &\n{}",
+            run_until_stopped(),
             answering()
         );
         let fixture = Fixture::new(Some(&script));
@@ -588,10 +590,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_answer_that_takes_longer_than_a_minute_still_counts() {
-        let script = format!(
-            "while ! [ -e \"$home/go\" ]; do sleep 0.01; done\n{}",
-            answering()
-        );
+        let script = format!("{}\n{}", wait_while("[ ! -e \"$home/go\" ]"), answering());
         let fixture = Fixture::new(Some(&script));
 
         let time_passes = async {
@@ -605,7 +604,8 @@ mod tests {
 
     #[tokio::test]
     async fn one_that_never_ends_is_stopped_with_its_children() {
-        let fixture = Fixture::new(Some("trap '' TERM\nsleep 600 &\nwait"));
+        let script = format!("trap '' TERM\n{} &\nwait", run_until_stopped());
+        let fixture = Fixture::new(Some(&script));
         let began = Instant::now();
 
         let (reason, ()) = tokio::join!(fixture.reason(LONG), fixture.jump(LONG));
@@ -617,7 +617,7 @@ mod tests {
 
     #[tokio::test]
     async fn one_that_nobody_waits_for_anymore_is_stopped() {
-        let fixture = Fixture::new(Some("sleep 600 &\nwait"));
+        let fixture = Fixture::new(Some(&format!("{} &\nwait", run_until_stopped())));
 
         tokio::select! {
             finding = fixture.claude.ask(|| {}) => panic!("{finding:?}"),

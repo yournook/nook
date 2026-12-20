@@ -1495,6 +1495,20 @@ mod tests {
     }
 
     #[test]
+    fn the_text_of_a_pull_request_is_shown_to_its_end_also_if_it_is_one_long_line() {
+        let mut app = board(TaskState::Passed, (120, 34));
+        type_keys(&mut app, "p");
+        let mut long = plan(1, None);
+        long.body = format!("The start{}the end\n", " and more".repeat(7000));
+        let shown = give_plan(&mut app, Ok(long));
+        assert!(shown.contains("The start"), "{shown}");
+
+        app.form.as_mut().unwrap().scroll = usize::MAX;
+        let shown = screen(&mut app, (120, 34));
+        assert!(shown.contains("the end"), "{shown}");
+    }
+
+    #[test]
     fn a_pull_request_needs_a_title() {
         let mut app = board(TaskState::Passed, (120, 34));
         type_keys(&mut app, "p");

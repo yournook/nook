@@ -19,6 +19,7 @@
 mod answer;
 mod status;
 
+use std::fmt::Write as _;
 use std::io;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
@@ -33,6 +34,7 @@ use tokio::time::timeout;
 use crate::Error;
 use crate::bases::{Bases, has_commit};
 use crate::branch::ensure_at;
+use crate::conversation::quote;
 use crate::environment::Environment;
 use crate::event::{CheckOutcome, PullRequest, RecordedEvent, Verdict};
 use crate::fix::replaces_closed;
@@ -62,6 +64,9 @@ const FETCH_TIMEOUT: Duration = Duration::from_mins(2);
 
 /// How long GitHub may take to answer.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// How many characters the text of a pull request can have. GitHub refuses a longer one.
+const LONGEST_BODY: usize = 65_536;
 
 /// Where a push goes and what it brings. The user confirms it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -185,7 +190,7 @@ impl Push<'_> {
             commits: missing(&target.commit)?,
             from_base,
             title: open.map_or_else(|| task.title(), |open| open.title),
-            body: body_for(&task, details),
+            body: body_for(details),
             branch: task.branch,
             target,
         })
@@ -221,7 +226,7 @@ impl Push<'_> {
                 "title": title.trim(),
                 "head": task.branch,
                 "base": target.base,
-                "body": body_for(&task, details),
+                "body": body_for(details),
                 "draft": draft,
             })),
         };
@@ -443,8 +448,9 @@ fn without_login(url: &str) -> String {
     format!("{scheme}://{host}/{path}")
 }
 
-/// What was asked, how the gates of the last run ended, and who approved it.
-fn body_for(task: &Task, details: &TaskDetails) -> String {
+/// What was asked, how the gates of the last run ended, and who approved it. If that is
+/// longer than GitHub takes, what was asked is cut, and the text says so.
+fn body_for(details: &TaskDetails) -> String {
     let checks = details.checks.iter();
     let gates: Vec<String> = checks
         .filter(|check| check.run == details.runs)
@@ -468,20 +474,131 @@ fn body_for(task: &Task, details: &TaskDetails) -> String {
         Some(_) => "by a person".to_owned(),
         None => "nothing needed a person".to_owned(),
     };
-    let checked = format!("Checked by Nook:\n\n- gates: {gates}\n- approved: {approved}\n");
-    let prompt = task.prompt.as_deref().unwrap_or_default().trim();
-    match &task.issue {
-        Some(issue) => {
-            let asked = format!("Closes #{}.\n\n{}", issue.number, added_to(issue, prompt));
-            format!("{}\n\n{checked}", asked.trim())
-        }
-        None if prompt.is_empty() => checked,
-        // The prompt is for the agent. It comes last, because Markdown that it leaves open,
-        // such as a code block, would hide what follows.
-        None => {
-            format!("{checked}\n<details>\n<summary>Prompt</summary>\n\n{prompt}\n\n</details>\n")
-        }
+    let mut checked = format!("Checked by Nook:\n\n- gates: {gates}\n- approved: {approved}\n");
+    checked.push_str(&earlier_runs(details));
+
+    let issue = details.issue.as_ref();
+    let mut prompts = prompts(details);
+    let body = compose(issue, &checked, &prompts);
+    if body.chars().count() <= LONGEST_BODY {
+        return body;
     }
+    checked
+        .push_str("- cut: what was asked is too long for a pull request, so a part is missing\n");
+    for at in (0..prompts.len()).rev() {
+        let length = compose(issue, &checked, &prompts).chars().count();
+        let text = &mut prompts[at].text;
+        let kept = (text.chars().count() + LONGEST_BODY).saturating_sub(length);
+        *text = text.chars().take(kept).collect();
+    }
+    compose(issue, &checked, &prompts)
+}
+
+/// Says how many runs the task had, if it had more than one, and which of them were fixes.
+fn earlier_runs(details: &TaskDetails) -> String {
+    let runs = details.runs;
+    if runs == 1 {
+        return String::new();
+    }
+    let fixes = details.agent_runs.iter().filter(|run| !run.fix.is_empty());
+    let fixes: Vec<u32> = fixes.map(|run| run.run).collect();
+    if fixes.is_empty() {
+        return format!("- runs: {runs}\n");
+    }
+    let fixes = named(&fixes);
+    format!("- runs: {runs}, with a prompt that Nook wrote to fix something in {fixes}\n")
+}
+
+/// A part of what was asked, as it is in the text of a pull request.
+struct Prompt {
+    /// The name of the closed block that the text is in, or `None` if it is at the top of
+    /// the pull request.
+    heading: Option<String>,
+    text: String,
+}
+
+/// What a person asked for in the last run and in the first one, the last one first.
+///
+/// Nobody can tell whether the last one replaces the first or only corrects the result, so
+/// both are there. The prompt of a fix is not: Nook wrote it, and it has logs and comments
+/// of others in it.
+fn prompts(details: &TaskDetails) -> Vec<Prompt> {
+    let issue = details.issue.as_ref();
+    let by_a_person = details.agent_runs.iter().filter(|run| run.fix.is_empty());
+    let asked: Vec<(u32, &str)> = by_a_person
+        .map(|run| {
+            let prompt = run.prompt.as_deref().unwrap_or_default().trim();
+            (
+                run.run,
+                issue.map_or(prompt, |issue| added_to(issue, prompt)),
+            )
+        })
+        .collect();
+    let (Some(&(_, first)), Some(&(_, last))) = (asked.first(), asked.last()) else {
+        return Vec::new();
+    };
+    let block = |prompt: &str, text: String| {
+        let runs = asked.iter().filter(|(_, other)| *other == prompt);
+        let runs: Vec<u32> = runs.map(|(run, _)| *run).collect();
+        let heading = if details.agent_runs.len() == 1 {
+            "Prompt".to_owned()
+        } else {
+            format!("Prompt of {}", named(&runs))
+        };
+        Prompt {
+            heading: Some(heading),
+            text,
+        }
+    };
+    if issue.is_some() {
+        let top = Prompt {
+            heading: None,
+            text: first.to_owned(),
+        };
+        if last == first {
+            return vec![top];
+        }
+        let only_the_issue = "Only the text of the issue.";
+        let text = if last.is_empty() {
+            only_the_issue
+        } else {
+            last
+        };
+        return vec![block(last, text.to_owned()), top];
+    }
+    if last == first {
+        return vec![block(last, last.to_owned())];
+    }
+    // Markdown that the last one leaves open, such as a code block, ends with the quote and
+    // does not hide the first one.
+    vec![block(last, quote(last)), block(first, quote(first))]
+}
+
+/// `runs` as a person names them, such as `runs 1, 2 and 4`.
+fn named(runs: &[u32]) -> String {
+    let runs: Vec<String> = runs.iter().map(u32::to_string).collect();
+    match runs.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("runs {} and {last}", rest.join(", ")),
+        _ => format!("run {}", runs.concat()),
+    }
+}
+
+/// The text of a pull request. A prompt is for the agent, so it is in a closed block. It
+/// comes last, because Markdown that it leaves open, such as a code block, would hide what
+/// follows.
+fn compose(issue: Option<&Issue>, checked: &str, prompts: &[Prompt]) -> String {
+    let mut body = issue.map_or_default(|issue| format!("Closes #{}.\n\n", issue.number));
+    let mut blocks = String::new();
+    for Prompt { heading, text } in prompts.iter().filter(|prompt| !prompt.text.is_empty()) {
+        let _ = match heading {
+            None => write!(body, "{text}\n\n"),
+            Some(heading) => write!(
+                blocks,
+                "\n<details>\n<summary>{heading}</summary>\n\n{text}\n\n</details>\n"
+            ),
+        };
+    }
+    body + checked + &blocks
 }
 
 /// What the user added to the text of `issue`, or the whole `prompt` if they changed that
@@ -636,11 +753,16 @@ fn run(command: Command, input: &[u8], limit: Duration) -> io::Result<Output> {
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
+    use std::path::PathBuf;
 
-    use super::{added_to, commit_to_push, parse_url, push_failure, query_value, without_login};
+    use super::{
+        added_to, body_for, commit_to_push, parse_url, push_failure, query_value, without_login,
+    };
     use crate::Error;
     use crate::event::PullRequest;
+    use crate::fix::Fault;
     use crate::issue::Issue;
+    use crate::status::{AgentReport, TaskDetails, TaskReport};
     use crate::task::{TaskId, TaskState};
     use crate::transition::transitions;
 
@@ -754,5 +876,207 @@ mod tests {
         let changed = format!("{text}a");
         assert_eq!(added_to(&issue, &changed), changed);
         assert_eq!(added_to(&issue, " Do it. "), "Do it.");
+    }
+
+    const NO_GATES: &str =
+        "Checked by Nook:\n\n- gates: none\n- approved: nothing needed a person\n";
+
+    /// What `cut` adds to the text.
+    const CUT: &str =
+        "- cut: what was asked is too long for a pull request, so a part is missing\n";
+
+    fn issue_52() -> Issue {
+        Issue {
+            number: 52,
+            url: "https://github.com/yournook/app/issues/52".to_owned(),
+            title: "Limit the login".to_owned(),
+            body: "Thanks @someone.".to_owned(),
+        }
+    }
+
+    /// Run `run`, for which a person wrote `prompt`.
+    fn asked(run: u32, prompt: &str) -> AgentReport {
+        AgentReport {
+            run,
+            agent: Some("fake".to_owned()),
+            prompt: Some(prompt.to_owned()),
+            agent_prompt: Some(format!("/skill {prompt}\n\nWhat Nook adds.")),
+            fix: Vec::new(),
+            last_message: None,
+            note: None,
+        }
+    }
+
+    fn fixed(run: u32) -> AgentReport {
+        AgentReport {
+            fix: vec![Fault::Closed],
+            ..asked(run, "Written by Nook, with a secret of a log")
+        }
+    }
+
+    /// The text for a task that had `runs` runs, of which the agent had `agent_runs`.
+    fn body(runs: u32, agent_runs: Vec<AgentReport>, issue: Option<Issue>) -> String {
+        body_for(&TaskDetails {
+            task: TaskReport {
+                id: TaskId::new(7).unwrap(),
+                branch: "nook/7".to_owned(),
+                state: TaskState::Passed,
+                reason: String::new(),
+                waiting_check: None,
+            },
+            worktree: PathBuf::new(),
+            agent: None,
+            interactive: false,
+            prompt: None,
+            issue,
+            scope: Vec::new(),
+            agent_prompt: None,
+            agent_runs,
+            commit: None,
+            runs,
+            checks: Vec::new(),
+            risk: None,
+            signals: Vec::new(),
+            decision: None,
+            diff: None,
+            pull_request: None,
+            pull_request_status: None,
+            pull_request_unreachable: None,
+            push_failed: None,
+            logs: Vec::new(),
+        })
+    }
+
+    fn block(heading: &str, text: &str) -> String {
+        format!("\n<details>\n<summary>{heading}</summary>\n\n{text}\n\n</details>\n")
+    }
+
+    #[test]
+    fn one_run_and_a_recheck_have_the_one_prompt() {
+        let prompt = block("Prompt", "Do it.");
+        let once = body(1, vec![asked(1, " Do it.\n")], None);
+        assert_eq!(once, format!("{NO_GATES}{prompt}"));
+        let rechecked = body(2, vec![asked(1, "Do it.")], None);
+        assert_eq!(rechecked, format!("{NO_GATES}- runs: 2\n{prompt}"));
+        assert_eq!(body(1, vec![asked(1, " ")], None), NO_GATES);
+        assert_eq!(body(1, Vec::new(), None), NO_GATES);
+    }
+
+    #[test]
+    fn the_same_prompt_is_there_once_with_the_runs_that_had_it() {
+        let again = |runs: &[u32]| {
+            let reports = runs.iter().map(|&run| asked(run, "Do it.")).collect();
+            body(4, reports, None)
+        };
+        for (runs, heading) in [
+            (&[1, 2][..], "Prompt of runs 1 and 2"),
+            (&[1, 2, 4], "Prompt of runs 1, 2 and 4"),
+        ] {
+            let prompt = block(heading, "Do it.");
+            assert_eq!(again(runs), format!("{NO_GATES}- runs: 4\n{prompt}"));
+        }
+    }
+
+    #[test]
+    fn another_prompt_comes_before_the_first_one_and_cannot_hide_it() {
+        let runs = vec![
+            asked(1, "Do it."),
+            asked(2, "Not this."),
+            asked(3, "Add a test:\n\n```\nleft open"),
+        ];
+        let last = block("Prompt of run 3", "> Add a test:\n>\n> ```\n> left open");
+        let first = block("Prompt of run 1", "> Do it.");
+        assert_eq!(
+            body(3, runs, None),
+            format!("{NO_GATES}- runs: 3\n{last}{first}")
+        );
+    }
+
+    #[test]
+    fn the_prompt_of_a_fix_is_left_out_and_the_text_says_so() {
+        let fix =
+            |fixes: &str| format!("with a prompt that Nook wrote to fix something in {fixes}\n");
+        let once = body(2, vec![asked(1, "Do it."), fixed(2)], None);
+        let prompt = block("Prompt of run 1", "Do it.");
+        let says = fix("run 2");
+        assert_eq!(once, format!("{NO_GATES}- runs: 2, {says}{prompt}"));
+
+        let runs = vec![asked(1, "Do it."), fixed(2), asked(3, "More."), fixed(4)];
+        let last = block("Prompt of run 3", "> More.");
+        let first = block("Prompt of run 1", "> Do it.");
+        let says = fix("runs 2 and 4");
+        assert_eq!(
+            body(4, runs, None),
+            format!("{NO_GATES}- runs: 4, {says}{last}{first}")
+        );
+    }
+
+    #[test]
+    fn what_was_added_to_an_issue_stays_at_the_top_and_another_prompt_is_below() {
+        let text = issue_52().text();
+        let of = |prompts: &[&str]| {
+            let runs = prompts.iter().zip(1..);
+            let runs: Vec<_> = runs
+                .map(|(added, run)| asked(run, &format!("{text}{added}")))
+                .collect();
+            body(u32::try_from(runs.len()).unwrap(), runs, Some(issue_52()))
+        };
+        let short = format!("Closes #52.\n\nKeep it short.\n\n{NO_GATES}");
+        assert_eq!(of(&[""]), format!("Closes #52.\n\n{NO_GATES}"));
+        assert_eq!(of(&["\n\nKeep it short."]), short);
+        assert_eq!(
+            of(&["\n\nKeep it short.", " Keep it short."]),
+            format!("{short}- runs: 2\n")
+        );
+        assert_eq!(
+            of(&["\n\nKeep it short.", "\n\nAdd a test."]),
+            format!(
+                "{short}- runs: 2\n{}",
+                block("Prompt of run 2", "Add a test.")
+            )
+        );
+        assert_eq!(
+            of(&["\n\nKeep it short.", ""]),
+            format!(
+                "{short}- runs: 2\n{}",
+                block("Prompt of run 2", "Only the text of the issue.")
+            )
+        );
+    }
+
+    #[test]
+    fn a_text_that_github_would_refuse_is_cut_and_says_so() {
+        let around = format!("{NO_GATES}{}", block("Prompt", "")).chars().count();
+        let longest = "é".repeat(65_536 - around);
+        let whole = body(1, vec![asked(1, &longest)], None);
+        assert_eq!(whole, format!("{NO_GATES}{}", block("Prompt", &longest)));
+        assert_eq!(whole.chars().count(), 65_536);
+
+        let cut = body(1, vec![asked(1, &format!("{longest}é"))], None);
+        let kept = "é".repeat(65_536 - around - CUT.len());
+        assert_eq!(cut, format!("{NO_GATES}{CUT}{}", block("Prompt", &kept)));
+        assert_eq!(cut.chars().count(), 65_536);
+    }
+
+    #[test]
+    fn the_first_prompt_is_cut_before_the_last_one() {
+        let checked = format!("{NO_GATES}- runs: 2\n{CUT}");
+        let runs = |first: usize, last: usize| {
+            let runs = vec![asked(1, &"a".repeat(first)), asked(2, &"b".repeat(last))];
+            body(2, runs, None)
+        };
+
+        let some = runs(40_000, 40_000);
+        assert_eq!(some.len(), 65_536);
+        let last = block("Prompt of run 2", &format!("> {}", "b".repeat(40_000)));
+        let start = format!("{checked}{last}");
+        assert!(some.starts_with(&start));
+        assert!(some[start.len()..].contains("Prompt of run 1"));
+
+        let none = runs(40_000, 70_000);
+        assert_eq!(none.len(), 65_536);
+        assert!(none.starts_with(&checked));
+        assert!(!none.contains("Prompt of run 1"));
+        assert!(none.ends_with("b\n\n</details>\n"));
     }
 }

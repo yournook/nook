@@ -250,7 +250,7 @@ pub(crate) fn comments<'a>(all: impl IntoIterator<Item = &'a Comment>) -> String
 }
 
 /// `text` of somebody else, marked as such in each line.
-fn quote(text: &str) -> String {
+pub(crate) fn quote(text: &str) -> String {
     let lines = text.lines().map(|line| format!("> {line}"));
     let lines: Vec<String> = lines.map(|line| line.trim_end().to_owned()).collect();
     lines.join("\n")

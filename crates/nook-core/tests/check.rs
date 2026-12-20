@@ -21,7 +21,10 @@ use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::task_git::TaskGit;
 use nook_core::transition::Trigger;
-use nook_test_support::{TempHome, TestRepo, git, kill_process_group, live_processes_in_group};
+use nook_test_support::{
+    TempHome, TestRepo, git, kill_process_group, live_processes_in_group, run_until_stopped,
+    wait_while,
+};
 
 /// Longer than any test should take, so a check that hangs ends with a timeout
 /// and fails the test.
@@ -329,6 +332,7 @@ async fn a_gate_for_review_does_not_run_if_another_gate_fails_the_task() {
 #[tokio::test]
 async fn a_gate_for_review_that_does_not_pass_needs_review() {
     let timeout = Duration::from_secs(1);
+    let endless = run_until_stopped();
     for (command, state, outcome, detail) in [
         ("exit 0", TaskState::Passed, CheckOutcome::Passed, None),
         (
@@ -338,7 +342,7 @@ async fn a_gate_for_review_that_does_not_pass_needs_review() {
             Some("the gate \"mutants\" exited with code 2"),
         ),
         (
-            "sleep 600",
+            &endless,
             TaskState::NeedsReview,
             CheckOutcome::TimedOut,
             Some("the gate \"mutants\" timed out after 1s"),
@@ -463,7 +467,7 @@ async fn a_result_records_what_it_ran_against_and_how_long_it_took() {
 #[tokio::test]
 async fn a_check_past_its_timeout_is_stopped_and_the_next_one_runs() {
     let mut fixture = Fixture::new();
-    let mut slow = check("slow", "sleep 600 & sleep 600");
+    let mut slow = check("slow", &format!("{0} & {0}", run_until_stopped()));
     slow.timeout = Duration::from_secs(1);
 
     let task = fixture.run(&[slow, check("next", "true")]).await;
@@ -488,7 +492,8 @@ async fn a_check_past_its_timeout_is_stopped_and_the_next_one_runs() {
 async fn a_process_that_a_check_leaves_behind_is_stopped() {
     let mut fixture = Fixture::new();
 
-    let task = fixture.run(&[check("leaves", "sleep 600 &")]).await;
+    let leaves = format!("{} &", run_until_stopped());
+    let task = fixture.run(&[check("leaves", &leaves)]).await;
 
     assert_eq!(task.state, TaskState::Passed);
     fixture.assert_groups_are_gone(1);
@@ -590,12 +595,12 @@ async fn a_check_has_the_task_variables() {
 #[tokio::test]
 async fn a_shutdown_during_a_check_moves_the_task_to_error() {
     for command in [
-        ": > ready; exec sleep 600",
-        "trap 'exit 0' TERM; : > ready; while :; do sleep 0.01; done",
+        format!(": > ready; exec {}", run_until_stopped()),
+        format!("trap 'exit 0' TERM; : > ready; {}", wait_while(":")),
     ] {
         let mut fixture = Fixture::new();
         let ready = fixture.task.worktree.join("ready");
-        fixture.config.config.gates = vec![check("interrupted", command)];
+        fixture.config.config.gates = vec![check("interrupted", &command)];
         let run = CheckRun {
             task: &fixture.task,
             project: &fixture.project,

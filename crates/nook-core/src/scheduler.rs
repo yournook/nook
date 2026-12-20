@@ -1764,7 +1764,7 @@ mod tests {
     use std::thread;
     use std::time::{Duration, Instant};
 
-    use nook_test_support::{FakeAgent, Step, TempHome, TestRepo};
+    use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, run_until_stopped};
     use tokio::sync::oneshot;
     use tokio::task::spawn_blocking;
     use tokio::time::{resume, timeout};
@@ -2046,9 +2046,10 @@ mod tests {
         started: TaskState,
         ask: fn(&Scheduler, &ProjectName, TaskId) -> Result<Task, Error>,
     ) {
+        let runs = format!("exec {}", run_until_stopped());
         let (agent, gate) = match during {
-            TaskState::Running => ("exec sleep 600", "true"),
-            _ => ("true", "exec sleep 600"),
+            TaskState::Running => (runs.as_str(), "true"),
+            _ => ("true", runs.as_str()),
         };
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));

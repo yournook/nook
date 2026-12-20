@@ -1,4 +1,4 @@
- nook project-9                                                                                                                         0 need you  1/4 running
+ nook project-9  ? help                                                                                                                 0 need you  1/4 running
                      │
   Projects           │ Queued 0   Working                         1   Needs you                                            0   Ready                         1
                      │ ────────   ─────────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ───────────────────────────────
@@ -43,7 +43,11 @@
 0:1-4 mauve on panel bold
 0:5-5 on panel
 0:6-14 on panel bold
-0:15-135 on panel
+0:15-15 on panel
+0:16-16 on surface
+0:17-17 yellow on surface bold
+0:18-23 on surface
+0:24-135 on panel
 0:136-136 dim on panel
 0:137-137 on panel
 0:138-141 dim on panel

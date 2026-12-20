@@ -1,5 +1,5 @@
- nook app                                               1 need you  0/4 running
- ┏━ 1 of 1  Task number 17 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 17 · 25m ━ ✕ ━┓
+ nook app  ? help                                       1 need you  0/4 running
+ ┏━ 1 of 1  Task number 17 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 17 · 25m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                run again and talk go back ┃
  ┃ ✗ failed  test: exit code 101                                              ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
@@ -27,7 +27,13 @@
 0:1-4 #5b4e74 on #1c1c2b bold
 0:5-5 on #1c1c2b
 0:6-8 #5b5e73 on #1c1c2b bold
-0:9-54 on #1c1c2b
+0:9-9 on #1c1c2b
+0:10-10 on #252536
+0:11-11 #6b635b on #252536 bold
+0:12-12 on #252536
+0:13-16 #5b5e73 on #252536
+0:17-17 on #252536
+0:18-54 on #1c1c2b
 0:55-55 on #6b635b
 0:56-56 #191927 on #6b635b bold
 0:57-57 on #6b635b
@@ -47,11 +53,15 @@
 1:12-15 red bold
 1:17-22 red bold
 1:24-25 red bold
-1:27-57 red
-1:59-62 dim
-1:64-65 dim
-1:67-67 dim
-1:69-71 dim
+1:27-53 red
+1:55-58 dim
+1:60-61 dim
+1:63-63 dim
+1:65-67 dim
+1:69-69 red
+1:70-70 on surface
+1:71-71 yellow on surface bold
+1:72-72 on surface
 1:73-73 red
 1:74-74 on surface
 1:75-75 on surface bold

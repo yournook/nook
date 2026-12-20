@@ -1,6 +1,6 @@
- nook app                                                                   5 need you  5/4 running  1 queued  3 closed
+ nook app  ? help                                                           5 need you  5/4 running  1 queued  3 closed
                      │
-  Pr┏━ ▸  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · run 2 · 4s ━ ✕ ━┓ 2
+  Pr┏━ ▸  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓ 2
     ┃ ▸ agent ─ · gates ─ · you ─ · PR                                                 finish goes on to the gates ┃──
 ▌ 1 ┃ ? undecided  your turn, 3 files changed                                                     a it is decided  ┃ ─╮
 ▌   ┃╭─ the terminal of the agent, i to type ────────────────╮ ╭─ changes so far  3 files ────────────────────────╮┃… │
@@ -26,8 +26,8 @@
 │  a         it is decided             gg G      to its start, its end     ctrl+g    send ctrl+g, and type       ││┃
 │  f         finish and check          ctrl+d/u  by half of its height     n         new task                    ││┃───╮
 │  s         stop                      d         scroll the terminal       :         type a command              ││┃   │
-│  o         what was asked                                                ctrl+c x2 leave nook                  │╯┃   │
-│  O         issue #52 on GitHub                                                                                 │ ┃   │
+│  o         what was asked                                                ?         what it all means           │╯┃   │
+│  O         issue #52 on GitHub                                           ctrl+c x2 leave nook                  │ ┃   │
 │                                                                                                                │ ┃…  │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │━┛───╯
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -35,6 +35,8 @@
 --- styles
 0:1-4 dim
 0:6-8 dim
+0:11-11 dim
+0:13-16 dim
 0:76-76 dim
 0:78-81 dim
 0:83-85 dim
@@ -55,14 +57,16 @@
 2:31-33 bold
 2:35-39 bold
 2:41-48 bold
-2:50-87 bold
-2:89-92 dim
-2:94-95 dim
-2:97-97 dim
-2:99-101 dim
-2:103-103 dim
-2:105-105 dim
-2:107-108 dim
+2:50-83 bold
+2:85-88 dim
+2:90-91 dim
+2:93-93 dim
+2:95-97 dim
+2:99-99 dim
+2:101-101 dim
+2:103-104 dim
+2:106-106 bold
+2:108-108 bold
 2:110-110 bold
 2:112-112 bold
 2:114-115 bold
@@ -280,12 +284,13 @@
 27:119-119 dim
 28:0-0 bold
 28:3-3 bold
-28:75-80 bold
-28:82-83 bold
+28:75-75 bold
 28:113-115 bold
 28:119-119 dim
 29:0-0 bold
 29:3-3 bold
+29:75-80 bold
+29:82-83 bold
 29:113-113 bold
 29:115-115 bold
 29:119-119 dim

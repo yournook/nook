@@ -1,0 +1,821 @@
+//! The help: what the words, the marks, and the keys of the UI mean, in topics.
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
+use ratatui::layout::{Position, Rect};
+
+use crate::app::{App, Bottom};
+use crate::asker::Ask;
+use crate::input::LETTER_HINT;
+use crate::theme::Hue;
+
+/// The page that has more about every topic. It is on GitHub until the website has
+/// pages of its own.
+const DOCS: &str = "https://github.com/yournook/nook/blob/main/docs/terminal-ui.md";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Topic {
+    Columns,
+    Projects,
+    Card,
+    Gates,
+    Decisions,
+    Talking,
+    GitHub,
+    Agents,
+    Keys,
+}
+
+/// A word, a mark, or a key, and what it means.
+pub(crate) struct Meaning {
+    pub(crate) term: &'static str,
+    pub(crate) text: &'static str,
+    pub(crate) hue: Hue,
+}
+
+/// What the help has about a topic. All of it has to fit into a terminal of 80 columns
+/// and 24 rows.
+pub(crate) struct Page {
+    pub(crate) title: &'static str,
+    /// The heading of [`DOCS`] that has more about it, as GitHub links to it.
+    anchor: &'static str,
+    /// An empty row separates two of them.
+    pub(crate) groups: &'static [&'static [Meaning]],
+}
+
+const fn says(term: &'static str, text: &'static str) -> Meaning {
+    colored(term, text, Hue::Yellow)
+}
+
+const fn colored(term: &'static str, text: &'static str, hue: Hue) -> Meaning {
+    Meaning { term, text, hue }
+}
+
+const COLUMNS: Page = Page {
+    title: "The columns",
+    anchor: "the-board",
+    groups: &[
+        &[
+            colored("Queued", "Waits until a slot is free.", Hue::Dim),
+            colored(
+                "Working",
+                "The agent or the gates run, or you talk to the agent.",
+                Hue::Blue,
+            ),
+            says("Needs you", "Nothing moves until you decide."),
+            colored(
+                "Ready",
+                "It passed. What is left is its pull request.",
+                Hue::Green,
+            ),
+            colored("closed", "Merged, cleaned, or dropped.", Hue::Dim),
+            colored("4/4 running", "Slots in use, of all slots.", Hue::Dim),
+        ],
+        &[
+            says("tab", "The next task that needs you."),
+            says("shift+tab", "The one before."),
+            says("v", "Lists the closed tasks."),
+            says("n", "Starts a new task."),
+        ],
+    ],
+};
+
+const PROJECTS: Page = Page {
+    title: "The projects",
+    anchor: "projects",
+    groups: &[
+        &[
+            says("? ▸ · ✓", "Tasks that need you, work, wait, or are ready."),
+            says("●", "A task began to need you since you last looked."),
+            says("+2", "Tasks that need you elsewhere."),
+            colored("!", "No connection. The numbers are old.", Hue::Red),
+        ],
+        &[
+            says("w", "Goes to the list, or back."),
+            says("1-9", "Goes to the project of that number."),
+            says("b", "Hides the list, or shows it."),
+            says("n +", "In the list: adds a repository."),
+            says("e", "In the list: changes the name."),
+            says("D", "In the list: removes the project. Nothing is deleted."),
+        ],
+    ],
+};
+
+const CARD: Page = Page {
+    title: "The line on a card",
+    anchor: "the-marks-on-a-card",
+    groups: &[
+        &[
+            says("agent", "It works on a branch of its own."),
+            says("gates", "Your commands judge the change."),
+            says("you", "You decide, if something was found."),
+            says("PR", "The change goes to a pull request."),
+        ],
+        &[
+            colored("▸", "runs now", Hue::Blue),
+            says("?", "waits for you"),
+            colored("✓", "done", Hue::Green),
+            colored("✗ !", "did not pass, or had an error", Hue::Red),
+            colored("· -", "not yet, or not needed", Hue::Dim),
+        ],
+        &[
+            says("▌ ▸", "In front of a row: it is chosen."),
+            says("↑ ↓ …", "There is more than fits."),
+        ],
+    ],
+};
+
+const GATES: Page = Page {
+    title: "Gates",
+    anchor: "gates",
+    groups: &[
+        &[
+            says(
+                "gate",
+                "A command in nook.toml that judges a change, such as the tests.",
+            ),
+            says("on_fail", "What happens if it does not pass."),
+            says("\"fail\"", "The task is Failed."),
+            says(
+                "\"review\"",
+                "You judge the result. It runs after the other gates passed.",
+            ),
+            says("no gate", "Nothing was checked: you decide."),
+        ],
+        &[says(
+            "settings",
+            "~/.nook/nook.toml is for every project. A project with gates of \
+                         its own uses only those.",
+        )],
+    ],
+};
+
+const DECISIONS: Page = Page {
+    title: "Approve, reject, drop",
+    anchor: "what-you-can-do-with-a-task",
+    groups: &[
+        &[
+            says(
+                "● ○",
+                "A reason to look at, and one that you have looked at.",
+            ),
+            colored(
+                "a approve",
+                "Accepts every reason. Its branch is then pushed, never merged.",
+                Hue::Green,
+            ),
+            colored("r reject", "Says what is wrong. The task stays.", Hue::Red),
+            colored(
+                "t again",
+                "The agent goes on from what is there.",
+                Hue::Blue,
+            ),
+            colored("c recheck", "Only the gates run again.", Hue::Blue),
+            colored("s stop", "Stops the agent or the gates.", Hue::Red),
+            colored("D drop", "Ends it. Keeps its branch and logs.", Hue::Red),
+        ],
+        &[
+            says("o", "Shows what was asked."),
+            says("e", "Shows the other output of a log."),
+        ],
+    ],
+};
+
+const TALKING: Page = Page {
+    title: "Talking to the agent",
+    anchor: "talking-with-the-agent",
+    groups: &[
+        &[
+            says("i", "Opens the conversation, or types."),
+            says(
+                "ctrl+g",
+                "Stops typing, so that the keys of nook work. All others go to \
+                         the agent, esc too.",
+            ),
+            says("d", "Goes to the changes of the agent, and back."),
+            says("a", "Marks it as decided, for yourself."),
+            says("f", "Ends it, and the gates run."),
+        ],
+        &[
+            colored("▸ working", "The agent is busy.", Hue::Mauve),
+            says("? undecided", "The agent is quiet: your turn."),
+            colored("✓ decided", "You pressed a.", Hue::Green),
+        ],
+    ],
+};
+
+const GITHUB: Page = Page {
+    title: "GitHub",
+    anchor: "pull-requests",
+    groups: &[&[
+        says("PR", "Nook pushes a task that passed, and opens one."),
+        says("p", "Does so by hand, once you confirm."),
+        says("O", "Opens the pull request or the issue on GitHub."),
+        says("issue", "n and then shift+tab lists the open issues."),
+        says(
+            "review",
+            "If it asks for changes, or a check fails, the task needs you. \
+                 Talk to the agent.",
+        ),
+        says("merge", "You do it on GitHub. Then nook closes the task."),
+        says("#40", "A number of GitHub. Task 18 is one of nook."),
+    ]],
+};
+
+const AGENTS: Page = Page {
+    title: "Agents",
+    anchor: "agents",
+    groups: &[
+        &[
+            says(
+                "agent",
+                "A command with a name in nook.toml, such as claude.",
+            ),
+            says("first one", "Is used unless you choose another."),
+            says("run 2", "The task went back to an agent or to the gates."),
+        ],
+        &[
+            says("{task}", "Stands for what you write, in the prompt there."),
+            says(
+                "{prompt}",
+                "Stands for the whole text, in the arguments there.",
+            ),
+            says("to talk", "An agent needs interactive_args."),
+        ],
+    ],
+};
+
+const KEYS: Page = Page {
+    title: "Keys",
+    anchor: "keys-outside-a-text-field",
+    groups: &[
+        &[
+            says("space", "Lists what you can do here."),
+            says("?", "Explains the words and marks."),
+            says("enter", "Opens what is chosen."),
+            says("q esc", "Goes one step back."),
+            says("ctrl+c x2", "Leaves nook. On the board, q q too."),
+        ],
+        &[
+            says("h j k l", "Move, like the arrows."),
+            says("gg G", "Go to the first, and to the last."),
+            says("ctrl+d/u", "Moves further down, or up."),
+            says("/ n N", "Finds. Then goes on, or back."),
+            says(":", "Takes a command, such as :new."),
+            says(
+                "✕",
+                "Closes, as a click outside does. The rest can be clicked too.",
+            ),
+        ],
+    ],
+};
+
+impl Topic {
+    /// From top to bottom in the list.
+    pub(crate) const ALL: [Self; 9] = [
+        Self::Columns,
+        Self::Projects,
+        Self::Card,
+        Self::Gates,
+        Self::Decisions,
+        Self::Talking,
+        Self::GitHub,
+        Self::Agents,
+        Self::Keys,
+    ];
+
+    pub(crate) fn page(self) -> &'static Page {
+        match self {
+            Self::Columns => &COLUMNS,
+            Self::Projects => &PROJECTS,
+            Self::Card => &CARD,
+            Self::Gates => &GATES,
+            Self::Decisions => &DECISIONS,
+            Self::Talking => &TALKING,
+            Self::GitHub => &GITHUB,
+            Self::Agents => &AGENTS,
+            Self::Keys => &KEYS,
+        }
+    }
+
+    pub(crate) fn url(self) -> String {
+        format!("{DOCS}#{}", self.page().anchor)
+    }
+
+    /// The topic `steps` places on in the list, which has no end.
+    fn step(self, steps: isize) -> Self {
+        let last = Self::ALL.len().cast_signed();
+        let at = Self::ALL.iter().position(|&topic| topic == self);
+        let at = at.unwrap_or(0).cast_signed() + steps;
+        Self::ALL[at.rem_euclid(last).cast_unsigned()]
+    }
+}
+
+/// Where things were drawn the last time, for the mouse.
+#[derive(Debug, Default)]
+pub(crate) struct HelpHits {
+    pub(crate) frame: Rect,
+    pub(crate) cross: Rect,
+    pub(crate) topics: Vec<(Rect, Topic)>,
+    pub(crate) link: Rect,
+}
+
+impl App {
+    /// Opens the help over the screen, at the topic that fits it.
+    pub(crate) fn open_help(&mut self) {
+        self.help = Some(if self.list_has_keys() {
+            Topic::Projects
+        } else if self.talk.is_some() {
+            Topic::Talking
+        } else if self.details.is_some() || self.closed.is_some() {
+            Topic::Decisions
+        } else {
+            Topic::Columns
+        });
+    }
+
+    /// Does what `key` does while the help shows `topic`.
+    pub(crate) fn help_key(&mut self, topic: Topic, key: KeyEvent) {
+        if !key.modifiers.difference(KeyModifiers::SHIFT).is_empty() {
+            return;
+        }
+        match key.code {
+            KeyCode::Esc | KeyCode::Char('q' | '?') => self.help = None,
+            KeyCode::BackTab | KeyCode::Char('k') | KeyCode::Up => {
+                self.help = Some(topic.step(-1));
+            }
+            KeyCode::Tab if key.modifiers.contains(KeyModifiers::SHIFT) => {
+                self.help = Some(topic.step(-1));
+            }
+            KeyCode::Tab | KeyCode::Char('j') | KeyCode::Down => {
+                self.help = Some(topic.step(1));
+            }
+            KeyCode::Enter => self.read_more(topic),
+            KeyCode::Char(char) if !char.is_ascii() => {
+                self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
+            }
+            _ => {}
+        }
+    }
+
+    pub(crate) fn help_mouse(&mut self, topic: Topic, kind: MouseEventKind, position: Position) {
+        let Some(hits) = &self.hits.help else {
+            return;
+        };
+        match kind {
+            MouseEventKind::Down(MouseButton::Left) => {
+                let mut topics = hits.topics.iter();
+                if let Some(&(_, other)) = topics.find(|(area, _)| area.contains(position)) {
+                    self.help = Some(other);
+                } else if hits.link.contains(position) {
+                    self.read_more(topic);
+                } else if hits.cross.contains(position) || !hits.frame.contains(position) {
+                    self.help = None;
+                }
+            }
+            MouseEventKind::ScrollUp => self.help = Some(topic.step(-1)),
+            MouseEventKind::ScrollDown => self.help = Some(topic.step(1)),
+            _ => {}
+        }
+    }
+
+    /// Opens the page about `topic` in the browser.
+    fn read_more(&mut self, topic: Topic) {
+        self.bottom = Bottom::Message("Opening the page in the browser.".to_owned());
+        self.asks.push(Ask::Open { url: topic.url() });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use nook_core::task::{TaskId, TaskState};
+    use ratatui::crossterm::event::{
+        Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+    };
+    use ratatui::layout::Rect;
+
+    use super::{Meaning, Topic};
+    use crate::app::{App, Bottom};
+    use crate::asker::{Answer, Ask};
+    use crate::canvas::{THICK, THIN};
+    use crate::fixtures::{
+        app, like_the_design_with_pull_requests, managing, named, no_project, open, press_keys,
+        put, render, several_signals, talking_like_the_design, task, text,
+    };
+    use crate::menu::tests::{Made, screens};
+    use crate::parts::control;
+    use crate::theme::Scheme;
+
+    const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];
+
+    fn press(app: &mut App, code: KeyCode) {
+        app.event(Event::Key(code.into()));
+    }
+
+    fn mouse(app: &mut App, kind: MouseEventKind, (column, row): (u16, u16)) {
+        app.event(Event::Mouse(MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        }));
+    }
+
+    fn click(app: &mut App, at: (u16, u16)) {
+        mouse(app, MouseEventKind::Down(MouseButton::Left), at);
+    }
+
+    fn middle(area: Rect) -> (u16, u16) {
+        (area.x + area.width / 2, area.y)
+    }
+
+    fn with_keys(mut app: App, size: (u16, u16), keys: &str) -> App {
+        render(&mut app, size.0, size.1);
+        press_keys(&mut app, keys);
+        render(&mut app, size.0, size.1);
+        app
+    }
+
+    fn talking(size: (u16, u16)) -> App {
+        let mut app = talking_like_the_design(Scheme::Plain, size);
+        app.event(Event::Key(control('g')));
+        app
+    }
+
+    /// A kind of screen, the topic that fits it, and how to make it.
+    type Kind = (&'static str, Topic, Box<dyn Fn() -> App>);
+
+    fn kinds(size: (u16, u16)) -> Vec<Kind> {
+        let board = || {
+            let states = [
+                TaskState::NeedsReview,
+                TaskState::Running,
+                TaskState::Dropped,
+            ];
+            let tasks = states.into_iter().zip(1..);
+            let tasks = tasks.map(|(state, id)| task(id, state, "why", 1));
+            app(Scheme::Plain, tasks.collect())
+        };
+        let board = move |keys| move || with_keys(board(), size, keys);
+        vec![
+            ("board", Topic::Columns, Box::new(board(""))),
+            (
+                "no task",
+                Topic::Columns,
+                Box::new(move || with_keys(app(Scheme::Plain, vec![]), size, "")),
+            ),
+            ("details", Topic::Decisions, Box::new(board("\n"))),
+            ("closed", Topic::Decisions, Box::new(board("v"))),
+            ("closed details", Topic::Decisions, Box::new(board("v\n"))),
+            (
+                "projects",
+                Topic::Projects,
+                Box::new(move || with_keys(managing(Scheme::Plain), size, "w")),
+            ),
+            (
+                "no project",
+                Topic::Projects,
+                Box::new(move || with_keys(no_project(Scheme::Plain), size, "")),
+            ),
+            (
+                "conversation",
+                Topic::Talking,
+                Box::new(move || talking(size)),
+            ),
+        ]
+    }
+
+    #[test]
+    fn it_opens_at_the_topic_of_the_screen_and_each_way_out_leaves_the_screen_as_it_was() {
+        for size in SIZES {
+            for (name, topic, make) in kinds(size) {
+                for way in ["esc", "q", "?", "cross", "outside"] {
+                    let mut app = make();
+                    let before = render(&mut app, size.0, size.1);
+
+                    press(&mut app, KeyCode::Char('?'));
+                    let shown = text(&render(&mut app, size.0, size.1));
+                    assert_eq!(app.help, Some(topic), "{name}");
+                    assert!(shown.contains("─ help ─"), "{name}: {shown}");
+                    let hits = app.hits.help.as_ref().unwrap();
+                    let (cross, frame) = (hits.cross, hits.frame);
+                    match way {
+                        "esc" => press(&mut app, KeyCode::Esc),
+                        "cross" => click(&mut app, middle(cross)),
+                        "outside" => click(&mut app, (frame.x - 1, frame.y)),
+                        key => press_keys(&mut app, key),
+                    }
+
+                    assert_eq!(app.help, None, "{name}: {way}");
+                    app.pointer = None;
+                    let after = render(&mut app, size.0, size.1);
+                    assert_eq!(after, before, "{name}: {way}");
+                    assert_eq!(app.bottom, Bottom::Keys, "{name}: {way}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_click_on_its_button_opens_it_on_every_screen_also_while_the_user_types_to_the_agent() {
+        for size in SIZES {
+            let typing = move || talking_like_the_design(Scheme::Plain, size);
+            let mut all = kinds(size);
+            all.push(("typing", Topic::Talking, Box::new(typing)));
+            for (name, topic, make) in all {
+                let mut app = make();
+                let before = render(&mut app, size.0, size.1);
+                let mut buttons = app.hits.buttons.iter();
+                let button = buttons.find(|(_, key)| key.code == KeyCode::Char('?'));
+                let &(button, _) = button.unwrap_or_else(|| panic!("{name} {size:?}"));
+                click(&mut app, middle(button));
+                assert_eq!(app.help, Some(topic), "{name}");
+
+                // Nothing that is typed or pasted reaches the agent.
+                app.to_session.clear();
+                press(&mut app, KeyCode::Char('x'));
+                app.event(Event::Paste("text".to_owned()));
+                assert!(app.to_session.is_empty(), "{name}");
+
+                press(&mut app, KeyCode::Esc);
+                app.pointer = None;
+                assert_eq!(render(&mut app, size.0, size.1), before, "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn in_a_field_the_button_is_not_there_and_its_key_is_a_letter() {
+        let mut app = with_keys(app(Scheme::Plain, vec![]), (120, 34), "/what?");
+
+        assert_eq!(app.help, None);
+        assert!(matches!(&app.bottom, Bottom::Find(field) if field.text() == "what?"));
+        let keys = app.hits.buttons.iter().map(|(_, key)| key.code);
+        assert!(!keys.collect::<Vec<_>>().contains(&KeyCode::Char('?')));
+        press(&mut app, KeyCode::Esc);
+        press_keys(&mut app, ":help\n");
+        assert_eq!(app.help, Some(Topic::Columns));
+    }
+
+    #[test]
+    fn every_topic_is_reached_by_keys_by_the_wheel_and_by_a_click() {
+        let size = (80, 24);
+        let mut app = with_keys(app(Scheme::Plain, vec![]), size, "?");
+        for next in [
+            KeyCode::Char('j'),
+            KeyCode::Down,
+            KeyCode::Tab,
+            KeyCode::Char('ｊ'),
+        ] {
+            for topic in Topic::ALL {
+                assert_eq!(app.help, Some(topic), "{next:?}");
+                press(&mut app, next);
+            }
+            assert_eq!(app.help, Some(Topic::Columns), "it goes round");
+        }
+        for before in [KeyCode::Char('k'), KeyCode::Up, KeyCode::BackTab] {
+            press(&mut app, before);
+            assert_eq!(app.help, Some(Topic::Keys), "{before:?}");
+            press(&mut app, KeyCode::Down);
+        }
+        render(&mut app, size.0, size.1);
+        mouse(&mut app, MouseEventKind::ScrollDown, (40, 12));
+        assert_eq!(app.help, Some(Topic::Projects));
+        mouse(&mut app, MouseEventKind::ScrollUp, (40, 12));
+        assert_eq!(app.help, Some(Topic::Columns));
+        for (row, topic) in app.hits.help.as_ref().unwrap().topics.clone() {
+            click(&mut app, (row.x, row.y));
+            assert_eq!(app.help, Some(topic));
+        }
+    }
+
+    #[test]
+    fn no_key_reaches_the_screen_behind_it() {
+        let size = (120, 34);
+        for (name, _, make) in kinds(size) {
+            let mut app = make();
+            let before = render(&mut app, size.0, size.1);
+            app.asks.clear();
+            press(&mut app, KeyCode::Char('?'));
+            for key in (' '..='~').filter(|key| !matches!(key, '?' | 'q')) {
+                press(&mut app, KeyCode::Char(key));
+            }
+            assert!(app.help.is_some() && app.asks.is_empty(), "{name}");
+            press(&mut app, KeyCode::Esc);
+            assert_eq!(render(&mut app, size.0, size.1), before, "{name}");
+        }
+    }
+
+    #[test]
+    fn nothing_that_it_says_is_cut_off() {
+        for size in SIZES {
+            for topic in Topic::ALL {
+                let mut app = app(Scheme::Plain, vec![]);
+                app.help = Some(topic);
+                let screen = text(&render(&mut app, size.0, size.1));
+                // What is at the right of the rule, in one line.
+                let right = |line: &str| {
+                    let inside = line.split('│').nth(2)?;
+                    Some(inside.split_whitespace().collect::<Vec<_>>().join(" "))
+                };
+                let rows: Vec<String> = screen.lines().filter_map(right).collect();
+                let said = rows.join(" ");
+                let groups = topic.page().groups.iter().copied();
+                for Meaning { term, text, .. } in groups.flatten() {
+                    let wanted = format!("{term} {text}");
+                    assert!(said.contains(&wanted), "{size:?} {wanted}: {screen}");
+                }
+                assert!(rows.concat().contains(&topic.url()), "{size:?}: {screen}");
+                assert!(!screen.contains("a larger window"), "{size:?}: {screen}");
+            }
+        }
+        let mut app = app(Scheme::Plain, vec![]);
+        app.help = Some(Topic::Keys);
+        let screen = text(&render(&mut app, 80, 18));
+        assert!(screen.contains("a larger window shows more"), "{screen}");
+        for (width, height) in [(1, 1), (5, 3), (30, 8), (40, 24)] {
+            render(&mut app, width, height);
+        }
+    }
+
+    /// The words of every term.
+    fn terms(topics: &[Topic]) -> BTreeSet<&'static str> {
+        let groups = topics.iter().flat_map(|topic| topic.page().groups);
+        let meanings = groups.copied().flatten();
+        meanings.flat_map(|it| it.term.split(' ')).collect()
+    }
+
+    /// Every screen that has a key list or a mark of its own.
+    fn every_screen(size: (u16, u16)) -> Vec<Made> {
+        let mut all = screens(size);
+        all.push((
+            "closed tasks".to_owned(),
+            Box::new(move || {
+                let app = app(Scheme::Plain, like_the_design_with_pull_requests());
+                with_keys(app, size, "v")
+            }),
+        ));
+        all.push((
+            "pull requests".to_owned(),
+            Box::new(move || {
+                let app = app(Scheme::Plain, like_the_design_with_pull_requests());
+                with_keys(app, size, "")
+            }),
+        ));
+        all.push((
+            "reasons".to_owned(),
+            Box::new(move || {
+                let (overview, results) = several_signals();
+                let mut app = with_keys(app(Scheme::Plain, vec![overview]), size, "");
+                open(&mut app, results, &named);
+                with_keys(app, size, "j")
+            }),
+        ));
+        for keys in ["", "w"] {
+            all.push((
+                format!("projects {keys}"),
+                Box::new(move || with_keys(managing(Scheme::Plain), size, keys)),
+            ));
+        }
+        all.push((
+            "no project".to_owned(),
+            Box::new(move || with_keys(no_project(Scheme::Plain), size, "")),
+        ));
+        all
+    }
+
+    #[test]
+    fn every_key_of_the_list_of_keys_is_explained() {
+        for size in SIZES {
+            for (name, make) in every_screen(size) {
+                let app = make();
+                // The keys of the list of projects mean something else there.
+                let explained = if app.list_has_keys() {
+                    terms(&[Topic::Projects, Topic::Keys])
+                } else {
+                    terms(&Topic::ALL)
+                };
+                for entry in app.sections().iter().flat_map(|it| &it.entries) {
+                    for key in entry.label.split(' ') {
+                        assert!(explained.contains(key), "{name}: {} ({key})", entry.label);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_mark_that_is_drawn_is_explained() {
+        let explained = terms(&Topic::ALL).into_iter().collect::<String>();
+        let borders: String = [&THIN, &THICK]
+            .map(|it| {
+                [
+                    it.top_left,
+                    it.top_right,
+                    it.bottom_left,
+                    it.bottom_right,
+                    it.horizontal,
+                    it.vertical,
+                ]
+                .concat()
+            })
+            .concat();
+        let mut marks = BTreeSet::new();
+        for size in SIZES {
+            for (_, make) in every_screen(size) {
+                let screen = text(&render(&mut make(), size.0, size.1));
+                marks.extend(screen.chars().filter(|char| !char.is_ascii()));
+                // A mark of ASCII is alone, or before a step or a number.
+                for word in
+                    screen.split(|char: char| char.is_whitespace() || borders.contains(char))
+                {
+                    let name = word.trim_start_matches(['?', '!', '-']);
+                    if name.is_empty()
+                        || ["agent", "gates", "you", "PR"].contains(&name)
+                        || name.parse::<u64>().is_ok()
+                    {
+                        marks.extend(word.strip_suffix(name).unwrap().chars());
+                    }
+                }
+            }
+        }
+        marks.retain(|&mark| !borders.contains(mark) && !mark.is_alphanumeric());
+
+        for mark in "·▸?✓✗!-●○▌↓…✕".chars() {
+            assert!(marks.contains(&mark), "{mark} was not drawn: {marks:?}");
+        }
+        for mark in marks {
+            assert!(explained.contains(mark), "{mark} is not explained");
+        }
+    }
+
+    /// The headings of the page as GitHub links to them.
+    fn anchors() -> Vec<String> {
+        let page = include_str!("../../../docs/terminal-ui.md");
+        let headings = page.lines().filter(|line| line.starts_with("##"));
+        let anchor = |line: &str| {
+            let title = line.trim_start_matches('#').trim().to_lowercase();
+            let title = title.replace(' ', "-");
+            title
+                .chars()
+                .filter(|char| char.is_alphanumeric() || *char == '-')
+                .collect()
+        };
+        headings.map(anchor).collect()
+    }
+
+    #[test]
+    fn every_topic_opens_a_heading_that_the_page_has() {
+        let size = (80, 24);
+        let anchors = anchors();
+        for topic in Topic::ALL {
+            let url = topic.url();
+            let page = "https://github.com/yournook/nook/blob/main/docs/terminal-ui.md#";
+            let anchor = url.strip_prefix(page).unwrap_or_else(|| panic!("{url}"));
+            assert!(anchors.iter().any(|it| it == anchor), "{url}: {anchors:?}");
+
+            for way in ["enter", "link", "button"] {
+                let mut app = app(Scheme::Plain, vec![]);
+                app.help = Some(topic);
+                render(&mut app, size.0, size.1);
+                let (link, button) = (app.hits.help.as_ref().unwrap().link, app.hits.buttons[0].0);
+                match way {
+                    "enter" => press(&mut app, KeyCode::Enter),
+                    "link" => click(&mut app, (link.x, link.bottom() - 1)),
+                    _ => click(&mut app, middle(button)),
+                }
+                let Some(Ask::Open { url: asked }) = app.asks.pop() else {
+                    panic!("{way} opens nothing");
+                };
+                assert_eq!(asked, url, "{way}");
+                assert_eq!(app.help, Some(topic), "{way}: the help stays open");
+            }
+        }
+    }
+
+    #[test]
+    fn it_says_at_once_when_no_browser_could_be_opened_and_hides_nothing_for_it() {
+        let size = (80, 24);
+        let mut app = with_keys(app(Scheme::Plain, vec![]), size, "?\n");
+        let result = Err("No browser could be opened.".to_owned());
+        app.answered(Answer::Opened { result });
+
+        let screen = text(&render(&mut app, size.0, size.1));
+        assert!(screen.contains("No browser could be opened."), "{screen}");
+        assert!(screen.contains("enter read more"), "{screen}");
+        assert!(screen.contains('╰'), "the frame is whole: {screen}");
+    }
+
+    #[test]
+    fn a_task_that_changes_behind_it_does_not_close_it() {
+        let mut app = with_keys(
+            app(Scheme::Plain, vec![task(1, TaskState::Running, "why", 1)]),
+            (120, 34),
+            "?j",
+        );
+        put(&mut app, task(1, TaskState::Failed, "why", 1));
+        assert_eq!(app.help, Some(Topic::Projects));
+        assert_eq!(app.spaces.shown().selected, TaskId::new(1));
+    }
+}

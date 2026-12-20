@@ -1,4 +1,4 @@
- nook app                           6 need you  4/4 running  1 queued  3 closed
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  Needs you 6
  ▌╭─ New task for issue #63 ───────────────────────────────────────────── ✕ ─╮m
   │  Write it   From a GitHub issue                                shift+tab │m
@@ -27,7 +27,11 @@
 0:1-4 mauve on panel bold
 0:5-5 on panel
 0:6-8 on panel bold
-0:9-34 on panel
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-34 on panel
 0:35-35 on yellow
 0:36-36 ink on yellow bold
 0:37-37 on yellow

@@ -1,5 +1,5 @@
- nook app                           5 need you  5/4 running  1 queued  3 closed
- ┏━ ▸  Add rate limiting to the login endpoint ━━━━ task 18 · run 2 · 4s ━ ✕ ━┓
+ nook app  ? help                   5 need you  5/4 running  1 queued  3 closed
+ ┏━ ▸  Add rate limiting to the login endpo… ━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
  ┃ ▸ agent ─ · gates ─ · you ─ · PR               finish goes on to the gates ┃
  ┃ ? undecided  your turn, 3 files changed                   a it is decided  ┃
  ┃╭─ changes so far  3 files ────────────────────────────────────────────────╮┃
@@ -27,7 +27,13 @@
 0:1-4 #c6adea on #eceef3 bold
 0:5-5 on #eceef3
 0:6-8 #b0b3be on #eceef3 bold
-0:9-34 on #eceef3
+0:9-9 on #eceef3
+0:10-10 on #e3e5ec
+0:11-11 #cdbc9f on #e3e5ec bold
+0:12-12 on #e3e5ec
+0:13-16 #b0b3be on #e3e5ec
+0:17-17 on #e3e5ec
+0:18-34 on #eceef3
 0:35-35 on #cdbc9f
 0:36-36 #f5f6f9 on #cdbc9f bold
 0:37-37 on #cdbc9f
@@ -56,15 +62,19 @@
 1:25-26 mauve bold
 1:28-30 mauve bold
 1:32-36 mauve bold
-1:38-45 mauve bold
-1:47-50 mauve
-1:52-55 dim
-1:57-58 dim
-1:60-60 dim
-1:62-64 dim
-1:66-66 dim
-1:68-68 dim
-1:70-71 dim
+1:38-43 mauve bold
+1:45-46 mauve
+1:48-51 dim
+1:53-54 dim
+1:56-56 dim
+1:58-60 dim
+1:62-62 dim
+1:64-64 dim
+1:66-67 dim
+1:69-69 mauve
+1:70-70 on surface
+1:71-71 yellow on surface bold
+1:72-72 on surface
 1:73-73 mauve
 1:74-74 on surface
 1:75-75 on surface bold

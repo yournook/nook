@@ -18,8 +18,8 @@ use crate::card::{Progress, age, hue_of, mark, title, waits_on_pull_request};
 use crate::details::{Details, Item, Looked, Pane, Status, TextState, Tone};
 use crate::doc::{LineKind, Pager, Row as TextRow};
 use crate::parts::{
-    Button, ButtonHits, Look, buttons, buttons_at_the_right, columns, cross, edge_hint, foot,
-    row_ground, titled,
+    Button, ButtonHits, Look, buttons, buttons_at_the_right, columns, edge_hint, foot,
+    help_and_cross, row_ground, titled,
 };
 use crate::talk;
 use crate::text::{fit, fit_end, width, wrap};
@@ -93,7 +93,9 @@ pub(crate) fn draw(
 
     let waiting = board.column(Group::NeedsYou);
     let place = place_of(overview, waiting);
-    hits.cross = top_line(&mut canvas, frame, overview, (&place, hue, None), now, look);
+    let about = (&*place, hue, None);
+    let button_hits = &mut app.hits.buttons;
+    hits.cross = top_line(&mut canvas, frame, overview, about, now, look, button_hits);
 
     let inner = Rect {
         x: frame.x + 1,
@@ -115,16 +117,9 @@ pub(crate) fn draw(
     } else {
         &[]
     };
-    let button_hits = &mut app.hits.buttons;
     let status_row = row(inner.y + 1);
-    status_line(
-        &mut canvas,
-        status_row,
-        &status,
-        (hue, next),
-        look,
-        button_hits,
-    );
+    let next = (hue, next);
+    status_line(&mut canvas, status_row, &status, next, look, button_hits);
 
     // The last row, the one above it for a message, and above that the actions.
     let foot_row = row(inner.bottom() - 1);
@@ -321,8 +316,8 @@ fn keys_of(
     (all, moves)
 }
 
-/// The title, the number, the run if it is given, and the age of the task, and the
-/// cross. Returns where the cross is.
+/// The title, the number, the run if it is given, and the age of the task, the button
+/// of the help, and the cross. Returns where the cross is.
 pub(crate) fn top_line(
     canvas: &mut Canvas<'_>,
     frame: Rect,
@@ -330,21 +325,22 @@ pub(crate) fn top_line(
     (place, hue, run): (&str, Hue, Option<u32>),
     now: SystemTime,
     look: Look,
+    hits: &mut ButtonHits,
 ) -> Rect {
     let theme = look.theme;
     let y = frame.y;
-    let cross = cross(canvas, look, frame);
+    let cross = help_and_cross(canvas, look, frame, hits);
     let age = age(overview.state_since, now);
     let run = run.map_or(String::new(), |run| format!("run {run} · "));
     let right = format!(" task {} · {run}{age} ", overview.task.id);
     let whole = usize::from(frame.width);
-    let room = whole.saturating_sub(width(&right) + 12);
+    let room = whole.saturating_sub(width(&right) + 16);
     let room = if room >= 10 {
-        let at = cross.x - 1 - columns(&right);
+        let at = cross.x - 5 - columns(&right);
         canvas.put(at, y, &right, theme.fg(Hue::Dim));
         room
     } else {
-        whole.saturating_sub(9)
+        whole.saturating_sub(13)
     };
     if room > 0 {
         let heading = fit(&format!("{place}  {}", title(overview)), room);

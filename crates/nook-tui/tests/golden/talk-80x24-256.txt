@@ -1,5 +1,5 @@
- nook app                           5 need you  5/4 running  1 queued  3 closed
- ┏━ ▸  Add rate limiting to the login endpoint ━━━━ task 18 · run 2 · 4s ━ ✕ ━┓
+ nook app  ? help                   5 need you  5/4 running  1 queued  3 closed
+ ┏━ ▸  Add rate limiting to the login endpo… ━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
  ┃ ▸ agent ─ · gates ─ · you ─ · PR               finish goes on to the gates ┃
  ┃ ? undecided  your turn, 3 files changed            ctrl+g a it is decided  ┃
  ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃
@@ -27,7 +27,10 @@
 0:1-4 60 on 234 bold
 0:5-5 on 234
 0:6-8 241 on 234 bold
-0:9-34 on 234
+0:9-9 on 234
+0:11-11 241 bold
+0:13-16 241
+0:18-34 on 234
 0:35-35 on 241
 0:36-36 234 on 241 bold
 0:37-37 on 241
@@ -56,15 +59,19 @@
 1:25-26 183 bold
 1:28-30 183 bold
 1:32-36 183 bold
-1:38-45 183 bold
-1:47-50 183
-1:52-55 103
-1:57-58 103
-1:60-60 103
-1:62-64 103
-1:66-66 103
-1:68-68 103
-1:70-71 103
+1:38-43 183 bold
+1:45-46 183
+1:48-51 103
+1:53-54 103
+1:56-56 103
+1:58-60 103
+1:62-62 103
+1:64-64 103
+1:66-67 103
+1:69-69 183
+1:70-70 on 237
+1:71-71 223 on 237 bold
+1:72-72 on 237
 1:73-73 183
 1:74-74 on 237
 1:75-75 on 237 bold

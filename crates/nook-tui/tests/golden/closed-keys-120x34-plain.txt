@@ -1,6 +1,6 @@
- nook app                                                                   6 need you  4/4 running  1 queued  3 closed
+ nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
-  Pr┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ✕ ━┓ 2
+  Pr┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓ 2
     ┃ Their worktrees are gone. A dropped task can run again from its branch.                                      ┃──
 ▌ 1 ┃                                                                                                              ┃ ─╮
 ▌   ┃ ▌- 9  Try another HTML sanitizer                       dropped  superseded by task 18                     1d ┃… │
@@ -20,13 +20,13 @@
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃                                                                                                              ┃
 ╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮ ┃
 │ task 9                              move                                go                                     │ ┃
 │  enter     open                      j k       task                      q         back to the board           │ ┃
-│  t         run again                 gg G      first, last task          n         new task                    │ ┃───╮
-│  o         what was asked            ctrl+d/u  by half of the list       /         find a task                 │ ┃   │
-│                                                                          :         type a command              │ ┃…  │
+│  t         run again                 gg G      first, last task          n         new task                    │ ┃
+│  o         what was asked            ctrl+d/u  by half of the list       /         find a task                 │ ┃───╮
+│                                                                          :         type a command              │ ┃   │
+│                                                                          ?         what it all means           │ ┃…  │
 │                                                                          ctrl+c x2 leave nook                  │ ┃s  │
 │                                                                                                                │ ┃…  │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │━┛───╯
@@ -35,6 +35,8 @@
 --- styles
 0:1-4 dim
 0:6-8 dim
+0:11-11 dim
+0:13-16 dim
 0:76-76 dim
 0:78-81 dim
 0:83-85 dim
@@ -50,7 +52,9 @@
 2:7-12 bold
 2:15-15 bold
 2:17-21 bold
-2:23-110 bold
+2:23-106 bold
+2:108-108 bold
+2:110-110 bold
 2:112-112 bold
 2:114-115 bold
 2:117-117 dim
@@ -155,51 +159,53 @@
 20:115-115 bold
 21:4-4 bold
 21:115-115 bold
-22:4-4 bold
+22:0-1 bold
+22:3-6 bold
+22:8-10 bold
+22:12-14 bold
+22:16-17 bold
+22:19-22 bold
+22:24-113 bold
 22:115-115 bold
-23:0-1 bold
-23:3-6 bold
-23:8-10 bold
-23:12-14 bold
-23:16-17 bold
-23:19-22 bold
-23:24-113 bold
+23:0-0 bold
+23:2-5 bold
+23:7-7 bold
+23:38-41 bold
+23:74-75 bold
+23:113-113 bold
 23:115-115 bold
 24:0-0 bold
-24:2-5 bold
-24:7-7 bold
-24:38-41 bold
-24:74-75 bold
+24:3-7 bold
+24:13-16 bold
+24:39-39 bold
+24:41-41 bold
+24:49-52 dim
+24:75-75 bold
 24:113-113 bold
 24:115-115 bold
 25:0-0 bold
-25:3-7 bold
-25:13-16 bold
-25:39-39 bold
-25:41-41 bold
-25:49-52 dim
+25:3-3 bold
+25:39-40 bold
+25:42-42 bold
+25:49-54 dim
+25:56-59 dim
+25:61-64 dim
 25:75-75 bold
 25:113-113 bold
 25:115-115 bold
 26:0-0 bold
 26:3-3 bold
-26:39-40 bold
-26:42-42 bold
-26:49-54 dim
-26:56-59 dim
-26:61-64 dim
+26:39-46 bold
+26:49-50 dim
+26:52-55 dim
+26:57-58 dim
+26:60-62 dim
+26:64-67 dim
 26:75-75 bold
 26:113-113 bold
 26:115-115 bold
 26:116-119 dim
 27:0-0 bold
-27:3-3 bold
-27:39-46 bold
-27:49-50 dim
-27:52-55 dim
-27:57-58 dim
-27:60-62 dim
-27:64-67 dim
 27:75-75 bold
 27:113-113 bold
 27:115-115 bold

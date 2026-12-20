@@ -39,6 +39,10 @@ fn does(label: &'static str, code: KeyCode, name: impl Into<String>) -> Entry {
     }
 }
 
+fn explains() -> Entry {
+    does("?", KeyCode::Char('?'), "what it all means")
+}
+
 fn leaves() -> Entry {
     Entry {
         label: "ctrl+c x2",
@@ -95,7 +99,7 @@ impl App {
         });
         all.push(Section {
             title: "go".to_owned(),
-            entries: vec![does("q q", KeyCode::Char('q'), "leave nook")],
+            entries: vec![explains(), does("q q", KeyCode::Char('q'), "leave nook")],
         });
         all
     }
@@ -236,6 +240,7 @@ impl App {
             }
             all.push(does("n", KeyCode::Char('n'), "new task"));
             all.push(does(":", KeyCode::Char(':'), "type a command"));
+            all.push(explains());
             all.push(leaves());
             return all;
         }
@@ -279,6 +284,7 @@ impl App {
         };
         all.push(does("/", KeyCode::Char('/'), find));
         all.push(does(":", KeyCode::Char(':'), "type a command"));
+        all.push(explains());
         if self.details.is_none() && self.closed.is_none() {
             all.push(does("v", KeyCode::Char('v'), "closed tasks"));
             all.push(does("w", KeyCode::Char('w'), "projects"));
@@ -449,7 +455,7 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use nook_core::config::OnFail;
@@ -531,10 +537,10 @@ mod tests {
     }
 
     /// A screen by its name, and how to make it.
-    type Made = (String, Box<dyn Fn() -> App + Sync>);
+    pub(crate) type Made = (String, Box<dyn Fn() -> App + Sync>);
 
     /// Every screen without a field, in every state.
-    fn screens(size: (u16, u16)) -> Vec<Made> {
+    pub(crate) fn screens(size: (u16, u16)) -> Vec<Made> {
         let mut all: Vec<Made> = Vec::new();
         let no_task = move || {
             let mut app = app(Scheme::Plain, vec![]);

@@ -1,4 +1,4 @@
- nook app                                                                            16 need you  8/4 running  8 queued
+ nook app  ? help                                                                    16 need you  8/4 running  8 queued
                      │
   Projects           │ Queued         8   Working              8   Needs you ↑4              16   Ready              8
                      │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
@@ -37,7 +37,11 @@
 0:1-4 mauve on panel bold
 0:5-5 on panel
 0:6-8 on panel bold
-0:9-83 on panel
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-83 on panel
 0:84-84 on yellow
 0:85-86 ink on yellow bold
 0:87-87 on yellow

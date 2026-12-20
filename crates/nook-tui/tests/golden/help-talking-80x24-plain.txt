@@ -1,0 +1,152 @@
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
+ ▌│ The columns            │ i           Opens the conversation, or types.   │m
+  │ The projects           │ ctrl+g      Stops typing, so that the keys of   │m
+  │ The line on a card     │             nook work. All others go to the     │h
+  │ Gates                  │             agent, esc too.                     │h
+  │ Approve, reject, drop  │ d           Goes to the changes of the agent,   │m
+  │ Talking to the agent   │             and back.                           │h
+ W│ GitHub                 │ a           Marks it as decided, for yourself.  │
+  │ Agents                 │ f           Ends it, and the gates run.         │s
+  │ Keys                   │                                                 │m
+  │                        │ ▸ working   The agent is busy.                  │m
+  │                        │ ? undecided The agent is quiet: your turn.      │m
+ Q│                        │ ✓ decided   You pressed a.                      │
+  │                        │                                                 │m
+ R│                        │                                                 │
+  │                        │                                                 │h
+  │                        │ https://github.com/yournook/nook/blob/main/docs │d
+  │                        │ /terminal-ui.md#talking-with-the-agent          │
+  │                        │                                                 │
+  │  enter read more   esc close   j k  topic                                │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:35-35 reversed
+0:36-36 bold | reversed
+0:37-37 reversed
+0:38-41 bold | reversed
+0:42-42 reversed
+0:43-45 bold | reversed
+0:46-46 reversed
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-3 bold
+1:5-8 bold
+1:10-72 bold
+1:74-74 bold
+1:76-77 bold
+2:2-2 bold
+2:27-27 dim
+2:29-29 bold
+2:77-77 bold
+2:78-78 dim
+3:2-2 bold
+3:27-27 dim
+3:29-34 bold
+3:77-77 bold
+3:78-78 dim
+4:2-2 bold
+4:27-27 dim
+4:77-77 bold
+4:78-78 dim
+5:2-2 bold
+5:27-27 dim
+5:77-77 bold
+5:78-78 dim
+6:2-2 bold
+6:27-27 dim
+6:29-29 bold
+6:77-77 bold
+6:78-78 dim
+7:2-2 bold
+7:4-10 bold
+7:12-13 bold
+7:15-17 bold
+7:19-23 bold
+7:27-27 dim
+7:77-77 bold
+7:78-78 dim
+8:1-2 bold
+8:27-27 dim
+8:29-29 bold
+8:77-77 bold
+9:2-2 bold
+9:27-27 dim
+9:29-29 bold
+9:77-77 bold
+9:78-78 dim
+10:2-2 bold
+10:27-27 dim
+10:77-77 bold
+10:78-78 dim
+11:2-2 bold
+11:27-27 dim
+11:29-29 bold
+11:31-37 bold
+11:77-77 bold
+11:78-78 dim
+12:2-2 bold
+12:27-27 dim
+12:29-29 bold
+12:31-39 bold
+12:77-77 bold
+12:78-78 dim
+13:1-1 bold | dim
+13:2-2 bold
+13:27-27 dim
+13:29-29 bold
+13:31-37 bold
+13:77-77 bold
+14:2-2 bold
+14:27-27 dim
+14:77-77 bold
+14:78-78 dim
+15:1-2 bold
+15:27-27 dim
+15:77-77 bold
+16:2-2 bold
+16:27-27 dim
+16:77-77 bold
+16:78-78 dim
+17:2-2 bold
+17:27-27 dim
+17:29-75 underlined
+17:77-77 bold
+17:78-78 dim
+18:2-2 bold
+18:27-27 dim
+18:29-66 underlined
+18:77-77 bold
+19:2-2 bold
+19:27-27 dim
+19:77-77 bold
+20:2-2 bold
+20:4-4 reversed
+20:5-9 bold | reversed
+20:10-10 reversed
+20:11-14 bold | reversed
+20:15-15 reversed
+20:16-19 bold | reversed
+20:20-20 reversed
+20:23-25 bold
+20:35-35 dim
+20:37-37 dim
+20:40-44 dim
+20:77-77 bold
+21:2-77 bold
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:40-40 bold
+23:51-51 bold
+23:60-60 bold
+23:72-72 bold

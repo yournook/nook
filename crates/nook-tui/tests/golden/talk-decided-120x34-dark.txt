@@ -1,6 +1,6 @@
- nook app                                                                   5 need you  5/4 running  1 queued  3 closed
+ nook app  ? help                                                           5 need you  5/4 running  1 queued  3 closed
                      │
-  Pr┏━ ▸  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · run 2 · 4s ━ ✕ ━┓ 2
+  Pr┏━ ▸  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓ 2
     ┃ ▸ agent ─ · gates ─ · you ─ · PR                                                 finish goes on to the gates ┃──
 ▌ 1 ┃ ✓ decided  3 files changed                                                               f finish and check  ┃ ─╮
 ▌   ┃╭─ the terminal of the agent, i to type ────────────────╮ ╭─ changes so far  3 files ────────────────────────╮┃… │
@@ -37,7 +37,13 @@
 0:1-4 #5b4e74 on #1c1c2b bold
 0:5-5 on #1c1c2b
 0:6-8 #5b5e73 on #1c1c2b bold
-0:9-74 on #1c1c2b
+0:9-9 on #1c1c2b
+0:10-10 on #252536
+0:11-11 #6b635b on #252536 bold
+0:12-12 on #252536
+0:13-16 #5b5e73 on #252536
+0:17-17 on #252536
+0:18-74 on #1c1c2b
 0:75-75 on #6b635b
 0:76-76 #191927 on #6b635b bold
 0:77-77 on #6b635b
@@ -69,14 +75,18 @@
 2:31-33 mauve bold
 2:35-39 mauve bold
 2:41-48 mauve bold
-2:50-87 mauve
-2:89-92 dim
-2:94-95 dim
-2:97-97 dim
-2:99-101 dim
-2:103-103 dim
-2:105-105 dim
-2:107-108 dim
+2:50-83 mauve
+2:85-88 dim
+2:90-91 dim
+2:93-93 dim
+2:95-97 dim
+2:99-99 dim
+2:101-101 dim
+2:103-104 dim
+2:106-106 mauve
+2:107-107 on surface
+2:108-108 yellow on surface bold
+2:109-109 on surface
 2:110-110 mauve
 2:111-111 on surface
 2:112-112 on surface bold

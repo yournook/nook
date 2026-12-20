@@ -1,5 +1,5 @@
- nook app                           5 need you  5/4 running  1 queued  3 closed
- ┏━ ▸  Add rate limiting to the login endpoint ━━━━ task 18 · run 2 · 4s ━ ✕ ━┓
+ nook app  ? help                   5 need you  5/4 running  1 queued  3 closed
+ ┏━ ▸  Add rate limiting to the login endpo… ━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
  ┃ ▸ agent ─ · gates ─ · you ─ · PR               finish goes on to the gates ┃
  ┃ ? undecided  your turn, 3 files changed                   a it is decided  ┃
  ┃╭─ the terminal of the agent, i to type ───────────────────────────────────╮┃
@@ -11,8 +11,8 @@
 │  a         it is decided             ctrl+g    send ctrl+g, and type     │ │┃
 │  f         finish and check          n         new task                  │ │┃
 │  s         stop                      :         type a command            │ │┃
-│  o         what was asked            ctrl+c x2 leave nook                │ │┃
-│  O         issue #52 on GitHub                                           │ │┃
+│  o         what was asked            ?         what it all means         │ │┃
+│  O         issue #52 on GitHub       ctrl+c x2 leave nook                │ │┃
 │ move                                                                     │ │┃
 │  j k       scroll the terminal                                           │ │┃
 │  gg G      to its start, its end                                         │ │┃
@@ -25,6 +25,8 @@
 --- styles
 0:1-4 dim
 0:6-8 dim
+0:11-11 dim
+0:13-16 dim
 0:36-36 dim
 0:38-41 dim
 0:43-45 dim
@@ -42,15 +44,17 @@
 1:25-26 bold
 1:28-30 bold
 1:32-36 bold
-1:38-45 bold
-1:47-50 bold
-1:52-55 dim
-1:57-58 dim
-1:60-60 dim
-1:62-64 dim
-1:66-66 dim
-1:68-68 dim
-1:70-71 dim
+1:38-43 bold
+1:45-46 bold
+1:48-51 dim
+1:53-54 dim
+1:56-56 dim
+1:58-60 dim
+1:62-62 dim
+1:64-64 dim
+1:66-67 dim
+1:69-69 bold
+1:71-71 bold
 1:73-73 bold
 1:75-75 bold
 1:77-78 bold
@@ -154,13 +158,14 @@
 12:78-78 bold
 13:0-0 bold
 13:3-3 bold
-13:39-44 bold
-13:46-47 bold
+13:39-39 bold
 13:75-75 bold
 13:77-77 dim
 13:78-78 bold
 14:0-0 bold
 14:3-3 bold
+14:39-44 bold
+14:46-47 bold
 14:75-75 bold
 14:77-77 dim
 14:78-78 bold

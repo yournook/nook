@@ -1,4 +1,4 @@
- nook app                                                                   6 need you  4/4 running  1 queued  3 closed
+ nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
   Projects           │ Queued         1   Working              4   Needs you                  6   Ready              2
                      │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
@@ -15,7 +15,6 @@
                      │                   ╭─ ▸ 20 ────────── 8m ─╮ ╭─ ? 14 ──────────────── 1h ─╮
                      │                   │ Sort the search res… │ │ Fix the crash when the co… │
                      │                   │ the agent works      │ │ the task changed nothing   │
-                     │                   ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯
 ╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
 │ task 18                             move                                go                                     │
 │  enter     open                      h l       column                    tab       next that needs you         │
@@ -23,9 +22,10 @@
 │  r         reject                    gg G      first, last card          n         new task                    │
 │  i         talk to the agent         ctrl+d/u  3 cards down, up          /         find a task                 │
 │  c         run the gates again                                           :         type a command              │
-│  D         drop                                                          v         closed tasks                │
-│  o         what was asked                                                w         projects                    │─────╮
-│  O         issue #52 on GitHub                                           b         hide or show the list       │     │
+│  D         drop                                                          ?         what it all means           │
+│  o         what was asked                                                v         closed tasks                │
+│  O         issue #52 on GitHub                                           w         projects                    │─────╮
+│                                                                          b         hide or show the list       │     │
 │                                                                          1-9       go to a project             │  …  │
 │                                                                          q q       leave nook                  │les  │
 │                                                                                                                │as…  │
@@ -35,6 +35,7 @@
 --- styles
 0:1-4 bold
 0:6-8 bold
+0:11-11 bold
 0:75-75 reversed
 0:76-76 bold | reversed
 0:77-77 reversed
@@ -215,56 +216,54 @@
 16:64-64 dim
 16:66-66 dim
 16:95-95 dim
-17:21-21 dim
-17:41-64 dim
-17:66-66 dim
-17:82-85 bold
-17:87-89 dim
-17:91-95 dim
-18:0-1 bold
-18:3-6 bold
-18:8-10 bold
-18:12-14 bold
-18:16-17 bold
-18:19-22 bold
-18:24-113 bold
+17:0-1 bold
+17:3-6 bold
+17:8-10 bold
+17:12-14 bold
+17:16-17 bold
+17:19-22 bold
+17:24-113 bold
+18:0-0 bold
+18:2-5 bold
+18:7-8 bold
+18:38-41 bold
+18:74-75 bold
+18:113-113 bold
 19:0-0 bold
-19:2-5 bold
-19:7-8 bold
-19:38-41 bold
-19:74-75 bold
+19:3-7 bold
+19:13-16 bold
+19:39-39 bold
+19:41-41 bold
+19:49-54 dim
+19:75-77 bold
 19:113-113 bold
 20:0-0 bold
-20:3-7 bold
-20:13-16 bold
+20:3-3 bold
 20:39-39 bold
 20:41-41 bold
-20:49-54 dim
-20:75-77 bold
+20:49-52 dim
+20:75-83 bold
 20:113-113 bold
 21:0-0 bold
 21:3-3 bold
-21:39-39 bold
-21:41-41 bold
-21:49-52 dim
-21:75-83 bold
+21:39-40 bold
+21:42-42 bold
+21:49-54 dim
+21:56-59 dim
+21:61-64 dim
+21:75-75 bold
 21:113-113 bold
 22:0-0 bold
 22:3-3 bold
-22:39-40 bold
-22:42-42 bold
-22:49-54 dim
-22:56-59 dim
-22:61-64 dim
+22:39-46 bold
+22:49-49 dim
+22:51-55 dim
+22:57-61 dim
+22:63-64 dim
 22:75-75 bold
 22:113-113 bold
 23:0-0 bold
 23:3-3 bold
-23:39-46 bold
-23:49-49 dim
-23:51-55 dim
-23:57-61 dim
-23:63-64 dim
 23:75-75 bold
 23:113-113 bold
 24:0-0 bold
@@ -280,7 +279,6 @@
 26:75-75 bold
 26:113-113 bold
 27:0-0 bold
-27:3-3 bold
 27:75-75 bold
 27:113-113 bold
 28:0-0 bold

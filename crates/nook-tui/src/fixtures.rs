@@ -989,6 +989,36 @@ pub(crate) fn asked_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static s
     ]
 }
 
+/// The dialog for the pull request of a task that was retried with another prompt.
+pub(crate) fn pull_request_of_a_retry(scheme: Scheme, size: (u16, u16)) -> App {
+    let (tasks, _) = like_the_design();
+    let mut app = app(scheme, tasks);
+    app.spaces.shown_mut().select(TaskId::new(11).unwrap());
+    app.settle_details();
+    render(&mut app, size.0, size.1);
+    app.event(Event::Key(KeyCode::Char('p').into()));
+    let Some(Ask::Plan { form, task, .. }) = app.asks.pop() else {
+        panic!("the daemon was not asked");
+    };
+    let mut plan = plan(task.get(), None);
+    plan.body = "Checked by Nook:\n\n\
+                 - gates: ✓ format ✓ lint ✓ test ✓ mutation\n\
+                 - approved: nothing needed a person\n\
+                 - runs: 2\n\n\
+                 <details>\n<summary>Prompt of run 2</summary>\n\n\
+                 > Log the address of the receiver too\n\n\
+                 </details>\n\n\
+                 <details>\n<summary>Prompt of run 1</summary>\n\n\
+                 > Use the new logger in the mailer\n\n\
+                 </details>\n"
+        .to_owned();
+    app.answered(Answer::Plan {
+        form,
+        plan: Ok(plan),
+    });
+    app
+}
+
 /// `results` of a task whose agent has ended: with commits that have these
 /// messages and changes of these files, with the added and the deleted lines.
 pub(crate) fn changed(

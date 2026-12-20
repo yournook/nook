@@ -720,7 +720,7 @@ fn pull_request(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
     }
     line("Nook writes into it:", text);
     for line in plan.body.trim_end().lines() {
-        let rows = wrap(line, room.saturating_sub(2), usize::from(u8::MAX));
+        let rows = wrap(line, room.saturating_sub(2), usize::MAX);
         if rows.is_empty() {
             says.reasons.push((String::new(), dim));
         }

@@ -24,8 +24,9 @@ use crate::fixtures::{
     app, asked_screens, changed, checked, failed_after, failed_and_in_conflict, first_try, github,
     give_results, in_state, like_the_design, like_the_design_with_pull_requests, main_moved_on,
     managing, mika_asks_for_changes, no_plan, no_project, note_screens, open, press_keys,
-    pull_request, put, render, results, review_details, talking_like_the_design, tell,
-    test_fails_on_github, text_like_the_design, third_gate_runs, usage, verifying,
+    pull_request, pull_request_of_a_retry, put, render, results, review_details,
+    talking_like_the_design, tell, test_fails_on_github, text_like_the_design, third_gate_runs,
+    usage, verifying,
 };
 use crate::parts::control;
 use crate::reader::Source;
@@ -168,6 +169,7 @@ fn pull_request_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str,
     let closed = in_state(github(), PullRequestState::Closed);
     let fix = |status, keys| after(review_details(scheme, size, status), keys);
     vec![
+        ("pull-request-retry", pull_request_of_a_retry(scheme, size)),
         ("fix-pull-request", fix(failed_and_in_conflict(), "t")),
         ("fix-edit", after(fix(failed_and_in_conflict(), "t"), "e")),
         ("fix-closed", fix(closed, "t")),

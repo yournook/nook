@@ -84,8 +84,10 @@ A click chooses a card, and a click on the chosen card opens its details. The wh
 If an agent of one of your projects runs Claude Code, the row above the last one says at the right how much of your plan is used, and how long it is until each limit starts again:
 
 ```text
-claude  5h 5% 3h41m   week 49% 1d8h
+claude  5% 3h41m   49% 1d8h
 ```
+
+The first limit is that of 5 hours, and the second that of a week.
 
 From 80% on, or if Claude Code says so, a limit has `!` in front and stands out. If there is not enough room, only the limit that Claude Code marks is there, and then nothing. A message or a question takes the place of the usage until the next key.
 

@@ -103,9 +103,9 @@ fn clock(at: SystemTime, now: SystemTime, zone: &TimeZone) -> Option<String> {
 }
 
 /// What is said of one limit on the board, and whether the user should notice it.
-fn in_short(label: &str, limit: &Limit, now: SystemTime) -> (String, bool) {
+fn in_short(limit: &Limit, now: SystemTime) -> (String, bool) {
     let mark = if limit.is_near { "! " } else { "" };
-    let mut text = format!("{mark}{label}{}%", limit.percent);
+    let mut text = format!("{mark}{}%", limit.percent);
     if let Some(at) = limit.resets_at {
         text += " ";
         text += &left(at, now);
@@ -114,19 +114,19 @@ fn in_short(label: &str, limit: &Limit, now: SystemTime) -> (String, bool) {
 }
 
 /// What the board says of `report` in `room` columns: the 5 hours and the week, or only
-/// the limit that the report marks, or nothing. A share from before a reset is not true
+/// the limit that the report marks, or nothing. They have no names: their order and the
+/// time that is left tell them apart. A share from before a reset is not true
 /// anymore, so it is left out.
 fn parts(report: &Report, now: SystemTime, room: u16) -> Vec<(String, bool)> {
     let of = |kind| {
         let mut limits = report.limits.iter();
         limits.find(|limit| limit.kind == kind && !limit.is_over(now))
     };
-    let both = [(LimitKind::FiveHours, "5h "), (LimitKind::Week, "week ")];
-    let both = both.into_iter();
-    let both = both.filter_map(|(kind, label)| Some(in_short(label, of(kind)?, now)));
+    let both = [LimitKind::FiveHours, LimitKind::Week].into_iter();
+    let both = both.filter_map(|kind| Some(in_short(of(kind)?, now)));
     let mut limits = report.limits.iter();
     let active = limits.find(|limit| limit.is_active && !limit.is_over(now));
-    let active = active.map(|limit| in_short("", limit, now));
+    let active = active.map(|limit| in_short(limit, now));
     let fits = |parts: &Vec<_>| !parts.is_empty() && width_of(parts) <= room;
     let mut choices = [both.collect(), active.into_iter().collect()].into_iter();
     choices.find(fits).unwrap_or_default()
@@ -421,7 +421,7 @@ mod tests {
     #[test]
     fn the_board_shows_both_windows_then_only_the_active_one_and_then_nothing() {
         let mut app = board([5, 49]);
-        let whole = "claude  5h 5% 3h41m   week 49% 1d8h";
+        let whole = "claude  5% 3h41m   49% 1d8h";
         for size in [(80, 24), (100, 30), (118, 34), (160, 40)] {
             let row = row(&mut app, size);
             assert!(row.ends_with(whole), "{size:?}: {row}");
@@ -444,14 +444,14 @@ mod tests {
         let buffer = render(&mut app, SIZE.0, SIZE.1);
         let y = SIZE.1 - 2;
         let line: String = (0..SIZE.0).map(|x| buffer[(x, y)].symbol()).collect();
-        assert!(line.contains("5h 79% 3h41m   ! week 80% 1d8h"), "{line}");
+        assert!(line.contains("claude  79% 3h41m   ! 80% 1d8h"), "{line}");
         let at = |text: &str| {
             let before = &line[..line.find(text).unwrap()];
             &buffer[(u16::try_from(before.chars().count()).unwrap(), y)]
         };
-        assert_ne!(at("! week").fg, at("5h").fg);
-        assert!(at("! week").modifier.contains(Modifier::BOLD));
-        assert!(!at("5h").modifier.contains(Modifier::BOLD));
+        assert_ne!(at("! 80%").fg, at("79%").fg);
+        assert!(at("! 80%").modifier.contains(Modifier::BOLD));
+        assert!(!at("79%").modifier.contains(Modifier::BOLD));
     }
 
     #[test]
@@ -488,10 +488,13 @@ mod tests {
         let reset = HOUR * 3 + MINUTE * 41;
 
         let (board, _) = at(HOUR * 3 + MINUTE * 40);
-        assert!(board.contains("5h 5% 1m   week 49% 1d4h"), "{board}");
+        assert!(board.contains("claude  5% 1m   49% 1d4h"), "{board}");
         let (board, dialog) = at(reset);
-        assert!(board.contains("claude  week 49% 1d4h"), "{board}");
-        assert!(!board.contains("5h") && !dialog.contains(" 5%"), "{dialog}");
+        assert!(board.contains("claude  49% 1d4h"), "{board}");
+        assert!(
+            !board.contains(" 5%") && !dialog.contains(" 5%"),
+            "{dialog}"
+        );
         assert!(dialog.contains("5 hours          has reset"), "{dialog}");
         let (board, dialog) = at(DAY * 2);
         assert!(!board.contains('%') && !dialog.contains('%'), "{dialog}");
@@ -592,7 +595,7 @@ mod tests {
             press_keys(&mut app, keys);
             let shown = row(&mut app, size);
             assert!(shown.starts_with("+ add a project"), "{shown}");
-            assert!(shown.ends_with("week 49% 1d8h"), "{shown}");
+            assert!(shown.ends_with("claude  5% 3h41m   49% 1d8h"), "{shown}");
             click(&mut app, (size.0 - 5, size.1 - 2));
             assert!(app.shows_usage, "{keys}");
         }

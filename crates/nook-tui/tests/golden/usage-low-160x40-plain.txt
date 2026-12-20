@@ -36,7 +36,7 @@
                      ││ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                                                        3 commits, 6 files  │
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as the server answers.                       │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  + add a project    │                                                                                                      claude  5h 5% 3h41m   week 49% 1d8h
+  + add a project    │                                                                                                              claude  5% 3h41m   49% 1d8h
   space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task                                            h j k l move  / find
 --- styles
 0:1-4 bold
@@ -394,11 +394,9 @@
 38:8-8 dim
 38:10-16 dim
 38:21-21 dim
-38:124-129 dim
-38:132-133 dim
-38:135-136 dim
-38:138-142 dim
-38:146-149 dim
+38:132-137 dim
+38:140-141 dim
+38:143-147 dim
 38:151-153 dim
 38:155-158 dim
 39:2-6 bold

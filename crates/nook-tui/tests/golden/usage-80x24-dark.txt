@@ -20,7 +20,7 @@
 
 
 
-                                          claude  5h 5% 3h41m   ! week 85% 1d8h
+                                                  claude  5% 3h41m   ! 85% 1d8h
   space keys   enter open   a approve   r reject   i talk   c recheck   D drop
 --- styles
 0:0-0 on panel
@@ -257,12 +257,10 @@
 17:48-52 dim
 17:54-59 dim
 17:77-78 dim
-22:42-47 dim
-22:50-51 dim
-22:53-54 dim
-22:56-60 dim
-22:64-64 yellow bold
-22:66-69 yellow bold
+22:50-55 dim
+22:58-59 dim
+22:61-65 dim
+22:69-69 yellow bold
 22:71-73 yellow bold
 22:75-78 yellow bold
 23:0-0 on panel

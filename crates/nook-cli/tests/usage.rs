@@ -76,9 +76,9 @@ fn every_open_ui_shows_the_numbers_of_one_answer_and_r_asks_again() {
     assert_eq!(fixture.asked(), 0, "no UI is open");
 
     let first = fixture.open();
-    first.wait_for_text(LONG, "claude  5h 35%");
+    first.wait_for_text(LONG, "claude  35%");
     let second = fixture.open();
-    second.wait_for_text(LONG, "week 52%");
+    second.wait_for_text(LONG, "   52%");
     assert_eq!(fixture.asked(), 1);
 
     second.send(b"u");
@@ -91,7 +91,7 @@ fn every_open_ui_shows_the_numbers_of_one_answer_and_r_asks_again() {
     });
     second.wait_for_text(LONG, "updated ");
     second.send(b"\x1b");
-    first.wait_for_text(LONG, "week 52%");
+    first.wait_for_text(LONG, "   52%");
     assert_eq!(fixture.repo.git(&["status", "--porcelain"]), "");
 }
 

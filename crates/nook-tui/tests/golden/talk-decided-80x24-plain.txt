@@ -19,7 +19,7 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   i type   f finish   q back   s stop               j k scroll ┃
+ ┃  space keys   i type   f finish   q back   d changes   s stop   j k scroll ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i go on talking   s stop   n new   o task  j k move
 --- styles
@@ -168,6 +168,7 @@
 21:26-26 bold
 21:37-37 bold
 21:46-46 bold
+21:58-58 bold
 21:67-67 dim
 21:69-69 dim
 21:71-76 dim

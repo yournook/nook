@@ -25,12 +25,13 @@ use ratatui::layout::{Position, Rect};
 use vt100::Parser;
 
 use crate::action::{Action, allows};
-use crate::app::{App, Bottom, waits_for_you};
+use crate::app::{App, Bottom, Layout, waits_for_you};
 use crate::asker::Ask;
 use crate::encode;
 use crate::input::LETTER_HINT;
 use crate::parts::{Button, control};
 use crate::session::{Command, Update, What};
+use crate::talk_changes::{Answered, TalkChanges};
 
 /// How many rows can be scrolled back to.
 const SCROLLBACK: usize = 5000;
@@ -77,12 +78,19 @@ pub(crate) struct Talk {
     active_at: Option<SystemTime>,
     /// When the agent was last given a reason to draw without working.
     stirred_at: SystemTime,
-    /// The number of changed files, once it was counted.
-    pub(crate) changed: Option<u64>,
-    /// Whether the files have to be counted again.
-    is_outdated: bool,
-    /// Whether an answer about the files is awaited.
-    is_counting: bool,
+    /// What the agent has changed so far.
+    pub(crate) changes: TalkChanges,
+    /// The part that the user chose with `d`. `None` is the usual one, see
+    /// [`part`](Self::part).
+    chosen: Option<Part>,
+}
+
+/// The parts of the conversation. With few columns, only one of them is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Part {
+    /// The terminal of the agent.
+    Terminal,
+    Changes,
 }
 
 impl std::fmt::Debug for Talk {
@@ -100,8 +108,11 @@ impl std::fmt::Debug for Talk {
 pub(crate) struct TalkHits {
     pub(crate) frame: Rect,
     pub(crate) cross: Rect,
-    /// The screen of the agent, without its border.
+    /// The place of the screen of the agent, without its border. It is also there
+    /// while the changes are shown in its place.
     pub(crate) screen: Rect,
+    /// The changes with their border, if they are shown.
+    pub(crate) changes: Option<Rect>,
 }
 
 /// Whether the user can talk to the agent of the task now.
@@ -158,6 +169,22 @@ pub(crate) fn buttons_with(talk: Option<Button>, actions: &[Action]) -> Vec<Butt
     all
 }
 
+impl Part {
+    pub(crate) fn other(self) -> Self {
+        match self {
+            Self::Terminal => Self::Changes,
+            Self::Changes => Self::Terminal,
+        }
+    }
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Terminal => "terminal",
+            Self::Changes => "changes",
+        }
+    }
+}
+
 impl Talk {
     fn new(number: u64, task: TaskId, now: SystemTime) -> Self {
         let TerminalSize { rows, cols } = TerminalSize::DEFAULT;
@@ -169,9 +196,8 @@ impl Talk {
             size: None,
             active_at: None,
             stirred_at: now,
-            changed: None,
-            is_outdated: true,
-            is_counting: false,
+            changes: TalkChanges::default(),
+            chosen: None,
         }
     }
 
@@ -186,16 +212,43 @@ impl Talk {
         self.is_open() && is_within(self.active_at, QUIET, now)
     }
 
+    /// The part that is shown if there is room for one, and that the keys of the UI
+    /// scroll. The changes are beside the terminal on a wide screen, where the wheel
+    /// is enough for the terminal.
+    pub(crate) fn part(&self, layout: Layout) -> Part {
+        self.chosen.unwrap_or(match layout {
+            Layout::Columns => Part::Changes,
+            Layout::List => Part::Terminal,
+        })
+    }
+
+    /// Why the changes are not known. After the end, the daemon has no answer, and what
+    /// it said last is right.
+    pub(crate) fn changes_failure(&self) -> Option<&str> {
+        let failure = self.changes.failure();
+        failure.filter(|_| self.phase != Phase::Ended)
+    }
+
+    /// The number of changed files, if it is known.
+    pub(crate) fn changed(&self) -> Option<u64> {
+        let total = self.changes.total();
+        total.filter(|_| self.changes_failure().is_none())
+    }
+
+    /// Gives the agent the keys, and shows its terminal.
+    fn type_to_agent(&mut self) {
+        (self.phase, self.chosen) = (Phase::Typing, None);
+    }
+
     /// Takes in that the agent printed something.
     fn printed(&mut self, now: SystemTime) {
         if self.works(now) || !is_within(Some(self.stirred_at), ECHO, now) {
             self.active_at = Some(now);
-            self.is_outdated = true;
         }
     }
 
-    /// Shows `rows` more rows of what scrolled away, or fewer.
-    fn scroll(&mut self, rows: isize) {
+    /// Shows `rows` more rows of what scrolled away from the terminal, or fewer.
+    fn scroll_terminal(&mut self, rows: isize) {
         let screen = self.parser.screen_mut();
         let at = screen.scrollback().saturating_add_signed(rows);
         screen.set_scrollback(at);
@@ -210,8 +263,30 @@ impl Talk {
             return Some(encode::key(code.into(), screen).repeat(WHEEL_ROWS));
         }
         let rows = isize::try_from(WHEEL_ROWS).unwrap_or(1);
-        self.scroll(if up { rows } else { -rows });
+        self.scroll_terminal(if up { rows } else { -rows });
         None
+    }
+
+    /// Moves what is shown of `part` down by `rows`, or up.
+    fn scroll(&mut self, part: Part, rows: isize) {
+        match (part, self.changes.pager()) {
+            (Part::Terminal, _) => self.scroll_terminal(-rows),
+            (Part::Changes, Some(pager)) => pager.scroll(rows),
+            (Part::Changes, None) => {}
+        }
+    }
+
+    /// Goes to the first or the last row of `part`.
+    fn go_to_end(&mut self, part: Part, last: bool) {
+        match (part, self.changes.pager()) {
+            (Part::Terminal, _) => {
+                let rows = if last { 0 } else { SCROLLBACK };
+                self.parser.screen_mut().set_scrollback(rows);
+            }
+            (Part::Changes, Some(pager)) if last => pager.go_to_end(),
+            (Part::Changes, Some(pager)) => pager.go_to_start(),
+            (Part::Changes, None) => {}
+        }
     }
 }
 
@@ -374,7 +449,6 @@ impl App {
         talk.stirred_at = now;
         if is_message {
             talk.active_at = Some(now);
-            talk.is_outdated = true;
             let id = talk.task;
             self.set_decided(id, false);
         }
@@ -431,15 +505,17 @@ impl App {
         let Some(talk) = &mut self.talk else {
             return;
         };
+        // Both parts have the same height.
         let half = talk.size.map_or(0, |size| size.rows.get() / 2);
         let half = isize::try_from(half).unwrap_or(1);
+        let part = talk.part(self.layout);
         match code {
-            KeyCode::Char('u') => talk.scroll(half),
-            KeyCode::Char('d') => talk.scroll(-half),
+            KeyCode::Char('u') => talk.scroll(part, -half),
+            KeyCode::Char('d') => talk.scroll(part, half),
             // The button for it was clicked.
             KeyCode::Char('g') if talk.phase == Phase::Typing => talk.phase = Phase::Beside,
             KeyCode::Char('g') if talk.is_open() => {
-                talk.phase = Phase::Typing;
+                talk.type_to_agent();
                 let bytes = encode::key(control('g'), talk.parser.screen());
                 self.type_bytes(bytes, false);
                 self.bottom = Bottom::Message("ctrl+g went to the agent.".to_owned());
@@ -455,11 +531,18 @@ impl App {
             return false;
         };
         let runs = talk.is_open();
+        let part = talk.part(self.layout);
         match code {
             KeyCode::Char('q') | KeyCode::Esc => self.leave_talk(),
-            KeyCode::Char('k') | KeyCode::Up => talk.scroll(1),
-            KeyCode::Char('j') | KeyCode::Down => talk.scroll(-1),
-            KeyCode::Char('i') | KeyCode::Enter if runs => talk.phase = Phase::Typing,
+            KeyCode::Char('k') | KeyCode::Up => talk.scroll(part, -1),
+            KeyCode::Char('j') | KeyCode::Down => talk.scroll(part, 1),
+            // The second `g` of `g g` changes nothing.
+            KeyCode::Char('g') | KeyCode::Home => talk.go_to_end(part, false),
+            KeyCode::Char('G') | KeyCode::End => talk.go_to_end(part, true),
+            KeyCode::Char('d') => {
+                talk.chosen = Some(part.other());
+            }
+            KeyCode::Char('i') | KeyCode::Enter if runs => talk.type_to_agent(),
             // It opens by itself.
             KeyCode::Char('i') if talk.phase != Phase::Ended => {}
             KeyCode::Char('a') if runs => {
@@ -503,12 +586,11 @@ impl App {
         }
     }
 
-    /// Takes in how many files the agent of the session `number` has changed, if that
-    /// could be counted.
-    pub(crate) fn counted(&mut self, number: u64, files: Option<u64>) {
+    /// Takes in what the agent of the session `number` has changed so far.
+    pub(crate) fn changes_answered(&mut self, number: u64, answer: Answered) {
+        let now = self.clock;
         if let Some(talk) = self.talk.as_mut().filter(|talk| talk.number == number) {
-            talk.is_counting = false;
-            talk.changed = files;
+            talk.changes.answered(answer, now);
         }
     }
 
@@ -524,7 +606,7 @@ impl App {
         match update.what {
             What::Message(Response::SessionResized(size)) => {
                 if talk.phase == Phase::Waiting {
-                    talk.phase = Phase::Typing;
+                    talk.type_to_agent();
                     talk.stirred_at = now;
                 }
                 talk.parser.screen_mut().set_size(size.rows, size.cols);
@@ -541,8 +623,8 @@ impl App {
         }
     }
 
-    /// Gives the agent the size of `area`, where its screen is drawn, and has the
-    /// changed files counted once the agent is quiet.
+    /// Gives the agent the size of the area where its screen is drawn, and asks for its
+    /// changes from time to time, until the gates have run.
     pub(crate) fn settle_talk(&mut self) {
         let now = self.clock;
         let Some(hits) = &self.hits.talk else {
@@ -569,13 +651,19 @@ impl App {
             }
             talk.size = Some(size);
         }
-        if talk.is_open() && talk.is_outdated && !talk.is_counting && !talk.works(now) {
-            (talk.is_outdated, talk.is_counting) = (false, true);
-            self.asks.push(Ask::Count {
+        let space = self.spaces.shown();
+        let overview = space.live.task(talk.task);
+        let is_active = overview.is_some_and(|overview| {
+            let state = overview.task.state;
+            matches!(state, TaskState::Running | TaskState::Verifying)
+        });
+        if talk.phase != Phase::Waiting && is_active && talk.changes.begin_to_ask(now) {
+            self.asks.push(Ask::Changes {
                 talk: talk.number,
-                request: Request::CountChanges {
-                    project: self.spaces.shown().project.clone(),
+                request: Request::ShowChanges {
+                    project: space.project.clone(),
                     task: talk.task,
+                    known: talk.changes.known(),
                 },
             });
         }
@@ -588,6 +676,21 @@ impl App {
         };
         let position = Position::new(mouse.column, mouse.row);
         let is_click = mouse.kind == MouseEventKind::Down(MouseButton::Left);
+        if hits.changes.is_some_and(|area| area.contains(position)) {
+            let rows = isize::try_from(WHEEL_ROWS).unwrap_or(1);
+            match mouse.kind {
+                MouseEventKind::ScrollUp => talk.scroll(Part::Changes, -rows),
+                MouseEventKind::ScrollDown => talk.scroll(Part::Changes, rows),
+                _ if is_click => {
+                    talk.chosen = Some(Part::Changes);
+                    if talk.phase == Phase::Typing {
+                        talk.phase = Phase::Beside;
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
         if !hits.screen.contains(position) {
             if is_click && (hits.cross.contains(position) || !hits.frame.contains(position)) {
                 self.leave_talk();
@@ -595,7 +698,7 @@ impl App {
             return;
         }
         if is_click && talk.is_open() {
-            talk.phase = Phase::Typing;
+            talk.type_to_agent();
         }
         let at = (position.x - hits.screen.x, position.y - hits.screen.y);
         let bytes = if typing {
@@ -635,15 +738,16 @@ mod tests {
         MouseEventKind,
     };
 
-    use super::{ECHO, Phase, QUIET, control};
+    use super::{Answered, ECHO, Phase, QUIET, control};
     use crate::app::{App, Bottom};
     use crate::asker::{Answer, Ask};
     use crate::fixtures::{
-        app, give_results, now, put, render, render_at, results, states, talk_to, task, tell, text,
-        verifying,
+        app, give_results, now, numbered, put, render, render_at, results, so_far, states, talk_to,
+        task, tell, text, verifying,
     };
     use crate::session::{Command, Update, What};
     use crate::theme::Scheme;
+    use nook_core::changes::{Change, ChangesSoFar};
 
     const SIZE: (u16, u16) = (120, 34);
 
@@ -861,51 +965,217 @@ mod tests {
         assert!(status(&mut app, quiet).contains("▸ working"));
     }
 
-    /// The numbers of the conversations whose changes are to be counted.
-    fn counts(app: &mut App) -> Vec<u64> {
+    /// What the daemon is told to be known in each question about the changes.
+    fn questions(app: &mut App) -> Vec<Option<u64>> {
         let asks = app.asks.drain(..);
         asks.filter_map(|ask| match ask {
-            Ask::Count { talk, request } => {
-                let expected = Request::CountChanges {
-                    project: "app".parse().unwrap(),
-                    task: id(5),
+            Ask::Changes { request, .. } => {
+                let Request::ShowChanges {
+                    project,
+                    task,
+                    known,
+                } = request
+                else {
+                    panic!("{request:?}");
                 };
-                assert_eq!(request, expected);
-                Some(talk)
+                assert_eq!((project.as_str(), task), ("app", id(5)));
+                Some(known)
             }
             _ => None,
         })
         .collect()
     }
 
-    #[test]
-    fn the_changed_files_are_counted_each_time_the_agent_gets_quiet() {
-        let mut app = talk("ready");
-        let number = app.talk.as_ref().unwrap().number;
-        let mut at = now() + Duration::from_mins(1);
-        for (files, said) in [
-            (Some(0), "your turn, nothing changed yet"),
-            (Some(1), "your turn, 1 file changed"),
-            (Some(3), "your turn, 3 files changed"),
-            (None, "your turn"),
-        ] {
-            status(&mut app, at);
-            assert_eq!(counts(&mut app), [number], "{said}");
-            // Once is enough until the agent does something.
-            status(&mut app, at + Duration::from_secs(9));
-            assert_eq!(counts(&mut app), [0; 0], "{said}");
-            app.counted(number, files);
-            let shown = status(&mut app, at + Duration::from_secs(9));
-            assert!(shown.contains(&format!("undecided  {said}  ")), "{shown}");
-            assert_eq!(counts(&mut app), [0; 0], "{said}");
-
-            at += Duration::from_mins(1);
-            app.clock = at;
-            print(&mut app, "more");
-            status(&mut app, at);
-            assert_eq!(counts(&mut app), [0; 0], "{said}: it works");
-            at += QUIET;
+    /// This many changed files, with `lines` new lines in each.
+    fn changes(files: u64, lines: u64) -> ChangesSoFar {
+        let patch = numbered("+line", lines);
+        let file = |number| so_far(&format!("file-{number}"), Change::Added, (lines, 0), &patch);
+        ChangesSoFar {
+            files: (1..=files).map(file).collect(),
+            total: files,
         }
+    }
+
+    fn answer(app: &mut App, answer: Answered) {
+        let number = app.talk.as_ref().unwrap().number;
+        app.changes_answered(number, answer);
+    }
+
+    /// The whole screen.
+    fn shown(app: &mut App, size: (u16, u16)) -> String {
+        text(&render(app, size.0, size.1))
+    }
+
+    #[test]
+    fn the_changes_are_asked_for_again_and_again_without_a_key() {
+        let mut app = talk("ready");
+        let mut at = now() + Duration::from_mins(1);
+        status(&mut app, at);
+        assert_eq!(questions(&mut app), [None]);
+        status(&mut app, at + Duration::from_secs(9));
+        assert_eq!(questions(&mut app), [], "one question at a time");
+        assert!(shown(&mut app, SIZE).contains("Reading the changes…"));
+
+        let failure = Err("git has failed".to_owned());
+        for (answered, said, title, known) in [
+            (
+                Ok((1, Some(changes(0, 0)))),
+                "nothing changed yet",
+                "0 files",
+                Some(1),
+            ),
+            (
+                Ok((2, Some(changes(1, 1)))),
+                "1 file changed",
+                "1 file",
+                Some(2),
+            ),
+            (Ok((3, None)), "1 file changed", "1 file", Some(3)),
+            (
+                Ok((4, Some(changes(3, 1)))),
+                "3 files changed",
+                "3 files",
+                Some(4),
+            ),
+            (failure, "", "", Some(4)),
+            (
+                Ok((6, Some(changes(2, 1)))),
+                "2 files changed",
+                "2 files",
+                Some(6),
+            ),
+        ] {
+            app.clock = at;
+            answer(&mut app, answered.clone());
+            let row = status(&mut app, at);
+            let turn = if said.is_empty() {
+                "your turn  ".to_owned()
+            } else {
+                format!("your turn, {said}  ")
+            };
+            assert!(row.contains(&turn), "{row}");
+            assert_eq!(questions(&mut app), [], "{said}: not at once");
+            let screen = text(render_at(&mut app, at, SIZE).backend().buffer());
+            assert!(
+                screen.contains(format!("changes so far  {title}").trim_end()),
+                "{screen}"
+            );
+            assert_eq!(screen.contains("git has failed"), answered.is_err());
+
+            at += Duration::from_secs(1);
+            status(&mut app, at);
+            assert_eq!(questions(&mut app), [known], "{said}");
+        }
+    }
+
+    #[test]
+    fn the_changes_are_asked_for_until_the_gates_have_run_and_stay_there() {
+        let mut app = talk("ready");
+        answer(&mut app, Ok((1, Some(changes(2, 1)))));
+        tell(&mut app, What::Message(Response::SessionEnded));
+        put(&mut app, interactive(verifying(5, (2, 4, "lint"), 1)));
+        app.asks.clear();
+        let later = now() + Duration::from_mins(1);
+        status(&mut app, later);
+        assert_eq!(questions(&mut app), [Some(1)]);
+
+        put(
+            &mut app,
+            interactive(task(5, TaskState::Failed, "lint: exit code 1", 1)),
+        );
+        answer(&mut app, Err("no session runs".to_owned()));
+        status(&mut app, later + Duration::from_mins(1));
+
+        assert_eq!(questions(&mut app), []);
+        let screen = shown(&mut app, SIZE);
+        assert!(
+            screen.contains("changes  2 files") && screen.contains("A file-1  +1"),
+            "{screen}"
+        );
+        assert!(!screen.contains("no session runs"), "{screen}");
+    }
+
+    #[test]
+    fn d_shows_the_changes_in_place_of_the_agent_on_a_narrow_screen() {
+        const NARROW: (u16, u16) = (80, 24);
+        let mut app = board();
+        talk_to(&mut app, 5, NARROW, b"ready");
+        answer(&mut app, Ok((1, Some(changes(1, 1)))));
+        let screen = shown(&mut app, NARROW);
+        assert!(
+            screen.contains("ready") && !screen.contains("file-1"),
+            "{screen}"
+        );
+
+        // While the user types, it is a letter like any other.
+        press(&mut app, KeyCode::Char('d'));
+        assert_eq!(typed(&mut app), b"d");
+        press(&mut app, control('g'));
+        press(&mut app, KeyCode::Char('d'));
+        let screen = shown(&mut app, NARROW);
+        assert!(
+            !screen.contains("ready") && screen.contains("A file-1  +1"),
+            "{screen}"
+        );
+        assert_eq!(app.to_session, [], "the agent keeps its size");
+        press(&mut app, KeyCode::Char('d'));
+        assert!(shown(&mut app, NARROW).contains("ready"));
+
+        // Whoever types sees where.
+        press(&mut app, KeyCode::Char('d'));
+        press(&mut app, KeyCode::Char('i'));
+        assert!(is_typing(&app));
+        assert!(shown(&mut app, NARROW).contains("ready"));
+    }
+
+    #[test]
+    fn the_keys_and_the_wheel_scroll_the_part_they_belong_to() {
+        let mut app = talk("");
+        let lines = numbered("printed", 99).replace('\n', "\r\n");
+        print(&mut app, lines.trim_end());
+        answer(&mut app, Ok((1, Some(changes(1, 99)))));
+        let sees = |app: &mut App, terminal: &str, changes: &str| {
+            let screen = shown(app, SIZE);
+            assert!(
+                screen.contains(&format!("{terminal} ")),
+                "{terminal}: {screen}"
+            );
+            assert!(
+                screen.contains(&format!("{changes} ")),
+                "{changes}: {screen}"
+            );
+        };
+        sees(&mut app, "printed 99", "A file-1  +99");
+
+        press(&mut app, control('g'));
+        press(&mut app, KeyCode::Char('G'));
+        sees(&mut app, "printed 99", "+line 99");
+        press(&mut app, KeyCode::Char('g'));
+        press(&mut app, KeyCode::Char('g'));
+        sees(&mut app, "printed 99", "A file-1  +99");
+        press(&mut app, control('d'));
+        sees(&mut app, "printed 99", "+line 30");
+        press(&mut app, control('u'));
+        press(&mut app, KeyCode::Char('d'));
+        press(&mut app, KeyCode::Char('g'));
+        sees(&mut app, "printed 1", "A file-1  +99");
+        press(&mut app, KeyCode::Char('G'));
+        sees(&mut app, "printed 99", "A file-1  +99");
+
+        // The wheel also works while the user types, and a click on the changes stops it.
+        press(&mut app, KeyCode::Char('i'));
+        let area = app.hits.talk.as_ref().unwrap().changes.unwrap();
+        let at = (area.x + 2, area.y + 2);
+        for _ in 0..9 {
+            mouse(&mut app, MouseEventKind::ScrollDown, at);
+        }
+        sees(&mut app, "printed 99", "+line 40");
+        assert!(is_typing(&app));
+        mouse(&mut app, MouseEventKind::Down(MouseButton::Left), at);
+        assert!(!is_typing(&app));
+        assert_eq!(typed(&mut app), b"");
+        press(&mut app, KeyCode::Char('G'));
+        sees(&mut app, "printed 99", "+line 99");
     }
 
     #[test]

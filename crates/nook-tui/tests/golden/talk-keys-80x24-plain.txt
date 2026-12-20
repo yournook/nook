@@ -5,8 +5,6 @@
  ┃╭─ the terminal of the agent, i to type ───────────────────────────────────╮┃
  ┃│> Keep the limit at 5 attempts, as the spec says.                         │┃
  ┃│                                                                          │┃
- ┃│● Done. The limit is 5, as the spec says. I restored                      │┃
- ┃│  docs/spec/auth.md and both tests, and they pass.                        │┃
 ╭─ what you can do here ───────────────────────────────────────────────────╮ │┃
 │ task 18                             go                                   │ │┃
 │  i         type to the agent         q         back to the details       │ │┃
@@ -17,7 +15,9 @@
 │  O         issue #52 on GitHub                                           │ │┃
 │ move                                                                     │ │┃
 │  j k       scroll the terminal                                           │ │┃
-│  ctrl+d/u  by half of its height                                         │─╯┃
+│  gg G      to its start, its end                                         │ │┃
+│  ctrl+d/u  by half of its height                                         │ │┃
+│  d         show the changes                                              │─╯┃
 │                                                                          │  ┃
 │  press a key, or ↑ ↓ and enter    esc  close                             │l ┃
 ╰──────────────────────────────────────────────────────────────────────────╯━━┛
@@ -108,91 +108,99 @@
 6:2-2 dim
 6:77-77 dim
 6:78-78 bold
-7:1-1 bold
-7:2-2 dim
+7:0-1 bold
+7:3-6 bold
+7:8-10 bold
+7:12-14 bold
+7:16-17 bold
+7:19-22 bold
+7:24-75 bold
 7:77-77 dim
 7:78-78 bold
-8:1-1 bold
-8:2-2 dim
+8:0-0 bold
+8:2-5 bold
+8:7-8 bold
+8:38-39 bold
+8:75-75 bold
 8:77-77 dim
 8:78-78 bold
-9:0-1 bold
-9:3-6 bold
-9:8-10 bold
-9:12-14 bold
-9:16-17 bold
-9:19-22 bold
-9:24-75 bold
+9:0-0 bold
+9:3-3 bold
+9:13-16 bold
+9:18-19 bold
+9:21-23 bold
+9:25-29 bold
+9:39-39 bold
+9:75-75 bold
 9:77-77 dim
 9:78-78 bold
 10:0-0 bold
-10:2-5 bold
-10:7-8 bold
-10:38-39 bold
+10:3-3 bold
+10:39-44 bold
 10:75-75 bold
 10:77-77 dim
 10:78-78 bold
 11:0-0 bold
 11:3-3 bold
-11:13-16 bold
-11:18-19 bold
-11:21-23 bold
-11:25-29 bold
 11:39-39 bold
 11:75-75 bold
 11:77-77 dim
 11:78-78 bold
 12:0-0 bold
 12:3-3 bold
-12:39-44 bold
+12:39-39 bold
 12:75-75 bold
 12:77-77 dim
 12:78-78 bold
 13:0-0 bold
 13:3-3 bold
-13:39-39 bold
+13:39-44 bold
+13:46-47 bold
 13:75-75 bold
 13:77-77 dim
 13:78-78 bold
 14:0-0 bold
 14:3-3 bold
-14:39-39 bold
 14:75-75 bold
 14:77-77 dim
 14:78-78 bold
 15:0-0 bold
-15:3-3 bold
-15:39-44 bold
-15:46-47 bold
+15:2-5 bold
 15:75-75 bold
 15:77-77 dim
 15:78-78 bold
 16:0-0 bold
 16:3-3 bold
+16:5-5 bold
+16:13-18 dim
+16:20-22 dim
+16:24-31 dim
 16:75-75 bold
 16:77-77 dim
 16:78-78 bold
 17:0-0 bold
-17:2-5 bold
+17:3-4 bold
+17:6-6 bold
+17:13-14 dim
+17:16-18 dim
+17:20-25 dim
+17:27-29 dim
+17:31-33 dim
 17:75-75 bold
 17:77-77 dim
 17:78-78 bold
 18:0-0 bold
-18:3-3 bold
-18:5-5 bold
-18:13-18 dim
-18:20-22 dim
-18:24-31 dim
+18:3-10 bold
+18:13-14 dim
+18:16-19 dim
+18:21-22 dim
+18:24-26 dim
+18:28-33 dim
 18:75-75 bold
 18:77-77 dim
 18:78-78 bold
 19:0-0 bold
-19:3-10 bold
-19:13-14 dim
-19:16-19 dim
-19:21-22 dim
-19:24-26 dim
-19:28-33 dim
+19:3-3 bold
 19:75-75 bold
 19:76-77 dim
 19:78-78 bold

@@ -280,6 +280,15 @@ fn the_conversation_of_the_pictures_has_the_screen_of_the_agent_in_it() {
             press_keys(&mut app, " ");
             app
         });
+        // On a narrow screen, they take the place of the agent.
+        golden_of("talk-changes", &ALL, size, || {
+            let mut app = talking(size);
+            app.event(Event::Key(control('g')));
+            if size.0 < 100 {
+                press_keys(&mut app, "d");
+            }
+            app
+        });
         golden_of("talk-ended", &TWO, size, || {
             let mut app = talking(size);
             tell(&mut app, What::Message(Response::SessionEnded));

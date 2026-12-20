@@ -126,29 +126,7 @@ pub(crate) fn commit(
     git.ensure_on_branch(&task.branch)?;
     git.read("HEAD")?;
     git.run(&["add", "--all"])?;
-    // Taken out afterwards rather than excluded with a pathspec, because
-    // `git add` fails if a pathspec, even an excluding one, names an ignored
-    // file. This also covers a path that the agent has staged.
-    for path in prepared {
-        let path = path
-            .to_str()
-            .ok_or_else(|| Error::NonUtf8Path { path: path.clone() })?;
-        let tracked = git.run(&["ls-tree", "HEAD", "--", path])?;
-        if tracked.is_empty() {
-            git.run(&[
-                "--literal-pathspecs",
-                "rm",
-                "--cached",
-                "-r",
-                "--force",
-                "--quiet",
-                "--ignore-unmatch",
-                "--",
-                path,
-            ])?;
-        }
-    }
-
+    git.leave_out(prepared)?;
     git.refuse_new_repositories(base_commit)?;
 
     let created = git

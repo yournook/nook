@@ -252,6 +252,11 @@ fn write_pictures() {
                     app.event(Event::Key(control('g')));
                     after(app, " ")
                 }),
+                ("talk-changes", {
+                    let mut app = talking_like_the_design(scheme, size);
+                    app.event(Event::Key(control('g')));
+                    after(app, if size.0 < 100 { "d" } else { "" })
+                }),
                 ("talk-checks", {
                     let mut app = talking_like_the_design(scheme, size);
                     tell(&mut app, What::Message(Response::SessionEnded));

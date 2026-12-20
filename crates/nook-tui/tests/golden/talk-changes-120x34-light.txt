@@ -1,0 +1,482 @@
+ nook app                                                                   5 need you  5/4 running  1 queued  3 closed
+                     │
+  Pr┏━ ▸  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · run 2 · 4s ━ ✕ ━┓ 2
+    ┃ ▸ agent ─ · gates ─ · you ─ · PR                                                 finish goes on to the gates ┃──
+▌ 1 ┃ ? undecided  your turn, 3 files changed                                                     a it is decided  ┃ ─╮
+▌   ┃╭─ the terminal of the agent, i to type ────────────────╮ ╭─ changes so far  3 files ────────────────────────╮┃… │
+    ┃│> Keep the limit at 5 attempts, as the spec says.      │ │ M docs/spec/auth.md  +2 -0                       │┃d │
+    ┃│                                                       │ │ @@ -41,3 +41,5 @@                                │┃──╯
+    ┃│● Done. The limit is 5, as the spec says. I restored   │ │  ## Failed logins                                │┃
+    ┃│  docs/spec/auth.md and both tests, and they pass.     │ │                                                  │┃ ─╮
+    ┃│    Edit src/rate_limit.rs (+1 -1)                     │ │ +After 5 failed attempts within a minute, the ad │┃… │
+    ┃│    Restore docs/spec/auth.md, tests/legacy_login.rs   │ │ dress is refused                                 │┃d │
+    ┃│  The new dependency in Cargo.lock is still there. Is t│ │ +for 15 minutes.                                 │┃──╯
+    ┃│hat fine?                                              │ │  The answer does not say whether the account exi │┃
+    ┃│                                                       │ │ sts.                                             │┃
+    ┃│───────────────────────────────────────────────────────│ │                                                  │┃
+    ┃│─────                                                  │ │ M src/rate_limit.rs  +1 -1                       │┃
+    ┃│>                                                      │ │ @@ -12,7 +12,7 @@ impl RateLimit {               │┃
+    ┃│                                                       │ │      /// How often one address can try to log in │┃
+    ┃│                                                       │ │ .                                                │┃
+    ┃│                                                       │ │      pub fn attempts(&self) -> u32 {             │┃
+    ┃│                                                       │ │ -        10                                      │┃
+    ┃│                                                       │ │ +        5                                       │┃
+    ┃│                                                       │ │      }                                           │┃
+    ┃│                                                       │ │                                                  │┃
+    ┃│                                                       │ │      /// How long it waits after the last one.   │┃
+    ┃│                                                       │ │                                                  │┃───╮
+    ┃│                                                       │ │ A tests/legacy_login.rs  +9 -0                   │┃   │
+    ┃╰───────────────────────────────────────────────────────╯ ╰───────────────────────────────────── 1-19 of 31 ─╯┃   │
+    ┃                                                                                                              ┃   │
+    ┃  space keys   i type   f finish   q back   d terminal   s stop                        j k scroll the changes ┃…  │
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+  + add a project    │
+  space keys   enter open   i go on talking   s stop   n new   o task                              h j k l move  / find
+--- styles
+0:0-0 on #eceef3
+0:1-4 #c6adea on #eceef3 bold
+0:5-5 on #eceef3
+0:6-8 #b0b3be on #eceef3 bold
+0:9-74 on #eceef3
+0:75-75 on #cdbc9f
+0:76-76 #f5f6f9 on #cdbc9f bold
+0:77-77 on #cdbc9f
+0:78-81 #f5f6f9 on #cdbc9f bold
+0:82-82 on #cdbc9f
+0:83-85 #f5f6f9 on #cdbc9f bold
+0:86-86 on #cdbc9f
+0:87-87 on #eceef3
+0:88-90 #c1c4ce on #eceef3
+0:91-91 on #eceef3
+0:92-98 #c1c4ce on #eceef3
+0:99-100 on #eceef3
+0:101-101 #c1c4ce on #eceef3
+0:102-102 on #eceef3
+0:103-108 #c1c4ce on #eceef3
+0:109-110 on #eceef3
+0:111-111 #c1c4ce on #eceef3
+0:112-112 on #eceef3
+0:113-118 #c1c4ce on #eceef3
+0:119-119 on #eceef3
+1:21-21 #d2d5dd
+2:2-3 #c6adea bold
+2:4-5 mauve
+2:7-7 mauve bold
+2:10-12 mauve bold
+2:14-17 mauve bold
+2:19-26 mauve bold
+2:28-29 mauve bold
+2:31-33 mauve bold
+2:35-39 mauve bold
+2:41-48 mauve bold
+2:50-87 mauve
+2:89-92 dim
+2:94-95 dim
+2:97-97 dim
+2:99-101 dim
+2:103-103 dim
+2:105-105 dim
+2:107-108 dim
+2:110-110 mauve
+2:111-111 on surface
+2:112-112 on surface bold
+2:113-113 on surface
+2:114-115 mauve
+2:117-117 #aac7a9 bold
+3:4-4 mauve
+3:6-6 blue bold
+3:8-12 blue bold
+3:14-14 line
+3:16-16 dim
+3:18-22 dim
+3:24-24 line
+3:26-26 dim
+3:28-30 dim
+3:32-32 line
+3:34-34 dim
+3:36-37 dim
+3:87-92 dim
+3:94-97 dim
+3:99-100 dim
+3:102-103 dim
+3:105-107 dim
+3:109-113 dim
+3:115-115 mauve
+3:116-117 #aac7a9
+4:0-0 #c1c4ce on #e3e5ec
+4:1-1 on #e3e5ec
+4:2-2 #c1c4ce on #e3e5ec
+4:3-3 on #e3e5ec
+4:4-4 mauve
+4:5-5 on panel
+4:6-6 yellow on panel bold
+4:7-7 on panel
+4:8-16 yellow on panel bold
+4:17-96 on panel
+4:97-97 on surface
+4:98-98 yellow on surface bold
+4:99-113 on surface
+4:114-114 on panel
+4:115-115 mauve
+4:117-118 #d2d5dd
+5:0-0 #c1c4ce on #e3e5ec
+5:1-2 on #e3e5ec
+5:3-3 on #cdbc9f
+5:4-4 mauve
+5:5-6 line
+5:8-10 mauve bold
+5:12-19 mauve bold
+5:21-22 mauve bold
+5:24-26 mauve bold
+5:28-33 mauve bold
+5:35-35 mauve bold
+5:37-38 mauve bold
+5:40-43 mauve bold
+5:45-61 line
+5:63-64 blue
+5:66-72 blue bold
+5:74-75 blue bold
+5:77-79 blue bold
+5:82-82 blue bold
+5:84-88 blue bold
+5:90-114 blue
+5:115-115 mauve
+5:116-116 #b0b3be
+5:118-118 #d2d5dd
+6:4-4 mauve
+6:5-5 line
+6:6-6 5
+6:8-11 dim
+6:13-15 dim
+6:17-21 dim
+6:23-24 dim
+6:26-26 dim
+6:28-36 dim
+6:38-39 dim
+6:41-43 dim
+6:45-48 dim
+6:50-54 dim
+6:61-61 line
+6:63-63 blue
+6:65-65 blue bold
+6:67-83 blue bold
+6:86-87 blue bold
+6:89-90 blue bold
+6:114-114 blue
+6:115-115 mauve
+6:116-116 #c1c4ce
+6:118-118 #d2d5dd
+7:4-4 mauve
+7:5-5 line
+7:61-61 line
+7:63-63 blue
+7:65-66 cyan
+7:68-72 cyan
+7:74-78 cyan
+7:80-81 cyan
+7:114-114 blue
+7:115-115 mauve
+7:116-118 #d2d5dd
+8:4-4 mauve
+8:5-5 line
+8:6-6 5
+8:61-61 line
+8:63-63 blue
+8:114-114 blue
+8:115-115 mauve
+9:4-4 mauve
+9:5-5 line
+9:61-61 line
+9:63-63 blue
+9:114-114 blue
+9:115-115 mauve
+9:117-118 #d2d5dd
+10:4-4 mauve
+10:5-5 line
+10:34-35 2
+10:37-38 1
+10:61-61 line
+10:63-63 blue
+10:65-70 green on added
+10:71-71 on added
+10:72-72 green on added
+10:73-73 on added
+10:74-79 green on added
+10:80-80 on added
+10:81-88 green on added
+10:89-89 on added
+10:90-95 green on added
+10:96-96 on added
+10:97-97 green on added
+10:98-98 on added
+10:99-105 green on added
+10:106-106 on added
+10:107-109 green on added
+10:110-110 on added
+10:111-112 green on added
+10:114-114 blue
+10:115-115 mauve
+10:116-116 #b0b3be
+10:118-118 #d2d5dd
+11:4-4 mauve
+11:5-5 line
+11:61-61 line
+11:63-63 blue
+11:65-69 green on added
+11:70-70 on added
+11:71-72 green on added
+11:73-73 on added
+11:74-80 green on added
+11:81-112 on added
+11:114-114 blue
+11:115-115 mauve
+11:116-116 #c1c4ce
+11:118-118 #d2d5dd
+12:4-4 mauve
+12:5-5 line
+12:61-61 line
+12:63-63 blue
+12:65-68 green on added
+12:69-69 on added
+12:70-71 green on added
+12:72-72 on added
+12:73-80 green on added
+12:81-112 on added
+12:114-114 blue
+12:115-115 mauve
+12:116-118 #d2d5dd
+13:4-4 mauve
+13:5-5 line
+13:61-61 line
+13:63-63 blue
+13:114-114 blue
+13:115-115 mauve
+14:4-4 mauve
+14:5-5 line
+14:61-61 line
+14:63-63 blue
+14:114-114 blue
+14:115-115 mauve
+15:4-4 mauve
+15:5-5 line
+15:6-60 8
+15:61-61 line
+15:63-63 blue
+15:114-114 blue
+15:115-115 mauve
+16:4-4 mauve
+16:5-5 line
+16:6-10 8
+16:61-61 line
+16:63-63 blue
+16:65-65 blue bold
+16:67-83 blue bold
+16:86-87 blue bold
+16:89-90 blue bold
+16:114-114 blue
+16:115-115 mauve
+17:4-4 mauve
+17:5-5 line
+17:6-6 5 bold
+17:61-61 line
+17:63-63 blue
+17:65-66 cyan
+17:68-72 cyan
+17:74-78 cyan
+17:80-81 cyan
+17:83-86 cyan
+17:88-96 cyan
+17:98-98 cyan
+17:114-114 blue
+17:115-115 mauve
+18:4-4 mauve
+18:5-5 line
+18:61-61 line
+18:63-63 blue
+18:114-114 blue
+18:115-115 mauve
+19:4-4 mauve
+19:5-5 line
+19:61-61 line
+19:63-63 blue
+19:114-114 blue
+19:115-115 mauve
+20:4-4 mauve
+20:5-5 line
+20:61-61 line
+20:63-63 blue
+20:114-114 blue
+20:115-115 mauve
+21:4-4 mauve
+21:5-5 line
+21:61-61 line
+21:63-63 blue
+21:65-65 red on removed
+21:66-73 on removed
+21:74-75 red on removed
+21:76-112 on removed
+21:114-114 blue
+21:115-115 mauve
+22:4-4 mauve
+22:5-5 line
+22:61-61 line
+22:63-63 blue
+22:65-65 green on added
+22:66-73 on added
+22:74-74 green on added
+22:75-112 on added
+22:114-114 blue
+22:115-115 mauve
+23:4-4 mauve
+23:5-5 line
+23:61-61 line
+23:63-63 blue
+23:114-114 blue
+23:115-115 mauve
+24:4-4 mauve
+24:5-5 line
+24:61-61 line
+24:63-63 blue
+24:114-114 blue
+24:115-115 mauve
+25:4-4 mauve
+25:5-5 line
+25:61-61 line
+25:63-63 blue
+25:114-114 blue
+25:115-115 mauve
+26:4-4 mauve
+26:5-5 line
+26:61-61 line
+26:63-63 blue
+26:114-114 blue
+26:115-115 mauve
+26:116-119 #c6adea on #eceef3
+27:4-4 mauve
+27:5-5 line
+27:61-61 line
+27:63-63 blue
+27:65-65 blue bold
+27:67-87 blue bold
+27:90-91 blue bold
+27:93-94 blue bold
+27:114-114 blue
+27:115-115 mauve
+27:116-118 on #eceef3
+27:119-119 #c6adea on #eceef3
+28:4-4 mauve
+28:5-61 line
+28:63-100 blue
+28:102-105 dim
+28:107-108 dim
+28:110-111 dim
+28:113-114 blue
+28:115-115 mauve
+28:116-118 on #eceef3
+28:119-119 #c6adea on #eceef3
+29:4-4 mauve
+29:115-115 mauve
+29:116-118 on #eceef3
+29:119-119 #c6adea on #eceef3
+30:4-4 mauve
+30:5-5 on panel
+30:6-6 on surface
+30:7-11 yellow on surface bold
+30:12-17 on surface
+30:18-18 on panel
+30:19-19 on surface
+30:20-20 yellow on surface bold
+30:21-26 on surface
+30:27-27 on panel
+30:28-28 on surface
+30:29-29 yellow on surface bold
+30:30-37 on surface
+30:38-38 on panel
+30:39-39 on surface
+30:40-40 yellow on surface bold
+30:41-46 on surface
+30:47-47 on panel
+30:48-48 on surface
+30:49-49 yellow on surface bold
+30:50-59 on surface
+30:60-60 on panel
+30:61-61 on surface
+30:62-62 yellow on surface bold
+30:63-68 on surface
+30:69-91 on panel
+30:92-92 dim on panel
+30:93-93 on panel
+30:94-94 dim on panel
+30:95-95 on panel
+30:96-101 dim on panel
+30:102-102 on panel
+30:103-105 dim on panel
+30:106-106 on panel
+30:107-113 dim on panel
+30:114-114 on panel
+30:115-115 mauve
+30:116-116 #c1c4ce on #eceef3
+30:117-118 on #eceef3
+30:119-119 #c6adea on #eceef3
+31:4-115 mauve
+31:116-119 #c6adea on #eceef3
+32:2-2 #c1c4ce
+32:4-6 #c1c4ce
+32:8-8 #c1c4ce
+32:10-16 #c1c4ce
+32:21-21 #d2d5dd
+33:0-0 on #eceef3
+33:1-1 on #e3e5ec
+33:2-6 #cdbc9f on #e3e5ec bold
+33:7-7 on #e3e5ec
+33:8-11 #b0b3be on #e3e5ec
+33:12-12 on #e3e5ec
+33:13-13 on #eceef3
+33:14-14 on #e3e5ec
+33:15-19 #cdbc9f on #e3e5ec bold
+33:20-20 on #e3e5ec
+33:21-24 #b0b3be on #e3e5ec
+33:25-25 on #e3e5ec
+33:26-26 on #eceef3
+33:27-27 on #e3e5ec
+33:28-28 #cdbc9f on #e3e5ec bold
+33:29-29 on #e3e5ec
+33:30-31 #b0b3be on #e3e5ec
+33:32-32 on #e3e5ec
+33:33-34 #b0b3be on #e3e5ec
+33:35-35 on #e3e5ec
+33:36-42 #b0b3be on #e3e5ec
+33:43-43 on #e3e5ec
+33:44-44 on #eceef3
+33:45-45 on #e3e5ec
+33:46-46 #cdbc9f on #e3e5ec bold
+33:47-47 on #e3e5ec
+33:48-51 #b0b3be on #e3e5ec
+33:52-52 on #e3e5ec
+33:53-53 on #eceef3
+33:54-54 on #e3e5ec
+33:55-55 #cdbc9f on #e3e5ec bold
+33:56-56 on #e3e5ec
+33:57-59 #b0b3be on #e3e5ec
+33:60-60 on #e3e5ec
+33:61-61 on #eceef3
+33:62-62 on #e3e5ec
+33:63-63 #cdbc9f on #e3e5ec bold
+33:64-64 on #e3e5ec
+33:65-68 #b0b3be on #e3e5ec
+33:69-69 on #e3e5ec
+33:70-98 on #eceef3
+33:99-99 #c1c4ce on #eceef3
+33:100-100 on #eceef3
+33:101-101 #c1c4ce on #eceef3
+33:102-102 on #eceef3
+33:103-103 #c1c4ce on #eceef3
+33:104-104 on #eceef3
+33:105-105 #c1c4ce on #eceef3
+33:106-106 on #eceef3
+33:107-110 #c1c4ce on #eceef3
+33:111-112 on #eceef3
+33:113-113 #c1c4ce on #eceef3
+33:114-114 on #eceef3
+33:115-118 #c1c4ce on #eceef3
+33:119-119 on #eceef3

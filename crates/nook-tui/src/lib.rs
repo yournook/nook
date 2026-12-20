@@ -38,6 +38,7 @@ mod screen;
 mod session;
 mod space;
 mod talk;
+mod talk_changes;
 mod talk_view;
 mod terminal;
 mod text;

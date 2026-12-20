@@ -19,7 +19,7 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q back   s stop                                   j k scroll ┃
+ ┃  space keys   q back   d changes   s stop                       j k scroll ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   s stop   n new   o task            j k move  / find
 --- styles
@@ -154,6 +154,7 @@
 21:4-8 bold
 21:17-17 bold
 21:26-26 bold
+21:38-38 bold
 21:67-67 dim
 21:69-69 dim
 21:71-76 dim

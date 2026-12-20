@@ -3,29 +3,29 @@
   Pr┏━ ▸  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · run 2 · 4s ━ ✕ ━┓ 2
     ┃ ▸ agent ─ · gates ─ · you ─ · PR                                                 finish goes on to the gates ┃──
 ▌ 1 ┃ ? undecided  your turn, 3 files changed                                                     a it is decided  ┃ ─╮
-▌   ┃╭─ the terminal of the agent, i to type ─────────────────────────────────────────────────────────────────────╮┃… │
-    ┃│> Keep the limit at 5 attempts, as the spec says.                                                           │┃d │
-    ┃│                                                                                                            │┃──╯
-    ┃│● Done. The limit is 5, as the spec says. I restored                                                        │┃
-    ┃│  docs/spec/auth.md and both tests, and they pass.                                                          │┃ ─╮
-    ┃│    Edit src/rate_limit.rs (+1 -1)                                                                          │┃… │
-    ┃│    Restore docs/spec/auth.md, tests/legacy_login.rs                                                        │┃d │
-    ┃│  The new dependency in Cargo.lock is still there. Is that fine?                                            │┃──╯
-    ┃│                                                                                                            │┃
-    ┃│────────────────────────────────────────────────────────────                                                │┃
-    ┃│>                                                                                                           │┃
-    ┃│                                                                                                            │┃
-    ┃│                                                                                                            │┃
-    ┃│                                                                                                            │┃
-    ┃│                                                                                                            │┃
-    ┃│                                                                                                            │┃
-    ┃│                                                                                                            │┃
+▌   ┃╭─ the terminal of the agent, i to type ────────────────╮ ╭─ changes so far  3 files ────────────────────────╮┃… │
+    ┃│> Keep the limit at 5 attempts, as the spec says.      │ │ M docs/spec/auth.md  +2 -0                       │┃d │
+    ┃│                                                       │ │ @@ -41,3 +41,5 @@                                │┃──╯
+    ┃│● Done. The limit is 5, as the spec says. I restored   │ │  ## Failed logins                                │┃
+    ┃│  docs/spec/auth.md and both tests, and they pass.     │ │                                                  │┃ ─╮
+    ┃│    Edit src/rate_limit.rs (+1 -1)                     │ │ +After 5 failed attempts within a minute, the ad │┃… │
+    ┃│    Restore docs/spec/auth.md, tests/legacy_login.rs   │ │ dress is refused                                 │┃d │
+    ┃│  The new dependency in Cargo.lock is still there. Is t│ │ +for 15 minutes.                                 │┃──╯
+    ┃│hat fine?                                              │ │  The answer does not say whether the account exi │┃
+    ┃│                                                       │ │ sts.                                             │┃
+    ┃│───────────────────────────────────────────────────────│ │                                                  │┃
+    ┃│─────                                                  │ │ M src/rate_limit.rs  +1 -1                       │┃
+    ┃│>                                                      │ │ @@ -12,7 +12,7 @@ impl RateLimit {               │┃
+    ┃│                                                       │ │      /// How often one address can try to log in │┃
+    ┃│                                                       │ │ .                                                │┃
+    ┃│                                                       │ │      pub fn attempts(&self) -> u32 {             │┃
+    ┃│                                                       │ │ -        10                                      │┃
 ╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮│┃
 │ task 18                             move                                go                                     ││┃
-│  i         type to the agent         j k       scroll the terminal       q         back to the details         ││┃
-│  a         it is decided             ctrl+d/u  by half of its height     ctrl+g    send ctrl+g, and type       ││┃
-│  f         finish and check                                              n         new task                    ││┃───╮
-│  s         stop                                                          :         type a command              ││┃   │
+│  i         type to the agent         j k       scroll the changes        q         back to the details         ││┃
+│  a         it is decided             gg G      to its start, its end     ctrl+g    send ctrl+g, and type       ││┃
+│  f         finish and check          ctrl+d/u  by half of its height     n         new task                    ││┃───╮
+│  s         stop                      d         scroll the terminal       :         type a command              ││┃   │
 │  o         what was asked                                                ctrl+c x2 leave nook                  │╯┃   │
 │  O         issue #52 on GitHub                                                                                 │ ┃   │
 │                                                                                                                │ ┃…  │
@@ -132,7 +132,14 @@
 5:35-35 mauve bold
 5:37-38 mauve bold
 5:40-43 mauve bold
-5:45-114 line
+5:45-61 line
+5:63-64 blue
+5:66-72 blue bold
+5:74-75 blue bold
+5:77-79 blue bold
+5:82-82 blue bold
+5:84-88 blue bold
+5:90-114 blue
 5:115-115 mauve
 5:116-116 #5b5e73
 5:118-118 #323345
@@ -149,81 +156,166 @@
 6:41-43 dim
 6:45-48 dim
 6:50-54 dim
-6:114-114 line
+6:61-61 line
+6:63-63 blue
+6:65-65 blue bold
+6:67-83 blue bold
+6:86-87 blue bold
+6:89-90 blue bold
+6:114-114 blue
 6:115-115 mauve
 6:116-116 hover
 6:118-118 #323345
 7:4-4 mauve
 7:5-5 line
-7:114-114 line
+7:61-61 line
+7:63-63 blue
+7:65-66 cyan
+7:68-72 cyan
+7:74-78 cyan
+7:80-81 cyan
+7:114-114 blue
 7:115-115 mauve
 7:116-118 #323345
 8:4-4 mauve
 8:5-5 line
 8:6-6 5
-8:114-114 line
+8:61-61 line
+8:63-63 blue
+8:114-114 blue
 8:115-115 mauve
 9:4-4 mauve
 9:5-5 line
-9:114-114 line
+9:61-61 line
+9:63-63 blue
+9:114-114 blue
 9:115-115 mauve
 9:117-118 #323345
 10:4-4 mauve
 10:5-5 line
 10:34-35 2
 10:37-38 1
-10:114-114 line
+10:61-61 line
+10:63-63 blue
+10:65-70 green on added
+10:71-71 on added
+10:72-72 green on added
+10:73-73 on added
+10:74-79 green on added
+10:80-80 on added
+10:81-88 green on added
+10:89-89 on added
+10:90-95 green on added
+10:96-96 on added
+10:97-97 green on added
+10:98-98 on added
+10:99-105 green on added
+10:106-106 on added
+10:107-109 green on added
+10:110-110 on added
+10:111-112 green on added
+10:114-114 blue
 10:115-115 mauve
 10:116-116 #5b5e73
 10:118-118 #323345
 11:4-4 mauve
 11:5-5 line
-11:114-114 line
+11:61-61 line
+11:63-63 blue
+11:65-69 green on added
+11:70-70 on added
+11:71-72 green on added
+11:73-73 on added
+11:74-80 green on added
+11:81-112 on added
+11:114-114 blue
 11:115-115 mauve
 11:116-116 hover
 11:118-118 #323345
 12:4-4 mauve
 12:5-5 line
-12:114-114 line
+12:61-61 line
+12:63-63 blue
+12:65-68 green on added
+12:69-69 on added
+12:70-71 green on added
+12:72-72 on added
+12:73-80 green on added
+12:81-112 on added
+12:114-114 blue
 12:115-115 mauve
 12:116-118 #323345
 13:4-4 mauve
 13:5-5 line
-13:114-114 line
+13:61-61 line
+13:63-63 blue
+13:114-114 blue
 13:115-115 mauve
 14:4-4 mauve
 14:5-5 line
-14:6-65 8
-14:114-114 line
+14:61-61 line
+14:63-63 blue
+14:114-114 blue
 14:115-115 mauve
 15:4-4 mauve
 15:5-5 line
-15:6-6 5 bold
-15:114-114 line
+15:6-60 8
+15:61-61 line
+15:63-63 blue
+15:114-114 blue
 15:115-115 mauve
 16:4-4 mauve
 16:5-5 line
-16:114-114 line
+16:6-10 8
+16:61-61 line
+16:63-63 blue
+16:65-65 blue bold
+16:67-83 blue bold
+16:86-87 blue bold
+16:89-90 blue bold
+16:114-114 blue
 16:115-115 mauve
 17:4-4 mauve
 17:5-5 line
-17:114-114 line
+17:6-6 5 bold
+17:61-61 line
+17:63-63 blue
+17:65-66 cyan
+17:68-72 cyan
+17:74-78 cyan
+17:80-81 cyan
+17:83-86 cyan
+17:88-96 cyan
+17:98-98 cyan
+17:114-114 blue
 17:115-115 mauve
 18:4-4 mauve
 18:5-5 line
-18:114-114 line
+18:61-61 line
+18:63-63 blue
+18:114-114 blue
 18:115-115 mauve
 19:4-4 mauve
 19:5-5 line
-19:114-114 line
+19:61-61 line
+19:63-63 blue
+19:114-114 blue
 19:115-115 mauve
 20:4-4 mauve
 20:5-5 line
-20:114-114 line
+20:61-61 line
+20:63-63 blue
+20:114-114 blue
 20:115-115 mauve
 21:4-4 mauve
 21:5-5 line
-21:114-114 line
+21:61-61 line
+21:63-63 blue
+21:65-65 red on removed
+21:66-73 on removed
+21:74-75 red on removed
+21:76-112 on removed
+21:114-114 blue
 21:115-115 mauve
 22:0-1 yellow on panel
 22:2-2 on panel
@@ -238,7 +330,7 @@
 22:19-22 yellow on panel bold
 22:23-23 on panel
 22:24-113 yellow on panel
-22:114-114 line
+22:114-114 blue
 22:115-115 mauve
 23:0-0 yellow on panel
 23:1-1 on panel
@@ -251,7 +343,7 @@
 23:74-75 blue on panel bold
 23:76-112 on panel
 23:113-113 yellow on panel
-23:114-114 line
+23:114-114 blue
 23:115-115 mauve
 24:0-0 yellow on panel
 24:1-1 on panel
@@ -275,52 +367,68 @@
 24:55-55 on panel
 24:56-58 dim on panel
 24:59-59 on panel
-24:60-67 dim on panel
-24:68-74 on panel
+24:60-66 dim on panel
+24:67-74 on panel
 24:75-75 yellow on panel bold
 24:76-112 on panel
 24:113-113 yellow on panel
-24:114-114 line
+24:114-114 blue
 24:115-115 mauve
 25:0-0 yellow on panel
 25:1-2 on panel
 25:3-3 yellow on panel bold
 25:4-38 on panel
-25:39-46 yellow on panel bold
-25:47-48 on panel
+25:39-40 yellow on panel bold
+25:41-41 on panel
+25:42-42 yellow on panel bold
+25:43-48 on panel
 25:49-50 dim on panel
 25:51-51 on panel
-25:52-55 dim on panel
-25:56-56 on panel
-25:57-58 dim on panel
-25:59-59 on panel
-25:60-62 dim on panel
-25:63-63 on panel
-25:64-69 dim on panel
+25:52-54 dim on panel
+25:55-55 on panel
+25:56-61 dim on panel
+25:62-62 on panel
+25:63-65 dim on panel
+25:66-66 on panel
+25:67-69 dim on panel
 25:70-74 on panel
 25:75-80 yellow on panel bold
 25:81-112 on panel
 25:113-113 yellow on panel
-25:114-114 line
+25:114-114 blue
 25:115-115 mauve
 26:0-0 yellow on panel
 26:1-2 on panel
 26:3-3 yellow on panel bold
-26:4-74 on panel
+26:4-38 on panel
+26:39-46 yellow on panel bold
+26:47-48 on panel
+26:49-50 dim on panel
+26:51-51 on panel
+26:52-55 dim on panel
+26:56-56 on panel
+26:57-58 dim on panel
+26:59-59 on panel
+26:60-62 dim on panel
+26:63-63 on panel
+26:64-69 dim on panel
+26:70-74 on panel
 26:75-75 yellow on panel bold
 26:76-112 on panel
 26:113-113 yellow on panel
-26:114-114 line
+26:114-114 blue
 26:115-115 mauve
 26:116-119 #5b4e74 on #1c1c2b
 27:0-0 yellow on panel
 27:1-2 on panel
 27:3-3 yellow on panel bold
-27:4-74 on panel
+27:4-38 on panel
+27:39-39 yellow on panel bold
+27:40-74 on panel
 27:75-75 yellow on panel bold
 27:76-112 on panel
 27:113-113 yellow on panel
-27:114-114 line
+27:114-114 blue
 27:115-115 mauve
 27:116-118 on #1c1c2b
 27:119-119 #5b4e74 on #1c1c2b
@@ -333,7 +441,7 @@
 28:82-83 yellow on panel bold
 28:84-112 on panel
 28:113-113 yellow on panel
-28:114-114 line
+28:114-114 blue
 28:115-115 mauve
 28:116-118 on #1c1c2b
 28:119-119 #5b4e74 on #1c1c2b

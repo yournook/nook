@@ -39,10 +39,10 @@ If the command fails, for example because the task does not exist, it prints not
 | `version` | number | The version of the shape. |
 | `project` | string | The internal name of the project. It never changes, and it is the name of the project's directories under `~/.nook`. Use it to identify a project. |
 | `project_name` | string | The name that is shown for the project. It can change, and other projects may have the same one. |
-| `tasks` | array | Every task of the project, ordered by ID. Cleaned and dropped tasks are included, although the list without `--json` only counts them. With `--closed`, only those. |
+| `tasks` | array | Every task of the project, ordered by ID. Merged, cleaned, and dropped tasks are included, although the list without `--json` only counts them. With `--closed`, only those. |
 | `id` | number | The ID of the task. |
 | `branch` | string | The branch of the task. |
-| `state` | string | `queued`, `preparing`, `running`, `verifying`, `needs_review`, `passed`, `failed`, `error`, `cleaned`, or `dropped`. |
+| `state` | string | `queued`, `preparing`, `running`, `verifying`, `needs_review`, `passed`, `failed`, `error`, `merged`, `cleaned`, or `dropped`. |
 | `reason` | string | Why the task is in that state. For `needs_review`, it contains the `detail` of every signal. For `dropped`, it is the note of the user, or that they dropped it, and the commit with the changes that were not committed before. The wording can change. |
 
 ## One task
@@ -123,7 +123,59 @@ If the command fails, for example because the task does not exist, it prints not
         }
       ]
     },
-    "pull_request": null,
+    "pull_request": {
+      "number": 40,
+      "url": "https://github.com/yournook/app/pull/40",
+      "title": "Fix the login",
+      "commit": "c0ffee"
+    },
+    "pull_request_status": {
+      "state": "open",
+      "commit": "c0ffee",
+      "base": "main",
+      "base_commit": "ba5e2",
+      "mergeability": {
+        "state": "conflict",
+        "base_commit": "ba5e2",
+        "files": [
+          "src/login.rs"
+        ]
+      },
+      "checks": [
+        {
+          "name": "build",
+          "outcome": "passed",
+          "url": "https://github.com/yournook/app/actions/runs/1",
+          "job": null,
+          "log": null
+        },
+        {
+          "name": "test",
+          "outcome": "failed",
+          "url": "https://github.com/yournook/app/actions/runs/1",
+          "job": 2,
+          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
+        }
+      ],
+      "reviews": [
+        {
+          "id": "PRR_1",
+          "author": "mika",
+          "verdict": "changes_requested",
+          "is_answered": false
+        }
+      ],
+      "comments": [
+        {
+          "author": "mika",
+          "path": "src/login.rs",
+          "line": 12,
+          "body": "Why 3?"
+        }
+      ],
+      "has_more": false
+    },
+    "pull_request_unreachable": null,
     "logs": [
       {
         "step": "agent",
@@ -158,7 +210,7 @@ If the command fails, for example because the task does not exist, it prints not
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `worktree` | string | The worktree directory. It does not exist before the task has started or after the task was cleaned or dropped. |
+| `worktree` | string | The worktree directory. It does not exist before the task has started or after the task was merged, cleaned, or dropped. |
 | `agent` | string or null | The name of the agent of its last run, in `nook.toml` or `~/.nook/nook.toml`, or null if the task was created before Nook recorded it and has not started since. |
 | `interactive` | boolean | Whether the user talks to the agent on a terminal in its last run, as with `nook run --interactive` or in a conversation about a task that has stopped. |
 | `prompt` | string or null | What the user wrote for the last run of the agent. For a conversation about a task that has stopped, the same as for the run before. Or null if an interactive agent runs without a prompt, or if the task was created before Nook recorded it. |
@@ -171,9 +223,11 @@ If the command fails, for example because the task does not exist, it prints not
 | `checks` | array | The checks that have ended in every run, ordered by run and then in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |
 | `risk` | object or null | How much harm the changes do if they are wrong. As judged in the last run. Null if a check with `on_fail` `fail` did not pass, if the checks have not ended, or if the task was checked before Nook recorded it. |
 | `signals` | array | Why a person has to look at the task although no check failed it, as found in the last run. A new run starts with none. Empty if nothing was found, if a check with `on_fail` `fail` did not pass, or if the checks have not ended. |
-| `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is cleaned or dropped. Null again after a retry and while a conversation goes on, because it was about the earlier commit. |
+| `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is merged, cleaned, or dropped. Null again after a retry and while a conversation goes on, because it was about the earlier commit. |
 | `diff` | object or null | The changes of all runs of the task, or null before they are recorded. Null again when a retry starts or is queued, or a conversation starts. |
 | `pull_request` | object or null | The pull request that Nook opened or pushed to last, or null if there is none. |
+| `pull_request_status` | object or null | What GitHub said about `pull_request` last, or null if it has not answered yet. A problem of the pull request does not change `state`. |
+| `pull_request_unreachable` | object or null | Why GitHub does not say anything new about `pull_request`, or null if it answered the last time that Nook asked. |
 | `logs` | array | The logs that exist in every run, in the order the steps ran. Empty after `nook task delete-logs`. |
 
 Each item of `agent_runs`:
@@ -244,7 +298,7 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `base_commit` | string | The commit that the changes are counted against. |
+| `base_commit` | string | The commit that the changes are counted against: the one that the task started from, or the newest one of the base branch on GitHub that was merged into the task since. |
 | `files` | array | Every changed file. |
 | `path` | string | The path of the file, relative to the root of the repository. |
 | `added`, `deleted` | number or null | The number of added and deleted lines, or null for a binary file. |
@@ -258,7 +312,26 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 | `title` | string | Its title when Nook last pushed to it. |
 | `commit` | string | The commit that Nook pushed last. If it is not `commit` of the task, the pull request lacks the last commits. |
 
-Nook does not follow what happens on GitHub, so this does not say whether the pull request is still open.
+`pull_request_status`, which Nook updates about once a minute while the pull request is open:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `state` | string | `open`, `merged`, or `closed`. `closed` is without a merge. |
+| `commit` | string | The last commit of the pull request. |
+| `base` | string | The branch that it is to be merged into. |
+| `base_commit` | string or null | The last commit of that branch, or null if the branch is gone. |
+| `mergeability` | object | Whether it can be merged. `state` is `clean`, `conflict`, or `unknown` while GitHub has not decided. A `conflict` also has `base_commit`, the commit of the base branch that it conflicts with, and `files`, the paths in conflict, or null if Nook could not find them out. |
+| `checks` | array | Every check of the last commit, also those that GitHub does not require. Each has a `name`; an `outcome`, which is `running`, `running_again` after it failed, `passed`, or `failed`; a `url` or null; `job`, the number of its job in GitHub Actions or null; and `log`, the file with the end of the log of a failed job, or null. |
+| `reviews` | array | The last opinion of every person who can write to the repository. Each has the `id` of the review, its `author`, a `verdict`, which is `approved` or `changes_requested`, and `is_answered`, whether Nook has pushed since. |
+| `comments` | array | The comments of reviews that are not resolved, and those of the conversation. Each has an `author`, a `path` and a `line` or null, and a `body`. |
+| `has_more` | boolean | Whether GitHub has more checks, reviews, or comments than these. |
+
+`pull_request_unreachable`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `last_answer_ms` | number | When GitHub answered last, in milliseconds since 1970 in UTC. |
+| `detail` | string | Why there is no newer answer. |
 
 `issue`, as the user read it when they started the task. Later changes on GitHub are not in it:
 

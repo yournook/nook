@@ -19,10 +19,10 @@ The tasks are in four groups.
 |---|---|---|
 | Queued | Wait for a free slot (`max_parallel`) | The next one to start first |
 | Working | The setup, the agent, or the gates run | The newest first |
-| Needs you | Nothing moves until you decide: Needs review, Failed, or Error | Needs review, then Failed, then Error, each with the newest first |
-| Ready | Passed | The newest first |
+| Needs you | Nothing moves until you decide: Needs review, Failed, or Error, or Passed with a [pull request](#pull-requests) that needs you | Needs review and the pull requests, then Failed, then Error, each with the newest first |
+| Ready | Passed, and nothing is wrong with its pull request | The newest first |
 
-From 100 columns on, the groups are columns. If there are enough rows, a box below them shows the signals of the chosen task, its gates, how many commits and files it has, and its prompt. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was cleaned or dropped is not on the board. The first row counts it as closed, and `v` [lists it](#the-closed-tasks).
+From 100 columns on, the groups are columns. If there are enough rows, a box below them shows the signals of the chosen task, its gates, how many commits and files it has, and its prompt. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was merged, cleaned, or dropped is not on the board. The first row counts it as closed, and `v` [lists it](#the-closed-tasks).
 
 A card shows the mark and the number of the task, how long it has been in its state, the first line of its prompt, what it is doing or why it stopped, and how far it is.
 
@@ -30,13 +30,13 @@ A card shows the mark and the number of the task, how long it has been in its st
 |---|---|---|
 | `·` | Queued | Not yet |
 | `▸` | Working | Runs now |
-| `?` | Needs review | Waits for you |
-| `✓` | Passed | Done |
+| `?` | Needs review, or a pull request that needs you | Waits for you |
+| `✓` | Passed, or merged | Done |
 | `✗` | Failed | Did not pass, or you rejected it |
 | `!` | Error | Stopped with an error |
 | `-` | | Not needed: no one had to decide |
 
-`PR` is `✓` once the [pull request](#pull-requests) has the last commit of the task, and `·` before. Nook does not follow what happens to it on GitHub.
+`PR` is `✓` once the [pull request](#pull-requests) has the last commit of the task, and `·` before. What happens to it on GitHub is [on the card and in the details](#after-the-pull-request-is-open).
 
 | Key | What it does |
 |---|---|
@@ -92,7 +92,7 @@ A click on an item chooses it, a click on the text gives it the keys, and a clic
 
 ## The closed tasks
 
-`v` lists the tasks that were cleaned or dropped, with the last one first: how each ended, and why. Of a dropped task, the reason is your note. Their worktrees are gone, but everything that Nook recorded is still there.
+`v` lists the tasks that were merged, cleaned, or dropped, with the last one first: how each ended, and why. Of a dropped task, the reason is your note. Their worktrees are gone, but everything that Nook recorded is still there.
 
 | Key | What it does |
 |---|---|
@@ -102,7 +102,7 @@ A click on an item chooses it, a click on the text gives it the keys, and a clic
 | `/` | Finds a closed task, as on the board |
 | `q`, `v`, `esc` | Goes back to the board |
 
-A click on the chosen task opens it, and one outside closes the list. A cleaned task cannot run again.
+A click on the chosen task opens it, and one outside closes the list. A merged or cleaned task cannot run again.
 
 ## What you can do with a task
 
@@ -209,6 +209,25 @@ The line above the screen of the agent says where the conversation stands:
 - If the branch already has an open pull request, the commits go to that one, and its title and text stay.
 - Commits that are on your base branch but not on GitHub are pushed too, because the branch contains them. The dialog says how many there are.
 - If the push is refused, the dialog says why, and the task stays Passed. If only opening the pull request fails, `enter` tries that again and pushes nothing twice.
+
+### After the pull request is open
+
+Nook asks GitHub about once a minute, and right after a push. The details show the checks, the reviews, and the comments. The task stays Passed whatever GitHub says, but it moves to Needs you if something is wrong, and the card says what:
+
+| The card says | What you can do |
+|---|---|
+| `PR #40 conflicts with main` | `i`: the agent gets the commit of the base branch and the files in conflict, and merges it into the branch of the task |
+| `PR #40 changes requested` | `i`: the agent gets the comments that are not resolved |
+| `PR #40 CI failed: test` | `i`: the agent gets the log of the failed check. Or run the check again on GitHub |
+| `PR #40 was closed without a merge` | `p` opens another pull request, and `D` drops the task |
+| `PR #40 was merged, but the task is open` | The task has commits that the pull request lacked. `p` opens another one for them, and `D` drops the task |
+
+- **After the conversation** all gates run again. If the task is Passed, `p` pushes to the same pull request. Nothing is fixed or pushed until you ask.
+- **It goes back to Ready on its own** when nothing is wrong anymore, for example after a check passed that was run again. Until then it stays where it is, also while that check runs or while GitHub has not decided about a conflict. A request for changes is answered by a push, and counts again with the next review.
+- **Every check counts,** also one that GitHub does not require. One that was cancelled or timed out has failed, and one that was skipped has passed. Only people who can write to the repository can request changes.
+- **When the pull request is merged,** the task is closed as merged and leaves the board. Its worktree is removed, and its local branch and its logs stay. Changes that were not committed are committed to the branch first. A task that ended in an error after its last push stays, because it can hold work that was never checked.
+- **If GitHub does not answer,** the details show what it said last and how old that is. No task moves because of it, and Nook asks less often until there is an answer.
+- A pull request that was closed and opened again on GitHub is followed again after `p`.
 
 ## Commands
 

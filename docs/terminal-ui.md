@@ -27,7 +27,9 @@ From 100 columns on, the groups are columns. From 118 columns on, the list of pr
 
 ### The marks on a card
 
-A card shows the mark and the number of the task, how long it has been in its state, the first line of its prompt, what it is doing or why it stopped, and how far it is.
+A card shows the mark and the number of the task, how long it has been in its state, the first line of its prompt, what it is doing or why it stopped, and how far it is. If the task ran more than once, the card also shows its run, such as `run 2`.
+
+For a task [from an issue](#tasks-from-an-issue), the issue follows the number of the task: `4 ─ issue #176`. A narrow card and the list show only `4 ─ #176`. A pull request is always written `PR #191`, so `#176` alone is the issue. A very narrow card leaves out the run and the age before the issue.
 
 | Mark | Of a task | Of a step in `✓agent ✓gates ?you ·PR` |
 |---|---|---|

@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":29}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":30}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
@@ -95,7 +95,7 @@ use crate::terminal::{Attachment, TerminalSize};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 29;
+pub const PROTOCOL_VERSION: u32 = 30;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -1519,6 +1519,7 @@ mod tests {
             pull_request_status: Some(sample_status()),
             pull_request_unreachable: Some(sample_unreachable()),
             push_failed: Some(sample_push_failed()),
+            runs: 2,
             issue: Some(sample_issue()),
         }
     }

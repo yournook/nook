@@ -65,6 +65,8 @@ pub struct TaskOverview {
     pub pull_request_unreachable: Option<PullRequestUnreachable>,
     /// Why Nook did not push the commit on its own, if it tried and failed.
     pub push_failed: Option<PushFailed>,
+    /// How often the task ran, counted from 1.
+    pub runs: u32,
     /// The issue that the user started the task from, as they read it.
     pub issue: Option<Issue>,
 }
@@ -125,6 +127,7 @@ impl From<Task> for TaskOverview {
             pull_request_status: task.pull_request_status.clone(),
             pull_request_unreachable: task.pull_request_unreachable.clone(),
             push_failed: task.push_failed.clone(),
+            runs: task.runs,
             issue: task.issue.clone(),
             task: task.into(),
         }
@@ -237,12 +240,14 @@ impl LiveTasks {
                     pull_request_status: None,
                     pull_request_unreachable: None,
                     push_failed: None,
+                    runs: 1,
                     issue: created.issue,
                 };
                 self.tasks.insert(id, overview);
             }
             Event::StateChanged(change) => {
                 if let Some(overview) = self.tasks.get_mut(&id) {
+                    overview.runs += u32::from(change.starts_run());
                     overview.interactive = change.interactive().unwrap_or(overview.interactive);
                     overview.task.state = change.to;
                     overview.task.reason = change.reason;

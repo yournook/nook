@@ -1652,6 +1652,19 @@ mod tests {
     }
 
     #[test]
+    fn the_issue_from_a_note_that_is_a_signal_is_beside_it() {
+        let (overview, mut results) = with_a_note();
+        results.details.agent_runs[0].issue = Some(nook_core::event::NoteIssue {
+            number: 61,
+            url: "https://github.com/yournook/app/issues/61".to_owned(),
+        });
+        let mut app = opened(overview, results, &named);
+        let shown = screen(&mut app);
+        let row = shown.lines().find(|row| row.contains("note left")).unwrap();
+        assert!(row.contains("issue #61"), "{shown}");
+    }
+
+    #[test]
     fn a_note_that_is_no_signal_is_shown_too_and_says_what_is_wrong_with_it() {
         let overview = TaskOverview {
             note: Some("look".to_owned()),

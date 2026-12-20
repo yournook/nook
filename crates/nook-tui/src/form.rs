@@ -2008,6 +2008,178 @@ mod tests {
         nothing_sent(&mut app);
     }
 
+    /// The task with a note, whose agent ran twice. Issue #61 was opened from the note
+    /// of the first run, and the note of the second one has none. Its details are open.
+    fn noting_twice() -> App {
+        let (overview, mut results) = with_a_note();
+        let mut first = results.details.agent_runs[0].clone();
+        first.note = Some(crate::fixtures::note("The old note"));
+        first.issue = Some(issue_61());
+        results.details.agent_runs[0].run = 2;
+        results.details.signals[0].subject = Some(nook_core::event::Subject::Note { run: 2 });
+        results.details.agent_runs.insert(0, first);
+        let mut app = app(Scheme::Plain, vec![overview]);
+        render(&mut app, 120, 34);
+        open(&mut app, results, &named);
+        app
+    }
+
+    #[test]
+    fn the_key_for_an_issue_is_about_the_note_that_is_chosen_or_else_any_without_one() {
+        // The note of the first run is below the one of the second.
+        let mut app = noting_twice();
+        type_keys(&mut app, "j");
+        let shown = screen(&mut app, (120, 34));
+        assert!(shown.contains("note of the agent  run 1"), "{shown}");
+        type_keys(&mut app, "I");
+        assert!(app.form.is_none(), "{shown}");
+        let twice = "Issue #61 was opened from this note already.";
+        assert_eq!(app.bottom, Bottom::Wrong(twice.to_owned()));
+
+        // Below the notes is the gate, which is no note, so the one without an issue is.
+        let mut app = noting_twice();
+        type_keys(&mut app, "jj");
+        let shown = screen(&mut app, (120, 34));
+        assert!(shown.contains("log of test"), "{shown}");
+        type_keys(&mut app, "I");
+        let any_note = |ask: &Ask| matches!(ask, Ask::IssueDraft { run: None, .. });
+        assert!(app.asks.iter().any(any_note), "{:?}", app.asks);
+        let shown = screen(&mut app, (120, 34));
+        assert!(
+            shown.contains("Drafting the issue from the note…"),
+            "{shown}"
+        );
+    }
+
+    #[test]
+    fn the_key_for_an_issue_on_the_board_does_not_count_a_run_without_a_note() {
+        let (overview, mut results) = with_a_note();
+        results.details.agent_runs[0].issue = Some(issue_61());
+        let mut again = results.details.agent_runs[0].clone();
+        (again.run, again.note, again.issue) = (2, None, None);
+        results.details.agent_runs.push(again);
+        let mut app = app(Scheme::Plain, vec![overview]);
+        render(&mut app, 120, 34);
+        give_results(&mut app, results);
+        type_keys(&mut app, "I");
+        assert!(app.form.is_none());
+        let twice = "Issue #61 was opened from this note already.";
+        assert_eq!(app.bottom, Bottom::Wrong(twice.to_owned()));
+    }
+
+    /// Where a line with `what` is on the screen.
+    fn row_of(shown: &str, what: &str) -> u16 {
+        let at = shown.lines().position(|line| line.contains(what));
+        let at = at.unwrap_or_else(|| panic!("no {what:?} on:\n{shown}"));
+        u16::try_from(at).unwrap()
+    }
+
+    #[test]
+    fn the_dialog_for_an_issue_has_no_fields_until_the_draft_is_there() {
+        for draft in [None, Some("the repository has no remote on GitHub")] {
+            let (mut app, _) = noting((120, 34));
+            type_keys(&mut app, "I");
+            if let Some(why) = draft {
+                give_draft(&mut app, Err(why));
+            }
+            let says = match draft {
+                None => "Drafting the issue from the note…",
+                Some(_) => "Nothing was sent to GitHub.",
+            };
+            let shown = screen(&mut app, (120, 34));
+            assert!(
+                !shown.lines().any(|line| line.contains("│ title ")),
+                "{shown}"
+            );
+            // Below what it says are only the row for an error and the buttons.
+            let buttons = row_of(&shown, "esc cancel");
+            assert_eq!(buttons - row_of(&shown, says), 3, "{shown}");
+        }
+    }
+
+    #[test]
+    fn enter_does_nothing_while_the_issue_is_drafted() {
+        let (mut app, _) = noting((120, 34));
+        type_keys(&mut app, "I");
+        screen(&mut app, (120, 34));
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(app.form.as_ref().unwrap().error, None);
+        let shown = screen(&mut app, (120, 34));
+        assert!(
+            shown.contains("Drafting the issue from the note…"),
+            "{shown}"
+        );
+        assert!(
+            matches!(app.asks[..], [Ask::IssueDraft { .. }]),
+            "{:?}",
+            app.asks
+        );
+    }
+
+    #[test]
+    fn a_draft_that_could_not_be_drawn_is_not_sent() {
+        let (mut app, results) = noting((120, 34));
+        type_keys(&mut app, "I");
+        give_draft(&mut app, Ok(note_draft(&results)));
+        render(&mut app, 12, 5);
+        press(&mut app, KeyCode::Enter);
+        nothing_sent_yet(
+            &mut app,
+            "The issue has just been drafted. Look at it first.",
+        );
+    }
+
+    #[test]
+    fn the_cursor_is_in_the_field_of_an_issue_that_has_the_keys() {
+        let (mut app, results) = noting((120, 34));
+        type_keys(&mut app, "I");
+        give_draft(&mut app, Ok(note_draft(&results)));
+        let cursor = |app: &mut App| {
+            let mut terminal = crate::fixtures::render_at(app, crate::fixtures::now(), (120, 34));
+            let at = terminal.get_cursor_position().unwrap();
+            (at, text(terminal.backend().buffer()))
+        };
+        let (at, shown) = cursor(&mut app);
+        assert_eq!(at.y, row_of(&shown, "│ title "), "{shown}");
+
+        press(&mut app, KeyCode::Tab);
+        let (at, shown) = cursor(&mut app);
+        let rows = &app.hits.form.as_ref().unwrap().rows;
+        let text = rows
+            .iter()
+            .find(|(_, row)| *row == super::Row::Text)
+            .unwrap()
+            .0;
+        assert!(text.contains(at), "{at:?} {text:?} {shown}");
+    }
+
+    #[test]
+    fn a_draft_that_comes_again_leaves_the_keys_in_the_text() {
+        let (mut app, results) = noting((120, 34));
+        type_keys(&mut app, "I");
+        let draft = note_draft(&results);
+        give_draft(&mut app, Ok(draft.clone()));
+        screen(&mut app, (120, 34));
+        write_more(&mut app);
+        press(&mut app, KeyCode::Enter);
+        let (form, purpose, _) = only_request(&mut app);
+        app.answered(Answer::Done {
+            project: app.spaces.shown().project.clone(),
+            form,
+            purpose,
+            result: Err("GitHub did not answer".to_owned()),
+        });
+        give_draft(&mut app, Ok(draft.clone()));
+        screen(&mut app, (120, 34));
+        type_keys(&mut app, " More.");
+        press(&mut app, KeyCode::Enter);
+        let Request::OpenIssue { confirmed, .. } = only_request(&mut app).2 else {
+            panic!("another request");
+        };
+        assert_eq!(confirmed.title, "A retry can hang in the mailer now");
+        assert_eq!(confirmed.body, format!("{}Mine. More.", draft.body));
+    }
+
     #[test]
     fn the_text_of_an_issue_has_as_many_rows_as_it_needs() {
         let (x69, x70) = ("x".repeat(69), "x".repeat(70));
@@ -2652,6 +2824,30 @@ mod tests {
         press(&mut app, KeyCode::Enter);
         nothing_sent(&mut app);
         assert!(matches!(app.bottom, Bottom::Wrong(_)));
+
+        for name in ["talk", "issue"] {
+            let mut app = board(TaskState::NeedsReview, (120, 34));
+            type_keys(&mut app, &format!(":{name}"));
+            put(&mut app, task(1, TaskState::Cleaned, "gone", 0));
+            press(&mut app, KeyCode::Enter);
+            assert!(app.form.is_none() && app.talk.is_none(), "{name}");
+            assert!(app.asks.is_empty(), "{name}: {:?}", app.asks);
+            let why =
+                format!("Another task was chosen meanwhile. Nothing happened. Type :{name} again.");
+            assert_eq!(app.bottom, Bottom::Wrong(why));
+        }
+    }
+
+    #[test]
+    fn the_command_for_an_issue_takes_no_text() {
+        let mut app = board(TaskState::NeedsReview, (120, 34));
+        type_keys(&mut app, ":issue now");
+        press(&mut app, KeyCode::Enter);
+        assert!(app.form.is_none());
+        assert_eq!(
+            app.bottom,
+            Bottom::Wrong("Not a command: issue now".to_owned())
+        );
     }
 
     #[test]

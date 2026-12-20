@@ -10,8 +10,8 @@ use toml::{Table, Value};
 
 use super::settings::{Settings, WorktreeSettings};
 use super::{
-    Agent, ConfigFile, ConfigIssue, Gate, Notify, OnFail, PROMPT, Protect, RiskLevel, RiskRule,
-    TASK,
+    Agent, Clipboard, ConfigFile, ConfigIssue, Gate, Notify, OnFail, PROMPT, Protect, RiskLevel,
+    RiskRule, TASK,
 };
 use crate::pattern::{InvalidPattern, PathPattern};
 
@@ -25,8 +25,7 @@ const AGENT_IS_A_LIST: &str =
 const GATE_IS_A_LIST: &str =
     "[[gate.check]] is now [[gate]]: write [[gate]] for each check and keep its keys";
 
-const NOTIFY_IS_PERSONAL: &str =
-    "belongs to each person, so it can only be set in ~/.nook/nook.toml";
+const IS_PERSONAL: &str = "belongs to each person, so it can only be set in ~/.nook/nook.toml";
 
 fn join(parent: &str, key: &str) -> String {
     if parent.is_empty() {
@@ -113,6 +112,7 @@ impl Reader {
                 "worktree",
                 "env",
                 "notify",
+                "clipboard",
             ],
         );
         Settings {
@@ -125,6 +125,7 @@ impl Reader {
             worktree: self.worktree(root),
             env: self.env(root),
             notify: self.notify(root),
+            clipboard: self.clipboard(root),
         }
     }
 
@@ -328,28 +329,42 @@ impl Reader {
 
     fn notify(&mut self, root: &Table) -> Notify {
         let default = Notify::default();
-        if self.file == ConfigFile::Project {
-            let keys = match root.get("notify") {
-                None => return default,
-                Some(Value::Table(table)) => table.keys().cloned().collect(),
-                Some(_) => Vec::new(),
-            };
-            let mut paths: Vec<String> = keys.iter().map(|key| join("notify", key)).collect();
-            if paths.is_empty() {
-                paths.push("notify".to_owned());
-            }
-            for path in paths {
-                self.issue(path, NOTIFY_IS_PERSONAL);
-            }
-            return default;
-        }
-        let table = self.table(Some(root), "", "notify");
-        self.unknown_keys(table, "notify", &["desktop", "sound"]);
+        let table = self.personal(root, "notify", &["desktop", "sound"]);
         let mut read = |key| self.get(table, "notify", key, "a boolean", Value::as_bool);
         Notify {
             desktop: read("desktop").unwrap_or(default.desktop),
             sound: read("sound").unwrap_or(default.sound),
         }
+    }
+
+    fn clipboard(&mut self, root: &Table) -> Clipboard {
+        let table = self.personal(root, "clipboard", &["copy"]);
+        let copy = self.get(table, "clipboard", "copy", "a boolean", Value::as_bool);
+        Clipboard {
+            copy: copy.unwrap_or(Clipboard::default().copy),
+        }
+    }
+
+    /// The section `name`, which only `~/.nook/nook.toml` can have. In the file of a
+    /// repository, each of its keys is reported.
+    fn personal<'a>(&mut self, root: &'a Table, name: &str, known: &[&str]) -> Option<&'a Table> {
+        if self.file == ConfigFile::Project {
+            let keys = match root.get(name)? {
+                Value::Table(table) => table.keys().cloned().collect(),
+                _ => Vec::new(),
+            };
+            let mut paths: Vec<String> = keys.iter().map(|key| join(name, key)).collect();
+            if paths.is_empty() {
+                paths.push(name.to_owned());
+            }
+            for path in paths {
+                self.issue(path, IS_PERSONAL);
+            }
+            return None;
+        }
+        let table = self.table(Some(root), "", name);
+        self.unknown_keys(table, name, known);
+        table
     }
 
     fn worktree(&mut self, root: &Table) -> WorktreeSettings {

@@ -8,7 +8,9 @@ use std::time::Duration;
 use toml::Table;
 
 use super::reader::Reader;
-use super::{Agent, Config, ConfigFile, Gate, Notify, Protect, RiskRule, Worktree, file_issue};
+use super::{
+    Agent, Clipboard, Config, ConfigFile, Gate, Notify, Protect, RiskRule, Worktree, file_issue,
+};
 use crate::Error;
 
 const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
@@ -29,6 +31,9 @@ pub struct Settings {
     /// How the terminal UI notifies the user. It is about the person and not about a
     /// project, so it is not part of a [`Config`].
     pub notify: Notify,
+    /// What the terminal UI does with the clipboard. Like [`Self::notify`], it is about
+    /// the person.
+    pub clipboard: Clipboard,
 }
 
 /// The `[worktree]` section of one file.

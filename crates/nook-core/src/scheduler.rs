@@ -1679,13 +1679,16 @@ mod tests {
     use std::fs;
     use std::num::NonZeroUsize;
     use std::sync::Arc;
+    use std::time::Duration;
 
-    use nook_test_support::{TempHome, TestRepo};
+    use nook_test_support::{FakeAgent, Step, TempHome, TestRepo};
     use tokio::time::{resume, timeout};
 
     use super::{STORE_RETRY, Scheduler};
+    use crate::Error;
     use crate::branch::BranchName;
     use crate::event::TaskCreated;
+    use crate::lock::ProjectLock;
     use crate::paths::NookDir;
     use crate::project::ProjectName;
     use crate::store::EventStore;
@@ -1744,5 +1747,69 @@ mod tests {
         assert!(first.reason.contains("could not create"), "{first:?}");
         let second = scheduler.wait(&project, second.id).await.unwrap();
         assert_eq!(second.state, TaskState::NeedsReview, "{second:?}");
+    }
+
+    /// A run records the Error of its agent before it compares the refs, which needs the
+    /// lock of the project. So the lock holds the run where the task has ended and its
+    /// controls are still there.
+    #[tokio::test]
+    async fn a_task_that_has_just_ended_is_not_stopped_while_its_controls_are_there() {
+        let home = TempHome::new();
+        let gate = home.path().join("gate");
+        let agent = FakeAgent::new()
+            .step(Step::WaitForFile(gate.clone()))
+            .exit(1)
+            .write_to(home.path());
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write_nook_toml(&format!(
+            "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
+             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
+            agent.path().display()
+        ));
+        repo.commit("initial commit");
+        let nook = NookDir::new(home.nook_dir());
+        let project: ProjectName = "app".parse().unwrap();
+        home.register_project("app", repo.path());
+        let store = EventStore::open(&nook, &project).unwrap();
+        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
+        let mut recorded = scheduler.0.recorded.subscribe();
+        let mut reach = async |id, state| {
+            let reached = async {
+                while store.task(id).unwrap().state != state {
+                    recorded.changed().await.unwrap();
+                }
+            };
+            let in_time = timeout(Duration::from_secs(60), reached).await.is_ok();
+            assert!(in_time, "not {state}: {:?}", store.task(id).unwrap());
+        };
+        let prompt = "a prompt".to_owned();
+        let request = scheduler.request(project.clone(), None, None, Vec::new(), prompt);
+        let id = request.await.unwrap().id;
+        // The refs to compare with are read by then, so the lock is free.
+        reach(id, TaskState::Running).await;
+        let lock = ProjectLock::acquire(&nook.project_lock(&project)).unwrap();
+        fs::write(gate, "").unwrap();
+        reach(id, TaskState::Error).await;
+        let events = store.events(id).unwrap();
+
+        let stopped = scheduler.stop(&project, id).await;
+
+        let is_refused = matches!(
+            &stopped,
+            Err(Error::NotStoppable { id: refused, state: TaskState::Error }) if *refused == id
+        );
+        assert!(is_refused, "{stopped:?}");
+        let key = (project.clone(), id);
+        let interrupted = scheduler.running().as_ref().and_then(|running| {
+            let controls = running.controls.get(&key)?;
+            Some(*controls.interrupt.borrow())
+        });
+        assert_eq!(interrupted, Some(false), "None if the controls are gone");
+
+        let mut ended = scheduler.0.ended.subscribe();
+        drop(lock);
+        ended.changed().await.unwrap();
+        assert_eq!(store.events(id).unwrap(), events);
     }
 }

@@ -151,8 +151,9 @@ enum Command {
     /// Lists every open task with its state, its branch, and the reason for the
     /// state, and says how many are closed: merged, cleaned, or dropped. With a task ID,
     /// open or closed, shows the agent, the scope, what you wrote, the
-    /// whole text that the agent got if it differs, the check results, why the
-    /// task needs review, the changed files, and the log files of that task.
+    /// whole text that the agent got if it differs, the notes that it left for you,
+    /// the check results, why the task needs review, the changed files, and the log
+    /// files of that task. `nook task message` prints the last message of the agent.
     ///
     /// The exit code does not depend on the state of a task.
     Status {
@@ -260,6 +261,22 @@ enum TaskCommand {
         #[arg(long, requires = "step")]
         follow: bool,
     },
+    /// Print the last message of the agent of a task.
+    ///
+    /// Nobody can answer an agent that runs without a conversation, so this is where it
+    /// says what it found. If it left a note for you there, the task needs review, and
+    /// `nook status` shows the note. `nook task approve` says that you have read it.
+    ///
+    /// The last message is the end of what the agent printed, at most 16 KiB. Escape
+    /// sequences are left out. `nook task log 1 agent` prints everything.
+    Message {
+        /// The ID of the task.
+        #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+        task_id: TaskId,
+        /// The number of the run [default: the latest run that has a last message].
+        #[arg(long, value_name = "N")]
+        run: Option<u32>,
+    },
     /// Print what a task changed, as a patch against its base commit.
     ///
     /// This is the diff that the checks get as `NOOK_DIFF`. It exists once the
@@ -279,7 +296,8 @@ enum TaskCommand {
     ///
     /// One decision covers the whole task, with every signal it has. Nook
     /// records that you approved it, with your reason if you give one, and the
-    /// commit that the checks ran against.
+    /// commit that the checks ran against. If the agent left a note for you, this says
+    /// that you have read it.
     ///
     /// Approving merges nothing. It is refused if the task branch no longer
     /// points to the commit that was checked.
@@ -572,6 +590,7 @@ fn run_task_command(action: TaskCommand) -> anyhow::Result<()> {
             task::log(task_id, choice)
         }
         TaskCommand::Attach { task_id } => task::attach(task_id),
+        TaskCommand::Message { task_id, run } => task::message(task_id, run),
         TaskCommand::Diff { task_id, stat } => task::diff(task_id, stat),
         TaskCommand::Approve { task_id, reason } => {
             task::decide(task_id, Verdict::Approved { reason })

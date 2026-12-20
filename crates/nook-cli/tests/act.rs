@@ -7,6 +7,7 @@ use std::process::{Command, Output};
 
 use common::{LONG, StopDaemon};
 use nook_core::event::Event;
+use nook_core::note::FORM;
 use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
@@ -166,7 +167,7 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
     terminal.wait_for_text(LONG, "src/**");
     confirm(&terminal, "Created task 1 on nook/1.");
     fixture.wait_for(1, review, 1);
-    assert_eq!(fixture.fake.args(), [PROMPT]);
+    assert_eq!(fixture.fake.args(), [format!("{PROMPT}\n\n{FORM}")]);
     // The new task is the only one.
     open_first(&terminal);
 

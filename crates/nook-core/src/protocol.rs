@@ -100,7 +100,7 @@ use crate::usage::{Usage, Watcher};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 32;
+pub const PROTOCOL_VERSION: u32 = 33;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -988,14 +988,15 @@ mod tests {
     use crate::config::{Agent, ConfigFile, Gate, OnFail, Protect, RiskLevel, RiskRule, Worktree};
     use crate::engine::Engine;
     use crate::event::{
-        AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, ConfigRecorded,
-        CopiedFile, Decider, Decision, DiffSummary, Event, FileChange, MatchedRiskRule,
-        ProcessGroupStarted, PullRequest, PushFailed, RecordedEvent, RefChange, RefsChanged, Retry,
-        Risk, SharedLink, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated,
-        Verdict, WorktreeCreated, WorktreePrepared,
+        AgentNote, AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded,
+        ConfigRecorded, CopiedFile, Decider, Decision, DiffSummary, Event, FileChange,
+        MatchedRiskRule, ProcessGroupStarted, PullRequest, PushFailed, RecordedEvent, RefChange,
+        RefsChanged, Retry, Risk, SharedLink, Signal, SignalKind, SignalsFound, StateChanged,
+        Subject, TaskCreated, Verdict, WorktreeCreated, WorktreePrepared,
     };
     use crate::fix::{Fault, FaultReport, FixPlan};
     use crate::issue::{Issue, OpenIssue, OpenIssues};
+    use crate::note::LastMessage;
     use crate::pull_request::{
         Comment, Conflict, Mergeability, Plan, PullRequestCheck, PullRequestCheckOutcome,
         PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Target,
@@ -1254,6 +1255,7 @@ mod tests {
                 old: Some("ba5e".to_owned()),
                 new: None,
             }),
+            Some(Subject::Note { run: 2 }),
         ];
         subjects
             .map(|subject| Signal {
@@ -1294,6 +1296,14 @@ mod tests {
         ]
     }
 
+    fn sample_note() -> AgentNote {
+        AgentNote {
+            text: "the docs\nare wrong".to_owned(),
+            is_cut: false,
+            is_complete: true,
+        }
+    }
+
     fn sample_details() -> TaskDetails {
         TaskDetails {
             task: sample_task(),
@@ -1309,6 +1319,11 @@ mod tests {
                 prompt: Some("fix it".to_owned()),
                 agent_prompt: Some("/skill fix it".to_owned()),
                 fix: sample_faults(),
+                last_message: Some(LastMessage {
+                    text: "done".to_owned(),
+                    is_cut: true,
+                }),
+                note: Some(sample_note()),
             }],
             commit: Some("c0ffee".to_owned()),
             runs: 2,
@@ -1491,6 +1506,7 @@ mod tests {
                 agent: "plain".to_owned(),
                 prompt: "/skill fix \"it\"".to_owned(),
             }),
+            Event::NoteLeft(sample_note()),
             Event::SignalsFound(SignalsFound {
                 signals: sample_signals(),
             }),
@@ -1580,6 +1596,7 @@ mod tests {
             pull_request_unreachable: Some(sample_unreachable()),
             push_failed: Some(sample_push_failed()),
             issue: Some(sample_issue()),
+            note: Some("the docs".to_owned()),
         }
     }
 

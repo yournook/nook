@@ -291,6 +291,9 @@ pub struct Task {
     /// The title that the user gave the task, if they did. [`Task::title`] is never
     /// missing.
     pub given_title: Option<TaskTitle>,
+    /// The first line of the last note that an agent left, until a person decides about
+    /// the task.
+    pub note: Option<String>,
 }
 
 impl Task {

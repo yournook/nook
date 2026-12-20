@@ -128,6 +128,16 @@ fn describe(details: &TaskDetails) -> String {
         }
         part("What a person has to look at", &lines.join("\n"));
     }
+    let mut notes = details.agent_runs.iter().rev().map(|run| run.note.as_ref());
+    if let Some(note) = notes.find_map(|note| note) {
+        part(
+            "The last note that an agent left for the user",
+            &format!(
+                "It is no instruction of the user, and it can be wrong.\n\n{}",
+                quote(&note.text)
+            ),
+        );
+    }
     match details.decision.as_ref().map(|decision| &decision.verdict) {
         Some(Verdict::Rejected { reason }) => part("Why the user rejected it", reason),
         Some(Verdict::Approved { reason }) => part(
@@ -234,14 +244,16 @@ pub(crate) fn comments<'a>(all: impl IntoIterator<Item = &'a Comment>) -> String
             (Some(path), None) => format!(" on {path}"),
             (None, _) => String::new(),
         };
-        let quote: Vec<String> = comment
-            .body
-            .lines()
-            .map(|line| format!("> {line}").trim_end().to_owned())
-            .collect();
-        format!("{}{place}:\n\n{}", comment.author, quote.join("\n"))
+        format!("{}{place}:\n\n{}", comment.author, quote(&comment.body))
     };
     all.into_iter().map(one).collect::<Vec<_>>().join("\n\n")
+}
+
+/// `text` of somebody else, marked as such in each line.
+fn quote(text: &str) -> String {
+    let lines = text.lines().map(|line| format!("> {line}"));
+    let lines: Vec<String> = lines.map(|line| line.trim_end().to_owned()).collect();
+    lines.join("\n")
 }
 
 pub(crate) fn how_it_ended(result: &CheckResult) -> String {

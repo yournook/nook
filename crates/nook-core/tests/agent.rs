@@ -6,7 +6,8 @@ use std::time::Duration;
 use nook_core::agent::{self, AgentRun};
 use nook_core::config;
 use nook_core::environment::Environment;
-use nook_core::event::{Event, TaskCreated};
+use nook_core::event::{AgentNote, Event, TaskCreated};
+use nook_core::note::FORM;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
@@ -78,6 +79,16 @@ impl Fixture {
     }
 
     async fn run(&mut self, prompt: &str, cancel: impl Future<Output = ()>) -> Task {
+        self.run_unless_unchanged(prompt, cancel, None).await
+    }
+
+    /// Runs the agent, which changed nothing if there is a trigger for that.
+    async fn run_unless_unchanged(
+        &mut self,
+        prompt: &str,
+        cancel: impl Future<Output = ()>,
+        unchanged: Option<Trigger>,
+    ) -> Task {
         let path = format!("{}:/usr/bin:/bin", self.home.path().display());
         let environment: Environment = [("PATH", path)].into_iter().collect();
         let returned = agent::run(
@@ -92,7 +103,7 @@ impl Fixture {
                 logs: &self.logs,
             },
             cancel,
-            std::future::ready(None),
+            std::future::ready(unchanged),
         )
         .await
         .unwrap();
@@ -103,6 +114,17 @@ impl Fixture {
     /// Runs the agent with no cancel request.
     async fn run_to_end(&mut self) -> Task {
         self.run("a prompt", std::future::pending()).await
+    }
+
+    /// The notes recorded for the task.
+    fn notes(&self) -> Vec<AgentNote> {
+        let events = self.store.events(self.task.id).unwrap().into_iter();
+        events
+            .filter_map(|recorded| match recorded.event {
+                Event::NoteLeft(note) => Some(note),
+                _ => None,
+            })
+            .collect()
     }
 
     /// The process group recorded for the agent.
@@ -137,10 +159,95 @@ async fn the_prompt_reaches_the_agent_unchanged_in_each_argument() {
 
     fixture.run(prompt, std::future::pending()).await;
 
+    let whole = format!("{prompt}\n\n{FORM}");
     assert_eq!(
         fixture.script.args(),
-        ["-p", prompt, &format!("--title={prompt}!"), "two words", ""]
+        ["-p", &whole, &format!("--title={whole}!"), "two words", ""]
     );
+    // What was recorded is what the agent got.
+    let events = fixture.store.events(fixture.task.id).unwrap();
+    let recorded = events
+        .into_iter()
+        .find_map(|recorded| match recorded.event {
+            Event::AgentPrompted(prompted) => Some(prompted.prompt),
+            _ => None,
+        });
+    assert_eq!(recorded, Some(whole));
+}
+
+/// The last message of an agent, with a note.
+const WITH_NOTE: &str = "Done.\n<nook-note>\nThe docs are wrong.\n</nook-note>\n";
+
+/// What [`WITH_NOTE`] leaves.
+fn note() -> AgentNote {
+    AgentNote {
+        text: "The docs are wrong.".to_owned(),
+        is_cut: false,
+        is_complete: true,
+    }
+}
+
+#[tokio::test]
+async fn a_note_is_recorded_however_the_agent_ends() {
+    let says = || FakeAgent::new().step(Step::Stdout(WITH_NOTE.to_owned()));
+    let hangs = says().step(Step::Sleep(FOREVER));
+    for (agent, agent_ends, state) in [
+        (says(), true, TaskState::Verifying),
+        (says().exit(7), true, TaskState::Error),
+        (hangs, false, TaskState::Error),
+    ] {
+        let mut fixture = Fixture::new(&agent);
+        // One that hangs is interrupted once its whole message is in the log.
+        let log = fixture.logs.join("agent.stdout");
+        let said = async {
+            while std::fs::read_to_string(&log).unwrap_or_default() != WITH_NOTE {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            if agent_ends {
+                std::future::pending::<()>().await;
+            }
+        };
+
+        let task = fixture.run("a prompt", said).await;
+
+        assert_eq!(task.state, state);
+        assert_eq!(fixture.notes(), [note()]);
+        assert_eq!(task.note.as_deref(), Some("The docs are wrong."));
+    }
+}
+
+#[tokio::test]
+async fn an_agent_that_prints_its_prompt_leaves_no_note_with_it() {
+    let agent = FakeAgent::new().step(Step::RecordArgs).exit(0);
+    let mut fixture = Fixture::new(&agent);
+    fixture.agent.command = "/bin/echo".to_owned();
+    fixture.agent.args = vec!["{prompt}".to_owned()];
+
+    let task = fixture
+        .run(&format!("Explain:\n{WITH_NOTE}"), std::future::pending())
+        .await;
+
+    assert_eq!(task.state, TaskState::Verifying);
+    let printed = std::fs::read_to_string(fixture.logs.join("agent.stdout")).unwrap();
+    assert!(printed.contains(FORM), "{printed}");
+    assert_eq!(fixture.notes(), []);
+}
+
+#[tokio::test]
+async fn a_task_that_would_be_passed_again_is_verified_if_the_agent_left_a_note() {
+    for (says, instead, state) in [
+        ("Done.", Trigger::NothingChanged, TaskState::Passed),
+        (WITH_NOTE, Trigger::NothingChanged, TaskState::Verifying),
+        (WITH_NOTE, Trigger::NothingFixed, TaskState::Failed),
+    ] {
+        let mut fixture = Fixture::new(&FakeAgent::new().step(Step::Stdout(says.to_owned())));
+
+        let task = fixture
+            .run_unless_unchanged("a prompt", std::future::pending(), Some(instead))
+            .await;
+
+        assert_eq!(task.state, state, "{instead} after {says:?}");
+    }
 }
 
 #[tokio::test]

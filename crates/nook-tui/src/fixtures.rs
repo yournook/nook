@@ -7,11 +7,12 @@ use nook_core::changes::{Change, ChangesSoFar, Content, FileSoFar};
 use nook_core::commits::TaskCommit;
 use nook_core::config::{OnFail, RiskLevel};
 use nook_core::event::{
-    CheckOutcome, CheckResult, CheckStarted, DiffSummary, Event as Recorded, FileChange,
+    AgentNote, CheckOutcome, CheckResult, CheckStarted, DiffSummary, Event as Recorded, FileChange,
     MatchedRiskRule, PullRequest, RecordedEvent, Risk, Signal, SignalKind, Subject,
 };
 use nook_core::fix::{Fault, FaultReport, FixPlan};
 use nook_core::issue::{Issue, OpenIssue, OpenIssues};
+use nook_core::note::{FORM, LastMessage, NOTE_LEFT};
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::Response;
 use nook_core::pull_request::{
@@ -95,7 +96,78 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         pull_request_unreachable: None,
         push_failed: None,
         issue: None,
+        note: None,
     }
+}
+
+/// A note of an agent, complete and not cut.
+pub(crate) fn note(text: &str) -> AgentNote {
+    AgentNote {
+        text: text.to_owned(),
+        is_cut: false,
+        is_complete: true,
+    }
+}
+
+/// Task 11 of [`like_the_design`], whose agent left a note while every gate passed, and
+/// its results.
+pub(crate) fn with_a_note() -> (TaskOverview, Results) {
+    const NOTE: &str = "A retry can hang in the mailer\n\n\
+                        If the server closes the connection while send() waits, the loop in \
+                        src/mailer.rs never ends. I did not change it, because the task is about \
+                        the logger. It needs an issue of its own.";
+    let (mut tasks, _) = like_the_design();
+    let mut overview = by_id(&mut tasks, 11).clone();
+    let detail = format!("{NOTE_LEFT}A retry can hang in the mailer");
+    overview.task.state = TaskState::NeedsReview;
+    overview.task.reason = format!("every check passed, but {detail}");
+    overview.note = Some("A retry can hang in the mailer".to_owned());
+    let files = [("src/mailer.rs", Some((12, 5)))];
+    let results = changed(results(&overview), &["Use the new logger"], &files);
+    let mut results = checked(results, "test", 0, OnFail::Fail);
+    let run = &mut results.details.agent_runs[0];
+    run.note = Some(note(NOTE));
+    run.last_message = Some(LastMessage {
+        text: format!(
+            "The mailer uses the new logger now, and every test passes.\n\n\
+             <nook-note>\n{NOTE}\n</nook-note>"
+        ),
+        is_cut: false,
+    });
+    let subject = Some(Subject::Note { run: 1 });
+    results.details.signals = vec![signal(SignalKind::NoteLeft, subject, &detail)];
+    (overview, results)
+}
+
+/// The screens of [`with_a_note`], by the name of the picture: the board with its card,
+/// its details, the last message of the agent in them, and the question before it is
+/// approved.
+pub(crate) fn note_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
+    let board = || {
+        let (overview, results) = with_a_note();
+        let (tasks, _) = like_the_design();
+        let mut app = app(scheme, tasks);
+        put(&mut app, overview);
+        app.spaces.shown_mut().select(results.details.task.id);
+        app.settle_details();
+        render(&mut app, size.0, size.1);
+        (app, results)
+    };
+    let details = |keys| {
+        let (mut app, results) = board();
+        open(&mut app, results, &text_like_the_design);
+        press_keys(&mut app, keys);
+        app
+    };
+    let (mut card, results) = board();
+    give_results(&mut card, results);
+    vec![
+        ("board-note", card),
+        ("details-note", details("")),
+        // Below the note is the gate.
+        ("details-last-message", details("jj")),
+        ("approve-note", details("a")),
+    ]
 }
 
 /// What the daemon has just found out about the usage.
@@ -785,6 +857,8 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         prompt: overview.prompt.clone(),
         agent_prompt: overview.prompt.clone(),
         fix: Vec::new(),
+        last_message: None,
+        note: None,
     };
     let details = TaskDetails {
         task: overview.task.clone(),
@@ -824,6 +898,8 @@ pub(crate) fn agent_run(run: u32, agent: &str, prompt: &str, whole: &str) -> Age
         prompt: Some(prompt.to_owned()),
         agent_prompt: Some(whole.to_owned()),
         fix: Vec::new(),
+        last_message: None,
+        note: None,
     }
 }
 
@@ -860,7 +936,7 @@ pub(crate) fn asked_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static s
                        in this worktree and on the branch nook/11.\n\n\
                        ## The pull request conflicts with main\n\n\
                        Merge origin/main.";
-    let skilled = |prompt| format!("/pstack:poteto-mode {prompt}");
+    let skilled = |prompt| format!("/pstack:poteto-mode {prompt}\n\n{FORM}");
     let poteto = |run, prompt| agent_run(run, "claude-poteto", prompt, &skilled(prompt));
     let shown = |runs| {
         let (tasks, _) = like_the_design();
@@ -876,7 +952,7 @@ pub(crate) fn asked_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static s
         press_keys(&mut app, "o");
         app
     };
-    let first = agent_run(1, "claude", ASKED, ASKED);
+    let first = agent_run(1, "claude", ASKED, &format!("{ASKED}\n\n{FORM}"));
     let fix = fix_run(2, "claude-poteto", FIX, &skilled(FIX));
     vec![
         ("asked", shown(vec![poteto(1, ASKED)])),

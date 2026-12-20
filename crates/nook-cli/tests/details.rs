@@ -101,8 +101,10 @@ fn each_commit_of_a_task_shows_its_own_changes() {
     let terminal = fixture.open("✓ 1 ");
     terminal.wait_for_text(LONG, "commits  3");
 
-    // Past what was asked and the gate.
-    terminal.send(b"j");
+    // Nothing more is added to the list after this.
+    terminal.wait_for_text(LONG, "no pull request");
+    // From the top past what was asked, the whole text, and the reason, to the gate.
+    terminal.send(b"gjjj");
     for name in ["first", "second", "third"] {
         terminal.send(b"j");
         terminal.wait_for_text(LONG, &format!("+text of the {name}"));

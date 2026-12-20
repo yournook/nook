@@ -24,10 +24,10 @@ use crate::field::Field;
 use crate::fixtures::{
     LANGUAGES, app, asked_screens, changed, checked, failed_and_in_conflict, four_projects, github,
     give_results, in_state, like_the_design, like_the_design_with_pull_requests, main_moved_on,
-    managing, many_projects, mika_asks_for_changes, named, no_plan, no_project, now, open,
-    press_keys, pull_request, put, render, render_at, results, review_details, several_signals,
-    talk_to, talking_like_the_design, task, tell, test_fails_on_github, text, text_like_the_design,
-    third_gate_runs, usage, verifying, with_check, with_review,
+    managing, many_projects, mika_asks_for_changes, named, no_plan, no_project, note_screens, now,
+    open, press_keys, pull_request, put, render, render_at, results, review_details,
+    several_signals, talk_to, talking_like_the_design, task, tell, test_fails_on_github, text,
+    text_like_the_design, third_gate_runs, usage, verifying, with_check, with_review,
 };
 use crate::help::Topic;
 use crate::parts::control;
@@ -281,6 +281,19 @@ fn what_was_asked_has_every_run_and_what_nook_added() {
                     .into_iter()
                     .nth(at)
                     .unwrap()
+            };
+            golden_of(screen().0, &ALL, size, || screen().1);
+        }
+    }
+}
+
+#[test]
+fn a_note_of_the_agent_is_on_the_card_in_the_details_and_in_the_question() {
+    for size in SIZES {
+        for at in 0..4 {
+            let screen = || {
+                let mut screens = note_screens(Scheme::Dark, size).into_iter();
+                screens.nth(at).unwrap()
             };
             golden_of(screen().0, &ALL, size, || screen().1);
         }

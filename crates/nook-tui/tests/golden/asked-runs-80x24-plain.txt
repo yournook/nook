@@ -12,12 +12,12 @@
  ┃│   ccccccc Use the new logger                                             │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 5 more ─╯┃
  ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
- ┃│ 2 runs, last one first · Nook added text before the prompt               │┃
+ ┃│ 2 runs, last one first · Nook added text before and after the prompt     │┃
  ┃│ run 2, the last one  claude-poteto                                       │┃
  ┃│ Log the address of the receiver too                                      │┃
  ┃│                                                                          │┃
  ┃│ Support needs it to find a lost mail.                                    │┃
- ┃╰────────────────────────────────────────────────────────────── 1-5 of 12 ─╯┃
+ ┃╰────────────────────────────────────────────────────────────── 1-5 of 16 ─╯┃
  ┃                                                                            ┃
  ┃  space keys   q close   p pull request   i talk   D drop   tab next        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
@@ -133,7 +133,9 @@
 14:40-43 dim
 14:45-50 dim
 14:52-54 dim
-14:56-61 dim
+14:56-60 dim
+14:62-64 dim
+14:66-71 dim
 14:77-77 dim
 14:78-78 bold
 15:1-1 bold

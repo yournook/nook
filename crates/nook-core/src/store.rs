@@ -27,9 +27,10 @@ use tokio::sync::watch;
 
 use crate::Error;
 use crate::event::{
-    AgentPrompted, CheckResult, CheckStarted, CommitRecorded, ConfigRecorded, DiffSummary, Event,
-    ProcessGroupStarted, PullRequest, PushFailed, RecordedEvent, RefsChanged, Risk, SignalsFound,
-    StateChanged, TaskCreated, WorktreeCreated, WorktreePrepared, from_millis, to_millis,
+    AgentNote, AgentPrompted, CheckResult, CheckStarted, CommitRecorded, ConfigRecorded,
+    DiffSummary, Event, ProcessGroupStarted, PullRequest, PushFailed, RecordedEvent, RefsChanged,
+    Risk, SignalsFound, StateChanged, TaskCreated, WorktreeCreated, WorktreePrepared, from_millis,
+    to_millis,
 };
 use crate::paths::NookDir;
 use crate::project::ProjectName;
@@ -211,6 +212,8 @@ CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree)
     "",
     // The `title` in the `task_created` event, which an older nook would ignore.
     "ALTER TABLE tasks ADD COLUMN title TEXT;",
+    // The `note_left` event and the signal `note_left`.
+    "ALTER TABLE tasks ADD COLUMN note TEXT;",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -225,7 +228,7 @@ const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM ev
 /// `apply_to_tasks` binds them.
 const TASK_COLUMNS: &str = "id, branch, worktree, state, reason, created_at, prompt, state_since, running_check, \
      previous_state, interactive, commit_hash, pull_request, issue, \
-     pull_request_status, pull_request_unreachable, push_failed, title";
+     pull_request_status, pull_request_unreachable, push_failed, title, note";
 
 /// The tasks of a project and the last event they are derived from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -686,6 +689,16 @@ impl EventStore {
         self.record(id, &Event::AgentPrompted(prompted))
     }
 
+    /// Records the note that the agent of a task left.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub(crate) fn record_note(&mut self, id: TaskId, note: AgentNote) -> Result<(), Error> {
+        self.record(id, &Event::NoteLeft(note))
+    }
+
     /// Records the configuration that a task runs with.
     ///
     /// # Errors
@@ -969,7 +982,7 @@ fn apply_to_tasks(
             let issue = created.issue.as_ref().map(to_json).transpose()?;
             conn.execute(
                 &format!(
-                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL, ?8, NULL, NULL, ?9, NULL, NULL, NULL, ?10)"
+                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL, ?8, NULL, NULL, ?9, NULL, NULL, NULL, ?10, NULL)"
                 ),
                 params![
                     id,
@@ -988,8 +1001,8 @@ fn apply_to_tasks(
         Event::StateChanged(change) => {
             conn.execute(
                 "UPDATE tasks SET state = ?2, reason = ?3, state_since = ?4, running_check = NULL, \
-                 previous_state = ?5, interactive = COALESCE(?6, interactive), push_failed = NULL \
-                 WHERE id = ?1",
+                 previous_state = ?5, interactive = COALESCE(?6, interactive), push_failed = NULL, \
+                 note = CASE WHEN ?7 THEN NULL ELSE note END WHERE id = ?1",
                 params![
                     id,
                     change.to,
@@ -997,7 +1010,14 @@ fn apply_to_tasks(
                     recorded_at,
                     change.from,
                     change.interactive(),
+                    change.decision.is_some(),
                 ],
+            )?;
+        }
+        Event::NoteLeft(note) => {
+            conn.execute(
+                "UPDATE tasks SET note = ?2 WHERE id = ?1",
+                params![id, note.first_line()],
             )?;
         }
         Event::CheckStarted(started) => {
@@ -1252,6 +1272,7 @@ fn task_from_row(row: &Row<'_>) -> rusqlite::Result<Task> {
         pull_request_unreachable: json_from_row(row, 15)?,
         push_failed: json_from_row(row, 16)?,
         given_title: title_from_row(row, 17)?,
+        note: row.get(18)?,
     })
 }
 
@@ -1301,10 +1322,10 @@ mod tests {
     use crate::Error;
     use crate::config::OnFail;
     use crate::event::{
-        AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile,
-        Decider, Decision, DiffSummary, Event, FileChange, PullRequest, RefChange, RefsChanged,
-        SharedLink, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
-        WorktreePrepared, from_millis,
+        AgentNote, AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded,
+        CopiedFile, Decider, Decision, DiffSummary, Event, FileChange, PullRequest, RefChange,
+        RefsChanged, SharedLink, Signal, SignalKind, SignalsFound, StateChanged, Subject,
+        TaskCreated, Verdict, WorktreePrepared, from_millis,
     };
     use crate::issue::Issue;
     use crate::paths::NookDir;
@@ -1792,6 +1813,7 @@ mod tests {
                     old: Some("ba5e".to_owned()),
                     new: None,
                 })),
+                signal(Some(Subject::Note { run: 2 })),
             ],
         };
         store.record_signals(id, found).unwrap();
@@ -1819,6 +1841,7 @@ mod tests {
                 signal(serde_json::json!({
                     "type": "ref", "name": "refs/heads/main", "old": "ba5e", "new": null,
                 })),
+                signal(serde_json::json!({ "type": "note", "run": 2 })),
             ] })
         );
     }
@@ -2396,6 +2419,89 @@ VALUES (1, 'b', '/w', 'passed', 'r', 1000, 2000,
         assert_eq!(tasks[1].issue, None);
         store.rebuild().unwrap();
         assert_eq!(store.tasks().unwrap(), tasks);
+    }
+
+    fn note(text: &str) -> AgentNote {
+        AgentNote {
+            text: text.to_owned(),
+            is_cut: false,
+            is_complete: true,
+        }
+    }
+
+    #[test]
+    fn the_last_note_of_a_task_is_kept_until_a_person_decides_and_is_rebuilt() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        store.create_task(|_| created("nook/2")).unwrap();
+        let data = |store: &EventStore| {
+            let sql = "SELECT data FROM events WHERE kind = 'note_left'";
+            let data: String = store.conn.query_row(sql, [], |row| row.get(0)).unwrap();
+            serde_json::from_str::<serde_json::Value>(&data).unwrap()
+        };
+
+        store.record_note(id, note("first\nmore")).unwrap();
+        assert_eq!(
+            data(&store),
+            serde_json::json!({ "text": "first\nmore", "is_cut": false, "is_complete": true })
+        );
+        store.record_note(id, note("second")).unwrap();
+        let failed = change(TaskState::Preparing, TaskState::NeedsReview, "look");
+        let task = store.change_state(id, failed).unwrap();
+        assert_eq!(task.note.as_deref(), Some("second"));
+        let tasks = store.tasks().unwrap();
+        assert_eq!(tasks[1].note, None);
+        store.rebuild().unwrap();
+        assert_eq!(store.tasks().unwrap(), tasks);
+
+        let approved = StateChanged {
+            decision: Some(Decision {
+                by: Decider::User,
+                commit: "c0ffee".to_owned(),
+                verdict: Verdict::Approved { reason: None },
+            }),
+            ..change(TaskState::NeedsReview, TaskState::Passed, "read")
+        };
+        assert_eq!(store.change_state(id, approved).unwrap().note, None);
+        store.rebuild().unwrap();
+        assert_eq!(store.task(id).unwrap().note, None);
+    }
+
+    #[test]
+    fn a_database_from_before_notes_keeps_its_tasks_and_can_record_one() {
+        let fixture = Fixture::new();
+        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
+        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
+        let before = MIGRATIONS
+            .iter()
+            .position(|migration| migration.contains("COLUMN note"))
+            .unwrap();
+        for migration in &MIGRATIONS[..before] {
+            old.execute_batch(migration).unwrap();
+        }
+        old.pragma_update(None, "user_version", before).unwrap();
+        old.execute_batch(
+            r#"
+INSERT INTO events (task_id, kind, data, recorded_at) VALUES
+(1, 'task_created', '{"branch":"b1","worktree":"/w1","state":"running","reason":"r"}', 1000);
+INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since) VALUES
+(1, 'b1', '/w1', 'running', 'r', 1000, 1000);
+"#,
+        )
+        .unwrap();
+        drop(old);
+
+        let mut store = fixture.open();
+
+        let tasks = store.tasks().unwrap();
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0].note, None);
+        store.rebuild().unwrap();
+        assert_eq!(store.tasks().unwrap(), tasks);
+        store.record_note(tasks[0].id, note("look")).unwrap();
+        let task = store.task(tasks[0].id).unwrap();
+        assert_eq!(task.note.as_deref(), Some("look"));
     }
 
     #[test]

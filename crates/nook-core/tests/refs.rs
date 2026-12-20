@@ -26,13 +26,14 @@ fn config(gate: &str) -> String {
 fn config_with_slots(slots: usize, gate: &str) -> String {
     format!(
         "max_parallel = {slots}\n\
-         [[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\nargs = [\"{{prompt}}\"]\n\
+         [[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\n\
+         args = [\"-c\", 'exec \"$(echo \"$1\" | head -n 1)\"', \"agent\", \"{{prompt}}\"]\n\
          [[gate]]\nname = \"test\"\ncommand = \"{gate}\"\n"
     )
 }
 
 /// The project `app`, with two slots unless a test asks for another number. The
-/// prompt of a task is the path of the script that its agent runs.
+/// first line of the prompt of a task is the path of the script that its agent runs.
 struct Fixture {
     home: TempHome,
     repo: TestRepo,

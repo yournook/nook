@@ -15,12 +15,12 @@ use crate::action::Action;
 use crate::app::{App, Board, Bottom, Group, Hits, Layout, LeaveKey, Link};
 use crate::canvas::{Canvas, THIN};
 use crate::card::{self, CARD_HEIGHT, age, hue_of, mark, reason, text_styles, title};
-use crate::details::{about_of, kind_of, was_looked_at};
+use crate::details::{fit_about, kind_of, was_looked_at};
 use crate::motion::{Mark, Motion};
 use crate::parts::{Button, ButtonHits, Look, buttons, columns, foot, message, row_ground, titled};
 use crate::projects::{DOCK_WIDTH, LIST_WIDTH};
 use crate::reader::Results;
-use crate::text::{fit, fit_end, width, wrap};
+use crate::text::{fit, width, wrap};
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
 use crate::{
     closed, dialog, form_view, help_view, menu, project_form_view, projects_view, talk, talk_view,
@@ -601,7 +601,7 @@ fn signals(app: &App, results: &Results, canvas: &mut Canvas<'_>, area: Rect) {
     let (mut x, mut y) = (area.x, area.y);
     for signal in &results.details.signals {
         let kind = kind_of(signal);
-        let about = fit_end(&about_of(signal).unwrap_or_default(), ABOUT_WIDTH);
+        let about = fit_about(signal, ABOUT_WIDTH).unwrap_or_default();
         let wanted = 2 + columns(&kind) + u16::from(!about.is_empty()) + columns(&about);
         if x > area.x && x + wanted > end {
             (x, y) = (area.x, y + 1);

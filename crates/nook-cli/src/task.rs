@@ -19,7 +19,7 @@ use nook_core::task_log::SETTLED;
 use nook_core::worktree::{DropOutcome, KeptBecause, Outcome};
 
 use nook_client as client;
-use nook_client::text::one_line;
+use nook_client::text::{lines, one_line};
 
 use crate::terminal::{self, Copier};
 use crate::{current_project, session, status};
@@ -97,6 +97,55 @@ pub fn log(id: TaskId, choice: Option<LogChoice>) -> anyhow::Result<()> {
         return Ok(());
     }
     copier.finish()
+}
+
+/// Prints the last message of the agent of the task `id` of the project of the current
+/// directory: of `run`, or else of the latest run that has one.
+pub fn message(id: TaskId, run: Option<u32>) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let details = client::connect(&nook)?.task_details(project, id)?;
+    let runs = &details.agent_runs;
+    if let Some(run) = run
+        && !runs.iter().any(|report| report.run == run)
+    {
+        let existing: Vec<_> = runs.iter().map(|report| report.run.to_string()).collect();
+        bail!(
+            "the agent of task {id} has no run {run}; its runs are: {}",
+            existing.join(", ")
+        );
+    }
+    let said = runs
+        .iter()
+        .filter(|report| run.is_none_or(|run| report.run == run))
+        .rev()
+        .find_map(|report| Some((report.run, report.last_message.as_ref()?)));
+    let Some((said_in, message)) = said else {
+        let of_run = run.map_or_else(String::new, |run| format!(" in run {run}"));
+        bail!(
+            "task {id} has no last message{of_run}: an agent has one once it has ended, if it \
+             printed something, you did not talk to it, and its log still exists"
+        );
+    };
+    // Beside the message, so that the output is only what the agent said.
+    if run.is_none()
+        && let Some(last) = runs.last()
+        && last.run != said_in
+    {
+        eprintln!(
+            "This is from run {said_in}. Run {} has no last message.",
+            last.run
+        );
+    }
+    if message.is_cut {
+        let log = details
+            .logs
+            .iter()
+            .find(|log| log.run == said_in && log.name == "agent");
+        let log = log.map_or_else(String::new, |log| log.stdout.display().to_string());
+        eprintln!("The agent printed more before this: {}", one_line(&log));
+    }
+    terminal::print(&(lines(&message.text) + "\n"))
 }
 
 /// The log of the step called `step`: the latest one with that name, or else the

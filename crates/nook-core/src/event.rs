@@ -63,6 +63,10 @@ pub enum Event {
     /// The whole text for the agent was put together, right before its start.
     #[serde(rename = "agent_prompted")]
     AgentPrompted(AgentPrompted),
+    /// The agent left a note for the user in its last message. Recorded once for a run,
+    /// after the agent has ended.
+    #[serde(rename = "note_left")]
+    NoteLeft(AgentNote),
     /// A check is about to run.
     #[serde(rename = "check_started")]
     CheckStarted(CheckStarted),
@@ -452,8 +456,23 @@ pub struct AgentPrompted {
     /// The name of the agent.
     pub agent: String,
     /// The whole text: the `prompt` of the agent with what the user wrote in
-    /// place of `{task}`.
+    /// place of `{task}`, and after it [`FORM`](crate::note::FORM) if nobody talks to the
+    /// agent.
     pub prompt: String,
+}
+
+/// The data of [`Event::NoteLeft`]: what the agent wants somebody to know. The agent
+/// wrote it, so it can be wrong.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentNote {
+    /// The text, which is never blank and has no control characters other than line
+    /// breaks.
+    pub text: String,
+    /// Whether the note was too long and only its beginning is here.
+    pub is_cut: bool,
+    /// Whether the note had its beginning and its end. Without one of them, `text` can
+    /// have more of the last message than what was meant as the note.
+    pub is_complete: bool,
 }
 
 /// The data of [`Event::ConfigRecorded`]: the settings of both files, merged, as
@@ -578,6 +597,11 @@ pub enum Subject {
         /// What it held after, or `None` if it was deleted.
         new: Option<String>,
     },
+    /// The note that an agent left.
+    Note {
+        /// The run of the agent, counted from 1.
+        run: u32,
+    },
 }
 
 impl fmt::Display for Subject {
@@ -590,6 +614,7 @@ impl fmt::Display for Subject {
             } => write!(f, "{path}:{line}"),
             Self::Check { name } => write!(f, "check {name:?}"),
             Self::Ref { name, .. } => f.write_str(name),
+            Self::Note { run } => write!(f, "note of run {run}"),
         }
     }
 }
@@ -621,6 +646,8 @@ pub enum SignalKind {
     /// A branch or tag other than the task branch, or a shared Git setting,
     /// changed while the task ran.
     RefChanged,
+    /// The agent left a note for the user, and nobody has decided about the task since.
+    NoteLeft,
 }
 
 impl SignalKind {
@@ -637,6 +664,7 @@ impl SignalKind {
             Self::TestWeakened => "test_weakened",
             Self::TestsNotCompared => "tests_not_compared",
             Self::RefChanged => "ref_changed",
+            Self::NoteLeft => "note_left",
         }
     }
 }

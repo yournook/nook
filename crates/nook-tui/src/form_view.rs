@@ -1,6 +1,7 @@
 //! Drawing the dialogs that ask before something is done.
 
 use nook_client::text::one_line;
+use nook_core::event::SignalKind;
 use nook_core::fix::{Fault, FixPlan};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
@@ -12,7 +13,7 @@ use crate::action::{Action, is_cancelled_by_dropping};
 use crate::app::App;
 use crate::canvas::{Canvas, THIN};
 use crate::card::title;
-use crate::details::{about_of, kind_of, was_looked_at};
+use crate::details::{fit_about, kind_of, was_looked_at};
 use crate::field::Field;
 use crate::form::{Form, Known, Purpose, Row, sentence};
 use crate::issues::Way;
@@ -756,8 +757,9 @@ fn approval(app: &App, task: TaskId, theme: Theme, room: usize, says: &mut Says)
                     ("●", theme.fg(Hue::Yellow))
                 };
                 let gap = " ".repeat(widest - width(kind));
-                let about = about_of(signal).unwrap_or_else(|| signal.detail.clone());
-                let about = fit_end(&about, room.saturating_sub(widest + 4));
+                let room_for_about = room.saturating_sub(widest + 4);
+                let about = fit_about(signal, room_for_about)
+                    .unwrap_or_else(|| fit_end(&signal.detail, room_for_about));
                 let line = format!("{mark} {kind}{gap}  {about}");
                 says.reasons.push((fit(&line, room), style));
             }
@@ -772,6 +774,12 @@ fn approval(app: &App, task: TaskId, theme: Theme, room: usize, says: &mut Says)
                     let line = format!("You have not looked at {left} of {count} (●).");
                     after(&line, theme.bold(Hue::Text));
                 }
+            }
+            if signals
+                .iter()
+                .any(|signal| signal.kind == SignalKind::NoteLeft)
+            {
+                after("This says that you have read the note of the agent.", text);
             }
         }
     }

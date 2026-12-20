@@ -4,28 +4,28 @@
     ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
 ▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ 2 runs, last one first · Nook added text before the prompt  │┃d ┃
-    ┃│ ▸ fix: CI failed: test, co…  claude-poteto │ │ run 2, the last one  claude-poteto                          │┃━━┛
-    ┃│   the whole text for the agent             │ │ fix: CI failed: test, conflict with main                    │┃
-    ┃│ gates  run 1 of 2                          │ │ Nook wrote this prompt, and you confirmed it.               │┃ ─╮
-    ┃│   ✓ test                              2.3s │ │                                                             │┃… │
-    ┃│ commits  1                                 │ │ Fix what is wrong with task 11. An agent worked on it befor │┃d │
-    ┃│   ccccccc Use the new logger               │ │ e you, in this worktree and on the branch nook/11.          │┃──╯
-    ┃│ changes  1 file                            │ │                                                             │┃
-    ┃│   src/mailer.rs                     +12 -5 │ │ ## The pull request conflicts with main                     │┃
-    ┃│ logs                                       │ │                                                             │┃
-    ┃│   setup                                    │ │ Merge origin/main.                                          │┃
-    ┃│   agent                                    │ │                                                             │┃
-    ┃│                                            │ │ Nook added before it: /pstack:poteto-mode                   │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │ run 1  claude-poteto                                        │┃
-    ┃│                                            │ │ Use the new logger in the mailer                            │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │ The old one writes to a file that nobody reads.             │┃
+    ┃│ asked                                      │ │ 2 runs, last one first · Nook added text before and after t │┃d ┃
+    ┃│ ▸ fix: CI failed: test, co…  claude-poteto │ │ he prompt                                                   │┃━━┛
+    ┃│   the whole text for the agent             │ │ run 2, the last one  claude-poteto                          │┃
+    ┃│ gates  run 1 of 2                          │ │ fix: CI failed: test, conflict with main                    │┃ ─╮
+    ┃│   ✓ test                              2.3s │ │ Nook wrote this prompt, and you confirmed it.               │┃… │
+    ┃│ commits  1                                 │ │                                                             │┃d │
+    ┃│   ccccccc Use the new logger               │ │ Fix what is wrong with task 11. An agent worked on it befor │┃──╯
+    ┃│ changes  1 file                            │ │ e you, in this worktree and on the branch nook/11.          │┃
+    ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
+    ┃│ logs                                       │ │ ## The pull request conflicts with main                     │┃
+    ┃│   setup                                    │ │                                                             │┃
+    ┃│   agent                                    │ │ Merge origin/main.                                          │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │ Nook added before it: /pstack:poteto-mode                   │┃
-    ┃│                                            │ │                                                             │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │ Nook added after it: Nook, which started you, adds this: no │┃
+    ┃│                                            │ │ body can answer you while you work. If you found something  │┃
+    ┃│                                            │ │ outside this task that a person has to deal with, or could  │┃
+    ┃│                                            │ │ not make a decision that is theirs, end your last message w │┃
+    ┃│                                            │ │ ith a note: a line with <nook-note>, then what they have to │┃
+    ┃│                                            │ │  know, then a line with </nook-note>. A report of what you  │┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰──────────────────────────────────────────────── 1-14 of 23 ─╯┃   │
     ┃  p Open a pull request   i Talk to the agent                                                                 ┃   │
     ┃                                                                                                              ┃e  │
     ┃  space keys   q close   D drop   tab next                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
@@ -117,7 +117,8 @@
 6:90-93 dim
 6:95-100 dim
 6:102-104 dim
-6:106-111 dim
+6:106-110 dim
+6:112-112 dim
 6:114-114 dim
 6:115-115 bold
 6:116-116 dim
@@ -131,25 +132,20 @@
 7:36-48 dim
 7:50-50 bold
 7:52-52 dim
-7:54-56 bold
-7:58-59 bold
-7:61-63 bold
-7:65-68 bold
-7:70-72 bold
-7:75-87 bold
+7:54-55 dim
+7:57-62 dim
 7:114-114 dim
 7:115-115 bold
 7:116-118 dim
 8:4-5 bold
 8:50-50 bold
 8:52-52 dim
-8:54-57 dim
-8:59-60 dim
-8:62-68 dim
-8:70-74 dim
-8:76-83 dim
-8:85-88 dim
-8:90-93 dim
+8:54-56 bold
+8:58-59 bold
+8:61-63 bold
+8:65-68 bold
+8:70-72 bold
+8:75-87 bold
 8:114-114 dim
 8:115-115 bold
 9:4-5 bold
@@ -161,13 +157,12 @@
 9:50-50 bold
 9:52-52 dim
 9:54-57 dim
-9:59-63 dim
-9:65-68 dim
-9:70-76 dim
-9:78-80 dim
-9:82-84 dim
-9:86-94 dim
-9:96-98 dim
+9:59-60 dim
+9:62-68 dim
+9:70-74 dim
+9:76-83 dim
+9:85-88 dim
+9:90-93 dim
 9:114-114 dim
 9:115-115 bold
 9:117-118 dim
@@ -176,6 +171,14 @@
 10:45-48 dim
 10:50-50 bold
 10:52-52 dim
+10:54-57 dim
+10:59-63 dim
+10:65-68 dim
+10:70-76 dim
+10:78-80 dim
+10:82-84 dim
+10:86-94 dim
+10:96-98 dim
 10:114-114 dim
 10:115-115 bold
 10:116-116 dim
@@ -229,64 +232,129 @@
 18:4-5 bold
 18:50-50 bold
 18:52-52 dim
-18:54-57 dim
-18:59-63 dim
-18:65-70 dim
-18:72-74 dim
-18:76-94 dim
 18:114-114 dim
 18:115-115 bold
 19:4-5 bold
 19:50-50 bold
 19:52-52 dim
+19:54-57 dim
+19:59-63 dim
+19:65-70 dim
+19:72-74 dim
+19:76-94 dim
 19:114-114 dim
 19:115-115 bold
 20:4-5 bold
 20:50-50 bold
 20:52-52 dim
-20:54-56 bold
-20:58-58 bold
-20:61-73 bold
 20:114-114 dim
 20:115-115 bold
 21:4-5 bold
 21:50-50 bold
 21:52-52 dim
+21:54-57 dim
+21:59-63 dim
+21:65-69 dim
+21:71-73 dim
+21:75-79 dim
+21:81-85 dim
+21:87-93 dim
+21:95-98 dim
+21:100-103 dim
+21:105-109 dim
+21:111-112 dim
 21:114-114 dim
 21:115-115 bold
 22:4-5 bold
 22:50-50 bold
 22:52-52 dim
+22:54-57 dim
+22:59-61 dim
+22:63-68 dim
+22:70-72 dim
+22:74-78 dim
+22:80-82 dim
+22:84-88 dim
+22:90-91 dim
+22:93-95 dim
+22:97-101 dim
+22:103-111 dim
 22:114-114 dim
 22:115-115 bold
 23:4-5 bold
 23:50-50 bold
 23:52-52 dim
+23:54-60 dim
+23:62-65 dim
+23:67-70 dim
+23:72-75 dim
+23:77-77 dim
+23:79-84 dim
+23:86-88 dim
+23:90-91 dim
+23:93-96 dim
+23:98-102 dim
+23:104-105 dim
+23:107-111 dim
 23:114-114 dim
 23:115-115 bold
 24:4-5 bold
 24:50-50 bold
 24:52-52 dim
+24:54-56 dim
+24:58-61 dim
+24:63-63 dim
+24:65-72 dim
+24:74-77 dim
+24:79-80 dim
+24:82-88 dim
+24:90-92 dim
+24:94-97 dim
+24:99-102 dim
+24:104-110 dim
+24:112-112 dim
 24:114-114 dim
 24:115-115 bold
 25:4-5 bold
 25:50-50 bold
 25:52-52 dim
-25:54-57 dim
-25:59-63 dim
-25:65-70 dim
-25:72-74 dim
-25:76-94 dim
+25:54-56 dim
+25:58-58 dim
+25:60-64 dim
+25:66-66 dim
+25:68-71 dim
+25:73-76 dim
+25:78-89 dim
+25:91-94 dim
+25:96-99 dim
+25:101-104 dim
+25:106-109 dim
+25:111-112 dim
 25:114-114 dim
 25:115-115 bold
 26:4-5 bold
 26:50-50 bold
 26:52-52 dim
+26:55-59 dim
+26:61-64 dim
+26:66-66 dim
+26:68-71 dim
+26:73-76 dim
+26:78-90 dim
+26:92-92 dim
+26:94-99 dim
+26:101-102 dim
+26:104-107 dim
+26:109-111 dim
 26:114-114 dim
 26:115-115 bold
 26:116-119 dim
 27:4-50 bold
-27:52-114 dim
+27:52-100 dim
+27:102-105 dim
+27:107-108 dim
+27:110-111 dim
+27:113-114 dim
 27:115-115 bold
 27:119-119 dim
 28:4-4 bold

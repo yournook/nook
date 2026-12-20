@@ -317,7 +317,7 @@ fn details(details: &TaskDetails) -> String {
 
 /// What the agent was asked to do, with the agent and the prompt of each run if it
 /// ran more than once. The whole text that it got is left out if it is what the user
-/// wrote.
+/// wrote. After that, the notes that it left.
 fn agent_sections(runs: &[AgentReport]) -> String {
     let mut text = String::new();
     let several = runs.len() > 1;
@@ -350,6 +350,19 @@ fn agent_sections(runs: &[AgentReport]) -> String {
             let title = format!("whole text for the agent{of_run}");
             let _ = write!(text, "\n{title}\n{}", indented(whole));
         }
+    }
+    for run in runs {
+        let Some(note) = &run.note else { continue };
+        let of_run = if several {
+            format!(" of run {}", run.run)
+        } else {
+            String::new()
+        };
+        let caveat = note
+            .caveat()
+            .map_or_else(String::new, |caveat| format!("  ({caveat})\n"));
+        let text_of_note = indented(&note.text);
+        let _ = write!(text, "\nnote of the agent{of_run}\n{text_of_note}{caveat}");
     }
     text
 }

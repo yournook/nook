@@ -241,6 +241,11 @@ const AGENTS: Page = Page {
             ),
             says("first one", "Is used unless you choose another."),
             says("run 2", "The task went back to an agent or to the gates."),
+            says(
+                "note",
+                "The agent has to tell you something. The task goes on once you \
+                         approve it.",
+            ),
         ],
         &[
             says("{task}", "Stands for what you write, in the prompt there."),

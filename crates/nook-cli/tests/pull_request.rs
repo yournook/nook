@@ -13,7 +13,7 @@ use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{
-    FakeAgent, FakeGitHub, TempHome, Terminal, TerminalOptions, TestRepo, git, wait_until,
+    FakeAgent, FakeGitHub, Step, TempHome, Terminal, TerminalOptions, TestRepo, git, wait_until,
     write_executable,
 };
 use rustix::process::{Signal, kill_process};
@@ -787,6 +787,38 @@ fn an_approved_task_gets_a_pull_request_without_a_key() {
     assert_eq!(fixture.github.branch("nook/1"), Some(open.commit));
     let request = fixture.github.pull_requests().remove(0);
     assert!(request.contains("by a person: It is fine"), "{request}");
+}
+
+#[test]
+fn a_task_with_a_note_gets_a_pull_request_once_the_user_has_read_the_note() {
+    let fixture = Fixture::automatic();
+    let note = "A retry can \u{1b}[2Jhang.\nIt needs an issue of its own.";
+    let _ = FakeAgent::new()
+        .write("added", "x\n")
+        .step(Step::Stdout(format!("<nook-note>\n{note}\n</nook-note>\n")))
+        .write_to(fixture.home.path());
+    let _stop = fixture.started();
+    fixture.wait_for_state(TaskState::NeedsReview);
+    let why = fixture.refused(&["task", "pr", "1"]);
+    assert!(why.contains("only a passed task"), "{why}");
+
+    let terminal = fixture.terminal();
+    terminal.wait_for_text(LONG, "note: A retry can hang.");
+    terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "It needs an issue of its own.");
+    terminal.send(b"a");
+    terminal.wait_for_text(LONG, "This says that you have read the note of the agent.");
+    assert!(!fixture.github.a_push_arrived());
+    assert_eq!(fixture.github.pull_requests(), Vec::<String>::new());
+    terminal.send(b"\r");
+
+    let open = fixture.wait_for_pull_request();
+    assert_eq!(fixture.github.branch("nook/1"), Some(open.commit));
+    // The note is for the user, and the pull request can be public.
+    let request = fixture.github.pull_requests().remove(0);
+    assert!(request.contains("by a person"), "{request}");
+    assert!(!request.contains("hang"), "{request}");
+    assert!(!request.contains("nook-note"), "{request}");
 }
 
 #[test]

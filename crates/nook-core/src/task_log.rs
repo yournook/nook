@@ -116,6 +116,11 @@ fn stream(logs: &Path, name: &str, stream: &str) -> PathBuf {
     logs.join(format!("{name}.{stream}"))
 }
 
+/// The file with the standard output of the agent in `logs`, the directory of one run.
+pub(crate) fn agent_stdout(logs: &Path) -> PathBuf {
+    stream(logs, &Step::Agent.id(), "stdout")
+}
+
 /// The logs that exist in `logs`, the directory of one run, in the order the
 /// steps run.
 pub(crate) fn existing(logs: &Path) -> Vec<LogFiles> {

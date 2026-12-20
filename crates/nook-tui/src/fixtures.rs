@@ -978,7 +978,8 @@ pub(crate) fn asked_in(mut results: Results, runs: Vec<AgentReport>) -> Results 
 }
 
 /// What was asked in a task, after `o`, by the name of the picture: in one that ran once,
-/// in one that ran again with another prompt, and in one whose second run was a fix.
+/// in one that ran again with another prompt, in one whose second run was a fix, and in
+/// one whose agents got a long text before the prompt.
 pub(crate) fn asked_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     const ASKED: &str = "Use the new logger in the mailer\n\n\
                          The old one writes to a file that nobody reads.";
@@ -988,6 +989,13 @@ pub(crate) fn asked_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static s
                        in this worktree and on the branch nook/11.\n\n\
                        ## The pull request conflicts with main\n\n\
                        Merge origin/main.";
+    const RULES: &str = "You work in the repository of a shop.\n\
+                         Read CONTRIBUTING.md before you change anything.\n\
+                         Write a test for everything that you change.";
+    let ruled = |run, prompt| {
+        let whole = format!("{RULES}\n\n{prompt}\n\n{FORM}");
+        agent_run(run, "claude-rules", prompt, &whole)
+    };
     let skilled = |prompt| format!("/pstack:poteto-mode {prompt}\n\n{FORM}");
     let poteto = |run, prompt| agent_run(run, "claude-poteto", prompt, &skilled(prompt));
     let shown = |runs| {
@@ -1010,6 +1018,7 @@ pub(crate) fn asked_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static s
         ("asked", shown(vec![poteto(1, ASKED)])),
         ("asked-runs", shown(vec![first, poteto(2, AGAIN)])),
         ("asked-fix", shown(vec![poteto(1, ASKED), fix])),
+        ("asked-long", shown(vec![ruled(1, ASKED), ruled(2, AGAIN)])),
     ]
 }
 

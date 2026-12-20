@@ -280,7 +280,7 @@ fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
 #[test]
 fn what_was_asked_has_every_run_and_what_nook_added() {
     for size in SIZES {
-        for at in 0..3 {
+        for at in 0..4 {
             let screen = || {
                 asked_screens(Scheme::Dark, size)
                     .into_iter()

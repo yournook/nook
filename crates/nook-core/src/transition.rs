@@ -12,7 +12,7 @@ use crate::Error;
 use crate::event::{Decision, Retry, StateChanged, TaskCreated, Verdict};
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
-use crate::task::TaskState;
+use crate::task::{TaskState, TaskTitle};
 
 /// Something that happened to a task and may move it to another state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -296,6 +296,7 @@ impl TaskCreated {
             scope: Vec::new(),
             interactive: false,
             issue: None,
+            title: None,
         })
     }
 
@@ -321,6 +322,12 @@ impl TaskCreated {
     #[must_use]
     pub fn with_issue(self, issue: Option<Issue>) -> Self {
         Self { issue, ..self }
+    }
+
+    /// This task with `title` as the one that the user gave it, if they did.
+    #[must_use]
+    pub fn with_title(self, title: Option<TaskTitle>) -> Self {
+        Self { title, ..self }
     }
 
     /// This task with `scope` as the files that the user expects it to change.

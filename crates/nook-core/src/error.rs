@@ -173,6 +173,9 @@ pub enum Error {
     /// A name to show for a project is not valid.
     #[error("invalid project name {name:?}: {reason}")]
     InvalidDisplayName { name: String, reason: &'static str },
+    /// A title for a task is not valid.
+    #[error("invalid task title {title:?}: {reason}")]
+    InvalidTaskTitle { title: String, reason: &'static str },
     /// The path does not name a directory.
     #[error("{} is not a directory", path.display())]
     DirectoryNotFound { path: PathBuf },

@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":30}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":31}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
@@ -94,13 +94,13 @@ use crate::project::ProjectName;
 use crate::pull_request::{Plan, Target};
 use crate::status::{TaskDetails, TaskReport};
 use crate::subscription::{Slots, Subscription, TaskOverview};
-use crate::task::{Task, TaskId};
+use crate::task::{Task, TaskId, TaskTitle};
 use crate::terminal::{Attachment, TerminalSize};
 use crate::usage::{Usage, Watcher};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 30;
+pub const PROTOCOL_VERSION: u32 = 31;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -136,6 +136,10 @@ pub enum Request {
         /// The issue that the user started the task from, as they read it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         issue: Option<Issue>,
+        /// The title of the pull request and the commits, or the first line of the
+        /// prompt if missing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<TaskTitle>,
     },
     /// Creates a task whose agent the user talks to on a terminal. It answers
     /// [`Response::Task`] without waiting for it. [`Request::Attach`] gives access
@@ -158,6 +162,10 @@ pub enum Request {
         /// The issue that the user started the task from, as they read it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         issue: Option<Issue>,
+        /// The title of the pull request and the commits, or the first line of the
+        /// prompt if missing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<TaskTitle>,
     },
     /// Shows the terminal of an interactive agent and takes over the connection.
     /// It answers with the messages described in the module documentation, or with
@@ -779,6 +787,7 @@ impl Session {
                 scope,
                 prompt,
                 issue,
+                title,
             } => Command::Run {
                 project,
                 branch,
@@ -786,6 +795,7 @@ impl Session {
                 scope,
                 prompt,
                 issue,
+                title,
             },
             Request::RunInteractive {
                 project,
@@ -794,6 +804,7 @@ impl Session {
                 scope,
                 prompt,
                 issue,
+                title,
             } => Command::RunInteractive {
                 project,
                 branch,
@@ -801,6 +812,7 @@ impl Session {
                 scope,
                 prompt,
                 issue,
+                title,
             },
             Request::Wait { project, task } => Command::Wait { project, task },
             Request::FinishSession { project, task } => Command::FinishSession { project, task },
@@ -1013,6 +1025,7 @@ mod tests {
                 scope: vec!["src/**".parse().unwrap()],
                 prompt: "fix \"it\"\nnow".to_owned(),
                 issue: Some(sample_issue()),
+                title: Some("Fix \"it\"".parse().unwrap()),
             },
             Request::RunInteractive {
                 project: "app".parse().unwrap(),
@@ -1021,6 +1034,7 @@ mod tests {
                 scope: vec!["src/**".parse().unwrap()],
                 prompt: Some("fix it".to_owned()),
                 issue: Some(sample_issue()),
+                title: Some("Fix \"it\"".parse().unwrap()),
             },
             Request::RunInteractive {
                 project: "app".parse().unwrap(),
@@ -1029,6 +1043,7 @@ mod tests {
                 scope: Vec::new(),
                 prompt: None,
                 issue: None,
+                title: None,
             },
             Request::Attach {
                 project: "app".parse().unwrap(),
@@ -1426,6 +1441,7 @@ mod tests {
                 scope: vec!["src/**".parse().unwrap()],
                 interactive: true,
                 issue: Some(sample_issue()),
+                title: Some("Fix \"it\"".parse().unwrap()),
             }),
             Event::StateChanged(StateChanged {
                 from: TaskState::Queued,

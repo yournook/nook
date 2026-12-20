@@ -29,7 +29,7 @@ use nook_core::paths::NookDir;
 use nook_core::pattern::PathPattern;
 use nook_core::project::{DisplayName, Project, Registration, Registry};
 use nook_core::protocol::{Request, Response};
-use nook_core::task::TaskId;
+use nook_core::task::{TaskId, TaskTitle};
 use rustix::process::{Pid, Signal, getpid, kill_process, setsid, test_kill_process};
 
 use crate::task::LogChoice;
@@ -131,6 +131,14 @@ enum Command {
         /// them.
         #[arg(long, value_name = "PATTERN")]
         scope: Vec<PathPattern>,
+        /// The title of the pull request and of the commits that Nook makes, for the
+        /// people who read them [default: the first line of the prompt].
+        ///
+        /// The agent is not told about it. A later run of the task adds its number to
+        /// the commit, as in "Add a flag (run 2)". Each commit that Nook makes ends with
+        /// the number of the task, as in "Nook-Task: 12".
+        #[arg(long, value_name = "TEXT")]
+        title: Option<TaskTitle>,
         /// Wait until the task ends and print the result.
         ///
         /// Ctrl-C interrupts the task, or cancels it if it is still queued. A
@@ -380,7 +388,7 @@ enum TaskCommand {
     /// the pull request was closed and you want another one.
     ///
     /// Prints the repository, the branch, the number of commits, the title, and the
-    /// text, and then pushes without asking. The last line is the address of the pull
+    /// text, which has your prompt in a closed block, and then pushes without asking. The last line is the address of the pull
     /// request. If the branch already has an open one, the commits go to that one, and
     /// its title and text stay.
     ///
@@ -394,8 +402,8 @@ enum TaskCommand {
         /// The ID of the task.
         #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
         task_id: TaskId,
-        /// The title of a new pull request [default: the first line of what you wrote
-        /// for the task].
+        /// The title of a new pull request [default: the title of `nook run --title`,
+        /// or else the first line of what you wrote for the task].
         #[arg(long, value_name = "TEXT", value_parser = NonEmptyStringValueParser::new())]
         title: Option<String>,
         /// Open a new pull request as a draft.
@@ -505,18 +513,20 @@ fn run() -> anyhow::Result<ExitCode> {
             branch,
             agent,
             scope,
+            title,
             wait: _,
-        }) => run::run_interactive(prompt, branch, agent, scope)?,
+        }) => run::run_interactive(prompt, branch, agent, scope, title)?,
         Some(Command::Run {
             prompt,
             interactive: false,
             branch,
             agent,
             scope,
+            title,
             wait,
         }) => {
             let prompt = prompt.context("the parser requires a prompt")?;
-            return run::run(prompt, branch, agent, scope, wait);
+            return run::run(prompt, branch, agent, scope, title, wait);
         }
         Some(Command::Status {
             task_id,

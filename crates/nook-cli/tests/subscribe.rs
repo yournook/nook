@@ -128,6 +128,7 @@ impl Client {
             scope: Vec::new(),
             prompt: prompt.to_owned(),
             issue: None,
+            title: None,
         });
         let Response::Task(task) = response else {
             panic!("expected a task, got {response:?}");

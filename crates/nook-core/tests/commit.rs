@@ -424,7 +424,24 @@ async fn the_commit_has_the_configured_author_and_runs_no_hook_and_no_signing() 
 
     assert_eq!(
         git(fixture.worktree(), &["log", "-1", "--format=%an <%ae>%n%B"]),
-        "Dev <dev@example.com>\nnook: commit the changes of task 1"
+        // The task has no title and no prompt.
+        "Dev <dev@example.com>\nnook/1\n\nNook-Task: 1"
+    );
+}
+
+#[tokio::test]
+async fn a_title_that_looks_like_a_comment_of_git_is_the_subject() {
+    let mut fixture = Fixture::new(&[]);
+    fixture.repo.git(&["config", "commit.cleanup", "strip"]);
+    let agent = FakeAgent::new().write("added", "x\n");
+    let (mut task, git_of_task) = fixture.run_agent(agent).await;
+    task.given_title = Some("#52: add it".parse().unwrap());
+
+    fixture.commit(&task, &git_of_task).await.unwrap();
+
+    assert_eq!(
+        git(fixture.worktree(), &["log", "-1", "--format=%B"]),
+        "#52: add it\n\nNook-Task: 1"
     );
 }
 

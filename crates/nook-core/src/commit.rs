@@ -10,6 +10,9 @@
 //! such as `target` is not ignored by the pattern `target/`, which matches only
 //! directories.
 //!
+//! The subject of the commit is the title of the task, because people read it in the
+//! history of the base branch. The number of the task is in a trailer.
+//!
 //! The commit has the author that git is configured with for the repository.
 //! No hook runs and the commit is not signed: a hook could change or refuse the
 //! commit, and a signing program could wait for a passphrase that nobody types.
@@ -26,7 +29,7 @@ use crate::Error;
 use crate::bases::Bases;
 use crate::config;
 use crate::error::describe;
-use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged};
+use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged, current_run};
 use crate::store::EventStore;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
@@ -87,14 +90,15 @@ async fn commit_and_record(
     git: &Arc<TaskGit>,
     diff: &Path,
 ) -> Result<(CommitRecorded, DiffSummary), Error> {
-    let bases = Bases::read(&store.events(task.id)?);
+    let events = store.events(task.id)?;
+    let (bases, run) = (Bases::read(&events), current_run(&events));
     let (recorded, summary) = {
         let (git, task, base_commit) = (git.clone(), task.clone(), base_commit.to_owned());
         let diff = diff.to_path_buf();
         let prepared: Vec<PathBuf> = config.copy.iter().chain(&config.shared).cloned().collect();
         spawn_blocking(move || {
             let base_commit = bases.merged(&git, &base_commit)?;
-            let recorded = commit(&git, &task, &base_commit, &prepared)?;
+            let recorded = commit(&git, &task, run, &base_commit, &prepared)?;
             let patch = git.diff(&base_commit, &recorded.commit)?;
             write_private(&diff, &patch)
                 .map_err(|source| Error::WriteTaskDiff { path: diff, source })?;
@@ -116,10 +120,11 @@ async fn commit_and_record(
     Ok((recorded, summary))
 }
 
-/// Commits what is left in the worktree except the `prepared` paths.
+/// Commits what is left in the worktree after the run `run`, except the `prepared` paths.
 pub(crate) fn commit(
     git: &TaskGit,
     task: &Task,
+    run: u32,
     base_commit: &str,
     prepared: &[PathBuf],
 ) -> Result<CommitRecorded, Error> {
@@ -139,13 +144,26 @@ pub(crate) fn commit(
             "commit",
             "--quiet",
             "--no-gpg-sign",
+            // With "strip" in the settings, a title such as "#52: ..." would be a comment.
+            "--cleanup=whitespace",
             "--message",
-            &format!("nook: commit the changes of task {}", task.id),
+            &message(task, run),
         ])?;
     }
     git.publish_index()?;
     let commit = git.run(&["rev-parse", "HEAD"])?.trim().to_owned();
     Ok(CommitRecorded { commit, created })
+}
+
+/// The message of a commit with what the run `run` of `task` changed.
+fn message(task: &Task, run: u32) -> String {
+    let (title, id) = (task.title(), task.id);
+    let later = if run > 1 {
+        format!(" (run {run})")
+    } else {
+        String::new()
+    };
+    format!("{title}{later}\n\nNook-Task: {id}")
 }
 
 /// What changed between `base_commit` and `commit`. A renamed file counts as a

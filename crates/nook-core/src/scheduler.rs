@@ -74,7 +74,7 @@ use crate::status::{self, TaskDetails};
 use crate::store::EventStore;
 use crate::subscription::Subscription;
 use crate::supervisor::Supervisor;
-use crate::task::{Task, TaskId, TaskState};
+use crate::task::{Task, TaskId, TaskState, TaskTitle};
 use crate::task_git::TaskGit;
 use crate::task_log;
 use crate::task_run::{TaskRun, with_store};
@@ -141,6 +141,20 @@ pub(crate) enum Work {
     Prompt(String),
     /// To talk to the user, perhaps about this first.
     Conversation(Option<String>),
+}
+
+/// What a client asks for when it creates a task.
+#[derive(Debug)]
+pub(crate) struct NewTask {
+    /// The name of the branch to create, or the default one if missing.
+    pub(crate) branch: Option<String>,
+    /// The name of a configured agent, or the first one if missing.
+    pub(crate) agent: Option<String>,
+    /// The files that the task is expected to change. Not judged if empty.
+    pub(crate) scope: Vec<PathPattern>,
+    pub(crate) work: Work,
+    pub(crate) issue: Option<Issue>,
+    pub(crate) title: Option<TaskTitle>,
 }
 
 /// Keeps the queued tasks of a project from starting until it is dropped.
@@ -267,8 +281,18 @@ impl Scheduler {
         scope: Vec<PathPattern>,
         prompt: String,
     ) -> Result<Task, Error> {
-        self.request_from(project, branch, agent, scope, Work::Prompt(prompt), None)
-            .await
+        self.request_new(
+            project,
+            NewTask {
+                branch,
+                agent,
+                scope,
+                work: Work::Prompt(prompt),
+                issue: None,
+                title: None,
+            },
+        )
+        .await
     }
 
     /// Creates a task like [`Scheduler::request`], but with an agent that the user
@@ -292,48 +316,45 @@ impl Scheduler {
         scope: Vec<PathPattern>,
         prompt: Option<String>,
     ) -> Result<Task, Error> {
-        self.request_from(
+        self.request_new(
             project,
-            branch,
-            agent,
-            scope,
-            Work::Conversation(prompt),
-            None,
+            NewTask {
+                branch,
+                agent,
+                scope,
+                work: Work::Conversation(prompt),
+                issue: None,
+                title: None,
+            },
         )
         .await
     }
 
-    /// Creates a task for `work`, as [`Scheduler::request`] and
-    /// [`Scheduler::request_interactive`] do, from `issue` if there is one.
-    pub(crate) async fn request_from(
+    /// Creates the task `new`, as [`Scheduler::request`] and
+    /// [`Scheduler::request_interactive`] do.
+    pub(crate) async fn request_new(
         &self,
         project: ProjectName,
-        branch: Option<String>,
-        agent: Option<String>,
-        scope: Vec<PathPattern>,
-        work: Work,
-        issue: Option<Issue>,
+        new: NewTask,
     ) -> Result<Task, Error> {
         let this = self.clone();
-        spawn_blocking(move || {
-            this.request_now(&project, branch, agent.as_deref(), scope, work, issue)
-        })
-        .await
-        .expect("creating a task does not panic")
+        spawn_blocking(move || this.request_now(&project, new))
+            .await
+            .expect("creating a task does not panic")
     }
 
-    fn request_now(
-        &self,
-        project: &ProjectName,
-        branch: Option<String>,
-        agent: Option<&str>,
-        scope: Vec<PathPattern>,
-        work: Work,
-        issue: Option<Issue>,
-    ) -> Result<Task, Error> {
+    fn request_now(&self, project: &ProjectName, new: NewTask) -> Result<Task, Error> {
+        let NewTask {
+            branch,
+            agent,
+            scope,
+            work,
+            issue,
+            title,
+        } = new;
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let limit = loaded.config.max_parallel;
-        let agent = loaded.config.agent(agent)?;
+        let agent = loaded.config.agent(agent.as_deref())?;
         if let Work::Conversation(prompt) = &work {
             agent.check_interactive(prompt.is_some())?;
         }
@@ -357,7 +378,8 @@ impl Scheduler {
             let created = TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)?
                 .with_agent(agent)
                 .with_scope(scope)
-                .with_issue(issue);
+                .with_issue(issue)
+                .with_title(title);
             Ok(match work {
                 Work::Prompt(prompt) => created.with_prompt(prompt),
                 Work::Conversation(Some(prompt)) => created.with_prompt(prompt).interactive(),

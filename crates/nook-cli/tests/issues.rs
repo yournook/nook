@@ -41,7 +41,8 @@ impl Fixture {
         repo.git(&["config", "user.email", "dev@example.com"]);
         repo.write_nook_toml(&format!(
             "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
-             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
+             [[gate]]\nname = \"test\"\ncommand = \"true\"\n\
+             [pull_request]\nauto = false\n",
             agent.path().display()
         ));
         repo.commit("initial commit");

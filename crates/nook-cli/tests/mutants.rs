@@ -25,6 +25,7 @@ fn gate_of_the_template() -> String {
         .expect("the template has the example");
     TEMPLATE[start..]
         .lines()
+        .take_while(|line| !line.is_empty())
         .map(|line| line.trim_start_matches("# ").to_owned() + "\n")
         .collect()
 }

@@ -302,12 +302,12 @@ impl Daemon {
     }
 
     /// Starts the queued tasks that an earlier daemon left, as far as slots are
-    /// free, follows the pull requests on GitHub, and serves clients until
-    /// `SIGTERM` or `SIGINT`, or until a client of another protocol version
-    /// meets a daemon with no active task. Then it removes the socket, starts no more queued tasks, shuts the supervisor
-    /// down, lets the tasks it stopped record how they ended, and returns. Open
-    /// connections end when it returns. The lock is released when the daemon
-    /// is dropped on return.
+    /// free, pushes the tasks that pass, follows the pull requests on GitHub, and
+    /// serves clients until `SIGTERM` or `SIGINT`, or until a client of another
+    /// protocol version meets a daemon with no active task. Then it removes the
+    /// socket, starts no more queued tasks, shuts the supervisor down, lets the
+    /// tasks it stopped record how they ended, and returns. Open connections end
+    /// when it returns. The lock is released when the daemon is dropped on return.
     ///
     /// # Errors
     ///
@@ -315,9 +315,10 @@ impl Daemon {
     pub async fn run(mut self) -> Result<(), Error> {
         self.scheduler.start_queued().await;
         // Dropping the set aborts it.
-        let mut following = JoinSet::new();
+        let mut on_github = JoinSet::new();
+        on_github.spawn(self.scheduler.clone().push_passed_tasks());
         let scheduler = self.scheduler.clone();
-        following.spawn(scheduler.follow_pull_requests(self.follow_interval));
+        on_github.spawn(scheduler.follow_pull_requests(self.follow_interval));
         let (terminate, interrupt) = &mut self.signals;
         // Dropping the set aborts the connections that are still open.
         let mut connections = JoinSet::new();

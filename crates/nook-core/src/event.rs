@@ -90,6 +90,10 @@ pub enum Event {
     /// GitHub began not to answer about the pull request of the task.
     #[serde(rename = "pull_request_unreachable")]
     PullRequestUnreachable(PullRequestUnreachable),
+    /// Nook could not push a Passed task on its own, or could not open its pull
+    /// request. It leaves that to the user from then on.
+    #[serde(rename = "push_failed")]
+    PushFailed(PushFailed),
 }
 
 /// The data of [`Event::TaskCreated`].
@@ -297,6 +301,15 @@ pub struct PullRequest {
     pub commit: String,
 }
 
+/// The data of [`Event::PushFailed`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PushFailed {
+    /// The commit of the task that its pull request lacks.
+    pub commit: String,
+    /// Why, and whether only the pull request is missing.
+    pub detail: String,
+}
+
 /// The data of [`Event::DiffSummaryRecorded`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiffSummary {
@@ -441,6 +454,10 @@ pub struct ConfigRecorded {
     /// this field have none.
     #[serde(default)]
     pub risk: Vec<RiskRule>,
+    /// Whether Nook pushes the task on its own when it has passed. Events older than
+    /// this field say no, so that an update pushes no task from before it.
+    #[serde(default)]
+    pub auto_pull_request: bool,
     /// How the worktree was prepared. After a retry that prepared it again, `copy`
     /// and `shared` also name what an earlier run had put there.
     pub worktree: Worktree,
@@ -459,6 +476,7 @@ impl From<&LoadedConfig> for ConfigRecorded {
             gates: config.gates.clone(),
             protect: config.protect.clone(),
             risk: config.risk.clone(),
+            auto_pull_request: config.auto_pull_request,
             worktree: config.worktree.clone(),
             env: config.env.keys().cloned().collect(),
         }

@@ -105,6 +105,7 @@ impl Reader {
                 "gate",
                 "protect",
                 "risk",
+                "pull_request",
                 "worktree",
                 "env",
             ],
@@ -115,6 +116,7 @@ impl Reader {
             gates: self.gates(root),
             protect: self.protect(root),
             risk: self.risk(root),
+            auto_pull_request: self.auto_pull_request(root),
             worktree: self.worktree(root),
             env: self.env(root),
         }
@@ -310,6 +312,12 @@ impl Reader {
             ),
         }
         RiskLevel::Low
+    }
+
+    fn auto_pull_request(&mut self, root: &Table) -> Option<bool> {
+        let table = self.table(Some(root), "", "pull_request");
+        self.unknown_keys(table, "pull_request", &["auto"]);
+        self.get(table, "pull_request", "auto", "a boolean", Value::as_bool)
     }
 
     fn worktree(&mut self, root: &Table) -> WorktreeSettings {

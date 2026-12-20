@@ -176,6 +176,7 @@ If the command fails, for example because the task does not exist, it prints not
       "has_more": false
     },
     "pull_request_unreachable": null,
+    "push_failed": null,
     "logs": [
       {
         "step": "agent",
@@ -228,6 +229,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `pull_request` | object or null | The pull request that Nook opened or pushed to last, or null if there is none. |
 | `pull_request_status` | object or null | What GitHub said about `pull_request` last, or null if it has not answered yet. A problem of the pull request does not change `state`. |
 | `pull_request_unreachable` | object or null | Why GitHub does not say anything new about `pull_request`, or null if it answered the last time that Nook asked. |
+| `push_failed` | object or null | Why Nook could not push the task or open its pull request [on its own](terminal-ui.md#pull-requests), or null if that did not happen. Null again after the next push to a pull request and after the next run. |
 | `logs` | array | The logs that exist in every run, in the order the steps ran. Empty after `nook task delete-logs`. |
 
 Each item of `agent_runs`:
@@ -332,6 +334,13 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 | --- | --- | --- |
 | `last_answer_ms` | number | When GitHub answered last, in milliseconds since 1970 in UTC. |
 | `detail` | string | Why there is no newer answer. |
+
+`push_failed`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `commit` | string | The commit of the task that its pull request lacks. |
+| `detail` | string | The reason. It says so if the push is done and only the pull request is missing. |
 
 `issue`, as the user read it when they started the task. Later changes on GitHub are not in it:
 

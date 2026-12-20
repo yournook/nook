@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::event::{
-    CheckResult, Decision, DiffSummary, Event, PullRequest, RecordedEvent, Risk, Signal,
+    CheckResult, Decision, DiffSummary, Event, PullRequest, PushFailed, RecordedEvent, Risk, Signal,
 };
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
@@ -97,6 +97,8 @@ pub struct TaskDetails {
     pub pull_request_status: Option<PullRequestStatus>,
     /// Why that is old, if GitHub does not answer anymore.
     pub pull_request_unreachable: Option<PullRequestUnreachable>,
+    /// Why Nook did not push the commit on its own, if it tried and failed.
+    pub push_failed: Option<PushFailed>,
     /// The logs that exist in every run, in the order the steps ran.
     pub logs: Vec<StepLog>,
 }
@@ -271,6 +273,7 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
             | Event::PullRequestRecorded(_)
             | Event::PullRequestObserved(_)
             | Event::PullRequestUnreachable(_)
+            | Event::PushFailed(_)
             | Event::ConfigRecorded(_) => {}
         }
     }
@@ -291,6 +294,7 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
         pull_request: task.pull_request.clone(),
         pull_request_status: task.pull_request_status.clone(),
         pull_request_unreachable: task.pull_request_unreachable.clone(),
+        push_failed: task.push_failed.clone(),
         issue: task.issue.clone(),
         task: task.into(),
         agent,

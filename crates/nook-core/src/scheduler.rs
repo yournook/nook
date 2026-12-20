@@ -32,13 +32,15 @@
 //! [`Subscription`] reads what is new from the store when that happens. The
 //! scheduler keeps nothing for it.
 //!
-//! The pull requests of the tasks are followed on GitHub, see `follow.rs`.
+//! A task that has passed is pushed and gets its pull request, see `push.rs`. The pull
+//! requests of the tasks are followed on GitHub, see `follow.rs`.
 //!
 //! The event store can fail for a while, for example on a full disk. The end of
 //! a task and the start of the next one are then tried again until the store
 //! works, and a waiting client keeps waiting.
 
 mod follow;
+mod push;
 
 use std::collections::{HashMap, HashSet};
 use std::num::NonZeroUsize;
@@ -102,6 +104,8 @@ struct Inner {
     recorded: watch::Sender<()>,
     /// Wakes the one that follows the pull requests after a push.
     pushed: Notify,
+    /// Wakes the one that pushes the tasks: one may have passed, or a push is over.
+    to_push: Notify,
 }
 
 /// The tasks that are running.
@@ -186,6 +190,8 @@ impl Drop for Pushing<'_> {
         if let Some(running) = self.scheduler.running().as_mut() {
             running.pushing.remove(&self.key);
         }
+        // The task may have passed again meanwhile.
+        self.scheduler.0.to_push.notify_one();
     }
 }
 
@@ -221,6 +227,7 @@ impl Scheduler {
             ended: watch::Sender::new(()),
             recorded: watch::Sender::new(()),
             pushed: Notify::new(),
+            to_push: Notify::new(),
         }))
     }
 
@@ -858,7 +865,9 @@ impl Scheduler {
         let registered = Registry::load(&self.0.nook)?.find_by_name(project)?;
         let mut store = self.open_store(project)?;
         let lock = self.0.nook.project_lock(project);
-        decision::decide(&mut store, &lock, &registered.git_dir, id, verdict)
+        let decided = decision::decide(&mut store, &lock, &registered.git_dir, id, verdict);
+        self.0.to_push.notify_one();
+        decided
     }
 
     /// Lists the open issues of the repository on GitHub that the project pushes to.
@@ -1443,6 +1452,7 @@ impl Scheduler {
             running.controls.remove(&(project.clone(), task.id));
         }
         self.0.ended.send_replace(());
+        self.0.to_push.notify_one();
         let started = self.until_store_works(
             task.id,
             "could not start the queued tasks of the project",

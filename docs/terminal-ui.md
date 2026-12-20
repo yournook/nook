@@ -159,7 +159,7 @@ Each key but `i` opens a dialog, and nothing happens before you confirm it with 
 - **Run again** starts with what you wrote for the task. After a rejection, your reason is added below it. The agent is that of the last run until you choose another one.
 - **New task** takes the prompt, and after `tab` the agent, whether you [talk with it](#talking-with-the-agent), the name of the branch, and the scope. Patterns of the scope are separated by spaces, so a pattern with a space in it needs `nook run --scope`.
 - **Drop** commits what was not committed to the branch first, and says which commit that is. Ignored files, such as build output, are deleted. If you edited a file that Nook copied into the worktree, such as `.env`, the task is not dropped, because Nook does not commit those. To remove a merged branch too, use `nook task clean`.
-- After an action in the details, they stay open and show the new state. Only dropping goes back to the board. On the board, the next task that needs you is chosen once this one does not need you anymore, unless you approved one that can get a pull request: it stays chosen, so that `p` opens that. After `n`, the new task is chosen.
+- After an action in the details, they stay open and show the new state. Only dropping goes back to the board. On the board, the next task that needs you is chosen once this one does not need you anymore, unless you approved one that can get a pull request: it stays chosen, so that you see its pull request, or why there is none. After `n`, the new task is chosen.
 
 | Key in a dialog | What it does |
 |---|---|
@@ -235,13 +235,30 @@ The line above the screen of the agent says where the conversation stands:
 
 ## Pull requests
 
-`p` asks GitHub and then shows the repository, the branch, the number of commits, and the text that Nook writes: your prompt, the gates, and who approved the task. You can change the title, and open the pull request as a draft. `enter` pushes the branch and opens it. Nook never merges and never forces a push.
+When a task passes, or you approve it, Nook pushes its branch and opens a pull request without being asked. When the task passes again with a new commit, Nook pushes that to the same pull request. Nook never merges and never forces a push.
 
-- It needs a remote `origin` on github.com and the [GitHub CLI](https://cli.github.com) with a login (`gh auth login`). If something is missing, the dialog says what, and `enter` tries again.
+- If it fails, the task stays Passed and in Ready. The card says why, such as `no PR: nook/1 was not pushed`, the details have the whole reason, and Nook does not try again on its own. `p` does.
+- If the pull request was closed or merged, Nook does not open another one. `p` does.
+- A daemon that starts again goes on with a push that was cut short, and opens no second pull request.
+
+To push only with `p`, turn this off in `~/.nook/nook.toml` for every project, or in the `nook.toml` of a repository for that one:
+
+```toml
+[pull_request]
+auto = false
+```
+
+If either file turns it off, it is off. Turning it on again pushes only tasks that run after that.
+
+`p` asks GitHub and then shows the repository, the branch, the number of commits, and the text that Nook writes: your prompt, the gates, and who approved the task. You can change the title, and open the pull request as a draft. `enter` pushes the branch and opens it. The title and the text are those that Nook uses on its own, and it opens no drafts.
+
+For both:
+
+- It needs a remote `origin` on github.com and the [GitHub CLI](https://cli.github.com) with a login (`gh auth login`). If something is missing, the dialog or the card says what.
 - For a task from an issue, the text begins with `Closes #52.`, so that GitHub closes the issue when the pull request is merged into the default branch. The text of the issue is left out, and what you added to it follows. If you changed the text of the issue itself, your whole prompt follows.
 - Only the commit that the gates ran on is pushed. If the branch has moved since, nothing is pushed.
 - If the branch already has an open pull request, the commits go to that one, and its title and text stay.
-- Commits that are on your base branch but not on GitHub are pushed too, because the branch contains them. The dialog says how many there are.
+- Commits that are on your base branch but not on GitHub are pushed too, because the branch contains them. The dialog of `p` says how many there are.
 - If the push is refused, the dialog says why, and the task stays Passed. If only opening the pull request fails, `enter` tries that again and pushes nothing twice.
 
 ### After the pull request is open
@@ -256,7 +273,7 @@ Nook asks GitHub about once a minute, and right after a push. The details show t
 | `PR #40 was closed without a merge` | `p` opens another pull request, and `D` drops the task |
 | `PR #40 was merged, but the task is open` | The task has commits that the pull request lacked. `p` opens another one for them, and `D` drops the task |
 
-- **After the conversation** all gates run again. If the task is Passed, `p` pushes to the same pull request. Nothing is fixed or pushed until you ask.
+- **After the conversation** all gates run again. If the task is Passed, its new commit goes to the same pull request. Nothing is fixed until you ask.
 - **It goes back to Ready on its own** when nothing is wrong anymore, for example after a check passed that was run again. Until then it stays where it is, also while that check runs or while GitHub has not decided about a conflict. A request for changes is answered by a push, and counts again with the next review.
 - **Every check counts,** also one that GitHub does not require. One that was cancelled or timed out has failed, and one that was skipped has passed. Only people who can write to the repository can request changes.
 - **When the pull request is merged,** the task is closed as merged and leaves the board. Its worktree is removed, and its local branch and its logs stay. Changes that were not committed are committed to the branch first. A task that ended in an error after its last push stays, because it can hold work that was never checked.

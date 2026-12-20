@@ -358,6 +358,10 @@ pub enum Error {
     /// The title of a pull request is blank.
     #[error("a pull request needs a title")]
     MissingTitle,
+    /// The pull request that new commits were to go to is closed or merged, and only
+    /// the user decides about another one.
+    #[error("pull request #{number} is not open anymore, so nothing was pushed")]
+    PullRequestNotOpen { number: u64 },
     /// The repository has no remote to push to.
     #[error(
         "the repository has no remote \"origin\" to push to; add one with `git remote add origin <url>`"

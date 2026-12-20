@@ -406,7 +406,7 @@ impl Details {
             (TaskState::NeedsReview, ItemId::Signal(_))
             | (TaskState::Passed, ItemId::PullRequest)
             | (TaskState::Failed, ItemId::Decision)
-            | (TaskState::Error, ItemId::Reason) => true,
+            | (TaskState::Passed | TaskState::Error, ItemId::Reason) => true,
             (TaskState::Failed, ItemId::Step(step)) => failed_the_task(step),
             (
                 TaskState::Queued
@@ -620,6 +620,7 @@ impl Status {
             // A conversation that changed nothing leaves the approval as it was.
             TaskState::Passed
                 if overview.pull_request.is_none()
+                    && overview.push_failed.is_none()
                     && (reviewed
                         || matches!(details.verdict(), Some(Verdict::Approved { .. }))) =>
             {
@@ -675,6 +676,7 @@ fn next_for_pull_request(overview: &TaskOverview) -> String {
         }
         Some(Problem::Closed | Problem::Merged) => "D drops it".to_owned(),
         None => match overview.pull_request {
+            _ if overview.push_failed.is_some() => "p tries again".to_owned(),
             Some(_) if can_push => "next: a push to the pull request".to_owned(),
             None if can_push => "next: a pull request".to_owned(),
             Some(_) => "merging stays with you".to_owned(),
@@ -721,6 +723,22 @@ fn sections(results: &Results) -> Vec<Section> {
         };
         all.push(section(title, tone, vec![item]));
     }
+    all.extend(details.push_failed.as_ref().map(|failed| {
+        let title = if details.pull_request.is_some() {
+            "not pushed"
+        } else {
+            "no pull request"
+        };
+        let item = Item {
+            title: title.to_owned(),
+            ..Item::new(
+                ItemId::Reason,
+                &failed.detail,
+                Show::Text(failed.detail.clone()),
+            )
+        };
+        section(title, Tone::Waits, vec![item])
+    }));
     all.extend(
         details
             .pull_request
@@ -1231,7 +1249,7 @@ fn log_of(details: &TaskDetails, step: &str) -> Show {
 
 #[cfg(test)]
 mod tests {
-    use nook_core::event::{SignalKind, Subject};
+    use nook_core::event::{PushFailed, SignalKind, Subject};
     use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
     use nook_core::status::{CheckReport, StepLog, TaskDetails};
     use nook_core::subscription::TaskOverview;
@@ -1932,6 +1950,34 @@ mod tests {
             );
             assert!(screen.contains("▸ #40 Task number 1"), "{screen}");
             assert!(screen.contains("╭─ pull request #40 ─"), "{screen}");
+        }
+    }
+
+    #[test]
+    fn why_a_task_was_not_pushed_is_the_first_choice() {
+        for (overview, heading) in [
+            (
+                task(1, TaskState::Passed, "recorded", 60),
+                "no pull request",
+            ),
+            (with_status(1, github(), 60), "not pushed"),
+        ] {
+            let overview = TaskOverview {
+                commit: Some("1a7e".to_owned()),
+                push_failed: Some(PushFailed {
+                    commit: "1a7e".to_owned(),
+                    detail: "the remote said no".to_owned(),
+                }),
+                ..overview
+            };
+            let mut app = of_pull_request(overview);
+
+            let [steps, _] = header(&mut app);
+            let screen = screen(&mut app);
+
+            assert!(steps.ends_with("p tries again"), "{steps}");
+            assert!(screen.contains("▸ the remote said no"), "{screen}");
+            assert!(screen.contains(&format!("╭─ {heading} ─")), "{screen}");
         }
     }
 

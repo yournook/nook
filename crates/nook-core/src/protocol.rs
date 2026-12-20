@@ -92,7 +92,7 @@ use crate::terminal::{Attachment, TerminalSize};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 26;
+pub const PROTOCOL_VERSION: u32 = 27;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -886,9 +886,9 @@ mod tests {
     use crate::event::{
         AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, ConfigRecorded,
         CopiedFile, Decider, Decision, DiffSummary, Event, FileChange, MatchedRiskRule,
-        ProcessGroupStarted, PullRequest, RecordedEvent, RefChange, RefsChanged, Retry, Risk,
-        SharedLink, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
-        WorktreeCreated, WorktreePrepared,
+        ProcessGroupStarted, PullRequest, PushFailed, RecordedEvent, RefChange, RefsChanged, Retry,
+        Risk, SharedLink, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated,
+        Verdict, WorktreeCreated, WorktreePrepared,
     };
     use crate::issue::{Issue, OpenIssue, OpenIssues};
     use crate::pull_request::{
@@ -1191,6 +1191,7 @@ mod tests {
             pull_request: Some(sample_pull_request()),
             pull_request_status: Some(sample_status()),
             pull_request_unreachable: Some(sample_unreachable()),
+            push_failed: Some(sample_push_failed()),
             issue: Some(sample_issue()),
             logs: vec![
                 StepLog {
@@ -1257,6 +1258,7 @@ mod tests {
                 reason: "dependency change".to_owned(),
                 file: ConfigFile::Home,
             }],
+            auto_pull_request: true,
             worktree: Worktree {
                 base: Some("main".to_owned()),
                 setup: None,
@@ -1380,6 +1382,7 @@ mod tests {
             Event::PullRequestRecorded(sample_pull_request()),
             Event::PullRequestObserved(Box::new(sample_status())),
             Event::PullRequestUnreachable(sample_unreachable()),
+            Event::PushFailed(sample_push_failed()),
             Event::StateChanged(StateChanged {
                 from: TaskState::Passed,
                 to: TaskState::Merged,
@@ -1406,6 +1409,7 @@ mod tests {
             pull_request: Some(sample_pull_request()),
             pull_request_status: Some(sample_status()),
             pull_request_unreachable: Some(sample_unreachable()),
+            push_failed: Some(sample_push_failed()),
             issue: Some(sample_issue()),
         }
     }
@@ -1487,6 +1491,13 @@ mod tests {
         PullRequestUnreachable {
             last_answer: UNIX_EPOCH + Duration::from_millis(1_700_000_000_456),
             detail: "no answer after 60 seconds".to_owned(),
+        }
+    }
+
+    fn sample_push_failed() -> PushFailed {
+        PushFailed {
+            commit: "c0ffee".to_owned(),
+            detail: "the repository has no remote".to_owned(),
         }
     }
 

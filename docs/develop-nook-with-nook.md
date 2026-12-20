@@ -42,23 +42,18 @@ Read the change with `nook task diff <task-id>`, also if the task passed.
 
 | State | What to do |
 | --- | --- |
-| Passed | Go on to the pull request. |
+| Passed | Review the pull request that Nook opened. |
 | Needs review | Read each signal in `nook status <task-id>`. Then run `nook task approve <task-id>`, or `nook task reject <task-id> --reason "..."`. |
 | Failed | Read the output with `nook task log <task-id> <gate>`. Then run `nook task retry <task-id> --prompt "..."`. |
 | Error | Read the reason in `nook status <task-id>`. Repair the cause, and run `nook task retry <task-id>`. |
 
 If the gate "mutants" did not pass, `nook task log <task-id> mutants` lists the changes to the code that no test noticed. Retry the task with a prompt that asks for the missing tests, or approve it if a test is not worth it. To retry a task that needs review, reject it first. The gate took 22 minutes to try 135 such changes. With many more, it can run past its timeout, and then the list is not complete.
 
-## Open the pull request
+## Follow the pull request
 
-Nook does not push. The worktree of the task is in `nook status <task-id>`.
+Nook pushes a task that passed or that you approved, and opens its pull request. This needs a remote `origin` on github.com and the [GitHub CLI](https://cli.github.com) with a login. [The terminal UI](terminal-ui.md#pull-requests) has the details, and how to turn it off.
 
-1. Push the branch from your clone.
-
-   ```sh
-   git push -u origin add-a-flag
-   ```
-
-2. Open the pull request. Put `Closes #123` and the output of `nook status <task-id>` into its description.
-3. If CI or the review asks for a change, make it in the worktree of the task and push again. A recheck or an approval is about the commit that Nook checked, not about a later one.
+1. Find the pull request in `nook status <task-id>`. If there is none, the reason is there too. Repair the cause, and press `p` in `nook`.
+2. Complete its description. The text begins with `Closes #123.` only if you started the task from the issue in the terminal UI, so add that otherwise.
+3. If CI or the review asks for a change, press `i` in `nook` and talk to the agent. When the gates have passed again, Nook pushes the new commit to the same pull request. It does not push what you commit to the branch yourself, because the gates did not run on that.
 4. After the merge, update your local `main`, and run `nook task clean <task-id>`. This removes the worktree, which holds several gigabytes of build output, and the merged branch.

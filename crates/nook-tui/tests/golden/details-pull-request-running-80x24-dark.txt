@@ -1,7 +1,7 @@
  nook app  ? help                   5 need you  4/4 running  1 queued  3 closed
  ┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                    merging stays with you ┃
- ┃ ✓ ready  PR #40 checks run                                  tab next task  ┃
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                    merging stays with you ┃
+ ┃ ✓ ready  PR #40 ▸ checks run                                tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked  from GitHub                                                       │┃
  ┃│   #47 Delete accounts that were never confirmed                   claude │┃
@@ -13,7 +13,7 @@
  ┃╰─────────────────────────────────────────────────────────────── ↓ 8 more ─╯┃
  ┃╭─ pull request #40 ───────────────────────────────────────────────────────╮┃
  ┃│ Delete accounts never confirmed                                          │┃
- ┃│ checks run, nook/12 into main, 1 commit                                  │┃
+ ┃│ ▸ checks run, nook/12 into main, 1 commit                                │┃
  ┃│ closes issue #47                                                         │┃
  ┃│                                                                          │┃
  ┃│ checks on GitHub  ▸ lint                                                 │┃
@@ -84,8 +84,8 @@
 2:23-23 dim
 2:25-27 dim
 2:29-29 line
-2:31-31 green
-2:33-34 green
+2:31-31 blue
+2:33-34 blue
 2:55-61 dim
 2:63-67 dim
 2:69-72 dim

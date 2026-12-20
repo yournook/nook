@@ -1375,6 +1375,8 @@ mod tests {
     use crate::issue::Issue;
     use crate::paths::NookDir;
     use crate::project::ProjectName;
+    use crate::pull_request::{Readiness, Rules};
+    use crate::subscription::TaskOverview;
     use crate::task::{TaskId, TaskState};
 
     struct Fixture {
@@ -2376,6 +2378,54 @@ VALUES (1, 'b', '/w', 'passed', 'r', 1000, 2000,
         store.create_task(|_| created("b")).unwrap();
         store.rebuild().unwrap();
         assert_eq!(store.task(id).unwrap().state, TaskState::Merged);
+    }
+
+    /// A status of a pull request from before Nook asked whether it is a draft, whether a
+    /// rule stops it, and whether its checks are registered. It waits for the next answer.
+    #[test]
+    fn a_status_from_before_drafts_and_rules_waits_for_github() {
+        let fixture = Fixture::new();
+        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
+        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
+        for migration in MIGRATIONS {
+            old.execute_batch(migration).unwrap();
+        }
+        old.pragma_update(None, "user_version", MIGRATIONS.len())
+            .unwrap();
+        let status = r#"{"state":"open","commit":"c0ffee","base":"main","base_commit":null,
+            "mergeability":{"state":"clean"},"checks":[],"reviews":[],"comments":[],
+            "has_more":false}"#;
+        let pull_request = r#"{"number":40,"url":"u","title":"t","commit":"c0ffee"}"#;
+        old.execute_batch(&format!(
+            r#"
+INSERT INTO events (task_id, kind, data, recorded_at) VALUES
+(1, 'task_created', '{{"branch":"b","worktree":"/w","state":"queued","reason":"r"}}', 1000),
+(1, 'state_changed', '{{"from":"verifying","to":"passed","reason":"r"}}', 2000),
+(1, 'pull_request_recorded', '{pull_request}', 3000),
+(1, 'pull_request_observed', '{status}', 4000);
+INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since, pull_request,
+    pull_request_status)
+VALUES (1, 'b', '/w', 'passed', 'r', 1000, 2000, '{pull_request}', '{status}');
+"#
+        ))
+        .unwrap();
+        drop(old);
+
+        let mut store = fixture.open();
+        let id = TaskId::new(1).unwrap();
+        for _ in 0..2 {
+            let status = store.task(id).unwrap().pull_request_status.unwrap();
+            assert_eq!(
+                (status.is_draft, status.rules, status.checks_registered),
+                (false, Rules::Unknown, false)
+            );
+            let overview = TaskOverview::from(store.task(id).unwrap());
+            let Readiness::Open(open) = overview.pull_request_readiness() else {
+                panic!("the pull request should be open");
+            };
+            assert_eq!(open.to_string(), "▸ waits for GitHub");
+            store.rebuild().unwrap();
+        }
     }
 
     /// What tells whether a pull request can be opened, for a task with a commit, one

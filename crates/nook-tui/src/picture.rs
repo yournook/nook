@@ -24,9 +24,9 @@ use crate::fixtures::{
     app, asked_screens, changed, checked, failed_after, failed_and_in_conflict, first_try, github,
     give_results, in_state, last_gate_waits, like_the_design, like_the_design_with_pull_requests,
     main_moved_on, managing, mika_asks_for_changes, no_plan, no_project, note_screens, open,
-    press_keys, pull_request, pull_request_of_a_retry, put, render, results, review_details,
-    second_gate_failed, talking_like_the_design, tell, test_fails_on_github, text_like_the_design,
-    third_gate_runs, usage, verifying,
+    press_keys, pull_request, pull_request_of_a_retry, put, ready_pull_requests, render, results,
+    review_details, second_gate_failed, talking_like_the_design, tell, test_fails_on_github,
+    text_like_the_design, third_gate_runs, usage, verifying,
 };
 use crate::parts::control;
 use crate::reader::{Results, Source};
@@ -174,6 +174,11 @@ fn pull_request_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str,
         ("fix-edit", after(fix(failed_and_in_conflict(), "t"), "e")),
         ("fix-closed", fix(closed, "t")),
         ("board-pull-request", with_pull_requests(scheme, size)),
+        ("board-ready-pull-requests", {
+            let mut app = app(scheme, ready_pull_requests());
+            render(&mut app, size.0, size.1);
+            app
+        }),
         details("details-pull-request-changes", mika_asks_for_changes()),
         details("details-pull-request-failed", test_fails_on_github()),
         details("details-pull-request-conflict", main_moved_on()),

@@ -4,7 +4,7 @@
                      │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
 ▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ────────── 0s ─╮ ┏━ ? 24 ━━━━━━━━━━━━━━━ 40m ━┓ ╭─ ✓ 10 ──────── 1d ─╮
 ▌   ?8  ▸4  ·1  ✓1   ││ Update the ch… │ │ Show unread message… │ ┃ Show the plan on the invo… ┃ │ Remove the unused… │
-                     ││ waits for a s… │ │ setup                │ ┃ PR #40 CI failed: test     ┃ │ PR #40 checks run  │
+                     ││ waits for a s… │ │ setup                │ ┃ PR #40 CI failed: test     ┃ │ PR #40 ▸ checks r… │
                      │╰────────────────╯ ╰──────────────────────╯ ┗ ✓agent ✓gates -you ?PR ━━━━┛ ╰────────────────────╯
                      │
                      │                   ╭─ ⠋ 21 ───────── 21m ─╮ ╭─ ? 18 ─ issue #52 ─── 12m ─╮
@@ -172,8 +172,9 @@
 6:97-97 line
 6:99-100 dim
 6:102-104 dim
-6:106-111 dim
-6:113-115 dim
+6:106-106 dim
+6:108-113 dim
+6:115-116 dim
 6:118-118 line
 7:21-39 line
 7:41-64 line

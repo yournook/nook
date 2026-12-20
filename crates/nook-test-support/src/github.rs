@@ -39,13 +39,15 @@ status() {
     read -r head < "$dir/app.git/refs/heads/$(cat "$pull.head")"
     head=$(part merged-head "$head")
     if [ -e "$dir/undecided" ]; then
-        mergeable=UNKNOWN
+        mergeable=UNKNOWN merge_state=UNKNOWN
     elif in_app merge-tree --write-tree "$head" "$base" > /dev/null; then
-        mergeable=MERGEABLE
+        mergeable=MERGEABLE merge_state=CLEAN
     else
-        mergeable=CONFLICTING
+        mergeable=CONFLICTING merge_state=DIRTY
     fi
     printf '"state":"%s","mergeable":"%s","headRefOid":"%s",' "$(part state OPEN)" "$mergeable" "$head"
+    printf '"isDraft":%s,"mergeStateStatus":"%s","reviewDecision":null,' \
+        "$(part draft false)" "$merge_state"
     printf '"baseRefName":"main","baseRef":{"target":{"oid":"%s"}},' "$base"
     printf '"latestOpinionatedReviews":%s,' "$(part opinions "$none")"
     printf '"reviews":%s,"reviewThreads":%s,"comments":%s,' \
@@ -337,6 +339,11 @@ impl FakeGitHub {
         let head = self.branch(&self.head(number));
         let head = head.expect("the branch of the pull request should exist");
         self.set_part(number, &format!("checks-{head}"), &rollup);
+    }
+
+    /// Makes pull request `number` a draft, or one that is ready for review.
+    pub fn set_draft(&self, number: u64, is_draft: bool) {
+        self.set_part(number, "draft", &json!(is_draft));
     }
 
     /// Gives the job `job` the log `text`.

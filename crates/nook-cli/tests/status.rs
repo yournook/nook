@@ -23,7 +23,7 @@ use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::pull_request::{
     Comment, Conflict, Mergeability, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
-    PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict,
+    PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
 };
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
@@ -469,6 +469,9 @@ fn on_github(state: PullRequestState) -> PullRequestStatus {
             by_member: true,
         }],
         has_more: false,
+        is_draft: false,
+        rules: Rules::Met,
+        checks_registered: true,
     }
 }
 

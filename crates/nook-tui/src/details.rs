@@ -14,14 +14,14 @@ use nook_core::note::NOTE_LEFT;
 use nook_core::project::ProjectName;
 use nook_core::pull_request::{
     Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
-    PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict,
+    PullRequestStatus, PullRequestUnreachable, Readiness, Review, ReviewVerdict,
 };
 use nook_core::status::{CheckReport, StepLog, TaskDetails, UnfinishedCheck, UnfinishedState};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 
 use crate::asked;
-use crate::card::{how_it_goes, mark, reason, waits_on_pull_request};
+use crate::card::{mark, reason, waits_on_pull_request};
 use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
 use crate::motion::Mark;
 use crate::patch::counts_of;
@@ -1003,11 +1003,13 @@ fn state_line(
     status: &PullRequestStatus,
     problems: &[Problem<'_>],
 ) -> (LineKind, String) {
-    let what = match (problems.first(), status.state) {
-        (Some(problem), _) => short(problem),
-        (None, PullRequestState::Merged) => "merged",
-        (None, PullRequestState::Closed) => "closed",
-        (None, PullRequestState::Open) => how_it_goes(status).unwrap_or("open"),
+    let readiness = results.details.pull_request_readiness();
+    let what = match (problems.first(), status.state, readiness) {
+        (Some(problem), _, _) => short(problem).to_owned(),
+        (None, PullRequestState::Merged, _) => "merged".to_owned(),
+        (None, PullRequestState::Closed, _) => "closed".to_owned(),
+        (None, PullRequestState::Open, Readiness::Open(how)) => how.to_string(),
+        (None, PullRequestState::Open, _) => "open".to_owned(),
     };
     let mut text = format!(
         "{what}, {} into {}",
@@ -2523,7 +2525,14 @@ mod tests {
         }
         let mut app = of_pull_request(with_status(1, with_check(github(), "lint", Running), 60));
         let [steps, status] = header(&mut app);
-        assert!(status.starts_with("✓ ready  PR #40 checks run"), "{status}");
+        assert!(
+            status.starts_with("✓ ready  PR #40 ▸ checks run"),
+            "{status}"
+        );
+        assert!(
+            steps.starts_with("✓ agent ─ ✓ gates ─ - you ─ ▸ PR "),
+            "{steps}"
+        );
         assert!(steps.ends_with("merging stays with you"), "{steps}");
     }
 
@@ -2803,7 +2812,10 @@ mod tests {
         give_results(&mut app, fresh);
 
         let after = text(&render(&mut app, 100, 30));
-        assert!(after.contains("✓ ready  PR #40 approved"), "{after}");
+        assert!(
+            after.contains("✓ ready  PR #40 ✓ ready to merge"),
+            "{after}"
+        );
         assert!(after.contains("Remark 12."), "{after}");
         assert!(!after.contains("Remark 01."), "{after}");
         assert!(

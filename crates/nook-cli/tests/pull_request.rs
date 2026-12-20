@@ -281,7 +281,8 @@ fn a_confirmed_task_is_pushed_and_gets_a_pull_request() {
     assert_eq!(request, expected);
     assert_eq!(requests.len(), 1);
 
-    terminal.wait_for_text(LONG, "✓PR");
+    // The fake GitHub lists no check, and two minutes have not passed.
+    terminal.wait_for_text(LONG, "▸PR");
     assert!(fixture.nook(&["status", "1"]).contains(url));
     terminal.send(b"p");
     terminal.wait_for_text(LONG, "Pull request #1 already has every commit of task 1");
@@ -723,7 +724,7 @@ fn a_task_that_passes_gets_a_pull_request_without_a_key() {
         "draft": false,
     });
     assert_eq!(request, expected);
-    fixture.terminal().wait_for_text(LONG, "✓PR");
+    fixture.terminal().wait_for_text(LONG, "▸PR");
 }
 
 #[test]
@@ -900,7 +901,7 @@ fn after_a_rejected_push_the_card_says_why_and_p_pushes_once() {
     open(&terminal, INTO);
     confirm(&terminal, "Task 1 is in pull request #1.");
 
-    terminal.wait_for_text(LONG, "✓PR");
+    terminal.wait_for_text(LONG, "▸PR");
     assert_eq!(fixture.store().task(id()).unwrap().push_failed, None);
     assert_eq!(fixture.github.pushes().len(), 1);
     assert_eq!(fixture.github.pull_requests().len(), 1);

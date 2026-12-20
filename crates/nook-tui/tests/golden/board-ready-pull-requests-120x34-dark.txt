@@ -1,0 +1,274 @@
+ nook app  ? help                                                                        nothing needs you  1/4 running
+                     │
+  Projects           │ Queued 0   Working              1   Needs you                          0   Ready              6
+                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
+▌ 1 app              │           ┏━ ⠋ 36 ━━━━━━━━━━ 3m ━┓                                        ╭─ ✓ 35 ─────── 20m ─╮
+▌   ▸1  ✓6           │           ┃ Rework the settings… ┃                                        │ Add rate limiting  │
+                     │           ┃ the agent works      ┃                                        │ PR #216 ✓ checks … │
+                     │           ┗━━━━━━━━━━━━━━━━━━━━━━┛                                        ╰────────────────────╯
+                     │
+                     │                                                                           ╭─ ✓ 34 ─────── 20m ─╮
+                     │                                                                           │ Remove the unused… │
+                     │                                                                           │ PR #215 ✓ checks … │
+                     │                                                                           ╰────────────────────╯
+                     │
+                     │                                                                           ╭─ ✓ 33 ─────── 20m ─╮
+                     │                                                                           │ Update the change… │
+                     │                                                                           │ PR #214 ▸ waits f… │
+                     │                                                                           ╰────────────────────╯
+                     │
+                     │                                                                           ╭─ ✓ 32 ─────── 20m ─╮
+                     │                                                                           │ Sort the search r… │
+                     │                                                                           │ PR #213 ▸ checks … │
+                     │                                                                           ╰────────────────────╯
+                     │                                                                             ↓ 2 more
+                     │
+                     │
+                     │╭─ 36 Rework the settings page ──────────────────────────────────────────────────────────────────╮
+                     ││ the agent works                                                                                │
+                     ││                                                                                                │
+                     ││                                                                                                │
+                     ││ Rework the settings page                                                                       │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   s stop   n new   o task
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-88 on panel
+0:89-95 dim on panel
+0:96-96 on panel
+0:97-101 dim on panel
+0:102-102 on panel
+0:103-105 dim on panel
+0:106-107 on panel
+0:108-110 dim on panel
+0:111-111 on panel
+0:112-118 dim on panel
+0:119-119 on panel
+1:21-21 line
+2:2-9 mauve bold
+2:21-21 line
+2:23-28 dim bold
+2:30-30 dim bold
+2:34-40 blue bold
+2:55-55 blue bold
+2:59-63 yellow bold
+2:65-67 yellow bold
+2:94-94 yellow bold
+2:98-102 green bold
+2:117-117 green bold
+3:21-21 line
+3:23-30 dim
+3:34-55 blue
+3:59-94 yellow
+3:98-117 green
+4:0-0 dim on surface
+4:1-1 on surface
+4:2-2 dim on surface
+4:3-3 on surface
+4:4-6 on surface bold
+4:7-20 on surface
+4:21-21 line
+4:33-34 blue on surface
+4:35-35 on surface
+4:36-36 blue on surface bold
+4:37-37 on surface
+4:38-39 dim on surface
+4:40-40 on surface
+4:41-50 blue on surface
+4:51-51 on surface
+4:52-53 dim on surface
+4:54-54 on surface
+4:55-56 blue on surface
+4:97-98 line
+4:100-100 green bold
+4:102-103 dim
+4:105-111 line
+4:113-115 dim
+4:117-118 line
+5:0-0 dim on surface
+5:1-3 on surface
+5:4-5 blue on surface
+5:6-7 on surface
+5:8-9 green on surface
+5:10-20 on surface
+5:21-21 line
+5:33-33 blue on surface
+5:34-34 on surface
+5:35-40 on surface bold
+5:41-41 on surface
+5:42-44 on surface bold
+5:45-45 on surface
+5:46-54 on surface bold
+5:55-55 on surface
+5:56-56 blue on surface
+5:97-97 line
+5:118-118 line
+6:21-21 line
+6:33-33 blue on surface
+6:34-34 on surface
+6:35-37 dim on surface
+6:38-38 on surface
+6:39-43 dim on surface
+6:44-44 on surface
+6:45-49 dim on surface
+6:50-55 on surface
+6:56-56 blue on surface
+6:97-97 line
+6:99-100 dim
+6:102-105 dim
+6:107-107 dim
+6:109-114 dim
+6:116-116 dim
+6:118-118 line
+7:21-21 line
+7:33-56 blue on surface
+7:97-118 line
+8:21-21 line
+9:21-21 line
+9:97-98 line
+9:100-100 green bold
+9:102-103 dim
+9:105-111 line
+9:113-115 dim
+9:117-118 line
+10:21-21 line
+10:97-97 line
+10:118-118 line
+11:21-21 line
+11:97-97 line
+11:99-100 dim
+11:102-105 dim
+11:107-107 dim
+11:109-114 dim
+11:116-116 dim
+11:118-118 line
+12:21-21 line
+12:97-118 line
+13:21-21 line
+14:21-21 line
+14:97-98 line
+14:100-100 green bold
+14:102-103 dim
+14:105-111 line
+14:113-115 dim
+14:117-118 line
+15:21-21 line
+15:97-97 line
+15:118-118 line
+16:21-21 line
+16:97-97 line
+16:99-100 dim
+16:102-105 dim
+16:107-107 dim
+16:109-113 dim
+16:115-116 dim
+16:118-118 line
+17:21-21 line
+17:97-118 line
+18:21-21 line
+19:21-21 line
+19:97-98 line
+19:100-100 green bold
+19:102-103 dim
+19:105-111 line
+19:113-115 dim
+19:117-118 line
+20:21-21 line
+20:97-97 line
+20:118-118 line
+21:21-21 line
+21:97-97 line
+21:99-100 dim
+21:102-105 dim
+21:107-107 dim
+21:109-114 dim
+21:116-116 dim
+21:118-118 line
+22:21-21 line
+22:97-118 line
+23:21-21 line
+23:99-99 dim
+23:101-101 dim
+23:103-106 dim
+24:21-21 line
+25:21-21 line
+26:21-21 line
+26:22-23 blue on panel
+26:24-24 on panel
+26:25-26 blue on panel bold
+26:27-27 on panel
+26:28-33 blue on panel bold
+26:34-34 on panel
+26:35-37 blue on panel bold
+26:38-38 on panel
+26:39-46 blue on panel bold
+26:47-47 on panel
+26:48-51 blue on panel bold
+26:52-52 on panel
+26:53-119 blue on panel
+27:21-21 line
+27:22-22 blue on panel
+27:23-23 on panel
+27:24-26 dim on panel
+27:27-27 on panel
+27:28-32 dim on panel
+27:33-33 on panel
+27:34-38 dim on panel
+27:39-118 on panel
+27:119-119 blue on panel
+28:21-21 line
+28:22-22 blue on panel
+28:23-118 on panel
+28:119-119 blue on panel
+29:21-21 line
+29:22-22 blue on panel
+29:23-118 on panel
+29:119-119 blue on panel
+30:21-21 line
+30:22-22 blue on panel
+30:23-23 on panel
+30:24-29 dim on panel
+30:30-30 on panel
+30:31-33 dim on panel
+30:34-34 on panel
+30:35-42 dim on panel
+30:43-43 on panel
+30:44-47 dim on panel
+30:48-118 on panel
+30:119-119 blue on panel
+31:21-21 line
+31:22-119 blue on panel
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 line
+33:0-0 on panel
+33:1-1 on surface
+33:2-6 yellow on surface bold
+33:7-12 on surface
+33:13-13 on panel
+33:14-14 on surface
+33:15-19 yellow on surface bold
+33:20-25 on surface
+33:26-26 on panel
+33:27-27 on surface
+33:28-28 yellow on surface bold
+33:29-34 on surface
+33:35-35 on panel
+33:36-36 on surface
+33:37-37 yellow on surface bold
+33:38-42 on surface
+33:43-43 on panel
+33:44-44 on surface
+33:45-45 yellow on surface bold
+33:46-51 on surface
+33:52-119 on panel

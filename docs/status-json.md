@@ -197,7 +197,10 @@ If the command fails, for example because the task does not exist, it prints not
           "by_member": true
         }
       ],
-      "has_more": false
+      "has_more": false,
+      "is_draft": false,
+      "rules": "met",
+      "checks_registered": true
     },
     "pull_request_unreachable": null,
     "push_failed": null,
@@ -373,6 +376,11 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 | `reviews` | array | The last opinion of every person who can write to the repository. Each has the `id` of the review, its `author`, a `verdict`, which is `approved` or `changes_requested`, and `is_answered`, whether Nook has pushed since. |
 | `comments` | array | The comments of reviews that are not resolved, and those of the conversation. Each has an `author`, a `path` and a `line` or null, a `body`, and `by_member`, which is whether the author is the owner, a member, or a collaborator of the repository, and false if GitHub did not say so yet. |
 | `has_more` | boolean | Whether GitHub has more checks, reviews, or comments than these. |
+| `is_draft` | boolean | Whether it is a draft, which GitHub does not merge. |
+| `rules` | string | What the rules of the repository say about a merge of `commit`, apart from the checks and conflicts: `met`; `needs_approval` if a required approval is missing; `behind` if the branch has to be up to date with `base` and is not; `blocked` for another rule, such as a required check that has not passed; or `unknown` while GitHub has not decided. |
+| `checks_registered` | boolean | Whether GitHub has registered the checks of `commit`: it lists one, or two minutes have passed since Nook pushed the commit. Until then, a commit without checks may only not have them yet. |
+
+The pull request can be merged now if it is open, has `commit` of the task, has no check that runs or failed, no conflict, and no changes that are requested, if `checks_registered` is true, `is_draft` false, and `rules` is `met`. The terminal UI and `nook status` say this in words, such as `✓ ready to merge` or `✓ checks passed, draft`.
 
 `pull_request_unreachable`:
 

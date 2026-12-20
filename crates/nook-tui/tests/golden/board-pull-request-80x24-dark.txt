@@ -16,7 +16,7 @@
  Queued 1
   · 23  Update the changelog for 0.4.0    waits for a slot                   1m
  Ready 1
-  ✓ 10  Remove the unused feature flags   PR #40 checks run                  1d
+  ✓ 10  Remove the unused feature flags   PR #40 ▸ checks run                1d
 
 
 
@@ -228,8 +228,9 @@
 18:4-5 dim
 18:42-43 dim
 18:45-47 dim
-18:49-54 dim
-18:56-58 dim
+18:49-49 dim
+18:51-56 dim
+18:58-60 dim
 18:77-78 dim
 23:0-0 on panel
 23:1-1 on surface

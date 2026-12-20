@@ -682,20 +682,26 @@ async fn a_retry_takes_the_base_commit_of_an_old_task_from_its_diff() {
 
 /// The worktree is not prepared again, so the copy is still there and must not be
 /// committed.
+///
+/// The first run ends in a failed check and not in a failed agent. A run records
+/// Failed after it has compared the refs and the Git settings for the last time, but
+/// the Error of an agent before that, so it could take the changes below for its own.
 #[tokio::test]
 async fn a_retry_keeps_the_settings_that_the_worktree_was_prepared_with() {
     let fixture = Fixture::new(1);
     let path = fixture.repo.path().join("nook.toml");
-    let text = std::fs::read_to_string(path).unwrap();
+    let text = std::fs::read_to_string(path)
+        .unwrap()
+        .replace("command = \"true\"", "command = \"test -e added\"");
     fixture
         .repo
         .write_nook_toml(&format!("{text}[worktree]\ncopy = [\".env\"]\n"))
         .commit("copy a file");
     // Not committed, so Git does not ignore the copy.
     fixture.repo.write(".env", "A=1\n");
-    fixture.open_gate();
+    let _ = FakeAgent::new().write_to(fixture.home.path());
     let task = fixture.request().await;
-    fixture.wait_for(&[TaskState::Error]).await;
+    fixture.wait_for(&[TaskState::Failed]).await;
     assert!(task.worktree.join(".env").exists());
     fixture.repo.write_nook_toml(&text);
     fixture

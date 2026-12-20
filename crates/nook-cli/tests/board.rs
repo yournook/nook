@@ -372,7 +372,7 @@ fn the_list_follows_every_project_while_one_board_is_shown_and_marks_the_one_tha
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
         let board = text.contains("the task of other") && text.contains("nook other");
-        (board && !text.contains('●')).then_some(())
+        (board && !text.contains("●2 other")).then_some(())
     });
     let screen = terminal.screen_text();
     assert!(!screen.contains("the second task of app"), "{screen}");

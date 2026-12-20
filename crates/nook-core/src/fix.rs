@@ -303,9 +303,8 @@ impl<'a> Evidence<'a> {
         let (heading, body, lines) = match fault {
             Fault::GateNotPassed { name } => {
                 let gate = failed_gates(self.details).find(|gate| gate.result.name == *name);
-                let (body, lines) = gate
-                    .map(|gate| gate_log(self.details, gate, self.limit))
-                    .unwrap_or_default();
+                let (body, lines) =
+                    gate.map_or_default(|gate| gate_log(self.details, gate, self.limit));
                 let heading = format!("Fix the gate that did not pass: {name}");
                 (heading, body, lines)
             }
@@ -314,8 +313,7 @@ impl<'a> Evidence<'a> {
                 let mut failed = checks.filter(|check| check.outcome.counts_as_failed());
                 let (body, lines) = failed
                     .find(|check| check.name == *name)
-                    .map(|check| check_log(check, self.limit))
-                    .unwrap_or_default();
+                    .map_or_default(|check| check_log(check, self.limit));
                 let heading = format!("Fix the check that failed on GitHub: {name}");
                 (heading, body, lines)
             }
@@ -438,7 +436,7 @@ fn gate_log(details: &TaskDetails, check: &CheckReport, limit: usize) -> (String
     // The file with the failures says more than the last line of the other one.
     lines.sort_by_key(|(reports_one, _)| !reports_one);
     let lines = lines.into_iter().next();
-    (text, lines.map(|(_, lines)| lines).unwrap_or_default())
+    (text, lines.map_or_default(|(_, lines)| lines))
 }
 
 /// The same for a check on GitHub.

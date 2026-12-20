@@ -56,7 +56,7 @@ mod tests {
     use super::STAYS;
     use crate::app::{App, Bottom, LeaveKey};
     use crate::field::Field;
-    use crate::fixtures::{LANGUAGES, app, managing, now, render_at, task, text, usage};
+    use crate::fixtures::{LANGUAGES, app, managing, now, render_at, task, text};
     use crate::projects::LIST_WIDTH;
     use crate::text::width;
     use crate::theme::Scheme;
@@ -91,7 +91,6 @@ mod tests {
         /// The row from the top, and the columns of it that are free.
         y: u16,
         free: (u16, u16),
-        has_usage: bool,
     }
 
     const PLACES: [Place; 6] = {
@@ -101,7 +100,6 @@ mod tests {
             key: KeyCode::Char('b'),
             y: 32,
             free: (0, 120),
-            has_usage: true,
         };
         let list = Place {
             key: KeyCode::Char('w'),
@@ -112,7 +110,6 @@ mod tests {
             key: KeyCode::Enter,
             y: 29,
             free: (5, 115),
-            has_usage: false,
             ..board
         };
         let small = Place {
@@ -121,7 +118,6 @@ mod tests {
             key: KeyCode::Null,
             y: 22,
             free: (0, 80),
-            has_usage: true,
         };
         let small_list = Place {
             key: KeyCode::Char('w'),
@@ -132,7 +128,6 @@ mod tests {
             key: KeyCode::Enter,
             y: 20,
             free: (2, 78),
-            has_usage: false,
             ..small
         };
         [board, list, details, small, small_list, small_details]
@@ -141,7 +136,6 @@ mod tests {
     impl Place {
         fn open(self) -> App {
             let mut app = managing(Scheme::Plain);
-            app.usage = Some(usage([5, 49]));
             render_at(&mut app, now(), self.size);
             press(&mut app, self.key);
             app
@@ -163,7 +157,6 @@ mod tests {
         for place in PLACES {
             let mut app = place.open();
             let without = place.row(&mut app, STAYS);
-            assert_eq!(without[1].ends_with("49% 1d7h "), place.has_usage);
             let room = usize::from(place.free.1 - place.free.0) - 2;
             let beside = |said: String| [without[0].clone(), said, without[2].clone()];
 
@@ -194,7 +187,7 @@ mod tests {
     }
 
     #[test]
-    fn text_in_any_language_ends_where_the_usage_does() {
+    fn text_in_any_language_ends_at_the_right_end() {
         for (language, said) in LANGUAGES {
             let mut app = board();
             app.bottom = Bottom::done(said);

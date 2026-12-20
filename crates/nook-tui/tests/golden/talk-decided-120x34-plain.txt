@@ -31,7 +31,7 @@
     ┃  space keys   i type   f end talk, run gates   q back   d terminal   s stop           j k scroll the changes ┃…  │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   i go on talking   s stop   n new   o task                              h j k l move  / find
+  space keys   enter open   i go on talking   s stop   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -308,10 +308,3 @@
 33:57-59 dim
 33:63-63 dim
 33:65-68 dim
-33:99-99 dim
-33:101-101 dim
-33:103-103 dim
-33:105-105 dim
-33:107-110 dim
-33:113-113 dim
-33:115-118 dim

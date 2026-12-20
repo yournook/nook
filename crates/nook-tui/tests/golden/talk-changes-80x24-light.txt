@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   i type   f end talk, run gates   q back   d terminal         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i go on talking   s stop   n new   o task  j k move
+  space keys   enter open   i go on talking   s stop   n new   o task
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -302,10 +302,4 @@
 23:64-64 on #e3e5ec
 23:65-68 #b0b3be on #e3e5ec
 23:69-69 on #e3e5ec
-23:70-70 on #eceef3
-23:71-71 #c1c4ce on #eceef3
-23:72-72 on #eceef3
-23:73-73 #c1c4ce on #eceef3
-23:74-74 on #eceef3
-23:75-78 #c1c4ce on #eceef3
-23:79-79 on #eceef3
+23:70-79 on #eceef3

@@ -8,7 +8,8 @@ use std::process::Command;
 
 use common::{LONG, StopDaemon};
 use nook_test_support::{
-    TempHome, Terminal, TerminalOptions, TestRepo, wait_until, write_executable,
+    TempHome, Terminal, TerminalOptions, TestRepo, live_processes_in_group, wait_until,
+    write_executable,
 };
 
 /// What Claude Code answered once. The times of it are over, so a test moves them.
@@ -93,6 +94,52 @@ fn every_open_ui_shows_the_numbers_of_one_answer_and_r_asks_again() {
     second.send(b"\x1b");
     first.wait_for_text(LONG, "   52%");
     assert_eq!(fixture.repo.git(&["status", "--porcelain"]), "");
+}
+
+#[test]
+fn a_later_failure_keeps_the_numbers_and_the_dialog_says_why_it_failed() {
+    let answer = RECORDED.replace("\"2026-12-", "\"2999-12-");
+    let fixture = Fixture::new(&format!(
+        "[ -e \"$0-fails\" ] && echo 'Not logged in' >&2 && exit 1\ncat <<'END'\n{answer}END"
+    ));
+    let _stop = fixture.start();
+    let terminal = fixture.open();
+    terminal.wait_for_text(LONG, "claude  35%");
+
+    fs::write(fixture.home.path().join("claude-fails"), "").unwrap();
+    terminal.send(b"u");
+    terminal.wait_for_text(LONG, "week (Fable)");
+    terminal.send(b"r");
+    terminal.wait_for(LONG, |screen| {
+        let text = screen.contents();
+        let all = [
+            "last try failed",
+            "exited with code 1: Not logged in",
+            "week (Fable)",
+            "claude  35%",
+        ];
+        all.iter().all(|part| text.contains(part)).then_some(())
+    });
+}
+
+#[test]
+fn the_board_shows_that_claude_is_asked_and_nothing_is_left_of_it_once_the_ui_is_gone() {
+    let fixture = Fixture::new("echo $$ > \"$0-group\"\nsleep 600 &\nwait");
+    let _stop = fixture.start();
+    let terminal = fixture.open();
+    terminal.wait_for_text(LONG, "claude  -");
+    let group: u32 = wait_until(LONG, || {
+        let group = fs::read_to_string(fixture.home.path().join("claude-group"));
+        group.unwrap_or_default().trim().parse()
+    });
+    assert_ne!(live_processes_in_group(group), [] as [u32; 0]);
+
+    drop(terminal);
+
+    wait_until(LONG, || match live_processes_in_group(group) {
+        left if left.is_empty() => Ok(()),
+        left => Err(left),
+    });
 }
 
 #[test]

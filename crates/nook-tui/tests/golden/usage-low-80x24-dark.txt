@@ -20,8 +20,8 @@
 
 
 
-                                                    claude  5% 3h41m   49% 1d8h
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+
+  space keys   enter open   a approve   r reject   i talk      claude  49% 1d8h
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -212,11 +212,6 @@
 17:48-52 dim
 17:54-59 dim
 17:77-78 dim
-22:52-57 dim
-22:60-61 dim
-22:63-67 dim
-22:71-73 dim
-22:75-78 dim
 23:0-0 on panel
 23:1-1 on surface
 23:2-6 yellow on surface bold
@@ -237,12 +232,10 @@
 23:50-50 on surface
 23:51-51 yellow on surface bold
 23:52-57 on surface
-23:58-58 on panel
-23:59-59 on surface
-23:60-60 yellow on surface bold
-23:61-69 on surface
-23:70-70 on panel
-23:71-71 on surface
-23:72-72 yellow on surface bold
-23:73-78 on surface
+23:58-62 on panel
+23:63-68 dim on panel
+23:69-70 on panel
+23:71-73 dim on panel
+23:74-74 on panel
+23:75-78 dim on panel
 23:79-79 on panel

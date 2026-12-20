@@ -3,6 +3,7 @@
 //! `UPDATE_GOLDEN=1` to write the files again.
 
 use std::fmt::Write as _;
+use std::time::Duration;
 
 use nook_core::config::OnFail;
 use nook_core::event::{Decider, Decision, Verdict};
@@ -22,12 +23,13 @@ use crate::asker::Answer;
 use crate::canvas::Canvas;
 use crate::field::Field;
 use crate::fixtures::{
-    LANGUAGES, app, asked_screens, changed, checked, failed_and_in_conflict, four_projects, github,
-    give_results, in_state, like_the_design, like_the_design_with_pull_requests, main_moved_on,
-    managing, many_projects, mika_asks_for_changes, named, no_plan, no_project, now, open,
-    press_keys, pull_request, put, render, render_at, results, review_details, several_signals,
-    talk_to, talking_like_the_design, task, tell, test_fails_on_github, text, text_like_the_design,
-    third_gate_runs, usage, verifying, with_check, with_review,
+    LANGUAGES, app, asked_screens, changed, checked, failed_after, failed_and_in_conflict,
+    first_try, four_projects, github, give_results, in_state, like_the_design,
+    like_the_design_with_pull_requests, main_moved_on, managing, many_projects,
+    mika_asks_for_changes, named, no_plan, no_project, now, open, press_keys, pull_request, put,
+    render, render_at, results, review_details, several_signals, talk_to, talking_like_the_design,
+    task, tell, test_fails_on_github, text, text_like_the_design, third_gate_runs, usage,
+    verifying, with_check, with_review,
 };
 use crate::help::Topic;
 use crate::parts::control;
@@ -428,11 +430,22 @@ fn the_closed_tasks_have_the_merged_ones() {
 }
 
 #[test]
-fn the_usage_is_above_the_last_row_and_stands_out_from_80_percent_on() {
+fn the_usage_is_in_the_last_row_and_stands_out_from_80_percent_on() {
     for (name, shares) in [("usage-low", [5, 49]), ("usage-high", [85, 49])] {
         for size in [(80, 24), (100, 30), (118, 34), (160, 40)] {
             golden_of(name, &TWO, size, || with_usage(size, shares));
         }
+    }
+}
+
+#[test]
+fn a_hyphen_is_in_the_place_of_the_usage_before_the_first_answer() {
+    for size in SIZES {
+        golden_of("usage-first-try", &TWO, size, || {
+            let mut app = like_the_pictures(size);
+            app.usage = Some(first_try());
+            app
+        });
     }
 }
 
@@ -447,6 +460,12 @@ fn the_dialog_of_the_usage_has_a_bar_for_each_limit_or_says_why_there_is_none() 
         golden_of("usage-unavailable", &TWO, size, || {
             let mut app = like_the_pictures(size);
             app.usage = Some(no_plan());
+            press_keys(&mut app, "u");
+            app
+        });
+        golden_of("usage-failed", &TWO, size, || {
+            let mut app = like_the_pictures(size);
+            app.usage = Some(failed_after(Duration::from_mins(12), [5, 85]));
             press_keys(&mut app, "u");
             app
         });

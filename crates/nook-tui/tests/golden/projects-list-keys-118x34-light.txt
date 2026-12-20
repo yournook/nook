@@ -31,7 +31,7 @@
                      ││ Task number 1 with a second line                                                             │
                      │╰──────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  enter go to the board   n add   e edit   D remove   esc back   b hide                          j k choose a project
+  enter go to the board   n add   e edit   D remove   esc back   b hide
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -282,14 +282,4 @@
 33:64-64 on surface
 33:65-65 yellow on surface bold
 33:66-71 on surface
-33:72-96 on panel
-33:97-97 dim on panel
-33:98-98 on panel
-33:99-99 dim on panel
-33:100-100 on panel
-33:101-106 dim on panel
-33:107-107 on panel
-33:108-108 dim on panel
-33:109-109 on panel
-33:110-116 dim on panel
-33:117-117 on panel
+33:72-117 on panel

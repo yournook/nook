@@ -43,15 +43,6 @@ pub(crate) fn buttons(app: &App) -> Vec<Button> {
     all
 }
 
-/// What stands at the right of those buttons.
-pub(crate) fn moves(app: &App) -> &'static str {
-    if app.spaces.is_empty() {
-        ""
-    } else {
-        "j k choose a project"
-    }
-}
-
 /// How many projects are shown, and from which one, so that the shown project is
 /// among them. `room` is the number of rows for projects.
 fn window(total: usize, room: usize, shown: usize, scroll: usize) -> (usize, usize) {

@@ -31,7 +31,7 @@
     ┃  space keys   q close   n next match   c recheck   D drop             j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   t fix   i talk   c recheck   D drop   n new   o task                   h j k l move  / find
+  space keys   enter open   t fix   i talk   c recheck   D drop   n new   o task
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -392,18 +392,4 @@
 33:75-75 on #e3e5ec
 33:76-79 #b0b3be on #e3e5ec
 33:80-80 on #e3e5ec
-33:81-98 on #eceef3
-33:99-99 #c1c4ce on #eceef3
-33:100-100 on #eceef3
-33:101-101 #c1c4ce on #eceef3
-33:102-102 on #eceef3
-33:103-103 #c1c4ce on #eceef3
-33:104-104 on #eceef3
-33:105-105 #c1c4ce on #eceef3
-33:106-106 on #eceef3
-33:107-110 #c1c4ce on #eceef3
-33:111-112 on #eceef3
-33:113-113 #c1c4ce on #eceef3
-33:114-114 on #eceef3
-33:115-118 #c1c4ce on #eceef3
-33:119-119 on #eceef3
+33:81-119 on #eceef3

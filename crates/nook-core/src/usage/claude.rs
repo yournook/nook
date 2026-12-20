@@ -26,8 +26,9 @@ use crate::project::Registry;
 use crate::spawn::spawn;
 use crate::supervisor::{KillOnDrop, ProcessGroup};
 
-/// How long an answer may take. It usually takes 2 to 5 seconds.
-const TIMEOUT: Duration = Duration::from_secs(30);
+/// How long an answer may take. It usually takes 2 to 5 seconds, but more than 40 on a
+/// busy machine. Nobody waits for it in front of the screen.
+const TIMEOUT: Duration = Duration::from_mins(2);
 
 /// The name of the program, which says that an agent is Claude Code.
 const PROGRAM: &str = "claude";
@@ -65,17 +66,19 @@ pub(crate) struct Claude {
 }
 
 impl Claude {
-    /// Finds out the usage. If this is dropped, what it started is killed.
-    pub(crate) async fn ask(&self) -> Finding {
-        self.ask_within(TIMEOUT).await
+    /// Finds out the usage, and calls `begins` if there is a Claude Code to ask. If this
+    /// is dropped, what it started is killed.
+    pub(crate) async fn ask(&self, begins: impl FnOnce()) -> Finding {
+        self.ask_within(TIMEOUT, begins).await
     }
 
-    async fn ask_within(&self, limit: Duration) -> Finding {
+    async fn ask_within(&self, limit: Duration, begins: impl FnOnce()) -> Finding {
         let (nook, environment) = (self.nook.clone(), self.environment.clone());
         let found = spawn_blocking(move || find(&nook, &environment)).await;
         let result = match found {
             Ok(Ok(None)) => return Finding::NotUsed,
             Ok(Ok(Some((program, environment)))) => {
+                begins();
                 run(&program, &environment, self.nook.root(), limit)
                     .await
                     .and_then(|output| read(&output))
@@ -87,7 +90,10 @@ impl Claude {
             Ok(report) => Finding::Reported(report),
             Err(reason) => {
                 tracing::info!(reason, "the usage of Claude Code is unavailable");
-                Finding::Unavailable { reason }
+                Finding::Unavailable {
+                    reason,
+                    earlier: None,
+                }
             }
         }
     }
@@ -303,7 +309,8 @@ mod tests {
         TempHome, TestRepo, live_processes_in_group, wait_until, write_executable,
     };
     use serde_json::{Value, json};
-    use tokio::time::timeout;
+    use tokio::task::spawn_blocking;
+    use tokio::time::{advance, pause, resume};
 
     use super::{ARGS, CHANGED, Claude, NO_PLAN, NOT_FOUND_OUT, is_claude, read};
     use crate::environment::Environment;
@@ -486,19 +493,37 @@ mod tests {
 
         /// The ID of the process group of the `claude`.
         fn group(&self) -> u32 {
+            group_in(&self.home.path().join("pid"))
+        }
+
+        /// Waits until the `claude` runs.
+        async fn started(&self) {
             let pid = self.home.path().join("pid");
-            wait_until(LONG, || {
-                let text = fs::read_to_string(&pid).unwrap_or_default();
-                text.trim().parse::<u32>()
-            })
+            spawn_blocking(move || group_in(&pid)).await.unwrap();
+        }
+
+        /// Lets the clock that measures the limit jump by `time` once the `claude` runs.
+        async fn jump(&self, time: Duration) {
+            self.started().await;
+            pause();
+            advance(time).await;
+            resume();
         }
 
         async fn reason(&self, limit: Duration) -> String {
-            match self.claude.ask_within(limit).await {
-                Finding::Unavailable { reason } => reason,
+            match self.claude.ask_within(limit, || {}).await {
+                Finding::Unavailable { reason, .. } => reason,
                 other => panic!("{other:?}"),
             }
         }
+    }
+
+    /// The ID that a `claude` writes into the file `pid` when it starts.
+    fn group_in(pid: &Path) -> u32 {
+        wait_until(LONG, || {
+            let text = fs::read_to_string(pid).unwrap_or_default();
+            text.trim().parse::<u32>()
+        })
     }
 
     fn answering() -> String {
@@ -514,8 +539,10 @@ mod tests {
         );
         let fixture = Fixture::new(Some(&script));
 
-        let finding = fixture.claude.ask().await;
+        let mut has_begun = false;
+        let finding = fixture.claude.ask(|| has_begun = true).await;
 
+        assert!(has_begun);
         assert_eq!(finding, Finding::Reported(recorded()));
         assert_eq!(live_processes_in_group(fixture.group()), [0_u32; 0]);
         let cwd = fixture.written("cwd");
@@ -529,14 +556,16 @@ mod tests {
     #[tokio::test]
     async fn without_an_agent_that_runs_claude_code_nothing_is_asked() {
         let fixture = Fixture::with_agent(TempHome::new(), "codex");
-        assert_eq!(fixture.claude.ask().await, Finding::NotUsed);
+        let never = || panic!("nothing is asked");
+        assert_eq!(fixture.claude.ask(never).await, Finding::NotUsed);
 
         let home = TempHome::new();
         let claude = Claude {
             nook: NookDir::new(home.nook_dir()),
             environment: Environment::default(),
         };
-        assert_eq!(claude.ask().await, Finding::NotUsed, "there is no project");
+        let finding = claude.ask(never).await;
+        assert_eq!(finding, Finding::NotUsed, "there is no project");
     }
 
     #[tokio::test]
@@ -558,13 +587,30 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_answer_that_takes_longer_than_a_minute_still_counts() {
+        let script = format!(
+            "while ! [ -e \"$home/go\" ]; do sleep 0.01; done\n{}",
+            answering()
+        );
+        let fixture = Fixture::new(Some(&script));
+
+        let time_passes = async {
+            fixture.jump(Duration::from_secs(70)).await;
+            fs::write(fixture.home.path().join("go"), "").unwrap();
+        };
+        let (finding, ()) = tokio::join!(fixture.claude.ask(|| {}), time_passes);
+
+        assert_eq!(finding, Finding::Reported(recorded()));
+    }
+
+    #[tokio::test]
     async fn one_that_never_ends_is_stopped_with_its_children() {
         let fixture = Fixture::new(Some("trap '' TERM\nsleep 600 &\nwait"));
         let began = Instant::now();
 
-        let reason = fixture.reason(Duration::from_secs(1)).await;
+        let (reason, ()) = tokio::join!(fixture.reason(LONG), fixture.jump(LONG));
 
-        assert_eq!(reason, "Claude Code did not answer within 1s.");
+        assert_eq!(reason, "Claude Code did not answer within 30s.");
         assert!(began.elapsed() < LONG);
         assert_eq!(live_processes_in_group(fixture.group()), [0_u32; 0]);
     }
@@ -573,9 +619,11 @@ mod tests {
     async fn one_that_nobody_waits_for_anymore_is_stopped() {
         let fixture = Fixture::new(Some("sleep 600 &\nwait"));
 
-        let asking = timeout(Duration::from_secs(1), fixture.claude.ask()).await;
+        tokio::select! {
+            finding = fixture.claude.ask(|| {}) => panic!("{finding:?}"),
+            () = fixture.started() => {}
+        }
 
-        assert!(asking.is_err());
         let group = fixture.group();
         wait_until(LONG, || match live_processes_in_group(group) {
             left if left.is_empty() => Ok(()),

@@ -5,8 +5,9 @@
 //! credentials.
 //!
 //! The [`Meter`] asks only while a client watches: when the first one comes, once per
-//! [`INTERVAL`], and when a client wants it. All clients get the same answers, and
-//! nothing is kept once the last one has left.
+//! [`INTERVAL`], and when a client wants it. After a failure it asks again sooner, see
+//! [`pause_after`]. All clients get the same answers, and nothing is kept once the last
+//! one has left.
 
 mod claude;
 
@@ -22,7 +23,14 @@ pub(crate) use claude::Claude;
 use crate::event::unix_millis;
 
 /// How long to wait after an answer before Claude Code is asked again.
-pub(crate) const INTERVAL: Duration = Duration::from_mins(5);
+const INTERVAL: Duration = Duration::from_mins(5);
+
+/// The same after a first failure. Each one that follows doubles it, up to [`INTERVAL`].
+const FIRST_RETRY: Duration = Duration::from_mins(1);
+
+/// For how long numbers are shown. Several agents can use up much of the 5 hours in this
+/// time, but a few failures in a row do not take the numbers away.
+const TRUE_FOR: Duration = Duration::from_mins(30);
 
 /// From which share on a limit is near, in percent.
 const NEAR: u32 = 80;
@@ -30,10 +38,35 @@ const NEAR: u32 = 80;
 /// What is known of the usage now.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Usage {
-    /// Whether Claude Code is being asked.
+    /// Whether Claude Code is being asked. Before the first answer, this is `true` only
+    /// once an agent that runs it was found.
     pub asking: bool,
     /// What came of the last time it was asked, or `None` before the first answer.
     pub answer: Option<Answer>,
+}
+
+impl Usage {
+    /// The last numbers and when Claude Code told them, unless they are too old by `now`
+    /// to be true.
+    #[must_use]
+    pub fn numbers(&self, now: SystemTime) -> Option<(SystemTime, &Report)> {
+        // If the clock was set back, nobody knows how old they are.
+        self.last_told()
+            .filter(|(at, _)| now.duration_since(*at).unwrap_or_default() < TRUE_FOR)
+    }
+
+    /// The last numbers, however old they are.
+    fn last_told(&self) -> Option<(SystemTime, &Report)> {
+        let Answer { at, finding } = self.answer.as_ref()?;
+        match finding {
+            Finding::Reported(report) => Some((*at, report)),
+            Finding::Unavailable { earlier, .. } => {
+                let Earlier { at, report } = earlier.as_ref()?;
+                Some((*at, report))
+            }
+            Finding::NotUsed => None,
+        }
+    }
 }
 
 /// What came of asking once.
@@ -57,9 +90,22 @@ pub enum Finding {
     Unavailable {
         /// Why, in a sentence for a person.
         reason: String,
+        /// What Claude Code told the last time before that, if it did.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        earlier: Option<Earlier>,
     },
     /// No agent of any project runs Claude Code, so nothing was asked.
     NotUsed,
+}
+
+/// The numbers from before a failure.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Earlier {
+    /// When Claude Code told them.
+    #[serde(rename = "at_ms", with = "unix_millis")]
+    pub at: SystemTime,
+    /// What it told.
+    pub report: Report,
 }
 
 /// What Claude Code told. Its texts have no control characters.
@@ -160,26 +206,23 @@ impl Meter {
         }
     }
 
-    /// Calls `ask` while a client watches, with `interval` after each answer. It is
+    /// Calls `ask` while a client watches, again and again. It calls
+    /// [`Meter::set_asking`] itself once it knows that there is something to ask, and is
     /// dropped when the last client leaves. Never returns.
-    pub(crate) async fn run<A: Future<Output = Finding>>(
-        &self,
-        ask: impl Fn() -> A,
-        interval: Duration,
-    ) {
+    pub(crate) async fn run<A: Future<Output = Finding>>(&self, ask: impl Fn() -> A) {
         loop {
             self.wait_for_watchers(true).await;
             let asking = async {
+                let mut failures = 0;
                 loop {
-                    self.set_asking();
                     let finding = ask().await;
-                    let at = SystemTime::now();
-                    self.usage.send_replace(Usage {
-                        asking: false,
-                        answer: Some(Answer { at, finding }),
-                    });
+                    failures = match finding {
+                        Finding::Unavailable { .. } => failures + 1,
+                        Finding::Reported(_) | Finding::NotUsed => 0,
+                    };
+                    self.answer(finding);
                     tokio::select! {
-                        () = sleep(interval) => {}
+                        () = sleep(pause_after(failures)) => {}
                         () = self.wait_until_asking() => {}
                     }
                 }
@@ -193,8 +236,25 @@ impl Meter {
         }
     }
 
+    /// Says what came of asking. A failure keeps the numbers from before it.
+    fn answer(&self, mut finding: Finding) {
+        self.usage.send_modify(|usage| {
+            if let Finding::Unavailable { earlier, .. } = &mut finding {
+                *earlier = usage.last_told().map(|(at, report)| Earlier {
+                    at,
+                    report: report.clone(),
+                });
+            }
+            let at = SystemTime::now();
+            *usage = Usage {
+                asking: false,
+                answer: Some(Answer { at, finding }),
+            };
+        });
+    }
+
     /// Says that Claude Code is being asked, which also wakes the one that asks.
-    fn set_asking(&self) {
+    pub(crate) fn set_asking(&self) {
         self.usage
             .send_if_modified(|usage| !std::mem::replace(&mut usage.asking, true));
     }
@@ -210,6 +270,15 @@ impl Meter {
         let mut watchers = self.watchers.subscribe();
         // It fails only if the sender is gone, which `self` has.
         let _ = watchers.wait_for(|&count| (count > 0) == some).await;
+    }
+}
+
+/// How long to wait after the last of so many `failures` in a row: 1, 2, and 4 minutes,
+/// and then as long as after an answer.
+fn pause_after(failures: u32) -> Duration {
+    match failures {
+        0 => INTERVAL,
+        _ => INTERVAL.min(FIRST_RETRY.saturating_mul(2_u32.saturating_pow(failures - 1))),
     }
 }
 
@@ -237,14 +306,15 @@ impl Drop for Watcher {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::Cell;
+    use std::cell::{Cell, RefCell};
     use std::future::pending;
     use std::sync::Arc;
-    use std::time::Duration;
+    use std::time::{Duration, UNIX_EPOCH};
 
-    use tokio::time::{advance, sleep};
+    use serde_json::json;
+    use tokio::time::{Instant, advance, sleep};
 
-    use super::{Finding, INTERVAL, Meter, Usage, Watcher};
+    use super::{Answer, Earlier, Finding, INTERVAL, Meter, Report, Usage, Watcher};
 
     /// How long the fake answer takes.
     const ANSWER: Duration = Duration::from_secs(5);
@@ -260,11 +330,12 @@ mod tests {
         let asked = Cell::new(0);
         let ask = || async {
             asked.set(asked.get() + 1);
+            meter.set_asking();
             sleep(ANSWER).await;
             Finding::NotUsed
         };
         tokio::select! {
-            () = meter.run(ask, INTERVAL) => {}
+            () = meter.run(ask) => {}
             () = client(&meter, &asked) => {}
         }
     }
@@ -358,8 +429,169 @@ mod tests {
             assert!(given_up.get());
         };
         tokio::select! {
-            () = meter.run(ask, INTERVAL) => {}
+            () = meter.run(ask) => {}
             () = client => {}
+        }
+    }
+
+    fn report(credits: bool) -> Report {
+        Report {
+            limits: Vec::new(),
+            credits: Some(credits),
+        }
+    }
+
+    fn failed(reason: &str) -> Finding {
+        Finding::Unavailable {
+            reason: reason.to_owned(),
+            earlier: None,
+        }
+    }
+
+    /// What a client sees of these findings, one after the other, and how long it was
+    /// from each answer until Claude Code was asked again.
+    async fn after(findings: Vec<Finding>) -> (Vec<Answer>, Vec<Duration>) {
+        let count = findings.len();
+        let left = RefCell::new(findings.into_iter());
+        let (answered_at, pauses) = (Cell::new(None), RefCell::new(Vec::new()));
+        let meter = Arc::new(Meter::default());
+        let ask = || async {
+            if let Some(before) = answered_at.get() {
+                pauses.borrow_mut().push(Instant::now() - before);
+            }
+            meter.set_asking();
+            sleep(ANSWER).await;
+            let next = left.borrow_mut().next();
+            let Some(finding) = next else {
+                return pending().await;
+            };
+            answered_at.set(Some(Instant::now()));
+            finding
+        };
+        let client = async {
+            let mut watcher = meter.watch();
+            let mut seen = Vec::new();
+            while seen.len() < count {
+                seen.extend(answered(&mut watcher).await.answer);
+            }
+            while pauses.borrow().len() < count {
+                sleep(Duration::from_secs(1)).await;
+            }
+            seen
+        };
+        let seen = tokio::select! {
+            () = meter.run(ask) => unreachable!(),
+            seen = client => seen,
+        };
+        (seen, pauses.into_inner())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn after_a_failure_it_asks_again_sooner_but_less_and_less_often() {
+        let mut findings = vec![failed("busy"); 6];
+        findings.push(Finding::Reported(report(true)));
+        findings.push(failed("busy"));
+        findings.push(Finding::NotUsed);
+
+        let (_, pauses) = after(findings).await;
+
+        let minutes: Vec<u64> = pauses.iter().map(|pause| pause.as_secs() / 60).collect();
+        assert_eq!(minutes, [1, 2, 4, 5, 5, 5, 5, 1, 5]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_failure_keeps_the_numbers_from_before_until_there_are_others() {
+        let findings = vec![
+            failed("first"),
+            Finding::Reported(report(true)),
+            failed("second"),
+            failed("third"),
+            Finding::Reported(report(false)),
+            failed("fourth"),
+            Finding::NotUsed,
+            failed("fifth"),
+        ];
+
+        let (seen, _) = after(findings).await;
+
+        let told = |index: usize, credits| {
+            Some(Earlier {
+                at: seen[index].at,
+                report: report(credits),
+            })
+        };
+        let kept: Vec<_> = seen
+            .iter()
+            .filter_map(|answer| match &answer.finding {
+                Finding::Unavailable { reason, earlier } => Some((&**reason, earlier.clone())),
+                _ => None,
+            })
+            .collect();
+        let expected = [
+            ("first", None),
+            ("second", told(1, true)),
+            ("third", told(1, true)),
+            ("fourth", told(4, false)),
+            ("fifth", None),
+        ];
+        assert_eq!(kept, expected);
+    }
+
+    #[test]
+    fn numbers_are_true_for_half_an_hour_also_after_a_failure() {
+        const MINUTE: Duration = Duration::from_mins(1);
+        let told = UNIX_EPOCH + Duration::from_hours(500_000);
+        let answer = |at, finding| Usage {
+            asking: false,
+            answer: Some(Answer { at, finding }),
+        };
+        let expected = report(true);
+        let failure = Finding::Unavailable {
+            reason: "busy".to_owned(),
+            earlier: Some(Earlier {
+                at: told,
+                report: report(true),
+            }),
+        };
+        for usage in [
+            answer(told, Finding::Reported(report(true))),
+            answer(told + MINUTE * 29, failure),
+        ] {
+            let numbers = Some((told, &expected));
+            assert_eq!(usage.numbers(told + MINUTE * 30 - ANSWER), numbers);
+            assert_eq!(usage.numbers(told + MINUTE * 30), None);
+            assert_eq!(usage.numbers(told - MINUTE), numbers, "the clock went back");
+        }
+    }
+
+    #[test]
+    fn a_failure_is_written_as_before_unless_there_are_earlier_numbers() {
+        let usage = |earlier| Usage {
+            asking: false,
+            answer: Some(Answer {
+                at: UNIX_EPOCH + Duration::from_secs(9),
+                finding: Finding::Unavailable {
+                    reason: "busy".to_owned(),
+                    earlier,
+                },
+            }),
+        };
+        let without = json!({
+            "asking": false,
+            "answer": { "at_ms": 9000, "finding": "unavailable", "reason": "busy" },
+        });
+        let mut with = without.clone();
+        with["answer"]["earlier"] = json!({
+            "at_ms": 5000,
+            "report": { "limits": [], "credits": true },
+        });
+        let earlier = Earlier {
+            at: UNIX_EPOCH + Duration::from_secs(5),
+            report: report(true),
+        };
+        for (usage, json) in [(usage(None), without), (usage(Some(earlier)), with)] {
+            assert_eq!(serde_json::to_value(&usage).unwrap(), json);
+            assert_eq!(serde_json::from_value::<Usage>(json).unwrap(), usage);
         }
     }
 

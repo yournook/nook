@@ -652,12 +652,13 @@ mod tests {
     use ratatui::crossterm::event::{
         Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
     };
+    use ratatui::style::Modifier;
     use unicode_segmentation::UnicodeSegmentation;
 
     use crate::app::{App, Bottom};
     use crate::fixtures::{
-        LANGUAGES, answer, app, changed, open, render, results, several_signals, talk_to, task,
-        tell, text,
+        LANGUAGES, answer, app, changed, open, render, results, several_signals, talk_to,
+        talking_like_the_design, task, tell, text,
     };
     use crate::reader::{Piece, Read};
     use crate::session::{Command, What};
@@ -800,6 +801,27 @@ mod tests {
     }
 
     #[test]
+    fn blanks_at_the_end_of_a_line_are_copied_but_no_carriage_return() {
+        let half = "a".repeat(4095);
+        let output = format!("from\r\nblank \t\n{half} b\nuntil\n");
+        let mut app = reading(&output);
+        for key in ['l', 'g'] {
+            app.event(Event::Key(KeyCode::Char(key).into()));
+        }
+        let from = place(&mut app, "from");
+        mouse(&mut app, MouseEventKind::Down(LEFT), from);
+        for _ in 0..40 {
+            mouse(&mut app, MouseEventKind::ScrollDown, from);
+        }
+        let to = end_of(&mut app, "until");
+        mouse(&mut app, MouseEventKind::Drag(LEFT), to);
+        mouse(&mut app, MouseEventKind::Up(LEFT), to);
+
+        let expected = format!("from\nblank \t\n{half} b\nuntil");
+        assert!(copied(&mut app) == Some(expected));
+    }
+
+    #[test]
     fn the_reason_above_the_text_can_be_copied() {
         let overview = task(18, TaskState::NeedsReview, "a reason", 60);
         let (_, results) = several_signals();
@@ -827,6 +849,10 @@ mod tests {
             assert!(to.1 - from.1 > 3, "it is wrapped");
             let expected = format!("before\n{long}\nafter");
             assert_eq!(drag(&mut app, from, to), Some(expected));
+            // In the last row of the line.
+            let (from, to) = (place(&mut app, "ord58"), end_of(&mut app, "word59"));
+            assert!(from.1 > place(&mut app, "word0").1 + 1);
+            assert_eq!(drag(&mut app, from, to).as_deref(), Some("ord58 word59"));
 
             let at = place(&mut app, "word30");
             for _ in 0..3 {
@@ -845,13 +871,14 @@ mod tests {
             usize::from(app.hits.talk.as_ref().unwrap().screen.width)
         };
         let fill = "x ".repeat(columns / 2 - 2);
-        let output = format!("see (src/main.rs:12)\r\n{fill}wrapped-word 検索 end");
+        let output = format!("see (src/main.rs:12) 「読む」\r\n{fill}wrapped-word 検索 end");
         let mut app = talking(&output);
         for (part, word) in [
             ("main", "src/main.rs"),
             ("wra", "wrapped-word"),
             ("rd 検", "wrapped-word"),
             ("検索", "検索"),
+            ("む", "読む"),
             ("(", "("),
         ] {
             let at = place(&mut app, part);
@@ -934,6 +961,121 @@ mod tests {
                     .all(|(copied, line)| copied == line)
             );
             assert_eq!(app.selects_again_in(), None);
+        }
+    }
+
+    /// Where the cells are that are selected, without color.
+    fn marked_cells(app: &mut App) -> Vec<(u16, u16)> {
+        let buffer = render(app, SIZE.0, SIZE.1);
+        let marked = Modifier::REVERSED | Modifier::UNDERLINED;
+        let cells = buffer.area.positions();
+        let cells = cells.filter(|at| buffer[*at].modifier.contains(marked));
+        cells.map(|at| (at.x, at.y)).collect()
+    }
+
+    #[test]
+    fn the_wheel_scrolls_while_the_button_is_held_and_the_place_stays_after_the_release() {
+        let lines: Vec<String> = (1..=200).map(|line| format!("line {line:03}")).collect();
+        let mut agent = talking(&lines.join("\r\n"));
+        let at = place(&mut agent, "line 190");
+        let pointer = (at.0 + 3, at.1);
+        hold(&mut agent, at, pointer);
+        for _ in 0..3 {
+            mouse(&mut agent, MouseEventKind::ScrollUp, pointer);
+        }
+        mouse(&mut agent, MouseEventKind::ScrollDown, pointer);
+        // The text has moved down by 6 rows below the pointer.
+        let first = place(&mut agent, "line 184");
+        assert_eq!(first, at);
+        let marked = marked_cells(&mut agent);
+        assert_eq!(marked.first(), Some(&pointer));
+        assert_eq!(marked.last(), Some(&(at.0, at.1 + 6)));
+        mouse(&mut agent, MouseEventKind::Up(LEFT), pointer);
+        let expected = format!("{}\nl", &lines[183..189].join("\n")[3..]);
+        assert_eq!(copied(&mut agent), Some(expected));
+        assert_eq!(place(&mut agent, "line 184"), at);
+        assert_eq!(marked_cells(&mut agent), []);
+
+        let mut app = talking_like_the_design(Scheme::Plain, SIZE);
+        app.clipboard.copies = true;
+        draw(&mut app);
+        let (from, to) = (
+            place(&mut app, "## Failed"),
+            end_of(&mut app, "15 minutes."),
+        );
+        hold(&mut app, from, to);
+        mouse(&mut app, MouseEventKind::ScrollDown, to);
+        draw(&mut app);
+        mouse(&mut app, MouseEventKind::ScrollUp, to);
+        mouse(&mut app, MouseEventKind::ScrollDown, to);
+        let held = draw(&mut app);
+        mouse(&mut app, MouseEventKind::Up(LEFT), to);
+        let copied = copied(&mut app).unwrap();
+        assert!(
+            copied.starts_with("## Failed logins\n \n+After 5 failed"),
+            "{copied}"
+        );
+        assert!(
+            copied.contains("the address is refused\n+for 15 minutes.\n"),
+            "{copied}"
+        );
+        assert!(!held.contains("## Failed"), "{held}");
+        assert!(
+            !draw(&mut app).contains("## Failed"),
+            "it does not jump back"
+        );
+    }
+
+    #[test]
+    fn the_text_moves_faster_the_further_away_the_pointer_is_but_only_once_in_a_while() {
+        let lines: Vec<String> = (1..=200).map(|line| format!("line {line:03}")).collect();
+        let mut app = reading(&lines.join("\n"));
+        for key in ['l', 'g'] {
+            app.event(Event::Key(KeyCode::Char(key).into()));
+        }
+        let from = place(&mut app, "line 001");
+        let bottom = app.hits.dialog.as_ref().unwrap().body.unwrap().bottom();
+        let top = |app: &mut App| {
+            app.selection
+                .as_mut()
+                .unwrap()
+                .still
+                .under((0, 0), (80, 20))
+        };
+        hold(&mut app, from, (from.0, bottom));
+        assert_eq!(top(&mut app).start.line, 1);
+        app.clock += super::STEP / 2;
+        app.go_on_selecting();
+        assert_eq!(top(&mut app).start.line, 1, "it is too early");
+        app.clock += super::STEP / 2;
+        app.go_on_selecting();
+        assert_eq!(top(&mut app).start.line, 2);
+        app.clock += super::STEP;
+        mouse(&mut app, MouseEventKind::Drag(LEFT), (from.0, bottom + 2));
+        assert_eq!(top(&mut app).start.line, 5);
+        // Back in the text, nothing moves.
+        mouse(&mut app, MouseEventKind::Drag(LEFT), (from.0, bottom - 1));
+        app.clock += super::STEP;
+        app.go_on_selecting();
+        assert_eq!(top(&mut app).start.line, 5);
+        assert_eq!(app.selects_again_in(), None);
+    }
+
+    #[test]
+    fn a_press_in_the_empty_column_beside_the_text_selects_and_one_further_out_does_not() {
+        let mut app = reading("some text\n");
+        let from = place(&mut app, "some");
+        let body = app.hits.dialog.as_ref().unwrap().body.unwrap();
+        for (x, can) in [
+            (body.x - 2, false),
+            (body.x - 1, true),
+            (body.right(), true),
+            (body.right() + 1, false),
+        ] {
+            // To the other side of the text.
+            let to = if x < from.0 { body.right() } else { body.x };
+            let copied = drag(&mut app, (x, from.1), (to, from.1));
+            assert_eq!(copied.as_deref(), can.then_some("some text"), "{x}");
         }
     }
 
@@ -1054,6 +1196,17 @@ mod tests {
         assert!(app.details.is_some(), "the details stay open");
         mouse(&mut app, MouseEventKind::Up(LEFT), to);
         assert_eq!(app.clipboard.take(), None);
+
+        // Neither does one whose text is somewhere else now.
+        hold(&mut app, from, to);
+        render(&mut app, 100, 30);
+        assert!(app.selection.is_none());
+        draw(&mut app);
+
+        // Any other key does what it always does.
+        hold(&mut app, from, to);
+        app.event(Event::Key(KeyCode::Char('?').into()));
+        assert!(app.help.is_some() && app.selection.is_none());
     }
 
     #[test]

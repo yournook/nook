@@ -172,9 +172,11 @@ impl Doc {
     }
 
     /// The graphemes of a line as they are drawn, for copying them. A tab is in the first
-    /// of the spaces that it is drawn as, and the others are empty.
+    /// of the spaces that it is drawn as, and the others are empty. Blanks at the end are
+    /// not drawn, but belong to the text.
     pub(crate) fn cells(&self, line: usize) -> Vec<String> {
         let text = String::from_utf8_lossy(self.line(line));
+        let text = text.trim_end_matches(['\r', '\n']);
         let mut tabs = Vec::new();
         let mut end = 0;
         for part in text.split('\t') {
@@ -184,7 +186,7 @@ impl Doc {
         }
         // Nothing follows the last part.
         tabs.pop();
-        let shown = one_line(&text.replace('\t', TAB));
+        let shown = lines(&text.replace('\t', TAB));
         let cells = shown.grapheme_indices(true).map(|(at, grapheme)| {
             let next = tabs.partition_point(|tab| tab.end <= at);
             match tabs.get(next) {

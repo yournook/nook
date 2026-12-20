@@ -774,7 +774,7 @@ impl App {
                 result,
             } => self.talk_started(&project, task, result),
             Answer::Finished { talk, result } => self.finish_answered(talk, result),
-            Answer::Counted { talk, files } => self.counted(talk, files),
+            Answer::Changes { talk, answer } => self.changes_answered(talk, answer),
         }
         self.settle_details();
     }
@@ -1167,7 +1167,7 @@ mod tests {
             | Ask::Open { .. }
             | Ask::Talk { .. }
             | Ask::Finish { .. }
-            | Ask::Count { .. } => None,
+            | Ask::Changes { .. } => None,
         })
         .collect()
     }

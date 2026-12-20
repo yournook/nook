@@ -54,7 +54,7 @@ use tokio::time::sleep;
 
 use crate::Error;
 use crate::branch::{BranchName, base_branch, ensure_at};
-use crate::changes::Changes;
+use crate::changes::{self, ChangesSoFar};
 use crate::config::{Config, load_project};
 use crate::conversation;
 use crate::decision;
@@ -130,8 +130,8 @@ struct Controls {
     /// The terminal of the agent, which is never used if the task is not
     /// interactive.
     terminal: Terminal,
-    /// What the agent has changed so far, once a client asked for it.
-    changes: Arc<Mutex<Option<Changes>>>,
+    /// What the agent of a conversation has changed so far.
+    changes: changes::Shared,
 }
 
 /// What the agent of a new task is started for.
@@ -210,15 +210,16 @@ impl Running {
     fn start(&mut self, scheduler: &Scheduler, project: &ProjectName, task: Task) {
         let (interrupt, interrupted) = watch::channel(false);
         let (host, terminal) = terminal::channel();
+        let changes = changes::Shared::default();
         let controls = Controls {
             interrupt,
             terminal,
-            changes: Arc::default(),
+            changes: changes.clone(),
         };
         self.controls.insert((project.clone(), task.id), controls);
         let run = scheduler
             .clone()
-            .run(project.clone(), task, interrupted, host);
+            .run(project.clone(), task, interrupted, (host, changes));
         self.tasks.spawn(run);
     }
 }
@@ -579,52 +580,59 @@ impl Scheduler {
     pub async fn finish_session(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
         let this = self.clone();
         spawn_blocking(move || {
-            this.in_session(&project, id, |_, _, controls| controls.terminal.finish())
+            this.in_session(&project, id, &[TaskState::Running], |controls| {
+                controls.terminal.finish();
+            })
         })
         .await
         .expect("finishing a session does not panic")
     }
 
-    /// Counts the files that an interactive agent that runs has changed since the
-    /// task branch was created, whether it committed them or not.
+    /// What the agent of an interactive task has changed since its session started,
+    /// whether it committed it or not, with the number of the computation that found
+    /// it. Left out if it is the same as at the computation `known`.
+    ///
+    /// However many clients ask, the worktree is looked at once in a while. The
+    /// answer is also there while the gates run.
     ///
     /// # Errors
     ///
-    /// Returns the errors of [`finish_session`](Self::finish_session) and of
-    /// [`load_project`], [`Error::WorktreeGone`] if the agent moved the worktree to
-    /// another repository, and [`Error::Git`] if git fails.
+    /// Returns the errors of [`finish_session`](Self::finish_session), and
+    /// [`Error::ReadChanges`] if the changes cannot be found out.
     ///
     /// # Panics
     ///
-    /// Panics if an earlier count panicked.
-    pub async fn count_changes(&self, project: ProjectName, id: TaskId) -> Result<u64, Error> {
+    /// Panics if an earlier computation panicked.
+    pub async fn changes_so_far(
+        &self,
+        project: ProjectName,
+        id: TaskId,
+        known: Option<u64>,
+    ) -> Result<(u64, Option<ChangesSoFar>), Error> {
         let this = self.clone();
         spawn_blocking(move || {
-            let (task, history, changes) =
-                this.in_session(&project, id, |task, history, controls| {
-                    (task, history, controls.changes.clone())
-                })?;
-            // Two clients that ask at the same time share one index.
-            let mut changes = changes.lock().expect("counting does not panic");
-            if changes.is_none() {
-                let (registered, loaded) = load_project(&this.0.nook, &project)?;
-                let repo = &registered.git_dir;
-                let base = base_branch(repo, &loaded.config)?;
-                let index = this.0.nook.changes_index(&project, id);
-                *changes = Some(Changes::open(&task, &history, repo, &base, index)?);
+            let states = [TaskState::Running, TaskState::Verifying];
+            let changes =
+                this.in_session(&project, id, &states, |controls| controls.changes.clone())?;
+            let mut changes = changes.lock().expect("comparing files does not panic");
+            match changes.as_mut() {
+                Some(changes) => changes.since(known),
+                // The agent is about to start.
+                None => Ok((0, None)),
             }
-            changes.as_ref().map_or(Ok(0), Changes::count)
         })
         .await
-        .expect("counting the changes does not panic")
+        .expect("reading the changes does not panic")
     }
 
-    /// Calls `with` with the interactive task `id`, whose agent has to run.
+    /// Calls `with` with what reaches the interactive task `id`, which has to be in one
+    /// of the `states`.
     fn in_session<T>(
         &self,
         project: &ProjectName,
         id: TaskId,
-        with: impl FnOnce(Task, History, &Controls) -> T,
+        states: &[TaskState],
+        with: impl FnOnce(&Controls) -> T,
     ) -> Result<T, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         let store = self.open_store(project)?;
@@ -635,10 +643,7 @@ impl Scheduler {
             return Err(Error::NotInteractive { id });
         }
         match running.controls.get(&(project.clone(), id)) {
-            Some(controls) if task.state == TaskState::Running => {
-                let history = History::read(&store.events(id)?);
-                Ok(with(task, history, controls))
-            }
+            Some(controls) if states.contains(&task.state) => Ok(with(controls)),
             _ => Err(Error::NoSession {
                 id,
                 state: task.state,
@@ -1465,10 +1470,13 @@ impl Scheduler {
         project: ProjectName,
         task: Task,
         interrupted: watch::Receiver<bool>,
-        host: Host,
+        session: (Host, changes::Shared),
     ) {
         tracing::info!(project = project.as_str(), task = %task.id, "started the task");
-        if let Err(error) = self.run_to_end(&project, &task, &interrupted, host).await {
+        if let Err(error) = self
+            .run_to_end(&project, &task, &interrupted, session)
+            .await
+        {
             tracing::error!(
                 project = project.as_str(),
                 task = %task.id,
@@ -1505,7 +1513,7 @@ impl Scheduler {
         project: &ProjectName,
         task: &Task,
         interrupted: &watch::Receiver<bool>,
-        host: Host,
+        (host, changes): (Host, changes::Shared),
     ) -> Result<(), Error> {
         // Left here if the agent is never started, so that the session ends for the
         // clients only after the error is recorded.
@@ -1520,7 +1528,7 @@ impl Scheduler {
             } = &*self.0;
             TaskRun::load(nook, supervisor, environment, interrupted, project)
                 .await?
-                .run(&mut store, task, &mut host)
+                .run(&mut store, task, &mut host, &changes)
                 .await
         };
         let Err(error) = steps.await else {

@@ -176,7 +176,7 @@ impl LiveTasks {
             | Response::Task(_)
             | Response::InterruptRequested
             | Response::FinishRequested
-            | Response::ChangesCounted { .. }
+            | Response::Changes { .. }
             | Response::Tasks { .. }
             | Response::TaskDetails(_)
             | Response::TaskCleaned { .. }

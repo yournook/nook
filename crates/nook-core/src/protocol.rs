@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":28}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":29}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
@@ -55,8 +55,9 @@
 //! - Closing the connection detaches the client. The agent goes on.
 //!
 //! `finish_session` ends a session as if the agent had exited well, and
-//! `count_changes` says how many files the agent has changed so far. Both are
-//! requests of their own, for a second connection.
+//! `show_changes` says what the agent has changed so far. Both are requests of their
+//! own, for a second connection. A client that shows the changes asks again and
+//! again, and the daemon decides how often it looks at the worktree.
 //!
 //! The bytes of a terminal need not be UTF-8, so they are sent as Base64.
 //!
@@ -79,6 +80,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::VERSION;
+use crate::changes::ChangesSoFar;
 use crate::engine::{Command, Engine};
 use crate::event::{PullRequest, RecordedEvent, Verdict};
 use crate::fix::{Fault, FixPlan};
@@ -93,7 +95,7 @@ use crate::terminal::{Attachment, TerminalSize};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 28;
+pub const PROTOCOL_VERSION: u32 = 29;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -174,14 +176,16 @@ pub enum Request {
         /// The ID of the task.
         task: TaskId,
     },
-    /// Counts the files that an interactive agent that runs has changed, with and
-    /// without a commit, since the branch of the task was created. It answers
-    /// [`Response::ChangesCounted`], and is refused if no session runs.
-    CountChanges {
+    /// Asks what an interactive agent has changed since its session started, with and
+    /// without a commit. It answers [`Response::Changes`], and is refused if no session
+    /// runs and the gates after it do not run either.
+    ShowChanges {
         /// The project of the task.
         project: ProjectName,
         /// The ID of the task.
         task: TaskId,
+        /// The `computation` of the last answer in this session.
+        known: Option<u64>,
     },
     /// Waits until a task has ended. It answers [`Response::Task`] then.
     Wait {
@@ -385,7 +389,7 @@ impl Request {
         "run_interactive",
         "attach",
         "finish_session",
-        "count_changes",
+        "show_changes",
         "wait",
         "interrupt",
         "stop_task",
@@ -423,17 +427,17 @@ pub enum SessionInput {
 }
 
 /// Stores bytes as Base64 text.
-mod base64_text {
+pub(crate) mod base64_text {
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
     use serde::de::Error as _;
     use serde::{Deserialize, Deserializer, Serializer};
 
-    pub(super) fn serialize<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
+    pub(crate) fn serialize<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(&STANDARD.encode(bytes))
     }
 
-    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
         deserializer: D,
     ) -> Result<Vec<u8>, D::Error> {
         let text = String::deserialize(deserializer)?;
@@ -464,10 +468,12 @@ pub enum Response {
     InterruptRequested,
     /// The answer to [`Request::FinishSession`]. The agent may still be stopping.
     FinishRequested,
-    /// The answer to [`Request::CountChanges`].
-    ChangesCounted {
-        /// The number of files that were added, changed, or deleted.
-        files: u64,
+    /// The answer to [`Request::ShowChanges`].
+    Changes {
+        /// How often the daemon has computed the changes in this session.
+        computation: u64,
+        /// The changes, or `None` if they are still those that the client knows.
+        changes: Option<ChangesSoFar>,
     },
     /// The answer to [`Request::ListTasks`].
     Tasks {
@@ -770,7 +776,15 @@ impl Session {
             },
             Request::Wait { project, task } => Command::Wait { project, task },
             Request::FinishSession { project, task } => Command::FinishSession { project, task },
-            Request::CountChanges { project, task } => Command::CountChanges { project, task },
+            Request::ShowChanges {
+                project,
+                task,
+                known,
+            } => Command::ShowChanges {
+                project,
+                task,
+                known,
+            },
             Request::Interrupt { project, task } => Command::Interrupt { project, task },
             Request::StopTask { project, task } => Command::StopTask { project, task },
             Request::ListTasks { project } => Command::ListTasks { project },
@@ -926,6 +940,7 @@ mod tests {
         ErrorCode, PROTOCOL_VERSION, Reply, Request, Response, Session, SessionInput, TaskDetails,
         TaskId, TaskReport, TerminalSize, VERSION, parse_request,
     };
+    use crate::changes::{Change, ChangesSoFar, Content, FileSoFar};
     use crate::config::{Agent, ConfigFile, Gate, OnFail, Protect, RiskLevel, RiskRule, Worktree};
     use crate::engine::Engine;
     use crate::event::{
@@ -999,9 +1014,10 @@ mod tests {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
             },
-            Request::CountChanges {
+            Request::ShowChanges {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
+                known: Some(4),
             },
             Request::Interrupt {
                 project: "app".parse().unwrap(),
@@ -1614,9 +1630,37 @@ mod tests {
         }
     }
 
+    /// One file of every kind.
+    fn sample_changes() -> ChangesSoFar {
+        let file = |path: &str, change, content| FileSoFar {
+            path: path.to_owned(),
+            change,
+            content,
+        };
+        let lines = Content::Lines {
+            added: 1,
+            deleted: 0,
+            patch: b"@@ -0,0 +1 @@\n+hello\n".to_vec(),
+        };
+        ChangesSoFar {
+            files: vec![
+                file("a.txt", Change::Added, lines),
+                file("b.png", Change::Deleted, Content::Binary),
+                file(
+                    "big",
+                    Change::Modified,
+                    Content::TooLarge { bytes: 1 << 30 },
+                ),
+                file("other/", Change::Added, Content::Repository),
+                file("secret", Change::Added, Content::Unreadable),
+            ],
+            total: 6,
+        }
+    }
+
     /// One of every response, with every outcome of a cleaning and every error
     /// code. Add a sample when a variant is added.
-    #[expect(clippy::too_many_lines, reason = "it has a sample of each response")]
+    #[expect(clippy::too_many_lines, reason = "it is a list of samples")]
     fn sample_responses() -> Vec<Response> {
         let mut responses = vec![
             Response::Welcome {
@@ -1627,7 +1671,14 @@ mod tests {
             Response::Task(sample_task()),
             Response::InterruptRequested,
             Response::FinishRequested,
-            Response::ChangesCounted { files: 3 },
+            Response::Changes {
+                computation: 4,
+                changes: None,
+            },
+            Response::Changes {
+                computation: 5,
+                changes: Some(sample_changes()),
+            },
             Response::Tasks {
                 tasks: vec![sample_task()],
             },

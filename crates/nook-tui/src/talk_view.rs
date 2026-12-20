@@ -1,5 +1,5 @@
-//! Drawing the conversation with an interactive agent, in place of the details of its
-//! task.
+//! Drawing the conversation with an interactive agent and what it has changed, in place
+//! of the details of its task.
 
 use std::time::SystemTime;
 
@@ -14,12 +14,15 @@ use crate::app::{App, Bottom, Layout};
 use crate::canvas::{Canvas, THICK, THIN};
 use crate::card::{hue_of, mark};
 use crate::details::Status;
-use crate::dialog::{frame_in, pane_border, status_line, steps_line, top_line};
+use crate::dialog::{frame_in, pager_rows, pane_border, status_line, steps_line, top_line};
 use crate::form::Known;
 use crate::parts::{Button, control, edge_hint, foot, titled};
-use crate::talk::{self, Phase, Talk, TalkHits, buttons_with, can_start, is_talking};
-use crate::text::width;
+use crate::talk::{self, Part, Phase, Talk, TalkHits, buttons_with, can_start, is_talking};
+use crate::text::{width, wrap};
 use crate::theme::{Hue, Theme};
+
+/// How much of the width the terminal takes if the changes are beside it.
+const TERMINAL_PERCENT: u32 = 52;
 
 /// What was drawn of the conversation.
 pub(crate) struct Drawn {
@@ -85,6 +88,69 @@ pub(crate) fn draw(
         height: inner.height.saturating_sub(4),
         ..inner
     };
+    let part = talk.part(app.layout);
+    let (terminal, changes) = match app.layout {
+        Layout::Columns => {
+            let (terminal, changes) = beside(area);
+            (terminal, Some(changes))
+        }
+        Layout::List => (area, (part == Part::Changes).then_some(area)),
+    };
+    let cursor = if changes == Some(terminal) {
+        None
+    } else {
+        let has_the_keys = changes.is_some() && part == Part::Terminal;
+        draw_terminal(&mut canvas, terminal, talk, has_the_keys, theme)
+    };
+
+    let last = row(inner.bottom() - 1);
+    if inner.height > 2 && !matches!(app.bottom, Bottom::Command(_)) {
+        let (all, moves) = keys_of(app, overview, part);
+        foot(&mut canvas, look, last, &all, moves, &mut app.hits.buttons);
+    }
+    if let (Some(area), Some(talk)) = (changes, &mut app.talk) {
+        draw_changes(&mut canvas, area, talk, part == Part::Changes, theme);
+    }
+    app.hits.talk = Some(TalkHits {
+        frame,
+        cross,
+        screen: inside(terminal),
+        changes,
+    });
+    Some(Drawn { last, cursor })
+}
+
+/// The places of the terminal and of the changes next to it.
+fn beside(area: Rect) -> (Rect, Rect) {
+    let width = u32::from(area.width) * TERMINAL_PERCENT / 100;
+    let width = u16::try_from(width).unwrap_or(area.width);
+    let terminal = Rect { width, ..area };
+    let changes = Rect {
+        x: area.x + width + 1,
+        width: area.width.saturating_sub(width + 1),
+        ..area
+    };
+    (terminal, changes)
+}
+
+/// What is inside the border of `area`.
+fn inside(area: Rect) -> Rect {
+    Rect {
+        x: area.x + 1,
+        y: area.y + 1,
+        width: area.width.saturating_sub(2),
+        height: area.height.saturating_sub(2),
+    }
+}
+
+/// Draws the terminal of the agent. Returns where its cursor is, if the user types.
+fn draw_terminal(
+    canvas: &mut Canvas<'_>,
+    area: Rect,
+    talk: &Talk,
+    has_the_keys: bool,
+    theme: Theme,
+) -> Option<(u16, u16)> {
     let title = match talk.phase {
         Phase::Waiting => "the agent has not started",
         Phase::Typing | Phase::Finishing => "the terminal of the agent",
@@ -92,38 +158,67 @@ pub(crate) fn draw(
         Phase::Ended => "the conversation has ended",
     };
     let is_typing = talk.phase == Phase::Typing;
-    let border = if is_typing { &THICK } else { &THIN };
-    let line = pane_border(theme, is_typing, Hue::Mauve);
-    let title = (title, theme.bold(Hue::Mauve));
-    titled(&mut canvas, area, border, line, title);
-    let inside = Rect {
-        x: area.x + 1,
-        y: area.y + 1,
-        width: area.width.saturating_sub(2),
-        height: area.height.saturating_sub(2),
+    let (border, line) = if is_typing {
+        (&THICK, theme.edge(Hue::Mauve))
+    } else {
+        (&THIN, pane_border(theme, has_the_keys, Hue::Blue))
     };
+    let title = (title, theme.bold(Hue::Mauve));
+    titled(canvas, area, border, line, title);
+    let inside = inside(area);
     let agent = talk.parser.screen();
     draw_screen(&mut canvas.within(inside), theme, inside, agent);
     let back = agent.scrollback();
     if back > 0 {
-        edge_hint(&mut canvas, area, &format!("↓ {back} more"), theme);
+        edge_hint(canvas, area, &format!("↓ {back} more"), theme);
     }
-    let (row_at, column) = agent.cursor_position();
-    let at = (inside.x + column, inside.y + row_at);
+    let (row, column) = agent.cursor_position();
+    let at = (inside.x + column, inside.y + row);
     let is_shown = is_typing && back == 0 && !agent.hide_cursor();
-    let cursor = Some(at).filter(|&at| is_shown && inside.contains(at.into()));
+    Some(at).filter(|&at| is_shown && inside.contains(at.into()))
+}
 
-    let last = row(inner.bottom() - 1);
-    if inner.height > 2 && !matches!(app.bottom, Bottom::Command(_)) {
-        let (all, moves) = keys_of(app, overview);
-        foot(&mut canvas, look, last, &all, moves, &mut app.hits.buttons);
+/// Draws what the agent has changed. `is_chosen` is whether the keys are for it while
+/// the user does not type.
+fn draw_changes(
+    canvas: &mut Canvas<'_>,
+    area: Rect,
+    talk: &mut Talk,
+    is_chosen: bool,
+    theme: Theme,
+) {
+    let has_ended = talk.phase == Phase::Ended;
+    let name = if has_ended {
+        "changes"
+    } else {
+        "changes so far"
+    };
+    let title = match talk.changed() {
+        None => name.to_owned(),
+        Some(1) => format!("{name}  1 file"),
+        Some(files) => format!("{name}  {files} files"),
+    };
+    let has_the_keys = is_chosen && talk.phase != Phase::Typing;
+    let line = pane_border(theme, has_the_keys, Hue::Blue);
+    titled(canvas, area, &THIN, line, (&title, theme.bold(Hue::Blue)));
+    let inside = inside(area);
+    let said = match talk.changes_failure() {
+        Some(failure) => Some(failure.to_owned()),
+        None if talk.changes.total().is_none() => Some("Reading the changes…".to_owned()),
+        None => None,
+    };
+    if let Some(said) = said {
+        let room = usize::from(inside.width).saturating_sub(2);
+        let lines = wrap(&said, room, usize::from(inside.height));
+        for (line, y) in lines.iter().zip(inside.y..) {
+            canvas.put(inside.x + 1, y, line, theme.fg(Hue::Dim));
+        }
+        return;
     }
-    app.hits.talk = Some(TalkHits {
-        frame,
-        cross,
-        screen: inside,
-    });
-    Some(Drawn { last, cursor })
+    if let Some(pager) = talk.changes.pager() {
+        let hint = pager_rows(canvas, inside, pager, None, theme);
+        edge_hint(canvas, area, &hint, theme);
+    }
 }
 
 /// Where the conversation stands, in which color, and what the user can say about it.
@@ -160,7 +255,7 @@ fn status(app: &App, overview: &TaskOverview, now: SystemTime) -> (Status, Hue, 
         ("▸", "the session ends", more.to_owned(), Hue::Mauve, None)
     } else if is_decided {
         let button = button('f', ["f", "ctrl+g f"], "finish and check");
-        let more = match talk.changed {
+        let more = match talk.changed() {
             Some(files) => changed(files),
             None => String::new(),
         };
@@ -170,7 +265,7 @@ fn status(app: &App, overview: &TaskOverview, now: SystemTime) -> (Status, Hue, 
         if talk.works(now) {
             ("▸", "working", String::new(), Hue::Mauve, Some(button))
         } else {
-            let more = match talk.changed {
+            let more = match talk.changed() {
                 Some(files) => format!("your turn, {}", changed(files)),
                 None => "your turn".to_owned(),
             };
@@ -195,7 +290,7 @@ fn changed(files: u64) -> String {
 }
 
 /// What can be done now, and the keys that only move.
-fn keys_of(app: &App, overview: &TaskOverview) -> (Vec<Button>, &'static str) {
+fn keys_of(app: &App, overview: &TaskOverview, part: Part) -> (Vec<Button>, &'static str) {
     let talk = app.talk.as_ref().filter(|talk| talk.is_open());
     if talk.is_some_and(|talk| talk.phase == Phase::Typing) {
         let all = vec![
@@ -212,9 +307,16 @@ fn keys_of(app: &App, overview: &TaskOverview) -> (Vec<Button>, &'static str) {
         ]);
     }
     all.push(Button::new(KeyCode::Char('q'), "q", "back"));
+    let other = part.other().name();
+    let moves = match app.layout {
+        Layout::Columns if part == Part::Terminal => "j k scroll the terminal",
+        Layout::Columns => "j k scroll the changes",
+        Layout::List => "j k scroll",
+    };
+    all.push(Button::new(KeyCode::Char('d'), "d", other));
     let start = talk::button(overview).filter(|_| can_start(overview));
     all.extend(buttons_with(start, &Action::offered(overview)));
-    (all, "j k scroll")
+    (all, moves)
 }
 
 /// Draws what the agent has on its `screen`.

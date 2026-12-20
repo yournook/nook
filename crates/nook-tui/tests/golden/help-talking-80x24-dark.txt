@@ -4,14 +4,14 @@
   │ The projects           │ ctrl+g      Stops typing, so that the keys of   │m
   │ The line on a card     │             nook work. All others go to the     │h
   │ Gates                  │             agent, esc too.                     │h
-  │ Approve, reject, drop  │ a           Marks it as decided, for yourself.  │m
-  │ Talking to the agent   │ f           Ends it, and the gates run.         │h
- W│ GitHub                 │                                                 │
-  │ Agents                 │ ▸ working   The agent is busy.                  │s
-  │ Keys                   │ ? undecided The agent is quiet: your turn.      │m
-  │                        │ ✓ decided   You pressed a.                      │m
-  │                        │                                                 │m
- Q│                        │                                                 │
+  │ Approve, reject, drop  │ d           Goes to the changes of the agent,   │m
+  │ Talking to the agent   │             and back.                           │h
+ W│ GitHub                 │ a           Marks it as decided, for yourself.  │
+  │ Agents                 │ f           Ends it, and the gates run.         │s
+  │ Keys                   │                                                 │m
+  │                        │ ▸ working   The agent is busy.                  │m
+  │                        │ ? undecided The agent is quiet: your turn.      │m
+ Q│                        │ ✓ decided   You pressed a.                      │
   │                        │                                                 │m
  R│                        │                                                 │
   │                        │                                                 │h
@@ -113,58 +113,60 @@
 7:24-25 on surface
 7:26-26 on panel
 7:27-27 line on panel
-7:28-28 on panel
-7:29-29 yellow on panel bold
-7:30-76 on panel
+7:28-76 on panel
 7:77-77 blue on panel
 7:78-78 dim
 8:1-1 blue bold
 8:2-2 blue on panel
 8:3-26 on panel
 8:27-27 line on panel
-8:28-76 on panel
+8:28-28 on panel
+8:29-29 yellow on panel bold
+8:30-76 on panel
 8:77-77 blue on panel
 9:2-2 blue on panel
 9:3-26 on panel
 9:27-27 line on panel
 9:28-28 on panel
-9:29-29 mauve on panel bold
-9:30-30 on panel
-9:31-37 mauve on panel bold
-9:38-76 on panel
+9:29-29 yellow on panel bold
+9:30-76 on panel
 9:77-77 blue on panel
 9:78-78 dim
 10:2-2 blue on panel
 10:3-26 on panel
 10:27-27 line on panel
-10:28-28 on panel
-10:29-29 yellow on panel bold
-10:30-30 on panel
-10:31-39 yellow on panel bold
-10:40-76 on panel
+10:28-76 on panel
 10:77-77 blue on panel
 10:78-78 dim
 11:2-2 blue on panel
 11:3-26 on panel
 11:27-27 line on panel
 11:28-28 on panel
-11:29-29 green on panel bold
+11:29-29 mauve on panel bold
 11:30-30 on panel
-11:31-37 green on panel bold
+11:31-37 mauve on panel bold
 11:38-76 on panel
 11:77-77 blue on panel
 11:78-78 dim
 12:2-2 blue on panel
 12:3-26 on panel
 12:27-27 line on panel
-12:28-76 on panel
+12:28-28 on panel
+12:29-29 yellow on panel bold
+12:30-30 on panel
+12:31-39 yellow on panel bold
+12:40-76 on panel
 12:77-77 blue on panel
 12:78-78 dim
 13:1-1 dim bold
 13:2-2 blue on panel
 13:3-26 on panel
 13:27-27 line on panel
-13:28-76 on panel
+13:28-28 on panel
+13:29-29 green on panel bold
+13:30-30 on panel
+13:31-37 green on panel bold
+13:38-76 on panel
 13:77-77 blue on panel
 14:2-2 blue on panel
 14:3-26 on panel

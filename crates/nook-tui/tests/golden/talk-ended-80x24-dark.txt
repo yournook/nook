@@ -19,7 +19,7 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q back   s stop                                   j k scroll ┃
+ ┃  space keys   q back   d changes   s stop                       j k scroll ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   s stop   n new   o task            j k move  / find
 --- styles
@@ -202,8 +202,12 @@
 21:24-24 on panel
 21:25-25 on surface
 21:26-26 yellow on surface bold
-21:27-32 on surface
-21:33-66 on panel
+21:27-35 on surface
+21:36-36 on panel
+21:37-37 on surface
+21:38-38 yellow on surface bold
+21:39-44 on surface
+21:45-66 on panel
 21:67-67 dim on panel
 21:68-68 on panel
 21:69-69 dim on panel

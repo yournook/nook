@@ -24,6 +24,7 @@ use nook_core::task::TaskId;
 use crate::Message;
 use crate::form::Purpose;
 use crate::project_form::{Added, Change, Changed, How};
+use crate::talk_changes::Answered;
 
 /// What the UI wants. `form` is the number of the dialog that asks.
 #[derive(Debug)]
@@ -65,8 +66,8 @@ pub(crate) enum Ask {
     },
     /// End the session of an open conversation, which has the number `talk`.
     Finish { talk: u64, request: Request },
-    /// Count the files that the agent of an open conversation has changed.
-    Count { talk: u64, request: Request },
+    /// Read what the agent of an open conversation has changed.
+    Changes { talk: u64, request: Request },
 }
 
 /// What is done to the projects. The daemon decides what can be removed, and
@@ -146,10 +147,9 @@ pub(crate) enum Answer {
         talk: u64,
         result: Result<(), String>,
     },
-    Counted {
+    Changes {
         talk: u64,
-        /// `None` if they could not be counted.
-        files: Option<u64>,
+        answer: Answered,
     },
 }
 
@@ -240,11 +240,15 @@ pub(crate) fn serve(nook: &NookDir, asks: &Receiver<Ask>, updates: &Sender<Messa
                         Err(error) => Err(format!("{error:#}")),
                     },
                 },
-                Ask::Count { talk, request } => Answer::Counted {
+                Ask::Changes { talk, request } => Answer::Changes {
                     talk,
-                    files: match send(&nook, &request) {
-                        Ok(Response::ChangesCounted { files }) => Some(files),
-                        _ => None,
+                    answer: match send(&nook, &request) {
+                        Ok(Response::Changes {
+                            computation,
+                            changes,
+                        }) => Ok((computation, changes)),
+                        Ok(other) => Err(unexpected(other).to_string()),
+                        Err(error) => Err(format!("{error:#}")),
                     },
                 },
             };

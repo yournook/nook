@@ -191,11 +191,21 @@ impl App {
 
     /// The keys that only move, on the screen that is shown.
     fn moves_here(&self) -> Vec<Entry> {
-        match &self.details {
-            Some(_) if self.talk.is_some() => vec![
-                moves("j k", "scroll the terminal"),
+        if let Some(talk) = &self.talk {
+            let part = talk.part(self.layout);
+            let verb = match self.layout {
+                Layout::Columns => "scroll the",
+                Layout::List => "show the",
+            };
+            let other = format!("{verb} {}", part.other().name());
+            return vec![
+                moves("j k", &format!("scroll the {}", part.name())),
+                moves("gg G", "to its start, its end"),
                 moves("ctrl+d/u", "by half of its height"),
-            ],
+                does("d", KeyCode::Char('d'), other),
+            ];
+        }
+        match &self.details {
             Some(details) => moves_of(details),
             None if self.chosen().is_none() => Vec::new(),
             None if self.closed.is_some() => vec![

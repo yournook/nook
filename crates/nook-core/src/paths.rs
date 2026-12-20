@@ -15,6 +15,8 @@
 //! │   ├── nook.db
 //! │   ├── git.lock                  # held while worktrees or branches change
 //! │   ├── index-<task-id>           # the files of an active task, for git
+//! │   ├── changes-<task-id>         # the same during a conversation, with
+//! │   ├── changes-<task-id>.objects/ # the files from its start
 //! │   ├── logs/<task-id>/               # setup, agent, check-1, check-2, …
 //! │                                    # each as <name>.stdout, <name>.stderr,
 //! │                                    # and check-1.files/ for what it writes;
@@ -156,11 +158,18 @@ impl NookDir {
         self.project_dir(project).join(format!("index-{id}"))
     }
 
-    /// The git index with which nook counts what the agent of task `id` has changed
-    /// so far.
+    /// The git index with which nook finds what the agent of task `id` has changed in
+    /// a conversation so far.
     #[must_use]
     pub fn changes_index(&self, project: &ProjectName, id: TaskId) -> PathBuf {
         self.project_dir(project).join(format!("changes-{id}"))
+    }
+
+    /// The git objects with the files of task `id` from the start of a conversation.
+    #[must_use]
+    pub fn changes_objects(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project)
+            .join(format!("changes-{id}.objects"))
     }
 
     /// The directory holding the log files of task `id` of `project`.

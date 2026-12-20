@@ -597,6 +597,9 @@ pub enum Error {
     /// A file that Nook reads or writes for git could not be used.
     #[error("could not use {}: {detail}", path.display())]
     GitFile { path: PathBuf, detail: String },
+    /// What the agent of a conversation changed could not be found out.
+    #[error("could not read the changes: {detail}")]
+    ReadChanges { detail: String },
     /// The agent or a check changed the git configuration of the worktree.
     #[error("the git configuration of the worktree changed")]
     WorktreeConfigChanged,

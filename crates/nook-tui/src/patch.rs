@@ -1,6 +1,6 @@
 //! Turning the output of Git into a patch for a person.
 
-use nook_core::commits::TaskCommit;
+use nook_core::commits::{FILE_HEADER, TaskCommit, name_in_header};
 
 /// What the line that names a file begins with. No line of a hunk does, because
 /// each has a sign or a space first.
@@ -10,21 +10,19 @@ pub(crate) const FILE: &str = "file ";
 /// the name already says.
 const NOISE: [&[u8]; 3] = [b"index ", b"--- ", b"+++ "];
 
-const HEADER: &[u8] = b"diff --git ";
-
 /// `patch` with one line for the header of each file, and with the lines that say
 /// that it is new, deleted, or binary.
 pub(crate) fn readable(patch: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(patch.len());
     let mut in_header = false;
     for line in patch.split_inclusive(|&byte| byte == b'\n') {
-        if let Some(names) = line.strip_prefix(HEADER) {
+        if let Some(names) = line.strip_prefix(FILE_HEADER) {
             in_header = true;
             if !out.is_empty() {
                 out.push(b'\n');
             }
             out.extend_from_slice(FILE.as_bytes());
-            out.extend_from_slice(name(names.trim_ascii_end()));
+            out.extend_from_slice(name_in_header(names.trim_ascii_end()));
             out.push(b'\n');
             continue;
         }
@@ -38,17 +36,6 @@ pub(crate) fn readable(patch: &[u8]) -> Vec<u8> {
     out
 }
 
-/// The name in `a/<name> b/<name>`. Git puts both in quotes if one has a special
-/// character. They are the same, because a renamed file is two files here.
-fn name(names: &[u8]) -> &[u8] {
-    let first = &names[..names.len() / 2];
-    first
-        .strip_prefix(b"\"a/")
-        .and_then(|name| name.strip_suffix(b"\""))
-        .or_else(|| first.strip_prefix(b"a/"))
-        .unwrap_or(first)
-}
-
 /// What a person sees of a commit: its message, its files with their counts, and
 /// the patch. `patch` is the output of
 /// [`commit_patch`](nook_core::commits::commit_patch).
@@ -59,7 +46,7 @@ pub(crate) fn commit(commit: &TaskCommit, patch: &[u8]) -> Vec<u8> {
         out.extend_from_slice(format!("    {line}\n").as_bytes());
     }
     let (counts, patch) = match patch.windows(2).position(|pair| pair == b"\n\n") {
-        Some(at) if !patch.starts_with(HEADER) => (&patch[..=at], &patch[at + 2..]),
+        Some(at) if !patch.starts_with(FILE_HEADER) => (&patch[..=at], &patch[at + 2..]),
         _ => (patch, &b""[..]),
     };
     out.push(b'\n');

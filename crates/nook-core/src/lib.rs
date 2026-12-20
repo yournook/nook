@@ -3,7 +3,7 @@
 pub mod agent;
 mod bases;
 pub mod branch;
-mod changes;
+pub mod changes;
 pub mod check;
 pub mod commit;
 pub mod commits;

@@ -5,11 +5,13 @@ mod common;
 
 use std::fs;
 use std::num::NonZeroU16;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, Instant, SystemTime};
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_client::{Attempt, Connection, SessionReader};
+use nook_core::changes::ChangesSoFar;
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
@@ -505,8 +507,52 @@ fn finishing_a_session_stops_its_processes_and_goes_on_to_the_checks() {
     assert_eq!(message, "task 1 is passed; no session runs");
 }
 
+/// Asks what the agent has changed, and returns the number of the computation and the
+/// changes, if they are not those of the computation `known`.
+fn changes(fixture: &Fixture, known: Option<u64>) -> (u64, Option<ChangesSoFar>) {
+    let show = Request::ShowChanges {
+        project: project(),
+        task: id(),
+        known,
+    };
+    match fixture.connection().request(&show).expect("it answers") {
+        Response::Changes {
+            computation,
+            changes,
+        } => (computation, changes),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// What `git` with `args` says in the worktree of the task.
+fn git_in_worktree(fixture: &Fixture, args: &[&str]) -> String {
+    let mut command = Command::new("git");
+    let output = command.arg("-C").arg(fixture.worktree()).args(args);
+    let output = output.output().expect("git should run");
+    assert!(output.status.success(), "{args:?}: {output:?}");
+    String::from_utf8(output.stdout).expect("it is UTF-8")
+}
+
+/// The path, the time of the last change, and the content of each file below `dir`.
+fn files_below(dir: &Path) -> Vec<(PathBuf, SystemTime, Vec<u8>)> {
+    let mut all = Vec::new();
+    for entry in fs::read_dir(dir).expect("the directory is read") {
+        let path = entry.expect("the entry is read").path();
+        let metadata = fs::symlink_metadata(&path).expect("the file is there");
+        if metadata.is_dir() {
+            all.extend(files_below(&path));
+        } else {
+            let content = fs::read(&path).expect("the file is read");
+            let at = metadata.modified().expect("the time is known");
+            all.push((path, at, content));
+        }
+    }
+    all.sort();
+    all
+}
+
 #[test]
-fn the_changes_of_an_agent_are_counted_while_it_runs_and_nothing_is_touched() {
+fn the_changes_of_an_agent_are_found_while_it_runs_and_nothing_is_touched() {
     // Does one thing for each line that it reads.
     let script = "step() { echo \"$1 done\"; read -r line; }\n\
                   step start\n\
@@ -523,40 +569,87 @@ fn the_changes_of_an_agent_are_counted_while_it_runs_and_nothing_is_touched() {
         .connection()
         .attach(project(), id(), size(24, 80))
         .expect("the request is sent");
-    let git = |args: &[&str]| {
-        let mut command = Command::new("git");
-        let output = command.arg("-C").arg(fixture.worktree()).args(args);
-        output.output().expect("git should run").stdout
-    };
-    let index = || {
-        let path = String::from_utf8(git(&["rev-parse", "--absolute-git-dir"]));
-        fs::read(PathBuf::from(path.expect("it is UTF-8").trim()).join("index"))
-            .expect("the index is read")
+    // The branch, the index, and the objects are all there.
+    let touched = || {
+        let of_worktree = git_in_worktree(&fixture, &["rev-parse", "--absolute-git-dir"]);
+        [
+            files_below(&fixture.worktree()),
+            files_below(of_worktree.trim().as_ref()),
+            files_below(&fixture.repo.path().join(".git")),
+        ]
     };
 
-    for (step, files) in [
-        ("start", 0),
-        ("write", 1),
-        ("commit", 1),
-        ("more", 4),
-        ("less", 1),
+    for (step, expected) in [
+        ("start", &[][..]),
+        ("write", &["added"]),
+        ("commit", &["added"]),
+        ("more", &["added", "d/a", "d/b", "nook.toml"]),
+        ("less", &["added"]),
     ] {
         read_until(&mut session, format!("{step} done").as_bytes());
-        let before = (index(), git(&["rev-parse", "HEAD"]));
-        // The second time, the index of the first one is used again.
-        for _ in 0..2 {
-            let count = Request::CountChanges {
-                project: project(),
-                task: id(),
-            };
-            let counted = fixture.connection().request(&count).expect("it answers");
-            assert_eq!(counted, Response::ChangesCounted { files }, "{step}");
-        }
-        assert_eq!((index(), git(&["rev-parse", "HEAD"])), before, "{step}");
+        let before = touched();
+        let (asked, _) = changes(&fixture, None);
+        wait_until(LONG, || {
+            // The answer can still be from before the step.
+            let (computation, found) = changes(&fixture, None);
+            let found = found.expect("nothing is known");
+            let paths: Vec<&str> = found.files.iter().map(|file| file.path.as_str()).collect();
+            let is_new = computation > asked && paths == expected;
+            is_new.then_some(()).ok_or((step, computation, found))
+        });
+        assert_eq!(touched(), before, "{step}");
         writer.input(b"\r").expect("the input is sent");
     }
 
     fixture.wait_for_end(TaskState::Passed);
+}
+
+#[test]
+fn an_agent_that_never_rests_is_not_disturbed_and_seldom_looked_at() {
+    // Any of these commands fails if something else holds the lock of the index.
+    let script = "count=0\n\
+                  while [ ! -e \"$records/end\" ]; do\n\
+                  count=$((count + 1)); echo $count > added; echo $count > \"new-$count\"\n\
+                  git add --all; git commit -q -m \"$count\"; git status > \"$records/status\"\n\
+                  rm \"new-$count\"; git checkout -q -- .\n\
+                  done\n\
+                  echo $count > \"$records/count\"\n";
+    let fixture = Fixture::new(script, &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+    fixture.start();
+    wait_until(LONG, || {
+        let added = fs::read(fixture.worktree().join("added"));
+        added.map_err(|error| error.kind())
+    });
+
+    let began = Instant::now();
+    let (mut last, mut questions, mut differing) = (0, 0, 0);
+    while began.elapsed() < Duration::from_secs(4) {
+        // Two clients, of which one knows the last answer.
+        (last, _) = changes(&fixture, None);
+        let (computation, found) = changes(&fixture, Some(last));
+        differing += u64::from(found.is_some());
+        last = computation;
+        questions += 2;
+    }
+    // Before the first question, nothing was computed.
+    let bound = began.elapsed().as_secs() + 1;
+    fs::write(fixture.record("end"), "").expect("the record is written");
+
+    assert!(last <= bound, "{last} computations in {bound} seconds");
+    assert!(last >= 2, "{last} computations");
+    assert!(questions > 10 * last, "{questions} questions");
+    assert!(differing < last, "{differing} of {last}");
+    fixture.wait_for_end(TaskState::Passed);
+    let count = fs::read_to_string(fixture.record("count")).expect("the agent has ended well");
+    let commits = fixture.repo.git(&["rev-list", "--count", "main..nook/1"]);
+    let commits: u64 = commits.trim().parse().expect("it is a number");
+    let of_agent: u64 = count.trim().parse().expect("it is a number");
+    assert!(
+        [of_agent, of_agent + 1].contains(&commits),
+        "{commits} of {of_agent}"
+    );
+    fixture.repo.git(&["fsck", "--strict"]);
 }
 
 #[test]

@@ -4,14 +4,14 @@
   │ The projects           │ ctrl+g      Stops typing, so that the keys of   │m
   │ The line on a card     │             nook work. All others go to the     │h
   │ Gates                  │             agent, esc too.                     │h
-  │ Approve, reject, drop  │ a           Marks it as decided, for yourself.  │m
-  │ Talking to the agent   │ f           Ends it, and the gates run.         │h
- W│ GitHub                 │                                                 │
-  │ Agents                 │ ▸ working   The agent is busy.                  │s
-  │ Keys                   │ ? undecided The agent is quiet: your turn.      │m
-  │                        │ ✓ decided   You pressed a.                      │m
-  │                        │                                                 │m
- Q│                        │                                                 │
+  │ Approve, reject, drop  │ d           Goes to the changes of the agent,   │m
+  │ Talking to the agent   │             and back.                           │h
+ W│ GitHub                 │ a           Marks it as decided, for yourself.  │
+  │ Agents                 │ f           Ends it, and the gates run.         │s
+  │ Keys                   │                                                 │m
+  │                        │ ▸ working   The agent is busy.                  │m
+  │                        │ ? undecided The agent is quiet: your turn.      │m
+ Q│                        │ ✓ decided   You pressed a.                      │
   │                        │                                                 │m
  R│                        │                                                 │
   │                        │                                                 │h
@@ -73,22 +73,19 @@
 7:15-17 bold
 7:19-23 bold
 7:27-27 dim
-7:29-29 bold
 7:77-77 bold
 7:78-78 dim
 8:1-2 bold
 8:27-27 dim
+8:29-29 bold
 8:77-77 bold
 9:2-2 bold
 9:27-27 dim
 9:29-29 bold
-9:31-37 bold
 9:77-77 bold
 9:78-78 dim
 10:2-2 bold
 10:27-27 dim
-10:29-29 bold
-10:31-39 bold
 10:77-77 bold
 10:78-78 dim
 11:2-2 bold
@@ -99,11 +96,15 @@
 11:78-78 dim
 12:2-2 bold
 12:27-27 dim
+12:29-29 bold
+12:31-39 bold
 12:77-77 bold
 12:78-78 dim
 13:1-1 bold | dim
 13:2-2 bold
 13:27-27 dim
+13:29-29 bold
+13:31-37 bold
 13:77-77 bold
 14:2-2 bold
 14:27-27 dim

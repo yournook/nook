@@ -16,6 +16,7 @@ use tokio::task::spawn_blocking;
 use crate::Error;
 use crate::agent::{self, AgentRun};
 use crate::branch::base_branch;
+use crate::changes::{self, Changes};
 use crate::check::{self, CheckRun};
 use crate::commit;
 use crate::config::{self, LoadedConfig, load_project};
@@ -111,12 +112,14 @@ impl<'a> TaskRun<'a> {
 
     /// Runs `task` to its end: from its first step if it is Preparing, from the agent
     /// if it is Running, and as a recheck if it is Verifying. If it is interactive, its
-    /// agent runs on the terminal of `host`, which is taken then.
+    /// agent runs on the terminal of `host`, which is taken then, and `changes` gets
+    /// what it changes.
     pub(crate) async fn run(
         &self,
         store: &mut EventStore,
         task: &Task,
         host: &mut Option<Host>,
+        changes: &changes::Shared,
     ) -> Result<(), Error> {
         if task.state == TaskState::Verifying {
             // No agent runs, so a client that attaches must not wait for one.
@@ -137,11 +140,15 @@ impl<'a> TaskRun<'a> {
         }
         let before = self.look_before(task).await?;
         let host = host.take_if(|_| history.interactive);
+        let prepared: Vec<PathBuf> = prepared::paths(&loaded.config.worktree).collect();
+        if host.is_some() {
+            self.watch_changes(task, &base_commit, &history, &prepared, changes)
+                .await?;
+        }
         let opening =
             conversation::opening(task, &self.nook.task_logs(self.project, task.id), &events);
         // The commit that holds everything there is, if it was checked already.
         let checked = history.if_unchanged.zip(last_commit(&events));
-        let prepared = prepared::paths(&loaded.config.worktree).collect();
         let unchanged = async {
             let (trigger, commit) = checked?;
             let is_unchanged = self.is_unchanged(task, commit, prepared, &before).await;
@@ -268,6 +275,31 @@ impl<'a> TaskRun<'a> {
             })
         })
         .await
+    }
+
+    /// Keeps the files of the worktree as they are before a conversation, so that
+    /// `changes` can tell what its agent changes.
+    async fn watch_changes(
+        &self,
+        task: &Task,
+        base_commit: &str,
+        history: &Arc<History>,
+        prepared: &[PathBuf],
+        changes: &changes::Shared,
+    ) -> Result<(), Error> {
+        let (id, worktree, git_dir) = (task.id, task.worktree.clone(), self.git_dir.clone());
+        let index = self.nook.changes_index(self.project, id);
+        let objects = self.nook.changes_objects(self.project, id);
+        let (base_commit, bases) = (base_commit.to_owned(), history.bases.clone());
+        let (prepared, changes) = (prepared.to_vec(), changes.clone());
+        spawn_blocking(move || {
+            let git = TaskGit::reopen(id, &git_dir, &worktree, index)?;
+            let opened = Changes::open(git, base_commit, bases, prepared, objects)?;
+            *changes.lock().expect("comparing files does not panic") = Some(opened);
+            Ok(())
+        })
+        .await
+        .expect("keeping the files does not panic")
     }
 
     /// Runs the agent in the prepared worktree. The returned task is Verifying

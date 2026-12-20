@@ -191,6 +191,7 @@ const TALKING: Page = Page {
                 "Stops typing, so that the keys of nook work. All others go to \
                          the agent, esc too.",
             ),
+            says("d", "Goes to the changes of the agent, and back."),
             says("a", "Marks it as decided, for yourself."),
             says("f", "Ends it, and the gates run."),
         ],

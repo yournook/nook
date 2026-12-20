@@ -7,23 +7,23 @@
     ┃│ asked                                      │ │ 2 runs, last one first · Nook added text after the prompt   │┃d ┃
     ┃│ ▸ fix: CI failed: test, co…  claude-poteto │ │ run 2, the last one  claude-poteto                          │┃━━┛
     ┃│   the whole text for the agent             │ │ Nook added before the prompt: /pstack:poteto-mode           │┃
-    ┃│ gates  run 1 of 2                          │ │ Nook wrote this prompt to fix: CI failed: test, conflict wi │┃ ─╮
-    ┃│   ✓ test                              2.3s │ │ th main                                                     │┃… │
-    ┃│ commits  1                                 │ │ Fix what is wrong with task 11. An agent worked on it befor │┃d │
-    ┃│   ccccccc Use the new logger               │ │ e you, in this worktree and on the branch nook/11.          │┃──╯
+    ┃│ gates  run 1 of 2                          │ │ Nook wrote this prompt to fix: CI failed: test, conflict    │┃ ─╮
+    ┃│   ✓ test                              2.3s │ │ with main                                                   │┃… │
+    ┃│ commits  1                                 │ │ Fix what is wrong with task 11. An agent worked on it       │┃d │
+    ┃│   ccccccc Use the new logger               │ │ before you, in this worktree and on the branch nook/11.     │┃──╯
     ┃│ changes  1 file                            │ │                                                             │┃
     ┃│   src/mailer.rs                     +12 -5 │ │ ## The pull request conflicts with main                     │┃
     ┃│ logs                                       │ │                                                             │┃
     ┃│   setup                                    │ │ Merge origin/main.                                          │┃
     ┃│   agent                                    │ │                                                             │┃
     ┃│                                            │ │ Nook added after the prompt:                                │┃
-    ┃│                                            │ │ Nook, which started you, adds this: nobody can answer you w │┃
-    ┃│                                            │ │ hile you work. If you found something outside this task tha │┃
-    ┃│                                            │ │ t a person has to deal with, or could not make a decision t │┃
-    ┃│                                            │ │ hat is theirs, end your last message with a note: a line wi │┃
-    ┃│                                            │ │ th <nook-note>, then what they have to know, then a line wi │┃
-    ┃│                                            │ │ th </nook-note>. A report of what you did is no note. Most  │┃
-    ┃│                                            │ │ tasks need none, so leave it out then.                      │┃
+    ┃│                                            │ │ Nook, which started you, adds this: nobody can answer you   │┃
+    ┃│                                            │ │ while you work. If you found something outside this task    │┃
+    ┃│                                            │ │ that a person has to deal with, or could not make a         │┃
+    ┃│                                            │ │ decision that is theirs, end your last message with a note: │┃
+    ┃│                                            │ │ a line with <nook-note>, then what they have to know, then  │┃
+    ┃│                                            │ │ a line with </nook-note>. A report of what you did is no    │┃
+    ┃│                                            │ │ note. Most tasks need none, so leave it out then.           │┃
     ┃│                                            │ │                                                             │┃───╮
     ┃╰────────────────────────────────────────────╯ ╰──────────────────────────────────────────────── 1-13 of 22 ─╯┃   │
     ┃  p Open a pull request   i Talk to the agent                                                                 ┃   │
@@ -208,7 +208,6 @@
 9:88-94 103
 9:96-100 103
 9:102-109 103
-9:111-112 103
 9:114-114 241
 9:115-115 151
 9:117-118 237
@@ -217,8 +216,8 @@
 10:45-48 103
 10:50-50 151
 10:52-52 241
-10:54-55 103
-10:57-60 103
+10:54-57 103
+10:59-62 103
 10:114-114 241
 10:115-115 151
 10:116-116 241
@@ -292,94 +291,87 @@
 19:97-99 103
 19:101-106 103
 19:108-110 103
-19:112-112 103
 19:114-114 241
 19:115-115 151
 20:4-5 151
 20:50-50 151
 20:52-52 241
-20:54-57 103
-20:59-61 103
-20:63-67 103
-20:69-70 103
-20:72-74 103
-20:76-80 103
-20:82-90 103
-20:92-98 103
-20:100-103 103
-20:105-108 103
-20:110-112 103
+20:54-58 103
+20:60-62 103
+20:64-68 103
+20:70-71 103
+20:73-75 103
+20:77-81 103
+20:83-91 103
+20:93-99 103
+20:101-104 103
+20:106-109 103
 20:114-114 241
 20:115-115 151
 21:4-5 151
 21:50-50 151
 21:52-52 241
-21:54-54 103
-21:56-56 103
-21:58-63 103
-21:65-67 103
-21:69-70 103
-21:72-75 103
-21:77-81 103
-21:83-84 103
-21:86-90 103
-21:92-94 103
-21:96-99 103
-21:101-101 103
-21:103-110 103
-21:112-112 103
+21:54-57 103
+21:59-59 103
+21:61-66 103
+21:68-70 103
+21:72-73 103
+21:75-78 103
+21:80-84 103
+21:86-87 103
+21:89-93 103
+21:95-97 103
+21:99-102 103
+21:104-104 103
 21:114-114 241
 21:115-115 151
 22:4-5 151
 22:50-50 151
 22:52-52 241
-22:54-56 103
-22:58-59 103
-22:61-67 103
-22:69-71 103
-22:73-76 103
-22:78-81 103
-22:83-89 103
-22:91-94 103
-22:96-96 103
-22:98-102 103
-22:104-104 103
-22:106-109 103
-22:111-112 103
+22:54-61 103
+22:63-66 103
+22:68-69 103
+22:71-77 103
+22:79-81 103
+22:83-86 103
+22:88-91 103
+22:93-99 103
+22:101-104 103
+22:106-106 103
+22:108-112 103
 22:114-114 241
 22:115-115 151
 23:4-5 151
 23:50-50 151
 23:52-52 241
-23:54-55 103
-23:57-68 103
-23:70-73 103
-23:75-78 103
-23:80-83 103
-23:85-88 103
-23:90-91 103
-23:93-97 103
-23:99-102 103
-23:104-104 103
-23:106-109 103
-23:111-112 103
+23:54-54 103
+23:56-59 103
+23:61-64 103
+23:66-77 103
+23:79-82 103
+23:84-87 103
+23:89-92 103
+23:94-97 103
+23:99-100 103
+23:102-106 103
+23:108-111 103
 23:114-114 241
 23:115-115 151
 24:4-5 151
 24:50-50 151
 24:52-52 241
-24:54-55 103
-24:57-69 103
-24:71-71 103
-24:73-78 103
-24:80-81 103
-24:83-86 103
-24:88-90 103
-24:92-94 103
-24:96-97 103
-24:99-100 103
-24:102-106 103
-24:108-111 103
+24:54-54 103
+24:56-59 103
+24:61-64 103
+24:66-78 103
+24:80-80 103
+24:82-87 103
+24:89-90 103
+24:92-95 103
+24:97-99 103
+24:101-103 103
+24:105-106 103
+24:108-109 103
 24:114-114 241
 24:115-115 151
 25:4-5 151
@@ -388,11 +380,13 @@
 25:54-58 103
 25:60-63 103
 25:65-69 103
-25:71-72 103
-25:74-78 103
-25:80-81 103
-25:83-85 103
-25:87-91 103
+25:71-74 103
+25:76-80 103
+25:82-83 103
+25:85-89 103
+25:91-92 103
+25:94-96 103
+25:98-102 103
 25:114-114 241
 25:115-115 151
 26:4-5 151

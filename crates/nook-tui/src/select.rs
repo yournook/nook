@@ -15,7 +15,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use vt100::Screen;
 
 use crate::app::{App, Bottom};
-use crate::doc::{Doc, LineKind, Pager};
+use crate::doc::{Breaks, Doc, LineKind, Pager};
 use crate::text::width;
 
 /// A press at the same place this soon after the last one selects more: a word, and then
@@ -502,7 +502,7 @@ impl App {
         }
         let hits = self.hits.dialog.as_ref()?;
         if let Some((area, note)) = hits.note.as_ref().filter(|(area, _)| is_in(area)) {
-            let doc = Doc::styled([(LineKind::Plain, &**note)]);
+            let doc = Doc::styled([(LineKind::Plain, &**note)]).broken(Breaks::BetweenWords);
             return Some((Place::Note, *area, Still::Text(Pager::new(doc, false))));
         }
         let area = hits.body.filter(is_in)?;
@@ -658,7 +658,7 @@ mod tests {
     use crate::app::{App, Bottom};
     use crate::fixtures::{
         LANGUAGES, answer, app, changed, now, open, render, render_at, results, several_signals,
-        talk_to, talking_like_the_design, task, tell, text,
+        talk_to, talking_like_the_design, task, tell, text, with_a_note,
     };
     use crate::reader::{Piece, Read};
     use crate::said::STAYS;
@@ -880,6 +880,51 @@ mod tests {
             let last = sent.rsplit("\x1b]52;c;").next().unwrap();
             assert_eq!(last, format!("{}\x1b\\", STANDARD.encode(&long)));
         }
+    }
+
+    #[test]
+    fn a_selection_over_a_break_between_words_copies_the_text_as_it_was_written() {
+        let (overview, results) = with_a_note();
+        let note = results.details.agent_runs[0].note.as_ref().unwrap();
+        let written = note.text.clone();
+        let mut app = app(Scheme::Plain, vec![overview]);
+        app.clipboard.copies = true;
+        draw(&mut app);
+        open(&mut app, results, &|_| ["x\n".to_owned(), String::new()]);
+        let screen = draw(&mut app);
+        let body = app.hits.dialog.as_ref().unwrap().body.unwrap();
+        let row = |y: u16| -> String {
+            let line = screen.lines().nth(usize::from(y)).unwrap();
+            let shown = line.chars().skip(usize::from(body.x));
+            shown.take(usize::from(body.width)).collect()
+        };
+        let (x, y) = place(&mut app, "If the server");
+        let (first, second) = (row(y), row(y + 1));
+        let (first, second) = (first.trim_end(), second.trim_end());
+        assert!(!second.starts_with(' '), "{second:?}");
+        let both = format!("{first} {second}");
+        assert!(written.contains(&both), "{both:?} is not in {written:?}");
+
+        let end = u16::try_from(width(second)).unwrap() - 1;
+        let over = drag(&mut app, (x, y), (body.x + end, y + 1));
+        assert_eq!(over, Some(both));
+        // From the end of the first row on, beyond what is drawn of it.
+        let last = second.split(' ').next().unwrap();
+        let after = (body.x + body.width - 1, y);
+        let to = (body.x + u16::try_from(width(last)).unwrap() - 1, y + 1);
+        let over = drag(&mut app, after, to);
+        assert_eq!(over.as_deref().map(str::trim_start), Some(last));
+
+        let at = (body.x, y + 1);
+        click(&mut app, at);
+        click(&mut app, at);
+        assert_eq!(copied(&mut app).as_deref(), Some(last));
+        click(&mut app, at);
+        let paragraph = written
+            .lines()
+            .find(|line| line.starts_with("If the"))
+            .unwrap();
+        assert_eq!(copied(&mut app).as_deref(), Some(paragraph));
     }
 
     #[test]

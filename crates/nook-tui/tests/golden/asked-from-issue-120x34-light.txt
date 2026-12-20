@@ -7,17 +7,17 @@
     ┃│ asked  from GitHub                         │ │ #52 Login has no rate limit                                 │┃d │
     ┃│ ▸ #52 Login has no rate limit       claude │ │ https://github.com/yournook/app/issues/52                   │┃──╯
     ┃│ why it needs you                           │ │                                                             │┃
-    ┃│ ○ protected file changed  Specs are appro… │ │ An attacker can try passwords as fast as the server answers │┃ ─╮
-    ┃│   docs/spec/auth.md:20                     │ │ .                                                           │┃… │
+    ┃│ ○ protected file changed  Specs are appro… │ │ An attacker can try passwords as fast as the server         │┃ ─╮
+    ┃│   docs/spec/auth.md:20                     │ │ answers.                                                    │┃… │
     ┃│ ● protected file changed  Tests are not d… │ │                                                             │┃d │
-    ┃│   tests/legacy_login.rs                    │ │ Limit the attempts per email address. The spec in docs/spec │┃──╯
-    ┃│ ● high risk  A dependency changed          │ │ /auth.md says 5 attempts.                                   │┃
+    ┃│   tests/legacy_login.rs                    │ │ Limit the attempts per email address. The spec in           │┃──╯
+    ┃│ ● high risk  A dependency changed          │ │ docs/spec/auth.md says 5 attempts.                          │┃
     ┃│   Cargo.lock                               │ │                                                             │┃
     ┃│ ● gate not passed  mutation: exit code 2   │ │ the prompt                                                  │┃
     ┃│   mutation                                 │ │ Add rate limiting to the login endpoint                     │┃
     ┃│ ● result changed  test: exit code 101 bef… │ │                                                             │┃
-    ┃│   test                                     │ │ An attacker can try passwords as fast as the server answers │┃
-    ┃│ gates                                      │ │ .                                                           │┃
+    ┃│   test                                     │ │ An attacker can try passwords as fast as the server         │┃
+    ┃│ gates                                      │ │ answers.                                                    │┃
     ┃│   ✓ format                            2.3s │ │                                                             │┃
     ┃│   ✓ lint                              2.3s │ │                                                             │┃
     ┃│   ✓ test                              2.3s │ │                                                             │┃

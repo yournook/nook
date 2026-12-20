@@ -155,6 +155,84 @@ pub(crate) fn wrap_words(raw: &str, columns: usize, rows: usize) -> Vec<String> 
     lines
 }
 
+/// The marks that do not begin a row, because they close what comes before them.
+const NO_BREAK_BEFORE: &str = "、。，．）」』】〉》！？";
+
+/// `raw`, which is one line, escaped and broken into rows between words, so that a
+/// sentence is read as one. Text in a language without spaces is broken at any wide
+/// character. A word that is wider than a row is cut. Every grapheme is in a row, so
+/// that the rows are the line: the spaces where a row ends hang after it, beyond
+/// `columns` if they do not fit, and no row but the first begins with one. Use
+/// [`fit_row`] to draw a row.
+pub(crate) fn word_rows(raw: &str, columns: usize) -> Vec<String> {
+    if columns == 0 {
+        return Vec::new();
+    }
+    let text = one_line(raw);
+    let cells: Vec<(&str, usize)> = text.graphemes(true).map(|it| (it, width(it))).collect();
+    let is_space = |at: usize| cells[at].0.trim().is_empty();
+    let can_break_before = |at: usize| {
+        let (before, after) = (cells[at - 1], cells[at]);
+        !is_space(at)
+            && !NO_BREAK_BEFORE.contains(after.0)
+            && (is_space(at - 1) || before.1 > 1 || after.1 > 1)
+    };
+    let mut rows = Vec::new();
+    // Where the row begins, how wide it is without the spaces that hang, and where the
+    // next row can begin. A row that has only the spaces that indent the line goes on.
+    let (mut start, mut used, mut next) = (0, 0, None);
+    let mut has_word = false;
+    for at in 0..cells.len() {
+        if has_word && can_break_before(at) {
+            next = Some(at);
+        }
+        let grapheme_width = cells[at].1;
+        if is_space(at) {
+            if used + grapheme_width <= columns {
+                used += grapheme_width;
+            }
+            continue;
+        }
+        if used + grapheme_width > columns && at > start {
+            let end = next.unwrap_or(at);
+            rows.push(cells[start..end].iter().map(|(it, _)| *it).collect());
+            used = cells[end..at].iter().map(|(_, width)| width).sum();
+            (start, next) = (end, None);
+        }
+        used += grapheme_width;
+        has_word = true;
+    }
+    if start < cells.len() {
+        rows.push(cells[start..].iter().map(|(it, _)| *it).collect());
+    }
+    rows
+}
+
+/// What is drawn of a row of [`word_rows`] in `columns`: the row without what hangs
+/// beyond them.
+pub(crate) fn fit_row(row: &str, columns: usize) -> String {
+    let mut used = 0;
+    let shown = row.graphemes(true).take_while(|grapheme| {
+        used += width(grapheme);
+        used <= columns
+    });
+    shown.collect()
+}
+
+/// `raw` as at most `rows` rows of [`word_rows`], as they are drawn. If there is more,
+/// the last one ends with an ellipsis.
+pub(crate) fn wrap_between_words(raw: &str, columns: usize, rows: usize) -> Vec<String> {
+    let all = word_rows(raw, columns);
+    let is_cut = all.len() > rows;
+    let mut shown: Vec<String> = { all.iter().take(rows) }
+        .map(|row| fit_row(row, columns))
+        .collect();
+    if is_cut && let Some(last) = shown.last_mut() {
+        *last = with_ellipsis(last, columns);
+    }
+    shown
+}
+
 /// `line`, shortened at its end so that an ellipsis fits after it.
 fn with_ellipsis(line: &str, columns: usize) -> String {
     let Some(room) = columns.checked_sub(width(ELLIPSIS)) else {
@@ -268,7 +346,9 @@ pub(crate) fn fold(text: &str) -> String {
 mod tests {
     use unicode_segmentation::UnicodeSegmentation;
 
-    use super::{fit, fit_end, fold, plain, width, wrap, wrap_words};
+    use super::{
+        fit, fit_end, fit_row, fold, plain, width, word_rows, wrap, wrap_between_words, wrap_words,
+    };
     use crate::fixtures::LANGUAGES;
 
     #[test]
@@ -366,6 +446,92 @@ mod tests {
         assert_eq!(wrap_words("検索 結果", 4, 3), ["検索", "結果"]);
         let huge = "word ".repeat(1 << 20);
         assert_eq!(wrap_words(&huge, 12, 2), ["word word", "word word…"]);
+    }
+
+    /// The rows of `text` in `columns` as they are drawn.
+    fn drawn(text: &str, columns: usize) -> Vec<String> {
+        let rows = word_rows(text, columns);
+        rows.iter().map(|row| fit_row(row, columns)).collect()
+    }
+
+    #[test]
+    fn rows_end_between_words_and_the_space_there_hangs_after_the_row() {
+        assert_eq!(word_rows("ab cd", 5), ["ab cd"]);
+        assert_eq!(word_rows("ab cd", 4), ["ab ", "cd"]);
+        assert_eq!(word_rows("ab cd", 3), ["ab ", "cd"]);
+        assert_eq!(word_rows("ab c", 4), ["ab c"]);
+        assert_eq!(word_rows("ab c", 3), ["ab ", "c"]);
+        assert_eq!(word_rows("ab cd", 2), ["ab ", "cd"]);
+        assert_eq!(word_rows("ab  cd", 3), ["ab  ", "cd"]);
+        assert_eq!(drawn("ab  cd", 3), ["ab ", "cd"]);
+        assert_eq!(drawn("ab cd", 2), ["ab", "cd"]);
+        // A word that is wider than a row is cut, as in a log.
+        assert_eq!(word_rows("abcdefgh ij", 5), ["abcde", "fgh ", "ij"]);
+        assert_eq!(word_rows("ab abcdefgh", 5), ["ab ", "abcde", "fgh"]);
+        // The spaces that indent a line stay, and so does the rest of its first word.
+        assert_eq!(word_rows("  a bc", 4), ["  a ", "bc"]);
+        assert_eq!(word_rows("    indented", 6), ["    in", "dented"]);
+        assert_eq!(word_rows("ab   ", 2), ["ab"]);
+        assert_eq!(word_rows("a\u{1b}b c", 8), ["a\\u{1b}b ", "c"]);
+        assert_eq!(word_rows("", 5), Vec::<String>::new());
+        assert_eq!(word_rows("abc", 0), Vec::<String>::new());
+        assert_eq!(word_rows("検", 1), ["検"]);
+        assert_eq!(drawn("検 a", 1), ["", "a"]);
+    }
+
+    #[test]
+    fn text_without_spaces_is_broken_at_a_wide_character_but_not_before_a_closing_mark() {
+        assert_eq!(word_rows("検索結果を", 4), ["検索", "結果", "を"]);
+        assert_eq!(word_rows("検索結果を", 5), ["検索", "結果", "を"]);
+        assert_eq!(word_rows("検索。結果", 4), ["検", "索。", "結果"]);
+        assert_eq!(word_rows("検索、結果」", 6), ["検索、", "結果」"]);
+        assert_eq!(word_rows("abc日本", 4), ["abc", "日本"]);
+        assert_eq!(word_rows("日本abc", 4), ["日本", "abc"]);
+        assert_eq!(word_rows("日本abc", 5), ["日本", "abc"]);
+    }
+
+    #[test]
+    fn a_sentence_is_broken_where_a_person_reads_it_as_one() {
+        let said = "If the server closes the connection while send() waits, the loop in \
+                    src/mailer.rs never ends. I did not change it, because the task is about \
+                    the logger.";
+        assert_eq!(
+            drawn(said, 60),
+            [
+                "If the server closes the connection while send() waits, the ",
+                "loop in src/mailer.rs never ends. I did not change it, ",
+                "because the task is about the logger.",
+            ]
+        );
+        for columns in [120, 80, 60, 59, 40, 13, 12, 5] {
+            let rows = word_rows(said, columns);
+            assert_eq!(rows.concat(), said, "in {columns}");
+            crate::fixtures::assert_between_words(&rows, columns);
+        }
+    }
+
+    #[test]
+    fn a_wrapped_text_that_does_not_fit_ends_with_an_ellipsis() {
+        assert_eq!(wrap_between_words("ab cd ef", 3, 3), ["ab ", "cd ", "ef"]);
+        assert_eq!(wrap_between_words("ab cd ef", 3, 2), ["ab ", "cd…"]);
+        assert_eq!(wrap_between_words("ab cd ef", 2, 2), ["ab", "c…"]);
+        assert_eq!(wrap_between_words("ab", 3, 0), Vec::<String>::new());
+    }
+
+    #[test]
+    fn text_of_every_language_is_broken_between_words_and_keeps_its_width() {
+        for (language, text) in LANGUAGES {
+            let clusters: Vec<&str> = text.graphemes(true).collect();
+            // No cluster of the texts is wider than 3 columns.
+            for columns in 3..=40 {
+                let rows = word_rows(text, columns);
+                let all: Vec<&str> = rows.iter().flat_map(|row| row.graphemes(true)).collect();
+                assert_eq!(all, clusters, "{language} in {columns}");
+                crate::fixtures::assert_between_words(&rows, columns);
+                let shown = drawn(text, columns);
+                assert!(shown.iter().all(|row| width(row) <= columns), "{language}");
+            }
+        }
     }
 
     #[test]

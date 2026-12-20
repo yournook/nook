@@ -25,7 +25,7 @@ use crate::parts::{
 };
 use crate::select::{Place, Selection, Span, Spot};
 use crate::talk;
-use crate::text::{fit, fit_end, width, wrap};
+use crate::text::{fit, fit_end, width, wrap, wrap_between_words};
 use crate::theme::{Hue, Theme};
 
 /// How wide the list is beside the text.
@@ -632,7 +632,7 @@ fn draw_text(
         width: area.width - 4,
         height: area.height / 2,
     };
-    let rows = wrap(&note, room, height / 2);
+    let rows = wrap_between_words(&note, room, height / 2);
     let still = still_in(&mut selection, Place::Note);
     let note_area = draw_note(canvas, note_area, &rows, still, theme);
     y += note_area.height;

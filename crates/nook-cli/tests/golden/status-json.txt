@@ -1482,7 +1482,10 @@ $ nook status 14 --json
           "by_member": true
         }
       ],
-      "has_more": false
+      "has_more": false,
+      "is_draft": false,
+      "rules": "met",
+      "checks_registered": true
     },
     "pull_request_unreachable": {
       "last_answer_ms": 1700000000000,
@@ -1595,7 +1598,10 @@ $ nook status 15 --json
           "by_member": true
         }
       ],
-      "has_more": false
+      "has_more": false,
+      "is_draft": false,
+      "rules": "met",
+      "checks_registered": true
     },
     "pull_request_unreachable": null,
     "push_failed": null,

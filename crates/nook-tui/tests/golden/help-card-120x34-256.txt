@@ -9,17 +9,17 @@
           │ The columns            │ agent       It works on a branch of its own.                            │
           │ The projects           │ gates       Your commands judge the change.                             │─── 1d ─╮
           │ The line on a card     │ you         You decide, if something was found.                         │unused… │
-          │ Gates                  │ PR          The change goes to a pull request.                          │ passed │
+          │ Gates                  │ PR          ✓ once it can be merged now.                                │ passed │
           │ Approve, reject, drop  │                                                                         │────────╯
           │ Talking to the agent   │ ⠹ ▸         runs now; it turns if nook runs it                          │
           │ GitHub                 │ ?           waits for you                                               │
           │ Agents                 │ ✓           done                                                        │
           │ Keys                   │ ✗ !         did not pass, or had an error                               │
           │                        │ · -         not yet, or not needed                                      │
+          │                        │ ·           a rule of GitHub stops the merge                            │
           │                        │                                                                         │
           │                        │ ▌ ▸         In front of a row: it is chosen.                            │
           │                        │ ↑ ↓ …       There is more than fits.                                    │
-          │                        │                                                                         │
           │                        │                                                                         │
           │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui.md          │
           │                        │ #the-marks-on-a-card                                                    │
@@ -265,16 +265,14 @@
 18:10-10 111 on 234
 18:11-34 on 234
 18:35-35 241 on 234
-18:36-108 on 234
+18:36-36 on 234
+18:37-37 223 on 234 bold
+18:38-108 on 234
 18:109-109 111 on 234
 19:10-10 111 on 234
 19:11-34 on 234
 19:35-35 241 on 234
-19:36-36 on 234
-19:37-37 223 on 234 bold
-19:38-38 on 234
-19:39-39 223 on 234 bold
-19:40-108 on 234
+19:36-108 on 234
 19:109-109 111 on 234
 20:10-10 111 on 234
 20:11-34 on 234
@@ -283,14 +281,18 @@
 20:37-37 223 on 234 bold
 20:38-38 on 234
 20:39-39 223 on 234 bold
-20:40-40 on 234
-20:41-41 223 on 234 bold
-20:42-108 on 234
+20:40-108 on 234
 20:109-109 111 on 234
 21:10-10 111 on 234
 21:11-34 on 234
 21:35-35 241 on 234
-21:36-108 on 234
+21:36-36 on 234
+21:37-37 223 on 234 bold
+21:38-38 on 234
+21:39-39 223 on 234 bold
+21:40-40 on 234
+21:41-41 223 on 234 bold
+21:42-108 on 234
 21:109-109 111 on 234
 22:10-10 111 on 234
 22:11-34 on 234

@@ -3,17 +3,17 @@
  ▌│ The columns            │ agent       It works on a branch of its own.    │m
   │ The projects           │ gates       Your commands judge the change.     │m
   │ The line on a card     │ you         You decide, if something was found. │h
-  │ Gates                  │ PR          The change goes to a pull request.  │h
+  │ Gates                  │ PR          ✓ once it can be merged now.        │h
   │ Approve, reject, drop  │                                                 │m
   │ Talking to the agent   │ ⠹ ▸         runs now; it turns if nook runs it  │h
  W│ GitHub                 │ ?           waits for you                       │
   │ Agents                 │ ✓           done                                │s
   │ Keys                   │ ✗ !         did not pass, or had an error       │m
   │                        │ · -         not yet, or not needed              │m
-  │                        │                                                 │m
- Q│                        │ ▌ ▸         In front of a row: it is chosen.    │
-  │                        │ ↑ ↓ …       There is more than fits.            │m
- R│                        │                                                 │
+  │                        │ ·           a rule of GitHub stops the merge    │m
+ Q│                        │                                                 │
+  │                        │ ▌ ▸         In front of a row: it is chosen.    │m
+ R│                        │ ↑ ↓ …       There is more than fits.            │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui.md#the-marks-on-a-card             │
@@ -163,18 +163,16 @@
 12:2-2 111 on 234
 12:3-26 on 234
 12:27-27 241 on 234
-12:28-76 on 234
+12:28-28 on 234
+12:29-29 223 on 234 bold
+12:30-76 on 234
 12:77-77 111 on 234
 12:78-78 103
 13:1-1 103 bold
 13:2-2 111 on 234
 13:3-26 on 234
 13:27-27 241 on 234
-13:28-28 on 234
-13:29-29 223 on 234 bold
-13:30-30 on 234
-13:31-31 223 on 234 bold
-13:32-76 on 234
+13:28-76 on 234
 13:77-77 111 on 234
 14:2-2 111 on 234
 14:3-26 on 234
@@ -183,16 +181,20 @@
 14:29-29 223 on 234 bold
 14:30-30 on 234
 14:31-31 223 on 234 bold
-14:32-32 on 234
-14:33-33 223 on 234 bold
-14:34-76 on 234
+14:32-76 on 234
 14:77-77 111 on 234
 14:78-78 103
 15:1-1 151 bold
 15:2-2 111 on 234
 15:3-26 on 234
 15:27-27 241 on 234
-15:28-76 on 234
+15:28-28 on 234
+15:29-29 223 on 234 bold
+15:30-30 on 234
+15:31-31 223 on 234 bold
+15:32-32 on 234
+15:33-33 223 on 234 bold
+15:34-76 on 234
 15:77-77 111 on 234
 16:2-2 111 on 234
 16:3-26 on 234

@@ -18,7 +18,7 @@ use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::note::{self, LastMessage};
 use crate::pattern::PathPattern;
-use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable};
+use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_log::{self, LogFiles, Step};
@@ -119,6 +119,17 @@ impl TaskDetails {
     #[must_use]
     pub fn pull_request_problems(&self) -> Vec<Problem<'_>> {
         pull_request::problems(
+            self.task.state,
+            self.commit.as_deref(),
+            self.pull_request.as_ref(),
+            self.pull_request_status.as_ref(),
+        )
+    }
+
+    /// Whether the pull request of the task can be merged now, and if not, why.
+    #[must_use]
+    pub fn pull_request_readiness(&self) -> Readiness<'_> {
+        pull_request::readiness(
             self.task.state,
             self.commit.as_deref(),
             self.pull_request.as_ref(),

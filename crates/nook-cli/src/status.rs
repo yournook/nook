@@ -11,7 +11,7 @@ use nook_core::event::{
 use nook_core::paths::NookDir;
 use nook_core::pattern::PathPattern;
 use nook_core::project::{DisplayName, Project, ProjectName, Registry};
-use nook_core::pull_request::{Problem, PullRequestState, PullRequestStatus};
+use nook_core::pull_request::{Problem, PullRequestState, PullRequestStatus, Readiness};
 use nook_core::status::{
     AgentReport, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
 };
@@ -180,29 +180,39 @@ fn agent_line(agent: &str, interactive: bool) -> String {
     format!("{agent}{how}")
 }
 
-/// What GitHub says about a pull request, with what needs the user first.
-fn pull_request_line(status: &PullRequestStatus, problems: &[Problem]) -> String {
-    if problems.is_empty() {
-        let state = match status.state {
-            PullRequestState::Open => "open",
-            PullRequestState::Merged => "merged",
-            PullRequestState::Closed => "closed",
-        };
-        return state.to_owned();
+/// What GitHub says about a pull request, with what needs the user first, and then whether
+/// it can be merged, in the words of the card.
+fn pull_request_line(
+    status: &PullRequestStatus,
+    problems: &[Problem],
+    readiness: &Readiness,
+) -> String {
+    if !problems.is_empty() {
+        let problems: Vec<_> = problems.iter().map(Problem::to_string).collect();
+        return problems.join(", ");
     }
-    let problems: Vec<_> = problems.iter().map(Problem::to_string).collect();
-    problems.join(", ")
+    if let Readiness::Open(open) = readiness {
+        return open.to_string();
+    }
+    let state = match status.state {
+        PullRequestState::Open => "open",
+        PullRequestState::Merged => "merged",
+        PullRequestState::Closed => "closed",
+    };
+    state.to_owned()
 }
 
 /// The pull request of a task, what GitHub says about it, and why it says nothing newer.
 fn pull_request_facts(details: &TaskDetails) -> Vec<(&'static str, String)> {
     let problems = details.pull_request_problems();
+    let readiness = details.pull_request_readiness();
     let open = details.pull_request.as_ref();
     let status = details.pull_request_status.as_ref();
     let unreachable = details.pull_request_unreachable.as_ref();
+    let line = |status| pull_request_line(status, &problems, &readiness);
     let facts = [
         open.map(|open| ("pull request", open.url.clone())),
-        status.map(|status| ("on GitHub", pull_request_line(status, &problems))),
+        status.map(|status| ("on GitHub", line(status))),
         unreachable.map(|unreachable| ("no answer", unreachable.detail.clone())),
         details.push_failed.as_ref().map(|failed| {
             let name = if open.is_some() {
@@ -515,9 +525,13 @@ fn log_files(log: &StepLog) -> String {
 #[cfg(test)]
 mod tests {
     use nook_core::event::AgentNote;
+    use nook_core::pull_request::{
+        Checks, Mergeability, Open, Problem, PullRequestState, PullRequestStatus, Readiness, Rules,
+        Stop,
+    };
     use nook_core::status::AgentReport;
 
-    use super::agent_sections;
+    use super::{agent_sections, pull_request_line};
 
     #[test]
     fn a_note_says_which_run_left_it_if_there_are_several() {
@@ -542,5 +556,52 @@ mod tests {
         let notes = "\nnote of the agent of run 1\n  look\n\
              \nnote of the agent of run 2\n  look\n  (cut here, the last message has more)\n";
         assert!(both.ends_with(notes), "{both}");
+    }
+
+    #[test]
+    fn the_line_about_github_says_what_the_card_says() {
+        let status = PullRequestStatus {
+            state: PullRequestState::Open,
+            commit: "c0de".to_owned(),
+            base: "main".to_owned(),
+            base_commit: None,
+            mergeability: Mergeability::Clean,
+            checks: Vec::new(),
+            reviews: Vec::new(),
+            comments: Vec::new(),
+            has_more: false,
+            is_draft: true,
+            rules: Rules::Met,
+            checks_registered: true,
+        };
+        let open = Readiness::Open(Open {
+            checks: Checks::Passed,
+            stops: vec![Stop::Draft],
+        });
+        assert_eq!(
+            pull_request_line(&status, &[], &open),
+            "✓ checks passed, draft"
+        );
+        let problems = [
+            Problem::Conflict("main"),
+            Problem::ChecksFailed(vec!["test"]),
+        ];
+        assert_eq!(
+            pull_request_line(&status, &problems, &Readiness::NeedsYou(problems.to_vec())),
+            "conflicts with main, CI failed: test"
+        );
+        // A task that works again has the pull request of an earlier run.
+        assert_eq!(
+            pull_request_line(&status, &[], &Readiness::NotPushed),
+            "open"
+        );
+        let merged = PullRequestStatus {
+            state: PullRequestState::Merged,
+            ..status
+        };
+        assert_eq!(
+            pull_request_line(&merged, &[], &Readiness::Merged),
+            "merged"
+        );
     }
 }

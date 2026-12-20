@@ -100,7 +100,7 @@ use crate::usage::{Usage, Watcher};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 35;
+pub const PROTOCOL_VERSION: u32 = 36;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -1000,7 +1000,8 @@ mod tests {
     use crate::note::LastMessage;
     use crate::pull_request::{
         Comment, Conflict, Mergeability, Plan, PullRequestCheck, PullRequestCheckOutcome,
-        PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Target,
+        PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
+        Target,
     };
     use crate::status::{AgentReport, CheckReport, StepLog, UnfinishedCheck, UnfinishedState};
     use crate::subscription::{Slots, TaskOverview};
@@ -1722,6 +1723,9 @@ mod tests {
                 },
             ],
             has_more: false,
+            is_draft: true,
+            rules: Rules::NeedsApproval,
+            checks_registered: true,
         }
     }
 

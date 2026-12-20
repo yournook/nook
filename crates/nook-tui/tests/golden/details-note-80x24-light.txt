@@ -15,8 +15,8 @@
  ┃│ The agent wrote this, and it can be wrong.                               │┃
  ┃│ A retry can hang in the mailer                                           │┃
  ┃│                                                                          │┃
- ┃│ If the server closes the connection while send() waits, the loop in src/ │┃
- ┃│ mailer.rs never ends. I did not change it, because the task is about the │┃
+ ┃│ If the server closes the connection while send() waits, the loop in      │┃
+ ┃│ src/mailer.rs never ends. I did not change it, because the task is about │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
  ┃  space keys   q close   a approve   r reject   i talk   c recheck          ┃

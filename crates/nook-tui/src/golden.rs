@@ -260,8 +260,8 @@ fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
     after_keys("approve", &ALL, open_task, "a");
     after_keys("reject", &TWO, open_task, "rKeep the limit");
     after_keys("new-task", &ALL, like_the_pictures, "nFix it");
-    after_keys("new-task-issues", &ALL, like_the_pictures, "n\u{b}");
-    after_keys("new-task-from-issue", &ALL, like_the_pictures, "n\u{b}");
+    after_keys("new-task-issues", &ALL, like_the_pictures, "n\u{14}");
+    after_keys("new-task-from-issue", &ALL, like_the_pictures, "n\u{14}");
     after_keys("asked-from-issue", &ALL, open_task, "o");
     after_keys("recheck", &TWO, like_the_pictures, "c");
     after_keys("drop", &TWO, like_the_pictures, "D");

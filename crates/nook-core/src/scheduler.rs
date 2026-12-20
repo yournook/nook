@@ -74,7 +74,7 @@ use crate::status::{self, TaskDetails};
 use crate::store::EventStore;
 use crate::subscription::Subscription;
 use crate::supervisor::Supervisor;
-use crate::task::{Task, TaskId, TaskState};
+use crate::task::{Task, TaskId, TaskState, TaskTitle};
 use crate::task_git::TaskGit;
 use crate::task_log;
 use crate::task_run::{TaskRun, with_store};
@@ -141,6 +141,20 @@ pub(crate) enum Work {
     Prompt(String),
     /// To talk to the user, perhaps about this first.
     Conversation(Option<String>),
+}
+
+/// What a client asks for when it creates a task.
+#[derive(Debug)]
+pub(crate) struct NewTask {
+    /// The name of the branch to create, or the default one if missing.
+    pub(crate) branch: Option<String>,
+    /// The name of a configured agent, or the first one if missing.
+    pub(crate) agent: Option<String>,
+    /// The files that the task is expected to change. Not judged if empty.
+    pub(crate) scope: Vec<PathPattern>,
+    pub(crate) work: Work,
+    pub(crate) issue: Option<Issue>,
+    pub(crate) title: Option<TaskTitle>,
 }
 
 /// Keeps the queued tasks of a project from starting until it is dropped.
@@ -267,8 +281,18 @@ impl Scheduler {
         scope: Vec<PathPattern>,
         prompt: String,
     ) -> Result<Task, Error> {
-        self.request_from(project, branch, agent, scope, Work::Prompt(prompt), None)
-            .await
+        self.request_new(
+            project,
+            NewTask {
+                branch,
+                agent,
+                scope,
+                work: Work::Prompt(prompt),
+                issue: None,
+                title: None,
+            },
+        )
+        .await
     }
 
     /// Creates a task like [`Scheduler::request`], but with an agent that the user
@@ -292,48 +316,45 @@ impl Scheduler {
         scope: Vec<PathPattern>,
         prompt: Option<String>,
     ) -> Result<Task, Error> {
-        self.request_from(
+        self.request_new(
             project,
-            branch,
-            agent,
-            scope,
-            Work::Conversation(prompt),
-            None,
+            NewTask {
+                branch,
+                agent,
+                scope,
+                work: Work::Conversation(prompt),
+                issue: None,
+                title: None,
+            },
         )
         .await
     }
 
-    /// Creates a task for `work`, as [`Scheduler::request`] and
-    /// [`Scheduler::request_interactive`] do, from `issue` if there is one.
-    pub(crate) async fn request_from(
+    /// Creates the task `new`, as [`Scheduler::request`] and
+    /// [`Scheduler::request_interactive`] do.
+    pub(crate) async fn request_new(
         &self,
         project: ProjectName,
-        branch: Option<String>,
-        agent: Option<String>,
-        scope: Vec<PathPattern>,
-        work: Work,
-        issue: Option<Issue>,
+        new: NewTask,
     ) -> Result<Task, Error> {
         let this = self.clone();
-        spawn_blocking(move || {
-            this.request_now(&project, branch, agent.as_deref(), scope, work, issue)
-        })
-        .await
-        .expect("creating a task does not panic")
+        spawn_blocking(move || this.request_now(&project, new))
+            .await
+            .expect("creating a task does not panic")
     }
 
-    fn request_now(
-        &self,
-        project: &ProjectName,
-        branch: Option<String>,
-        agent: Option<&str>,
-        scope: Vec<PathPattern>,
-        work: Work,
-        issue: Option<Issue>,
-    ) -> Result<Task, Error> {
+    fn request_now(&self, project: &ProjectName, new: NewTask) -> Result<Task, Error> {
+        let NewTask {
+            branch,
+            agent,
+            scope,
+            work,
+            issue,
+            title,
+        } = new;
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let limit = loaded.config.max_parallel;
-        let agent = loaded.config.agent(agent)?;
+        let agent = loaded.config.agent(agent.as_deref())?;
         if let Work::Conversation(prompt) = &work {
             agent.check_interactive(prompt.is_some())?;
         }
@@ -357,7 +378,8 @@ impl Scheduler {
             let created = TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)?
                 .with_agent(agent)
                 .with_scope(scope)
-                .with_issue(issue);
+                .with_issue(issue)
+                .with_title(title);
             Ok(match work {
                 Work::Prompt(prompt) => created.with_prompt(prompt),
                 Work::Conversation(Some(prompt)) => created.with_prompt(prompt).interactive(),
@@ -1657,13 +1679,16 @@ mod tests {
     use std::fs;
     use std::num::NonZeroUsize;
     use std::sync::Arc;
+    use std::time::Duration;
 
-    use nook_test_support::{TempHome, TestRepo};
+    use nook_test_support::{FakeAgent, Step, TempHome, TestRepo};
     use tokio::time::{resume, timeout};
 
     use super::{STORE_RETRY, Scheduler};
+    use crate::Error;
     use crate::branch::BranchName;
     use crate::event::TaskCreated;
+    use crate::lock::ProjectLock;
     use crate::paths::NookDir;
     use crate::project::ProjectName;
     use crate::store::EventStore;
@@ -1722,5 +1747,69 @@ mod tests {
         assert!(first.reason.contains("could not create"), "{first:?}");
         let second = scheduler.wait(&project, second.id).await.unwrap();
         assert_eq!(second.state, TaskState::NeedsReview, "{second:?}");
+    }
+
+    /// A run records the Error of its agent before it compares the refs, which needs the
+    /// lock of the project. So the lock holds the run where the task has ended and its
+    /// controls are still there.
+    #[tokio::test]
+    async fn a_task_that_has_just_ended_is_not_stopped_while_its_controls_are_there() {
+        let home = TempHome::new();
+        let gate = home.path().join("gate");
+        let agent = FakeAgent::new()
+            .step(Step::WaitForFile(gate.clone()))
+            .exit(1)
+            .write_to(home.path());
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write_nook_toml(&format!(
+            "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
+             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
+            agent.path().display()
+        ));
+        repo.commit("initial commit");
+        let nook = NookDir::new(home.nook_dir());
+        let project: ProjectName = "app".parse().unwrap();
+        home.register_project("app", repo.path());
+        let store = EventStore::open(&nook, &project).unwrap();
+        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
+        let mut recorded = scheduler.0.recorded.subscribe();
+        let mut reach = async |id, state| {
+            let reached = async {
+                while store.task(id).unwrap().state != state {
+                    recorded.changed().await.unwrap();
+                }
+            };
+            let in_time = timeout(Duration::from_secs(60), reached).await.is_ok();
+            assert!(in_time, "not {state}: {:?}", store.task(id).unwrap());
+        };
+        let prompt = "a prompt".to_owned();
+        let request = scheduler.request(project.clone(), None, None, Vec::new(), prompt);
+        let id = request.await.unwrap().id;
+        // The refs to compare with are read by then, so the lock is free.
+        reach(id, TaskState::Running).await;
+        let lock = ProjectLock::acquire(&nook.project_lock(&project)).unwrap();
+        fs::write(gate, "").unwrap();
+        reach(id, TaskState::Error).await;
+        let events = store.events(id).unwrap();
+
+        let stopped = scheduler.stop(&project, id).await;
+
+        let is_refused = matches!(
+            &stopped,
+            Err(Error::NotStoppable { id: refused, state: TaskState::Error }) if *refused == id
+        );
+        assert!(is_refused, "{stopped:?}");
+        let key = (project.clone(), id);
+        let interrupted = scheduler.running().as_ref().and_then(|running| {
+            let controls = running.controls.get(&key)?;
+            Some(*controls.interrupt.borrow())
+        });
+        assert_eq!(interrupted, Some(false), "None if the controls are gone");
+
+        let mut ended = scheduler.0.ended.subscribe();
+        drop(lock);
+        ended.changed().await.unwrap();
+        assert_eq!(store.events(id).unwrap(), events);
     }
 }

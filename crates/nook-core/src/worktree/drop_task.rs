@@ -191,7 +191,7 @@ fn close_worktree(
     let prepared: Vec<PathBuf> = prepared::paths(&settings).collect();
     let unchanged = untouched_copies(&git, task, history, &prepared)?;
     let merged = history.bases.merged(&git, &base_commit)?;
-    let recorded = commit(&git, task, &merged, &prepared)?;
+    let recorded = commit(&git, task, history.run, &merged, &prepared)?;
     remove_worktree(place.repo, &task.worktree, unchanged)?;
     if history.base_commit.is_none() {
         // A task from before this was recorded. A later run needs it.

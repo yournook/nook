@@ -29,7 +29,7 @@ use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::pull_request::{PullRequestStatus, PullRequestUnreachable};
-use crate::task::{TaskId, TaskState};
+use crate::task::{TaskId, TaskState, TaskTitle};
 
 /// Something that happened to a task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -127,6 +127,10 @@ pub struct TaskCreated {
     /// was none, and in events older than this field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub issue: Option<Issue>,
+    /// The title that the user gave the task. `None` if they gave none, and in events
+    /// older than this field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<TaskTitle>,
 }
 
 /// The data of [`Event::StateChanged`].

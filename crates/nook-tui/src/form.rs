@@ -485,7 +485,6 @@ impl App {
                     Purpose::Act(Action::Approve | Action::PullRequest | Action::Fix, _)
                 );
                 let picks = form.way == Way::Pick;
-                let is_back = code == KeyCode::BackTab || (code == KeyCode::Tab && shift);
                 if let KeyCode::Char(key) = code
                     && form.row.is_none()
                     && matches!(form.purpose, Purpose::Act(Action::Fix, _))
@@ -497,7 +496,12 @@ impl App {
                     return;
                 }
                 match code {
-                    _ if is_back && form.purpose == Purpose::New => self.switch_tab(&mut form),
+                    KeyCode::Char('t')
+                        if key.modifiers == KeyModifiers::CONTROL
+                            && form.purpose == Purpose::New =>
+                    {
+                        self.switch_tab(&mut form);
+                    }
                     KeyCode::Down if picks => form.picker.step(1),
                     KeyCode::Up if picks => form.picker.step(-1),
                     KeyCode::Tab => form.next_row(!shift),
@@ -565,6 +569,7 @@ impl App {
         }
     }
 
+    #[expect(clippy::too_many_lines, reason = "it has one arm for each action")]
     fn request(&self, form: &Form) -> Result<Request, String> {
         self.ensure_same_version()?;
         let project = self.spaces.shown().project.clone();
@@ -597,6 +602,7 @@ impl App {
                         scope,
                         prompt: (!is_empty).then(|| text.to_owned()),
                         issue,
+                        title: None,
                     }
                 } else {
                     Request::Run {
@@ -606,6 +612,7 @@ impl App {
                         scope,
                         prompt: text.to_owned(),
                         issue,
+                        title: None,
                     }
                 });
             }
@@ -1097,6 +1104,7 @@ mod tests {
         app, conflicting, fix_plan, github, give_results, in_state, named, open, plan,
         pull_request, put, render, results, several_signals, task, text, with_check, with_status,
     };
+    use crate::parts::control;
     use crate::theme::Scheme;
 
     const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];
@@ -1647,6 +1655,22 @@ mod tests {
     }
 
     #[test]
+    fn the_key_for_the_other_tab_does_nothing_in_a_dialog_without_tabs() {
+        for key in ["r", "a", "D"] {
+            let mut app = board(TaskState::NeedsReview, (120, 34));
+            type_keys(&mut app, key);
+            type_keys(&mut app, "keep me");
+            let before = screen(&mut app, (120, 34));
+            assert!(before.contains("keep me"), "{key}: {before}");
+
+            app.event(Event::Key(control('t')));
+
+            assert_eq!(screen(&mut app, (120, 34)), before, "{key}");
+            assert!(!app.asks.iter().any(|ask| matches!(ask, Ask::Issues { .. })));
+        }
+    }
+
+    #[test]
     fn an_approval_from_the_list_waits_until_the_reasons_were_shown() {
         let size = (80, 24);
         let (overview, results) = several_signals();
@@ -1796,6 +1820,7 @@ mod tests {
             scope: vec!["src/**".parse().unwrap(), "docs/*.md".parse().unwrap()],
             prompt: prompt.to_owned(),
             issue: None,
+            title: None,
         };
         assert_eq!(asked.2, expected);
 
@@ -1838,6 +1863,7 @@ mod tests {
                 scope: Vec::new(),
                 prompt: None,
                 issue: None,
+                title: None,
             };
             assert_eq!(asked.2, expected);
 

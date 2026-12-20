@@ -565,6 +565,7 @@ mod tests {
                         scope: Vec::new(),
                         interactive: false,
                         issue: None,
+                        title: None,
                     })
                     .unwrap();
             }

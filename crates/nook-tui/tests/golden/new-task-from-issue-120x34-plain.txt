@@ -6,7 +6,7 @@
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread message… │ ┃ Add rate limiting to the … ┃ │ Use the new logge… │
                      ││ waits for a s… │ │ setup                │ ┃ every check passed, but S… ┃ │ every check passed │
                      │╭─ New task for issue #63 ───────────────────────────────────────────── ✕ ─╮────────────────────╯
-                     ││  Write it   From a GitHub issue                                shift+tab │
+                     ││  Write it   From a GitHub issue                                   ctrl+t │
                      ││                                                                          │─ ✓ 10 ──────── 1d ─╮
                      ││ From issue #63. Change the text as you like.                             │ Remove the unused… │
                      ││  CSV files show broken characters in Excel                               │ every check passed │
@@ -150,7 +150,7 @@
 8:49-49 reversed
 8:50-54 bold | reversed
 8:55-55 reversed
-8:87-95 bold
+8:90-95 bold
 8:97-97 bold
 9:21-21 dim
 9:22-22 bold

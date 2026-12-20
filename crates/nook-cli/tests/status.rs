@@ -86,6 +86,7 @@ impl Fixture {
                     scope: Vec::new(),
                     interactive: false,
                     issue: task.issue.clone(),
+                    title: None,
                 }
             })
             .expect("the task should be created")

@@ -210,7 +210,8 @@ Each key but `i` opens a dialog, and nothing happens before you confirm it with 
 | `enter` | Confirms |
 | `esc`, or a click on `✕` | Closes the dialog without doing anything. A request that was already sent is not taken back |
 | `tab` | Goes to the next row |
-| `shift+tab` | Goes to the previous row. For a new task, switches between writing it and the [open issues](#tasks-from-an-issue) |
+| `shift+tab` | Goes to the previous row |
+| `ctrl+t` | For a new task, switches between writing it and the [open issues](#tasks-from-an-issue) |
 | `left`, `right` | Chooses another agent, in its row |
 | `space` | Chooses whether you talk with the agent, or turns the draft on or off, in its row |
 | `up`, `down` | Scrolls the reasons, what is wrong, or the text of a pull request, if they do not fit |
@@ -251,9 +252,9 @@ The dialog lists everything that is wrong, and one fix is for all of it. The age
 
 ## Tasks from an issue
 
-In the dialog for a new task, `shift+tab` or a click on `From a GitHub issue` lists the open issues of the repository, the newest first. Type to find one by its number, its title, or a label, choose it with `up` and `down`, and press `enter`. Its title and text are then in the field for the prompt. Read them, and change or add what you like, before `enter` starts the task.
+In the dialog for a new task, `ctrl+t` or a click on `From a GitHub issue` lists the open issues of the repository, the newest first. Type to find one by its number, its title, or a label, choose it with `up` and `down`, and press `enter`. Its title and text are then in the field for the prompt. Read them, and change or add what you like, before `enter` starts the task.
 
-- What you wrote in one tab is still there when you come back to it. `shift+tab` from the text of an issue goes back to the list.
+- What you wrote in one tab is still there when you come back to it. `ctrl+t` from the text of an issue goes back to the list.
 - An issue that a task was started from has the number of that task at the right, and `enter` opens the task. Once the task is closed, you can start another one.
 - Nook records the issue as you read it. If it changes on GitHub later, the task still shows the text from then, and below it the whole text that the agent got. `o` shows both.
 - Anyone can write an issue in a public repository. Nook removes escape sequences and other control characters from its text, and the agent gets it as one text. If the title begins with a character such as `-` or `/`, which could be an option or a command for the agent, the text begins with `Issue #52: ` instead.
@@ -334,11 +335,12 @@ auto = false
 
 If either file turns it off, it is off. Turning it on again pushes only tasks that run after that.
 
-`p` asks GitHub and then shows the repository, the branch, the number of commits, and the text that Nook writes: your prompt, the gates, and who approved the task. You can change the title, and open the pull request as a draft. `enter` pushes the branch and opens it. The title and the text are those that Nook uses on its own, and it opens no drafts.
+`p` asks GitHub and then shows the repository, the branch, the number of commits, and the text that Nook writes: the gates, who approved the task, and your prompt. You can change the title, and open the pull request as a draft. `enter` pushes the branch and opens it. The title and the text are those that Nook uses on its own, and it opens no drafts.
 
 For both:
 
 - It needs a remote `origin` on github.com and the [GitHub CLI](https://cli.github.com) with a login (`gh auth login`). If something is missing, the dialog or the card says what.
+- The title is the one of `nook run --title`, or else the first line of the prompt. Your prompt is in a closed block at the end of the text, because it is written for the agent.
 - For a task from an issue, the text begins with `Closes #52.`, so that GitHub closes the issue when the pull request is merged into the default branch. The text of the issue is left out, and what you added to it follows. If you changed the text of the issue itself, your whole prompt follows.
 - Only the commit that the gates ran on is pushed. If the branch has moved since, nothing is pushed.
 - If the branch already has an open pull request, the commits go to that one, and its title and text stay.
@@ -501,7 +503,7 @@ Nook asks your terminal to write the clipboard (`OSC 52`), so it also works over
 | tmux | `set -g allow-passthrough on` | Less than 1 MB |
 | herdr | Nothing | Less than 200 KB |
 
-[platform-behavior.md](platform-behavior.md#14-writing-the-clipboard-through-the-terminal-168) has what was measured.
+[platform-behavior.md](platform-behavior.md#15-writing-the-clipboard-through-the-terminal-168) has what was measured.
 
 ## What depends on the terminal
 

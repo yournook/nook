@@ -28,22 +28,29 @@ The daemon reads your login shell when it starts. If you change your `PATH` or y
 2. Start the task, in one of the two ways below. Name the branch after the issue, and name the files that you expect to change as the scope.
 3. Follow the task on the board, or with `nook status <task-id>`.
 
-A change does not write a changelog, so do not add a `CHANGELOG.md`. The subject of each commit says what changed for a user, because the notes of a release are written from it.
+A change does not write a changelog, so do not add a `CHANGELOG.md`. The subject of each commit says what changed for a user, because the notes of a release are written from it. The commit that Nook makes gets the title of the task as its subject.
 
 ### From the terminal UI
 
-Press `n`, and then `shift+tab` to [choose the issue](terminal-ui.md#tasks-from-an-issue). Its title and text become the prompt. The agent cannot read GitHub, so add what else it needs, such as a comment of the issue. `tab` goes to the branch and the scope, and `enter` starts the task.
+Press `n`, and then `ctrl+t` to [choose the issue](terminal-ui.md#tasks-from-an-issue). Its title and text become the prompt. The agent cannot read GitHub, so add what else it needs, such as a comment of the issue. `tab` goes to the branch and the scope, and `enter` starts the task.
 
 To talk to the agent instead, turn on [`Talk with the agent`](terminal-ui.md#talking-with-the-agent) in the same dialog.
 
 ### From the commands
 
 ```sh
-nook run --branch add-a-flag --scope "crates/nook-cli/**" --scope docs/status-json.md \
+nook run --title "Add --example to nook status" --branch add-a-flag \
+    --scope "crates/nook-cli/**" --scope docs/status-json.md \
     "Add the flag --example to nook status, as issue #123 describes: ..."
 ```
 
-Neither `nook run` nor the agent reads the issue, so put what the agent needs from it into the prompt. To talk to the agent instead, add `--interactive`.
+Neither `nook run` nor the agent reads the issue, so put what the agent needs from it into the prompt.
+
+Write the title for the people who read the pull request and the history. It becomes the title of the pull request and the subject of each commit that Nook makes. A later run adds its number, as in `Add --example to nook status (run 2)`. Without `--title`, the first line of the prompt is used, which is written for the agent. Commits that the agent makes itself keep their own subjects.
+
+To find the commits that Nook made for a task, search for the line that ends each of them, for example with `git log --grep '^Nook-Task: 12$'`.
+
+To talk to the agent instead, add `--interactive`.
 
 ## Decide
 
@@ -67,12 +74,12 @@ Nook pushes a task that passed or that you approved, and opens its pull request,
 1. Find the pull request in the details of the task, or in `nook status <task-id>`. If Nook could not push the task or open the pull request, the reason is there too. Repair the cause, and press `p` in the terminal UI, or run `nook task pr <task-id>`. If you turned the automatic push off, do the same for each task that passed.
 
    ```sh
-   nook task pr 12 --title "Add --example to nook status"
+   nook task pr 12
    ```
 
-   The command prints what it pushes where, does not ask, and ends with the address of the pull request. `--draft` opens the pull request as a draft. `p` does the same after a dialog.
+   The command prints what it pushes where, does not ask, and ends with the address of the pull request. `--title` replaces the title of the task, and `--draft` opens the pull request as a draft. `p` does the same after a dialog.
 
-2. Complete its description on GitHub. The text begins with `Closes #123.` if you chose the issue in the terminal UI. Add that if you started the task with `nook run`.
+2. Complete its description on GitHub. The text begins with `Closes #123.` if you chose the issue in the terminal UI. If you started the task with `nook run`, the text has only the result of the gates, who approved the task, and your prompt in a closed block. Add `Closes #123.` yourself, and say what changed and why.
 3. If CI or the review asks for a change, let the agent make it. When the task has passed again, Nook pushes the new commit to the same pull request. If that is turned off or failed, `p` or `nook task pr <task-id>` does it. Nook does not push what you commit to the branch yourself, because the gates did not run on that.
    - In the terminal UI, press `i` and talk to the agent. Nook [tells it](terminal-ui.md#after-the-pull-request-is-open) what is wrong.
    - With commands, drop the task and retry it, because a task that passed cannot be retried directly. Its branch stays, and the agent goes on from there. Put what is wrong into the prompt.

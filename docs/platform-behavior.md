@@ -3,8 +3,8 @@
 Nook relies on how macOS, Linux, and Git behave. This document records the
 experiments that check those assumptions, what they found on each platform, and
 the decision each result leads to. Sections 1 to 6 are for Phase 1 (#40), and
-sections 7 to 12 are for the interactive sessions of Phase 2 (#86). Sections 13
-and 14 are about terminals and were measured by hand.
+sections 7 to 12 are for the interactive sessions of Phase 2 (#86). Sections 13 and
+15 are about terminals and section 14 about pipes. These were measured by hand.
 
 Each experiment is a test in `crates/nook-platform-experiments/tests/`. The
 **Platform experiments** workflow runs all of them, the slow ones included, on
@@ -264,8 +264,8 @@ that this needs. The experiments use it under the workspace's
   stopped. Without a reader, an agent on macOS never finishes its exit.
 - Take the end of the session from the exit of the process, not from the end of
   the output. After the exit, read what is left without waiting for more.
-- Open the terminal and start the process under the lock that the supervisor
-  holds when it starts a process. `pty-process` marks its end of the terminal as
+- Open the terminal and start the process under the lock that every start of a
+  process takes (section 14). `pty-process` marks its end of the terminal as
   close-on-exec only after it has opened it (from its source, not measured). A
   process started in between would inherit that end and keep the terminal open
   after the daemon is gone.
@@ -463,7 +463,31 @@ is a `BEL`. Begin the text with a word, because `OSC 9` with a number is a comma
 of ConEmu, for example for a progress bar. Wrap it if `TMUX` is set or `TERM` begins
 with `tmux`. Send both as long as the terminal has not reported its focus.
 
-## 14. Writing the clipboard through the terminal (#168)
+## 14. A pipe while another process starts (#214)
+
+Measured by hand on 2026-12-20, on macOS 26.7.4. There is no test for this, because
+the window is too short to hit reliably.
+
+macOS has no call that creates a pipe with close-on-exec already set. The standard
+library creates the pipe and sets the flag right after. A process that another thread
+starts in between inherits the pipe.
+
+Four threads ran `/usr/bin/true` with `Command::output` for 25 seconds, while another
+thread started 3611 processes `sleep 4`. Of about 48,000 calls, 4 took 4.0 seconds
+instead of milliseconds. Each had waited for a `sleep` that held its pipe.
+
+In the daemon, the pipe was that of a `git` that reads `nook.toml` for a subscription,
+and the process was an agent. The client got no message until the agent ended. With a
+library that waits 3 ms after each `pipe`, 2 of 7 runs of a test hung like this, and
+`lsof` showed both ends of the pipe in the agent.
+
+Linux creates the pipe and sets the flag in one call, `pipe2`.
+
+**Decision.** The daemon starts every process through `nook-core/src/spawn.rs`. It
+holds one lock from the creation of the pipes until the process has started. Clippy
+refuses any other start in `nook-core`.
+
+## 15. Writing the clipboard through the terminal (#168)
 
 Measured by hand on 2026-12-20, on macOS 26.7.4. There is no test for this, for the
 same reason as in section 13. A script wrote a text of a known size as `OSC 52` to its

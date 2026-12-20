@@ -39,6 +39,7 @@ use crate::fix::replaces_closed;
 use crate::git::{git_line, run_git, set_up};
 use crate::issue::Issue;
 use crate::lock::ProjectLock;
+use crate::spawn::spawn;
 use crate::status::TaskDetails;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -61,9 +62,6 @@ const FETCH_TIMEOUT: Duration = Duration::from_mins(2);
 
 /// How long GitHub may take to answer.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(60);
-
-/// The longest title that GitHub takes, in characters.
-const LONGEST_TITLE: usize = 256;
 
 /// Where a push goes and what it brings. The user confirms it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -186,7 +184,7 @@ impl Push<'_> {
         Ok(Plan {
             commits: missing(&target.commit)?,
             from_base,
-            title: open.map_or_else(|| title_for(&task), |open| open.title),
+            title: open.map_or_else(|| task.title(), |open| open.title),
             body: body_for(&task, details),
             branch: task.branch,
             target,
@@ -445,14 +443,6 @@ fn without_login(url: &str) -> String {
     format!("{scheme}://{host}/{path}")
 }
 
-/// The first line of the prompt that is not empty, or else the branch.
-fn title_for(task: &Task) -> String {
-    let mut lines = task.prompt.iter().flat_map(|prompt| prompt.lines());
-    let first = lines.find(|line| !line.trim().is_empty());
-    let title = first.unwrap_or(&task.branch).trim();
-    title.chars().take(LONGEST_TITLE).collect()
-}
-
 /// What was asked, how the gates of the last run ended, and who approved it.
 fn body_for(task: &Task, details: &TaskDetails) -> String {
     let checks = details.checks.iter();
@@ -478,17 +468,19 @@ fn body_for(task: &Task, details: &TaskDetails) -> String {
         Some(_) => "by a person".to_owned(),
         None => "nothing needed a person".to_owned(),
     };
-    let prompt = task.prompt.as_deref().unwrap_or_default();
-    let asked = match &task.issue {
-        Some(issue) => format!("Closes #{}.\n\n{}", issue.number, added_to(issue, prompt)),
-        None => prompt.to_owned(),
-    };
-    let asked = asked.trim();
     let checked = format!("Checked by Nook:\n\n- gates: {gates}\n- approved: {approved}\n");
-    if asked.is_empty() {
-        checked
-    } else {
-        format!("{asked}\n\n{checked}")
+    let prompt = task.prompt.as_deref().unwrap_or_default().trim();
+    match &task.issue {
+        Some(issue) => {
+            let asked = format!("Closes #{}.\n\n{}", issue.number, added_to(issue, prompt));
+            format!("{}\n\n{checked}", asked.trim())
+        }
+        None if prompt.is_empty() => checked,
+        // The prompt is for the agent. It comes last, because Markdown that it leaves open,
+        // such as a code block, would hide what follows.
+        None => {
+            format!("{checked}\n<details>\n<summary>Prompt</summary>\n\n{prompt}\n\n</details>\n")
+        }
     }
 }
 
@@ -620,12 +612,13 @@ fn query_value(text: &str) -> String {
 /// Runs `command` with `input` for at most `limit`. It is killed after that.
 fn run(command: Command, input: &[u8], limit: Duration) -> io::Result<Output> {
     Handle::current().block_on(async {
-        let mut child = tokio::process::Command::from(command)
+        let mut command = tokio::process::Command::from(command);
+        command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .kill_on_drop(true)
-            .spawn()?;
+            .kill_on_drop(true);
+        let mut child = spawn(&mut command)?;
         if let Some(mut stdin) = child.stdin.take() {
             // A program that has ended already says itself why.
             let _ = stdin.write_all(input).await;

@@ -8,7 +8,7 @@ use nook_core::pattern::PathPattern;
 use nook_core::project::{ProjectName, Registry};
 use nook_core::protocol::Request;
 use nook_core::status::TaskReport;
-use nook_core::task::TaskState;
+use nook_core::task::{TaskState, TaskTitle};
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::task::spawn_blocking;
 
@@ -25,6 +25,7 @@ pub fn run(
     branch: Option<String>,
     agent: Option<String>,
     scope: Vec<PathPattern>,
+    title: Option<TaskTitle>,
     wait: bool,
 ) -> anyhow::Result<ExitCode> {
     let nook = NookDir::from_home()?;
@@ -37,6 +38,7 @@ pub fn run(
         scope,
         prompt,
         issue: None,
+        title,
     };
     if !wait {
         create(connection, &request)?;
@@ -67,6 +69,7 @@ pub fn run_interactive(
     branch: Option<String>,
     agent: Option<String>,
     scope: Vec<PathPattern>,
+    title: Option<TaskTitle>,
 ) -> anyhow::Result<()> {
     session::ensure_terminal()?;
     let nook = NookDir::from_home()?;
@@ -78,6 +81,7 @@ pub fn run_interactive(
         scope,
         prompt,
         issue: None,
+        title,
     };
     let (connection, task) = create(client::connect(&nook)?, &request)?;
     session::attach(&nook, connection, project, task.id)

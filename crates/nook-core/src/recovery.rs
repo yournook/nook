@@ -33,11 +33,8 @@ pub fn boot_id() -> io::Result<String> {
     let id = std::fs::read_to_string("/proc/sys/kernel/random/boot_id")?;
     #[cfg(not(target_os = "linux"))]
     let id = {
-        let output = std::process::Command::new("/usr/sbin/sysctl")
-            .args(["-n", "kern.bootsessionuuid"])
-            .stdin(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .output()?;
+        let mut sysctl = std::process::Command::new("/usr/sbin/sysctl");
+        let output = crate::spawn::output(sysctl.args(["-n", "kern.bootsessionuuid"]))?;
         if !output.status.success() {
             return Err(io::Error::other(format!(
                 "sysctl failed: {}",

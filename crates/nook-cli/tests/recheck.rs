@@ -554,6 +554,7 @@ fn a_task_in_any_other_state_is_refused() {
                 scope: Vec::new(),
                 interactive: false,
                 issue: None,
+                title: None,
             }
         };
         let id = fixture

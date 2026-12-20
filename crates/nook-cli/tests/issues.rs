@@ -17,7 +17,8 @@ use nook_test_support::{
 };
 use serde_json::Value;
 
-const SHIFT_TAB: &[u8] = b"\x1b[Z";
+/// `ctrl+t`, which goes to the other tab of the dialog for a new task.
+const OTHER_TAB: &[u8] = b"\x14";
 
 /// The registered project `app`, whose `origin` is on the fake GitHub. Its agent gets
 /// the prompt with nothing before it.
@@ -130,7 +131,7 @@ fn a_task_keeps_the_issue_that_it_was_started_from_and_its_pull_request_closes_i
     let _stop = StopDaemon(&fixture.home);
     let terminal = fixture.new_task();
 
-    terminal.send(SHIFT_TAB);
+    terminal.send(OTHER_TAB);
     terminal.wait_for_text(LONG, "#61   Search ignores accents");
     assert!(
         !terminal
@@ -209,7 +210,7 @@ fn an_issue_like_an_option_with_escape_sequences_arrives_as_one_text() {
     let _stop = StopDaemon(&fixture.home);
     let terminal = fixture.new_task();
 
-    terminal.send(SHIFT_TAB);
+    terminal.send(OTHER_TAB);
     terminal.wait_for_text(LONG, "#3    --dangerously-skip");
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, "Issue #3: --dangerously-skip");
@@ -236,9 +237,9 @@ fn the_other_tab_works(set_up: impl FnOnce(&Fixture), says: &str) {
     let terminal = fixture.new_task();
 
     terminal.send(b"My own");
-    terminal.send(SHIFT_TAB);
+    terminal.send(OTHER_TAB);
     terminal.wait_for_text(LONG, says);
-    terminal.send(SHIFT_TAB);
+    terminal.send(OTHER_TAB);
     terminal.wait_for_text(LONG, "My own");
     terminal.send(b" task\r");
     terminal.wait_for_text(LONG, "Created task 1.");

@@ -5,7 +5,7 @@
   │ The line on a card     │ p           Does so by hand, once you confirm.  │h
   │ Gates                  │ O           Opens the pull request or the issue │h
   │ Approve, reject, drop  │             on GitHub.                          │m
-  │ Talking to the agent   │ issue       n and then shift+tab lists the open │h
+  │ Talking to the agent   │ issue       n and then ctrl+t lists the open    │h
  W│ GitHub                 │             issues.                             │
   │ Agents                 │ review      If it asks for changes, or a check  │s
   │ Keys                   │             fails, the task needs you. t lets   │m

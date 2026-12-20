@@ -268,8 +268,9 @@ fn a_confirmed_task_is_pushed_and_gets_a_pull_request() {
     assert_eq!(fixture.recorded(), [expected]);
     let requests = fixture.github.pull_requests();
     let request: Value = serde_json::from_str(&requests[0]).unwrap();
-    let body = "Add the file\n\nIt is \"empty\".\n\nChecked by Nook:\n\n\
-                - gates: ✓ test\n- approved: nothing needed a person\n";
+    let body = "Checked by Nook:\n\n- gates: ✓ test\n- approved: nothing needed a person\n\n\
+                <details>\n<summary>Prompt</summary>\n\n\
+                Add the file\n\nIt is \"empty\".\n\n</details>\n";
     let expected = json!({
         "title": "Add the file again",
         "head": "nook/1",
@@ -563,14 +564,19 @@ into        main
 title       Add the file
 
 text
-  Add the file
-
-  It is \"empty\".
-
   Checked by Nook:
 
   - gates: ✓ test
   - approved: nothing needed a person
+
+  <details>
+  <summary>Prompt</summary>
+
+  Add the file
+
+  It is \"empty\".
+
+  </details>
 
 https://github.com/yournook/app/pull/1
 ";
@@ -706,8 +712,9 @@ fn a_task_that_passes_gets_a_pull_request_without_a_key() {
     let requests = fixture.github.pull_requests();
     assert_eq!(requests.len(), 1);
     let request: Value = serde_json::from_str(&requests[0]).unwrap();
-    let body = "Add the file\n\nIt is \"empty\".\n\nChecked by Nook:\n\n\
-                - gates: ✓ test\n- approved: nothing needed a person\n";
+    let body = "Checked by Nook:\n\n- gates: ✓ test\n- approved: nothing needed a person\n\n\
+                <details>\n<summary>Prompt</summary>\n\n\
+                Add the file\n\nIt is \"empty\".\n\n</details>\n";
     let expected = json!({
         "title": "Add the file",
         "head": "nook/1",
@@ -717,6 +724,53 @@ fn a_task_that_passes_gets_a_pull_request_without_a_key() {
     });
     assert_eq!(request, expected);
     fixture.terminal().wait_for_text(LONG, "✓PR");
+}
+
+#[test]
+fn the_title_of_the_user_is_on_the_pull_request_and_on_the_commit_of_every_run() {
+    let fixture = Fixture::automatic();
+    fixture.nook(&["daemon", "start"]);
+    let _stop = StopDaemon(&fixture.home);
+    let prompt = "/skill:mode Do it.\n\nYou cannot read GitHub.";
+    fixture.nook(&["run", "--title", "Add the empty file", prompt]);
+
+    let first = fixture.wait_for_pull_request();
+
+    assert_eq!(first.title, "Add the empty file");
+    let request = fixture.github.pull_requests().remove(0);
+    let request: Value = serde_json::from_str(&request).unwrap();
+    assert_eq!(request["title"], "Add the empty file");
+    let body = request["body"].as_str().unwrap();
+    let asked = format!("<summary>Prompt</summary>\n\n{prompt}\n\n</details>\n");
+    assert!(body.starts_with("Checked by Nook:\n"), "{body}");
+    assert!(body.ends_with(&asked), "{body}");
+
+    fixture.run_again();
+    wait_until(LONG, || {
+        let open = fixture.recorded().pop().expect("there is the first one");
+        (open.commit != first.commit).then_some(()).ok_or("old")
+    });
+
+    let log = ["log", "--reverse", "--format=%B", "main..nook/1"];
+    assert_eq!(
+        git(&fixture.github.repository(), &log),
+        "Add the empty file\n\nNook-Task: 1\n\n\
+         Add the empty file (run 2)\n\nNook-Task: 1"
+    );
+}
+
+#[test]
+fn a_title_that_github_would_not_take_starts_no_task() {
+    let fixture = Fixture::automatic();
+
+    for title in [" ", "Two\nlines"] {
+        let args = ["run", "a prompt", "--title", title];
+        let output = fixture.command(&args).output().expect("nook should run");
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+        let why = String::from_utf8(output.stderr).unwrap();
+        assert!(why.contains("invalid task title"), "{why}");
+    }
+    assert_eq!(fixture.store().tasks().unwrap(), []);
 }
 
 #[test]

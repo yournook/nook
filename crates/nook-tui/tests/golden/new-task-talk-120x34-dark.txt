@@ -6,7 +6,7 @@
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread message… │ ┃ Add rate limiting to the … ┃ │ Use the new logge… │
                      ││ waits for a s… │ │ setup                │ ┃ every check passed, but S… ┃ │ every check passed │
                      │╭─ New task ─────────────────────────────────────────────────────────── ✕ ─╮────────────────────╯
-                     ││  Write it   From a GitHub issue                                shift+tab │
+                     ││  Write it   From a GitHub issue                                   ctrl+t │
                      ││                                                                          │─ ✓ 10 ──────── 1d ─╮
                      ││ What should the agent do?                                                │ Remove the unused… │
                      ││  Fix it                                                                  │ every check passed │
@@ -203,8 +203,8 @@
 8:33-33 on blue
 8:34-34 on panel
 8:35-55 on surface
-8:56-86 on panel
-8:87-95 yellow on panel bold
+8:56-89 on panel
+8:90-95 yellow on panel bold
 8:96-96 on panel
 8:97-97 blue on panel
 9:21-21 line

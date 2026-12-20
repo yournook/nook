@@ -55,7 +55,7 @@ pub(crate) fn tabs(
         hits.tabs.push((area, issues));
         x += area.width + 1;
     }
-    let key = "shift+tab";
+    let key = "ctrl+t";
     let at = row.right().saturating_sub(columns(key));
     if at >= x {
         canvas.put(at, row.y, key, theme.bold(Hue::Yellow));

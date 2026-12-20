@@ -18,6 +18,7 @@ mod golden;
 mod home;
 mod process;
 mod repo;
+mod shell;
 mod terminal;
 mod wait;
 
@@ -30,5 +31,6 @@ pub use process::{
     child_processes, kill_process_group, live_processes_in_group, stderr_of, stdout_of,
 };
 pub use repo::TestRepo;
+pub use shell::{run_until_stopped, test_is_there, wait_while};
 pub use terminal::{Modes, SettingsRecord, Terminal, TerminalOptions};
 pub use wait::wait_until;

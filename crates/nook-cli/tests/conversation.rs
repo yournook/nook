@@ -19,7 +19,7 @@ use nook_core::status::TaskDetails;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
-use nook_test_support::{TempHome, TestRepo, wait_until, write_executable};
+use nook_test_support::{TempHome, TestRepo, wait_until, wait_while, write_executable};
 
 /// What the agent runs. Alone, it runs the first line of its prompt as a shell script,
 /// because nook adds more lines. In a conversation, it records what it was told and
@@ -354,10 +354,8 @@ fn a_conversation_starts_at_once_and_the_queue_waits_for_both() {
     let fixture = Fixture::new(1, GOOD);
     let _stop = StopDaemon(&fixture.home);
     let wait = fixture.record("end");
-    let waits = format!(
-        "{WORKS}; while [ ! -e '{}' ]; do sleep 0.01; done",
-        wait.display()
-    );
+    let is_missing = format!("[ ! -e '{}' ]", wait.display());
+    let waits = format!("{WORKS}; {}", wait_while(&is_missing));
     fixture.nook(&["run", "--wait", WORKS], 0);
     fixture.nook(&["run", &waits], 0);
     fixture.nook(&["run", WORKS], 0);
@@ -384,7 +382,7 @@ fn a_task_in_any_other_state_is_refused_and_the_state_is_named() {
     let fixture = Fixture::new(1, GOOD);
     let _stop = StopDaemon(&fixture.home);
     let wait = fixture.record("end");
-    let waits = format!("while [ ! -e '{}' ]; do sleep 0.01; done", wait.display());
+    let waits = wait_while(&format!("[ ! -e '{}' ]", wait.display()));
     fixture.nook(&["run", "--wait", WORKS], 0);
     fixture.nook(&["task", "clean", "1"], 0);
     fixture.nook(&["run", &waits], 0);

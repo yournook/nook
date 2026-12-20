@@ -252,8 +252,11 @@ enum TaskCommand {
         task_id: TaskId,
         /// `setup`, `agent`, the name of a check, or the ID of a step such as
         /// `check-1`, or `run-2/check-1` for the second run [default: list the
-        /// steps]. A name is that of the latest run that has it.
+        /// steps].
         step: Option<String>,
+        /// The number of the run [default: the latest run that has the step].
+        #[arg(long, value_name = "N", requires = "step")]
+        run: Option<u32>,
         /// Print the standard error of the step instead.
         #[arg(long, requires = "step")]
         stderr: bool,
@@ -579,11 +582,13 @@ fn run_task_command(action: TaskCommand) -> anyhow::Result<()> {
         TaskCommand::Log {
             task_id,
             step,
+            run,
             stderr,
             follow,
         } => {
             let choice = step.map(|step| LogChoice {
                 step,
+                run,
                 stderr,
                 follow,
             });

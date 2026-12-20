@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use crate::agent::write_executable;
 use crate::git::git;
+use crate::shell::test_is_there;
 
 /// What stands in for `gh`. It knows the requests that nook sends, and refuses a pull
 /// request as GitHub does. The title is the last field of the request.
@@ -59,7 +60,7 @@ graphql)
     request=$(cat)
     if [ -e "$dir/hangs" ]; then
         touch "$dir/hanging"
-        while [ -e "$dir/hangs" ]; do sleep 0.02; done
+        while [ -e "$dir/hangs" ]; do {test_is_there} || exit 1; sleep 0.02; done
     fi
     if [ -e "$dir/fails" ]; then
         cat "$dir/fails" >&2
@@ -139,7 +140,8 @@ const PROFILE: &str = "PATH='{dir}/bin':$PATH\nGIT_SSH_COMMAND='{dir}/bin/ssh'\n
 
 /// Waits while a test holds pushes, and notes that one has arrived.
 const PRE_RECEIVE: &str = "#!/bin/sh\ntouch '{dir}/push-arrived'\n\
-                           while [ -e '{dir}/holds-pushes' ]; do sleep 0.02; done\n";
+                           while [ -e '{dir}/holds-pushes' ]; do\n\
+                           {test_is_there} || exit 1; sleep 0.02; done\n";
 
 /// Notes every ref that a push changed.
 const POST_RECEIVE: &str = "#!/bin/sh\ncat >> '{dir}/pushes'\n";
@@ -191,7 +193,8 @@ impl FakeGitHub {
             (hooks.join("pre-receive"), PRE_RECEIVE),
             (hooks.join("post-receive"), POST_RECEIVE),
         ] {
-            write_executable(&file, &text.replace("{dir}", path));
+            let text = text.replace("{dir}", path);
+            write_executable(&file, &text.replace("{test_is_there}", &test_is_there()));
         }
         let profile = PROFILE.replace("{dir}", path);
         fs::write(home.join(".profile"), profile).expect("the profile should be written");

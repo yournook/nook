@@ -12,7 +12,7 @@ use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{
-    Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, TestRepo, wait_until,
+    Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, TestRepo, wait_until, wait_while,
     write_executable,
 };
 
@@ -44,9 +44,10 @@ impl Fixture {
         repo.write_nook_toml(&format!(
             "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\ninteractive_args = [\"{{prompt}}\"]\n\
              [[gate]]\nname = \"test\"\n\
-             command = \"while [ ! -e {records}/checked ]; do sleep 0.02; done; test -e added\"\n\
+             command = \"{}; test -e added\"\n\
              [pull_request]\nauto = false\n",
-            agent.display()
+            agent.display(),
+            wait_while(&format!("[ ! -e {records}/checked ]"))
         ));
         repo.commit("initial commit");
         home.register_project("app", repo.path());
@@ -143,7 +144,7 @@ fn a_task_that_has_stopped_is_talked_about_again_with_i() {
 
 /// An agent that waits for the record `name`, as a line of its script.
 fn wait_for(name: &str) -> String {
-    format!("while [ ! -e \"$records/{name}\" ]; do sleep 0.01; done\n")
+    wait_while(&format!("[ ! -e \"$records/{name}\" ]")) + "\n"
 }
 
 #[test]
@@ -217,9 +218,8 @@ fn the_agent_goes_on_while_the_user_is_in_the_list_and_both_meet_again() {
 #[test]
 fn the_agent_has_the_size_of_its_area_in_the_ui() {
     let script = "report() { echo \"size $(stty size)\"; }\n\
-                  trap report WINCH\nreport\n\
-                  while [ ! -e \"$records/end\" ]; do sleep 0.01; done\n";
-    let fixture = Fixture::new(script);
+                  trap report WINCH\nreport\n";
+    let fixture = Fixture::new(&format!("{script}{}", wait_for("end")));
     let _stop = fixture.daemon();
     let terminal = fixture.talk();
 
@@ -307,9 +307,8 @@ fn a_huge_file_and_ignored_ones_do_not_stop_the_ui_which_says_what_is_missing() 
 #[test]
 fn d_switches_to_the_changes_on_a_narrow_screen() {
     let script = "report() { echo \"size $(stty size)\"; }\n\
-                  trap report WINCH\nreport\necho hello > added\n\
-                  while [ ! -e \"$records/end\" ]; do sleep 0.01; done\n";
-    let fixture = Fixture::new(script);
+                  trap report WINCH\nreport\necho hello > added\n";
+    let fixture = Fixture::new(&format!("{script}{}", wait_for("end")));
     let _stop = fixture.daemon();
     let terminal = fixture.talk();
     terminal.resize(24, 80);

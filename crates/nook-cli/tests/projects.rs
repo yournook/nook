@@ -5,7 +5,6 @@ mod common;
 
 use std::path::{Path, PathBuf};
 use std::process::Output;
-use std::time::Duration;
 
 use common::{LONG, StopDaemon};
 use nook_test_support::{
@@ -128,7 +127,7 @@ fn a_project_is_removed_by_name_from_anywhere() {
 fn a_project_with_a_running_and_a_queued_task_is_not_removed() {
     let agent = FakeAgent::new()
         .write("ready", "")
-        .step(Step::Sleep(Duration::from_secs(600)));
+        .step(Step::RunUntilStopped);
     let fixture = Fixture::new(&agent);
     let _stop = StopDaemon(&fixture.home);
     fixture.succeed(&fixture.repo, &["run", "a prompt"]);

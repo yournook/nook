@@ -215,6 +215,7 @@ fn crashing_daemon_fixture() {
         let daemon = Daemon::start(&nook).await.expect("the daemon should start");
         let mut store = EventStore::open(&nook, &project()).expect("the store should open");
         let task = create_task(&mut store, Trigger::Run, &[Trigger::PreparationSucceeded]);
+        // Not `RunUntilStopped`: it has to outlive this process, which wrote it.
         let agent = FakeAgent::new()
             .step(Step::Sleep(Duration::from_secs(600)))
             .write_to(&home.join("agent"));
@@ -384,7 +385,7 @@ fn queued_tasks_start_in_request_order_when_the_daemon_starts() {
 #[test]
 fn a_stopping_daemon_ends_the_running_task_and_keeps_the_queue() {
     let home = TempHome::new();
-    let agent = FakeAgent::new().step(Step::Sleep(Duration::from_secs(600)));
+    let agent = FakeAgent::new().step(Step::RunUntilStopped);
     let store = queue_tasks(&home, &agent, 2);
     let mut daemon = start_daemon(&home);
     wait_for_states(&store, &[TaskState::Running, TaskState::Queued]);

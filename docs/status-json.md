@@ -120,6 +120,14 @@ If the command fails, for example because the task does not exist, it prints not
         "env_hash": "e1"
       }
     ],
+    "unfinished_checks": [
+      {
+        "step": "check-3",
+        "run": 1,
+        "name": "mutants",
+        "state": "did_not_run"
+      }
+    ],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -238,6 +246,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry` or a fix starts or queues a new run, or a conversation starts. If a conversation about a passed task or a fix of it ends and nothing changed, it is the one from before again, and so are `risk`, `signals`, `decision`, and `diff`. |
 | `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task retry`, each fix, and each conversation about a task that has stopped. |
 | `checks` | array | The checks that have ended in every run, ordered by run and then in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |
+| `unfinished_checks` | array | The checks that have no result in every run, ordered by run and then in the order they run, which is after the `checks` of the same run. A run has all of its checks from the moment when the first one is about to start, as they are in the configuration of that run. A run from before Nook recorded them has none. |
 | `risk` | object or null | How much harm the changes do if they are wrong. As judged in the last run. Null if a check with `on_fail` `fail` did not pass, if the checks have not ended, or if the task was checked before Nook recorded it. |
 | `signals` | array | Why a person has to look at the task although no check failed it, as found in the last run. A new run starts with none. Empty if nothing was found, if a check with `on_fail` `fail` did not pass, or if the checks have not ended. |
 | `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is merged, cleaned, or dropped. Null again after a retry or a fix and while a conversation goes on, because it was about the earlier commit. |
@@ -280,6 +289,15 @@ Each item of `checks`:
 | `commit` | string | The commit that the check ran against. |
 | `config_commit` | string | The commit that the `nook.toml` of the repository was read from, or that has none. `~/.nook/nook.toml` is in no commit. It can differ from `base_commit` of `diff`, for example when `worktree.base` is set. |
 | `env_hash` | string | A hash of the environment that the check ran with. |
+
+Each item of `unfinished_checks`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `step` | string | The step that runs the check, as in an item of `checks`. A check that was never started has no item in `logs`. |
+| `run` | number | The run that the check belongs to, from 1. |
+| `name` | string | The name of the gate in the `nook.toml` or `~/.nook/nook.toml` that the run uses. |
+| `state` | string | Why it has no result. `running`: it runs now. `stopped`: it was started, and the run ended before it did. `waiting`: it is the `waiting_check`. `to_come`: its turn comes later. `did_not_run`: it was never started and will not be in this run, because an earlier check with `on_fail` `fail` did not pass, or because the run was stopped. |
 
 `risk`:
 

@@ -5,7 +5,7 @@ use std::process;
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_test_support::{TempHome, TestRepo, write_executable};
+use nook_test_support::{TempHome, TestRepo, git, write_executable};
 use tokio::time::{advance, pause, resume, timeout};
 
 use super::Scheduler;
@@ -13,6 +13,7 @@ use crate::event::{CheckOutcome, Event};
 use crate::exclusive::Place;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
+use crate::status::{self, UnfinishedState};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
@@ -120,6 +121,16 @@ impl Fixture {
                 _ => None,
             })
             .collect()
+    }
+
+    /// The checks of the task `key` that have no result.
+    fn unfinished(&self, key: Key) -> Vec<(String, UnfinishedState)> {
+        let (project, id) = named(key);
+        let store = EventStore::open(&self.nook, &project).unwrap();
+        let logs = self.nook.task_logs(&project, id);
+        let details = status::details(&store, &logs, id).unwrap();
+        let checks = details.unfinished_checks.into_iter();
+        checks.map(|check| (check.name, check.state)).collect()
     }
 
     /// Waits until `last` is the last thing that was recorded about the checks of `key`.
@@ -294,6 +305,48 @@ async fn a_task_that_is_stopped_while_it_waits_never_starts_its_check() {
     assert_eq!(fixture.checks(second), waited);
     fixture.release(third, 0);
     assert_eq!(fixture.end(third).await, TaskState::NeedsReview);
+}
+
+#[tokio::test]
+async fn the_names_of_the_gates_stay_those_of_the_run_when_nook_toml_changes() {
+    let fixture = Fixture::new("60s");
+    let [first, second] = [("app", 1), ("app", 2)];
+    let repo = fixture.home.path().join("app");
+    let toml = repo.join("nook.toml");
+    let before = fs::read_to_string(&toml).unwrap();
+    let write = |content: &str| {
+        fs::write(&toml, content).unwrap();
+        git(&repo, &["commit", "--quiet", "-am", "other gates"]);
+    };
+    write(&format!(
+        "{before}[[gate]]\nname = \"last\"\ncommand = \"true\"\n"
+    ));
+    fixture.start(first).await;
+    fixture.until(first, "heavy starts").await;
+
+    let (agent, _) = before.split_once("[[gate]]").unwrap();
+    write(&format!(
+        "{agent}[[gate]]\nname = \"other\"\ncommand = \"true\"\n"
+    ));
+    assert_eq!(
+        fixture.unfinished(first),
+        [
+            ("heavy".to_owned(), UnfinishedState::Running),
+            ("last".to_owned(), UnfinishedState::ToCome),
+        ]
+    );
+
+    // A task that starts now has the new gates.
+    fixture.start(second).await;
+    assert_eq!(fixture.end(second).await, TaskState::NeedsReview);
+    assert_eq!(fixture.checks(second), ["other starts", "other passed"]);
+
+    fixture.release(first, 0);
+    assert_eq!(fixture.end(first).await, TaskState::NeedsReview);
+    let all = [&QUICK[..], &["heavy starts", "heavy passed"]].concat();
+    let all = [&all[..], &["last starts", "last passed"]].concat();
+    assert_eq!(fixture.checks(first), all);
+    assert_eq!(fixture.unfinished(first), []);
 }
 
 #[tokio::test]

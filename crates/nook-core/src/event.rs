@@ -68,6 +68,10 @@ pub enum Event {
     /// after the agent has ended.
     #[serde(rename = "note_left")]
     NoteLeft(AgentNote),
+    /// The checks of a run are about to begin. Recorded once for a run, before the first
+    /// of them starts or waits.
+    #[serde(rename = "checks_planned")]
+    ChecksPlanned(ChecksPlanned),
     /// A check is about to run.
     #[serde(rename = "check_started")]
     CheckStarted(CheckStarted),
@@ -285,6 +289,23 @@ pub struct CheckResult {
     pub env_hash: String,
 }
 
+/// The data of [`Event::ChecksPlanned`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChecksPlanned {
+    /// Every check of the configuration of the run, in the order they run.
+    pub checks: Vec<PlannedCheck>,
+}
+
+/// A check that a run is to have.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlannedCheck {
+    /// The name of the check.
+    pub name: String,
+    /// What it means for the task if the check does not pass. One with
+    /// [`OnFail::Review`] does not run if an earlier one fails the task.
+    pub on_fail: OnFail,
+}
+
 /// The data of [`Event::CheckStarted`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckStarted {
@@ -321,14 +342,19 @@ pub struct OtherTask {
     pub task: TaskId,
 }
 
-impl fmt::Display for CheckWaiting {
+impl fmt::Display for OtherTask {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let OtherTask { project, task } = &self.waits_for;
-        write!(f, "{} waits for task {task}", self.name)?;
-        match project {
+        write!(f, "task {}", self.task)?;
+        match &self.project {
             Some(project) => write!(f, " of {project}"),
             None => Ok(()),
         }
+    }
+}
+
+impl fmt::Display for CheckWaiting {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} waits for {}", self.name, self.waits_for)
     }
 }
 

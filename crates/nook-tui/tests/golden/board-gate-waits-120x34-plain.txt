@@ -27,7 +27,7 @@
                      │╭─ 21 Sort the results by date ──────────────────────────────────────────────────────────────────╮
                      ││ mutants waits for task 19                                                                      │
                      ││                                                                                                │
-                     ││ gates  ✓ format  ✓ lint  ✓ test  · mutants                                   1 commit, 1 file  │
+                     ││ gates  ✓ format  ✓ lint  ✓ test  · mutants waits                             1 commit, 1 file  │
                      ││ Sort the results by date                                                                       │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
@@ -119,6 +119,7 @@
 29:24-28 dim
 29:57-57 dim
 29:59-65 dim
+29:67-71 dim
 29:101-101 dim
 29:103-109 dim
 29:111-111 dim

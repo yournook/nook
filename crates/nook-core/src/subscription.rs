@@ -333,6 +333,7 @@ impl LiveTasks {
             | Event::WorktreePrepared(_)
             | Event::RefsChanged(_)
             | Event::AgentPrompted(_)
+            | Event::ChecksPlanned(_)
             | Event::SignalsFound(_)
             | Event::RiskJudged(_)
             | Event::ConfigRecorded(_) => {}

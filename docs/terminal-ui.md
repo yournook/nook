@@ -473,6 +473,24 @@ A gate is a command that judges a change, such as the tests of your project. You
 - `~/.nook/nook.toml` has settings for every project. If the `nook.toml` of a project has any `[[gate]]`, only those run.
 - `c` runs the gates again on the same commit, and `t` lets the agent [fix what did not pass](#fix-what-is-wrong).
 
+### Gates that have not run
+
+From the moment when the gates begin, the box below the board, the details, and `nook status <id>` name all of them in the order in which they run:
+
+```
+gates  ✓ fmt  ✓ clippy  ⠹ test 1m 20s  · mutants
+```
+
+| In the box | Meaning |
+|---|---|
+| `· mutants` | It has not run yet |
+| `· mutants waits` | It is its turn, but it [waits for another task](#exclusive-gates). The details say for which one |
+| `- mutants did not run` | It will not run in this run, because a gate before it failed the task, or because the run was stopped |
+
+- **The names are those of the run.** If you change `nook.toml` while the gates run, only a later run has the new ones.
+- **If there is no room in the box,** the gates that passed are left out first, and then those that have not run. `+2 more` says how many are missing.
+- A run from before Nook recorded the names shows only the gates that were started.
+
 ### Exclusive gates
 
 Heavy gates that run at the same time slow each other down until they run out of time. Give such a gate `exclusive = true`:

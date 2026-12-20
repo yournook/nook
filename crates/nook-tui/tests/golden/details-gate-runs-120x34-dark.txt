@@ -10,6 +10,7 @@
     ┃│   ✓ format                            2.3s │ │                                                             │┃
     ┃│   ✓ lint                              2.3s │ │                                                             │┃
     ┃│ ▸ ⠋ test                            1m 20s │ │                                                             │┃
+    ┃│   · mutants                                │ │                                                             │┃
     ┃│ commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Use a library for dates          │ │                                                             │┃
     ┃│ changes  1 file                            │ │                                                             │┃
@@ -17,7 +18,6 @@
     ┃│ logs                                       │ │                                                             │┃
     ┃│   setup                                    │ │                                                             │┃
     ┃│   agent                                    │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -194,39 +194,41 @@
 11:114-114 line
 11:115-115 cyan
 12:4-5 cyan
-12:7-13 blue bold
-12:16-16 blue bold
+12:9-9 dim bold
+12:11-17 dim
 12:50-50 cyan
 12:52-52 line
 12:114-114 line
 12:115-115 cyan
 13:4-5 cyan
+13:7-13 blue bold
+13:16-16 blue bold
 13:50-50 cyan
 13:52-52 line
 13:114-114 line
 13:115-115 cyan
 14:4-5 cyan
-14:7-13 blue bold
-14:16-16 blue bold
-14:18-21 blue bold
 14:50-50 cyan
 14:52-52 line
 14:114-114 line
 14:115-115 cyan
 15:4-5 cyan
-15:41-43 dim
-15:45-48 dim
+15:7-13 blue bold
+15:16-16 blue bold
+15:18-21 blue bold
 15:50-50 cyan
 15:52-52 line
 15:114-114 line
 15:115-115 cyan
 16:4-5 cyan
-16:7-10 blue bold
+16:41-43 dim
+16:45-48 dim
 16:50-50 cyan
 16:52-52 line
 16:114-114 line
 16:115-115 cyan
 17:4-5 cyan
+17:7-10 blue bold
 17:50-50 cyan
 17:52-52 line
 17:114-114 line

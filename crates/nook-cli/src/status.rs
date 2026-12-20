@@ -12,7 +12,9 @@ use nook_core::paths::NookDir;
 use nook_core::pattern::PathPattern;
 use nook_core::project::{DisplayName, Project, ProjectName, Registry};
 use nook_core::pull_request::{Problem, PullRequestState, PullRequestStatus};
-use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails, TaskReport};
+use nook_core::status::{
+    AgentReport, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
+};
 use nook_core::task::{TaskId, TaskState};
 use serde::Serialize;
 
@@ -227,7 +229,8 @@ fn details(details: &TaskDetails) -> String {
         agent_runs,
         commit,
         runs,
-        checks,
+        checks: _,
+        unfinished_checks: _,
         risk,
         signals,
         decision,
@@ -275,7 +278,7 @@ fn details(details: &TaskDetails) -> String {
     let mut text = format!("task {} {}\n{}", task.id, task.state, table("  ", &facts));
 
     text.push_str(&agent_sections(agent_runs));
-    text.push_str(&check_sections(checks, *runs));
+    text.push_str(&check_sections(details));
     if let Some(risk) = risk {
         let _ = write!(text, "\n{}", risk_rules(risk));
     }
@@ -397,16 +400,19 @@ fn decision_rows(decision: &Decision) -> String {
     table("  ", &rows)
 }
 
-/// The results of the checks, as one section for a task that ran once and one
-/// for each run that has results otherwise.
-fn check_sections(checks: &[CheckReport], runs: u32) -> String {
+/// What became of the checks, in the order they run, as one section for a task that ran
+/// once and one for each run that has checks otherwise.
+fn check_sections(details: &TaskDetails) -> String {
+    let runs = details.runs;
     let mut text = String::new();
     for run in 1..=runs {
-        let rows: Vec<_> = checks
-            .iter()
+        let ended = { details.checks.iter() }
             .filter(|check| check.run == run)
-            .map(|check| [one_line(&check.result.name), check_outcome(&check.result)])
-            .collect();
+            .map(|check| [one_line(&check.result.name), check_outcome(&check.result)]);
+        let unfinished = { details.unfinished_checks.iter() }
+            .filter(|check| check.run == run)
+            .map(|check| [one_line(&check.name), unfinished_state(details, check)]);
+        let rows: Vec<_> = ended.chain(unfinished).collect();
         if rows.is_empty() {
             continue;
         }
@@ -418,6 +424,23 @@ fn check_sections(checks: &[CheckReport], runs: u32) -> String {
         let _ = write!(text, "\n{title}\n{}", table("  ", &rows));
     }
     text
+}
+
+/// Why `check` has no result.
+fn unfinished_state(details: &TaskDetails, check: &UnfinishedCheck) -> String {
+    match check.state {
+        UnfinishedState::Running => "runs now".to_owned(),
+        UnfinishedState::Stopped => "stopped before it ended".to_owned(),
+        UnfinishedState::Waiting => {
+            let waiting = details.task.waiting_check.as_ref();
+            waiting.map_or_else(
+                || "waits".to_owned(),
+                |waiting| one_line(&format!("waits for {}", waiting.waits_for)),
+            )
+        }
+        UnfinishedState::ToCome => "· has not run yet".to_owned(),
+        UnfinishedState::DidNotRun => "did not run".to_owned(),
+    }
 }
 
 /// The level of the risk and the rules that match, each with its files.

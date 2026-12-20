@@ -15,6 +15,9 @@ ID  STATE         BRANCH         REASON
 14  passed        nook/14        every check passed
 16  verifying     nook/16        mutants waits for task 19
 17  verifying     nook/17        mutants waits for task 19 of web
+18  verifying     nook/18        the agent exited with code 0
+19  error         nook/19        stopped by the user
+20  failed        nook/20        checks failed: "clippy" exited with code 101
 
 2 closed tasks, see `nook status --closed`
 
@@ -309,7 +312,9 @@ task 16 verifying
   commit    c0ffee
 
 checks
-  fmt  passed in 0.3s
+  fmt       passed in 0.3s
+  mutants   waits for task 19
+  coverage  · has not run yet
 
 changed files (2)
   +10 -2  src/lib.rs
@@ -328,7 +333,9 @@ task 17 verifying
   commit    c0ffee
 
 checks
-  fmt  passed in 0.3s
+  fmt       passed in 0.3s
+  mutants   waits for task 19 of web
+  coverage  · has not run yet
 
 changed files (2)
   +10 -2  src/lib.rs
@@ -337,4 +344,73 @@ changed files (2)
 logs
   agent  /home/dev/.nook/projects/app/logs/17/agent.{stdout,stderr}
   fmt    /home/dev/.nook/projects/app/logs/17/check-1.{stdout,stderr}
+
+$ nook status 18
+task 18 verifying
+  reason    the agent exited with code 0
+  branch    nook/18
+  worktree  /home/dev/.nook/worktrees/app/nook-18
+  commit    c0ffee
+
+checks
+  fmt                passed in 0.3s
+  clippy             passed in 12.3s
+  test               runs now
+  \u{1b}[31mmutants  · has not run yet
+
+changed files (2)
+  +10 -2  src/lib.rs
+  binary  logo.png
+
+logs
+  agent   /home/dev/.nook/projects/app/logs/18/agent.{stdout,stderr}
+  fmt     /home/dev/.nook/projects/app/logs/18/check-1.{stdout,stderr}
+  clippy  /home/dev/.nook/projects/app/logs/18/check-2.{stdout,stderr}
+  test    /home/dev/.nook/projects/app/logs/18/check-3.{stdout,stderr}
+
+$ nook status 19
+task 19 error
+  reason    stopped by the user
+  branch    nook/19
+  worktree  /home/dev/.nook/worktrees/app/nook-19
+  commit    c0ffee
+
+checks
+  fmt                passed in 0.3s
+  clippy             passed in 12.3s
+  test               stopped before it ended
+  \u{1b}[31mmutants  did not run
+
+changed files (2)
+  +10 -2  src/lib.rs
+  binary  logo.png
+
+logs
+  agent   /home/dev/.nook/projects/app/logs/19/agent.{stdout,stderr}
+  fmt     /home/dev/.nook/projects/app/logs/19/check-1.{stdout,stderr}
+  clippy  /home/dev/.nook/projects/app/logs/19/check-2.{stdout,stderr}
+  test    /home/dev/.nook/projects/app/logs/19/check-3.{stdout,stderr}
+
+$ nook status 20
+task 20 failed
+  reason    checks failed: "clippy" exited with code 101
+  branch    nook/20
+  worktree  /home/dev/.nook/worktrees/app/nook-20
+  commit    c0ffee
+
+checks
+  fmt                passed in 0.3s
+  clippy             failed with exit code 101 after 12.3s
+  test               passed in 12.3s
+  \u{1b}[31mmutants  did not run
+
+changed files (2)
+  +10 -2  src/lib.rs
+  binary  logo.png
+
+logs
+  agent   /home/dev/.nook/projects/app/logs/20/agent.{stdout,stderr}
+  fmt     /home/dev/.nook/projects/app/logs/20/check-1.{stdout,stderr}
+  clippy  /home/dev/.nook/projects/app/logs/20/check-2.{stdout,stderr}
+  test    /home/dev/.nook/projects/app/logs/20/check-3.{stdout,stderr}
 

@@ -28,8 +28,9 @@ use crate::fixtures::{
     like_the_design_with_pull_requests, main_moved_on, managing, many_projects,
     mika_asks_for_changes, named, no_plan, no_project, note_screens, now, open, press_keys,
     pull_request, pull_request_of_a_retry, put, render, render_at, results, review_details,
-    several_signals, talk_to, talking_like_the_design, task, tell, test_fails_on_github, text,
-    text_like_the_design, third_gate_runs, usage, verifying, with_check, with_review,
+    second_gate_failed, several_signals, talk_to, talking_like_the_design, task, tell,
+    test_fails_on_github, text, text_like_the_design, third_gate_runs, usage, verifying,
+    with_check, with_review,
 };
 use crate::help::Topic;
 use crate::parts::control;
@@ -631,6 +632,19 @@ fn the_gate_that_runs_shows_how_long_in_the_details_and_under_the_board() {
         render(&mut app, 120, 34);
         app.settle_details();
         give_results(&mut app, running.clone());
+        app
+    });
+}
+
+#[test]
+fn after_a_gate_that_failed_the_later_ones_did_not_run_in_the_details_and_under_the_board() {
+    let (overview, failed) = second_gate_failed();
+    details_golden("details-gates-did-not-run", &ALL, &overview, &failed);
+    golden_of("board-gates-did-not-run", &ALL, (120, 34), || {
+        let mut app = app(Scheme::Dark, vec![overview.clone()]);
+        render(&mut app, 120, 34);
+        app.settle_details();
+        give_results(&mut app, failed.clone());
         app
     });
 }

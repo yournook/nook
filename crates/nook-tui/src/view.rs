@@ -4,6 +4,7 @@
 use std::time::{Duration, SystemTime};
 
 use nook_core::event::CheckOutcome;
+use nook_core::status::UnfinishedState;
 use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskId;
 use ratatui::Frame;
@@ -604,8 +605,96 @@ fn signals(app: &App, results: &Results, canvas: &mut Canvas<'_>, area: Rect) {
     }
 }
 
+/// A gate in the box under the board.
+struct Gate<'a> {
+    mark: &'static str,
+    name: &'a str,
+    /// What is said after the name, which is never cut before it.
+    more: String,
+    hue: Hue,
+    place: Place,
+}
+
+/// Which gates leave the box first if there is no room for all of them.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Place {
+    Passed,
+    NotRun,
+    /// It failed, runs, or waits for another task.
+    Matters,
+}
+
+/// The gates of the last run in the order they run. `results` can still be those from
+/// before the gate of `overview` began.
+fn gates_of<'a>(overview: &'a TaskOverview, results: &'a Results, motion: Motion) -> Vec<Gate<'a>> {
+    let details = &results.details;
+    let run = details.checked_run();
+    let ended = { details.checks.iter() }
+        .filter(|check| check.run == run)
+        .map(|check| {
+            let (mark, hue, place) = match check.result.outcome {
+                CheckOutcome::Passed => ("✓", Hue::Green, Place::Passed),
+                CheckOutcome::Failed | CheckOutcome::TimedOut => ("✗", Hue::Red, Place::Matters),
+            };
+            Gate {
+                mark,
+                name: &check.result.name,
+                more: String::new(),
+                hue,
+                place,
+            }
+        });
+    let runs = overview.running_check.as_ref().map(|check| {
+        let known = results.running_gate.as_ref();
+        let known = known.filter(|gate| gate.name == check.name);
+        let time = known.map(|gate| format!(" {}", motion.running_for(gate.since)));
+        Gate {
+            mark: motion.symbol(Mark::Runs),
+            name: &check.name,
+            more: time.unwrap_or_default(),
+            hue: Hue::Cyan,
+            place: Place::Matters,
+        }
+    });
+    let waits = overview.task.waiting_check.as_ref().map(|check| Gate {
+        mark: "·",
+        name: &check.name,
+        more: " waits".to_owned(),
+        hue: Hue::Dim,
+        place: Place::Matters,
+    });
+    let current = runs.or(waits);
+    let unfinished: Vec<_> = { details.unfinished_checks.iter() }
+        .filter(|check| check.run == run)
+        .collect();
+    // Those up to the current one have their turn already.
+    let begun = current.as_ref().and_then(|current| {
+        let at = unfinished.iter().position(|is| is.name == current.name);
+        at.map(|at| at + 1)
+    });
+    let not_run = unfinished.into_iter().skip(begun.unwrap_or(0));
+    let not_run = not_run.filter_map(|check| {
+        let (mark, more) = match check.state {
+            UnfinishedState::ToCome => ("·", ""),
+            UnfinishedState::DidNotRun => ("-", " did not run"),
+            UnfinishedState::Running | UnfinishedState::Stopped | UnfinishedState::Waiting => {
+                return None;
+            }
+        };
+        Some(Gate {
+            mark,
+            name: &check.name,
+            more: more.to_owned(),
+            hue: Hue::Dim,
+            place: Place::NotRun,
+        })
+    });
+    ended.chain(current).chain(not_run).collect()
+}
+
 /// The gates of the last run, and at the right how much the task changed. If there
-/// is no room for all gates, those that passed are counted.
+/// is no room for all gates, those that passed are counted, and then those that did not
+/// run.
 fn gates(
     overview: &TaskOverview,
     results: Option<&Results>,
@@ -633,28 +722,7 @@ fn gates(
     let at = row.right().saturating_sub(columns(&changed));
     canvas.put(at, row.y, &changed, dim);
 
-    let ended = details
-        .checks
-        .iter()
-        .filter(|check| check.run == details.checked_run())
-        .map(|check| {
-            let (mark, hue) = match check.result.outcome {
-                CheckOutcome::Passed => ("✓", Hue::Green),
-                CheckOutcome::Failed | CheckOutcome::TimedOut => ("✗", Hue::Red),
-            };
-            (mark, &*check.result.name, String::new(), hue)
-        });
-    let runs = overview.running_check.as_ref().map(|check| {
-        // The results can still be those from before this gate began.
-        let known = results.running_gate.as_ref();
-        let known = known.filter(|gate| gate.name == check.name);
-        let time = known.map(|gate| format!(" {}", motion.running_for(gate.since)));
-        let mark = motion.symbol(Mark::Runs);
-        (mark, &*check.name, time.unwrap_or_default(), Hue::Cyan)
-    });
-    let waits = overview.task.waiting_check.as_ref();
-    let waits = waits.map(|check| ("·", &*check.name, String::new(), Hue::Dim));
-    let mut all: Vec<_> = ended.chain(runs).chain(waits).collect();
+    let mut all = gates_of(overview, results, motion);
     let room = usize::from(at.saturating_sub(row.x + 2));
     let mut x = row.x + canvas.put(row.x, row.y, "gates", dim) + 2;
     if all.is_empty() {
@@ -664,23 +732,25 @@ fn gates(
     }
     let total = all.len();
     let room_for_more = |shown: usize| if shown < total { 8 } else { 0 };
-    let wanted = |gates: &[(&str, &str, String, Hue)]| -> usize {
+    let wanted = |gates: &[Gate<'_>]| -> usize {
         let names = gates
             .iter()
-            .map(|(_, name, time, _)| width(name) + width(time) + 4);
+            .map(|gate| width(gate.name) + width(&gate.more) + 4);
         7 + names.sum::<usize>() + room_for_more(gates.len())
     };
     while wanted(&all) > room + 2 && all.len() > 1 {
-        let passed = all.iter().rposition(|(mark, ..)| *mark == "✓");
-        all.remove(passed.unwrap_or(all.len() - 1));
+        let first = all.iter().map(|gate| gate.place).min();
+        let last = all.iter().rposition(|gate| Some(gate.place) == first);
+        all.remove(last.unwrap_or(0));
     }
-    for (mark, name, time, hue) in &all {
+    for gate in &all {
         let left = usize::from(at.saturating_sub(x + 4));
         let left = left.saturating_sub(room_for_more(all.len()));
-        // A long name leaves the room to the time.
-        let name = fit(name, left.saturating_sub(width(time)));
-        let text = format!("{mark} {}", fit(&format!("{name}{time}"), left));
-        x += canvas.put(x, row.y, &text, theme.fg(*hue)) + 2;
+        // A long name leaves the room to what is said after it.
+        let name = fit(gate.name, left.saturating_sub(width(&gate.more)));
+        let text = fit(&format!("{name}{}", gate.more), left);
+        let text = format!("{} {text}", gate.mark);
+        x += canvas.put(x, row.y, &text, theme.fg(gate.hue)) + 2;
     }
     if all.len() < total {
         canvas.put(x, row.y, &format!("+{} more", total - all.len()), dim);
@@ -945,6 +1015,7 @@ mod tests {
     use nook_core::event::CheckStarted;
     use nook_core::protocol::Response;
     use nook_core::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
+    use nook_core::status::UnfinishedState;
     use nook_core::subscription::TaskOverview;
     use nook_core::task::TaskState;
 
@@ -956,9 +1027,11 @@ mod tests {
     use crate::details::Pane;
     use crate::fixtures::{
         app, blank_app, checked, conflicting, controls, from_daemon, github, give_results, issue,
-        named, now, open, render, results, several_signals, task, text, verifying, with_check,
-        with_review, with_status,
+        last_gate_waits, named, now, open, render, results, second_gate_failed, several_signals,
+        task, text, third_gate_runs, unfinished, verifying, with_check, with_review, with_status,
+        without_names,
     };
+    use crate::reader::Results;
     use crate::theme::Scheme;
 
     fn lines(app: &mut App, width: u16, height: u16) -> Vec<String> {
@@ -1208,6 +1281,130 @@ mod tests {
         assert!(rows[1].ends_with('…'), "{rows:?}");
         assert!(rows[2].contains("✗ lint"), "what failed stays: {rows:?}");
         assert!(rows[2].contains(" more  "), "{rows:?}");
+    }
+
+    /// The row of the gates in the box of the only task, on a screen without colors that
+    /// is `width` columns wide.
+    fn gates_in_the_box((overview, results): (TaskOverview, Results), width: u16) -> String {
+        let mut app = app(Scheme::Plain, vec![overview]);
+        render(&mut app, width, 34);
+        app.settle_details();
+        give_results(&mut app, results);
+        boxed(&mut app, width).remove(2)
+    }
+
+    #[test]
+    fn the_box_names_the_gates_that_have_not_run_with_marks_of_their_own() {
+        let runs = gates_in_the_box(third_gate_runs(), 120);
+        let all = "gates  ✓ format  ✓ lint  ⠋ test 1m 20s  · mutants  ";
+        assert!(runs.starts_with(all), "{runs}");
+
+        let failed = gates_in_the_box(second_gate_failed(), 120);
+        let all = "gates  ✓ format  ✗ lint  - mutants did not run  - coverage did not run  ";
+        assert!(failed.starts_with(all), "{failed}");
+
+        // One that waits for another task is not one that only has not run yet.
+        let waits = gates_in_the_box(last_gate_waits(None), 120);
+        let all = "gates  ✓ format  ✓ lint  ✓ test  · mutants waits  ";
+        assert!(waits.starts_with(all), "{waits}");
+        assert_eq!(waits.matches("mutants").count(), 1, "{waits}");
+    }
+
+    #[test]
+    fn the_box_of_a_task_from_before_the_names_were_recorded_shows_the_gates_that_began() {
+        let (overview, results) = third_gate_runs();
+        let runs = gates_in_the_box((overview, without_names(results)), 120);
+        let (gates, changed) = runs.split_once("   ").unwrap();
+        assert_eq!(gates, "gates  ✓ format  ✓ lint  ⠋ test 1m 20s");
+        assert_eq!(changed.trim(), "1 commit, 1 file");
+
+        let (overview, results) = second_gate_failed();
+        let failed = gates_in_the_box((overview, without_names(results)), 120);
+        let (gates, _) = failed.split_once("   ").unwrap();
+        assert_eq!(gates, "gates  ✓ format  ✗ lint");
+    }
+
+    #[test]
+    fn the_box_shows_only_the_gates_after_the_one_that_runs_as_still_to_come() {
+        // The results are those from before the third gate began.
+        let (overview, results) = third_gate_runs();
+        let gates = ["test", "mutants", "coverage"].map(|name| (name, UnfinishedState::ToCome));
+        let results = unfinished(results, &gates);
+        let runs = gates_in_the_box((overview, results.clone()), 120);
+        let all = "gates  ✓ format  ✓ lint  ⠋ test 1m 20s  · mutants  · coverage  ";
+        assert!(runs.starts_with(all), "{runs}");
+
+        // Between two gates, all of them are still to come.
+        let between = TaskOverview {
+            running_check: None,
+            ..third_gate_runs().0
+        };
+        let row = gates_in_the_box((between, results), 120);
+        let all = "gates  ✓ format  ✓ lint  · test  · mutants  · coverage  ";
+        assert!(row.starts_with(all), "{row}");
+    }
+
+    #[test]
+    fn the_box_shows_only_the_gates_of_the_last_run() {
+        let (overview, results) = third_gate_runs();
+        let mut results = unfinished(results, &[("old", UnfinishedState::DidNotRun)]);
+        let old = results.details.unfinished_checks.clone();
+        results.details.runs = 2;
+        let mut results = unfinished(results, &[("new", UnfinishedState::ToCome)]);
+        results.details.unfinished_checks.extend(old);
+        let between = TaskOverview {
+            running_check: None,
+            ..overview
+        };
+
+        let row = gates_in_the_box((between, results), 120);
+
+        assert!(row.starts_with("gates  · new   "), "{row}");
+        assert!(!row.contains("old"), "{row}");
+    }
+
+    #[test]
+    fn without_room_the_gates_that_passed_leave_the_box_first_and_then_those_to_come() {
+        let long = |word: &str| format!("{word} of the gates with a name");
+        let gates = ["one", "two", "bad", "now", "next", "final"];
+        let (mut overview, _) = third_gate_runs();
+        overview.running_check = verifying(19, (4, 6, &long("now")), 1).running_check;
+        let mut all = results(&overview);
+        for (name, code) in [("one", 0), ("two", 0), ("bad", 1)] {
+            all = checked(all, &long(name), code, OnFail::Fail);
+        }
+        let to_come = ["next", "final"].map(long);
+        let to_come = to_come.each_ref();
+        let to_come = to_come.map(|name| (name.as_str(), UnfinishedState::ToCome));
+        // The one that runs is in the overview.
+        let runs = long("now");
+        let runs = [(runs.as_str(), UnfinishedState::Running)];
+        let all = unfinished(all, &[&runs[..], &to_come[..]].concat());
+
+        let mut shown: Vec<String> = Vec::new();
+        for width in (118..=260).rev() {
+            let row = gates_in_the_box((overview.clone(), all.clone()), width);
+            let names = gates.iter().filter(|name| row.contains(&long(name)));
+            let mut names = names.copied().collect::<Vec<_>>().join(" ");
+            if let Some((_, more)) = row.split_once('+') {
+                names = format!("{names} +{}", more.split(' ').next().unwrap());
+            }
+            if shown.last() != Some(&names) {
+                shown.push(names);
+            }
+        }
+
+        assert_eq!(
+            shown,
+            [
+                "one two bad now next final",
+                "one bad now next final +1",
+                "bad now next final +2",
+                "bad now next +3",
+                "bad now +4",
+                "bad +5",
+            ]
+        );
     }
 
     #[test]

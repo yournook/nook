@@ -8,7 +8,7 @@ use nook_client::text::one_line;
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
 use nook_core::event::{
-    AgentNote, CheckOutcome, CheckWaiting, DiffSummary, PullRequest, Risk, Signal, Subject, Verdict,
+    AgentNote, CheckOutcome, DiffSummary, PullRequest, Risk, Signal, Subject, Verdict,
 };
 use nook_core::note::NOTE_LEFT;
 use nook_core::project::ProjectName;
@@ -16,7 +16,7 @@ use nook_core::pull_request::{
     Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
     PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict,
 };
-use nook_core::status::{CheckReport, StepLog, TaskDetails};
+use nook_core::status::{CheckReport, StepLog, TaskDetails, UnfinishedCheck, UnfinishedState};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 
@@ -70,9 +70,8 @@ enum ItemId {
     Decision,
     Commit(String),
     File(String),
+    /// A step, or a gate that has not started, which keeps its place when it does.
     Step(String),
-    /// The gate that waits for that of another task.
-    WaitingGate,
     /// The note of a run that is no signal, or not anymore.
     Note(u32),
     /// The last message of the agent of a run.
@@ -94,6 +93,8 @@ pub(crate) struct Item {
     id: ItemId,
     pub(crate) mark: Option<(Mark, Tone)>,
     pub(crate) text: String,
+    /// Whether its text is dim, because it is a gate that has not run and does not wait.
+    pub(crate) is_dim: bool,
     /// What is at the right end of the line.
     pub(crate) right: String,
     /// When it began, if it is a gate that runs. Then it shows there how long that is
@@ -170,6 +171,7 @@ impl Item {
         Self {
             id,
             mark: None,
+            is_dim: false,
             right: String::new(),
             runs_since: None,
             about: None,
@@ -891,7 +893,7 @@ pub(crate) fn is_gate(log: &StepLog) -> bool {
     !matches!(log.step.rsplit('/').next(), Some("setup" | "agent"))
 }
 
-/// The gates of one run of the task, if any has started.
+/// The gates of one run of the task, if any is known.
 fn gates(results: &Results, run: u32) -> Option<Section> {
     let details = &results.details;
     let running = results.running_gate.as_ref();
@@ -899,8 +901,9 @@ fn gates(results: &Results, run: u32) -> Option<Section> {
     let unfinished = details.logs.iter().filter(|log| {
         log.run == run && is_gate(log) && checks().all(|check| check.step != log.step)
     });
-    let waiting = details.task.waiting_check.as_deref();
-    let waiting = waiting.filter(|_| run == details.runs);
+    let not_started = { details.unfinished_checks.iter() }
+        .filter(|check| check.run == run)
+        .filter_map(|check| gate_not_started(details, check));
     let items: Vec<Item> = checks()
         .map(|check| gate(details, check))
         .chain(unfinished.map(|log| {
@@ -911,7 +914,7 @@ fn gates(results: &Results, run: u32) -> Option<Section> {
                 ..step(log)
             }
         }))
-        .chain(waiting.map(waiting_gate))
+        .chain(not_started)
         .collect();
     let title = if details.runs == 1 {
         "gates".to_owned()
@@ -1327,18 +1330,33 @@ fn gate(details: &TaskDetails, check: &CheckReport) -> Item {
     }
 }
 
-/// The item of a gate that waits for the one of another task, and has no log yet.
-fn waiting_gate(check: &CheckWaiting) -> Item {
-    let why = "Only one gate with exclusive = true runs at a time, over all projects.\n\
-               Its time limit counts from its start.";
-    Item {
-        mark: Some((Mark::Still("·"), Tone::Quiet)),
-        ..Item::new(
-            ItemId::WaitingGate,
-            check.to_string(),
-            Show::Text(format!("{check}\n\n{why}\n")),
-        )
-    }
+/// The item of a gate that has not started, and so has no log.
+fn gate_not_started(details: &TaskDetails, check: &UnfinishedCheck) -> Option<Item> {
+    let (mark, name, right, text) = match check.state {
+        // These are known from their logs.
+        UnfinishedState::Running | UnfinishedState::Stopped => return None,
+        UnfinishedState::Waiting => {
+            let waiting = details.task.waiting_check.as_ref()?.to_string();
+            let why = "Only one gate with exclusive = true runs at a time, over all projects.\n\
+                       Its time limit counts from its start.";
+            let text = format!("{waiting}\n\n{why}\n");
+            ("·", waiting, "", text)
+        }
+        UnfinishedState::ToCome => {
+            let text = "It has not run yet.\n".to_owned();
+            ("·", check.name.clone(), "", text)
+        }
+        UnfinishedState::DidNotRun => {
+            let text = "It did not run.\n".to_owned();
+            ("-", check.name.clone(), "did not run", text)
+        }
+    };
+    Some(Item {
+        mark: Some((Mark::Still(mark), Tone::Quiet)),
+        is_dim: check.state != UnfinishedState::Waiting,
+        right: right.to_owned(),
+        ..Item::new(ItemId::Step(check.step.clone()), name, Show::Text(text))
+    })
 }
 
 /// The item of a step that has only a log.
@@ -1402,10 +1420,11 @@ fn log_of(details: &TaskDetails, step: &str) -> Show {
 
 #[cfg(test)]
 mod tests {
+    use nook_core::config::OnFail;
     use nook_core::event::{AgentNote, PushFailed, SignalKind, Subject};
     use nook_core::note::{LastMessage, NOTE_LEFT};
     use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
-    use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails};
+    use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails, UnfinishedState};
     use nook_core::subscription::TaskOverview;
     use nook_core::task::{TaskId, TaskState};
     use ratatui::crossterm::event::{
@@ -1415,10 +1434,11 @@ mod tests {
     use super::Pane;
     use crate::app::App;
     use crate::fixtures::{
-        LANGUAGES, agent_run, answer, app, asked_in, changed, conflicting, controls, github,
-        give_results, in_state, log, lose_github, mika_asks_for_changes, named, note, observe,
-        open, press_keys, render, results, several_signals, signal, task, test_fails_on_github,
-        text, with_a_note, with_check, with_comment, with_log, with_review, with_status,
+        LANGUAGES, agent_run, answer, app, asked_in, changed, checked, conflicting, controls,
+        github, give_results, in_state, log, lose_github, mika_asks_for_changes, named, note,
+        observe, open, press_keys, put, render, results, second_gate_failed, several_signals,
+        signal, task, test_fails_on_github, text, third_gate_runs, unfinished, verifying,
+        with_a_note, with_check, with_comment, with_log, with_review, with_status, without_names,
     };
     use crate::reader::{Piece, Read, Results, Source};
     use crate::theme::Scheme;
@@ -2034,6 +2054,101 @@ mod tests {
         let (_, last) = place(&shown, "gates  run 2 of 2");
         let (_, earlier) = place(&shown, "gates  run 1 of 2");
         assert!(last < earlier, "{shown}");
+    }
+
+    /// The marks and the names of the gates in the list, from the top to the bottom.
+    fn listed<'a>(shown: &str, gates: &[&'a str]) -> Vec<&'a str> {
+        let mut found: Vec<_> = { gates.iter() }
+            .filter(|gate| shown.contains(**gate))
+            .map(|gate| (place(shown, gate).1, *gate))
+            .collect();
+        found.sort_unstable();
+        found.into_iter().map(|(_, gate)| gate).collect()
+    }
+
+    #[test]
+    fn a_gate_that_has_not_run_yet_is_listed_and_keeps_the_choice_when_it_starts() {
+        let (overview, results) = third_gate_runs();
+        let mut app = opened(overview, results.clone(), &named);
+        let shown = screen(&mut app);
+        let gates = ["✓ format", "✓ lint", "⠋ test", "· mutants"];
+        assert_eq!(listed(&shown, &gates), gates, "{shown}");
+        assert!(!shown.contains("did not run"), "{shown}");
+
+        press(&mut app, KeyCode::Char('j'));
+        let shown = screen(&mut app);
+        assert!(shown.contains("▸ · mutants"), "{shown}");
+        assert!(shown.contains("It has not run yet."), "{shown}");
+
+        // Now it runs, and its log is shown.
+        put(&mut app, verifying(19, (4, 4, "mutants"), 1));
+        let mut results = checked(results, "test", 0, OnFail::Fail);
+        results.details.logs.retain(|log| log.step != "check-3");
+        results.details.logs.push(log("check-3", "test", true));
+        results.details.logs.push(log("check-4", "mutants", false));
+        let results = unfinished(results, &[("mutants", UnfinishedState::Running)]);
+        give_results(&mut app, results);
+        answer(&mut app, &named);
+        let shown = screen(&mut app);
+        assert!(shown.contains("/logs/check-4.stdout"), "{shown}");
+        assert!(!shown.contains("It has not run yet."), "{shown}");
+        assert!(!shown.contains("· mutants"), "{shown}");
+    }
+
+    #[test]
+    fn a_gate_that_did_not_run_says_so_in_the_list_and_when_it_is_chosen() {
+        let (overview, results) = second_gate_failed();
+        let mut app = opened(overview, results, &named);
+        let shown = screen(&mut app);
+        let gates = ["✓ format", "✗ lint", "- mutants", "- coverage"];
+        assert_eq!(listed(&shown, &gates), gates, "{shown}");
+        for gate in ["- mutants", "- coverage"] {
+            let row = shown.lines().find(|row| row.contains(gate)).unwrap();
+            assert!(row.contains("  did not run"), "{row}");
+        }
+
+        click(&mut app, place(&shown, "- mutants"));
+        let shown = screen(&mut app);
+        assert!(shown.contains("It did not run."), "{shown}");
+        assert!(!shown.contains("It has not run yet."), "{shown}");
+    }
+
+    #[test]
+    fn a_task_from_before_the_names_were_recorded_lists_only_the_gates_that_began() {
+        for (overview, results) in [third_gate_runs(), second_gate_failed()] {
+            let mut app = opened(overview, without_names(results), &named);
+            let shown = screen(&mut app);
+            assert!(shown.contains("✓ format"), "{shown}");
+            assert!(shown.contains(" lint "), "{shown}");
+            for other in ["mutants", "coverage", "did not run"] {
+                assert!(!shown.contains(other), "{other}: {shown}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_gates_that_have_not_run_are_listed_with_those_of_their_run() {
+        let (mut overview, mut results) = second_gate_failed();
+        overview.task.state = TaskState::Verifying;
+        results.details.task.state = TaskState::Verifying;
+        let old = results.details.unfinished_checks.clone();
+        results.details.runs = 2;
+        let mut results = unfinished(results, &[("fresh", UnfinishedState::ToCome)]);
+        results.details.unfinished_checks.extend(old);
+        let mut app = opened(overview, results, &named);
+
+        let shown = screen(&mut app);
+
+        let rows = [
+            "gates  run 2 of 2",
+            "· fresh",
+            "gates  run 1 of 2",
+            "✗ lint",
+            "- mutants",
+        ];
+        assert_eq!(listed(&shown, &rows), rows, "{shown}");
+        assert_eq!(shown.matches("- mutants").count(), 1, "{shown}");
+        assert_eq!(shown.matches("· fresh").count(), 1, "{shown}");
     }
 
     #[test]

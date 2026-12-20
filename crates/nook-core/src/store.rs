@@ -27,10 +27,10 @@ use tokio::sync::watch;
 
 use crate::Error;
 use crate::event::{
-    AgentNote, AgentPrompted, CheckResult, CheckStarted, CheckWaiting, CommitRecorded,
-    ConfigRecorded, DiffSummary, Event, ProcessGroupStarted, PullRequest, PushFailed,
-    RecordedEvent, RefsChanged, Risk, SignalsFound, StateChanged, TaskCreated, WorktreeCreated,
-    WorktreePrepared, from_millis, to_millis,
+    AgentNote, AgentPrompted, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
+    CommitRecorded, ConfigRecorded, DiffSummary, Event, ProcessGroupStarted, PullRequest,
+    PushFailed, RecordedEvent, RefsChanged, Risk, SignalsFound, StateChanged, TaskCreated,
+    WorktreeCreated, WorktreePrepared, from_millis, to_millis,
 };
 use crate::paths::NookDir;
 use crate::project::ProjectName;
@@ -217,6 +217,8 @@ CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree)
     // The `check_waiting` event, and `exclusive` in the gates of the `config_recorded`
     // event.
     "ALTER TABLE tasks ADD COLUMN waiting_check TEXT;",
+    // The `checks_planned` event.
+    "",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -579,6 +581,20 @@ impl EventStore {
         tx.commit().in_db(path)?;
         self.recorded.send_replace(());
         Ok(task)
+    }
+
+    /// Records which checks the run of a task is to have.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn record_checks_planned(
+        &mut self,
+        id: TaskId,
+        planned: ChecksPlanned,
+    ) -> Result<(), Error> {
+        self.record(id, &Event::ChecksPlanned(planned))
     }
 
     /// Records that a check is about to run.
@@ -1078,6 +1094,7 @@ fn apply_to_tasks(
         | Event::WorktreePrepared(_)
         | Event::RefsChanged(_)
         | Event::AgentPrompted(_)
+        | Event::ChecksPlanned(_)
         | Event::SignalsFound(_)
         | Event::RiskJudged(_)
         | Event::ConfigRecorded(_) => {}
@@ -1350,9 +1367,10 @@ mod tests {
     use crate::config::OnFail;
     use crate::event::{
         AgentNote, AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CheckWaiting,
-        CommitRecorded, CopiedFile, Decider, Decision, DiffSummary, Event, FileChange, OtherTask,
-        PullRequest, RefChange, RefsChanged, SharedLink, Signal, SignalKind, SignalsFound,
-        StateChanged, Subject, TaskCreated, Verdict, WorktreePrepared, from_millis,
+        ChecksPlanned, CommitRecorded, CopiedFile, Decider, Decision, DiffSummary, Event,
+        FileChange, OtherTask, PlannedCheck, PullRequest, RefChange, RefsChanged, SharedLink,
+        Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
+        WorktreePrepared, from_millis,
     };
     use crate::issue::Issue;
     use crate::paths::NookDir;
@@ -2580,6 +2598,58 @@ VALUES (1, 'b1', '/w1', 'verifying', 'r', 1000, 1000, '{"name":"test","number":1
         assert_eq!(task.waiting_check.as_deref(), Some(&waiting));
         store.rebuild().unwrap();
         assert_eq!(store.task(id).unwrap(), task);
+    }
+
+    #[test]
+    fn a_database_from_before_the_names_of_the_checks_keeps_its_tasks_and_can_record_them() {
+        let fixture = Fixture::new();
+        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
+        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
+        // The change before this one added the gates that wait.
+        let before = MIGRATIONS
+            .iter()
+            .position(|migration| migration.contains("COLUMN waiting_check"))
+            .unwrap()
+            + 1;
+        for migration in &MIGRATIONS[..before] {
+            old.execute_batch(migration).unwrap();
+        }
+        old.pragma_update(None, "user_version", before).unwrap();
+        old.execute_batch(
+            r#"
+INSERT INTO events (task_id, kind, data, recorded_at) VALUES
+(1, 'task_created', '{"branch":"b1","worktree":"/w1","state":"verifying","reason":"r"}', 1000),
+(1, 'check_started', '{"name":"test","number":1,"total":2}', 1000);
+INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since, running_check)
+VALUES (1, 'b1', '/w1', 'verifying', 'r', 1000, 1000, '{"name":"test","number":1,"total":2}');
+"#,
+        )
+        .unwrap();
+        drop(old);
+
+        let mut store = fixture.open();
+
+        let tasks = store.tasks().unwrap();
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0].running_check.as_ref().unwrap().name, "test");
+        let id = tasks[0].id;
+        let logs = fixture.nook.task_logs(&fixture.project, id);
+        let details = crate::status::details(&store, &logs, id).unwrap();
+        assert_eq!(details.unfinished_checks, []);
+
+        let planned = ChecksPlanned {
+            checks: vec![PlannedCheck {
+                name: "mutants".to_owned(),
+                on_fail: OnFail::Review,
+            }],
+        };
+        store.record_checks_planned(id, planned.clone()).unwrap();
+        let last = store.events(id).unwrap().pop().unwrap();
+        assert_eq!(last.event, Event::ChecksPlanned(planned));
+        // What runs stays as it is.
+        assert_eq!(store.tasks().unwrap(), tasks);
+        store.rebuild().unwrap();
+        assert_eq!(store.tasks().unwrap(), tasks);
     }
 
     #[test]

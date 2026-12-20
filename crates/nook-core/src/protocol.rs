@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":34}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":35}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
@@ -100,7 +100,7 @@ use crate::usage::{Usage, Watcher};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 34;
+pub const PROTOCOL_VERSION: u32 = 35;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -989,11 +989,11 @@ mod tests {
     use crate::engine::Engine;
     use crate::event::{
         AgentNote, AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CheckWaiting,
-        CommitRecorded, ConfigRecorded, CopiedFile, Decider, Decision, DiffSummary, Event,
-        FileChange, MatchedRiskRule, OtherTask, ProcessGroupStarted, PullRequest, PushFailed,
-        RecordedEvent, RefChange, RefsChanged, Retry, Risk, SharedLink, Signal, SignalKind,
-        SignalsFound, StateChanged, Subject, TaskCreated, Verdict, WorktreeCreated,
-        WorktreePrepared,
+        ChecksPlanned, CommitRecorded, ConfigRecorded, CopiedFile, Decider, Decision, DiffSummary,
+        Event, FileChange, MatchedRiskRule, OtherTask, PlannedCheck, ProcessGroupStarted,
+        PullRequest, PushFailed, RecordedEvent, RefChange, RefsChanged, Retry, Risk, SharedLink,
+        Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
+        WorktreeCreated, WorktreePrepared,
     };
     use crate::fix::{Fault, FaultReport, FixPlan};
     use crate::issue::{Issue, OpenIssue, OpenIssues};
@@ -1002,7 +1002,7 @@ mod tests {
         Comment, Conflict, Mergeability, Plan, PullRequestCheck, PullRequestCheckOutcome,
         PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Target,
     };
-    use crate::status::{AgentReport, CheckReport, StepLog};
+    use crate::status::{AgentReport, CheckReport, StepLog, UnfinishedCheck, UnfinishedState};
     use crate::subscription::{Slots, TaskOverview};
     use crate::task::TaskState;
     use crate::usage::{Answer, Finding, Limit, LimitKind, Report, Usage};
@@ -1353,6 +1353,7 @@ mod tests {
                     result: sample_result(),
                 },
             ],
+            unfinished_checks: sample_unfinished(),
             risk: Some(sample_risk()),
             signals: sample_signals(),
             decision: Some(Decision {
@@ -1394,6 +1395,26 @@ mod tests {
                 },
             ],
         }
+    }
+
+    /// One check in every state.
+    fn sample_unfinished() -> Vec<UnfinishedCheck> {
+        let states = [
+            UnfinishedState::Running,
+            UnfinishedState::Stopped,
+            UnfinishedState::Waiting,
+            UnfinishedState::ToCome,
+            UnfinishedState::DidNotRun,
+        ];
+        let checks = states.into_iter().zip(2..);
+        checks
+            .map(|(state, number)| UnfinishedCheck {
+                step: format!("run-2/check-{number}"),
+                run: 2,
+                name: format!("gate {number}"),
+                state,
+            })
+            .collect()
     }
 
     fn sample_result() -> CheckResult {
@@ -1489,6 +1510,18 @@ mod tests {
                 name: "test".to_owned(),
                 number: 1,
                 total: 2,
+            }),
+            Event::ChecksPlanned(ChecksPlanned {
+                checks: vec![
+                    PlannedCheck {
+                        name: "test".to_owned(),
+                        on_fail: OnFail::Fail,
+                    },
+                    PlannedCheck {
+                        name: "mutants".to_owned(),
+                        on_fail: OnFail::Review,
+                    },
+                ],
             }),
             Event::CheckWaiting(sample_waiting(None)),
             Event::CheckWaiting(sample_waiting(Some("web"))),

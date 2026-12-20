@@ -27,7 +27,7 @@
                      │╭─ 21 Sort the results by date ──────────────────────────────────────────────────────────────────╮
                      ││ mutants waits for task 19 of web                                                               │
                      ││                                                                                                │
-                     ││ gates  ✓ format  ✓ lint  ✓ test  · mutants                                   1 commit, 1 file  │
+                     ││ gates  ✓ format  ✓ lint  ✓ test  · mutants waits                             1 commit, 1 file  │
                      ││ Sort the results by date                                                                       │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
@@ -195,7 +195,9 @@
 29:57-57 dim on panel
 29:58-58 on panel
 29:59-65 dim on panel
-29:66-100 on panel
+29:66-66 on panel
+29:67-71 dim on panel
+29:72-100 on panel
 29:101-101 dim on panel
 29:102-102 on panel
 29:103-109 dim on panel

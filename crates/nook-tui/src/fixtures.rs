@@ -20,7 +20,9 @@ use nook_core::pull_request::{
     Comment, Conflict, Mergeability, Plan, Problem, PullRequestCheck, PullRequestCheckOutcome,
     PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Target,
 };
-use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails, TaskReport};
+use nook_core::status::{
+    AgentReport, CheckReport, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
+};
 use nook_core::subscription::{Slots, TaskOverview};
 use nook_core::task::{TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
@@ -921,6 +923,7 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         commit: None,
         runs: 1,
         checks: Vec::new(),
+        unfinished_checks: Vec::new(),
         risk: None,
         signals: Vec::new(),
         decision: None,
@@ -1104,7 +1107,50 @@ pub(crate) fn checked(mut results: Results, name: &str, code: i32, on_fail: OnFa
     results
 }
 
-/// Task 19 while its third gate runs, for 1 minute and 20 seconds.
+/// Adds gates without a result to the last run, after those that have one.
+pub(crate) fn unfinished(mut results: Results, gates: &[(&str, UnfinishedState)]) -> Results {
+    let run = results.details.runs;
+    let ended = { results.details.checks.iter() }.filter(|check| check.run == run);
+    let prefix = if run == 1 {
+        String::new()
+    } else {
+        format!("run-{run}/")
+    };
+    let checks = gates.iter().zip(ended.count() + 1..);
+    results.details.unfinished_checks = checks
+        .map(|(&(name, state), number)| UnfinishedCheck {
+            step: format!("{prefix}check-{number}"),
+            run,
+            name: name.to_owned(),
+            state,
+        })
+        .collect();
+    results
+}
+
+/// `results` as they are for a run from before Nook recorded the names of its gates.
+pub(crate) fn without_names(mut results: Results) -> Results {
+    results.details.unfinished_checks.clear();
+    results
+}
+
+/// Task 17 whose second gate failed, so that the two gates after it did not run.
+pub(crate) fn second_gate_failed() -> (TaskOverview, Results) {
+    let overview = TaskOverview {
+        prompt: Some("Export the customer list as CSV".to_owned()),
+        previous_state: Some(TaskState::Verifying),
+        ..task(17, TaskState::Failed, "lint: exit code 1", 140)
+    };
+    let files = [("src/export.rs", Some((48, 3)))];
+    let results = changed(results(&overview), &["Export the customer list"], &files);
+    let results = checked(results, "format", 0, OnFail::Fail);
+    let results = checked(results, "lint", 1, OnFail::Fail);
+    let not_run = ["mutants", "coverage"].map(|name| (name, UnfinishedState::DidNotRun));
+    (overview, unfinished(results, &not_run))
+}
+
+/// Task 19 while its third gate runs, for 1 minute and 20 seconds, and the fourth is
+/// still to come.
 pub(crate) fn third_gate_runs() -> (TaskOverview, Results) {
     let overview = TaskOverview {
         prompt: Some("Replace the hand-written date parser".to_owned()),
@@ -1120,7 +1166,11 @@ pub(crate) fn third_gate_runs() -> (TaskOverview, Results) {
         name: "test".to_owned(),
         since: now() - Duration::from_secs(80),
     });
-    (overview, results)
+    let gates = [
+        ("test", UnfinishedState::Running),
+        ("mutants", UnfinishedState::ToCome),
+    ];
+    (overview, unfinished(results, &gates))
 }
 
 /// Task 21 while its last gate waits for that of task 19 of the project `of`, or of its
@@ -1135,7 +1185,8 @@ pub(crate) fn last_gate_waits(of: Option<&str>) -> (TaskOverview, Results) {
     for name in ["format", "lint", "test"] {
         results = checked(results, name, 0, OnFail::Fail);
     }
-    (overview, results)
+    let gates = [("mutants", UnfinishedState::Waiting)];
+    (overview, unfinished(results, &gates))
 }
 
 pub(crate) fn signal(kind: SignalKind, subject: Option<Subject>, detail: &str) -> Signal {

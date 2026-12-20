@@ -117,7 +117,7 @@ $ nook status --json
       "waiting_check": {
         "name": "mutants",
         "number": 2,
-        "total": 2,
+        "total": 3,
         "waits_for": {
           "project": null,
           "task": 19
@@ -132,12 +132,33 @@ $ nook status --json
       "waiting_check": {
         "name": "mutants",
         "number": 2,
-        "total": 2,
+        "total": 3,
         "waits_for": {
           "project": "web",
           "task": 19
         }
       }
+    },
+    {
+      "id": 18,
+      "branch": "nook/18",
+      "state": "verifying",
+      "reason": "the agent exited with code 0",
+      "waiting_check": null
+    },
+    {
+      "id": 19,
+      "branch": "nook/19",
+      "state": "error",
+      "reason": "stopped by the user",
+      "waiting_check": null
+    },
+    {
+      "id": 20,
+      "branch": "nook/20",
+      "state": "failed",
+      "reason": "checks failed: \"clippy\" exited with code 101",
+      "waiting_check": null
     }
   ]
 }
@@ -174,6 +195,7 @@ $ nook status 1 --json
     "commit": null,
     "runs": 1,
     "checks": [],
+    "unfinished_checks": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -218,6 +240,7 @@ $ nook status 2 --json
     "commit": null,
     "runs": 1,
     "checks": [],
+    "unfinished_checks": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -271,6 +294,7 @@ $ nook status 3 --json
     "commit": null,
     "runs": 1,
     "checks": [],
+    "unfinished_checks": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -345,6 +369,7 @@ $ nook status 4 --json
         "env_hash": "e1"
       }
     ],
+    "unfinished_checks": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -441,6 +466,7 @@ $ nook status 5 --json
         "env_hash": "e1"
       }
     ],
+    "unfinished_checks": [],
     "risk": {
       "level": "low",
       "rules": []
@@ -557,6 +583,7 @@ $ nook status 6 --json
         "env_hash": "e1"
       }
     ],
+    "unfinished_checks": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -664,6 +691,7 @@ $ nook status 7 --json
     "commit": null,
     "runs": 1,
     "checks": [],
+    "unfinished_checks": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -717,6 +745,7 @@ $ nook status 8 --json
     "commit": "c0ffee",
     "runs": 1,
     "checks": [],
+    "unfinished_checks": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -797,6 +826,7 @@ $ nook status 9 --json
         "env_hash": "e1"
       }
     ],
+    "unfinished_checks": [],
     "risk": null,
     "signals": [
       {
@@ -914,6 +944,7 @@ $ nook status 10 --json
         "env_hash": "e1"
       }
     ],
+    "unfinished_checks": [],
     "risk": null,
     "signals": [
       {
@@ -1036,6 +1067,7 @@ $ nook status 11 --json
         "env_hash": "e1"
       }
     ],
+    "unfinished_checks": [],
     "risk": null,
     "signals": [
       {
@@ -1170,6 +1202,7 @@ $ nook status 12 --json
         "env_hash": "e1"
       }
     ],
+    "unfinished_checks": [],
     "risk": null,
     "signals": [
       {
@@ -1275,6 +1308,7 @@ $ nook status 13 --json
         "env_hash": "e1"
       }
     ],
+    "unfinished_checks": [],
     "risk": {
       "level": "high",
       "rules": [
@@ -1378,6 +1412,7 @@ $ nook status 14 --json
     "commit": "c0ffee",
     "runs": 1,
     "checks": [],
+    "unfinished_checks": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -1490,6 +1525,7 @@ $ nook status 15 --json
     "commit": "c0ffee",
     "runs": 1,
     "checks": [],
+    "unfinished_checks": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -1580,7 +1616,7 @@ $ nook status 16 --json
     "waiting_check": {
       "name": "mutants",
       "number": 2,
-      "total": 2,
+      "total": 3,
       "waits_for": {
         "project": null,
         "task": 19
@@ -1618,6 +1654,20 @@ $ nook status 16 --json
         "commit": "c0ffee",
         "config_commit": "c0f1",
         "env_hash": "e1"
+      }
+    ],
+    "unfinished_checks": [
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "mutants",
+        "state": "waiting"
+      },
+      {
+        "step": "check-3",
+        "run": 1,
+        "name": "coverage",
+        "state": "to_come"
       }
     ],
     "risk": null,
@@ -1676,7 +1726,7 @@ $ nook status 17 --json
     "waiting_check": {
       "name": "mutants",
       "number": 2,
-      "total": 2,
+      "total": 3,
       "waits_for": {
         "project": "web",
         "task": 19
@@ -1714,6 +1764,20 @@ $ nook status 17 --json
         "commit": "c0ffee",
         "config_commit": "c0f1",
         "env_hash": "e1"
+      }
+    ],
+    "unfinished_checks": [
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "mutants",
+        "state": "waiting"
+      },
+      {
+        "step": "check-3",
+        "run": 1,
+        "name": "coverage",
+        "state": "to_come"
       }
     ],
     "risk": null,
@@ -1754,6 +1818,402 @@ $ nook status 17 --json
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/17/check-1.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/17/check-1.stderr"
+      }
+    ]
+  }
+}
+
+$ nook status 18 --json
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 18,
+    "branch": "nook/18",
+    "state": "verifying",
+    "reason": "the agent exited with code 0",
+    "waiting_check": null,
+    "worktree": "/home/dev/.nook/worktrees/app/nook-18",
+    "agent": null,
+    "interactive": false,
+    "prompt": null,
+    "issue": null,
+    "scope": [],
+    "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": null,
+        "prompt": null,
+        "agent_prompt": null,
+        "fix": [],
+        "last_message": null,
+        "note": null
+      }
+    ],
+    "commit": "c0ffee",
+    "runs": 1,
+    "checks": [
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "fmt",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 340,
+        "commit": "c0ffee",
+        "config_commit": "c0f1",
+        "env_hash": "e1"
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "clippy",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 12340,
+        "commit": "c0ffee",
+        "config_commit": "c0f1",
+        "env_hash": "e1"
+      }
+    ],
+    "unfinished_checks": [
+      {
+        "step": "check-3",
+        "run": 1,
+        "name": "test",
+        "state": "running"
+      },
+      {
+        "step": "check-4",
+        "run": 1,
+        "name": "\u001b[31mmutants",
+        "state": "to_come"
+      }
+    ],
+    "risk": null,
+    "signals": [],
+    "decision": null,
+    "diff": {
+      "base_commit": "ba5e",
+      "files": [
+        {
+          "path": "src/lib.rs",
+          "added": 10,
+          "deleted": 2
+        },
+        {
+          "path": "logo.png",
+          "added": null,
+          "deleted": null
+        }
+      ]
+    },
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "logs": [
+      {
+        "step": "agent",
+        "run": 1,
+        "name": "agent",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/18/agent.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/18/agent.stderr"
+      },
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "fmt",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/18/check-1.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/18/check-1.stderr"
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "clippy",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/18/check-2.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/18/check-2.stderr"
+      },
+      {
+        "step": "check-3",
+        "run": 1,
+        "name": "test",
+        "ended": false,
+        "stdout": "/home/dev/.nook/projects/app/logs/18/check-3.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/18/check-3.stderr"
+      }
+    ]
+  }
+}
+
+$ nook status 19 --json
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 19,
+    "branch": "nook/19",
+    "state": "error",
+    "reason": "stopped by the user",
+    "waiting_check": null,
+    "worktree": "/home/dev/.nook/worktrees/app/nook-19",
+    "agent": null,
+    "interactive": false,
+    "prompt": null,
+    "issue": null,
+    "scope": [],
+    "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": null,
+        "prompt": null,
+        "agent_prompt": null,
+        "fix": [],
+        "last_message": null,
+        "note": null
+      }
+    ],
+    "commit": "c0ffee",
+    "runs": 1,
+    "checks": [
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "fmt",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 340,
+        "commit": "c0ffee",
+        "config_commit": "c0f1",
+        "env_hash": "e1"
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "clippy",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 12340,
+        "commit": "c0ffee",
+        "config_commit": "c0f1",
+        "env_hash": "e1"
+      }
+    ],
+    "unfinished_checks": [
+      {
+        "step": "check-3",
+        "run": 1,
+        "name": "test",
+        "state": "stopped"
+      },
+      {
+        "step": "check-4",
+        "run": 1,
+        "name": "\u001b[31mmutants",
+        "state": "did_not_run"
+      }
+    ],
+    "risk": null,
+    "signals": [],
+    "decision": null,
+    "diff": {
+      "base_commit": "ba5e",
+      "files": [
+        {
+          "path": "src/lib.rs",
+          "added": 10,
+          "deleted": 2
+        },
+        {
+          "path": "logo.png",
+          "added": null,
+          "deleted": null
+        }
+      ]
+    },
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "logs": [
+      {
+        "step": "agent",
+        "run": 1,
+        "name": "agent",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/19/agent.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/19/agent.stderr"
+      },
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "fmt",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/19/check-1.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/19/check-1.stderr"
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "clippy",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/19/check-2.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/19/check-2.stderr"
+      },
+      {
+        "step": "check-3",
+        "run": 1,
+        "name": "test",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/19/check-3.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/19/check-3.stderr"
+      }
+    ]
+  }
+}
+
+$ nook status 20 --json
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 20,
+    "branch": "nook/20",
+    "state": "failed",
+    "reason": "checks failed: \"clippy\" exited with code 101",
+    "waiting_check": null,
+    "worktree": "/home/dev/.nook/worktrees/app/nook-20",
+    "agent": null,
+    "interactive": false,
+    "prompt": null,
+    "issue": null,
+    "scope": [],
+    "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": null,
+        "prompt": null,
+        "agent_prompt": null,
+        "fix": [],
+        "last_message": null,
+        "note": null
+      }
+    ],
+    "commit": "c0ffee",
+    "runs": 1,
+    "checks": [
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "fmt",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 340,
+        "commit": "c0ffee",
+        "config_commit": "c0f1",
+        "env_hash": "e1"
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "clippy",
+        "on_fail": "fail",
+        "outcome": "failed",
+        "exit_code": 101,
+        "duration_ms": 12340,
+        "commit": "c0ffee",
+        "config_commit": "c0f1",
+        "env_hash": "e1"
+      },
+      {
+        "step": "check-3",
+        "run": 1,
+        "name": "test",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 12340,
+        "commit": "c0ffee",
+        "config_commit": "c0f1",
+        "env_hash": "e1"
+      }
+    ],
+    "unfinished_checks": [
+      {
+        "step": "check-4",
+        "run": 1,
+        "name": "\u001b[31mmutants",
+        "state": "did_not_run"
+      }
+    ],
+    "risk": null,
+    "signals": [],
+    "decision": null,
+    "diff": {
+      "base_commit": "ba5e",
+      "files": [
+        {
+          "path": "src/lib.rs",
+          "added": 10,
+          "deleted": 2
+        },
+        {
+          "path": "logo.png",
+          "added": null,
+          "deleted": null
+        }
+      ]
+    },
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "logs": [
+      {
+        "step": "agent",
+        "run": 1,
+        "name": "agent",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/20/agent.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/20/agent.stderr"
+      },
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "fmt",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/20/check-1.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/20/check-1.stderr"
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "clippy",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/20/check-2.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/20/check-2.stderr"
+      },
+      {
+        "step": "check-3",
+        "run": 1,
+        "name": "test",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/20/check-3.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/20/check-3.stderr"
       }
     ]
   }

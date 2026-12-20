@@ -27,7 +27,7 @@
                      │╭─ 19 Replace the hand-written date parser ──────────────────────────────────────────────────────╮
                      ││ gate 3 of 4: test                                                                              │
                      ││                                                                                                │
-                     ││ gates  ✓ format  ✓ lint  ⠋ test 1m 20s                                       1 commit, 1 file  │
+                     ││ gates  ✓ format  ✓ lint  ⠋ test 1m 20s  · mutants                            1 commit, 1 file  │
                      ││ Replace the hand-written date parser                                                           │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
@@ -189,7 +189,11 @@
 29:56-57 116 on 234
 29:58-58 on 234
 29:59-61 116 on 234
-29:62-100 on 234
+29:62-63 on 234
+29:64-64 103 on 234
+29:65-65 on 234
+29:66-72 103 on 234
+29:73-100 on 234
 29:101-101 103 on 234
 29:102-102 on 234
 29:103-109 103 on 234

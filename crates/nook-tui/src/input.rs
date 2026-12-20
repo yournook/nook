@@ -48,12 +48,7 @@ impl App {
             Event::Paste(text) => self.paste(&text),
             Event::Key(_) | Event::FocusGained | Event::FocusLost | Event::Resize(..) => {}
         }
-        if self.bottom == Bottom::Keys
-            && !self.has_dialog()
-            && let Some(later) = self.later.take()
-        {
-            self.bottom = later;
-        }
+        self.say_what_waited();
         self.settle_details();
     }
 
@@ -119,7 +114,11 @@ impl App {
         }
         match &mut self.bottom {
             Bottom::Find(_) | Bottom::Command(_) => self.field_key(key),
-            Bottom::Keys | Bottom::Message(_) | Bottom::Wrong(_) | Bottom::Leave(_) => {
+            Bottom::Keys
+            | Bottom::Message(_)
+            | Bottom::Done { .. }
+            | Bottom::Wrong(_)
+            | Bottom::Leave(_) => {
                 self.bottom = Bottom::Keys;
                 // With exact keys, `ctrl+c` on a Russian keyboard is a letter of
                 // its script too.
@@ -921,7 +920,7 @@ mod tests {
 
         press(&mut app, KeyCode::Tab);
 
-        assert_eq!(app.bottom, Bottom::Message("No task needs you.".to_owned()));
+        assert_eq!(app.bottom, Bottom::done("No task needs you."));
         assert_eq!(app.spaces.shown().selected, Some(id(1)));
     }
 

@@ -390,7 +390,7 @@ impl App {
 
     /// Opens the page about `topic` in the browser.
     fn read_more(&mut self, topic: Topic) {
-        self.bottom = Bottom::Message("Opening the page in the browser.".to_owned());
+        self.bottom = Bottom::done("Opening the page in the browser.");
         self.asks.push(Ask::Open { url: topic.url() });
     }
 }

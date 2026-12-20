@@ -57,7 +57,7 @@ const TITLE_BESIDE_ISSUE: usize = 8;
 pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     let area = frame.area();
     app.hits = Hits::default();
-    app.clock = now;
+    app.set_clock(now);
     app.layout = Layout::for_width(area.width);
     app.projects.is_wide = area.width >= DOCK_WIDTH;
     let board = app.spaces.shown().board();
@@ -904,6 +904,8 @@ fn buttons_of(app: &App, board: &Board) -> Vec<Button> {
 /// it. Returns where the cursor belongs, if a field is open.
 fn bottom(app: &mut App, canvas: &mut Canvas<'_>, last: Rect, left: u16) -> Option<(u16, u16)> {
     let theme = app.theme;
+    // What goes away on its own is where the usage is, which comes back then.
+    let at_the_right = matches!(app.bottom, Bottom::Done { .. });
     let mut say = |text: &str, hue| {
         if last.y > 0 {
             let row = Rect {
@@ -912,12 +914,18 @@ fn bottom(app: &mut App, canvas: &mut Canvas<'_>, last: Rect, left: u16) -> Opti
                 width: last.width.saturating_sub(left),
                 ..last
             };
-            message(canvas, theme, row, text, hue);
+            message(canvas, theme, row, (text, hue), at_the_right);
         }
     };
     let (prefix, field) = match &mut app.bottom {
         Bottom::Keys => return None,
         Bottom::Message(text) => {
+            say(text, Hue::Green);
+            return None;
+        }
+        Bottom::Done { text, since } => {
+            // If the clock was set back, its time begins again.
+            *since = Some(since.map_or(app.clock, |since| since.min(app.clock)));
             say(text, Hue::Green);
             return None;
         }

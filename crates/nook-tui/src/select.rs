@@ -634,7 +634,7 @@ impl App {
             return false;
         };
         let plural = if lines == 1 { "" } else { "s" };
-        self.tell(Bottom::Message(format!(
+        self.tell(Bottom::done(format!(
             "Sent {lines} line{plural} to the clipboard of your terminal."
         )));
         true
@@ -657,10 +657,11 @@ mod tests {
 
     use crate::app::{App, Bottom};
     use crate::fixtures::{
-        LANGUAGES, answer, app, changed, open, render, results, several_signals, talk_to,
-        talking_like_the_design, task, tell, text,
+        LANGUAGES, answer, app, changed, now, open, render, render_at, results, several_signals,
+        talk_to, talking_like_the_design, task, tell, text,
     };
     use crate::reader::{Piece, Read};
+    use crate::said::STAYS;
     use crate::session::{Command, What};
     use crate::text::width;
     use crate::theme::Scheme;
@@ -779,6 +780,23 @@ mod tests {
 
             let backwards = drag(&mut app, to, from);
             assert_eq!(backwards.as_deref(), Some("rst\nsecond line\ntho"));
+        }
+    }
+
+    #[test]
+    fn what_is_said_about_a_copy_goes_away_without_a_key() {
+        for mut app in [reading("first\n"), talking("first")] {
+            let at =
+                |app: &mut App, after| text(render_at(app, now() + after, SIZE).backend().buffer());
+            let (from, to) = (place(&mut app, "first"), end_of(&mut app, "first"));
+            assert_eq!(drag(&mut app, from, to).as_deref(), Some("first"));
+
+            let said = "Sent 1 line to the clipboard of your terminal.";
+            assert!(at(&mut app, Duration::ZERO).contains(said));
+            let almost = STAYS.saturating_sub(Duration::from_millis(1));
+            assert!(at(&mut app, almost).contains(said));
+            let after = at(&mut app, STAYS);
+            assert!(!after.contains(said), "{after}");
         }
     }
 

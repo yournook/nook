@@ -537,11 +537,11 @@ impl App {
                     .find(|(other, _)| other.name == *project);
                 let name =
                     name.map_or_else(String::new, |(other, _)| other.display_name.to_string());
-                Bottom::Message(format!("The project is now called {name}."))
+                Bottom::done(format!("The project is now called {name}."))
             }
             (Change::Remove(project), _) => {
                 let label = removed.unwrap_or_else(|| project.to_string());
-                Bottom::Message(format!(
+                Bottom::done(format!(
                     "Removed {label} from nook. Its repository is as it was."
                 ))
             }
@@ -601,7 +601,7 @@ fn said_about_adding(added: &Added, projects: &[(Project, String)]) -> Bottom {
             "{start} Review nook.toml and commit it to the default branch. \
              Nook reads it only from there."
         )),
-        Ok(NookToml::Kept(_) | NookToml::NotNeeded | NookToml::Untouched) => Bottom::Message(start),
+        Ok(NookToml::Kept(_) | NookToml::NotNeeded | NookToml::Untouched) => Bottom::done(start),
         Err(error) => Bottom::Wrong(format!(
             "{start} Writing nook.toml failed: {}",
             one_line(error)
@@ -737,7 +737,9 @@ mod tests {
 
     fn said(app: &App) -> String {
         match &app.bottom {
-            Bottom::Message(said) | Bottom::Wrong(said) => said.clone(),
+            Bottom::Message(said) | Bottom::Done { text: said, .. } | Bottom::Wrong(said) => {
+                said.clone()
+            }
             other => panic!("{other:?}"),
         }
     }
@@ -1111,7 +1113,7 @@ mod tests {
         assert!(app.list_has_keys());
         assert_eq!(
             app.bottom,
-            Bottom::Message("Removed app from nook. Its repository is as it was.".to_owned())
+            Bottom::done("Removed app from nook. Its repository is as it was.")
         );
         assert!(app.spaces.by_project(&name("app")).is_none());
         assert_eq!(app.spaces.shown().selected, api_chose);

@@ -209,11 +209,23 @@ pub(crate) fn row_ground(canvas: &mut Canvas<'_>, look: Look, row: Rect, chosen:
     }
 }
 
-/// What is said in `row`, in the color of what it means.
-pub(crate) fn message(canvas: &mut Canvas<'_>, theme: Theme, row: Rect, text: &str, hue: Hue) {
-    let room = usize::from(row.width).saturating_sub(2);
+/// What is said in `row`, at its left or its right end, in the color of what it means.
+pub(crate) fn message(
+    canvas: &mut Canvas<'_>,
+    theme: Theme,
+    row: Rect,
+    (text, hue): (&str, Hue),
+    at_the_right: bool,
+) {
+    let room = row.width.saturating_sub(2);
+    let text = fit(text, usize::from(room));
+    let before = if at_the_right {
+        room.saturating_sub(columns(&text))
+    } else {
+        0
+    };
     canvas.fill(row, theme.ground(Hue::Ground));
-    canvas.put(row.x + 1, row.y, &fit(text, room), theme.bold(hue));
+    canvas.put(row.x + 1 + before, row.y, &text, theme.bold(hue));
 }
 
 /// What closes a dialog.

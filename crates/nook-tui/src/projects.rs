@@ -1104,7 +1104,7 @@ mod tests {
         press(&mut app, KeyCode::Tab);
 
         assert_eq!(shown(&app), "a");
-        assert_eq!(app.bottom, Bottom::Message("No task needs you.".to_owned()));
+        assert_eq!(app.bottom, Bottom::done("No task needs you."));
     }
 
     #[test]

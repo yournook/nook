@@ -1,5 +1,5 @@
- nook app                           6 need you  4/4 running  1 queued  3 closed
- ┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━ task 18 · 12m ━ ✕ ━┓
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ ┏━ 1 of 6  Add rate limiting to the login endpoint ━━ task 18 · 12m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
  ┃╭─ Approve task 18 with all 5 reasons? ──────────────────────────────── ✕ ─╮┃
  ┃│ Add rate limiting to the login endpoint                                  │┃
@@ -25,6 +25,8 @@
 --- styles
 0:1-4 dim
 0:6-8 dim
+0:11-11 dim
+0:13-16 dim
 0:36-36 dim
 0:38-41 dim
 0:43-45 dim
@@ -45,11 +47,13 @@
 1:33-35 bold
 1:37-41 bold
 1:43-50 bold
-1:52-57 bold
-1:59-62 dim
-1:64-65 dim
-1:67-67 dim
-1:69-71 dim
+1:52-53 bold
+1:55-58 dim
+1:60-61 dim
+1:63-63 dim
+1:65-67 dim
+1:69-69 bold
+1:71-71 bold
 1:73-73 bold
 1:75-75 bold
 1:77-78 bold

@@ -1,4 +1,4 @@
- nook app                           6 need you  4/4 running  1 queued  3 closed
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  Needs you 6
  ▌? 18  Add rate limiting to the login e… every check passed, but Specs ar… 12m
   ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
@@ -11,12 +11,12 @@
 │  r         reject                    n         new task                  │21m
 │  i         talk to the agent         /         find a task               │ 8m
 │  c         run the gates again       :         type a command            │ 1m
-│  D         drop                      v         closed tasks              │
-│  o         what was asked            w         projects                  │ 1m
-│  O         issue #52 on GitHub       b         hide or show the list     │
-│ move                                 1-9       go to a project           │ 5h
-│  j k       card                      q q       leave nook                │ 1d
-│  gg G      first, last card                                              │
+│  D         drop                      ?         what it all means         │
+│  o         what was asked            v         closed tasks              │ 1m
+│  O         issue #52 on GitHub       w         projects                  │
+│ move                                 b         hide or show the list     │ 5h
+│  j k       card                      1-9       go to a project           │ 1d
+│  gg G      first, last card          q q       leave nook                │
 │  ctrl+d/u  3 cards down, up                                              │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
@@ -25,6 +25,7 @@
 --- styles
 0:1-4 bold
 0:6-8 bold
+0:11-11 bold
 0:35-35 reversed
 0:36-36 bold | reversed
 0:37-37 reversed
@@ -131,19 +132,18 @@
 15:75-75 bold
 16:0-0 bold
 16:2-5 bold
-16:39-41 bold
-16:49-50 dim
-16:52-53 dim
-16:55-55 dim
-16:57-63 dim
+16:39-39 bold
 16:75-75 bold
 16:77-78 dim
 17:0-0 bold
 17:3-3 bold
 17:5-5 bold
 17:13-16 dim
-17:39-39 bold
-17:41-41 bold
+17:39-41 bold
+17:49-50 dim
+17:52-53 dim
+17:55-55 dim
+17:57-63 dim
 17:75-75 bold
 17:77-78 dim
 18:0-0 bold
@@ -152,6 +152,8 @@
 18:13-18 dim
 18:20-23 dim
 18:25-28 dim
+18:39-39 bold
+18:41-41 bold
 18:75-75 bold
 19:0-0 bold
 19:3-10 bold

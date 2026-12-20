@@ -1,4 +1,4 @@
- nook app                                               9 need you  0/4 running
+ nook app  ? help                                       9 need you  0/4 running
  Needs you 9
  ▌✗ 9   🇯🇵🇰🇷🇹🇭🇮🇳 from 🇯🇵 to 🇫🇷 🇯🇵🇰🇷🇹🇭🇮🇳 … 🇯🇵🇰🇷🇹🇭🇮🇳 from 🇯🇵 to 🇫🇷             1m
   ✗ 8   👨‍👩‍👧 and 👩‍👩‍👦‍👦👨‍👩‍👧 👍🏽 👨‍👩‍👧 and 👩‍👩‍👦‍👦👨‍👩‍👧 👍🏽 👨‍👩‍👧… 👨‍👩‍👧 and 👩‍👩‍👦‍👦👨‍👩‍👧 👍🏽                     1m
@@ -25,6 +25,7 @@
 --- styles
 0:1-4 bold
 0:6-8 bold
+0:11-11 bold
 0:55-55 reversed
 0:56-56 bold | reversed
 0:57-57 reversed

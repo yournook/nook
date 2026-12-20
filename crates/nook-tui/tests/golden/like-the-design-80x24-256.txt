@@ -1,4 +1,4 @@
- nook app                           6 need you  4/4 running  1 queued  3 closed
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  Needs you 6
  ▌? 18  Add rate limiting to the login e… every check passed, but Specs ar… 12m
   ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
@@ -27,7 +27,11 @@
 0:1-4 183 on 234 bold
 0:5-5 on 234
 0:6-8 on 234 bold
-0:9-34 on 234
+0:9-9 on 234
+0:10-10 on 237
+0:11-11 223 on 237 bold
+0:12-17 on 237
+0:18-34 on 234
 0:35-35 on 223
 0:36-36 233 on 223 bold
 0:37-37 on 223

@@ -1,4 +1,4 @@
- nook
+ nook  ? help
                      │
   Projects           │
                      │
@@ -25,7 +25,11 @@
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
-0:5-79 on panel
+0:5-5 on panel
+0:6-6 on surface
+0:7-7 yellow on surface bold
+0:8-13 on surface
+0:14-79 on panel
 1:0-20 on panel
 1:21-21 yellow on panel bold
 2:0-1 on panel

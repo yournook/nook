@@ -1,4 +1,4 @@
- nook app                           6 need you  4/4 running  1 queued  3 closed
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  Needs you 6
  ▌? 18  Add rate limiting to the login e… every check passed, but Specs ar… 12m
   ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
@@ -11,12 +11,12 @@
 │  r         reject                    n         new task                  │21m
 │  i         talk to the agent         /         find a task               │ 8m
 │  c         run the gates again       :         type a command            │ 1m
-│  D         drop                      v         closed tasks              │
-│  o         what was asked            w         projects                  │ 1m
-│  O         issue #52 on GitHub       b         hide or show the list     │
-│ move                                 1-9       go to a project           │ 5h
-│  j k       card                      q q       leave nook                │ 1d
-│  gg G      first, last card                                              │
+│  D         drop                      ?         what it all means         │
+│  o         what was asked            v         closed tasks              │ 1m
+│  O         issue #52 on GitHub       w         projects                  │
+│ move                                 b         hide or show the list     │ 5h
+│  j k       card                      1-9       go to a project           │ 1d
+│  gg G      first, last card          q q       leave nook                │
 │  ctrl+d/u  3 cards down, up                                              │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
@@ -27,7 +27,11 @@
 0:1-4 183 on 234 bold
 0:5-5 on 234
 0:6-8 on 234 bold
-0:9-34 on 234
+0:9-9 on 234
+0:10-10 on 237
+0:11-11 223 on 237 bold
+0:12-17 on 237
+0:18-34 on 234
 0:35-35 on 223
 0:36-36 233 on 223 bold
 0:37-37 on 223
@@ -220,16 +224,8 @@
 16:1-1 on 234
 16:2-5 111 on 234 bold
 16:6-38 on 234
-16:39-41 223 on 234 bold
-16:42-48 on 234
-16:49-50 103 on 234
-16:51-51 on 234
-16:52-53 103 on 234
-16:54-54 on 234
-16:55-55 103 on 234
-16:56-56 on 234
-16:57-63 103 on 234
-16:64-74 on 234
+16:39-39 223 on 234 bold
+16:40-74 on 234
 16:75-75 223 on 234
 16:77-78 103
 17:0-0 223 on 234
@@ -240,10 +236,16 @@
 17:6-12 on 234
 17:13-16 103 on 234
 17:17-38 on 234
-17:39-39 223 on 234 bold
-17:40-40 on 234
-17:41-41 223 on 234 bold
-17:42-74 on 234
+17:39-41 223 on 234 bold
+17:42-48 on 234
+17:49-50 103 on 234
+17:51-51 on 234
+17:52-53 103 on 234
+17:54-54 on 234
+17:55-55 103 on 234
+17:56-56 on 234
+17:57-63 103 on 234
+17:64-74 on 234
 17:75-75 223 on 234
 17:77-78 103
 18:0-0 223 on 234
@@ -257,7 +259,11 @@
 18:20-23 103 on 234
 18:24-24 on 234
 18:25-28 103 on 234
-18:29-74 on 234
+18:29-38 on 234
+18:39-39 223 on 234 bold
+18:40-40 on 234
+18:41-41 223 on 234 bold
+18:42-74 on 234
 18:75-75 223 on 234
 19:0-0 223 on 234
 19:1-2 on 234

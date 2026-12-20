@@ -9,6 +9,7 @@
 - In a repository that is not registered, `nook` asks whether to add it. Yes does the same as `nook init`.
 - When the input or the output is not a terminal, `nook` prints the help instead.
 - Leave with `q` pressed twice, `ctrl+c` pressed twice, or `:q`. The tasks keep running.
+- `?` [explains](#help) the words and marks of the screen that you see.
 - When the connection to the daemon is lost, a line below the first row says so and the tasks may be out of date. The terminal UI connects again when the daemon is back, but does not start one. After an update of `nook`, leave it and open it again.
 
 ## The board
@@ -24,6 +25,8 @@ The tasks are in four groups.
 
 From 100 columns on, the groups are columns. From 118 columns on, the list of projects is beside them. If there are enough rows, a box below them shows the signals of the chosen task, its gates, how many commits and files it has, and its prompt. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was merged, cleaned, or dropped is not on the board. The first row counts it as closed, and `v` [lists it](#the-closed-tasks).
 
+### The marks on a card
+
 A card shows the mark and the number of the task, how long it has been in its state, the first line of its prompt, what it is doing or why it stopped, and how far it is.
 
 | Mark | Of a task | Of a step in `✓agent ✓gates ?you ·PR` |
@@ -37,6 +40,8 @@ A card shows the mark and the number of the task, how long it has been in its st
 | `-` | | Not needed: no one had to decide |
 
 `PR` is `✓` once the [pull request](#pull-requests) has the last commit of the task, and `·` before. What happens to it on GitHub is [on the card and in the details](#after-the-pull-request-is-open).
+
+### The keys of the board
 
 | Key | What it does |
 |---|---|
@@ -57,6 +62,7 @@ A card shows the mark and the number of the task, how long it has been in its st
 | `O` | Opens the pull request of the chosen task on GitHub, or else its issue |
 | `v` | Lists [the closed tasks](#the-closed-tasks), as a click on their number in the first row does |
 | `space` | Lists what you can do here, with the keys |
+| `?` | Opens [the help](#help) |
 | `:` | Takes [a command](#commands) |
 
 A click chooses a card, and a click on the chosen card opens its details. The wheel moves through the column under the pointer. The buttons in the last row, also those of the details, do the same as their keys when you click them.
@@ -83,6 +89,7 @@ Either the board or the list has the keys. The other one steps back: the board f
 | `D` | Removes the project from Nook |
 | `b` | Hides the list |
 | `space` | Lists what you can do here, with the keys |
+| `?` | Opens [the help](#help) |
 
 A click on a project opens its board. A click on the name of the project in the first row, or on the number of tasks elsewhere, opens the list. Each project keeps its chosen card.
 
@@ -112,7 +119,7 @@ The details open over the board. The list has everything there is to look at, an
 | `O` | Opens the pull request of the task on GitHub, or its issue if it has no pull request or while what was asked is chosen |
 | `e` | Shows the standard error of a log instead of its standard output, and back |
 | `tab`, `shift+tab` | Opens the next or the previous task that needs you |
-| `space`, `:` | As on the board |
+| `space`, `?`, `:` | As on the board |
 | `q`, `esc` | Goes one step back: from the text to the list, and from the list to the board, or to the closed tasks if you came from there |
 
 A click on an item chooses it, a click on the text gives it the keys, and a click on `✕` or outside closes the details. The wheel moves what is under the pointer.
@@ -247,7 +254,7 @@ Every key and everything you paste goes to the agent, also `ctrl+c` and `esc`. O
 | `f` | Ends the session. Nook commits the changes and runs the gates |
 | `q`, `esc` | Goes back to the details. The agent goes on |
 | `j`, `k`, `down`, `up`, `ctrl+d`, `ctrl+u` | Scrolls back to what the agent printed before, and forward again |
-| `s`, `n`, `o`, `O`, `space`, `:` | As in the details |
+| `s`, `n`, `o`, `O`, `space`, `?`, `:` | As in the details |
 
 The line above the screen of the agent says where the conversation stands:
 
@@ -312,9 +319,46 @@ Nook asks GitHub about once a minute, and right after a push. The details show t
 - **If GitHub does not answer,** the details show what it said last and how old that is. No task moves because of it, and Nook asks less often until there is an answer.
 - A pull request that was closed and opened again on GitHub is followed again after `p`.
 
+## Gates
+
+A gate is a command that judges a change, such as the tests of your project. You give it a name and write it into `nook.toml` as a `[[gate]]`. It passes if it exits with code 0. Only that result counts, not what the agent reports.
+
+| `on_fail` | If the gate does not pass |
+|---|---|
+| `"fail"`, the default | The task is Failed |
+| `"review"` | The task is Needs review, and you judge the result. These gates run only after all the others passed |
+
+- A task without any gate is Needs review, because nothing was checked.
+- A task can be Needs review although every gate passed, for example because it changed nothing, changed a protected file, or removed a test. Each such reason is a signal in the details.
+- `~/.nook/nook.toml` has settings for every project. If the `nook.toml` of a project has any `[[gate]]`, only those run.
+- `c` runs the gates again on the same commit, and `t` lets the agent [fix what did not pass](#fix-what-is-wrong).
+
+## Agents
+
+An agent is a program that writes code, such as Claude Code. Each `[[agent]]` in `nook.toml` gives one a name and says how to start it.
+
+- The first one is used unless you choose another one in the dialog for a new task, or when you run a task again.
+- `prompt` is a text around what you write, and `{task}` in it stands for that. In `args`, `{prompt}` stands for the whole text.
+- [Talking with an agent](#talking-with-the-agent) needs `interactive_args`.
+- An agent in the `nook.toml` of a project replaces the one with the same name in `~/.nook/nook.toml`.
+
+The `nook.toml` that `nook init` creates explains every setting.
+
+## Help
+
+`?` explains the columns, the marks, the gates, and everything else that has a name on the screen, in nine topics. It opens at the topic that fits the screen, and a click on `? help` in the first row, or on `?` in the top line of a task, does the same.
+
+| Key | What it does |
+|---|---|
+| `j`, `k`, `down`, `up`, `tab`, `shift+tab`, the wheel | Goes to the next or the previous topic |
+| `enter`, or a click on the link | Opens the part of this page about the topic in the browser |
+| `?`, `q`, `esc` | Closes the help |
+
+A click on `✕` or outside closes it too. The screen behind it is as it was. In a text field, and while you type to the agent, `?` is a character like any other.
+
 ## Commands
 
-`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `fix`, `retry`, `recheck`, `pr`, or `drop`. `:talk` does the same as `i`, and `:closed` the same as `v`. It is always about the chosen task.
+`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `fix`, `retry`, `recheck`, `pr`, or `drop`. `:talk` does the same as `i`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
 
 - Text after `new`, `approve`, `retry`, and `drop` is put into the dialog: `:new Fix the login`.
 - `:reject <reason>` rejects the task at once. If another task was chosen while you typed, nothing happens.
@@ -347,6 +391,8 @@ The fields for finding and for a command have one line, and so have the note of 
 `/` takes these for the same: both cases, full and half width (`ガ` and `ｶﾞ`), and an accent that is part of the letter or a code point of its own.
 
 ## Keys outside a text field
+
+`space` lists the keys of the screen that you see. They are also in the tables about [the board](#the-keys-of-the-board), [the projects](#projects), [the details](#the-details-of-a-task), [the closed tasks](#the-closed-tasks), [the actions](#what-you-can-do-with-a-task), and [the conversation](#the-keys).
 
 The keys are English letters. Full-width letters and the full-width space work too, so you do not have to turn off an input method that types them. For a letter of another script, a message asks you to switch.
 

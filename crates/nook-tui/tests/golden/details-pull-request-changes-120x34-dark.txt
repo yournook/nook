@@ -1,6 +1,6 @@
- nook app                                                                   6 need you  4/4 running  1 queued  3 closed
+ nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
-  Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ✕ ━┓ 2
+  Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                           fix gives the review to the agent ┃──
 ▌ 1 ┃ ? undecided  PR #40 changes requested                                                         tab next task  ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… │
@@ -37,7 +37,13 @@
 0:1-4 #5b4e74 on #1c1c2b bold
 0:5-5 on #1c1c2b
 0:6-8 #5b5e73 on #1c1c2b bold
-0:9-74 on #1c1c2b
+0:9-9 on #1c1c2b
+0:10-10 on #252536
+0:11-11 #6b635b on #252536 bold
+0:12-12 on #252536
+0:13-16 #5b5e73 on #252536
+0:17-17 on #252536
+0:18-74 on #1c1c2b
 0:75-75 on #6b635b
 0:76-76 #191927 on #6b635b bold
 0:77-77 on #6b635b
@@ -68,11 +74,15 @@
 2:22-29 yellow bold
 2:31-35 yellow bold
 2:37-45 yellow bold
-2:47-95 yellow
-2:97-100 dim
-2:102-103 dim
-2:105-105 dim
-2:107-108 dim
+2:47-91 yellow
+2:93-96 dim
+2:98-99 dim
+2:101-101 dim
+2:103-104 dim
+2:106-106 yellow
+2:107-107 on surface
+2:108-108 yellow on surface bold
+2:109-109 on surface
 2:110-110 yellow
 2:111-111 on surface
 2:112-112 on surface bold

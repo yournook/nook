@@ -1,5 +1,5 @@
- nook app                           4 need you  3/4 running  1 queued  1 closed
- ┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ✕ ━┓
+ nook app  ? help                   4 need you  3/4 running  1 queued  1 closed
+ ┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                      fix and talk go back ┃
  ┃ ✗ failed  test: exit code 101                               tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
@@ -27,7 +27,13 @@
 0:1-4 #c6adea on #eceef3 bold
 0:5-5 on #eceef3
 0:6-8 #b0b3be on #eceef3 bold
-0:9-34 on #eceef3
+0:9-9 on #eceef3
+0:10-10 on #e3e5ec
+0:11-11 #cdbc9f on #e3e5ec bold
+0:12-12 on #e3e5ec
+0:13-16 #b0b3be on #e3e5ec
+0:17-17 on #e3e5ec
+0:18-34 on #eceef3
 0:35-35 on #cdbc9f
 0:36-36 #f5f6f9 on #cdbc9f bold
 0:37-37 on #cdbc9f
@@ -55,11 +61,15 @@
 1:12-15 red bold
 1:17-22 red bold
 1:24-25 red bold
-1:27-57 red
-1:59-62 dim
-1:64-65 dim
-1:67-67 dim
-1:69-71 dim
+1:27-53 red
+1:55-58 dim
+1:60-61 dim
+1:63-63 dim
+1:65-67 dim
+1:69-69 red
+1:70-70 on surface
+1:71-71 yellow on surface bold
+1:72-72 on surface
 1:73-73 red
 1:74-74 on surface
 1:75-75 on surface bold

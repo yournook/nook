@@ -1,0 +1,481 @@
+ nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
+                     │
+  Projects           │ Queued         1   Working              4   Needs you                  6   Ready              2
+                     │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ────────── 0s ─╮ ┏━ ? 18 ━━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────── 5h ─╮
+▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread message… │ ┃ Add rate limiting to the … ┃ │ Use the new logge… │
+          ╭─ help ─────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮ passed │
+          │                        │                                                                         │────────╯
+          │ The columns            │ ● ○         A reason to look at, and one that you have looked at.       │
+          │ The projects           │ a approve   Accepts every reason. Its branch is then pushed, never      │─── 1d ─╮
+          │ The line on a card     │             merged.                                                     │unused… │
+          │ Gates                  │ r reject    Says what is wrong. The task stays.                         │ passed │
+          │ Approve, reject, drop  │ t fix       The agent fixes what is wrong, or runs again.               │────────╯
+          │ Talking to the agent   │ c recheck   Only the gates run again.                                   │
+          │ GitHub                 │ s stop      Stops the agent or the gates.                               │
+          │ Agents                 │ D drop      Ends it. Keeps its branch and logs.                         │
+          │ Keys                   │                                                                         │
+          │                        │ o           Shows what was asked.                                       │
+          │                        │ e           Shows the other output of a log.                            │
+          │                        │                                                                         │
+          │                        │                                                                         │
+          │                        │                                                                         │
+          │                        │                                                                         │
+          │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui.md          │
+          │                        │ #what-you-can-do-with-a-task                                            │
+          │                        │                                                                         │
+          │  enter read more   esc close   j k  topic                                                        │─────────╮
+          ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯         │
+                     ││ ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock                     …  │
+                     ││ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                3 commits, 6 files  │
+                     ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task    h j k l move  / find
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-74 on panel
+0:75-75 on yellow
+0:76-76 ink on yellow bold
+0:77-77 on yellow
+0:78-81 ink on yellow bold
+0:82-82 on yellow
+0:83-85 ink on yellow bold
+0:86-86 on yellow
+0:87-87 on panel
+0:88-90 dim on panel
+0:91-91 on panel
+0:92-98 dim on panel
+0:99-100 on panel
+0:101-101 dim on panel
+0:102-102 on panel
+0:103-108 dim on panel
+0:109-110 on panel
+0:111-111 dim on panel
+0:112-112 on panel
+0:113-118 dim on panel
+0:119-119 on panel
+1:21-21 line
+2:2-9 mauve bold
+2:21-21 line
+2:23-28 dim bold
+2:38-38 dim bold
+2:42-48 blue bold
+2:63-63 blue bold
+2:67-71 yellow bold
+2:73-75 yellow bold
+2:94-94 yellow bold
+2:98-102 green bold
+2:117-117 green bold
+3:21-21 line
+3:23-38 dim
+3:42-63 blue
+3:67-94 yellow
+3:98-117 green
+4:0-0 dim on surface
+4:1-1 on surface
+4:2-2 dim on surface
+4:3-3 on surface
+4:4-6 on surface bold
+4:7-20 on surface
+4:21-23 line
+4:25-25 dim bold
+4:27-28 dim
+4:30-33 line
+4:35-36 dim
+4:38-39 line
+4:41-42 line
+4:44-44 blue bold
+4:46-47 dim
+4:49-58 line
+4:60-61 dim
+4:63-64 line
+4:66-67 yellow on surface
+4:68-68 on surface
+4:69-69 yellow on surface bold
+4:70-70 on surface
+4:71-72 dim on surface
+4:73-73 on surface
+4:74-88 yellow on surface
+4:89-89 on surface
+4:90-92 dim on surface
+4:93-93 on surface
+4:94-95 yellow on surface
+4:97-98 line
+4:100-100 green bold
+4:102-103 dim
+4:105-112 line
+4:114-115 dim
+4:117-118 line
+5:0-0 dim on surface
+5:1-2 on surface
+5:3-3 on yellow
+5:4-5 ink on yellow bold
+5:6-6 on yellow
+5:7-7 on surface
+5:8-9 blue on surface
+5:10-11 on surface
+5:12-13 dim on surface
+5:14-15 on surface
+5:16-17 green on surface
+5:18-20 on surface
+5:21-22 line
+5:39-39 line
+5:41-41 line
+5:64-64 line
+5:66-66 yellow on surface
+5:67-67 on surface
+5:68-70 on surface bold
+5:71-71 on surface
+5:72-75 on surface bold
+5:76-76 on surface
+5:77-84 on surface bold
+5:85-85 on surface
+5:86-87 on surface bold
+5:88-88 on surface
+5:89-91 on surface bold
+5:92-92 on surface
+5:93-93 on surface bold
+5:94-94 on surface
+5:95-95 yellow on surface
+5:97-97 line
+5:118-118 line
+6:10-11 blue on panel
+6:12-12 on panel
+6:13-16 blue on panel bold
+6:17-17 on panel
+6:18-104 blue on panel
+6:105-105 on surface
+6:106-106 on surface bold
+6:107-107 on surface
+6:108-109 blue on panel
+6:111-116 dim
+6:118-118 line
+7:10-10 blue on panel
+7:11-34 on panel
+7:35-35 line on panel
+7:36-108 on panel
+7:109-109 blue on panel
+7:110-118 line
+8:10-10 blue on panel
+8:11-34 on panel
+8:35-35 line on panel
+8:36-36 on panel
+8:37-37 yellow on panel bold
+8:38-38 on panel
+8:39-39 yellow on panel bold
+8:40-108 on panel
+8:109-109 blue on panel
+9:10-10 blue on panel
+9:11-34 on panel
+9:35-35 line on panel
+9:36-36 on panel
+9:37-37 green on panel bold
+9:38-38 on panel
+9:39-45 green on panel bold
+9:46-108 on panel
+9:109-109 blue on panel
+9:110-112 line
+9:114-115 dim
+9:117-118 line
+10:10-10 blue on panel
+10:11-34 on panel
+10:35-35 line on panel
+10:36-108 on panel
+10:109-109 blue on panel
+10:118-118 line
+11:10-10 blue on panel
+11:11-34 on panel
+11:35-35 line on panel
+11:36-36 on panel
+11:37-37 red on panel bold
+11:38-38 on panel
+11:39-44 red on panel bold
+11:45-108 on panel
+11:109-109 blue on panel
+11:111-116 dim
+11:118-118 line
+12:10-10 blue on panel
+12:11-11 on surface
+12:12-19 blue on surface bold
+12:20-20 on surface
+12:21-27 blue on surface bold
+12:28-28 on surface
+12:29-32 blue on surface bold
+12:33-33 on surface
+12:34-34 on panel
+12:35-35 line on panel
+12:36-36 on panel
+12:37-37 blue on panel bold
+12:38-38 on panel
+12:39-41 blue on panel bold
+12:42-108 on panel
+12:109-109 blue on panel
+12:110-118 line
+13:10-10 blue on panel
+13:11-34 on panel
+13:35-35 line on panel
+13:36-36 on panel
+13:37-37 blue on panel bold
+13:38-38 on panel
+13:39-45 blue on panel bold
+13:46-108 on panel
+13:109-109 blue on panel
+14:10-10 blue on panel
+14:11-34 on panel
+14:35-35 line on panel
+14:36-36 on panel
+14:37-37 red on panel bold
+14:38-38 on panel
+14:39-42 red on panel bold
+14:43-108 on panel
+14:109-109 blue on panel
+15:10-10 blue on panel
+15:11-34 on panel
+15:35-35 line on panel
+15:36-36 on panel
+15:37-37 red on panel bold
+15:38-38 on panel
+15:39-42 red on panel bold
+15:43-108 on panel
+15:109-109 blue on panel
+16:10-10 blue on panel
+16:11-34 on panel
+16:35-35 line on panel
+16:36-108 on panel
+16:109-109 blue on panel
+17:10-10 blue on panel
+17:11-34 on panel
+17:35-35 line on panel
+17:36-36 on panel
+17:37-37 yellow on panel bold
+17:38-108 on panel
+17:109-109 blue on panel
+18:10-10 blue on panel
+18:11-34 on panel
+18:35-35 line on panel
+18:36-36 on panel
+18:37-37 yellow on panel bold
+18:38-108 on panel
+18:109-109 blue on panel
+19:10-10 blue on panel
+19:11-34 on panel
+19:35-35 line on panel
+19:36-108 on panel
+19:109-109 blue on panel
+20:10-10 blue on panel
+20:11-34 on panel
+20:35-35 line on panel
+20:36-108 on panel
+20:109-109 blue on panel
+21:10-10 blue on panel
+21:11-34 on panel
+21:35-35 line on panel
+21:36-108 on panel
+21:109-109 blue on panel
+22:10-10 blue on panel
+22:11-34 on panel
+22:35-35 line on panel
+22:36-108 on panel
+22:109-109 blue on panel
+23:10-10 blue on panel
+23:11-34 on panel
+23:35-35 line on panel
+23:36-36 on panel
+23:37-98 blue on panel underlined
+23:99-108 on panel
+23:109-109 blue on panel
+24:10-10 blue on panel
+24:11-34 on panel
+24:35-35 line on panel
+24:36-36 on panel
+24:37-64 blue on panel underlined
+24:65-108 on panel
+24:109-109 blue on panel
+25:10-10 blue on panel
+25:11-34 on panel
+25:35-35 line on panel
+25:36-108 on panel
+25:109-109 blue on panel
+26:10-10 blue on panel
+26:11-11 on panel
+26:12-12 on blue
+26:13-17 ink on blue bold
+26:18-18 on blue
+26:19-22 ink on blue bold
+26:23-23 on blue
+26:24-27 ink on blue bold
+26:28-28 on blue
+26:29-29 on panel
+26:30-30 on surface
+26:31-33 yellow on surface bold
+26:34-40 on surface
+26:41-42 on panel
+26:43-43 dim on panel
+26:44-44 on panel
+26:45-45 dim on panel
+26:46-47 on panel
+26:48-52 dim on panel
+26:53-108 on panel
+26:109-109 blue on panel
+26:110-119 yellow on panel
+27:10-109 blue on panel
+27:110-118 on panel
+27:119-119 yellow on panel
+28:21-21 line
+28:22-22 yellow on panel
+28:23-23 on panel
+28:24-24 yellow on panel
+28:25-25 on panel
+28:26-34 on panel bold
+28:35-35 on panel
+28:36-39 on panel bold
+28:40-40 on panel
+28:41-47 on panel bold
+28:48-48 on panel
+28:49-69 dim on panel
+28:70-72 on panel
+28:73-73 yellow on panel
+28:74-74 on panel
+28:75-78 on panel bold
+28:79-79 on panel
+28:80-83 on panel bold
+28:84-84 on panel
+28:85-94 dim on panel
+28:95-115 on panel
+28:116-116 dim on panel
+28:117-118 on panel
+28:119-119 yellow on panel
+29:21-21 line
+29:22-22 yellow on panel
+29:23-23 on panel
+29:24-28 dim on panel
+29:29-30 on panel
+29:31-31 green on panel
+29:32-32 on panel
+29:33-38 green on panel
+29:39-40 on panel
+29:41-41 green on panel
+29:42-42 on panel
+29:43-46 green on panel
+29:47-48 on panel
+29:49-49 green on panel
+29:50-50 on panel
+29:51-54 green on panel
+29:55-56 on panel
+29:57-57 red on panel
+29:58-58 on panel
+29:59-66 red on panel
+29:67-98 on panel
+29:99-99 dim on panel
+29:100-100 on panel
+29:101-108 dim on panel
+29:109-109 on panel
+29:110-110 dim on panel
+29:111-111 on panel
+29:112-116 dim on panel
+29:117-118 on panel
+29:119-119 yellow on panel
+30:21-21 line
+30:22-22 yellow on panel
+30:23-23 on panel
+30:24-28 blue on panel
+30:29-29 on panel
+30:30-32 blue on panel
+30:33-34 on panel
+30:35-37 dim on panel
+30:38-38 on panel
+30:39-42 dim on panel
+30:43-43 on panel
+30:44-51 dim on panel
+30:52-52 on panel
+30:53-54 dim on panel
+30:55-55 on panel
+30:56-58 dim on panel
+30:59-59 on panel
+30:60-64 dim on panel
+30:65-65 on panel
+30:66-73 dim on panel
+30:74-75 on panel
+30:76-77 dim on panel
+30:78-78 on panel
+30:79-86 dim on panel
+30:87-87 on panel
+30:88-90 dim on panel
+30:91-91 on panel
+30:92-94 dim on panel
+30:95-95 on panel
+30:96-104 dim on panel
+30:105-105 on panel
+30:106-107 dim on panel
+30:108-108 on panel
+30:109-112 dim on panel
+30:113-113 on panel
+30:114-116 dim on panel
+30:117-118 on panel
+30:119-119 yellow on panel
+31:21-21 line
+31:22-119 yellow on panel
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 line
+33:0-0 on panel
+33:1-1 on surface
+33:2-6 yellow on surface bold
+33:7-12 on surface
+33:13-13 on panel
+33:14-14 on surface
+33:15-19 yellow on surface bold
+33:20-25 on surface
+33:26-26 on panel
+33:27-27 on surface
+33:28-28 yellow on surface bold
+33:29-37 on surface
+33:38-38 on panel
+33:39-39 on surface
+33:40-40 yellow on surface bold
+33:41-48 on surface
+33:49-49 on panel
+33:50-50 on surface
+33:51-51 yellow on surface bold
+33:52-57 on surface
+33:58-58 on panel
+33:59-59 on surface
+33:60-60 yellow on surface bold
+33:61-69 on surface
+33:70-70 on panel
+33:71-71 on surface
+33:72-72 yellow on surface bold
+33:73-78 on surface
+33:79-79 on panel
+33:80-80 on surface
+33:81-81 yellow on surface bold
+33:82-86 on surface
+33:87-87 on panel
+33:88-88 on surface
+33:89-89 yellow on surface bold
+33:90-95 on surface
+33:96-98 on panel
+33:99-99 dim on panel
+33:100-100 on panel
+33:101-101 dim on panel
+33:102-102 on panel
+33:103-103 dim on panel
+33:104-104 on panel
+33:105-105 dim on panel
+33:106-106 on panel
+33:107-110 dim on panel
+33:111-112 on panel
+33:113-113 dim on panel
+33:114-114 on panel
+33:115-118 dim on panel
+33:119-119 on panel

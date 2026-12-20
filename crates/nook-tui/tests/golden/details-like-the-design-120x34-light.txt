@@ -1,6 +1,6 @@
- nook app                                                                   6 need you  4/4 running  1 queued  3 closed
+ nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
-  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ✕ ━┓ 2
+  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
 ▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃… │
@@ -37,7 +37,13 @@
 0:1-4 #c6adea on #eceef3 bold
 0:5-5 on #eceef3
 0:6-8 #b0b3be on #eceef3 bold
-0:9-74 on #eceef3
+0:9-9 on #eceef3
+0:10-10 on #e3e5ec
+0:11-11 #cdbc9f on #e3e5ec bold
+0:12-12 on #e3e5ec
+0:13-16 #b0b3be on #e3e5ec
+0:17-17 on #e3e5ec
+0:18-74 on #eceef3
 0:75-75 on #cdbc9f
 0:76-76 #f5f6f9 on #cdbc9f bold
 0:77-77 on #cdbc9f
@@ -71,11 +77,15 @@
 2:36-38 yellow bold
 2:40-44 yellow bold
 2:46-53 yellow bold
-2:55-94 yellow
-2:96-99 dim
-2:101-102 dim
-2:104-104 dim
-2:106-108 dim
+2:55-90 yellow
+2:92-95 dim
+2:97-98 dim
+2:100-100 dim
+2:102-104 dim
+2:106-106 yellow
+2:107-107 on surface
+2:108-108 yellow on surface bold
+2:109-109 on surface
 2:110-110 yellow
 2:111-111 on surface
 2:112-112 on surface bold

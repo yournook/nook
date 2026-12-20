@@ -1,4 +1,4 @@
- nook project-9                                         0 need you  1/4 running
+ nook project-9  ? help                                 0 need you  1/4 running
                      │
   Projects           │                    the agent works                    1m
                      │
@@ -27,7 +27,11 @@
 0:1-4 mauve on panel bold
 0:5-5 on panel
 0:6-14 on panel bold
-0:15-55 on panel
+0:15-15 on panel
+0:16-16 on surface
+0:17-17 yellow on surface bold
+0:18-23 on surface
+0:24-55 on panel
 0:56-56 dim on panel
 0:57-57 on panel
 0:58-61 dim on panel

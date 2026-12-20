@@ -1,4 +1,4 @@
- nook app                                    16 need you  8/4 running  8 queued
+ nook app  ? help                            16 need you  8/4 running  8 queued
  Needs you 16
   ✗ 40  Task number 40                    because of the test                1h
   ✗ 35  Task number 35                    because of the test               56m
@@ -25,6 +25,7 @@
 --- styles
 0:1-4 bold
 0:6-8 bold
+0:11-11 bold
 0:44-44 reversed
 0:45-46 bold | reversed
 0:47-47 reversed

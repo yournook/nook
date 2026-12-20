@@ -1,5 +1,5 @@
- nook app                                        nothing needs you  1/4 running
- ┏━ ▸  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 8m ━ ✕ ━┓
+ nook app  ? help                                nothing needs you  1/4 running
+ ┏━ ▸  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 8m ━ ? ━ ✕ ━┓
  ┃ ▸ agent ─ · gates ─ · you ─ · PR               finish goes on to the gates ┃
  ┃ ? undecided  your turn                             ctrl+g a it is decided  ┃
  ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃
@@ -27,7 +27,13 @@
 0:1-4 #c6adea on #eceef3 bold
 0:5-5 on #eceef3
 0:6-8 #b0b3be on #eceef3 bold
-0:9-48 on #eceef3
+0:9-9 on #eceef3
+0:10-10 on #e3e5ec
+0:11-11 #cdbc9f on #e3e5ec bold
+0:12-12 on #e3e5ec
+0:13-16 #b0b3be on #e3e5ec
+0:17-17 on #e3e5ec
+0:18-48 on #eceef3
 0:49-55 #c1c4ce on #eceef3
 0:56-56 on #eceef3
 0:57-61 #c1c4ce on #eceef3
@@ -43,11 +49,15 @@
 1:7-10 mauve bold
 1:12-17 mauve bold
 1:19-19 mauve bold
-1:21-59 mauve
-1:61-64 dim
-1:66-66 dim
-1:68-68 dim
-1:70-71 dim
+1:21-55 mauve
+1:57-60 dim
+1:62-62 dim
+1:64-64 dim
+1:66-67 dim
+1:69-69 mauve
+1:70-70 on surface
+1:71-71 yellow on surface bold
+1:72-72 on surface
 1:73-73 mauve
 1:74-74 on surface
 1:75-75 on surface bold

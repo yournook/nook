@@ -1,4 +1,4 @@
- nook
+ nook  ? help
                      │
   Projects           │
                      │
@@ -24,6 +24,7 @@
   n add   space keys
 --- styles
 0:1-4 bold
+0:7-7 bold
 1:21-21 bold
 2:2-9 bold
 2:21-21 bold

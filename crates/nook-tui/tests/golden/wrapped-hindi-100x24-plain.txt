@@ -1,4 +1,4 @@
- nook app                                                                   9 need you  0/4 running
+ nook app  ? help                                                           9 need you  0/4 running
 
  Queued 0   Working              0   Needs you ↑2                        9   Ready               0
  ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ─────────────────────
@@ -25,6 +25,7 @@
 --- styles
 0:1-4 bold
 0:6-8 bold
+0:11-11 bold
 0:75-75 reversed
 0:76-76 bold | reversed
 0:77-77 reversed

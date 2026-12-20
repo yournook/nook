@@ -210,7 +210,9 @@ Drop a task:
 
 ## Help
 
-`?` opens the help, at most 100 cells wide. The topics are at the left, and the chosen one is explained at the right, with a link to the website.
+`?` opens the help, at most 100 cells wide and 22 rows tall, in `blue`. It opens at the topic that fits the screen. The topics are at the left, and the chosen one is explained at the right. A word or a key is bold `yellow`, unless it has a color of its own on the other screens. Below is the link to [terminal-ui.md](terminal-ui.md), underlined in `blue`, until the website has pages for the topics.
+
+Every mark and every key of the list above has a place in a topic, and all of a topic fits into 80 columns and 24 rows.
 
 ![The help, with the topic about the line on a card](images/terminal-ui/help.png)
 

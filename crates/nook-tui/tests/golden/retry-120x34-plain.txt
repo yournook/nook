@@ -1,4 +1,4 @@
- nook app                                                                   6 need you  4/4 running  1 queued  3 closed
+ nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
   Projects           │ Queued         1   Working              4   Needs you ↑1               6   Ready              2
                      │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
@@ -35,6 +35,7 @@
 --- styles
 0:1-4 bold
 0:6-8 bold
+0:11-11 bold
 0:75-75 reversed
 0:76-76 bold | reversed
 0:77-77 reversed

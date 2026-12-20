@@ -1,6 +1,6 @@
- nook app                                                                   4 need you  3/4 running  1 queued  1 closed
+ nook app  ? help                                                           4 need you  3/4 running  1 queued  1 closed
                      │
-  Pr┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ✕ ━┓ 1
+  Pr┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                        fix and talk go back ┃──
 ▌ 1 ┃ ✗ failed  test: exit code 101                                                                 tab next task  ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃  │
@@ -35,6 +35,8 @@
 --- styles
 0:1-4 dim
 0:6-8 dim
+0:11-11 dim
+0:13-16 dim
 0:76-76 dim
 0:78-81 dim
 0:83-85 dim
@@ -53,11 +55,13 @@
 2:15-18 bold
 2:20-25 bold
 2:27-28 bold
-2:30-94 bold
-2:96-99 dim
-2:101-102 dim
-2:104-104 dim
-2:106-108 dim
+2:30-90 bold
+2:92-95 dim
+2:97-98 dim
+2:100-100 dim
+2:102-104 dim
+2:106-106 bold
+2:108-108 bold
 2:110-110 bold
 2:112-112 bold
 2:114-115 bold

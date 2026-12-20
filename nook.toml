@@ -35,18 +35,12 @@ name = "test"
 command = "scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments"
 timeout = "30m"
 
-# Needs https://mutants.rs and https://nexte.st. --no-config ignores a
-# .cargo/mutants.toml, with which an agent could leave out its own code, and
-# --config-file ignores a .config/nextest.toml, which decides which tests run and
-# when they fail. --test-package adds the tests of the other packages, because
-# tests in nook-cli cover much of nook-core. --max-fail stops every test at the
-# first failure, which is enough to catch a mutant. --minimum-test-timeout leaves
-# time for the tests that fail only after they waited for 60 s. The timeout of the
-# gate is twice the time that a change with 135 mutants took.
+# The script says what it runs and why. The timeout is twice the time that a
+# change with 135 mutants took.
 [[gate]]
 name = "mutants"
-command = 'cargo mutants --no-config --jobs 2 --test-tool nextest --cargo-arg=--config-file=/dev/null --cargo-test-arg=--max-fail=1:immediate --minimum-test-timeout 120 --test-package nook-cli,nook-client,nook-core,nook-tui --in-diff "$NOOK_DIFF" --output "$NOOK_CHECK_DIR"'
-timeout = "90m"
+command = "scripts/mutants.sh"
+timeout = "45m"
 on_fail = "review"
 
 [[protect]]

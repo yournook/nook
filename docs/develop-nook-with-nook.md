@@ -47,7 +47,7 @@ Read the change with `nook task diff <task-id>`, also if the task passed.
 | Failed | Read the output with `nook task log <task-id> <gate>`. Then run `nook task retry <task-id> --prompt "..."`. |
 | Error | Read the reason in `nook status <task-id>`. Repair the cause, and run `nook task retry <task-id>`. |
 
-If the gate "mutants" did not pass, `nook task log <task-id> mutants` lists the changes to the code that no test noticed. Retry the task with a prompt that asks for the missing tests, or approve it if a test is not worth it. To retry a task that needs review, reject it first. The gate took 43 minutes for a change with 135 such changes to try. A much larger one can run past its timeout, and then the list is not complete.
+If the gate "mutants" did not pass, `nook task log <task-id> mutants` lists the changes to the code that no test noticed. Retry the task with a prompt that asks for the missing tests, or approve it if a test is not worth it. To retry a task that needs review, reject it first. The gate took 22 minutes to try 135 such changes. With many more, it can run past its timeout, and then the list is not complete.
 
 ## Open the pull request
 

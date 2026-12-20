@@ -146,8 +146,12 @@ fn a_task_keeps_the_issue_that_it_was_started_from_and_its_pull_request_closes_i
     terminal.wait_for_text(LONG, "New task for issue #52");
     terminal.send(b" Keep it short.");
     terminal.wait_for_text(LONG, "fixes #7. Keep it short.");
+    terminal.wait_for_text(LONG, "branch   limit-the-login ");
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "Created task 1.");
+    terminal.wait_for_text(LONG, "Created task 1 on limit-the-login.");
+    let task = fixture.store().task(id()).unwrap();
+    assert_eq!(task.branch, "limit-the-login");
+    assert!(task.worktree.ends_with("limit-the-login"), "{task:?}");
 
     let clean = "It has no limit.\n\nSee @someone, fixes #7.";
     let whole = format!("Limit the login\n\n{clean} Keep it short.");
@@ -218,8 +222,14 @@ fn an_issue_like_an_option_with_escape_sequences_arrives_as_one_text() {
     for intact in ["nook app", "New task for issue #3", "\"args\" = []"] {
         assert!(screen.contains(intact), "no {intact:?} on:\n{screen}");
     }
+    // The user changes the name of the branch.
+    terminal.send(b"\t\t\t-x");
+    terminal.wait_for_text(LONG, "branch   dangerously-skip-x ");
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "Created task 1.");
+    terminal.wait_for_text(LONG, "Created task 1 on dangerously-skip-x.");
+    let task = fixture.store().task(id()).unwrap();
+    assert_eq!(task.branch, "dangerously-skip-x");
+    assert!(task.worktree.ends_with("dangerously-skip-x"), "{task:?}");
 
     assert_eq!(
         fixture.passed(),
@@ -242,7 +252,7 @@ fn the_other_tab_works(set_up: impl FnOnce(&Fixture), says: &str) {
     terminal.send(OTHER_TAB);
     terminal.wait_for_text(LONG, "My own");
     terminal.send(b" task\r");
-    terminal.wait_for_text(LONG, "Created task 1.");
+    terminal.wait_for_text(LONG, "Created task 1 on nook/1.");
 
     assert_eq!(fixture.passed(), "My own task");
     assert_eq!(fixture.store().task(id()).unwrap().issue, None);

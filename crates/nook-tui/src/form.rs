@@ -72,6 +72,9 @@ pub(crate) struct Form {
     /// What was in the field before the user wrote anything.
     pub(crate) first: String,
     pub(crate) branch: Field,
+    /// The name that the branch gets from the title of the issue. It is in the field
+    /// until the user changes it, and empty without an issue.
+    pub(crate) suggested: String,
     /// Patterns with spaces between them.
     pub(crate) scope: Field,
     /// The names of the agents, once they were read.
@@ -147,6 +150,7 @@ impl Form {
             first,
             text: field,
             branch: Field::line(),
+            suggested: String::new(),
             scope: Field::line(),
             agents: None,
             chosen: None,
@@ -266,8 +270,23 @@ impl Form {
     pub(crate) fn has_text(&self) -> bool {
         self.text.text() != self.first
             || self.picker.has_text()
-            || !self.branch.text().is_empty()
+            || self.own_branch().is_some()
             || !self.scope.text().is_empty()
+    }
+
+    /// The name of the branch, if the user typed or changed it.
+    fn own_branch(&self) -> Option<&str> {
+        let name = self.branch.text().trim();
+        (!name.is_empty() && name != self.suggested).then_some(name)
+    }
+
+    /// Puts `name` into the field for the branch, unless the user has typed another one.
+    pub(crate) fn suggest_branch(&mut self, name: &str) {
+        if self.own_branch().is_none() {
+            self.branch = Field::line();
+            self.branch.insert(name);
+        }
+        name.clone_into(&mut self.suggested);
     }
 
     /// The agent that is marked: the one that the user chose, or else `last`, the
@@ -585,11 +604,12 @@ impl App {
                 if is_empty && !form.talks {
                     return Err("The prompt is empty.".to_owned());
                 }
-                let branch = form.branch.text().trim();
                 let scope = form.scope.text().split_whitespace();
                 let scope: Result<Vec<PathPattern>, _> = scope.map(str::parse).collect();
                 let scope = scope.map_err(|error| error.to_string())?;
-                let branch = (!branch.is_empty()).then(|| branch.to_owned());
+                // Without one, the daemon makes the same name from the title of the issue
+                // and adds a number if it is taken.
+                let branch = form.own_branch().map(str::to_owned);
                 let issue = match &form.way {
                     Way::Issue(issue) => Some(issue.clone()),
                     Way::Write | Way::Pick => None,
@@ -1037,8 +1057,10 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
     let id = task.id;
     let waits = task.state == TaskState::Queued;
     Bottom::Message(match purpose {
-        Purpose::New if waits => format!("Created task {id}. It waits for a slot."),
-        Purpose::New => format!("Created task {id}."),
+        Purpose::New if waits => {
+            format!("Created task {id} on {}. It waits for a slot.", task.branch)
+        }
+        Purpose::New => format!("Created task {id} on {}.", task.branch),
         Purpose::Act(Action::Approve, _) if goes_on => {
             format!("Approved task {id}. p opens a pull request. Nothing is merged.")
         }
@@ -1832,7 +1854,7 @@ mod tests {
         assert_eq!(app.spaces.shown().selected, Some(id(4)));
         assert_eq!(
             app.bottom,
-            Bottom::Message("Created task 4. It waits for a slot.".to_owned())
+            Bottom::Message("Created task 4 on nook/4. It waits for a slot.".to_owned())
         );
     }
 

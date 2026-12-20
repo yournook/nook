@@ -19,7 +19,7 @@
                      ││                                                                          │
                      ││ agent    claude   codex   tests                                          │
                      ││ [ ] Talk with the agent instead of letting it work alone                 │
-                     ││ branch   nook/<id>, unless you name one                                  │
+                     ││ branch   csv-files-show-broken-characters-in-excel                       │
                      ││ scope    any file, or patterns: src/** docs/*.md                         │
                      ││                                                                          │
                      ││                                                                          │
@@ -302,17 +302,7 @@
 21:21-21 241
 21:22-22 111 on 234
 21:23-31 on 234
-21:32-32 on 237
-21:33-42 103 on 237
-21:43-43 on 237
-21:44-49 103 on 237
-21:50-50 on 237
-21:51-53 103 on 237
-21:54-54 on 237
-21:55-58 103 on 237
-21:59-59 on 237
-21:60-62 103 on 237
-21:63-95 on 237
+21:32-95 on 237
 21:96-96 on 234
 21:97-97 111 on 234
 22:21-21 241

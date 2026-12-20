@@ -761,6 +761,35 @@ mod tests {
     }
 
     #[test]
+    fn a_task_has_the_first_line_of_its_note_until_a_person_decides() {
+        let home = TempHome::new();
+        let nook = NookDir::new(home.nook_dir());
+        let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+        let mut live = LiveTasks::default();
+        live.apply(snapshot_message(&store));
+        let mut seq = 0;
+        let mut note_after = |operation| {
+            run(&mut store, &operation);
+            for recorded in store.events_after(seq, usize::MAX >> 1).unwrap() {
+                seq = recorded.seq;
+                live.apply(Response::Event(Box::new(recorded)));
+            }
+            live.tasks().next().unwrap().note.clone()
+        };
+        let look = Some("look".to_owned());
+        let failed = Operation::Move {
+            task: 0,
+            to: TaskState::Failed,
+            interactive: None,
+        };
+
+        assert_eq!(note_after(Operation::Create(None)), None);
+        assert_eq!(note_after(Operation::LeaveNote { task: 0 }), look);
+        assert_eq!(note_after(failed), look);
+        assert_eq!(note_after(Operation::Decide { task: 0 }), None);
+    }
+
+    #[test]
     fn slots_are_replaced_and_other_messages_are_ignored() {
         let mut live = LiveTasks::default();
         assert_eq!(live.slots(), None);

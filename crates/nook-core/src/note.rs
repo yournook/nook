@@ -200,10 +200,7 @@ mod tests {
 
     use nook_test_support::TempHome;
 
-    use super::{
-        FORM, LINE_LIMIT, LastMessage, MESSAGE_LIMIT, NOTE_LIMIT, find, last_message, read, unread,
-        with_form,
-    };
+    use super::{FORM, LastMessage, MESSAGE_LIMIT, find, last_message, read, unread, with_form};
     use crate::event::{AgentNote, Decider, Decision, Event, RecordedEvent, StateChanged, Verdict};
     use crate::task::{TaskId, TaskState};
 
@@ -294,16 +291,18 @@ mod tests {
     #[test]
     fn a_long_note_is_cut_between_characters_and_says_so() {
         let in_form = |text: &str| format!("<nook-note>\n{text}\n</nook-note>");
-        let fits = "x".repeat(NOTE_LIMIT);
+        let cut = |text: &str| AgentNote {
+            is_cut: true,
+            ..note(text)
+        };
+        // A number and not the constant, so that a wrong constant is noticed.
+        let fits = "x".repeat(4096);
         assert_eq!(find(&in_form(&fits)), Some(note(&fits)));
+        assert_eq!(find(&in_form(&format!("{fits}x"))), Some(cut(&fits)));
 
         // Its last character starts at the last byte that fits.
-        let short = "x".repeat(NOTE_LIMIT - 1);
-        let cut = AgentNote {
-            is_cut: true,
-            ..note(&short)
-        };
-        assert_eq!(find(&in_form(&format!("{short}変"))), Some(cut));
+        let short = "x".repeat(4095);
+        assert_eq!(find(&in_form(&format!("{short}変"))), Some(cut(&short)));
     }
 
     #[test]
@@ -371,16 +370,22 @@ mod tests {
         assert_eq!(said("\n  a\n\nb\n\n"), whole("  a\n\nb"));
         assert_eq!(said(" \n\n"), None);
         assert_eq!(said(b"\xbfa\xffb"), whole("\u{fffd}a\u{fffd}b"));
-        let fits = "x".repeat(MESSAGE_LIMIT);
+        let cut = |text: &str| {
+            Some(LastMessage {
+                text: text.to_owned(),
+                is_cut: true,
+            })
+        };
+        // A number and not the constant, so that a wrong constant is noticed.
+        let fits = "x".repeat(16384);
         assert_eq!(said(&fits), whole(&fits));
+        assert_eq!(said(format!("x{fits}")), cut(&fits));
 
         // The first of the bytes that fit is in the middle of a character.
-        let end = "x".repeat(MESSAGE_LIMIT - 1);
-        let cut = Some(LastMessage {
-            text: end.clone(),
-            is_cut: true,
-        });
-        assert_eq!(said(format!("変{end}")), cut);
+        for (character, rest) in [("変", 1), ("🦀", 3)] {
+            let end = "x".repeat(16384 - rest);
+            assert_eq!(said(format!("{character}{end}")), cut(&end));
+        }
         // Each of these bytes becomes a longer character.
         let wide = said(vec![0xff; MESSAGE_LIMIT]).unwrap();
         assert!(wide.is_cut);
@@ -396,7 +401,7 @@ mod tests {
     #[test]
     fn one_line_stands_for_a_note() {
         assert_eq!(note("\n  a b \nc").first_line(), "a b");
-        let fits = "変".repeat(LINE_LIMIT);
+        let fits = "変".repeat(120);
         assert_eq!(note(&fits).first_line(), fits);
         assert_eq!(note(&format!("{fits}x")).first_line(), format!("{fits}…"));
     }

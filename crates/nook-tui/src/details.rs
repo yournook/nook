@@ -1603,6 +1603,10 @@ mod tests {
         let last = place(&shown, "look here");
         let (_, first) = place(&shown, "the old one");
         assert!(heading < last.1 && last.1 < first, "{shown}");
+        for (text, run) in [("look here", "run 2"), ("the old one", "run 1")] {
+            let row = shown.lines().find(|row| row.contains(text)).unwrap();
+            assert!(row.contains(run), "{row}");
+        }
         click(&mut app, last);
         let shown = screen(&mut app);
         assert!(shown.contains("note of the agent  run 2"), "{shown}");

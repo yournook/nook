@@ -200,12 +200,25 @@ fn the_last_message_of_every_run_can_be_read_after_a_retry() {
     let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);
     fixture.run("the first\n", PASSED);
-    fixture.agent_says("the second\n");
+    // Too long, so that it says which log has the rest.
+    fixture.agent_says(&format!("{}the second\n", "more\n".repeat(5000)));
     fixture.retry();
+    let details = fixture.details();
+    let logs = details["logs"].as_array().expect("logs is an array");
+    let log = logs
+        .iter()
+        .find(|log| log["run"] == 2 && log["name"] == "agent")
+        .and_then(|log| log["stdout"].as_str())
+        .expect("the agent of run 2 has a log");
+    let more = format!("The agent printed more before this: {log}\n");
 
-    assert_eq!(fixture.printed(&["task", "message", "1"]), "the second\n");
-    let first = ["task", "message", "1", "--run", "1"];
-    assert_eq!(fixture.printed(&first), "the first\n");
+    // The latest run has a last message, so nothing says which run it is from.
+    let said = fixture.nook(&["task", "message", "1"], 0);
+    assert!(stdout_of(&said).ends_with("more\nthe second\n"));
+    assert_eq!(stderr_of(&said), more);
+    let first = fixture.nook(&["task", "message", "1", "--run", "1"], 0);
+    assert_eq!(stdout_of(&first), "the first\n");
+    assert_eq!(stderr_of(&first), "");
 
     // The third one says nothing, so the one before it is the last that did.
     let _ = FakeAgent::new()
@@ -213,9 +226,12 @@ fn the_last_message_of_every_run_can_be_read_after_a_retry() {
         .write_to(fixture.home.path());
     fixture.retry();
     let said = fixture.nook(&["task", "message", "1"], 0);
-    assert_eq!(stdout_of(&said), "the second\n");
+    assert!(stdout_of(&said).ends_with("more\nthe second\n"));
     let why = "This is from run 2. Run 3 has no last message.\n";
-    assert_eq!(stderr_of(&said), why);
+    assert_eq!(stderr_of(&said), format!("{why}{more}"));
+    // The user asked for this run, so nothing has to say which one it is.
+    let second = fixture.nook(&["task", "message", "1", "--run", "2"], 0);
+    assert_eq!(stderr_of(&second), more);
 
     let silent = fixture.nook(&["task", "message", "1", "--run", "3"], 1);
     assert_eq!(stdout_of(&silent), "");

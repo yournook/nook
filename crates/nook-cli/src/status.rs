@@ -475,3 +475,36 @@ fn log_files(log: &StepLog) -> String {
     let stem = log.stdout.with_extension("");
     format!("{}.{{stdout,stderr}}", stem.display())
 }
+
+#[cfg(test)]
+mod tests {
+    use nook_core::event::AgentNote;
+    use nook_core::status::AgentReport;
+
+    use super::agent_sections;
+
+    #[test]
+    fn a_note_says_which_run_left_it_if_there_are_several() {
+        let left = |run, is_cut| AgentReport {
+            run,
+            agent: None,
+            prompt: None,
+            agent_prompt: None,
+            fix: Vec::new(),
+            last_message: None,
+            note: Some(AgentNote {
+                text: "look".to_owned(),
+                is_cut,
+                is_complete: true,
+            }),
+        };
+
+        let only = agent_sections(&[left(1, false)]);
+        assert_eq!(only, "\nnote of the agent\n  look\n");
+
+        let both = agent_sections(&[left(1, false), left(2, true)]);
+        let notes = "\nnote of the agent of run 1\n  look\n\
+             \nnote of the agent of run 2\n  look\n  (cut here, the last message has more)\n";
+        assert!(both.ends_with(notes), "{both}");
+    }
+}

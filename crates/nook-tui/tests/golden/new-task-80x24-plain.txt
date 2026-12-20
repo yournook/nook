@@ -1,7 +1,7 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  Needs you 6
  ▌╭─ New task ─────────────────────────────────────────────────────────── ✕ ─╮m
-  │  Write it   From a GitHub issue                                shift+tab │m
+  │  Write it   From a GitHub issue                                   ctrl+t │m
   │                                                                          │h
   │ What should the agent do?                                                │h
   │  Fix it                                                                  │m
@@ -55,7 +55,7 @@
 3:10-10 reversed
 3:11-12 bold | reversed
 3:13-13 reversed
-3:67-75 bold
+3:70-75 bold
 3:77-77 bold
 3:78-78 dim
 4:2-2 bold

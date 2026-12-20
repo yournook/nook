@@ -216,7 +216,7 @@ const GITHUB: Page = Page {
         says("PR", "Nook pushes a task that passed, and opens one."),
         says("p", "Does so by hand, once you confirm."),
         says("O", "Opens the pull request or the issue on GitHub."),
-        says("issue", "n and then shift+tab lists the open issues."),
+        says("issue", "n and then ctrl+t lists the open issues."),
         says(
             "review",
             "If it asks for changes, or a check fails, the task needs you. \

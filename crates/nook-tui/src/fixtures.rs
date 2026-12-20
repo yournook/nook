@@ -31,6 +31,7 @@ use ratatui::crossterm::event::{Event, KeyCode};
 
 use crate::app::{App, Update};
 use crate::asker::{Answer, Ask};
+use crate::parts::control;
 use crate::reader::{Piece, Read, Results, Source};
 use crate::session::{Command, What};
 use crate::space::Spaces;
@@ -1346,19 +1347,19 @@ pub(crate) fn text_like_the_design(source: &Source) -> [String; 2] {
     [text.to_owned(), String::new()]
 }
 
-/// Presses a key for each of `keys`, where a vertical tab is shift and tab, and
-/// `\u{19}` is down, and gives a dialog that asks for them the agents
+/// Presses a key for each of `keys`, where `\u{14}` is `ctrl+t`, as terminals send it,
+/// and `\u{19}` is down, and gives a dialog that asks for them the agents
 /// of a `nook.toml`, or what a pull request would be.
 pub(crate) fn press_keys(app: &mut App, keys: &str) {
     for key in keys.chars() {
-        let code = match key {
-            '\t' => KeyCode::Tab,
-            '\u{b}' => KeyCode::BackTab,
-            '\n' => KeyCode::Enter,
-            '\u{19}' => KeyCode::Down,
-            key => KeyCode::Char(key),
+        let key = match key {
+            '\t' => KeyCode::Tab.into(),
+            '\u{14}' => control('t'),
+            '\n' => KeyCode::Enter.into(),
+            '\u{19}' => KeyCode::Down.into(),
+            key => KeyCode::Char(key).into(),
         };
-        app.event(Event::Key(code.into()));
+        app.event(Event::Key(key));
     }
     match app.asks.pop() {
         Some(Ask::Repositories { form, .. }) => {

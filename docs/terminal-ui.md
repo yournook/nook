@@ -208,7 +208,8 @@ Each key but `i` opens a dialog, and nothing happens before you confirm it with 
 | `enter` | Confirms |
 | `esc`, or a click on `✕` | Closes the dialog without doing anything. A request that was already sent is not taken back |
 | `tab` | Goes to the next row |
-| `shift+tab` | Goes to the previous row. For a new task, switches between writing it and the [open issues](#tasks-from-an-issue) |
+| `shift+tab` | Goes to the previous row |
+| `ctrl+t` | For a new task, switches between writing it and the [open issues](#tasks-from-an-issue) |
 | `left`, `right` | Chooses another agent, in its row |
 | `space` | Chooses whether you talk with the agent, or turns the draft on or off, in its row |
 | `up`, `down` | Scrolls the reasons, what is wrong, or the text of a pull request, if they do not fit |
@@ -249,9 +250,9 @@ The dialog lists everything that is wrong, and one fix is for all of it. The age
 
 ## Tasks from an issue
 
-In the dialog for a new task, `shift+tab` or a click on `From a GitHub issue` lists the open issues of the repository, the newest first. Type to find one by its number, its title, or a label, choose it with `up` and `down`, and press `enter`. Its title and text are then in the field for the prompt. Read them, and change or add what you like, before `enter` starts the task.
+In the dialog for a new task, `ctrl+t` or a click on `From a GitHub issue` lists the open issues of the repository, the newest first. Type to find one by its number, its title, or a label, choose it with `up` and `down`, and press `enter`. Its title and text are then in the field for the prompt. Read them, and change or add what you like, before `enter` starts the task.
 
-- What you wrote in one tab is still there when you come back to it. `shift+tab` from the text of an issue goes back to the list.
+- What you wrote in one tab is still there when you come back to it. `ctrl+t` from the text of an issue goes back to the list.
 - An issue that a task was started from has the number of that task at the right, and `enter` opens the task. Once the task is closed, you can start another one.
 - Nook records the issue as you read it. If it changes on GitHub later, the task still shows the text from then, and below it the whole text that the agent got. `o` shows both.
 - Anyone can write an issue in a public repository. Nook removes escape sequences and other control characters from its text, and the agent gets it as one text. If the title begins with a character such as `-` or `/`, which could be an option or a command for the agent, the text begins with `Issue #52: ` instead.

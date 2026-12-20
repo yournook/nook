@@ -1,7 +1,7 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  Needs you 6
  ▌╭─ New task for issue #63 ───────────────────────────────────────────── ✕ ─╮m
-  │  Write it   From a GitHub issue                                shift+tab │m
+  │  Write it   From a GitHub issue                                   ctrl+t │m
   │                                                                          │h
   │ From issue #63. Change the text as you like.                             │h
   │  CSV files show broken characters in Excel                               │m
@@ -62,7 +62,7 @@
 3:29-29 reversed
 3:30-34 bold | reversed
 3:35-35 reversed
-3:67-75 bold
+3:70-75 bold
 3:77-77 bold
 3:78-78 dim
 4:2-2 bold

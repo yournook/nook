@@ -32,7 +32,7 @@ A change does not write a changelog, so do not add a `CHANGELOG.md`. The subject
 
 ### From the terminal UI
 
-Press `n`, and then `shift+tab` to [choose the issue](terminal-ui.md#tasks-from-an-issue). Its title and text become the prompt. The agent cannot read GitHub, so add what else it needs, such as a comment of the issue. `tab` goes to the branch and the scope, and `enter` starts the task.
+Press `n`, and then `ctrl+t` to [choose the issue](terminal-ui.md#tasks-from-an-issue). Its title and text become the prompt. The agent cannot read GitHub, so add what else it needs, such as a comment of the issue. `tab` goes to the branch and the scope, and `enter` starts the task.
 
 To talk to the agent instead, turn on [`Talk with the agent`](terminal-ui.md#talking-with-the-agent) in the same dialog.
 

@@ -9,7 +9,7 @@
           │ The columns            │ PR          Nook pushes a task that passed, and opens one.              │
           │ The projects           │ p           Does so by hand, once you confirm.                          │─── 1d ─╮
           │ The line on a card     │ O           Opens the pull request or the issue on GitHub.              │unused… │
-          │ Gates                  │ issue       n and then shift+tab lists the open issues.                 │ passed │
+          │ Gates                  │ issue       n and then ctrl+t lists the open issues.                    │ passed │
           │ Approve, reject, drop  │ review      If it asks for changes, or a check fails, the task needs    │────────╯
           │ Talking to the agent   │             you. t lets the agent fix it, i talks to it.                │
           │ GitHub                 │ merge       You do it on GitHub. Then nook closes the task.             │

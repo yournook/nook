@@ -304,6 +304,8 @@ mod tests {
     use crate::fixtures::{
         app, issue, issues, named, open, pull_request, render, results, talk_to, task, text,
     };
+    use crate::form::Row;
+    use crate::issues::Way;
     use crate::parts::control;
     use crate::theme::Scheme;
 
@@ -311,6 +313,11 @@ mod tests {
 
     fn press(app: &mut App, code: KeyCode) {
         app.event(Event::Key(KeyEvent::new(code, KeyModifiers::NONE)));
+    }
+
+    /// Presses the key for the other tab.
+    fn switch(app: &mut App) {
+        app.event(Event::Key(control('t')));
     }
 
     fn type_keys(app: &mut App, keys: &str) {
@@ -364,7 +371,7 @@ mod tests {
         );
         screen(&mut app);
         type_keys(&mut app, "n");
-        press(&mut app, KeyCode::BackTab);
+        switch(&mut app);
         shows(&mut app, "Asking GitHub…");
         give(&mut app, answer);
         app
@@ -460,21 +467,21 @@ mod tests {
     #[test]
     fn every_text_is_still_there_after_the_tabs_were_switched() {
         let mut app = picking(Ok(issues()));
-        press(&mut app, KeyCode::BackTab);
+        switch(&mut app);
         type_keys(&mut app, "My own task");
-        press(&mut app, KeyCode::BackTab);
+        switch(&mut app);
         type_keys(&mut app, "accents");
         press(&mut app, KeyCode::Enter);
         type_keys(&mut app, " More.");
         let changed = written(&app).to_owned();
 
         // From the text of the issue, over the issues, to the other tab and back.
-        press(&mut app, KeyCode::BackTab);
+        switch(&mut app);
         shows(&mut app, "#61");
         assert!(!screen(&mut app).contains("#63"));
-        press(&mut app, KeyCode::BackTab);
+        switch(&mut app);
         assert_eq!(written(&app), "My own task");
-        press(&mut app, KeyCode::BackTab);
+        switch(&mut app);
         press(&mut app, KeyCode::Enter);
         assert_eq!(written(&app), changed);
 
@@ -486,12 +493,102 @@ mod tests {
         assert_eq!(started(&mut app), ("My own task".to_owned(), None));
     }
 
+    /// What terminals send for shift and tab.
+    const SHIFT_TAB: [KeyEvent; 2] = [
+        KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT),
+        KeyEvent::new(KeyCode::Tab, KeyModifiers::SHIFT),
+    ];
+
+    #[test]
+    fn tab_goes_through_all_rows_of_a_new_task_and_shift_tab_goes_back() {
+        let rows = [
+            Row::Text,
+            Row::Agent,
+            Row::Talk,
+            Row::Branch,
+            Row::Scope,
+            Row::Text,
+        ];
+        let row = |app: &App| app.form.as_ref().unwrap().row.unwrap();
+        for from_issue in [false, true] {
+            for shift_tab in SHIFT_TAB {
+                let mut app = picking(Ok(issues()));
+                if from_issue {
+                    press(&mut app, KeyCode::Enter);
+                } else {
+                    switch(&mut app);
+                }
+                type_keys(&mut app, " Mine.");
+                let text = written(&app).to_owned();
+
+                assert_eq!(row(&app), rows[0]);
+                for expected in &rows[1..] {
+                    press(&mut app, KeyCode::Tab);
+                    assert_eq!(row(&app), *expected, "tab, {from_issue}");
+                }
+                for expected in rows.iter().rev().skip(1) {
+                    app.event(Event::Key(shift_tab));
+                    assert_eq!(row(&app), *expected, "{shift_tab:?}, {from_issue}");
+                }
+                assert_eq!(written(&app), text);
+            }
+        }
+    }
+
+    #[test]
+    fn tab_and_shift_tab_stay_in_the_only_row_of_the_issues() {
+        for key in SHIFT_TAB.into_iter().chain([KeyCode::Tab.into()]) {
+            let mut app = picking(Ok(issues()));
+            type_keys(&mut app, "c");
+            press(&mut app, KeyCode::Down);
+            let before = screen(&mut app);
+            app.event(Event::Key(key));
+            assert_eq!(screen(&mut app), before, "{key:?}");
+            type_keys(&mut app, "sv");
+            let find = app.form.as_ref().unwrap().picker.find.text();
+            assert_eq!(find, "csv", "{key:?}");
+        }
+    }
+
+    #[test]
+    fn the_key_for_the_other_tab_changes_no_text_and_works_in_every_row() {
+        let is_picking = |app: &App| app.form.as_ref().unwrap().way == Way::Pick;
+        for tabs in 0..5 {
+            let mut app = picking(Ok(issues()));
+            type_keys(&mut app, "ｃｓ");
+            switch(&mut app);
+            // As an input method gives it, with the cursor before the last character.
+            type_keys(&mut app, "検索を直");
+            press(&mut app, KeyCode::Left);
+            for _ in 0..tabs {
+                press(&mut app, KeyCode::Tab);
+            }
+            switch(&mut app);
+            assert!(is_picking(&app), "after {tabs} tabs");
+            type_keys(&mut app, "ｖ");
+            assert_eq!(app.form.as_ref().unwrap().picker.find.text(), "ｃｓｖ");
+            switch(&mut app);
+            type_keys(&mut app, "早く");
+            assert_eq!(written(&app), "検索を早く直", "after {tabs} tabs");
+        }
+
+        // Without ctrl it is a letter, also a full-width one, and with more it is nothing.
+        let mut app = picking(Ok(issues()));
+        switch(&mut app);
+        type_keys(&mut app, "tTｔ");
+        for modifiers in [KeyModifiers::ALT, KeyModifiers::CONTROL | KeyModifiers::ALT] {
+            app.event(Event::Key(KeyEvent::new(KeyCode::Char('t'), modifiers)));
+        }
+        assert!(!is_picking(&app));
+        assert_eq!(written(&app), "tTｔ");
+    }
+
     #[test]
     fn a_click_outside_keeps_a_text_that_is_not_on_the_screen() {
         let mut app = picking(Ok(issues()));
-        press(&mut app, KeyCode::BackTab);
+        switch(&mut app);
         type_keys(&mut app, "My own task");
-        press(&mut app, KeyCode::BackTab);
+        switch(&mut app);
         screen(&mut app);
         click(&mut app, Rect::new(0, 0, 1, 1));
         shows(&mut app, "Still open, to keep what you wrote.");
@@ -509,9 +606,9 @@ mod tests {
         assert_eq!(open, TaskId::new(2));
 
         let mut app = picking(Ok(issues()));
-        press(&mut app, KeyCode::BackTab);
+        switch(&mut app);
         type_keys(&mut app, "My own task");
-        press(&mut app, KeyCode::BackTab);
+        switch(&mut app);
         type_keys(&mut app, "rate limit");
         press(&mut app, KeyCode::Enter);
         shows(&mut app, "It has task 2.");
@@ -531,7 +628,7 @@ mod tests {
         let mut app = picking(Ok(issues()));
         press(&mut app, KeyCode::Esc);
         type_keys(&mut app, "vn");
-        press(&mut app, KeyCode::BackTab);
+        switch(&mut app);
         give(&mut app, Ok(issues()));
         type_keys(&mut app, "rate limit");
         press(&mut app, KeyCode::Enter);
@@ -581,7 +678,7 @@ mod tests {
             let mut app = picking(answer);
             shows(&mut app, says);
             press(&mut app, KeyCode::Enter);
-            press(&mut app, KeyCode::BackTab);
+            switch(&mut app);
             type_keys(&mut app, "My own task");
             press(&mut app, KeyCode::Enter);
             assert_eq!(started(&mut app), ("My own task".to_owned(), None));

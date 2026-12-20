@@ -6,7 +6,7 @@
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread message… │ ┃ Add rate limiting to the … ┃ │ Use the new logge… │
                      ││ waits for a s… │ │ setup                │ ┃ every check passed, but S… ┃ │ every check passed │
                      │╭─ New task ─────────────────────────────────────────────────────────── ✕ ─╮────────────────────╯
-                     ││  Write it   From a GitHub issue                                shift+tab │
+                     ││  Write it   From a GitHub issue                                   ctrl+t │
                      ││                                                                          │─ ✓ 10 ──────── 1d ─╮
                      ││ find  a word of the title, a label, or a number                          │ Remove the unused… │
                      ││                                                                          │ every check passed │
@@ -207,8 +207,8 @@
 8:49-49 on blue
 8:50-54 ink on blue bold
 8:55-55 on blue
-8:56-86 on panel
-8:87-95 yellow on panel bold
+8:56-89 on panel
+8:90-95 yellow on panel bold
 8:96-96 on panel
 8:97-97 blue on panel
 9:21-21 line

@@ -53,7 +53,14 @@ If the gate "mutants" did not pass, `nook task log <task-id> mutants` lists the 
 
 Nook pushes a task that passed or that you approved, and opens its pull request. This needs a remote `origin` on github.com and the [GitHub CLI](https://cli.github.com) with a login. [The terminal UI](terminal-ui.md#pull-requests) has the details, and how to turn it off.
 
-1. Find the pull request in `nook status <task-id>`. If there is none, the reason is there too. Repair the cause, and press `p` in `nook`.
+1. Find the pull request in `nook status <task-id>`. If Nook could not push the task or open the pull request, the reason is there too. Repair the cause, and run `nook task pr <task-id>`. If you turned the automatic push off, run the same command for each task that passed.
+
+   ```sh
+   nook task pr 12 --title "Add --example to nook status"
+   ```
+
+   The command prints what it pushes where, does not ask, and ends with the address of the pull request. `--draft` opens the pull request as a draft. `p` in `nook` does the same after a dialog.
+
 2. Complete its description. The text begins with `Closes #123.` only if you started the task from the issue in the terminal UI, so add that otherwise.
-3. If CI or the review asks for a change, press `i` in `nook` and talk to the agent. When the gates have passed again, Nook pushes the new commit to the same pull request. It does not push what you commit to the branch yourself, because the gates did not run on that.
+3. If CI or the review asks for a change, press `i` in `nook` and talk to the agent. When the gates have passed again, Nook pushes the new commit to the same pull request. If that is turned off or failed, `nook task pr <task-id>` does it. Nook does not push what you commit to the branch yourself, because the gates did not run on that.
 4. After the merge, update your local `main`, and run `nook task clean <task-id>`. This removes the worktree, which holds several gigabytes of build output, and the merged branch.

@@ -307,15 +307,16 @@ pub enum Request {
         task: TaskId,
     },
     /// Pushes the checked commit of a Passed task, and opens a pull request unless
-    /// the branch has an open one. Sent only after the user has confirmed `target`,
-    /// and refused if the push would go elsewhere by now. It answers
+    /// the branch has an open one. Sent only after the user has confirmed `target` or
+    /// asked for the push with a command that prints it, and refused if the push would
+    /// go elsewhere by now. It answers
     /// [`Response::PullRequest`]. After a failure it can be sent again.
     OpenPullRequest {
         /// The project of the task.
         project: ProjectName,
         /// The ID of the task.
         task: TaskId,
-        /// What the user confirmed.
+        /// The target of the [`Plan`] that the user saw.
         target: Target,
         /// The title of a new pull request.
         title: String,

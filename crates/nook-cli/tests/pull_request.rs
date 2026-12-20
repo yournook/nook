@@ -1,6 +1,6 @@
 //! Tests of pushing a task and opening its pull request, when the user asks for it in the
-//! terminal UI and when Nook does it on its own, against a real daemon, a fake agent, and a
-//! GitHub that is a directory.
+//! terminal UI or with `nook task pr`, and when Nook does it on its own, against a real
+//! daemon, a fake agent, and a GitHub that is a directory.
 
 mod common;
 
@@ -81,6 +81,15 @@ impl Fixture {
         let output = self.command(args).output().expect("nook should run");
         assert!(output.status.success(), "{args:?}: {output:?}");
         String::from_utf8(output.stdout).expect("the output is UTF-8")
+    }
+
+    /// Runs a command that fails and prints no result, and returns why.
+    #[track_caller]
+    fn refused(&self, args: &[&str]) -> String {
+        let output = self.command(args).output().expect("nook should run");
+        assert_eq!(output.status.code(), Some(1), "{args:?}: {output:?}");
+        assert_eq!(output.stdout, b"", "{args:?}");
+        String::from_utf8(output.stderr).expect("the reason is UTF-8")
     }
 
     /// Starts the daemon and lets task 1 pass.
@@ -546,6 +555,151 @@ fn later_commits_go_to_the_same_pull_request() {
     let recorded = fixture.recorded();
     assert_eq!(recorded.last().unwrap().commit, commit);
     assert_eq!(recorded.len(), 2);
+}
+
+#[test]
+fn the_command_opens_a_pull_request_without_a_terminal_and_without_input() {
+    let fixture = Fixture::new();
+    let _stop = fixture.passed();
+
+    let printed = fixture.nook(&["task", "pr", "1"]);
+
+    let expected = "\
+repository  yournook/app
+branch      nook/1
+commits     1
+into        main
+title       Add the file
+
+text
+  Add the file
+
+  It is \"empty\".
+
+  Checked by Nook:
+
+  - gates: ✓ test
+  - approved: nothing needed a person
+
+https://github.com/yournook/app/pull/1
+";
+    assert_eq!(printed, expected);
+    let commit = fixture.checked();
+    assert_eq!(fixture.github.branch("nook/1"), Some(commit.clone()));
+    let recorded = fixture.store().task(id()).unwrap().pull_request.unwrap();
+    assert_eq!((recorded.number, recorded.commit), (1, commit));
+    let requests = fixture.github.pull_requests();
+    assert_eq!(requests.len(), 1);
+    let request: Value = serde_json::from_str(&requests[0]).unwrap();
+    assert_eq!(request["title"], "Add the file");
+    assert_eq!(request["draft"], false);
+}
+
+#[test]
+fn the_command_takes_a_title_and_a_draft_and_counts_the_commits_of_the_base_branch() {
+    let fixture = Fixture::new();
+    fs::write(fixture.repo.path().join("local"), "x\n").unwrap();
+    fixture.repo.commit("a commit that GitHub does not have");
+    let _stop = fixture.passed();
+
+    let printed = fixture.nook(&["task", "pr", "1", "--title", "Another title", "--draft"]);
+
+    let facts = "\
+repository  yournook/app
+branch      nook/1
+commits     2, with 1 from your main that GitHub does not have
+into        main, as a draft
+title       Another title
+
+";
+    assert!(printed.starts_with(facts), "{printed}");
+    let request: Value = serde_json::from_str(&fixture.github.pull_requests()[0]).unwrap();
+    assert_eq!(request["title"], "Another title");
+    assert_eq!(request["draft"], true);
+}
+
+#[test]
+fn the_command_prints_the_documented_json_and_nothing_if_it_fails() {
+    let fixture = Fixture::new();
+    let _stop = fixture.passed();
+    // The documented project is shown under a name other than its internal one.
+    fixture.nook(&["project", "rename", "Shop API"]);
+    let args = ["task", "pr", "1", "--title", "Fix the login", "--json"];
+
+    fixture.github.refuse(Some("No"));
+    let why = fixture.refused(&args);
+    assert!(
+        why.contains("nook/1 was pushed, but no pull request was opened"),
+        "{why}"
+    );
+
+    fixture.github.refuse(None);
+    let printed = fixture.nook(&args);
+    let document = include_str!("../../../docs/status-json.md");
+    let example = document.split("```json\n").nth(3).expect("the third one");
+    let example = example.split("```").next().unwrap();
+    assert_eq!(
+        printed,
+        example.replace("c0ffee", &fixture.checked()),
+        "update docs/status-json.md"
+    );
+    assert_eq!(fixture.github.pushes().len(), 1);
+}
+
+#[test]
+fn the_command_pushes_the_commit_of_a_retry_to_the_same_pull_request() {
+    let fixture = Fixture::new();
+    let _stop = fixture.passed();
+    fixture.nook(&["task", "pr", "1"]);
+    let first = fixture.checked();
+    fixture.run_again();
+    fixture.wait_for_state(TaskState::Passed);
+
+    let printed = fixture.nook(&["task", "pr", "1", "--title", "Another title", "--draft"]);
+
+    let expected = "\
+repository  yournook/app
+branch      nook/1
+commits     1
+into        pull request #1, whose title and text stay
+title       Add the file
+
+https://github.com/yournook/app/pull/1
+";
+    assert_eq!(printed, expected);
+    let second = fixture.checked();
+    let recorded = fixture.recorded().pop().unwrap();
+    assert_eq!((recorded.number, &recorded.commit), (1, &second));
+    assert_eq!(fixture.github.pull_requests().len(), 1);
+    // The second push goes on from the first one, so nothing was forced.
+    let zero = "0".repeat(40);
+    let expected = [(&zero, &first), (&first, &second)]
+        .map(|(old, new)| format!("{old} {new} refs/heads/nook/1"));
+    assert_eq!(fixture.github.pushes(), expected);
+    let args = ["merge-base", "--is-ancestor", &first, &second];
+    git(&fixture.github.repository(), &args);
+}
+
+#[test]
+fn the_command_is_refused_with_the_reason_of_the_daemon() {
+    let fixture = Fixture::with(
+        "[pull_request]\nauto = false\n\
+         [[protect]]\npaths = [\"added\"]\nreason = \"Look at it\"\n",
+    );
+    let _stop = fixture.started();
+    fixture.wait_for_state(TaskState::NeedsReview);
+
+    let why = fixture.refused(&["task", "pr", "1"]);
+    assert!(
+        why.contains("only a passed task gets a pull request"),
+        "{why}"
+    );
+
+    fixture.nook(&["task", "approve", "1"]);
+    fixture.commit_to_the_branch();
+    let why = fixture.refused(&["task", "pr", "1"]);
+    assert!(why.contains("so the task was not pushed"), "{why}");
+    fixture.assert_nothing_happened();
 }
 
 #[test]

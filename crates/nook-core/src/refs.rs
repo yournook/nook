@@ -128,7 +128,8 @@ impl Snapshot {
                     | TaskState::Failed
                     | TaskState::Error
                     | TaskState::Cleaned
-                    | TaskState::Dropped => changed,
+                    | TaskState::Dropped
+                    | TaskState::Merged => changed,
                 }
             })
     }

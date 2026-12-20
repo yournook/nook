@@ -1,0 +1,171 @@
+ nook app                           8 need you  4/4 running  1 queued  4 closed
+ Needs you 8
+ ▌? 24  Show the plan on the invoice      PR #40 CI failed: test            40m
+  ? 18  Add rate limiting to the login e… every check passed, but Specs ar… 12m
+  ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
+  ? 14  Fix the crash when the config fi… the task changed nothing           1h
+  ? 12  Delete accounts never confirmed   PR #40 changes requested           2h
+  ? 11  Use the new logger in the mailer  PR #40 conflicts with main         5h
+  ✗ 17  Export the customer list as CSV   test: exit code 101               25m
+  ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
+ Working 4
+  ▸ 22  Show unread messages in the side… setup                              0s
+  ▸ 21  Rework the settings page          the agent works                   21m
+  ▸ 20  Sort the search results by newes… the agent works                    8m
+  ▸ 19  Replace the hand-written date pa… gate 2 of 4: lint                  1m
+ Queued 1
+  · 23  Update the changelog for 0.4.0    waits for a slot                   1m
+ Ready 1
+  ✓ 10  Remove the unused feature flags   PR #40 checks run                  1d
+
+
+
+
+  space keys   enter open   i talk   D drop   n new   o task   j k move  / find
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:35-35 reversed
+0:36-36 bold | reversed
+0:37-37 reversed
+0:38-41 bold | reversed
+0:42-42 reversed
+0:43-45 bold | reversed
+0:46-46 reversed
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-5 bold
+1:7-9 bold
+1:11-11 dim
+2:2-2 bold
+2:4-5 dim
+2:8-11 bold
+2:13-15 bold
+2:17-20 bold
+2:22-23 bold
+2:25-27 bold
+2:29-35 bold
+2:76-78 dim
+3:2-2 bold
+3:4-5 dim
+3:8-10 bold
+3:12-15 bold
+3:17-24 bold
+3:26-27 bold
+3:29-31 bold
+3:33-37 bold
+3:39-40 bold
+3:76-78 dim
+4:2-2 bold
+4:4-5 dim
+4:8-17 bold
+4:19-21 bold
+4:23-25 bold
+4:27-32 bold
+4:34-37 bold
+4:39-40 bold
+4:76-78 dim
+5:2-2 bold
+5:4-5 dim
+5:8-10 bold
+5:12-14 bold
+5:16-20 bold
+5:22-25 bold
+5:27-29 bold
+5:31-36 bold
+5:38-40 bold
+5:77-78 dim
+6:2-2 bold
+6:4-5 dim
+6:8-13 bold
+6:15-22 bold
+6:24-28 bold
+6:30-38 bold
+6:77-78 dim
+7:2-2 bold
+7:4-5 dim
+7:8-10 bold
+7:12-14 bold
+7:16-18 bold
+7:20-25 bold
+7:27-28 bold
+7:30-32 bold
+7:34-39 bold
+7:77-78 dim
+8:2-2 bold
+8:4-5 dim
+8:8-13 bold
+8:15-17 bold
+8:19-26 bold
+8:28-31 bold
+8:33-34 bold
+8:36-38 bold
+8:76-78 dim
+9:2-2 bold
+9:4-5 dim
+9:8-11 bold
+9:13-17 bold
+9:19-25 bold
+9:27-28 bold
+9:30-30 bold
+9:32-40 bold
+9:77-78 dim
+10:1-7 bold
+10:9-9 dim
+11:2-2 bold
+11:4-5 dim
+11:42-46 dim
+11:77-78 dim
+12:2-2 bold
+12:4-5 dim
+12:42-44 dim
+12:46-50 dim
+12:52-56 dim
+12:76-78 dim
+13:2-2 bold
+13:4-5 dim
+13:42-44 dim
+13:46-50 dim
+13:52-56 dim
+13:77-78 dim
+14:2-2 bold
+14:4-5 dim
+14:42-45 dim
+14:47-47 dim
+14:49-50 dim
+14:52-53 dim
+14:55-58 dim
+14:77-78 dim
+15:1-6 bold | dim
+15:8-8 dim
+16:2-2 bold | dim
+16:4-5 dim
+16:42-46 dim
+16:48-50 dim
+16:52-52 dim
+16:54-57 dim
+16:77-78 dim
+17:1-5 bold
+17:7-7 dim
+18:2-2 bold
+18:4-5 dim
+18:42-43 dim
+18:45-47 dim
+18:49-54 dim
+18:56-58 dim
+18:77-78 dim
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:37-37 bold
+23:46-46 bold
+23:54-54 bold
+23:63-63 dim
+23:65-65 dim
+23:67-70 dim
+23:73-73 dim
+23:75-78 dim

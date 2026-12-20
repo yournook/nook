@@ -141,8 +141,6 @@ impl App {
             KeyCode::Char('j') | KeyCode::Down => self.step(1),
             KeyCode::Char('k') | KeyCode::Up => self.step(-1),
             KeyCode::Char('h') | KeyCode::Left => {
-                // From the first column that has a task, it goes to the list of
-                // projects.
                 if !self.sideways(false) {
                     self.give_the_list_the_keys();
                 }

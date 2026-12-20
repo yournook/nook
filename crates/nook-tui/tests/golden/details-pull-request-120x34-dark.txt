@@ -4,12 +4,12 @@
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                                                      merging stays with you ┃──
 ▌ 1 ┃ ✓ ready  PR #40                                                                               tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃  ┃
-    ┃│ asked                                      │ │ #40 Task number 11                                          │┃  ┃
+    ┃│ asked                                      │ │ Task number 11                                              │┃  ┃
     ┃│   Task number 11                    claude │ │                                                             │┃━━┛
-    ┃│ pull request                               │ │ https://github.com/yournook/app/pull/40                     │┃
+    ┃│ pull request                               │ │ GitHub was not asked yet                                    │┃
     ┃│ ▸ #40 Task number 11                       │ │                                                             │┃ ─╮
-    ┃│ commits  1                                 │ │ pushed  c0de                                                │┃  │
-    ┃│   ccccccc Use the new logger               │ │                                                             │┃  │
+    ┃│ commits  1                                 │ │ https://github.com/yournook/app/pull/40                     │┃  │
+    ┃│   ccccccc Use the new logger               │ │ pushed  c0de                                                │┃  │
     ┃│ changes  1 file                            │ │                                                             │┃──╯
     ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
     ┃│ logs                                       │ │                                                             │┃
@@ -145,6 +145,11 @@
 8:12-18 blue bold
 8:50-50 green
 8:52-52 line
+8:54-59 dim
+8:61-63 dim
+8:65-67 dim
+8:69-73 dim
+8:75-77 dim
 8:114-114 line
 8:115-115 green
 9:4-5 green
@@ -169,12 +174,15 @@
 10:16-16 blue bold
 10:50-50 green
 10:52-52 line
+10:54-92 dim
 10:114-114 line
 10:115-115 green
 10:118-118 #323345
 11:4-5 green
 11:50-50 green
 11:52-52 line
+11:54-59 dim
+11:62-65 dim
 11:114-114 line
 11:115-115 green
 11:118-118 #323345

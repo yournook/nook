@@ -2,18 +2,24 @@
 //! what is chosen in it, and the text of that.
 
 use std::collections::BTreeSet;
+use std::time::SystemTime;
 
+use nook_client::text::one_line;
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
 use nook_core::event::{CheckOutcome, DiffSummary, PullRequest, Risk, Signal, Subject, Verdict};
 use nook_core::issue::Issue;
 use nook_core::project::ProjectName;
+use nook_core::pull_request::{
+    Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
+    PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict,
+};
 use nook_core::status::{CheckReport, StepLog, TaskDetails};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 
-use crate::card::{mark, reason};
-use crate::doc::{Doc, Kind, Pager};
+use crate::card::{how_it_goes, mark, reason, waits_on_pull_request};
+use crate::doc::{Doc, Kind, LineKind, Pager};
 use crate::patch::counts_of;
 use crate::reader::{Piece, Results, Source, Wanted};
 use crate::talk::can_start;
@@ -64,6 +70,8 @@ enum ItemId {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Show {
     Text(String),
+    /// Lines that each have a kind, as the pull request has.
+    Styled(Vec<(LineKind, String)>),
     Read(Source),
 }
 
@@ -81,9 +89,26 @@ pub(crate) struct Item {
     pub(crate) note: Option<String>,
     /// The heading of the text.
     pub(crate) title: String,
+    /// Why what the text says about GitHub is old, if it is.
+    pub(crate) unreachable: Option<PullRequestUnreachable>,
     show: Show,
     /// Whether the text is a log that still grows.
     grows: bool,
+}
+
+/// The text that `show` is, or `None` if it has to be read.
+fn doc_of(show: &Show) -> Option<Doc> {
+    match show {
+        Show::Read(_) => None,
+        Show::Text(text) => {
+            let mut doc = Doc::new(Kind::Plain);
+            doc.push(text.as_bytes());
+            Some(doc)
+        }
+        Show::Styled(lines) => Some(Doc::styled(
+            lines.iter().map(|(kind, text)| (*kind, text.as_str())),
+        )),
+    }
 }
 
 /// Whether the user has looked at `signal` of the task.
@@ -118,6 +143,7 @@ impl Item {
             right: String::new(),
             about: None,
             note: None,
+            unreachable: None,
             title: text.clone(),
             text,
             show,
@@ -184,6 +210,8 @@ pub(crate) enum TextState {
 struct Text {
     /// The number that the reader answers with.
     id: u64,
+    /// The item that it is the text of.
+    item: ItemId,
     show: Show,
     state: TextState,
     /// Whether the user asked for the standard error, or for the standard
@@ -250,7 +278,7 @@ impl Details {
     pub(crate) fn wanted(&self, project: ProjectName) -> Wanted {
         let source = self.text.as_ref().and_then(|text| match &text.show {
             Show::Read(source) => Some(source.clone()),
-            Show::Text(_) => None,
+            Show::Text(_) | Show::Styled(_) => None,
         });
         Wanted {
             project,
@@ -312,25 +340,34 @@ impl Details {
             self.text = None;
             return;
         };
-        if self
-            .text
-            .as_ref()
-            .is_some_and(|text| text.show == item.show)
+        let (id, show) = (item.id.clone(), item.show.clone());
+        if let Some(text) = &mut self.text
+            && text.item == id
         {
-            return;
+            if text.show == show {
+                return;
+            }
+            // What is said about the same thing changed, so the user stays where
+            // they were in it.
+            if let (TextState::Ready(pagers), false) =
+                (&mut text.state, matches!(show, Show::Read(_)))
+                && let Some(doc) = doc_of(&show)
+            {
+                pagers[0].replace(doc);
+                text.show = show;
+                return;
+            }
         }
-        let show = item.show.clone();
-        let state = match &show {
-            Show::Read(_) => TextState::Reading,
-            Show::Text(text) => {
-                let mut doc = Doc::new(Kind::Plain);
-                doc.push(text.as_bytes());
+        let state = match doc_of(&show) {
+            None => TextState::Reading,
+            Some(doc) => {
                 let none = Pager::new(Doc::new(Kind::Plain), false);
                 TextState::Ready(Box::new([Pager::new(doc, false), none]))
             }
         };
         self.text = Some(Text {
             id: number,
+            item: id,
             show,
             state,
             stderr: None,
@@ -551,20 +588,25 @@ pub(crate) struct Status {
     pub(crate) mark: &'static str,
     pub(crate) name: &'static str,
     pub(crate) more: String,
-    /// What comes next.
-    pub(crate) next: &'static str,
+    /// What comes next. It can have text from GitHub in it.
+    pub(crate) next: String,
 }
 
 impl Status {
-    pub(crate) fn of(overview: &TaskOverview, details: &Details, looked: &Looked) -> Self {
+    pub(crate) fn of(
+        overview: &TaskOverview,
+        details: &Details,
+        looked: &Looked,
+        now: SystemTime,
+    ) -> Self {
         let state = overview.task.state;
         let reviewed = overview.previous_state == Some(TaskState::NeedsReview);
         let (total, left) = details.signals(looked);
         let (name, more) = match state {
-            TaskState::Queued => ("queued", reason(overview)),
+            TaskState::Queued => ("queued", reason(overview, now)),
             TaskState::Running if overview.interactive => ("talking with you", String::new()),
-            TaskState::Preparing | TaskState::Running => ("working", reason(overview)),
-            TaskState::Verifying => ("the gates run", reason(overview)),
+            TaskState::Preparing | TaskState::Running => ("working", reason(overview, now)),
+            TaskState::Verifying => ("the gates run", reason(overview, now)),
             TaskState::NeedsReview => {
                 let plural = if total == 1 { "" } else { "s" };
                 let more = match (total, left) {
@@ -583,37 +625,61 @@ impl Status {
             {
                 ("ready", details.approval())
             }
-            TaskState::Passed => ("ready", reason(overview)),
-            TaskState::Failed if reviewed => ("rejected by you", reason(overview)),
-            TaskState::Failed => ("failed", reason(overview)),
-            TaskState::Error => ("stopped", reason(overview)),
-            TaskState::Cleaned => ("cleaned", reason(overview)),
-            TaskState::Dropped => ("dropped", reason(overview)),
-        };
-        let next = match state {
-            TaskState::Queued => "next: the agent",
-            TaskState::Preparing | TaskState::Running => "next: the gates",
-            TaskState::Verifying => "next: you, if anything is found",
-            TaskState::NeedsReview => "approve goes on, talk goes back",
-            TaskState::Failed | TaskState::Error if can_start(overview) => {
-                "run again and talk go back"
+            TaskState::Passed if waits_on_pull_request(overview) => {
+                ("undecided", reason(overview, now))
             }
-            TaskState::Failed | TaskState::Error => "retry runs the agent",
-            TaskState::Passed => match overview.commit_to_push() {
-                Ok(_) if overview.pull_request.is_some() => "next: a push to the pull request",
-                Ok(_) => "next: a pull request",
-                Err(_) if overview.pull_request.is_some() => "merging stays with you",
-                Err(_) => "",
-            },
-            TaskState::Cleaned => "",
-            TaskState::Dropped => "retry goes on from its branch",
+            TaskState::Passed => ("ready", reason(overview, now)),
+            TaskState::Failed if reviewed => ("rejected by you", reason(overview, now)),
+            TaskState::Failed => ("failed", reason(overview, now)),
+            TaskState::Error => ("stopped", reason(overview, now)),
+            TaskState::Cleaned => ("cleaned", reason(overview, now)),
+            TaskState::Dropped => ("dropped", reason(overview, now)),
+            TaskState::Merged => ("merged", reason(overview, now)),
         };
         Self {
-            mark: mark(state),
+            mark: mark(overview),
             name,
             more,
-            next,
+            next: next_of(overview),
         }
+    }
+}
+
+/// What comes next for a task, in a few words.
+fn next_of(overview: &TaskOverview) -> String {
+    let next = match overview.task.state {
+        TaskState::Queued => "next: the agent",
+        TaskState::Preparing | TaskState::Running => "next: the gates",
+        TaskState::Verifying => "next: you, if anything is found",
+        TaskState::NeedsReview => "approve goes on, talk goes back",
+        TaskState::Failed | TaskState::Error if can_start(overview) => "run again and talk go back",
+        TaskState::Failed | TaskState::Error => "retry runs the agent",
+        TaskState::Passed => return next_for_pull_request(overview),
+        TaskState::Cleaned | TaskState::Merged => "",
+        TaskState::Dropped => "retry goes on from its branch",
+    };
+    next.to_owned()
+}
+
+fn next_for_pull_request(overview: &TaskOverview) -> String {
+    let problems = overview.pull_request_problems();
+    let can_push = overview.commit_to_push().is_ok();
+    match problems.first() {
+        Some(Problem::ChangesRequested(_)) => "talk gives the review to the agent".to_owned(),
+        Some(Problem::ChecksFailed(_)) => "talk gives the log to the agent".to_owned(),
+        Some(Problem::Conflict(base)) => format!("talk lets the agent merge {base}"),
+        // Another pull request can take the place of one that is closed. After a
+        // merge, the task may have more to push.
+        Some(Problem::Closed | Problem::Merged) if can_push => {
+            "p opens another pull request, D drops it".to_owned()
+        }
+        Some(Problem::Closed | Problem::Merged) => "D drops it".to_owned(),
+        None => match overview.pull_request {
+            Some(_) if can_push => "next: a push to the pull request".to_owned(),
+            None if can_push => "next: a pull request".to_owned(),
+            Some(_) => "merging stays with you".to_owned(),
+            None => String::new(),
+        },
     }
 }
 
@@ -655,7 +721,12 @@ fn sections(results: &Results) -> Vec<Section> {
         };
         all.push(section(title, tone, vec![item]));
     }
-    all.extend(details.pull_request.as_ref().map(pull_request));
+    all.extend(
+        details
+            .pull_request
+            .as_ref()
+            .map(|open| pull_request(results, open)),
+    );
     all.extend(details.risk.as_ref().map(risk));
     let last = checked_run(details);
     all.extend(gates(details, last));
@@ -714,14 +785,219 @@ fn gates(details: &TaskDetails, run: u32) -> Option<Section> {
     (!items.is_empty()).then(|| section(&title, Tone::Busy, items))
 }
 
-fn pull_request(open: &PullRequest) -> Section {
+/// A problem of a pull request in a few words.
+fn short(problem: &Problem<'_>) -> &'static str {
+    match problem {
+        Problem::Closed => "closed",
+        Problem::Merged => "merged",
+        Problem::Conflict(_) => "conflict",
+        Problem::ChangesRequested(_) => "changes requested",
+        Problem::ChecksFailed(_) => "check failed",
+    }
+}
+
+fn pull_request(results: &Results, open: &PullRequest) -> Section {
+    let details = &results.details;
+    let problems = details.pull_request_problems();
+    let heading = match problems.first() {
+        Some(problem) => format!("pull request  {}", short(problem)),
+        None => "pull request".to_owned(),
+    };
     let name = format!("#{} {}", open.number, open.title);
-    let text = format!("{name}\n\n{}\n\npushed  {}\n", open.url, open.commit);
     let item = Item {
         title: format!("pull request #{}", open.number),
-        ..Item::new(ItemId::PullRequest, name, Show::Text(text))
+        unreachable: details.pull_request_unreachable.clone(),
+        ..Item::new(
+            ItemId::PullRequest,
+            name,
+            Show::Styled(pull_request_text(results, open, &problems)),
+        )
     };
-    section("pull request", Tone::Busy, vec![item])
+    section(&heading, Tone::Busy, vec![item])
+}
+
+/// What the text of a pull request says. Much of it is from GitHub, and so from anyone
+/// who can write to the pull request. Every line is one line, and is escaped when it is
+/// drawn.
+fn pull_request_text(
+    results: &Results,
+    open: &PullRequest,
+    problems: &[Problem<'_>],
+) -> Vec<(LineKind, String)> {
+    use LineKind::{Plain, Quiet};
+    let details = &results.details;
+    let blank = || (Plain, String::new());
+    let mut lines = vec![(Plain, one_line(&open.title))];
+    let closes = details
+        .issue
+        .as_ref()
+        .map(|issue| (Plain, format!("closes issue #{}", issue.number)));
+    if let Some(status) = &details.pull_request_status {
+        lines.push(state_line(results, status, problems));
+        lines.extend(closes);
+        lines.push(blank());
+        lines.extend(review_lines(status));
+        for comment in &status.comments {
+            lines.push(blank());
+            lines.extend(comment_lines(comment));
+        }
+        if status.has_more {
+            lines.push(blank());
+            let more = "GitHub has more checks, reviews, or comments than are shown here.";
+            lines.push((Quiet, more.to_owned()));
+        }
+    } else {
+        lines.extend(closes);
+        lines.push(blank());
+        lines.push((Quiet, "GitHub was not asked yet".to_owned()));
+    }
+    lines.push(blank());
+    lines.push((Quiet, one_line(&open.url)));
+    lines.push((Quiet, format!("pushed  {}", one_line(&open.commit))));
+    lines
+}
+
+/// How the pull request stands, and where it goes.
+fn state_line(
+    results: &Results,
+    status: &PullRequestStatus,
+    problems: &[Problem<'_>],
+) -> (LineKind, String) {
+    let what = match (problems.first(), status.state) {
+        (Some(problem), _) => short(problem),
+        (None, PullRequestState::Merged) => "merged",
+        (None, PullRequestState::Closed) => "closed",
+        (None, PullRequestState::Open) => how_it_goes(status).unwrap_or("open"),
+    };
+    let mut text = format!(
+        "{what}, {} into {}",
+        results.details.task.branch, status.base
+    );
+    if let Ok(commits) = &results.commits
+        && !commits.is_empty()
+    {
+        let plural = if commits.len() == 1 { "" } else { "s" };
+        text = format!("{text}, {} commit{plural}", commits.len());
+    }
+    let kind = if problems.is_empty() {
+        LineKind::Plain
+    } else {
+        LineKind::Waits
+    };
+    (kind, one_line(&text))
+}
+
+/// The checks, the review, and the conflict of a pull request.
+fn review_lines(status: &PullRequestStatus) -> Vec<(LineKind, String)> {
+    use LineKind::{Failure, Plain, Quiet, Waits};
+    // The names are in a column of their own.
+    let row = |name: &str, text: &str| format!("{name:<18}{text}");
+    let checks: Vec<String> = status.checks.iter().map(check_text).collect();
+    let checks = if checks.is_empty() {
+        "none".to_owned()
+    } else {
+        checks.join("  ")
+    };
+    let has_failed = status
+        .checks
+        .iter()
+        .any(|check| check.outcome.counts_as_failed());
+    let mut lines = vec![(
+        if has_failed { Failure } else { Plain },
+        row("checks on GitHub", &checks),
+    )];
+    for check in status
+        .checks
+        .iter()
+        .filter(|check| check.outcome.counts_as_failed())
+    {
+        if let Some(log) = &check.log {
+            let name = one_line(&check.name);
+            lines.push((Quiet, format!("  log of {name}  {}", log.display())));
+        }
+    }
+    let (review, is_waiting) = review_text(status);
+    lines.push((
+        if is_waiting { Waits } else { Plain },
+        row("review", &review),
+    ));
+    if let Mergeability::Conflict(conflict) = &status.mergeability {
+        let base = one_line(&status.base);
+        match conflict.files.as_deref() {
+            Some(files) if !files.is_empty() => {
+                lines.push((Waits, format!("conflicts with {base} in")));
+                let file = |file: &String| (Plain, format!("  {}", one_line(file)));
+                lines.extend(files.iter().map(file));
+            }
+            _ => {
+                let text = format!("conflicts with {base}, but Nook could not find the files");
+                lines.push((Waits, text));
+            }
+        }
+    }
+    lines
+}
+
+/// A check with its mark.
+fn check_text(check: &PullRequestCheck) -> String {
+    let name = one_line(&check.name);
+    match check.outcome {
+        PullRequestCheckOutcome::Passed => format!("✓ {name}"),
+        PullRequestCheckOutcome::Failed => format!("✗ {name}"),
+        PullRequestCheckOutcome::Running => format!("▸ {name}"),
+        PullRequestCheckOutcome::RunningAgain => format!("▸ {name} runs again"),
+    }
+}
+
+/// What the reviews say, and whether a request for changes waits for an answer.
+fn review_text(status: &PullRequestStatus) -> (String, bool) {
+    let names = |keep: &dyn Fn(&Review) -> bool| {
+        let reviews = status.reviews.iter().filter(|review| keep(review));
+        let names: Vec<String> = reviews.map(|review| one_line(&review.author)).collect();
+        names.join(", ")
+    };
+    let requests = |review: &Review| review.verdict == ReviewVerdict::ChangesRequested;
+    let waits = names(&|review| requests(review) && !review.is_answered);
+    let answered = names(&|review| requests(review) && review.is_answered);
+    let approved = names(&|review| review.verdict == ReviewVerdict::Approved);
+    let mut parts = Vec::new();
+    if !waits.is_empty() {
+        parts.push(format!("changes requested by {waits}"));
+    }
+    if !answered.is_empty() {
+        parts.push(format!(
+            "changes requested by {answered}, before the last push"
+        ));
+    }
+    if !approved.is_empty() {
+        parts.push(format!("approved by {approved}"));
+    }
+    let is_waiting = !waits.is_empty();
+    if parts.is_empty() {
+        return ("none yet".to_owned(), false);
+    }
+    (parts.join("; "), is_waiting)
+}
+
+/// A comment: who wrote it, where, and its text indented.
+fn comment_lines(comment: &Comment) -> Vec<(LineKind, String)> {
+    let mut who = one_line(&comment.author);
+    if let Some(path) = &comment.path {
+        who = format!("{who}  {}", one_line(path));
+        if let Some(line) = comment.line {
+            who = format!("{who}:{line}");
+        }
+    }
+    let mut lines = vec![(LineKind::Author, who)];
+    for line in comment.body.lines() {
+        let indented = if line.is_empty() {
+            String::new()
+        } else {
+            format!("  {line}")
+        };
+        lines.push((LineKind::Plain, indented));
+    }
+    lines
 }
 
 fn risk(risk: &Risk) -> Section {
@@ -956,9 +1232,10 @@ fn log_of(details: &TaskDetails, step: &str) -> Show {
 #[cfg(test)]
 mod tests {
     use nook_core::event::{SignalKind, Subject};
+    use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
     use nook_core::status::{CheckReport, StepLog, TaskDetails};
     use nook_core::subscription::TaskOverview;
-    use nook_core::task::TaskState;
+    use nook_core::task::{TaskId, TaskState};
     use ratatui::crossterm::event::{
         Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
     };
@@ -966,8 +1243,10 @@ mod tests {
     use super::Pane;
     use crate::app::App;
     use crate::fixtures::{
-        answer, app, changed, give_results, log, named, open, render, results, several_signals,
-        signal, task, text,
+        answer, app, changed, conflicting, controls, github, give_results, in_state, log,
+        lose_github, mika_asks_for_changes, named, observe, open, render, results, several_signals,
+        signal, task, test_fails_on_github, text, with_check, with_comment, with_log, with_review,
+        with_status,
     };
     use crate::reader::{Piece, Read, Results, Source};
     use crate::theme::Scheme;
@@ -1517,5 +1796,396 @@ mod tests {
         app.event(Event::Paste("a".to_owned()));
         press(&mut app, KeyCode::Enter);
         assert!(screen(&mut app).contains("Reading the results"));
+    }
+
+    /// The details of the only task, which passed and has the pull request 40.
+    fn of_pull_request(overview: TaskOverview) -> App {
+        let files = [("src/mailer.rs", Some((12, 5)))];
+        let results = changed(results(&overview), &["Use the new logger"], &files);
+        opened(overview, results, &named)
+    }
+
+    /// The row with the steps and the one with the state, without the frame.
+    fn header(app: &mut App) -> [String; 2] {
+        let screen = screen(app);
+        let top = usize::from(app.hits.dialog.as_ref().unwrap().frame.y);
+        let row = |at: usize| {
+            let line = screen.lines().nth(top + at).unwrap();
+            line.split('┃').nth(1).unwrap().trim().to_owned()
+        };
+        [row(1), row(2)]
+    }
+
+    #[test]
+    fn the_state_line_of_a_pull_request_that_needs_the_user_says_what_comes_next() {
+        use PullRequestCheckOutcome::{Failed, Running};
+        use ReviewVerdict::ChangesRequested;
+        let waits = "✓ agent ─ ✓ gates ─ - you ─ ? PR";
+        let merged_but_open = in_state(github(), PullRequestState::Merged);
+        let ahead = |status| TaskOverview {
+            commit: Some("1a7e".to_owned()),
+            ..with_status(1, status, 60)
+        };
+        let cases = [
+            (
+                with_status(
+                    1,
+                    with_review(github(), "mika", ChangesRequested, false),
+                    60,
+                ),
+                "? undecided  PR #40 changes requested",
+                "talk gives the review to the agent",
+            ),
+            (
+                with_status(1, with_check(github(), "test", Failed), 60),
+                "? undecided  PR #40 CI failed: test",
+                "talk gives the log to the agent",
+            ),
+            (
+                with_status(1, conflicting(github(), None), 60),
+                "? undecided  PR #40 conflicts with main",
+                "talk lets the agent merge main",
+            ),
+            (
+                with_status(1, in_state(github(), PullRequestState::Closed), 60),
+                "? undecided  PR #40 was closed without a merge",
+                "p opens another pull request, D drops it",
+            ),
+            (
+                with_status(1, merged_but_open.clone(), 60),
+                "? undecided  PR #40 was merged, but the task is open",
+                "D drops it",
+            ),
+            (
+                ahead(merged_but_open),
+                "? undecided  PR #40 was merged, but the task is open",
+                "p opens another pull request, D drops it",
+            ),
+        ];
+        for (overview, state, next) in cases {
+            let mut app = of_pull_request(overview);
+
+            let [steps, status] = header(&mut app);
+
+            assert!(status.starts_with(state), "{status:?} is not {state:?}");
+            assert!(
+                steps.ends_with(next),
+                "{steps:?} does not end with {next:?}"
+            );
+            let steps = steps.split("  ").next().unwrap();
+            if state.starts_with('?') {
+                assert_eq!(steps, waits);
+            }
+        }
+        let mut app = of_pull_request(with_status(1, with_check(github(), "lint", Running), 60));
+        let [steps, status] = header(&mut app);
+        assert!(status.starts_with("✓ ready  PR #40 checks run"), "{status}");
+        assert!(steps.ends_with("merging stays with you"), "{steps}");
+    }
+
+    #[test]
+    fn the_state_line_of_a_merged_task_says_merged() {
+        let overview = TaskOverview {
+            previous_state: Some(TaskState::Passed),
+            pull_request: Some(crate::fixtures::pull_request(9)),
+            ..task(9, TaskState::Merged, "PR #38", 2 * 86400)
+        };
+        let mut app = app(Scheme::Plain, vec![overview.clone()]);
+        screen(&mut app);
+        press(&mut app, KeyCode::Char('v'));
+        press(&mut app, KeyCode::Enter);
+        give_results(&mut app, results(&overview));
+
+        let [steps, status] = header(&mut app);
+
+        assert!(
+            steps.starts_with("✓ agent ─ ✓ gates ─ - you ─ ✓ PR"),
+            "{steps}"
+        );
+        assert!(status.starts_with("✓ merged  PR #38"), "{status}");
+    }
+
+    #[test]
+    fn the_pull_request_is_the_first_choice_and_says_its_problem_in_the_heading() {
+        for (status, heading) in [
+            (mika_asks_for_changes(), "pull request  changes requested"),
+            (test_fails_on_github(), "pull request  check failed"),
+            (conflicting(github(), None), "pull request  conflict"),
+            (
+                in_state(github(), PullRequestState::Closed),
+                "pull request  closed",
+            ),
+            (
+                in_state(github(), PullRequestState::Merged),
+                "pull request  merged",
+            ),
+            (github(), "pull request"),
+        ] {
+            let mut app = of_pull_request(with_status(1, status, 60));
+
+            let screen = screen(&mut app);
+
+            let line = screen.lines().find(|line| line.contains(heading));
+            assert!(
+                line.is_some_and(|line| !line.contains("pull request  ") || heading.contains("  ")),
+                "{screen}"
+            );
+            assert!(screen.contains("▸ #40 Task number 1"), "{screen}");
+            assert!(screen.contains("╭─ pull request #40 ─"), "{screen}");
+        }
+    }
+
+    #[test]
+    fn the_text_of_a_pull_request_has_the_state_the_checks_the_review_and_every_comment() {
+        use PullRequestCheckOutcome::{Failed, Passed, Running, RunningAgain};
+        use ReviewVerdict::{Approved, ChangesRequested};
+        let status = with_check(github(), "build", Passed);
+        let status = with_check(with_check(status, "test", Failed), "lint", Running);
+        let status = with_check(status, "docs", RunningAgain);
+        let mut overview = with_status(1, with_log(status, "test"), 60);
+        overview.issue = Some(crate::fixtures::issue(47));
+        let mut app = of_pull_request(overview);
+        let shown = screen(&mut app);
+
+        for text in [
+            "Task number 1",
+            "check failed, nook/1 into main, 1 commit",
+            "closes issue #47",
+            "checks on GitHub  ✓ build  ✗ test  ▸ lint  ▸ docs runs again",
+            "log of test  /logs/pull-request/test.log",
+            "review            none yet",
+        ] {
+            assert!(shown.contains(text), "{text:?} is not on\n{shown}");
+        }
+
+        let status = with_review(github(), "mika", ChangesRequested, true);
+        let status = with_review(status, "lee", Approved, false);
+        let status = with_comment(status, "lee", None, "Looks right.\n\nShip it.");
+        let status = with_comment(status, "mika", Some(("src/a.rs", 3)), "A line.");
+        let status = with_comment(status, "mika", Some(("src/b.rs", 4)), "Another.");
+        let mut status = conflicting(status, Some(&["src/a.rs"]));
+        status.has_more = true;
+        let mut app = of_pull_request(with_status(1, status, 60));
+        let shown = text(&render(&mut app, 200, 40));
+
+        for text in [
+            "conflict, nook/1 into main",
+            "checks on GitHub  none",
+            "review            changes requested by mika, before the last push; approved by lee",
+            "conflicts with main in",
+            "  src/a.rs",
+            "lee\n",
+            "  Looks right.",
+            "  Ship it.",
+            "mika  src/a.rs:3",
+            "  A line.",
+            "mika  src/b.rs:4",
+            "GitHub has more checks, reviews, or comments than are shown here.",
+        ] {
+            assert!(
+                shown
+                    .lines()
+                    .any(|line| line.contains(text.trim_end_matches('\n'))),
+                "{text:?} is not on\n{shown}"
+            );
+        }
+        let unknown = conflicting(github(), None);
+        let mut app = of_pull_request(with_status(1, unknown, 60));
+        let shown = screen(&mut app);
+        assert!(
+            shown.contains("conflicts with main, but Nook could not find the files"),
+            "{shown}"
+        );
+    }
+
+    #[test]
+    fn a_pull_request_that_github_was_not_asked_about_says_so() {
+        let overview = TaskOverview {
+            pull_request: Some(crate::fixtures::pull_request(1)),
+            ..task(1, TaskState::Passed, "every check passed", 60)
+        };
+        let mut app = of_pull_request(overview);
+
+        let shown = screen(&mut app);
+
+        assert!(shown.contains("GitHub was not asked yet"), "{shown}");
+        assert!(shown.contains("✓ ready  PR #40"), "{shown}");
+    }
+
+    #[test]
+    fn when_github_does_not_answer_the_details_say_since_when() {
+        let overview = with_status(1, mika_asks_for_changes(), 60);
+        let mut app = of_pull_request(overview);
+        lose_github(&mut app, 1, 12 * 60 + 5);
+        let fresh = results(
+            app.spaces
+                .shown()
+                .live
+                .task(TaskId::new(1).unwrap())
+                .unwrap(),
+        );
+        give_results(&mut app, fresh);
+
+        let shown = screen(&mut app);
+
+        assert!(
+            shown.contains("GitHub does not answer since 12m: gh: could not resolve host"),
+            "{shown}"
+        );
+        assert!(
+            shown.contains("PR #40 changes requested, as of 12m ago"),
+            "{shown}"
+        );
+    }
+
+    #[test]
+    fn text_from_github_cannot_change_the_screen() {
+        let evil =
+            "evil\u{1b}[2J\u{1b}]0;title\u{7}\u{202e}reversed\u{2066}\r\n\u{0}\u{7f}\u{9b}31m";
+        let status = with_check(github(), evil, PullRequestCheckOutcome::Failed);
+        let status = with_log(status, evil);
+        let status = with_review(status, evil, ReviewVerdict::ChangesRequested, false);
+        let status = with_comment(status, evil, Some((evil, 1)), evil);
+        let mut status = conflicting(status, Some(&[evil]));
+        status.base = evil.to_owned();
+        let mut overview = with_status(1, status, 60);
+        overview.pull_request.as_mut().unwrap().title = evil.to_owned();
+        overview.issue = Some(crate::fixtures::issue(47));
+        for size in [(132, 40), (80, 24), (60, 20)] {
+            let mut app = of_pull_request(overview.clone());
+            lose_github(&mut app, 1, 90);
+            let results = results(
+                app.spaces
+                    .shown()
+                    .live
+                    .task(TaskId::new(1).unwrap())
+                    .unwrap(),
+            );
+            give_results(&mut app, results);
+            for key in [None, Some('l'), Some('o')] {
+                if let Some(key) = key {
+                    press(&mut app, KeyCode::Char(key));
+                }
+                let buffer = render(&mut app, size.0, size.1);
+                for cell in &buffer.content {
+                    let symbol = cell.symbol();
+                    assert!(!symbol.chars().any(controls), "{symbol:?}");
+                }
+            }
+        }
+        let shown = {
+            let mut app = of_pull_request(overview);
+            screen(&mut app)
+        };
+        // The text is there, escaped.
+        assert!(shown.contains("evil\\u{1b}[2J"), "{shown}");
+        assert!(shown.contains("\\u{202e}reversed"), "{shown}");
+    }
+
+    #[test]
+    fn a_new_status_reaches_the_open_details_and_the_choice_and_the_place_stay() {
+        let comments = (1..=30).fold(
+            with_check(github(), "test", PullRequestCheckOutcome::Passed),
+            |status, line| with_comment(status, "mika", None, &format!("Remark {line:02}.")),
+        );
+        let asks = with_review(
+            comments.clone(),
+            "mika",
+            ReviewVerdict::ChangesRequested,
+            false,
+        );
+        let overview = with_status(1, asks, 60);
+        let mut app = of_pull_request(overview);
+        // Every key is drawn, as it is in the program.
+        let press_drawn = |app: &mut App, key| {
+            press(app, KeyCode::Char(key));
+            render(app, 100, 30);
+        };
+        render(&mut app, 100, 30);
+        // Something else is chosen and then the pull request again, and then the text
+        // is read down.
+        press_drawn(&mut app, 'j');
+        press_drawn(&mut app, 'k');
+        press_drawn(&mut app, 'l');
+        for _ in 0..40 {
+            press_drawn(&mut app, 'j');
+        }
+        let before = text(&render(&mut app, 100, 30));
+        assert!(before.contains("Remark 12."), "{before}");
+        assert!(!before.contains("Remark 01."), "{before}");
+        let revision = app.wanted().unwrap().revision;
+
+        // The pull request is approved. The state of the task does not change.
+        let approved = with_review(comments, "lee", ReviewVerdict::Approved, false);
+        observe(&mut app, 1, approved);
+
+        assert_ne!(app.wanted().unwrap().revision, revision, "it is read again");
+        let overview = app
+            .spaces
+            .shown()
+            .live
+            .task(TaskId::new(1).unwrap())
+            .unwrap();
+        assert_eq!(overview.task.state, TaskState::Passed);
+        let fresh = results(overview);
+        give_results(&mut app, fresh);
+
+        let after = text(&render(&mut app, 100, 30));
+        assert!(after.contains("✓ ready  PR #40 approved"), "{after}");
+        assert!(after.contains("Remark 12."), "{after}");
+        assert!(!after.contains("Remark 01."), "{after}");
+        assert!(
+            after.contains("▸ #40 Task number 1"),
+            "the choice stays\n{after}"
+        );
+        // The rows below the review are the same, and the text pane has the keys.
+        let in_view = |screen: &str| {
+            let rows = screen.lines().filter(|line| line.contains("Remark"));
+            rows.map(|line| line.split('│').nth(2).unwrap().trim().to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(in_view(&before), in_view(&after));
+        // The new state is in the text, above the place.
+        press_drawn(&mut app, 'g');
+        let top = text(&render(&mut app, 100, 30));
+        assert!(top.contains("approved by lee"), "{top}");
+    }
+
+    #[test]
+    fn a_closed_pull_request_offers_another_one_and_an_open_one_a_push() {
+        let ahead = |status| TaskOverview {
+            commit: Some("1a7e".to_owned()),
+            ..with_status(1, status, 60)
+        };
+        let closed = in_state(github(), PullRequestState::Closed);
+        for (overview, button) in [
+            (with_status(1, closed, 60), "p Open a pull request"),
+            (ahead(github()), "p Push to the pull request"),
+        ] {
+            let mut app = of_pull_request(overview);
+
+            let shown = screen(&mut app);
+
+            assert!(shown.contains(button), "{button:?} is not on\n{shown}");
+        }
+    }
+
+    #[test]
+    fn the_buttons_for_a_pull_request_that_needs_the_user_are_large() {
+        let waits = with_status(1, mika_asks_for_changes(), 60);
+        let fine = with_status(1, github(), 60);
+        for (overview, large) in [(waits, true), (fine, false)] {
+            let mut tall = of_pull_request(overview.clone());
+            let shown = screen(&mut tall);
+            assert_eq!(shown.contains("O Open on GitHub"), large, "{shown}");
+            assert!(shown.contains("i Talk to the agent"), "{shown}");
+            assert!(shown.contains("O GitHub") != large, "{shown}");
+
+            // With too few rows, they are small.
+            let mut short = of_pull_request(overview);
+            let shown = text(&render(&mut short, 132, 22));
+            assert!(!shown.contains("O Open on GitHub"), "{shown}");
+            assert!(shown.contains("O GitHub"), "{shown}");
+        }
     }
 }

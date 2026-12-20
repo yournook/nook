@@ -12,8 +12,9 @@ ID  STATE         BRANCH         REASON
 11  failed        nook/11        not wanted: \u{1b}[31mred
 12  needs_review  nook/12        the gate "mutants" exited with code 2
 13  needs_review  nook/13        every check passed, but the risk is high because src/lib.rs changed (public API)
+14  passed        nook/14        every check passed
 
-1 closed task, see `nook status --closed`
+2 closed tasks, see `nook status --closed`
 
 $ nook status 1
 task 1 queued
@@ -270,4 +271,30 @@ changed files (2)
 logs
   agent  /home/dev/.nook/projects/app/logs/13/agent.{stdout,stderr}
   fmt    /home/dev/.nook/projects/app/logs/13/check-1.{stdout,stderr}
+
+$ nook status 14
+task 14 passed
+  reason        every check passed
+  branch        nook/14
+  worktree      /home/dev/.nook/worktrees/app/nook-14
+  commit        c0ffee
+  pull request  https://github.com/yournook/app/pull/40
+  on GitHub     conflicts with main, changes requested, CI failed: test
+  no answer     gh: Bad \u{1b}[31mGateway (HTTP 502)
+
+changed files (2)
+  +10 -2  src/lib.rs
+  binary  logo.png
+
+$ nook status 15
+task 15 merged
+  reason        PR #40
+  branch        nook/15
+  commit        c0ffee
+  pull request  https://github.com/yournook/app/pull/40
+  on GitHub     merged
+
+changed files (2)
+  +10 -2  src/lib.rs
+  binary  logo.png
 

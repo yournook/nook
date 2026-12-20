@@ -153,7 +153,7 @@ impl Space {
     /// The tasks that need the user.
     fn waiting(&self) -> BTreeSet<TaskId> {
         let tasks = self.live.tasks();
-        let waiting = tasks.filter(|it| Group::of(it.task.state) == Some(Group::NeedsYou));
+        let waiting = tasks.filter(|it| Group::of(it) == Some(Group::NeedsYou));
         waiting.map(|overview| overview.task.id).collect()
     }
 
@@ -211,7 +211,7 @@ impl Counts {
     fn of(live: &LiveTasks) -> Self {
         let mut counts = [0; 4];
         for overview in live.tasks() {
-            if let Some(group) = Group::of(overview.task.state) {
+            if let Some(group) = Group::of(overview) {
                 counts[group.column()] += 1;
             }
         }

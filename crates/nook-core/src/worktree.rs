@@ -49,7 +49,7 @@ mod prepare;
 pub(crate) use clean::has_worktree;
 pub use clean::{Cleaned, KeptBecause, Outcome, clean};
 pub use drop_task::{DropOutcome, Dropped};
-pub(crate) use drop_task::{Place, drop_task};
+pub(crate) use drop_task::{Place, close_merged, drop_task};
 pub use prepare::{Preparation, prepare};
 
 /// Creates the branch and the worktree of `task`, starting at the local

@@ -52,7 +52,7 @@ pub(crate) fn draw(
     canvas.fill(frame, theme.ground(Hue::Ground));
     let mut canvas = canvas.within(frame);
     canvas.frame(frame, &THICK, theme.edge(hue));
-    let place = mark(overview.task.state);
+    let place = mark(overview);
     let run = match app.known(talk.task) {
         Known::Results(results) => Some(results.details.runs).filter(|&runs| runs > 1),
         Known::Reading | Known::Failed(_) => None,
@@ -72,7 +72,7 @@ pub(crate) fn draw(
         ..inner
     };
     let (status, hue, next) = status(app, overview, now);
-    steps_line(&mut canvas, row(inner.y), overview, status.next, theme);
+    steps_line(&mut canvas, row(inner.y), overview, &status.next, theme);
     let buttons = &mut app.hits.buttons;
     let status_row = row(inner.y + 1);
     let next = next.as_slice();
@@ -129,7 +129,7 @@ fn status(app: &App, overview: &TaskOverview, now: SystemTime) -> (Status, Hue, 
     let next = "finish goes on to the gates";
     let of_task = || {
         let details = app.details.as_ref();
-        details.map(|details| Status::of(overview, details, &app.spaces.shown().looked))
+        details.map(|details| Status::of(overview, details, &app.spaces.shown().looked, now))
     };
     let talk = app.talk.as_ref();
     // The task is still Running until the changes are committed.
@@ -138,10 +138,10 @@ fn status(app: &App, overview: &TaskOverview, now: SystemTime) -> (Status, Hue, 
     let runs = |talk: &&Talk| ends || talk.is_open();
     let Some(talk) = talk.filter(runs) else {
         let status = of_task().unwrap_or(Status {
-            mark: mark(overview.task.state),
+            mark: mark(overview),
             name: "",
             more: String::new(),
-            next: "",
+            next: String::new(),
         });
         return (status, hue_of(overview), Vec::new());
     };
@@ -179,7 +179,7 @@ fn status(app: &App, overview: &TaskOverview, now: SystemTime) -> (Status, Hue, 
         mark,
         name,
         more,
-        next,
+        next: next.to_owned(),
     };
     (status, hue, button.into_iter().collect())
 }

@@ -1,12 +1,13 @@
 //! Counting what an interactive agent has changed so far, while it runs.
 //!
-//! The worktree is compared with the commit that the task branch started at, through
-//! an index of its own, so nothing in the worktree, its index, or the branch is
+//! The worktree is compared with the same commit as at the end, see [`crate::bases`],
+//! through an index of its own, so nothing in the worktree, its index, or the branch is
 //! touched.
 
 use std::path::{Path, PathBuf};
 
 use crate::Error;
+use crate::bases::Bases;
 use crate::prepared;
 use crate::retry::{Found, History};
 use crate::task::Task;
@@ -17,7 +18,9 @@ use crate::task_git::TaskGit;
 #[derive(Debug)]
 pub(crate) struct Changes {
     git: TaskGit,
+    /// The commit that the task branch started at.
     base_commit: String,
+    bases: Bases,
     /// What nook put in the worktree, which is not a change.
     prepared: Vec<PathBuf>,
 }
@@ -53,6 +56,7 @@ impl Changes {
         Ok(Self {
             git: TaskGit::reopen(task.id, repo, &task.worktree, index)?,
             base_commit,
+            bases: history.bases.clone(),
             prepared: placed.flat_map(prepared::placed_paths).collect(),
         })
     }
@@ -64,8 +68,9 @@ impl Changes {
     ///
     /// Returns [`Error::Git`] if git fails.
     pub(crate) fn count(&self) -> Result<u64, Error> {
-        self.git.read(&self.base_commit)?;
-        let paths = self.git.paths_that_differ(&self.base_commit)?;
+        let base_commit = self.bases.merged(&self.git, &self.base_commit)?;
+        self.git.read(&base_commit)?;
+        let paths = self.git.paths_that_differ(&base_commit)?;
         let is_prepared = |path: &str| {
             let mut prepared = self.prepared.iter();
             prepared.any(|entry| Path::new(path).starts_with(entry))

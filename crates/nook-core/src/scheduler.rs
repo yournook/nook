@@ -32,16 +32,20 @@
 //! [`Subscription`] reads what is new from the store when that happens. The
 //! scheduler keeps nothing for it.
 //!
+//! The pull requests of the tasks are followed on GitHub, see `follow.rs`.
+//!
 //! The event store can fail for a while, for example on a full disk. The end of
 //! a task and the start of the next one are then tried again until the store
 //! works, and a waiting client keeps waiting.
+
+mod follow;
 
 use std::collections::{HashMap, HashSet};
 use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use tokio::sync::watch;
+use tokio::sync::{Notify, watch};
 use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::sleep;
 
@@ -75,6 +79,8 @@ use crate::terminal::{self, Attachment, Host, Terminal, TerminalSize};
 use crate::transition::Trigger;
 use crate::worktree::{self, Cleaned, Dropped, has_worktree};
 
+pub(crate) use follow::INTERVAL as FOLLOW_INTERVAL;
+
 /// How long to wait before the event store is tried again after it failed.
 const STORE_RETRY: Duration = Duration::from_secs(1);
 
@@ -94,6 +100,8 @@ struct Inner {
     ended: watch::Sender<()>,
     /// Changes after every event recorded in any project.
     recorded: watch::Sender<()>,
+    /// Wakes the one that follows the pull requests after a push.
+    pushed: Notify,
 }
 
 /// The tasks that are running.
@@ -212,6 +220,7 @@ impl Scheduler {
             running: Mutex::new(Some(Running::default())),
             ended: watch::Sender::new(()),
             recorded: watch::Sender::new(()),
+            pushed: Notify::new(),
         }))
     }
 
@@ -373,7 +382,7 @@ impl Scheduler {
     }
 
     /// Waits until the task has ended, that is until it is Needs review,
-    /// Passed, Failed, Error, Cleaned, or Dropped, and returns it. Keeps waiting
+    /// Passed, Failed, Error, or closed, and returns it. Keeps waiting
     /// while the event store cannot be read.
     ///
     /// # Errors
@@ -933,10 +942,14 @@ impl Scheduler {
     ) -> Result<(Task, PullRequest), Error> {
         let this = self.clone();
         spawn_blocking(move || {
-            let _pushing = Pushing::new(&this, &project, id)?;
-            this.with_push(&project, id, |push, store, details| {
-                push.open(store, details, &target, &title, draft)
-            })
+            let opened = {
+                let _pushing = Pushing::new(&this, &project, id)?;
+                this.with_push(&project, id, |push, store, details| {
+                    push.open(store, details, &target, &title, draft)
+                })?
+            };
+            this.0.pushed.notify_one();
+            Ok(opened)
         })
         .await
         .expect("opening a pull request does not panic")
@@ -1531,7 +1544,8 @@ impl Scheduler {
             | TaskState::Failed
             | TaskState::Error
             | TaskState::Cleaned
-            | TaskState::Dropped => return Ok(()),
+            | TaskState::Dropped
+            | TaskState::Merged => return Ok(()),
         };
         store.change_state(id, StateChanged::new(state, trigger, reason)?)?;
         Ok(())

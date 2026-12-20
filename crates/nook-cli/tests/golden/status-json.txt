@@ -81,6 +81,18 @@ $ nook status --json
       "branch": "nook/13",
       "state": "needs_review",
       "reason": "every check passed, but the risk is high because src/lib.rs changed (public API)"
+    },
+    {
+      "id": 14,
+      "branch": "nook/14",
+      "state": "passed",
+      "reason": "every check passed"
+    },
+    {
+      "id": 15,
+      "branch": "nook/15",
+      "state": "merged",
+      "reason": "PR #40"
     }
   ]
 }
@@ -118,6 +130,8 @@ $ nook status 1 --json
     "decision": null,
     "diff": null,
     "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
     "logs": []
   }
 }
@@ -155,6 +169,8 @@ $ nook status 2 --json
     "decision": null,
     "diff": null,
     "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
     "logs": [
       {
         "step": "setup",
@@ -201,6 +217,8 @@ $ nook status 3 --json
     "decision": null,
     "diff": null,
     "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
     "logs": [
       {
         "step": "setup",
@@ -282,6 +300,8 @@ $ nook status 4 --json
       ]
     },
     "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
     "logs": [
       {
         "step": "agent",
@@ -363,6 +383,8 @@ $ nook status 5 --json
       "files": []
     },
     "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
     "logs": [
       {
         "step": "agent",
@@ -480,6 +502,8 @@ $ nook status 6 --json
       ]
     },
     "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
     "logs": [
       {
         "step": "setup",
@@ -566,6 +590,8 @@ $ nook status 7 --json
     "decision": null,
     "diff": null,
     "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
     "logs": [
       {
         "step": "setup",
@@ -626,6 +652,8 @@ $ nook status 8 --json
       ]
     },
     "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
     "logs": [
       {
         "step": "agent",
@@ -728,6 +756,8 @@ $ nook status 9 --json
       "files": []
     },
     "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
     "logs": [
       {
         "step": "agent",
@@ -843,6 +873,8 @@ $ nook status 10 --json
       "files": []
     },
     "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
     "logs": [
       {
         "step": "agent",
@@ -958,6 +990,8 @@ $ nook status 11 --json
       "files": []
     },
     "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
     "logs": [
       {
         "step": "agent",
@@ -1060,6 +1094,8 @@ $ nook status 12 --json
       ]
     },
     "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
     "logs": [
       {
         "step": "agent",
@@ -1177,6 +1213,8 @@ $ nook status 13 --json
       ]
     },
     "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
     "logs": [
       {
         "step": "agent",
@@ -1195,6 +1233,215 @@ $ nook status 13 --json
         "stderr": "/home/dev/.nook/projects/app/logs/13/check-1.stderr"
       }
     ]
+  }
+}
+
+$ nook status 14 --json
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 14,
+    "branch": "nook/14",
+    "state": "passed",
+    "reason": "every check passed",
+    "worktree": "/home/dev/.nook/worktrees/app/nook-14",
+    "agent": null,
+    "interactive": false,
+    "prompt": null,
+    "issue": null,
+    "scope": [],
+    "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": null,
+        "prompt": null,
+        "agent_prompt": null
+      }
+    ],
+    "commit": "c0ffee",
+    "runs": 1,
+    "checks": [],
+    "risk": null,
+    "signals": [],
+    "decision": null,
+    "diff": {
+      "base_commit": "ba5e",
+      "files": [
+        {
+          "path": "src/lib.rs",
+          "added": 10,
+          "deleted": 2
+        },
+        {
+          "path": "logo.png",
+          "added": null,
+          "deleted": null
+        }
+      ]
+    },
+    "pull_request": {
+      "number": 40,
+      "url": "https://github.com/yournook/app/pull/40",
+      "title": "Fix the login",
+      "commit": "c0ffee"
+    },
+    "pull_request_status": {
+      "state": "open",
+      "commit": "c0ffee",
+      "base": "main",
+      "base_commit": "ba5e2",
+      "mergeability": {
+        "state": "conflict",
+        "base_commit": "ba5e2",
+        "files": [
+          "src/login.rs"
+        ]
+      },
+      "checks": [
+        {
+          "name": "build",
+          "outcome": "passed",
+          "url": "https://github.com/yournook/app/actions/runs/1",
+          "job": null,
+          "log": null
+        },
+        {
+          "name": "test",
+          "outcome": "failed",
+          "url": "https://github.com/yournook/app/actions/runs/1",
+          "job": 2,
+          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
+        }
+      ],
+      "reviews": [
+        {
+          "id": "PRR_1",
+          "author": "mika",
+          "verdict": "changes_requested",
+          "is_answered": false
+        }
+      ],
+      "comments": [
+        {
+          "author": "mika",
+          "path": "src/login.rs",
+          "line": 12,
+          "body": "Why 3?"
+        }
+      ],
+      "has_more": false
+    },
+    "pull_request_unreachable": {
+      "last_answer_ms": 1700000000000,
+      "detail": "gh: Bad \u001b[31mGateway (HTTP 502)"
+    },
+    "logs": []
+  }
+}
+
+$ nook status 15 --json
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 15,
+    "branch": "nook/15",
+    "state": "merged",
+    "reason": "PR #40",
+    "worktree": "/home/dev/.nook/worktrees/app/nook-15",
+    "agent": null,
+    "interactive": false,
+    "prompt": null,
+    "issue": null,
+    "scope": [],
+    "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": null,
+        "prompt": null,
+        "agent_prompt": null
+      }
+    ],
+    "commit": "c0ffee",
+    "runs": 1,
+    "checks": [],
+    "risk": null,
+    "signals": [],
+    "decision": null,
+    "diff": {
+      "base_commit": "ba5e",
+      "files": [
+        {
+          "path": "src/lib.rs",
+          "added": 10,
+          "deleted": 2
+        },
+        {
+          "path": "logo.png",
+          "added": null,
+          "deleted": null
+        }
+      ]
+    },
+    "pull_request": {
+      "number": 40,
+      "url": "https://github.com/yournook/app/pull/40",
+      "title": "Fix the login",
+      "commit": "c0ffee"
+    },
+    "pull_request_status": {
+      "state": "merged",
+      "commit": "c0ffee",
+      "base": "main",
+      "base_commit": "ba5e2",
+      "mergeability": {
+        "state": "conflict",
+        "base_commit": "ba5e2",
+        "files": [
+          "src/login.rs"
+        ]
+      },
+      "checks": [
+        {
+          "name": "build",
+          "outcome": "passed",
+          "url": "https://github.com/yournook/app/actions/runs/1",
+          "job": null,
+          "log": null
+        },
+        {
+          "name": "test",
+          "outcome": "failed",
+          "url": "https://github.com/yournook/app/actions/runs/1",
+          "job": 2,
+          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
+        }
+      ],
+      "reviews": [
+        {
+          "id": "PRR_1",
+          "author": "mika",
+          "verdict": "changes_requested",
+          "is_answered": false
+        }
+      ],
+      "comments": [
+        {
+          "author": "mika",
+          "path": "src/login.rs",
+          "line": 12,
+          "body": "Why 3?"
+        }
+      ],
+      "has_more": false
+    },
+    "pull_request_unreachable": null,
+    "logs": []
   }
 }
 

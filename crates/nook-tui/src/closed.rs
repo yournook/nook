@@ -275,7 +275,7 @@ fn closed_row(
 ) {
     let theme = look.theme;
     let state = overview.task.state;
-    let (dim, hue) = (theme.fg(Hue::Dim), theme.fg(state_hue(state)));
+    let (dim, hue) = (theme.fg(Hue::Dim), theme.fg(state_hue(overview)));
     let room = usize::from(row.width);
     row_ground(canvas, look, row, is_chosen);
     let mut put = |x: usize, text: &str, room: usize, style| {
@@ -285,7 +285,7 @@ fn closed_row(
     if is_chosen {
         put(1, "▌", 1, hue);
     }
-    put(2, mark(state), 1, hue);
+    put(2, mark(overview), 1, hue);
     let id = format!("{:>id_width$}", overview.task.id);
     put(4, &id, id_width, dim);
     let (title_at, state_at) = (6 + id_width, room / 2 + 1);
@@ -301,7 +301,7 @@ fn closed_row(
     let age_at = room.saturating_sub(1 + age_width);
     put(
         why_at,
-        &reason(overview),
+        &reason(overview, now),
         age_at.saturating_sub(why_at + 1),
         dim,
     );
@@ -555,6 +555,32 @@ mod tests {
                 panic!("{:?}", app.bottom);
             };
             assert!(said.contains("commit 0123456789ab."), "{said}");
+        }
+    }
+
+    #[test]
+    fn a_merged_task_is_in_the_list_with_its_pull_request() {
+        let merged = TaskOverview {
+            previous_state: Some(TaskState::Passed),
+            pull_request: Some(crate::fixtures::pull_request(9)),
+            prompt: Some("Add a dark mode".to_owned()),
+            ..task(9, TaskState::Merged, "PR #38", 2 * 86400)
+        };
+        let open = task(1, TaskState::Failed, "why", 5);
+        for size in SIZES {
+            let mut app = app(Scheme::Plain, vec![open.clone(), merged.clone()]);
+            render(&mut app, size.0, size.1);
+            assert_eq!(app.spaces.shown().board().closed, 1);
+
+            press_keys(&mut app, "v");
+            let shown = screen(&mut app, size);
+
+            assert!(shown.contains("closed  1 task"), "{shown}");
+            let row = shown.lines().find(|line| line.contains("Add a dark mode"));
+            let row = row.unwrap().split('┃').nth(1).unwrap().trim();
+            assert!(row.starts_with("▌✓ 9  Add a dark mode"), "{row}");
+            assert!(row.contains("merged   PR #38"), "{row}");
+            assert!(row.ends_with("2d"), "{row}");
         }
     }
 }

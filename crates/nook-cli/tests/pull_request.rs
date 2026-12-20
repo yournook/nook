@@ -463,9 +463,8 @@ fn a_project_is_not_removed_from_the_list_while_a_task_is_being_pushed() {
         (!screen.contents().contains("Remove app from nook")).then_some(())
     });
     fixture.github.hold_pushes(false);
-    wait_until(LONG, || {
-        fixture.github.branch("nook/1").ok_or("the push goes on")
-    });
+    terminal.wait_for_text(LONG, "Task 1 is in pull request #1.");
+    assert!(fixture.github.branch("nook/1").is_some());
     assert_eq!(registry(), before);
     terminal.send(b"q");
     terminal.wait_for_text(LONG, "Press q again to leave nook.");

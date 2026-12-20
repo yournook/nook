@@ -33,6 +33,7 @@ use crate::event::{
 };
 use crate::paths::NookDir;
 use crate::project::ProjectName;
+use crate::pull_request::PullRequestStatus;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
 
@@ -190,6 +191,19 @@ CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree)
 ",
     // The `issue` in the `task_created` event, which an older nook would ignore.
     "ALTER TABLE tasks ADD COLUMN issue TEXT;",
+    // The `pull_request_observed` and `pull_request_unreachable` events, and the state
+    // `merged`, whose tasks hold no branch and no worktree either.
+    r"
+ALTER TABLE tasks ADD COLUMN pull_request_status TEXT;
+ALTER TABLE tasks ADD COLUMN pull_request_unreachable TEXT;
+
+DROP INDEX tasks_by_active_branch;
+DROP INDEX tasks_by_active_worktree;
+CREATE UNIQUE INDEX tasks_by_active_branch ON tasks (branch)
+    WHERE state NOT IN ('cleaned', 'dropped', 'merged');
+CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree)
+    WHERE state NOT IN ('cleaned', 'dropped', 'merged');
+",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -203,7 +217,8 @@ const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM ev
 /// The columns of the tasks table, in the order `task_from_row` reads them and
 /// `apply_to_tasks` binds them.
 const TASK_COLUMNS: &str = "id, branch, worktree, state, reason, created_at, prompt, state_since, running_check, \
-     previous_state, interactive, commit_hash, pull_request, issue";
+     previous_state, interactive, commit_hash, pull_request, issue, \
+     pull_request_status, pull_request_unreachable";
 
 /// The tasks of a project and the last event they are derived from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -719,17 +734,67 @@ impl EventStore {
         self.record(id, &Event::PullRequestRecorded(pull_request))
     }
 
+    /// Records the pull request that a commit of a task was pushed to, and what is left
+    /// of its `status` after that.
+    pub(crate) fn record_push(
+        &mut self,
+        id: TaskId,
+        pull_request: PullRequest,
+        status: Option<PullRequestStatus>,
+    ) -> Result<(), Error> {
+        let status = status.map(|status| Event::PullRequestObserved(Box::new(status)));
+        let events: Vec<Event> = [Event::PullRequestRecorded(pull_request)]
+            .into_iter()
+            .chain(status)
+            .collect();
+        self.record_if(id, &events, |_| true)
+    }
+
+    /// Records what GitHub said about `pull_request`, or that it does not answer, unless
+    /// the task has been pushed since it was asked.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::Database`] if SQLite fails.
+    pub fn record_about_pull_request(
+        &mut self,
+        id: TaskId,
+        pull_request: &PullRequest,
+        event: Event,
+    ) -> Result<(), Error> {
+        self.record_if(id, &[event], |task| {
+            task.pull_request.as_ref() == Some(pull_request)
+        })
+    }
+
     /// Appends an event that does not change the state of the task.
     fn record(&mut self, id: TaskId, event: &Event) -> Result<(), Error> {
+        self.record_if(id, std::slice::from_ref(event), |_| true)
+    }
+
+    /// Appends events that do not change the state of the task in one transaction, if
+    /// `may` allows it for the task as it is then.
+    fn record_if(
+        &mut self,
+        id: TaskId,
+        events: &[Event],
+        may: impl FnOnce(&Task) -> bool,
+    ) -> Result<(), Error> {
         let path = &self.path;
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .in_db(path)?;
-        if find_task(&tx, id).in_db(path)?.is_none() {
-            return Err(Error::TaskNotFound { id });
+        let task = find_task(&tx, id)
+            .in_db(path)?
+            .ok_or(Error::TaskNotFound { id })?;
+        if !may(&task) {
+            return Ok(());
         }
-        append(&tx, id, event).in_db(path)?;
+        for event in events {
+            append(&tx, id, event).in_db(path)?;
+        }
         tx.commit().in_db(path)?;
         self.recorded.send_replace(());
         Ok(())
@@ -888,13 +953,10 @@ fn apply_to_tasks(
 ) -> rusqlite::Result<()> {
     match event {
         Event::TaskCreated(created) => {
-            let issue = created.issue.as_ref().map(serde_json::to_string);
-            let issue = issue
-                .transpose()
-                .map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))?;
+            let issue = created.issue.as_ref().map(to_json).transpose()?;
             conn.execute(
                 &format!(
-                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL, ?8, NULL, NULL, ?9)"
+                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL, ?8, NULL, NULL, ?9, NULL, NULL)"
                 ),
                 params![
                     id,
@@ -924,8 +986,7 @@ fn apply_to_tasks(
             )?;
         }
         Event::CheckStarted(started) => {
-            let started = serde_json::to_string(started)
-                .map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))?;
+            let started = to_json(started)?;
             conn.execute(
                 "UPDATE tasks SET running_check = ?2 WHERE id = ?1",
                 params![id, started],
@@ -952,11 +1013,26 @@ fn apply_to_tasks(
             }
         }
         Event::PullRequestRecorded(pull_request) => {
-            let pull_request = serde_json::to_string(pull_request)
-                .map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))?;
+            let pull_request = to_json(pull_request)?;
             conn.execute(
-                "UPDATE tasks SET pull_request = ?2 WHERE id = ?1",
+                "UPDATE tasks SET pull_request = ?2, pull_request_status = NULL, \
+                 pull_request_unreachable = NULL WHERE id = ?1",
                 params![id, pull_request],
+            )?;
+        }
+        Event::PullRequestObserved(status) => {
+            let status = to_json(status)?;
+            conn.execute(
+                "UPDATE tasks SET pull_request_status = ?2, pull_request_unreachable = NULL \
+                 WHERE id = ?1",
+                params![id, status],
+            )?;
+        }
+        Event::PullRequestUnreachable(unreachable) => {
+            let unreachable = to_json(unreachable)?;
+            conn.execute(
+                "UPDATE tasks SET pull_request_unreachable = ?2 WHERE id = ?1",
+                params![id, unreachable],
             )?;
         }
         Event::ProcessGroupStarted(_)
@@ -969,6 +1045,12 @@ fn apply_to_tasks(
         | Event::ConfigRecorded(_) => {}
     }
     Ok(())
+}
+
+/// `value` as the text of a column.
+fn to_json(value: &impl serde::Serialize) -> rusqlite::Result<String> {
+    serde_json::to_string(value)
+        .map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))
 }
 
 /// Splits an event into its kind and its data as JSON text.
@@ -1056,7 +1138,7 @@ fn active_task(conn: &Connection, column: &str, value: &str) -> rusqlite::Result
     conn.query_row(
         &format!(
             "SELECT {TASK_COLUMNS} FROM tasks \
-             WHERE {column} = ?1 AND state NOT IN ('cleaned', 'dropped')"
+             WHERE {column} = ?1 AND state NOT IN ('cleaned', 'dropped', 'merged')"
         ),
         [value],
         task_from_row,
@@ -1142,6 +1224,8 @@ fn task_from_row(row: &Row<'_>) -> rusqlite::Result<Task> {
         commit: row.get(11)?,
         pull_request: json_from_row(row, 12)?,
         issue: json_from_row(row, 13)?,
+        pull_request_status: json_from_row(row, 14)?,
+        pull_request_unreachable: json_from_row(row, 15)?,
     })
 }
 
@@ -2145,6 +2229,48 @@ INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since)
             [rebuilt[0].interactive, rebuilt[1].interactive],
             [false, true]
         );
+    }
+
+    #[test]
+    fn a_database_before_pull_requests_were_followed_can_close_a_merged_task() {
+        let fixture = Fixture::new();
+        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
+        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
+        let before = MIGRATIONS
+            .iter()
+            .position(|migration| migration.contains("pull_request_status"))
+            .unwrap();
+        for migration in &MIGRATIONS[..before] {
+            old.execute_batch(migration).unwrap();
+        }
+        old.pragma_update(None, "user_version", before).unwrap();
+        old.execute_batch(
+            r#"
+INSERT INTO events (task_id, kind, data, recorded_at) VALUES
+(1, 'task_created', '{"branch":"b","worktree":"/w","state":"queued","reason":"r"}', 1000),
+(1, 'state_changed', '{"from":"verifying","to":"passed","reason":"r"}', 2000),
+(1, 'pull_request_recorded', '{"number":40,"url":"u","title":"t","commit":"c0ffee"}', 3000);
+INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since, pull_request)
+VALUES (1, 'b', '/w', 'passed', 'r', 1000, 2000,
+    '{"number":40,"url":"u","title":"t","commit":"c0ffee"}');
+"#,
+        )
+        .unwrap();
+        drop(old);
+
+        let mut store = fixture.open();
+
+        let id = TaskId::new(1).unwrap();
+        let task = store.task(id).unwrap();
+        assert_eq!(task.pull_request.unwrap().number, 40);
+        assert_eq!(task.pull_request_status, None);
+        assert_eq!(task.pull_request_unreachable, None);
+        let merged = change(TaskState::Passed, TaskState::Merged, "PR #40");
+        store.change_state(id, merged).unwrap();
+        // A merged task frees its branch, as a dropped one does.
+        store.create_task(|_| created("b")).unwrap();
+        store.rebuild().unwrap();
+        assert_eq!(store.task(id).unwrap().state, TaskState::Merged);
     }
 
     /// What tells whether a pull request can be opened, for a task with a commit, one

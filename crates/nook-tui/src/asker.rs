@@ -281,7 +281,6 @@ pub(crate) fn change_projects(nook: &NookDir, work: Work) -> Result<Changed, Str
             None
         }
     };
-    // It is done now, so the way to say so is the list that is read.
     let projects = listed(nook).map_err(|error| {
         format!("It is done, but the list of projects could not be read: {error}")
     })?;

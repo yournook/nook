@@ -25,7 +25,7 @@ use crate::event::{CheckStarted, Event, PullRequest, RecordedEvent, unix_millis}
 use crate::issue::Issue;
 use crate::project::ProjectName;
 use crate::protocol::Response;
-use crate::pull_request;
+use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable};
 use crate::scheduler::Scheduler;
 use crate::status::TaskReport;
 use crate::store::EventStore;
@@ -59,6 +59,10 @@ pub struct TaskOverview {
     pub commit: Option<String>,
     /// The pull request that Nook opened for the task, if it did.
     pub pull_request: Option<PullRequest>,
+    /// What GitHub said about the pull request last, if it was asked already.
+    pub pull_request_status: Option<PullRequestStatus>,
+    /// Why that is old, if GitHub does not answer anymore.
+    pub pull_request_unreachable: Option<PullRequestUnreachable>,
     /// The issue that the user started the task from, as they read it.
     pub issue: Option<Issue>,
 }
@@ -75,6 +79,19 @@ impl TaskOverview {
             (self.task.id, self.task.state),
             self.commit.as_deref(),
             self.pull_request.as_ref(),
+            self.pull_request_status.as_ref(),
+        )
+    }
+
+    /// Why the pull request of the task needs the user, with the most important reason
+    /// first. The verdict of the task is not one of them, and stays what it is.
+    #[must_use]
+    pub fn pull_request_problems(&self) -> Vec<Problem<'_>> {
+        pull_request::problems(
+            self.task.state,
+            self.commit.as_deref(),
+            self.pull_request.as_ref(),
+            self.pull_request_status.as_ref(),
         )
     }
 }
@@ -89,6 +106,8 @@ impl From<Task> for TaskOverview {
             running_check: task.running_check.clone(),
             commit: task.commit.clone(),
             pull_request: task.pull_request.clone(),
+            pull_request_status: task.pull_request_status.clone(),
+            pull_request_unreachable: task.pull_request_unreachable.clone(),
             issue: task.issue.clone(),
             task: task.into(),
         }
@@ -197,6 +216,8 @@ impl LiveTasks {
                     running_check: None,
                     commit: None,
                     pull_request: None,
+                    pull_request_status: None,
+                    pull_request_unreachable: None,
                     issue: created.issue,
                 };
                 self.tasks.insert(id, overview);
@@ -236,6 +257,19 @@ impl LiveTasks {
             Event::PullRequestRecorded(pull_request) => {
                 if let Some(overview) = self.tasks.get_mut(&id) {
                     overview.pull_request = Some(pull_request);
+                    overview.pull_request_status = None;
+                    overview.pull_request_unreachable = None;
+                }
+            }
+            Event::PullRequestObserved(status) => {
+                if let Some(overview) = self.tasks.get_mut(&id) {
+                    overview.pull_request_status = Some(*status);
+                    overview.pull_request_unreachable = None;
+                }
+            }
+            Event::PullRequestUnreachable(unreachable) => {
+                if let Some(overview) = self.tasks.get_mut(&id) {
+                    overview.pull_request_unreachable = Some(unreachable);
                 }
             }
             Event::ProcessGroupStarted(_)
@@ -351,7 +385,7 @@ impl Subscription {
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
-    use std::time::Duration;
+    use std::time::{Duration, UNIX_EPOCH};
 
     use nook_test_support::TempHome;
     use proptest::prelude::*;
@@ -359,13 +393,16 @@ mod tests {
 
     use super::{LiveTasks, Slots, TaskOverview};
     use crate::event::{
-        CheckOutcome, CheckResult, CheckStarted, CommitRecorded, DiffSummary, FileChange,
+        CheckOutcome, CheckResult, CheckStarted, CommitRecorded, DiffSummary, Event, FileChange,
         PullRequest, Retry, StateChanged, TaskCreated,
     };
     use crate::paths::NookDir;
     use crate::protocol::Response;
+    use crate::pull_request::{
+        Mergeability, PullRequestState, PullRequestStatus, PullRequestUnreachable,
+    };
     use crate::store::EventStore;
-    use crate::task::TaskState;
+    use crate::task::{Task, TaskState};
 
     /// What the store is asked to do. A task is named by its position among
     /// the tasks, so that every operation makes sense after the ones before.
@@ -396,6 +433,11 @@ mod tests {
             task: usize,
             number: u64,
         },
+        /// With whether GitHub answers.
+        AskAboutPullRequest {
+            task: usize,
+            answers: bool,
+        },
     }
 
     fn operation() -> impl Strategy<Value = Operation> {
@@ -411,7 +453,46 @@ mod tests {
                 .prop_map(|(task, files)| Operation::Diff { task, files }),
             1 => (any::<usize>(), 1..4u64)
                 .prop_map(|(task, number)| Operation::OpenPullRequest { task, number }),
+            2 => (any::<usize>(), any::<bool>())
+                .prop_map(|(task, answers)| Operation::AskAboutPullRequest { task, answers }),
         ]
+    }
+
+    fn opened(number: u64) -> PullRequest {
+        PullRequest {
+            number,
+            url: format!("https://github.com/yournook/app/pull/{number}"),
+            title: "Fix it".to_owned(),
+            commit: "c0ffee".to_owned(),
+        }
+    }
+
+    /// Records what GitHub says about the pull request of `task`, or that it does not answer.
+    fn ask(store: &mut EventStore, task: &Task, answers: bool) {
+        let Some(open) = &task.pull_request else {
+            return;
+        };
+        let event = if answers {
+            Event::PullRequestObserved(Box::new(PullRequestStatus {
+                state: PullRequestState::Open,
+                commit: "c0ffee".to_owned(),
+                base: "main".to_owned(),
+                base_commit: None,
+                mergeability: Mergeability::Unknown,
+                checks: Vec::new(),
+                reviews: Vec::new(),
+                comments: Vec::new(),
+                has_more: false,
+            }))
+        } else {
+            Event::PullRequestUnreachable(PullRequestUnreachable {
+                last_answer: UNIX_EPOCH,
+                detail: "no answer".to_owned(),
+            })
+        };
+        store
+            .record_about_pull_request(task.id, open, event)
+            .unwrap();
     }
 
     fn run(store: &mut EventStore, operation: &Operation) {
@@ -505,13 +586,13 @@ mod tests {
             }
             Operation::OpenPullRequest { task, number } => {
                 if let Some(id) = pick(*task) {
-                    let pull_request = PullRequest {
-                        number: *number,
-                        url: format!("https://github.com/yournook/app/pull/{number}"),
-                        title: "Fix it".to_owned(),
-                        commit: "c0ffee".to_owned(),
-                    };
-                    store.record_pull_request(id, pull_request).unwrap();
+                    store.record_pull_request(id, opened(*number)).unwrap();
+                }
+            }
+            Operation::AskAboutPullRequest { task, answers } => {
+                let task = tasks.get(task % tasks.len().max(1));
+                if let Some(task) = task {
+                    ask(store, task, *answers);
                 }
             }
         }

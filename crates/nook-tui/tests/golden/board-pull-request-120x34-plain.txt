@@ -1,0 +1,294 @@
+ nook app                                                                   8 need you  4/4 running  1 queued  4 closed
+                     │
+  Projects           │ Queued         1   Working              4   Needs you                  8   Ready              1
+                     │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ▸ 22 ────────── 0s ─╮ ┏━ ? 24 ━━━━━━━━━━━━━━━ 40m ━┓ ╭─ ✓ 10 ──────── 1d ─╮
+▌   ?8  ▸4  ·1  ✓1   ││ Update the ch… │ │ Show unread message… │ ┃ Show the plan on the invo… ┃ │ Remove the unused… │
+                     ││ waits for a s… │ │ setup                │ ┃ PR #40 CI failed: test     ┃ │ PR #40 checks run  │
+                     │╰────────────────╯ ╰──────────────────────╯ ┗ ✓agent ✓gates -you ?PR ━━━━┛ ╰────────────────────╯
+                     │
+                     │                   ╭─ ▸ 21 ───────── 21m ─╮ ╭─ ? 18 ─────────────── 12m ─╮
+                     │                   │ Rework the settings… │ │ Add rate limiting to the … │
+                     │                   │ the agent works      │ │ every check passed, but S… │
+                     │                   ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯
+                     │
+                     │                   ╭─ ▸ 20 ────────── 8m ─╮ ╭─ ? 16 ─────────────── 50m ─╮
+                     │                   │ Sort the search res… │ │ Regenerate the API client… │
+                     │                   │ the agent works      │ │ every check passed, but l… │
+                     │                   ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯
+                     │
+                     │                   ╭─ ▸ 19 ────────── 1m ─╮ ╭─ ? 14 ──────────────── 1h ─╮
+                     │                   │ Replace the hand-wr… │ │ Fix the crash when the co… │
+                     │                   │ gate 2 of 4: lint    │ │ the task changed nothing   │
+                     │                   ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯
+                     │                                              ↓ 4 more
+                     │
+                     │
+                     │╭─ 24 Show the plan on the invoice ──────────────────────────────────────────────────────────────╮
+                     ││ PR #40 CI failed: test                                                                         │
+                     ││                                                                                                │
+                     ││                                                                                                │
+                     ││ Show the plan on the invoice                                                                   │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   i talk   D drop   n new   o task                                       h j k l move  / find
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:75-75 reversed
+0:76-76 bold | reversed
+0:77-77 reversed
+0:78-81 bold | reversed
+0:82-82 reversed
+0:83-85 bold | reversed
+0:86-86 reversed
+0:88-90 dim
+0:92-98 dim
+0:101-101 dim
+0:103-108 dim
+0:111-111 dim
+0:113-118 dim
+1:21-21 dim
+2:2-9 bold
+2:21-21 dim
+2:23-28 bold | dim
+2:38-38 bold | dim
+2:42-48 bold
+2:63-63 bold
+2:67-71 bold
+2:73-75 bold
+2:94-94 bold
+2:98-102 bold
+2:117-117 bold
+3:21-21 dim
+3:23-38 dim
+4:0-0 dim
+4:2-2 dim
+4:4-6 bold
+4:21-23 dim
+4:25-25 bold | dim
+4:27-28 dim
+4:30-33 dim
+4:35-36 dim
+4:38-39 dim
+4:41-42 dim
+4:44-44 bold
+4:46-47 dim
+4:49-58 dim
+4:60-61 dim
+4:63-64 dim
+4:66-67 bold
+4:69-69 bold
+4:71-72 dim
+4:74-88 bold
+4:90-92 dim
+4:94-95 bold
+4:97-98 dim
+4:100-100 bold
+4:102-103 dim
+4:105-112 dim
+4:114-115 dim
+4:117-118 dim
+5:0-0 dim
+5:3-3 reversed
+5:4-5 bold | reversed
+5:6-6 reversed
+5:12-13 dim
+5:21-22 dim
+5:39-39 dim
+5:41-41 dim
+5:64-64 dim
+5:66-66 bold
+5:68-71 bold
+5:73-75 bold
+5:77-80 bold
+5:82-83 bold
+5:85-87 bold
+5:89-93 bold
+5:95-95 bold
+5:97-97 dim
+5:118-118 dim
+6:21-22 dim
+6:24-28 dim
+6:30-32 dim
+6:34-34 dim
+6:36-37 dim
+6:39-39 dim
+6:41-41 dim
+6:43-47 dim
+6:64-64 dim
+6:66-66 bold
+6:95-95 bold
+6:97-97 dim
+6:99-100 dim
+6:102-104 dim
+6:106-111 dim
+6:113-115 dim
+6:118-118 dim
+7:21-39 dim
+7:41-64 dim
+7:66-66 bold
+7:82-85 dim
+7:87-89 bold
+7:91-95 bold
+7:97-118 dim
+8:21-21 dim
+9:21-21 dim
+9:41-42 dim
+9:44-44 bold
+9:46-47 dim
+9:49-57 dim
+9:59-61 dim
+9:63-64 dim
+9:66-67 dim
+9:69-69 bold
+9:71-72 dim
+9:74-88 dim
+9:90-92 dim
+9:94-95 dim
+10:21-21 dim
+10:41-41 dim
+10:64-64 dim
+10:66-66 dim
+10:68-70 bold
+10:72-75 bold
+10:77-84 bold
+10:86-87 bold
+10:89-91 bold
+10:93-93 bold
+10:95-95 dim
+11:21-21 dim
+11:41-41 dim
+11:43-45 dim
+11:47-51 dim
+11:53-57 dim
+11:64-64 dim
+11:66-66 dim
+11:95-95 dim
+12:21-21 dim
+12:41-64 dim
+12:66-66 dim
+12:82-85 bold
+12:87-89 dim
+12:91-95 dim
+13:21-21 dim
+14:21-21 dim
+14:41-42 dim
+14:44-44 bold
+14:46-47 dim
+14:49-58 dim
+14:60-61 dim
+14:63-64 dim
+14:66-67 dim
+14:69-69 bold
+14:71-72 dim
+14:74-88 dim
+14:90-92 dim
+14:94-95 dim
+15:21-21 dim
+15:41-41 dim
+15:64-64 dim
+15:66-66 dim
+15:68-77 bold
+15:79-81 bold
+15:83-85 bold
+15:87-93 bold
+15:95-95 dim
+16:21-21 dim
+16:41-41 dim
+16:43-45 dim
+16:47-51 dim
+16:53-57 dim
+16:64-64 dim
+16:66-66 dim
+16:95-95 dim
+17:21-21 dim
+17:41-64 dim
+17:66-66 dim
+17:82-85 bold
+17:87-89 dim
+17:91-95 dim
+18:21-21 dim
+19:21-21 dim
+19:41-42 dim
+19:44-44 bold
+19:46-47 dim
+19:49-58 dim
+19:60-61 dim
+19:63-64 dim
+19:66-67 dim
+19:69-69 bold
+19:71-72 dim
+19:74-89 dim
+19:91-92 dim
+19:94-95 dim
+20:21-21 dim
+20:41-41 dim
+20:64-64 dim
+20:66-66 dim
+20:68-70 bold
+20:72-74 bold
+20:76-80 bold
+20:82-85 bold
+20:87-89 bold
+20:91-93 bold
+20:95-95 dim
+21:21-21 dim
+21:41-41 dim
+21:43-46 dim
+21:48-48 dim
+21:50-51 dim
+21:53-54 dim
+21:56-59 dim
+21:64-64 dim
+21:66-66 dim
+21:95-95 dim
+22:21-21 dim
+22:41-64 dim
+22:66-66 dim
+22:82-85 bold
+22:87-89 dim
+22:91-95 dim
+23:21-21 dim
+23:68-68 dim
+23:70-70 dim
+23:72-75 dim
+24:21-21 dim
+25:21-21 dim
+26:21-21 dim
+26:25-26 bold
+26:28-31 bold
+26:33-35 bold
+26:37-40 bold
+26:42-43 bold
+26:45-47 bold
+26:49-55 bold
+27:21-21 dim
+28:21-21 dim
+29:21-21 dim
+30:21-21 dim
+30:24-27 dim
+30:29-31 dim
+30:33-36 dim
+30:38-39 dim
+30:41-43 dim
+30:45-51 dim
+31:21-21 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
+33:2-6 bold
+33:15-19 bold
+33:28-28 bold
+33:37-37 bold
+33:46-46 bold
+33:54-54 bold
+33:99-99 dim
+33:101-101 dim
+33:103-103 dim
+33:105-105 dim
+33:107-110 dim
+33:113-113 dim
+33:115-118 dim

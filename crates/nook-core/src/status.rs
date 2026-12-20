@@ -14,6 +14,7 @@ use crate::event::{
 };
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
+use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_log::{self, LogFiles, Step};
@@ -92,8 +93,26 @@ pub struct TaskDetails {
     /// The pull request that Nook opened for the task, if it did. It stays when the
     /// task runs again.
     pub pull_request: Option<PullRequest>,
+    /// What GitHub said about the pull request last, if it was asked already.
+    pub pull_request_status: Option<PullRequestStatus>,
+    /// Why that is old, if GitHub does not answer anymore.
+    pub pull_request_unreachable: Option<PullRequestUnreachable>,
     /// The logs that exist in every run, in the order the steps ran.
     pub logs: Vec<StepLog>,
+}
+
+impl TaskDetails {
+    /// Why the pull request of the task needs the user, with the most important reason
+    /// first.
+    #[must_use]
+    pub fn pull_request_problems(&self) -> Vec<Problem<'_>> {
+        pull_request::problems(
+            self.task.state,
+            self.commit.as_deref(),
+            self.pull_request.as_ref(),
+            self.pull_request_status.as_ref(),
+        )
+    }
 }
 
 /// One run of the agent, which may still be waiting to start.
@@ -250,6 +269,8 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
             | Event::WorktreePrepared(_)
             | Event::RefsChanged(_)
             | Event::PullRequestRecorded(_)
+            | Event::PullRequestObserved(_)
+            | Event::PullRequestUnreachable(_)
             | Event::ConfigRecorded(_) => {}
         }
     }
@@ -268,6 +289,8 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
     TaskDetails {
         worktree: task.worktree.clone(),
         pull_request: task.pull_request.clone(),
+        pull_request_status: task.pull_request_status.clone(),
+        pull_request_unreachable: task.pull_request_unreachable.clone(),
         issue: task.issue.clone(),
         task: task.into(),
         agent,

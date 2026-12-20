@@ -2,7 +2,9 @@
 
 use std::time::SystemTime;
 
+use nook_core::pull_request::PullRequestState;
 use nook_core::subscription::TaskOverview;
+use nook_core::task::TaskId;
 use nook_core::task::TaskState;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Position, Rect};
@@ -12,7 +14,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use crate::action::Action;
 use crate::app::{App, Bottom, Group, Layout, Link};
 use crate::canvas::{Canvas, THICK, THIN};
-use crate::card::{Progress, age, hue_of, mark, title};
+use crate::card::{Progress, age, hue_of, mark, title, waits_on_pull_request};
 use crate::details::{Details, Item, Looked, Pane, Status, TextState, Tone};
 use crate::doc::{LineKind, Row as TextRow};
 use crate::parts::{
@@ -52,6 +54,14 @@ impl DialogHits {
     }
 }
 
+/// Where the task is among those that need the user, or its mark.
+fn place_of(overview: &TaskOverview, waiting: &[TaskId]) -> String {
+    match waiting.iter().position(|&id| id == overview.task.id) {
+        Some(at) => format!("{} of {}", at + 1, waiting.len()),
+        None => mark(overview).to_owned(),
+    }
+}
+
 /// Draws the details of `app` over the faded `screen`. Returns the last row in the
 /// frame, with an empty one above it for a message. Draws nothing if there is no
 /// room or no details are open.
@@ -82,10 +92,7 @@ pub(crate) fn draw(
     canvas.frame(frame, &THICK, theme.edge(hue));
 
     let waiting = board.column(Group::NeedsYou);
-    let place = match waiting.iter().position(|&id| id == overview.task.id) {
-        Some(at) => format!("{} of {}", at + 1, waiting.len()),
-        None => mark(overview.task.state).to_owned(),
-    };
+    let place = place_of(overview, waiting);
     hits.cross = top_line(&mut canvas, frame, overview, (&place, hue, None), now, look);
 
     let inner = Rect {
@@ -100,16 +107,16 @@ pub(crate) fn draw(
         height: 1,
         ..inner
     };
-    let status = Status::of(overview, details, &app.spaces.shown().looked);
-    steps_line(&mut canvas, row(inner.y), overview, status.next, theme);
+    let status = Status::of(overview, details, &app.spaces.shown().looked, now);
+    steps_line(&mut canvas, row(inner.y), overview, &status.next, theme);
     let others_wait = waiting.iter().any(|&id| id != overview.task.id);
     let next: &[Button] = if others_wait && overview.task.state != TaskState::NeedsReview {
         &[Button::new(KeyCode::Tab, "tab", "next task")]
     } else {
         &[]
     };
-    let status_row = row(inner.y + 1);
     let button_hits = &mut app.hits.buttons;
+    let status_row = row(inner.y + 1);
     status_line(
         &mut canvas,
         status_row,
@@ -121,14 +128,15 @@ pub(crate) fn draw(
 
     // The last row, the one above it for a message, and above that the actions.
     let foot_row = row(inner.bottom() - 1);
-    let actions = Action::offered(overview);
-    let (large, small): (Vec<Action>, Vec<Action>) = actions.into_iter().partition(|action| {
-        let is_small = matches!(action, Action::Recheck | Action::Drop);
-        inner.height >= ROWS_FOR_ACTIONS && !is_small
-    });
+    let has_room = inner.height >= ROWS_FOR_ACTIONS;
+    let (large, small): (Vec<Action>, Vec<Action>) = Action::offered(overview)
+        .into_iter()
+        .partition(|&action| has_room && !matches!(action, Action::Recheck | Action::Drop));
     let talk = talk::button(overview);
-    let talks_large = talk.is_some() && inner.height >= ROWS_FOR_ACTIONS;
-    let has_large = talks_large || !large.is_empty();
+    let talks_large = talk.is_some() && has_room;
+    // What the user is to look at on GitHub is a button of its own.
+    let page_large = has_page && waits_on_pull_request(overview) && has_room;
+    let has_large = talks_large || page_large || !large.is_empty();
     let body = Rect {
         y: inner.y + 2,
         height: inner.height.saturating_sub(4 + u16::from(has_large)),
@@ -145,7 +153,7 @@ pub(crate) fn draw(
         look,
         &mut hits,
     );
-    draw_text(&mut canvas, text, details, theme);
+    draw_text(&mut canvas, text, details, now, theme);
     if inner.height > 2 && !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
         let area = Rect {
             y: foot_row.y.saturating_sub(2),
@@ -156,15 +164,23 @@ pub(crate) fn draw(
             actions: &large,
             reasons,
             talks: talks_large.then(|| talk::is_open(overview)),
-            has_pull_request: overview.pull_request.is_some(),
+            has_pull_request: overview.pull_request.is_some() && pull_request_is_open(overview),
+            has_page: page_large,
         };
         large_buttons(&mut canvas, look, area, large, button_hits);
         let small = talk::buttons_with(talk.filter(|_| !talks_large), &small);
-        let (all, moves) = keys_of(details, small, others_wait, has_page);
+        let (all, moves) = keys_of(details, small, others_wait, has_page && !page_large);
         foot(&mut canvas, look, foot_row, &all, moves, button_hits);
     }
     app.hits.dialog = Some(hits);
     Some(foot_row)
+}
+
+/// Whether the pull request that Nook opened for the task is still open, or no
+/// answer of GitHub says it is not. A push goes to an open one only.
+fn pull_request_is_open(overview: &TaskOverview) -> bool {
+    let status = overview.pull_request_status.as_ref();
+    status.is_none_or(|status| status.state == PullRequestState::Open)
 }
 
 /// Where the details are.
@@ -215,6 +231,8 @@ struct LargeButtons<'a> {
     talks: Option<bool>,
     /// Whether Nook opened one.
     has_pull_request: bool,
+    /// Whether the page of the task on GitHub has a button.
+    has_page: bool,
 }
 
 /// Draws the filled buttons in `row`.
@@ -227,6 +245,7 @@ fn large_buttons(
         reasons,
         talks,
         has_pull_request,
+        has_page,
     }: LargeButtons<'_>,
     hits: &mut ButtonHits,
 ) {
@@ -254,6 +273,9 @@ fn large_buttons(
         };
         let talk = Button::new(KeyCode::Char('i'), "i", name).filled(Hue::Mauve);
         all.insert(at, talk);
+    }
+    if has_page {
+        all.push(Button::new(KeyCode::Char('O'), "O", "Open on GitHub").filled(Hue::Blue));
     }
     let inner = Rect {
         x: row.x + 1,
@@ -347,9 +369,10 @@ pub(crate) fn steps_line(
         }
         x += canvas.put(x, row.y, step, *style);
     }
-    let at = row.right().saturating_sub(1 + columns(next));
+    let next = fit(next, usize::from(row.width).saturating_sub(1));
+    let at = row.right().saturating_sub(1 + columns(&next));
     if at >= x + 2 {
-        canvas.put(at, row.y, next, theme.fg(Hue::Dim));
+        canvas.put(at, row.y, &next, theme.fg(Hue::Dim));
     }
 }
 
@@ -548,10 +571,19 @@ fn line_style(theme: Theme, kind: LineKind) -> (Style, Option<Hue>) {
         LineKind::Hunk => (theme.fg(Hue::Cyan), None),
         LineKind::File => (theme.bold(Hue::Blue), None),
         LineKind::Failure => (theme.fg(Hue::Red), None),
+        LineKind::Waits => (theme.fg(Hue::Yellow), None),
+        LineKind::Author => (theme.fg(Hue::Mauve), None),
+        LineKind::Quiet => (theme.fg(Hue::Dim), None),
     }
 }
 
-fn draw_text(canvas: &mut Canvas<'_>, area: Rect, details: &mut Details, theme: Theme) {
+fn draw_text(
+    canvas: &mut Canvas<'_>,
+    area: Rect,
+    details: &mut Details,
+    now: SystemTime,
+    theme: Theme,
+) {
     let border = pane_border(theme, details.pane == Pane::Text, Hue::Blue);
     let Some(item) = details.current() else {
         canvas.frame(area, &THIN, border);
@@ -571,8 +603,15 @@ fn draw_text(canvas: &mut Canvas<'_>, area: Rect, details: &mut Details, theme: 
         return;
     }
     let (x, mut y) = (area.x + 2, area.y + 1);
-    let note = item.note.as_deref().unwrap_or_default();
-    let note = wrap(note, room, height / 2);
+    let silent = item.unreachable.as_ref().map(|unreachable| {
+        let since = age(unreachable.last_answer, now);
+        format!(
+            "GitHub does not answer since {since}: {}",
+            unreachable.detail
+        )
+    });
+    let note = item.note.clone().or(silent).unwrap_or_default();
+    let note = wrap(&note, room, height / 2);
     for line in &note {
         let row = Rect {
             x: area.x + 1,

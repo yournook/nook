@@ -268,7 +268,6 @@ impl App {
                 true
             }
             MouseEventKind::Down(MouseButton::Left) if self.list_has_keys() => {
-                // A click beside the list gives the keys to the board, like `enter`.
                 self.give_the_board_the_keys();
                 !self.is_docked()
             }
@@ -300,6 +299,7 @@ mod tests {
     use nook_core::event::{Event, RecordedEvent, StateChanged};
     use nook_core::project::ProjectName;
     use nook_core::protocol::Response;
+    use nook_core::pull_request::PullRequestCheckOutcome;
     use nook_core::subscription::TaskOverview;
     use nook_core::task::{TaskId, TaskState};
     use ratatui::crossterm::event::{
@@ -308,10 +308,11 @@ mod tests {
     use ratatui::style::Modifier;
 
     use crate::action::Action;
-    use crate::app::{App, Bottom, Update};
+    use crate::app::{App, Bottom, Group, Update};
     use crate::asker::Ask;
     use crate::fixtures::{
-        four_projects, many_projects, no_project, projects_app, render, task, text,
+        four_projects, github, many_projects, no_project, projects_app, render, task, text,
+        with_check, with_status,
     };
     use crate::theme::Scheme;
 
@@ -501,6 +502,36 @@ mod tests {
 
         assert!(!is_marked(&app, "api"));
         assert!(!is_marked(&app, "web"));
+    }
+
+    #[test]
+    fn a_pull_request_that_begins_to_need_the_user_counts_and_marks_its_project() {
+        let api = tasks(&[(1, Running)]);
+        let web = vec![with_status(2, github(), 60)];
+        let projects = [("api", "api", api), ("web", "web", web)];
+        let mut app = projects_app(Scheme::Plain, &projects);
+        let says = |app: &mut App, status| {
+            let recorded = RecordedEvent {
+                seq: 2,
+                task: id(2),
+                recorded_at: UNIX_EPOCH,
+                event: Event::PullRequestObserved(Box::new(status)),
+            };
+            let message = Response::Event(Box::new(recorded));
+            app.daemon(WEB, Update::Message(message));
+            let space = app.spaces.by_project(&name("web")).unwrap();
+            let counts = space.counts();
+            (
+                counts.of_group(Group::NeedsYou),
+                counts.of_group(Group::Ready),
+                space.is_marked,
+            )
+        };
+
+        let runs = with_check(github(), "test", PullRequestCheckOutcome::Running);
+        assert_eq!(says(&mut app, runs), (0, 1, false));
+        let failed = with_check(github(), "test", PullRequestCheckOutcome::Failed);
+        assert_eq!(says(&mut app, failed), (1, 0, true));
     }
 
     #[test]

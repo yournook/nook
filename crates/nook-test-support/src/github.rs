@@ -1,13 +1,18 @@
-use std::fs;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use serde_json::{Value, json};
 
 use crate::agent::write_executable;
 use crate::git::git;
 
-/// What stands in for `gh`. It knows the three requests that nook sends, and refuses a
-/// pull request as GitHub does. The title is the last field of the request.
+/// What stands in for `gh`. It knows the requests that nook sends, and refuses a pull
+/// request as GitHub does. The title is the last field of the request.
+///
+/// What it says about a pull request is put together when it is asked: the commits and
+/// whether they conflict come from the repository, and the rest from files that hold what
+/// a test has set. Checks belong to the commit that they were set for.
 const GH: &str = r#"#!/bin/sh
 set -eu
 dir='{dir}'
@@ -21,12 +26,74 @@ refuse() {
     echo "$1" >&2
     exit 1
 }
+is_open() {
+    [ -e "$1" ] && [ "$(cat "${1%.json}.head")" = "$2" ] && [ ! -e "${1%.json}.state" ]
+}
+part() {
+    if [ -e "$pull.$1" ]; then cat "$pull.$1"; else printf '%s' "$2"; fi
+}
+in_app() { git --git-dir="$dir/app.git" "$@"; }
+status() {
+    # Read without git, because a test with many pull requests asks often.
+    read -r head < "$dir/app.git/refs/heads/$(cat "$pull.head")"
+    head=$(part merged-head "$head")
+    if [ -e "$dir/undecided" ]; then
+        mergeable=UNKNOWN
+    elif in_app merge-tree --write-tree "$head" "$base" > /dev/null; then
+        mergeable=MERGEABLE
+    else
+        mergeable=CONFLICTING
+    fi
+    printf '"state":"%s","mergeable":"%s","headRefOid":"%s",' "$(part state OPEN)" "$mergeable" "$head"
+    printf '"baseRefName":"main","baseRef":{"target":{"oid":"%s"}},' "$base"
+    printf '"latestOpinionatedReviews":%s,' "$(part opinions "$none")"
+    printf '"reviews":%s,"reviewThreads":%s,"comments":%s,' \
+        "$(part reviews "$none")" "$(part threads "$none")" "$(part comments "$none")"
+    printf '"commits":{"nodes":[{"commit":{"oid":"%s","statusCheckRollup":%s}}]}' \
+        "$head" "$(part "checks-$head" null)"
+}
 [ "$1 $2 $3" = 'api --hostname github.com' ]
 case "$4" in
+graphql)
+    [ "$5 $6" = '--input -' ]
+    request=$(cat)
+    if [ -e "$dir/hangs" ]; then
+        touch "$dir/hanging"
+        while [ -e "$dir/hangs" ]; do sleep 0.02; done
+    fi
+    if [ -e "$dir/fails" ]; then
+        cat "$dir/fails" >&2
+        exit 1
+    fi
+    none='{"pageInfo":{},"nodes":[]}'
+    separator=''
+    base=$(in_app rev-parse refs/heads/main)
+    printf '{"data":{"repository":{'
+    for pull in "$dir"/pulls/*.json; do
+        pull=${pull%.json}
+        number=${pull##*/}
+        case "$request" in
+        *"p$number: pullRequest(number: $number)"*)
+            printf '%s"p%s":{%s}' "$separator" "$number" "$(status)"
+            separator=','
+            ;;
+        esac
+    done
+    printf '}}}'
+    ;;
+'repos/yournook/app/actions/jobs/'*'/logs')
+    job=${4%/logs}
+    log="$dir/logs/${job##*/}"
+    if [ ! -e "$log" ]; then
+        echo 'gh: Not Found (HTTP 404)' >&2
+        exit 1
+    fi
+    cat "$log"
+    ;;
 'repos/yournook/app/pulls?state=open&head=yournook%3A'*)
     branch="${4##*%3A}"
     for pull in "$dir"/pulls/*.json; do
-        if [ -e "$pull" ] && [ "$(cat "${pull%.json}.head")" = "$branch" ]; then
+        if is_open "$pull" "$branch"; then
             printf '[%s]' "$(cat "$pull")"
             exit
         fi
@@ -45,9 +112,11 @@ case "$4" in
     title=$(printf '%s' "$request" | sed 's/.*"title":\(.*\)}$/\1/')
     git --git-dir="$dir/app.git" show-ref --quiet --verify "refs/heads/$branch" ||
         refuse 'PullRequest.head is invalid'
-    if grep -qxF "$branch" "$dir"/pulls/*.head 2>/dev/null; then
-        refuse "A pull request already exists for yournook:$branch."
-    fi
+    for pull in "$dir"/pulls/*.json; do
+        if is_open "$pull" "$branch"; then
+            refuse "A pull request already exists for yournook:$branch."
+        fi
+    done
     number=$(($(ls "$dir/pulls" | grep -c 'json$' || true) + 1))
     printf '%s' "$branch" > "$dir/pulls/$number.head"
     printf '%s' "$request" > "$dir/pulls/$number.request"
@@ -75,6 +144,17 @@ const PRE_RECEIVE: &str = "#!/bin/sh\ntouch '{dir}/push-arrived'\n\
 /// Notes every ref that a push changed.
 const POST_RECEIVE: &str = "#!/bin/sh\ncat >> '{dir}/pushes'\n";
 
+/// How a pull request is merged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Merge {
+    /// With a merge commit.
+    Commit,
+    /// As one new commit.
+    Squash,
+    /// With every commit made again.
+    Rebase,
+}
+
 /// A repository `yournook/app` on a GitHub that is a directory, with a `gh` and an
 /// `ssh` that reach it. Nothing leaves the machine.
 ///
@@ -98,7 +178,7 @@ impl FakeGitHub {
     #[must_use]
     pub fn new(home: &Path) -> Self {
         let dir = home.join("github");
-        for part in ["bin", "pulls", "issues"] {
+        for part in ["bin", "pulls", "issues", "logs"] {
             fs::create_dir_all(dir.join(part)).expect("the directory should be created");
         }
         git(&dir, &["init", "-q", "--bare", "-b", "main", "app.git"]);
@@ -202,6 +282,168 @@ impl FakeGitHub {
         }
     }
 
+    /// Opens a pull request for `branch`, which GitHub has, and returns its number.
+    ///
+    /// # Panics
+    ///
+    /// Panics if it is refused.
+    #[must_use]
+    pub fn open(&self, branch: &str) -> u64 {
+        let request =
+            json!({ "base": "main", "body": "", "draft": false, "head": branch, "title": "t" });
+        let request_file = self.dir.join("request");
+        fs::write(&request_file, request.to_string()).expect("the request should be written");
+        let output = Command::new(self.dir.join("bin/gh"))
+            .args([
+                "api",
+                "--hostname",
+                "github.com",
+                "repos/yournook/app/pulls",
+            ])
+            .args(["--method", "POST", "--input", "-"])
+            .stdin(File::open(&request_file).expect("the request should be there"))
+            .output()
+            .expect("gh should run");
+        let answer: Value = serde_json::from_slice(&output.stdout)
+            .unwrap_or_else(|_| panic!("refused: {}", String::from_utf8_lossy(&output.stderr)));
+        answer["number"].as_u64().expect("it has a number")
+    }
+
+    /// Replaces the checks of the last commit of pull request `number`, each as its name
+    /// and its conclusion, or `None` while it runs. The job of the check at `index` has the
+    /// number `100 * number + index`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the pull request does not exist.
+    pub fn set_checks(&self, number: u64, checks: &[(&str, Option<&str>)]) {
+        let check = |(index, (name, conclusion)): (u64, &(&str, Option<&str>))| {
+            let job = 100 * number + index;
+            json!({
+                "__typename": "CheckRun",
+                "name": name,
+                "status": if conclusion.is_some() { "COMPLETED" } else { "IN_PROGRESS" },
+                "conclusion": conclusion,
+                "databaseId": job,
+                "detailsUrl": format!("https://github.com/yournook/app/actions/runs/1/job/{job}"),
+                "checkSuite": { "app": { "slug": "github-actions" } },
+            })
+        };
+        let nodes: Vec<Value> = (0..).zip(checks).map(check).collect();
+        let rollup = json!({ "state": "PENDING", "contexts": list(&nodes) });
+        let head = self.branch(&self.head(number));
+        let head = head.expect("the branch of the pull request should exist");
+        self.set_part(number, &format!("checks-{head}"), &rollup);
+    }
+
+    /// Gives the job `job` the log `text`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn set_job_log(&self, job: u64, text: &str) {
+        fs::write(self.dir.join(format!("logs/{job}")), text).expect("the log should be written");
+    }
+
+    /// Replaces the opinions about pull request `number`, each as the ID of the review,
+    /// the person, and `APPROVED` or `CHANGES_REQUESTED`.
+    pub fn set_reviews(&self, number: u64, reviews: &[(&str, &str, &str)]) {
+        let opinion = |(id, author, state): &(&str, &str, &str)| json!({ "id": id, "state": state, "author": { "login": author } });
+        let nodes: Vec<Value> = reviews.iter().map(opinion).collect();
+        self.set_part(number, "opinions", &list(&nodes));
+    }
+
+    /// Replaces the comments on lines of pull request `number`, each as its author, file,
+    /// line, text, and whether it is resolved.
+    pub fn set_line_comments(&self, number: u64, comments: &[(&str, &str, u64, &str, bool)]) {
+        let thread = |(author, path, line, body, is_resolved): &(&str, &str, u64, &str, bool)| {
+            let said = json!({ "body": body, "author": { "login": author } });
+            json!({
+                "isResolved": is_resolved,
+                "path": path,
+                "line": line,
+                "comments": list(&[said]),
+            })
+        };
+        let nodes: Vec<Value> = comments.iter().map(thread).collect();
+        self.set_part(number, "threads", &list(&nodes));
+    }
+
+    /// Whether GitHub has not decided from now on if a pull request has a conflict.
+    pub fn leave_conflicts_undecided(&self, undecided: bool) {
+        self.set("undecided", undecided.then_some(""));
+    }
+
+    /// Merges pull request `number` into `main`, as one of the buttons of GitHub does.
+    ///
+    /// # Panics
+    ///
+    /// Panics if there is a conflict.
+    pub fn merge(&self, number: u64, how: Merge) {
+        let repo = self.repository();
+        let branch = self.head(number);
+        let head = self.branch(&branch).expect("the branch should exist");
+        let tree = git(&repo, &["merge-tree", "--write-tree", "main", &head]);
+        let mut commit = vec![
+            "-c",
+            "user.name=GitHub",
+            "-c",
+            "user.email=github@example.com",
+            "commit-tree",
+            &tree,
+            "-p",
+            "main",
+            "-m",
+        ];
+        match how {
+            Merge::Commit => commit.extend(["Merge pull request", "-p", &head]),
+            Merge::Squash => commit.push("Squashed"),
+            Merge::Rebase => commit.push("Rebased"),
+        }
+        let merged = git(&repo, &commit);
+        git(&repo, &["update-ref", "refs/heads/main", &merged]);
+        fs::write(self.part(number, "merged-head"), &head).expect("the head should be written");
+        fs::write(self.part(number, "state"), "MERGED").expect("the state should be written");
+    }
+
+    /// Closes pull request `number` without a merge.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn close(&self, number: u64) {
+        fs::write(self.part(number, "state"), "CLOSED").expect("the state should be written");
+    }
+
+    /// Lets every question about pull requests fail with `why`, until it is `None`.
+    pub fn fail(&self, why: Option<&str>) {
+        self.set("fails", why);
+    }
+
+    /// Lets every question about pull requests wait, until it is called with `false`.
+    pub fn hang(&self, hang: bool) {
+        self.set("hangs", hang.then_some(""));
+    }
+
+    /// Whether a question about pull requests has waited.
+    #[must_use]
+    pub fn has_hung(&self) -> bool {
+        self.dir.join("hanging").exists()
+    }
+
+    /// The branch of pull request `number`.
+    fn head(&self, number: u64) -> String {
+        fs::read_to_string(self.part(number, "head")).expect("the pull request should exist")
+    }
+
+    fn part(&self, number: u64, name: &str) -> PathBuf {
+        self.dir.join(format!("pulls/{number}.{name}"))
+    }
+
+    fn set_part(&self, number: u64, name: &str, value: &Value) {
+        fs::write(self.part(number, name), value.to_string()).expect("the file should be written");
+    }
+
     /// Whether `gh` has no login from now on.
     pub fn log_out(&self, out: bool) {
         self.set("logged-out", out.then_some(""));
@@ -242,5 +484,11 @@ impl Drop for FakeGitHub {
     fn drop(&mut self) {
         // A push that waits would never end.
         let _ = fs::remove_file(self.dir.join("holds-pushes"));
+        let _ = fs::remove_file(self.dir.join("hangs"));
     }
+}
+
+/// `nodes` as a list of GitHub that has nothing more.
+fn list(nodes: &[Value]) -> Value {
+    json!({ "pageInfo": { "hasNextPage": false, "hasPreviousPage": false }, "nodes": nodes })
 }

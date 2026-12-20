@@ -46,7 +46,11 @@ pub enum Command {
     FinishSession { project: ProjectName, task: TaskId },
     /// Counts what an interactive agent changed, as [`Scheduler::count_changes`]
     /// does.
-    CountChanges { project: ProjectName, task: TaskId },
+    ShowChanges {
+        project: ProjectName,
+        task: TaskId,
+        known: Option<u64>,
+    },
     /// Waits for the end of a task, as [`Scheduler::wait`] does.
     Wait { project: ProjectName, task: TaskId },
     /// Interrupts a task, as [`Scheduler::interrupt`] does.
@@ -212,10 +216,16 @@ impl Engine {
                 .finish_session(project, task)
                 .await
                 .map(|()| Response::FinishRequested),
-            Command::CountChanges { project, task } => scheduler
-                .count_changes(project, task)
-                .await
-                .map(|files| Response::ChangesCounted { files }),
+            Command::ShowChanges {
+                project,
+                task,
+                known,
+            } => scheduler.changes_so_far(project, task, known).await.map(
+                |(computation, changes)| Response::Changes {
+                    computation,
+                    changes,
+                },
+            ),
             Command::Wait { project, task } => {
                 scheduler.wait(&project, task).await.map(Response::from)
             }

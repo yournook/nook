@@ -221,12 +221,108 @@ fn the_agent_has_the_size_of_its_area_in_the_ui() {
     let _stop = fixture.daemon();
     let terminal = fixture.talk();
 
-    // Its area is 12 columns narrower and 12 rows lower than the screen.
-    terminal.wait_for_text(LONG, "size 28 120");
+    // Its area is 12 rows lower than the screen and has half of the columns.
+    terminal.wait_for_text(LONG, "size 28 61");
     terminal.resize(30, 104);
-    terminal.wait_for_text(LONG, "size 18 92");
-    // Below 100 columns the frame is larger.
+    terminal.wait_for_text(LONG, "size 18 46");
+    // Below 100 columns the frame is larger, and the changes are not beside it.
     terminal.resize(24, 80);
+    terminal.wait_for_text(LONG, "size 14 74");
+    fixture.release("end");
+}
+
+#[test]
+fn each_change_of_the_agent_is_shown_without_a_key() {
+    let script = [
+        ("write", "echo hello > added; echo gone > short"),
+        ("change", "echo again >> added; echo '# more' >> nook.toml"),
+        ("commit", "git add --all; git commit -q -m one"),
+        ("delete", "rm short nook.toml"),
+    ]
+    .map(|(record, does)| format!("{}{does}\n", wait_for(record)))
+    .concat();
+    let fixture = Fixture::new(&format!("{script}{}", wait_for("end")));
+    let _stop = fixture.daemon();
+    let terminal = fixture.talk();
+    terminal.wait_for_text(LONG, "Nothing has changed yet.");
+
+    fixture.release("write");
+    terminal.wait_for_text(LONG, "changes so far  2 files");
+    terminal.wait_for_text(LONG, "A added  +1 -0");
+    terminal.wait_for_text(LONG, "+hello");
+    terminal.wait_for_text(LONG, "A short  +1 -0");
+
+    fixture.release("change");
+    terminal.wait_for_text(LONG, "A added  +2 -0");
+    terminal.wait_for_text(LONG, "+again");
+    terminal.wait_for_text(LONG, "M nook.toml  +1 -0");
+
+    // What is committed stays, and goes on from there.
+    fixture.release("commit");
+    wait_until(LONG, || {
+        let commits = fixture.repo.git(&["rev-list", "--count", "main..nook/1"]);
+        (commits.trim() == "1").then_some(()).ok_or(commits)
+    });
+    fixture.release("delete");
+    terminal.wait_for(LONG, |screen| {
+        let text = screen.contents();
+        let shown = [
+            "changes so far  2 files",
+            "A added  +2 -0",
+            "D nook.toml  +0 -",
+        ];
+        let is_there = shown.iter().all(|shown| text.contains(shown));
+        (is_there && !text.contains("short")).then_some(())
+    });
+    fixture.release("end");
+}
+
+#[test]
+fn a_huge_file_and_ignored_ones_do_not_stop_the_ui_which_says_what_is_missing() {
+    let script = "echo secret > ignored; mkdir out; echo secret > out/a\n\
+                  dd if=/dev/zero of=huge bs=1048576 count=100 2> /dev/null\n\
+                  echo small > added\n\
+                  while read -r line; do echo \"got $line\"; done\n";
+    let fixture = Fixture::new(script);
+    fixture.repo.write(".gitignore", "ignored\nout/\n");
+    fixture.repo.commit("ignore files");
+    let _stop = fixture.daemon();
+    let terminal = fixture.talk();
+
+    terminal.wait_for_text(LONG, "A huge  not shown: too large with 100 MB");
+    terminal.wait_for_text(LONG, "+small");
+    terminal.wait_for_text(LONG, "Files that Git ignores are not shown.");
+    let screen = terminal.screen_text();
+    assert!(screen.contains("changes so far  2 files"), "{screen}");
+    assert!(
+        !screen.contains("ignored") && !screen.contains("out/"),
+        "{screen}"
+    );
+    terminal.send(b"a message\r");
+    terminal.wait_for_text(LONG, "got a message");
+}
+
+#[test]
+fn d_switches_to_the_changes_on_a_narrow_screen() {
+    let script = "report() { echo \"size $(stty size)\"; }\n\
+                  trap report WINCH\nreport\necho hello > added\n\
+                  while [ ! -e \"$records/end\" ]; do sleep 0.01; done\n";
+    let fixture = Fixture::new(script);
+    let _stop = fixture.daemon();
+    let terminal = fixture.talk();
+    terminal.resize(24, 80);
+    // The agent gets this size once the UI has drawn the narrow screen.
+    terminal.wait_for_text(LONG, "size 14 74");
+    assert!(!terminal.screen_text().contains("+hello"));
+
+    terminal.send(b"\x07d");
+
+    terminal.wait_for_text(LONG, "A added  +1 -0");
+    terminal.wait_for_text(LONG, "+hello");
+    terminal.wait_for(LONG, |screen| {
+        (!screen.contents().contains("size 14 74")).then_some(())
+    });
+    terminal.send(b"d");
     terminal.wait_for_text(LONG, "size 14 74");
     fixture.release("end");
 }

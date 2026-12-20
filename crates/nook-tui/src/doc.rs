@@ -29,7 +29,7 @@ pub(crate) enum Kind {
     Log,
     /// The output of [`patch`](crate::patch::readable).
     Patch,
-    /// Lines that were given with their kinds, as in [`Doc::styled`].
+    /// Lines that were given with their kinds, as in [`Doc::add`].
     Styled,
 }
 
@@ -61,8 +61,8 @@ pub(crate) struct Doc {
     /// How many bytes were turned into text so far. A test checks with it that a
     /// drawing does not read more than it shows.
     formatted: Cell<usize>,
-    /// The kind of each line that ends with a line break, for [`Kind::Styled`].
-    styles: Vec<LineKind>,
+    /// Where each line that was given with its kind begins, for [`Kind::Styled`].
+    styles: Vec<(usize, LineKind)>,
 }
 
 impl Doc {
@@ -76,16 +76,20 @@ impl Doc {
         }
     }
 
-    /// A text of these lines, each of its own kind. A line break in a line is
-    /// a space.
+    /// A text of these lines, each of its own kind.
     pub(crate) fn styled<'a>(lines: impl IntoIterator<Item = (LineKind, &'a str)>) -> Self {
         let mut doc = Self::new(Kind::Styled);
         for (kind, text) in lines {
-            doc.push(text.replace('\n', " ").as_bytes());
-            doc.push(b"\n");
-            doc.styles.push(kind);
+            doc.add(kind, text);
         }
         doc
+    }
+
+    /// Adds one line to a text of [`Kind::Styled`]. A line break in it is a space.
+    pub(crate) fn add(&mut self, kind: LineKind, text: &str) {
+        self.styles.push((self.bytes.len(), kind));
+        self.push(text.replace('\n', " ").as_bytes());
+        self.push(b"\n");
     }
 
     /// Adds what comes after the bytes it has.
@@ -176,9 +180,9 @@ impl Doc {
         }
         if self.kind == Kind::Styled {
             // A line that was split is of the kind of the whole.
-            let before = &self.bytes[..self.starts[line]];
-            let at = before.split(|&byte| byte == b'\n').count() - 1;
-            return self.styles.get(at).copied().unwrap_or(LineKind::Plain);
+            let start = self.starts[line];
+            let next = self.styles.partition_point(|&(from, _)| from <= start);
+            return self.styles[next - 1].1;
         }
         while line > 0 && self.bytes[self.starts[line] - 1] != b'\n' {
             line -= 1;
@@ -312,6 +316,21 @@ impl Pager {
         self.doc = doc;
         (self.found, self.about, self.wanted) = (None, None, None);
         self.shown = (0, 0);
+    }
+
+    /// Shows `doc` in place of the one it has. What was the line at the top is now the
+    /// line that `moved` gives for it.
+    pub(crate) fn replace_and_move(&mut self, doc: Doc, moved: impl FnOnce(usize) -> usize) {
+        let Place { line, row } = self.place();
+        self.replace(doc);
+        let line = moved(line);
+        // The line can have become shorter.
+        let last = match self.doc.len() {
+            len if line < len => self.doc.rows(line, self.size.0).len() - 1,
+            _ => 0,
+        };
+        let row = row.min(last);
+        self.top = Top::At(Place { line, row });
     }
 
     pub(crate) fn go_to_start(&mut self) {

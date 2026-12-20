@@ -9,13 +9,13 @@
           │ The columns            │ i           Opens the conversation, or types.                           │
           │ The projects           │ ctrl+g      Stops typing, so that the keys of nook work. All others go  │─── 1d ─╮
           │ The line on a card     │             to the agent, esc too.                                      │unused… │
-          │ Gates                  │ a           Marks it as decided, for yourself.                          │ passed │
-          │ Approve, reject, drop  │ f           Ends it, and the gates run.                                 │────────╯
-          │ Talking to the agent   │                                                                         │
-          │ GitHub                 │ ▸ working   The agent is busy.                                          │
-          │ Agents                 │ ? undecided The agent is quiet: your turn.                              │
-          │ Keys                   │ ✓ decided   You pressed a.                                              │
-          │                        │                                                                         │
+          │ Gates                  │ d           Goes to the changes of the agent, and back.                 │ passed │
+          │ Approve, reject, drop  │ a           Marks it as decided, for yourself.                          │────────╯
+          │ Talking to the agent   │ f           Ends it, and the gates run.                                 │
+          │ GitHub                 │                                                                         │
+          │ Agents                 │ ▸ working   The agent is busy.                                          │
+          │ Keys                   │ ? undecided The agent is quiet: your turn.                              │
+          │                        │ ✓ decided   You pressed a.                                              │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -152,24 +152,25 @@
 13:23-25 bold
 13:27-31 bold
 13:35-35 dim
+13:37-37 bold
 13:109-109 bold
 14:10-10 bold
 14:35-35 dim
-14:37-37 bold
-14:39-45 bold
 14:109-109 bold
 15:10-10 bold
 15:35-35 dim
 15:37-37 bold
-15:39-47 bold
+15:39-45 bold
 15:109-109 bold
 16:10-10 bold
 16:35-35 dim
 16:37-37 bold
-16:39-45 bold
+16:39-47 bold
 16:109-109 bold
 17:10-10 bold
 17:35-35 dim
+17:37-37 bold
+17:39-45 bold
 17:109-109 bold
 18:10-10 bold
 18:35-35 dim

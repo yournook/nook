@@ -8,8 +8,9 @@
 //! The settings that the repository shares with the worktree are not covered
 //! here: [`refs`](crate::refs) compares them.
 
-use std::fs;
+use std::fs::{self, DirBuilder};
 use std::io::ErrorKind;
+use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -25,8 +26,21 @@ const MAX_LISTED: usize = 10;
 /// the second one even if `GIT_COMMON_DIR` is set.
 const OWN_SETTINGS: [&str; 2] = ["config.worktree", "commondir"];
 
+/// Names more directories in which git looks for objects.
+const ALTERNATES: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
+
 /// The mode of an entry that names a commit of another repository.
 const GITLINK: &str = "160000";
+
+/// The files that are not as in a commit or a tree.
+#[derive(Debug)]
+pub(crate) struct Differing {
+    /// Those that it has, and that differ or are gone.
+    pub(crate) tracked: Vec<String>,
+    /// Those that it does not have, without ignored ones. A directory that is a
+    /// repository of its own ends with `/`.
+    pub(crate) new: Vec<String>,
+}
 
 /// Runs git in one worktree. The index is deleted on drop.
 #[derive(Debug)]
@@ -36,6 +50,8 @@ pub struct TaskGit {
     git_dir: PathBuf,
     common_dir: PathBuf,
     index: PathBuf,
+    /// Where [`keep_files`](Self::keep_files) put its objects. Deleted on drop.
+    objects: Option<PathBuf>,
     /// What [`OWN_SETTINGS`] held when this was opened.
     own_settings: [Option<Vec<u8>>; 2],
 }
@@ -59,6 +75,7 @@ impl TaskGit {
             git_dir: dir("--git-dir")?,
             common_dir: dir("--git-common-dir")?,
             index,
+            objects: None,
             own_settings: [None, None],
         };
         git.own_settings = git.read_own_settings()?;
@@ -197,10 +214,114 @@ impl TaskGit {
         self.run(&["read-tree", "--reset", commit]).map(drop)
     }
 
+    pub(crate) fn worktree(&self) -> &Path {
+        &self.worktree
+    }
+
+    /// Takes out of the index what is at or below the `prepared` paths, unless `HEAD`
+    /// has it.
+    ///
+    /// This is for after `git add`, which fails if a pathspec, even an excluding one,
+    /// names an ignored file. It also covers a path that the agent has staged.
+    pub(crate) fn leave_out(&self, prepared: &[PathBuf]) -> Result<(), Error> {
+        for path in prepared {
+            let path = path
+                .to_str()
+                .ok_or_else(|| Error::NonUtf8Path { path: path.clone() })?;
+            let tracked = self.run(&["ls-tree", "HEAD", "--", path])?;
+            if tracked.is_empty() {
+                self.run(&[
+                    "--literal-pathspecs",
+                    "rm",
+                    "--cached",
+                    "-r",
+                    "--force",
+                    "--quiet",
+                    "--ignore-unmatch",
+                    "--",
+                    path,
+                ])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Keeps the files of the worktree as they are now, without ignored ones and
+    /// without the `prepared` paths that `HEAD` does not have, and returns the tree
+    /// that has them. Their objects go to the new directory `objects`, not to the
+    /// repository, and every later command finds them there.
+    pub(crate) fn keep_files(
+        &mut self,
+        objects: PathBuf,
+        prepared: &[PathBuf],
+    ) -> Result<String, Error> {
+        // Left by a crash.
+        remove_dir(&objects)?;
+        DirBuilder::new()
+            .mode(0o700)
+            .create(&objects)
+            .map_err(|error| file_error(&objects, &error))?;
+        let kept = (|| {
+            self.read("HEAD")?;
+            let run = |args: &[&str]| {
+                let mut command = self.command(&self.worktree, &self.index, args);
+                let repository = alternate(&self.common_dir.join("objects"));
+                command
+                    .env("GIT_OBJECT_DIRECTORY", &objects)
+                    .env(ALTERNATES, repository);
+                git::output_of(args, command)
+            };
+            run(&["add", "--all"])?;
+            self.leave_out(prepared)?;
+            run(&["write-tree"]).map(|tree| tree.trim().to_owned())
+        })();
+        if kept.is_ok() {
+            self.objects = Some(objects);
+        } else {
+            remove_dir(&objects)?;
+        }
+        kept
+    }
+
+    /// What changed between `start`, which the index has to hold, and the files at
+    /// `paths`, as a patch of at most `limit` bytes. Files of more than `max_file`
+    /// bytes count as binary. The attributes come from `start`.
+    pub(crate) fn patch_of_tracked(
+        &self,
+        start: &str,
+        paths: &[&str],
+        max_file: u64,
+        limit: usize,
+    ) -> Result<Vec<u8>, Error> {
+        if paths.is_empty() {
+            return Ok(Vec::new());
+        }
+        let threshold = format!("core.bigFileThreshold={max_file}");
+        let mut args = vec![
+            "--literal-pathspecs",
+            "-c",
+            "core.quotePath=false",
+            "-c",
+            "core.attributesFile=/dev/null",
+            "-c",
+            "diff.suppressBlankEmpty=false",
+            "-c",
+            &threshold,
+            "diff-files",
+        ];
+        args.extend(PATCH_OPTIONS);
+        // The last one counts. Git would run in a submodule with its settings.
+        args.extend(["--ignore-submodules=dirty", "--"]);
+        args.extend(paths);
+        let mut command = self.command(&self.worktree, &self.index, &args);
+        command.env("GIT_ATTR_SOURCE", start);
+        git::bytes_up_to(limit, &args, command)
+    }
+
     /// The paths of the files that are not as in `commit`, which the index has to
-    /// hold: those that differ, are gone, or are new and not ignored. As for
-    /// [`diff`](Self::diff), the attributes come from `commit`.
-    pub(crate) fn paths_that_differ(&self, commit: &str) -> Result<Vec<String>, Error> {
+    /// hold. It can also be a tree. As for [`diff`](Self::diff), the attributes come
+    /// from `commit`.
+    pub(crate) fn paths_that_differ(&self, commit: &str) -> Result<Differing, Error> {
         let command = |args: &[&str]| {
             let mut command = self.command(&self.worktree, &self.index, args);
             command.env("GIT_ATTR_SOURCE", commit);
@@ -218,12 +339,15 @@ impl TaskGit {
             "--ignore-submodules=dirty",
         ];
         let new = ["ls-files", "--others", "--exclude-standard", "-z"];
-        let mut paths = Vec::new();
-        for args in [&differs[..], &new[..]] {
+        let paths = |args: &[&str]| {
             let output = git::output_of(args, command(args))?;
-            paths.extend(output.split_terminator('\0').map(str::to_owned));
-        }
-        Ok(paths)
+            let paths = output.split_terminator('\0').map(str::to_owned);
+            Ok::<_, Error>(paths.collect())
+        };
+        Ok(Differing {
+            tracked: paths(&differs)?,
+            new: paths(&new)?,
+        })
     }
 
     /// Gives the worktree itself the index that was committed, so that Git
@@ -331,10 +455,7 @@ impl TaskGit {
         let index = self.index.with_extension("submodule");
         let command = |args: &[&str]| {
             let mut command = self.command(&dir, &index, args);
-            command.env(
-                "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-                objects.trim_end_matches('\n'),
-            );
+            command.env(ALTERNATES, objects.trim_end_matches('\n'));
             command
         };
         let run = |args: &[&str]| git::output_of(args, command(args));
@@ -376,6 +497,9 @@ impl TaskGit {
             .args(["-c", "core.trustctime=true"])
             .args(["-c", "core.checkStat=default"])
             .args(args);
+        if let Some(objects) = &self.objects {
+            command.env(ALTERNATES, alternate(objects));
+        }
         command
     }
 
@@ -389,6 +513,9 @@ impl Drop for TaskGit {
     fn drop(&mut self) {
         if let Err(error) = remove(&self.index) {
             tracing::warn!(%error, "could not delete the index of a task");
+        }
+        if let Some(Err(error)) = self.objects.as_deref().map(remove_dir) {
+            tracing::warn!(%error, "could not delete the files from before a conversation");
         }
     }
 }
@@ -419,6 +546,19 @@ fn remove(path: &Path) -> Result<(), Error> {
         Err(error) if error.kind() != ErrorKind::NotFound => Err(file_error(path, &error)),
         _ => Ok(()),
     }
+}
+
+fn remove_dir(path: &Path) -> Result<(), Error> {
+    match fs::remove_dir_all(path) {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(file_error(path, &error)),
+        _ => Ok(()),
+    }
+}
+
+/// `path` as an entry of [`ALTERNATES`], which separates them with colons.
+fn alternate(path: &Path) -> String {
+    let path = path.to_string_lossy();
+    format!("\"{}\"", path.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
 pub(crate) fn file_error(path: &Path, error: &std::io::Error) -> Error {

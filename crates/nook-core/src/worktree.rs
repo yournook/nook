@@ -27,6 +27,9 @@
 //! first. The task can run again later: `restore` makes a new worktree from the
 //! branch, which is prepared like the first one.
 //!
+//! A task whose pull request was merged is closed like a dropped one, but its branch is
+//! deleted if it points to the commit that GitHub merged.
+//!
 //! [`create`], [`clean()`], dropping, and restoring change the repository's
 //! metadata, so each holds the [`ProjectLock`] of the project while it works: they
 //! run one at a time per project and in parallel across projects. `prepare` and
@@ -49,7 +52,7 @@ mod prepare;
 pub(crate) use clean::has_worktree;
 pub use clean::{Cleaned, KeptBecause, Outcome, clean};
 pub use drop_task::{DropOutcome, Dropped};
-pub(crate) use drop_task::{Place, close_merged, drop_task};
+pub(crate) use drop_task::{Place, close_merged, drop_task, was_branch_deleted};
 pub use prepare::{Preparation, prepare};
 
 /// Creates the branch and the worktree of `task`, starting at the local

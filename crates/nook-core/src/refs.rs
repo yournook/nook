@@ -22,7 +22,8 @@
 //! Tasks run in parallel, so the branches of other tasks change too. A change
 //! to a branch is expected if the task that owns it was active or was closed
 //! in the meantime. The branch of a task that had already finished is compared
-//! like any other.
+//! like any other. When Nook closes a task as merged, it deletes the branch or says in
+//! the reason why not. A deletion by anybody else is reported.
 
 mod elsewhere;
 
@@ -43,6 +44,7 @@ use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::{file_error, read_if_exists};
 use crate::transition::Trigger;
+use crate::worktree::was_branch_deleted;
 
 use elsewhere::OtherWorktrees;
 
@@ -126,9 +128,7 @@ impl Snapshot {
                 });
             }
         }
-        changes.retain(|change| {
-            !self.is_expected(&change.name, &tasks) && !self.moved_elsewhere(change)
-        });
+        changes.retain(|change| !self.is_expected(change, &tasks) && !self.moved_elsewhere(change));
         changes.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(changes)
     }
@@ -145,10 +145,11 @@ impl Snapshot {
         moved
     }
 
-    /// Whether `name` is the branch of one of `tasks` that is active, or that was
-    /// active or closed since this snapshot.
-    fn is_expected(&self, name: &str, tasks: &[Task]) -> bool {
-        let Some(branch) = name.strip_prefix("refs/heads/") else {
+    /// Whether `change` is to the branch of one of `tasks` that is active, or that was
+    /// active or closed since this snapshot. After a merge, the branch has to be gone if
+    /// Nook deleted it, and to be there if not.
+    fn is_expected(&self, change: &RefChange, tasks: &[Task]) -> bool {
+        let Some(branch) = change.name.strip_prefix("refs/heads/") else {
             return false;
         };
         tasks
@@ -167,8 +168,10 @@ impl Snapshot {
                     | TaskState::Failed
                     | TaskState::Error
                     | TaskState::Cleaned
-                    | TaskState::Dropped
-                    | TaskState::Merged => changed,
+                    | TaskState::Dropped => changed,
+                    TaskState::Merged => {
+                        changed && change.new.is_none() == was_branch_deleted(task)
+                    }
                 }
             })
     }

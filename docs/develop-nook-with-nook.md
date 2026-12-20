@@ -89,4 +89,4 @@ Nook pushes a task that passed or that you approved, and opens its pull request,
      nook task retry <task-id> --prompt "..."
      ```
 
-4. After the merge, Nook closes the task on its own and removes its worktree, which holds several gigabytes of build output. It keeps the local branch. Update your local `main`, and delete the branch with `git branch -d add-a-flag`.
+4. After the merge, Nook closes the task on its own and removes its worktree, which holds several gigabytes of build output. It deletes the local branch too, unless the branch has something that was not merged. Then the reason in `nook status <task-id>` says why the branch is still there. Update your local `main`.

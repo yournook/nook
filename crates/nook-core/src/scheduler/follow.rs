@@ -178,12 +178,14 @@ impl Scheduler {
         round.observe(&github, &task, &pull_request, answer)
     }
 
-    /// Closes the task `id` if its `pull_request` was merged and has everything of it.
+    /// Closes the task `id` if its `pull_request`, which was merged with the commit
+    /// `merged`, has everything of it.
     fn close_merged(
         &self,
         project: &ProjectName,
         id: TaskId,
         pull_request: &PullRequest,
+        merged: &str,
     ) -> Result<Option<Task>, Error> {
         let _pushing = Pushing::new(self, project, id)?;
         let (registered, loaded) = load_project(&self.0.nook, project)?;
@@ -201,7 +203,7 @@ impl Scheduler {
                 return Ok(None);
             }
             self.wait_until_over(project, id)?;
-            worktree::close_merged(&mut store, &place, id, pull_request)
+            worktree::close_merged(&mut store, &place, id, pull_request, merged)
         };
         self.after_closing(project);
         closed
@@ -218,16 +220,19 @@ impl Round<'_> {
             if task.state.is_closed() {
                 continue;
             }
-            match task.pull_request_status.as_ref().map(|known| known.state) {
-                None | Some(PullRequestState::Open) => {
+            let known = task.pull_request_status.as_ref();
+            match known.map(|known| (known.state, &known.commit)) {
+                None | Some((PullRequestState::Open, _)) => {
                     if let Some(repository) = pull_request::repository_with(&pull_request) {
                         let tasks = open.entry(repository).or_default();
                         tasks.push((task, pull_request));
                     }
                 }
                 // The task ran when it was merged.
-                Some(PullRequestState::Merged) => self.close(task.id, &pull_request),
-                Some(PullRequestState::Closed) => {}
+                Some((PullRequestState::Merged, merged)) => {
+                    self.close(task.id, &pull_request, merged);
+                }
+                Some((PullRequestState::Closed, _)) => {}
             }
         }
         if open.is_empty() {
@@ -338,7 +343,7 @@ impl Round<'_> {
 
         if status.state == PullRequestState::Merged {
             // Closed first, so that no client shows a merged task that is open.
-            self.close(task.id, pull_request);
+            self.close(task.id, pull_request, &status.commit);
         }
         if known == Some(&status) && task.pull_request_unreachable.is_none() {
             return Ok(());
@@ -436,10 +441,11 @@ impl Round<'_> {
         }
     }
 
-    /// Closes a task whose pull request was merged. If that fails, the next round tries
-    /// again.
-    fn close(&self, id: TaskId, pull_request: &PullRequest) {
-        let closed = self.scheduler.close_merged(self.project, id, pull_request);
+    /// Closes a task whose pull request was merged with the commit `merged`. If that fails,
+    /// the next round tries again.
+    fn close(&self, id: TaskId, pull_request: &PullRequest, merged: &str) {
+        let scheduler = self.scheduler;
+        let closed = scheduler.close_merged(self.project, id, pull_request, merged);
         match closed {
             Ok(Some(task)) => {
                 tracing::info!(task = %id, reason = task.reason, "closed the merged task");

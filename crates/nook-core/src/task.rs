@@ -95,8 +95,8 @@ pub enum TaskState {
     /// The user gave the task up. Its worktree is removed and its branch kept, so
     /// that it can run again.
     Dropped,
-    /// Its pull request was merged on GitHub. Its worktree is removed and its branch
-    /// kept.
+    /// Its pull request was merged on GitHub. Its worktree is removed, and so is its local
+    /// branch if the pull request had all of it.
     Merged,
 }
 

@@ -25,6 +25,7 @@ use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
 use crate::terminal::TerminalSize;
 
+mod branch;
 mod fix;
 
 const LONG: Duration = Duration::from_secs(60);
@@ -471,7 +472,7 @@ async fn while_github_has_not_decided_about_a_conflict_the_task_does_not_move() 
 }
 
 #[tokio::test]
-async fn a_merged_task_is_closed_and_keeps_its_logs_however_it_was_merged() {
+async fn a_merged_task_is_closed_and_keeps_only_its_logs_however_it_was_merged() {
     for how in [Merge::Commit, Merge::Squash, Merge::Rebase] {
         let mut fixture = Fixture::with_pull_request("echo worked; echo mine > code").await;
         let worktree = fixture.details().await.worktree;
@@ -486,7 +487,9 @@ async fn a_merged_task_is_closed_and_keeps_its_logs_however_it_was_merged() {
         let status = task.pull_request_status.unwrap();
         assert_eq!(status.state, PullRequestState::Merged);
         assert!(!worktree.exists(), "{how:?}");
-        fixture.repo.git(&["rev-parse", "--verify", "nook/1"]);
+        // The base branch here does not have the merge, because nothing was fetched.
+        let branches = ["for-each-ref", "--format=%(refname)", "refs/heads"];
+        assert_eq!(fixture.repo.git(&branches), "refs/heads/main", "{how:?}");
         let logs = fixture.details().await.logs;
         let agent = logs.iter().find(|log| log.step == "agent").unwrap();
         assert_eq!(fs::read_to_string(&agent.stdout).unwrap(), "worked\n");
@@ -545,7 +548,9 @@ async fn a_task_that_talks_when_it_is_merged_is_closed_after_it_stopped() {
     assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
     fixture.round().await;
 
-    assert_eq!(fixture.task().task.state, TaskState::Merged);
+    let task = fixture.task().task;
+    // Nothing more, so the branch was deleted.
+    assert_eq!((task.state, &*task.reason), (TaskState::Merged, "PR #1"));
 }
 
 #[tokio::test]

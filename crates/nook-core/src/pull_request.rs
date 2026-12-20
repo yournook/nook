@@ -34,7 +34,8 @@ use crate::Error;
 use crate::bases::{Bases, has_commit};
 use crate::branch::ensure_at;
 use crate::environment::Environment;
-use crate::event::{CheckOutcome, PullRequest, Verdict};
+use crate::event::{CheckOutcome, PullRequest, RecordedEvent, Verdict};
+use crate::fix::replaces_closed;
 use crate::git::{git_line, run_git, set_up};
 use crate::issue::Issue;
 use crate::lock::ProjectLock;
@@ -126,19 +127,29 @@ pub fn commit_to_push<'a>(
 }
 
 /// Whether Nook may push `task` without being asked: its pull request lacks a commit that
-/// passed, or there is none yet. One that is closed or merged is left to the user, and so
-/// is a push that failed.
-pub(crate) fn is_left_to_nook(task: &Task) -> bool {
-    let status = task.pull_request_status.as_ref();
-    task.push_failed.is_none()
-        && status.is_none_or(|status| status.state == PullRequestState::Open)
-        && commit_to_push(
-            (task.id, task.state),
-            task.commit.as_deref(),
-            task.pull_request.as_ref(),
-            status,
-        )
-        .is_ok()
+/// passed, or there is none yet. One that is closed or merged is left to the user, unless
+/// they let the agent do the task again after it was closed. So is a push that failed.
+/// `events` are those of the task.
+pub(crate) fn is_left_to_nook(task: &Task, events: &[RecordedEvent]) -> bool {
+    let state = task.pull_request_status.as_ref().map(|known| known.state);
+    lacks_commit(task)
+        && match state {
+            None | Some(PullRequestState::Open) => true,
+            Some(PullRequestState::Closed) => replaces_closed(events),
+            Some(PullRequestState::Merged) => false,
+        }
+}
+
+/// Whether a commit of `task` passed that no pull request has, and no push of it failed.
+pub(crate) fn lacks_commit(task: &Task) -> bool {
+    let pull_request = task.pull_request.as_ref();
+    let commit = commit_to_push(
+        (task.id, task.state),
+        task.commit.as_deref(),
+        pull_request,
+        None,
+    );
+    task.push_failed.is_none() && commit.is_ok()
 }
 
 /// The task to push and what that needs.
@@ -250,6 +261,7 @@ impl Push<'_> {
         let Plan { target, title, .. } = self.plan(store, details)?;
         if let Some(PullRequest { number, .. }) = details.pull_request
             && target.pull_request != Some(number)
+            && !replaces_closed(&store.events(self.id)?)
         {
             return Err(Error::PullRequestNotOpen { number });
         }

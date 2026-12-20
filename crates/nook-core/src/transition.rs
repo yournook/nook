@@ -80,10 +80,18 @@ pub enum Trigger {
     /// A conversation that was started on a Passed task ended and changed nothing.
     /// The caller knows where it was started; the table does not.
     NothingChanged,
+    /// The user let the agent fix what is wrong with a task or its pull request, with a
+    /// free slot.
+    Fix,
+    /// The same at the concurrency limit.
+    FixAtLimit,
+    /// The agent that was to fix a Failed task ended well and changed nothing. The caller
+    /// knows where it was started; the table does not.
+    NothingFixed,
 }
 
 impl Trigger {
-    pub(crate) const ALL: [Self; 27] = [
+    pub(crate) const ALL: [Self; 30] = [
         Self::Run,
         Self::RunAtLimit,
         Self::SlotFreed,
@@ -111,6 +119,9 @@ impl Trigger {
         Self::RetryAtLimit,
         Self::Talk,
         Self::NothingChanged,
+        Self::Fix,
+        Self::FixAtLimit,
+        Self::NothingFixed,
     ];
 
     /// The name of the trigger, as shown in errors.
@@ -144,6 +155,9 @@ impl Trigger {
             Self::RetryAtLimit => "retry_at_limit",
             Self::Talk => "talk",
             Self::NothingChanged => "nothing_changed",
+            Self::Fix => "fix",
+            Self::FixAtLimit => "fix_at_limit",
+            Self::NothingFixed => "nothing_fixed",
         }
     }
 }
@@ -166,9 +180,10 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
     };
     use Trigger::{
         AgentFailed, AgentSucceeded, AgentTimedOut, Approve, Cancel, CheckFailed, CheckNotStarted,
-        ChecksPassed, Clean, CommitFailed, DaemonCrashed, Drop, Interrupted, Merge, NothingChanged,
-        PreparationFailed, PreparationSucceeded, Recheck, Reject, Retry, RetryAtLimit, Run,
-        RunAtLimit, SettingsChanged, SignalsFound, SlotFreed, Talk,
+        ChecksPassed, Clean, CommitFailed, DaemonCrashed, Drop, Fix, FixAtLimit, Interrupted,
+        Merge, NothingChanged, NothingFixed, PreparationFailed, PreparationSucceeded, Recheck,
+        Reject, Retry, RetryAtLimit, Run, RunAtLimit, SettingsChanged, SignalsFound, SlotFreed,
+        Talk,
     };
 
     let accepted = match from {
@@ -186,6 +201,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
                 | Interrupted
                 | DaemonCrashed
                 | NothingChanged
+                | NothingFixed
         ),
         Some(Verifying) => matches!(
             trigger,
@@ -202,10 +218,10 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
             trigger,
             Approve | Reject | Clean | Drop | Merge | Recheck | Talk
         ),
-        Some(Passed) => matches!(trigger, Clean | Drop | Merge | Talk),
+        Some(Passed) => matches!(trigger, Clean | Drop | Merge | Talk | Fix | FixAtLimit),
         Some(Failed) => matches!(
             trigger,
-            Clean | Drop | Merge | Recheck | Retry | RetryAtLimit | Talk
+            Clean | Drop | Merge | Recheck | Retry | RetryAtLimit | Talk | Fix | FixAtLimit
         ),
         Some(Error) => matches!(
             trigger,
@@ -218,13 +234,13 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         return Err(crate::Error::InvalidTransition { from, trigger });
     }
     Ok(match trigger {
-        Run | Retry | SlotFreed => Preparing,
-        RunAtLimit | RetryAtLimit => Queued,
+        Run | Retry | Fix | SlotFreed => Preparing,
+        RunAtLimit | RetryAtLimit | FixAtLimit => Queued,
         PreparationSucceeded | Talk => Running,
         AgentSucceeded | Recheck => Verifying,
         ChecksPassed | Approve | NothingChanged => Passed,
         SignalsFound => NeedsReview,
-        CheckFailed | Reject => Failed,
+        CheckFailed | Reject | NothingFixed => Failed,
         PreparationFailed | AgentFailed | AgentTimedOut | Interrupted | SettingsChanged
         | CommitFailed | CheckNotStarted | DaemonCrashed => Error,
         Cancel | Clean => Cleaned,
@@ -402,8 +418,8 @@ mod tests {
     /// rows of issue #12, the changed settings of issue #34, and the interruption of
     /// every active state of issue #24, Needs review of issue #69, the recheck of
     /// issue #79, the retry of issue #80, the drop of issue #104, the conversation of
-    /// issue #108, and the merge of issue #111.
-    const TABLE: [(Option<TaskState>, Trigger, TaskState); 49] = [
+    /// issue #108, the merge of issue #111, and the fix of issue #145.
+    const TABLE: [(Option<TaskState>, Trigger, TaskState); 54] = [
         (None, Trigger::Run, Preparing),
         (None, Trigger::RunAtLimit, Queued),
         (Some(Queued), Trigger::SlotFreed, Preparing),
@@ -453,6 +469,11 @@ mod tests {
         (Some(NeedsReview), Trigger::Merge, Merged),
         (Some(Passed), Trigger::Merge, Merged),
         (Some(Failed), Trigger::Merge, Merged),
+        (Some(Passed), Trigger::Fix, Preparing),
+        (Some(Passed), Trigger::FixAtLimit, Queued),
+        (Some(Failed), Trigger::Fix, Preparing),
+        (Some(Failed), Trigger::FixAtLimit, Queued),
+        (Some(Running), Trigger::NothingFixed, Failed),
     ];
 
     fn table_row(from: Option<TaskState>, trigger: Trigger) -> Option<TaskState> {
@@ -704,11 +725,13 @@ mod tests {
     fn only_what_the_user_did_is_by_the_user() {
         let by_user = |from, trigger| {
             let change = StateChanged::new(from, trigger, "r".to_owned()).unwrap();
-            change.is_by_user()
+            change.is_by_user(true)
         };
         assert!(by_user(Running, Trigger::Interrupted));
         assert!(by_user(Verifying, Trigger::Interrupted));
         assert!(by_user(Running, Trigger::NothingChanged));
+        let unchanged = StateChanged::new(Running, Trigger::NothingChanged, "r".to_owned());
+        assert!(!unchanged.unwrap().is_by_user(false), "a fix did nothing");
         assert!(!by_user(Running, Trigger::AgentFailed));
         assert!(!by_user(Running, Trigger::AgentSucceeded));
         assert!(!by_user(Verifying, Trigger::ChecksPassed));
@@ -722,6 +745,6 @@ mod tests {
             },
         };
         let change = StateChanged::decided(NeedsReview, rejected).unwrap();
-        assert!(change.is_by_user());
+        assert!(change.is_by_user(false));
     }
 }

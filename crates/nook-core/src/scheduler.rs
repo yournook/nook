@@ -39,6 +39,7 @@
 //! a task and the start of the next one are then tried again until the store
 //! works, and a waiting client keeps waiting.
 
+mod fix;
 mod follow;
 mod push;
 
@@ -54,7 +55,7 @@ use tokio::time::sleep;
 use crate::Error;
 use crate::branch::{BranchName, base_branch, ensure_at};
 use crate::changes::{self, ChangesSoFar};
-use crate::config::load_project;
+use crate::config::{Config, load_project};
 use crate::conversation;
 use crate::decision;
 use crate::environment::Environment;
@@ -165,6 +166,14 @@ impl Drop for QueuePause<'_> {
             running.closing.swap_remove(index);
         }
     }
+}
+
+/// Another run of the agent of a task that has ended.
+struct Again {
+    /// What starts the run, and what queues it.
+    triggers: (Trigger, Trigger),
+    reason: String,
+    retry: Retry,
 }
 
 /// Keeps other requests from pushing a task until it is dropped.
@@ -1123,6 +1132,36 @@ impl Scheduler {
         prompt: Option<String>,
         agent: Option<&str>,
     ) -> Result<Task, Error> {
+        self.run_again(project, id, |store, history, config| {
+            retry::ensure_retryable(&store.task(id)?)?;
+            let prompt = prompt.or_else(|| history.first_prompt.clone());
+            let agent = config.agent(agent.or(history.agent.as_deref()))?;
+            if history.created_interactive {
+                agent.check_interactive(prompt.is_some())?;
+            } else if prompt.is_none() {
+                return Err(Error::PromptMissing { id });
+            }
+            Ok(Again {
+                triggers: (Trigger::Retry, Trigger::RetryAtLimit),
+                reason: "the user asked for a retry".to_owned(),
+                retry: Retry {
+                    prompt,
+                    agent: agent.name.clone(),
+                    interactive: Some(history.created_interactive),
+                    fix: Vec::new(),
+                },
+            })
+        })
+    }
+
+    /// Starts or queues another run of the agent of a task that has ended, as `ask` says,
+    /// unless it refuses.
+    fn run_again(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        ask: impl FnOnce(&EventStore, &History, &Config) -> Result<Again, Error>,
+    ) -> Result<Task, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let limit = loaded.config.max_parallel;
         let mut store = self.open_store(project)?;
@@ -1130,17 +1169,8 @@ impl Scheduler {
         // round.
         let _lock = ProjectLock::acquire(&self.0.nook.project_lock(project))?;
         let task = store.task(id)?;
-        retry::ensure_retryable(&task)?;
         let history = History::read(&store.events(id)?);
-        let prompt = prompt.or_else(|| history.first_prompt.clone());
-        let agent = agent.or(history.agent.as_deref());
-        let agent = loaded.config.agent(agent)?;
-        if history.created_interactive {
-            agent.check_interactive(prompt.is_some())?;
-        } else if prompt.is_none() {
-            return Err(Error::PromptMissing { id });
-        }
-        let agent = agent.name.clone();
+        let again = ask(&store, &history, &loaded.config)?;
         self.wait_until_over(project, id)?;
         // Found again when the run starts.
         let repo = &registered.git_dir;
@@ -1152,18 +1182,15 @@ impl Scheduler {
         let running = running.as_mut().ok_or(Error::DaemonStopping)?;
         // The project may have been removed while the configuration was read.
         Registry::load(&self.0.nook)?.find_by_name(project)?;
-        let task = store.request_retry(id, limit, |trigger| {
-            let reason = match trigger {
-                Trigger::Retry => "the user asked for a retry".to_owned(),
-                _ => format!("the user asked for a retry, which waits for one of {limit} slots"),
+        let task = store.request_retry(id, limit, |may_start| {
+            let (trigger, reason) = if may_start {
+                (again.triggers.0, again.reason)
+            } else {
+                let reason = format!("{}, which waits for one of {limit} slots", again.reason);
+                (again.triggers.1, reason)
             };
-            StateChanged::new(task.state, trigger, reason).map(|change| {
-                change.with_retry(Retry {
-                    prompt,
-                    agent,
-                    interactive: Some(history.created_interactive),
-                })
-            })
+            let change = StateChanged::new(task.state, trigger, reason)?;
+            Ok(change.with_retry(again.retry))
         })?;
         Ok(self.start_requested(running, &mut store, project, limit, task))
     }
@@ -1241,9 +1268,10 @@ impl Scheduler {
             "the user started a conversation".to_owned(),
         )?
         .with_retry(Retry {
-            prompt: history.prompt,
+            prompt: history.asked,
             agent: agent.name.clone(),
             interactive: Some(true),
+            fix: Vec::new(),
         });
         let task = store.change_state(id, change)?;
         running.start(self, project, task.clone());

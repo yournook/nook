@@ -448,11 +448,13 @@ impl App {
         };
         let project = space.project.clone();
         let mut begins_to_need_you = false;
+        let talked = |id| space.live.task(id).is_some_and(|task| task.interactive);
         // What a snapshot shows already waited, or began to while nobody listened.
         let is_news = matches!(
             &update,
             Update::Message(Response::Event(recorded))
-                if !matches!(&recorded.event, Event::StateChanged(change) if change.is_by_user())
+                if !matches!(&recorded.event, Event::StateChanged(change)
+                    if change.is_by_user(talked(recorded.task)))
         );
         match update {
             Update::Message(Response::Error { message, .. }) => space.link = Link::Lost(message),

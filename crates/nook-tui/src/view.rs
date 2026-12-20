@@ -15,7 +15,7 @@ use crate::action::Action;
 use crate::app::{App, Board, Bottom, Group, Hits, Layout, LeaveKey, Link};
 use crate::canvas::{Canvas, THIN};
 use crate::card::{self, CARD_HEIGHT, age, hue_of, mark, reason, text_styles, title};
-use crate::details::{about_of, checked_run, kind_of, was_looked_at};
+use crate::details::{about_of, kind_of, was_looked_at};
 use crate::parts::{Button, ButtonHits, Look, buttons, columns, foot, message, row_ground, titled};
 use crate::projects::{DOCK_WIDTH, LIST_WIDTH};
 use crate::reader::Results;
@@ -616,7 +616,7 @@ fn gates(
     let ended = details
         .checks
         .iter()
-        .filter(|check| check.run == checked_run(details))
+        .filter(|check| check.run == details.checked_run())
         .map(|check| match check.result.outcome {
             CheckOutcome::Passed => ("✓", &*check.result.name, Hue::Green),
             CheckOutcome::Failed | CheckOutcome::TimedOut => ("✗", &*check.result.name, Hue::Red),
@@ -1052,7 +1052,7 @@ mod tests {
         let mut failed = app(Scheme::Plain, vec![task(1, TaskState::Failed, "", 1)]);
         let line = bottom(&mut failed, 100);
         assert!(
-            line.contains("enter open   i talk   t retry   c recheck   D drop   n new"),
+            line.contains("enter open   t fix   i talk   c recheck   D drop   n new"),
             "{line:?}"
         );
 

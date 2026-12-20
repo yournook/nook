@@ -357,7 +357,7 @@ impl FakeGitHub {
     /// line, text, and whether it is resolved.
     pub fn set_line_comments(&self, number: u64, comments: &[(&str, &str, u64, &str, bool)]) {
         let thread = |(author, path, line, body, is_resolved): &(&str, &str, u64, &str, bool)| {
-            let said = json!({ "body": body, "author": { "login": author } });
+            let said = said(author, "MEMBER", body);
             json!({
                 "isResolved": is_resolved,
                 "path": path,
@@ -367,6 +367,16 @@ impl FakeGitHub {
         };
         let nodes: Vec<Value> = comments.iter().map(thread).collect();
         self.set_part(number, "threads", &list(&nodes));
+    }
+
+    /// Replaces the comments in the conversation of pull request `number`, each as its
+    /// author, what they are to the repository, such as `OWNER` or `NONE`, and its text.
+    pub fn set_comments(&self, number: u64, comments: &[(&str, &str, &str)]) {
+        let comments = comments.iter();
+        let nodes: Vec<Value> = comments
+            .map(|(author, association, body)| said(author, association, body))
+            .collect();
+        self.set_part(number, "comments", &list(&nodes));
     }
 
     /// Whether GitHub has not decided from now on if a pull request has a conflict.
@@ -486,6 +496,10 @@ impl Drop for FakeGitHub {
         let _ = fs::remove_file(self.dir.join("holds-pushes"));
         let _ = fs::remove_file(self.dir.join("hangs"));
     }
+}
+
+fn said(author: &str, association: &str, body: &str) -> Value {
+    json!({ "body": body, "authorAssociation": association, "author": { "login": author } })
 }
 
 /// `nodes` as a list of GitHub that has nothing more.

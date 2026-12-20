@@ -10,7 +10,7 @@
           │ The projects           │ a approve   Accepts every reason. Its branch is then pushed, never      │─── 1d ─╮
           │ The line on a card     │             merged.                                                     │unused… │
           │ Gates                  │ r reject    Says what is wrong. The task stays.                         │ passed │
-          │ Approve, reject, drop  │ t again     The agent goes on from what is there.                       │────────╯
+          │ Approve, reject, drop  │ t fix       The agent fixes what is wrong, or runs again.               │────────╯
           │ Talking to the agent   │ c recheck   Only the gates run again.                                   │
           │ GitHub                 │ s stop      Stops the agent or the gates.                               │
           │ Agents                 │ D drop      Ends it. Keeps its branch and logs.                         │
@@ -150,7 +150,7 @@
 12:29-32 bold
 12:35-35 dim
 12:37-37 bold
-12:39-43 bold
+12:39-41 bold
 12:109-109 bold
 12:110-118 dim
 13:10-10 bold

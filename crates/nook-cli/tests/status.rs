@@ -358,6 +358,7 @@ fn on_github(state: PullRequestState) -> PullRequestStatus {
             path: Some("src/login.rs".to_owned()),
             line: Some(12),
             body: "Why 3?".to_owned(),
+            by_member: true,
         }],
         has_more: false,
     }

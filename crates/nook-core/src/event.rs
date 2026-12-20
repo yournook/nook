@@ -25,6 +25,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use crate::config::{Agent, Gate, LoadedConfig, OnFail, Protect, RiskLevel, RiskRule, Worktree};
+use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::pull_request::{PullRequestStatus, PullRequestUnreachable};
@@ -166,6 +167,10 @@ pub struct Retry {
     /// this field, whose run is like the one before.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interactive: Option<bool>,
+    /// What the agent is to fix, if the person let it fix something. The prompt is then
+    /// the one that they confirmed, most of which Nook wrote.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fix: Vec<Fault>,
 }
 
 impl StateChanged {
@@ -178,10 +183,11 @@ impl StateChanged {
 
     /// Whether the user caused this change, so that it is no news to them: they decided,
     /// they interrupted the task, or they ended a conversation that changed nothing,
-    /// after which the task is where it was.
+    /// after which the task is where it was. `talked` is whether the run was a
+    /// conversation. A fix that changed nothing goes back the same way, and is news.
     #[must_use]
-    pub fn is_by_user(&self) -> bool {
-        let goes_back = (self.from, self.to) == (TaskState::Running, TaskState::Passed);
+    pub fn is_by_user(&self, talked: bool) -> bool {
+        let goes_back = talked && (self.from, self.to) == (TaskState::Running, TaskState::Passed);
         self.decision.is_some() || self.interrupted || goes_back
     }
 

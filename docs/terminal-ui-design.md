@@ -140,11 +140,11 @@ Below 100 columns the board is one list, with Needs you first, then Working, Que
 - **Text.** The border is `blue` while it has the keys. The title is bold `blue`. The reason is in the first row, in bold `yellow` on `note`, and `▸` points at the line that it is about.
 - **Diff.** An added line is `green` on `added`, a removed line `red` on `removed`, and an `@@` line `cyan`. The background goes over the whole width, not only behind the text.
 - **Log.** Text in `text`, and lines that report a failure in `red`. What was found with `/` is `ink` on `yellow`.
-- **Actions.** From 26 rows inside the frame on, a row of filled buttons is above the last one: `Approve all 6`, `Reject`, `Talk to the agent`, `Open on GitHub`, and in other states `Run again`, `Open a pull request`, or `Stop`. With fewer rows, they are small buttons in the last row.
+- **Actions.** From 26 rows inside the frame on, a row of filled buttons is above the last one: `Approve all 6`, `Reject`, `Talk to the agent`, `Open on GitHub`, and in other states `Fix`, `Run again`, `Open a pull request`, or `Stop`. With fewer rows, they are small buttons in the last row.
 
 A failed task looks the same in `red`:
 
-![The details of a failed task, with the buttons to run it again and to talk to the agent](images/terminal-ui/failed-task.png)
+![The details of a failed task, with the buttons to fix it and to talk to the agent](images/terminal-ui/failed-task.png)
 
 A pull request is an item of the list. Names are `mauve`, and a request for changes is `yellow`:
 
@@ -185,6 +185,12 @@ Start a task, written by hand or from an issue on GitHub. The chosen tab and the
 ![The open issues of the repository in the dialog for a new task](images/terminal-ui/new-task-from-an-issue.png)
 
 Below the agents are the branch and the scope, each a field of one row with its name before it and a hint in `dim` while it is empty. The row with the keys has its name in bold `yellow`.
+
+Fix what is wrong. Each fault is in bold `text`, with up to three lines about it in `dim`. Below are what the agent gets and what happens then, in `text`, and in `yellow` how many comments were left out. The last row also has the other ways to go on as small buttons:
+
+![The dialog that fixes a pull request, with a conflict and a failed check](images/terminal-ui/fix.png)
+
+`e` takes the lines about the faults away and shows the prompt and the agents, as for a new task. If something else went wrong in the meantime, a row in bold `yellow` says that the text is from before.
 
 Run a task again: like a new task, in `blue`, with the prompt and the agents. Check it again: `blue`. Stop it, cancel it, or remove its worktree: `red`. These three have no field. They say in `text` what happens and in `dim` what is refused.
 

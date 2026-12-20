@@ -1,5 +1,7 @@
 //! Drawing the dialogs that ask before something is done.
 
+use nook_client::text::one_line;
+use nook_core::fix::{Fault, FixPlan};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 use ratatui::crossterm::event::KeyCode;
@@ -12,11 +14,11 @@ use crate::canvas::{Canvas, THIN};
 use crate::card::title;
 use crate::details::{about_of, kind_of, was_looked_at};
 use crate::field::Field;
-use crate::form::{Form, Known, Purpose, Row};
+use crate::form::{Form, Known, Purpose, Row, sentence};
 use crate::issues::Way;
 use crate::issues_view;
 use crate::parts::{Button, Look, buttons, columns, cross, titled};
-use crate::text::{fit, fit_end, width, wrap};
+use crate::text::{fit, fit_end, width, wrap, wrap_words};
 use crate::theme::{Hue, Theme};
 
 /// How wide a dialog is at most.
@@ -30,6 +32,9 @@ const ERROR_ROWS: usize = 3;
 
 /// How many rows there are for what a pull request lacks.
 const MISSING_ROWS: usize = 6;
+
+/// How many rows what the agent gets for a fix has at most.
+const EVIDENCE_ROWS: usize = 3;
 
 /// The frame of a dialog of this size in the middle of `screen`.
 pub(crate) fn centered(screen: Rect, width: u16, height: u16) -> Rect {
@@ -77,6 +82,7 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) -> Opti
     // Without room for a dialog, nothing was shown.
     let task = form.task().filter(|_| app.hits.form.is_some());
     form.pull_request.is_shown = task.is_some() && form.pull_request.plan.is_some();
+    form.fix.is_shown = task.is_some() && form.fix.plan.is_some();
     form.shown = task
         .filter(|&task| matches!(app.known(task), Known::Results(_)))
         .and_then(|task| app.known_revision(task));
@@ -206,10 +212,11 @@ const WHY: &str = "Why, if you want to keep a note";
 fn field_rows(form: &Form) -> u16 {
     match form.purpose {
         Purpose::New | Purpose::Act(Action::Retry, _) => 7,
+        Purpose::Act(Action::Fix, _) if form.fix.edits => 7,
         Purpose::Act(Action::Reject, _) => 3,
         Purpose::Act(Action::Approve | Action::Drop, _) => 1,
         Purpose::Act(Action::PullRequest, _) => u16::from(!form.rows().is_empty()),
-        Purpose::Act(Action::Stop | Action::Recheck, _) => 0,
+        Purpose::Act(Action::Stop | Action::Fix | Action::Recheck, _) => 0,
     }
 }
 
@@ -293,16 +300,33 @@ fn last_row(app: &mut App, form: &Form, canvas: &mut Canvas<'_>, look: Look, las
         };
         canvas.put(last.x, last.y, waits, theme.bold(hue));
     } else {
-        let all = [
-            Button::new(KeyCode::Enter, "enter", verb).filled(hue),
-            Button::new(KeyCode::Esc, "esc", "cancel"),
-        ];
+        let mut all = vec![Button::new(KeyCode::Enter, "enter", verb).filled(hue)];
+        if matches!(form.purpose, Purpose::Act(Action::Fix, _)) && !form.fix.edits {
+            all.extend(fix_buttons(app, form));
+        }
+        all.push(Button::new(KeyCode::Esc, "esc", "cancel"));
         let used = buttons(canvas, look, last, &all, &mut app.hits.buttons);
         let hint = hint(app, form);
         let room = usize::from(last.width.saturating_sub(used + 1));
         let hint = fit(&hint, room);
         canvas.put(last.x + used + 1, last.y, &hint, theme.fg(Hue::Dim));
     }
+}
+
+/// What else the dialog for a fix leads to.
+fn fix_buttons(app: &App, form: &Form) -> Vec<Button> {
+    let mut all = Vec::new();
+    if matches!(form.fix.plan, Some(Ok(_))) {
+        all.push(Button::new(KeyCode::Char('e'), "e", "edit"));
+    }
+    all.push(Button::new(KeyCode::Char('i'), "i", "talk"));
+    if app.can_run_as_asked(form) {
+        all.push(Button::new(KeyCode::Char('t'), "t", "run as asked"));
+    }
+    if form.is_about_closed() {
+        all.push(Button::new(KeyCode::Char('D'), "D", "drop"));
+    }
+    all
 }
 
 /// The color of a dialog, and what its main button says.
@@ -312,6 +336,8 @@ fn main_button(app: &App, form: &Form) -> (Hue, &'static str) {
         Purpose::Act(action, task) => {
             let verb = match action {
                 Action::Retry => "run",
+                Action::Fix if form.lacks_something() => "try again",
+                Action::Fix if form.is_about_closed() => "do it again",
                 Action::PullRequest => match &form.pull_request.plan {
                     Some(Err(_)) => "try again",
                     Some(Ok(plan)) if plan.target.pull_request.is_some() => "push",
@@ -458,6 +484,7 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
         Purpose::Act(Action::PullRequest, task) => {
             return pull_request(form, task, theme, room);
         }
+        Purpose::Act(Action::Fix, task) => return fix(form, task, theme, room),
         Purpose::Act(action, task) => (action, task),
     };
     let overview = app.spaces.shown().live.task(task);
@@ -502,7 +529,7 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
             line("The gates run again on the same commit.", text);
             line("The agent does not run.", text);
         }
-        Action::PullRequest => {}
+        Action::Fix | Action::PullRequest => {}
         Action::Drop if is_cancelled(app, task) => {
             says.title = format!("Cancel task {task}?");
             line(
@@ -529,6 +556,112 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
 /// The name of the branch, or nothing if the task is not known.
 fn branch(overview: Option<&TaskOverview>) -> &str {
     overview.map_or("", |overview| &overview.task.branch)
+}
+
+/// What is wrong with a task, and what its agent gets to fix it.
+fn fix(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
+    let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
+    let mut says = Says {
+        title: format!("Fix task {task}?"),
+        ..Says::default()
+    };
+    let plan = match &form.fix.plan {
+        None => {
+            let line = "Looking at what is wrong…".to_owned();
+            says.before.push((line, dim));
+            return says;
+        }
+        Some(Err(why)) => {
+            let lines = wrap_words(why, room, MISSING_ROWS).into_iter();
+            says.before
+                .extend(lines.map(|line| (line, theme.bold(Hue::Red))));
+            return says;
+        }
+        Some(Ok(plan)) => plan,
+    };
+    if let Some(number) = plan.pull_request {
+        says.title = if form.is_about_closed() {
+            format!("PR #{number} was closed. Do task {task} again?")
+        } else {
+            format!("Fix PR #{number}?")
+        };
+    }
+    for report in &plan.faults {
+        let fault = sentence(&one_line(&report.fault.to_string()));
+        says.reasons
+            .push((fit(&fault, room), theme.bold(Hue::Text)));
+        // The field needs the room.
+        for detail in report.details.iter().filter(|_| !form.fix.edits) {
+            let detail = format!("  {}", one_line(detail));
+            says.reasons.push((fit(&detail, room), dim));
+        }
+    }
+    let mut after = |line: &str, style| says.after.push((fit(line, room), style));
+    after("", text);
+    if form.fix.edits {
+        if form.fix.is_old {
+            let line = "You wrote this before something else went wrong. It is not in it.";
+            after(line, theme.bold(Hue::Yellow));
+        }
+        after("What the agent is told", text);
+        return says;
+    }
+    let does = if form.is_about_closed() {
+        "does the task again in another way"
+    } else if plan.faults.len() > 1 {
+        "fixes all of it in one run"
+    } else {
+        "fixes it"
+    };
+    let gets = evidence(plan);
+    let told = if gets.is_empty() {
+        format!("The agent {does}.")
+    } else {
+        format!("The agent gets {gets} and {does}.")
+    };
+    for line in wrap_words(&told, room, EVIDENCE_ROWS) {
+        after(&line, text);
+    }
+    let then = if form.is_about_closed() {
+        "Then all gates run. The result needs a new pull request."
+    } else {
+        "Then all gates run."
+    };
+    after(then, text);
+    if plan.ignored_comments > 0 {
+        let count = match plan.ignored_comments {
+            1 => "1 comment is".to_owned(),
+            count => format!("{count} comments are"),
+        };
+        let line = format!("{count} left out, from people outside the repository.");
+        after(&line, theme.fg(Hue::Yellow));
+    }
+    says
+}
+
+/// What the agent gets about the faults of `plan`, as a list in words.
+fn evidence(plan: &FixPlan) -> String {
+    let mut all: Vec<String> = Vec::new();
+    for report in &plan.faults {
+        let has_details = !report.details.is_empty();
+        let one = match &report.fault {
+            Fault::GateNotPassed { name } | Fault::CheckFailed { name } if has_details => {
+                format!("the log of {}", one_line(name))
+            }
+            Fault::Conflict { .. } => "the files in conflict".to_owned(),
+            Fault::ChangesRequested { .. } | Fault::Closed if has_details => {
+                "the comments".to_owned()
+            }
+            _ => continue,
+        };
+        if !all.contains(&one) {
+            all.push(one);
+        }
+    }
+    match all.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => all.concat(),
+    }
 }
 
 /// What is pushed where, and what Nook writes into the pull request, or what is missing.

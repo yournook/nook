@@ -14,7 +14,7 @@ use std::path::Path;
 
 use crate::Error;
 use crate::error::describe_exit_code;
-use crate::event::{CheckOutcome, Event, PullRequest, RecordedEvent, Verdict};
+use crate::event::{CheckOutcome, CheckResult, Event, PullRequest, RecordedEvent, Verdict};
 use crate::pull_request::{Comment, Conflict, Mergeability, Problem, PullRequestStatus};
 use crate::status::{self, CheckReport, TaskDetails};
 use crate::task::{Task, TaskState};
@@ -101,9 +101,11 @@ fn describe(details: &TaskDetails) -> String {
     if let Some(first) = first {
         part("What the user asked for", first);
     }
-    if let Some(last) = details
-        .prompt
-        .as_deref()
+    // Nook wrote most of what the agent of a fix got.
+    let asked = details.agent_runs.iter().rev();
+    let last = { asked }.find(|run| run.fix.is_empty());
+    if let Some(last) = last
+        .and_then(|run| run.prompt.as_deref())
         .filter(|last| Some(*last) != first)
     {
         part("What the user asked for in the last run", last);
@@ -111,7 +113,7 @@ fn describe(details: &TaskDetails) -> String {
     let failed: Vec<String> = details
         .checks
         .iter()
-        .filter(|check| check.run == details.runs)
+        .filter(|check| check.run == details.checked_run())
         .filter(|check| check.result.outcome != CheckOutcome::Passed)
         .map(|check| gate(details, check))
         .collect();
@@ -174,7 +176,11 @@ fn pull_request(
                     Mergeability::Conflict(conflict) => Some(conflict),
                     Mergeability::Unknown | Mergeability::Clean => None,
                 });
-                text.push_str(&conflict_with(base, conflict));
+                text.push_str(&conflict_with(
+                    base,
+                    conflict,
+                    "If the user asks you to solve it",
+                ));
             }
             Problem::ChangesRequested(by) => {
                 let _ = write!(text, "Changes were requested by {}.", by.join(", "));
@@ -196,8 +202,8 @@ fn pull_request(
     text
 }
 
-/// How to solve a conflict with the branch `base`.
-fn conflict_with(base: &str, conflict: Option<&Conflict>) -> String {
+/// How to solve a conflict with the branch `base`, and `when` the agent is to do it.
+pub(crate) fn conflict_with(base: &str, conflict: Option<&Conflict>, when: &str) -> String {
     let mut text = format!("It conflicts with its base branch {base}");
     match conflict {
         Some(Conflict {
@@ -211,7 +217,7 @@ fn conflict_with(base: &str, conflict: Option<&Conflict>) -> String {
             }
             let _ = write!(
                 text,
-                "If the user asks you to solve it, run `git merge {base_commit}`, which is the \
+                "{when}, run `git merge {base_commit}`, which is the \
                  last commit of {base} on GitHub. The repository has it already, so fetch \
                  nothing. Do not rebase: Nook never forces a push."
             );
@@ -221,7 +227,7 @@ fn conflict_with(base: &str, conflict: Option<&Conflict>) -> String {
     text
 }
 
-fn comments(all: &[Comment]) -> String {
+pub(crate) fn comments<'a>(all: impl IntoIterator<Item = &'a Comment>) -> String {
     let one = |comment: &Comment| {
         let place = match (&comment.path, comment.line) {
             (Some(path), Some(line)) => format!(" on {path}:{line}"),
@@ -235,17 +241,19 @@ fn comments(all: &[Comment]) -> String {
             .collect();
         format!("{}{place}:\n\n{}", comment.author, quote.join("\n"))
     };
-    all.iter().map(one).collect::<Vec<_>>().join("\n\n")
+    all.into_iter().map(one).collect::<Vec<_>>().join("\n\n")
+}
+
+pub(crate) fn how_it_ended(result: &CheckResult) -> String {
+    match result.outcome {
+        CheckOutcome::TimedOut => "timed out".to_owned(),
+        CheckOutcome::Passed | CheckOutcome::Failed => describe_exit_code(result.exit_code),
+    }
 }
 
 /// How a gate that did not pass ended, and where its output is.
 fn gate(details: &TaskDetails, check: &CheckReport) -> String {
-    let result = &check.result;
-    let how = match result.outcome {
-        CheckOutcome::TimedOut => "timed out".to_owned(),
-        CheckOutcome::Passed | CheckOutcome::Failed => describe_exit_code(result.exit_code),
-    };
-    let mut line = format!("- {} {how}", result.name);
+    let mut line = format!("- {} {}", check.result.name, how_it_ended(&check.result));
     if let Some(log) = details.logs.iter().find(|log| log.step == check.step) {
         let (stdout, stderr) = (log.stdout.display(), log.stderr.display());
         let _ = write!(line, ". Its output is in {stdout} and {stderr}");

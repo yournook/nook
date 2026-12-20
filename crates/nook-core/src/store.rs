@@ -206,6 +206,9 @@ CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree)
 ",
     // The `push_failed` event.
     "ALTER TABLE tasks ADD COLUMN push_failed TEXT;",
+    // `fix` in the `retry` of the `state_changed` event, and one that moves a task from
+    // Passed to Preparing. An older nook would push no other pull request for it.
+    "",
 ];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
@@ -524,8 +527,7 @@ impl EventStore {
 
     /// Moves a task that has ended like [`EventStore::change_state`], and decides
     /// in the same transaction whether it may start, as
-    /// [`EventStore::request_task`] does. `init` is given [`Trigger::Retry`] or
-    /// [`Trigger::RetryAtLimit`].
+    /// [`EventStore::request_task`] does. `init` is given whether it may.
     ///
     /// # Errors
     ///
@@ -535,15 +537,9 @@ impl EventStore {
         &mut self,
         id: TaskId,
         limit: NonZeroUsize,
-        init: impl FnOnce(Trigger) -> Result<StateChanged, Error>,
+        init: impl FnOnce(bool) -> Result<StateChanged, Error>,
     ) -> Result<Task, Error> {
-        self.change_state_within(id, |tx, path| {
-            init(if may_start(tx, limit).in_db(path)? {
-                Trigger::Retry
-            } else {
-                Trigger::RetryAtLimit
-            })
-        })
+        self.change_state_within(id, |tx, path| init(may_start(tx, limit).in_db(path)?))
     }
 
     fn change_state_within(

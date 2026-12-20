@@ -7,6 +7,7 @@
 
 use crate::error::describe;
 use crate::event::Verdict;
+use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
@@ -84,6 +85,16 @@ pub enum Command {
         project: ProjectName,
         task: TaskId,
         prompt: Option<String>,
+        agent: Option<String>,
+    },
+    /// Finds out what a fix would do, as [`Scheduler::plan_fix`] does.
+    PlanFix { project: ProjectName, task: TaskId },
+    /// Lets the agent fix what is wrong with a task, as [`Scheduler::fix`] does.
+    FixTask {
+        project: ProjectName,
+        task: TaskId,
+        faults: Vec<Fault>,
+        prompt: String,
         agent: Option<String>,
     },
     /// Lists the open issues of the repository, as [`Scheduler::open_issues`] does.
@@ -277,6 +288,20 @@ impl Engine {
                 agent,
             } => scheduler
                 .retry(project, task, prompt, agent)
+                .await
+                .map(Response::from),
+            Command::PlanFix { project, task } => scheduler
+                .plan_fix(project, task)
+                .await
+                .map(|plan| Response::FixPlan(Box::new(plan))),
+            Command::FixTask {
+                project,
+                task,
+                faults,
+                prompt,
+                agent,
+            } => scheduler
+                .fix(project, task, faults, prompt, agent)
                 .await
                 .map(Response::from),
             Command::ListIssues { project } => scheduler

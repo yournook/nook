@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use nook_core::config::OnFail;
 use nook_core::event::{Decider, Decision, Verdict};
 use nook_core::protocol::Response;
-use nook_core::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
+use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::assert_golden;
@@ -22,11 +22,12 @@ use crate::asker::Answer;
 use crate::canvas::Canvas;
 use crate::field::Field;
 use crate::fixtures::{
-    LANGUAGES, app, changed, checked, four_projects, github, give_results, like_the_design,
-    like_the_design_with_pull_requests, main_moved_on, managing, many_projects,
-    mika_asks_for_changes, named, no_project, now, open, press_keys, pull_request, put, render,
-    render_at, results, review_details, several_signals, talk_to, talking_like_the_design, task,
-    tell, test_fails_on_github, text, text_like_the_design, verifying, with_check, with_review,
+    LANGUAGES, app, changed, checked, failed_and_in_conflict, four_projects, github, give_results,
+    in_state, like_the_design, like_the_design_with_pull_requests, main_moved_on, managing,
+    many_projects, mika_asks_for_changes, named, no_project, now, open, press_keys, pull_request,
+    put, render, render_at, results, review_details, several_signals, talk_to,
+    talking_like_the_design, task, tell, test_fails_on_github, text, text_like_the_design,
+    verifying, with_check, with_review,
 };
 use crate::help::Topic;
 use crate::parts::control;
@@ -259,7 +260,8 @@ fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
     after_keys("recheck", &TWO, like_the_pictures, "c");
     after_keys("drop", &TWO, like_the_pictures, "D");
     after_keys("stop", &TWO, with_chosen(20), "s");
-    after_keys("retry", &TWO, with_chosen(17), "t");
+    after_keys("fix", &ALL, with_chosen(17), "t");
+    after_keys("retry", &TWO, with_chosen(17), "tt");
     after_keys("cancel", &TWO, with_chosen(23), "D");
     after_keys("pull-request", &ALL, with_chosen(11), "p");
 }
@@ -370,6 +372,21 @@ fn the_details_of_a_pull_request_say_what_github_says_and_what_waits_for_the_use
             with_review(github(), "mika", ReviewVerdict::Approved, false),
         ),
     ];
+    let fixes = [
+        ("fix-pull-request", failed_and_in_conflict()),
+        ("fix-closed", in_state(github(), PullRequestState::Closed)),
+    ];
+    for (name, status) in fixes {
+        let make = |size| review_details(Scheme::Dark, size, status.clone());
+        after_keys(name, &TWO, make, "t");
+    }
+    let make = |size| {
+        let mut app = review_details(Scheme::Dark, size, failed_and_in_conflict());
+        press_keys(&mut app, "t");
+        render(&mut app, size.0, size.1);
+        app
+    };
+    after_keys("fix-edit", &TWO, make, "e");
     for (name, status) in cases {
         for size in SIZES {
             golden_of(name, &TWO, size, || {

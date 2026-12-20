@@ -397,12 +397,16 @@ impl Details {
             let mut checks = details.checks.iter();
             checks.any(|check| {
                 check.step == step
-                    && check.run == details.runs
+                    && check.run == details.checked_run()
                     && check.result.outcome != CheckOutcome::Passed
                     && check.result.on_fail == OnFail::Fail
             })
         };
+        let needs_nothing = details.pull_request_problems().is_empty();
+        let fixed = fixed(self.results.as_ref()?);
+        let is_of_fix = |hash: &str| fixed.iter().any(|commit| commit.hash == hash);
         let is_first = |item: &Item| match (details.task.state, &item.id) {
+            (TaskState::Passed, ItemId::Commit(hash)) => needs_nothing && is_of_fix(hash),
             (TaskState::NeedsReview, ItemId::Signal(_))
             | (TaskState::Passed, ItemId::PullRequest)
             | (TaskState::Failed, ItemId::Decision)
@@ -653,6 +657,7 @@ fn next_of(overview: &TaskOverview) -> String {
         TaskState::Preparing | TaskState::Running => "next: the gates",
         TaskState::Verifying => "next: you, if anything is found",
         TaskState::NeedsReview => "approve goes on, talk goes back",
+        TaskState::Failed if overview.can_be_fixed() => "fix and talk go back",
         TaskState::Failed | TaskState::Error if can_start(overview) => "run again and talk go back",
         TaskState::Failed | TaskState::Error => "retry runs the agent",
         TaskState::Passed => return next_for_pull_request(overview),
@@ -666,15 +671,14 @@ fn next_for_pull_request(overview: &TaskOverview) -> String {
     let problems = overview.pull_request_problems();
     let can_push = overview.commit_to_push().is_ok();
     match problems.first() {
-        Some(Problem::ChangesRequested(_)) => "talk gives the review to the agent".to_owned(),
-        Some(Problem::ChecksFailed(_)) => "talk gives the log to the agent".to_owned(),
-        Some(Problem::Conflict(base)) => format!("talk lets the agent merge {base}"),
+        Some(Problem::ChangesRequested(_)) => "fix gives the review to the agent".to_owned(),
+        Some(Problem::ChecksFailed(_)) => "fix gives the log to the agent".to_owned(),
+        Some(Problem::Conflict(base)) => format!("fix lets the agent merge {base}"),
         // Another pull request can take the place of one that is closed. After a
         // merge, the task may have more to push.
-        Some(Problem::Closed | Problem::Merged) if can_push => {
-            "p opens another pull request, D drops it".to_owned()
-        }
-        Some(Problem::Closed | Problem::Merged) => "D drops it".to_owned(),
+        Some(Problem::Closed) => "fix does it another way, D drops it".to_owned(),
+        Some(Problem::Merged) if can_push => "p opens another pull request, D drops it".to_owned(),
+        Some(Problem::Merged) => "D drops it".to_owned(),
         None => match overview.pull_request {
             _ if overview.push_failed.is_some() => "p tries again".to_owned(),
             Some(_) if can_push => "next: a push to the pull request".to_owned(),
@@ -739,6 +743,17 @@ fn sections(results: &Results) -> Vec<Section> {
         };
         section(title, Tone::Waits, vec![item])
     }));
+    let fixed = fixed(results);
+    if !fixed.is_empty() {
+        let run = details.agent_runs.last();
+        let what: Vec<String> = run
+            .into_iter()
+            .flat_map(|run| &run.fix)
+            .map(|fault| one_line(&fault.to_string()))
+            .collect();
+        let title = format!("what the fix changed  {}", what.join(", "));
+        all.push(section(&title, Tone::Good, commit_items(fixed, details)));
+    }
     all.extend(
         details
             .pull_request
@@ -746,11 +761,11 @@ fn sections(results: &Results) -> Vec<Section> {
             .map(|open| pull_request(results, open)),
     );
     all.extend(details.risk.as_ref().map(risk));
-    let last = checked_run(details);
+    let last = details.checked_run();
     all.extend(gates(details, last));
     all.extend(decision(details));
     if let Some(diff) = &details.diff {
-        all.push(commits(&results.commits, &diff.base_commit));
+        all.push(commits(results, details, fixed.len()));
         all.push(changes(details, diff));
     }
     let before = details.logs.iter().filter(|log| !is_gate(log));
@@ -773,16 +788,6 @@ fn section(title: &str, tone: Tone, items: Vec<Item>) -> Section {
 
 fn is_gate(log: &StepLog) -> bool {
     !matches!(log.step.rsplit('/').next(), Some("setup" | "agent"))
-}
-
-/// The run whose gates say what the state of the task is: the last one, or an earlier
-/// one if the task is Passed because a conversation changed nothing.
-pub(crate) fn checked_run(details: &TaskDetails) -> u32 {
-    let last = details.checks.last().map(|check| check.run);
-    match (details.task.state, last) {
-        (TaskState::Passed, Some(run)) => run,
-        _ => details.runs,
-    }
 }
 
 /// The gates of one run of the task, if any has started.
@@ -1040,11 +1045,38 @@ fn risk(risk: &Risk) -> Section {
     section(&title, Tone::Busy, rules.collect())
 }
 
-fn commits(commits: &Result<Vec<TaskCommit>, String>, base: &str) -> Section {
-    let commits = match commits {
-        Ok(commits) => commits,
+/// The commits of the last run, if the agent was to fix something in it and the gates
+/// ran: those after the commit that was checked before.
+fn fixed(results: &Results) -> &[TaskCommit] {
+    let details = &results.details;
+    let is_fix = { details.agent_runs.last() }
+        .is_some_and(|run| !run.fix.is_empty() && run.run == details.checked_run());
+    let run = details.checked_run();
+    let mut earlier = details.checks.iter().rev().filter(|check| check.run < run);
+    let (true, Some(before), Ok(commits)) = (is_fix, earlier.next(), &results.commits) else {
+        return &[];
+    };
+    let at = commits
+        .iter()
+        .position(|commit| commit.hash == before.result.commit);
+    at.map_or(&[], |at| &commits[at + 1..])
+}
+
+/// The commits without the last `fixed` ones, which have a section of their own.
+fn commits(results: &Results, details: &TaskDetails, fixed: usize) -> Section {
+    let commits = match &results.commits {
+        Ok(commits) => &commits[..commits.len() - fixed],
         Err(error) => return section(&format!("commits  {error}"), Tone::Bad, Vec::new()),
     };
+    let title = match commits.len() {
+        0 => "commits  none".to_owned(),
+        count => format!("commits  {count}"),
+    };
+    section(&title, Tone::Busy, commit_items(commits, details))
+}
+
+fn commit_items(commits: &[TaskCommit], details: &TaskDetails) -> Vec<Item> {
+    let base = details.diff.as_ref().map_or("", |diff| &diff.base_commit);
     let items = commits.iter().map(|commit| {
         let short = commit.hash.get(..7).unwrap_or(&commit.hash);
         let subject = commit.message.lines().next().unwrap_or_default();
@@ -1061,11 +1093,7 @@ fn commits(commits: &Result<Vec<TaskCommit>, String>, base: &str) -> Section {
             )
         }
     });
-    let title = match commits.len() {
-        0 => "commits  none".to_owned(),
-        count => format!("commits  {count}"),
-    };
-    section(&title, Tone::Busy, items.collect())
+    items.collect()
 }
 
 fn changes(details: &TaskDetails, diff: &DiffSummary) -> Section {
@@ -1114,6 +1142,13 @@ fn asked(details: &TaskDetails) -> Item {
     }
     let prompt = details.prompt.as_deref().unwrap_or("not recorded");
     let first = prompt.lines().map(str::trim).find(|line| !line.is_empty());
+    let fix = details.agent_runs.last().map_or(&[][..], |run| &run.fix);
+    let fix: Vec<String> = fix.iter().map(ToString::to_string).collect();
+    let name = if fix.is_empty() {
+        first.unwrap_or("nothing").to_owned()
+    } else {
+        format!("fix: {}", fix.join(", "))
+    };
     let mut text = prompt.trim_end().to_owned();
     if let Some(whole) = &details.agent_prompt
         && details.prompt.as_ref() != Some(whole)
@@ -1124,7 +1159,7 @@ fn asked(details: &TaskDetails) -> Item {
     Item {
         title: "what was asked".to_owned(),
         right: details.agent.clone().unwrap_or_default(),
-        ..Item::new(ItemId::Asked, first.unwrap_or("nothing"), Show::Text(text))
+        ..Item::new(ItemId::Asked, name, Show::Text(text))
     }
 }
 
@@ -1137,7 +1172,7 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
     };
     let checked = |name: &str| {
         let mut checks = details.checks.iter();
-        checks.rfind(|check| check.run == checked_run(details) && check.result.name == name)
+        checks.rfind(|check| check.run == details.checked_run() && check.result.name == name)
     };
     let (title, show) = match &signal.subject {
         Some(Subject::File { path, .. }) if changed(path) => {
@@ -1852,22 +1887,22 @@ mod tests {
                     60,
                 ),
                 "? undecided  PR #40 changes requested",
-                "talk gives the review to the agent",
+                "fix gives the review to the agent",
             ),
             (
                 with_status(1, with_check(github(), "test", Failed), 60),
                 "? undecided  PR #40 CI failed: test",
-                "talk gives the log to the agent",
+                "fix gives the log to the agent",
             ),
             (
                 with_status(1, conflicting(github(), None), 60),
                 "? undecided  PR #40 conflicts with main",
-                "talk lets the agent merge main",
+                "fix lets the agent merge main",
             ),
             (
                 with_status(1, in_state(github(), PullRequestState::Closed), 60),
                 "? undecided  PR #40 was closed without a merge",
-                "p opens another pull request, D drops it",
+                "fix does it another way, D drops it",
             ),
             (
                 with_status(1, merged_but_open.clone(), 60),

@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":23}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":29}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
@@ -83,6 +83,7 @@ use crate::VERSION;
 use crate::changes::ChangesSoFar;
 use crate::engine::{Command, Engine};
 use crate::event::{PullRequest, RecordedEvent, Verdict};
+use crate::fix::{Fault, FixPlan};
 use crate::issue::{Issue, OpenIssues};
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
@@ -94,7 +95,7 @@ use crate::terminal::{Attachment, TerminalSize};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 28;
+pub const PROTOCOL_VERSION: u32 = 29;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -279,6 +280,32 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<String>,
     },
+    /// Asks what [`Request::FixTask`] would do for a task. Asks GitHub about its pull
+    /// request and starts nothing. It answers [`Response::FixPlan`], or with an error if
+    /// nothing is wrong that the agent can fix.
+    PlanFix {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+    },
+    /// Runs the agent of a task again to fix what is wrong with it or with its pull
+    /// request, and returns at once. Sent only after the user has confirmed `faults`, and
+    /// refused if something else is wrong by now. It answers [`Response::Task`] with the
+    /// task as it is then, which is Preparing or Queued.
+    FixTask {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+        /// What is wrong, from [`Response::FixPlan`].
+        faults: Vec<Fault>,
+        /// What the agent is told: the text of the plan, or what the user made of it.
+        prompt: String,
+        /// The name of the agent, or the agent of the last run if missing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent: Option<String>,
+    },
     /// Asks GitHub for the open issues of the repository. It answers
     /// [`Response::OpenIssues`], or with what is missing.
     ListIssues {
@@ -356,7 +383,7 @@ pub enum Request {
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 24] = [
+    const TYPES: [&'static str; 26] = [
         "hello",
         "ping",
         "run",
@@ -374,6 +401,8 @@ impl Request {
         "decide_task",
         "recheck_task",
         "retry_task",
+        "plan_fix",
+        "fix_task",
         "list_issues",
         "plan_pull_request",
         "open_pull_request",
@@ -474,6 +503,8 @@ pub enum Response {
         /// What happened to the worktree.
         outcome: DropOutcome,
     },
+    /// The answer to [`Request::PlanFix`].
+    FixPlan(Box<FixPlan>),
     /// The answer to [`Request::PlanPullRequest`].
     PullRequestPlan(Box<Plan>),
     /// The answer to [`Request::OpenPullRequest`].
@@ -790,6 +821,20 @@ impl Session {
                 prompt,
                 agent,
             },
+            Request::PlanFix { project, task } => Command::PlanFix { project, task },
+            Request::FixTask {
+                project,
+                task,
+                faults,
+                prompt,
+                agent,
+            } => Command::FixTask {
+                project,
+                task,
+                faults,
+                prompt,
+                agent,
+            },
             Request::ListIssues { project } => Command::ListIssues { project },
             Request::PlanPullRequest { project, task } => {
                 Command::PlanPullRequest { project, task }
@@ -906,6 +951,7 @@ mod tests {
         Risk, SharedLink, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated,
         Verdict, WorktreeCreated, WorktreePrepared,
     };
+    use crate::fix::{Fault, FaultReport, FixPlan};
     use crate::issue::{Issue, OpenIssue, OpenIssues};
     use crate::pull_request::{
         Comment, Conflict, Mergeability, Plan, PullRequestCheck, PullRequestCheckOutcome,
@@ -1028,6 +1074,17 @@ mod tests {
             },
             sample_retry(None, None),
             sample_retry(Some("fix the lint"), Some("plain")),
+            Request::PlanFix {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+            },
+            Request::FixTask {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+                faults: sample_faults(),
+                prompt: "Fix it.".to_owned(),
+                agent: None,
+            },
             Request::ListIssues {
                 project: "app".parse().unwrap(),
             },
@@ -1159,6 +1216,25 @@ mod tests {
         }
     }
 
+    /// One of every fault.
+    fn sample_faults() -> Vec<Fault> {
+        vec![
+            Fault::GateNotPassed {
+                name: "lint".to_owned(),
+            },
+            Fault::Conflict {
+                base: "main".to_owned(),
+            },
+            Fault::ChangesRequested {
+                by: vec!["mika".to_owned()],
+            },
+            Fault::CheckFailed {
+                name: "test".to_owned(),
+            },
+            Fault::Closed,
+        ]
+    }
+
     fn sample_details() -> TaskDetails {
         TaskDetails {
             task: sample_task(),
@@ -1173,6 +1249,7 @@ mod tests {
                 agent: Some("plain".to_owned()),
                 prompt: Some("fix it".to_owned()),
                 agent_prompt: Some("/skill fix it".to_owned()),
+                fix: sample_faults(),
             }],
             commit: Some("c0ffee".to_owned()),
             runs: 2,
@@ -1385,6 +1462,7 @@ mod tests {
                     prompt: Some("fix the lint".to_owned()),
                     agent: "plain".to_owned(),
                     interactive: None,
+                    fix: Vec::new(),
                 }),
                 interrupted: false,
             }),
@@ -1397,6 +1475,7 @@ mod tests {
                     prompt: None,
                     agent: "plain".to_owned(),
                     interactive: Some(true),
+                    fix: sample_faults(),
                 }),
                 interrupted: false,
             }),
@@ -1505,12 +1584,14 @@ mod tests {
                     path: Some("src/lib.rs".to_owned()),
                     line: Some(12),
                     body: "Why 3?".to_owned(),
+                    by_member: true,
                 },
                 Comment {
                     author: "noor".to_owned(),
                     path: None,
                     line: None,
                     body: "Nice.".to_owned(),
+                    by_member: false,
                 },
             ],
             has_more: false,
@@ -1653,6 +1734,17 @@ mod tests {
                 tasks: vec![TaskId::new(7).unwrap()],
             },
             Response::OpenIssues(sample_open_issues()),
+            Response::FixPlan(Box::new(FixPlan {
+                faults: vec![FaultReport {
+                    fault: Fault::CheckFailed {
+                        name: "test".to_owned(),
+                    },
+                    details: vec!["test a ... FAILED".to_owned()],
+                }],
+                pull_request: Some(40),
+                prompt: "Fix it.".to_owned(),
+                ignored_comments: 2,
+            })),
             Response::PullRequestPlan(Box::new(Plan {
                 target: sample_target(Some(40)),
                 branch: "nook/7".to_owned(),

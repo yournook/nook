@@ -302,7 +302,7 @@ async fn a_task_that_the_user_rejected_has_nothing_to_fix() {
     let reason = "Not like this.".to_owned();
     let rejected = Verdict::Rejected { reason };
     let decided = fixture.scheduler.decide(project(), id(1), rejected).await;
-    assert_eq!(decided.unwrap().state, TaskState::Failed);
+    assert_eq!(decided.unwrap().task.state, TaskState::Failed);
 
     assert!(!fixture.task().can_be_fixed());
     let plan = fixture.plan().await;

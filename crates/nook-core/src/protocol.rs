@@ -127,7 +127,7 @@ pub use crate::worktree::protocol::*;
 pub(crate) mod samples;
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 46;
+pub const PROTOCOL_VERSION: u32 = 47;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -260,6 +260,7 @@ pub enum Response {
     TaskCleaned(TaskCleaned),
     OpenIssues(OpenIssues),
     Issue(NamedIssue),
+    TaskDecided(TaskDecided),
     TaskDropped(TaskDropped),
     FixPlan(Box<FixPlan>),
     PullRequestPlan(Box<Plan>),

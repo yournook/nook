@@ -6,7 +6,7 @@ use nook_client as client;
 use nook_core::event::Verdict;
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
-use nook_core::protocol::{DecideTask, Request};
+use nook_core::protocol::{DecideTask, Request, Response};
 use nook_core::task::TaskId;
 
 use crate::current_project;
@@ -65,11 +65,16 @@ fn decide(id: TaskId, verdict: Verdict) -> anyhow::Result<()> {
         Verdict::Approved { .. } => "approved",
         Verdict::Rejected { .. } => "rejected",
     };
-    client::connect(&nook)?.request_task(&Request::DecideTask(DecideTask {
+    let request = Request::DecideTask(DecideTask {
         project,
         task: id,
         verdict,
-    }))?;
-    println!("{word} task {id}");
-    Ok(())
+    });
+    match client::connect(&nook)?.request(&request)? {
+        Response::TaskDecided(_) => {
+            println!("{word} task {id}");
+            Ok(())
+        }
+        other => Err(client::unexpected(other)),
+    }
 }

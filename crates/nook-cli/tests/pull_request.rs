@@ -1006,6 +1006,7 @@ fn a_task_with_a_note_gets_a_pull_request_once_the_user_has_read_the_note() {
     assert!(!fixture.github.a_push_arrived());
     assert_eq!(fixture.github.pull_requests(), Vec::<String>::new());
     terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "Nook pushes it to a pull request.");
 
     let open = fixture.wait_for_pull_request();
     assert_eq!(fixture.github.branch("nook/1"), Some(open.commit));

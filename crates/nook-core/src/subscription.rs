@@ -280,6 +280,7 @@ impl LiveTasks {
             | Response::TaskCleaned { .. }
             | Response::OpenIssues(_)
             | Response::Issue(_)
+            | Response::TaskDecided(_)
             | Response::TaskDropped { .. }
             | Response::FixPlan(_)
             | Response::PullRequestPlan(_)

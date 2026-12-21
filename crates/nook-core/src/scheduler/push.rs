@@ -68,7 +68,8 @@ impl Scheduler {
         found
     }
 
-    fn tasks_to_push_of(&self, project: &ProjectName) -> Result<Vec<TaskId>, Error> {
+    /// The tasks of `project` that Nook has yet to push without being asked.
+    pub(super) fn tasks_to_push_of(&self, project: &ProjectName) -> Result<Vec<TaskId>, Error> {
         let store = self.open_store(project)?;
         let mut found = Vec::new();
         for task in store.tasks()?.iter().filter(|task| lacks_commit(task)) {

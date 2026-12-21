@@ -7,10 +7,11 @@ use crate::event::Verdict;
 use crate::project::ProjectName;
 use crate::protocol::Response;
 use crate::scheduler::Scheduler;
+use crate::status::TaskReport;
 use crate::task::TaskId;
 
 /// Approves or rejects a task that needs review. It answers
-/// [`Response::Task`] with the task as it is then.
+/// [`Response::TaskDecided`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DecideTask {
     /// The project of the task.
@@ -21,21 +22,31 @@ pub struct DecideTask {
     pub verdict: Verdict,
 }
 
+/// The answer to [`DecideTask`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TaskDecided {
+    /// The task as it is then.
+    pub task: TaskReport,
+    /// Whether Nook now pushes the task to a pull request without being asked.
+    pub is_pushed: bool,
+}
+
 impl DecideTask {
     pub(crate) async fn handle(self, scheduler: &Scheduler) -> Result<Response, Error> {
         scheduler
             .decide(self.project, self.task, self.verdict)
             .await
-            .map(Response::from)
+            .map(Response::TaskDecided)
     }
 }
 
 #[cfg(test)]
 pub(crate) mod samples {
-    use super::DecideTask;
+    use super::{DecideTask, TaskDecided};
     use crate::event::Verdict;
-    use crate::protocol::Request;
     use crate::protocol::samples::Samples;
+    use crate::protocol::{Request, Response};
+    use crate::status::protocol::samples::sample_task;
     use crate::task::TaskId;
 
     pub(crate) fn all() -> Samples {
@@ -61,6 +72,10 @@ pub(crate) mod samples {
                     },
                 }),
             ],
+            responses: vec![Response::TaskDecided(TaskDecided {
+                task: sample_task(),
+                is_pushed: true,
+            })],
             ..Samples::default()
         }
     }

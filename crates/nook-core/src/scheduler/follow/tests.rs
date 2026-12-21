@@ -13,7 +13,7 @@ use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::{advance, pause, sleep};
 
 use super::{INTERVAL, Memory};
-use crate::event::SignalKind;
+use crate::event::{SignalKind, Verdict};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::pull_request::{
@@ -371,6 +371,25 @@ async fn the_status_goes_through_checks_and_reviews_and_the_task_stays_passed() 
     let events = fixture.events();
     fixture.round().await;
     assert_eq!(fixture.events(), events);
+}
+
+#[tokio::test]
+async fn an_approval_says_whether_nook_pushes_the_task() {
+    let fixture = Fixture::new();
+    let approve = async |script: &str| {
+        let task = fixture.run(script).await;
+        assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+        let verdict = Verdict::Approved { reason: None };
+        let decided = fixture.scheduler.decide(project(), task.id, verdict).await;
+        decided.unwrap().is_pushed
+    };
+
+    assert!(approve("echo mine > guarded").await);
+    // It changes nothing.
+    assert!(!approve("true").await);
+    let settings = fixture.home.nook_dir().join("nook.toml");
+    fs::write(settings, "[pull_request]\nauto = false\n").unwrap();
+    assert!(!approve("echo yours > guarded").await);
 }
 
 #[tokio::test]

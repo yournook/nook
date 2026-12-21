@@ -13,7 +13,7 @@ use nook_core::project::ProjectName;
 use nook_core::protocol::{
     ClosePullRequest, DecideTask, DropTask, FixTask, MergePullRequest, OpenIssue, OpenPullRequest,
     OpenedPullRequest, RecheckTask, Request, Response, RetryTask, Run, RunInteractive, StopTask,
-    TaskDropped,
+    TaskDecided, TaskDropped,
 };
 use nook_core::pull_request::{MergeMethod, MergePlan, Plan};
 use nook_core::status::TaskReport;
@@ -1090,7 +1090,7 @@ impl App {
     /// anymore, unless a pull request is offered for that.
     fn go_on(&mut self, purpose: Purpose, response: &Response, place: usize, goes_on: bool) {
         let task = match response {
-            Response::Task(task) => task,
+            Response::Task(task) | Response::TaskDecided(TaskDecided { task, .. }) => task,
             Response::TaskDropped(dropped) => dropped.task.as_ref(),
             _ => return,
         };
@@ -1146,9 +1146,12 @@ impl App {
         purpose: Purpose,
         response: &Response,
     ) -> bool {
-        let (Purpose::Act(Action::Approve, _), Response::Task(task)) = (purpose, response) else {
+        let (Purpose::Act(Action::Approve, _), Response::TaskDecided(decided)) =
+            (purpose, response)
+        else {
             return false;
         };
+        let task = &decided.task;
         self.told(project, task)
             .is_some_and(|overview| overview.commit_to_push().is_ok())
     }
@@ -1404,7 +1407,7 @@ fn more_time(text: &str) -> Result<Vec<GateLimit>, String> {
 /// can get a pull request.
 fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
     let (task, outcome) = match response {
-        Response::Task(task) => (task, None),
+        Response::Task(task) | Response::TaskDecided(TaskDecided { task, .. }) => (task, None),
         Response::PullRequest(OpenedPullRequest { task, pull_request }) => {
             return Bottom::Message(format!(
                 "Task {} is in pull request #{}. m merges it once GitHub allows it.",
@@ -1435,6 +1438,10 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
             format!("Created task {id} on {}. It waits for a slot.", task.branch)
         }
         Purpose::New => format!("Created task {id} on {}.", task.branch),
+        Purpose::Act(Action::Approve, _) if matches!(response, Response::TaskDecided(decided) if decided.is_pushed) =>
+        {
+            format!("Approved task {id}. Nook pushes it to a pull request. Nothing is merged.")
+        }
         Purpose::Act(Action::Approve, _) if goes_on => {
             format!("Approved task {id}. p opens a pull request. Nothing is merged.")
         }
@@ -1500,7 +1507,7 @@ mod tests {
     use nook_core::protocol::{
         ClosePullRequest, DecideTask, DropTask, FixTask, MergePullRequest, OpenIssue,
         OpenPullRequest, OpenedPullRequest, RecheckTask, Request, Response, RetryTask, Run,
-        RunInteractive,
+        RunInteractive, TaskDecided,
     };
     use nook_core::pull_request::{
         MergeMethod, MergePlan, Plan, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
@@ -1627,13 +1634,24 @@ mod tests {
         });
     }
 
-    /// The daemon did what was asked, and the task is in `state` now.
-    fn done(app: &mut App, (form, purpose, _): (u64, super::Purpose, Request), task: TaskReport) {
+    /// The daemon did what was asked, and the task is like `task` now. Nook pushes nothing.
+    fn done(
+        app: &mut App,
+        (form, purpose, request): (u64, super::Purpose, Request),
+        task: TaskReport,
+    ) {
+        let response = match request {
+            Request::DecideTask(_) => Response::TaskDecided(TaskDecided {
+                task,
+                is_pushed: false,
+            }),
+            _ => Response::Task(task),
+        };
         app.answered(Answer::Done {
             project: app.spaces.shown().project.clone(),
             form,
             purpose,
-            result: Ok(Box::new(Response::Task(task))),
+            result: Ok(Box::new(response)),
         });
     }
 
@@ -2489,6 +2507,21 @@ mod tests {
         assert_eq!(app.spaces.shown().selected, Some(id(1)));
         type_keys(&mut app, "p");
         give_plan(&mut app, Ok(plan(1, None)));
+    }
+
+    #[test]
+    fn after_an_approval_the_message_asks_for_no_key_if_nook_pushes_the_task() {
+        let task = task(1, TaskState::Passed, "approved by the user", 1).task;
+        let approve = super::Purpose::Act(Action::Approve, id(1));
+        for (is_pushed, says) in [
+            (true, "Nook pushes it to a pull request."),
+            (false, "p opens a pull request."),
+        ] {
+            let task = task.clone();
+            let decided = Response::TaskDecided(TaskDecided { task, is_pushed });
+            let said = format!("Approved task 1. {says} Nothing is merged.");
+            assert_eq!(super::said(approve, &decided, true), Bottom::Message(said));
+        }
     }
 
     /// The task with a note, with its details open at `size`.

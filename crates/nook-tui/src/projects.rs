@@ -406,6 +406,7 @@ mod tests {
             decision: None,
             retry: None,
             interrupted: false,
+            back_from: None,
             more_time: Vec::new(),
         });
         let recorded = RecordedEvent {

@@ -214,6 +214,18 @@ impl TaskGit {
         self.run(&["read-tree", "--reset", commit]).map(drop)
     }
 
+    /// The commit that is checked out.
+    pub(crate) fn head(&self) -> Result<String, Error> {
+        let head = self.run(&["rev-parse", "HEAD"])?;
+        Ok(head.trim().to_owned())
+    }
+
+    /// Whether the index has a submodule.
+    pub(crate) fn has_submodules(&self) -> Result<bool, Error> {
+        let entries = self.run(&["ls-files", "--stage", "-z"])?;
+        Ok(gitlinks(&entries).next().is_some())
+    }
+
     pub(crate) fn worktree(&self) -> &Path {
         &self.worktree
     }
@@ -383,9 +395,9 @@ impl TaskGit {
     /// do not count, and neither does what is untracked at or below `prepared`.
     pub(crate) fn ensure_matches(&self, commit: &str, prepared: &[PathBuf]) -> Result<(), Error> {
         self.read(commit)?;
-        let head = self.run(&["rev-parse", "HEAD"])?;
+        let head = self.head()?;
         let mut changes = Vec::new();
-        if head.trim() == commit {
+        if head == commit {
             let status = self.run(&[
                 "status",
                 "--porcelain",
@@ -407,7 +419,7 @@ impl TaskGit {
                 self.compare_submodule(Path::new(path), commit, &mut changes)?;
             }
         } else {
-            changes.push(format!("HEAD is {}", head.trim()));
+            changes.push(format!("HEAD is {head}"));
         }
         if changes.is_empty() {
             return Ok(());

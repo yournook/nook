@@ -536,7 +536,7 @@ mod tests {
             assert_eq!((task, sent), (id(1), note));
             let closed = dropped(1, 0);
             let result = Ok(Box::new(Response::TaskDropped {
-                task: closed.task.clone(),
+                task: Box::new(closed.task.clone()),
                 worktree: "/w".into(),
                 outcome: DropOutcome::WorktreeRemoved {
                     saved: Some("0123456789abcdef".to_owned()),

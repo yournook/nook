@@ -23,11 +23,11 @@ use crate::app::{App, Bottom};
 use crate::fixtures::{
     LONG_PROMPT, app, asked_screens, changed, checked, did_not_finish, failed_after,
     failed_and_in_conflict, first_try, github, give_results, in_state, last_gate_waits,
-    like_the_design, like_the_design_with_pull_requests, main_moved_on, managing,
-    mika_asks_for_changes, no_plan, no_project, note_screens, open, press_keys, pull_request,
-    pull_request_of_a_retry, put, ready_pull_requests, render, results, review_details,
-    second_gate_failed, talking_like_the_design, tell, test_fails_on_github, text_like_the_design,
-    third_gate_runs, usage, verifying,
+    like_the_design, like_the_design_and_quiet, like_the_design_with_pull_requests, main_moved_on,
+    managing, mika_asks_for_changes, no_plan, no_project, note_screens, open, press_keys,
+    pull_request, pull_request_of_a_retry, put, ready_pull_requests, render, results,
+    review_details, second_gate_failed, talking_like_the_design, tell, test_fails_on_github,
+    text_like_the_design, third_gate_runs, usage, verifying, waits_for_the_user,
 };
 use crate::parts::control;
 use crate::reader::{Results, Source};
@@ -214,8 +214,9 @@ fn usage_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> 
 
 /// The pictures of what runs: a gate under the board and in the details, where the one
 /// after it is also chosen, the same for a task whose later gates did not run and for a
-/// gate that waits for that of another task, and the board while the motion is off. The
-/// marks are those of the time of every drawing here.
+/// gate that waits for that of another task, and the board while the motion is off. Also
+/// the board with what is quiet and an agent that waits for the user, and the details of
+/// that one. The marks are those of the time of every drawing here.
 fn running_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let gate = |(overview, results): (TaskOverview, Results)| {
         let mut app = board(scheme, size);
@@ -249,7 +250,19 @@ fn running_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)
     open(&mut did_not_run, results, &read);
     let mut still = board(scheme, size);
     still.has_motion = false;
+    let mut quiet = app(scheme, like_the_design_and_quiet());
+    render(&mut quiet, size.0, size.1);
+    let (mut waits_for_you, results) = {
+        let overview = waits_for_the_user(18);
+        let results = crate::fixtures::results(&overview);
+        gate((overview, results))
+    };
+    open(&mut waits_for_you, results, &|_| {
+        [String::new(), String::new()]
+    });
     vec![
+        ("board-quiet", quiet),
+        ("details-waits", waits_for_you),
         ("board-gate-runs", under_the_board),
         ("details-gate-runs", in_the_details),
         ("details-gate-to-come", to_come),

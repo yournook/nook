@@ -9,6 +9,7 @@
 //! The schema is versioned with `PRAGMA user_version`. Opening the store
 //! applies the migrations the database has not seen yet.
 
+use std::collections::BTreeMap;
 use std::fs::{DirBuilder, OpenOptions};
 use std::io;
 use std::num::NonZeroUsize;
@@ -30,7 +31,7 @@ use crate::event::{
     AgentNote, AgentPrompted, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
     CommitRecorded, ConfigRecorded, DiffSummary, Event, IssueOpened, ProcessGroupStarted,
     PullRequest, PushFailed, RecordedEvent, RefsChanged, Risk, SignalsFound, StateChanged,
-    TaskCreated, WorktreeCreated, WorktreePrepared, from_millis, to_millis,
+    TaskCreated, WorktreeCreated, WorktreePrepared, current_run, from_millis, to_millis,
 };
 use crate::paths::NookDir;
 use crate::project::ProjectName;
@@ -228,6 +229,9 @@ const EVENTS_OF_TASK: &str = "SELECT seq, task_id, kind, data, recorded_at FROM 
 const ALL_EVENTS: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events ORDER BY seq";
 const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
                             WHERE seq > ?1 ORDER BY seq LIMIT ?2";
+/// The events that [`current_run`] counts, of every task.
+const STATE_CHANGES: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
+                             WHERE kind = 'state_changed' ORDER BY seq";
 
 /// The columns of the tasks table, in the order `task_from_row` reads them and
 /// `apply_to_tasks` binds them.
@@ -240,8 +244,8 @@ const TASK_COLUMNS: &str = "id, branch, worktree, state, reason, created_at, pro
 pub struct Snapshot {
     /// The sequence number of the last event, or 0 if there is none.
     pub seq: u64,
-    /// The current state of every task, ordered by ID.
-    pub tasks: Vec<Task>,
+    /// The current state of every task and its [`current_run`], ordered by ID.
+    pub tasks: Vec<(Task, u32)>,
 }
 
 /// The event store of one project.
@@ -948,12 +952,22 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Database`] if SQLite fails.
+    /// Returns [`Error::InvalidEvent`] if a stored change of a state cannot be read
+    /// and [`Error::Database`] if SQLite fails.
     pub fn snapshot(&self) -> Result<Snapshot, Error> {
         let path = &self.path;
         let tx = self.conn.unchecked_transaction().in_db(path)?;
         let seq = last_seq(&tx).in_db(path)?;
+        let mut changes: BTreeMap<TaskId, Vec<RecordedEvent>> = BTreeMap::new();
+        for change in read_events(&tx, path, STATE_CHANGES, [])? {
+            changes.entry(change.task).or_default().push(change);
+        }
+        let with_run = |task: Task| {
+            let run = current_run(changes.get(&task.id).map_or(&[], Vec::as_slice));
+            (task, run)
+        };
         let tasks = all_tasks(&tx).in_db(path)?;
+        let tasks = tasks.into_iter().map(with_run).collect();
         Ok(Snapshot { seq, tasks })
     }
 
@@ -2434,7 +2448,7 @@ VALUES (1, 'b', '/w', 'passed', 'r', 1000, 2000, '{pull_request}', '{status}');
                 (status.is_draft, status.rules, status.checks_registered),
                 (false, Rules::Unknown, false)
             );
-            let overview = TaskOverview::from(store.task(id).unwrap());
+            let overview = TaskOverview::new(store.task(id).unwrap(), 1);
             let Readiness::Open(open) = overview.pull_request_readiness() else {
                 panic!("the pull request should be open");
             };
@@ -2810,8 +2824,93 @@ VALUES (1, 'b1', '/w1', 'verifying', 'r', 1000, 1000, '{"name":"test","number":1
         let snapshot = store.snapshot().unwrap();
 
         assert_eq!(snapshot.seq, 3);
-        assert_eq!(snapshot.tasks, store.tasks().unwrap());
+        let tasks: Vec<_> = snapshot.tasks.into_iter().map(|(task, _)| task).collect();
+        assert_eq!(tasks, store.tasks().unwrap());
         assert_eq!(store.active_tasks().unwrap(), 2);
+    }
+
+    /// The first task ran a second time from the queue, had a conversation in which nothing
+    /// happened, was rechecked, and has another conversation now. The others ran once.
+    #[test]
+    fn a_database_from_before_the_board_knew_the_runs_has_those_of_the_status() {
+        let fixture = Fixture::new();
+        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
+        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
+        let before = MIGRATIONS
+            .iter()
+            .position(|migration| migration.contains("COLUMN waiting_check"))
+            .unwrap();
+        for migration in &MIGRATIONS[..before] {
+            old.execute_batch(migration).unwrap();
+        }
+        old.pragma_update(None, "user_version", before).unwrap();
+        let insert_event = |task: u64, kind: &str, data: &str| {
+            old.execute(
+                "INSERT INTO events (task_id, kind, data, recorded_at) VALUES (?1, ?2, ?3, 1000)",
+                rusqlite::params![task, kind, data],
+            )
+            .unwrap();
+        };
+        let retry = r#","retry":{"prompt":"p","agent":"plain"}"#;
+        let talk = r#","retry":{"agent":"plain","interactive":true}"#;
+        let ran_often = [
+            ("preparing", "running", ""),
+            ("running", "verifying", ""),
+            ("verifying", "failed", ""),
+            ("failed", "queued", retry),
+            ("queued", "preparing", ""),
+            ("preparing", "running", ""),
+            ("running", "verifying", ""),
+            ("verifying", "needs_review", ""),
+            ("needs_review", "running", talk),
+            ("running", "needs_review", r#","back_from":"verifying""#),
+            ("needs_review", "verifying", ""),
+            ("verifying", "passed", ""),
+            ("passed", "running", talk),
+        ];
+        // It was decided and closed, which starts no run.
+        let ran_once = [
+            ("preparing", "running", ""),
+            ("running", "verifying", ""),
+            ("verifying", "needs_review", ""),
+            ("needs_review", "passed", ""),
+            ("passed", "cleaned", ""),
+        ];
+        let tasks = [
+            (1_u64, "running", &ran_often[..]),
+            (2, "cleaned", &ran_once[..]),
+            (3, "preparing", &[][..]),
+        ];
+        for (id, state, changes) in tasks {
+            let created = format!(
+                r#"{{"branch":"b{id}","worktree":"/w{id}","state":"preparing","reason":"r"}}"#
+            );
+            insert_event(id, "task_created", &created);
+            for (from, to, more) in changes {
+                let change = format!(r#"{{"from":"{from}","to":"{to}","reason":"r"{more}}}"#);
+                insert_event(id, "state_changed", &change);
+            }
+            old.execute(
+                "INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since) \
+                 VALUES (?1, ?2, ?3, ?4, 'r', 1000, 1000)",
+                rusqlite::params![id, format!("b{id}"), format!("/w{id}"), state],
+            )
+            .unwrap();
+        }
+        drop(old);
+
+        let store = fixture.open();
+
+        let on_the_board: Vec<(u64, u32)> = { store.snapshot().unwrap().tasks.into_iter() }
+            .map(|(task, runs)| (task.id.get(), TaskOverview::new(task, runs).runs))
+            .collect();
+        assert_eq!(on_the_board, [(1, 5), (2, 1), (3, 1)]);
+        for (id, runs) in on_the_board {
+            let id = TaskId::new(id).unwrap();
+            let logs = fixture.nook.task_logs(&fixture.project, id);
+            let details = crate::status::details(&store, &logs, id).unwrap();
+            assert_eq!(details.runs, runs, "task {id}");
+        }
     }
 
     #[test]

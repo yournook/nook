@@ -14,7 +14,7 @@
  ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
  ┃│ 2 runs, last one first · Nook added text after the prompt                │┃
  ┃│ run 2, the last one  claude-poteto                                       │┃
- ┃│ Nook added before the prompt: /pstack:poteto-mode                        │┃
+ ┃│ Nook added before the prompt, see the whole text: /pstack:poteto-mode T… │┃
  ┃│                                                                          │┃
  ┃│ Log the address of the receiver too                                      │┃
  ┃╰────────────────────────────────────────────────────────────── 1-5 of 18 ─╯┃
@@ -153,7 +153,12 @@
 16:15-20 dim
 16:22-24 dim
 16:26-32 dim
-16:34-52 dim
+16:34-36 dim
+16:38-40 dim
+16:42-46 dim
+16:48-52 dim
+16:54-72 dim
+16:74-75 dim
 16:77-77 dim
 16:78-78 bold
 17:1-1 bold

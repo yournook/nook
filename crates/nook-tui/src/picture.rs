@@ -23,12 +23,12 @@ use crate::app::{App, Bottom};
 use crate::fixtures::{
     LONG_PROMPT, app, asked_screens, changed, checked, did_not_finish, failed_after,
     failed_and_in_conflict, first_try, github, give_results, in_state, last_gate_waits,
-    like_the_design, like_the_design_and_quiet, like_the_design_with_pull_requests, main_moved_on,
-    managing, mika_asks_for_changes, no_plan, no_project, note_screens, open, press_keys,
-    pull_request, pull_request_of_a_retry, put, ready_pull_requests, render, results,
-    review_details, second_gate_failed, talking_like_the_design, tell, test_fails_on_github,
-    text_like_the_design, third_gate_runs, usage, verifying, waits_for_the_user, with_check,
-    with_review,
+    like_the_design, like_the_design_and_quiet, like_the_design_and_run_again,
+    like_the_design_with_pull_requests, main_moved_on, managing, mika_asks_for_changes, no_plan,
+    no_project, note_screens, open, press_keys, pull_request, pull_request_of_a_retry, put,
+    ready_pull_requests, render, results, review_details, second_gate_failed,
+    talking_like_the_design, tell, test_fails_on_github, text_like_the_design, third_gate_runs,
+    usage, verifying, waits_for_the_user, with_check, with_review,
 };
 use crate::parts::control;
 use crate::reader::{Results, Source};
@@ -170,6 +170,13 @@ fn with_pull_request(scheme: Scheme, size: (u16, u16)) -> App {
 /// The board of [`like_the_design_with_pull_requests`].
 fn with_pull_requests(scheme: Scheme, size: (u16, u16)) -> App {
     let mut app = app(scheme, like_the_design_with_pull_requests());
+    render(&mut app, size.0, size.1);
+    app
+}
+
+/// The board of [`like_the_design_and_run_again`].
+fn with_runs(scheme: Scheme, size: (u16, u16)) -> App {
+    let mut app = app(scheme, like_the_design_and_run_again());
     render(&mut app, size.0, size.1);
     app
 }
@@ -340,6 +347,7 @@ fn write_pictures() {
         for size in [(120, 34), (80, 24)] {
             let pictures = vec![
                 ("board", board(scheme, size)),
+                ("board-run-again", with_runs(scheme, size)),
                 ("details", details(scheme, size)),
                 ("approve", after(details(scheme, size), "a")),
                 (
@@ -472,9 +480,15 @@ fn write_pictures_of_the_columns() {
     std::fs::create_dir_all(&target).unwrap();
     for scheme in [Scheme::Dark, Scheme::Light] {
         for size in [(100, 30), (160, 40)] {
-            for name in ["board", "board-pull-request", "board-ready-pull-requests"] {
+            for name in [
+                "board",
+                "board-run-again",
+                "board-pull-request",
+                "board-ready-pull-requests",
+            ] {
                 let mut app = match name {
                     "board" => board(scheme, size),
+                    "board-run-again" => with_runs(scheme, size),
                     "board-pull-request" => with_pull_requests(scheme, size),
                     _ => app(scheme, ready_pull_requests()),
                 };

@@ -23,6 +23,7 @@ use nook_core::pull_request::{
     PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
     PullRequestUnreachable, Review, ReviewVerdict, Rules, Target,
 };
+use nook_core::requests::Requests;
 use nook_core::status::{
     AgentReport, CheckReport, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
 };
@@ -96,6 +97,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         prompt: Some(format!("Task number {id}\nwith a second line")),
         interactive: false,
         state_since: now() - Duration::from_secs(seconds),
+        runs: 1,
         previous_state: None,
         running_check: None,
         commit: match state {
@@ -158,6 +160,25 @@ pub(crate) fn like_the_design_and_quiet() -> Vec<TaskOverview> {
     let waits = waits_for_the_user(18);
     (talk.task, talk.interactive) = (waits.task, true);
     (talk.state_since, talk.previous_state) = (waits.state_since, Some(TaskState::NeedsReview));
+    talk.runs = 2;
+    tasks
+}
+
+/// The board of [`like_the_design`], where some tasks of every group ran more than once,
+/// with an issue and without one.
+pub(crate) fn like_the_design_and_run_again() -> Vec<TaskOverview> {
+    let (mut tasks, _) = like_the_design();
+    for (id, runs) in [
+        (10, 2),
+        (12, 2),
+        (15, 2),
+        (17, 12),
+        (19, 3),
+        (20, 2),
+        (23, 2),
+    ] {
+        by_id(&mut tasks, id).runs = runs;
+    }
     tasks
 }
 
@@ -1146,12 +1167,18 @@ pub(crate) fn asked_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static s
     const RULES: &str = "You work in the repository of a shop.\n\
                          Read CONTRIBUTING.md before you change anything.\n\
                          Write a test for everything that you change.";
+    // The agent of the retry also gets what was asked first.
+    let asked = |prompt: &str| {
+        let mut requests = Requests::new(Some(ASKED.to_owned()));
+        requests.add(Some(prompt));
+        requests.text(prompt)
+    };
     let ruled = |run, prompt| {
-        let whole = format!("{RULES}\n\n{prompt}\n\n{FORM}");
+        let whole = format!("{RULES}\n\n{}\n\n{FORM}", asked(prompt));
         agent_run(run, "claude-rules", prompt, &whole)
     };
-    let skilled = |prompt| format!("/pstack:poteto-mode {prompt}\n\n{FORM}");
-    let poteto = |run, prompt| agent_run(run, "claude-poteto", prompt, &skilled(prompt));
+    let skilled = |text: &str| format!("/pstack:poteto-mode {text}\n\n{FORM}");
+    let poteto = |run, prompt| agent_run(run, "claude-poteto", prompt, &skilled(&asked(prompt)));
     let shown = |runs| {
         let (tasks, _) = like_the_design();
         let mut app = app(scheme, tasks);
@@ -1841,6 +1868,7 @@ pub(crate) fn ready_pull_requests() -> Vec<TaskOverview> {
             ..pull_request(36)
         }),
         pull_request_status: Some(passed()),
+        runs: 2,
         ..task(36, TaskState::Running, "", 3 * 60)
     };
     vec![

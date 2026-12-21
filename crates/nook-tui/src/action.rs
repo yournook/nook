@@ -323,7 +323,7 @@ mod tests {
         assert!(matches!(form.purpose, Purpose::Act(Action::Retry, _)));
         assert_eq!(
             form.text.text(),
-            "Task number 1\nwith a second line\n\nThe last attempt was rejected: The limit has to stay"
+            "The last attempt was rejected: The limit has to stay"
         );
         assert!(matches!(app.asks[..], [Ask::Agents { .. }]));
     }

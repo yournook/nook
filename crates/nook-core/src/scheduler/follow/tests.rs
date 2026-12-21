@@ -36,10 +36,14 @@ mod fix;
 const LONG: Duration = Duration::from_secs(60);
 
 /// What the agent runs. Alone, it runs its prompt as a shell script, without what Nook
-/// adds to it. In a conversation, it records what it was told and runs the line that the
-/// user types.
+/// adds to it and without what was asked before. In a conversation, it records what it was
+/// told and runs the line that the user types.
 const AGENT: &str = r#"
-if [ "$1" = work ]; then eval "${2%Nook, which started you*}"; exit; fi
+if [ "$1" = work ]; then
+    now="${2##*What the user asks for now}"
+    eval "${now%Nook, which started you*}"
+    exit
+fi
 printf '%s' "$2" > "$home/part"
 mv "$home/part" "$home/told"
 read -r line
@@ -160,7 +164,9 @@ impl Fixture {
     }
 
     fn task(&self) -> TaskOverview {
-        self.store().task(id(1)).unwrap().into()
+        let mut tasks = self.store().snapshot().unwrap().tasks.into_iter();
+        let (task, runs) = tasks.find(|(task, _)| task.id == id(1)).unwrap();
+        TaskOverview::new(task, runs)
     }
 
     /// Why task 1 needs the user because of its pull request. Its verdict has to stay.

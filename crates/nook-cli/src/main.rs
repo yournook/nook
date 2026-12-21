@@ -424,8 +424,9 @@ enum TaskCommand {
         /// The ID of the task to run again.
         #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
         task_id: TaskId,
-        /// What the agent is asked to do this time [default: what you wrote for
-        /// `nook run`].
+        /// What to add to what you asked for. The agent gets the first prompt, with the
+        /// text of the issue if there is one, then what you added in earlier retries,
+        /// and this last [default: only the first prompt again].
         #[arg(long, value_name = "TEXT", value_parser = NonEmptyStringValueParser::new())]
         prompt: Option<String>,
         /// The name of an agent in nook.toml or ~/.nook/nook.toml [default: the

@@ -288,8 +288,19 @@ fn a_test_that_the_first_run_deleted_still_needs_review() {
     assert_eq!(details["signals"][0]["subject"]["path"], "tests/a");
 }
 
+/// The whole text for the agent of the first retry of the task `a prompt`, with `added`.
+fn after_the_first(added: &str) -> String {
+    format!(
+        "The user runs this task again and adds to what they asked for. The oldest part is \
+         first, and what they ask for now is at the end. If two parts disagree, the later one \
+         counts.\n\n\
+         ## What the user asked for\n\na prompt\n\n\
+         ## What the user asks for now\n\n{added}\n\n{FORM}"
+    )
+}
+
 #[test]
-fn a_rejected_task_is_retried_with_another_prompt() {
+fn a_rejected_task_is_retried_with_a_text_after_the_first_prompt() {
     let fixture = Fixture::new(
         &[
             FakeAgent::new(),
@@ -306,10 +317,9 @@ fn a_rejected_task_is_retried_with_another_prompt() {
     let details = fixture.retry(&["--prompt", "change something"]);
 
     assert_eq!(details["state"], "passed");
-    assert_eq!(
-        fixture.agents[1].args(),
-        [format!("change something\n\n{FORM}")]
-    );
+    let whole = after_the_first("change something");
+    assert_eq!(fixture.agents[1].args(), [&*whole]);
+    assert_eq!(details["agent_prompt"], whole);
     assert_eq!(details["prompt"], "change something");
     let prompts: Vec<_> = details["agent_runs"]
         .as_array()
@@ -472,7 +482,7 @@ fn a_retry_at_the_limit_waits_behind_the_tasks_that_were_queued_before() {
         fixture.wait_until_ended(id);
         assert_eq!(fixture.task(id).state, TaskState::Passed, "task {id}");
     }
-    assert_eq!(fixture.agents[3].args(), [format!("again\n\n{FORM}")]);
+    assert_eq!(fixture.agents[3].args(), [after_the_first("again")]);
 }
 
 #[test]

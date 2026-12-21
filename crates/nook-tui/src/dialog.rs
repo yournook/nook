@@ -867,3 +867,34 @@ fn text_row(
         x += canvas.put(x, y, grapheme, style);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use nook_core::task::TaskState;
+    use ratatui::buffer::Buffer;
+
+    use super::*;
+    use crate::fixtures::{app, task, text};
+    use crate::motion::Mark;
+    use crate::theme::Scheme;
+
+    #[test]
+    fn a_long_reason_ends_one_column_before_the_end_of_the_status_line() {
+        let app = app(Scheme::Plain, vec![task(1, TaskState::Passed, "", 1)]);
+        let row = Rect::new(0, 0, 30, 1);
+        let mut buffer = Buffer::empty(row);
+        let status = Status {
+            mark: Mark::Still("✓"),
+            name: "ready",
+            more: "a".repeat(40),
+            next: String::new(),
+        };
+        let mut canvas = Canvas::new(&mut buffer);
+        let buttons = (Hue::Green, &[][..]);
+        let mut hits = ButtonHits::new();
+        let more = status_line(&mut canvas, row, &status, buttons, app.look(), &mut hits);
+        let said = format!("{}…", "a".repeat(18));
+        assert_eq!(more.at(), (10, 0, said.as_str()));
+        assert_eq!(text(&buffer).trim_end(), format!(" ✓ ready  {said}"));
+    }
+}

@@ -809,6 +809,18 @@ mod tests {
             "https://github.com/yournook/app/issues/61",
         ];
         each_place_opens(&mut app, WIDE, &number, &says);
+
+        // Once the task is decided, the note is no signal anymore, but still in the list.
+        let (overview, mut results) = with_a_note();
+        results.details.agent_runs[0].issue = Some(NoteIssue {
+            number: 61,
+            url: "https://github.com/yournook/app/issues/61".to_owned(),
+        });
+        results.details.signals.clear();
+        let mut app = board_of(overview, WIDE);
+        open(&mut app, results, &text_like_the_design);
+        assert_eq!(said_at(&mut app, WIDE, &number)[0], "issue #61");
+        each_place_opens(&mut app, WIDE, &number, &says);
     }
 
     #[test]
@@ -1204,8 +1216,8 @@ mod tests {
         press(&mut app, KeyCode::Char('й'));
         let says = "The keys are English letters. Switch the input to English.";
         assert!(matches!(&app.bottom, Bottom::Wrong(said) if said == says));
-        // The next key takes that away.
-        press(&mut app, KeyCode::Char('j'));
+        // The next key takes that away, also an English letter that does nothing.
+        press(&mut app, KeyCode::Char('x'));
         assert!(matches!(app.bottom, Bottom::Keys));
 
         // `esc` first takes back the question whether to leave.
@@ -1216,6 +1228,45 @@ mod tests {
         assert!(app.number.is_some());
         press(&mut app, KeyCode::Esc);
         assert!(app.number.is_none());
+        // Another key does what it always does.
+        let mut app = shown(WIDE);
+        app.event(Event::Key(control('c')));
+        press(&mut app, KeyCode::Char('q'));
+        assert!(app.number.is_none() && !app.leave);
+    }
+
+    #[test]
+    fn esc_takes_back_the_question_whether_to_leave_and_keeps_the_help_and_the_usage() {
+        for key in ['?', 'u'] {
+            let is_open = |app: &App| app.help.is_some() || app.shows_usage;
+            let mut app = board(WIDE);
+            press(&mut app, KeyCode::Char(key));
+            assert!(is_open(&app), "{key}");
+            app.event(Event::Key(control('c')));
+            press(&mut app, KeyCode::Esc);
+            assert!(is_open(&app) && !app.leave, "{key}");
+            press(&mut app, KeyCode::Esc);
+            assert!(!is_open(&app), "{key}");
+        }
+    }
+
+    #[test]
+    fn the_issue_on_a_card_is_a_link_also_if_the_task_ran_again() {
+        let app = app(Scheme::Dark, vec![]);
+        let overview = TaskOverview {
+            issue: Some(issue(52)),
+            runs: 52,
+            ..task(1, TaskState::Failed, "why", 60)
+        };
+        for (columns, says) in [(40, "issue #52"), (30, "#52")] {
+            let area = Rect::new(0, 0, columns, 4);
+            let mut buffer = Buffer::empty(area);
+            let mut canvas = Canvas::new(&mut buffer);
+            let hits = card::draw(&mut canvas, area, &overview, false, now(), app.look());
+            assert!(text(&buffer).contains("run 52"), "{}", text(&buffer));
+            assert_eq!(hits.len(), 1);
+            assert_eq!(cells(&buffer, hits[0].0), says);
+        }
     }
 
     #[test]

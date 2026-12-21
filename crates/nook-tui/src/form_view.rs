@@ -684,15 +684,10 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
         }
         Action::Retry => {
             says.title = format!("Run task {task} again");
-            let is_dropped =
-                overview.is_some_and(|overview| overview.task.state == TaskState::Dropped);
-            if is_dropped {
-                let branch = branch(overview);
-                let from = format!("The prompt. The agent goes on from the branch {branch}.");
-                line(&from, text);
-            } else {
-                line("The prompt. The agent goes on from what is there.", text);
-            }
+            let [from, gets, without] = retry(overview);
+            line(&from, text);
+            line(&gets, text);
+            line(&without, dim);
         }
         Action::Recheck if form.more_time => {
             says.title = format!("Give task {task} more time?");
@@ -737,6 +732,28 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
         }
     }
     says
+}
+
+/// Where the agent of another run goes on, what it gets, and what it gets if the field is
+/// empty.
+fn retry(overview: Option<&TaskOverview>) -> [String; 3] {
+    let is_dropped = overview.is_some_and(|overview| overview.task.state == TaskState::Dropped);
+    let from = if is_dropped {
+        format!("The agent goes on from the branch {}.", branch(overview))
+    } else {
+        "The agent goes on from what is there.".to_owned()
+    };
+    let has_prompt = overview.is_some_and(|overview| overview.prompt.is_some());
+    let without = if has_prompt {
+        "An empty field gives it only the first prompt again."
+    } else {
+        "An empty field gives it no prompt."
+    };
+    [
+        from,
+        "It gets what you asked for before, and then what you write here.".to_owned(),
+        without.to_owned(),
+    ]
 }
 
 /// The name of the branch, or nothing if the task is not known.

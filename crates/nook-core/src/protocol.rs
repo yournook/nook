@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":42}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":45}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
@@ -108,7 +108,7 @@ use crate::usage::{Usage, Watcher};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 42;
+pub const PROTOCOL_VERSION: u32 = 45;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -302,8 +302,8 @@ pub enum Request {
         project: ProjectName,
         /// The ID of the task.
         task: TaskId,
-        /// What the agent is asked to do. If missing, what the user wrote when they
-        /// created the task.
+        /// What the user adds. The agent gets it after everything that they asked for
+        /// before. If missing, it gets only what they wrote when they created the task.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         prompt: Option<String>,
         /// The name of the agent, or the agent of the last run if missing.
@@ -1912,6 +1912,7 @@ mod tests {
             prompt: Some("fix \"it\"\nnow".to_owned()),
             interactive: true,
             state_since: UNIX_EPOCH + Duration::from_millis(1_700_000_000_123),
+            runs: 2,
             previous_state: Some(TaskState::Running),
             running_check,
             commit: Some("c0ffee".to_owned()),

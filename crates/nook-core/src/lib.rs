@@ -46,6 +46,7 @@ mod recheck;
 pub mod recovery;
 mod refs;
 pub mod repositories;
+pub mod requests;
 mod retry;
 pub mod rust_tests;
 pub mod scheduler;

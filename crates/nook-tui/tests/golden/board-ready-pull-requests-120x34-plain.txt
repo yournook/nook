@@ -2,7 +2,7 @@
                      │
   Projects           │ Queued 0   Working              1   Needs you                0   Ready                        6
                      │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
-▌ 1 app              │           ┏━ ⠋ 36 ━━━━━━━━━━ 3m ━┓                              ╭─ ✓ 35 ───────────────── 20m ─╮
+▌ 1 app              │           ┏━ ⠋ 36 ━ run 2 ━━ 3m ━┓                              ╭─ ✓ 35 ───────────────── 20m ─╮
 ▌   ▸1  ✓6           │           ┃ Rework the settings… ┃                              │ Add rate limiting            │
                      │           ┃ the agent works      ┃                              │ ✓ checks passed, needs an a… │
                      │           ┗━━━━━━━━━━━━━━━━━━━━━━┛                              ╰ ✓agent ✓gates -you ·PR #216 ─╯
@@ -62,7 +62,10 @@
 4:33-34 bold
 4:36-36 bold
 4:38-39 dim
-4:41-50 bold
+4:41-41 bold
+4:43-45 dim
+4:47-47 dim
+4:49-50 bold
 4:52-53 dim
 4:55-56 bold
 4:87-88 dim

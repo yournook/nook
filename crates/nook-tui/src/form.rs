@@ -504,11 +504,9 @@ impl App {
             return;
         }
         let first = match &overview.prompt {
-            Some(prompt) if action == Action::Retry && was_rejected(overview) => {
-                let reason = &overview.task.reason;
-                format!("{prompt}\n\nThe last attempt was rejected: {reason}")
+            Some(_) if action == Action::Retry && was_rejected(overview) => {
+                format!("The last attempt was rejected: {}", overview.task.reason)
             }
-            Some(prompt) if action == Action::Retry => prompt.clone(),
             _ if action == Action::Recheck => self.more_time_for(id),
             _ => String::new(),
         };
@@ -903,22 +901,12 @@ impl App {
                     Vec::new()
                 },
             },
-            Action::Retry => {
-                let overview = self.spaces.shown().live.task(task);
-                let recorded = overview.and_then(|overview| overview.prompt.as_deref());
-                if is_empty && recorded.is_some() {
-                    return Err("The prompt is empty.".to_owned());
-                }
-                // As the field shows it, so that only the user can change it.
-                let mut unchanged = Field::lines();
-                unchanged.insert(recorded.unwrap_or_default());
-                Request::RetryTask {
-                    project,
-                    task,
-                    prompt: (!is_empty && unchanged.text() != text).then(|| text.to_owned()),
-                    agent: agent(),
-                }
-            }
+            Action::Retry => Request::RetryTask {
+                project,
+                task,
+                prompt: (!is_empty).then(|| text.to_owned()),
+                agent: agent(),
+            },
             Action::Fix => return request_for_fix(form, project, task, agent()),
             Action::PullRequest => return request_for_pull_request(form, project, task),
             Action::Merge => return request_for_merge(form, project, task),
@@ -3264,7 +3252,7 @@ mod tests {
     }
 
     #[test]
-    fn a_retry_sends_the_prompt_only_if_it_was_changed_and_keeps_the_agent() {
+    fn a_retry_sends_only_what_the_user_adds_and_keeps_the_agent() {
         let overview = task(1, TaskState::Failed, "test: exit code 1", 1);
         let retry = |keys: &str| {
             let mut app = app(Scheme::Plain, vec![overview.clone()]);
@@ -3284,9 +3272,10 @@ mod tests {
         };
 
         let codex = Some("codex".to_owned());
-        assert_eq!(retry(""), (None, codex.clone()));
-        let changed = "Task number 1\nwith a second line!".to_owned();
-        assert_eq!(retry("!"), (Some(changed), codex));
+        for nothing in ["", " "] {
+            assert_eq!(retry(nothing), (None, codex.clone()));
+        }
+        assert_eq!(retry("Go on"), (Some("Go on".to_owned()), codex));
     }
 
     /// The details of [`did_not_finish`] after `keys`.
@@ -3721,15 +3710,45 @@ mod tests {
     }
 
     #[test]
-    fn a_retry_does_not_count_what_the_field_cleans_as_a_change() {
-        let mut overview = task(1, TaskState::Failed, "no", 1);
-        overview.prompt = Some("a\r\nb".to_owned());
+    fn a_retry_after_a_rejection_adds_the_reason() {
+        let mut overview = task(1, TaskState::Failed, "too slow", 1);
+        overview.previous_state = Some(TaskState::NeedsReview);
         let mut app = app(Scheme::Plain, vec![overview]);
         render(&mut app, 120, 34);
-        type_keys(&mut app, "tt");
+        type_keys(&mut app, "t!");
         press(&mut app, KeyCode::Enter);
-        let request = only_request(&mut app).2;
-        assert!(matches!(request, Request::RetryTask { prompt: None, .. }));
+        match only_request(&mut app).2 {
+            Request::RetryTask { prompt, .. } => {
+                let added = "The last attempt was rejected: too slow!";
+                assert_eq!(prompt.as_deref(), Some(added));
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_dialog_for_a_retry_says_what_the_agent_gets_with_and_without_a_text() {
+        for (prompt, without) in [
+            (
+                Some("Fix it"),
+                "An empty field gives it only the first prompt again.",
+            ),
+            (None, "An empty field gives it no prompt."),
+        ] {
+            let mut overview = task(1, TaskState::Failed, "no", 1);
+            overview.prompt = prompt.map(str::to_owned);
+            let mut app = app(Scheme::Plain, vec![overview]);
+            render(&mut app, 80, 24);
+            type_keys(&mut app, "tt");
+            let shown = screen(&mut app, (80, 24));
+            for says in [
+                "The agent goes on from what is there.",
+                "It gets what you asked for before, and then what you write here.",
+                without,
+            ] {
+                assert!(shown.contains(says), "{says}\n{shown}");
+            }
+        }
     }
 
     #[test]

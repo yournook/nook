@@ -10,6 +10,7 @@ use tokio::task::spawn_blocking;
 use super::{Pushing, Scheduler};
 use crate::Error;
 use crate::error::describe;
+use crate::event::current_run;
 use crate::project::ProjectName;
 use crate::pull_request::{
     GitHub, MergeMethod, MergePlan, MergeTarget, PullRequestState, merge_target, repository_with,
@@ -171,7 +172,9 @@ impl Scheduler {
     }
 
     fn overview(&self, project: &ProjectName, id: TaskId) -> Result<TaskOverview, Error> {
-        Ok(self.open_store(project)?.task(id)?.into())
+        let store = self.open_store(project)?;
+        let task = store.task(id)?;
+        Ok(TaskOverview::new(task, current_run(&store.events(id)?)))
     }
 
     fn github<'a>(&'a self, repository: &'a str) -> GitHub<'a> {

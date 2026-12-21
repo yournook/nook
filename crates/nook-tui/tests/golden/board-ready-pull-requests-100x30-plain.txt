@@ -2,7 +2,7 @@
 
  Queued 0   Working              1   Needs you                  0   Ready                        6
  ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
-           ┏━ ⠋ 36 ━━━━━━━━━━ 3m ━┓                                ╭─ ✓ 35 ───────────────── 20m ─╮
+           ┏━ ⠋ 36 ━ run 2 ━━ 3m ━┓                                ╭─ ✓ 35 ───────────────── 20m ─╮
            ┃ Rework the settings… ┃                                │ Add rate limiting            │
            ┃ the agent works      ┃                                │ ✓ checks passed, needs an a… │
            ┗━━━━━━━━━━━━━━━━━━━━━━┛                                ╰ ✓agent ✓gates -you ·PR #216 ─╯
@@ -50,7 +50,10 @@
 4:11-12 bold
 4:14-14 bold
 4:16-17 dim
-4:19-28 bold
+4:19-19 bold
+4:21-23 dim
+4:25-25 dim
+4:27-28 bold
 4:30-31 dim
 4:33-34 bold
 4:67-68 dim

@@ -2,7 +2,7 @@
 
  Queued 0   Working              1   Needs you                  0   Ready                        6
  ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
-           ┏━ ⠋ 36 ━━━━━━━━━━ 3m ━┓                                ╭─ ✓ 35 ───────────────── 20m ─╮
+           ┏━ ⠋ 36 ━ run 2 ━━ 3m ━┓                                ╭─ ✓ 35 ───────────────── 20m ─╮
            ┃ Rework the settings… ┃                                │ Add rate limiting            │
            ┃ the agent works      ┃                                │ ✓ checks passed, needs an a… │
            ┗━━━━━━━━━━━━━━━━━━━━━━┛                                ╰ ✓agent ✓gates -you ·PR #216 ─╯
@@ -67,7 +67,13 @@
 4:15-15 on surface
 4:16-17 dim on surface
 4:18-18 on surface
-4:19-28 blue on surface
+4:19-19 blue on surface
+4:20-20 on surface
+4:21-23 dim on surface
+4:24-24 on surface
+4:25-25 dim on surface
+4:26-26 on surface
+4:27-28 blue on surface
 4:29-29 on surface
 4:30-31 dim on surface
 4:32-32 on surface

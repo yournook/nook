@@ -2,7 +2,7 @@
                      │
   Projects           │ Queued 0   Working              1   Needs you                0   Ready                        6
                      │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
-▌ 1 app              │           ┏━ ⠋ 36 ━━━━━━━━━━ 3m ━┓                              ╭─ ✓ 35 ───────────────── 20m ─╮
+▌ 1 app              │           ┏━ ⠋ 36 ━ run 2 ━━ 3m ━┓                              ╭─ ✓ 35 ───────────────── 20m ─╮
 ▌   ▸1  ✓6           │           ┃ Rework the settings… ┃                              │ Add rate limiting            │
                      │           ┃ the agent works      ┃                              │ ✓ checks passed, needs an a… │
                      │           ┗━━━━━━━━━━━━━━━━━━━━━━┛                              ╰ ✓agent ✓gates -you ·PR #216 ─╯
@@ -82,7 +82,13 @@
 4:37-37 on surface
 4:38-39 dim on surface
 4:40-40 on surface
-4:41-50 blue on surface
+4:41-41 blue on surface
+4:42-42 on surface
+4:43-45 dim on surface
+4:46-46 on surface
+4:47-47 dim on surface
+4:48-48 on surface
+4:49-50 blue on surface
 4:51-51 on surface
 4:52-53 dim on surface
 4:54-54 on surface

@@ -5,12 +5,13 @@
 ▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 11 ──────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ │ Regenerate the API cli… │ │ Use the new logger in the… │
                      ││ waits for a s… │ │ setup           │ │ every check passed, bu… │ │ every check passed         │
-                     │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-                     │╭─ Run task 17 again ────────────────────────────────────────────────── ✕ ─╮
-                     ││ Export the customer list as CSV                                          │─────────────── 1d ─╮
-                     ││                                                                          │the unused feature… │
-                     ││ The prompt. The agent goes on from what is there.                        │heck passed         │
-                     ││  Export the customer list as CSV                                         │✓gates -you ·PR ────╯
+                     │╭─ Run task 17 again ────────────────────────────────────────────────── ✕ ─╮✓gates -you ·PR ────╯
+                     ││ Export the customer list as CSV                                          │
+                     ││                                                                          │─────────────── 1d ─╮
+                     ││ The agent goes on from what is there.                                    │the unused feature… │
+                     ││ It gets what you asked for before, and then what you write here.         │heck passed         │
+                     ││ An empty field gives it only the first prompt again.                     │✓gates -you ·PR ────╯
+                     ││                                                                          │
                      ││                                                                          │
                      ││                                                                          │
                      ││                                                                          │
@@ -23,7 +24,6 @@
                      ││                                                                          │
                      ││  enter run   esc cancel   ctrl+j new line  tab next                      │
                      │╰──────────────────────────────────────────────────────────────────────────╯
-                     │
                      │╭─ 17 Export the customer list as CSV ───────────────────────────────────────────────────────────╮
                      ││ test: exit code 101                                                                            │
                      ││                                                                                                │
@@ -124,33 +124,29 @@
 6:97-101 dim
 6:103-108 dim
 6:118-118 dim
-7:21-39 dim
-7:41-59 dim
-7:61-61 dim
-7:77-80 bold
-7:82-84 dim
-7:86-87 dim
-7:89-89 dim
+7:21-21 dim
+7:22-23 bold
+7:25-27 bold
+7:29-32 bold
+7:34-35 bold
+7:37-41 bold
+7:43-92 bold
+7:94-94 bold
+7:96-97 bold
 7:105-108 dim
 7:110-112 dim
 7:114-118 dim
 8:21-21 dim
-8:22-23 bold
-8:25-27 bold
-8:29-32 bold
-8:34-35 bold
-8:37-41 bold
-8:43-92 bold
-8:94-94 bold
-8:96-97 bold
+8:22-22 bold
+8:24-29 bold
+8:31-33 bold
+8:35-42 bold
+8:44-47 bold
+8:49-50 bold
+8:52-54 bold
+8:97-97 bold
 9:21-21 dim
 9:22-22 bold
-9:24-29 bold
-9:31-33 bold
-9:35-42 bold
-9:44-47 bold
-9:49-50 bold
-9:52-54 bold
 9:97-97 bold
 9:98-112 dim
 9:114-115 dim
@@ -167,6 +163,16 @@
 11:118-118 dim
 12:21-21 dim
 12:22-22 bold
+12:24-25 dim
+12:27-31 dim
+12:33-37 dim
+12:39-43 dim
+12:45-46 dim
+12:48-51 dim
+12:53-55 dim
+12:57-61 dim
+12:63-68 dim
+12:70-75 dim
 12:97-97 bold
 12:105-108 dim
 12:110-112 dim
@@ -203,21 +209,23 @@
 22:97-97 bold
 23:21-21 dim
 23:22-22 bold
-23:24-24 reversed
-23:25-29 bold | reversed
-23:30-30 reversed
-23:31-33 bold | reversed
-23:34-34 reversed
-23:37-39 bold
-23:50-55 dim
-23:57-59 dim
-23:61-64 dim
-23:67-69 dim
-23:71-74 dim
 23:97-97 bold
 24:21-21 dim
-24:22-97 bold
+24:22-22 bold
+24:24-24 reversed
+24:25-29 bold | reversed
+24:30-30 reversed
+24:31-33 bold | reversed
+24:34-34 reversed
+24:37-39 bold
+24:50-55 dim
+24:57-59 dim
+24:61-64 dim
+24:67-69 dim
+24:71-74 dim
+24:97-97 bold
 25:21-21 dim
+25:22-97 bold
 26:21-21 dim
 26:25-26 bold
 26:28-33 bold

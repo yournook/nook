@@ -304,7 +304,8 @@ impl<'a> TaskRun<'a> {
         let (lock, git_dir) = (self.nook.project_lock(self.project), self.git_dir.clone());
         let index = self.nook.task_index(self.project, task.id);
         with_store(self.nook, self.project, move |store| {
-            let git = TaskGit::reopen(id, &git_dir, &worktree, index)?;
+            let mut git = TaskGit::reopen(id, &git_dir, &worktree, index)?;
+            git.remember_submodules()?;
             let refs = refs::Snapshot::take(store, &lock, &git_dir, &git)?;
             Ok(Before {
                 refs: Arc::new(refs),

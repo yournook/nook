@@ -52,6 +52,8 @@ pub struct TaskGit {
     index: PathBuf,
     /// Where [`keep_files`](Self::keep_files) put its objects. Deleted on drop.
     objects: Option<PathBuf>,
+    /// The submodules that [`remember_submodules`](Self::remember_submodules) found.
+    filled_in: Vec<PathBuf>,
 }
 
 impl TaskGit {
@@ -74,6 +76,7 @@ impl TaskGit {
             common_dir: dir("--git-common-dir")?,
             index,
             objects: None,
+            filled_in: Vec::new(),
         };
         // Left by a crash.
         remove(&git.index)?;
@@ -134,6 +137,31 @@ impl TaskGit {
             return Err(gone());
         }
         Self::open(worktree, index)
+    }
+
+    /// Finds the submodules that are filled in now, also those in other submodules. No
+    /// agent may run. [`ensure_matches`](Self::ensure_matches) then expects their files,
+    /// and cannot tell without this whether an empty one was ever filled in.
+    pub(crate) fn remember_submodules(&mut self) -> Result<(), Error> {
+        let args = ["ls-tree", "-r", "-z", "--full-tree", "HEAD"];
+        let mut entries = self.run(&args)?;
+        let mut found = vec![PathBuf::new()];
+        let mut searched = 0;
+        while let Some(repository) = found.get(searched).cloned() {
+            if searched > 0 {
+                // One in which nothing is checked out has no submodules either.
+                let dir = self.worktree.join(&repository);
+                entries = git::run_git(&dir, &args).unwrap_or_default();
+            }
+            searched += 1;
+            let submodules = gitlinks(&entries).map(|(path, _)| repository.join(path));
+            found.extend(submodules.filter(|path| {
+                let pointer = self.worktree.join(path).join(".git");
+                fs::symlink_metadata(pointer).is_ok()
+            }));
+        }
+        self.filled_in = found.split_off(1);
+        Ok(())
     }
 
     /// Fails unless `branch` is checked out in the worktree.
@@ -445,7 +473,8 @@ impl TaskGit {
 
     /// Adds to `changes` how the submodule at `path` differs from `commit`. Git
     /// itself would ask the repository in there, which the agent controls. Only
-    /// its objects are used here. A submodule that is not filled in is empty.
+    /// its objects are used here. A submodule that is not filled in is empty, or its
+    /// directory is missing. Git says nothing about either.
     fn compare_submodule(
         &self,
         path: &Path,
@@ -453,12 +482,15 @@ impl TaskGit {
         changes: &mut Vec<String>,
     ) -> Result<(), Error> {
         let dir = self.worktree.join(path);
-        let mut entries = match fs::read_dir(&dir) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        let is_empty = match fs::read_dir(&dir) {
+            Ok(mut entries) => entries.next().is_none(),
+            Err(error) if error.kind() == ErrorKind::NotFound => true,
             Err(error) => return Err(file_error(&dir, &error)),
         };
-        if entries.next().is_none() {
+        if is_empty {
+            if self.filled_in.iter().any(|filled| filled == path) {
+                changes.push(format!(" D {}/", path.display()));
+            }
             return Ok(());
         }
         if fs::symlink_metadata(dir.join(".git")).is_err() {

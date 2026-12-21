@@ -32,6 +32,11 @@ impl Fixture {
     /// to it, with `checks` after one another. The file `code` is tracked and holds
     /// `base`.
     fn new(checks: &[&str]) -> Self {
+        Self::with("", checks)
+    }
+
+    /// Like [`new`](Self::new), with more `settings` in the `nook.toml`.
+    fn with(settings: &str, checks: &[&str]) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
         repo.git(&["config", "user.name", "Dev"]);
@@ -45,6 +50,7 @@ impl Fixture {
                 "[[gate]]\nname = \"check {index}\"\ncommand = '''{check}'''\n"
             );
         }
+        config.push_str(settings);
         repo.write_nook_toml(&config);
         repo.write("code", "base\n");
         repo.commit("initial commit");
@@ -492,4 +498,51 @@ async fn a_change_of_the_same_size_within_a_second_is_seen() {
 
     assert_eq!(task.state, TaskState::Error, "{}", task.reason);
     assert!(task.reason.contains("M code"), "{}", task.reason);
+}
+
+/// A repository next to that of `fixture`, with the file `file`, and its commit.
+fn other_repository(fixture: &Fixture, name: &str) -> (TestRepo, String) {
+    let other = TestRepo::init(fixture.repo.path().join("..").join(name));
+    let commit = other.write("file", "x\n").commit("initial commit");
+    (other, commit)
+}
+
+/// Commits the submodule `path` with `commit` in `repo`. Returns the new commit.
+fn add_submodule(repo: &TestRepo, path: &str, commit: &str) -> String {
+    let entry = format!("160000,{commit},{path}");
+    repo.git(&["update-index", "--add", "--cacheinfo", &entry]);
+    repo.git(&["commit", "-qm", "add a submodule"]);
+    repo.head()
+}
+
+#[tokio::test]
+async fn a_submodule_that_was_filled_in_cannot_be_emptied() {
+    let setup = "[worktree]\nsetup = '''\n\
+                 repos=\"$(git rev-parse --path-format=absolute --git-common-dir)/../..\"\n\
+                 git clone -q \"$repos/outer\" sub\n\
+                 git clone -q \"$repos/inner\" sub/inner\n'''\n";
+    let empty = "find sub -mindepth 1 -delete";
+    let empty_inner = "find sub/inner -mindepth 1 -delete";
+    for (settings, agent, check, expected) in [
+        (setup, empty, "true", TaskState::Error),
+        (setup, empty_inner, "true", TaskState::Error),
+        (setup, "true", empty, TaskState::Error),
+        (setup, "true", "rm -r sub", TaskState::Error),
+        // It is not filled in, as in a new worktree.
+        ("", "true", "true", TaskState::Passed),
+    ] {
+        let fixture = Fixture::with(settings, &[check, "true"]);
+        let (_, commit) = other_repository(&fixture, "inner");
+        let (outer, _) = other_repository(&fixture, "outer");
+        let commit = add_submodule(&outer, "inner", &commit);
+        add_submodule(&fixture.repo, "sub", &commit);
+
+        let task = fixture.run(&format!("echo changed > code; {agent}")).await;
+
+        let reason = &task.reason;
+        assert_eq!(task.state, expected, "{agent}, {check}: {reason}");
+        if expected == TaskState::Error {
+            assert!(reason.contains(" D sub/"), "{reason}");
+        }
+    }
 }

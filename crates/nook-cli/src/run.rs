@@ -3,6 +3,8 @@
 use std::process::ExitCode;
 
 use anyhow::{Context, bail};
+use clap::Args;
+use clap::builder::NonEmptyStringValueParser;
 use nook_core::issue::{Issue, NamedIssue};
 use nook_core::paths::NookDir;
 use nook_core::pattern::PathPattern;
@@ -16,20 +18,112 @@ use tokio::task::spawn_blocking;
 use nook_client::text::one_line;
 use nook_client::{self as client, Connection};
 
-use crate::session;
-use crate::{EXIT_TASK_ERROR, EXIT_TASK_FAILED, EXIT_TASK_NEEDS_REVIEW, current_project};
+use crate::{current_project, session};
+
+// The exit codes of `nook run --wait`, which `RUN_EXIT_CODES` documents. They
+// differ from 1 (any other error), 2 (wrong usage), and 3.
+const EXIT_TASK_FAILED: u8 = 4;
+const EXIT_TASK_ERROR: u8 = 5;
+const EXIT_TASK_NEEDS_REVIEW: u8 = 6;
+
+const RUN_EXIT_CODES: &str = "\
+Exit codes:
+  0  The task passed. Without --wait: the task was created. With --interactive:
+     you left the session or it ended, whatever the result of the task.
+  1  Nook could not create the task or wait for it.
+  2  The command line is not valid.
+  4  With --wait: the task failed, because a check failed or timed out.
+  5  With --wait: the task ended in an error, or it was interrupted.
+  6  With --wait: no check failed, but the task needs review.";
+
+/// Run a coding agent on a task in the current project.
+///
+/// Prints the ID of the task and returns at once, unless --interactive or
+/// --wait is given. The daemon runs the agent and then the checks, on a branch
+/// and in a worktree of their own.
+#[derive(Debug, Args)]
+#[command(after_help = RUN_EXIT_CODES)]
+pub struct RunArgs {
+    /// What the agent is asked to do. Optional with --interactive and with
+    /// --issue, where it comes after the text of the issue.
+    #[arg(
+        value_parser = NonEmptyStringValueParser::new(),
+        required_unless_present_any = ["interactive", "issue"]
+    )]
+    prompt: Option<String>,
+    /// Start the task from the issue with this number on GitHub.
+    ///
+    /// Its title and its text become the prompt, as in the terminal UI. Its
+    /// comments are not read. Nook records the issue with the task and shows it, and
+    /// the pull request closes it. A closed issue gives a warning. If the issue cannot
+    /// be read, no task is created.
+    ///
+    /// Anyone can write an issue in a public repository, and the agent does what
+    /// it says. So read it on GitHub first. This needs the GitHub CLI, `gh`, with
+    /// a login.
+    #[arg(long, value_name = "NUMBER")]
+    issue: Option<u64>,
+    /// Talk to the agent in this terminal.
+    ///
+    /// Needs `interactive_args` in the [[agent]]. Every key goes to the agent,
+    /// except ctrl+g: ctrl+g and then q leaves the agent running, and
+    /// `nook task attach` comes back to it. ctrl+g twice sends ctrl+g.
+    ///
+    /// When the agent exits with code 0, its changes are committed and checked
+    /// as for any other task. Any other exit code ends the task in an error.
+    #[arg(long, conflicts_with = "wait")]
+    interactive: bool,
+    /// The name of the branch to create for the task [default: nook/<task-id>,
+    /// or with --issue a free name after the title of the issue].
+    #[arg(long, value_name = "NAME")]
+    branch: Option<String>,
+    /// The name of an agent in nook.toml or ~/.nook/nook.toml [default: the
+    /// first one in nook.toml, or else the first one in ~/.nook/nook.toml].
+    #[arg(long, value_name = "NAME")]
+    agent: Option<String>,
+    /// A pattern for the files that you expect the task to change, such as
+    /// "src/**". Repeat it for more.
+    ///
+    /// A task that changes a file that no pattern matches has a high risk and
+    /// needs review. This does not stop the agent from changing the file, and
+    /// the agent is not told about it. Patterns are written as in [[protect]]
+    /// of nook.toml. Put them in quotes, so that the shell does not expand
+    /// them.
+    #[arg(long, value_name = "PATTERN")]
+    scope: Vec<PathPattern>,
+    /// The title of the pull request and of the commits that Nook makes, for the
+    /// people who read them [default: the first line of the prompt].
+    ///
+    /// The agent is not told about it. A later run of the task adds its number to
+    /// the commit, as in "Add a flag (run 2)". Each commit that Nook makes ends with
+    /// the number of the task, as in "Nook-Task: 12".
+    #[arg(long, value_name = "TEXT")]
+    title: Option<TaskTitle>,
+    /// Wait until the task ends and print the result.
+    ///
+    /// Ctrl-C interrupts the task, or cancels it if it is still queued. A
+    /// second Ctrl-C stops waiting for it to end.
+    #[arg(long)]
+    wait: bool,
+}
 
 /// Creates a task in the project of the current directory and prints its ID.
 /// With `wait`, also waits for its end and returns the exit code for it.
-pub fn run(
-    prompt: Option<String>,
-    issue: Option<u64>,
-    branch: Option<String>,
-    agent: Option<String>,
-    scope: Vec<PathPattern>,
-    title: Option<TaskTitle>,
-    wait: bool,
-) -> anyhow::Result<ExitCode> {
+pub fn run(args: RunArgs) -> anyhow::Result<ExitCode> {
+    if args.interactive {
+        run_interactive(args)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    let RunArgs {
+        prompt,
+        issue,
+        interactive: _,
+        branch,
+        agent,
+        scope,
+        title,
+        wait,
+    } = args;
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?.name;
     let mut connection = client::connect(&nook)?;
@@ -67,14 +161,17 @@ pub fn run(
 
 /// Creates an interactive task in the project of the current directory and lets the
 /// user talk to its agent.
-pub fn run_interactive(
-    prompt: Option<String>,
-    issue: Option<u64>,
-    branch: Option<String>,
-    agent: Option<String>,
-    scope: Vec<PathPattern>,
-    title: Option<TaskTitle>,
-) -> anyhow::Result<()> {
+fn run_interactive(args: RunArgs) -> anyhow::Result<()> {
+    let RunArgs {
+        prompt,
+        issue,
+        interactive: _,
+        branch,
+        agent,
+        scope,
+        title,
+        wait: _,
+    } = args;
     session::ensure_terminal()?;
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?.name;

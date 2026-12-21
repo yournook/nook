@@ -462,6 +462,7 @@ impl Screen<'_> {
 #[cfg(test)]
 mod tests {
     use nook_test_support::TempHome;
+    use std::os::unix::fs::PermissionsExt as _;
 
     use super::{CHUNK, Host, Recording, Response, SessionOutput, TerminalSize, channel};
 
@@ -510,5 +511,7 @@ mod tests {
             "the agent printed more than the 0 MiB that Nook records of a session"
         );
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+        let mode = recording.file.metadata().unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
     }
 }

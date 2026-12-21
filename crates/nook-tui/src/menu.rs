@@ -494,9 +494,7 @@ pub(crate) mod tests {
     use ratatui::layout::Position;
 
     use crate::app::{App, Bottom};
-    use crate::fixtures::{
-        app, checked, issue, open, put, render, results, states, talk_to, task, text,
-    };
+    use crate::fixtures::*;
     use crate::parts::control;
     use crate::reader::Source;
     use crate::theme::Scheme;

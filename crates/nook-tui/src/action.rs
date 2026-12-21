@@ -216,10 +216,7 @@ mod tests {
     use super::Action;
     use crate::app::{App, Bottom};
     use crate::asker::Ask;
-    use crate::fixtures::{
-        app, github, in_state, named, open, put, render, results, states, task, with_check,
-        with_status,
-    };
+    use crate::fixtures::*;
     use crate::form::Purpose;
     use crate::theme::Scheme;
 

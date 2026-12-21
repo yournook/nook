@@ -465,11 +465,7 @@ mod tests {
     };
     use crate::app::Group;
     use crate::canvas::Canvas;
-    use crate::fixtures::{
-        LANGUAGES, conflicting, github, in_state, now, other_commits, pull_request, quiet_for,
-        task, unreachable_for, verifying, waiting, waits_for_the_user, with_check, with_review,
-        with_status,
-    };
+    use crate::fixtures::*;
     use crate::motion::{Mark, Motion};
     use crate::parts::Look;
     use crate::text::width;

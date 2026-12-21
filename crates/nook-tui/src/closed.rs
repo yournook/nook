@@ -325,7 +325,7 @@ mod tests {
 
     use crate::app::{App, Bottom};
     use crate::asker::{Answer, Ask};
-    use crate::fixtures::{app, named, open, press_keys, put, render, results, task, text};
+    use crate::fixtures::*;
     use crate::theme::Scheme;
 
     const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];

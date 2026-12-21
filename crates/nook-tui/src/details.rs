@@ -1516,14 +1516,7 @@ mod tests {
 
     use super::{ItemId, Pane, Show};
     use crate::app::App;
-    use crate::fixtures::{
-        LANGUAGES, act, agent_run, answer, app, asked_in, changed, checked, conflicting, controls,
-        did_not_finish, github, give_results, in_state, log, lose_github, mika_asks_for_changes,
-        named, note, observe, open, other_commits, press_keys, put, render, results,
-        second_gate_failed, several_signals, signal, task, test_fails_on_github, text,
-        third_gate_runs, timed_out, unfinished, verifying, waits_for_the_user, with_a_note,
-        with_check, with_comment, with_log, with_review, with_status, without_names,
-    };
+    use crate::fixtures::*;
     use crate::reader::{Piece, Read, Results, Source};
     use crate::theme::Scheme;
 

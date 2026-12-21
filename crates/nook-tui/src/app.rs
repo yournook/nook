@@ -777,22 +777,11 @@ impl App {
         let space = self.spaces.shown();
         let board = space.board();
         let needs = board.column(Group::NeedsYou);
-        let Some(last) = needs.len().checked_sub(1) else {
-            if !self.go_to_a_project_that_needs_you(forward) {
-                self.bottom = Bottom::done("No task needs you.");
-            }
-            return;
-        };
-        let at = space
-            .selected
-            .and_then(|id| needs.iter().position(|&o| o == id));
-        let target = match (at, forward) {
-            (Some(at), true) => (at + 1) % (last + 1),
-            (Some(at), false) => (at + last) % (last + 1),
-            (None, true) => 0,
-            (None, false) => last,
-        };
-        self.spaces.shown_mut().select(needs[target]);
+        if let Some(&next) = around(needs.to_vec(), space.selected, forward).first() {
+            self.spaces.shown_mut().select(next);
+        } else if !self.go_to_a_project_that_needs_you(forward) {
+            self.bottom = Bottom::done("No task needs you.");
+        }
     }
 
     /// Selects the next task of the board, or of the list of the closed ones if that
@@ -808,24 +797,12 @@ impl App {
             }
             None => self.spaces.shown().board().in_list_order(),
         };
-        let from = self
-            .chosen()
-            .and_then(|id| order.iter().position(|&o| o == id));
-        let len = order.len();
-        let found = (1..=len)
-            .map(|offset| match (from, forward) {
-                (Some(from), true) => (from + offset) % len,
-                (Some(from), false) => (from + len - offset % len) % len,
-                (None, true) => offset - 1,
-                (None, false) => len - offset,
-            })
-            .map(|index| order[index])
+        let live = &self.spaces.shown().live;
+        let found = around(order, self.chosen(), forward)
+            .into_iter()
             .find(|&id| {
-                self.spaces
-                    .shown()
-                    .live
-                    .task(id)
-                    .is_some_and(|overview| contains(overview, &needle, self.clock))
+                let overview = live.task(id);
+                overview.is_some_and(|overview| contains(overview, &needle, self.clock))
             });
         match found {
             Some(id) if self.closed.is_some() => self.select_closed(id),
@@ -835,6 +812,17 @@ impl App {
             }
         }
     }
+}
+
+/// `all` in the order in which one comes to them after `from`, or before it if `forward` is
+/// false, going round. `from` itself is the last one.
+pub(crate) fn around<T: PartialEq>(mut all: Vec<T>, from: Option<T>, forward: bool) -> Vec<T> {
+    if !forward {
+        all.reverse();
+    }
+    let from = from.and_then(|from| all.iter().position(|it| *it == from));
+    all.rotate_left(from.map_or(0, |at| at + 1));
+    all
 }
 
 /// What is said about a conversation that was not opened.

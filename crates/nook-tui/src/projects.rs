@@ -5,7 +5,7 @@ use nook_core::project::ProjectName;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 
-use crate::app::{App, Bottom, Group, LeaveKey};
+use crate::app::{App, Bottom, Group, LeaveKey, around};
 use crate::input::LETTER_HINT;
 use crate::project_form::Change;
 
@@ -197,16 +197,9 @@ impl App {
     /// chooses its first one, or its last one if `forward` is false. Returns whether
     /// there is such a project.
     pub(crate) fn go_to_a_project_that_needs_you(&mut self, forward: bool) -> bool {
-        let count = self.spaces.len();
-        let here = self.spaces.position();
-        let found = (1..count)
-            .map(|step| {
-                if forward {
-                    (here + step) % count
-                } else {
-                    (here + count - step) % count
-                }
-            })
+        let places = (0..self.spaces.len()).collect();
+        let found = around(places, Some(self.spaces.position()), forward)
+            .into_iter()
             .find_map(|place| {
                 let space = self.spaces.nth(place)?;
                 let board = space.board();

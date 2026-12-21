@@ -23,8 +23,8 @@ use crate::current_project;
 /// removed as for a finished one.
 ///
 /// The branch is deleted only if it is merged into the base branch. A
-/// worktree with uncommitted changes is not removed, and an active task
-/// cannot be cleaned. The logs of the task are kept until
+/// worktree with uncommitted changes is not removed, and a task that is
+/// active or being pushed cannot be cleaned. The logs of the task are kept until
 /// `nook task delete-logs` deletes them.
 #[derive(Debug, Args)]
 pub struct CleanArgs {

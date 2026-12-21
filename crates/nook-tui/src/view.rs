@@ -19,7 +19,7 @@ use crate::card::{self, CARD_HEIGHT, Standing, age, fit_reason, reason, text_sty
 use crate::details::{fit_about, kind_of, was_looked_at};
 use crate::motion::{Mark, Motion};
 use crate::number::{Numbered, link, link_in_reason};
-use crate::parts::{Button, Look, buttons, columns, foot, message, row_ground, titled};
+use crate::parts::{Button, Look, buttons, columns, foot, message, row_ground, scrolled, titled};
 use crate::projects::{DOCK_WIDTH, LIST_WIDTH};
 use crate::reader::Results;
 use crate::text::{fit, width, wrap};
@@ -502,14 +502,7 @@ fn draw_column(
         .selected
         .and_then(|id| ids.iter().position(|&other| other == id));
     let scroll = &mut space.scroll[group.column()];
-    let mut first = (*scroll).min(total.saturating_sub(visible));
-    if let Some(at) = at {
-        if at < first {
-            first = at;
-        } else if at >= first + visible {
-            first = at + 1 - visible;
-        }
-    }
+    let first = scrolled(*scroll, at.map(|at| at..=at), visible, total);
     *scroll = first;
 
     let heading = theme.bold(group.hue());
@@ -841,21 +834,11 @@ fn list(
     let at = rows
         .iter()
         .position(|row| matches!(row, Row::Task(id) if app.spaces.shown().selected == Some(*id)));
-    let mut first = app
-        .spaces
-        .shown()
-        .list_scroll
-        .min(total.saturating_sub(visible));
-    if let Some(at) = at {
-        if at < first {
-            first = at;
-        } else if at >= first + visible {
-            first = at + 1 - visible;
-        }
-        // The heading of the group goes with its first task.
-        if first > 0 && at == first && matches!(rows[first - 1], Row::Heading(..)) {
-            first -= 1;
-        }
+    let kept = at.map(|at| at..=at);
+    let mut first = scrolled(app.spaces.shown().list_scroll, kept, visible, total);
+    // The heading of the group goes with its first task.
+    if first > 0 && at == Some(first) && matches!(rows[first - 1], Row::Heading(..)) {
+        first -= 1;
     }
     app.spaces.shown_mut().list_scroll = first;
     app.hits.places.push((body, Does::List));

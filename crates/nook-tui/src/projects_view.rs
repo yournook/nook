@@ -6,7 +6,7 @@ use ratatui::style::Modifier;
 
 use crate::app::{App, Group, Link};
 use crate::canvas::Canvas;
-use crate::parts::{Button, Look, columns, row_ground};
+use crate::parts::{Button, Look, columns, row_ground, scrolled};
 use crate::projects::LIST_WIDTH;
 use crate::space::Space;
 use crate::text::{fit, width};
@@ -57,12 +57,7 @@ fn window(total: usize, room: usize, shown: usize, scroll: usize) -> (usize, usi
         // The row that says how many are not shown takes one.
         (room / 3).max(1)
     };
-    let mut first = scroll.min(total - visible);
-    if shown < first {
-        first = shown;
-    } else if shown >= first + visible {
-        first = shown + 1 - visible;
-    }
+    let first = scrolled(scroll, Some(shown..=shown), visible, total);
     (first, visible)
 }
 

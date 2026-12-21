@@ -2,6 +2,7 @@
 //! describes them: rows, buttons, boxes, and chosen rows.
 
 use std::borrow::Cow;
+use std::ops::RangeInclusive;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Position, Rect};
@@ -206,10 +207,25 @@ pub(crate) fn titled(
     }
 }
 
+/// The first row to show of a list with `total` rows and `room` for some of them, so that
+/// the rows `kept` are in view. It moves as little as it can from `first`.
+pub(crate) fn scrolled(
+    first: usize,
+    kept: Option<RangeInclusive<usize>>,
+    room: usize,
+    total: usize,
+) -> usize {
+    let first = first.min(total.saturating_sub(room));
+    kept.map_or(first, |kept| {
+        let least = (kept.end() + 1).saturating_sub(room);
+        first.max(least).min(*kept.start())
+    })
+}
+
 /// What is said at the right end of the lower edge of a frame.
 pub(crate) fn edge_hint(canvas: &mut Canvas<'_>, area: Rect, hint: &str, theme: Theme) {
     let wanted = columns(hint);
-    if wanted > 0 && wanted.saturating_add(6) <= area.width {
+    if wanted > 0 && wanted.saturating_add(6) <= area.width && area.height > 0 {
         let x = area.right() - 4 - wanted;
         let style = theme.fg(Hue::Dim);
         canvas.put(x, area.bottom() - 1, &format!(" {hint} "), style);

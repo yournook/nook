@@ -22,7 +22,7 @@ use crate::motion::{Mark, Motion};
 use crate::number::{Numbered, link, link_in_reason, link_in_title, link_lines};
 use crate::parts::{
     Button, Look, buttons, buttons_at_the_right, columns, edge_hint, foot, help_and_cross,
-    row_ground, titled,
+    row_ground, scrolled, titled,
 };
 use crate::select::{Place, Selection, Span, Spot};
 use crate::talk;
@@ -480,18 +480,14 @@ fn draw_list(
         Row::Heading(..) => false,
         Row::Item(at, _) | Row::About(at, _) => Some(*at) == chosen,
     };
-    let mut first = details.scroll.min(rows.len().saturating_sub(height));
-    if let (Some(from), Some(to)) = (
-        rows.iter().position(is_chosen),
-        rows.iter().rposition(is_chosen),
-    ) {
+    let first_chosen = rows.iter().position(is_chosen);
+    let kept = first_chosen.map(|from| {
+        let to = rows.iter().rposition(is_chosen).unwrap_or(from);
         // The heading goes with the first item under it.
-        let from = match rows.get(from.wrapping_sub(1)) {
-            Some(Row::Heading(..)) => from - 1,
-            _ => from,
-        };
-        first = first.max((to + 1).saturating_sub(height)).min(from);
-    }
+        let has_heading = from > 0 && matches!(rows[from - 1], Row::Heading(..));
+        from - usize::from(has_heading)..=to
+    });
+    let first = scrolled(details.scroll, kept, height, rows.len());
 
     let x = area.x + 2;
     for (row, y) in rows.iter().skip(first).take(height).zip(area.y + 1..) {

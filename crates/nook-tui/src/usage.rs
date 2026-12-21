@@ -717,6 +717,16 @@ mod tests {
     }
 
     #[test]
+    fn a_window_of_any_height_can_show_the_dialog() {
+        for rows in 1..=12 {
+            let mut app = board([5, 85]);
+            press_keys(&mut app, "u");
+            render(&mut app, 80, rows);
+            assert!(app.shows_usage);
+        }
+    }
+
+    #[test]
     fn the_dialog_has_every_row_of_the_report_and_its_age() {
         let mut app = board([5, 85]);
         press_keys(&mut app, "u");

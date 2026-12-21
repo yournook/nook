@@ -13,7 +13,7 @@ use crate::canvas::{Canvas, THICK};
 use crate::card::{Standing, age, reason, title};
 use crate::dialog::frame_in;
 use crate::number::link_in_reason;
-use crate::parts::{Button, Look, edge_hint, foot, help_and_cross, row_ground, titled};
+use crate::parts::{Button, Look, edge_hint, foot, help_and_cross, row_ground, scrolled, titled};
 use crate::text::{fit, width};
 use crate::theme::Hue;
 use crate::ui::Does;
@@ -162,10 +162,8 @@ pub(crate) fn draw(
     canvas.put(inner.x + 1, inner.y, &fit(note, room - 2), dim);
 
     closed.room = usize::from(inner.height.saturating_sub(OTHER_ROWS));
-    let first = closed
-        .scroll
-        .min(tasks.len().saturating_sub(closed.room))
-        .clamp((closed.at + 1).saturating_sub(closed.room), closed.at);
+    let kept = Some(closed.at..=closed.at);
+    let first = scrolled(closed.scroll, kept, closed.room, tasks.len());
     closed.scroll = first;
     let shown = tasks.iter().skip(first).take(closed.room);
     let widths = widths(&tasks, now);
@@ -430,6 +428,19 @@ mod tests {
             press_keys(&mut app, "g");
             render(&mut app, size.0, size.1);
             assert_eq!(app.hits.tasks()[0].1, id(1));
+        }
+    }
+
+    #[test]
+    fn a_window_without_room_for_a_row_shows_none() {
+        for columns in [80, 120] {
+            for rows in 1..=12 {
+                let mut app = board((columns, rows));
+                press_keys(&mut app, "vG");
+                let chosen = app.chosen();
+                render(&mut app, columns, rows);
+                assert_eq!(app.chosen(), chosen);
+            }
         }
     }
 

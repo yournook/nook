@@ -60,10 +60,7 @@ impl Fixture {
             agent.path().display()
         ));
         repo.commit("initial commit");
-        repo.git(&["remote", "add", "origin", FakeGitHub::URL]);
-        let remote = github.repository();
-        repo.git(&["push", "-q", remote.to_str().unwrap(), "main"]);
-        repo.git(&["update-ref", "refs/remotes/origin/main", "main"]);
+        github.be_origin_of(&repo);
         fs::remove_file(home.path().join("github/pushes")).unwrap();
         fs::remove_file(home.path().join("github/push-arrived")).unwrap();
         home.register_project("app", repo.path());

@@ -17,7 +17,8 @@ use serde_json::json;
 use crate::Error;
 use crate::environment::Environment;
 use crate::event::{IssueOpened, NoteIssue};
-use crate::pull_request::{GitHub, repository_of, repository_with};
+use crate::github::{GitHub, repository_of};
+use crate::pull_request::repository_with;
 use crate::status::{AgentReport, TaskDetails};
 use crate::store::EventStore;
 use crate::task::TaskId;
@@ -112,7 +113,7 @@ pub(crate) fn open(
     };
     let request = json!({ "title": title, "body": confirmed.body });
     let opened: Opened = github
-        .api("issues", Some(&request))
+        .send("POST", "issues", &request)
         .map_err(|source| Error::failed(format!("no issue was opened in {repository}"), source))?;
     let opened = IssueOpened {
         run: confirmed.run,

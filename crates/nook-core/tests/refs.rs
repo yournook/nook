@@ -81,11 +81,17 @@ impl Fixture {
 
     /// Starts a task that runs `agent`, whose script is kept in `name`.
     async fn start(&self, name: &str, agent: FakeAgent) -> Task {
+        self.start_on(None, name, agent).await
+    }
+
+    /// Like [`start`](Self::start), with the name of the branch.
+    async fn start_on(&self, branch: Option<&str>, name: &str, agent: FakeAgent) -> Task {
+        let branch = branch.map(str::to_owned);
         let dir = self.home.path().join(name);
         std::fs::create_dir(&dir).unwrap();
         let prompt = agent.write_to(&dir).path().to_str().unwrap().to_owned();
         self.scheduler
-            .request(self.project.clone(), None, None, Vec::new(), prompt)
+            .request(self.project.clone(), branch, None, Vec::new(), prompt)
             .await
             .unwrap()
     }
@@ -507,9 +513,9 @@ async fn an_agent_that_moves_the_branch_of_a_new_queued_task_sends_its_task_to_r
     let task = fixture.start("agent", agent).await;
     fixture.wait_for(&task, TaskState::Running).await;
 
-    let queued = fixture.start("queued", FakeAgent::new()).await;
+    let taken = Some("nook/2");
+    let queued = fixture.start_on(taken, "queued", FakeAgent::new()).await;
     assert_eq!(queued.state, TaskState::Queued);
-    assert_eq!(queued.branch, "nook/2");
     gate.open();
 
     let task = fixture.wait_for_end(&task).await;

@@ -15,10 +15,10 @@
 //! single-instance lock is taken first, so the daemon that holds it may
 //! remove a socket file that an earlier daemon left behind.
 
-use std::fs::{self, File, OpenOptions, Permissions, TryLockError};
-use std::io::{self, Read, Write};
+use std::fs::{self, File, Permissions, TryLockError};
+use std::io::{self, Read};
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{FileTypeExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -33,6 +33,7 @@ use crate::Error;
 use crate::connection::{Closed, serve};
 use crate::engine::Engine;
 use crate::environment::Environment;
+use crate::lock::{ProjectLock, lock_error};
 use crate::paths::NookDir;
 use crate::recovery::recover;
 use crate::scheduler::{FOLLOW_INTERVAL, Scheduler};
@@ -48,62 +49,18 @@ const ACCEPT_RETRY: Duration = Duration::from_millis(100);
 /// 108 - 1 on Linux (`docs/platform-behavior.md`, section 3).
 const SOCKET_PATH_LIMIT: usize = if cfg!(target_os = "macos") { 103 } else { 107 };
 
-/// The exclusive lock that makes a daemon the only one for a data directory.
-///
-/// The lock is an `flock` on `<data dir>/daemon.lock`. The OS releases it when
-/// the last descriptor of the file closes, which happens when the value is
-/// dropped or the process dies for any reason, `SIGKILL` included.
-///
-/// The descriptor must never be handed to a child process, or the child would
-/// keep the lock after the daemon is gone. The standard library opens files
-/// with `O_CLOEXEC`, so a child started with `Command` does not inherit it.
-#[derive(Debug)]
-pub struct DaemonLock(
-    #[expect(
-        dead_code,
-        reason = "the file is held open for its lock and never read"
-    )]
-    File,
-);
-
-impl DaemonLock {
-    /// Creates the data directory and takes the lock. The holder's process ID
-    /// is written to the lock file, so that [`LockHolder::find`] can tell who
-    /// holds it. The ID means nothing while the lock is free: the lock itself
-    /// is the truth.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::DaemonAlreadyRunning`] if another process holds the lock.
-    /// Also fails if the directory or the file cannot be created or locked.
-    pub fn acquire(nook: &NookDir) -> Result<Self, Error> {
-        let path = nook.daemon_lock();
-        let lock_error =
-            |source| Error::failed(format!("could not lock {}", path.display()), source);
-        nook.create().map_err(lock_error)?;
-        // No truncation: a daemon that loses the race must leave the holder's
-        // process ID in the file.
-        let mut file = OpenOptions::new()
-            .create(true)
-            .write(true)
-            .truncate(false)
-            .mode(0o600)
-            .open(&path)
-            .map_err(lock_error)?;
-        match file.try_lock() {
-            Ok(()) => {}
-            Err(TryLockError::WouldBlock) => {
-                return Err(Error::DaemonAlreadyRunning {
-                    dir: nook.root().to_path_buf(),
-                });
-            }
-            Err(TryLockError::Error(source)) => return Err(lock_error(source)),
-        }
-        file.set_len(0)
-            .and_then(|()| writeln!(file, "{}", std::process::id()))
-            .map_err(lock_error)?;
-        Ok(Self(file))
-    }
+/// Creates the data directory and takes the lock that makes a daemon the only one in it.
+/// The holder's process ID is written to the lock file, so that [`LockHolder::find`] can
+/// tell who holds it. The ID means nothing while the lock is free: the lock itself is the
+/// truth.
+fn take_lock(nook: &NookDir) -> Result<ProjectLock, Error> {
+    let path = nook.daemon_lock();
+    let mut lock = ProjectLock::try_acquire(&path)?.ok_or_else(|| Error::DaemonAlreadyRunning {
+        dir: nook.root().to_path_buf(),
+    })?;
+    lock.write(&format!("{}\n", std::process::id()))
+        .map_err(lock_error(&path))?;
+    Ok(lock)
 }
 
 /// Who holds the lock of a data directory.
@@ -127,20 +84,19 @@ impl LockHolder {
     /// Fails if the lock file cannot be read or locked.
     pub fn find(nook: &NookDir) -> Result<Self, Error> {
         let path = nook.daemon_lock();
-        let lock_error =
-            |source| Error::failed(format!("could not lock {}", path.display()), source);
         let mut file = match File::open(&path) {
             Ok(file) => file,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Self::Nobody),
-            Err(error) => return Err(lock_error(error)),
+            Err(error) => return Err(lock_error(&path)(error)),
         };
         match file.try_lock_shared() {
             Ok(()) => return Ok(Self::Nobody),
             Err(TryLockError::WouldBlock) => {}
-            Err(TryLockError::Error(source)) => return Err(lock_error(source)),
+            Err(TryLockError::Error(source)) => return Err(lock_error(&path)(source)),
         }
         let mut content = String::new();
-        file.read_to_string(&mut content).map_err(lock_error)?;
+        file.read_to_string(&mut content)
+            .map_err(lock_error(&path))?;
         Ok(Self::Daemon(
             content.trim().parse().ok().and_then(Pid::from_raw),
         ))
@@ -208,7 +164,7 @@ fn bind_socket(nook: &NookDir) -> Result<UnixListener, Error> {
 /// on its socket, and shuts down on `SIGTERM` or `SIGINT`.
 #[derive(Debug)]
 pub struct Daemon {
-    _lock: DaemonLock,
+    _lock: ProjectLock,
     nook: NookDir,
     supervisor: Arc<Supervisor>,
     scheduler: Scheduler,
@@ -254,7 +210,7 @@ impl Daemon {
             install(SignalKind::terminate())?,
             install(SignalKind::interrupt())?,
         );
-        let lock = DaemonLock::acquire(nook)?;
+        let lock = take_lock(nook)?;
         let environment = Environment::from_login_shell().await?;
         recover(nook).await?;
         let listener = bind_socket(nook)?;
@@ -393,11 +349,12 @@ impl Daemon {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
     use std::path::PathBuf;
 
     use nook_test_support::TempHome;
 
-    use super::{Daemon, SOCKET_PATH_LIMIT, check_socket_path};
+    use super::{Daemon, LockHolder, SOCKET_PATH_LIMIT, check_socket_path};
     use crate::Error;
     use crate::paths::NookDir;
 
@@ -411,6 +368,11 @@ mod tests {
             Daemon::start(&nook).await,
             Err(Error::DaemonAlreadyRunning { .. })
         ));
+        // The one that was refused leaves the process ID of the first in the file.
+        let holder = LockHolder::Daemon(Some(rustix::process::getpid()));
+        assert_eq!(LockHolder::find(&nook).unwrap(), holder);
+        let lock = std::fs::metadata(nook.daemon_lock()).unwrap();
+        assert_eq!(lock.permissions().mode() & 0o777, 0o600);
 
         // Releasing the lock is checked across processes, in the CLI tests. Here
         // another test thread may fork a child that briefly holds a copy of

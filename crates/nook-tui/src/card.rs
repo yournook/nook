@@ -237,7 +237,7 @@ fn passed_reason(overview: &Task, now: SystemTime, names_pull_request: bool) -> 
 pub(crate) fn has_other_commits(overview: &Task) -> bool {
     matches!(
         overview.pull_request_readiness(),
-        Readiness::Open(open) if open.has_other_commits()
+        Readiness::Open(open) if open.has_other_commits
     )
 }
 

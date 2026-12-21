@@ -10,9 +10,10 @@ use tokio::task::spawn_blocking;
 use super::{Pushing, Scheduler};
 use crate::Error;
 use crate::error::describe;
+use crate::github::GitHub;
 use crate::project::ProjectName;
 use crate::pull_request::{
-    GitHub, MergeMethod, MergePlan, MergeTarget, PullRequestState, kept_of_comment, merge_target,
+    MergeMethod, MergePlan, MergeTarget, PullRequestState, kept_of_comment, merge_target,
     no_open_pull_request, repository_with,
 };
 use crate::task::{Task, TaskId};

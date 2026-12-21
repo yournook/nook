@@ -3,6 +3,8 @@
 
 use std::fs;
 use std::num::NonZeroU16;
+use std::os::unix::fs::PermissionsExt as _;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
@@ -95,10 +97,7 @@ impl Fixture {
         repo.write("guarded", "base\n");
         repo.write("src/lib.rs", TESTS);
         repo.commit("initial commit");
-        repo.git(&["remote", "add", "origin", FakeGitHub::URL]);
-        let remote = github.repository();
-        repo.git(&["push", "-q", remote.to_str().unwrap(), "main"]);
-        repo.git(&["update-ref", "refs/remotes/origin/main", "main"]);
+        github.be_origin_of(&repo);
         home.register_project("app", repo.path());
         let path = format!("{dir}/github/bin:{}", std::env::var("PATH").unwrap());
         let ssh = format!("{dir}/github/bin/ssh");
@@ -323,7 +322,12 @@ async fn the_status_goes_through_checks_and_reviews_and_the_task_stays_passed() 
     fixture.round().await;
     assert_eq!(fixture.problems(), ["CI failed: test"]);
     let log = fixture.status().checks[1].log.clone().unwrap();
-    assert_eq!(fs::read_to_string(log).unwrap(), "it broke\n");
+    assert_eq!(fs::read_to_string(&log).unwrap(), "it broke\n");
+    let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    let dir = log.parent().unwrap();
+    assert_eq!((mode(&log), mode(dir)), (0o600, 0o700));
+    let kept = fs::read_dir(dir).unwrap().count();
+    assert_eq!(kept, 1, "nothing is left of writing it");
 
     // Nothing is decided while the check runs again.
     let again = [("build", Some("SUCCESS")), ("test", None)];

@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 use serde_json::{Value, json};
 
 use super::status::{
@@ -96,13 +97,40 @@ impl GitHub<'_> {
     ) -> Result<T, Error> {
         let args = ["graphql", "--input", "-"];
         let output = self.call(&args, request.to_string().as_bytes())?;
-        // `gh` fails also if only one of the pull requests cannot be read.
+        if !output.status.success()
+            && !misses_only_pull_requests(&output.stdout)
+            && let Some(failure) = self.failure(&output)
+        {
+            return Err(failure);
+        }
         serde_json::from_slice(&output.stdout).map_err(|error| {
             self.failure(&output).unwrap_or_else(|| Error::GitHub {
                 detail: format!("the answer cannot be read: {error}"),
             })
         })
     }
+}
+
+/// Whether `answer`, with which `gh` failed, only lacks whole pull requests, such as one
+/// that GitHub does not show. For a part of one that GitHub could not read, such as its
+/// reviews, it sends `null`, which must not be read as "there are none".
+fn misses_only_pull_requests(answer: &[u8]) -> bool {
+    serde_json::from_slice::<Failed>(answer).is_ok_and(|failed| {
+        let mut paths = failed.errors.iter().map(|error| error.path.len());
+        // `repository`, or `repository` and the name of a pull request in the query.
+        paths.all(|depth| (1..=2).contains(&depth))
+    })
+}
+
+#[derive(Debug, Deserialize)]
+struct Failed {
+    errors: Vec<Failure>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Failure {
+    /// The keys and indexes that lead to what is missing.
+    path: Vec<IgnoredAny>,
 }
 
 #[derive(Debug, Deserialize)]

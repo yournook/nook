@@ -12,7 +12,7 @@ use crate::config::load_project;
 use crate::project::ProjectName;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
-use crate::worktree::{self, Cleaned, Dropped};
+use crate::worktree::{self, DropOutcome, Ended, Outcome};
 
 /// How long the user waits for the end of a push before the answer is that it goes on. A
 /// push that fails at once, for example because there is no remote, does not refuse anything.
@@ -36,14 +36,14 @@ impl Scheduler {
     /// # Panics
     ///
     /// Panics if cleaning the task panics.
-    pub async fn clean(&self, project: ProjectName, id: TaskId) -> Result<Cleaned, Error> {
+    pub async fn clean(&self, project: ProjectName, id: TaskId) -> Result<Ended<Outcome>, Error> {
         let this = self.clone();
         spawn_blocking(move || this.clean_now(&project, id))
             .await
             .expect("cleaning a task does not panic")
     }
 
-    fn clean_now(&self, project: &ProjectName, id: TaskId) -> Result<Cleaned, Error> {
+    fn clean_now(&self, project: &ProjectName, id: TaskId) -> Result<Ended<Outcome>, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let base = base_branch(&registered.git_dir, &loaded.config)?;
         let mut store = self.open_store(project)?;
@@ -79,7 +79,7 @@ impl Scheduler {
         project: ProjectName,
         id: TaskId,
         note: Option<String>,
-    ) -> Result<Dropped, Error> {
+    ) -> Result<Ended<DropOutcome>, Error> {
         let this = self.clone();
         spawn_blocking(move || this.drop_now(&project, id, note))
             .await
@@ -91,7 +91,7 @@ impl Scheduler {
         project: &ProjectName,
         id: TaskId,
         note: Option<String>,
-    ) -> Result<Dropped, Error> {
+    ) -> Result<Ended<DropOutcome>, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let base = base_branch(&registered.git_dir, &loaded.config)?;
         let mut store = self.open_store(project)?;

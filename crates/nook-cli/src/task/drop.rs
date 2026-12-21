@@ -8,10 +8,10 @@ use nook_client as client;
 use nook_client::text::one_line;
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
-use nook_core::protocol::{DropTask, Request, Response, TaskDropped};
+use nook_core::protocol::{DropTask, Request, Response};
 use nook_core::status::TaskReport;
 use nook_core::task::TaskId;
-use nook_core::worktree::DropOutcome;
+use nook_core::worktree::{DropOutcome, Ended};
 
 use crate::current_project;
 
@@ -50,7 +50,7 @@ pub fn drop_task(DropArgs { task_id: id, note }: DropArgs) -> anyhow::Result<()>
         note,
     });
     match connection.request(&request)? {
-        Response::TaskDropped(TaskDropped {
+        Response::TaskDropped(Ended {
             task,
             worktree,
             outcome,

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::clean::{branch_commit, delete_branch, has_worktree, remove_worktree, worktrees_on};
+use super::protocol::Ended;
 use crate::Error;
 use crate::commit::commit;
 use crate::config::LoadedConfig;
@@ -19,15 +20,6 @@ use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
 use crate::transition::Trigger;
-
-/// What dropping did to a task.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Dropped {
-    /// The task after it became Dropped.
-    pub task: Task,
-    /// What happened to its worktree.
-    pub outcome: DropOutcome,
-}
 
 /// What dropping did to the worktree of a task. Dropping always keeps the branch.
 ///
@@ -117,7 +109,7 @@ pub(crate) fn drop_task(
     place: &Place<'_>,
     id: TaskId,
     note: Option<String>,
-) -> Result<Dropped, Error> {
+) -> Result<Ended<DropOutcome>, Error> {
     // Held until the new state is recorded, as in `clean`, because the branch may
     // move.
     let _lock = ProjectLock::acquire(place.lock)?;
@@ -137,7 +129,7 @@ pub(crate) fn drop_task(
     };
     let change = StateChanged::new(task.state, Trigger::Drop, outcome.reason(note))?;
     let task = store.change_state(id, change)?;
-    Ok(Dropped { task, outcome })
+    Ok(Ended::new(task, outcome))
 }
 
 /// Closes the task `id`, whose pull request `pull_request` was merged on GitHub, as

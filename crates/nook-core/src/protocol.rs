@@ -122,6 +122,7 @@ pub use crate::terminal::protocol::*;
 use crate::terminal::{Attachment, TerminalSize};
 use crate::usage::{Usage, Watcher};
 pub use crate::worktree::protocol::*;
+use crate::worktree::{DropOutcome, Outcome};
 
 #[cfg(test)]
 pub(crate) mod samples;
@@ -257,11 +258,11 @@ pub enum Response {
     Changes(ShownChanges),
     Tasks(Tasks),
     TaskDetails(Box<TaskDetails>),
-    TaskCleaned(TaskCleaned),
+    TaskCleaned(Ended<Outcome>),
     OpenIssues(OpenIssues),
     Issue(NamedIssue),
     TaskDecided(TaskDecided),
-    TaskDropped(TaskDropped),
+    TaskDropped(Ended<DropOutcome>),
     FixPlan(Box<FixPlan>),
     PullRequestPlan(Box<Plan>),
     PullRequest(OpenedPullRequest),

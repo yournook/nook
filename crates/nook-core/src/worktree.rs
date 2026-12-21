@@ -52,10 +52,11 @@ mod prepare;
 pub(crate) mod protocol;
 
 pub(crate) use clean::has_worktree;
-pub use clean::{Cleaned, KeptBecause, Outcome, clean};
-pub use drop_task::{DropOutcome, Dropped};
+pub use clean::{KeptBecause, Outcome, clean};
+pub use drop_task::DropOutcome;
 pub(crate) use drop_task::{Place, close_merged, drop_task, was_branch_deleted};
 pub use prepare::{Preparation, prepare};
+pub use protocol::Ended;
 
 /// Creates the branch and the worktree of `task`, starting at the local
 /// branch `base`, and returns the full hash of the commit the branch starts at.

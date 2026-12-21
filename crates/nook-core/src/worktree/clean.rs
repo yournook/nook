@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use super::protocol::Ended;
 use crate::Error;
 use crate::bases::is_ancestor;
 use crate::branch::resolve_branch;
@@ -17,15 +18,6 @@ use crate::prepared::{self, SetAside};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
-
-/// What [`clean`] did to a task.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Cleaned {
-    /// The task after it became Cleaned.
-    pub task: Task,
-    /// What happened to its worktree and branch.
-    pub outcome: Outcome,
-}
 
 /// What [`clean`] did to the worktree and branch of a task.
 ///
@@ -113,7 +105,7 @@ pub fn clean(
     repo: &Path,
     id: TaskId,
     base: &str,
-) -> Result<Cleaned, Error> {
+) -> Result<Ended<Outcome>, Error> {
     let (mut task, mut trigger) = cleanable(store, id)?;
 
     let _lock;
@@ -134,7 +126,7 @@ pub fn clean(
     };
     let change = StateChanged::new(task.state, trigger, outcome.to_string())?;
     let task = store.change_state(id, change)?;
-    Ok(Cleaned { task, outcome })
+    Ok(Ended::new(task, outcome))
 }
 
 /// Reads task `id` and the trigger that cleans it, or fails if its state cannot

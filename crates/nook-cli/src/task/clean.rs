@@ -8,10 +8,10 @@ use nook_client as client;
 use nook_client::text::one_line;
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
-use nook_core::protocol::{CleanTask, Request, Response, TaskCleaned};
+use nook_core::protocol::{CleanTask, Request, Response};
 use nook_core::status::TaskReport;
 use nook_core::task::TaskId;
-use nook_core::worktree::{KeptBecause, Outcome};
+use nook_core::worktree::{Ended, KeptBecause, Outcome};
 
 use crate::current_project;
 
@@ -41,7 +41,7 @@ pub fn clean(CleanArgs { task_id: id }: CleanArgs) -> anyhow::Result<()> {
     let project = current_project(&Registry::load(&nook)?)?.name;
     let mut connection = client::connect(&nook)?;
     match connection.request(&Request::CleanTask(CleanTask { project, task: id }))? {
-        Response::TaskCleaned(TaskCleaned {
+        Response::TaskCleaned(Ended {
             task,
             worktree,
             outcome,

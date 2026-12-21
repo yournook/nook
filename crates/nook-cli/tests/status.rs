@@ -629,6 +629,39 @@ fn golden(name: &str) -> PathBuf {
 }
 
 #[test]
+fn a_database_that_cannot_be_read_stays_as_it_is_and_the_error_says_how_to_go_on() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let database = nook.database(&project());
+    let dir = database.parent().expect("it is in a directory");
+    fs::create_dir_all(dir).unwrap();
+    fs::write(
+        &database,
+        "not a database, but a text that is longer than nothing",
+    )
+    .unwrap();
+    let before = fs::read(&database).unwrap();
+
+    let output = fixture.nook(&["status"]);
+
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let stderr = stderr_of(&output);
+    let advice = format!(
+        "to start again without its tasks, run `nook daemon stop` and move {} away, which \
+         leaves every branch",
+        dir.display()
+    );
+    assert!(stderr.contains(&advice), "{stderr}");
+    assert!(stderr.contains("file is not a database"), "{stderr}");
+    assert_eq!(fs::read(&database).unwrap(), before);
+
+    fixture.stdout(&["daemon", "stop"]);
+    fs::rename(dir, fixture.home.path().join("away")).unwrap();
+    assert!(fixture.stdout(&["status"]).contains("has no tasks"));
+}
+
+#[test]
 fn tasks_in_each_state_are_printed_as_text_and_json() {
     let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);

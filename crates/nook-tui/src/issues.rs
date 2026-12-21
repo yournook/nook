@@ -7,8 +7,7 @@ use std::collections::BTreeMap;
 
 use nook_core::branch::BranchName;
 use nook_core::issue::{Issue, OpenIssue, OpenIssues};
-use nook_core::subscription::TaskOverview;
-use nook_core::task::TaskId;
+use nook_core::task::{Task, TaskId};
 use nook_core::text::plain_line;
 
 use crate::app::{App, Bottom};
@@ -203,12 +202,12 @@ impl App {
 
     /// The last task that was started from `issue` and is not closed.
     pub(crate) fn task_of(&self, issue: &Issue) -> Option<TaskId> {
-        let from_it = |overview: &&TaskOverview| {
+        let from_it = |overview: &&Task| {
             let its = overview.issue.as_ref();
-            its.is_some_and(|its| its.url == issue.url) && !overview.task.state.is_closed()
+            its.is_some_and(|its| its.url == issue.url) && !overview.state.is_closed()
         };
         let tasks = self.spaces.shown().live.tasks().filter(from_it);
-        tasks.map(|overview| overview.task.id).max()
+        tasks.map(|overview| overview.id).max()
     }
 
     /// Goes on with the chosen issue: to its text, or to the task that it has already.
@@ -302,8 +301,7 @@ impl App {
 mod tests {
     use nook_core::issue::{Issue, OpenIssue, OpenIssues};
     use nook_core::protocol::{Request, Response, Run, RunInteractive};
-    use nook_core::subscription::TaskOverview;
-    use nook_core::task::{TaskId, TaskState};
+    use nook_core::task::{Task, TaskId, TaskState};
     use ratatui::crossterm::event::{
         Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
     };
@@ -358,8 +356,8 @@ mod tests {
         app.form.as_ref().unwrap().text.text()
     }
 
-    fn from_issue(id: u64, state: TaskState, number: u64) -> TaskOverview {
-        TaskOverview {
+    fn from_issue(id: u64, state: TaskState, number: u64) -> Task {
+        Task {
             issue: Some(issue(number)),
             ..task(id, state, "why", 1)
         }
@@ -550,13 +548,13 @@ mod tests {
         };
         // The longest name from a title, with the number that the daemon added.
         let name = format!("{}-2", "a".repeat(55));
-        let mut created = task(100, TaskState::Preparing, "a slot was free", 0).task;
+        let mut created = task(100, TaskState::Preparing, "a slot was free", 0);
         created.branch.clone_from(&name);
         app.answered(Answer::Done {
             form,
             project,
             purpose,
-            result: Ok(Box::new(Response::Task(created))),
+            result: Ok(Box::new(Response::Task(created.into()))),
         });
         let screen = text(&render(&mut app, 80, 24));
         let said = format!("Created task 100 on {name}.");
@@ -877,7 +875,7 @@ mod tests {
         open(&mut from_details, found.clone(), &named);
         type_keys(&mut from_details, "Go");
 
-        overview.task.state = TaskState::Running;
+        overview.state = TaskState::Running;
         overview.interactive = true;
         let mut from_talk = app(Scheme::Plain, vec![overview]);
         screen(&mut from_talk);
@@ -886,7 +884,7 @@ mod tests {
         from_talk.event(Event::Key(control('g')));
         type_keys(&mut from_talk, "o");
 
-        overview_closed.task.state = TaskState::Cleaned;
+        overview_closed.state = TaskState::Cleaned;
         let mut from_closed = app(Scheme::Plain, vec![overview_closed]);
         screen(&mut from_closed);
         type_keys(&mut from_closed, "vo");
@@ -913,7 +911,7 @@ mod tests {
 
     #[test]
     fn the_page_is_that_of_the_issue_or_else_of_the_pull_request() {
-        let opened = |overview: &TaskOverview, keys: &str| {
+        let opened = |overview: &Task, keys: &str| {
             let mut app = app(Scheme::Plain, vec![overview.clone()]);
             screen(&mut app);
             if !keys.is_empty() {

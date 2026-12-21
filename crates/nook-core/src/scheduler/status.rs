@@ -10,7 +10,7 @@ use crate::activity::Activity;
 use crate::project::{ProjectName, Registry};
 use crate::status::{self, TaskDetails, TaskReport, UnfinishedState};
 use crate::store::EventStore;
-use crate::task::{Task, TaskId};
+use crate::task::{Task, TaskId, TaskState};
 
 impl Scheduler {
     /// The current state of every task of `project`, ordered by ID, and what its agent or
@@ -27,17 +27,15 @@ impl Scheduler {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         let tasks = self.with_store(project, EventStore::tasks).await?;
         let activities = self.activities(project).await;
-        let report = |task: Task| {
-            let check_runs = task.running_check.is_some();
-            let mut report = TaskReport::from(task);
-            report.tell(activities.get(&report.id).copied(), check_runs);
-            report
+        let report = |mut task: Task| {
+            task.tell(activities.get(&task.id).copied());
+            task.into()
         };
         Ok(tasks.into_iter().map(report).collect())
     }
 
     /// What the agent or the gate of every task of `project` that is active does now, for
-    /// [`TaskReport::tell`].
+    /// [`Task::tell`].
     pub(crate) async fn activities(&self, project: &ProjectName) -> BTreeMap<TaskId, Activity> {
         let watches: Vec<_> = match self.running().as_ref() {
             Some(running) => { running.controls.iter() }
@@ -85,7 +83,8 @@ impl Scheduler {
         let activity = self.activities(project).await.get(&id).copied();
         let mut checks = details.unfinished_checks.iter();
         let check_runs = checks.any(|check| check.state == UnfinishedState::Running);
-        details.task.tell(activity, check_runs);
+        let runs = details.task.state == TaskState::Running || check_runs;
+        details.task.activity = activity.filter(|_| runs);
         Ok(details)
     }
 }

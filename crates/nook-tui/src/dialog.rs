@@ -4,9 +4,8 @@ use std::time::SystemTime;
 
 use nook_core::event::{Signal, Subject};
 use nook_core::pull_request::{PullRequestState, PullRequestUnreachable};
-use nook_core::subscription::TaskOverview;
-use nook_core::task::TaskId;
 use nook_core::task::TaskState;
+use nook_core::task::{Task, TaskId};
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::Style;
@@ -63,8 +62,8 @@ impl DialogHits {
 }
 
 /// Where the task is among those that need the user, or its mark.
-fn place_of(overview: &TaskOverview, waiting: &[TaskId], motion: Motion) -> String {
-    match waiting.iter().position(|&id| id == overview.task.id) {
+fn place_of(overview: &Task, waiting: &[TaskId], motion: Motion) -> String {
+    match waiting.iter().position(|&id| id == overview.id) {
         Some(at) => format!("{} of {}", at + 1, waiting.len()),
         None => motion.symbol(mark(overview)).to_owned(),
     }
@@ -119,8 +118,8 @@ pub(crate) fn draw(
     };
     let status = Status::of(overview, details, &app.spaces.shown().looked, now);
     steps_line(&mut canvas, row(inner.y), overview, &status.next, look);
-    let others_wait = waiting.iter().any(|&id| id != overview.task.id);
-    let next: &[Button] = if others_wait && overview.task.state != TaskState::NeedsReview {
+    let others_wait = waiting.iter().any(|&id| id != overview.id);
+    let next: &[Button] = if others_wait && overview.state != TaskState::NeedsReview {
         &[Button::new(KeyCode::Tab, "tab", "next task")]
     } else {
         &[]
@@ -202,7 +201,7 @@ fn small_buttons(
 
 /// Whether the pull request that Nook opened for the task is still open, or no
 /// answer of GitHub says it is not. A push goes to an open one only.
-fn pull_request_is_open(overview: &TaskOverview) -> bool {
+fn pull_request_is_open(overview: &Task) -> bool {
     let status = overview.pull_request_status.as_ref();
     status.is_none_or(|status| status.state == PullRequestState::Open)
 }
@@ -356,7 +355,7 @@ fn keys_of(
 pub(crate) fn top_line(
     canvas: &mut Canvas<'_>,
     frame: Rect,
-    overview: &TaskOverview,
+    overview: &Task,
     (place, hue, run): (&str, Hue, Option<u32>),
     now: SystemTime,
     look: Look,
@@ -367,7 +366,7 @@ pub(crate) fn top_line(
     let cross = help_and_cross(canvas, look, frame, hits);
     let age = age(overview.state_since, now);
     let run = run.map_or(String::new(), |run| format!("run {run} · "));
-    let right = format!(" task {} · {run}{age} ", overview.task.id);
+    let right = format!(" task {} · {run}{age} ", overview.id);
     let whole = usize::from(frame.width);
     let room = whole.saturating_sub(width(&right) + 16);
     let room = if room >= 10 {
@@ -389,7 +388,7 @@ pub(crate) fn top_line(
 pub(crate) fn steps_line(
     canvas: &mut Canvas<'_>,
     row: Rect,
-    overview: &TaskOverview,
+    overview: &Task,
     next: &str,
     look: Look,
 ) {

@@ -195,7 +195,7 @@ impl App {
             }
             if !entries.is_empty() {
                 all.push(Section {
-                    title: format!("task {}", overview.task.id),
+                    title: format!("task {}", overview.id),
                     entries,
                 });
             }
@@ -489,8 +489,7 @@ pub(crate) mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use nook_core::config::OnFail;
-    use nook_core::subscription::TaskOverview;
-    use nook_core::task::{TaskId, TaskState};
+    use nook_core::task::{Task, TaskId, TaskState};
     use ratatui::crossterm::event::{
         Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind,
     };
@@ -529,7 +528,7 @@ pub(crate) mod tests {
     /// Three tasks in `state`, so that there is something before and after the
     /// chosen one, and one in each other group.
     fn board(state: TaskState, size: (u16, u16)) -> App {
-        let mut tasks: Vec<TaskOverview> = (1..=9).map(|id| task(id, state, "why", 1)).collect();
+        let mut tasks: Vec<Task> = (1..=9).map(|id| task(id, state, "why", 1)).collect();
         tasks.push(task(20, TaskState::Queued, "why", 1));
         tasks.push(task(21, TaskState::Failed, "why", 1));
         tasks.push(task(22, TaskState::Passed, "why", 1));
@@ -594,7 +593,7 @@ pub(crate) mod tests {
         for keys in ["", "o"] {
             let make = move || {
                 let mut app = board(TaskState::Failed, size);
-                let from_issue = TaskOverview {
+                let from_issue = Task {
                     issue: Some(issue(52)),
                     ..task(5, TaskState::Failed, "why", 1)
                 };
@@ -614,7 +613,7 @@ pub(crate) mod tests {
                 let running = task(5, TaskState::Running, "why", 1);
                 put(
                     &mut app,
-                    TaskOverview {
+                    Task {
                         interactive: true,
                         ..running
                     },

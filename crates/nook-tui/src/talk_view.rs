@@ -4,7 +4,7 @@
 use std::ops::Range;
 use std::time::SystemTime;
 
-use nook_core::subscription::TaskOverview;
+use nook_core::task::Task;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
@@ -242,7 +242,7 @@ fn draw_changes(
 }
 
 /// Where the conversation stands, in which color, and what the user can say about it.
-fn status(app: &App, overview: &TaskOverview, now: SystemTime) -> (Status, Hue, Vec<Button>) {
+fn status(app: &App, overview: &Task, now: SystemTime) -> (Status, Hue, Vec<Button>) {
     let next = "next: the gates";
     let of_task = || {
         let details = app.details.as_ref();
@@ -314,7 +314,7 @@ fn changed(files: u64) -> String {
 }
 
 /// What can be done now, and the keys that only move.
-fn keys_of(app: &App, overview: &TaskOverview, part: Part) -> (Vec<Button>, &'static str) {
+fn keys_of(app: &App, overview: &Task, part: Part) -> (Vec<Button>, &'static str) {
     let talk = app.talk.as_ref().filter(|talk| talk.is_open());
     if talk.is_some_and(|talk| talk.phase == Phase::Typing) {
         let all = vec![

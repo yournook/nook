@@ -23,7 +23,6 @@ use crate::pull_request::{
 use crate::scheduler::{Pushing, Scheduler};
 use crate::status::TaskDetails;
 use crate::store::EventStore;
-use crate::subscription::TaskOverview;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
 use crate::terminal::TerminalSize;
@@ -167,16 +166,15 @@ impl Fixture {
         EventStore::open(&NookDir::new(self.home.nook_dir()), &project()).unwrap()
     }
 
-    fn task(&self) -> TaskOverview {
-        let mut tasks = self.store().snapshot().unwrap().tasks.into_iter();
-        tasks.find(|overview| overview.task.id == id(1)).unwrap()
+    fn task(&self) -> Task {
+        self.store().task(id(1)).unwrap()
     }
 
     /// Why task 1 needs the user because of its pull request. Its verdict has to stay.
     #[track_caller]
     fn problems(&self) -> Vec<String> {
         let task = self.task();
-        assert_eq!(task.task.state, TaskState::Passed);
+        assert_eq!(task.state, TaskState::Passed);
         let problems = task.pull_request_problems().into_iter();
         problems.map(|problem| problem.to_string()).collect()
     }
@@ -621,8 +619,8 @@ async fn a_merged_task_is_closed_and_keeps_only_its_logs_however_it_was_merged()
         fixture.round().await;
 
         let task = fixture.task();
-        assert_eq!(task.task.state, TaskState::Merged, "{how:?}");
-        assert_eq!(task.task.reason, "PR #1");
+        assert_eq!(task.state, TaskState::Merged, "{how:?}");
+        assert_eq!(task.reason, "PR #1");
         let status = task.pull_request_status.unwrap();
         assert_eq!(status.state, PullRequestState::Merged);
         assert!(!worktree.exists(), "{how:?}");
@@ -646,7 +644,7 @@ async fn a_merged_task_with_a_commit_that_was_not_pushed_is_left_to_the_user() {
     fixture.talk().await;
     fixture.github.merge(1, Merge::Squash);
     fixture.round().await;
-    assert_eq!(fixture.task().task.state, TaskState::Running);
+    assert_eq!(fixture.task().state, TaskState::Running);
 
     let task = fixture.say("echo more > added").await;
     assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
@@ -671,7 +669,7 @@ async fn a_merged_task_whose_conversation_failed_is_left_to_the_user() {
 
     fixture.round().await;
 
-    assert_eq!(fixture.task().task.state, TaskState::Error);
+    assert_eq!(fixture.task().state, TaskState::Error);
     assert!(task.worktree.join("added").exists());
 }
 
@@ -681,13 +679,13 @@ async fn a_task_that_talks_when_it_is_merged_is_closed_after_it_stopped() {
     fixture.talk().await;
     fixture.github.merge(1, Merge::Commit);
     fixture.round().await;
-    assert_eq!(fixture.task().task.state, TaskState::Running);
+    assert_eq!(fixture.task().state, TaskState::Running);
 
     let task = fixture.say("true").await;
     assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
     fixture.round().await;
 
-    let task = fixture.task().task;
+    let task = fixture.task();
     // Nothing more, so the branch was deleted.
     assert_eq!((task.state, &*task.reason), (TaskState::Merged, "PR #1"));
 }
@@ -772,9 +770,9 @@ async fn when_github_does_not_answer_in_time_the_last_status_stays() {
     });
 
     assert_eq!(lost.await.unwrap().detail, "no answer after 60 seconds");
-    let task = fixture.task();
-    assert_eq!(task.pull_request_status, before.pull_request_status);
-    assert_eq!(task.task, before.task);
+    let mut task = fixture.task();
+    task.pull_request_unreachable = None;
+    assert_eq!(task, before);
 }
 
 #[tokio::test]

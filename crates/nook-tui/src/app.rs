@@ -8,8 +8,8 @@ use jiff::tz::TimeZone;
 use nook_core::event::Event;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Response, TaskActivity};
-use nook_core::subscription::{LiveTasks, TaskOverview};
-use nook_core::task::{TaskId, TaskState};
+use nook_core::subscription::LiveTasks;
+use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::usage::Usage;
 use ratatui::layout::{Position, Rect};
 
@@ -89,10 +89,10 @@ impl Group {
     /// The group of a task, or `None` for a task that is not on the board. A task that
     /// passed needs the user as long as its pull request does, and one that runs as long
     /// as its agent waits for them.
-    pub(crate) fn of(overview: &TaskOverview) -> Option<Self> {
-        match overview.task.state {
+    pub(crate) fn of(overview: &Task) -> Option<Self> {
+        match overview.state {
             TaskState::Queued => Some(Self::Queued),
-            TaskState::Running if overview.task.waits_for_user() => Some(Self::NeedsYou),
+            TaskState::Running if overview.waits_for_user() => Some(Self::NeedsYou),
             TaskState::Preparing | TaskState::Running | TaskState::Verifying => Some(Self::Working),
             TaskState::NeedsReview | TaskState::Failed | TaskState::Error => Some(Self::NeedsYou),
             TaskState::Passed if !overview.pull_request_problems().is_empty() => {
@@ -144,15 +144,15 @@ pub(crate) struct Board {
 impl Board {
     pub(crate) fn new(live: &LiveTasks) -> Self {
         let mut board = Self::default();
-        let mut needs_you: Vec<&TaskOverview> = Vec::new();
+        let mut needs_you: Vec<&Task> = Vec::new();
         for overview in live.tasks() {
             match Group::of(overview) {
                 Some(Group::NeedsYou) => needs_you.push(overview),
-                Some(group) => board.columns[group.column()].push(overview.task.id),
+                Some(group) => board.columns[group.column()].push(overview.id),
                 None => board.closed += 1,
             }
             if matches!(
-                overview.task.state,
+                overview.state,
                 TaskState::Preparing | TaskState::Running | TaskState::Verifying
             ) {
                 board.running += 1;
@@ -166,19 +166,17 @@ impl Board {
         // What only waits for a decision or an answer comes first, a pull request that
         // needs the user among it, then what failed a gate, and then what went wrong.
         needs_you.sort_by_key(|overview| {
-            let waits = overview.task.state == TaskState::NeedsReview
-                || overview.task.waits_for_user()
+            let waits = overview.state == TaskState::NeedsReview
+                || overview.waits_for_user()
                 || waits_on_pull_request(overview);
             (
                 !waits,
-                overview.task.state == TaskState::Error,
-                std::cmp::Reverse(overview.task.id),
+                overview.state == TaskState::Error,
+                std::cmp::Reverse(overview.id),
             )
         });
-        board.columns[Group::NeedsYou.column()] = needs_you
-            .into_iter()
-            .map(|overview| overview.task.id)
-            .collect();
+        board.columns[Group::NeedsYou.column()] =
+            needs_you.into_iter().map(|overview| overview.id).collect();
         board
     }
 
@@ -870,7 +868,7 @@ impl App {
         let order = match &self.closed {
             Some(_) => {
                 let tasks = closed_tasks(&self.spaces.shown().live).into_iter();
-                tasks.map(|overview| overview.task.id).collect()
+                tasks.map(|overview| overview.id).collect()
             }
             None => self.spaces.shown().board().in_list_order(),
         };
@@ -910,12 +908,12 @@ pub(crate) fn waits_for_you(task: TaskId) -> String {
 
 /// Whether the number, the prompt, the reason (as it is shown, and as it was
 /// recorded), or the branch of the task has `needle`, which is folded, in it.
-fn contains(overview: &TaskOverview, needle: &str, now: SystemTime) -> bool {
+fn contains(overview: &Task, needle: &str, now: SystemTime) -> bool {
     let has = |text: &str| fold(text).contains(needle);
-    has(&overview.task.id.to_string())
+    has(&overview.id.to_string())
         || has(&reason(overview, now))
-        || has(&overview.task.reason)
-        || has(&overview.task.branch)
+        || has(&overview.reason)
+        || has(&overview.branch)
         || overview.prompt.as_deref().is_some_and(has)
 }
 
@@ -971,7 +969,7 @@ mod tests {
     fn tasks_of(app: &mut App, number: u64) -> Vec<(u64, TaskState)> {
         let space = app.spaces.by_number_mut(number).unwrap();
         let tasks = space.live.tasks();
-        tasks.map(|it| (it.task.id.get(), it.task.state)).collect()
+        tasks.map(|it| (it.id.get(), it.state)).collect()
     }
 
     fn event(task: u64, to: TaskState) -> Update {
@@ -1240,7 +1238,7 @@ mod tests {
             project: name(project),
             purpose: Purpose::New,
             result: Ok(Box::new(Response::Task(
-                task(3, TaskState::Running, "r", 1).task,
+                task(3, TaskState::Running, "r", 1).into(),
             ))),
         };
 
@@ -1320,8 +1318,7 @@ mod pull_request_tests {
     use nook_core::activity::Activity;
     use nook_core::protocol::{Response, TaskActivity};
     use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
-    use nook_core::subscription::TaskOverview;
-    use nook_core::task::{TaskId, TaskState};
+    use nook_core::task::{Task, TaskId, TaskState};
     use ratatui::crossterm::event::{Event, KeyCode};
 
     use super::{App, Board, Group, Update};
@@ -1332,7 +1329,7 @@ mod pull_request_tests {
         board.column(group).iter().map(|id| id.get()).collect()
     }
 
-    fn mixed() -> Vec<TaskOverview> {
+    fn mixed() -> Vec<Task> {
         let asks = with_review(github(), "mika", ReviewVerdict::ChangesRequested, false);
         let failed = with_check(github(), "test", PullRequestCheckOutcome::Failed);
         let runs = with_check(github(), "lint", PullRequestCheckOutcome::Running);
@@ -1347,7 +1344,7 @@ mod pull_request_tests {
             task(8, TaskState::Passed, "every check passed", 60),
             task(9, TaskState::Running, "setup finished", 60),
             with_status(10, failed, 60),
-            TaskOverview {
+            Task {
                 previous_state: Some(TaskState::Passed),
                 ..task(11, TaskState::Merged, "PR #38", 86400)
             },
@@ -1520,8 +1517,9 @@ mod pull_request_tests {
 
         put(
             &mut app,
-            TaskOverview {
-                task: task(2, TaskState::Merged, "PR #40", 1).task,
+            Task {
+                state: TaskState::Merged,
+                reason: "PR #40".to_owned(),
                 previous_state: Some(TaskState::Passed),
                 ..passed
             },

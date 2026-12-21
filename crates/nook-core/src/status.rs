@@ -7,7 +7,7 @@
 pub(crate) mod protocol;
 
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
@@ -42,34 +42,8 @@ pub struct TaskReport {
     pub reason: String,
     /// The check of a Verifying task that waits for that of another task, if one does.
     pub waiting_check: Option<Box<CheckWaiting>>,
-    /// What the agent or the check that runs is doing, or `None` if none runs. Only the
-    /// daemon that runs it knows, so it is no part of a [`Task`].
+    /// What the agent or the check that runs is doing, or `None` if none runs.
     pub activity: Option<Activity>,
-}
-
-impl TaskReport {
-    /// Takes in what the agent or the check that runs is doing. `check_runs` is whether a
-    /// check of the task runs. A task in which nothing runs has no activity, also if it
-    /// ended after somebody looked.
-    pub(crate) fn tell(&mut self, activity: Option<Activity>, check_runs: bool) {
-        let runs = self.state == TaskState::Running || check_runs;
-        self.activity = activity.filter(|_| runs);
-    }
-
-    /// Whether the agent waits for the user, so that the task needs them although it
-    /// has not ended.
-    #[must_use]
-    pub fn waits_for_user(&self) -> bool {
-        self.activity
-            .is_some_and(|activity| activity.waits_for_user)
-    }
-
-    /// How long the agent or the check that runs has printed nothing, once that is long
-    /// enough to say so.
-    #[must_use]
-    pub fn quiet_for(&self, now: SystemTime) -> Option<Duration> {
-        self.activity?.quiet_for(now)
-    }
 }
 
 impl From<Task> for TaskReport {
@@ -80,7 +54,7 @@ impl From<Task> for TaskReport {
             state: task.state,
             reason: task.reason,
             waiting_check: task.waiting_check,
-            activity: None,
+            activity: task.activity,
         }
     }
 }
@@ -688,7 +662,7 @@ mod tests {
     use nook_test_support::TempHome;
 
     use super::UnfinishedState::{self, DidNotRun, Running, Stopped, ToCome, Waiting};
-    use super::{TaskDetails, TaskReport, details};
+    use super::{TaskDetails, details};
     use crate::activity::Activity;
     use crate::config::OnFail::{self, Fail, Review};
     use crate::config::RiskLevel;
@@ -1128,29 +1102,28 @@ mod tests {
             waits_for_user,
         };
         let mut fixture = Fixture::new();
-        let told = |fixture: &Fixture, now, check_runs| {
-            let mut report = TaskReport::from(fixture.task.clone());
-            report.tell(now, check_runs);
-            report
+        let told = |fixture: &Fixture, now| {
+            let mut task = fixture.store.task(fixture.task.id).unwrap();
+            task.tell(now);
+            task
         };
-        let preparing = told(&fixture, Some(activity(true)), false);
+        let preparing = told(&fixture, Some(activity(true)));
         assert_eq!(preparing.activity, None);
         fixture.change(Trigger::PreparationSucceeded);
-        let running = told(&fixture, Some(activity(true)), false);
+        let running = told(&fixture, Some(activity(true)));
         assert!(running.waits_for_user());
-        let after = |seconds| running.quiet_for(printed + Duration::from_secs(seconds));
+        let after = |seconds| activity(true).quiet_for(printed + Duration::from_secs(seconds));
         assert_eq!(
             (after(59), after(60)),
             (None, Some(Duration::from_secs(60)))
         );
-        assert!(!told(&fixture, Some(activity(false)), false).waits_for_user());
-        let silent = told(&fixture, None, false);
-        assert!(!silent.waits_for_user());
-        assert_eq!(silent.quiet_for(printed), None);
+        assert!(!told(&fixture, Some(activity(false))).waits_for_user());
+        assert!(!told(&fixture, None).waits_for_user());
 
         fixture.change(Trigger::AgentSucceeded);
-        assert_eq!(told(&fixture, Some(activity(false)), false).activity, None);
-        let checking = told(&fixture, Some(activity(false)), true);
+        assert_eq!(told(&fixture, Some(activity(false))).activity, None);
+        fixture.starts(1, "test");
+        let checking = told(&fixture, Some(activity(false)));
         assert_eq!(checking.activity, Some(activity(false)));
     }
 

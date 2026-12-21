@@ -18,7 +18,7 @@ impl Fixture {
     async fn merge(&mut self) -> String {
         self.github.merge(1, Merge::Squash);
         self.round().await;
-        let task = self.task().task;
+        let task = self.task();
         assert_eq!(task.state, TaskState::Merged, "{}", task.reason);
         assert!(!self.worktree().exists());
         task.reason

@@ -27,7 +27,6 @@ What belongs to one feature is in files of its own, and a shared file has one li
 - **An error:** write its text where it happens, with `Error::other(…)`, or with `Error::failed(…, source)` if another error is the reason. A text that several features need is a function on `Error` in `crates/nook-core/src/error.rs`, such as `Error::daemon_stopping`. Only an error that some code tells from the others is a variant of `Error`. A test compares the text that the user sees.
 - **An event:** put its data into the `event.rs` next to the code of the feature, such as `crates/nook-core/src/pull_request/event.rs`, and say there when it is recorded. Then add one line to each of these:
   - `Event` in `crates/nook-core/src/event.rs`. The first event of a feature needs its `event.rs`, `mod event;` and `pub use event::…;` in the module of the feature, and the path of the data in that line, such as `ReminderSet(crate::reminder::ReminderSet)`. The name in the database is the variant in snake case and never changes.
-  - The match in `LiveTasks::fold` in `crates/nook-core/src/subscription.rs`. If the event changes the overview of a task, the line calls `apply_to` of the data. If not, the event is one more in the last arm.
   - The match in `describe` in `crates/nook-core/src/status.rs`, for the details of a task.
   - The match in `Task::apply` in `crates/nook-core/src/task/fold.rs`. If the event does not change the `Task`, it is one more in the last arm.
 

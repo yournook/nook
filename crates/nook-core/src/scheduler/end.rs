@@ -15,7 +15,6 @@ use crate::pull_request::{
     GitHub, MergeMethod, MergePlan, MergeTarget, PullRequestState, kept_of_comment, merge_target,
     no_open_pull_request, repository_with,
 };
-use crate::subscription::TaskOverview;
 use crate::task::{Task, TaskId};
 
 impl Scheduler {
@@ -34,7 +33,7 @@ impl Scheduler {
         let this = self.clone();
         spawn_blocking(move || {
             this.ask_about(&project, id)?;
-            let task = this.overview(&project, id)?;
+            let task = this.open_store(&project)?.task(id)?;
             let target = merge_target(&task)?;
             let methods = this.github(&target.repository).merge_methods()?;
             let title = task.pull_request.map(|pull_request| pull_request.title);
@@ -78,7 +77,7 @@ impl Scheduler {
             this.ask_about(&project, id)?;
             if !this.has_ended_as(&project, id, target.number, PullRequestState::Merged)? {
                 let _pushing = Pushing::new(&this, &project, id)?;
-                if merge_target(&this.overview(&project, id)?)? != target {
+                if merge_target(&this.open_store(&project)?.task(id)?)? != target {
                     return Err(Error::other(format!(
                         "the pull request of task {id} is not as you confirmed it, so nothing was \
                          merged; look at it again"
@@ -117,7 +116,7 @@ impl Scheduler {
             this.ask_about(&project, id)?;
             if !this.has_ended_as(&project, id, number, PullRequestState::Closed)? {
                 let _pushing = Pushing::new(&this, &project, id)?;
-                let task = this.overview(&project, id)?;
+                let task = this.open_store(&project)?.task(id)?;
                 let pull_request = task.pull_request_to_close()?;
                 let repository = repository_with(pull_request)
                     .filter(|_| pull_request.number == number)
@@ -163,14 +162,10 @@ impl Scheduler {
         number: u64,
         state: PullRequestState,
     ) -> Result<bool, Error> {
-        let task = self.overview(project, id)?;
+        let task = self.open_store(project)?.task(id)?;
         let is_the_one = task.pull_request.is_some_and(|open| open.number == number);
         let status = task.pull_request_status;
         Ok(is_the_one && status.is_some_and(|status| status.state == state))
-    }
-
-    fn overview(&self, project: &ProjectName, id: TaskId) -> Result<TaskOverview, Error> {
-        Ok(self.open_store(project)?.task(id)?.into())
     }
 
     fn github<'a>(&'a self, repository: &'a str) -> GitHub<'a> {

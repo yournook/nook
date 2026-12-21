@@ -20,8 +20,7 @@ use nook_core::pull_request::{
     PullRequestStatus, PullRequestUnreachable, Readiness, ReviewVerdict, reviews_said,
 };
 use nook_core::status::{CheckReport, StepLog, TaskDetails, UnfinishedCheck, UnfinishedState};
-use nook_core::subscription::TaskOverview;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::task::{Task, TaskId, TaskState};
 
 use crate::asked;
 use crate::card::{has_other_commits, mark, reason, waits_on_pull_request};
@@ -657,22 +656,17 @@ pub(crate) struct Status {
 }
 
 impl Status {
-    pub(crate) fn of(
-        overview: &TaskOverview,
-        details: &Details,
-        looked: &Looked,
-        now: SystemTime,
-    ) -> Self {
-        let state = overview.task.state;
+    pub(crate) fn of(overview: &Task, details: &Details, looked: &Looked, now: SystemTime) -> Self {
+        let state = overview.state;
         let reviewed = overview.previous_state == Some(TaskState::NeedsReview);
         let (total, left) = details.signals(looked);
-        let is_quiet = || quiet(&overview.task, now).unwrap_or_default();
+        let is_quiet = || quiet(overview.activity, now).unwrap_or_default();
         let (name, more) = match state {
             TaskState::Queued => ("queued", reason(overview, now)),
-            TaskState::Running if overview.task.waits_for_user() => (WAITS_FOR_YOU, is_quiet()),
+            TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, is_quiet()),
             TaskState::Running if overview.interactive => ("talking with you", is_quiet()),
             TaskState::Preparing | TaskState::Running => ("working", reason(overview, now)),
-            TaskState::Verifying if overview.task.waiting_check.is_some() => {
+            TaskState::Verifying if overview.waiting_check.is_some() => {
                 ("the gates wait", reason(overview, now))
             }
             TaskState::Verifying => ("the gates run", reason(overview, now)),
@@ -716,10 +710,10 @@ impl Status {
 }
 
 /// What comes next for a task, in a few words.
-fn next_of(overview: &TaskOverview) -> String {
-    let next = match overview.task.state {
+fn next_of(overview: &Task) -> String {
+    let next = match overview.state {
         TaskState::Queued => "next: the agent",
-        TaskState::Running if overview.task.waits_for_user() => "i goes on talking",
+        TaskState::Running if overview.waits_for_user() => "i goes on talking",
         TaskState::Preparing | TaskState::Running => "next: the gates",
         TaskState::Verifying => "next: you, if anything is found",
         TaskState::NeedsReview => "approve goes on, talk goes back",
@@ -733,7 +727,7 @@ fn next_of(overview: &TaskOverview) -> String {
     next.to_owned()
 }
 
-fn next_for_pull_request(overview: &TaskOverview) -> String {
+fn next_for_pull_request(overview: &Task) -> String {
     let problems = overview.pull_request_problems();
     let can_push = overview.commit_to_push().is_ok();
     match problems.first() {
@@ -1513,8 +1507,7 @@ mod tests {
     use nook_core::note::{LastMessage, NOTE_LEFT};
     use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
     use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails, UnfinishedState};
-    use nook_core::subscription::TaskOverview;
-    use nook_core::task::{TaskId, TaskState};
+    use nook_core::task::{Task, TaskId, TaskState};
     use ratatui::crossterm::event::{
         Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
     };
@@ -1532,11 +1525,7 @@ mod tests {
     }
 
     /// Opens the only task.
-    fn opened(
-        overview: TaskOverview,
-        results: Results,
-        read: &dyn Fn(&Source) -> [String; 2],
-    ) -> App {
+    fn opened(overview: Task, results: Results, read: &dyn Fn(&Source) -> [String; 2]) -> App {
         let mut app = app(Scheme::Plain, vec![overview]);
         screen(&mut app);
         open(&mut app, results, read);
@@ -1742,7 +1731,7 @@ mod tests {
 
     #[test]
     fn a_note_that_is_no_signal_is_shown_too_and_says_what_is_wrong_with_it() {
-        let overview = TaskOverview {
+        let overview = Task {
             note: Some("look".to_owned()),
             ..task(1, TaskState::Failed, "test: exit code 1", 60)
         };
@@ -1781,8 +1770,8 @@ mod tests {
         let evil = "evil\u{1b}[2J\u{1b}]0;title\u{7}\u{202e}reversed\u{2066}\r\n\u{0}\u{9b}31m";
         let (mut overview, mut results) = with_a_note();
         overview.note = Some(evil.to_owned());
-        overview.task.reason = format!("every check passed, but {NOTE_LEFT}{evil}");
-        results.details.task = overview.task.clone();
+        overview.reason = format!("every check passed, but {NOTE_LEFT}{evil}");
+        results.details.task = overview.clone().into();
         results.details.agent_runs = vec![said(1, Some(evil), Some(note(evil)))];
         results.details.signals[0].detail = format!("{NOTE_LEFT}{evil}");
         for size in [(132, 40), (80, 24), (60, 20)] {
@@ -2036,7 +2025,7 @@ mod tests {
 
     #[test]
     fn escape_sequences_and_bytes_that_are_no_text_leave_the_screen_intact() {
-        let overview = TaskOverview {
+        let overview = Task {
             prompt: Some("\u{1b}[2Jclear \u{202e}it".to_owned()),
             ..task(1, TaskState::Failed, "\u{1b}]0;title\u{7}", 60)
         };
@@ -2127,7 +2116,7 @@ mod tests {
     #[test]
     fn a_conversation_goes_on_with_the_gates_until_it_waits_for_the_user() {
         let mut overview = waits_for_the_user(1);
-        overview.task.activity = None;
+        overview.activity = None;
         let mut app = opened(overview.clone(), results(&overview), &named);
         let talks = screen(&mut app);
         assert!(talks.contains("talking with you"), "{talks}");
@@ -2338,7 +2327,7 @@ mod tests {
     #[test]
     fn the_gates_that_have_not_run_are_listed_with_those_of_their_run() {
         let (mut overview, mut results) = second_gate_failed();
-        overview.task.state = TaskState::Verifying;
+        overview.state = TaskState::Verifying;
         results.details.task.state = TaskState::Verifying;
         let old = results.details.unfinished_checks.clone();
         results.details.runs = 2;
@@ -2429,15 +2418,15 @@ mod tests {
         let other = task(3, TaskState::Failed, "test: exit code 1", 60);
         let mut app = app(Scheme::Plain, vec![overview.clone(), other.clone()]);
         screen(&mut app);
-        app.spaces.shown_mut().select(overview.task.id);
+        app.spaces.shown_mut().select(overview.id);
         open(&mut app, results, &named);
 
         press(&mut app, KeyCode::Tab);
 
-        assert_eq!(app.details.as_ref().unwrap().task, other.task.id);
-        assert_eq!(app.wanted().unwrap().task, other.task.id);
+        assert_eq!(app.details.as_ref().unwrap().task, other.id);
+        assert_eq!(app.wanted().unwrap().task, other.id);
         press(&mut app, KeyCode::BackTab);
-        assert_eq!(app.wanted().unwrap().task, overview.task.id);
+        assert_eq!(app.wanted().unwrap().task, overview.id);
     }
 
     #[test]
@@ -2483,7 +2472,7 @@ mod tests {
 
     #[test]
     fn a_long_name_of_an_agent_leaves_room_for_what_was_asked() {
-        let overview = TaskOverview {
+        let overview = Task {
             prompt: Some("Make the login work again after the session has ended".to_owned()),
             ..task(1, TaskState::Running, "setup finished", 60)
         };
@@ -2571,7 +2560,7 @@ mod tests {
     }
 
     /// The details of the only task, which passed and has the pull request 40.
-    fn of_pull_request(overview: TaskOverview) -> App {
+    fn of_pull_request(overview: Task) -> App {
         let files = [("src/mailer.rs", Some((12, 5)))];
         let results = changed(results(&overview), &["Use the new logger"], &files);
         opened(overview, results, &named)
@@ -2594,7 +2583,7 @@ mod tests {
         use ReviewVerdict::ChangesRequested;
         let waits = "✓ agent ─ ✓ gates ─ - you ─ ? PR";
         let merged_but_open = in_state(github(), PullRequestState::Merged);
-        let ahead = |status| TaskOverview {
+        let ahead = |status| Task {
             commit: Some("1a7e".to_owned()),
             ..with_status(1, status, 60)
         };
@@ -2699,7 +2688,7 @@ mod tests {
 
     #[test]
     fn the_state_line_of_a_merged_task_says_merged() {
-        let overview = TaskOverview {
+        let overview = Task {
             previous_state: Some(TaskState::Passed),
             pull_request: Some(crate::fixtures::pull_request(9)),
             ..task(9, TaskState::Merged, "PR #38", 2 * 86400)
@@ -2758,7 +2747,7 @@ mod tests {
             ),
             (with_status(1, github(), 60), "not pushed"),
         ] {
-            let overview = TaskOverview {
+            let overview = Task {
                 commit: Some("1a7e".to_owned()),
                 push_failed: Some(PushFailed {
                     commit: "1a7e".to_owned(),
@@ -2842,7 +2831,7 @@ mod tests {
 
     #[test]
     fn a_pull_request_that_github_was_not_asked_about_says_so() {
-        let overview = TaskOverview {
+        let overview = Task {
             pull_request: Some(crate::fixtures::pull_request(1)),
             ..task(1, TaskState::Passed, "every check passed", 60)
         };
@@ -2968,7 +2957,7 @@ mod tests {
             .live
             .task(TaskId::new(1).unwrap())
             .unwrap();
-        assert_eq!(overview.task.state, TaskState::Passed);
+        assert_eq!(overview.state, TaskState::Passed);
         let fresh = results(overview);
         give_results(&mut app, fresh);
 
@@ -2998,7 +2987,7 @@ mod tests {
 
     #[test]
     fn a_closed_pull_request_offers_another_one_and_an_open_one_a_push() {
-        let ahead = |status| TaskOverview {
+        let ahead = |status| Task {
             commit: Some("1a7e".to_owned()),
             ..with_status(1, status, 60)
         };

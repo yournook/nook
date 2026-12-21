@@ -16,8 +16,7 @@ use nook_core::project::ProjectName;
 use nook_core::protocol::{
     FinishSession, Request, Response, SessionOutput, ShowChanges, StartConversation,
 };
-use nook_core::subscription::TaskOverview;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
 use nook_core::transition::Trigger;
 use nook_core::turn::Turn;
@@ -121,28 +120,28 @@ pub(crate) struct TalkHits {
 }
 
 /// Whether the user can talk to the agent of the task now.
-pub(crate) fn is_open(overview: &TaskOverview) -> bool {
-    let state = overview.task.state;
+pub(crate) fn is_open(overview: &Task) -> bool {
+    let state = overview.state;
     let is_before = matches!(state, TaskState::Queued | TaskState::Preparing);
     overview.interactive && (is_before || state == TaskState::Running)
 }
 
 /// Whether the agent of the task runs and talks to the user.
-pub(crate) fn is_talking(overview: &TaskOverview) -> bool {
-    overview.interactive && overview.task.state == TaskState::Running
+pub(crate) fn is_talking(overview: &Task) -> bool {
+    overview.interactive && overview.state == TaskState::Running
 }
 
 /// Whether the user can start a conversation about the task. One whose worktree was
 /// never ready has nothing to talk about.
-pub(crate) fn can_start(overview: &TaskOverview) -> bool {
-    let state = overview.task.state;
+pub(crate) fn can_start(overview: &Task) -> bool {
+    let state = overview.state;
     let is_bare =
         state == TaskState::Error && overview.previous_state == Some(TaskState::Preparing);
     allows(state, &[Trigger::Talk]) && !is_bare
 }
 
 /// A small button that opens the conversation of the task or starts one.
-pub(crate) fn button(overview: &TaskOverview) -> Option<Button> {
+pub(crate) fn button(overview: &Task) -> Option<Button> {
     let name = if is_open(overview) {
         "go on talking"
     } else if can_start(overview) {
@@ -317,7 +316,7 @@ impl App {
             self.bottom = Bottom::Wrong("There is no task here.".to_owned());
             return;
         };
-        let (id, state) = (overview.task.id, overview.task.state);
+        let (id, state) = (overview.id, overview.state);
         if is_open(overview) {
             self.open_talk(id);
         } else if can_start(overview) {
@@ -424,8 +423,8 @@ impl App {
     }
 
     /// Whether the user marked the open conversation as decided.
-    pub(crate) fn is_decided(&self, overview: &TaskOverview) -> bool {
-        let session = (overview.task.id, overview.state_since);
+    pub(crate) fn is_decided(&self, overview: &Task) -> bool {
+        let session = (overview.id, overview.state_since);
         is_talking(overview) && self.spaces.shown().decided.contains(&session)
     }
 
@@ -668,7 +667,7 @@ impl App {
         let space = self.spaces.shown();
         let overview = space.live.task(talk.task);
         let is_active = overview.is_some_and(|overview| {
-            let state = overview.task.state;
+            let state = overview.state;
             matches!(state, TaskState::Running | TaskState::Verifying)
         });
         if talk.phase != Phase::Waiting && is_active && talk.changes.begin_to_ask(now) {
@@ -749,8 +748,7 @@ mod tests {
     use nook_core::protocol::{
         FinishSession, Request, Response, SessionOutput, ShowChanges, StartConversation,
     };
-    use nook_core::subscription::TaskOverview;
-    use nook_core::task::{TaskId, TaskState};
+    use nook_core::task::{Task, TaskId, TaskState};
     use nook_core::terminal::TerminalSize;
     use nook_core::transition::{Trigger, transitions};
     use ratatui::crossterm::event::{
@@ -772,8 +770,8 @@ mod tests {
         TaskId::new(number).unwrap()
     }
 
-    fn interactive(overview: TaskOverview) -> TaskOverview {
-        TaskOverview {
+    fn interactive(overview: Task) -> Task {
+        Task {
             interactive: true,
             ..overview
         }
@@ -1441,7 +1439,7 @@ mod tests {
 
     #[test]
     fn a_task_whose_worktree_was_never_ready_has_nothing_to_talk_about() {
-        let bare = TaskOverview {
+        let bare = Task {
             previous_state: Some(TaskState::Preparing),
             ..task(6, TaskState::Error, "setup: exit code 1", 60)
         };
@@ -1456,7 +1454,7 @@ mod tests {
 
     #[test]
     fn a_merged_task_has_nothing_to_talk_about() {
-        let merged = TaskOverview {
+        let merged = Task {
             previous_state: Some(TaskState::Passed),
             ..task(6, TaskState::Merged, "PR #38", 60)
         };

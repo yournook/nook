@@ -13,8 +13,7 @@ use nook_core::config::OnFail;
 use nook_core::event::PullRequest;
 use nook_core::protocol::Response;
 use nook_core::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
-use nook_core::subscription::TaskOverview;
-use nook_core::task::TaskId;
+use nook_core::task::{Task, TaskId};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::Event;
 use ratatui::style::{Color, Modifier};
@@ -237,9 +236,9 @@ fn usage_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> 
 /// the board with what is quiet and an agent that waits for the user, and the details of
 /// that one. The marks are those of the time of every drawing here.
 fn running_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
-    let gate = |(overview, results): (TaskOverview, Results)| {
+    let gate = |(overview, results): (Task, Results)| {
         let mut app = board(scheme, size);
-        let id = overview.task.id;
+        let id = overview.id;
         put(&mut app, overview);
         app.spaces.shown_mut().select(id);
         app.settle_details();
@@ -302,11 +301,11 @@ fn running_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)
 fn did_not_finish_details(scheme: Scheme, size: (u16, u16)) -> App {
     let (mut tasks, _) = like_the_design();
     let (overview, results) = did_not_finish();
-    tasks.retain(|other| other.task.id != overview.task.id);
+    tasks.retain(|other| other.id != overview.id);
     tasks.push(overview.clone());
     let mut app = app(scheme, tasks);
     render(&mut app, size.0, size.1);
-    app.spaces.shown_mut().select(overview.task.id);
+    app.spaces.shown_mut().select(overview.id);
     open(&mut app, results, &text_like_the_design);
     app
 }
@@ -425,7 +424,7 @@ fn write_pictures() {
                         .live
                         .task(TaskId::new(18).unwrap())
                         .unwrap();
-                    let checks = TaskOverview {
+                    let checks = Task {
                         prompt: running.prompt.clone(),
                         interactive: true,
                         ..verifying(18, (2, 4, "lint"), 4)

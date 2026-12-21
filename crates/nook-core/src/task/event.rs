@@ -1,8 +1,6 @@
 //! What is recorded about a task and its states.
 
-use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
@@ -10,9 +8,7 @@ use crate::event::{Decision, Event, RecordedEvent, Retry};
 use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
-use crate::status::TaskReport;
-use crate::subscription::TaskOverview;
-use crate::task::{TaskId, TaskState, TaskTitle};
+use crate::task::{TaskState, TaskTitle};
 
 /// The data of [`Event::TaskCreated`]. The task was created. Always the first event of a
 /// task.
@@ -49,42 +45,6 @@ pub struct TaskCreated {
     /// older than this field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<TaskTitle>,
-}
-
-impl TaskCreated {
-    /// Puts the overview of the new task `id`, created at `recorded_at`, into `tasks`.
-    pub(crate) fn apply_to(
-        self,
-        tasks: &mut BTreeMap<TaskId, TaskOverview>,
-        id: TaskId,
-        recorded_at: SystemTime,
-    ) {
-        let overview = TaskOverview {
-            task: TaskReport {
-                id,
-                branch: self.branch,
-                state: self.state,
-                reason: self.reason,
-                waiting_check: None,
-                activity: None,
-            },
-            prompt: self.prompt,
-            interactive: self.interactive,
-            state_since: recorded_at,
-            runs: 1,
-            previous_state: None,
-            running_check: None,
-            checks_passed: None,
-            commit: None,
-            pull_request: None,
-            pull_request_status: None,
-            pull_request_unreachable: None,
-            push_failed: None,
-            issue: self.issue,
-            note: None,
-        };
-        tasks.insert(id, overview);
-    }
 }
 
 /// The data of [`Event::StateChanged`]. The task moved to another state.
@@ -165,32 +125,6 @@ impl StateChanged {
     /// Whether the user talks to the agent from this change on, if it says so.
     pub(crate) fn interactive(&self) -> Option<bool> {
         self.retry.as_ref().and_then(|retry| retry.interactive)
-    }
-
-    /// Changes the overview of the task, if there is one.
-    pub(crate) fn apply_to(self, overview: Option<&mut TaskOverview>, recorded_at: SystemTime) {
-        if let Some(overview) = overview {
-            overview.change_state(self, recorded_at);
-        }
-    }
-}
-
-impl TaskOverview {
-    fn change_state(&mut self, change: StateChanged, at: SystemTime) {
-        let previous = change.previous_state();
-        self.runs += u32::from(change.starts_run());
-        self.interactive = change.interactive().unwrap_or(self.interactive);
-        self.task.state = change.to;
-        self.task.reason = change.reason;
-        self.state_since = at;
-        self.previous_state = Some(previous);
-        self.running_check = None;
-        self.task.waiting_check = None;
-        self.task.activity = None;
-        self.push_failed = None;
-        if change.decision.is_some() {
-            self.note = None;
-        }
     }
 }
 

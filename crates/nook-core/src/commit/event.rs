@@ -5,7 +5,6 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::event::Event;
 use crate::store::EventStore;
-use crate::subscription::TaskOverview;
 use crate::task::TaskId;
 
 /// The data of [`Event::CommitRecorded`]. The code state to verify was recorded.
@@ -18,15 +17,6 @@ pub struct CommitRecorded {
     pub created: bool,
 }
 
-impl CommitRecorded {
-    /// Changes the overview of the task, if there is one.
-    pub(crate) fn apply_to(self, overview: Option<&mut TaskOverview>) {
-        if let Some(overview) = overview {
-            overview.commit = Some(self.commit);
-        }
-    }
-}
-
 /// The data of [`Event::DiffSummaryRecorded`]. The changes of the task against its base were
 /// recorded.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,17 +25,6 @@ pub struct DiffSummary {
     pub base_commit: String,
     /// Every changed file.
     pub files: Vec<FileChange>,
-}
-
-impl DiffSummary {
-    /// Changes the overview of the task, if there is one.
-    pub(crate) fn apply_to(&self, overview: Option<&mut TaskOverview>) {
-        if let Some(overview) = overview
-            && self.files.is_empty()
-        {
-            overview.commit = None;
-        }
-    }
 }
 
 /// One changed file in a [`DiffSummary`].

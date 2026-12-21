@@ -53,6 +53,7 @@ impl Task {
             issue: created.issue,
             given_title: created.title,
             note: None,
+            activity: None,
         }
     }
 
@@ -136,5 +137,6 @@ impl Task {
     fn leave_check(&mut self) {
         self.running_check = None;
         self.waiting_check = None;
+        self.activity = None;
     }
 }

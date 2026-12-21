@@ -306,6 +306,7 @@ mod tests {
             issue: None,
             given_title: None,
             note: None,
+            activity: None,
         }
     }
 

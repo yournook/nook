@@ -14,8 +14,7 @@ use super::{
 };
 use crate::Error;
 use crate::event::PullRequest;
-use crate::subscription::TaskOverview;
-use crate::task::{TaskId, TaskState};
+use crate::task::{Task, TaskId, TaskState};
 
 /// What is merged, and where. The user confirms it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -152,9 +151,9 @@ pub(crate) fn to_close<'a>(
 }
 
 /// What a merge of the pull request of `task` would be now.
-pub(crate) fn merge_target(task: &TaskOverview) -> Result<MergeTarget, Error> {
+pub(crate) fn merge_target(task: &Task) -> Result<MergeTarget, Error> {
     let pull_request = task.pull_request_to_merge()?;
-    let id = task.task.id;
+    let id = task.id;
     // One that can be merged has a status.
     let status = task.pull_request_status.as_ref();
     let base = status.map(|status| status.base.clone());

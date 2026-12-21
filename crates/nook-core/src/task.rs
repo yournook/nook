@@ -13,9 +13,10 @@ use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, Value
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::event::{CheckStarted, CheckWaiting, PullRequest, PushFailed};
+use crate::activity::Activity;
+use crate::event::{CheckStarted, CheckWaiting, PullRequest, PushFailed, unix_millis};
 use crate::issue::Issue;
-use crate::pull_request::{PullRequestStatus, PullRequestUnreachable};
+use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 
 /// The ID of a task, a sequential number per project starting at 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -225,8 +226,8 @@ impl From<TaskTitle> for String {
     }
 }
 
-/// The current state of a task, as derived from its events.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A task as it is now, which [`fold`] derives from its events.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Task {
     /// The ID of the task.
     pub id: TaskId,
@@ -243,14 +244,15 @@ pub struct Task {
     pub prompt: Option<String>,
     /// Whether the user talks to the agent on a terminal.
     pub interactive: bool,
-    /// When the task entered its current state.
+    /// When the task entered its current state, in milliseconds since the epoch.
+    #[serde(rename = "state_since_ms", with = "unix_millis")]
     pub state_since: SystemTime,
     /// The sequence number of the event with which it did.
     pub state_event: u64,
     /// How many runs the task has had, as in [`crate::status::TaskDetails::runs`].
     pub runs: u32,
     /// The state before the current one, or `None` for a task that has only
-    /// been created.
+    /// been created. It tells where a task that ended in an error stopped.
     pub previous_state: Option<TaskState>,
     /// The check that runs now, if one does. Only a Verifying task has one.
     pub running_check: Option<CheckStarted>,
@@ -279,6 +281,9 @@ pub struct Task {
     /// The first line of the last note that an agent left, until a person decides about
     /// the task.
     pub note: Option<String>,
+    /// What the agent or the check that runs is doing, or `None` if none runs. No event says
+    /// it: only the daemon that runs it knows.
+    pub activity: Option<Activity>,
 }
 
 impl Task {
@@ -293,6 +298,111 @@ impl Task {
         let first = lines.find(|line| !line.trim().is_empty());
         let title = first.unwrap_or(&self.branch).trim();
         title.chars().take(LONGEST_TITLE).collect()
+    }
+
+    /// Takes in what the agent or the check that runs is doing. A task in which nothing runs
+    /// has no activity, also if it ended after somebody looked.
+    pub(crate) fn tell(&mut self, activity: Option<Activity>) {
+        let runs = self.state == TaskState::Running || self.running_check.is_some();
+        self.activity = activity.filter(|_| runs);
+    }
+
+    /// Whether the agent waits for the user, so that the task needs them although it
+    /// has not ended.
+    #[must_use]
+    pub fn waits_for_user(&self) -> bool {
+        self.activity
+            .is_some_and(|activity| activity.waits_for_user)
+    }
+
+    /// The commit that a pull request of the task lacks, as
+    /// [`pull_request::commit_to_push`] decides it.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`pull_request::commit_to_push`].
+    pub fn commit_to_push(&self) -> Result<&str, Error> {
+        pull_request::commit_to_push(
+            (self.id, self.state),
+            self.commit.as_deref(),
+            self.pull_request.as_ref(),
+            self.pull_request_status.as_ref(),
+        )
+    }
+
+    /// What the user has to know about the commits of the pull request that Nook did not
+    /// push, if it has some.
+    #[must_use]
+    pub fn about_other_commits(&self) -> Option<&'static str> {
+        pull_request::about_other_commits(
+            &self.pull_request_readiness(),
+            self.pull_request.as_ref(),
+            self.pull_request_status.as_ref(),
+        )
+    }
+
+    /// The pull request of the task if it can be merged now.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is none, if it has commits that Nook did not push, and if it cannot
+    /// be merged now, and says why.
+    pub fn pull_request_to_merge(&self) -> Result<&PullRequest, Error> {
+        pull_request::to_merge(
+            (self.id, self.state),
+            self.pull_request.as_ref(),
+            &self.pull_request_readiness(),
+        )
+    }
+
+    /// The pull request of the task if it can be closed without a merge.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is none.
+    pub fn pull_request_to_close(&self) -> Result<&PullRequest, Error> {
+        pull_request::to_close(
+            (self.id, self.state),
+            self.pull_request.as_ref(),
+            self.pull_request_status.as_ref(),
+        )
+    }
+
+    /// Whether something is wrong with the task that its agent can fix: a gate, unless a
+    /// person rejected the task, or its pull request. [`crate::fix`] says what.
+    #[must_use]
+    pub fn can_be_fixed(&self) -> bool {
+        match self.state {
+            TaskState::Failed => self.previous_state != Some(TaskState::NeedsReview),
+            TaskState::Passed => {
+                let problems = self.pull_request_problems();
+                problems.iter().any(|problem| *problem != Problem::Merged)
+            }
+            _ => false,
+        }
+    }
+
+    /// Why the pull request of the task needs the user, with the most important reason
+    /// first. The verdict of the task is not one of them, and stays what it is.
+    #[must_use]
+    pub fn pull_request_problems(&self) -> Vec<Problem<'_>> {
+        pull_request::problems(
+            self.state,
+            self.commit.as_deref(),
+            self.pull_request.as_ref(),
+            self.pull_request_status.as_ref(),
+        )
+    }
+
+    /// Whether the pull request of the task can be merged now, and if not, why.
+    #[must_use]
+    pub fn pull_request_readiness(&self) -> Readiness<'_> {
+        pull_request::readiness(
+            self.state,
+            self.commit.as_deref(),
+            self.pull_request.as_ref(),
+            self.pull_request_status.as_ref(),
+        )
     }
 }
 

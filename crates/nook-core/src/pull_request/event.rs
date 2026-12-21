@@ -7,7 +7,6 @@ use crate::Error;
 use crate::event::Event;
 use crate::pull_request::PullRequestStatus;
 use crate::store::EventStore;
-use crate::subscription::TaskOverview;
 use crate::task::{TaskId, TaskState};
 
 /// A pull request on GitHub that has the changes of a task.
@@ -27,18 +26,6 @@ pub struct PullRequest {
     pub commit: String,
 }
 
-impl PullRequest {
-    /// Changes the overview of the task, if there is one.
-    pub(crate) fn apply_to(self, overview: Option<&mut TaskOverview>) {
-        if let Some(overview) = overview {
-            overview.pull_request = Some(self);
-            overview.pull_request_status = None;
-            overview.pull_request_unreachable = None;
-            overview.push_failed = None;
-        }
-    }
-}
-
 /// The data of [`Event::PushFailed`]. Nook could not push a Passed task on its own, or could
 /// not open its pull request. It leaves that to the user from then on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,15 +34,6 @@ pub struct PushFailed {
     pub commit: String,
     /// Why, and whether only the pull request is missing.
     pub detail: String,
-}
-
-impl PushFailed {
-    /// Changes the overview of the task, if there is one.
-    pub(crate) fn apply_to(self, overview: Option<&mut TaskOverview>) {
-        if let Some(overview) = overview {
-            overview.push_failed = Some(self);
-        }
-    }
 }
 
 impl EventStore {
@@ -231,7 +209,7 @@ mod tests {
     use crate::event::CommitRecorded;
     use crate::protocol::Response;
     use crate::store::fixture::{Fixture, change, created};
-    use crate::subscription::{LiveTasks, TaskOverview};
+    use crate::subscription::LiveTasks;
     use crate::task::TaskState;
 
     /// The task moves on while Nook tries to push it, so the failure can come too late.
@@ -274,7 +252,7 @@ mod tests {
             for event in store.events(id).unwrap() {
                 live.apply(Response::Event(Box::new(event)));
             }
-            assert_eq!(live.task(id), Some(&TaskOverview::from(task)), "{state:?}");
+            assert_eq!(live.task(id), Some(&task), "{state:?}");
         }
     }
 

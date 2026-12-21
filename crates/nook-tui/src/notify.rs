@@ -9,8 +9,7 @@ use std::ffi::OsStr;
 use std::time::{Duration, Instant, SystemTime};
 
 use nook_core::config::Notify;
-use nook_core::subscription::TaskOverview;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::task::{Task, TaskId, TaskState};
 
 use crate::app::Group;
 use crate::card::{reason, title};
@@ -82,7 +81,7 @@ impl Notifier {
         }
         self.at = None;
         let tasks = std::mem::take(&mut self.tasks);
-        let waiting: Vec<(&Space, &TaskOverview)> = tasks
+        let waiting: Vec<(&Space, &Task)> = tasks
             .into_iter()
             .filter_map(|(number, id)| {
                 let space = spaces.iter().find(|space| space.number == number)?;
@@ -115,9 +114,9 @@ pub(crate) fn is_tmux(tmux: Option<&OsStr>, term: Option<&OsStr>) -> bool {
 
 /// The project, the task, and why it needs the user. It begins with a fixed word,
 /// because a terminal can take an `OSC 9` that begins with a number for a command.
-fn about(space: &Space, overview: &TaskOverview, clock: SystemTime) -> String {
+fn about(space: &Space, overview: &Task, clock: SystemTime) -> String {
     let reason = reason(overview, clock);
-    let (state, why) = match overview.task.state {
+    let (state, why) = match overview.state {
         TaskState::NeedsReview => ("needs review", Some(reason)),
         TaskState::Failed => ("failed", Some(reason)),
         TaskState::Error => ("stopped with an error", Some(reason)),
@@ -128,7 +127,7 @@ fn about(space: &Space, overview: &TaskOverview, clock: SystemTime) -> String {
     let mut text = format!(
         "nook: {} · task {} {state} · {}",
         clean(&space.label, LABEL),
-        overview.task.id,
+        overview.id,
         clean(title(overview), TITLE),
     );
     if let Some(why) = why {
@@ -377,7 +376,7 @@ mod tests {
             let mut app = app();
             let status = in_state(github(), PullRequestState::Closed);
             let mut running = with_status(1, status, 5);
-            running.task.state = TaskState::Running;
+            running.state = TaskState::Running;
             running.interactive = interactive;
             let space = app.spaces.by_number_mut(WEB).unwrap();
             space.apply(Response::Snapshot(Snapshot {

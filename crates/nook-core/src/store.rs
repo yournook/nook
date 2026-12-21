@@ -35,7 +35,6 @@ use crate::event::{Event, RecordedEvent, StateChanged, TaskCreated, from_millis,
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::protocol::Snapshot;
-use crate::subscription::TaskOverview;
 use crate::task::fold::fold;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
@@ -615,10 +614,9 @@ impl EventStore {
     /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn snapshot(&self) -> Result<Snapshot, Error> {
         let folded = self.folded()?;
-        let tasks = folded.tasks.values().cloned();
         Ok(Snapshot {
             seq: folded.seq(),
-            tasks: tasks.map(TaskOverview::from).collect(),
+            tasks: folded.tasks.values().cloned().collect(),
         })
     }
 
@@ -1442,7 +1440,7 @@ mod tests {
 
         assert_eq!(snapshot.seq, 3);
         let states: Vec<_> = { snapshot.tasks.iter() }
-            .map(|overview| (overview.task.id.get(), overview.task.state))
+            .map(|overview| (overview.id.get(), overview.state))
             .collect();
         assert_eq!(states, [(1, TaskState::Running), (2, TaskState::Preparing)]);
         assert_eq!(store.active_tasks().unwrap(), 2);

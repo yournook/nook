@@ -5,7 +5,6 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::event::Event;
 use crate::store::EventStore;
-use crate::subscription::TaskOverview;
 use crate::task::TaskId;
 
 /// The data of [`Event::NoteLeft`]: what the agent wants somebody to know. The agent
@@ -23,15 +22,6 @@ pub struct AgentNote {
     /// Whether the note had its beginning and its end. Without one of them, `text` can
     /// have more of the last message than what was meant as the note.
     pub is_complete: bool,
-}
-
-impl AgentNote {
-    /// Changes the overview of the task, if there is one.
-    pub(crate) fn apply_to(&self, overview: Option<&mut TaskOverview>) {
-        if let Some(overview) = overview {
-            overview.note = Some(self.first_line());
-        }
-    }
 }
 
 impl EventStore {

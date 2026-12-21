@@ -677,7 +677,7 @@ impl App {
 
     pub(crate) fn ensure_same_version(&self) -> Result<(), String> {
         if self.spaces.shown().link == Link::OtherVersion {
-            // Each handshake with an idle daemon of another version stops it.
+            // A handshake with an idle daemon of an older version stops it.
             return Err(
                 "The daemon runs another version of nook. Leave and open nook again.".into(),
             );

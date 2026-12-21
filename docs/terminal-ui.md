@@ -19,7 +19,7 @@
 - When the input or the output is not a terminal, `nook` prints the help instead.
 - Leave with `q` pressed twice, `ctrl+c` pressed twice, or `:q`. The tasks keep running.
 - `?` [explains](#help) the words and marks of the screen that you see.
-- When the connection to the daemon is lost, a line below the first row says so and the tasks may be out of date. The terminal UI connects again when the daemon is back, but does not start one. After an update of `nook`, leave it and open it again.
+- When the connection to the daemon is lost, a line below the first row says so and the tasks may be out of date. The terminal UI connects again when the daemon is back, but does not start one. After an update of `nook`, leave it and open it again: it says so, and does not disturb the daemon of the new version. To go back to an older version of `nook`, run `nook daemon stop` first.
 
 ## Pages
 

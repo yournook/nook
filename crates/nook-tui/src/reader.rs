@@ -20,6 +20,7 @@ use nook_core::task::TaskId;
 use nook_core::task_log::SETTLED;
 
 use crate::Message;
+use crate::daemon::RUNS_OTHER_VERSION;
 use crate::details::is_gate;
 use crate::patch;
 
@@ -193,7 +194,7 @@ fn describe(error: anyhow::Error) -> String {
 struct Reader<'a> {
     nook: &'a NookDir,
     /// Whether the daemon belongs to another version of nook. It is not asked
-    /// again, because each handshake with an idle one stops it.
+    /// again, because a handshake with an idle, older one stops it.
     other_version: bool,
     /// The last commits that were listed, of which project, with the two ends they
     /// lie between.
@@ -203,14 +204,14 @@ struct Reader<'a> {
 impl Reader<'_> {
     fn results(&mut self, project: &ProjectName, task: TaskId) -> anyhow::Result<Results> {
         if self.other_version {
-            bail!("the daemon runs another version of nook");
+            bail!(RUNS_OTHER_VERSION);
         }
         let details = match attempt(self.nook)? {
             Attempt::Ready(mut connection) => connection.task_details(project.clone(), task)?,
             Attempt::NotRunning | Attempt::Stopping => bail!("the daemon does not run"),
             Attempt::OtherVersion { .. } => {
                 self.other_version = true;
-                bail!("the daemon runs another version of nook");
+                bail!(RUNS_OTHER_VERSION);
             }
         };
         let commits = match (&details.diff, &details.commit) {

@@ -307,19 +307,21 @@ impl Response {
 
     /// Whether the daemon stops after it sends this response.
     ///
-    /// A daemon with no active task stops after it answers a version
-    /// mismatch, so a client of another version can start its own.
+    /// A daemon with no active task stops after it answers a client of a newer
+    /// version, so that the client can start its own. An older client, such as a
+    /// screen that was open during an update of nook, does not stop it.
     #[must_use]
     pub fn stops_the_daemon(&self) -> bool {
         matches!(
             self,
             Self::Error {
                 code: ErrorCode::VersionMismatch {
+                    daemon_protocol,
+                    client_protocol,
                     active_tasks: 0,
-                    ..
                 },
                 ..
-            }
+            } if client_protocol > daemon_protocol
         )
     }
 
@@ -359,7 +361,7 @@ pub enum ErrorCode {
         /// The version the client sent.
         client_protocol: u32,
         /// The number of active tasks (Preparing, Running, or Verifying).
-        /// With none, the daemon stops after it sends this error.
+        /// With none, the daemon stops after it sends this error to a newer client.
         active_tasks: u32,
     },
 }
@@ -664,20 +666,21 @@ mod tests {
     }
 
     #[test]
-    fn only_a_version_mismatch_with_no_active_task_stops_the_daemon() {
-        let mismatch = |active_tasks| {
+    fn only_a_newer_client_stops_a_daemon_with_no_active_task() {
+        let mismatch = |client_protocol, active_tasks| {
             Response::error(
                 ErrorCode::VersionMismatch {
-                    daemon_protocol: 1,
-                    client_protocol: 2,
+                    daemon_protocol: 2,
+                    client_protocol,
                     active_tasks,
                 },
                 "versions differ",
             )
         };
 
-        assert!(mismatch(0).stops_the_daemon());
-        assert!(!mismatch(1).stops_the_daemon());
+        assert!(mismatch(3, 0).stops_the_daemon());
+        assert!(!mismatch(3, 1).stops_the_daemon());
+        assert!(!mismatch(1, 0).stops_the_daemon());
         let stopping = sample_responses()
             .into_iter()
             .filter(Response::stops_the_daemon)

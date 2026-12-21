@@ -585,6 +585,16 @@ fn a_directory_in_place_of_a_shared_link_is_not_removed() {
     assert_eq!(read(target.join("work.txt")), "work");
 }
 
+/// The agent chooses the name, and the error is printed on a terminal.
+#[test]
+fn control_characters_in_the_name_of_a_changed_file_are_not_printed() {
+    let mut fixture = Fixture::new();
+    let task = fixture.task_with_worktree("nook/1", &TO_FAILED);
+    std::fs::write(task.worktree.join("a\nb\u{1b}[2J"), "x").unwrap();
+
+    fixture.assert_dirty(&task, "?? a?b?[2J");
+}
+
 #[test]
 fn an_edited_untracked_copy_is_not_removed() {
     let mut fixture = Fixture::new();

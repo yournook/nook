@@ -599,6 +599,36 @@ async fn a_project_is_not_removed_while_a_task_is_being_created() {
     }
 }
 
+/// The agent chooses the name, and the error is printed on a terminal.
+#[tokio::test]
+async fn a_refused_drop_does_not_print_control_characters_in_the_name_of_a_file() {
+    let fixture = Fixture::new(1);
+    std::fs::create_dir(fixture.repo.path().join("target")).unwrap();
+    let config = std::fs::read_to_string(fixture.repo.path().join("nook.toml")).unwrap();
+    fixture
+        .repo
+        .write_nook_toml(&format!("{config}[worktree]\nshared = [\"target\"]\n"))
+        .commit("share a directory");
+    fixture.let_agent_succeed();
+    let task = fixture.request().await;
+    let id = task.id;
+    fixture.scheduler.wait(&fixture.project, id).await.unwrap();
+    let target = task.worktree.join("target");
+    std::fs::remove_file(&target).unwrap();
+    std::fs::create_dir(&target).unwrap();
+    std::fs::write(target.join("a\nb\u{1b}[2J"), "x").unwrap();
+
+    let dropped = fixture
+        .scheduler
+        .drop_task(fixture.project.clone(), id, None);
+
+    let message = dropped.await.unwrap_err().to_string();
+    assert!(
+        message.ends_with("copy what you need and delete them:\ntarget/a?b?[2J"),
+        "{message:?}"
+    );
+}
+
 /// Interrupting it would end it as Cleaned and leave its worktree behind.
 #[tokio::test]
 async fn a_task_that_is_queued_for_a_retry_is_not_cancelled_by_an_interruption() {

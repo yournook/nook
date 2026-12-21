@@ -464,12 +464,14 @@ fn without_login(url: &str) -> String {
     format!("{scheme}://{host}/{path}")
 }
 
-/// What was asked, how the gates of the last run ended, and who approved it. If that is
-/// longer than GitHub takes, what was asked is cut, and the text says so.
+/// What was asked, how the gates of the run ended that the state is from, and who approved
+/// it. If that is longer than GitHub takes, what was asked is cut, and the text says so.
 fn body_for(details: &TaskDetails) -> String {
     let checks = details.checks.iter();
     let gates: Vec<String> = checks
-        .filter(|check| check.run == details.back_in_run.unwrap_or(details.runs))
+        .filter(|check| check.run == details.checked_run())
+        // The last run may have had no gate, and an earlier one checked something else.
+        .filter(|check| Some(&check.result.commit) == details.commit.as_ref())
         .map(|check| {
             let mark = match check.result.outcome {
                 CheckOutcome::Passed => "✓",
@@ -1018,6 +1020,7 @@ mod tests {
         };
         let mut details = TaskDetails {
             checks: vec![check(1, "first"), check(2, "second")],
+            commit: Some("c0ffee".to_owned()),
             ..described(2, Vec::new(), None)
         };
         assert!(body_for(&details).contains("- gates: ✓ second\n"));
@@ -1026,6 +1029,14 @@ mod tests {
         details.runs = 3;
         details.back_in_run = Some(2);
         assert!(body_for(&details).contains("- gates: ✓ second\n"));
+
+        // Something was written in it, but nothing changed.
+        details.back_in_run = None;
+        assert!(body_for(&details).contains("- gates: ✓ second\n"));
+
+        // Run 3 changed something, and there was no gate anymore.
+        details.commit = Some("f00d".to_owned());
+        assert!(body_for(&details).contains("- gates: none\n"));
     }
 
     fn block(heading: &str, text: &str) -> String {

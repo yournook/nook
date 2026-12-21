@@ -3,7 +3,7 @@
 
 use nook_core::project::ProjectName;
 use nook_core::task::TaskId;
-use ratatui::crossterm::event::KeyEvent;
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::{Margin, Position, Rect};
 use ratatui::style::Style;
 
@@ -13,7 +13,7 @@ use crate::details::Pane;
 use crate::form_view::FormHits;
 use crate::help::HelpHits;
 use crate::number::{NumberDialogHits, Numbered, link};
-use crate::parts::{self, Button, Look, columns, cross, help_and_cross};
+use crate::parts::{self, Button, Look, columns, cross};
 use crate::project_form_view::ProjectFormHits;
 use crate::select::Place;
 use crate::text::{fit, wrap};
@@ -287,27 +287,53 @@ impl Ui<'_> {
     }
 
     /// Draws the `frame` of a screen that is open over the board, with the button of the
-    /// help. A click on its cross or beside it closes it. Returns what is inside it.
+    /// help, because it covers that of the first row. A click on its cross or beside it
+    /// closes it. Returns what is inside it.
     pub(crate) fn window(&mut self, screen: Rect, frame: Rect, title: (&str, Hue)) -> Rect {
-        let line = self.theme().edge(title.1);
         self.fill(frame, Hue::Ground);
-        self.hits
-            .extend([(screen, Does::Close), (frame, Does::Nothing)]);
-        let inside = self.titled(frame, (&THICK, line), title);
-        help_and_cross(&mut self.canvas, self.look, frame, self.hits);
+        let (inside, cross) = self.with_cross(screen, frame, &THICK, title);
+        let help = Rect {
+            x: cross.x.saturating_sub(4),
+            ..cross
+        };
+        if help.x > frame.x {
+            let ground = if self.look.is_over(help) {
+                Hue::Hover
+            } else {
+                Hue::Surface
+            };
+            self.fill(help, ground);
+            let style = self.theme().bold(Hue::Yellow);
+            self.canvas.put(help.x, help.y, " ? ", style);
+            let key = KeyCode::Char('?');
+            self.hits.push((help, Does::Key(key.into())));
+        }
         inside
     }
 
     /// The same for a dialog, which is over everything else and has no button of the help.
     pub(crate) fn dialog(&mut self, screen: Rect, frame: Rect, title: (&str, Hue)) -> Rect {
-        let line = self.theme().edge(title.1);
         self.fill(frame, Hue::Panel);
-        self.hits
-            .extend([(screen, Does::Close), (frame, Does::Nothing)]);
-        let inside = self.titled(frame, (&THIN, line), title);
+        self.with_cross(screen, frame, &THIN, title).0
+    }
+
+    /// Returns what is inside the frame, and where its cross is.
+    fn with_cross(
+        &mut self,
+        screen: Rect,
+        frame: Rect,
+        border: &Border,
+        title: (&str, Hue),
+    ) -> (Rect, Rect) {
+        let line = self.theme().edge(title.1);
+        let inside = self.titled(frame, (border, line), title);
         let cross = cross(&mut self.canvas, self.look, frame);
-        self.hits.push((cross, Does::Close));
-        inside
+        self.hits.extend([
+            (screen, Does::Close),
+            (frame, Does::Nothing),
+            (cross, Does::Close),
+        ]);
+        (inside, cross)
     }
 
     /// Draws the background of a row that is chosen or under the pointer.

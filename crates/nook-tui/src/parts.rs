@@ -259,28 +259,3 @@ pub(crate) fn cross(canvas: &mut Canvas<'_>, look: Look, frame: Rect) -> Rect {
     canvas.put(area.x, area.y, CROSS, style);
     area
 }
-
-/// Draws the cross as [`cross`] does, for the window on top, and before it the button of the
-/// help, for a frame that covers the first row of the screen.
-pub(crate) fn help_and_cross(
-    canvas: &mut Canvas<'_>,
-    look: Look,
-    frame: Rect,
-    hits: &mut Vec<(Rect, Does)>,
-) -> Rect {
-    let cross = cross(canvas, look, frame);
-    hits.push((cross, Does::Close));
-    let Some(x) = cross.x.checked_sub(4).filter(|&x| x > frame.x) else {
-        return cross;
-    };
-    let area = Rect { x, ..cross };
-    let ground = if look.is_over(area) {
-        Hue::Hover
-    } else {
-        Hue::Surface
-    };
-    canvas.fill(area, look.theme.ground(ground));
-    canvas.put(area.x, area.y, " ? ", look.theme.bold(Hue::Yellow));
-    hits.push((area, Does::Key(KeyCode::Char('?').into())));
-    cross
-}

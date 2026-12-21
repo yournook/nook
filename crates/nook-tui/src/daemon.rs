@@ -21,9 +21,13 @@ use crate::space::ToFollow;
 const RETRY: Duration = Duration::from_millis(500);
 
 /// Whether the daemon belongs to another version of nook, which the threads of all
-/// projects share. Each handshake with an idle daemon of another version stops it,
-/// so once one thread has seen that, no other tries.
+/// projects share. A handshake with an idle daemon of an older version stops it,
+/// so once one thread has seen another version, no other tries.
 pub(crate) type OtherVersion = Mutex<bool>;
+
+/// What the user reads if a request finds a daemon of another version.
+pub(crate) const RUNS_OTHER_VERSION: &str =
+    "nook was updated and the daemon runs another version; leave and open nook again";
 
 /// What one try at the daemon found.
 enum Tried {
@@ -126,7 +130,7 @@ pub(crate) fn watch_usage(nook: &NookDir, other_version: &OtherVersion, updates:
 }
 
 /// Makes one try at the daemon. The lock is held during it, so that after a
-/// handshake with a daemon of another version, which stops it, no thread makes
+/// handshake with a daemon of another version, which may stop it, no thread makes
 /// another.
 fn try_the_daemon(nook: &NookDir, other_version: &OtherVersion) -> anyhow::Result<Tried> {
     let mut seen = other_version.lock().unwrap_or_else(PoisonError::into_inner);

@@ -30,6 +30,7 @@ use nook_core::repositories;
 use nook_core::task::TaskId;
 
 use crate::Message;
+use crate::daemon::RUNS_OTHER_VERSION;
 use crate::form::Purpose;
 use crate::project_form::{Added, Change, Changed, How};
 use crate::talk_changes::Answered;
@@ -464,7 +465,7 @@ fn send(nook: &NookDir, request: &Request) -> anyhow::Result<Response> {
     let mut connection = match attempt(nook)? {
         Attempt::Ready(connection) => connection,
         Attempt::NotRunning | Attempt::Stopping => bail!("the daemon does not run"),
-        Attempt::OtherVersion { .. } => bail!("the daemon runs another version of nook"),
+        Attempt::OtherVersion { .. } => bail!(RUNS_OTHER_VERSION),
     };
     match connection.request(request)? {
         error @ Response::Error { .. } => Err(unexpected(error)),

@@ -8,7 +8,7 @@
 //! leads its own process group, and shutdown stops it with `SIGTERM`, then
 //! `SIGKILL`, and waits until the group is empty.
 //!
-//! A client of another protocol version that finds the daemon idle makes it
+//! A client of a newer protocol version that finds the daemon idle makes it
 //! stop, so the client can start a daemon of its own version.
 //!
 //! The socket lives in the data directory, which only its owner can enter. The
@@ -320,7 +320,7 @@ impl Daemon {
     /// Starts the queued tasks that an earlier daemon left, as far as slots are
     /// free, pushes the tasks that pass, follows the pull requests on GitHub, finds out
     /// the usage of Claude Code while a client shows it, and serves clients until
-    /// `SIGTERM` or `SIGINT`, or until a client of another protocol version meets a
+    /// `SIGTERM` or `SIGINT`, or until a client of a newer protocol version meets a
     /// daemon with no active task. Then it removes the socket, starts no more queued tasks, shuts the supervisor down, lets the
     /// tasks it stopped record how they ended, and returns. Open connections end
     /// when it returns. The lock is released when the daemon is dropped on return.
@@ -351,6 +351,9 @@ impl Daemon {
         let mut connections = JoinSet::new();
         loop {
             tokio::select! {
+                // A daemon that has to stop takes no new client, which would lose its
+                // request.
+                biased;
                 _ = terminate.recv() => {
                     tracing::info!("received SIGTERM");
                     break;
@@ -358,6 +361,16 @@ impl Daemon {
                 _ = interrupt.recv() => {
                     tracing::info!("received SIGINT");
                     break;
+                }
+                // Collect finished connections. With none open this branch is
+                // disabled for the iteration.
+                Some(closed) = connections.join_next() => {
+                    if matches!(closed, Ok(Closed::ToStopDaemon)) {
+                        tracing::info!(
+                            "a client of a newer protocol version asked an idle daemon to stop"
+                        );
+                        break;
+                    }
                 }
                 accepted = self.listener.accept() => match accepted {
                     Ok((stream, _)) => {
@@ -374,16 +387,6 @@ impl Daemon {
                         sleep(ACCEPT_RETRY).await;
                     }
                 },
-                // Collect finished connections. With none open this branch is
-                // disabled for the iteration.
-                Some(closed) = connections.join_next() => {
-                    if matches!(closed, Ok(Closed::ToStopDaemon)) {
-                        tracing::info!(
-                            "a client of another protocol version asked an idle daemon to stop"
-                        );
-                        break;
-                    }
-                }
             }
         }
         match fs::remove_file(&self.socket) {

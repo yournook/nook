@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
-use nook_test_support::{TempHome, stderr_of, wait_until};
+use nook_test_support::{TempHome, stderr_of, wait_until, write_executable};
 use rustix::process::{Pid, Signal, getsid, kill_process};
 
 fn nook_dir_of(home: &TempHome) -> PathBuf {
@@ -115,9 +115,9 @@ fn assert_exactly_one_daemon(home: &TempHome) {
 /// A daemon of another protocol version, run by the test: it holds the lock,
 /// listens on the socket, and answers every handshake with a version mismatch.
 ///
-/// With no active task it answers one connection, then removes the socket and
-/// releases the lock, as an idle daemon does. With active tasks it keeps
-/// serving until the value is dropped.
+/// If it is older than the client and has no active task, it answers one
+/// connection, then removes the socket and releases the lock, as a daemon does.
+/// Otherwise it keeps serving until the value is dropped.
 struct StandInDaemon {
     socket: PathBuf,
     stop: Arc<AtomicBool>,
@@ -125,7 +125,7 @@ struct StandInDaemon {
 }
 
 impl StandInDaemon {
-    fn start(home: &TempHome, active_tasks: u32) -> Self {
+    fn start(home: &TempHome, protocol: u32, active_tasks: u32) -> Self {
         create_private_nook_dir(home);
         let lock = OpenOptions::new()
             .create(true)
@@ -145,8 +145,8 @@ impl StandInDaemon {
                     if stop.load(Ordering::SeqCst) {
                         break;
                     }
-                    answer_with_a_mismatch(stream.expect("a client should connect"), active_tasks);
-                    if active_tasks == 0 {
+                    let stream = stream.expect("a client should connect");
+                    if answer_with_a_mismatch(stream, protocol, active_tasks) {
                         break;
                     }
                 }
@@ -164,15 +164,15 @@ impl StandInDaemon {
 }
 
 /// Answers each line of `stream` with a version mismatch of the given state
-/// until the client closes the connection.
-fn answer_with_a_mismatch(stream: UnixStream, active_tasks: u32) {
+/// until the client closes the connection. Returns whether the daemon stops.
+fn answer_with_a_mismatch(stream: UnixStream, protocol: u32, active_tasks: u32) -> bool {
     let mut reader = BufReader::new(stream);
     let mut line = String::new();
     while reader.read_line(&mut line).is_ok_and(|read| read > 0) {
         line.clear();
         let response = Response::error(
             ErrorCode::VersionMismatch {
-                daemon_protocol: PROTOCOL_VERSION + 1,
+                daemon_protocol: protocol,
                 client_protocol: PROTOCOL_VERSION,
                 active_tasks,
             },
@@ -180,10 +180,15 @@ fn answer_with_a_mismatch(stream: UnixStream, active_tasks: u32) {
         );
         let mut out = serde_json::to_vec(&response).expect("a response serializes");
         out.push(b'\n');
-        if reader.get_mut().write_all(&out).is_err() || response.stops_the_daemon() {
-            return;
+        if response.stops_the_daemon() {
+            let _ = reader.get_mut().write_all(&out);
+            return true;
+        }
+        if reader.get_mut().write_all(&out).is_err() {
+            break;
         }
     }
+    false
 }
 
 impl Drop for StandInDaemon {
@@ -242,10 +247,10 @@ fn two_commands_at_once_start_exactly_one_daemon() {
 }
 
 #[test]
-fn an_idle_daemon_of_another_protocol_is_replaced() {
+fn an_idle_daemon_of_an_older_protocol_is_replaced() {
     let home = TempHome::new();
     let _stop = StopDaemon(&home);
-    let _old = StandInDaemon::start(&home, 0);
+    let _old = StandInDaemon::start(&home, PROTOCOL_VERSION - 1, 0);
 
     let output = nook_start(&home).output().expect("nook should run");
 
@@ -255,10 +260,10 @@ fn an_idle_daemon_of_another_protocol_is_replaced() {
 }
 
 #[test]
-fn a_busy_daemon_of_another_protocol_is_left_running() {
+fn a_busy_daemon_of_an_older_protocol_is_left_running() {
     let home = TempHome::new();
     let _stop = StopDaemon(&home);
-    let _old = StandInDaemon::start(&home, 1);
+    let _old = StandInDaemon::start(&home, PROTOCOL_VERSION - 1, 1);
 
     let output = nook_start(&home).output().expect("nook should run");
 
@@ -281,6 +286,71 @@ fn a_busy_daemon_of_another_protocol_is_left_running() {
     );
     assert_lock_is_held(&home);
     assert_eq!(daemons_started(&home), 0, "no daemon should have started");
+}
+
+#[test]
+fn a_daemon_of_a_newer_protocol_is_left_running_and_the_command_says_what_to_do() {
+    let home = TempHome::new();
+    let _stop = StopDaemon(&home);
+    let _new = StandInDaemon::start(&home, PROTOCOL_VERSION + 1, 0);
+
+    let output = nook_start(&home).output().expect("nook should run");
+
+    let stderr = stderr_of(&output);
+    assert!(!output.status.success(), "{stderr}");
+    assert!(stderr.contains("the daemon of a newer nook"), "{stderr}");
+    assert!(stderr.contains("`nook daemon stop`"), "{stderr}");
+    assert_lock_is_held(&home);
+    assert_eq!(daemons_started(&home), 0, "no daemon should have started");
+}
+
+/// As if another command had stopped it, or a client of a newer version.
+#[test]
+fn a_daemon_that_is_stopped_before_it_answers_is_started_again() {
+    let home = TempHome::new();
+    let _stop = StopDaemon(&home);
+    let shell = home.path().join("shell");
+    let script = "#!/bin/sh\nmkdir \"$0.used\" 2>/dev/null && kill -TERM $PPID\n\
+                  exec /bin/sh \"$@\"\n";
+    write_executable(&shell, script);
+
+    let output = nook_start(&home).env("SHELL", &shell).output();
+
+    let output = output.expect("nook should run");
+    assert!(output.status.success(), "{}", stderr_of(&output));
+    assert_eq!(daemons_started(&home), 2);
+    assert_handshake_welcomes(&home);
+}
+
+#[test]
+fn a_command_that_loses_the_daemon_says_what_to_do() {
+    let home = TempHome::new();
+    create_private_nook_dir(&home);
+    let listener = UnixListener::bind(socket_of(&home)).expect("the socket should bind");
+    let daemon = thread::spawn(move || {
+        let (stream, _) = listener.accept().expect("a client should connect");
+        let mut reader = BufReader::new(stream);
+        reader.read_line(&mut String::new()).expect("a hello");
+        let welcome = Response::Welcome {
+            protocol: PROTOCOL_VERSION,
+            version: "test".to_owned(),
+        };
+        let mut line = serde_json::to_vec(&welcome).expect("a response serializes");
+        line.push(b'\n');
+        reader.get_mut().write_all(&line).expect("a client reads");
+        reader.read_line(&mut String::new()).expect("a request");
+    });
+
+    let output = nook_start(&home).output().expect("nook should run");
+
+    daemon.join().expect("the client should send a request");
+    let stderr = stderr_of(&output);
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr
+            .contains("the daemon stopped before it answered; check what was done, and try again"),
+        "{stderr}"
+    );
 }
 
 /// A process without a terminal of its own cannot read from the user's.

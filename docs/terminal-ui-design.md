@@ -49,6 +49,7 @@ Nook paints every cell, also the background, so the theme or the transparency of
 | Queued | `·` | `dim` |
 | Preparing, Running | `⠹`, which turns | `blue` |
 | In a conversation with the user | `⠹`, which turns | `mauve` |
+| In a conversation, while the agent waits for the user | `?` | `yellow` |
 | Verifying | `⠹`, which turns | `cyan` |
 | Verifying, while its gate waits for another task | `·` | `cyan` |
 | Needs review, or its pull request needs the user | `?` | `yellow` |
@@ -88,6 +89,20 @@ Both have the background `panel`.
 
 What a drag with the mouse selects is `ink` on `blue`, in place of the colors of the text. Without color it is reversed and underlined, because the text of an agent can be reversed already. Only the characters of the text are marked, not the empty rest of a row. When the button is released, the marks go away, and a message says for 4 seconds how many lines were sent to the clipboard of the terminal.
 
+### Long lines
+
+Text in the details and in the fields is broken into rows between words. Both use the same rules, `break_between_words` in `text.rs`. Whether a row can end inside a stretch without spaces depends on how the script is written, not on how wide a character is:
+
+| Text | Where a row ends |
+|---|---|
+| Chinese and Japanese, also in full width | At any wide character, because there are no spaces. No row begins with a mark that closes, such as `。` or `」`. Half-width katakana is narrow, so a row ends only at a letter with a sound mark, such as `ﾀﾞ`. |
+| Korean | At a space. The syllables are wide, but the words have spaces between them. |
+| Hindi | At a space. A letter with its vowel sign can take two columns, such as `जो`, and is still a part of its word. |
+| Thai | At a space. Thai has spaces between phrases, not between words. Only a dictionary tells where a word ends, and Nook has none, so a row is left short rather than ended inside a word. |
+| Emoji | Before and after each one. A flag, a family, and an emoji with a skin color are one character and are never cut. |
+
+A word that is wider than a row fills it and goes on in the next one. So does a Thai phrase, which can then be cut inside a word. The cut is always between characters as a person counts them, so no letter loses its vowel sign.
+
 ### Buttons
 
 - A button is one row: a space, the key in bold `yellow`, a space, the name in `text`, and a space, on `surface`. One cell separates two buttons. Under the pointer, the background is `hover` and the name is bold.
@@ -124,6 +139,8 @@ A chosen row of a list has the background `surface` over its whole width. In the
 - **Columns do not jump.** The widths depend on the width of the terminal and on whether a task is queued, and on nothing else. An empty Needs you keeps its room, because a task that begins to need the user must not move the other columns.
 - **Headings.** Name and number are in bold in the color of the column: Queued `dim`, Working `blue`, Needs you `yellow`, Ready `green`. The rule below has the same color, and is `━` for Needs you and `─` for the others. One empty row is above the headings.
 - **Cards.** A card has four rows, and one empty row follows it. Top line: the mark in its color, the number, the issue, `run 2` if it ran more than once, and at the right the age, all in `dim`. The line of the border separates them. Then the title, bold if the task needs you or is chosen. Then the reason: `yellow` or `red` if the task needs you, and `dim` otherwise. Bottom line: the steps, if the card is at least 27 cells wide.
+- **Quiet.** After a minute without output, ` · quiet 4m` follows the reason of a card in Working, in the same `dim`, because it is no warning. If there is no room, the text before it is cut: `the agen… · quiet 4m`.
+- **Waits for you.** A conversation in which the agent waits is a card of Needs you: the mark `?`, the step `?agent`, and the reason `waits for you`, all in `yellow`.
 - **The issue on a card.** It is `issue #176`, or `#176` where there is no room for the word. If there is still not enough room, the age goes first, and the number of the issue last. `#176` alone is always an issue, because a pull request is always written `PR #191`. The numbers are not separated by `·`, which is the mark of a step that has not run yet:
 
   ```

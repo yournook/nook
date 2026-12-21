@@ -25,12 +25,13 @@ use crate::field::Field;
 use crate::fixtures::{
     LANGUAGES, LONG_PROMPT, app, asked_screens, changed, checked, did_not_finish, failed_after,
     failed_and_in_conflict, first_try, four_projects, github, give_results, in_state,
-    last_gate_waits, like_the_design, like_the_design_with_pull_requests, main_moved_on, managing,
-    many_projects, mika_asks_for_changes, named, no_plan, no_project, note_screens, now, open,
-    press_keys, pull_request, pull_request_of_a_retry, put, ready_pull_requests, render, render_at,
-    results, review_details, second_gate_failed, several_signals, talk_to, talking_like_the_design,
-    task, tell, test_fails_on_github, text, text_like_the_design, third_gate_runs, usage,
-    verifying, with_check, with_review,
+    last_gate_waits, like_the_design, like_the_design_and_quiet,
+    like_the_design_with_pull_requests, main_moved_on, managing, many_projects,
+    mika_asks_for_changes, named, no_plan, no_project, note_screens, now, open, press_keys,
+    pull_request, pull_request_of_a_retry, put, ready_pull_requests, render, render_at, results,
+    review_details, second_gate_failed, several_signals, talk_to, talking_like_the_design, task,
+    tell, test_fails_on_github, text, text_like_the_design, third_gate_runs, usage, verifying,
+    waits_for_the_user, with_check, with_review,
 };
 use crate::help::Topic;
 use crate::parts::control;
@@ -699,6 +700,19 @@ fn a_gate_that_waits_says_for_which_task_in_the_details_and_on_the_board() {
             });
         }
     }
+}
+
+#[test]
+fn the_board_shows_what_is_quiet_and_which_agent_waits_for_the_user() {
+    for size in SIZES {
+        golden("board-quiet", &ALL, &like_the_design_and_quiet(), 0, size);
+    }
+}
+
+#[test]
+fn the_details_say_that_the_agent_waits_and_how_long_it_has_been_quiet() {
+    let overview = waits_for_the_user(21);
+    details_golden("details-waits", &ALL, &overview, &results(&overview));
 }
 
 #[test]

@@ -190,6 +190,11 @@ pub struct StateChanged {
     /// than this field.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub interrupted: bool,
+    /// The state from which the task once came to `to`, if this change brings it back
+    /// there after a conversation in which nothing happened. The reason and the decision
+    /// are then those of that time. `None` in events older than this field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub back_from: Option<TaskState>,
     /// The new limits of the gates that did not finish, if the person let them go on
     /// with more time in a recheck. The other gates keep their results then. Each
     /// limit applies to the later runs of the task too. Empty in events older than
@@ -235,7 +240,14 @@ impl StateChanged {
     #[must_use]
     pub fn is_by_user(&self, talked: bool) -> bool {
         let goes_back = talked && (self.from, self.to) == (TaskState::Running, TaskState::Passed);
-        self.decision.is_some() || self.interrupted || goes_back
+        self.decision.is_some() || self.interrupted || self.back_from.is_some() || goes_back
+    }
+
+    /// The state that tells how the task came to `to`: the one before this change, or
+    /// the one of the time that this change brings back.
+    #[must_use]
+    pub fn previous_state(&self) -> TaskState {
+        self.back_from.unwrap_or(self.from)
     }
 
     /// Whether the user started a conversation about the task with this change. Every
@@ -904,8 +916,23 @@ mod tests {
             decision: None,
             retry: None,
             interrupted: false,
+            back_from: None,
             more_time: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_change_that_brings_a_task_back_is_by_the_user_and_has_the_state_from_before() {
+        let failed = change(Verifying, Failed);
+        assert!(!failed.is_by_user(true));
+        assert_eq!(failed.previous_state(), Verifying);
+
+        let back = StateChanged {
+            back_from: Some(NeedsReview),
+            ..change(Running, Failed)
+        };
+        assert!(back.is_by_user(true));
+        assert_eq!(back.previous_state(), NeedsReview);
     }
 
     fn recorded(seq: u64, event: Event) -> RecordedEvent {

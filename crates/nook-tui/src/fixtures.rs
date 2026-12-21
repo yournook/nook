@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use nook_core::activity::Activity;
 use nook_core::changes::{Change, ChangesSoFar, Content, FileSoFar};
 use nook_core::commits::TaskCommit;
 use nook_core::config::{OnFail, RiskLevel};
@@ -90,6 +91,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
             state,
             reason: reason.to_owned(),
             waiting_check: None,
+            activity: None,
         },
         prompt: Some(format!("Task number {id}\nwith a second line")),
         interactive: false,
@@ -109,6 +111,54 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         issue: None,
         note: None,
     }
+}
+
+/// What runs, which has printed nothing for `seconds`.
+fn activity(seconds: u64, waits_for_user: bool) -> Activity {
+    Activity {
+        last_output: Some(now() - Duration::from_secs(seconds)),
+        waits_for_user,
+    }
+}
+
+/// `overview`, in which what runs has printed nothing for `seconds`.
+pub(crate) fn quiet_for(mut overview: TaskOverview, seconds: u64) -> TaskOverview {
+    overview.task.activity = Some(activity(seconds, false));
+    overview
+}
+
+/// Task `id` with a conversation of ten minutes, in which it is the user's turn.
+pub(crate) fn waits_for_the_user(id: u64) -> TaskOverview {
+    let mut overview = task(id, TaskState::Running, "the worktree is ready", 600);
+    overview.interactive = true;
+    overview.task.activity = Some(activity(240, true));
+    overview
+}
+
+/// Tells the app that the agent of task `id` printed something `seconds` ago, and
+/// whether it waits for the user.
+pub(crate) fn act(app: &mut App, id: u64, seconds: u64, waits_for_user: bool) {
+    let message = Response::Activity {
+        task: TaskId::new(id).unwrap(),
+        activity: activity(seconds, waits_for_user),
+    };
+    from_daemon(app, Update::Message(message));
+}
+
+/// The board of [`like_the_design`] with a conversation about task 18 that waits for the
+/// user, an agent that is quiet beside one that is not, and a gate that is quiet.
+pub(crate) fn like_the_design_and_quiet() -> Vec<TaskOverview> {
+    let (mut tasks, _) = like_the_design();
+    // Task 18 has its slot.
+    tasks.retain(|overview| overview.task.state != TaskState::Preparing);
+    for (id, seconds) in [(19, 60), (20, 5), (21, 240)] {
+        by_id(&mut tasks, id).task.activity = Some(activity(seconds, false));
+    }
+    let talk = by_id(&mut tasks, 18);
+    let waits = waits_for_the_user(18);
+    (talk.task, talk.interactive) = (waits.task, true);
+    (talk.state_since, talk.previous_state) = (waits.state_since, Some(TaskState::NeedsReview));
+    tasks
 }
 
 /// A note of an agent, complete and not cut.
@@ -943,9 +993,20 @@ pub(crate) fn controls(char: char) -> bool {
 /// Checks that `rows`, the rows of one line in `columns` with the spaces that hang after
 /// them, are broken between words: each fits but for those spaces, no row but the first
 /// begins with a space, and a word that goes on in the next row is wider than a row. A
-/// row may end at a wide character, as text in a language without spaces does.
+/// row may end at Chinese, Japanese, and emoji, which are written without spaces.
 pub(crate) fn assert_between_words(rows: &[String], columns: usize) {
-    let is_narrow = |grapheme: &&str| !grapheme.trim().is_empty() && width(grapheme) == 1;
+    // Kana, Chinese characters, full and half width forms, and emoji.
+    let is_without_spaces = |char: char| {
+        matches!(
+            char,
+            '\u{3000}'..='\u{30ff}'
+                | '\u{4e00}'..='\u{9fff}'
+                | '\u{ff00}'..='\u{ff9f}'
+                | '\u{1f000}'..='\u{1faff}'
+        )
+    };
+    let is_in_word =
+        |grapheme: &&str| !grapheme.trim().is_empty() && !grapheme.starts_with(is_without_spaces);
     for row in rows {
         let hangs = &row[fit_row(row, columns).len()..];
         assert!(hangs.trim().is_empty(), "{row:?} is wider than {columns}");
@@ -953,13 +1014,13 @@ pub(crate) fn assert_between_words(rows: &[String], columns: usize) {
     for pair in rows.windows(2) {
         let (before, after) = (&pair[0], &pair[1]);
         assert!(!after.starts_with(' '), "{after:?} begins with a space");
-        let head = before.graphemes(true).rev().take_while(is_narrow);
-        let tail = after.graphemes(true).take_while(is_narrow);
+        let head = before.graphemes(true).rev().take_while(is_in_word);
+        let tail = after.graphemes(true).take_while(is_in_word);
         let (head, tail): (Vec<&str>, Vec<&str>) = (head.collect(), tail.collect());
         if head.is_empty() || tail.is_empty() {
             continue;
         }
-        let word = head.len() + tail.len();
+        let word: usize = head.iter().chain(&tail).map(|it| width(it)).sum();
         assert!(
             word > columns,
             "a word of {word} columns is broken in {columns}: {before:?} {after:?}"
@@ -1012,6 +1073,7 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         agent_runs: vec![run],
         commit: None,
         runs: 1,
+        back_in_run: None,
         checks: Vec::new(),
         unfinished_checks: Vec::new(),
         limits: Vec::new(),

@@ -56,6 +56,14 @@ impl Notifier {
         self.tasks.extend(tasks.into_iter().map(|id| (number, id)));
     }
 
+    /// Takes in that the user looks at task `id` of the space `number`.
+    pub(crate) fn forget(&mut self, number: u64, id: TaskId) {
+        self.tasks.remove(&(number, id));
+        if self.tasks.is_empty() {
+            self.at = None;
+        }
+    }
+
     /// How long it is until something is due, if anything will be.
     pub(crate) fn time_left(&self, now: Instant) -> Option<Duration> {
         self.at.map(|at| at.saturating_duration_since(now))
@@ -108,19 +116,26 @@ pub(crate) fn is_tmux(tmux: Option<&OsStr>, term: Option<&OsStr>) -> bool {
 /// The project, the task, and why it needs the user. It begins with a fixed word,
 /// because a terminal can take an `OSC 9` that begins with a number for a command.
 fn about(space: &Space, overview: &TaskOverview, clock: SystemTime) -> String {
-    let state = match overview.task.state {
-        TaskState::NeedsReview => "needs review",
-        TaskState::Failed => "failed",
-        TaskState::Error => "stopped with an error",
-        _ => "needs you",
+    let reason = reason(overview, clock);
+    let (state, why) = match overview.task.state {
+        TaskState::NeedsReview => ("needs review", Some(reason)),
+        TaskState::Failed => ("failed", Some(reason)),
+        TaskState::Error => ("stopped with an error", Some(reason)),
+        // An agent that waits says no more than that.
+        TaskState::Running => (reason.as_str(), None),
+        _ => ("needs you", Some(reason)),
     };
-    format!(
-        "nook: {} · task {} {state} · {} · {}",
+    let mut text = format!(
+        "nook: {} · task {} {state} · {}",
         clean(&space.label, LABEL),
         overview.task.id,
         clean(title(overview), TITLE),
-        clean(&reason(overview, clock), REASON),
-    )
+    );
+    if let Some(why) = why {
+        text.push_str(" · ");
+        text.push_str(&clean(&why, REASON));
+    }
+    text
 }
 
 /// `text` on one line of at most `columns` columns and without control characters, so
@@ -136,6 +151,7 @@ mod tests {
     use std::ffi::OsStr;
     use std::time::{Duration, Instant};
 
+    use nook_core::activity::Activity;
     use nook_core::config::Notify;
     use nook_core::event::{Event, RecordedEvent, StateChanged};
     use nook_core::protocol::Response;
@@ -193,8 +209,82 @@ mod tests {
             decision: None,
             retry: None,
             interrupted: false,
+            back_from: None,
             more_time: Vec::new(),
         }
+    }
+
+    /// Tells the app whether the agent of task 1 of the space `number` waits.
+    fn waits(app: &mut App, number: u64, waits_for_user: bool) {
+        let message = Response::Activity {
+            task: TaskId::new(1).unwrap(),
+            activity: Activity {
+                last_output: Some(now()),
+                waits_for_user,
+            },
+        };
+        app.daemon(number, Update::Message(message));
+    }
+
+    #[test]
+    fn an_agent_that_begins_to_wait_is_told_once_each_time() {
+        let text = "\x1b]9;nook: web · task 1 waits for you · Task number 1\x1b\\\x07";
+        let mut app = app();
+        for _ in 0..2 {
+            waits(&mut app, WEB, false);
+            assert_eq!(sent(&mut app), "");
+            waits(&mut app, WEB, true);
+            waits(&mut app, WEB, true);
+            assert_eq!(sent(&mut app), text);
+            waits(&mut app, WEB, true);
+            assert_eq!(sent(&mut app), "");
+        }
+        waits(&mut app, WEB, false);
+        waits(&mut app, WEB, true);
+        waits(&mut app, WEB, false);
+        assert_eq!(sent(&mut app), "", "it works again");
+    }
+
+    #[test]
+    fn an_agent_that_waits_is_not_told_while_its_conversation_is_on_the_screen() {
+        let id = |id| TaskId::new(id).unwrap();
+        for (open, is_told) in [(1, false), (2, true)] {
+            let mut app = app();
+            app.open_talk(id(open));
+            waits(&mut app, API, true);
+            assert_eq!(!sent(&mut app).is_empty(), is_told, "{open}");
+            // The same number in another project is another task.
+            waits(&mut app, WEB, true);
+            assert!(!sent(&mut app).is_empty(), "{open}");
+        }
+
+        let mut app = app();
+        waits(&mut app, API, true);
+        assert_eq!(
+            app.notifier.due(&app.spaces, Instant::now(), now()),
+            None,
+            "it gathers"
+        );
+        app.open_talk(id(1));
+        assert_eq!(app.notifier.time_left(Instant::now()), None);
+        assert_eq!(sent(&mut app), "");
+
+        waits(&mut app, API, false);
+        app.leave_talk();
+        waits(&mut app, API, true);
+        assert!(!sent(&mut app).is_empty(), "the user left it");
+    }
+
+    #[test]
+    fn opening_a_conversation_keeps_what_is_told_about_other_tasks() {
+        let mut app = app();
+        change(&mut app, WEB, 1, to(TaskState::Failed));
+        waits(&mut app, API, true);
+        let start = Instant::now();
+        assert_eq!(app.notifier.due(&app.spaces, start, now()), None);
+        app.open_talk(TaskId::new(1).unwrap());
+        assert_eq!(app.notifier.time_left(start), Some(GATHER));
+        assert_eq!(sent(&mut app), ONE);
     }
 
     /// Everything that is sent from now on, until well after the tasks were gathered.

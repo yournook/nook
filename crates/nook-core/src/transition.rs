@@ -364,8 +364,25 @@ impl StateChanged {
             decision: None,
             retry: None,
             interrupted: trigger == Trigger::Interrupted,
+            back_from: None,
             more_time: Vec::new(),
         })
+    }
+
+    /// The change that brings a task back to where `stop` had put it, after a
+    /// conversation in which nothing happened. It has the reason and the decision of
+    /// `stop`, so that a task that a person rejected stays rejected.
+    pub(crate) fn back_to(stop: Self) -> Self {
+        Self {
+            back_from: Some(stop.previous_state()),
+            from: TaskState::Running,
+            to: stop.to,
+            reason: stop.reason,
+            decision: stop.decision,
+            retry: None,
+            interrupted: false,
+            more_time: Vec::new(),
+        }
     }
 
     /// This change with `more_time` as the new limits of the gates that did not finish.

@@ -213,6 +213,8 @@ impl Received {
                 self.events.push(*event);
             }
             Response::Slots(slots) => self.slots.push(slots),
+            // It comes at any time while a task runs.
+            Response::Activity { .. } => {}
             other => panic!("unexpected message {other:?}"),
         }
     }

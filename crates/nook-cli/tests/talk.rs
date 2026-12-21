@@ -187,7 +187,7 @@ fn the_agent_draws_in_the_ui_and_gets_every_key_and_the_pasted_text() {
 fn the_agent_goes_on_while_the_user_is_in_the_list_and_both_meet_again() {
     let script = format!(
         "echo \"first from $$\"\necho a > added\n{}echo \"second from $$\"\nread -r line\n\
-         echo \"$line\" > \"$records/line\"\n",
+         echo \"$line\" > \"$records/part\"\nmv \"$records/part\" \"$records/line\"\n",
         wait_for("left")
     );
     let fixture = Fixture::new(&script);

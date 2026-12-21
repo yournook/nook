@@ -49,7 +49,7 @@ mod fix;
 mod follow;
 mod push;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::num::NonZeroUsize;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -60,6 +60,7 @@ use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::sleep;
 
 use crate::Error;
+use crate::activity::Activity;
 use crate::branch::{BranchName, base_branch, ensure_at, known_names};
 use crate::changes::{self, ChangesSoFar};
 use crate::config::{Config, load_project};
@@ -82,7 +83,7 @@ use crate::project::{self, ProjectName, Registry};
 use crate::pull_request::{Plan, Push, Target};
 use crate::recheck::{self, Recheck};
 use crate::retry::{self, History};
-use crate::status::{self, TaskDetails};
+use crate::status::{self, TaskDetails, TaskReport, UnfinishedState};
 use crate::store::EventStore;
 use crate::subscription::Subscription;
 use crate::supervisor::Supervisor;
@@ -508,7 +509,8 @@ impl Scheduler {
         }
     }
 
-    /// The current state of every task of `project`, ordered by ID.
+    /// The current state of every task of `project`, ordered by ID, and what its agent or
+    /// its gate does.
     ///
     /// # Errors
     ///
@@ -518,12 +520,47 @@ impl Scheduler {
     /// # Panics
     ///
     /// Panics if reading the event store panics.
-    pub async fn tasks(&self, project: &ProjectName) -> Result<Vec<Task>, Error> {
+    pub async fn tasks(&self, project: &ProjectName) -> Result<Vec<TaskReport>, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
-        with_store(&self.0.nook, project, EventStore::tasks).await
+        let tasks = with_store(&self.0.nook, project, EventStore::tasks).await?;
+        let activities = self.activities(project).await;
+        let report = |task: Task| {
+            let check_runs = task.running_check.is_some();
+            let mut report = TaskReport::from(task);
+            report.tell(activities.get(&report.id).copied(), check_runs);
+            report
+        };
+        Ok(tasks.into_iter().map(report).collect())
     }
 
-    /// Everything that was recorded about the result of a task so far.
+    /// What the agent or the gate of every task of `project` that is active does now, for
+    /// [`TaskReport::tell`].
+    pub(crate) async fn activities(&self, project: &ProjectName) -> BTreeMap<TaskId, Activity> {
+        let watches: Vec<_> = match self.running().as_ref() {
+            Some(running) => { running.controls.iter() }
+                .filter(|((name, _), _)| name == project)
+                .map(|((_, id), controls)| (*id, controls.terminal.watch.clone()))
+                .collect(),
+            None => Vec::new(),
+        };
+        spawn_blocking(move || {
+            let activities = watches.into_iter();
+            let activities = activities.map(|(id, watch)| watch.activity().map(|now| (id, now)));
+            activities.flatten().collect()
+        })
+        .await
+        .expect("looking at the logs does not panic")
+    }
+
+    /// Whether a task of `project` is active, so that its activity can change.
+    pub(crate) fn runs_a_task(&self, project: &ProjectName) -> bool {
+        let running = self.running();
+        let mut controls = running.iter().flat_map(|running| running.controls.keys());
+        controls.any(|(name, _)| name == project)
+    }
+
+    /// Everything that was recorded about the result of a task so far, and what its agent
+    /// or its gate does.
     ///
     /// # Errors
     ///
@@ -540,10 +577,15 @@ impl Scheduler {
     ) -> Result<TaskDetails, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         let logs = self.0.nook.task_logs(project, id);
-        with_store(&self.0.nook, project, move |store| {
+        let mut details = with_store(&self.0.nook, project, move |store| {
             status::details(store, &logs, id)
         })
-        .await
+        .await?;
+        let activity = self.activities(project).await.get(&id).copied();
+        let mut checks = details.unfinished_checks.iter();
+        let check_runs = checks.any(|check| check.state == UnfinishedState::Running);
+        details.task.tell(activity, check_runs);
+        Ok(details)
     }
 
     /// Follows the events of `project`: the returned [`Subscription`] gives

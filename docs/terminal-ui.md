@@ -29,7 +29,7 @@ The tasks are in four groups.
 |---|---|---|
 | Queued | Wait for a free slot (`max_parallel`) | The next one to start first |
 | Working | The setup, the agent, or the gates run | The newest first |
-| Needs you | Nothing moves until you decide: Needs review, Failed, or Error, or Passed with a [pull request](#pull-requests) that needs you | Needs review and the pull requests, then Failed, then Error, each with the newest first |
+| Needs you | Nothing moves until you decide or answer: Needs review, Failed, or Error, Passed with a [pull request](#pull-requests) that needs you, or a conversation in which the agent [waits for you](#whose-turn-it-is) | Needs review, the conversations, and the pull requests, then Failed, then Error, each with the newest first |
 | Ready | Passed, and nothing is wrong with its pull request | The newest first |
 
 From 100 columns on, the groups are columns. From 118 columns on, the list of projects is beside them. If there are enough rows, a box below them shows the signals of the chosen task, its gates, how many commits and files it has, and its prompt. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was merged, cleaned, or dropped is not on the board. The first row counts it as closed, and `v` [lists it](#the-closed-tasks).
@@ -44,7 +44,7 @@ For a task [from an issue](#tasks-from-an-issue), the issue follows the number o
 |---|---|---|
 | `·` | Queued, or its gate [waits for another task](#exclusive-gates) | Not yet |
 | `⠹`, which turns | Working | Runs now |
-| `?` | Needs review, or a pull request that needs you | Waits for you |
+| `?` | Needs review, a pull request that needs you, or an agent that waits for you | Waits for you |
 | `✓` | Passed, or merged | Done |
 | `✗` | Failed | Did not pass, or you rejected it |
 | `!` | Error | Stopped with an error |
@@ -73,11 +73,34 @@ A card that is wide enough has the number of the pull request in the step, such 
 
 A narrower card has `✓PR`, and its reason begins with the number: `PR #213 ✓ ready to merge`.
 
+### Quiet, or waiting for you
+
+A card in Working says how long the agent or the gate has printed nothing, once that is a minute. The details and `nook status` say it too:
+
+```
+│ the agent works               │
+│ the agent works · quiet 4m    │   no output for a while
+│ waits for you                 │   a conversation where it is your turn, with ? as its mark
+```
+
+- **Quiet is not stuck.** A long build prints nothing either. When something is printed again, the words go away.
+- **An agent that has printed nothing yet** is not called quiet. `claude --print` prints only at its end, so its silence says nothing, and the card says `the agent works` all the time. The same goes for a gate without any output, and nothing is said about the setup.
+- **Nothing of this is recorded.** The daemon knows it only while the step runs.
+
+#### Whose turn it is
+
+If the agent of a conversation waits for you, the task moves to Needs you with the mark `?`, and you get [a notification](#notifications). Only its place on the board changes. Its state is still Running, it keeps its slot, and the first row counts it among those that run. This is also so if you marked the conversation as decided.
+
+- **When it counts as waiting.** The agent has been quiet for 10 seconds. It is back in Working as soon as you send something with `enter`, or once its screen has moved on its own for 2 seconds. This is slower than [the line in the conversation](#the-keys), so that a card does not jump back and forth.
+- **A question or a permission** counts too. Nook does not read which one it is. No agent tells Nook that it asks, but a dialog that waits for an answer stands still.
+- **Which agents it works for.** Those that move their screen while they work, such as with a mark that turns or a clock. Nook believes the silence of an agent only after its screen has moved for 2 seconds since the conversation began, or if it was given nothing to do yet. Of an agent that works without any sign, the card never says that it waits, only `talking with you · quiet 4m`.
+- **It is a guess.** An agent that stops moving its screen for 10 seconds in the middle of its work looks as if it waited.
+
 ### The mark that turns
 
 The mark of what Nook runs now goes through `⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏` once a second: that of a working task, of its step, of its gate, and of an agent that works in a conversation. All of them turn at the same time.
 
-- **It does not say that something moves on.** The mark also turns while an agent or a gate hangs. Beside the gate that runs is how long it has been running, such as `⠹ test 1m 20s`, in the details and in the box below the board. On a file system that does not record when a file was created, the time is missing.
+- **It does not say that something moves on.** The mark also turns while an agent or a gate hangs. [How long it is quiet](#quiet-or-waiting-for-you) can tell. Beside the gate that runs is how long it has been running, such as `⠹ test 1m 20s`, in the details and in the box below the board. On a file system that does not record when a file was created, the time is missing.
 - **What does not turn.** `▸` stands for a check of a pull request that runs, because GitHub runs it, and for the number of working tasks in the list of projects.
 - **It costs little.** The screen is drawn 10 times a second only while such a mark is on it, and otherwise once. The terminal gets only the cells that changed.
 - It also turns with `NO_COLOR` and over SSH.
@@ -211,7 +234,7 @@ A click on an item chooses it, a click on the text gives it the keys, and a clic
 A drag over the text or over the reason above it [copies it](#copying-text).
 
 - A signal with `●` is one that you have not looked at, and `○` marks one that you have. Nook remembers it until you leave `nook`. The signals of a new commit, of a recheck, of a retry, or after a conversation have to be looked at again.
-- After a recheck, a retry, or a conversation, the gates of the last run are shown first, and those of the earlier runs at the end. If a conversation about a Passed task changed nothing, no gate ran, so the gates of the run before are first.
+- After a recheck, a retry, or a conversation, the gates of the last run are shown first, and those of the earlier runs at the end. If no gate ran because a conversation [changed nothing](#a-conversation-about-a-task-that-has-stopped), the gates of the run before are first.
 - `▸` in front of a line of the text marks the line that was found, or the one that the chosen signal is about.
 - If a log has only a standard error, that is shown.
 - The log of a step that runs is followed while its end is in view. Scroll up to stay at a place, and press `G` to follow it again.
@@ -398,7 +421,12 @@ In the dialog for a new task, go to `Talk with the agent` with `tab` and press `
 - **What it is told.** Nook gives it what you asked for, why the task stopped, the gates that did not pass and where their output is, the signals, the last note that an agent left for you, and the reason if you rejected the task. It is asked to read that and to wait for you. [`o`](#what-was-asked) shows all of it.
 - **No slot is needed.** It starts also if `max_parallel` tasks run. No other task starts until fewer than `max_parallel` run again.
 - **The end** is that of every conversation: Nook commits the changes and runs the gates, and compares with the commit that the task started from. An approval from before does not count for the new commit.
-- **Nothing changed.** A Passed task is Passed again at once, with the decision it had, and no gate runs. Every other task goes through the gates again.
+- **Nothing happened.** If you sent the agent no message and nothing changed, the task is as it was before, with its state, its reason, its signals, and your decision, and no gate runs. It does not matter how the conversation ended: with `f`, with `s`, because the agent exited, also with an error, or because you stopped the daemon.
+  - `enter` alone, and `/exit`, `/quit`, `exit`, or `quit` are no message. Everything else that you send is one, also the answer to a question of the agent if you type more than `enter`.
+  - A change is a file that is not as it was, a commit, another branch or tag, or a setting of the repository. If Nook cannot tell, the gates run. In a repository with submodules they always run.
+  - Files that Git ignores and those that Nook copied into the worktree, such as `.env`, do not count, because the gates would not commit them either.
+  - If the daemon was killed or crashed during the conversation, the task is Error, as for every task that runs. `c` runs its gates again.
+- **You wrote something, but nothing changed.** A Passed task is Passed again at once, with the decision it had, and no gate runs. Every other task goes through the gates again.
 - `t` lets the agent work alone again, if the task was started so.
 
 A task whose worktree was never ready, for example because the setup failed, has nothing to talk about. Run it again with `t`.
@@ -426,9 +454,9 @@ The line above the screen of the agent says where the conversation stands:
 | `? undecided` | The agent has been quiet for 2 seconds, so it is your turn. The number of files that changed since the start of the conversation follows |
 | `✓ decided` | You pressed `a` |
 
-- **Working or waiting** is a guess. An agent does not say whether it waits for you, so Nook goes by what it prints. One that thinks without moving anything on its screen looks as if it waited.
+- **Working or waiting** is a guess. An agent does not say whether it waits for you, so Nook goes by what it prints. One that thinks without moving anything on its screen looks as if it waited. The board [is more careful](#whose-turn-it-is).
 - **Decided** is a note for yourself. Only you set it, and the next message that you send with `enter` takes it away. The gates run with or without it. Nook forgets it when you leave `nook`.
-- **The end.** When the agent exits by itself, the same happens as after `f`. Claude Code exits when you type `/exit` to it, so the last row says `type /exit end talk, run gates` while you type. A click on that does the same as `f`. After `f`, the exit code of the agent does not matter. If it exits by itself with another code than 0, the task is Error. The screen stays open and shows the gate that runs and then the result. `s` stops the task without running the gates.
+- **The end.** When the agent exits by itself, the same happens as after `f`. Claude Code exits when you type `/exit` to it, so the last row says `type /exit end talk, run gates` while you type. A click on that does the same as `f`. After `f`, the exit code of the agent does not matter. If it exits by itself with another code than 0, the task is Error, unless [nothing happened](#a-conversation-about-a-task-that-has-stopped). The screen stays open and shows the gate that runs and then the result. `s` stops the task without running the gates.
 - **The size.** The agent gets the size of its area and draws again when your window changes. If it is also open elsewhere, the last one that was opened or changed sets the size.
 - **The mouse.** The agent gets clicks and the wheel if it asks for them. Otherwise the wheel scrolls, and a drag [copies text](#copying-text). Over the changes the wheel always scrolls them, also while you type, and a click on them stops typing.
 - **Colors.** What the agent draws keeps its own colors. With `NO_COLOR`, only bold, underlined, and reversed text is left.
@@ -644,7 +672,7 @@ The fields for finding and for a command have one line, and so have the note of 
 | `ctrl+w`, `alt+backspace`, `ctrl+backspace` | Deletes the word before the cursor |
 | `ctrl+u` | Deletes to the start of the line |
 
-- A long line is shown on several rows, broken between words. Text without spaces is broken at any wide character, and a word that is wider than a row is cut. What is sent has none of these breaks.
+- A long line is shown on several rows, broken between words. Chinese and Japanese have no spaces and are broken at any wide character. Korean and Hindi words stay whole, and Thai is broken at its spaces. A word that is wider than a row is cut. What is sent has none of these breaks.
 - A character is what a person takes for one. A Thai letter with its vowel signs, a letter with its accent, a flag, and a family emoji are each one step.
 - Words follow the Unicode rules, which use no dictionary. In Chinese, in Thai, and in the kanji and hiragana of Japanese, a step can be a single character.
 - Pasted text never sends, if the terminal marks it as pasted (bracketed paste), as current terminals do. Its line breaks and tabs reach the agent unchanged. Escape sequences and other control characters are removed from it. A field of one line turns line breaks and tabs into spaces.
@@ -662,11 +690,11 @@ The keys are English letters. Full-width letters and the full-width space work t
 
 ## Notifications
 
-When a task begins to need you, in any project of the list, Nook sends a notification and a sound through your terminal. A task needs you when it becomes Needs review, Failed, or Error, or when its [pull request](#after-the-pull-request-is-open) does. This also works over SSH.
+When a task begins to need you, in any project of the list, Nook sends a notification and a sound through your terminal. A task needs you when it becomes Needs review, Failed, or Error, when its [pull request](#after-the-pull-request-is-open) does, or when the agent of a conversation begins to [wait for you](#whose-turn-it-is). This also works over SSH.
 
 - The notification names the project, the task, and the reason. Nook waits 2 seconds for other tasks. If several need you by then, there is one notification with their number.
 - While the terminal has the focus, there is only the sound. A terminal that does not report its focus gets both.
-- Nothing is sent when a task starts or passes, when you stopped or rejected it yourself, or for tasks that already waited when you opened `nook` or when it connected to the daemon again.
+- Nothing is sent when a task starts or passes, when you stopped or rejected it yourself, for an agent that waits while its conversation is on the screen, or for tasks that already waited when you opened `nook` or when it connected to the daemon again.
 - **The terminal UI has to be open.** The daemon sends nothing by itself.
 
 Both are on. Turn them off in `~/.nook/nook.toml`, and open `nook` again:

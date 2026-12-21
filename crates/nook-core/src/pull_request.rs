@@ -461,7 +461,7 @@ fn without_login(url: &str) -> String {
 fn body_for(details: &TaskDetails) -> String {
     let checks = details.checks.iter();
     let gates: Vec<String> = checks
-        .filter(|check| check.run == details.runs)
+        .filter(|check| check.run == details.back_in_run.unwrap_or(details.runs))
         .map(|check| {
             let mark = match check.result.outcome {
                 CheckOutcome::Passed => "✓",
@@ -774,15 +774,17 @@ fn run(command: Command, input: &[u8], limit: Duration) -> io::Result<Output> {
 mod tests {
     use std::collections::HashSet;
     use std::path::PathBuf;
+    use std::time::Duration;
 
     use super::{
         added_to, body_for, commit_to_push, parse_url, push_failure, query_value, without_login,
     };
     use crate::Error;
-    use crate::event::PullRequest;
+    use crate::config::OnFail;
+    use crate::event::{CheckOutcome, CheckResult, PullRequest};
     use crate::fix::Fault;
     use crate::issue::Issue;
-    use crate::status::{AgentReport, TaskDetails, TaskReport};
+    use crate::status::{AgentReport, CheckReport, TaskDetails, TaskReport};
     use crate::task::{TaskId, TaskState};
     use crate::transition::transitions;
 
@@ -937,13 +939,18 @@ mod tests {
 
     /// The text for a task that had `runs` runs, of which the agent had `agent_runs`.
     fn body(runs: u32, agent_runs: Vec<AgentReport>, issue: Option<Issue>) -> String {
-        body_for(&TaskDetails {
+        body_for(&described(runs, agent_runs, issue))
+    }
+
+    fn described(runs: u32, agent_runs: Vec<AgentReport>, issue: Option<Issue>) -> TaskDetails {
+        TaskDetails {
             task: TaskReport {
                 id: TaskId::new(7).unwrap(),
                 branch: "nook/7".to_owned(),
                 state: TaskState::Passed,
                 reason: String::new(),
                 waiting_check: None,
+                activity: None,
             },
             worktree: PathBuf::new(),
             agent: None,
@@ -955,6 +962,7 @@ mod tests {
             agent_runs,
             commit: None,
             runs,
+            back_in_run: None,
             checks: Vec::new(),
             unfinished_checks: Vec::new(),
             limits: Vec::new(),
@@ -967,7 +975,37 @@ mod tests {
             pull_request_unreachable: None,
             push_failed: None,
             logs: Vec::new(),
-        })
+        }
+    }
+
+    #[test]
+    fn the_gates_are_those_of_the_last_run_or_of_the_one_that_the_state_is_from() {
+        let check = |run, name: &str| CheckReport {
+            step: String::new(),
+            run,
+            result: CheckResult {
+                name: name.to_owned(),
+                on_fail: OnFail::Fail,
+                outcome: CheckOutcome::Passed,
+                exit_code: Some(0),
+                duration: Duration::ZERO,
+                timeout: None,
+                taken_from: None,
+                commit: "c0ffee".to_owned(),
+                config_commit: "c0f1".to_owned(),
+                env_hash: "e1".to_owned(),
+            },
+        };
+        let mut details = TaskDetails {
+            checks: vec![check(1, "first"), check(2, "second")],
+            ..described(2, Vec::new(), None)
+        };
+        assert!(body_for(&details).contains("- gates: ✓ second\n"));
+
+        // Nothing happened in the conversation that was run 3.
+        details.runs = 3;
+        details.back_in_run = Some(2);
+        assert!(body_for(&details).contains("- gates: ✓ second\n"));
     }
 
     fn block(heading: &str, text: &str) -> String {

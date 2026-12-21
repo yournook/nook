@@ -1,9 +1,9 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ Queued      Waits until a slot is free.         │m
-  │ The projects           │ Working     The agent or the gates run, or you  │m
-  │ The line on a card     │             talk to the agent.                  │h
-  │ Gates                  │ Needs you   Nothing moves until you decide.     │h
+  │ The projects           │ Working     An agent or a gate runs. "quiet 4m" │m
+  │ The line on a card     │             is how long it printed nothing.     │h
+  │ Gates                  │ Needs you   Waits for you to decide or answer.  │h
   │ Approve, reject, drop  │ Ready       It passed. What is left is its pull │m
   │ Talking to the agent   │             request.                            │h
  W│ GitHub                 │ closed      Merged, cleaned, or dropped.        │

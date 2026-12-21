@@ -280,8 +280,21 @@ pub fn drop_task(id: TaskId, note: Option<String>) -> anyhow::Result<()> {
 pub fn stop(id: TaskId) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?.name;
-    let task = client::connect(&nook)?.request_task(&Request::StopTask { project, task: id })?;
+    let mut connection = client::connect(&nook)?;
+    let request = Request::StopTask {
+        project: project.clone(),
+        task: id,
+    };
+    let task = connection.request_task(&request)?;
     if task.state != TaskState::Error {
+        if connection.task_details(project, id)?.back_in_run.is_some() {
+            println!(
+                "stopped the conversation about task {id}, in which nothing happened. It is {} as before: {}",
+                task.state,
+                one_line(&task.reason)
+            );
+            return Ok(());
+        }
         bail!(
             "task {id} ended before it could be stopped, and is {}: {}",
             task.state,

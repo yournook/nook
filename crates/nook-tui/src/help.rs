@@ -58,10 +58,10 @@ const COLUMNS: Page = Page {
             colored("Queued", "Waits until a slot is free.", Hue::Dim),
             colored(
                 "Working",
-                "The agent or the gates run, or you talk to the agent.",
+                "An agent or a gate runs. \"quiet 4m\" is how long it printed nothing.",
                 Hue::Blue,
             ),
-            says("Needs you", "Nothing moves until you decide."),
+            says("Needs you", "Waits for you to decide or answer."),
             colored(
                 "Ready",
                 "It passed. What is left is its pull request.",
@@ -204,9 +204,9 @@ const TALKING: Page = Page {
             says("a", "Marks it as decided, for yourself."),
             says(
                 "f",
-                "Ends the conversation, commits the changes, and runs the gates. \
-                         If the task passes, a pull request opens. Later, i starts a \
-                         new conversation.",
+                "Ends the conversation. Then the gates run, and if they pass, \
+                         a PR opens. If you said nothing and nothing changed, all \
+                         is as before.",
             ),
             says("q", "Only leaves. The agent goes on."),
         ],

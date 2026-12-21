@@ -18,6 +18,7 @@ use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
 use nook_core::transition::Trigger;
+use nook_core::turn::Turn;
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
@@ -39,14 +40,6 @@ const SCROLLBACK: usize = 5000;
 
 /// How far the wheel moves the screen.
 const WHEEL_ROWS: usize = 3;
-
-/// An agent that has printed nothing for this long waits for the user. One that
-/// works moves something on its screen all the time.
-const QUIET: Duration = Duration::from_secs(2);
-
-/// What an agent that waited prints this soon after something was typed only shows
-/// what was typed.
-const ECHO: Duration = Duration::from_millis(500);
 
 /// What the agent writes to the clipboard this soon after the button of the mouse was
 /// released in its screen is what the user has selected there.
@@ -82,10 +75,7 @@ pub(crate) struct Talk {
     pub(crate) parser: Parser<FromAgent>,
     /// The size that the agent was given last, once there was one to give.
     size: Option<TerminalSize>,
-    /// When the agent last did something on its own, or got a message.
-    active_at: Option<SystemTime>,
-    /// When the agent was last given a reason to draw without working.
-    stirred_at: SystemTime,
+    turn: Turn,
     /// When the agent was told that the button of the mouse was released, as long as it
     /// may write the clipboard for that.
     released_at: Option<SystemTime>,
@@ -207,8 +197,7 @@ impl Talk {
             phase: Phase::Waiting,
             parser: Parser::new_with_callbacks(rows, cols, SCROLLBACK, FromAgent::default()),
             size: None,
-            active_at: None,
-            stirred_at: now,
+            turn: Turn::new(now),
             released_at: None,
             changes: TalkChanges::default(),
             chosen: None,
@@ -229,7 +218,7 @@ impl Talk {
     /// Whether the agent seems to work. It says nothing about that itself, so this
     /// only looks at when it printed something.
     pub(crate) fn works(&self, now: SystemTime) -> bool {
-        self.is_open() && is_within(self.active_at, QUIET, now)
+        self.is_open() && self.turn.works(now)
     }
 
     /// The part that is shown if there is room for one, and that the keys of the UI
@@ -258,13 +247,6 @@ impl Talk {
     /// Gives the agent the keys, and shows its terminal.
     fn type_to_agent(&mut self) {
         (self.phase, self.chosen) = (Phase::Typing, None);
-    }
-
-    /// Takes in that the agent printed something.
-    fn printed(&mut self, now: SystemTime) {
-        if self.works(now) || !is_within(Some(self.stirred_at), ECHO, now) {
-            self.active_at = Some(now);
-        }
     }
 
     /// Shows `rows` more rows of what scrolled away from the terminal, or fewer.
@@ -415,6 +397,7 @@ impl App {
     pub(crate) fn open_talk(&mut self, id: TaskId) {
         self.spaces.shown_mut().select(id);
         self.open_details();
+        self.notifier.forget(self.spaces.shown().number, id);
         self.talk = Some(Talk::new(self.next_number(), id, self.clock));
     }
 
@@ -464,11 +447,12 @@ impl App {
             return;
         };
         talk.parser.screen_mut().set_scrollback(0);
-        talk.stirred_at = now;
         if is_message {
-            talk.active_at = Some(now);
+            talk.turn.told(now);
             let id = talk.task;
             self.set_decided(id, false);
+        } else {
+            talk.turn.stirred(now);
         }
         self.to_session.push(Command::Type(bytes));
     }
@@ -627,13 +611,13 @@ impl App {
             What::Message(Response::SessionResized(size)) => {
                 if talk.phase == Phase::Waiting {
                     talk.type_to_agent();
-                    talk.stirred_at = now;
+                    talk.turn.stirred(now);
                 }
                 talk.parser.screen_mut().set_size(size.rows, size.cols);
             }
             What::Message(Response::SessionOutput { bytes }) => {
                 talk.parser.process(&bytes);
-                talk.printed(now);
+                talk.turn.printed(now);
                 let copied = talk.parser.callbacks_mut().take();
                 let may_copy = is_within(talk.released_at, COPIES_WITHIN, now);
                 if let Some(text) = copied.filter(|_| may_copy)
@@ -673,7 +657,7 @@ impl App {
                 // The way to the agent may not be open before.
                 Some(_) if !talk.is_open() => return,
                 Some(_) => {
-                    talk.stirred_at = now;
+                    talk.turn.stirred(now);
                     self.to_session.push(Command::Resize(size));
                 }
             }
@@ -770,7 +754,7 @@ mod tests {
         MouseEventKind,
     };
 
-    use super::{Answered, ECHO, Phase, QUIET, control};
+    use super::{Answered, Phase, control};
     use crate::app::{App, Bottom};
     use crate::asker::{Answer, Ask};
     use crate::fixtures::{
@@ -949,7 +933,8 @@ mod tests {
 
         press(&mut app, KeyCode::Enter);
         assert!(status(&mut app, later).contains("⠋ working"));
-        assert!(status(&mut app, later + QUIET).contains("? undecided"));
+        let quiet = later + Duration::from_secs(2);
+        assert!(status(&mut app, quiet).contains("? undecided"));
     }
 
     #[test]
@@ -981,17 +966,18 @@ mod tests {
 
         // The echo of what is typed is no work.
         press(&mut app, KeyCode::Char('x'));
-        app.clock = start + ECHO / 2;
+        let echo = start + Duration::from_millis(250);
+        app.clock = echo;
         print(&mut app, "x");
-        assert!(status(&mut app, start + ECHO / 2).contains("? undecided"));
+        assert!(status(&mut app, echo).contains("? undecided"));
 
         press(&mut app, KeyCode::Enter);
-        for step in 1..5 {
-            let at = start + QUIET / 2 * step;
-            assert!(status(&mut app, at).contains("▸ working"), "{step}");
+        for second in 1..5 {
+            let at = start + Duration::from_secs(second);
+            assert!(status(&mut app, at).contains("▸ working"), "{second}");
             print(&mut app, ".");
         }
-        let quiet = start + QUIET / 2 * 4 + QUIET;
+        let quiet = start + Duration::from_secs(6);
         assert!(status(&mut app, quiet).contains("? undecided"));
 
         // It can also begin by itself.

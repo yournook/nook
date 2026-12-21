@@ -1074,8 +1074,10 @@ impl App {
     /// task that needs the user is chosen in place of one that does not need them
     /// anymore, unless a pull request is offered for that.
     fn go_on(&mut self, purpose: Purpose, response: &Response, place: usize, goes_on: bool) {
-        let (Response::Task(task) | Response::TaskDropped { task, .. }) = response else {
-            return;
+        let task = match response {
+            Response::Task(task) => task,
+            Response::TaskDropped { task, .. } => task.as_ref(),
+            _ => return,
         };
         if purpose == Purpose::New {
             self.details = None;
@@ -1394,7 +1396,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
                 task.id, pull_request.number
             ));
         }
-        Response::TaskDropped { task, outcome, .. } => (task, Some(outcome)),
+        Response::TaskDropped { task, outcome, .. } => (task.as_ref(), Some(outcome)),
         Response::IssueOpened(opened) => {
             let number = opened.issue.number;
             return Bottom::done(match purpose.task() {
@@ -1427,11 +1429,9 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
         Purpose::Act(Action::Reject, _) => {
             format!("Rejected task {id}. t runs the agent again.")
         }
+        // It ended by itself, or it is as before a conversation in which nothing happened.
         Purpose::Act(Action::Stop, _) if task.state != TaskState::Error => {
-            let state = task.state;
-            return Bottom::Wrong(format!(
-                "Task {id} ended before it could be stopped, and is {state}."
-            ));
+            return Bottom::Message(format!("Task {id} has ended, and is {}.", task.state));
         }
         Purpose::Act(Action::Stop, _) => format!("Stopped task {id}."),
         Purpose::Act(Action::Fix, _) if waits => {
@@ -1895,6 +1895,35 @@ mod tests {
     }
 
     #[test]
+    fn a_merge_cannot_be_confirmed_before_it_was_shown() {
+        let mut app = ready_to_merge("m");
+        let shown = screen(&mut app, (120, 34));
+        assert!(
+            shown.contains("Merge the pull request of task 1?"),
+            "{shown}"
+        );
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(app.form.as_ref().unwrap().error, None);
+
+        let Some(Ask::MergePlan { form, .. }) = app.asks.pop() else {
+            panic!("the daemon was not asked");
+        };
+        let plan = Ok(merge_plan());
+        app.answered(Answer::MergePlan { form, plan });
+        // There is no room for the dialog.
+        render(&mut app, 10, 4);
+        press(&mut app, KeyCode::Enter);
+        nothing_sent_yet(&mut app, "GitHub has just answered. Look at it first.");
+    }
+
+    #[test]
+    fn the_list_of_keys_names_the_pull_request_that_is_merged_or_closed() {
+        let shown = screen(&mut ready_to_merge(" "), (120, 34));
+        assert!(shown.contains("merge PR #40"), "{shown}");
+        assert!(shown.contains("close PR #40"), "{shown}");
+    }
+
+    #[test]
     fn the_arrows_and_a_click_choose_how_it_is_merged() {
         use MergeMethod::{Merge, Rebase, Squash};
         for (keys, method) in [
@@ -2153,6 +2182,14 @@ mod tests {
         done(&mut app, sent, task(1, TaskState::Passed, "why", 1).task);
         assert!(app.details.is_some());
         let said = "Closed the pull request of task 1. t does it again, D drops it.";
+        assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
+
+        // One that failed goes on with its own problem.
+        type_keys(&mut app, "X");
+        press(&mut app, KeyCode::Enter);
+        let sent = only_request(&mut app);
+        done(&mut app, sent, task(1, TaskState::Failed, "why", 1).task);
+        let said = "Closed the pull request of task 1.";
         assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
     }
 
@@ -3436,6 +3473,9 @@ mod tests {
             let stays = Bottom::Message(said.to_owned());
             assert_eq!(answer(act(action), ended), stays);
         }
+        // Such as after a conversation in which nothing happened.
+        let as_before = Bottom::Message("Task 1 has ended, and is failed.".to_owned());
+        assert_eq!(answer(act(Action::Stop), TaskState::Failed), as_before);
     }
 
     #[test]

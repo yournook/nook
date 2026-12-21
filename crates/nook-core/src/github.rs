@@ -8,7 +8,7 @@ use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::time::Duration;
 
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt as _;
@@ -75,7 +75,12 @@ impl GitHub<'_> {
         let request = json!({ "query": query, "variables": { "owner": owner, "name": name } });
         let args = ["graphql", "--input", "-"];
         let output = self.call(&args, request.to_string().as_bytes())?;
-        // `gh` fails also if GitHub has only a part of what was asked, and prints that part.
+        if !output.status.success()
+            && !misses_only_whole_entries(&output.stdout)
+            && let Some(failure) = self.failure(&output)
+        {
+            return Err(failure);
+        }
         let answer: Answer<T> = parsed(&output.stdout)
             .map_err(|unreadable| self.failure(&output).unwrap_or(unreadable))?;
         Ok(answer.data.repository)
@@ -148,6 +153,28 @@ struct Data<T> {
     repository: Option<T>,
 }
 
+/// Whether `answer`, with which `gh` failed, only lacks whole fields of the query, such as
+/// a pull request that GitHub does not show. For a part of one that GitHub could not read,
+/// such as its reviews, it sends `null`, which must not be read as "there are none".
+fn misses_only_whole_entries(answer: &[u8]) -> bool {
+    serde_json::from_slice::<Failed>(answer).is_ok_and(|failed| {
+        let mut paths = failed.errors.iter().map(|error| error.path.len());
+        // `repository`, or `repository` and the name of a field in the query.
+        paths.all(|depth| (1..=2).contains(&depth))
+    })
+}
+
+#[derive(Deserialize)]
+struct Failed {
+    errors: Vec<Failure>,
+}
+
+#[derive(Deserialize)]
+struct Failure {
+    /// The keys and indexes that lead to what is missing.
+    path: Vec<IgnoredAny>,
+}
+
 /// A field that GitHub always sends, and sends as `null` if there is nothing. Without this,
 /// serde reads a field that is missing as `null`, and Nook would go on with an answer that
 /// lost it.
@@ -187,17 +214,18 @@ pub(crate) fn run(command: Command, input: &[u8], limit: Duration) -> io::Result
             .stderr(Stdio::piped())
             .kill_on_drop(true);
         let mut child = spawn(&mut command)?;
-        if let Some(mut stdin) = child.stdin.take() {
-            // A program that has ended already says itself why.
-            let _ = stdin.write_all(input).await;
-        }
-        timeout(limit, child.wait_with_output())
-            .await
-            .unwrap_or_else(|_| {
-                let seconds = limit.as_secs();
-                let message = format!("no answer after {seconds} seconds");
-                Err(io::Error::new(io::ErrorKind::TimedOut, message))
-            })
+        let answer = async {
+            if let Some(mut stdin) = child.stdin.take() {
+                // A program that has ended already says itself why.
+                let _ = stdin.write_all(input).await;
+            }
+            child.wait_with_output().await
+        };
+        timeout(limit, answer).await.unwrap_or_else(|_| {
+            let seconds = limit.as_secs();
+            let message = format!("no answer after {seconds} seconds");
+            Err(io::Error::new(io::ErrorKind::TimedOut, message))
+        })
     })
 }
 
@@ -259,12 +287,16 @@ pub(crate) fn parse_url(url: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::io::ErrorKind;
+    use std::process::Command;
+    use std::time::Duration;
+
     use nook_test_support::{TempHome, write_executable};
     use serde_json::{Value, json};
     use tokio::runtime::Builder;
     use tokio::task::spawn_blocking;
 
-    use super::{GitHub, parse_url, query_value};
+    use super::{GitHub, parse_url, query_value, run};
     use crate::Error;
     use crate::environment::Environment;
 
@@ -286,6 +318,20 @@ mod tests {
         let runtime = Builder::new_current_thread().enable_all().build().unwrap();
         let found = runtime.block_on(async { spawn_blocking(work).await });
         found.unwrap().map_err(|error| error.to_string())
+    }
+
+    #[test]
+    fn a_program_that_does_not_read_its_input_is_stopped_after_the_limit() {
+        let runtime = Builder::new_current_thread().enable_all().build().unwrap();
+        // More than fits into the pipe.
+        let input = vec![b'x'; 1 << 20];
+        let work = move || {
+            let mut sleep = Command::new("sleep");
+            sleep.arg("30");
+            run(sleep, &input, Duration::from_millis(100))
+        };
+        let result = runtime.block_on(async { spawn_blocking(work).await });
+        assert_eq!(result.unwrap().unwrap_err().kind(), ErrorKind::TimedOut);
     }
 
     #[test]

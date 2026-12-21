@@ -27,10 +27,10 @@ use crate::fixtures::{
     failed_and_in_conflict, first_try, four_projects, github, give_results, in_state,
     last_gate_waits, like_the_design, like_the_design_with_pull_requests, main_moved_on, managing,
     many_projects, mika_asks_for_changes, named, no_plan, no_project, note_screens, now, open,
-    press_keys, pull_request, pull_request_of_a_retry, put, render, render_at, results,
-    review_details, second_gate_failed, several_signals, talk_to, talking_like_the_design, task,
-    tell, test_fails_on_github, text, text_like_the_design, third_gate_runs, usage, verifying,
-    with_check, with_review,
+    press_keys, pull_request, pull_request_of_a_retry, put, ready_pull_requests, render, render_at,
+    results, review_details, second_gate_failed, several_signals, talk_to, talking_like_the_design,
+    task, tell, test_fails_on_github, text, text_like_the_design, third_gate_runs, usage,
+    verifying, with_check, with_review,
 };
 use crate::help::Topic;
 use crate::parts::control;
@@ -295,7 +295,7 @@ fn what_was_asked_has_every_run_and_what_nook_added() {
 #[test]
 fn a_note_of_the_agent_is_on_the_card_in_the_details_and_in_the_question() {
     for size in SIZES {
-        for at in 0..4 {
+        for at in 0..5 {
             let screen = || {
                 let mut screens = note_screens(Scheme::Dark, size).into_iter();
                 screens.nth(at).unwrap()
@@ -390,6 +390,20 @@ fn a_board_shows_which_pull_requests_need_the_user_and_which_do_not() {
             "board-pull-request",
             &TWO,
             &like_the_design_with_pull_requests(),
+            0,
+            size,
+        );
+    }
+}
+
+#[test]
+fn the_cards_say_whether_each_pull_request_can_be_merged() {
+    // The cards of 160 columns are wide enough for the steps.
+    for size in [SIZES[0], SIZES[1], (160, 40)] {
+        golden(
+            "board-ready-pull-requests",
+            &["dark", "light", "plain"],
+            &ready_pull_requests(),
             0,
             size,
         );

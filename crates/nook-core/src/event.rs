@@ -109,6 +109,29 @@ pub enum Event {
     /// request. It leaves that to the user from then on.
     #[serde(rename = "push_failed")]
     PushFailed(PushFailed),
+    /// The user opened an issue on GitHub from the note of a run, after they had seen
+    /// it.
+    #[serde(rename = "issue_opened")]
+    IssueOpened(IssueOpened),
+}
+
+/// The data of [`Event::IssueOpened`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IssueOpened {
+    /// The run whose note the issue is from.
+    pub run: u32,
+    /// The issue.
+    #[serde(flatten)]
+    pub issue: NoteIssue,
+}
+
+/// An issue that was opened from a note.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NoteIssue {
+    /// Its number in the repository.
+    pub number: u64,
+    /// Its page.
+    pub url: String,
 }
 
 /// The data of [`Event::TaskCreated`].

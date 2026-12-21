@@ -9,7 +9,7 @@
  ┃│   checks failed: "mutants" did not finish in 45m                         │┃
  ┃│ gates                                                                    │┃
  ┃│   ✓ lint                                                            2.3s │┃
- ┃│ ▸ ✗ mutants  did not finish in 45m                               2700.0s │┃
+ ┃│ ▸ ✗ mutants  did not finish in 45m                                       │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 7 more ─╯┃
  ┃╭─ log of mutants, standard output ────────────────────────────────────────╮┃
  ┃│ the output in /logs/check-2.stdout                                       │┃
@@ -141,9 +141,7 @@
 11:32-33 211 on 237 bold
 11:34-34 on 237
 11:35-37 211 on 237 bold
-11:38-68 on 237
-11:69-75 103 on 237
-11:76-76 on 237
+11:38-76 on 237
 11:77-78 211
 12:1-65 211
 12:67-67 103

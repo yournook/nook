@@ -39,13 +39,15 @@ status() {
     read -r head < "$dir/app.git/refs/heads/$(cat "$pull.head")"
     head=$(part merged-head "$head")
     if [ -e "$dir/undecided" ]; then
-        mergeable=UNKNOWN
+        mergeable=UNKNOWN merge_state=UNKNOWN
     elif in_app merge-tree --write-tree "$head" "$base" > /dev/null; then
-        mergeable=MERGEABLE
+        mergeable=MERGEABLE merge_state=CLEAN
     else
-        mergeable=CONFLICTING
+        mergeable=CONFLICTING merge_state=DIRTY
     fi
     printf '"state":"%s","mergeable":"%s","headRefOid":"%s",' "$(part state OPEN)" "$mergeable" "$head"
+    printf '"isDraft":%s,"mergeStateStatus":"%s","reviewDecision":null,' \
+        "$(part draft false)" "$merge_state"
     printf '"baseRefName":"main","baseRef":{"target":{"oid":"%s"}},' "$base"
     printf '"latestOpinionatedReviews":%s,' "$(part opinions "$none")"
     printf '"reviews":%s,"reviewThreads":%s,"comments":%s,' \
@@ -104,6 +106,18 @@ graphql)
 'repos/yournook/app/issues?state=open&per_page=100&page='*)
     page="${4##*=}"
     if [ -e "$dir/issues/$page.json" ]; then cat "$dir/issues/$page.json"; else echo '[]'; fi
+    ;;
+'repos/yournook/app/issues')
+    [ "$5 $6 $7 $8" = '--method POST --input -' ]
+    request=$(cat)
+    if [ -e "$dir/no-issues" ]; then
+        echo 'gh: Issues are disabled for this repo (HTTP 410)' >&2
+        exit 1
+    fi
+    number=$(($(ls "$dir/opened" | grep -c 'json$' || true) + 61))
+    printf '%s' "$request" > "$dir/opened/$number.json"
+    printf '{"number":%s,"html_url":"https://github.com/yournook/app/issues/%s"}' \
+        "$number" "$number"
     ;;
 'repos/yournook/app/pulls')
     [ "$5 $6 $7 $8" = '--method POST --input -' ]
@@ -180,7 +194,7 @@ impl FakeGitHub {
     #[must_use]
     pub fn new(home: &Path) -> Self {
         let dir = home.join("github");
-        for part in ["bin", "pulls", "issues", "logs"] {
+        for part in ["bin", "pulls", "issues", "opened", "logs"] {
             fs::create_dir_all(dir.join(part)).expect("the directory should be created");
         }
         git(&dir, &["init", "-q", "--bare", "-b", "main", "app.git"]);
@@ -243,6 +257,30 @@ impl FakeGitHub {
             }
             all.push(fs::read_to_string(file).expect("the request should be read"));
         }
+    }
+
+    /// The JSON that each issue was opened with, in order. The first one is #61.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a request cannot be read.
+    #[must_use]
+    pub fn opened_issues(&self) -> Vec<Value> {
+        let mut all = Vec::new();
+        loop {
+            let file = self.dir.join(format!("opened/{}.json", all.len() + 61));
+            if !file.exists() {
+                return all;
+            }
+            let text = fs::read_to_string(file).expect("the request should be read");
+            all.push(serde_json::from_str(&text).expect("the request should be JSON"));
+        }
+    }
+
+    /// Makes GitHub refuse every new issue as it does where issues are turned off, until
+    /// it is called with `false`.
+    pub fn refuse_issues(&self, refuses: bool) {
+        self.set("no-issues", refuses.then_some(""));
     }
 
     /// Replaces the open issues, each as its number, title, text, and labels, from the
@@ -337,6 +375,11 @@ impl FakeGitHub {
         let head = self.branch(&self.head(number));
         let head = head.expect("the branch of the pull request should exist");
         self.set_part(number, &format!("checks-{head}"), &rollup);
+    }
+
+    /// Makes pull request `number` a draft, or one that is ready for review.
+    pub fn set_draft(&self, number: u64, is_draft: bool) {
+        self.set_part(number, "draft", &json!(is_draft));
     }
 
     /// Gives the job `job` the log `text`.

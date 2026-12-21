@@ -50,7 +50,28 @@ For a task [from an issue](#tasks-from-an-issue), the issue follows the number o
 | `!` | Error | Stopped with an error |
 | `-` | | Not needed: no one had to decide |
 
-`PR` is `✓` once the [pull request](#pull-requests) has the last commit of the task, and `·` before. What happens to it on GitHub is [on the card and in the details](#after-the-pull-request-is-open).
+`PR` is `✓` once the [pull request](#pull-requests) can be merged now. What happens to it on GitHub is [on the card and in the details](#after-the-pull-request-is-open).
+
+| The pull request | Step |
+|---|---|
+| There is none yet, or it lacks the last commit | `·PR`, dim |
+| It is from an earlier run, and the task works again | `·PR`, dim |
+| Checks run, or GitHub has not decided yet | `▸PR`, blue |
+| It needs you: a check failed, a conflict, changes requested, closed without a merge | `?PR`, yellow, in Needs you |
+| A rule of GitHub stops the merge: a draft, a required approval | `·PR`, yellow, and the card says why |
+| It can be merged | `✓PR`, green |
+| It was merged | `✓PR`, green |
+
+A card that is wide enough has the number of the pull request in the step, such as `✓PR #213`, and then its reason leaves the number out:
+
+```
+╭─ ✓ 8 ─ issue #199 ─────── 3m ─╮
+│ Show the issue of a task on … │
+│ ✓ ready to merge              │
+╰ ✓agent ✓gates ✓you ✓PR #213 ──╯
+```
+
+A narrower card has `✓PR`, and its reason begins with the number: `PR #213 ✓ ready to merge`.
 
 ### The mark that turns
 
@@ -245,6 +266,18 @@ If the agent has something that needs a person, it can leave a **note** in that 
 
 The text cannot be turned off or changed, because Nook reads exactly this form.
 
+### An issue from a note
+
+A note is often about something that needs an issue of its own. `I` opens one on GitHub from the note that is chosen in the details, or else from the last note of the task that has no issue yet. `:issue` does the same.
+
+- **Nook fills in the title and the text.** The title is the first line of the note. The text is the whole note, then a line that says which task and which run it comes from, its branch, and its pull request if it has one in the same repository. If the note was cut, the text says so. You can change both, and `tab` goes from one to the other.
+- **You see what is sent.** The dialog shows the repository, and that anyone who can read it can read the issue. The title and the text are sent as the dialog shows them. Only the spaces around the title go. `up` and `down` in the text go through all of it.
+- **Paths of your machine.** If the title or the text names a path in your home folder, such as `/Users/mika/app/log.txt`, the dialog says so in a line that begins with `!`, while you type. It does not stop you from sending it.
+- **Nothing is sent before `enter`.** Nook never opens an issue on its own. `esc` closes the dialog, and nothing is sent.
+- **Once for each note.** The details show `issue #61` beside the note, and the number and the address above its text. `I` then says that it was opened already, and so does the daemon, also for a request from another window.
+- **If it does not work,** the dialog stays open with what you wrote, and says why: `gh` is missing or not logged in, the repository does not allow issues, or it has no remote on GitHub. `enter` tries again.
+- **No labels and no milestone.** Give them on GitHub. Who may not triage the repository cannot set them, and GitHub leaves them out without saying so.
+
 ## The closed tasks
 
 `v` lists the tasks that were merged, cleaned, or dropped, with the last one first: how each ended, and why. Of a dropped task, the reason is your note. Their worktrees are gone, but everything that Nook recorded is still there.
@@ -275,6 +308,7 @@ Each key but `i` opens a dialog, and nothing happens before you confirm it with 
 | `c` | Runs the gates again on the same commit, or gives those that [did not finish](#gates-that-did-not-finish) more time | Needs review, Failed, or Error, if there is a commit and you did not reject the task | `nook task recheck` |
 | `p` | Pushes the task and opens a [pull request](#pull-requests) | Passed, if it has commits that its pull request lacks | `nook task pr`, which does not ask |
 | `D` | Drops the task, with a note if you write one: removes the worktree and keeps the branch and the logs. Cancels a task that has never run | Every open state but Working | `nook task drop` |
+| `I` | Opens [an issue from a note](#an-issue-from-a-note) of the agent | If the agent left a note | |
 
 - **The daemon decides.** A dialog stays open until the daemon has answered. If the task has changed in the meantime and the daemon refuses, the dialog says why, and nothing else happens.
 - **Approve** lists every reason why the task needs you and says how many you have not looked at, also from the board. It can be confirmed once the reasons of the last run have been shown.
@@ -441,7 +475,22 @@ The text is written when the pull request is opened. A later run does not change
 
 ### After the pull request is open
 
-Nook asks GitHub about once a minute, and right after a push. The details show the checks, the reviews, and the comments. The task stays Passed whatever GitHub says, but it moves to Needs you if something is wrong, and the card says what:
+Nook asks GitHub about once a minute, and right after a push. The details show the checks, the reviews, and the comments. While nothing is wrong, the task stays in Ready, and the card, the details, and `nook status` say whether it can be merged:
+
+| On GitHub | The card says |
+|---|---|
+| A check runs | `PR #40 ▸ checks run` |
+| GitHub has not answered about the last commit yet | `PR #40 ▸ waits for GitHub` |
+| Every check passed or was skipped, and it can be merged | `PR #40 ✓ ready to merge` |
+| It has no checks, and it can be merged | `PR #40 ✓ ready to merge` |
+| Every check passed, and a rule stops the merge | `PR #40 ✓ checks passed, draft`, or `needs an approval`, `behind main`, `blocked by a rule` |
+| It has no checks, and a rule stops the merge | `PR #40 draft` |
+
+- **Right after a push,** GitHub may not have registered the checks of the commit yet. A commit without checks counts as one without any only two minutes after Nook pushed it, and until then the card says `▸ waits for GitHub`.
+- **What GitHub says counts only for the last commit** that Nook pushed. If it still talks about an earlier one, the card waits.
+- **`behind main`** is there only if the repository requires a branch to be up to date before a merge.
+
+The task stays Passed whatever GitHub says, but it moves to Needs you if something is wrong, and the card says what:
 
 | The card says | What you can do |
 |---|---|
@@ -456,7 +505,7 @@ Nook asks GitHub about once a minute, and right after a push. The details show t
 - **It goes back to Ready on its own** when nothing is wrong anymore, for example after a check passed that was run again. Until then it stays where it is, also while that check runs or while GitHub has not decided about a conflict. A request for changes is answered by a push, and counts again with the next review.
 - **Every check counts,** also one that GitHub does not require. One that was cancelled or timed out has failed, and one that was skipped has passed. Only people who can write to the repository can request changes.
 - **When the pull request is merged,** the task is closed as merged and leaves the board. Its worktree and its local branch are removed, and its logs stay. Changes that were not committed are committed to the branch first. The branch stays if its last commit is not the one that GitHub merged, for example because of such changes, if another worktree has it checked out, or if Git cannot delete it. [The list of closed tasks](#the-closed-tasks) then says why. It does not matter whether your local base branch has the merge, or whether it was a squash or a rebase. A task that ended in an error after its last push stays, because it can hold work that was never checked.
-- **If GitHub does not answer,** the details show what it said last and how old that is. No task moves because of it, and Nook asks less often until there is an answer.
+- **If GitHub does not answer,** the card keeps its last mark and says how old it is, such as `PR #40 ✓ ready to merge, as of 5m ago`, and the details show what GitHub said last. No task moves because of it, and Nook asks less often until there is an answer.
 - A pull request that was closed and opened again on GitHub is followed again after `p`.
 
 ## Gates
@@ -547,7 +596,7 @@ A click on `✕` or outside closes it too. The screen behind it is as it was. In
 
 ## Commands
 
-`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `fix`, `retry`, `recheck`, `pr`, or `drop`. `:talk` does the same as `i`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
+`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `fix`, `retry`, `recheck`, `pr`, or `drop`. `:talk` does the same as `i`, `:issue` the same as `I`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
 
 - Text after `new`, `approve`, `retry`, and `drop` is put into the dialog: `:new Fix the login`.
 - `:reject <reason>` rejects the task at once. If another task was chosen while you typed, nothing happens.

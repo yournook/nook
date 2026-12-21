@@ -24,6 +24,11 @@ type Key = (&'static str, u64);
 /// The projects `app` and `web`. Each has the check `quick` and then the exclusive
 /// check `heavy`, which runs until the test lets it exit, and fails with code 9 if
 /// another one runs.
+///
+/// `heavy` leaves nothing behind wherever a signal stops it. It sets its traps before
+/// anything else. The shell itself creates `runs` (no child process that a signal could
+/// end halfway) and writes its own PID into it, and the trap removes `runs` only if that
+/// PID is in it.
 struct Fixture {
     home: TempHome,
     nook: NookDir,
@@ -42,9 +47,11 @@ impl Fixture {
             &script,
             &format!(
                 "#!/bin/sh\n\
-                 mkdir '{dir}/runs' || exit 9\n\
-                 trap \"rmdir '{dir}/runs'\" EXIT\n\
+                 runs='{dir}/runs'\n\
                  trap 'exit 1' TERM\n\
+                 trap 'read owner 2>/dev/null < \"$runs\" && [ \"$owner\" = $$ ] && rm \"$runs\"' EXIT\n\
+                 set -C\n\
+                 {{ echo $$ > \"$runs\"; }} 2>/dev/null || exit 9\n\
                  code='{dir}'/$NOOK_PROJECT-$NOOK_TASK_ID\n\
                  while [ ! -s \"$code\" ]; do\n\
                  kill -0 {test} 2>/dev/null || exit 1\n\

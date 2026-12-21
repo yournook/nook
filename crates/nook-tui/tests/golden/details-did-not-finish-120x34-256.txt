@@ -10,7 +10,7 @@
     ┃│   checks failed: "mutants" did not finish… │ │                                                             │┃
     ┃│ gates                                      │ │                                                             │┃
     ┃│   ✓ lint                              2.3s │ │                                                             │┃
-    ┃│ ▸ ✗ mutants  did not finish in 4…  2700.0s │ │                                                             │┃
+    ┃│ ▸ ✗ mutants  did not finish in 45m         │ │                                                             │┃
     ┃│ commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Sort the results                 │ │                                                             │┃
     ┃│ changes  1 file                            │ │                                                             │┃
@@ -188,10 +188,8 @@
 12:34-34 on 237
 12:35-36 211 on 237 bold
 12:37-37 on 237
-12:38-39 211 on 237 bold
-12:40-41 on 237
-12:42-48 103 on 237
-12:49-49 on 237
+12:38-40 211 on 237 bold
+12:41-49 on 237
 12:50-50 211
 12:52-52 241
 12:114-114 241

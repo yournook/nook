@@ -128,6 +128,16 @@ A chosen row of a list has the background `surface` over its whole width. In the
   ╭─ ⠹ 4 ─ #176 ──── 3m ─╮
   ```
 
+- **The step `PR`.** `✓PR` in `green` if the pull request can be merged now or was merged, `▸PR` in `blue` while a check runs or GitHub has not decided, `?PR` in bold `yellow` if it needs the user, `·PR` in `yellow` if a rule of GitHub stops the merge, and `·PR` in `dim` if there is none with the last commit, also while the task works again. Where the mark is the same, the reason says the difference in words: `PR #40 draft`, `PR #40 lacks the last commit`.
+- **The number of the pull request.** It follows the step, `✓PR #213`, if the card is at least 27 cells wide plus the width of ` #213`. Then the reason leaves it out: `✓ ready to merge`, `▸ checks run`, `PR conflicts with main`. On a narrower card, the step is `✓PR`, and the reason has the number: `PR #213 ✓ ready to merge`. The number is on a card once:
+
+  ```
+  ╭─ ✓ 8 ─ issue #199 ─────── 3m ─╮
+  │ Show the issue of a task on … │
+  │ ✓ ready to merge              │
+  ╰ ✓agent ✓gates ✓you ✓PR #213 ──╯
+  ```
+
 - **Border of a card.** `line`, or `red` for Failed and Error. The chosen card has a thick border in the color of its state and the background `surface`.
 - **More tasks than fit.** `↓ 3 more` is below the last card and `↑2` in the heading, in `dim`.
 - **The box below.** Six rows with the background `panel` and a border in the color of the state. It has the signals, each with `●` or `○`, its kind in bold, and what it is about in `dim`. Then the gates, with the number of commits and files at the right, and then the issue and the prompt. The gate that runs has the mark that turns and how long it has been running: `✓ format  ✓ lint  ⠹ test 1m 20s  · mutants`. Without room for all gates, those that passed are left out first, then those that have not run, and `+2 more` counts them.

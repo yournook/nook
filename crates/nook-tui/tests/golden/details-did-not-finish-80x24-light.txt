@@ -9,7 +9,7 @@
  ┃│   checks failed: "mutants" did not finish in 45m                         │┃
  ┃│ gates                                                                    │┃
  ┃│   ✓ lint                                                            2.3s │┃
- ┃│ ▸ ✗ mutants  did not finish in 45m                               2700.0s │┃
+ ┃│ ▸ ✗ mutants  did not finish in 45m                                       │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 7 more ─╯┃
  ┃╭─ log of mutants, standard output ────────────────────────────────────────╮┃
  ┃│ the output in /logs/check-2.stdout                                       │┃
@@ -146,9 +146,7 @@
 11:32-33 red on surface bold
 11:34-34 on surface
 11:35-37 red on surface bold
-11:38-68 on surface
-11:69-75 dim on surface
-11:76-76 on surface
+11:38-76 on surface
 11:77-78 red
 12:1-65 red
 12:67-67 dim

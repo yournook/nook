@@ -10,7 +10,7 @@
  ? undecided  4 reasons, 3 not looked at
  ✗ rejected by you  Keep the old limit                       tab next task
  ✓ ready  approved by you                                    tab next task
- ✓ ready  PR #40                                             tab next task
+ ✓ ready  PR #40 ▸ waits for GitHub                          tab next task
  ✓ ready  PR #40 lacks the last commit                       tab next task
 --- 120x34
  · queued  waits for a slot                                                                    tab next task
@@ -24,5 +24,5 @@
  ? undecided  4 reasons, 3 not looked at
  ✗ rejected by you  Keep the old limit                                                         tab next task
  ✓ ready  approved by you                                                                      tab next task
- ✓ ready  PR #40                                                                               tab next task
+ ✓ ready  PR #40 ▸ waits for GitHub                                                            tab next task
  ✓ ready  PR #40 lacks the last commit                                                         tab next task

@@ -8,8 +8,8 @@
     ┃│   Use the new logger in the mailer  claude │ │ A retry can hang in the mailer                              │┃──╯
     ┃│ why it needs you                           │ │                                                             │┃
     ┃│ ▸ note left                                │ │ If the server closes the connection while send() waits, the │┃
-    ┃│   A retry can h╭─ Approve task 11? ─────────────────────────────────────────────────── ✕ ─╮ change it, bec │┃
-    ┃│ gates          │ Use the new logger in the mailer                                         │an issue of its │┃
+    ┃│   A retry can h╭─ Approve task 11? ─────────────────────────────────────────────────── ✕ ─╮change it,      │┃
+    ┃│ gates          │ Use the new logger in the mailer                                         │ds an issue of  │┃
     ┃│   ✓ test       │                                                                          │                │┃
     ┃│ what the agent │ ○ note left  A retry can hang in the mailer                              │                │┃
     ┃│   last message │ You have looked at every reason.                                         │                │┃

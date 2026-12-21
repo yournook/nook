@@ -8,9 +8,9 @@
     ┃│   Use the new logger in the mailer  claude │ │ A retry can hang in the mailer                              │┃──╯
     ┃│ why it needs you                           │ │                                                             │┃
     ┃│ ▸ note left                                │ │ If the server closes the connection while send() waits, the │┃
-    ┃│   A retry can hang in the mailer           │ │  loop in src/mailer.rs never ends. I did not change it, bec │┃
-    ┃│ gates                                      │ │ ause the task is about the logger. It needs an issue of its │┃
-    ┃│   ✓ test                              2.3s │ │  own.                                                       │┃
+    ┃│   A retry can hang in the mailer           │ │ loop in src/mailer.rs never ends. I did not change it,      │┃
+    ┃│ gates                                      │ │ because the task is about the logger. It needs an issue of  │┃
+    ┃│   ✓ test                              2.3s │ │ its own.                                                    │┃
     ┃│ what the agent said                        │ │                                                             │┃
     ┃│   last message                             │ │                                                             │┃
     ┃│ commits  1                                 │ │                                                             │┃

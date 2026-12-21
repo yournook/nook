@@ -109,7 +109,7 @@ const CARD: Page = Page {
             says("agent", "It works on a branch of its own."),
             says("gates", "Your commands judge the change."),
             says("you", "You decide, if something was found."),
-            says("PR", "The change goes to a pull request."),
+            says("PR", "✓ once it can be merged now."),
         ],
         &[
             colored("⠹ ▸", "runs now; it turns if nook runs it", Hue::Blue),
@@ -117,6 +117,7 @@ const CARD: Page = Page {
             colored("✓", "done", Hue::Green),
             colored("✗ !", "did not pass, or had an error", Hue::Red),
             colored("· -", "not yet, or not needed", Hue::Dim),
+            colored("·", "a rule of GitHub stops the merge", Hue::Yellow),
         ],
         &[
             says("▌ ▸", "In front of a row: it is chosen."),
@@ -223,8 +224,9 @@ const GITHUB: Page = Page {
     groups: &[&[
         says("PR", "Nook pushes a task that passed, and opens one."),
         says("p", "Does so by hand, once you confirm."),
-        says("O", "Opens the pull request or the issue on GitHub."),
+        says("O", "Opens the PR or issue on GitHub."),
         says("issue", "n and then ctrl+t lists the open issues."),
+        says("I", "Opens an issue from a note."),
         says(
             "review",
             "If it asks for changes, or a check fails, the task needs you. \

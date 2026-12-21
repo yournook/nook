@@ -7,6 +7,7 @@ use std::time::SystemTime;
 use nook_client::text::one_line;
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
+use nook_core::event::NoteIssue;
 use nook_core::event::{
     AgentNote, CheckOutcome, DiffSummary, PullRequest, Risk, Signal, Subject, Verdict,
 };
@@ -15,15 +16,15 @@ use nook_core::note::NOTE_LEFT;
 use nook_core::project::ProjectName;
 use nook_core::pull_request::{
     Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
-    PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict,
+    PullRequestStatus, PullRequestUnreachable, Readiness, Review, ReviewVerdict,
 };
 use nook_core::status::{CheckReport, StepLog, TaskDetails, UnfinishedCheck, UnfinishedState};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 
 use crate::asked;
-use crate::card::{how_it_goes, mark, reason, waits_on_pull_request};
-use crate::doc::{Doc, Kind, LineKind, Pager};
+use crate::card::{mark, reason, waits_on_pull_request};
+use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
 use crate::motion::Mark;
 use crate::patch::counts_of;
 use crate::reader::{Piece, Results, Source, Wanted};
@@ -114,19 +115,20 @@ pub(crate) struct Item {
     grows: bool,
 }
 
-/// The text that `show` is, or `None` if it has to be read.
+/// The text that `show` is, or `None` if it has to be read. What is read is a log or a
+/// patch, where each column counts. Everything else was written in sentences, also the
+/// code blocks and tables in what an agent said, so it is broken between words.
 fn doc_of(show: &Show) -> Option<Doc> {
-    match show {
-        Show::Read(_) => None,
+    let doc = match show {
+        Show::Read(_) => return None,
         Show::Text(text) => {
             let mut doc = Doc::new(Kind::Plain);
             doc.push(text.as_bytes());
-            Some(doc)
+            doc
         }
-        Show::Styled(lines) => Some(Doc::styled(
-            lines.iter().map(|(kind, text)| (*kind, text.as_str())),
-        )),
-    }
+        Show::Styled(lines) => Doc::styled(lines.iter().map(|(kind, text)| (*kind, text.as_str()))),
+    };
+    Some(doc.broken(Breaks::BetweenWords))
 }
 
 /// Whether the user has looked at `signal` of the task.
@@ -422,6 +424,18 @@ impl Details {
 
     pub(crate) fn current(&self) -> Option<&Item> {
         self.items().nth(self.at()?)
+    }
+
+    /// The run whose note is chosen, if one is.
+    pub(crate) fn chosen_note(&self) -> Option<u32> {
+        match &self.current()?.id {
+            ItemId::Note(run) => Some(*run),
+            ItemId::Signal(signal) => match signal.subject {
+                Some(Subject::Note { run }) => Some(run),
+                _ => None,
+            },
+            _ => None,
+        }
     }
 
     /// What to look at first.
@@ -840,11 +854,24 @@ fn of_run(details: &TaskDetails, name: &str, run: u32) -> String {
     }
 }
 
-/// What is said above a note.
-fn above_note(note: &AgentNote) -> String {
+/// What is said above a note, and the issue that was opened from it.
+fn above_note(note: &AgentNote, issue: Option<&NoteIssue>) -> String {
     let caveat = note.caveat();
     let caveat = caveat.map_or_else(String::new, |caveat| format!(" ({caveat})"));
-    format!("The agent wrote this, and it can be wrong.{caveat}")
+    let issue = issue.map_or_else(String::new, |issue| {
+        format!(
+            " Issue #{} was opened from it: {}",
+            issue.number,
+            one_line(&issue.url)
+        )
+    });
+    format!("The agent wrote this, and it can be wrong.{caveat}{issue}")
+}
+
+/// What is at the right end of the line of a note.
+fn beside_note(issue: Option<&NoteIssue>, run: &str) -> String {
+    let issue = issue.map_or_else(String::new, |issue| format!("issue #{}", issue.number));
+    format!("{issue}  {run}").trim().to_owned()
 }
 
 /// The notes that are not among the signals, because the task did not get that far or is
@@ -860,8 +887,8 @@ fn other_notes(details: &TaskDetails) -> Vec<Item> {
             let note = report.note.as_ref()?;
             Some(Item {
                 title: of_run(details, "note of the agent", report.run),
-                note: Some(above_note(note)),
-                right: of_run(details, "", report.run).trim().to_owned(),
+                note: Some(above_note(note, report.issue.as_ref())),
+                right: beside_note(report.issue.as_ref(), &of_run(details, "", report.run)),
                 ..Item::new(
                     ItemId::Note(report.run),
                     note.first_line(),
@@ -1003,11 +1030,13 @@ fn state_line(
     status: &PullRequestStatus,
     problems: &[Problem<'_>],
 ) -> (LineKind, String) {
-    let what = match (problems.first(), status.state) {
-        (Some(problem), _) => short(problem),
-        (None, PullRequestState::Merged) => "merged",
-        (None, PullRequestState::Closed) => "closed",
-        (None, PullRequestState::Open) => how_it_goes(status).unwrap_or("open"),
+    let readiness = results.details.pull_request_readiness();
+    let what = match (problems.first(), status.state, readiness) {
+        (Some(problem), _, _) => short(problem).to_owned(),
+        (None, PullRequestState::Merged, _) => "merged".to_owned(),
+        (None, PullRequestState::Closed, _) => "closed".to_owned(),
+        (None, PullRequestState::Open, Readiness::Open(how)) => how.to_string(),
+        (None, PullRequestState::Open, _) => "open".to_owned(),
     };
     let mut text = format!(
         "{what}, {} into {}",
@@ -1256,15 +1285,17 @@ fn asked_items(details: &TaskDetails) -> Vec<Item> {
 fn signal(details: &TaskDetails, signal: &Signal) -> Item {
     let left = |run: u32| {
         let mut runs = details.agent_runs.iter();
-        runs.find(|report| report.run == run)?.note.as_ref()
+        let report = runs.find(|report| report.run == run)?;
+        Some((report.note.as_ref()?, report.issue.as_ref()))
     };
     if let Some(Subject::Note { run }) = signal.subject
-        && let Some(note) = left(run)
+        && let Some((note, issue)) = left(run)
     {
         return Item {
             title: of_run(details, "note of the agent", run),
             about: about_of(signal),
-            note: Some(above_note(note)),
+            note: Some(above_note(note, issue)),
+            right: beside_note(issue, ""),
             ..Item::new(
                 ItemId::Signal(signal.clone()),
                 kind_of(signal),
@@ -1336,10 +1367,15 @@ fn gate(details: &TaskDetails, check: &CheckReport) -> Item {
         how.push_str("  from run ");
         how.push_str(&run.to_string());
     }
+    // A gate that did not finish took as long as its limit, which the row says already.
+    let right = match result.did_not_finish() {
+        Some(_) => String::new(),
+        None => format!("{:.1}s", result.duration.as_secs_f64()),
+    };
     let (mark, tone) = mark;
     Item {
         mark: Some((Mark::Still(mark), tone)),
-        right: format!("{:.1}s", result.duration.as_secs_f64()),
+        right,
         title: format!("log of {}", result.name),
         ..Item::new(
             ItemId::Step(check.step.clone()),
@@ -1439,8 +1475,14 @@ fn log_of(details: &TaskDetails, step: &str) -> Show {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use nook_core::config::OnFail;
-    use nook_core::event::{AgentNote, PushFailed, SignalKind, Subject};
+    use nook_core::event::{
+        AgentNote, Decider, Decision, PushFailed, SignalKind, Subject, Verdict,
+    };
+    use nook_core::issue::Issue;
+    use nook_core::limit::GateLimit;
     use nook_core::note::{LastMessage, NOTE_LEFT};
     use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
     use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails, UnfinishedState};
@@ -1450,14 +1492,15 @@ mod tests {
         Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
     };
 
-    use super::Pane;
+    use super::{ItemId, Pane, Show};
     use crate::app::App;
     use crate::fixtures::{
         LANGUAGES, agent_run, answer, app, asked_in, changed, checked, conflicting, controls,
-        github, give_results, in_state, log, lose_github, mika_asks_for_changes, named, note,
-        observe, open, press_keys, put, render, results, second_gate_failed, several_signals,
-        signal, task, test_fails_on_github, text, third_gate_runs, unfinished, verifying,
-        with_a_note, with_check, with_comment, with_log, with_review, with_status, without_names,
+        did_not_finish, github, give_results, in_state, log, lose_github, mika_asks_for_changes,
+        named, note, observe, open, press_keys, put, render, results, second_gate_failed,
+        several_signals, signal, task, test_fails_on_github, text, third_gate_runs, timed_out,
+        unfinished, verifying, with_a_note, with_check, with_comment, with_log, with_review,
+        with_status, without_names,
     };
     use crate::reader::{Piece, Read, Results, Source};
     use crate::theme::Scheme;
@@ -1643,6 +1686,41 @@ mod tests {
     }
 
     #[test]
+    fn a_gate_with_a_limit_of_the_user_says_so_whether_it_finished_or_not() {
+        let limit = Duration::from_mins(90);
+        let (overview, _) = did_not_finish();
+        let mut finished = checked(results(&overview), "mutants", 0, OnFail::Fail);
+        finished.details.checks[0].result.timeout = Some(limit);
+        let stopped = timed_out(results(&overview), "slow", limit);
+        for (name, mut results, row) in [
+            ("mutants", finished, "mutants  with your limit 90m"),
+            ("slow", stopped, "slow  did not finish in 90m, your limit"),
+        ] {
+            results.details.limits = vec![GateLimit {
+                name: name.to_owned(),
+                timeout: limit,
+            }];
+            let mut app = opened(overview.clone(), results, &named);
+            // The list has the whole width here, and so room for the whole row.
+            let shown = text(&render(&mut app, 80, 40));
+            assert!(shown.contains(row), "no {row:?} on:\n{shown}");
+        }
+    }
+
+    #[test]
+    fn the_issue_from_a_note_that_is_a_signal_is_beside_it() {
+        let (overview, mut results) = with_a_note();
+        results.details.agent_runs[0].issue = Some(nook_core::event::NoteIssue {
+            number: 61,
+            url: "https://github.com/yournook/app/issues/61".to_owned(),
+        });
+        let mut app = opened(overview, results, &named);
+        let shown = screen(&mut app);
+        let row = shown.lines().find(|row| row.contains("note left")).unwrap();
+        assert!(row.contains("issue #61"), "{shown}");
+    }
+
+    #[test]
     fn a_note_that_is_no_signal_is_shown_too_and_says_what_is_wrong_with_it() {
         let overview = TaskOverview {
             note: Some("look".to_owned()),
@@ -1706,6 +1784,83 @@ mod tests {
             press(&mut app, KeyCode::Esc);
             press_keys(&mut app, "j");
             check(&mut app);
+        }
+    }
+
+    #[test]
+    fn what_was_written_in_sentences_is_broken_between_words_in_120_and_80_columns() {
+        const SAID: &str = "If the server closes the connection while send() waits, the loop \
+                            in src/mailer.rs never ends. I did not change it, because the task \
+                            is about the logger, and a retry needs an issue of its own.";
+        let (mut overview, mut results) = with_a_note();
+        overview.pull_request = Some(crate::fixtures::pull_request(11));
+        let status = with_comment(github(), "mika", Some(("src/mailer.rs", 12)), SAID);
+        overview.pull_request_status = Some(status.clone());
+        let details = &mut results.details;
+        details.pull_request.clone_from(&overview.pull_request);
+        details.pull_request_status = Some(status);
+        details.prompt = Some(SAID.to_owned());
+        details.agent_runs[0].prompt = Some(SAID.to_owned());
+        details.issue = Some(Issue {
+            body: SAID.to_owned(),
+            ..crate::fixtures::issue(52)
+        });
+        details.decision = Some(Decision {
+            by: Decider::User,
+            commit: "c0de".to_owned(),
+            verdict: Verdict::Rejected {
+                reason: SAID.to_owned(),
+            },
+        });
+        details.agent_runs[0].last_message = Some(LastMessage {
+            text: format!("Done.\n\n{SAID}"),
+            is_cut: false,
+        });
+        for (columns, rows) in [(120, 34), (80, 24)] {
+            let mut app = opened(overview.clone(), results.clone(), &named);
+            let mut broken = Vec::new();
+            let count = app.details.as_ref().unwrap().items().count();
+            for at in 0..count {
+                app.details.as_mut().unwrap().choose(at);
+                app.settle_details();
+                render(&mut app, columns, rows);
+                let item = app.details.as_ref().unwrap().current().unwrap();
+                if matches!(item.show, Show::Read(_)) {
+                    continue;
+                }
+                let id = item.id.clone();
+                let body = app.hits.dialog.as_ref().unwrap().body.unwrap();
+                let width = usize::from(body.width);
+                let pager = app.details.as_mut().unwrap().pager().unwrap();
+                pager.go_to_start();
+                let shown = pager.view(width, 10_000, None);
+                for line in 0..pager.doc.len() {
+                    let rows: Vec<_> = shown.iter().filter(|row| row.line == line).collect();
+                    let cells = pager.doc.cells(line);
+                    let mut ends: Vec<usize> = rows.iter().skip(1).map(|row| row.from).collect();
+                    ends.push(cells.len());
+                    let whole: Vec<String> = { rows.iter().zip(ends) }
+                        .map(|(row, end)| cells[row.from..end].concat())
+                        .collect();
+                    for (row, whole) in rows.iter().zip(&whole) {
+                        assert_eq!(row.text, crate::text::fit_row(whole, width), "{id:?}");
+                    }
+                    crate::fixtures::assert_between_words(&whole, width);
+                    if whole.len() > 1 {
+                        broken.push(id.clone());
+                    }
+                }
+            }
+            let note = |id: &ItemId| matches!(id, ItemId::Signal(_));
+            assert!(broken.iter().any(note), "in {columns}: {broken:?}");
+            for id in [
+                ItemId::Asked,
+                ItemId::PullRequest,
+                ItemId::Decision,
+                ItemId::Message(1),
+            ] {
+                assert!(broken.contains(&id), "{id:?} in {columns}: {broken:?}");
+            }
         }
     }
 
@@ -2461,7 +2616,14 @@ mod tests {
         }
         let mut app = of_pull_request(with_status(1, with_check(github(), "lint", Running), 60));
         let [steps, status] = header(&mut app);
-        assert!(status.starts_with("✓ ready  PR #40 checks run"), "{status}");
+        assert!(
+            status.starts_with("✓ ready  PR #40 ▸ checks run"),
+            "{status}"
+        );
+        assert!(
+            steps.starts_with("✓ agent ─ ✓ gates ─ - you ─ ▸ PR "),
+            "{steps}"
+        );
         assert!(steps.ends_with("merging stays with you"), "{steps}");
     }
 
@@ -2741,7 +2903,10 @@ mod tests {
         give_results(&mut app, fresh);
 
         let after = text(&render(&mut app, 100, 30));
-        assert!(after.contains("✓ ready  PR #40 approved"), "{after}");
+        assert!(
+            after.contains("✓ ready  PR #40 ✓ ready to merge"),
+            "{after}"
+        );
         assert!(after.contains("Remark 12."), "{after}");
         assert!(!after.contains("Remark 01."), "{after}");
         assert!(

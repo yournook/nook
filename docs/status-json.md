@@ -89,7 +89,8 @@ If the command fails, for example because the task does not exist, it prints not
         "agent_prompt": "/pstack:poteto-mode Fix the login",
         "fix": [],
         "last_message": null,
-        "note": null
+        "note": null,
+        "issue": null
       }
     ],
     "commit": "c0ffee",
@@ -200,7 +201,10 @@ If the command fails, for example because the task does not exist, it prints not
           "by_member": true
         }
       ],
-      "has_more": false
+      "has_more": false,
+      "is_draft": false,
+      "rules": "met",
+      "checks_registered": true
     },
     "pull_request_unreachable": null,
     "push_failed": null,
@@ -270,6 +274,7 @@ Each item of `agent_runs`:
 | `fix` | array | What the agent was to fix, if the user let it fix something in the terminal UI, and empty otherwise. `prompt` is then the one that the user confirmed. Each item has a `kind`: `gate_not_passed` or `check_failed` with the `name` of the gate or the check, `conflict` with the `base` branch, `changes_requested` with `by`, the people who request them, or `closed`. |
 | `last_message` | object or null | The end of what the agent printed. Null before it has ended, if it printed nothing, after `nook task delete-logs`, and for a run in which the user talked to it. |
 | `note` | object or null | What the agent [left for the user](terminal-ui.md#what-the-agent-tells-you) in its last message, or null if it left nothing. It stays when the logs are deleted. |
+| `issue` | object or null | The issue that the user [opened on GitHub from the note](terminal-ui.md#an-issue-from-a-note), with its `number` and `url`, or null if they did not. Nook opens at most one for each note. |
 
 `last_message` and `note` hold what the agent wrote, which can be wrong. Escape sequences and control characters other than line breaks are removed, but characters that change the direction of text are not. Both have these fields:
 
@@ -379,6 +384,11 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 | `reviews` | array | The last opinion of every person who can write to the repository. Each has the `id` of the review, its `author`, a `verdict`, which is `approved` or `changes_requested`, and `is_answered`, whether Nook has pushed since. |
 | `comments` | array | The comments of reviews that are not resolved, and those of the conversation. Each has an `author`, a `path` and a `line` or null, a `body`, and `by_member`, which is whether the author is the owner, a member, or a collaborator of the repository, and false if GitHub did not say so yet. |
 | `has_more` | boolean | Whether GitHub has more checks, reviews, or comments than these. |
+| `is_draft` | boolean | Whether it is a draft, which GitHub does not merge. |
+| `rules` | string | What the rules of the repository say about a merge of `commit`, apart from the checks and conflicts: `met`; `needs_approval` if a required approval is missing; `behind` if the branch has to be up to date with `base` and is not; `blocked` for another rule, such as a required check that has not passed; or `unknown` while GitHub has not decided. |
+| `checks_registered` | boolean | Whether GitHub has registered the checks of `commit`: it lists one, or two minutes have passed since Nook pushed the commit. Until then, a commit without checks may only not have them yet. |
+
+The pull request can be merged now if it is open, has `commit` of the task, has no check that runs or failed, no conflict, and no changes that are requested, if `checks_registered` is true, `is_draft` false, and `rules` is `met`. The terminal UI and `nook status` say this in words, such as `✓ ready to merge` or `✓ checks passed, draft`.
 
 `pull_request_unreachable`:
 

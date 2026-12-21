@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":35}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":38}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
@@ -86,10 +86,11 @@ use serde_json::Value;
 use crate::VERSION;
 use crate::changes::ChangesSoFar;
 use crate::engine::{Command, Engine};
-use crate::event::{PullRequest, RecordedEvent, Verdict};
+use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
 use crate::fix::{Fault, FixPlan};
 use crate::issue::{Issue, OpenIssues};
 use crate::limit::GateLimit;
+use crate::note_issue::IssueDraft;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::pull_request::{Plan, Target};
@@ -101,7 +102,7 @@ use crate::usage::{Usage, Watcher};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 36;
+pub const PROTOCOL_VERSION: u32 = 38;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -373,6 +374,33 @@ pub enum Request {
         /// Whether a new pull request is a draft.
         draft: bool,
     },
+    /// Drafts an issue on GitHub from the note that the agent of a task left. Asks
+    /// nobody and changes nothing. It answers [`Response::IssueDraft`], or with what is
+    /// missing.
+    DraftIssue {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+        /// The run whose note it is from, or the last run with a note that has no
+        /// issue if missing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
+    },
+    /// Opens an issue on GitHub from a note. Sent only after the user has seen the
+    /// repository, the title, and the whole text, and refused if the note has an
+    /// issue or the repository is another one by now. It answers
+    /// [`Response::IssueOpened`].
+    OpenIssue {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+        /// The [`IssueDraft`] as the user confirmed it. Its title and text are sent
+        /// as they are.
+        #[serde(flatten)]
+        confirmed: IssueDraft,
+    },
     /// Follows the events of a project and takes over the connection. It
     /// answers with the messages described in the module documentation, or
     /// with an error if it is refused.
@@ -413,7 +441,7 @@ pub enum Request {
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 28] = [
+    const TYPES: [&'static str; 30] = [
         "hello",
         "ping",
         "run",
@@ -436,6 +464,8 @@ impl Request {
         "list_issues",
         "plan_pull_request",
         "open_pull_request",
+        "draft_issue",
+        "open_issue",
         "start_conversation",
         "subscribe",
         "watch_usage",
@@ -546,6 +576,11 @@ pub enum Response {
         /// The pull request that has its changes now.
         pull_request: Box<PullRequest>,
     },
+    /// The answer to [`Request::DraftIssue`].
+    IssueDraft(Box<IssueDraft>),
+    /// The answer to [`Request::OpenIssue`]: the issue, which is recorded with the
+    /// task.
+    IssueOpened(IssueOpened),
     /// The answer to [`Request::DeleteLogs`].
     LogsDeleted {
         /// The tasks whose logs were deleted, ordered by ID. A task that had no
@@ -909,6 +944,18 @@ impl Session {
                 title,
                 draft,
             },
+            Request::DraftIssue { project, task, run } => {
+                Command::DraftIssue { project, task, run }
+            }
+            Request::OpenIssue {
+                project,
+                task,
+                confirmed,
+            } => Command::OpenIssue {
+                project,
+                task,
+                confirmed,
+            },
             Request::StartConversation { project, task } => {
                 Command::StartConversation { project, task }
             }
@@ -1004,18 +1051,20 @@ mod tests {
     use crate::event::{
         AgentNote, AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CheckWaiting,
         ChecksPlanned, CommitRecorded, ConfigRecorded, CopiedFile, Decider, Decision, DiffSummary,
-        Event, FileChange, MatchedRiskRule, OtherTask, PlannedCheck, ProcessGroupStarted,
-        PullRequest, PushFailed, RecordedEvent, RefChange, RefsChanged, Retry, Risk, SharedLink,
-        Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
-        WorktreeCreated, WorktreePrepared,
+        Event, FileChange, IssueOpened, MatchedRiskRule, NoteIssue, OtherTask, PlannedCheck,
+        ProcessGroupStarted, PullRequest, PushFailed, RecordedEvent, RefChange, RefsChanged, Retry,
+        Risk, SharedLink, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated,
+        Verdict, WorktreeCreated, WorktreePrepared,
     };
     use crate::fix::{Fault, FaultReport, FixPlan};
     use crate::issue::{Issue, OpenIssue, OpenIssues};
     use crate::limit::GateLimit;
     use crate::note::LastMessage;
+    use crate::note_issue::IssueDraft;
     use crate::pull_request::{
         Comment, Conflict, Mergeability, Plan, PullRequestCheck, PullRequestCheckOutcome,
-        PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Target,
+        PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
+        Target,
     };
     use crate::status::{AgentReport, CheckReport, StepLog, UnfinishedCheck, UnfinishedState};
     use crate::subscription::{Slots, TaskOverview};
@@ -1171,6 +1220,21 @@ mod tests {
                 target: sample_target(None),
                 title: "Fix it".to_owned(),
                 draft: true,
+            },
+            Request::DraftIssue {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+                run: None,
+            },
+            Request::DraftIssue {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+                run: Some(2),
+            },
+            Request::OpenIssue {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+                confirmed: sample_draft(),
             },
             Request::StartConversation {
                 project: "app".parse().unwrap(),
@@ -1342,6 +1406,25 @@ mod tests {
         }
     }
 
+    fn sample_issue_opened() -> IssueOpened {
+        IssueOpened {
+            run: 1,
+            issue: NoteIssue {
+                number: 61,
+                url: "https://github.com/yournook/app/issues/61".to_owned(),
+            },
+        }
+    }
+
+    fn sample_draft() -> IssueDraft {
+        IssueDraft {
+            run: 1,
+            repository: "yournook/app".to_owned(),
+            title: "the docs".to_owned(),
+            body: "the docs\nare wrong\n\n---\nFrom a note.\n".to_owned(),
+        }
+    }
+
     fn sample_details() -> TaskDetails {
         TaskDetails {
             task: sample_task(),
@@ -1362,6 +1445,7 @@ mod tests {
                     is_cut: true,
                 }),
                 note: Some(sample_note()),
+                issue: Some(sample_issue_opened().issue),
             }],
             commit: Some("c0ffee".to_owned()),
             runs: 2,
@@ -1673,6 +1757,7 @@ mod tests {
                 interrupted: true,
                 more_time: Vec::new(),
             }),
+            Event::IssueOpened(sample_issue_opened()),
         ];
         (1..)
             .zip(events)
@@ -1770,6 +1855,9 @@ mod tests {
                 },
             ],
             has_more: false,
+            is_draft: true,
+            rules: Rules::NeedsApproval,
+            checks_registered: true,
         }
     }
 
@@ -1938,6 +2026,8 @@ mod tests {
                 task: sample_task(),
                 pull_request: Box::new(sample_pull_request()),
             },
+            Response::IssueDraft(Box::new(sample_draft())),
+            Response::IssueOpened(sample_issue_opened()),
             Response::ProjectRemoved,
             Response::Usage(Usage {
                 asking: true,

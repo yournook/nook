@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use super::GitHub;
 use super::status::{
     Comment, Conflict, Mergeability, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
-    PullRequestStatus, Review, ReviewVerdict,
+    PullRequestStatus, Review, ReviewVerdict, Rules,
 };
 use crate::Error;
 
@@ -20,9 +20,10 @@ pub(crate) const BATCH: usize = 20;
 const LONGEST_COMMENT: usize = 4000;
 
 /// What is asked about each pull request. Only people who can write to the repository
-/// can request changes, because anyone can review in a public one.
+/// can request changes, because anyone can review in a public one. `mergeStateStatus`
+/// says whether a rule of the repository stops the merge.
 const FIELDS: &str = "fragment fields on PullRequest {
-  state mergeable headRefOid baseRefName
+  state isDraft mergeable mergeStateStatus reviewDecision headRefOid baseRefName
   baseRef { target { oid } }
   latestOpinionatedReviews(first: 30, writersOnly: true) {
     pageInfo { hasNextPage } nodes { id state author { login } }
@@ -114,7 +115,13 @@ struct Data {
 #[serde(rename_all = "camelCase")]
 struct Pull {
     state: PullState,
+    #[serde(default)]
+    is_draft: bool,
     mergeable: String,
+    #[serde(default)]
+    merge_state_status: Option<String>,
+    #[serde(default)]
+    review_decision: Option<String>,
     head_ref_oid: String,
     base_ref_name: String,
     base_ref: Option<Ref>,
@@ -259,6 +266,10 @@ impl From<Pull> for PullRequestStatus {
             }),
             _ => Mergeability::Unknown,
         };
+        let rules = rules(
+            pull.merge_state_status.as_deref(),
+            pull.review_decision.as_deref(),
+        );
         let reviews = pull.latest_opinionated_reviews;
         let mut has_more = reviews
             .as_ref()
@@ -304,7 +315,6 @@ impl From<Pull> for PullRequestStatus {
             base: pull.base_ref_name,
             base_commit,
             mergeability,
-            checks,
             reviews: reviews
                 .into_iter()
                 .flat_map(|list| list.nodes)
@@ -312,7 +322,26 @@ impl From<Pull> for PullRequestStatus {
                 .collect(),
             comments,
             has_more,
+            is_draft: pull.is_draft,
+            rules,
+            checks_registered: !checks.is_empty(),
+            checks,
         }
+    }
+}
+
+/// What the rules of the repository say, from GitHub's `mergeStateStatus` and
+/// `reviewDecision`. GitHub says `BEHIND` only if the branch has to be up to date. A draft
+/// hides every rule but the one about reviews, and a conflict or a failed check needs the
+/// user anyway.
+fn rules(merge_state: Option<&str>, review: Option<&str>) -> Rules {
+    let needs_approval = matches!(review, Some("REVIEW_REQUIRED" | "CHANGES_REQUESTED"));
+    match merge_state {
+        None | Some("UNKNOWN") => Rules::Unknown,
+        Some("BLOCKED" | "DRAFT") if needs_approval => Rules::NeedsApproval,
+        Some("BLOCKED") => Rules::Blocked,
+        Some("BEHIND") => Rules::Behind,
+        Some(_) => Rules::Met,
     }
 }
 
@@ -325,15 +354,21 @@ impl Rollup {
             .into_iter()
             .map(Context::check)
             .collect();
-        let failed = |check: &PullRequestCheck| check.outcome == PullRequestCheckOutcome::Failed;
+        let has = |outcome| checks.iter().any(|check| check.outcome == outcome);
         // One that is not in the list must not go unnoticed.
-        if is_cut
-            && matches!(self.state.as_str(), "FAILURE" | "ERROR")
-            && !checks.iter().any(failed)
-        {
+        let hidden = match self.state.as_str() {
+            "FAILURE" | "ERROR" if !has(PullRequestCheckOutcome::Failed) => {
+                Some(PullRequestCheckOutcome::Failed)
+            }
+            "PENDING" | "EXPECTED" if !has(PullRequestCheckOutcome::Running) => {
+                Some(PullRequestCheckOutcome::Running)
+            }
+            _ => None,
+        };
+        if is_cut && let Some(outcome) = hidden {
             checks.push(PullRequestCheck {
                 name: "a check that only GitHub lists".to_owned(),
-                outcome: PullRequestCheckOutcome::Failed,
+                outcome,
                 url: None,
                 job: None,
                 log: None,
@@ -528,8 +563,78 @@ mod tests {
         assert!(cut.has_more);
         assert!(cut.checks[1].outcome.counts_as_failed());
 
+        // Nor one that runs, so that the checks do not seem to have passed.
         let running = read(with_checks(pull(), "PENDING", true, &nodes));
-        assert_eq!(running.checks.len(), 1);
+        assert_eq!(running.checks[1].outcome, PullRequestCheckOutcome::Running);
+        let whole = read(with_checks(pull(), "PENDING", false, &nodes));
+        assert_eq!(whole.checks.len(), 1);
+        let passed = read(with_checks(pull(), "SUCCESS", true, &nodes));
+        assert_eq!(passed.checks.len(), 1);
+    }
+
+    #[test]
+    fn a_cut_list_that_shows_a_failed_or_running_check_gets_no_other() {
+        use PullRequestCheckOutcome::{Failed, Running};
+
+        for (state, listed, outcome) in [
+            ("FAILURE", "FAILURE", Failed),
+            ("ERROR", "ERROR", Failed),
+            ("PENDING", "PENDING", Running),
+            ("EXPECTED", "EXPECTED", Running),
+        ] {
+            let nodes = json!([{
+                "__typename": "StatusContext", "context": "shown", "state": listed, "targetUrl": null,
+            }]);
+            let cut = read(with_checks(pull(), state, true, &nodes));
+            assert_eq!(checks(&cut), [("shown", outcome, None)], "{state}");
+        }
+    }
+
+    #[test]
+    fn a_draft_and_the_rules_of_the_repository_are_read() {
+        let read_with = |merge_state: &str, review: Value| {
+            let mut pull = pull();
+            pull["mergeStateStatus"] = json!(merge_state);
+            pull["reviewDecision"] = review;
+            read(pull).rules
+        };
+        let approval = || json!("REVIEW_REQUIRED");
+        for (merge_state, review, rules) in [
+            ("CLEAN", Value::Null, Rules::Met),
+            ("HAS_HOOKS", Value::Null, Rules::Met),
+            ("UNSTABLE", Value::Null, Rules::Met),
+            ("DIRTY", Value::Null, Rules::Met),
+            ("DRAFT", Value::Null, Rules::Met),
+            ("DRAFT", approval(), Rules::NeedsApproval),
+            ("BLOCKED", approval(), Rules::NeedsApproval),
+            ("BLOCKED", json!("CHANGES_REQUESTED"), Rules::NeedsApproval),
+            ("BLOCKED", json!("APPROVED"), Rules::Blocked),
+            ("BLOCKED", Value::Null, Rules::Blocked),
+            ("BEHIND", Value::Null, Rules::Behind),
+            ("UNKNOWN", approval(), Rules::Unknown),
+        ] {
+            assert_eq!(
+                read_with(merge_state, review.clone()),
+                rules,
+                "{merge_state} {review}"
+            );
+        }
+
+        let mut draft = pull();
+        draft["isDraft"] = json!(true);
+        assert!(read(draft).is_draft);
+        // GitHub had not been asked for them.
+        let before = read(pull());
+        assert_eq!((before.is_draft, before.rules), (false, Rules::Unknown));
+    }
+
+    #[test]
+    fn the_checks_count_as_registered_once_github_lists_one() {
+        let nodes = json!([{
+            "__typename": "StatusContext", "context": "ok", "state": "SUCCESS", "targetUrl": null,
+        }]);
+        assert!(read(with_checks(pull(), "SUCCESS", false, &nodes)).checks_registered);
+        assert!(!read(pull()).checks_registered);
     }
 
     #[test]

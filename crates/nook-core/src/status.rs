@@ -12,15 +12,15 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::config::OnFail;
 use crate::event::{
-    AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary, Event, PlannedCheck,
-    PullRequest, PushFailed, RecordedEvent, Risk, Signal,
+    AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary, Event, NoteIssue,
+    PlannedCheck, PullRequest, PushFailed, RecordedEvent, Risk, Signal,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::limit::{self, GateLimit};
 use crate::note::{self, LastMessage};
 use crate::pattern::PathPattern;
-use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable};
+use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::recheck;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -133,6 +133,17 @@ impl TaskDetails {
         )
     }
 
+    /// Whether the pull request of the task can be merged now, and if not, why.
+    #[must_use]
+    pub fn pull_request_readiness(&self) -> Readiness<'_> {
+        pull_request::readiness(
+            self.task.state,
+            self.commit.as_deref(),
+            self.pull_request.as_ref(),
+            self.pull_request_status.as_ref(),
+        )
+    }
+
     /// The run whose gates say what the state of the task is: the last one, or an earlier
     /// one if the task is as it was because a conversation or a fix changed nothing.
     #[must_use]
@@ -190,6 +201,8 @@ pub struct AgentReport {
     pub last_message: Option<LastMessage>,
     /// The note that the agent left for the user in that message, if it did.
     pub note: Option<AgentNote>,
+    /// The issue that the user opened on GitHub from the note, if they did.
+    pub issue: Option<NoteIssue>,
 }
 
 impl AgentReport {
@@ -203,6 +216,7 @@ impl AgentReport {
             fix: Vec::new(),
             last_message: None,
             note: None,
+            issue: None,
         }
     }
 }
@@ -365,6 +379,7 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
             | Event::PullRequestObserved(_)
             | Event::PullRequestUnreachable(_)
             | Event::PushFailed(_)
+            | Event::IssueOpened(_)
             | Event::ConfigRecorded(_) => {}
         }
     }
@@ -434,6 +449,12 @@ fn agent_runs(events: &[RecordedEvent]) -> Vec<(AgentReport, bool)> {
             Event::NoteLeft(note) => {
                 if let Some((last, _)) = reports.last_mut() {
                     last.note = Some(note.clone());
+                }
+            }
+            Event::IssueOpened(opened) => {
+                let mut all = reports.iter_mut();
+                if let Some((report, _)) = all.find(|(report, _)| report.run == opened.run) {
+                    report.issue = Some(opened.issue.clone());
                 }
             }
             Event::StateChanged(change) => {
@@ -600,8 +621,9 @@ mod tests {
     use crate::config::OnFail::{self, Fail, Review};
     use crate::config::RiskLevel;
     use crate::event::{
-        AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned, OtherTask,
-        PlannedCheck, Retry, Risk, Signal, SignalKind, SignalsFound, StateChanged, TaskCreated,
+        AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
+        IssueOpened, NoteIssue, OtherTask, PlannedCheck, Retry, Risk, Signal, SignalKind,
+        SignalsFound, StateChanged, TaskCreated,
     };
     use crate::paths::NookDir;
     use crate::store::EventStore;
@@ -799,6 +821,20 @@ mod tests {
         assert!(details.interactive);
         let notes: Vec<_> = details.agent_runs.into_iter().map(|run| run.note).collect();
         assert_eq!(notes, [None, Some(note), None]);
+
+        // An issue belongs to the run whose note it is from, also after a later run.
+        let issue = NoteIssue {
+            number: 61,
+            url: "https://github.com/yournook/app/issues/61".to_owned(),
+        };
+        let opened = IssueOpened {
+            run: 3,
+            issue: issue.clone(),
+        };
+        { fixture.store.record_issue(fixture.task.id, opened) }.unwrap();
+        let runs = fixture.details().agent_runs.into_iter();
+        let issues: Vec<_> = runs.map(|run| run.issue).collect();
+        assert_eq!(issues, [None, Some(issue), None]);
 
         fs::remove_dir_all(&fixture.logs).unwrap();
         assert_eq!(messages(&fixture), [(1, None), (3, None), (4, None)]);

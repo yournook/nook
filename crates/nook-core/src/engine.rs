@@ -12,6 +12,7 @@ use crate::event::Verdict;
 use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::limit::GateLimit;
+use crate::note_issue::IssueDraft;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::protocol::{ErrorCode, Response};
@@ -120,6 +121,18 @@ pub enum Command {
         target: Target,
         title: String,
         draft: bool,
+    },
+    /// Drafts an issue from a note, as [`Scheduler::draft_issue`] does.
+    DraftIssue {
+        project: ProjectName,
+        task: TaskId,
+        run: Option<u32>,
+    },
+    /// Opens an issue that the user confirmed, as [`Scheduler::open_issue`] does.
+    OpenIssue {
+        project: ProjectName,
+        task: TaskId,
+        confirmed: IssueDraft,
     },
     /// Starts a conversation about a task that has stopped, as
     /// [`Scheduler::start_conversation`] does.
@@ -374,6 +387,18 @@ impl Engine {
                 .open_pull_request(project, task, target, title, draft)
                 .await
                 .map(Response::from),
+            Command::DraftIssue { project, task, run } => scheduler
+                .draft_issue(project, task, run)
+                .await
+                .map(|draft| Response::IssueDraft(Box::new(draft))),
+            Command::OpenIssue {
+                project,
+                task,
+                confirmed,
+            } => scheduler
+                .open_issue(project, task, confirmed)
+                .await
+                .map(Response::IssueOpened),
             Command::StartConversation { project, task } => scheduler
                 .start_conversation(project, task)
                 .await

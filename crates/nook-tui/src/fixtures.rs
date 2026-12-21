@@ -14,11 +14,13 @@ use nook_core::event::{
 use nook_core::fix::{Fault, FaultReport, FixPlan};
 use nook_core::issue::{Issue, OpenIssue, OpenIssues};
 use nook_core::note::{FORM, LastMessage, NOTE_LEFT};
+use nook_core::note_issue::IssueDraft;
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::Response;
 use nook_core::pull_request::{
     Comment, Conflict, Mergeability, Plan, Problem, PullRequestCheck, PullRequestCheckOutcome,
-    PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Target,
+    PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
+    Target,
 };
 use nook_core::status::{
     AgentReport, CheckReport, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
@@ -32,6 +34,7 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{Event, KeyCode};
+use unicode_segmentation::UnicodeSegmentation;
 
 use crate::app::{App, Update};
 use crate::asker::{Answer, Ask};
@@ -39,7 +42,7 @@ use crate::parts::control;
 use crate::reader::{Piece, Read, Results, RunningGate, Source};
 use crate::session::{Command, What};
 use crate::space::Spaces;
-use crate::text::width;
+use crate::text::{fit_row, width};
 use crate::theme::{Depth, Scheme, Theme};
 use crate::view::draw;
 
@@ -143,9 +146,40 @@ pub(crate) fn with_a_note() -> (TaskOverview, Results) {
     (overview, results)
 }
 
+/// What Nook drafts from the note of the first run of `results`, as the daemon does.
+pub(crate) fn note_draft(results: &Results) -> IssueDraft {
+    let details = &results.details;
+    let note = details.agent_runs[0].note.as_ref().expect("a note");
+    let (id, branch) = (details.task.id, &details.task.branch);
+    IssueDraft {
+        run: 1,
+        repository: "yournook/app".to_owned(),
+        title: note.first_line(),
+        body: format!(
+            "{}\n\n---\nFrom a note that the agent of Nook task {id} left in run 1, on the \
+             branch `{branch}`.\n",
+            note.text
+        ),
+    }
+}
+
+/// Gives the open dialog for an issue what Nook drafted, or why it drafted nothing.
+#[track_caller]
+pub(crate) fn give_draft(app: &mut App, draft: Result<IssueDraft, &str>) {
+    let at = app
+        .asks
+        .iter()
+        .position(|ask| matches!(ask, Ask::IssueDraft { .. }));
+    let Some(Ask::IssueDraft { form, .. }) = at.map(|at| app.asks.remove(at)) else {
+        panic!("no draft was asked for");
+    };
+    let draft = draft.map(Box::new).map_err(str::to_owned);
+    app.answered(Answer::IssueDraft { form, draft });
+}
+
 /// The screens of [`with_a_note`], by the name of the picture: the board with its card,
-/// its details, the last message of the agent in them, and the question before it is
-/// approved.
+/// its details, the last message of the agent in them, the question before it is
+/// approved, and the dialog for an issue from the note.
 pub(crate) fn note_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let board = || {
         let (overview, results) = with_a_note();
@@ -163,6 +197,10 @@ pub(crate) fn note_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
         press_keys(&mut app, keys);
         app
     };
+    let (mut issue, results) = board();
+    open(&mut issue, results.clone(), &text_like_the_design);
+    issue.event(Event::Key(KeyCode::Char('I').into()));
+    give_draft(&mut issue, Ok(note_draft(&results)));
     let (mut card, results) = board();
     give_results(&mut card, results);
     vec![
@@ -171,6 +209,7 @@ pub(crate) fn note_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
         // Below the note is the gate.
         ("details-last-message", details("jj")),
         ("approve-note", details("a")),
+        ("issue-note", issue),
     ]
 }
 
@@ -340,6 +379,9 @@ pub(crate) fn github() -> PullRequestStatus {
         reviews: Vec::new(),
         comments: Vec::new(),
         has_more: false,
+        is_draft: false,
+        rules: Rules::Met,
+        checks_registered: true,
     }
 }
 
@@ -878,6 +920,33 @@ pub(crate) fn controls(char: char) -> bool {
         )
 }
 
+/// Checks that `rows`, the rows of one line in `columns` with the spaces that hang after
+/// them, are broken between words: each fits but for those spaces, no row but the first
+/// begins with a space, and a word that goes on in the next row is wider than a row. A
+/// row may end at a wide character, as text in a language without spaces does.
+pub(crate) fn assert_between_words(rows: &[String], columns: usize) {
+    let is_narrow = |grapheme: &&str| !grapheme.trim().is_empty() && width(grapheme) == 1;
+    for row in rows {
+        let hangs = &row[fit_row(row, columns).len()..];
+        assert!(hangs.trim().is_empty(), "{row:?} is wider than {columns}");
+    }
+    for pair in rows.windows(2) {
+        let (before, after) = (&pair[0], &pair[1]);
+        assert!(!after.starts_with(' '), "{after:?} begins with a space");
+        let head = before.graphemes(true).rev().take_while(is_narrow);
+        let tail = after.graphemes(true).take_while(is_narrow);
+        let (head, tail): (Vec<&str>, Vec<&str>) = (head.collect(), tail.collect());
+        if head.is_empty() || tail.is_empty() {
+            continue;
+        }
+        let word = head.len() + tail.len();
+        assert!(
+            word > columns,
+            "a word of {word} columns is broken in {columns}: {before:?} {after:?}"
+        );
+    }
+}
+
 /// The text of the screen, one line per row without the spaces at its end.
 pub(crate) fn text(buffer: &Buffer) -> String {
     let mut lines = Vec::new();
@@ -910,6 +979,7 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         fix: Vec::new(),
         last_message: None,
         note: None,
+        issue: None,
     };
     let details = TaskDetails {
         task: overview.task.clone(),
@@ -953,6 +1023,7 @@ pub(crate) fn agent_run(run: u32, agent: &str, prompt: &str, whole: &str) -> Age
         fix: Vec::new(),
         last_message: None,
         note: None,
+        issue: None,
     }
 }
 
@@ -1653,6 +1724,59 @@ fn by_id(tasks: &mut [TaskOverview], id: u64) -> &mut TaskOverview {
 
 /// The tasks of [`like_the_design`], where some have a pull request that needs the
 /// user and one that does not, and another was merged.
+/// Tasks whose pull requests need nothing of the user, one for each way that GitHub can
+/// be about them, and one that works again and has the pull request of an earlier run.
+pub(crate) fn ready_pull_requests() -> Vec<TaskOverview> {
+    use PullRequestCheckOutcome::{Passed, Running};
+    let ready = |id, prompt: &str, number, status| TaskOverview {
+        prompt: Some(prompt.to_owned()),
+        pull_request: Some(PullRequest {
+            number,
+            ..pull_request(id)
+        }),
+        ..with_status(id, status, 20 * 60)
+    };
+    let passed = || with_check(github(), "test", Passed);
+    let pushed = PullRequestStatus {
+        checks_registered: false,
+        mergeability: Mergeability::Unknown,
+        rules: Rules::Unknown,
+        ..github()
+    };
+    let draft = PullRequestStatus {
+        is_draft: true,
+        ..passed()
+    };
+    let approval = PullRequestStatus {
+        rules: Rules::NeedsApproval,
+        ..passed()
+    };
+    let again = TaskOverview {
+        prompt: Some("Rework the settings page".to_owned()),
+        commit: None,
+        pull_request: Some(PullRequest {
+            number: 209,
+            ..pull_request(36)
+        }),
+        pull_request_status: Some(passed()),
+        ..task(36, TaskState::Running, "", 3 * 60)
+    };
+    vec![
+        ready(30, "Show the plan on the invoice", 211, passed()),
+        ready(31, "Add a dark mode", 212, github()),
+        ready(
+            32,
+            "Sort the search results",
+            213,
+            with_check(passed(), "lint", Running),
+        ),
+        ready(33, "Update the changelog", 214, pushed),
+        ready(34, "Remove the unused flags", 215, draft),
+        ready(35, "Add rate limiting", 216, approval),
+        again,
+    ]
+}
+
 pub(crate) fn like_the_design_with_pull_requests() -> Vec<TaskOverview> {
     use PullRequestCheckOutcome::{Passed, Running};
     let (mut tasks, _) = like_the_design();

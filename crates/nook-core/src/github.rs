@@ -8,8 +8,9 @@ use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::time::Duration;
 
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt as _;
 use tokio::runtime::Handle;
 use tokio::time::timeout;
@@ -32,51 +33,52 @@ pub(crate) struct GitHub<'a> {
 }
 
 impl GitHub<'_> {
-    /// Asks for `path` of the repository, or sends `input` to it.
-    pub(crate) fn api<T: for<'de> Deserialize<'de>>(
-        &self,
-        path: &str,
-        input: Option<&Value>,
-    ) -> Result<T, Error> {
-        match input {
-            Some(input) => self.send("POST", path, input),
-            None => parsed(&self.read(path)?),
-        }
+    /// Asks for `path` of the repository.
+    pub(crate) fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, Error> {
+        parsed(&self.read(path)?)
     }
 
     /// Sends `input` to `path` of the repository with the HTTP method `method`.
-    pub(crate) fn send<T: for<'de> Deserialize<'de>>(
+    pub(crate) fn send<T: DeserializeOwned>(
         &self,
         method: &str,
         path: &str,
         input: &Value,
     ) -> Result<T, Error> {
-        let path = format!("repos/{}/{path}", self.repository);
-        let args = [&path, "--method", method, "--input", "-"];
-        let output = self.call(&args, input.to_string().as_bytes())?;
-        self.failure(&output)
-            .map_or_else(|| parsed(&output.stdout), Err)
+        let options = ["--method", method, "--input", "-"];
+        parsed(&self.rest(path, &options, input.to_string().as_bytes())?)
     }
 
-    /// Asks for `path` of the repository, which is not JSON.
+    /// Asks for `path` of the repository, which need not be JSON.
     pub(crate) fn read(&self, path: &str) -> Result<Vec<u8>, Error> {
+        self.rest(path, &[], &[])
+    }
+
+    fn rest(&self, path: &str, options: &[&str], input: &[u8]) -> Result<Vec<u8>, Error> {
         let path = format!("repos/{}/{path}", self.repository);
-        let output = self.call(&[&path], &[])?;
+        let output = self.call(&[&[path.as_str()], options].concat(), input)?;
         self.failure(&output).map_or(Ok(output.stdout), Err)
     }
 
-    pub(crate) fn graphql<T: for<'de> Deserialize<'de>>(
+    /// Asks for these `fields` of the repository with GraphQL. `fragments` are those that
+    /// are named in them. The answer is `None` if GitHub shows no such repository.
+    pub(crate) fn query<T: DeserializeOwned>(
         &self,
-        request: &Value,
-    ) -> Result<T, Error> {
+        fields: &str,
+        fragments: &str,
+    ) -> Result<Option<T>, Error> {
+        let query = format!(
+            "query($owner: String!, $name: String!) {{ \
+             repository(owner: $owner, name: $name) {{ {fields} }} }} {fragments}"
+        );
+        let (owner, name) = self.repository.split_once('/').unwrap_or_default();
+        let request = json!({ "query": query, "variables": { "owner": owner, "name": name } });
         let args = ["graphql", "--input", "-"];
         let output = self.call(&args, request.to_string().as_bytes())?;
-        // `gh` fails also if only one of the pull requests cannot be read.
-        serde_json::from_slice(&output.stdout).map_err(|error| {
-            self.failure(&output).unwrap_or_else(|| Error::GitHub {
-                detail: format!("the answer cannot be read: {error}"),
-            })
-        })
+        // `gh` fails also if GitHub has only a part of what was asked, and prints that part.
+        let answer: Answer<T> = parsed(&output.stdout)
+            .map_err(|unreadable| self.failure(&output).unwrap_or(unreadable))?;
+        Ok(answer.data.repository)
     }
 
     /// Runs `gh api` with `args`.
@@ -132,6 +134,20 @@ impl GitHub<'_> {
     }
 }
 
+/// The answer to a query with GraphQL.
+#[derive(Deserialize)]
+#[serde(bound = "T: DeserializeOwned")]
+struct Answer<T> {
+    data: Data<T>,
+}
+
+#[derive(Deserialize)]
+#[serde(bound = "T: DeserializeOwned")]
+struct Data<T> {
+    #[serde(deserialize_with = "nullable")]
+    repository: Option<T>,
+}
+
 /// A field that GitHub always sends, and sends as `null` if there is nothing. Without this,
 /// serde reads a field that is missing as `null`, and Nook would go on with an answer that
 /// lost it.
@@ -144,7 +160,7 @@ where
 }
 
 /// The JSON that GitHub answered.
-fn parsed<T: for<'de> Deserialize<'de>>(answer: &[u8]) -> Result<T, Error> {
+fn parsed<T: DeserializeOwned>(answer: &[u8]) -> Result<T, Error> {
     serde_json::from_slice(answer).map_err(|error| Error::GitHub {
         detail: format!("the answer cannot be read: {error}"),
     })
@@ -153,8 +169,9 @@ fn parsed<T: for<'de> Deserialize<'de>>(answer: &[u8]) -> Result<T, Error> {
 /// `text` as a value in the query of a URL.
 pub(crate) fn query_value(text: &str) -> String {
     let encode = |byte: u8| match byte {
-        b'-' | b'.' | b'_' | b'~' | b'/' => char::from(byte).to_string(),
-        _ if byte.is_ascii_alphanumeric() => char::from(byte).to_string(),
+        b'-' | b'.' | b'_' | b'~' | b'/' | b'0'..=b'9' | b'A'..=b'Z' | b'a'..=b'z' => {
+            char::from(byte).to_string()
+        }
         _ => format!("%{byte:02X}"),
     };
     text.bytes().map(encode).collect()

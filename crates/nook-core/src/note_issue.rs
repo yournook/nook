@@ -113,7 +113,7 @@ pub(crate) fn open(
     };
     let request = json!({ "title": title, "body": confirmed.body });
     let opened: Opened = github
-        .api("issues", Some(&request))
+        .send("POST", "issues", &request)
         .map_err(|source| Error::failed(format!("no issue was opened in {repository}"), source))?;
     let opened = IssueOpened {
         run: confirmed.run,

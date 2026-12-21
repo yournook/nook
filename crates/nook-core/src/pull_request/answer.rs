@@ -4,7 +4,6 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use serde::Deserialize;
-use serde_json::json;
 
 use super::status::{
     Comment, Conflict, Mergeability, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
@@ -23,7 +22,7 @@ const LONGEST_COMMENT: usize = 4000;
 /// can request changes, because anyone can review in a public one. `mergeStateStatus`
 /// says whether a rule of the repository stops the merge. Every page says both whether
 /// there is one before it and one after it, so that no answer has to be read as a guess.
-const FIELDS: &str = "fragment fields on PullRequest {
+const FRAGMENTS: &str = "fragment fields on PullRequest {
   state isDraft mergeable mergeStateStatus reviewDecision headRefOid baseRefName
   baseRef { target { oid } }
   latestOpinionatedReviews(first: 30, writersOnly: true) {
@@ -61,21 +60,15 @@ impl GitHub<'_> {
         &self,
         numbers: &[u64],
     ) -> Result<HashMap<u64, PullRequestStatus>, Error> {
-        let mut query =
-            "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {"
-                .to_owned();
+        let mut fields = String::new();
         for number in numbers {
             let _ = write!(
-                query,
-                " p{number}: pullRequest(number: {number}) {{ ...fields }}"
+                fields,
+                "p{number}: pullRequest(number: {number}) {{ ...fields }} "
             );
         }
-        query += " } } ";
-        query += FIELDS;
-        let (owner, name) = self.repository.split_once('/').unwrap_or_default();
-        let request = json!({ "query": query, "variables": { "owner": owner, "name": name } });
-        let mut answer: Answer = self.graphql(&request)?;
-        let mut pulls = answer.data.repository.take().unwrap_or_default();
+        let pulls: Option<HashMap<String, Option<Pull>>> = self.query(&fields, FRAGMENTS)?;
+        let mut pulls = pulls.unwrap_or_default();
         Ok(numbers
             .iter()
             .filter_map(|&number| {
@@ -89,17 +82,6 @@ impl GitHub<'_> {
     pub(crate) fn job_log(&self, job: u64) -> Result<Vec<u8>, Error> {
         self.read(&format!("actions/jobs/{job}/logs"))
     }
-}
-
-#[derive(Debug, Deserialize)]
-struct Answer {
-    data: Data,
-}
-
-#[derive(Debug, Deserialize)]
-struct Data {
-    #[serde(deserialize_with = "nullable")]
-    repository: Option<HashMap<String, Option<Pull>>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -162,9 +144,11 @@ struct PageInfo {
     has_previous_page: bool,
 }
 
-impl PageInfo {
-    fn has_more(&self) -> bool {
-        self.has_next_page || self.has_previous_page
+impl<T> List<T> {
+    /// What is in the list. Sets `has_more` if GitHub has more than that.
+    fn entries(self, has_more: &mut bool) -> Vec<T> {
+        *has_more |= self.page_info.has_next_page || self.page_info.has_previous_page;
+        self.nodes
     }
 }
 
@@ -268,29 +252,24 @@ impl From<Pull> for PullRequestStatus {
             _ => Mergeability::Unknown,
         };
         let rules = rules(&pull.merge_state_status, pull.review_decision.as_deref());
-        let reviews = pull.latest_opinionated_reviews;
-        let mut has_more = reviews
-            .as_ref()
-            .is_some_and(|list| list.page_info.has_more())
-            || pull
-                .reviews
-                .as_ref()
-                .is_some_and(|list| list.page_info.has_more())
-            || pull.review_threads.page_info.has_more()
-            || pull.comments.page_info.has_more();
-
-        let mut comments = Vec::new();
-        for said in pull.reviews.into_iter().flat_map(|list| list.nodes) {
-            comments.extend(said.comment(None, None));
-        }
-        let threads = pull.review_threads.nodes.into_iter();
+        let mut has_more = false;
+        let reviews = pull
+            .latest_opinionated_reviews
+            .map_or_default(|list| list.entries(&mut has_more));
+        let said = pull
+            .reviews
+            .map_or_default(|list| list.entries(&mut has_more));
+        let mut comments: Vec<Comment> = said
+            .into_iter()
+            .filter_map(|said| said.comment(None, None))
+            .collect();
+        let threads = pull.review_threads.entries(&mut has_more).into_iter();
         for thread in threads.filter(|thread| !thread.is_resolved) {
-            has_more |= thread.comments.page_info.has_more();
-            for said in thread.comments.nodes {
+            for said in thread.comments.entries(&mut has_more) {
                 comments.extend(said.comment(Some(&thread.path), thread.line));
             }
         }
-        for said in pull.comments.nodes {
+        for said in pull.comments.entries(&mut has_more) {
             comments.extend(said.comment(None, None));
         }
 
@@ -299,10 +278,7 @@ impl From<Pull> for PullRequestStatus {
         let rollup = commit
             .filter(|node| node.commit.oid == pull.head_ref_oid)
             .and_then(|node| node.commit.status_check_rollup);
-        let checks = rollup.map_or_else(Vec::new, |rollup| {
-            has_more |= rollup.contexts.page_info.has_more();
-            rollup.checks()
-        });
+        let checks = rollup.map_or_default(|rollup| rollup.checks(&mut has_more));
         Self {
             state: match pull.state {
                 PullState::Open => PullRequestState::Open,
@@ -313,11 +289,7 @@ impl From<Pull> for PullRequestStatus {
             base: pull.base_ref_name,
             base_commit,
             mergeability,
-            reviews: reviews
-                .into_iter()
-                .flat_map(|list| list.nodes)
-                .filter_map(Opinion::review)
-                .collect(),
+            reviews: reviews.into_iter().filter_map(Opinion::review).collect(),
             comments,
             has_more,
             is_draft: pull.is_draft,
@@ -344,14 +316,11 @@ fn rules(merge_state: &str, review: Option<&str>) -> Rules {
 }
 
 impl Rollup {
-    fn checks(self) -> Vec<PullRequestCheck> {
-        let is_cut = self.contexts.page_info.has_more();
-        let mut checks: Vec<PullRequestCheck> = self
-            .contexts
-            .nodes
-            .into_iter()
-            .map(Context::check)
-            .collect();
+    fn checks(self, has_more: &mut bool) -> Vec<PullRequestCheck> {
+        let mut is_cut = false;
+        let listed = self.contexts.entries(&mut is_cut).into_iter();
+        *has_more |= is_cut;
+        let mut checks: Vec<PullRequestCheck> = listed.map(Context::check).collect();
         let has = |outcome| checks.iter().any(|check| check.outcome == outcome);
         // One that is not in the list must not go unnoticed.
         let hidden = match self.state.as_str() {
@@ -482,7 +451,7 @@ fn clean(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::Value;
+    use serde_json::{Value, json};
 
     use super::*;
 

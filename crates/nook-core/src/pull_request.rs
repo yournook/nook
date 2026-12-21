@@ -587,12 +587,12 @@ impl GitHub<'_> {
     fn find(&self, branch: &str) -> Result<Option<Opened>, Error> {
         let owner = self.repository.split('/').next().unwrap_or_default();
         let head = query_value(&format!("{owner}:{branch}"));
-        let found: Vec<Opened> = self.api(&format!("pulls?state=open&head={head}"), None)?;
+        let found: Vec<Opened> = self.get(&format!("pulls?state=open&head={head}"))?;
         Ok(found.into_iter().next())
     }
 
     fn open(&self, request: &Value) -> Result<Opened, Error> {
-        self.api("pulls", Some(request))
+        self.send("POST", "pulls", request)
     }
 }
 

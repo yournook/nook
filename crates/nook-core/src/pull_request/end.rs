@@ -170,16 +170,11 @@ pub(crate) fn merge_target(task: &TaskOverview) -> Result<MergeTarget, Error> {
 impl GitHub<'_> {
     /// How the repository allows a pull request to be merged, with the default first.
     pub(crate) fn merge_methods(&self) -> Result<Vec<MergeMethod>, Error> {
-        const QUERY: &str = "query($owner: String!, $name: String!) {
-  repository(owner: $owner, name: $name) {
-    mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed viewerDefaultMergeMethod
-  }
-}";
-        let (owner, name) = self.repository.split_once('/').unwrap_or_default();
-        let request = json!({ "query": QUERY, "variables": { "owner": owner, "name": name } });
-        let answer: Answer = self.graphql(&request)?;
-        let methods = answer.data.repository.map(Allowed::methods);
-        methods
+        let fields =
+            "mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed viewerDefaultMergeMethod";
+        let allowed: Option<Allowed> = self.query(fields, "")?;
+        allowed
+            .map(Allowed::methods)
             .filter(|methods| !methods.is_empty())
             .ok_or_else(|| Error::GitHub {
                 detail: format!("it names no way to merge into {}", self.repository),
@@ -205,12 +200,9 @@ impl GitHub<'_> {
         let request = json!({ "body": reason });
         self.send("POST", &format!("issues/{number}/comments"), &request)
             .map(|IgnoredAny| ())
-            .map_err(|source| match source {
-                Error::GitHub { detail } => Error::other(format!(
-                    "pull request #{number} was not closed: the reason could not be written there: \
-                     {detail}"
-                )),
-                other => other,
+            .map_err(|source| {
+                let what = "closed: the reason could not be written there";
+                not_done(what, number, source)
             })
     }
 
@@ -229,7 +221,7 @@ impl GitHub<'_> {
 
 /// GitHub says why it refuses, which is all that the user needs. Another error says itself
 /// what is missing.
-fn not_done(what: &'static str, number: u64, error: Error) -> Error {
+fn not_done(what: &str, number: u64, error: Error) -> Error {
     match error {
         Error::GitHub { detail } => {
             Error::other(format!("pull request #{number} was not {what}: {detail}"))
@@ -248,16 +240,6 @@ struct Merged {
 #[derive(Debug, Deserialize)]
 struct Closed {
     state: String,
-}
-
-#[derive(Debug, Deserialize)]
-struct Answer {
-    data: Data,
-}
-
-#[derive(Debug, Deserialize)]
-struct Data {
-    repository: Option<Allowed>,
 }
 
 #[derive(Debug, Deserialize)]

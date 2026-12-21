@@ -173,7 +173,7 @@ pub(crate) fn open_issues(repo: &Path, environment: &Environment) -> Result<Open
     let mut has_more = true;
     for page in 1..=PAGES {
         let path = format!("issues?state=open&per_page={PAGE}&page={page}");
-        let entries: Vec<Entry> = github.api(&path, None)?;
+        let entries: Vec<Entry> = github.get(&path)?;
         has_more = entries.len() == PAGE;
         issues.extend(
             entries
@@ -200,7 +200,7 @@ pub(crate) fn named_issue(
         environment,
         repository: &repository,
     };
-    let entry: Entry = match github.api(&format!("issues/{number}"), None) {
+    let entry: Entry = match github.get(&format!("issues/{number}")) {
         // GitHub says the same for an issue that is missing.
         Err(Error::NoAccessToRepository { repository }) => {
             return Err(Error::other(format!(

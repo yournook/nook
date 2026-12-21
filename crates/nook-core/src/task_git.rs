@@ -10,13 +10,14 @@
 
 mod error;
 
-use std::fs::{self, DirBuilder};
-use std::io::ErrorKind;
-use std::os::unix::fs::DirBuilderExt as _;
+use std::fs::{self, DirBuilder, OpenOptions};
+use std::io::{ErrorKind, Read as _};
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub use error::TaskGitError;
+use rustix::fs::OFlags;
 
 use crate::Error;
 use crate::git::{self, PATCH_OPTIONS, untracked_path};
@@ -538,7 +539,17 @@ fn gitlinks(entries: &str) -> impl Iterator<Item = (&str, &str)> {
 
 /// The content of the file at `path`, or `None` if there is none.
 pub(crate) fn read_if_exists(path: &Path) -> Result<Option<Vec<u8>>, Error> {
-    match fs::read(path) {
+    let read = || {
+        let mut content = Vec::new();
+        // The agent can put a FIFO in its place, which would wait for a writer.
+        OpenOptions::new()
+            .read(true)
+            .custom_flags(OFlags::NONBLOCK.bits().cast_signed())
+            .open(path)?
+            .read_to_end(&mut content)?;
+        Ok::<_, std::io::Error>(content)
+    };
+    match read() {
         Ok(content) => Ok(Some(content)),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
         Err(error) => Err(file_error(path, &error)),

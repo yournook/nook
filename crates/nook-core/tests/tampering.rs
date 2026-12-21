@@ -2,6 +2,8 @@
 //! verdict for a commit that holds something else than what the checks ran on.
 
 use std::fmt::Write as _;
+use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -312,6 +314,16 @@ async fn an_agent_that_changes_git_for_later_tasks_makes_the_task_an_error() {
             "echo true > \"$(git rev-parse --git-common-dir)/hooks/post-checkout\"",
             "hooks/post-checkout",
         ),
+        // Git does not run a hook that is not executable.
+        (
+            "chmod -x \"$(git rev-parse --git-common-dir)/hooks/pre-push\"",
+            "hooks/pre-push",
+        ),
+        // Reading it would wait for a writer.
+        (
+            "mkfifo \"$(git rev-parse --git-common-dir)/hooks/x\"",
+            "hooks/x",
+        ),
         // Git takes the commits in there for the first ones of the history.
         (
             "git rev-parse HEAD > \"$(git rev-parse --git-common-dir)/shallow\"",
@@ -320,6 +332,10 @@ async fn an_agent_that_changes_git_for_later_tasks_makes_the_task_an_error() {
     ] {
         let fixture = Fixture::new(&["true"]);
         fixture.repo.git(&["branch", "other"]);
+        let hook = fixture.repo.path().join(".git/hooks/pre-push");
+        fs::create_dir_all(hook.parent().unwrap()).unwrap();
+        fs::write(&hook, "#!/bin/sh\n").unwrap();
+        fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
 
         let task = fixture.run(script).await;
 

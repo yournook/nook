@@ -33,6 +33,7 @@ pub(crate) mod event;
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io::ErrorKind;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -362,8 +363,8 @@ fn read_settings(common: &Path, own: &Path) -> Result<BTreeMap<String, String>, 
         // `GIT_COMMON_DIR` is set.
         (own, "commondir"),
     ] {
-        if let Some(content) = read_if_exists(&dir.join(file))? {
-            settings.insert(file.to_owned(), hash(&content));
+        if let Some(value) = value_of(&dir.join(file))? {
+            settings.insert(file.to_owned(), value);
         }
     }
     let hooks = common.join("hooks");
@@ -375,8 +376,8 @@ fn read_settings(common: &Path, own: &Path) -> Result<BTreeMap<String, String>, 
                 if name.ends_with(".sample") || entry.path().is_dir() {
                     continue;
                 }
-                if let Some(content) = read_if_exists(&entry.path())? {
-                    settings.insert(format!("hooks/{name}"), hash(&content));
+                if let Some(value) = value_of(&entry.path())? {
+                    settings.insert(format!("hooks/{name}"), value);
                 }
             }
         }
@@ -384,6 +385,26 @@ fn read_settings(common: &Path, own: &Path) -> Result<BTreeMap<String, String>, 
         Err(error) => return Err(file_error(&hooks, &error)),
     }
     Ok(settings)
+}
+
+/// What a setting holds that is the file at `path`, or `None` if there is none. Git runs a
+/// hook only if it is executable, so the mode counts. Anything but a file is not read: a
+/// FIFO would wait for a writer.
+fn value_of(path: &Path) -> Result<Option<String>, Error> {
+    let metadata = match fs::metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(file_error(path, &error)),
+    };
+    if !metadata.is_file() {
+        return Ok(Some("not a file".to_owned()));
+    }
+    let executable = metadata.permissions().mode() & 0o111;
+    let content = read_if_exists(path)?;
+    Ok(content.map(|mut content| {
+        content.extend(executable.to_be_bytes());
+        hash(&content)
+    }))
 }
 
 fn hash(content: &[u8]) -> String {

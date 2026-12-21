@@ -430,11 +430,11 @@ fn the_second_pass_decides_about_the_mutants_that_the_first_did_not_catch() {
             "crates/nook-core/src/a.rs:2:1: two",
             "crates/nook-tui/src/b.rs:1:1: three",
         ],
-        missed: &[
+        missed: &["crates/nook-core/src/a.rs:5:1: five"],
+        timeout: &[
+            "crates/nook-core/src/a.rs:3:1: six",
             "crates/nook-core/src/a.rs:4:1: four",
-            "crates/nook-core/src/a.rs:5:1: five",
         ],
-        timeout: &["crates/nook-core/src/a.rs:3:1: six"],
         unviable: &["crates/nook-tui/src/b.rs:2:1: seven"],
         ..Pass::default()
     };
@@ -461,6 +461,7 @@ fn the_second_pass_decides_about_the_mutants_that_the_first_did_not_catch() {
         shown.ends_with(
             "cargo in the second pass\n\
              Both passes: 8 mutants, 4 caught, 1 missed, 1 timed out, 2 unviable\n\
+             Timed out: 2 in the first pass, 1 in the second\n\
              missed: crates/nook-core/src/a.rs:5:1: five\n"
         ),
         "{shown}"
@@ -493,6 +494,10 @@ fn the_second_pass_decides_about_the_mutants_that_the_first_did_not_catch() {
         "{second}"
     );
     assert!(!second.contains("--package="), "{second}");
+    // Only something that hangs may reach the limit of the second pass, which runs all
+    // tests for a mutant that none of them catches.
+    assert!(first.contains(" --minimum-test-timeout 120 "), "{first}");
+    assert!(second.contains(" --minimum-test-timeout 900 "), "{second}");
 }
 
 #[test]
@@ -506,7 +511,10 @@ fn the_script_passes_if_the_first_pass_leaves_nothing() {
 
     let shown = passes.assert_code(0);
     assert!(
-        shown.ends_with("Both passes: 1 mutants, 1 caught, 0 missed, 0 timed out, 0 unviable\n"),
+        shown.ends_with(
+            "Both passes: 1 mutants, 1 caught, 0 missed, 0 timed out, 0 unviable\n\
+             Timed out: 0 in the first pass, 0 in the second\n"
+        ),
         "{shown}"
     );
 }
@@ -585,6 +593,7 @@ fn the_script_does_not_use_the_results_of_an_earlier_run() {
     assert!(
         shown.ends_with(
             "Both passes: 1 mutants, 0 caught, 1 missed, 0 timed out, 0 unviable\n\
+             Timed out: 0 in the first pass, 0 in the second\n\
              missed: crates/nook-client/src/c.rs:1:1: one\n"
         ),
         "{shown}"
@@ -600,8 +609,8 @@ const FOUR: &str = "crates/nook-core/src/a.rs:4:1: four";
 const LEAVES_THREE: Pass = Pass {
     code: 2,
     caught: &[ONE],
-    missed: &[TWO, THREE, FOUR],
-    timeout: &[],
+    missed: &[TWO, THREE],
+    timeout: &[FOUR],
     unviable: &[],
     prints: String::new(),
     stops: false,
@@ -635,6 +644,7 @@ fn going_on_after_a_stop_in_the_second_pass_skips_what_was_caught_and_names_ever
     assert!(
         shown.ends_with(
             "Both passes: 4 mutants, 2 caught, 2 missed, 0 timed out, 0 unviable\n\
+             Timed out: 1 in the first pass, 0 in the second\n\
              missed: crates/nook-core/src/a.rs:3:1: three\n\
              missed: crates/nook-core/src/a.rs:4:1: four\n"
         ),
@@ -645,11 +655,14 @@ fn going_on_after_a_stop_in_the_second_pass_skips_what_was_caught_and_names_ever
     let second = passes
         .of_pass("second", "arguments")
         .expect("it should start");
-    // Five times 30.1 s, rounded up.
+    // Five times 30.1 s is less than the minimum of the second pass.
     assert!(
-        second.ends_with(" --iterate --baseline skip --timeout 151\n"),
+        second.ends_with(" --iterate --baseline skip --timeout 900\n"),
         "{second}"
     );
+    // A run that goes on from this one gets the same limit.
+    let timeout = passes.record("again/second-pass.timeout");
+    assert_eq!(timeout.as_deref(), Some("900\n"));
     // --iterate skips what either pass caught.
     assert_eq!(
         passes.of_pass("second", "before").as_deref(),
@@ -701,8 +714,10 @@ fn a_pass_goes_on_without_the_tests_on_the_unchanged_code_only_if_they_passed() 
 
         let shown = passes.assert_code(0);
         assert!(
-            shown
-                .ends_with("Both passes: 2 mutants, 2 caught, 0 missed, 0 timed out, 0 unviable\n"),
+            shown.ends_with(
+                "Both passes: 2 mutants, 2 caught, 0 missed, 0 timed out, 0 unviable\n\
+                 Timed out: 0 in the first pass, 0 in the second\n"
+            ),
             "{shown}"
         );
         let first = passes

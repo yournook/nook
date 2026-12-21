@@ -250,7 +250,9 @@ pub struct Task {
     pub state_since: SystemTime,
     /// The sequence number of the event with which it did.
     pub state_event: u64,
-    /// How many runs the task has had, as in [`crate::status::TaskDetails::runs`].
+    /// How many runs the task has had, counting the one that runs or is queued: 1, and one
+    /// more for each recheck, each retry, and each conversation, also if nothing happened
+    /// in it.
     pub runs: u32,
     /// The state before the current one, or `None` for a task that has only
     /// been created. It tells where a task that ended in an error stopped.

@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::branch::resolve_branch;
-use crate::event::{Event, StateChanged, WorktreePrepared, current_run};
+use crate::event::{Event, StateChanged, WorktreePrepared};
 use crate::git::{failure, git, run, run_git, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, SetAside};
@@ -117,8 +117,7 @@ pub fn clean(
     let (mut task, mut trigger) = cleanable(store, id)?;
 
     let _lock;
-    let has_run = current_run(&store.events(id)?) > 1;
-    let outcome = if task.state == TaskState::Queued && !has_run {
+    let outcome = if task.state == TaskState::Queued && task.runs == 1 {
         Outcome::Cancelled
     } else {
         // Held until the new state is recorded, so that whoever compares the

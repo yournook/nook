@@ -11,7 +11,7 @@ use std::path::Path;
 
 use crate::Error;
 use crate::branch::ensure_at;
-use crate::event::{Decider, Decision, Event, RecordedEvent, StateChanged, Verdict, current_run};
+use crate::event::{Decider, Decision, Event, RecordedEvent, StateChanged, Verdict};
 use crate::lock::ProjectLock;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -56,7 +56,7 @@ pub fn decide(
         )));
     }
     let events = store.events(id)?;
-    let last = current_run(&events);
+    let last = task.runs;
     if let Some(shown) = shown.filter(|&shown| shown != last) {
         return Err(Error::other(format!(
             "task {id} ran again since you looked at it, so nothing was decided about run {shown}; \

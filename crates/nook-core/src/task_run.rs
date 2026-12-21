@@ -24,9 +24,7 @@ use crate::conversation;
 use crate::decision::last_commit;
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{
-    CommitRecorded, DiffSummary, RecordedEvent, RefChange, WorktreeCreated, current_run,
-};
+use crate::event::{CommitRecorded, DiffSummary, RecordedEvent, RefChange, WorktreeCreated};
 use crate::exclusive::Line;
 use crate::judgment::EarlierCheck;
 use crate::lock::ProjectLock;
@@ -74,8 +72,6 @@ struct Checked<'a> {
     changes: &'a DiffSummary,
     /// The configuration of the run.
     loaded: &'a LoadedConfig,
-    /// The number of the run, counted from 1.
-    run: u32,
     /// The checks of earlier runs.
     earlier: &'a [EarlierCheck],
     /// The run before, if the checks that finished there keep their results.
@@ -135,7 +131,7 @@ impl<'a> TaskRun<'a> {
     ) -> Result<(), Error> {
         let events = store.events(task.id)?;
         if let Some(host) = host {
-            host.watch.follow(self.logs(task, current_run(&events)));
+            host.watch.follow(self.logs(task));
         }
         if task.state == TaskState::Verifying {
             // No agent runs, so a client that attaches must not wait for one.
@@ -179,7 +175,7 @@ impl<'a> TaskRun<'a> {
             agent,
             prompt: opening.as_deref().or(history.prompt.as_deref()),
             environment: &self.environment,
-            logs: &self.logs(task, history.run),
+            logs: &self.logs(task),
         };
         let cancel = self.interruption();
         let ended = match host {
@@ -204,7 +200,6 @@ impl<'a> TaskRun<'a> {
                 commit: &recorded.commit,
                 changes: &changes,
                 loaded: &loaded,
-                run: history.run,
                 earlier: &history.earlier,
                 goes_on_from: None,
             };
@@ -236,7 +231,6 @@ impl<'a> TaskRun<'a> {
             commit: &recheck.commit,
             changes: &recheck.changes,
             loaded: &loaded,
-            run: recheck.run,
             earlier: &recheck.earlier,
             goes_on_from: recheck.goes_on_from,
         };
@@ -258,7 +252,7 @@ impl<'a> TaskRun<'a> {
         let (id, task, history) = (task.id, task.clone(), history.clone());
         let (base_commit, created) = spawn_blocking(move || -> Result<_, Error> {
             let base = base_branch(&git_dir, &config)?;
-            let found = if history.run > 1 {
+            let found = if task.runs > 1 {
                 let _lock = ProjectLock::acquire(&lock)?;
                 history.find_worktree(&git_dir, &task, index, &base)?
             } else {
@@ -299,7 +293,7 @@ impl<'a> TaskRun<'a> {
             config: &self.loaded.config.worktree,
             earlier: history.placed.as_ref(),
             environment: &self.environment,
-            logs: &self.logs(task, history.run),
+            logs: &self.logs(task),
         };
         worktree::prepare(self.supervisor, store, preparation, self.interruption()).await
     }
@@ -432,7 +426,7 @@ impl<'a> TaskRun<'a> {
             git: &before.git,
             settings: before.refs.settings(),
             environment: &self.environment,
-            logs: &self.logs(task, checked.run),
+            logs: &self.logs(task),
             diff: &self.diff(task),
             changes: checked.changes,
             earlier: checked.earlier,
@@ -468,9 +462,9 @@ impl<'a> TaskRun<'a> {
         })
     }
 
-    /// The log directory of run `run` of `task`.
-    fn logs(&self, task: &Task, run: u32) -> PathBuf {
-        task_log::run_dir(&self.nook.task_logs(self.project, task.id), run)
+    /// The log directory of the last run of `task`.
+    fn logs(&self, task: &Task) -> PathBuf {
+        task_log::run_dir(&self.nook.task_logs(self.project, task.id), task.runs)
     }
 
     fn diff(&self, task: &Task) -> PathBuf {

@@ -31,13 +31,12 @@
 mod elsewhere;
 pub(crate) mod event;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::SystemTime;
 
 use sha2::{Digest, Sha256};
 
@@ -93,9 +92,9 @@ pub(crate) struct Snapshot {
     /// What each ref holds, by its full name, and the default branch.
     refs: BTreeMap<String, String>,
     settings: Arc<GitSettings>,
-    /// The state of each task and since when, so that a task that ran in between
-    /// and ended in the same state is told apart from one that did not run.
-    states: HashMap<TaskId, (TaskState, SystemTime)>,
+    /// The tasks from then. How many runs each has tells one that ran in between and
+    /// ended in the same state apart from one that did not run.
+    tasks: BTreeMap<TaskId, Task>,
     /// Only those that existed, so that one that the agent adds does not count.
     others: OtherWorktrees,
 }
@@ -116,20 +115,17 @@ impl Snapshot {
         // Cleaning a task deletes its branch, and dropping one may commit to it.
         // Each records that as one step under the lock.
         let _lock = ProjectLock::acquire(lock)?;
-        // The states come first here and last in `changes`, so that a task
-        // that changed its branch in between was active in one of them.
-        let tasks = store.tasks()?;
-        let states = tasks
-            .iter()
-            .map(|task| (task.id, (task.state, task.state_since)))
-            .collect();
+        // The tasks come first here and last in `changes`, so that one that changed
+        // its branch in between was active in one of them.
+        let tasks = store.tasks()?.into_iter().map(|task| (task.id, task));
+        let tasks = tasks.collect();
         let refs = read_refs(repo)?;
         let settings = Arc::new(GitSettings::read(git)?);
         let others = OtherWorktrees::find(repo, git.git_dir())?;
         Ok(Self {
             refs,
             settings,
-            states,
+            tasks,
             others,
         })
     }
@@ -155,7 +151,7 @@ impl Snapshot {
         let tasks = store.tasks()?;
         let mut unexpected = Vec::new();
         for change in changes {
-            if !self.is_expected(&change, &tasks, store)? && !self.moved_elsewhere(&change) {
+            if !self.is_expected(&change, &tasks) && !self.moved_elsewhere(&change) {
                 unexpected.push(change);
             }
         }
@@ -178,19 +174,17 @@ impl Snapshot {
     /// Whether `change` is to the branch of one of `tasks` that is active, or that ran
     /// or was closed since this snapshot. After a merge, the branch has to be gone if
     /// Nook deleted it, and to be there if not.
-    fn is_expected(
-        &self,
-        change: &RefChange,
-        tasks: &[Task],
-        store: &EventStore,
-    ) -> Result<bool, Error> {
+    fn is_expected(&self, change: &RefChange, tasks: &[Task]) -> bool {
         let Some(branch) = change.name.strip_prefix("refs/heads/") else {
-            return Ok(false);
+            return false;
         };
-        for task in tasks.iter().filter(|task| task.branch == branch) {
-            let before = self.states.get(&task.id);
-            let changed = before != Some(&(task.state, task.state_since));
-            let expected = match task.state {
+        let mut owners = tasks.iter().filter(|task| task.branch == branch);
+        owners.any(|task| {
+            let before = self.tasks.get(&task.id);
+            let changed = before.is_none_or(|before| {
+                (before.state, before.state_event) != (task.state, task.state_event)
+            });
+            match task.state {
                 // A task that was queued since then has no branch yet, unless it was
                 // known before and is queued for a retry.
                 TaskState::Queued => before.is_some() && changed,
@@ -198,20 +192,12 @@ impl Snapshot {
                 TaskState::NeedsReview
                 | TaskState::Passed
                 | TaskState::Failed
-                | TaskState::Error => match before {
-                    Some((state, since)) if state.is_finished() => {
-                        has_run_since(&store.events(task.id)?, *since)
-                    }
-                    _ => true,
-                },
+                | TaskState::Error => before
+                    .is_none_or(|before| !before.state.is_finished() || before.runs != task.runs),
                 TaskState::Cleaned | TaskState::Dropped => changed,
                 TaskState::Merged => changed && change.new.is_none() == was_branch_deleted(task),
-            };
-            if expected {
-                return Ok(true);
             }
-        }
-        Ok(false)
+        })
     }
 }
 
@@ -249,14 +235,6 @@ pub(crate) fn record(
 fn stops(change: &RefChange, task: &Task) -> bool {
     let alias = format!("ref: refs/heads/{}", task.branch);
     !change.name.starts_with("refs/") || change.new == Some(alias)
-}
-
-/// Whether the task whose `events` these are started another run after `since`.
-fn has_run_since(events: &[RecordedEvent], since: SystemTime) -> bool {
-    events.iter().any(|recorded| {
-        recorded.recorded_at > since
-            && matches!(&recorded.event, Event::StateChanged(change) if change.starts_run())
-    })
 }
 
 /// The changes that the run in which `events` end recorded last.

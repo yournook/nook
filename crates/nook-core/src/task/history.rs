@@ -2,7 +2,7 @@
 
 use crate::bases::Bases;
 use crate::config::Worktree;
-use crate::event::{Event, RecordedEvent, StateChanged, WorktreePrepared, current_run};
+use crate::event::{Event, RecordedEvent, StateChanged, WorktreePrepared};
 use crate::judgment::EarlierCheck;
 use crate::recheck::earlier_checks;
 use crate::requests::Requests;
@@ -13,8 +13,6 @@ use crate::transition::Trigger;
 /// in.
 #[derive(Debug, Default)]
 pub(crate) struct History {
-    /// The run that the events end in, counted from 1.
-    pub(crate) run: u32,
     /// Whether the user talks to the agent on a terminal in the last run.
     pub(crate) interactive: bool,
     /// Whether the task was created for that. A retry runs as the task was created,
@@ -66,7 +64,6 @@ impl History {
     /// Reads `events`, which are those of one task.
     pub(crate) fn read(events: &[RecordedEvent]) -> Self {
         let mut history = Self {
-            run: current_run(events),
             earlier: earlier_checks(events),
             bases: Bases::read(events),
             ..Self::default()

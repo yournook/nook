@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::event::{Decision, Event, RecordedEvent, Retry};
+use crate::event::{Decision, Retry};
 use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
@@ -126,19 +126,6 @@ impl StateChanged {
     pub(crate) fn interactive(&self) -> Option<bool> {
         self.retry.as_ref().and_then(|retry| retry.interactive)
     }
-}
-
-/// The run that the last of `events` belongs to, counted from 1. A run starts
-/// with the task and with every change that makes a finished task active or queued
-/// again: a recheck, a retry, or a conversation, also one in which nothing happened. It is
-/// how many runs the task has had, as the board and `nook status` show it. Only the
-/// changes of the state count, so the other events may be left out.
-#[must_use]
-pub fn current_run(events: &[RecordedEvent]) -> u32 {
-    let starts = events.iter().filter(
-        |recorded| matches!(&recorded.event, Event::StateChanged(change) if change.starts_run()),
-    );
-    1 + u32::try_from(starts.count()).unwrap_or(u32::MAX - 1)
 }
 
 #[cfg(test)]
@@ -302,12 +289,13 @@ pub(crate) mod samples {
 mod tests {
     use std::time::UNIX_EPOCH;
 
-    use super::{Event, RecordedEvent, StateChanged, current_run};
+    use super::StateChanged;
+    use crate::event::{Event, RecordedEvent};
     use crate::store::fixture::{Fixture, created};
-    use crate::task::TaskId;
     use crate::task::TaskState::{
         self, Error, Failed, NeedsReview, Passed, Preparing, Queued, Running, Verifying,
     };
+    use crate::task::{Task, TaskId};
 
     fn change(from: TaskState, to: TaskState) -> StateChanged {
         StateChanged {
@@ -363,7 +351,7 @@ mod tests {
     }
 
     #[test]
-    fn the_run_is_counted_from_the_events_alone() {
+    fn a_task_counts_its_runs() {
         let changes = [
             (Running, Verifying),
             (Verifying, Failed),
@@ -372,14 +360,19 @@ mod tests {
             (NeedsReview, Verifying),
             (Verifying, Error),
         ];
-        let events: Vec<RecordedEvent> = changes
+        let changes = { changes.into_iter() }.map(|(from, to)| change(from, to));
+        let created = Event::TaskCreated(created("nook/1"));
+        let events = [created]
             .into_iter()
-            .zip(1..)
-            .map(|((from, to), seq)| recorded(seq, Event::StateChanged(change(from, to))))
-            .collect();
+            .chain(changes.map(Event::StateChanged));
 
-        let runs: Vec<u32> = (0..=events.len())
-            .map(|end| current_run(&events[..end]))
+        let mut task = None;
+        let runs: Vec<u32> = (1..)
+            .zip(events)
+            .map(|(seq, event)| {
+                task = Task::after(task.take(), &recorded(seq, event));
+                task.as_ref().unwrap().runs
+            })
             .collect();
 
         assert_eq!(runs, [1, 1, 1, 2, 2, 3, 3]);

@@ -68,6 +68,7 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
         });
     let stopped = Task {
         state: from,
+        runs: task.runs - 1,
         reason: reason.unwrap_or_default(),
         ..task.clone()
     };

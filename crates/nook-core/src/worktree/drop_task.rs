@@ -131,7 +131,7 @@ pub(crate) fn drop_task(
         ))
     })?;
     let history = History::read(&store.events(id)?);
-    let outcome = if task.state == TaskState::Queued && history.run == 1 {
+    let outcome = if task.state == TaskState::Queued && task.runs == 1 {
         DropOutcome::Cancelled
     } else {
         close_worktree(store, place, &task, &history)?
@@ -255,7 +255,7 @@ fn close_worktree(
     let prepared: Vec<PathBuf> = prepared::paths(&settings).collect();
     let unchanged = untouched_copies(&git, task, history, &prepared)?;
     let merged = history.bases.merged(&git, &base_commit)?;
-    let recorded = commit(&git, task, history.run, &merged, &prepared)?;
+    let recorded = commit(&git, task, &merged, &prepared)?;
     remove_worktree(place.repo, &task.worktree, unchanged)?;
     if history.base_commit.is_none() {
         // A task from before this was recorded. A later run needs it.

@@ -14,7 +14,7 @@ pub(crate) mod protocol;
 use crate::Error;
 use crate::config::Worktree;
 use crate::decision::last_commit;
-use crate::event::{CheckOutcome, DiffSummary, Event, RecordedEvent, Verdict, current_run};
+use crate::event::{CheckOutcome, DiffSummary, Event, RecordedEvent, Verdict};
 use crate::judgment::EarlierCheck;
 use crate::limit::GateLimit;
 use crate::task::{Task, TaskState};
@@ -31,8 +31,6 @@ pub(crate) struct Recheck {
     pub(crate) worktree: Option<Worktree>,
     /// Every check that ended, with its run and the command it ran.
     pub(crate) earlier: Vec<EarlierCheck>,
-    /// The run that the events end in.
-    pub(crate) run: u32,
     /// The [`settled_run`] before this one, if the user gave the checks that did not
     /// finish there more time, so that those that finished keep their results.
     pub(crate) goes_on_from: Option<u32>,
@@ -64,7 +62,6 @@ impl Recheck {
                 Event::ConfigRecorded(config) => Some(config.worktree.clone()),
                 _ => None,
             });
-        let run = current_run(events);
         let start = events.iter().rposition(
             |recorded| matches!(&recorded.event, Event::StateChanged(change) if change.starts_run()),
         );
@@ -79,7 +76,6 @@ impl Recheck {
             changes,
             worktree,
             earlier: earlier_checks(events),
-            run,
             goes_on_from,
         })
     }
@@ -401,7 +397,6 @@ mod tests {
         let recheck = Recheck::read(&task(TaskState::Verifying), &events(all)).unwrap();
 
         assert_eq!(recheck.commit, "c0ffee");
-        assert_eq!(recheck.run, 2);
         assert_eq!(recheck.worktree, Some(worktree(".envrc")));
         let earlier: Vec<_> = recheck
             .earlier
@@ -465,7 +460,7 @@ mod tests {
             more_time(TaskState::Failed, &[("test", 120)]),
         ]);
         let recheck = Recheck::read(&task, &events(all)).unwrap();
-        assert_eq!((recheck.run, recheck.goes_on_from), (3, Some(2)));
+        assert_eq!(recheck.goes_on_from, Some(2));
     }
 
     #[test]
@@ -561,7 +556,7 @@ mod tests {
             name: "test".to_owned(),
             timeout: Duration::from_mins(2),
         };
-        for run in [2, 3] {
+        for _ in 0..2 {
             all.push(talk());
             let fits =
                 ensure_more_time_fits(&task, &events(all.clone()), std::slice::from_ref(&limit));
@@ -581,7 +576,7 @@ mod tests {
             let mut goes_on = all.clone();
             goes_on.push(more_time(TaskState::Failed, &[("test", 120)]));
             let recheck = Recheck::read(&task, &events(goes_on)).unwrap();
-            assert_eq!((recheck.run, recheck.goes_on_from), (run + 1, Some(1)));
+            assert_eq!(recheck.goes_on_from, Some(1));
         }
     }
 
@@ -624,12 +619,11 @@ mod tests {
         all.push(failed);
         let read = |all: &[Event]| Recheck::read(&task(TaskState::Failed), &events(all.to_vec()));
 
-        for run in [2, 3] {
+        for _ in 0..2 {
             all.push(talk());
             assert_eq!(read(&all).unwrap_err().to_string(), NO_COMMIT);
             all.push(back());
-            let recheck = read(&all).unwrap();
-            assert_eq!((&*recheck.commit, recheck.run), ("c0ffee", run));
+            assert_eq!(read(&all).unwrap().commit, "c0ffee");
         }
     }
 

@@ -44,7 +44,7 @@ pub mod protocol;
 pub mod pull_request;
 mod recheck;
 pub mod recovery;
-mod refs;
+pub mod refs;
 pub mod repositories;
 pub mod requests;
 mod retry;

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nook_core::environment::Environment;
-use nook_core::event::{Event, RefChange, SignalKind, Subject};
+use nook_core::event::{Event, RefChange, SignalKind, Subject, Verdict};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::scheduler::Scheduler;
@@ -461,6 +461,35 @@ async fn an_agent_that_moves_the_branch_of_a_finished_task_sends_its_task_to_rev
 
     let task = fixture.run(agent, TaskState::NeedsReview).await;
 
+    let new = head(&task.worktree);
+    fixture.assert_changed(&task, "refs/heads/nook/1", Some(&old), Some(&new));
+}
+
+/// A decision runs nothing, so it moves no branch.
+#[tokio::test]
+async fn a_decision_about_a_task_does_not_hide_that_an_agent_moved_its_branch() {
+    let fixture = Fixture::new();
+    let old = fixture.repo.head();
+    let decided = fixture.start("decided", FakeAgent::new()).await;
+    fixture.wait_for(&decided, TaskState::NeedsReview).await;
+    let gate = fixture.gate();
+    let agent =
+        committing()
+            .step(gate.step())
+            .step(run_git(&["update-ref", "refs/heads/nook/1", "HEAD"]));
+    let task = fixture.start("agent", agent).await;
+    fixture.wait_for(&task, TaskState::Running).await;
+
+    let verdict = Verdict::Rejected {
+        reason: "not needed".to_owned(),
+    };
+    let project = fixture.project.clone();
+    let decision = fixture.scheduler.decide(project, decided.id, None, verdict);
+    assert_eq!(decision.await.unwrap().task.state, TaskState::Failed);
+    gate.open();
+
+    let task = fixture.wait_for_end(&task).await;
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
     let new = head(&task.worktree);
     fixture.assert_changed(&task, "refs/heads/nook/1", Some(&old), Some(&new));
 }

@@ -123,6 +123,33 @@ fn a_branch_with_unmerged_commits_is_kept() {
 }
 
 #[test]
+fn the_name_of_a_branch_cannot_control_the_terminal() {
+    let fixture = Fixture::new(&FakeAgent::new().write("added", "x\n"));
+    fixture.repo.git(&["branch", "-m", "main\u{202e}x"]);
+    fixture.repo.git(&[
+        "symbolic-ref",
+        "refs/remotes/origin/HEAD",
+        "refs/remotes/origin/main\u{202e}x",
+    ]);
+    let _stop = StopDaemon(&fixture.home);
+
+    let started = fixture.nook_ok(&["run", "a prompt", "--wait", "--branch", "fix\u{9b}2J"]);
+    let cleaned = fixture.nook_ok(&["task", "clean", "1"]);
+
+    assert!(
+        started.starts_with("started task 1 on the branch fix\\u{9b}2J\n"),
+        "{started}"
+    );
+    assert!(
+        cleaned.ends_with(
+            "kept the branch fix\\u{9b}2J, \
+             which has commits not merged into main\\u{202e}x\n"
+        ),
+        "{cleaned}"
+    );
+}
+
+#[test]
 fn a_queued_task_is_cancelled_and_a_running_one_is_refused() {
     let agent = FakeAgent::new()
         .write("ready", "")

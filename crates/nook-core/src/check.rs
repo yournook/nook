@@ -14,8 +14,8 @@
 //! one starts, so that a process it left behind cannot affect another check.
 //! Before each check, the worktree must still hold the commit to verify. An
 //! earlier check may have changed it, and the result would then belong to
-//! something that no commit has. The settings of the worktree itself are
-//! compared once more after the last check, because a later run trusts them.
+//! something that no commit has. The settings that decide what Git says about the
+//! worktree must be the ones from before the agent, too.
 //!
 //! A run can be a recheck, which runs the checks again on the commit that an
 //! earlier run verified. A check whose result then differs from an earlier one
@@ -63,7 +63,7 @@ use crate::limit;
 use crate::note;
 use crate::prepared;
 use crate::project::ProjectName;
-use crate::refs;
+use crate::refs::{self, GitSettings};
 use crate::rust_tests::{self, RustFile};
 use crate::step::{self, End, StepCommand, Surroundings};
 use crate::store::EventStore;
@@ -91,6 +91,9 @@ pub struct CheckRun<'a> {
     /// Git in the worktree, opened before the agent started, or for a recheck
     /// opened by [`TaskGit::reopen`].
     pub git: &'a Arc<TaskGit>,
+    /// The Git settings from before the agent started, or for a recheck from before the
+    /// first check.
+    pub settings: &'a Arc<GitSettings>,
     /// The environment of the project, with its `[env]` applied.
     pub environment: &'a Environment,
     /// The log directory of this run, from
@@ -169,13 +172,10 @@ impl<'a> CheckRun<'a> {
 /// as `NOOK_CHECK_DIR`, so that the files it writes do not change the worktree.
 ///
 /// The task moves to Error, and the remaining checks do not run, if the worktree
-/// does not match the commit when a check is about to start, a log of the check
+/// does not match the commit or a Git setting changed when a check is about to start, a log of the check
 /// cannot be opened, its directory cannot be created, the check cannot be started,
 /// its process group cannot be stopped, its result cannot be recorded, or the
 /// supervisor shuts down or `cancel` completes while it runs or waits for its turn.
-///
-/// The settings of the worktree are compared once more after the last check,
-/// and a change moves the task to Error in the same way.
 ///
 /// The tests of the changed Rust files are read from Git after that. The task
 /// moves to Error too if Git cannot list the changes.
@@ -335,19 +335,6 @@ async fn run_all(
             }
         }
     }
-    let git = run.git.clone();
-    let unchanged = spawn_blocking(move || git.ensure_settings_unchanged())
-        .await
-        .expect("comparing the settings does not panic");
-    if let Err(error) = unchanged {
-        return Err((
-            Trigger::CheckNotStarted,
-            format!(
-                "could not verify the worktree after the last check: {}",
-                describe(&error)
-            ),
-        ));
-    }
     Ok(ended)
 }
 
@@ -396,9 +383,14 @@ async fn run_one(
     } else {
         None
     };
-    let (git, commit) = (run.git.clone(), run.commit.to_owned());
+    let (git, settings) = (run.git.clone(), run.settings.clone());
+    let commit = run.commit.to_owned();
     let prepared: Vec<PathBuf> = prepared::paths(&run.config.config.worktree).collect();
-    spawn_blocking(move || git.ensure_matches(&commit, &prepared))
+    let compare = move || {
+        settings.ensure_unchanged(&git)?;
+        git.ensure_matches(&commit, &prepared)
+    };
+    spawn_blocking(compare)
         .await
         .expect("comparing the worktree does not panic")?;
     let command = command(run, number, check, stopped.as_deref())?;

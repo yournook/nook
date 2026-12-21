@@ -57,8 +57,8 @@ timeout = "10m"
 
 # Files that only people should change, such as specs and the scripts of the gates.
 # A task that adds, changes, or deletes one needs a person to look at it. `*` stays
-# in one directory, and `**` covers everything below. The nook.toml is always
-# protected, and the rules in ~/.nook/nook.toml apply as well.
+# in one directory, and `**` covers everything below. The nook.toml and every
+# .gitattributes are always protected, and the rules in ~/.nook/nook.toml apply as well.
 # [[protect]]
 # paths = ["docs/spec/**", "scripts/ci/**"]
 # reason = "Specs are approved by humans"

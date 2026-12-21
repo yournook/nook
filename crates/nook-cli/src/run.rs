@@ -225,7 +225,11 @@ fn create(
         TaskState::Queued => "queued",
         _ => "started",
     };
-    println!("{verb} task {} on the branch {}", task.id, task.branch);
+    println!(
+        "{verb} task {} on the branch {}",
+        task.id,
+        one_line(&task.branch)
+    );
     Ok((connection, task))
 }
 

@@ -19,9 +19,6 @@ use crate::event::{Event, RecordedEvent};
 use crate::git::git;
 use crate::task_git::TaskGit;
 
-/// A cache in the repository that says which parents a commit has. The agent can write it.
-const NO_CACHE: &str = "core.commitGraph=false";
-
 /// The commits of the base branch that GitHub named while the task had a pull request.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Bases(Vec<String>);
@@ -67,20 +64,13 @@ impl Bases {
                 continue;
             }
             // The last commit that `named` and a merge of the heads have in common.
-            let mut args = vec!["-c", NO_CACHE, "merge-base", named];
+            let mut args = vec!["merge-base", named];
             args.extend(&heads);
             let Some(common) = git.find(&args)? else {
                 continue;
             };
             let common = common.trim();
-            let is_newer = [
-                "-c",
-                NO_CACHE,
-                "merge-base",
-                "--is-ancestor",
-                &newest,
-                common,
-            ];
+            let is_newer = ["merge-base", "--is-ancestor", &newest, common];
             if git.find(&is_newer)?.is_some() {
                 common.clone_into(&mut newest);
             }

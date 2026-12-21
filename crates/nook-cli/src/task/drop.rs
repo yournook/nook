@@ -5,6 +5,7 @@ use std::path::Path;
 use clap::builder::{NonEmptyStringValueParser, TypedValueParser};
 use clap::{Args, value_parser};
 use nook_client as client;
+use nook_client::text::one_line;
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
 use nook_core::protocol::{DropTask, Request, Response, TaskDropped};
@@ -60,10 +61,11 @@ pub fn drop_task(DropArgs { task_id: id, note }: DropArgs) -> anyhow::Result<()>
 }
 
 fn drop_summary(task: &TaskReport, worktree: &Path, outcome: &DropOutcome) -> String {
-    let TaskReport { id, branch, .. } = task;
+    let id = task.id;
+    let branch = one_line(&task.branch);
     let removed = format!(
         "dropped task {id}\nremoved the worktree {}\n",
-        worktree.display()
+        one_line(&worktree.to_string_lossy())
     );
     match outcome {
         DropOutcome::Cancelled => format!("dropped task {id}, which was queued\n"),

@@ -17,6 +17,7 @@ use nook_core::exclusive::Line;
 use nook_core::judgment::EarlierCheck;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
+use nook_core::refs::GitSettings;
 use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
@@ -43,6 +44,7 @@ struct Fixture {
     changes: DiffSummary,
     commit: String,
     git: Arc<TaskGit>,
+    settings: Arc<GitSettings>,
     config: LoadedConfig,
 }
 
@@ -90,6 +92,7 @@ impl Fixture {
                 }],
             },
             commit,
+            settings: Arc::new(GitSettings::read(&git).unwrap()),
             git,
             config: LoadedConfig {
                 config: Config {
@@ -160,6 +163,7 @@ impl Fixture {
             config: &self.config,
             commit: &self.commit,
             git: &self.git,
+            settings: &self.settings,
             environment: &self.environment,
             logs: &logs,
             diff: &self.diff,
@@ -822,6 +826,7 @@ async fn a_shutdown_during_a_check_moves_the_task_to_error() {
             config: &fixture.config,
             commit: &fixture.commit,
             git: &fixture.git,
+            settings: &fixture.settings,
             environment: &fixture.environment,
             logs: &fixture.logs,
             diff: &fixture.diff,

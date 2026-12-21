@@ -20,30 +20,27 @@ pub enum Error {
     Branch(#[from] crate::branch::BranchError),
     Changes(#[from] crate::changes::ChangesError),
     Config(#[from] crate::config::ConfigError),
-    Conversation(#[from] crate::conversation::ConversationError),
     Daemon(#[from] crate::daemon::DaemonError),
-    Decision(#[from] crate::decision::DecisionError),
     Environment(#[from] crate::environment::EnvironmentError),
-    Fix(#[from] crate::fix::FixError),
-    Issue(#[from] crate::issue::IssueError),
     Logging(#[from] crate::logging::LoggingError),
-    NoteIssue(#[from] crate::note_issue::NoteIssueError),
     Prepare(#[from] crate::worktree::PrepareError),
     Project(#[from] crate::project::ProjectError),
     PullRequest(#[from] crate::pull_request::PullRequestError),
-    Recheck(#[from] crate::recheck::RecheckError),
-    Retry(#[from] crate::retry::RetryError),
-    Scheduler(#[from] crate::scheduler::SchedulerError),
     Store(#[from] crate::store::StoreError),
-    Subscription(#[from] crate::subscription::SubscriptionError),
     Supervisor(#[from] crate::supervisor::SupervisorError),
     Task(#[from] crate::task::TaskError),
     TaskGit(#[from] crate::task_git::TaskGitError),
     TaskLog(#[from] crate::task_log::TaskLogError),
-    Terminal(#[from] crate::terminal::TerminalError),
     Transition(#[from] crate::transition::TransitionError),
     Worktree(#[from] crate::worktree::WorktreeError),
 
+    /// Anything that only people read: `text` says what did not work, or why a request
+    /// was refused and what to do about it.
+    #[error("{text}")]
+    Other {
+        text: String,
+        source: Option<Box<dyn std::error::Error + Send + Sync>>,
+    },
     /// The home directory of the current user could not be determined.
     #[error("could not find the home directory; set HOME to an absolute path")]
     HomeDirNotFound,
@@ -112,6 +109,26 @@ pub enum Error {
         path: PathBuf,
         detail: String,
     },
+}
+
+impl Error {
+    pub(crate) fn other(text: impl Into<String>) -> Self {
+        Self::Other {
+            text: text.into(),
+            source: None,
+        }
+    }
+
+    /// `what` did not work because of `source`.
+    pub(crate) fn failed(
+        what: impl Into<String>,
+        source: impl Into<Box<dyn std::error::Error + Send + Sync>>,
+    ) -> Self {
+        Self::Other {
+            text: what.into(),
+            source: Some(source.into()),
+        }
+    }
 }
 
 /// The error and each of its sources, joined with ": ".

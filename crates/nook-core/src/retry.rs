@@ -6,13 +6,10 @@
 //! A task that was dropped has only its branch, so it gets a new worktree from that.
 //! The first run of a task is read in the same way, and finds nothing.
 
-mod error;
 pub(crate) mod event;
 pub(crate) mod protocol;
 
 use std::path::{Path, PathBuf};
-
-pub use error::RetryError;
 
 use crate::Error;
 use crate::bases::Bases;
@@ -224,11 +221,11 @@ impl History {
                     base_commit: base_commit.clone(),
                 }),
                 Err(Error::Branch(BranchError::BranchNotFound { branch })) => {
-                    Err(RetryError::DroppedBranchGone {
-                        id: task.id,
-                        branch,
-                    }
-                    .into())
+                    Err(Error::other(format!(
+                        "the branch {branch:?} of the dropped task {} is gone, so the task cannot \
+                         run again",
+                        task.id
+                    )))
                 }
                 Err(error) => Err(error),
             };
@@ -274,6 +271,10 @@ fn if_unchanged(change: &StateChanged) -> Option<Trigger> {
 pub(crate) fn ensure_retryable(task: &Task) -> Result<(), Error> {
     match task.state {
         TaskState::Failed | TaskState::Error | TaskState::Dropped => Ok(()),
-        state => Err(RetryError::NotRetryable { id: task.id, state }.into()),
+        state => Err(Error::other(format!(
+            "task {} is {state}; only a task that failed, ended in an error, or was dropped can be \
+             retried",
+            task.id
+        ))),
     }
 }

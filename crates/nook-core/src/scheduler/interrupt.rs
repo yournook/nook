@@ -2,7 +2,7 @@
 
 use tokio::task::spawn_blocking;
 
-use super::{Scheduler, SchedulerError};
+use super::Scheduler;
 use crate::Error;
 use crate::event::{StateChanged, current_run};
 use crate::project::{ProjectName, Registry};
@@ -44,11 +44,7 @@ impl Scheduler {
             controls.interrupt.send_replace(true);
         } else if task.state == TaskState::Queued {
             if current_run(&store.events(id)?) > 1 {
-                return Err(SchedulerError::NotStoppable {
-                    id,
-                    state: task.state,
-                }
-                .into());
+                return Err(not_stoppable(id, task.state));
             }
             let change = StateChanged::new(
                 task.state,
@@ -94,9 +90,18 @@ impl Scheduler {
                 controls.interrupt.send_replace(true);
                 Ok(())
             }
-            _ => Err(SchedulerError::NotStoppable { id, state }.into()),
+            _ => Err(not_stoppable(id, state)),
         }
     }
+}
+
+fn not_stoppable(id: TaskId, state: TaskState) -> Error {
+    let why = if state == TaskState::Queued {
+        format!("it has not started, so cancel it with `nook task drop {id}`")
+    } else {
+        "only a preparing, running, or verifying task can be stopped".to_owned()
+    };
+    Error::other(format!("task {id} is {state}; {why}"))
 }
 
 #[cfg(test)]
@@ -108,11 +113,10 @@ mod tests {
     use nook_test_support::{FakeAgent, Step, TempHome, TestRepo};
     use tokio::time::timeout;
 
-    use crate::Error;
     use crate::lock::ProjectLock;
     use crate::paths::NookDir;
     use crate::project::ProjectName;
-    use crate::scheduler::{Scheduler, SchedulerError};
+    use crate::scheduler::Scheduler;
     use crate::store::EventStore;
     use crate::supervisor::Supervisor;
     use crate::task::TaskState;
@@ -163,11 +167,12 @@ mod tests {
 
         let stopped = scheduler.stop(&project, id).await;
 
-        let is_refused = matches!(
-            &stopped,
-            Err(Error::Scheduler(SchedulerError::NotStoppable { id: refused, state: TaskState::Error })) if *refused == id
+        assert_eq!(
+            stopped.unwrap_err().to_string(),
+            format!(
+                "task {id} is error; only a preparing, running, or verifying task can be stopped"
+            )
         );
-        assert!(is_refused, "{stopped:?}");
         let key = (project.clone(), id);
         let interrupted = scheduler.running().as_ref().and_then(|running| {
             let controls = running.controls.get(&key)?;

@@ -7,7 +7,7 @@ use crate::Error;
 use crate::changes::ChangesSoFar;
 use crate::project::{ProjectName, Registry};
 use crate::task::{TaskId, TaskState};
-use crate::terminal::{Attachment, TerminalError, TerminalSize};
+use crate::terminal::{Attachment, TerminalSize};
 
 impl Scheduler {
     /// Attaches a client to the terminal of the agent of an interactive task. The
@@ -41,7 +41,7 @@ impl Scheduler {
                 })
                 .await?;
             if !interactive {
-                return Err(TerminalError::NotInteractive { id }.into());
+                return Err(not_interactive(id));
             }
             // A task leaves the queue while the lock is held, so one that is seen
             // as started here has its controls, or had them.
@@ -55,7 +55,11 @@ impl Scheduler {
             match terminal {
                 Some(terminal) => return Ok(terminal.attach(size)),
                 None if state == TaskState::Queued => {}
-                None => return Err(TerminalError::SessionEnded { id, state }.into()),
+                None => {
+                    return Err(Error::other(format!(
+                        "task {id} is {state}; its session has ended"
+                    )));
+                }
             }
             recorded
                 .changed()
@@ -140,15 +144,20 @@ impl Scheduler {
         let running = running.as_ref().ok_or(Error::DaemonStopping)?;
         let task = store.task(id)?;
         if !task.interactive {
-            return Err(TerminalError::NotInteractive { id }.into());
+            return Err(not_interactive(id));
         }
         match running.controls.get(&(project.clone(), id)) {
             Some(controls) if states.contains(&task.state) => Ok(with(controls)),
-            _ => Err(TerminalError::NoSession {
-                id,
-                state: task.state,
-            }
-            .into()),
+            _ => Err(Error::other(format!(
+                "task {id} is {}; no session runs",
+                task.state
+            ))),
         }
     }
+}
+
+fn not_interactive(id: TaskId) -> Error {
+    Error::other(format!(
+        "task {id} is not interactive, so there is no session to attach to"
+    ))
 }

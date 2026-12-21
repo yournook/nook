@@ -14,7 +14,6 @@
 //! [`channel`] makes the two sides: [`Host`] for the run, and [`Terminal`] for the
 //! clients. The session has ended when the host is dropped.
 
-mod error;
 pub(crate) mod protocol;
 
 use std::convert::Infallible;
@@ -27,7 +26,6 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-pub use error::TerminalError;
 use pty_process::Pty;
 use rustix::io::Errno;
 use serde::{Deserialize, Serialize};
@@ -226,7 +224,7 @@ impl Recording {
             .mode(0o600)
             .open(&path)
             .and_then(|file| fs::remove_file(&path).map(|()| file))
-            .map_err(TerminalError::RecordSession)?;
+            .map_err(not_recorded)?;
         Ok(Self {
             file: Arc::new(file),
             len: 0,
@@ -242,15 +240,16 @@ impl Recording {
     ) -> Result<(), Error> {
         let mut line = serde_json::to_vec(message)
             .map_err(io::Error::other)
-            .map_err(TerminalError::RecordSession)?;
+            .map_err(not_recorded)?;
         line.push(b'\n');
         let len = self.len + line.len() as u64;
         if len > self.limit {
-            return Err(TerminalError::SessionTooLong { limit: self.limit }.into());
+            return Err(Error::other(format!(
+                "the agent printed more than the {} MiB that Nook records of a session",
+                self.limit / (1024 * 1024)
+            )));
         }
-        (&*self.file)
-            .write_all(&line)
-            .map_err(TerminalError::RecordSession)?;
+        (&*self.file).write_all(&line).map_err(not_recorded)?;
         self.len = len;
         clients.send_replace(Recorded {
             file: Some(Arc::clone(&self.file)),
@@ -258,6 +257,10 @@ impl Recording {
         });
         Ok(())
     }
+}
+
+fn not_recorded(source: io::Error) -> Error {
+    Error::failed("could not record the session", source)
 }
 
 /// What happened on a [`Screen`].
@@ -436,10 +439,7 @@ impl Screen<'_> {
         self.host.watch.in_session(Session::printed);
         let bytes = self.buffer[..len].to_vec();
         let logged = match self.recording {
-            Some(_) => self
-                .log
-                .write_all(&bytes)
-                .map_err(|error| TerminalError::RecordSession(error).into()),
+            Some(_) => self.log.write_all(&bytes).map_err(not_recorded),
             None => Ok(()),
         };
         logged
@@ -463,10 +463,7 @@ impl Screen<'_> {
 mod tests {
     use nook_test_support::TempHome;
 
-    use super::{
-        CHUNK, Error, Host, Recording, Response, SessionOutput, TerminalError, TerminalSize,
-        channel,
-    };
+    use super::{CHUNK, Host, Recording, Response, SessionOutput, TerminalSize, channel};
 
     fn output(len: usize) -> Response {
         Response::SessionOutput(SessionOutput {
@@ -508,12 +505,10 @@ mod tests {
 
         let result = recording.append(&output(100), &host.recorded);
 
-        assert!(matches!(
-            result,
-            Err(Error::Terminal(TerminalError::SessionTooLong {
-                limit: 100
-            }))
-        ));
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            "the agent printed more than the 0 MiB that Nook records of a session"
+        );
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
     }
 }

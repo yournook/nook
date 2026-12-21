@@ -9,7 +9,7 @@ use super::Scheduler;
 use crate::Error;
 use crate::branch::base_branch;
 use crate::config::load_project;
-use crate::conversation::{self, ConversationError};
+use crate::conversation;
 use crate::event::{Retry, StateChanged};
 use crate::project::{ProjectName, Registry};
 use crate::retry::History;
@@ -65,7 +65,10 @@ impl Scheduler {
             conversation::ensure_stopped(&task)?;
             let history = History::read(&store.events(id)?);
             if !history.is_ready() {
-                return Err(ConversationError::NeverPrepared { id }.into());
+                return Err(Error::other(format!(
+                    "the worktree of task {id} was never ready, so there is nothing to talk about \
+                     yet; retry the task instead"
+                )));
             }
             let agent = loaded.config.agent(history.agent.as_deref())?;
             agent.check_interactive(true)?;

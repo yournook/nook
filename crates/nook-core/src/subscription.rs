@@ -17,14 +17,12 @@
 //! task of the project is active, the subscription looks at it every [`INTERVAL`], and
 //! hands out what is new after everything else.
 
-mod error;
 pub(crate) mod protocol;
 
 use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 use std::time::SystemTime;
 
-pub use error::SubscriptionError;
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use tokio::time::timeout;

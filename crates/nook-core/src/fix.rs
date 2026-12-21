@@ -14,7 +14,6 @@
 //! people who belong to the repository. Anyone can comment in a public one, and nobody
 //! watches this agent.
 
-mod error;
 pub(crate) mod protocol;
 
 use std::fmt::{self, Write as _};
@@ -22,7 +21,6 @@ use std::fs::File;
 use std::io::{self, Read as _, Seek as _, SeekFrom};
 use std::path::Path;
 
-pub use error::FixError;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
@@ -34,7 +32,7 @@ use crate::pull_request::{
 };
 use crate::requests::Requests;
 use crate::status::{CheckReport, TaskDetails};
-use crate::task::TaskState;
+use crate::task::{TaskId, TaskState};
 use crate::task_log::reports_failure;
 
 /// How many bytes of logs the agent gets at most. The text is one argument of a program,
@@ -184,10 +182,13 @@ pub(crate) fn ensure_still(details: &TaskDetails, confirmed: &[Fault]) -> Result
     let id = details.task.id;
     let found = faults(details);
     if found.is_empty() {
-        return Err(FixError::NothingToFix { id }.into());
+        return Err(nothing_to_fix(id));
     }
     if found != confirmed {
-        return Err(FixError::FaultsChanged { id }.into());
+        return Err(Error::other(format!(
+            "something else is wrong with task {id} by now, so no agent was started; look at it \
+             again"
+        )));
     }
     Ok(())
 }
@@ -222,7 +223,7 @@ pub(crate) fn plan(details: &TaskDetails) -> Result<FixPlan, Error> {
     let task = &details.task;
     let found = faults(details);
     if found.is_empty() {
-        return Err(FixError::NothingToFix { id: task.id }.into());
+        return Err(nothing_to_fix(task.id));
     }
     let mut text = format!(
         "Fix what is wrong with task {}. An agent worked on it before you, in this worktree and \
@@ -328,7 +329,10 @@ impl<'a> Evidence<'a> {
                     },
                 )) = mergeability
                 else {
-                    return Err(FixError::BaseCommitMissing { base: base.clone() }.into());
+                    return Err(Error::other(format!(
+                        "Nook could not get the last commit of {base} from GitHub; try again in a \
+                         moment"
+                    )));
                 };
                 let body = format!(
                     "The pull request of the task cannot be merged. {}",
@@ -542,6 +546,12 @@ impl End {
         };
         (reports_one, shown.into_iter().map(str::to_owned).collect())
     }
+}
+
+fn nothing_to_fix(id: TaskId) -> Error {
+    Error::other(format!(
+        "there is nothing left to fix about task {id}, so no agent was started"
+    ))
 }
 
 /// `line` without the time that GitHub Actions puts before each line of a log.

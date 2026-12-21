@@ -42,7 +42,6 @@ use crate::event::{
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::protocol::Snapshot;
-use crate::recheck::RecheckError;
 use crate::subscription::TaskOverview;
 use crate::task::{Task, TaskError, TaskId, TaskState, TaskTitle};
 use crate::transition::Trigger;
@@ -385,7 +384,10 @@ impl EventStore {
             if has_free_slot(tx, limit).in_db(path)? {
                 Ok(change)
             } else {
-                Err(RecheckError::NoFreeSlot { limit }.into())
+                Err(Error::other(format!(
+                    "all {limit} slots of the project are in use, so the task was not rechecked; \
+                     try again when a task has ended"
+                )))
             }
         })
     }

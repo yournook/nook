@@ -13,7 +13,7 @@ use crate::config::load_project;
 use crate::error::describe;
 use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
-use crate::subscription::{Subscription, SubscriptionError};
+use crate::subscription::Subscription;
 
 impl Scheduler {
     /// Follows the events of `project`: the returned [`Subscription`] gives
@@ -42,7 +42,10 @@ impl Scheduler {
         if let Some(seq) = after {
             let last = self.with_store(&project, EventStore::last_seq).await?;
             if seq > last {
-                return Err(SubscriptionError::EventNotFound { seq, last }.into());
+                return Err(Error::other(format!(
+                    "cannot continue after event {seq}: the last event of the project is {last}, \
+                     so the event store is not the one that the client followed"
+                )));
             }
         }
         Ok(Subscription::new(self.clone(), project, recorded, after))

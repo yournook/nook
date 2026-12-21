@@ -9,10 +9,7 @@
 //! then, because the others have a result for the commit. The new limits apply to the
 //! later runs of the task too, and never to another task.
 
-mod error;
 pub(crate) mod protocol;
-
-pub use error::RecheckError;
 
 use crate::Error;
 use crate::config::Worktree;
@@ -204,11 +201,10 @@ pub(crate) fn ensure_more_time_fits(
     };
     for (index, limit) in more_time.iter().enumerate() {
         let refuse = |why: String| {
-            Error::from(RecheckError::NoMoreTime {
-                id: task.id,
-                gate: limit.name.clone(),
-                why,
-            })
+            Error::other(format!(
+                "the gate {:?} of task {} gets no more time: {why}",
+                limit.name, task.id
+            ))
         };
         if more_time[..index]
             .iter()
@@ -242,11 +238,11 @@ pub(crate) fn ensure_recheckable(task: &Task, events: &[RecordedEvent]) -> Resul
         task.state,
         TaskState::NeedsReview | TaskState::Failed | TaskState::Error
     ) {
-        return Err(RecheckError::NotRecheckable {
-            id: task.id,
-            state: task.state,
-        }
-        .into());
+        return Err(Error::other(format!(
+            "task {} is {}; only a task that needs review, failed, or ended in an error can be \
+             rechecked",
+            task.id, task.state
+        )));
     }
     let last_change = events
         .iter()
@@ -259,7 +255,10 @@ pub(crate) fn ensure_recheckable(task: &Task, events: &[RecordedEvent]) -> Resul
         .and_then(|change| change.decision.as_ref())
         .is_some_and(|decision| matches!(decision.verdict, Verdict::Rejected { .. }));
     if rejected {
-        return Err(RecheckError::RejectedTask { id: task.id }.into());
+        return Err(Error::other(format!(
+            "task {} was rejected by the user, so it is not rechecked",
+            task.id
+        )));
     }
     Ok(())
 }
@@ -270,7 +269,7 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::time::{Duration, UNIX_EPOCH};
 
-    use super::{Recheck, RecheckError, ensure_more_time_fits, ensure_recheckable, limits};
+    use super::{Recheck, ensure_more_time_fits, ensure_recheckable, limits};
     use crate::Error;
     use crate::config::{ConfigFile, Gate, OnFail, Worktree};
     use crate::event::{
@@ -483,31 +482,31 @@ mod tests {
             name: name.to_owned(),
             timeout: Duration::from_secs(secs),
         };
-        let why = |limits: &[GateLimit]| match ensure_more_time_fits(&task, &all, limits) {
-            Ok(()) => None,
-            Err(Error::Recheck(RecheckError::NoMoreTime { gate, why, .. })) => {
-                Some(format!("{gate}: {why}"))
-            }
-            Err(error) => panic!("{error:?}"),
+        let why = |limits: &[GateLimit]| {
+            let error = ensure_more_time_fits(&task, &all, limits).err()?;
+            Some(error.to_string())
+        };
+        let refused = |gate: &str, why: &str| {
+            Some(format!(
+                "the gate {gate:?} of task {} gets no more time: {why}",
+                task.id
+            ))
         };
 
         assert_eq!(why(&[]), None);
         assert_eq!(why(&[limit("test", 1)]), None);
         assert_eq!(why(&[limit("test", 604_800)]), None);
-        let out_of_range = "test: its limit has to be from 1s to 168h";
-        assert_eq!(why(&[limit("test", 0)]).as_deref(), Some(out_of_range));
+        let out_of_range = refused("test", "its limit has to be from 1s to 168h");
+        assert_eq!(why(&[limit("test", 0)]), out_of_range);
+        assert_eq!(why(&[limit("test", 604_801)]), out_of_range);
         assert_eq!(
-            why(&[limit("test", 604_801)]).as_deref(),
-            Some(out_of_range)
-        );
-        assert_eq!(
-            why(&[limit("test", 60), limit("test", 120)]).as_deref(),
-            Some("test: it is named twice")
+            why(&[limit("test", 60), limit("test", 120)]),
+            refused("test", "it is named twice")
         );
         // It ran out of time in run 1, but passed in the last run.
         let finished = "it did not run out of time in the last run";
-        assert_eq!(why(&[limit("lint", 60)]), Some(format!("lint: {finished}")));
-        assert_eq!(why(&[limit("e2e", 60)]), Some(format!("e2e: {finished}")));
+        assert_eq!(why(&[limit("lint", 60)]), refused("lint", finished));
+        assert_eq!(why(&[limit("e2e", 60)]), refused("e2e", finished));
     }
 
     #[test]
@@ -565,8 +564,13 @@ mod tests {
             all.push(talk());
             let fits =
                 ensure_more_time_fits(&task, &events(all.clone()), std::slice::from_ref(&limit));
-            assert!(
-                matches!(fits, Err(Error::Recheck(RecheckError::NoMoreTime { .. }))),
+            assert_eq!(
+                fits.unwrap_err().to_string(),
+                format!(
+                    "the gate \"test\" of task {} gets no more time: it did not run out of time \
+                     in the last run",
+                    task.id
+                ),
                 "it goes on"
             );
             all.push(Event::StateChanged(StateChanged::back_to(stop.clone())));
@@ -664,11 +668,13 @@ mod tests {
             let result = ensure_recheckable(&task(state), &events(vec![created.clone()]));
             assert_eq!(result.is_ok(), allowed, "{state}");
         }
-        let result = ensure_recheckable(&task(TaskState::Failed), &rejection(rejected));
-        assert!(matches!(
-            result,
-            Err(Error::Recheck(RecheckError::RejectedTask { .. }))
-        ));
+        let error = ensure_recheckable(&task(TaskState::Failed), &rejection(rejected)).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .ends_with(" was rejected by the user, so it is not rechecked"),
+            "{error}"
+        );
         let result = ensure_recheckable(&task(TaskState::Failed), &rejection(approved));
         assert!(result.is_ok());
     }

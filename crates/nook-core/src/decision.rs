@@ -4,13 +4,10 @@
 //! decided, why, and about which commit, so that the commit that was checked is
 //! the one that was decided about.
 
-mod error;
 pub(crate) mod event;
 pub(crate) mod protocol;
 
 use std::path::Path;
-
-pub use error::DecisionError;
 
 use crate::Error;
 use crate::branch::ensure_at;
@@ -55,16 +52,18 @@ pub fn decide(
     let _lock = ProjectLock::acquire(lock)?;
     let task = store.task(id)?;
     if task.state != TaskState::NeedsReview {
-        return Err(DecisionError::NotInReview {
-            id,
-            state: task.state,
-        }
-        .into());
+        return Err(Error::other(format!(
+            "task {id} is {}; only a task that needs review can be approved or rejected",
+            task.state
+        )));
     }
     let events = store.events(id)?;
     let last = current_run(&events);
     if let Some(shown) = shown.filter(|&shown| shown != last) {
-        return Err(DecisionError::RanAgain { id, shown, last }.into());
+        return Err(Error::other(format!(
+            "task {id} ran again since you looked at it, so nothing was decided about run {shown}; \
+             look at the results of run {last} and decide again"
+        )));
     }
     let commit = last_commit(&events).ok_or(TaskError::CommitMissing { id })?;
     if matches!(verdict, Verdict::Approved { .. }) {

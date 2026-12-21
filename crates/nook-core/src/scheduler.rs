@@ -29,7 +29,6 @@ mod clean;
 mod conversation;
 mod decision;
 mod end;
-mod error;
 mod fix;
 mod follow;
 mod interrupt;
@@ -51,7 +50,6 @@ use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-pub use error::SchedulerError;
 use tokio::sync::{Notify, watch};
 use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::sleep;

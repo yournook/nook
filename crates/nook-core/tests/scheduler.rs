@@ -16,7 +16,7 @@ use nook_core::event::{
 };
 use nook_core::paths::NookDir;
 use nook_core::project::{ProjectError, ProjectName};
-use nook_core::scheduler::{Scheduler, SchedulerError};
+use nook_core::scheduler::Scheduler;
 use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
@@ -617,9 +617,9 @@ async fn a_task_that_is_queued_for_a_retry_is_not_cancelled_by_an_interruption()
     let interrupted = fixture.scheduler.interrupt(project.clone(), id).await;
 
     let error = interrupted.unwrap_err();
-    assert!(
-        matches!(error, Error::Scheduler(SchedulerError::NotStoppable { .. })),
-        "{error:?}"
+    assert_eq!(
+        error.to_string(),
+        format!("task {id} is queued; it has not started, so cancel it with `nook task drop {id}`")
     );
     assert_eq!(fixture.states(), [Queued, Running]);
     let cleaned = fixture.scheduler.clean(project.clone(), id).await.unwrap();

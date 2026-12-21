@@ -59,6 +59,7 @@ pub mod task_git;
 pub mod task_log;
 mod task_run;
 pub mod terminal;
+pub mod text;
 pub mod transition;
 pub mod usage;
 pub mod worktree;

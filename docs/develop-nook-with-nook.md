@@ -25,7 +25,7 @@ The daemon reads your login shell when it starts. If you change your `PATH` or y
 ## Run a task
 
 1. Update your local `main`. Nook fetches nothing: a task starts from the local branch and uses the `nook.toml` that is committed there.
-2. Start the task, in one of the two ways below. Name the files that you expect to change as the scope. The branch is named after the issue: the terminal UI does it, and with `nook run` you do it yourself.
+2. Start the task, in one of the two ways below. Name the files that you expect to change as the scope. Nook names the branch after the issue.
 3. Follow the task on the board, or with `nook status <task-id>`.
 
 A change does not write a changelog, so do not add a `CHANGELOG.md`. The subject of each commit says what changed for a user, because the notes of a release are written from it. The commit that Nook makes gets the title of the task as its subject.
@@ -39,14 +39,14 @@ To talk to the agent instead, turn on [`Talk with the agent`](terminal-ui.md#tal
 ### From the commands
 
 ```sh
-nook run --title "Add --example to nook status" --branch add-a-flag \
+nook run --issue 123 \
     --scope "crates/nook-cli/**" --scope docs/status-json.md \
-    "Add the flag --example to nook status, as issue #123 describes: ..."
+    "Do not change the output without the flag."
 ```
 
-Neither `nook run` nor the agent reads the issue, so put what the agent needs from it into the prompt.
+Read the issue on GitHub first. [Its title and text](terminal-ui.md#tasks-from-an-issue) become the prompt, followed by what you write in the command, which you can leave out. The agent cannot read GitHub, so add what else it needs, such as a comment of the issue. `--branch` gives the branch another name.
 
-Write the title for the people who read the pull request and the history. It becomes the title of the pull request and the subject of each commit that Nook makes. A later run adds its number, as in `Add --example to nook status (run 2)`. Without `--title`, the first line of the prompt is used, which is written for the agent. Commits that the agent makes itself keep their own subjects.
+The title of the issue also becomes the title of the pull request and the subject of each commit that Nook makes. A later run adds its number, as in `Add --example to nook status (run 2)`. If the title of the issue does not say what changes for a user, give a better one with `--title`. Without `--issue` and `--title`, the first line of the prompt is used, which is written for the agent. Commits that the agent makes itself keep their own subjects.
 
 To find the commits that Nook made for a task, search for the line that ends each of them, for example with `git log --grep '^Nook-Task: 12$'`.
 
@@ -87,7 +87,7 @@ Nook pushes a task that passed or that you approved, and opens its pull request,
 
    The command prints what it pushes where, does not ask, and ends with the address of the pull request. `--title` replaces the title of the task, and `--draft` opens the pull request as a draft. `p` does the same after a dialog.
 
-2. Complete its description on GitHub. The text begins with `Closes #123.` if you chose the issue in the terminal UI. If you started the task with `nook run`, the text has only the result of the gates, who approved the task, and your prompt in a closed block. Add `Closes #123.` yourself, and say what changed and why.
+2. Complete its description on GitHub. The text begins with `Closes #123.` if you started the task from the issue, in the terminal UI or with `nook run --issue`. Otherwise, add that yourself. Say what changed and why.
 3. If CI or the review asks for a change, let the agent make it. When the task has passed again, Nook pushes the new commit to the same pull request. If that is turned off or failed, `p` or `nook task pr <task-id>` does it. Nook does not push what you commit to the branch yourself, because the gates did not run on that.
    - In the terminal UI, press `i` and talk to the agent. Nook [tells it](terminal-ui.md#after-the-pull-request-is-open) what is wrong.
    - With commands, drop the task and retry it, because a task that passed cannot be retried directly. Its branch stays, and the agent goes on from there. Put what is wrong into the prompt.

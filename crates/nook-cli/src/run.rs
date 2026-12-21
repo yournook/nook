@@ -3,10 +3,11 @@
 use std::process::ExitCode;
 
 use anyhow::{Context, bail};
+use nook_core::issue::{Issue, NamedIssue};
 use nook_core::paths::NookDir;
 use nook_core::pattern::PathPattern;
 use nook_core::project::{ProjectName, Registry};
-use nook_core::protocol::Request;
+use nook_core::protocol::{Request, Response};
 use nook_core::status::TaskReport;
 use nook_core::task::{TaskState, TaskTitle};
 use tokio::signal::unix::{SignalKind, signal};
@@ -21,7 +22,8 @@ use crate::{EXIT_TASK_ERROR, EXIT_TASK_FAILED, EXIT_TASK_NEEDS_REVIEW, current_p
 /// Creates a task in the project of the current directory and prints its ID.
 /// With `wait`, also waits for its end and returns the exit code for it.
 pub fn run(
-    prompt: String,
+    prompt: Option<String>,
+    issue: Option<u64>,
     branch: Option<String>,
     agent: Option<String>,
     scope: Vec<PathPattern>,
@@ -30,14 +32,15 @@ pub fn run(
 ) -> anyhow::Result<ExitCode> {
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?.name;
-    let connection = client::connect(&nook)?;
+    let mut connection = client::connect(&nook)?;
+    let (prompt, issue) = with_issue(&mut connection, &project, prompt, issue)?;
     let request = Request::Run {
         project: project.clone(),
         branch,
         agent,
         scope,
-        prompt,
-        issue: None,
+        prompt: prompt.context("the parser requires a prompt or an issue")?,
+        issue,
         title,
     };
     if !wait {
@@ -66,6 +69,7 @@ pub fn run(
 /// user talk to its agent.
 pub fn run_interactive(
     prompt: Option<String>,
+    issue: Option<u64>,
     branch: Option<String>,
     agent: Option<String>,
     scope: Vec<PathPattern>,
@@ -74,17 +78,45 @@ pub fn run_interactive(
     session::ensure_terminal()?;
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?.name;
+    let mut connection = client::connect(&nook)?;
+    let (prompt, issue) = with_issue(&mut connection, &project, prompt, issue)?;
     let request = Request::RunInteractive {
         project: project.clone(),
         branch,
         agent,
         scope,
         prompt,
-        issue: None,
+        issue,
         title,
     };
-    let (connection, task) = create(client::connect(&nook)?, &request)?;
+    let (connection, task) = create(connection, &request)?;
     session::attach(&nook, connection, project, task.id)
+}
+
+/// The prompt of the task and the issue that it is from. If the user gave the `number` of
+/// one, its text comes first, and then what they wrote.
+fn with_issue(
+    connection: &mut Connection,
+    project: &ProjectName,
+    written: Option<String>,
+    number: Option<u64>,
+) -> anyhow::Result<(Option<String>, Option<Issue>)> {
+    let Some(number) = number else {
+        return Ok((written, None));
+    };
+    let request = Request::ReadIssue {
+        project: project.clone(),
+        number,
+    };
+    let NamedIssue { issue, is_closed } = match connection.request(&request)? {
+        Response::Issue(found) => found,
+        other => return Err(client::unexpected(other)),
+    };
+    if is_closed {
+        eprintln!("warning: issue #{number} is closed");
+    }
+    let issue = issue.cleaned();
+    Ok((Some(issue.text_with(written.as_deref())), Some(issue)))
 }
 
 fn create(

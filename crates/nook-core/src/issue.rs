@@ -1,8 +1,14 @@
 //! The issues of a repository on GitHub, which a task can be started from.
 //!
 //! Anyone can write an issue in a public repository, so nothing in it is trusted. Nook
-//! only lists it. The user reads the text and starts the task, and what they read is
-//! recorded with the task, whatever happens to the issue afterwards.
+//! only lists it, or gives the one that the user named. The user reads the text, in Nook
+//! or on GitHub, and starts the task. The text that the task began with is recorded with
+//! it, whatever happens to the issue afterwards.
+//!
+//! What a client does with an issue is here, so that every client makes the same task of
+//! it: [`Issue::cleaned`] when it arrives, [`Issue::text`] or [`Issue::text_with`] for the
+//! prompt, and [`BranchName::for_issue`](crate::branch::BranchName::for_issue), which the
+//! daemon uses if the client names no branch.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -12,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::environment::Environment;
 use crate::pull_request::{GitHub, repository_of};
+use crate::text::{plain, plain_line};
 
 /// How many entries GitHub gives at once, which is the most it allows.
 const PAGE: usize = 100;
@@ -52,6 +59,36 @@ impl Issue {
         }
         text
     }
+
+    /// [`Issue::text`], and after it what the user `added`, in a paragraph of its own.
+    #[must_use]
+    pub fn text_with(&self, added: Option<&str>) -> String {
+        let text = self.text();
+        match added {
+            Some(added) => format!("{text}\n\n{added}"),
+            None => text,
+        }
+    }
+
+    /// This issue without what could control a terminal, and with its title on one line.
+    #[must_use]
+    pub fn cleaned(self) -> Self {
+        Self {
+            title: plain_line(&self.title),
+            body: plain(&self.body),
+            ..self
+        }
+    }
+}
+
+/// An issue that the user named by its number.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NamedIssue {
+    /// The issue.
+    #[serde(flatten)]
+    pub issue: Issue,
+    /// Whether it is closed.
+    pub is_closed: bool,
 }
 
 /// An issue in the list of the open ones.
@@ -73,7 +110,7 @@ pub struct OpenIssues {
     pub has_more: bool,
 }
 
-/// An entry of the list that GitHub gives.
+/// An issue as GitHub gives it, alone or in a list.
 #[derive(Debug, Deserialize)]
 struct Entry {
     number: u64,
@@ -81,8 +118,24 @@ struct Entry {
     title: String,
     body: Option<String>,
     labels: Vec<Label>,
-    /// Only a pull request has this. GitHub lists them as issues too.
+    /// `open` or `closed`.
+    state: String,
+    /// Only a pull request has this. To GitHub, they are issues too.
     pull_request: Option<serde::de::IgnoredAny>,
+}
+
+impl From<Entry> for OpenIssue {
+    fn from(entry: Entry) -> Self {
+        Self {
+            issue: Issue {
+                number: entry.number,
+                url: entry.html_url,
+                title: entry.title,
+                body: entry.body.unwrap_or_default(),
+            },
+            labels: entry.labels.into_iter().map(|label| label.name).collect(),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -109,15 +162,7 @@ pub(crate) fn open_issues(repo: &Path, environment: &Environment) -> Result<Open
             entries
                 .into_iter()
                 .filter(|entry| entry.pull_request.is_none() && seen.insert(entry.number))
-                .map(|entry| OpenIssue {
-                    issue: Issue {
-                        number: entry.number,
-                        url: entry.html_url,
-                        title: entry.title,
-                        body: entry.body.unwrap_or_default(),
-                    },
-                    labels: entry.labels.into_iter().map(|label| label.name).collect(),
-                }),
+                .map(OpenIssue::from),
         );
         if !has_more {
             break;
@@ -126,18 +171,141 @@ pub(crate) fn open_issues(repo: &Path, environment: &Environment) -> Result<Open
     Ok(OpenIssues { issues, has_more })
 }
 
+/// Asks GitHub for the issue `number` of the repository that `repo` pushes to, whether it
+/// is open or closed.
+pub(crate) fn named_issue(
+    repo: &Path,
+    environment: &Environment,
+    number: u64,
+) -> Result<NamedIssue, Error> {
+    let repository = repository_of(repo)?;
+    let github = GitHub {
+        environment,
+        repository: &repository,
+    };
+    let entry: Entry = match github.api(&format!("issues/{number}"), None) {
+        // GitHub says the same for an issue that is missing.
+        Err(Error::NoAccessToRepository { repository }) => {
+            return Err(Error::IssueNotFound { number, repository });
+        }
+        found => found?,
+    };
+    if entry.pull_request.is_some() {
+        return Err(Error::NotAnIssue { number });
+    }
+    // GitHub answers for an issue that was moved with the one in the other repository.
+    if entry.number != number {
+        let url = entry.html_url;
+        return Err(Error::IssueMoved { number, url });
+    }
+    Ok(NamedIssue {
+        is_closed: entry.state == "closed",
+        issue: OpenIssue::from(entry).issue,
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::Issue;
+    use nook_test_support::{FakeGitHub, TempHome, TestRepo};
+    use tokio::runtime::Builder;
+    use tokio::task::spawn_blocking;
 
-    fn text(title: &str, body: &str) -> String {
-        let issue = Issue {
+    use super::{Issue, NamedIssue, named_issue};
+    use crate::environment::Environment;
+
+    fn issue(title: &str, body: &str) -> Issue {
+        Issue {
             number: 52,
             url: "https://github.com/yournook/app/issues/52".to_owned(),
             title: title.to_owned(),
             body: body.to_owned(),
-        };
-        issue.text()
+        }
+    }
+
+    fn text(title: &str, body: &str) -> String {
+        issue(title, body).text()
+    }
+
+    #[test]
+    fn what_the_user_adds_is_a_paragraph_after_the_text() {
+        let issue = issue("Fix it", "Now.\n");
+        assert_eq!(issue.text_with(None), "Fix it\n\nNow.");
+        let added = issue.text_with(Some("Keep it short."));
+        assert_eq!(added, "Fix it\n\nNow.\n\nKeep it short.");
+    }
+
+    #[test]
+    fn a_cleaned_issue_cannot_control_a_terminal_and_has_a_title_of_one_line() {
+        let raw = issue("Fix\n\u{1b}[31mit\tnow", "a\r\n\u{1b}]0;title\u{7}\tb\u{0}");
+        assert_eq!(raw.cleaned(), issue("Fix it now", "a\n\tb"));
+    }
+
+    /// What nook finds under `number`, or why it finds nothing.
+    fn named(
+        number: u64,
+        path: Option<&str>,
+        set_up: impl FnOnce(&FakeGitHub),
+    ) -> Result<NamedIssue, String> {
+        let home = TempHome::new();
+        let github = FakeGitHub::new(home.path());
+        set_up(&github);
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.git(&["remote", "add", "origin", FakeGitHub::URL]);
+        let fakes = home.path().join("github/bin");
+        let with_gh = format!("{}:{}", fakes.display(), std::env::var("PATH").unwrap());
+        let path = path.map_or(with_gh, str::to_owned);
+        let environment = Environment::from_iter([("PATH", path)]);
+        let repo = repo.path().to_owned();
+        let work = move || named_issue(&repo, &environment, number);
+        let runtime = Builder::new_current_thread().enable_all().build().unwrap();
+        let found = runtime.block_on(async { spawn_blocking(work).await });
+        found.unwrap().map_err(|error| error.to_string())
+    }
+
+    #[test]
+    fn an_issue_is_found_by_its_number_whether_it_is_open_or_closed() {
+        for is_closed in [false, true] {
+            let found = named(52, None, |github| {
+                github.set_issues(&[(61, "Other", "", &[]), (52, "Fix it", "Now.", &["bug"])]);
+                if is_closed {
+                    github.close_issue(52);
+                }
+            });
+            let issue = issue("Fix it", "Now.");
+            assert_eq!(found, Ok(NamedIssue { issue, is_closed }));
+        }
+    }
+
+    #[test]
+    fn what_is_no_issue_of_the_repository_is_named() {
+        let one = |github: &FakeGitHub| github.set_issues(&[(52, "Fix it", "", &[])]);
+        for (number, says) in [
+            (
+                53,
+                "GitHub has no issue #53 in yournook/app that your login can see; \
+                 `gh auth status` shows the login",
+            ),
+            (9999, "#9999 is a pull request and not an issue"),
+        ] {
+            assert_eq!(named(number, None, one), Err(says.to_owned()));
+        }
+        let moved = named(52, None, |github| {
+            one(github);
+            github.move_issue(52, "https://github.com/yournook/other/issues/7", 7);
+        });
+        let says = "issue #52 was moved to https://github.com/yournook/other/issues/7";
+        assert_eq!(moved, Err(says.to_owned()));
+    }
+
+    #[test]
+    fn a_missing_gh_and_a_missing_login_are_named() {
+        let says = "the GitHub CLI `gh` was not found; install it from https://cli.github.com \
+                    and run `gh auth login`";
+        let found = named(52, Some("/nonexistent"), |_| {});
+        assert_eq!(found, Err(says.to_owned()));
+        let says = "you are not logged in to GitHub; run `gh auth login`";
+        let found = named(52, None, |github| github.log_out(true));
+        assert_eq!(found, Err(says.to_owned()));
     }
 
     #[test]

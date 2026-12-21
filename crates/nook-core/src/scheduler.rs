@@ -69,7 +69,7 @@ use crate::event::{
     IssueOpened, PullRequest, Retry, StateChanged, TaskCreated, Verdict, current_run,
 };
 use crate::exclusive::Line;
-use crate::issue::{self, Issue, OpenIssues};
+use crate::issue::{self, Issue, NamedIssue, OpenIssues};
 use crate::limit::GateLimit;
 use crate::lock::ProjectLock;
 use crate::note_issue::{self, IssueDraft};
@@ -978,6 +978,32 @@ impl Scheduler {
         })
         .await
         .expect("listing the issues does not panic")
+    }
+
+    /// Reads the issue `number` of the repository on GitHub that the project pushes to,
+    /// whether it is open or closed.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::IssueNotFound`], [`Error::NotAnIssue`] if `number` is one of a
+    /// pull request, [`Error::IssueMoved`], and the errors of [`Scheduler::open_issues`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if reading the issue panics.
+    pub async fn named_issue(
+        &self,
+        project: ProjectName,
+        number: u64,
+    ) -> Result<NamedIssue, Error> {
+        let this = self.clone();
+        spawn_blocking(move || {
+            let registry = Registry::load(&this.0.nook)?;
+            let repo = &registry.find_by_name(&project)?.git_dir;
+            issue::named_issue(repo, &this.0.environment, number)
+        })
+        .await
+        .expect("reading an issue does not panic")
     }
 
     /// Drafts an issue from the note of `run` of a task, or from its last note without an

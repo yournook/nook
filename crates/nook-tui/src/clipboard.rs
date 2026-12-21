@@ -6,9 +6,8 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use nook_core::text::plain;
 use vt100::{Callbacks, Screen};
-
-use crate::text::plain;
 
 /// What goes to the clipboard, until it is sent to the terminal.
 #[derive(Debug, Default)]

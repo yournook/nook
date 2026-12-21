@@ -376,6 +376,14 @@ In the dialog for a new task, `ctrl+t` or a click on `From a GitHub issue` lists
 - The newest 1,000 entries are listed, and GitHub counts pull requests among them.
 - It needs the same as [a pull request](#pull-requests). If something is missing, the tab says what, `enter` tries again, and you can still write a task in the other tab.
 
+`nook run --issue 52` starts the same task without the dialog. The prompt, the name of the branch, and what Nook records are the same, and the board, the details, and the pull request show the issue in the same way. These are the differences:
+
+- You do not see the text before the agent gets it, so read the issue on GitHub first.
+- A prompt after the number, as in `nook run --issue 52 "Keep it short."`, is added to the text of the issue as a paragraph of its own. `--branch` names the branch, and `--interactive` starts a conversation about the issue.
+- Any issue of the repository works, also one that is too old for the list. A closed one gives a warning, and the task starts.
+- An issue that has a task already gets another one.
+- If the issue does not exist, was moved to another repository, or is a pull request, or if `gh` is missing or not logged in, the command says so and creates no task.
+
 ## Talking with the agent
 
 In the dialog for a new task, go to `Talk with the agent` with `tab` and press `space`. Then the agent does not work alone: its own screen opens in the terminal UI, and you type to it as in any terminal. A prompt is optional. This is the same as `nook run --interactive`, and the agent needs `interactive_args` in `nook.toml`. `i` comes back to a conversation that goes on, also to one that was started by `nook run --interactive`.

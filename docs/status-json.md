@@ -404,7 +404,7 @@ The pull request can be merged now if it is open, has `commit` of the task, has 
 | `commit` | string | The commit of the task that its pull request lacks. |
 | `detail` | string | The reason. It says so if the push is done and only the pull request is missing. |
 
-`issue`, as the user read it when they started the task. Later changes on GitHub are not in it:
+`issue`, as it was when the user started the task, in the terminal UI or with `nook run --issue`. Later changes on GitHub are not in it:
 
 | Field | Type | Meaning |
 | --- | --- | --- |

@@ -3,7 +3,7 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::app::{App, Bottom};
-use crate::asker::Ask;
+use crate::asker::{Ask, Then, Want};
 use crate::input::LETTER_HINT;
 use crate::theme::Hue;
 
@@ -374,12 +374,16 @@ impl App {
     /// Opens the page about `topic` in the browser.
     pub(crate) fn read_more(&mut self, topic: Topic) {
         self.bottom = Bottom::done("Opening the page in the browser.");
-        self.asks.push(Ask::Open { url: topic.url() });
+        self.asks.push(Ask {
+            want: Want::Open(topic.url()),
+            then: Then::Tried,
+        });
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::fixtures::answers::Asked;
     use std::collections::BTreeSet;
 
     use nook_core::task::{TaskId, TaskState};
@@ -390,7 +394,7 @@ mod tests {
 
     use super::{Meaning, Topic};
     use crate::app::{App, Bottom};
-    use crate::asker::{Answer, Ask};
+
     use crate::canvas::{THICK, THIN};
     use crate::fixtures::*;
     use crate::menu::tests::{Made, screens};
@@ -783,7 +787,7 @@ mod tests {
                     "link" => click(&mut app, (link.x, link.bottom() - 1)),
                     _ => click(&mut app, middle(button)),
                 }
-                let Some(Ask::Open { url: asked }) = app.asks.pop() else {
+                let Some((_, Asked::Open(asked))) = app.asks.pop().map(answers::asked) else {
                     panic!("{way} opens nothing");
                 };
                 assert_eq!(asked, url, "{way}");
@@ -797,7 +801,7 @@ mod tests {
         let size = (80, 24);
         let mut app = with_keys(app(Scheme::Plain, vec![]), size, "?\n");
         let result = Err("No browser could be opened.".to_owned());
-        app.answered(Answer::Tried(result));
+        app.answered(answers::tried(result));
 
         let screen = text(&render(&mut app, size.0, size.1));
         assert!(screen.contains("No browser could be opened."), "{screen}");

@@ -7,12 +7,13 @@ use std::collections::BTreeMap;
 
 use nook_core::branch::BranchName;
 use nook_core::issue::{Issue, OpenIssue, OpenIssues};
+use nook_core::protocol::{ListIssues, Request};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskId;
 use nook_core::text::plain_line;
 
 use crate::app::{App, Bottom};
-use crate::asker::Ask;
+use crate::asker::{Ask, Then, Want};
 use crate::details::Details;
 use crate::field::Field;
 use crate::form::Form;
@@ -191,10 +192,9 @@ impl App {
         form.picker.listing = Some(match self.ensure_same_version() {
             Ok(()) => {
                 let project = self.spaces.shown().project.clone();
-                self.asks.push(Ask::Issues {
-                    form: form.number,
-                    project,
-                });
+                let request = Request::ListIssues(ListIssues { project });
+                let then = Then::Issues { form: form.number };
+                self.asks.push(Ask::daemon(request, then));
                 Listing::Reading
             }
             Err(error) => Listing::Failed(error),
@@ -294,12 +294,16 @@ impl App {
     /// Opens `url`, which is the page of what is called `name`.
     pub(crate) fn open_in_the_browser(&mut self, name: &str, url: String) {
         self.bottom = Bottom::done(format!("Opening {name} in the browser."));
-        self.asks.push(Ask::Open { url });
+        self.asks.push(Ask {
+            want: Want::Open(url),
+            then: Then::Tried,
+        });
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::fixtures::answers::Asked;
     use nook_core::issue::{Issue, OpenIssue, OpenIssues};
     use nook_core::protocol::{Request, Response, Run, RunInteractive};
     use nook_core::subscription::TaskOverview;
@@ -310,7 +314,7 @@ mod tests {
     use ratatui::layout::Rect;
 
     use crate::app::{App, Bottom};
-    use crate::asker::{Answer, Ask};
+
     use crate::fixtures::*;
     use crate::form::Row;
     use crate::issues::Way;
@@ -388,15 +392,18 @@ mod tests {
     /// Answers the last question about the issues.
     #[track_caller]
     fn give(app: &mut App, answer: Result<OpenIssues, &str>) {
-        let asked = app.asks.iter().rev().find_map(|ask| match ask {
-            Ask::Issues { form, .. } => Some(*form),
-            _ => None,
-        });
+        let asked = answers::all(&app.asks)
+            .into_iter()
+            .rev()
+            .find_map(|ask| match ask {
+                (form, Asked::Issues) => Some(form),
+                _ => None,
+            });
         app.asks.clear();
-        app.answered(Answer::Issues {
-            form: asked.expect("the issues were not asked for"),
-            issues: answer.map_err(str::to_owned),
-        });
+        app.answered(answers::issues(
+            asked.expect("the issues were not asked for"),
+            answer.map_err(str::to_owned),
+        ));
     }
 
     fn one(title: &str, body: &str) -> OpenIssues {
@@ -417,13 +424,17 @@ mod tests {
     /// The prompt and the issue of the only task that was asked for.
     #[track_caller]
     fn started(app: &mut App) -> (String, Option<Issue>) {
-        let mut runs = app.asks.drain(..).filter_map(|ask| match ask {
-            Ask::Do {
-                request: Request::Run(Run { prompt, issue, .. }),
-                ..
-            } => Some((prompt, issue)),
-            _ => None,
-        });
+        let mut runs = app
+            .asks
+            .drain(..)
+            .map(answers::asked)
+            .filter_map(|ask| match ask {
+                (_, Asked::Do(_, _, request)) => match *request {
+                    Request::Run(Run { prompt, issue, .. }) => Some((prompt, issue)),
+                    _ => None,
+                },
+                _ => None,
+            });
         let run = runs.next().expect("no task was asked for");
         assert!(runs.next().is_none());
         run
@@ -462,13 +473,12 @@ mod tests {
     #[track_caller]
     fn branch_asked_for(app: &mut App) -> Option<String> {
         press(app, KeyCode::Enter);
-        match app.asks.pop() {
-            Some(Ask::Do {
-                request:
-                    Request::Run(Run { branch, .. })
-                    | Request::RunInteractive(RunInteractive { branch, .. }),
-                ..
-            }) => branch,
+        let Some((_, Asked::Do(_, _, request))) = app.asks.pop().map(answers::asked) else {
+            panic!("no task was asked for");
+        };
+        match *request {
+            Request::Run(Run { branch, .. })
+            | Request::RunInteractive(RunInteractive { branch, .. }) => branch,
             other => panic!("no task was asked for: {other:?}"),
         }
     }
@@ -539,12 +549,7 @@ mod tests {
     fn the_whole_name_that_a_task_got_is_said_on_a_narrow_screen() {
         let mut app = from_the_issue("accents");
         press(&mut app, KeyCode::Enter);
-        let Some(Ask::Do {
-            form,
-            project,
-            purpose,
-            ..
-        }) = app.asks.pop()
+        let Some((form, Asked::Do(project, purpose, _))) = app.asks.pop().map(answers::asked)
         else {
             panic!("no task was asked for");
         };
@@ -552,12 +557,12 @@ mod tests {
         let name = format!("{}-2", "a".repeat(55));
         let mut created = task(100, TaskState::Preparing, "a slot was free", 0).task;
         created.branch.clone_from(&name);
-        app.answered(Answer::Done {
+        app.answered(answers::done(
             form,
             project,
             purpose,
-            result: Ok(Box::new(Response::Task(created))),
-        });
+            Ok(Box::new(Response::Task(created))),
+        ));
         let screen = text(&render(&mut app, 80, 24));
         let said = format!("Created task 100 on {name}.");
         assert!(screen.contains(&said), "no {said:?} on:\n{screen}");
@@ -922,8 +927,8 @@ mod tests {
             type_keys(&mut app, keys);
             app.asks.clear();
             type_keys(&mut app, "O");
-            let urls = app.asks.drain(..).map(|ask| match ask {
-                Ask::Open { url } => url,
+            let urls = app.asks.drain(..).map(answers::asked).map(|ask| match ask {
+                (_, Asked::Open(url)) => url,
                 other => panic!("{other:?}"),
             });
             (urls.collect::<Vec<_>>(), app.bottom)

@@ -10,7 +10,7 @@ use ratatui::crossterm::event::{Event, KeyCode};
 
 use super::*;
 use crate::app::App;
-use crate::asker::{Answer, Ask};
+use crate::fixtures::answers::Asked;
 use crate::reader::Results;
 use crate::theme::Scheme;
 
@@ -76,12 +76,12 @@ pub(crate) fn give_draft(app: &mut App, draft: Result<IssueDraft, &str>) {
     let at = app
         .asks
         .iter()
-        .position(|ask| matches!(ask, Ask::IssueDraft { .. }));
-    let Some(Ask::IssueDraft { form, .. }) = at.map(|at| app.asks.remove(at)) else {
+        .position(|ask| matches!(answers::of(ask), (_, Asked::Issue(..))));
+    let Some((form, Asked::Issue(..))) = at.map(|at| answers::asked(app.asks.remove(at))) else {
         panic!("no draft was asked for");
     };
     let draft = draft.map(Box::new).map_err(str::to_owned);
-    app.answered(Answer::IssueDraft { form, draft });
+    app.answered(answers::issue_draft(form, draft));
 }
 
 /// The screens of [`with_a_note`], by the name of the picture: the board with its card,

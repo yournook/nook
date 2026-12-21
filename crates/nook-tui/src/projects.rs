@@ -249,6 +249,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
+    use crate::fixtures::answers::Asked;
     use std::time::UNIX_EPOCH;
 
     use nook_core::event::{Event, RecordedEvent, StateChanged};
@@ -264,7 +265,7 @@ mod tests {
 
     use crate::action::Action;
     use crate::app::{App, Bottom, Group, Update};
-    use crate::asker::Ask;
+
     use crate::fixtures::*;
     use crate::theme::Scheme;
     use crate::ui::Does;
@@ -608,7 +609,7 @@ mod tests {
     fn asks_nothing_for_a_task(app: &App) -> bool {
         app.asks
             .iter()
-            .all(|ask| matches!(ask, Ask::Repositories { .. }))
+            .all(|ask| matches!(answers::of(ask), (_, Asked::Repositories)))
     }
 
     #[test]

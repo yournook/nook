@@ -13,17 +13,10 @@ use anyhow::bail;
 use nook_client::{Attempt, attempt, unexpected};
 use nook_core::Error;
 use nook_core::config::load_project;
-use nook_core::fix::FixPlan;
 use nook_core::init::{self, Initialized};
-use nook_core::issue::OpenIssues;
-use nook_core::note_issue::IssueDraft;
 use nook_core::paths::NookDir;
 use nook_core::project::{self, DisplayName, Project, ProjectName, Registration, Registry};
-use nook_core::protocol::{
-    DraftIssue, ListIssues, PlanFix, PlanMerge, PlanPullRequest, RemoveProject, Request, Response,
-    ShownChanges,
-};
-use nook_core::pull_request::{MergePlan, Plan};
+use nook_core::protocol::{RemoveProject, Request, Response};
 use nook_core::repositories;
 use nook_core::task::TaskId;
 
@@ -31,75 +24,79 @@ use crate::Message;
 use crate::daemon::RUNS_OTHER_VERSION;
 use crate::form::Purpose;
 use crate::project_form::{Added, Change, Changed, How};
-use crate::talk_changes::Answered;
 
-/// What the UI wants. `form` is the number of the dialog that asks.
+/// What the UI wants, and what it does with the answer.
 #[derive(Debug)]
-pub(crate) enum Ask {
-    /// Send `request` to the daemon.
-    Do {
-        form: u64,
-        project: ProjectName,
-        purpose: Purpose,
-        request: Request,
-    },
-    /// Read the names of the agents of `project`.
-    Agents { form: u64, project: ProjectName },
-    /// Ask the daemon what a pull request of `task` would be.
-    Plan {
-        form: u64,
-        project: ProjectName,
-        task: TaskId,
-    },
-    /// Ask the daemon what merging the pull request of `task` would do.
-    MergePlan {
-        form: u64,
-        project: ProjectName,
-        task: TaskId,
-    },
-    /// Ask the daemon what is wrong with `task` and what its agent would be told.
-    FixPlan {
-        form: u64,
-        project: ProjectName,
-        task: TaskId,
-    },
-    /// Ask the daemon what an issue from the note of `task` in `run` would be.
-    IssueDraft {
-        form: u64,
-        project: ProjectName,
-        task: TaskId,
-        run: Option<u32>,
-    },
-    /// Ask the daemon for the open issues of the repository of `project`.
-    Issues { form: u64, project: ProjectName },
-    /// Look for the Git repositories that can be added as projects, below `home`.
-    /// The one in the folder `first` is the first of them.
+#[cfg_attr(test, derive(Clone))]
+pub(crate) struct Ask {
+    pub(crate) want: Want,
+    pub(crate) then: Then,
+}
+
+#[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
+pub(crate) enum Want {
+    /// What the daemon answers to this.
+    Daemon(Request),
+    /// The names of the agents of a project.
+    Agents(ProjectName),
+    /// The Git repositories that can be added as projects, below `home`. The one in
+    /// the folder `first` is the first of them.
     Repositories {
-        form: u64,
         home: Option<PathBuf>,
         first: Option<PathBuf>,
     },
-    /// Change the projects. `form` is the number of the dialog about a project.
-    Project { form: u64, work: Work },
-    /// Have the daemon ask for the usage of Claude Code now.
-    RefreshUsage,
-    /// Open a page in the browser.
-    Open { url: String },
-    /// Start a conversation about `task`.
-    Talk {
+    /// The projects, once this is done to them.
+    Projects(Work),
+    /// A page, opened in the browser.
+    Open(String),
+}
+
+/// What an answer is for. `form` is the number of the dialog that asked, and `talk`
+/// that of the conversation.
+#[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
+pub(crate) enum Then {
+    /// The agents that the dialog offers.
+    Agents { form: u64 },
+    /// What the dialog would do once it is confirmed, or what is missing for it.
+    Plan { form: u64 },
+    /// The issues that the dialog lists.
+    Issues { form: u64 },
+    /// The repositories that the dialog lists.
+    Repositories { form: u64 },
+    /// What became of what the dialog had the daemon do for `purpose`.
+    Done {
+        form: u64,
         project: ProjectName,
-        task: TaskId,
-        request: Request,
+        purpose: Purpose,
     },
-    /// End the session of an open conversation, which has the number `talk`.
-    Finish { talk: u64, request: Request },
-    /// Read what the agent of an open conversation has changed.
-    Changes { talk: u64, request: Request },
+    /// What became of the projects that the dialog changed.
+    Project { form: u64, change: Change },
+    /// Whether a conversation about `task` has begun.
+    Started { project: ProjectName, task: TaskId },
+    /// Whether the session of a conversation ends.
+    Finished { talk: u64 },
+    /// What the agent of a conversation has changed.
+    Changes { talk: u64 },
+    /// Nothing but what went wrong, which is said at the bottom.
+    Tried,
+}
+
+impl Ask {
+    /// Asks the daemon.
+    pub(crate) fn daemon(request: Request, then: Then) -> Self {
+        Self {
+            want: Want::Daemon(request),
+            then,
+        }
+    }
 }
 
 /// What is done to the projects. The daemon decides what can be removed, and
 /// `nook-core` what a name and a repository are.
 #[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) enum Work {
     /// Register the repository that has this folder, and give it a `nook.toml`.
     Add(PathBuf),
@@ -111,7 +108,7 @@ pub(crate) enum Work {
 
 impl Work {
     /// The dialog that this belongs to.
-    fn change(&self) -> Change {
+    pub(crate) fn change(&self) -> Change {
         match self {
             Self::Add(_) => Change::Add,
             Self::Rename(project, _) => Change::Rename(project.clone()),
@@ -120,238 +117,62 @@ impl Work {
     }
 }
 
+/// What came of an [`Ask`].
 #[derive(Debug)]
-pub(crate) enum Answer {
-    Done {
-        form: u64,
-        project: ProjectName,
-        purpose: Purpose,
-        /// What the daemon answered, or why it did not do it.
-        result: Result<Box<Response>, String>,
-    },
-    Agents {
-        form: u64,
-        /// The first one is the default.
-        agents: Result<Vec<String>, String>,
-    },
-    Plan {
-        form: u64,
-        /// What would be done, or what is missing.
-        plan: Result<Box<Plan>, String>,
-    },
-    MergePlan {
-        form: u64,
-        /// What would be merged, or why nothing can be.
-        plan: Result<Box<MergePlan>, String>,
-    },
-    FixPlan {
-        form: u64,
-        /// What would be fixed, or why nothing can be.
-        plan: Result<Box<FixPlan>, String>,
-    },
-    IssueDraft {
-        form: u64,
-        /// What would be sent, or why there is nothing to send.
-        draft: Result<Box<IssueDraft>, String>,
-    },
-    Issues {
-        form: u64,
-        /// The issues, or what is missing.
-        issues: Result<OpenIssues, String>,
-    },
-    Repositories {
-        form: u64,
-        /// The folders of the repositories, or what is missing.
-        found: Result<Vec<PathBuf>, String>,
-    },
-    Project {
-        form: u64,
-        change: Change,
-        /// The projects as the registry has them afterwards, or why it was not
-        /// done.
-        result: Result<Changed, String>,
-    },
-    /// Of something that shows by itself that it worked: what went wrong.
-    Tried(Result<(), String>),
-    Started {
-        project: ProjectName,
-        task: TaskId,
-        result: Result<(), String>,
-    },
-    Finished {
-        talk: u64,
-        result: Result<(), String>,
-    },
-    Changes {
-        talk: u64,
-        answer: Answered,
-    },
+pub(crate) struct Answer {
+    pub(crate) then: Then,
+    /// What there is now, or why there is nothing.
+    pub(crate) got: Result<Got, String>,
 }
 
-fn refresh_usage(nook: &NookDir) -> Result<(), String> {
-    match send(nook, &Request::RefreshUsage) {
-        Ok(Response::RefreshRequested) => Ok(()),
-        Ok(other) => Err(unexpected(other).to_string()),
-        Err(error) => Err(format!("{error:#}")),
+#[derive(Debug)]
+pub(crate) enum Got {
+    Response(Response),
+    /// The first one is the default.
+    Agents(Vec<String>),
+    Repositories(Vec<PathBuf>),
+    /// The projects as the registry has them afterwards.
+    Projects(Changed),
+    Nothing,
+}
+
+impl Got {
+    /// Why this is not what was asked for.
+    pub(crate) fn unexpected(self) -> String {
+        match self {
+            Self::Response(response) => unexpected(response).to_string(),
+            other => format!("Nook got another answer than it asked for: {other:?}"),
+        }
+    }
+}
+
+impl Want {
+    fn get(self, nook: &NookDir) -> Result<Got, String> {
+        match self {
+            Self::Daemon(request) => send(nook, &request).map(Got::Response).map_err(said),
+            Self::Agents(project) => {
+                let (_, loaded) = load_project(nook, &project).map_err(said)?;
+                let agents = loaded.config.agents.into_iter();
+                Ok(Got::Agents(agents.map(|agent| agent.name).collect()))
+            }
+            Self::Repositories { home, first } => {
+                find_repositories(nook, home.as_deref(), first).map(Got::Repositories)
+            }
+            Self::Projects(work) => change_projects(nook, work).map(Got::Projects),
+            Self::Open(url) => open(&url).map(|()| Got::Nothing),
+        }
     }
 }
 
 /// Does what `asks` asks for until the UI is gone.
-#[expect(
-    clippy::too_many_lines,
-    reason = "it has one arm for each kind of request"
-)]
 pub(crate) fn serve(nook: &NookDir, asks: &Receiver<Ask>, updates: &Sender<Message>) {
-    for ask in asks {
+    for Ask { want, then } in asks {
         let (nook, updates) = (nook.clone(), updates.clone());
         thread::spawn(move || {
-            let answer = match ask {
-                Ask::Do {
-                    form,
-                    project,
-                    purpose,
-                    request,
-                } => Answer::Done {
-                    form,
-                    project,
-                    purpose,
-                    result: send(&nook, &request).map(Box::new).map_err(said),
-                },
-                Ask::Agents { form, project } => Answer::Agents {
-                    form,
-                    agents: load_project(&nook, &project)
-                        .map(|(_, loaded)| loaded.config.agents)
-                        .map(|agents| agents.into_iter().map(|agent| agent.name).collect())
-                        .map_err(|error| format!("{:#}", anyhow::Error::from(error))),
-                },
-                Ask::Plan {
-                    form,
-                    project,
-                    task,
-                } => Answer::Plan {
-                    form,
-                    plan: send(
-                        &nook,
-                        &Request::PlanPullRequest(PlanPullRequest { project, task }),
-                    )
-                    .and_then(|response| match response {
-                        Response::PullRequestPlan(plan) => Ok(plan),
-                        other => Err(unexpected(other)),
-                    })
-                    .map_err(|error| format!("{error:#}")),
-                },
-                Ask::MergePlan {
-                    form,
-                    project,
-                    task,
-                } => Answer::MergePlan {
-                    form,
-                    plan: plan_merge(&nook, project, task),
-                },
-                Ask::FixPlan {
-                    form,
-                    project,
-                    task,
-                } => Answer::FixPlan {
-                    form,
-                    plan: plan_fix(&nook, project, task),
-                },
-                Ask::IssueDraft {
-                    form,
-                    project,
-                    task,
-                    run,
-                } => Answer::IssueDraft {
-                    form,
-                    draft: draft_issue(&nook, project, task, run),
-                },
-                Ask::Issues { form, project } => Answer::Issues {
-                    form,
-                    issues: send(&nook, &Request::ListIssues(ListIssues { project }))
-                        .and_then(|response| match response {
-                            Response::OpenIssues(issues) => Ok(issues),
-                            other => Err(unexpected(other)),
-                        })
-                        .map_err(|error| format!("{error:#}")),
-                },
-                Ask::Repositories { form, home, first } => Answer::Repositories {
-                    form,
-                    found: find_repositories(&nook, home.as_deref(), first),
-                },
-                Ask::Project { form, work } => Answer::Project {
-                    form,
-                    change: work.change(),
-                    result: change_projects(&nook, work),
-                },
-                Ask::RefreshUsage => Answer::Tried(refresh_usage(&nook)),
-                Ask::Open { url } => Answer::Tried(open(&url)),
-                Ask::Talk {
-                    project,
-                    task,
-                    request,
-                } => Answer::Started {
-                    project,
-                    task,
-                    result: match send(&nook, &request) {
-                        Ok(Response::Task(_)) => Ok(()),
-                        Ok(other) => Err(unexpected(other).to_string()),
-                        Err(error) => Err(format!("{error:#}")),
-                    },
-                },
-                Ask::Finish { talk, request } => Answer::Finished {
-                    talk,
-                    result: match send(&nook, &request) {
-                        Ok(Response::FinishRequested) => Ok(()),
-                        Ok(other) => Err(unexpected(other).to_string()),
-                        Err(error) => Err(format!("{error:#}")),
-                    },
-                },
-                Ask::Changes { talk, request } => Answer::Changes {
-                    talk,
-                    answer: match send(&nook, &request) {
-                        Ok(Response::Changes(ShownChanges {
-                            computation,
-                            changes,
-                        })) => Ok((computation, changes)),
-                        Ok(other) => Err(unexpected(other).to_string()),
-                        Err(error) => Err(format!("{error:#}")),
-                    },
-                },
-            };
+            let got = want.get(&nook);
             // The UI may be gone.
-            let _ = updates.send(Message::Answer(answer));
+            let _ = updates.send(Message::Answer(Answer { then, got }));
         });
-    }
-}
-
-fn draft_issue(
-    nook: &NookDir,
-    project: ProjectName,
-    task: TaskId,
-    run: Option<u32>,
-) -> Result<Box<IssueDraft>, String> {
-    let request = Request::DraftIssue(DraftIssue { project, task, run });
-    match send(nook, &request).map_err(said)? {
-        Response::IssueDraft(draft) => Ok(draft),
-        other => Err(unexpected(other).to_string()),
-    }
-}
-
-fn plan_merge(
-    nook: &NookDir,
-    project: ProjectName,
-    task: TaskId,
-) -> Result<Box<MergePlan>, String> {
-    match send(nook, &Request::PlanMerge(PlanMerge { project, task })).map_err(said)? {
-        Response::MergePlan(plan) => Ok(plan),
-        other => Err(unexpected(other).to_string()),
-    }
-}
-
-fn plan_fix(nook: &NookDir, project: ProjectName, task: TaskId) -> Result<Box<FixPlan>, String> {
-    match send(nook, &Request::PlanFix(PlanFix { project, task })).map_err(said)? {
-        Response::FixPlan(plan) => Ok(plan),
-        other => Err(unexpected(other).to_string()),
     }
 }
 

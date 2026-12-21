@@ -5,13 +5,14 @@ use std::time::{Duration, SystemTime};
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
+use nook_core::protocol::Request;
 use nook_core::usage::{Answer, Finding, Limit, LimitKind, Report, Usage};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 
 use crate::app::{App, Bottom, Layout};
-use crate::asker::Ask;
+use crate::asker::{Ask, Then};
 use crate::card::age;
 use crate::form_view::centered;
 use crate::input::LETTER_HINT;
@@ -55,7 +56,10 @@ impl App {
         }
         match key.code {
             KeyCode::Esc | KeyCode::Char('q' | 'u') => self.shows_usage = false,
-            KeyCode::Char('r') => self.asks.push(Ask::RefreshUsage),
+            KeyCode::Char('r') => {
+                let then = Then::Tried;
+                self.asks.push(Ask::daemon(Request::RefreshUsage, then));
+            }
             KeyCode::Char(char) if !char.is_ascii() => {
                 self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
             }
@@ -310,6 +314,8 @@ fn draw_limit(ui: &mut Ui<'_>, mut row: Rect, limit: &Limit, app: &App) {
 
 #[cfg(test)]
 mod tests {
+    use crate::asker::Want;
+    use nook_core::protocol::Request;
     use std::time::Duration;
 
     use jiff::tz::{TimeZone, offset};
@@ -800,7 +806,13 @@ mod tests {
         let mut app = board([5, 49]);
         press_keys(&mut app, "u");
         app.event(Event::Key(KeyCode::Char('r').into()));
-        assert!(matches!(app.asks[..], [Ask::RefreshUsage]));
+        assert!(matches!(
+            app.asks[..],
+            [Ask {
+                want: Want::Daemon(Request::RefreshUsage),
+                ..
+            }]
+        ));
         app.asks.clear();
         for key in (' '..='~').filter(|key| !matches!(key, 'q' | 'r' | 'u')) {
             app.event(Event::Key(KeyCode::Char(key).into()));

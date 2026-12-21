@@ -11,9 +11,9 @@ use nook_core::note_issue::IssueDraft;
 use nook_core::pattern::PathPattern;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{
-    ClosePullRequest, DecideTask, DropTask, FixTask, MergePullRequest, OpenIssue, OpenPullRequest,
-    OpenedPullRequest, RecheckTask, Request, Response, RetryTask, Run, RunInteractive, StopTask,
-    TaskDecided, TaskDropped,
+    ClosePullRequest, DecideTask, DraftIssue, DropTask, FixTask, MergePullRequest, OpenIssue,
+    OpenPullRequest, OpenedPullRequest, PlanFix, PlanMerge, PlanPullRequest, RecheckTask, Request,
+    Response, RetryTask, Run, RunInteractive, StopTask, TaskDecided, TaskDropped,
 };
 use nook_core::pull_request::{MergeMethod, MergePlan, Plan};
 use nook_core::status::TaskReport;
@@ -25,7 +25,7 @@ use ratatui::layout::Position;
 
 use crate::action::{Action, was_rejected};
 use crate::app::{App, Bottom, Group, Link};
-use crate::asker::{Answer, Ask};
+use crate::asker::{Answer, Ask, Got, Then, Want};
 use crate::card::needs_you;
 use crate::field::Field;
 use crate::issues::{Picker, Way};
@@ -320,6 +320,35 @@ impl Form {
     }
 
     /// Takes in what Nook drafted from the note. What the user wrote stays.
+    /// Whether `response` is what the dialog shows before it is confirmed.
+    fn is_plan(&self, response: &Response) -> bool {
+        matches!(
+            (self.purpose, response),
+            (
+                Purpose::Act(Action::PullRequest, _),
+                Response::PullRequestPlan(_)
+            ) | (Purpose::Act(Action::Merge, _), Response::MergePlan(_))
+                | (Purpose::Act(Action::Fix, _), Response::FixPlan(_))
+                | (Purpose::Issue(_), Response::IssueDraft(_))
+        )
+    }
+
+    /// Takes in what the dialog would do, or why nothing can be done.
+    fn take_plan(&mut self, plan: Result<Response, String>) {
+        match (self.purpose, plan) {
+            (_, Ok(Response::PullRequestPlan(plan))) => self.take_pull_request_plan(Ok(plan)),
+            (_, Ok(Response::MergePlan(plan))) => self.take_merge_plan(Ok(plan)),
+            (_, Ok(Response::FixPlan(plan))) => self.take_fix_plan(Ok(plan)),
+            (_, Ok(Response::IssueDraft(draft))) => self.take_issue_draft(Ok(draft)),
+            // Only a plan comes here.
+            (_, Ok(_)) => {}
+            (Purpose::Act(Action::Merge, _), Err(error)) => self.take_merge_plan(Err(error)),
+            (Purpose::Act(Action::Fix, _), Err(error)) => self.take_fix_plan(Err(error)),
+            (Purpose::Issue(_), Err(error)) => self.take_issue_draft(Err(error)),
+            (_, Err(error)) => self.take_pull_request_plan(Err(error)),
+        }
+    }
+
     fn take_issue_draft(&mut self, draft: Result<Box<IssueDraft>, String>) {
         if let Ok(draft) = &draft {
             if self.text.text() == self.first {
@@ -371,7 +400,7 @@ impl Form {
     }
 
     /// Takes in what GitHub says. What the user wrote stays.
-    fn take_plan(&mut self, plan: Result<Box<Plan>, String>) {
+    fn take_pull_request_plan(&mut self, plan: Result<Box<Plan>, String>) {
         if let Ok(plan) = &plan
             && self.text.text() == self.first
         {
@@ -571,9 +600,9 @@ impl App {
     fn ask_for_agents(&mut self, form: &Form) {
         if form.rows().contains(&Row::Agent) {
             let project = self.spaces.shown().project.clone();
-            self.asks.push(Ask::Agents {
-                form: form.number,
-                project,
+            self.asks.push(Ask {
+                want: Want::Agents(project),
+                then: Then::Agents { form: form.number },
             });
         }
     }
@@ -625,12 +654,11 @@ impl App {
             let error = self.ensure_same_version().err();
             form.issue.draft = error.clone().map(Err);
             if error.is_none() {
-                self.asks.push(Ask::IssueDraft {
-                    form: form.number,
-                    project: self.spaces.shown().project.clone(),
-                    task,
-                    run: form.issue.run,
-                });
+                let project = self.spaces.shown().project.clone();
+                let run = form.issue.run;
+                let request = Request::DraftIssue(DraftIssue { project, task, run });
+                let then = Then::Plan { form: form.number };
+                self.asks.push(Ask::daemon(request, then));
             }
             return;
         }
@@ -639,36 +667,25 @@ impl App {
         };
         let error = self.ensure_same_version().err();
         let can_ask = error.is_none();
-        let (number, project) = (form.number, self.spaces.shown().project.clone());
-        let ask = match action {
+        let project = self.spaces.shown().project.clone();
+        let request = match action {
             Action::Fix => {
                 form.fix.plan = error.map(Err);
-                Ask::FixPlan {
-                    form: number,
-                    project,
-                    task,
-                }
+                Request::PlanFix(PlanFix { project, task })
             }
             Action::PullRequest => {
                 form.pull_request.plan = error.map(Err);
-                Ask::Plan {
-                    form: number,
-                    project,
-                    task,
-                }
+                Request::PlanPullRequest(PlanPullRequest { project, task })
             }
             Action::Merge => {
                 form.merge.plan = error.map(Err);
-                Ask::MergePlan {
-                    form: number,
-                    project,
-                    task,
-                }
+                Request::PlanMerge(PlanMerge { project, task })
             }
             _ => return,
         };
         if can_ask {
-            self.asks.push(ask);
+            let then = Then::Plan { form: form.number };
+            self.asks.push(Ask::daemon(request, then));
         }
     }
 
@@ -826,12 +843,12 @@ impl App {
                 form.place = at.unwrap_or(0);
                 form.error = None;
                 form.sending = true;
-                self.asks.push(Ask::Do {
+                let then = Then::Done {
                     form: form.number,
                     project: self.spaces.shown().project.clone(),
                     purpose: form.purpose,
-                    request,
-                });
+                };
+                self.asks.push(Ask::daemon(request, then));
             }
             Err(error) => form.error = Some(error),
         }
@@ -975,128 +992,150 @@ impl App {
         }
     }
 
+    /// The dialog `number`, if it is open.
+    fn form_numbered(&mut self, number: u64) -> Option<&mut Form> {
+        self.form.as_mut().filter(|form| form.number == number)
+    }
+
     /// Takes in what the asking thread answers.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "it has one arm for each kind of answer"
-    )]
-    pub(crate) fn answered(&mut self, answer: Answer) {
-        let is_open = |app: &Self, number| {
-            let open = app.form.as_ref();
-            open.is_some_and(|form| form.number == number)
-        };
-        match answer {
-            Answer::Agents { form, agents } => {
-                if is_open(self, form)
-                    && let Some(open) = &mut self.form
-                {
-                    open.agents = Some(agents);
+    pub(crate) fn answered(&mut self, Answer { then, got }: Answer) {
+        match (then, got) {
+            (Then::Agents { form }, Ok(Got::Agents(agents))) => {
+                if let Some(open) = self.form_numbered(form) {
+                    open.agents = Some(Ok(agents));
                 }
             }
-            Answer::Plan { form, plan } => {
-                if is_open(self, form)
-                    && let Some(open) = &mut self.form
-                {
-                    open.take_plan(plan.map_err(|error| sentence(&one_line(&error))));
+            (Then::Agents { form }, Err(error)) => {
+                if let Some(open) = self.form_numbered(form) {
+                    open.agents = Some(Err(error));
                 }
             }
-            Answer::MergePlan { form, plan } => {
-                if is_open(self, form)
-                    && let Some(open) = &mut self.form
-                {
-                    open.take_merge_plan(plan.map_err(|error| sentence(&one_line(&error))));
+            (Then::Plan { form }, Ok(Got::Response(plan)))
+                if self
+                    .form
+                    .as_ref()
+                    .is_some_and(|open| open.number == form && open.is_plan(&plan)) =>
+            {
+                if let Some(open) = self.form_numbered(form) {
+                    open.take_plan(Ok(plan));
                 }
             }
-            Answer::FixPlan { form, plan } => {
-                if is_open(self, form)
-                    && let Some(open) = &mut self.form
-                {
-                    open.take_fix_plan(plan.map_err(|error| sentence(&one_line(&error))));
+            (Then::Plan { form }, Err(error)) => {
+                if let Some(open) = self.form_numbered(form) {
+                    open.take_plan(Err(sentence(&one_line(&error))));
                 }
             }
-            Answer::IssueDraft { form, draft } => {
-                if is_open(self, form)
-                    && let Some(open) = &mut self.form
-                {
-                    open.take_issue_draft(draft.map_err(|error| sentence(&one_line(&error))));
+            (Then::Issues { form }, Ok(Got::Response(Response::OpenIssues(issues)))) => {
+                if let Some(open) = self.form_numbered(form) {
+                    open.picker.take(Ok(issues));
                 }
             }
-            Answer::Issues { form, issues } => {
-                if is_open(self, form)
-                    && let Some(open) = &mut self.form
-                {
-                    let issues = issues.map_err(|error| sentence(&one_line(&error)));
-                    open.picker.take(issues);
+            (Then::Issues { form }, Err(error)) => {
+                if let Some(open) = self.form_numbered(form) {
+                    open.picker.take(Err(sentence(&one_line(&error))));
                 }
             }
-            Answer::Tried(Ok(())) => {}
-            Answer::Tried(Err(error)) => self.tell(Bottom::Wrong(one_line(&error))),
-            Answer::Done {
-                form,
-                result: Err(error),
-                ..
-            } if is_open(self, form) => {
-                if let Some(mut open) = self.form.take() {
-                    open.sending = false;
-                    open.error = Some(one_line(&error));
-                    // A part of it may be done, such as the push, or something else may be
-                    // wrong by now.
-                    self.ask_for_plan(&mut open);
-                    open.run = self.last_run(&open);
-                    self.form = Some(open);
-                }
+            (
+                Then::Done {
+                    form,
+                    project,
+                    purpose,
+                },
+                Ok(Got::Response(response)),
+            ) => {
+                self.was_done(form, &project, purpose, &response);
             }
-            Answer::Done {
-                project,
-                purpose,
-                result: Err(error),
-                ..
-            } => {
-                let what = match purpose {
-                    Purpose::New => "No new task".to_owned(),
-                    Purpose::Act(action @ (Action::Merge | Action::Close), task) => {
-                        format!("The pull request of task {task} was not {}", action.done())
-                    }
-                    Purpose::Act(action, task) => format!("Task {task} was not {}", action.done()),
-                    Purpose::Issue(task) => format!("No issue was opened from task {task}"),
-                };
-                let wrong = Bottom::Wrong(format!("{what}: {}", one_line(&error)));
-                self.tell_about(&project, wrong);
+            (
+                Then::Done {
+                    form,
+                    project,
+                    purpose,
+                },
+                Err(error),
+            ) => {
+                self.was_refused(form, &project, purpose, &error);
             }
-            Answer::Done {
-                form,
-                project,
-                purpose,
-                result: Ok(response),
-            } => {
-                let closes = is_open(self, form);
-                let goes_on = self.can_be_pushed_after(&project, purpose, &response);
-                let (place, talks) = match &self.form {
-                    Some(open) if closes => (open.place, open.talks),
-                    _ => (0, false),
-                };
-                if closes {
-                    self.form = None;
-                    self.spaces.shown_mut().follow_talks = talks;
-                    self.go_on(purpose, &response, place, goes_on);
-                }
-                self.tell_about(&project, said(purpose, &response, goes_on));
+            (Then::Repositories { form }, Ok(Got::Repositories(found))) => {
+                self.repositories_found(form, Ok(found));
             }
-            Answer::Repositories { form, found } => self.repositories_found(form, found),
-            Answer::Project {
-                form,
-                change,
-                result,
-            } => self.project_changed(form, &change, result),
-            Answer::Started {
-                project,
-                task,
-                result,
-            } => self.talk_started(&project, task, result),
-            Answer::Finished { talk, result } => self.finish_answered(talk, result),
-            Answer::Changes { talk, answer } => self.changes_answered(talk, answer),
+            (Then::Repositories { form }, Err(error)) => self.repositories_found(form, Err(error)),
+            (Then::Project { form, change }, Ok(Got::Projects(changed))) => {
+                self.project_changed(form, &change, Ok(changed));
+            }
+            (Then::Project { form, change }, Err(error)) => {
+                self.project_changed(form, &change, Err(error));
+            }
+            (Then::Started { project, task }, Ok(Got::Response(Response::Task(_)))) => {
+                self.talk_started(&project, task, Ok(()));
+            }
+            (Then::Started { project, task }, Err(error)) => {
+                self.talk_started(&project, task, Err(error));
+            }
+            (Then::Finished { talk }, Ok(Got::Response(Response::FinishRequested))) => {
+                self.finish_answered(talk, Ok(()));
+            }
+            (Then::Finished { talk }, Err(error)) => self.finish_answered(talk, Err(error)),
+            (Then::Changes { talk }, Ok(Got::Response(Response::Changes(shown)))) => {
+                self.changes_answered(talk, Ok((shown.computation, shown.changes)));
+            }
+            (Then::Changes { talk }, Err(error)) => self.changes_answered(talk, Err(error)),
+            (Then::Tried, Ok(Got::Nothing | Got::Response(Response::RefreshRequested))) => {}
+            (Then::Tried, Err(error)) => self.tell(Bottom::Wrong(one_line(&error))),
+            // An answer of another kind than was asked for is said as an error.
+            (then, Ok(other)) => {
+                let got = Err(other.unexpected());
+                return self.answered(Answer { then, got });
+            }
         }
         self.settle_details();
+    }
+
+    /// Takes in what the daemon did for the dialog `form`. The dialog closes if it is
+    /// still open.
+    fn was_done(
+        &mut self,
+        form: u64,
+        project: &ProjectName,
+        purpose: Purpose,
+        response: &Response,
+    ) {
+        let closes = self.form.as_ref().is_some_and(|open| open.number == form);
+        let goes_on = self.can_be_pushed_after(project, purpose, response);
+        let (place, talks) = match &self.form {
+            Some(open) if closes => (open.place, open.talks),
+            _ => (0, false),
+        };
+        if closes {
+            self.form = None;
+            self.spaces.shown_mut().follow_talks = talks;
+            self.go_on(purpose, response, place, goes_on);
+        }
+        self.tell_about(project, said(purpose, response, goes_on));
+    }
+
+    /// Says why the daemon did not do what the dialog `form` asked for: in the dialog,
+    /// if it is still open, or else at the bottom.
+    fn was_refused(&mut self, form: u64, project: &ProjectName, purpose: Purpose, error: &str) {
+        if let Some(mut open) = self.form.take_if(|open| open.number == form) {
+            open.sending = false;
+            open.error = Some(one_line(error));
+            // A part of it may be done, such as the push, or something else may be
+            // wrong by now.
+            self.ask_for_plan(&mut open);
+            open.run = self.last_run(&open);
+            self.form = Some(open);
+            return;
+        }
+        let what = match purpose {
+            Purpose::New => "No new task".to_owned(),
+            Purpose::Act(action @ (Action::Merge | Action::Close), task) => {
+                format!("The pull request of task {task} was not {}", action.done())
+            }
+            Purpose::Act(action, task) => format!("Task {task} was not {}", action.done()),
+            Purpose::Issue(task) => format!("No issue was opened from task {task}"),
+        };
+        let wrong = Bottom::Wrong(format!("{what}: {}", one_line(error)));
+        self.tell_about(project, wrong);
     }
 
     /// Chooses what the user sees after something was done. An open task stays
@@ -1517,6 +1556,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
 
 #[cfg(test)]
 mod tests {
+    use crate::asker::{Got, Then};
     use nook_core::event::Verdict;
     use nook_core::fix::FixPlan;
     use nook_core::protocol::{
@@ -1603,27 +1643,10 @@ mod tests {
 
     /// What the daemon was asked to do, without reading the agents.
     fn requests(app: &mut App) -> Vec<(u64, super::Purpose, Request)> {
-        let asks = app.asks.drain(..);
-        asks.filter_map(|ask| match ask {
-            Ask::Do {
-                form,
-                project: _,
-                purpose,
-                request,
-            } => Some((form, purpose, request)),
-            Ask::Agents { .. }
-            | Ask::Plan { .. }
-            | Ask::MergePlan { .. }
-            | Ask::FixPlan { .. }
-            | Ask::IssueDraft { .. }
-            | Ask::Issues { .. }
-            | Ask::Repositories { .. }
-            | Ask::Project { .. }
-            | Ask::RefreshUsage
-            | Ask::Open { .. }
-            | Ask::Talk { .. }
-            | Ask::Finish { .. }
-            | Ask::Changes { .. } => None,
+        let asks = app.asks.drain(..).map(answers::asked);
+        asks.filter_map(|asked| match asked {
+            (form, Asked::Do(_, purpose, request)) => Some((form, purpose, *request)),
+            _ => None,
         })
         .collect()
     }
@@ -1641,14 +1664,11 @@ mod tests {
     }
 
     fn give_agents(app: &mut App, names: &[&str]) {
-        let Some(Ask::Agents { form, .. }) = app.asks.pop() else {
+        let Some((form, Asked::Agents)) = app.asks.pop().map(answers::asked) else {
             panic!("the agents were not asked for");
         };
         let agents = names.iter().map(|&name| name.to_owned()).collect();
-        app.answered(Answer::Agents {
-            form,
-            agents: Ok(agents),
-        });
+        app.answered(answers::agents(form, Ok(agents)));
     }
 
     /// The daemon did what was asked, and the task is like `task` now. Nook pushes nothing.
@@ -1664,35 +1684,35 @@ mod tests {
             }),
             _ => Response::Task(task),
         };
-        app.answered(Answer::Done {
-            project: app.spaces.shown().project.clone(),
+        app.answered(answers::done(
             form,
+            app.spaces.shown().project.clone(),
             purpose,
-            result: Ok(Box::new(response)),
-        });
+            Ok(Box::new(response)),
+        ));
     }
 
     /// Answers what a pull request would be, and draws it.
     #[track_caller]
     fn give_plan(app: &mut App, plan: Result<Box<Plan>, &str>) -> String {
-        let Some(Ask::Plan { form, task, .. }) = app.asks.pop() else {
+        let Some((form, Asked::PullRequest(_, task))) = app.asks.pop().map(answers::asked) else {
             panic!("the daemon was not asked");
         };
         assert_eq!(task, id(1));
         let plan = plan.map_err(str::to_owned);
-        app.answered(Answer::Plan { form, plan });
+        app.answered(answers::plan(form, plan));
         screen(app, (120, 34))
     }
 
     /// Answers what would be fixed, and draws it.
     #[track_caller]
     fn give_fix_plan(app: &mut App, plan: Result<FixPlan, &str>) -> String {
-        let Some(Ask::FixPlan { form, task, .. }) = app.asks.pop() else {
+        let Some((form, Asked::Fix(_, task))) = app.asks.pop().map(answers::asked) else {
             panic!("the daemon was not asked");
         };
         assert_eq!(task, id(1));
         let plan = plan.map(Box::new).map_err(str::to_owned);
-        app.answered(Answer::FixPlan { form, plan });
+        app.answered(answers::fix_plan(form, plan));
         screen(app, (120, 34))
     }
 
@@ -1722,15 +1742,12 @@ mod tests {
         let (mut app, plan) = fixing(failed_and_in_conflict());
         assert!(screen(&mut app, (120, 34)).contains("Looking at what is wrong…"));
         press(&mut app, KeyCode::Enter);
-        assert!(matches!(app.asks[..], [Ask::FixPlan { .. }]));
+        assert!(matches!(answers::all(&app.asks)[..], [(_, Asked::Fix(..))]));
 
-        let Some(Ask::FixPlan { form, .. }) = app.asks.pop() else {
+        let Some((form, Asked::Fix(..))) = app.asks.pop().map(answers::asked) else {
             panic!("the daemon was not asked");
         };
-        app.answered(Answer::FixPlan {
-            form,
-            plan: Ok(Box::new(plan.clone())),
-        });
+        app.answered(answers::fix_plan(form, Ok(Box::new(plan.clone()))));
         press(&mut app, KeyCode::Enter);
         nothing_sent(&mut app);
 
@@ -1784,19 +1801,19 @@ mod tests {
         press(&mut app, KeyCode::Enter);
         let (form, purpose, _) = only_request(&mut app);
         let why = "there is nothing left to fix about task 1, so no agent was started";
-        app.answered(Answer::Done {
-            project: app.spaces.shown().project.clone(),
+        app.answered(answers::done(
             form,
+            app.spaces.shown().project.clone(),
             purpose,
-            result: Err(why.to_owned()),
-        });
+            Err(why.to_owned()),
+        ));
 
         let shown = give_fix_plan(&mut app, Err(why));
 
         assert!(shown.contains("There is nothing left to fix"), "{shown}");
         // Another enter only looks again.
         press(&mut app, KeyCode::Enter);
-        assert!(matches!(app.asks[..], [Ask::FixPlan { .. }]));
+        assert!(matches!(answers::all(&app.asks)[..], [(_, Asked::Fix(..))]));
     }
 
     #[test]
@@ -1808,12 +1825,12 @@ mod tests {
         screen(&mut app, (120, 34));
         press(&mut app, KeyCode::Enter);
         let (form, purpose, _) = only_request(&mut app);
-        app.answered(Answer::Done {
-            project: app.spaces.shown().project.clone(),
+        app.answered(answers::done(
             form,
+            app.spaces.shown().project.clone(),
             purpose,
-            result: Err("something else is wrong".to_owned()),
-        });
+            Err("something else is wrong".to_owned()),
+        ));
         plan.faults.remove(0);
         plan.prompt = "Another prompt".to_owned();
 
@@ -1853,18 +1870,20 @@ mod tests {
         assert!(is_fix(&app));
         type_keys(&mut app, "i");
         assert!(app.form.is_none());
-        assert!(matches!(app.asks.last(), Some(Ask::Talk { task, .. }) if *task == id(1)));
+        assert!(
+            matches!(app.asks.last(), Some(Ask { then: Then::Started { task, .. }, .. }) if *task == id(1))
+        );
     }
 
     /// Answers what would be merged, and draws it.
     #[track_caller]
     fn give_merge_plan(app: &mut App, plan: Result<Box<MergePlan>, &str>) -> String {
-        let Some(Ask::MergePlan { form, task, .. }) = app.asks.pop() else {
+        let Some((form, Asked::Merge(_, task))) = app.asks.pop().map(answers::asked) else {
             panic!("the daemon was not asked");
         };
         assert_eq!(task, id(1));
         let plan = plan.map_err(str::to_owned);
-        app.answered(Answer::MergePlan { form, plan });
+        app.answered(answers::merge_plan(form, plan));
         screen(app, (120, 34))
     }
 
@@ -1903,12 +1922,12 @@ mod tests {
             type_keys(&mut app, "m");
             assert!(screen(&mut app, (120, 34)).contains("Asking GitHub…"));
             press(&mut app, KeyCode::Enter);
-            let [Ask::MergePlan { form, .. }] = app.asks[..] else {
+            let [(form, Asked::Merge(..))] = answers::all(&app.asks)[..] else {
                 panic!("{:?}", app.asks);
             };
             app.asks.clear();
             let plan = Ok(merge_plan());
-            app.answered(Answer::MergePlan { form, plan });
+            app.answered(answers::merge_plan(form, plan));
             press(&mut app, KeyCode::Enter);
             nothing_sent_yet(&mut app, "GitHub has just answered. Look at it first.");
 
@@ -1955,11 +1974,11 @@ mod tests {
         press(&mut app, KeyCode::Enter);
         assert_eq!(app.form.as_ref().unwrap().error, None);
 
-        let Some(Ask::MergePlan { form, .. }) = app.asks.pop() else {
+        let Some((form, Asked::Merge(..))) = app.asks.pop().map(answers::asked) else {
             panic!("the daemon was not asked");
         };
         let plan = Ok(merge_plan());
-        app.answered(Answer::MergePlan { form, plan });
+        app.answered(answers::merge_plan(form, plan));
         // There is no room for the dialog.
         render(&mut app, 10, 4);
         press(&mut app, KeyCode::Enter);
@@ -2029,12 +2048,12 @@ mod tests {
         press(&mut app, KeyCode::Right);
         press(&mut app, KeyCode::Enter);
         let (form, purpose, _) = only_request(&mut app);
-        app.answered(Answer::Done {
-            project: app.spaces.shown().project.clone(),
+        app.answered(answers::done(
             form,
+            app.spaces.shown().project.clone(),
             purpose,
-            result: Err("pull request #40 was not merged: a review is missing".to_owned()),
-        });
+            Err("pull request #40 was not merged: a review is missing".to_owned()),
+        ));
 
         // The way that the user chose stays.
         let shown = give_merge_plan(&mut app, Ok(merge_plan()));
@@ -2052,19 +2071,22 @@ mod tests {
             "{request:?}"
         );
 
-        app.answered(Answer::Done {
-            project: app.spaces.shown().project.clone(),
+        app.answered(answers::done(
             form,
+            app.spaces.shown().project.clone(),
             purpose,
-            result: Err("it was not merged".to_owned()),
-        });
+            Err("it was not merged".to_owned()),
+        ));
         let why = "pull request #40 cannot be merged now: its checks still run";
         let shown = give_merge_plan(&mut app, Err(why));
         for part in ["its checks still run", "Nothing was merged.", "try again"] {
             assert!(shown.contains(part), "{part}: {shown}");
         }
         press(&mut app, KeyCode::Enter);
-        assert!(matches!(app.asks[..], [Ask::MergePlan { .. }]));
+        assert!(matches!(
+            answers::all(&app.asks)[..],
+            [(_, Asked::Merge(..))]
+        ));
         nothing_sent(&mut app);
     }
 
@@ -2322,12 +2344,12 @@ mod tests {
         press(&mut app, KeyCode::Enter);
         let (form, purpose, _) = only_request(&mut app);
         press(&mut app, KeyCode::Esc);
-        app.answered(Answer::Done {
-            project: app.spaces.shown().project.clone(),
+        app.answered(answers::done(
             form,
+            app.spaces.shown().project.clone(),
             purpose,
-            result: Err("no answer".to_owned()),
-        });
+            Err("no answer".to_owned()),
+        ));
         let said = "The pull request of task 1 was not closed: no answer";
         assert_eq!(app.bottom, Bottom::Wrong(said.to_owned()));
     }
@@ -2338,15 +2360,15 @@ mod tests {
         type_keys(&mut app, "p");
         assert!(screen(&mut app, (120, 34)).contains("Asking GitHub…"));
         press(&mut app, KeyCode::Enter);
-        assert!(matches!(app.asks[..], [Ask::Plan { .. }]));
+        assert!(matches!(
+            answers::all(&app.asks)[..],
+            [(_, Asked::PullRequest(..))]
+        ));
 
-        let Some(Ask::Plan { form, .. }) = app.asks.pop() else {
+        let Some((form, Asked::PullRequest(..))) = app.asks.pop().map(answers::asked) else {
             panic!("the daemon was not asked");
         };
-        app.answered(Answer::Plan {
-            form,
-            plan: Ok(plan(1, None)),
-        });
+        app.answered(answers::plan(form, Ok(plan(1, None))));
         press(&mut app, KeyCode::Enter);
         nothing_sent_yet(&mut app, "GitHub has just answered. Look at it first.");
         screen(&mut app, (120, 34));
@@ -2369,15 +2391,15 @@ mod tests {
         assert!(screen(&mut app, (120, 34)).contains("Pushing…"));
 
         let (form, purpose, _) = sent;
-        app.answered(Answer::Done {
-            project: app.spaces.shown().project.clone(),
+        app.answered(answers::done(
             form,
+            app.spaces.shown().project.clone(),
             purpose,
-            result: Ok(Box::new(Response::PullRequest(OpenedPullRequest {
+            Ok(Box::new(Response::PullRequest(OpenedPullRequest {
                 task: task(1, TaskState::Passed, "why", 1).task,
                 pull_request: Box::new(pull_request(1)),
             }))),
-        });
+        ));
         assert!(app.form.is_none());
         let said = "Task 1 is in pull request #40. m merges it once GitHub allows it.";
         assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
@@ -2387,7 +2409,11 @@ mod tests {
     fn nothing_sent_yet(app: &mut App, why: &str) {
         let error = app.form.as_ref().unwrap().error.as_deref();
         assert_eq!(error, Some(why));
-        assert!(!app.asks.iter().any(|ask| matches!(ask, Ask::Do { .. })));
+        assert!(
+            !app.asks
+                .iter()
+                .any(|ask| matches!(answers::of(ask), (_, Asked::Do(..))))
+        );
     }
 
     #[test]
@@ -2439,12 +2465,12 @@ mod tests {
         type_keys(&mut app, "!");
         press(&mut app, KeyCode::Enter);
         let (form, purpose, _) = only_request(&mut app);
-        app.answered(Answer::Done {
-            project: app.spaces.shown().project.clone(),
+        app.answered(answers::done(
             form,
+            app.spaces.shown().project.clone(),
             purpose,
-            result: Err("nothing was forced".to_owned()),
-        });
+            Err("nothing was forced".to_owned()),
+        ));
 
         let shown = give_plan(&mut app, Ok(plan(1, None)));
         assert!(shown.contains("nothing was forced"), "{shown}");
@@ -2555,12 +2581,12 @@ mod tests {
         put(&mut app, after(2));
         let (form, purpose, run) = decided_run(&mut app);
         assert_eq!(run, Some(1));
-        app.answered(Answer::Done {
-            project: app.spaces.shown().project.clone(),
+        app.answered(answers::done(
             form,
+            app.spaces.shown().project.clone(),
             purpose,
-            result: Err("task 1 ran again since you looked at it".to_owned()),
-        });
+            Err("task 1 ran again since you looked at it".to_owned()),
+        ));
         // The user knows that now.
         assert_eq!(decided_run(&mut app).2, Some(2));
     }
@@ -2609,10 +2635,12 @@ mod tests {
             let (mut app, results) = noting(size);
             type_keys(&mut app, "I");
             assert!(screen(&mut app, size).contains("Drafting the issue from the note…"));
-            let asked = app.asks.iter().find_map(|ask| match ask {
-                Ask::IssueDraft { task, run, .. } => Some((*task, *run)),
-                _ => None,
-            });
+            let asked = answers::all(&app.asks)
+                .into_iter()
+                .find_map(|ask| match ask {
+                    (_, Asked::Issue(_, task, run)) => Some((task, run)),
+                    _ => None,
+                });
             assert_eq!(asked, Some((id(11), Some(1))));
             let draft = note_draft(&results);
             give_draft(&mut app, Ok(draft.clone()));
@@ -2668,12 +2696,12 @@ mod tests {
                 run: 1,
                 issue: issue_61(),
             };
-            app.answered(Answer::Done {
-                project: app.spaces.shown().project.clone(),
+            app.answered(answers::done(
                 form,
+                app.spaces.shown().project.clone(),
                 purpose,
-                result: Ok(Box::new(Response::IssueOpened(opened))),
-            });
+                Ok(Box::new(Response::IssueOpened(opened))),
+            ));
             assert!(app.form.is_none());
             let said = "Opened issue #61 from the note of task 11.";
             assert_eq!(app.bottom, Bottom::done(said));
@@ -2709,12 +2737,12 @@ mod tests {
             press(&mut app, KeyCode::Enter);
             let (form, purpose, _) = only_request(&mut app);
             let error = format!("{not_opened}{why}");
-            app.answered(Answer::Done {
-                project: app.spaces.shown().project.clone(),
+            app.answered(answers::done(
                 form,
+                app.spaces.shown().project.clone(),
                 purpose,
-                result: Err(error.clone()),
-            });
+                Err(error.clone()),
+            ));
 
             // Nook drafts again, because the note may have an issue by now.
             give_draft(&mut app, Ok(draft.clone()));
@@ -2747,7 +2775,7 @@ mod tests {
         }
         press(&mut app, KeyCode::Enter);
         assert!(
-            matches!(app.asks[..], [Ask::IssueDraft { .. }]),
+            matches!(answers::all(&app.asks)[..], [(_, Asked::Issue(..))]),
             "{:?}",
             app.asks
         );
@@ -2820,7 +2848,7 @@ mod tests {
         let shown = screen(&mut app, (120, 34));
         assert!(shown.contains("log of test"), "{shown}");
         type_keys(&mut app, "I");
-        let any_note = |ask: &Ask| matches!(ask, Ask::IssueDraft { run: None, .. });
+        let any_note = |ask: &Ask| matches!(answers::of(ask), (_, Asked::Issue(_, _, None)));
         assert!(app.asks.iter().any(any_note), "{:?}", app.asks);
         let shown = screen(&mut app, (120, 34));
         assert!(
@@ -2888,7 +2916,7 @@ mod tests {
             "{shown}"
         );
         assert!(
-            matches!(app.asks[..], [Ask::IssueDraft { .. }]),
+            matches!(answers::all(&app.asks)[..], [(_, Asked::Issue(..))]),
             "{:?}",
             app.asks
         );
@@ -2941,12 +2969,12 @@ mod tests {
         write_more(&mut app);
         press(&mut app, KeyCode::Enter);
         let (form, purpose, _) = only_request(&mut app);
-        app.answered(Answer::Done {
-            project: app.spaces.shown().project.clone(),
+        app.answered(answers::done(
             form,
+            app.spaces.shown().project.clone(),
             purpose,
-            result: Err("GitHub did not answer".to_owned()),
-        });
+            Err("GitHub did not answer".to_owned()),
+        ));
         give_draft(&mut app, Ok(draft.clone()));
         screen(&mut app, (120, 34));
         type_keys(&mut app, " More.");
@@ -3116,7 +3144,11 @@ mod tests {
             app.event(Event::Key(control('t')));
 
             assert_eq!(screen(&mut app, (120, 34)), before, "{key}");
-            assert!(!app.asks.iter().any(|ask| matches!(ask, Ask::Issues { .. })));
+            assert!(
+                !app.asks
+                    .iter()
+                    .any(|ask| matches!(answers::of(ask), (_, Asked::Issues)))
+            );
         }
     }
 
@@ -3607,12 +3639,12 @@ mod tests {
         type_keys(&mut app, "x");
         let (form, purpose, _) = only_request(&mut app);
 
-        app.answered(Answer::Done {
-            project: app.spaces.shown().project.clone(),
+        app.answered(answers::done(
             form,
+            app.spaces.shown().project.clone(),
             purpose,
-            result: Err("task 1 is passed".to_owned()),
-        });
+            Err("task 1 is passed".to_owned()),
+        ));
 
         let shown = screen(&mut app, (120, 34));
         assert!(shown.contains("task 1 is passed"), "{shown}");
@@ -3675,12 +3707,12 @@ mod tests {
                 Ok(_) => Bottom::done("Stopped task 1."),
                 Err(_) => Bottom::Wrong("Task 1 was not stopped: it has ended".to_owned()),
             };
-            app.answered(Answer::Done {
-                project: app.spaces.shown().project.clone(),
+            app.answered(answers::done(
                 form,
+                app.spaces.shown().project.clone(),
                 purpose,
                 result,
-            });
+            ));
 
             assert!(matches!(app.bottom, Bottom::Find(_)), "the field stays");
             press(&mut app, KeyCode::Esc);
@@ -3900,7 +3932,8 @@ mod tests {
             // What the user rejected has nothing to fix.
             let keys = if previous_state.is_some() { "t" } else { "tt" };
             type_keys(&mut app, keys);
-            app.asks.retain(|ask| !matches!(ask, Ask::FixPlan { .. }));
+            app.asks
+                .retain(|ask| !matches!(answers::of(ask), (_, Asked::Fix(..))));
             press(&mut app, KeyCode::Enter);
             let request = only_request(&mut app).2;
             assert!(matches!(
@@ -3984,12 +4017,12 @@ mod tests {
         let (form, purpose, _) = only_request(&mut app);
         press(&mut app, KeyCode::Esc);
         type_keys(&mut app, "nabc");
-        app.answered(Answer::Done {
-            project: app.spaces.shown().project.clone(),
+        app.answered(answers::done(
             form,
+            app.spaces.shown().project.clone(),
             purpose,
-            result: Err("it has ended".to_owned()),
-        });
+            Err("it has ended".to_owned()),
+        ));
         type_keys(&mut app, "def");
         press(&mut app, KeyCode::Esc);
         let expected = "Task 1 was not stopped: it has ended".to_owned();
@@ -4177,5 +4210,34 @@ mod tests {
         press(&mut app, KeyCode::Enter);
         assert_eq!(asked_all(&mut app), []);
         assert!(screen(&mut app, size).contains("The daemon runs another version"));
+    }
+
+    #[test]
+    fn an_answer_of_another_kind_than_was_asked_for_is_said_as_an_error() {
+        let size = (120, 34);
+        let mut app = dialog("pull-request-asking", size);
+        let (form, _) = asked_all(&mut app).pop().expect("the plan is asked for");
+        app.answered(answers::merge_plan(form, Ok(merge_plan())));
+        let shown = screen(&mut app, size);
+        assert!(
+            shown.contains("The daemon gave an unexpected answer"),
+            "{shown}"
+        );
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(requests(&mut app), []);
+
+        let mut app = dialog("pull-request", size);
+        press(&mut app, KeyCode::Esc);
+        app.answered(Answer {
+            then: Then::Tried,
+            got: Ok(Got::Repositories(Vec::new())),
+        });
+        let Bottom::Wrong(said) = &app.bottom else {
+            panic!("{:?}", app.bottom);
+        };
+        assert!(
+            said.starts_with("Nook got another answer than it asked for"),
+            "{said}"
+        );
     }
 }

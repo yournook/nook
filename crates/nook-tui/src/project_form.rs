@@ -14,7 +14,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEventKind};
 use ratatui::layout::Position;
 
 use crate::app::{App, Bottom};
-use crate::asker::{Ask, Work};
+use crate::asker::{Ask, Then, Want, Work};
 use crate::field::Field;
 use crate::form::{KEPT, sentence};
 use crate::space::Space;
@@ -335,12 +335,13 @@ impl App {
         let number = self.next_number();
         let form = match &change {
             Change::Add => {
-                let ask = Ask::Repositories {
-                    form: number,
-                    home: self.home.clone(),
-                    first: self.started_in.clone(),
-                };
-                self.asks.push(ask);
+                self.asks.push(Ask {
+                    want: Want::Repositories {
+                        home: self.home.clone(),
+                        first: self.started_in.clone(),
+                    },
+                    then: Then::Repositories { form: number },
+                });
                 ProjectForm::new(number, change, Field::line())
             }
             Change::Rename(project) | Change::Remove(project) => {
@@ -404,8 +405,14 @@ impl App {
             Ok(work) => {
                 form.error = None;
                 form.sending = true;
-                let number = form.number;
-                self.asks.push(Ask::Project { form: number, work });
+                let then = Then::Project {
+                    form: form.number,
+                    change: work.change(),
+                };
+                self.asks.push(Ask {
+                    want: Want::Projects(work),
+                    then,
+                });
             }
             Err(error) => form.error = Some(error),
         }
@@ -611,6 +618,7 @@ fn said_about_adding(added: &Added, projects: &[(Project, String)]) -> Bottom {
 
 #[cfg(test)]
 mod tests {
+    use crate::fixtures::answers::Asked;
     use std::path::{Path, PathBuf};
 
     use nook_core::init::NookToml;
@@ -623,7 +631,7 @@ mod tests {
 
     use super::{Added, Change, Changed, How, PATH_HINT, ProjectForm, Row, name_of, path_of};
     use crate::app::{App, Bottom, Update};
-    use crate::asker::{Answer, Ask, Work};
+    use crate::asker::{Ask, Work};
     use crate::fixtures::*;
     use crate::theme::Scheme;
 
@@ -660,13 +668,10 @@ mod tests {
     fn adding() -> App {
         let mut app = managing(Scheme::Plain);
         type_keys(&mut app, "wn");
-        let Some(Ask::Repositories { form, .. }) = app.asks.pop() else {
+        let Some((form, Asked::Repositories)) = app.asks.pop().map(answers::asked) else {
             panic!("the repositories were not asked for");
         };
-        app.answered(Answer::Repositories {
-            form,
-            found: Ok(repositories()),
-        });
+        app.answered(answers::repositories(form, Ok(repositories())));
         app
     }
 
@@ -692,9 +697,9 @@ mod tests {
     /// What the thread was asked to do.
     fn work(app: &mut App) -> Work {
         let asks = std::mem::take(&mut app.asks);
-        match <[Ask; 1]>::try_from(asks) {
-            Ok([Ask::Project { work, .. }]) => work,
-            Ok([_]) => panic!("something else was asked"),
+        match <[Ask; 1]>::try_from(asks).map(|[ask]| answers::asked(ask)) {
+            Ok((_, Asked::Project(work))) => work,
+            Ok(_) => panic!("something else was asked"),
             Err(asks) => panic!("{} asks, not one", asks.len()),
         }
     }
@@ -717,11 +722,7 @@ mod tests {
 
     fn answer(app: &mut App, change: Change, result: Result<Changed, String>) {
         let form = app.project_form.as_ref().map_or(0, |form| form.number);
-        app.answered(Answer::Project {
-            form,
-            change,
-            result,
-        });
+        app.answered(answers::project_changed(form, change, result));
     }
 
     fn removed(app: &mut App, which: &str) {
@@ -870,13 +871,13 @@ mod tests {
     fn the_repositories_that_could_not_be_found_say_why_and_a_path_can_still_be_written() {
         let mut app = managing(Scheme::Plain);
         type_keys(&mut app, "wn");
-        let Some(Ask::Repositories { form: number, .. }) = app.asks.pop() else {
+        let Some((number, Asked::Repositories)) = app.asks.pop().map(answers::asked) else {
             panic!("the repositories were not asked for");
         };
-        app.answered(Answer::Repositories {
-            form: number,
-            found: Err("the home directory is not known".to_owned()),
-        });
+        app.answered(answers::repositories(
+            number,
+            Err("the home directory is not known".to_owned()),
+        ));
         let screen = text(&render(&mut app, 120, 34));
         assert!(
             screen.contains("The home directory is not known"),
@@ -1229,11 +1230,11 @@ mod tests {
             projects: listed(&app, "app"),
             added: None,
         };
-        app.answered(Answer::Project {
-            form: number,
-            change: Change::Remove(name("app")),
-            result: Ok(done),
-        });
+        app.answered(answers::project_changed(
+            number,
+            Change::Remove(name("app")),
+            Ok(done),
+        ));
 
         assert_eq!(app.spaces.iter().count(), 3);
         assert_eq!(
@@ -1246,11 +1247,11 @@ mod tests {
         app.asks.clear();
         let number = form(&app).number;
         press(&mut app, KeyCode::Esc);
-        app.answered(Answer::Project {
-            form: number,
-            change: Change::Remove(name("app")),
-            result: Err("task 3 is running".to_owned()),
-        });
+        app.answered(answers::project_changed(
+            number,
+            Change::Remove(name("app")),
+            Err("task 3 is running".to_owned()),
+        ));
         assert_eq!(said(&app), "app was not removed: task 3 is running");
         assert_eq!(app.spaces.iter().count(), 4);
     }
@@ -1260,18 +1261,15 @@ mod tests {
         let mut app = about('e');
         let other = form(&app).number + 10;
 
-        app.answered(Answer::Project {
-            form: other,
-            change: Change::Remove(name("api")),
-            result: Err("task 3 is running".to_owned()),
-        });
+        app.answered(answers::project_changed(
+            other,
+            Change::Remove(name("api")),
+            Err("task 3 is running".to_owned()),
+        ));
 
         assert!(app.project_form.is_some());
         assert_eq!(form(&app).error, None);
-        app.answered(Answer::Repositories {
-            form: other,
-            found: Ok(repositories()),
-        });
+        app.answered(answers::repositories(other, Ok(repositories())));
         assert!(form(&app).found.is_none());
     }
 
@@ -1428,11 +1426,7 @@ mod tests {
             added: Some(added(How::New, Ok(NookToml::NotNeeded))),
         };
 
-        app.answered(Answer::Project {
-            form: number,
-            change: Change::Add,
-            result: Ok(done),
-        });
+        app.answered(answers::project_changed(number, Change::Add, Ok(done)));
 
         assert_eq!(shown(&app), "app");
         assert!(app.list_has_keys());

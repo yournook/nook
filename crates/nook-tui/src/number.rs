@@ -389,6 +389,7 @@ fn draw_dialog(
 
 #[cfg(test)]
 mod tests {
+    use crate::fixtures::answers::Asked;
     use nook_core::event::PullRequest;
     use nook_core::protocol::Response;
     use nook_core::pull_request::PullRequestCheckOutcome;
@@ -398,7 +399,7 @@ mod tests {
     use ratatui::style::Modifier;
 
     use super::*;
-    use crate::asker::{Answer, Ask};
+
     use crate::canvas::THIN;
     use crate::card;
     use crate::fixtures::*;
@@ -551,10 +552,14 @@ mod tests {
     }
 
     fn opened(app: &mut App) -> Vec<String> {
-        let asks = app.asks.drain(..).filter_map(|ask| match ask {
-            Ask::Open { url } => Some(url),
-            _ => None,
-        });
+        let asks = app
+            .asks
+            .drain(..)
+            .map(answers::asked)
+            .filter_map(|ask| match ask {
+                (_, Asked::Open(url)) => Some(url),
+                _ => None,
+            });
         asks.collect()
     }
 
@@ -821,11 +826,11 @@ mod tests {
         };
         let mut app = board_of(overview, WIDE);
         press(&mut app, KeyCode::Char('p'));
-        let Some(Ask::Plan { form, .. }) = app.asks.pop() else {
+        let Some((form, Asked::PullRequest(..))) = app.asks.pop().map(answers::asked) else {
             panic!("no plan was asked for");
         };
         let plan = Ok(plan(11, Some(40)));
-        app.answered(Answer::Plan { form, plan });
+        app.answered(answers::plan(form, plan));
         let number = Numbered::PullRequest(id(11), 40);
         let places = said_at(&mut app, WIDE, &number);
         assert_eq!(places, ["pull request #40", "#40"]);

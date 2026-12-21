@@ -6,16 +6,20 @@ use nook_core::fix::FixPlan;
 use nook_core::issue::OpenIssues;
 use nook_core::note_issue::IssueDraft;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{Request, Response};
+use nook_core::protocol::{DraftIssue, PlanFix, PlanMerge, PlanPullRequest, Request, Response};
 use nook_core::pull_request::{MergePlan, Plan};
 use nook_core::task::{TaskId, TaskState};
 
 use crate::app::App;
-use crate::asker::{Answer, Ask, Work};
+use crate::asker::{Answer, Ask, Got, Then, Want, Work};
 use crate::form::Purpose;
 use crate::project_form::{Change, Changed};
 
 type Answered<T> = Result<T, String>;
+
+fn answer(then: Then, got: Answered<Got>) -> Answer {
+    Answer { then, got }
+}
 
 /// What the dialog `form` had sent to the daemon for `purpose`.
 pub(crate) fn done(
@@ -24,48 +28,71 @@ pub(crate) fn done(
     purpose: Purpose,
     result: Answered<Box<Response>>,
 ) -> Answer {
-    Answer::Done {
+    let then = Then::Done {
         form,
         project,
         purpose,
-        result,
-    }
+    };
+    answer(then, result.map(|response| Got::Response(*response)))
 }
 
 pub(crate) fn plan(form: u64, plan: Answered<Box<Plan>>) -> Answer {
-    Answer::Plan { form, plan }
+    answer(
+        Then::Plan { form },
+        plan.map(|plan| Got::Response(Response::PullRequestPlan(plan))),
+    )
 }
 
 pub(crate) fn merge_plan(form: u64, plan: Answered<Box<MergePlan>>) -> Answer {
-    Answer::MergePlan { form, plan }
+    answer(
+        Then::Plan { form },
+        plan.map(|plan| Got::Response(Response::MergePlan(plan))),
+    )
 }
 
 pub(crate) fn fix_plan(form: u64, plan: Answered<Box<FixPlan>>) -> Answer {
-    Answer::FixPlan { form, plan }
+    answer(
+        Then::Plan { form },
+        plan.map(|plan| Got::Response(Response::FixPlan(plan))),
+    )
 }
 
 pub(crate) fn issue_draft(form: u64, draft: Answered<Box<IssueDraft>>) -> Answer {
-    Answer::IssueDraft { form, draft }
+    answer(
+        Then::Plan { form },
+        draft.map(|draft| Got::Response(Response::IssueDraft(draft))),
+    )
 }
 
 pub(crate) fn issues(form: u64, issues: Answered<OpenIssues>) -> Answer {
-    Answer::Issues { form, issues }
+    answer(
+        Then::Issues { form },
+        issues.map(|issues| Got::Response(Response::OpenIssues(issues))),
+    )
 }
 
 pub(crate) fn agents(form: u64, agents: Answered<Vec<String>>) -> Answer {
-    Answer::Agents { form, agents }
+    answer(Then::Agents { form }, agents.map(Got::Agents))
 }
 
 pub(crate) fn repositories(form: u64, found: Answered<Vec<PathBuf>>) -> Answer {
-    Answer::Repositories { form, found }
+    answer(Then::Repositories { form }, found.map(Got::Repositories))
 }
 
 pub(crate) fn project_changed(form: u64, change: Change, result: Answered<Changed>) -> Answer {
-    Answer::Project {
-        form,
-        change,
-        result,
-    }
+    answer(Then::Project { form, change }, result.map(Got::Projects))
+}
+
+/// Whether a conversation about `task` began.
+pub(crate) fn started(project: ProjectName, task: TaskId, result: Answered<()>) -> Answer {
+    let report = super::task(task.get(), TaskState::Running, "why", 1).task;
+    let got = result.map(|()| Got::Response(Response::Task(report)));
+    answer(Then::Started { project, task }, got)
+}
+
+/// Of something that shows by itself that it worked: what went wrong.
+pub(crate) fn tried(result: Answered<()>) -> Answer {
+    answer(Then::Tried, result.map(|()| Got::Nothing))
 }
 
 /// What a dialog asks for, whatever way it is asked.
@@ -91,44 +118,44 @@ pub(crate) enum Asked {
     Other,
 }
 
+/// What each of `asks` asks for, and the number of the dialog that asks.
+pub(crate) fn all(asks: &[Ask]) -> Vec<(u64, Asked)> {
+    asks.iter().map(|ask| asked(ask.clone())).collect()
+}
+
 /// What `ask` asks for, and the number of the dialog that asks.
-pub(crate) fn asked(ask: Ask) -> (u64, Asked) {
-    match ask {
-        Ask::Agents { form, .. } => (form, Asked::Agents),
-        Ask::Plan {
-            form,
-            project,
-            task,
-        } => (form, Asked::PullRequest(project, task)),
-        Ask::MergePlan {
-            form,
-            project,
-            task,
-        } => (form, Asked::Merge(project, task)),
-        Ask::FixPlan {
-            form,
-            project,
-            task,
-        } => (form, Asked::Fix(project, task)),
-        Ask::IssueDraft {
-            form,
-            project,
-            task,
-            run,
-        } => (form, Asked::Issue(project, task, run)),
-        Ask::Issues { form, .. } => (form, Asked::Issues),
-        Ask::Repositories { form, .. } => (form, Asked::Repositories),
-        Ask::Do {
-            form,
-            project,
-            purpose,
-            request,
-        } => (form, Asked::Do(project, purpose, Box::new(request))),
-        Ask::Project { form, work } => (form, Asked::Project(work)),
-        Ask::Open { url } => (0, Asked::Open(url)),
-        Ask::RefreshUsage | Ask::Talk { .. } | Ask::Finish { .. } | Ask::Changes { .. } => {
-            (0, Asked::Other)
-        }
+pub(crate) fn of(ask: &Ask) -> (u64, Asked) {
+    asked(ask.clone())
+}
+
+/// What `ask` asks for, and the number of the dialog that asks.
+pub(crate) fn asked(Ask { want, then }: Ask) -> (u64, Asked) {
+    match (then, want) {
+        (Then::Agents { form }, _) => (form, Asked::Agents),
+        (Then::Plan { form }, Want::Daemon(request)) => match request {
+            Request::PlanPullRequest(PlanPullRequest { project, task }) => {
+                (form, Asked::PullRequest(project, task))
+            }
+            Request::PlanMerge(PlanMerge { project, task }) => (form, Asked::Merge(project, task)),
+            Request::PlanFix(PlanFix { project, task }) => (form, Asked::Fix(project, task)),
+            Request::DraftIssue(DraftIssue { project, task, run }) => {
+                (form, Asked::Issue(project, task, run))
+            }
+            other => panic!("no plan is asked for with {other:?}"),
+        },
+        (Then::Issues { form }, _) => (form, Asked::Issues),
+        (Then::Repositories { form }, _) => (form, Asked::Repositories),
+        (
+            Then::Done {
+                form,
+                project,
+                purpose,
+            },
+            Want::Daemon(request),
+        ) => (form, Asked::Do(project, purpose, Box::new(request))),
+        (Then::Project { form, .. }, Want::Projects(work)) => (form, Asked::Project(work)),
+        (_, Want::Open(url)) => (0, Asked::Open(url)),
+        _ => (0, Asked::Other),
     }
 }
 

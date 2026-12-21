@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use nook_core::protocol::Request;
 use nook_core::pull_request::ReviewVerdict;
 use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskState;
@@ -16,7 +17,7 @@ use ratatui::layout::{Position, Rect};
 use ratatui::style::Modifier;
 
 use crate::app::{App, Link};
-use crate::asker::Ask;
+use crate::asker::{Ask, Then, Want};
 use crate::fixtures::*;
 use crate::parts::control;
 use crate::theme::{Depth, Scheme, Theme};
@@ -29,9 +30,23 @@ const SYMBOLS: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ01234
                        !#$%&*+=?@^~<>()[]{}/|αβγδεζηθικλμνξοπρστυφχψωΓΔΘΛΞΠΣΦΨΩ";
 
 /// The name of a request, without what is in it.
-fn name_of(ask: &Ask) -> String {
-    let ask = format!("{ask:?}");
-    ask.split([' ', '(']).next().unwrap().to_owned()
+fn name_of(ask: &Ask) -> &'static str {
+    match (&ask.then, &ask.want) {
+        (Then::Agents { .. }, _) => "Agents",
+        (Then::Plan { .. }, Want::Daemon(Request::PlanMerge(_))) => "MergePlan",
+        (Then::Plan { .. }, Want::Daemon(Request::PlanFix(_))) => "FixPlan",
+        (Then::Plan { .. }, Want::Daemon(Request::DraftIssue(_))) => "IssueDraft",
+        (Then::Plan { .. }, _) => "Plan",
+        (Then::Issues { .. }, _) => "Issues",
+        (Then::Repositories { .. }, _) => "Repositories",
+        (Then::Done { .. }, _) => "Do",
+        (Then::Project { .. }, _) => "Project",
+        (Then::Started { .. }, _) => "Talk",
+        (Then::Finished { .. }, _) => "Finish",
+        (Then::Changes { .. }, _) => "Changes",
+        (Then::Tried, Want::Open(_)) => "Open",
+        (Then::Tried, _) => "RefreshUsage",
+    }
 }
 
 /// The same of an app with a dialog about a task or a project, and what the dialog shows,

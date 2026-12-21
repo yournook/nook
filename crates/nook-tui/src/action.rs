@@ -208,6 +208,7 @@ pub(crate) fn is_cancelled_by_dropping(overview: &TaskOverview) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use crate::fixtures::answers::Asked;
     use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState};
     use nook_core::task::TaskState;
     use nook_core::transition::{Trigger, transitions};
@@ -215,7 +216,7 @@ mod tests {
 
     use super::Action;
     use crate::app::{App, Bottom};
-    use crate::asker::Ask;
+
     use crate::fixtures::*;
     use crate::form::Purpose;
     use crate::theme::Scheme;
@@ -326,6 +327,6 @@ mod tests {
             form.text.text(),
             "The last attempt was rejected: The limit has to stay"
         );
-        assert!(matches!(app.asks[..], [Ask::Agents { .. }]));
+        assert!(matches!(answers::all(&app.asks)[..], [(_, Asked::Agents)]));
     }
 }

@@ -17,7 +17,7 @@ use ratatui::crossterm::event::{Event, KeyCode};
 
 use super::*;
 use crate::app::{App, Update};
-use crate::asker::{Answer, Ask};
+use crate::fixtures::answers::Asked;
 use crate::reader::Results;
 use crate::theme::Scheme;
 
@@ -234,7 +234,7 @@ pub(crate) fn pull_request_of_a_retry(scheme: Scheme, size: (u16, u16)) -> App {
     app.settle_details();
     render(&mut app, size.0, size.1);
     app.event(Event::Key(KeyCode::Char('p').into()));
-    let Some(Ask::Plan { form, task, .. }) = app.asks.pop() else {
+    let Some((form, Asked::PullRequest(_, task))) = app.asks.pop().map(answers::asked) else {
         panic!("the daemon was not asked");
     };
     let mut plan = plan(task.get(), None);
@@ -249,10 +249,7 @@ pub(crate) fn pull_request_of_a_retry(scheme: Scheme, size: (u16, u16)) -> App {
                  > Use the new logger in the mailer\n\n\
                  </details>\n"
         .to_owned();
-    app.answered(Answer::Plan {
-        form,
-        plan: Ok(plan),
-    });
+    app.answered(answers::plan(form, Ok(plan)));
     app
 }
 

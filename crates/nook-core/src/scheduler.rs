@@ -651,58 +651,87 @@ mod tests {
         assert_eq!(second.state, TaskState::NeedsReview, "{second:?}");
     }
 
-    /// Another run of a task reads the configuration, and then waits for `running` while a
-    /// client removes the project. It must not start in the project that is gone.
+    /// Asks for another run of `kind` of a Failed task of the project `app`. The request reads
+    /// the configuration and then waits for `running`, and `meanwhile` happens then. Returns
+    /// what the request answered, and the state of the task after it.
+    async fn another_run_while(
+        kind: &str,
+        meanwhile: impl FnOnce(&NookDir, &ProjectName, &mut Option<super::Running>),
+    ) -> (Result<Task, Error>, TaskState) {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write_nook_toml(
+            "[[agent]]\nname = \"fake\"\ncommand = \"true\"\nargs = [\"{prompt}\"]\n\
+             interactive_args = [\"{prompt}\"]\n\
+             [[gate]]\nname = \"test\"\ncommand = \"false\"\n",
+        );
+        repo.commit("initial commit");
+        let nook = NookDir::new(home.nook_dir());
+        let project: ProjectName = "app".parse().unwrap();
+        home.register_project("app", repo.path());
+        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
+        let prompt = "a prompt".to_owned();
+        let request = scheduler.request(project.clone(), None, None, Vec::new(), prompt);
+        let id = request.await.unwrap().id;
+        let task = scheduler.wait(&project, id).await.unwrap();
+        assert_eq!(task.state, TaskState::Failed, "{task:?}");
+        block_until("the run is over", || {
+            scheduler.is_over(&project, id).unwrap()
+        });
+
+        let mut held = scheduler.running();
+        let asked = thread::spawn({
+            let (scheduler, project) = (scheduler.clone(), project.clone());
+            let runtime = tokio::runtime::Handle::current();
+            let kind = kind.to_owned();
+            move || match kind.as_str() {
+                "recheck" => runtime.block_on(scheduler.recheck(project, id, Vec::new())),
+                "retry" => runtime.block_on(scheduler.retry(project, id, None, None)),
+                _ => runtime.block_on(scheduler.start_conversation(project, id)),
+            }
+        });
+        // It takes the project lock after it has read the configuration.
+        let lock = nook.project_lock(&project);
+        block_until("the run holds the project lock", || {
+            ProjectLock::try_acquire(&lock).unwrap().is_none()
+        });
+        meanwhile(&nook, &project, &mut held);
+        drop(held);
+        let asked = asked.join().unwrap();
+        let store = EventStore::open(&nook, &project).unwrap();
+        (asked, store.task(id).unwrap().state)
+    }
+
     #[tokio::test]
     async fn another_run_does_not_start_in_a_project_that_was_removed_meanwhile() {
         for kind in ["recheck", "retry", "conversation"] {
-            let home = TempHome::new();
-            let repo = TestRepo::init(home.path().join("repo"));
-            repo.write_nook_toml(
-                "[[agent]]\nname = \"fake\"\ncommand = \"true\"\nargs = [\"{prompt}\"]\n\
-                 interactive_args = [\"{prompt}\"]\n\
-                 [[gate]]\nname = \"test\"\ncommand = \"false\"\n",
-            );
-            repo.commit("initial commit");
-            let nook = NookDir::new(home.nook_dir());
-            let project: ProjectName = "app".parse().unwrap();
-            home.register_project("app", repo.path());
-            let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
-            let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
-            let prompt = "a prompt".to_owned();
-            let request = scheduler.request(project.clone(), None, None, Vec::new(), prompt);
-            let id = request.await.unwrap().id;
-            let task = scheduler.wait(&project, id).await.unwrap();
-            assert_eq!(task.state, TaskState::Failed, "{task:?}");
-            block_until("the run is over", || {
-                scheduler.is_over(&project, id).unwrap()
-            });
-
-            let held = scheduler.running();
-            let asked = thread::spawn({
-                let (scheduler, project) = (scheduler.clone(), project.clone());
-                let runtime = tokio::runtime::Handle::current();
-                move || match kind {
-                    "recheck" => runtime.block_on(scheduler.recheck(project, id, Vec::new())),
-                    "retry" => runtime.block_on(scheduler.retry(project, id, None, None)),
-                    _ => runtime.block_on(scheduler.start_conversation(project, id)),
-                }
-            });
-            // It takes the project lock after it has read the configuration.
-            let lock = nook.project_lock(&project);
-            block_until("the run holds the project lock", || {
-                ProjectLock::try_acquire(&lock).unwrap().is_none()
-            });
-            crate::project::unregister(&nook, &project).unwrap();
-            drop(held);
-
-            let error = asked.join().unwrap().unwrap_err();
+            let (asked, state) = another_run_while(kind, |nook, project, _| {
+                crate::project::unregister(nook, project).unwrap();
+            })
+            .await;
+            let error = asked.unwrap_err();
             assert!(
                 matches!(error, Error::ProjectNotFound { .. }),
                 "{kind}: {error:?}"
             );
-            let store = EventStore::open(&nook, &project).unwrap();
-            assert_eq!(store.task(id).unwrap().state, TaskState::Failed, "{kind}");
+            assert_eq!(state, TaskState::Failed, "{kind}");
+        }
+    }
+
+    #[tokio::test]
+    async fn another_run_does_not_start_once_the_scheduler_is_closed() {
+        for kind in ["recheck", "retry", "conversation"] {
+            let (asked, state) = another_run_while(kind, |_, _, running| {
+                drop(running.take());
+            })
+            .await;
+            assert_eq!(
+                asked.unwrap_err().to_string(),
+                "the daemon is stopping and accepts no new processes",
+                "{kind}"
+            );
+            assert_eq!(state, TaskState::Failed, "{kind}");
         }
     }
 

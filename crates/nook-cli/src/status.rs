@@ -627,7 +627,6 @@ mod tests {
     use nook_core::event::{AgentNote, NoteIssue};
     use nook_core::pull_request::{
         Checks, Mergeability, Open, Problem, PullRequestState, PullRequestStatus, Readiness, Rules,
-        Stop,
     };
     use std::time::{Duration, UNIX_EPOCH};
 
@@ -732,8 +731,9 @@ mod tests {
             checks_registered: true,
         };
         let open = Readiness::Open(Open {
+            has_other_commits: false,
             checks: Checks::Passed,
-            stops: vec![Stop::Draft],
+            stops: vec!["draft".to_owned()],
         });
         assert_eq!(
             pull_request_line(&status, &[], &open),

@@ -56,7 +56,7 @@ use crate::task::{Task, TaskId, TaskState};
 pub(crate) use answer::{BATCH, kept_of_comment};
 pub use end::{MergeMethod, MergePlan, MergeTarget};
 pub(crate) use end::{merge_target, no_open_pull_request, to_close, to_merge};
-pub use readiness::{Checks, Open, Readiness, Stop};
+pub use readiness::{Checks, Open, Readiness};
 pub(crate) use readiness::{about_other_commits, readiness, was_there_before_the_last_push};
 pub(crate) use status::problems;
 pub use status::{

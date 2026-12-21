@@ -104,7 +104,7 @@ pub(crate) fn to_merge<'a>(
         .ok_or_else(|| no_open_pull_request(id))?;
     let why = match readiness {
         Readiness::Open(open) if open.can_be_merged() => return Ok(pull_request),
-        Readiness::Open(open) if open.has_other_commits() => {
+        Readiness::Open(open) if open.has_other_commits => {
             return Err(Error::other(format!(
                 "pull request #{} has commits that no gate checked, so merge it at {}",
                 pull_request.number, pull_request.url
@@ -128,14 +128,11 @@ pub(crate) fn no_open_pull_request(id: TaskId) -> Error {
 }
 
 /// Why an open pull request that needs nothing of the user is not merged now.
-fn stopped_by(open: &Open<'_>) -> String {
+fn stopped_by(open: &Open) -> String {
     match open.checks {
         Checks::Run => "its checks still run".to_owned(),
         Checks::Undecided => "GitHub has not decided about its last commit yet".to_owned(),
-        Checks::Passed | Checks::None => {
-            let stops: Vec<String> = open.stops.iter().map(ToString::to_string).collect();
-            stops.join(", ")
-        }
+        Checks::Passed | Checks::None => open.stops.join(", "),
     }
 }
 
@@ -294,7 +291,7 @@ mod tests {
     use super::{Allowed, MergeMethod, MergePlan, MergeTarget, to_close, to_merge};
     use crate::event::PullRequest;
     use crate::pull_request::{
-        Checks, Open, Problem, Readiness, Review, ReviewVerdict, Stop, reviews_said,
+        Checks, Open, Problem, Readiness, Review, ReviewVerdict, reviews_said,
     };
     use crate::task::{TaskId, TaskState};
 
@@ -310,25 +307,31 @@ mod tests {
     #[test]
     fn a_pull_request_that_is_not_ready_says_why_it_is_not_merged() {
         let id = TaskId::new(7).unwrap();
-        let open = |checks, stops| Readiness::Open(Open { checks, stops });
+        let open = |checks, stops: &[&str]| {
+            Readiness::Open(Open {
+                has_other_commits: false,
+                checks,
+                stops: stops.iter().copied().map(str::to_owned).collect(),
+            })
+        };
         let why = |state, readiness| {
             let pull_request = pull_request();
             let found = to_merge((id, state), Some(&pull_request), &readiness);
             found.map(|found| found.number).map_err(|e| e.to_string())
         };
         let passed = TaskState::Passed;
-        assert_eq!(why(passed, open(Checks::Passed, vec![])), Ok(40));
-        assert_eq!(why(passed, open(Checks::None, vec![])), Ok(40));
+        assert_eq!(why(passed, open(Checks::Passed, &[])), Ok(40));
+        assert_eq!(why(passed, open(Checks::None, &[])), Ok(40));
         for (state, readiness, says) in [
-            (passed, open(Checks::Run, vec![]), "its checks still run"),
+            (passed, open(Checks::Run, &[]), "its checks still run"),
             (
                 passed,
-                open(Checks::Undecided, vec![Stop::Draft]),
+                open(Checks::Undecided, &["draft"]),
                 "GitHub has not decided about its last commit yet",
             ),
             (
                 passed,
-                open(Checks::Passed, vec![Stop::Draft, Stop::Behind("main")]),
+                open(Checks::Passed, &["draft", "behind main"]),
                 "draft, behind main",
             ),
             (
@@ -352,7 +355,11 @@ mod tests {
         }
         // The checks on GitHub change nothing, because no gate checked those commits.
         for checks in [Checks::Run, Checks::Undecided, Checks::Passed, Checks::None] {
-            let other = open(checks, vec![Stop::OtherCommits, Stop::Draft]);
+            let other = Readiness::Open(Open {
+                has_other_commits: true,
+                checks,
+                stops: vec!["draft".to_owned()],
+            });
             let expected = "pull request #40 has commits that no gate checked, \
                             so merge it at https://github.com/yournook/app/pull/40";
             assert_eq!(why(passed, other), Err(expected.to_owned()), "{checks:?}");

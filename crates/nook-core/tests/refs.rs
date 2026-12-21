@@ -484,8 +484,8 @@ async fn a_decision_about_a_task_does_not_hide_that_an_agent_moved_its_branch() 
         reason: "not needed".to_owned(),
     };
     let project = fixture.project.clone();
-    let decision = fixture.scheduler.decide(project, decided.id, verdict);
-    assert_eq!(decision.await.unwrap().state, TaskState::Failed);
+    let decision = fixture.scheduler.decide(project, decided.id, None, verdict);
+    assert_eq!(decision.await.unwrap().task.state, TaskState::Failed);
     gate.open();
 
     let task = fixture.wait_for_end(&task).await;

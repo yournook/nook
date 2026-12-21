@@ -6,7 +6,7 @@ Each item of `checks`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `step` | string | The step that ran the check, such as `check-1`, or `run-2/check-1` in the second run. It is unique among the steps of the task. The item of `logs` with the same `step`, if it exists, holds its output. |
+| `step` | string | The step that ran the check, such as `check-1`, or `run-2/check-1` in the second run. A check with `taken_from` has the step of the run in which it ran. The item of `logs` with the same `step`, if it exists, holds its output. |
 | `run` | number | The run that the check belongs to, from 1. |
 | `name` | string | The name of the gate in `nook.toml` or `~/.nook/nook.toml`. |
 | `on_fail` | string | What happens if the check does not pass. `fail`: the task fails. `review`: a person has to look at the task. |

@@ -74,8 +74,9 @@ enum ItemId {
     Decision,
     Commit(String),
     File(String),
-    /// A step, or a gate that has not started, which keeps its place when it does.
-    Step(String),
+    /// A step of a run, or a gate that has not started, which keeps its place when it
+    /// does. A gate that kept its result has the step of an earlier run.
+    Step(u32, String),
     /// The note of a run that is no signal, or not anymore.
     Note(u32),
     /// The last message of the agent of a run.
@@ -470,7 +471,7 @@ impl Details {
             | (TaskState::Passed, ItemId::PullRequest)
             | (TaskState::Failed, ItemId::Decision)
             | (TaskState::Passed | TaskState::Error, ItemId::Reason) => true,
-            (TaskState::Failed, ItemId::Step(step)) => failed_the_task(step),
+            (TaskState::Failed, ItemId::Step(_, step)) => failed_the_task(step),
             (
                 TaskState::Queued
                 | TaskState::Preparing
@@ -1400,7 +1401,7 @@ fn gate(details: &TaskDetails, check: &CheckReport) -> Item {
         right,
         title: format!("log of {}", result.name),
         ..Item::new(
-            ItemId::Step(check.step.clone()),
+            ItemId::Step(check.run, check.step.clone()),
             format!("{}{how}", result.name),
             log_of(details, &check.step),
         )
@@ -1432,7 +1433,11 @@ fn gate_not_started(details: &TaskDetails, check: &UnfinishedCheck) -> Option<It
         mark: Some((Mark::Still(mark), Tone::Quiet)),
         is_dim: check.state != UnfinishedState::Waiting,
         right: right.to_owned(),
-        ..Item::new(ItemId::Step(check.step.clone()), name, Show::Text(text))
+        ..Item::new(
+            ItemId::Step(check.run, check.step.clone()),
+            name,
+            Show::Text(text),
+        )
     })
 }
 
@@ -1448,7 +1453,7 @@ fn step(log: &StepLog) -> Item {
         title: format!("log of {name}"),
         grows: !log.ended,
         ..Item::new(
-            ItemId::Step(log.step.clone()),
+            ItemId::Step(log.run, log.step.clone()),
             name,
             Show::Read(Source::Log {
                 files: [log.stdout.clone(), log.stderr.clone()],

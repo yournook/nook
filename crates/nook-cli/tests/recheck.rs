@@ -429,6 +429,32 @@ fn a_renamed_gate_with_the_same_command_still_gets_the_signal() {
 }
 
 #[test]
+fn a_renamed_gate_that_keeps_its_changed_result_still_gets_the_signal() {
+    let slow = slow_and_fast();
+    let (_, slow) = slow.split_once("\n[[gate]]\n").expect("two gates");
+    let gates = format!("{}[[gate]]\non_fail = \"review\"\n{slow}", flaky());
+    let fixture = Fixture::new(&adds_a_file(), &gates);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.run(4);
+    assert_eq!(fixture.recheck(1)["state"], "needs_review");
+    fixture.change_config(&gates.replace("\"test\"", "\"unit\""), "");
+
+    fixture.nook(&["task", "recheck", "1", "--limit", "slow=30s"], 0);
+    fixture.wait_until_ended(1);
+
+    let details = fixture.details(1);
+    assert_eq!(
+        signals(&details),
+        [(
+            "result_changed".to_owned(),
+            "the check \"unit\" failed in run 1 and passed in this run, on the same commit"
+                .to_owned()
+        )]
+    );
+    assert_eq!(details["state"], "needs_review");
+}
+
+#[test]
 fn a_gate_that_asks_for_review_and_changes_its_result_needs_review_for_that() {
     let gates = format!(
         "[[gate]]\nname = \"fmt\"\ncommand = \"true\"\n\
@@ -918,6 +944,36 @@ fn a_gate_that_did_not_finish_goes_on_with_more_time_and_the_others_keep_their_r
     for part in [" with the limit 30s that you gave\n", ", kept from run 1\n"] {
         assert!(text.contains(part), "{part}: {text}");
     }
+}
+
+#[test]
+fn the_signal_of_a_gate_that_kept_its_result_names_the_log_of_the_run_that_ran_it() {
+    let gates = slow_and_fast()
+        + "[[gate]]\nname = \"audit\"\non_fail = \"review\"\ncommand = \"exit 3\"\n";
+    let gates = gates.replace(
+        "name = \"slow\"\n",
+        "name = \"slow\"\non_fail = \"review\"\n",
+    );
+    let fixture = Fixture::new(&adds_a_file(), &gates);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.run(6);
+
+    fixture.nook(&["task", "recheck", "1", "--limit", "slow=30s"], 0);
+    fixture.wait_until_ended(1);
+
+    let details = fixture.details(1);
+    assert_eq!(
+        of_checks(&details, 2, "step"),
+        [
+            ("fast".to_owned(), json!("check-1")),
+            ("slow".to_owned(), json!("run-2/check-2")),
+            ("audit".to_owned(), json!("check-3")),
+        ]
+    );
+    let text = stdout_of(&fixture.nook(&["status", "1"], 0));
+    let signal = text.lines().find(|line| line.contains("gate_not_passed"));
+    let signal = signal.expect("the gate has a signal");
+    assert!(signal.contains("logs/1/check-3."), "{signal}");
 }
 
 #[test]

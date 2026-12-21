@@ -130,7 +130,7 @@ pub(crate) fn drop_task(
             task.state
         ))
     })?;
-    let history = History::read(&store.events(id)?);
+    let history = store.history(id)?;
     let outcome = if task.state == TaskState::Queued && task.runs == 1 {
         DropOutcome::Cancelled
     } else {
@@ -175,7 +175,7 @@ pub(crate) fn close_merged(
     if StateChanged::new(task.state, Trigger::Merge, reason.clone()).is_err() {
         return Ok(None);
     }
-    let history = History::read(&store.events(id)?);
+    let history = store.history(id)?;
     let outcome = close_worktree(store, place, &task, &history)?;
     let kept = delete_merged_branch(place.repo, &task.branch, merged)?;
     let reason = with_details(reason, outcome.saved().into_iter().chain(kept));

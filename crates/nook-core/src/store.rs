@@ -542,22 +542,6 @@ impl EventStore {
         self.folded()?.task(id).cloned()
     }
 
-    /// How a task was created.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task. Also fails as
-    /// [`EventStore::events`] does.
-    pub fn created(&self, id: TaskId) -> Result<TaskCreated, Error> {
-        self.events(id)?
-            .into_iter()
-            .find_map(|recorded| match recorded.event {
-                Event::TaskCreated(created) => Some(created),
-                _ => None,
-            })
-            .ok_or(Error::TaskNotFound { id })
-    }
-
     /// Whether a task is queued.
     ///
     /// # Errors

@@ -21,19 +21,19 @@ use crate::check::{self, CheckRun};
 use crate::commit;
 use crate::config::{self, LoadedConfig, load_project};
 use crate::conversation;
-use crate::decision::last_commit;
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{CommitRecorded, DiffSummary, RecordedEvent, RefChange, WorktreeCreated};
+use crate::event::{CommitRecorded, DiffSummary, RefChange, WorktreeCreated};
 use crate::exclusive::Line;
-use crate::judgment::EarlierCheck;
+use crate::limit::GateLimit;
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
 use crate::prepared;
 use crate::project::{Project, ProjectName};
-use crate::recheck::{self, Recheck};
+use crate::recheck;
 use crate::refs;
 use crate::retry::Found;
+use crate::status::CheckReport;
 use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
 use crate::task::history::History;
@@ -73,7 +73,7 @@ struct Checked<'a> {
     /// The configuration of the run.
     loaded: &'a LoadedConfig,
     /// The checks of earlier runs.
-    earlier: &'a [EarlierCheck],
+    earlier: &'a [CheckReport],
     /// The run before, if the checks that finished there keep their results.
     goes_on_from: Option<u32>,
 }
@@ -129,32 +129,33 @@ impl<'a> TaskRun<'a> {
         host: &mut Option<Host>,
         changes: &changes::Shared,
     ) -> Result<(), Error> {
-        let events = store.events(task.id)?;
         if let Some(host) = host {
             host.watch.follow(self.logs(task));
         }
         if task.state == TaskState::Verifying {
             // No agent runs, so a client that attaches must not wait for one.
             *host = None;
-            return self.recheck(store, task, &events).await;
+            return self.recheck(store, task).await;
         }
-        let history = Arc::new(History::read(&events));
+        let events = store.events(task.id)?;
+        let history = Arc::new(History::read(events.clone()));
         let mut loaded = history.settings(&self.loaded);
-        with_given_limits(&mut loaded, &events);
+        with_given_limits(&mut loaded, &history.limits);
         store.record_config(task.id, (&loaded).into())?;
-        if history.prompt.is_none() && !history.interactive {
+        let prompt = history.prompt();
+        if prompt.is_none() && !history.talks() {
             return Err(Error::other(format!(
                 "task {} has no recorded prompt",
                 task.id
             )));
         }
-        let agent = loaded.config.agent(history.agent.as_deref())?;
+        let agent = loaded.config.agent(history.agent())?;
         let base_commit = self.open_worktree(store, task, &history).await?;
         if !history.is_ready() {
             self.prepare(store, task, &history).await?;
         }
         let before = self.look_before(task).await?;
-        let host = host.take_if(|_| history.interactive);
+        let host = host.take_if(|_| history.talks());
         let prepared: Vec<PathBuf> = prepared::paths(&loaded.config.worktree).collect();
         if host.is_some() {
             self.watch_changes(task, &base_commit, &history, &prepared, changes)
@@ -163,7 +164,7 @@ impl<'a> TaskRun<'a> {
         let opening =
             conversation::opening(task, &self.nook.task_logs(self.project, task.id), &events);
         // The commit that holds everything there is, if it was checked already.
-        let checked = history.if_unchanged.zip(last_commit(&events));
+        let checked = history.if_unchanged.zip(history.before.commit.clone());
         let unchanged = async {
             let (trigger, commit) = checked?;
             let is_unchanged = self.is_unchanged(task, commit, prepared, &before).await;
@@ -173,7 +174,7 @@ impl<'a> TaskRun<'a> {
             task,
             project: self.project,
             agent,
-            prompt: opening.as_deref().or(history.prompt.as_deref()),
+            prompt: opening.as_deref().or(prompt.as_deref()),
             environment: &self.environment,
             logs: &self.logs(task),
         };
@@ -200,7 +201,7 @@ impl<'a> TaskRun<'a> {
                 commit: &recorded.commit,
                 changes: &changes,
                 loaded: &loaded,
-                earlier: &history.earlier,
+                earlier: &history.checks,
                 goes_on_from: None,
             };
             self.run_checks(store, &task, checked, &before).await?;
@@ -212,27 +213,22 @@ impl<'a> TaskRun<'a> {
     /// next run of the Verifying `task`. The worktree was prepared with the
     /// settings of the first run, so they are kept and the rest is read again.
     /// If the user gave the checks that did not finish more time, only those run.
-    /// `events` are those of the task.
-    async fn recheck(
-        &self,
-        store: &mut EventStore,
-        task: &Task,
-        events: &[RecordedEvent],
-    ) -> Result<(), Error> {
-        let recheck = Recheck::read(task, events)?;
+    async fn recheck(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
+        let history = store.history(task.id)?;
+        let (commit, changes) = recheck::verified(task.id, &history)?;
         let mut loaded = self.loaded.clone();
-        if let Some(worktree) = recheck.worktree {
-            loaded.config.worktree = worktree;
+        if let Some(worktree) = history.worktree() {
+            loaded.config.worktree.clone_from(worktree);
         }
-        with_given_limits(&mut loaded, events);
+        with_given_limits(&mut loaded, &history.limits);
         store.record_config(task.id, (&loaded).into())?;
         let before = self.look_before(task).await?;
         let checked = Checked {
-            commit: &recheck.commit,
-            changes: &recheck.changes,
+            commit,
+            changes,
             loaded: &loaded,
-            earlier: &recheck.earlier,
-            goes_on_from: recheck.goes_on_from,
+            earlier: &history.checks,
+            goes_on_from: history.goes_on_from,
         };
         self.run_checks(store, task, checked, &before).await
     }
@@ -476,10 +472,9 @@ impl<'a> TaskRun<'a> {
     }
 }
 
-/// Gives each gate of `loaded` the limit that the user gave it last for the task whose
-/// `events` these are, if they gave it one.
-fn with_given_limits(loaded: &mut LoadedConfig, events: &[RecordedEvent]) {
-    for limit in recheck::limits(events) {
+/// Gives each gate of `loaded` its limit in `given`, if the user gave it one.
+fn with_given_limits(loaded: &mut LoadedConfig, given: &[GateLimit]) {
+    for limit in given {
         let gates = loaded.config.gates.iter_mut();
         for gate in gates.filter(|gate| gate.name == limit.name) {
             gate.timeout = limit.timeout;

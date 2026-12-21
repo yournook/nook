@@ -13,7 +13,7 @@ pub(crate) mod event;
 use std::io;
 
 use crate::Error;
-use crate::event::{Event, ProcessGroupStarted, StateChanged};
+use crate::event::{ProcessGroupStarted, StateChanged};
 use crate::paths::NookDir;
 use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
@@ -150,18 +150,10 @@ fn find_orphans(
     tasks.retain(|task| task.state.is_active());
     let mut pgids = Vec::new();
     for task in &tasks {
-        let events = store.events(task.id)?;
-        let last_group = events
-            .iter()
-            .rev()
-            .find_map(|recorded| match &recorded.event {
-                Event::ProcessGroupStarted(started) => Some(started),
-                _ => None,
-            });
-        if let Some(ProcessGroupStarted { pgid, boot_id }) = last_group
+        if let Some(ProcessGroupStarted { pgid, boot_id }) = store.history(task.id)?.process_group
             && boot == Some(boot_id.as_str())
         {
-            pgids.push(*pgid);
+            pgids.push(pgid);
         }
     }
     let orphans = Orphans {

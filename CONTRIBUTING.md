@@ -27,8 +27,8 @@ What belongs to one feature is in files of its own, and a shared file has one li
 - **An error:** write its text where it happens, with `Error::other(…)`, or with `Error::failed(…, source)` if another error is the reason. A text that several features need is a function on `Error` in `crates/nook-core/src/error.rs`, such as `Error::daemon_stopping`. Only an error that some code tells from the others is a variant of `Error`. A test compares the text that the user sees.
 - **An event:** put its data into the `event.rs` next to the code of the feature, such as `crates/nook-core/src/pull_request/event.rs`, and say there when it is recorded. Then add one line to each of these:
   - `Event` in `crates/nook-core/src/event.rs`. The first event of a feature needs its `event.rs`, `mod event;` and `pub use event::…;` in the module of the feature, and the path of the data in that line, such as `ReminderSet(crate::reminder::ReminderSet)`. The name in the database is the variant in snake case and never changes.
-  - The match in `describe` in `crates/nook-core/src/status.rs`, for the details of a task.
-  - The match in `Task::apply` in `crates/nook-core/src/task/fold.rs`. If the event does not change the `Task`, it is one more in the last arm.
+  - The match in `Task::apply` in `crates/nook-core/src/task/fold.rs`, for the list of tasks. If the event does not change the `Task`, it is one more in the last arm.
+  - The match in `History::apply` in `crates/nook-core/src/task/history.rs`, for the details of a task and for what its next run starts from.
 
   A new kind also needs a higher `VERSION` in `crates/nook-core/src/store.rs`, a higher `PROTOCOL_VERSION`, and a sample in `samples` at the end of the same `event.rs` of the feature, with any `seq`. The documentation of `crates/nook-core/src/event.rs` says why. No test fails if the higher version is missing.
 

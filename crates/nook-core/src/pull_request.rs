@@ -39,18 +39,18 @@ use tokio::runtime::Handle;
 use tokio::time::timeout;
 
 use crate::Error;
-use crate::bases::{Bases, has_commit};
+use crate::bases::has_commit;
 use crate::branch::ensure_at;
 use crate::conversation::quote;
 use crate::environment::Environment;
-use crate::event::{CheckOutcome, PullRequest, RecordedEvent, Verdict};
-use crate::fix::replaces_closed;
+use crate::event::{CheckOutcome, PullRequest, Verdict};
 use crate::git::{git_line, run_git, set_up, set_up_with_hooks, without_logins};
 use crate::issue::Issue;
 use crate::lock::ProjectLock;
 use crate::spawn::spawn;
 use crate::status::TaskDetails;
 use crate::store::EventStore;
+use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 
 pub(crate) use answer::{BATCH, kept_of_comment};
@@ -150,13 +150,12 @@ pub fn commit_to_push<'a>(
 /// Whether Nook may push `task` without being asked: its pull request lacks a commit that
 /// passed, or there is none yet. One that is closed or merged is left to the user, unless
 /// they let the agent do the task again after it was closed. So is a push that failed.
-/// `events` are those of the task.
-pub(crate) fn is_left_to_nook(task: &Task, events: &[RecordedEvent]) -> bool {
+pub(crate) fn is_left_to_nook(task: &Task, history: &History) -> bool {
     let state = task.pull_request_status.as_ref().map(|known| known.state);
     lacks_commit(task)
         && match state {
             None | Some(PullRequestState::Open) => true,
-            Some(PullRequestState::Closed) => replaces_closed(events),
+            Some(PullRequestState::Closed) => history.replaces_closed,
             Some(PullRequestState::Merged) => false,
         }
 }
@@ -193,7 +192,7 @@ impl Push<'_> {
     pub(crate) fn plan(&self, store: &EventStore, details: &TaskDetails) -> Result<Plan, Error> {
         let (task, target, open) = self.find(store)?;
         // What GitHub named as its own is there, although no remote branch knows it.
-        let seen = Bases::read(&store.events(self.id)?).on_github(self.repo)?;
+        let seen = store.history(self.id)?.bases.on_github(self.repo)?;
         let missing = |commit: &str| {
             let remotes = format!("--remotes={REMOTE}");
             let mut args = vec!["rev-list", "--count", commit, "--not", &remotes];
@@ -291,7 +290,7 @@ impl Push<'_> {
         let Plan { target, title, .. } = self.plan(store, details)?;
         if let Some(PullRequest { number, .. }) = details.pull_request
             && target.pull_request != Some(number)
-            && !replaces_closed(&store.events(self.id)?)
+            && !store.history(self.id)?.replaces_closed
         {
             return Err(Error::other(format!(
                 "pull request #{number} is not open anymore, so nothing was pushed"
@@ -1064,6 +1063,7 @@ mod tests {
         let check = |run, name: &str| CheckReport {
             step: String::new(),
             run,
+            command: None,
             result: CheckResult {
                 name: name.to_owned(),
                 on_fail: OnFail::Fail,

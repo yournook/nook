@@ -29,7 +29,6 @@ use std::sync::Arc;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
-use crate::bases::Bases;
 use crate::config;
 use crate::error::describe;
 use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged};
@@ -94,7 +93,7 @@ async fn commit_and_record(
     git: &Arc<TaskGit>,
     diff: &Path,
 ) -> Result<(CommitRecorded, DiffSummary), Error> {
-    let bases = Bases::read(&store.events(task.id)?);
+    let bases = store.history(task.id)?.bases;
     let (recorded, summary) = {
         let (git, task, base_commit) = (git.clone(), task.clone(), base_commit.to_owned());
         let diff = diff.to_path_buf();

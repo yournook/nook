@@ -351,7 +351,7 @@ async fn only_a_task_that_was_done_again_after_the_close_may_go_to_another_pull_
     let is_left = |fixture: &Fixture| {
         let store = fixture.store();
         let task = store.task(id(1)).unwrap();
-        crate::pull_request::is_left_to_nook(&task, &store.events(id(1)).unwrap())
+        crate::pull_request::is_left_to_nook(&task, &store.history(id(1)).unwrap())
     };
     fixture.github.close(1);
     fixture

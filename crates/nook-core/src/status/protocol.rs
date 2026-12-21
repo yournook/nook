@@ -120,11 +120,13 @@ pub(crate) mod samples {
                 CheckReport {
                     step: "check-1".to_owned(),
                     run: 1,
+                    command: None,
                     result: sample_result(),
                 },
                 CheckReport {
                     step: "run-2/check-1".to_owned(),
                     run: 2,
+                    command: None,
                     result: sample_result(),
                 },
             ],

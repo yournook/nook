@@ -11,7 +11,7 @@ use std::path::Path;
 
 use crate::Error;
 use crate::branch::ensure_at;
-use crate::event::{Decider, Decision, Event, RecordedEvent, StateChanged, Verdict};
+use crate::event::{Decider, Decision, StateChanged, Verdict};
 use crate::lock::ProjectLock;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -55,7 +55,6 @@ pub fn decide(
             task.state
         )));
     }
-    let events = store.events(id)?;
     let last = task.runs;
     if let Some(shown) = shown.filter(|&shown| shown != last) {
         return Err(Error::other(format!(
@@ -63,7 +62,7 @@ pub fn decide(
              look at the results of run {last} and decide again"
         )));
     }
-    let commit = last_commit(&events)
+    let commit = { store.history(id)?.found.commit }
         .ok_or_else(|| Error::other(format!("task {id} has no recorded commit")))?;
     if matches!(verdict, Verdict::Approved { .. }) {
         ensure_at(repo, id, &task.branch, &commit, "approved")?;
@@ -74,15 +73,4 @@ pub fn decide(
         verdict,
     };
     store.change_state(id, StateChanged::decided(task.state, decision)?)
-}
-
-/// The last commit that was recorded in `events`, which are those of one task.
-pub(crate) fn last_commit(events: &[RecordedEvent]) -> Option<String> {
-    events
-        .iter()
-        .rev()
-        .find_map(|recorded| match &recorded.event {
-            Event::CommitRecorded(recorded) => Some(recorded.commit.clone()),
-            _ => None,
-        })
 }

@@ -51,7 +51,7 @@ impl History {
         let mut loaded = loaded.clone();
         let current = &mut loaded.config.worktree;
         if self.is_ready() {
-            if let Some(worktree) = &self.worktree {
+            if let Some(worktree) = self.worktree() {
                 current.clone_from(worktree);
             }
         } else if let Some(placed) = &self.placed {

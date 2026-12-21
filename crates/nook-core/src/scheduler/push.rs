@@ -19,7 +19,7 @@ use super::{FOLLOW_INTERVAL, Pushing, STORE_RETRY, Scheduler};
 use crate::Error;
 use crate::config::load_project;
 use crate::error::describe;
-use crate::event::{Event, PushFailed, RecordedEvent};
+use crate::event::PushFailed;
 use crate::project::{ProjectName, Registry};
 use crate::pull_request::{is_left_to_nook, lacks_commit};
 use crate::task::TaskId;
@@ -73,8 +73,8 @@ impl Scheduler {
         let store = self.open_store(project)?;
         let mut found = Vec::new();
         for task in store.tasks()?.iter().filter(|task| lacks_commit(task)) {
-            let events = store.events(task.id)?;
-            if is_left_to_nook(task, &events) && ran_with_auto(&events) {
+            let history = store.history(task.id)?;
+            if is_left_to_nook(task, &history) && history.ran_with_auto() {
                 found.push(task.id);
             }
         }
@@ -109,8 +109,7 @@ impl Scheduler {
         let mut store = self.open_store(project)?;
         // Another push may have ended since the task was found.
         let task = store.task(id)?;
-        let events = store.events(id)?;
-        let is_left = is_left_to_nook(&task, &events);
+        let is_left = is_left_to_nook(&task, &store.history(id)?);
         let Some(commit) = task.commit.clone().filter(|_| is_left) else {
             return Ok(());
         };
@@ -132,23 +131,12 @@ impl Scheduler {
     }
 }
 
-/// Whether the last run of a task with these `events` was to be pushed if it passed.
-fn ran_with_auto(events: &[RecordedEvent]) -> bool {
-    let last = events
-        .iter()
-        .rev()
-        .find_map(|recorded| match &recorded.event {
-            Event::ConfigRecorded(config) => Some(config.auto_pull_request),
-            _ => None,
-        });
-    last.unwrap_or(false)
-}
-
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
-    use super::ran_with_auto;
+    use crate::event::RecordedEvent;
+    use crate::task::history::History;
 
     /// Otherwise the first daemon after an update would push every old task.
     #[test]
@@ -172,6 +160,9 @@ mod tests {
             });
             serde_json::from_value(event).unwrap()
         };
+
+        let ran_with_auto =
+            |events: &[RecordedEvent]| History::read(events.to_vec()).ran_with_auto();
 
         assert!(!ran_with_auto(&[]));
         assert!(!ran_with_auto(&[recorded(1, None)]));

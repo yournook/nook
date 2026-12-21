@@ -19,6 +19,7 @@ use crate::error::describe_exit_code;
 use crate::event::{CheckOutcome, CheckResult, Event, PullRequest, RecordedEvent, Verdict};
 use crate::pull_request::{Comment, Conflict, Mergeability, Problem, PullRequestStatus};
 use crate::status::{self, CheckReport, TaskDetails};
+use crate::task::history::History;
 use crate::task::{Task, TaskState};
 
 /// The most signals that the agent is told about. More would make the prompt longer
@@ -68,11 +69,14 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
         });
     let stopped = Task {
         state: from,
-        runs: task.runs - 1,
         reason: reason.unwrap_or_default(),
         ..task.clone()
     };
-    Some(describe(&status::describe(stopped, logs, before.to_vec())))
+    Some(describe(&status::describe(
+        stopped,
+        logs,
+        History::read(before.to_vec()),
+    )))
 }
 
 /// Says what there is to know about the stopped task of `details`.

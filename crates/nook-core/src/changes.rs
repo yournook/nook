@@ -442,7 +442,7 @@ mod tests {
     use std::fs;
     use std::os::unix::fs::{PermissionsExt as _, symlink};
     use std::path::{Path, PathBuf};
-    use std::time::{Duration, UNIX_EPOCH};
+    use std::time::Duration;
 
     use nook_test_support::{TempHome, TestRepo};
 
@@ -450,9 +450,6 @@ mod tests {
         Change, Changes, ChangesSoFar, Content, INTERVAL, MAX_FILE, MAX_PATCH, rest_after,
     };
     use crate::bases::Bases;
-    use crate::event::{Event, RecordedEvent};
-    use crate::pull_request::{Mergeability, PullRequestState, PullRequestStatus, Rules};
-    use crate::task::TaskId;
     use crate::task_git::TaskGit;
 
     fn repo(home: &TempHome) -> TestRepo {
@@ -678,26 +675,8 @@ mod tests {
         repo.write("theirs", "theirs\n");
         let theirs = repo.commit("by others");
         repo.git(&["switch", "-q", "main"]);
-        let status = PullRequestStatus {
-            state: PullRequestState::Open,
-            commit: "c0ffee".to_owned(),
-            base: "main".to_owned(),
-            base_commit: Some(theirs),
-            mergeability: Mergeability::Unknown,
-            checks: Vec::new(),
-            reviews: Vec::new(),
-            comments: Vec::new(),
-            has_more: false,
-            is_draft: false,
-            rules: Rules::Unknown,
-            checks_registered: false,
-        };
-        let bases = Bases::read(&[RecordedEvent {
-            seq: 1,
-            task: TaskId::new(1).unwrap(),
-            recorded_at: UNIX_EPOCH,
-            event: Event::PullRequestObserved(Box::new(status)),
-        }]);
+        let mut bases = Bases::default();
+        bases.add(Some(theirs));
         let mut changes = open(&home, &repo, bases, &[]);
 
         repo.write("mine", "mine\n");

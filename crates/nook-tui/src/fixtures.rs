@@ -372,6 +372,7 @@ pub(crate) fn checked(mut results: Results, name: &str, code: i32, on_fail: OnFa
     results.details.checks.push(CheckReport {
         step,
         run: 1,
+        command: None,
         result: CheckResult {
             name: name.to_owned(),
             on_fail,

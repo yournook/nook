@@ -42,7 +42,7 @@ use sha2::{Digest, Sha256};
 
 use crate::Error;
 use crate::branch::default_branch;
-use crate::event::{Event, RecordedEvent, RefChange, RefsChanged, StateChanged};
+use crate::event::{RefChange, RefsChanged, StateChanged};
 use crate::git::{failure, run_git, without_logins};
 use crate::lock::ProjectLock;
 use crate::store::EventStore;
@@ -218,7 +218,9 @@ pub(crate) fn record(
         listed.join(", ")
     );
     let stopped = changes.iter().any(|change| stops(change, &task));
-    if last_of_run(&store.events(task.id)?) != Some(changes.as_slice()) {
+    let history = store.history(task.id)?;
+    let run = history.runs.last().expect("there is a run");
+    if run.ref_changes.last() != Some(&changes) {
         tracing::warn!(task = %task.id, reason, "refs changed");
         store.record_refs_changed(task.id, RefsChanged { changes })?;
     }
@@ -235,33 +237,6 @@ pub(crate) fn record(
 fn stops(change: &RefChange, task: &Task) -> bool {
     let alias = format!("ref: refs/heads/{}", task.branch);
     !change.name.starts_with("refs/") || change.new == Some(alias)
-}
-
-/// The changes that the run in which `events` end recorded last.
-fn last_of_run(events: &[RecordedEvent]) -> Option<&[RefChange]> {
-    events
-        .iter()
-        .rev()
-        .take_while(
-            |recorded| !matches!(&recorded.event, Event::StateChanged(change) if change.starts_run()),
-        )
-        .find_map(|recorded| match &recorded.event {
-            Event::RefsChanged(changed) => Some(changed.changes.as_slice()),
-            _ => None,
-        })
-}
-
-/// Every change in `events`, which are those of one task. Those of earlier runs
-/// are among them, so that a recheck or a retry does not hide them.
-pub(crate) fn recorded(events: Vec<RecordedEvent>) -> Vec<RefChange> {
-    events
-        .into_iter()
-        .filter_map(|recorded| match recorded.event {
-            Event::RefsChanged(changed) => Some(changed.changes),
-            _ => None,
-        })
-        .flatten()
-        .collect()
 }
 
 /// What became of each entry of `before` that is not in `now`, and what is new there.

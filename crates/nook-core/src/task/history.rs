@@ -1,37 +1,58 @@
-//! What was recorded about the runs of one task.
+//! What happened to one task in its runs.
+//!
+//! A [`Task`](crate::task::Task) is what a list of tasks shows. The rest of what the events
+//! of a task say is here: its details, what another run starts from, and what a change is
+//! compared with. This is the only place that takes it out of the events.
 
+use crate::Error;
 use crate::bases::Bases;
 use crate::config::Worktree;
-use crate::event::{Event, RecordedEvent, StateChanged, WorktreePrepared};
-use crate::judgment::EarlierCheck;
-use crate::recheck::earlier_checks;
+use crate::event::{
+    AgentNote, CheckResult, ConfigRecorded, Decision, DiffSummary, Event, PlannedCheck,
+    ProcessGroupStarted, RecordedEvent, RefChange, Risk, Signal, StateChanged, WorktreePrepared,
+};
+use crate::fix::Fault;
+use crate::limit::GateLimit;
+use crate::pattern::PathPattern;
 use crate::requests::Requests;
-use crate::task::TaskState;
+use crate::status::{AgentReport, CheckReport};
+use crate::store::EventStore;
+use crate::task::{TaskId, TaskState};
+use crate::task_log;
 use crate::transition::Trigger;
 
-/// What was recorded about the runs of a task, up to the one that its events end
-/// in.
+/// What was recorded about the runs of a task, up to the one that its events end in.
 #[derive(Debug, Default)]
 pub(crate) struct History {
-    /// Whether the user talks to the agent on a terminal in the last run.
-    pub(crate) interactive: bool,
-    /// Whether the task was created for that. A retry runs as the task was created,
-    /// also after a conversation.
-    pub(crate) created_interactive: bool,
-    /// What happens to the task if the run that the events end in changes nothing, if
-    /// that is not for the gates to say: it is as it was before the run.
-    pub(crate) if_unchanged: Option<Trigger>,
+    /// Every run, in order.
+    pub(crate) runs: Vec<Run>,
+    /// Every run of the agent, in order, without its last message. A recheck has none.
+    pub(crate) agent_runs: Vec<AgentReport>,
+    /// The checks that ended in every run, in the order they ran.
+    pub(crate) checks: Vec<CheckReport>,
+    /// The files that the user expects the task to change.
+    pub(crate) scope: Vec<PathPattern>,
+    /// What the task has its state from.
+    pub(crate) found: Found,
+    /// What it was before the last run of the agent. It holds again if that changes nothing.
+    pub(crate) before: Found,
+    /// The last run that ended, without those in which nothing happened.
+    stopped_in: u32,
+    /// The run that the state is from, if every later one was a conversation in which
+    /// nothing happened.
+    pub(crate) back_in_run: Option<u32>,
     /// The change that ended the task last, without the runs in which nothing happened.
     pub(crate) stopped: Option<StateChanged>,
-    /// What the user asked for in every run.
-    pub(crate) requests: Requests,
-    /// What the agent of the last run is asked: what the user confirmed for a fix, or else
-    /// what they wrote for the run, after what they had asked for before.
-    pub(crate) prompt: Option<String>,
-    /// What the user wrote for the last run that is no fix. Nook writes most of a fix.
-    pub(crate) asked: Option<String>,
-    /// The agent of the last run that has one.
-    pub(crate) agent: Option<String>,
+    /// What happens to the task if the last run changes nothing, if that is not for the
+    /// gates to say: it is as it was before the run.
+    pub(crate) if_unchanged: Option<Trigger>,
+    /// The run that the state was from before the last one, if the user gave the checks
+    /// that did not finish there more time, so that those that finished keep their results.
+    pub(crate) goes_on_from: Option<u32>,
+    /// The limits that the user gave gates that did not finish, the last one for each.
+    pub(crate) limits: Vec<GateLimit>,
+    /// The settings of the last run that recorded them.
+    config: Option<ConfigRecorded>,
     /// The commit that the task branch started at. `None` if nook has not
     /// created the branch, or created it before this was recorded.
     pub(crate) base_commit: Option<String>,
@@ -39,12 +60,45 @@ pub(crate) struct History {
     pub(crate) bases: Bases,
     /// How far the worktree is.
     pub(crate) readiness: Readiness,
-    /// The settings of the worktree in the last run that recorded them.
-    pub(crate) worktree: Option<Worktree>,
     /// What nook put in the worktree.
     pub(crate) placed: Option<WorktreePrepared>,
-    /// Every check that ended in an earlier run.
-    pub(crate) earlier: Vec<EarlierCheck>,
+    /// The process group that was started last.
+    pub(crate) process_group: Option<ProcessGroupStarted>,
+    /// The notes that no person has decided about yet, each with its run, oldest first. A
+    /// recheck or a retry does not read them.
+    pub(crate) unread_notes: Vec<(u32, AgentNote)>,
+    /// Whether the user let the agent do the task again after its last pull request, which
+    /// was closed. The result may then go to another one without asking again.
+    pub(crate) replaces_closed: bool,
+}
+
+/// What was recorded in one run of a task, apart from the agent and the checks that ended.
+#[derive(Debug, Default)]
+pub(crate) struct Run {
+    /// Whether the user talks to the agent on a terminal.
+    pub(crate) talks: bool,
+    /// Every check that the run is to have. Empty for a run from before they were
+    /// recorded.
+    pub(crate) planned: Vec<PlannedCheck>,
+    /// The name of the check that was started and has no result, if there is
+    /// one. It stays when the run was cut short, so that the log still has its
+    /// name.
+    pub(crate) running: Option<String>,
+    /// The refs that changed, as they were recorded one after the other.
+    pub(crate) ref_changes: Vec<Vec<RefChange>>,
+}
+
+/// What the checks and a person found about the changes of a task. A retry and a
+/// conversation start without any of it, because the agent may change them.
+#[derive(Debug, Default)]
+pub(crate) struct Found {
+    /// The run that found it: the last one, but not one in which the agent changed nothing.
+    pub(crate) run: u32,
+    pub(crate) commit: Option<String>,
+    pub(crate) diff: Option<DiffSummary>,
+    pub(crate) risk: Option<Risk>,
+    pub(crate) signals: Vec<Signal>,
+    pub(crate) decision: Option<Decision>,
 }
 
 /// How far the worktree of a task is.
@@ -60,79 +114,235 @@ pub(crate) enum Readiness {
     Removed,
 }
 
+impl EventStore {
+    /// What happened to the task `id` so far.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`EventStore::events`] does.
+    pub(crate) fn history(&self, id: TaskId) -> Result<History, Error> {
+        Ok(History::read(self.events(id)?))
+    }
+}
+
 impl History {
     /// Reads `events`, which are those of one task.
-    pub(crate) fn read(events: &[RecordedEvent]) -> Self {
+    pub(crate) fn read(events: Vec<RecordedEvent>) -> Self {
         let mut history = Self {
-            earlier: earlier_checks(events),
-            bases: Bases::read(events),
+            runs: vec![Run::default()],
+            found: Found {
+                run: 1,
+                ..Found::default()
+            },
+            stopped_in: 1,
             ..Self::default()
         };
         for recorded in events {
-            match &recorded.event {
-                Event::TaskCreated(created) => {
-                    history.interactive = created.interactive;
-                    history.created_interactive = created.interactive;
-                    history.requests = Requests::new(created.prompt.clone());
-                    history.prompt.clone_from(&created.prompt);
-                    history.asked.clone_from(&created.prompt);
-                    history.agent.clone_from(&created.agent);
-                }
-                Event::StateChanged(change) => {
-                    history.interactive = change.interactive().unwrap_or(history.interactive);
-                    if change.starts_run() {
-                        history.if_unchanged = if_unchanged(change);
-                    }
-                    if change.to.is_finished() && change.back_from.is_none() {
-                        history.stopped = Some(change.clone());
-                    }
-                    if let Some(retry) = &change.retry {
-                        if retry.fix.is_empty() {
-                            let asked = retry.prompt.as_deref();
-                            history.requests.add(asked);
-                            history.prompt = asked.map(|asked| history.requests.text(asked));
-                            history.asked.clone_from(&retry.prompt);
-                        } else {
-                            history.prompt.clone_from(&retry.prompt);
-                        }
-                        history.agent = Some(retry.agent.clone());
-                    }
-                    if change.from == TaskState::Preparing {
-                        history.readiness = match history.readiness {
-                            _ if change.to == TaskState::Running => Readiness::Ready,
-                            Readiness::Removed => Readiness::Removed,
-                            Readiness::Unprepared | Readiness::Ready => Readiness::Unprepared,
-                        };
-                    }
-                    if change.to == TaskState::Dropped {
-                        history.placed = None;
-                        history.readiness = if history.base_commit.is_some() {
-                            Readiness::Removed
-                        } else {
-                            Readiness::Unprepared
-                        };
-                    }
-                }
-                Event::AgentPrompted(prompted) => history.agent = Some(prompted.agent.clone()),
-                Event::WorktreeCreated(created) => {
-                    history.base_commit = Some(created.base_commit.clone());
-                    if history.readiness == Readiness::Removed {
-                        history.readiness = Readiness::Unprepared;
-                    }
-                }
-                // A task from before the event above has at least this one if its
-                // agent ended well.
-                Event::DiffSummaryRecorded(summary) => {
-                    history
-                        .base_commit
-                        .get_or_insert_with(|| summary.base_commit.clone());
-                }
-                Event::WorktreePrepared(placed) => history.placed = Some(placed.clone()),
-                Event::ConfigRecorded(config) => history.worktree = Some(config.worktree.clone()),
-                _ => {}
-            }
+            history.apply(recorded.event);
         }
         history
+    }
+
+    fn apply(&mut self, event: Event) {
+        let number = self.run();
+        let run = self.runs.last_mut().expect("there is a run");
+        match event {
+            Event::TaskCreated(created) => {
+                run.talks = created.interactive;
+                self.scope = created.scope;
+                let report = AgentReport::new(number, created.agent, created.prompt);
+                self.agent_runs.push(report);
+            }
+            Event::StateChanged(change) => self.change_state(change),
+            Event::ConfigRecorded(config) => self.config = Some(config),
+            Event::WorktreeCreated(created) => {
+                self.base_commit = Some(created.base_commit);
+                if self.readiness == Readiness::Removed {
+                    self.readiness = Readiness::Unprepared;
+                }
+            }
+            Event::WorktreePrepared(placed) => self.placed = Some(placed),
+            Event::ProcessGroupStarted(started) => self.process_group = Some(started),
+            Event::AgentPrompted(prompted) => {
+                if let Some(last) = self.agent_runs.last_mut() {
+                    last.agent = Some(prompted.agent);
+                    last.agent_prompt = Some(prompted.prompt);
+                }
+            }
+            Event::NoteLeft(note) => {
+                self.unread_notes.push((number, note.clone()));
+                if let Some(last) = self.agent_runs.last_mut() {
+                    last.note = Some(note);
+                }
+            }
+            Event::IssueOpened(opened) => {
+                let mut reports = self.agent_runs.iter_mut();
+                if let Some(report) = reports.find(|report| report.run == opened.run) {
+                    report.issue = Some(opened.issue);
+                }
+            }
+            Event::RefsChanged(changed) => run.ref_changes.push(changed.changes),
+            Event::CommitRecorded(recorded) => self.found.commit = Some(recorded.commit),
+            Event::DiffSummaryRecorded(summary) => {
+                // A task from before `WorktreeCreated` has at least this one if its agent
+                // ended well.
+                self.base_commit
+                    .get_or_insert_with(|| summary.base_commit.clone());
+                self.found.diff = Some(summary);
+            }
+            Event::ChecksPlanned(planned) => run.planned = planned.checks,
+            Event::CheckStarted(started) => run.running = Some(started.name),
+            Event::CheckResult(result) => {
+                run.running = None;
+                self.end_check(number, result);
+            }
+            Event::RiskJudged(judged) => self.found.risk = Some(judged),
+            Event::SignalsFound(signals) => self.found.signals = signals.signals,
+            Event::PullRequestRecorded(_) => self.replaces_closed = false,
+            Event::PullRequestObserved(status) => self.bases.add(status.base_commit),
+            Event::CheckWaiting(_) | Event::PullRequestUnreachable(_) | Event::PushFailed(_) => {}
+        }
+    }
+
+    fn change_state(&mut self, change: StateChanged) {
+        if change.starts_run() {
+            self.start_run(&change);
+        }
+        let run = self.run();
+        if change.back_from.is_some() {
+            self.back_in_run = Some(self.stopped_in);
+        }
+        if change.goes_back() {
+            self.found = std::mem::take(&mut self.before);
+        } else if change.to.is_finished() && !change.from.is_finished() {
+            self.stopped_in = run;
+        }
+        if change.decision.is_some() {
+            self.found.decision.clone_from(&change.decision);
+            self.unread_notes.clear();
+        }
+        for limit in &change.more_time {
+            self.limits.retain(|earlier| earlier.name != limit.name);
+            self.limits.push(limit.clone());
+        }
+        if change.from == TaskState::Preparing {
+            self.readiness = match self.readiness {
+                _ if change.to == TaskState::Running => Readiness::Ready,
+                Readiness::Removed => Readiness::Removed,
+                Readiness::Unprepared | Readiness::Ready => Readiness::Unprepared,
+            };
+        }
+        if change.to == TaskState::Dropped {
+            self.placed = None;
+            self.readiness = if self.base_commit.is_some() {
+                Readiness::Removed
+            } else {
+                Readiness::Unprepared
+            };
+        }
+        if change.to.is_finished() && change.back_from.is_none() {
+            self.stopped = Some(change);
+        }
+    }
+
+    fn start_run(&mut self, change: &StateChanged) {
+        self.back_in_run = None;
+        self.if_unchanged = if_unchanged(change);
+        self.goes_on_from = (!change.more_time.is_empty()).then_some(self.found.run);
+        self.runs.push(Run {
+            talks: change.interactive().unwrap_or(self.talks()),
+            ..Run::default()
+        });
+        let run = self.run();
+        if let Some(retry) = change.retry.clone() {
+            self.before = std::mem::take(&mut self.found);
+            self.replaces_closed |= retry.fix.contains(&Fault::Closed);
+            self.agent_runs.push(AgentReport {
+                fix: retry.fix,
+                ..AgentReport::new(run, Some(retry.agent), retry.prompt)
+            });
+        }
+        self.found.run = run;
+        self.found.risk = None;
+        self.found.signals.clear();
+    }
+
+    fn end_check(&mut self, run: u32, result: CheckResult) {
+        let mut gates = self.config.iter().flat_map(|config| &config.gates);
+        let command = gates.find(|gate| gate.name == result.name);
+        let command = command.map(|gate| gate.command.clone());
+        // The log of a check that kept its result is in the run in which it ran.
+        let ran = result.taken_from.and_then(|from| {
+            let mut of_the_run = self.checks.iter().filter(|check| check.run == from);
+            of_the_run.rfind(|check| check.command == command)
+        });
+        let step = ran.map_or_else(
+            || {
+                let number = self.checks.iter().filter(|check| check.run == run).count() + 1;
+                task_log::step_id(run, &task_log::check_step(number))
+            },
+            |ran| ran.step.clone(),
+        );
+        self.checks.push(CheckReport {
+            step,
+            run,
+            command,
+            result,
+        });
+    }
+
+    /// The number of the last run, counted from 1.
+    pub(crate) fn run(&self) -> u32 {
+        u32::try_from(self.runs.len()).unwrap_or(u32::MAX)
+    }
+
+    /// Whether the user talks to the agent on a terminal in the last run.
+    pub(crate) fn talks(&self) -> bool {
+        self.runs.last().is_some_and(|run| run.talks)
+    }
+
+    /// Whether the task was created for that. A retry runs as the task was created,
+    /// also after a conversation.
+    pub(crate) fn was_created_to_talk(&self) -> bool {
+        self.runs[0].talks
+    }
+
+    /// What the user asked for when they created the task.
+    pub(crate) fn first_prompt(&self) -> Option<&str> {
+        self.agent_runs.first()?.prompt.as_deref()
+    }
+
+    /// What the agent of the last run is asked: what the user confirmed for a fix, or else
+    /// what they wrote for the run, after what they had asked for before.
+    pub(crate) fn prompt(&self) -> Option<String> {
+        let last = self.agent_runs.last()?;
+        let prompt = last.prompt.as_deref()?;
+        Some(if last.fix.is_empty() {
+            Requests::of(&self.agent_runs).text(prompt)
+        } else {
+            prompt.to_owned()
+        })
+    }
+
+    /// What the user wrote for the last run that is no fix. Nook writes most of a fix.
+    pub(crate) fn asked(&self) -> Option<&str> {
+        let mut by_a_person = self.agent_runs.iter().filter(|run| run.fix.is_empty());
+        by_a_person.next_back()?.prompt.as_deref()
+    }
+
+    /// The agent of the last run that has one.
+    pub(crate) fn agent(&self) -> Option<&str> {
+        self.agent_runs.last()?.agent.as_deref()
+    }
+
+    /// The settings of the worktree in the last run that recorded them.
+    pub(crate) fn worktree(&self) -> Option<&Worktree> {
+        self.config.as_ref().map(|config| &config.worktree)
+    }
+
+    /// Whether the last run was to be pushed if it passed.
+    pub(crate) fn ran_with_auto(&self) -> bool {
+        { self.config.as_ref() }.is_some_and(|config| config.auto_pull_request)
     }
 }
 

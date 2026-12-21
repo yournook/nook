@@ -140,6 +140,13 @@ impl Fixture {
         checks.map(|check| (check.name, check.state)).collect()
     }
 
+    /// Whether the details of the task `key` tell what runs, as `nook status` shows it.
+    async fn has_activity(&self, key: Key) -> bool {
+        let (project, id) = named(key);
+        let details = self.scheduler.task_details(&project, id).await.unwrap();
+        details.task.activity.is_some()
+    }
+
     /// Waits until `last` is the last thing that was recorded about the checks of `key`.
     async fn until(&self, key: Key, last: &str) {
         let mut recorded = self.scheduler.0.recorded.subscribe();
@@ -185,6 +192,10 @@ async fn exclusive_checks_of_all_projects_run_one_at_a_time_in_the_order_they_ca
     fixture.until(second, "heavy waits for task 1 of app").await;
     fixture.start(third).await;
     fixture.until(third, "heavy waits for task 1").await;
+
+    // A check that waits does nothing yet.
+    assert!(fixture.has_activity(first).await);
+    assert!(!fixture.has_activity(second).await);
 
     // The other check did not wait, and the task is still Verifying.
     for (key, waits) in [

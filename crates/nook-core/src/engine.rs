@@ -18,7 +18,6 @@ use crate::project::ProjectName;
 use crate::protocol::{ErrorCode, Response};
 use crate::pull_request::Target;
 use crate::scheduler::{NewTask, Scheduler, Work};
-use crate::status::TaskReport;
 use crate::subscription::Subscription;
 use crate::task::{TaskId, TaskTitle};
 use crate::terminal::{Attachment, TerminalSize};
@@ -309,14 +308,10 @@ impl Engine {
             Command::StopTask { project, task } => {
                 scheduler.stop(&project, task).await.map(Response::from)
             }
-            Command::ListTasks { project } => {
-                scheduler
-                    .tasks(&project)
-                    .await
-                    .map(|tasks| Response::Tasks {
-                        tasks: tasks.into_iter().map(TaskReport::from).collect(),
-                    })
-            }
+            Command::ListTasks { project } => scheduler
+                .tasks(&project)
+                .await
+                .map(|tasks| Response::Tasks { tasks }),
             Command::ShowTask { project, task } => scheduler
                 .task_details(&project, task)
                 .await

@@ -23,14 +23,16 @@ If the command fails, for example because the task does not exist, it prints not
       "branch": "nook/1",
       "state": "failed",
       "reason": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
-      "waiting_check": null
+      "waiting_check": null,
+      "activity": null
     },
     {
       "id": 2,
       "branch": "feature/login",
       "state": "running",
       "reason": "the worktree is ready",
-      "waiting_check": null
+      "waiting_check": null,
+      "activity": null
     }
   ]
 }
@@ -47,6 +49,14 @@ If the command fails, for example because the task does not exist, it prints not
 | `state` | string | `queued`, `preparing`, `running`, `verifying`, `needs_review`, `passed`, `failed`, `error`, `merged`, `cleaned`, or `dropped`. |
 | `reason` | string | Why the task is in that state. For `needs_review`, it contains the `detail` of every signal. For `dropped`, it is the note of the user, or that they dropped it, and the commit with the changes that were not committed before. The wording can change. |
 | `waiting_check` | object or null | The check of a `verifying` task that waits because [only one exclusive gate](terminal-ui.md#exclusive-gates) runs at a time, or null if none waits. The check that waits has not started, so it is not among the `checks` or `logs` of the task. |
+| `activity` | object or null | What Nook sees of the agent or the check that runs now, or null if neither has started, also during the setup. |
+
+`activity`, which is about this moment. Nook does not keep it:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `last_output_ms` | number or null | When it last printed something, in milliseconds since 1970 in UTC, or null if it has printed nothing yet. Some agents, such as `claude --print`, print nothing until they end. |
+| `waits_for_user` | boolean | Whether the agent of a conversation [waits for the user](terminal-ui.md#whose-turn-it-is). `state` is `running` nevertheless. False if Nook cannot tell. |
 
 `waiting_check`:
 
@@ -69,6 +79,7 @@ If the command fails, for example because the task does not exist, it prints not
     "state": "failed",
     "reason": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
     "waiting_check": null,
+    "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
     "interactive": false,
@@ -95,6 +106,7 @@ If the command fails, for example because the task does not exist, it prints not
     ],
     "commit": "c0ffee",
     "runs": 1,
+    "back_in_run": null,
     "checks": [
       {
         "step": "check-1",
@@ -238,7 +250,7 @@ If the command fails, for example because the task does not exist, it prints not
 }
 ```
 
-`task` has the fields `id`, `branch`, `state`, `reason`, and `waiting_check` from the list, and these fields:
+`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, and `activity` from the list, and these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -250,8 +262,9 @@ If the command fails, for example because the task does not exist, it prints not
 | `scope` | array | The patterns of `nook run --scope` for the files that the user expects the task to change, as written. Empty if the user gave none. |
 | `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`, and then what Nook tells an agent that works alone [about notes](terminal-ui.md#what-the-agent-tells-you). For a conversation about a task that has stopped, what Nook told the agent about the task. Null before the agent starts, for an interactive agent without a prompt, and for a task that ran before Nook recorded it. |
 | `agent_runs` | array | Every run of the agent, in order. A run that is a recheck has no item. `agent`, `prompt`, and `agent_prompt` above are those of the last item. |
-| `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry` or a fix starts or queues a new run, or a conversation starts. If a conversation about a passed task or a fix of it ends and nothing changed, it is the one from before again, and so are `risk`, `signals`, `decision`, and `diff`. |
+| `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry` or a fix starts or queues a new run, or a conversation starts. If a conversation about a passed task or a fix of it ends and nothing changed, it is the one from before again, and so are `risk`, `signals`, `decision`, and `diff`. The same holds for every task if `back_in_run` is not null. |
 | `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task retry`, each fix, and each conversation about a task that has stopped. |
+| `back_in_run` | number or null | The run that `state`, `reason`, and the results of the task are from, if the last run was a conversation in which the user wrote nothing and nothing changed. Null if they are from the last run. |
 | `checks` | array | The checks that have ended in every run, ordered by run and then in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |
 | `unfinished_checks` | array | The checks that have no result in every run, ordered by run and then in the order they run, which is after the `checks` of the same run. A run has all of its checks from the moment when the first one is about to start, as they are in the configuration of that run. A run from before Nook recorded them has none. |
 | `limits` | array | The limits that the user gave gates of this task that did not finish, with `nook task recheck --more-time` or in the terminal UI. Each item has the `name` of the gate and its `timeout_ms`, the last one that the user gave it. They apply to the later runs of this task in place of `timeout` in `nook.toml`. Empty if the user gave none. |
@@ -435,7 +448,8 @@ Each item of `logs`:
     "branch": "nook/1",
     "state": "passed",
     "reason": "every check passed",
-    "waiting_check": null
+    "waiting_check": null,
+    "activity": null
   },
   "pull_request": {
     "number": 1,

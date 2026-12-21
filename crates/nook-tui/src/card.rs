@@ -3,6 +3,8 @@
 
 use std::time::SystemTime;
 
+pub(crate) use nook_client::text::age;
+use nook_client::text::{WAITS_FOR_YOU, quiet};
 use nook_core::note::NOTE_LEFT;
 use nook_core::pull_request::Readiness;
 use nook_core::subscription::TaskOverview;
@@ -33,6 +35,7 @@ pub(crate) fn mark(overview: &TaskOverview) -> Mark {
         TaskState::NeedsReview => "?",
         // Nook runs nothing for it now.
         TaskState::Verifying if overview.task.waiting_check.is_some() => "·",
+        TaskState::Running if overview.task.waits_for_user() => "?",
         TaskState::Preparing | TaskState::Running | TaskState::Verifying => return Mark::Runs,
         TaskState::Failed => "✗",
         TaskState::Error => "!",
@@ -45,6 +48,7 @@ pub(crate) fn mark(overview: &TaskOverview) -> Mark {
 pub(crate) fn state_hue(overview: &TaskOverview) -> Hue {
     match overview.task.state {
         TaskState::Queued | TaskState::Cleaned | TaskState::Dropped => Hue::Dim,
+        TaskState::Running if overview.task.waits_for_user() => Hue::Yellow,
         TaskState::Preparing | TaskState::Running => Hue::Blue,
         TaskState::Verifying => Hue::Cyan,
         TaskState::NeedsReview => Hue::Yellow,
@@ -55,9 +59,10 @@ pub(crate) fn state_hue(overview: &TaskOverview) -> Hue {
     }
 }
 
-/// The color of a task: that of its state, or of a conversation with the user.
+/// The color of a task: that of its state, or of a conversation with the user in which
+/// it is not their turn.
 pub(crate) fn hue_of(overview: &TaskOverview) -> Hue {
-    if is_talking(overview) {
+    if is_talking(overview) && !overview.task.waits_for_user() {
         Hue::Mauve
     } else {
         state_hue(overview)
@@ -88,18 +93,6 @@ pub(crate) fn text_styles(theme: Theme, overview: &TaskOverview, chosen: bool) -
     [title, theme.fg(reason)]
 }
 
-/// How long ago `since` was, in the largest whole unit: `40s`, `12m`, `5h`,
-/// `3d`. A time in the future is `0s`.
-pub(crate) fn age(since: SystemTime, now: SystemTime) -> String {
-    let seconds = now.duration_since(since).map_or(0, |ago| ago.as_secs());
-    match seconds {
-        0..60 => format!("{seconds}s"),
-        60..3600 => format!("{}m", seconds / 60),
-        3600..86400 => format!("{}h", seconds / 3600),
-        _ => format!("{}d", seconds / 86400),
-    }
-}
-
 /// The first line of the prompt that is not empty, or the branch if there is
 /// none. It is raw text, which has to be escaped before it is drawn.
 pub(crate) fn title(overview: &TaskOverview) -> &str {
@@ -118,15 +111,21 @@ pub(crate) fn reason(overview: &TaskOverview, now: SystemTime) -> String {
 /// The [`reason`], with the number of the pull request in it only if `names_pull_request`.
 /// A card leaves it out where its steps show it.
 fn reason_naming(overview: &TaskOverview, now: SystemTime, names_pull_request: bool) -> String {
+    let quiet = || quiet_end(overview, now);
     match overview.task.state {
         TaskState::Preparing => "setup".to_owned(),
-        TaskState::Running if overview.interactive => "talking with you".to_owned(),
-        TaskState::Running => "the agent works".to_owned(),
+        TaskState::Running if overview.task.waits_for_user() => WAITS_FOR_YOU.to_owned(),
+        TaskState::Running if overview.interactive => format!("talking with you{}", quiet()),
+        TaskState::Running => format!("the agent works{}", quiet()),
         TaskState::Verifying => match (&overview.task.waiting_check, &overview.running_check) {
             (Some(waiting), _) => waiting.to_string(),
-            (None, Some(check)) => {
-                format!("gate {} of {}: {}", check.number, check.total, check.name)
-            }
+            (None, Some(check)) => format!(
+                "gate {} of {}: {}{}",
+                check.number,
+                check.total,
+                check.name,
+                quiet()
+            ),
             (None, None) => "verifying".to_owned(),
         },
         TaskState::NeedsReview => match &overview.note {
@@ -147,9 +146,19 @@ fn reason_naming(overview: &TaskOverview, now: SystemTime, names_pull_request: b
     }
 }
 
+/// How many cells of a reason that is cut are worth to be shown before how long it has
+/// been quiet: `gate 2 of 4…`. Less of it says nothing, so it goes.
+const SHORTEST_BEFORE_QUIET: usize = 12;
+
+/// What follows the reason of a task that has printed nothing for a while, such as
+/// ` · quiet 4m`, and nothing for any other.
+fn quiet_end(overview: &TaskOverview, now: SystemTime) -> String {
+    quiet(&overview.task, now).map_or_else(String::new, |quiet| format!(" · {quiet}"))
+}
+
 /// The [`reason`] in at most `room` columns, with the number of the pull request only if
-/// `names_pull_request`. The name of a gate that waits is cut first, because the task that
-/// it waits for is at the end.
+/// `names_pull_request`. The name of a gate is cut first, because how long it has been
+/// quiet or the task that it waits for is at the end.
 pub(crate) fn fit_reason(
     overview: &TaskOverview,
     now: SystemTime,
@@ -162,7 +171,15 @@ pub(crate) fn fit_reason(
         let rest = reason.strip_prefix(&waiting.name)?;
         Some((&waiting.name, rest))
     }) else {
-        return fit(&reason, room);
+        let quiet = quiet_end(overview, now);
+        let Some(text) = reason.strip_suffix(&quiet) else {
+            return fit(&reason, room);
+        };
+        let before = room.saturating_sub(width(&quiet));
+        if !quiet.is_empty() && width(text) > before && before < SHORTEST_BEFORE_QUIET {
+            return fit(quiet.trim_start_matches(" · "), room);
+        }
+        return format!("{}{quiet}", fit(text, before));
     };
     let name = fit(name, room.saturating_sub(width(rest)));
     fit(format!("{name}{rest}").trim_start(), room)
@@ -254,7 +271,9 @@ impl Progress {
         let reviewed = overview.previous_state == Some(TaskState::NeedsReview);
         match overview.task.state {
             TaskState::Queued | TaskState::Cleaned | TaskState::Dropped => with("·", "·", "·"),
-            TaskState::Preparing | TaskState::Running => steps(Mark::Runs, Mark::Still("·"), "·"),
+            TaskState::Preparing | TaskState::Running => {
+                steps(mark(overview), Mark::Still("·"), "·")
+            }
             TaskState::Verifying => steps(Mark::Still("✓"), mark(overview), "·"),
             TaskState::NeedsReview => with("✓", "✓", "?"),
             TaskState::Failed if reviewed => with("✓", "✓", "✗"),
@@ -398,8 +417,6 @@ pub(crate) fn draw(
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
     use nook_core::event::{PullRequest, PushFailed};
     use nook_core::issue::Issue;
     use nook_core::subscription::TaskOverview;
@@ -413,14 +430,15 @@ mod tests {
     use ratatui::layout::Rect;
 
     use super::{
-        CARD_HEIGHT, Progress, age, draw, fit_reason, mark, reason, state_hue, title,
+        CARD_HEIGHT, Progress, draw, fit_reason, hue_of, mark, reason, state_hue, title,
         waits_on_pull_request,
     };
     use crate::app::Group;
     use crate::canvas::Canvas;
     use crate::fixtures::{
-        LANGUAGES, conflicting, github, in_state, now, pull_request, task, unreachable_for,
-        verifying, waiting, with_check, with_review, with_status,
+        LANGUAGES, conflicting, github, in_state, now, pull_request, quiet_for, task,
+        unreachable_for, verifying, waiting, waits_for_the_user, with_check, with_review,
+        with_status,
     };
     use crate::motion::{Mark, Motion};
     use crate::parts::Look;
@@ -428,18 +446,75 @@ mod tests {
     use crate::theme::{Depth, Hue, Scheme, Theme};
 
     #[test]
-    fn an_age_is_in_the_largest_whole_unit() {
-        let ago = |seconds| age(now() - Duration::from_secs(seconds), now());
+    fn a_task_that_runs_says_how_long_it_is_quiet() {
+        let said = |overview, seconds| reason(&quiet_for(overview, seconds), now());
+        let agent = || task(1, TaskState::Running, "ready", 600);
+        let talk = || TaskOverview {
+            interactive: true,
+            ..agent()
+        };
+        assert_eq!(said(agent(), 59), "the agent works");
+        assert_eq!(said(agent(), 60), "the agent works · quiet 1m");
+        assert_eq!(said(agent(), 299), "the agent works · quiet 4m");
+        assert_eq!(said(talk(), 240), "talking with you · quiet 4m");
+        let gate = said(verifying(1, (2, 4, "lint"), 600), 240);
+        assert_eq!(gate, "gate 2 of 4: lint · quiet 4m");
 
-        assert_eq!(ago(0), "0s");
-        assert_eq!(ago(40), "40s");
-        assert_eq!(ago(59), "59s");
-        assert_eq!(ago(60), "1m");
-        assert_eq!(ago(12 * 60 + 59), "12m");
-        assert_eq!(ago(3599), "59m");
-        assert_eq!(ago(5 * 3600), "5h");
-        assert_eq!(ago(86399), "23h");
-        assert_eq!(ago(3 * 86400 + 5), "3d");
+        // It still works.
+        let quiet = quiet_for(talk(), 240);
+        assert_eq!(mark(&quiet), Mark::Runs);
+        assert_eq!(hue_of(&quiet), Hue::Mauve);
+        assert_eq!(Group::of(&quiet), Some(Group::Working));
+        assert_eq!(
+            card(&quiet_for(agent(), 240), 33)[2..],
+            [
+                "│ the agent works · quiet 4m    │",
+                "╰ ▸agent ·gates ·you ·PR ───────╯",
+            ]
+        );
+    }
+
+    #[test]
+    fn the_name_of_a_gate_is_cut_before_how_long_it_is_quiet() {
+        let gate = quiet_for(verifying(1, (2, 4, "integration"), 600), 240);
+        let fitted = |room| fit_reason(&gate, now(), room, true);
+        assert_eq!(fitted(35), "gate 2 of 4: integration · quiet 4m");
+        assert_eq!(fitted(34), "gate 2 of 4: integrati… · quiet 4m");
+        assert_eq!(fitted(23), "gate 2 of 4… · quiet 4m");
+        assert_eq!(fitted(22), "quiet 4m");
+        let agent = quiet_for(task(1, TaskState::Running, "ready", 600), 240);
+        let fitted = |room| fit_reason(&agent, now(), room, true);
+        assert_eq!(fitted(26), "the agent works · quiet 4m");
+        assert_eq!(fitted(25), "the agent wor… · quiet 4m");
+        assert_eq!(fitted(16), "quiet 4m");
+        for (language, name) in LANGUAGES {
+            let gate = quiet_for(verifying(1, (2, 4, name), 600), 240);
+            for room in 0..60 {
+                let text = fit_reason(&gate, now(), room, true);
+                assert!(width(&text) <= room, "{language}, {room}: {text}");
+                let is_whole = text.ends_with("quiet 4m");
+                assert_eq!(is_whole, room >= 8, "{language}, {room}: {text}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_task_whose_agent_waits_needs_the_user_and_says_so() {
+        let overview = waits_for_the_user(1);
+        assert_eq!(overview.task.state, TaskState::Running);
+        assert_eq!(Group::of(&overview), Some(Group::NeedsYou));
+        assert_eq!(mark(&overview), Mark::Still("?"));
+        assert_eq!(state_hue(&overview), Hue::Yellow);
+        assert_eq!(hue_of(&overview), Hue::Yellow);
+        assert_eq!(
+            card(&overview, 33),
+            [
+                "╭─ ? 1 ─────────────────── 10m ─╮",
+                "│ Task number 1                 │",
+                "│ waits for you                 │",
+                "╰ ?agent ·gates ·you ·PR ───────╯",
+            ]
+        );
     }
 
     #[test]
@@ -479,11 +554,6 @@ mod tests {
         }
         let without = task(7, TaskState::Failed, "exit code 1", 1);
         assert_eq!(reason(&without, now()), "exit code 1");
-    }
-
-    #[test]
-    fn a_time_in_the_future_is_0s() {
-        assert_eq!(age(now() + Duration::from_secs(90), now()), "0s");
     }
 
     #[test]

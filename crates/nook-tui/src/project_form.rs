@@ -624,9 +624,7 @@ mod tests {
     use super::{Added, Change, Changed, How, PATH_HINT, ProjectForm, Row, name_of, path_of};
     use crate::app::{App, Bottom, Update};
     use crate::asker::{Answer, Ask, Work};
-    use crate::fixtures::{
-        HOME, managing, project, projects_app, render, repositories, task, text,
-    };
+    use crate::fixtures::*;
     use crate::theme::Scheme;
 
     fn name(name: &str) -> ProjectName {

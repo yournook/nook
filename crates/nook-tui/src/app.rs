@@ -931,7 +931,7 @@ mod tests {
 
     use super::{App, Bottom, Link, Update};
     use crate::asker::{Answer, Ask};
-    use crate::fixtures::{act, give_results, press_keys, results, spaces, task};
+    use crate::fixtures::*;
     use crate::form::Purpose;
     use crate::reader::Read;
     use crate::session::Command;
@@ -1324,10 +1324,7 @@ mod pull_request_tests {
     use ratatui::crossterm::event::{Event, KeyCode};
 
     use super::{App, Board, Group, Update};
-    use crate::fixtures::{
-        act, app, conflicting, from_daemon, github, in_state, now, observe, put, render, render_at,
-        task, text, with_check, with_review, with_status,
-    };
+    use crate::fixtures::*;
     use crate::theme::Scheme;
 
     fn ids(board: &Board, group: Group) -> Vec<u64> {

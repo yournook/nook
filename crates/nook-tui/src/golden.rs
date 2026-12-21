@@ -8,7 +8,7 @@ use std::time::Duration;
 use nook_core::config::OnFail;
 use nook_core::event::{Decider, Decision, Verdict};
 use nook_core::protocol::Response;
-use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
+use nook_core::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::assert_golden;
@@ -22,17 +22,7 @@ use crate::app::App;
 use crate::asker::Answer;
 use crate::canvas::Canvas;
 use crate::field::Field;
-use crate::fixtures::{
-    LANGUAGES, LONG_PROMPT, app, asked_screens, changed, checked, did_not_finish, failed_after,
-    failed_and_in_conflict, first_try, four_projects, github, give_results, in_state,
-    last_gate_waits, like_the_design, like_the_design_and_quiet, like_the_design_and_run_again,
-    like_the_design_with_pull_requests, main_moved_on, managing, many_projects,
-    mika_asks_for_changes, named, no_plan, no_project, note_screens, now, open, other_commits,
-    press_keys, pull_request, pull_request_of_a_retry, put, ready_pull_requests, render, render_at,
-    results, review_details, second_gate_failed, several_signals, talk_to, talking_like_the_design,
-    task, tell, test_fails_on_github, text, text_like_the_design, third_gate_runs, usage,
-    verifying, waits_for_the_user, with_check, with_review,
-};
+use crate::fixtures::*;
 use crate::help::Topic;
 use crate::parts::control;
 use crate::project_form::Change;
@@ -152,27 +142,52 @@ fn golden(name: &str, themes: &[&str], tasks: &[TaskOverview], moves: usize, siz
 
 /// The screen of the app that `make` gives, in some of the [`THEMES`].
 fn golden_of(name: &str, themes: &[&str], size: (u16, u16), make: impl Fn() -> App) {
-    for (theme_name, scheme, depth) in THEMES {
-        if !themes.contains(&theme_name) {
-            continue;
+    for theme in THEMES {
+        if themes.contains(&theme.0) {
+            golden_in(name, theme, size, make());
         }
-        let mut app = make();
-        app.theme = Theme::new(scheme, depth);
-        let buffer = render(&mut app, size.0, size.1);
-        let file = format!(
-            "{}/tests/golden/{name}-{}x{}-{theme_name}.txt",
-            env!("CARGO_MANIFEST_DIR"),
-            size.0,
-            size.1
-        );
-        assert_golden(&file, &describe(&buffer, app.theme));
+    }
+}
+
+/// The screen of `app` in one of the [`THEMES`].
+fn golden_in(
+    name: &str,
+    (theme_name, scheme, depth): (&str, Scheme, Depth),
+    size: (u16, u16),
+    mut app: App,
+) {
+    app.theme = Theme::new(scheme, depth);
+    let buffer = render(&mut app, size.0, size.1);
+    let file = format!(
+        "{}/tests/golden/{name}-{}x{}-{theme_name}.txt",
+        env!("CARGO_MANIFEST_DIR"),
+        size.0,
+        size.1
+    );
+    assert_golden(&file, &describe(&buffer, app.theme));
+}
+
+/// The screens that a feature gives by name, for these files and for the pictures, in
+/// some of the [`THEMES`]. The test that calls this can be next to the screens.
+pub(crate) fn golden_screens(
+    themes: &[&str],
+    screens: impl Fn(Scheme, (u16, u16)) -> Vec<(&'static str, App)>,
+) {
+    for size in SIZES {
+        for theme in THEMES {
+            if themes.contains(&theme.0) {
+                for (name, app) in screens(Scheme::Dark, size) {
+                    golden_in(name, theme, size, app);
+                }
+            }
+        }
     }
 }
 
 /// What has to be looked at in every theme, and what in one with colors and in the
 /// one without.
-const ALL: [&str; 4] = ["dark", "light", "256", "plain"];
-const TWO: [&str; 2] = ["dark", "plain"];
+pub(crate) const ALL: [&str; 4] = ["dark", "light", "256", "plain"];
+pub(crate) const TWO: [&str; 2] = ["dark", "plain"];
 
 #[test]
 fn a_board_with_no_task_says_how_to_start_one() {
@@ -282,30 +297,12 @@ fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
 
 #[test]
 fn what_was_asked_has_every_run_and_what_nook_added() {
-    for size in SIZES {
-        for at in 0..4 {
-            let screen = || {
-                asked_screens(Scheme::Dark, size)
-                    .into_iter()
-                    .nth(at)
-                    .unwrap()
-            };
-            golden_of(screen().0, &ALL, size, || screen().1);
-        }
-    }
+    golden_screens(&ALL, asked_screens);
 }
 
 #[test]
 fn a_note_of_the_agent_is_on_the_card_in_the_details_and_in_the_question() {
-    for size in SIZES {
-        for at in 0..5 {
-            let screen = || {
-                let mut screens = note_screens(Scheme::Dark, size).into_iter();
-                screens.nth(at).unwrap()
-            };
-            golden_of(screen().0, &ALL, size, || screen().1);
-        }
-    }
+    golden_screens(&ALL, note_screens);
 }
 
 #[test]
@@ -414,10 +411,8 @@ fn the_cards_say_whether_each_pull_request_can_be_merged() {
 
 #[test]
 fn the_details_of_a_pull_request_say_what_github_says_and_what_waits_for_the_user() {
+    golden_screens(&TWO, pull_request_screens);
     let cases = [
-        ("details-pull-request-changes", mika_asks_for_changes()),
-        ("details-pull-request-failed", test_fails_on_github()),
-        ("details-pull-request-conflict", main_moved_on()),
         (
             "details-pull-request-running",
             with_check(github(), "lint", PullRequestCheckOutcome::Running),
@@ -426,30 +421,12 @@ fn the_details_of_a_pull_request_say_what_github_says_and_what_waits_for_the_use
             "details-pull-request-approved",
             with_review(github(), "mika", ReviewVerdict::Approved, false),
         ),
-        ("details-pull-request-other-commits", other_commits()),
     ];
-    let fixes = [
-        ("fix-pull-request", failed_and_in_conflict()),
-        ("fix-closed", in_state(github(), PullRequestState::Closed)),
-    ];
-    for (name, status) in fixes {
-        let make = |size| review_details(Scheme::Dark, size, status.clone());
-        after_keys(name, &TWO, make, "t");
-    }
-    let make = |size| {
-        let mut app = review_details(Scheme::Dark, size, failed_and_in_conflict());
-        press_keys(&mut app, "t");
-        render(&mut app, size.0, size.1);
-        app
-    };
-    after_keys("fix-edit", &TWO, make, "e");
     let ready = with_review(github(), "mika", ReviewVerdict::Approved, false);
     let make = |size| review_details(Scheme::Dark, size, ready.clone());
     after_keys("merge", &ALL, make, "m");
     after_keys("close", &TWO, make, "X");
     after_keys("show-pull-request", &ALL, make, "P");
-    let changes = |size| review_details(Scheme::Dark, size, mika_asks_for_changes());
-    after_keys("show-pull-request-changes", &TWO, changes, "P");
     after_keys("show-issue", &ALL, like_the_pictures, "P");
     for (name, status) in cases {
         for size in SIZES {

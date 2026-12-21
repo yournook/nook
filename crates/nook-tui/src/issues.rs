@@ -311,9 +311,7 @@ mod tests {
 
     use crate::app::{App, Bottom};
     use crate::asker::{Answer, Ask};
-    use crate::fixtures::{
-        app, issue, issues, named, open, pull_request, render, results, talk_to, task, text,
-    };
+    use crate::fixtures::*;
     use crate::form::Row;
     use crate::issues::Way;
     use crate::parts::control;

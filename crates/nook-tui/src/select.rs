@@ -656,10 +656,7 @@ mod tests {
     use unicode_segmentation::UnicodeSegmentation;
 
     use crate::app::{App, Bottom};
-    use crate::fixtures::{
-        LANGUAGES, answer, app, changed, now, open, render, render_at, results, several_signals,
-        talk_to, talking_like_the_design, task, tell, text, with_a_note,
-    };
+    use crate::fixtures::*;
     use crate::reader::{Piece, Read};
     use crate::said::STAYS;
     use crate::session::{Command, What};

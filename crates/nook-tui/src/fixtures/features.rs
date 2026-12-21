@@ -1,0 +1,16 @@
+//! The names of every feature, so that they can be used from `crate::fixtures`.
+
+// One line for each feature, sorted by name.
+pub(crate) use super::activity::*;
+pub(crate) use super::asked::*;
+pub(crate) use super::design::*;
+pub(crate) use super::fix::*;
+pub(crate) use super::gate::*;
+pub(crate) use super::issue::*;
+pub(crate) use super::note::*;
+pub(crate) use super::project::*;
+pub(crate) use super::pull_request::*;
+pub(crate) use super::retry::*;
+pub(crate) use super::signals::*;
+pub(crate) use super::talk::*;
+pub(crate) use super::usage::*;

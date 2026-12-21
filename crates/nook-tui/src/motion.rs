@@ -85,10 +85,7 @@ mod tests {
 
     use super::{AT_REST, Mark, Motion, TURN};
     use crate::app::App;
-    use crate::fixtures::{
-        app, give_results, last_gate_waits, named, now, open, render_at, task, text,
-        third_gate_runs, verifying,
-    };
+    use crate::fixtures::*;
     use crate::projects::LIST_WIDTH;
     use crate::screen::Screen;
     use crate::text::width;

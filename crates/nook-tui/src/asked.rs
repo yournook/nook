@@ -247,10 +247,7 @@ mod tests {
 
     use super::{Added, lines, name, whole};
     use crate::app::App;
-    use crate::fixtures::{
-        agent_run, answer, app, asked_in, controls, fix_run, issue, named, open, press_keys,
-        render, results, task, text,
-    };
+    use crate::fixtures::*;
     use crate::theme::Scheme;
 
     const POTETO: &str = "/pstack:poteto-mode";

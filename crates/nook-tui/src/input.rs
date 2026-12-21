@@ -576,10 +576,7 @@ mod tests {
     };
 
     use crate::app::{App, Bottom};
-    use crate::fixtures::{
-        app, checked, give_results, like_the_design, managing, open, put, render, results,
-        talking_like_the_design, task, text, verifying,
-    };
+    use crate::fixtures::*;
     use crate::reader::Source;
     use crate::theme::Scheme;
     use nook_core::config::OnFail;

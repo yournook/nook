@@ -56,7 +56,7 @@ mod tests {
     use super::STAYS;
     use crate::app::{App, Bottom, LeaveKey};
     use crate::field::Field;
-    use crate::fixtures::{LANGUAGES, app, managing, now, render_at, task, text};
+    use crate::fixtures::*;
     use crate::projects::LIST_WIDTH;
     use crate::text::width;
     use crate::theme::Scheme;

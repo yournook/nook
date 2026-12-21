@@ -1089,12 +1089,7 @@ mod tests {
     use super::column_widths;
     use crate::app::{App, Update};
     use crate::details::Pane;
-    use crate::fixtures::{
-        app, blank_app, checked, conflicting, controls, from_daemon, github, give_results, issue,
-        last_gate_waits, named, now, open, ready_pull_requests, render, results,
-        second_gate_failed, several_signals, task, text, third_gate_runs, unfinished, verifying,
-        with_check, with_review, with_status, without_names,
-    };
+    use crate::fixtures::*;
     use crate::reader::Results;
     use crate::theme::Scheme;
 

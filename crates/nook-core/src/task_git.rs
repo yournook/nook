@@ -454,7 +454,7 @@ impl TaskGit {
         let index = self.index.with_extension("submodule");
         let git = |args: &[&str]| {
             self.git_in(&dir, &index, args)
-                .env(ALTERNATES, &objects)
+                .env(ALTERNATES, alternate(&objects))
                 .attributes_from(commit)
         };
         remove(&index)?;

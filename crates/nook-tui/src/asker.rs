@@ -21,7 +21,10 @@ use nook_core::paths::NookDir;
 use nook_core::project::{
     self, DisplayName, Project, ProjectError, ProjectName, Registration, Registry,
 };
-use nook_core::protocol::{Request, Response};
+use nook_core::protocol::{
+    DraftIssue, ListIssues, PlanFix, PlanMerge, PlanPullRequest, RemoveProject, Request, Response,
+    ShownChanges,
+};
 use nook_core::pull_request::{MergePlan, Plan};
 use nook_core::repositories;
 use nook_core::task::TaskId;
@@ -228,12 +231,15 @@ pub(crate) fn serve(nook: &NookDir, asks: &Receiver<Ask>, updates: &Sender<Messa
                     task,
                 } => Answer::Plan {
                     form,
-                    plan: send(&nook, &Request::PlanPullRequest { project, task })
-                        .and_then(|response| match response {
-                            Response::PullRequestPlan(plan) => Ok(plan),
-                            other => Err(unexpected(other)),
-                        })
-                        .map_err(|error| format!("{error:#}")),
+                    plan: send(
+                        &nook,
+                        &Request::PlanPullRequest(PlanPullRequest { project, task }),
+                    )
+                    .and_then(|response| match response {
+                        Response::PullRequestPlan(plan) => Ok(plan),
+                        other => Err(unexpected(other)),
+                    })
+                    .map_err(|error| format!("{error:#}")),
                 },
                 Ask::MergePlan {
                     form,
@@ -262,7 +268,7 @@ pub(crate) fn serve(nook: &NookDir, asks: &Receiver<Ask>, updates: &Sender<Messa
                 },
                 Ask::Issues { form, project } => Answer::Issues {
                     form,
-                    issues: send(&nook, &Request::ListIssues { project })
+                    issues: send(&nook, &Request::ListIssues(ListIssues { project }))
                         .and_then(|response| match response {
                             Response::OpenIssues(issues) => Ok(issues),
                             other => Err(unexpected(other)),
@@ -304,10 +310,10 @@ pub(crate) fn serve(nook: &NookDir, asks: &Receiver<Ask>, updates: &Sender<Messa
                 Ask::Changes { talk, request } => Answer::Changes {
                     talk,
                     answer: match send(&nook, &request) {
-                        Ok(Response::Changes {
+                        Ok(Response::Changes(ShownChanges {
                             computation,
                             changes,
-                        }) => Ok((computation, changes)),
+                        })) => Ok((computation, changes)),
                         Ok(other) => Err(unexpected(other).to_string()),
                         Err(error) => Err(format!("{error:#}")),
                     },
@@ -325,7 +331,7 @@ fn draft_issue(
     task: TaskId,
     run: Option<u32>,
 ) -> Result<Box<IssueDraft>, String> {
-    let request = Request::DraftIssue { project, task, run };
+    let request = Request::DraftIssue(DraftIssue { project, task, run });
     match send(nook, &request).map_err(said)? {
         Response::IssueDraft(draft) => Ok(draft),
         other => Err(unexpected(other).to_string()),
@@ -337,14 +343,14 @@ fn plan_merge(
     project: ProjectName,
     task: TaskId,
 ) -> Result<Box<MergePlan>, String> {
-    match send(nook, &Request::PlanMerge { project, task }).map_err(said)? {
+    match send(nook, &Request::PlanMerge(PlanMerge { project, task })).map_err(said)? {
         Response::MergePlan(plan) => Ok(plan),
         other => Err(unexpected(other).to_string()),
     }
 }
 
 fn plan_fix(nook: &NookDir, project: ProjectName, task: TaskId) -> Result<Box<FixPlan>, String> {
-    match send(nook, &Request::PlanFix { project, task }).map_err(said)? {
+    match send(nook, &Request::PlanFix(PlanFix { project, task })).map_err(said)? {
         Response::FixPlan(plan) => Ok(plan),
         other => Err(unexpected(other).to_string()),
     }
@@ -403,7 +409,7 @@ pub(crate) fn change_projects(nook: &NookDir, work: Work) -> Result<Changed, Str
             None
         }
         Work::Remove(project) => {
-            match send(nook, &Request::RemoveProject { project }).map_err(said)? {
+            match send(nook, &Request::RemoveProject(RemoveProject { project })).map_err(said)? {
                 Response::ProjectRemoved => {}
                 other => return Err(unexpected(other).to_string()),
             }

@@ -4,6 +4,8 @@
 //! `nook status --json` prints them as they are. `docs/status-json.md`
 //! describes that output, so a change here has to update it.
 
+pub(crate) mod protocol;
+
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -85,7 +87,8 @@ impl From<Task> for TaskReport {
     }
 }
 
-/// A task with everything that was recorded about its result so far.
+/// A task with everything that was recorded about its result so far. The answer to
+/// [`Request::ShowTask`](crate::protocol::Request::ShowTask).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskDetails {
     /// The task in short.

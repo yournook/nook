@@ -8,6 +8,7 @@
 
 mod error;
 pub(crate) mod event;
+pub(crate) mod protocol;
 
 use std::path::{Path, PathBuf};
 

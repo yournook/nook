@@ -1,0 +1,1 @@
+{"type":"event","seq":12,"task":7,"recorded_at_ms":1700000000012,"kind":"worktree_prepared","data":{"copied":[{"path":".env","sha256":"5ec2e7"}],"shared":[{"path":"target","target":"/repo/target"}]}}

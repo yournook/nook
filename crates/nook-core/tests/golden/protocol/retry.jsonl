@@ -1,0 +1,2 @@
+{"type":"retry_task","project":"app","task":7}
+{"type":"retry_task","project":"app","task":7,"prompt":"fix the lint","agent":"plain"}

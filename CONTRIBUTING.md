@@ -31,7 +31,13 @@ What belongs to one feature is in files of its own, and a shared file has one li
   - The match in `describe` in `crates/nook-core/src/status.rs`, for the details of a task.
   - The match in `apply_to_tasks` in `crates/nook-core/src/store.rs`, for the table of tasks.
 
-  A new kind also needs a migration in `store.rs`, a higher `PROTOCOL_VERSION`, and a sample in `sample_events` in `crates/nook-core/src/protocol.rs`. The documentation of `event.rs` says why.
+  A new kind also needs a migration in `store.rs`, a higher `PROTOCOL_VERSION`, and a sample in `samples` at the end of the same `event.rs` of the feature, with any `seq`. The documentation of `crates/nook-core/src/event.rs` says why.
+- **A request:** put a struct with its fields into the `protocol.rs` next to the code of the feature, such as `crates/nook-core/src/recheck/protocol.rs`. Say there what it asks for and what the answer is, give it a `handle` that does it, and add a sample to `samples` at the end of the file. Then add one line to `Request` in `crates/nook-core/src/protocol.rs` and one to `Engine::handle` in `crates/nook-core/src/engine.rs`.
+- **A response:** put its struct and a sample into the same `protocol.rs`. Then add one line to `Response` in `crates/nook-core/src/protocol.rs` and one to the last arm of `LiveTasks::apply` in `crates/nook-core/src/subscription.rs`. A request that changes a task needs none, because it answers with `Response::Task`.
+
+The first request or response of a feature needs its `protocol.rs`, `pub(crate) mod protocol;` and `pub use protocol::…;` in the module of the feature, and the path of the struct in the line of `Request` or `Response`, such as `SetReminder(crate::reminder::SetReminder)`. The first sample of a feature, also that of an event, needs one line in `features` in `crates/nook-core/src/protocol/samples.rs`.
+
+The JSON of all samples of a feature is in `crates/nook-core/tests/golden/protocol/<feature>.jsonl`. `UPDATE_GOLDEN=1 cargo test -p nook-core --lib protocol::` writes it. A test fails if a request, a response, or an event has no sample.
 
 ## Code of Conduct
 

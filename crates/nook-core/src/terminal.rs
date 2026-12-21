@@ -15,6 +15,7 @@
 //! clients. The session has ended when the host is dropped.
 
 mod error;
+pub(crate) mod protocol;
 
 use std::convert::Infallible;
 use std::fs::{self, File, OpenOptions};
@@ -36,7 +37,7 @@ use tokio::time::timeout;
 
 use crate::Error;
 use crate::activity::{Session, Watch};
-use crate::protocol::Response;
+use crate::protocol::{Response, SessionOutput};
 
 /// The most bytes that are read from a terminal or a recording at once.
 const CHUNK: usize = 16 * 1024;
@@ -444,7 +445,7 @@ impl Screen<'_> {
         };
         logged
             .inspect_err(|_| self.recording = None)
-            .and_then(|()| self.record(&Response::SessionOutput { bytes }))
+            .and_then(|()| self.record(&Response::SessionOutput(SessionOutput { bytes })))
     }
 
     /// Records `message`. The first failure is returned, and nothing is recorded
@@ -463,12 +464,15 @@ impl Screen<'_> {
 mod tests {
     use nook_test_support::TempHome;
 
-    use super::{CHUNK, Error, Host, Recording, Response, TerminalError, TerminalSize, channel};
+    use super::{
+        CHUNK, Error, Host, Recording, Response, SessionOutput, TerminalError, TerminalSize,
+        channel,
+    };
 
     fn output(len: usize) -> Response {
-        Response::SessionOutput {
+        Response::SessionOutput(SessionOutput {
             bytes: vec![b'x'; len],
-        }
+        })
     }
 
     #[tokio::test]

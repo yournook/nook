@@ -130,3 +130,51 @@ impl SignalKind {
         }
     }
 }
+
+#[cfg(test)]
+pub(crate) mod samples {
+    use super::{Signal, SignalKind, SignalsFound, Subject};
+    use crate::event::Event;
+    use crate::protocol::Response;
+    use crate::protocol::samples::sample_recorded;
+
+    /// One signal without a subject and one with each subject.
+    pub(crate) fn sample_signals() -> Vec<Signal> {
+        let subjects = [
+            None,
+            Some(Subject::File {
+                path: "src/lib.rs".to_owned(),
+                line: Some(12),
+            }),
+            Some(Subject::File {
+                path: "src/lib.rs".to_owned(),
+                line: None,
+            }),
+            Some(Subject::Check {
+                name: "test".to_owned(),
+            }),
+            Some(Subject::Ref {
+                name: "refs/heads/main".to_owned(),
+                old: Some("ba5e".to_owned()),
+                new: None,
+            }),
+            Some(Subject::Note { run: 2 }),
+        ];
+        subjects
+            .map(|subject| Signal {
+                kind: SignalKind::NothingChanged,
+                subject,
+                detail: "nothing changed compared to the base commit ba5e".to_owned(),
+            })
+            .to_vec()
+    }
+
+    pub(crate) fn all() -> Vec<Response> {
+        vec![sample_recorded(
+            16,
+            Event::SignalsFound(SignalsFound {
+                signals: sample_signals(),
+            }),
+        )]
+    }
+}

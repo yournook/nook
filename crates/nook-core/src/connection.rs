@@ -246,7 +246,7 @@ mod tests {
     use super::{Closed, Line, read_line, serve};
     use crate::engine::Engine;
     use crate::paths::NookDir;
-    use crate::protocol::{ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Response};
+    use crate::protocol::{ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Response, Snapshot};
     use crate::scheduler::Scheduler;
     use crate::store::EventStore;
 
@@ -482,7 +482,10 @@ mod tests {
                 responses.push(serde_json::from_str::<Response>(&line).unwrap());
             }
             assert!(matches!(responses[0], Response::Welcome { .. }));
-            assert!(matches!(responses[1], Response::Snapshot { seq: 0, .. }));
+            assert!(matches!(
+                responses[1],
+                Response::Snapshot(Snapshot { seq: 0, .. })
+            ));
             assert!(matches!(responses[2], Response::Slots(_)));
             write.shutdown().await.unwrap();
         };

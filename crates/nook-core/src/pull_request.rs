@@ -21,6 +21,7 @@ mod answer;
 mod end;
 mod error;
 pub(crate) mod event;
+pub(crate) mod protocol;
 mod readiness;
 mod status;
 
@@ -92,7 +93,8 @@ pub struct Target {
     pub pull_request: Option<u64>,
 }
 
-/// What opening a pull request for a task would do.
+/// What opening a pull request for a task would do. The answer to
+/// [`Request::PlanPullRequest`](crate::protocol::Request::PlanPullRequest).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Plan {
     /// What the user has to confirm.

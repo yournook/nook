@@ -647,7 +647,7 @@ mod tests {
 
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
-    use nook_core::protocol::Response;
+    use nook_core::protocol::{Response, SessionOutput};
     use nook_core::task::TaskState;
     use ratatui::crossterm::event::{
         Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
@@ -698,7 +698,10 @@ mod tests {
 
     fn print(app: &mut App, output: &str) {
         let bytes = output.as_bytes().to_vec();
-        tell(app, What::Message(Response::SessionOutput { bytes }));
+        tell(
+            app,
+            What::Message(Response::SessionOutput(SessionOutput { bytes })),
+        );
     }
 
     fn draw(app: &mut App) -> String {

@@ -15,7 +15,9 @@ use std::time::Duration;
 use nook_core::event::{CheckStarted, Event, RecordedEvent};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
+use nook_core::protocol::{
+    ErrorCode, Interrupt, PROTOCOL_VERSION, Request, Response, Run, Snapshot, Subscribe, Wait,
+};
 use nook_core::status::TaskReport;
 use nook_core::store::EventStore;
 use nook_core::subscription::{Slots, TaskOverview};
@@ -132,7 +134,7 @@ impl Client {
     }
 
     fn run(&mut self, project: &ProjectName, prompt: &str) -> TaskReport {
-        let response = self.request(&Request::Run {
+        let response = self.request(&Request::Run(Run {
             project: project.clone(),
             branch: None,
             agent: None,
@@ -140,7 +142,7 @@ impl Client {
             prompt: prompt.to_owned(),
             issue: None,
             title: None,
-        });
+        }));
         let Response::Task(task) = response else {
             panic!("expected a task, got {response:?}");
         };
@@ -148,19 +150,19 @@ impl Client {
     }
 
     fn interrupt(&mut self, project: &ProjectName, task: TaskId) {
-        let response = self.request(&Request::Interrupt {
+        let response = self.request(&Request::Interrupt(Interrupt {
             project: project.clone(),
             task,
-        });
+        }));
         assert_eq!(response, Response::InterruptRequested);
     }
 
     /// Waits until the task has ended.
     fn wait(&mut self, project: &ProjectName, task: TaskId) -> TaskReport {
-        let response = self.request(&Request::Wait {
+        let response = self.request(&Request::Wait(Wait {
             project: project.clone(),
             task,
-        });
+        }));
         let Response::Task(task) = response else {
             panic!("expected a task, got {response:?}");
         };
@@ -169,10 +171,10 @@ impl Client {
 
     /// Asks to follow `project`, and reads nothing.
     fn send_subscribe(&mut self, project: &ProjectName, after: Option<u64>) {
-        self.send(&Request::Subscribe {
+        self.send(&Request::Subscribe(Subscribe {
             project: project.clone(),
             after,
-        });
+        }));
     }
 }
 
@@ -199,7 +201,7 @@ impl Received {
 
     fn absorb(&mut self, response: Response) {
         match response {
-            Response::Snapshot { seq, tasks } => {
+            Response::Snapshot(Snapshot { seq, tasks }) => {
                 assert!(
                     self.snapshot.is_none() && self.events.is_empty() && self.slots.is_empty(),
                     "a snapshot comes first, and only once"
@@ -881,17 +883,17 @@ fn a_subscription_that_is_refused_is_an_error_and_the_connection_goes_on() {
     let project = world.project("app", &FakeAgent::new(), 1, &[]);
     let mut client = world.client();
 
-    let beyond = client.request(&Request::Subscribe {
+    let beyond = client.request(&Request::Subscribe(Subscribe {
         project: project.name.clone(),
         after: Some(1),
-    });
+    }));
     assert_eq!(error_code(beyond), ErrorCode::RequestFailed);
     assert_eq!(client.request(&Request::Ping), Response::Pong);
 
-    let unknown = client.request(&Request::Subscribe {
+    let unknown = client.request(&Request::Subscribe(Subscribe {
         project: "nobody".parse().expect("the name is valid"),
         after: None,
-    });
+    }));
     assert_eq!(error_code(unknown), ErrorCode::RequestFailed);
     assert_eq!(client.request(&Request::Ping), Response::Pong);
 }

@@ -32,3 +32,27 @@ pub struct MatchedRiskRule {
     /// The paths of the files, relative to the repository root. Never empty.
     pub files: Vec<String>,
 }
+
+#[cfg(test)]
+pub(crate) mod samples {
+    use super::{MatchedRiskRule, Risk};
+    use crate::config::RiskLevel;
+    use crate::event::Event;
+    use crate::protocol::Response;
+    use crate::protocol::samples::sample_recorded;
+
+    pub(crate) fn sample_risk() -> Risk {
+        Risk {
+            level: RiskLevel::High,
+            rules: vec![MatchedRiskRule {
+                level: RiskLevel::High,
+                reason: "dependency change".to_owned(),
+                files: vec!["Cargo.lock".to_owned()],
+            }],
+        }
+    }
+
+    pub(crate) fn all() -> Vec<Response> {
+        vec![sample_recorded(19, Event::RiskJudged(sample_risk()))]
+    }
+}

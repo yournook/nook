@@ -31,3 +31,23 @@ impl AgentNote {
         }
     }
 }
+
+#[cfg(test)]
+pub(crate) mod samples {
+    use super::AgentNote;
+    use crate::event::Event;
+    use crate::protocol::Response;
+    use crate::protocol::samples::sample_recorded;
+
+    pub(crate) fn sample_note() -> AgentNote {
+        AgentNote {
+            text: "the docs\nare wrong".to_owned(),
+            is_cut: false,
+            is_complete: true,
+        }
+    }
+
+    pub(crate) fn all() -> Vec<Response> {
+        vec![sample_recorded(15, Event::NoteLeft(sample_note()))]
+    }
+}

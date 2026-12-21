@@ -24,3 +24,28 @@ pub struct NoteIssue {
     /// Its page.
     pub url: String,
 }
+
+#[cfg(test)]
+pub(crate) mod samples {
+    use super::{IssueOpened, NoteIssue};
+    use crate::event::Event;
+    use crate::protocol::Response;
+    use crate::protocol::samples::sample_recorded;
+
+    pub(crate) fn sample_issue_opened() -> IssueOpened {
+        IssueOpened {
+            run: 1,
+            issue: NoteIssue {
+                number: 61,
+                url: "https://github.com/yournook/app/issues/61".to_owned(),
+            },
+        }
+    }
+
+    pub(crate) fn all() -> Vec<Response> {
+        vec![sample_recorded(
+            30,
+            Event::IssueOpened(sample_issue_opened()),
+        )]
+    }
+}

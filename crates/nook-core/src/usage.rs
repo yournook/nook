@@ -10,6 +10,7 @@
 //! one has left.
 
 mod claude;
+pub(crate) mod protocol;
 
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -35,7 +36,8 @@ const TRUE_FOR: Duration = Duration::from_mins(30);
 /// From which share on a limit is near, in percent.
 const NEAR: u32 = 80;
 
-/// What is known of the usage now.
+/// What is known of the usage now, for a client that sent
+/// [`Request::WatchUsage`](crate::protocol::Request::WatchUsage).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Usage {
     /// Whether Claude Code is being asked. Before the first answer, this is `true` only

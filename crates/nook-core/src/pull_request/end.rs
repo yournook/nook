@@ -64,7 +64,8 @@ impl fmt::Display for MergeMethod {
     }
 }
 
-/// What merging the pull request of a task would do.
+/// What merging the pull request of a task would do. The answer to
+/// [`Request::PlanMerge`](crate::protocol::Request::PlanMerge).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergePlan {
     /// What the user has to confirm.

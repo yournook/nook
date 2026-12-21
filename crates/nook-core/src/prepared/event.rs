@@ -34,3 +34,27 @@ pub struct SharedLink {
     /// The directory it points to.
     pub target: PathBuf,
 }
+
+#[cfg(test)]
+pub(crate) mod samples {
+    use super::{CopiedFile, SharedLink, WorktreePrepared};
+    use crate::event::Event;
+    use crate::protocol::Response;
+    use crate::protocol::samples::sample_recorded;
+
+    pub(crate) fn all() -> Vec<Response> {
+        vec![sample_recorded(
+            12,
+            Event::WorktreePrepared(WorktreePrepared {
+                copied: vec![CopiedFile {
+                    path: ".env".into(),
+                    sha256: "5ec2e7".to_owned(),
+                }],
+                shared: vec![SharedLink {
+                    path: "target".into(),
+                    target: "/repo/target".into(),
+                }],
+            }),
+        )]
+    }
+}

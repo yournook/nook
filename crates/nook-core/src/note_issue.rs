@@ -7,6 +7,7 @@
 
 mod error;
 pub(crate) mod event;
+pub(crate) mod protocol;
 
 use std::path::Path;
 use std::sync::Mutex;
@@ -25,7 +26,8 @@ use crate::store::EventStore;
 /// Held while an issue is opened, so that a note never gets two.
 pub(crate) static OPENING: Mutex<()> = Mutex::new(());
 
-/// An issue as Nook drafts it from a note, or as the user confirmed it.
+/// An issue as Nook drafts it from a note, or as the user confirmed it. The answer to
+/// [`Request::DraftIssue`](crate::protocol::Request::DraftIssue).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IssueDraft {
     /// The run whose note it is from.

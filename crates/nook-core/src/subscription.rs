@@ -18,6 +18,7 @@
 //! hands out what is new after everything else.
 
 mod error;
+pub(crate) mod protocol;
 
 use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
@@ -35,7 +36,7 @@ use crate::event::{
 };
 use crate::issue::Issue;
 use crate::project::ProjectName;
-use crate::protocol::Response;
+use crate::protocol::{Response, Snapshot, TaskActivity};
 #[cfg(doc)]
 use crate::pull_request::PullRequestError;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
@@ -205,7 +206,7 @@ impl TaskOverview {
     }
 }
 
-/// How many tasks of a project may be active and how many are.
+/// How many tasks of a project may be active and how many are, in a subscription.
 ///
 /// `used` is counted when the message is made. It can be ahead of the events
 /// that the client has received, which then show the same tasks becoming
@@ -237,7 +238,7 @@ impl LiveTasks {
     /// other message is ignored.
     pub fn apply(&mut self, message: Response) {
         match message {
-            Response::Snapshot { tasks, .. } => {
+            Response::Snapshot(Snapshot { tasks, .. }) => {
                 self.tasks = tasks
                     .into_iter()
                     .map(|overview| (overview.task.id, overview))
@@ -245,7 +246,7 @@ impl LiveTasks {
             }
             Response::Event(recorded) => self.fold(*recorded),
             Response::Slots(slots) => self.slots = Some(slots),
-            Response::Activity { task, activity } => {
+            Response::Activity(TaskActivity { task, activity }) => {
                 if let Some(overview) = self.tasks.get_mut(&task) {
                     overview.tell(Some(activity));
                 }
@@ -406,10 +407,10 @@ impl Subscription {
                         overview.tell(self.activities.get(&overview.task.id).copied());
                         overview
                     };
-                    vec![Response::Snapshot {
+                    vec![Response::Snapshot(Snapshot {
                         seq: snapshot.seq,
                         tasks: snapshot.tasks.into_iter().map(overview).collect(),
-                    }]
+                    })]
                 }
                 Some(after) => {
                     let events = self
@@ -439,7 +440,7 @@ impl Subscription {
             let activities = self.scheduler.activities(&self.project).await;
             for (&task, &activity) in &activities {
                 if self.activities.get(&task) != Some(&activity) {
-                    messages.push(Response::Activity { task, activity });
+                    messages.push(Response::Activity(TaskActivity { task, activity }));
                 }
             }
             self.activities = activities;
@@ -483,7 +484,7 @@ mod tests {
         StateChanged, TaskCreated, Verdict,
     };
     use crate::paths::NookDir;
-    use crate::protocol::Response;
+    use crate::protocol::{Response, Snapshot, TaskActivity};
     use crate::pull_request::{
         Mergeability, PullRequestState, PullRequestStatus, PullRequestUnreachable, Rules,
     };
@@ -820,12 +821,12 @@ mod tests {
 
     fn snapshot_message(store: &EventStore) -> Response {
         let snapshot = store.snapshot().unwrap();
-        Response::Snapshot {
+        Response::Snapshot(Snapshot {
             seq: snapshot.seq,
             tasks: { snapshot.tasks.into_iter() }
                 .map(|(task, runs)| TaskOverview::new(task, runs))
                 .collect(),
-        }
+        })
     }
 
     proptest! {
@@ -845,7 +846,7 @@ mod tests {
             }
             let mut live = LiveTasks::default();
             let snapshot = snapshot_message(&store);
-            let Response::Snapshot { seq, .. } = snapshot else { unreachable!() };
+            let Response::Snapshot(Snapshot { seq, .. }) = snapshot else { unreachable!() };
             live.apply(snapshot);
             for operation in &operations[cut..] {
                 run(&mut store, operation);
@@ -854,7 +855,7 @@ mod tests {
                 live.apply(Response::Event(Box::new(recorded)));
             }
 
-            let Response::Snapshot { tasks, .. } = snapshot_message(&store) else {
+            let Response::Snapshot(Snapshot { tasks, .. }) = snapshot_message(&store) else {
                 unreachable!()
             };
             prop_assert_eq!(live.tasks().cloned().collect::<Vec<_>>(), tasks);
@@ -978,13 +979,13 @@ mod tests {
                 task.activity.is_some()
             };
             let before = is_told(&live);
-            live.apply(Response::Activity {
+            live.apply(Response::Activity(TaskActivity {
                 task: id,
                 activity: Activity {
                     last_output: None,
                     waits_for_user: true,
                 },
-            });
+            }));
             (before, is_told(&live))
         };
         let to = |to| Operation::Move {

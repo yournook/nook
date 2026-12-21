@@ -13,3 +13,20 @@ pub struct WorktreeCreated {
     /// are counted against.
     pub base_commit: String,
 }
+
+#[cfg(test)]
+pub(crate) mod samples {
+    use super::WorktreeCreated;
+    use crate::event::Event;
+    use crate::protocol::Response;
+    use crate::protocol::samples::sample_recorded;
+
+    pub(crate) fn all() -> Vec<Response> {
+        vec![sample_recorded(
+            20,
+            Event::WorktreeCreated(WorktreeCreated {
+                base_commit: "ba5e".to_owned(),
+            }),
+        )]
+    }
+}

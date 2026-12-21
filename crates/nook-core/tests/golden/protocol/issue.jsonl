@@ -1,0 +1,4 @@
+{"type":"list_issues","project":"app"}
+{"type":"read_issue","project":"app","number":52}
+{"type":"open_issues","issues":[{"number":52,"url":"https://github.com/yournook/app/issues/52","title":"Fix it","body":"Now.","labels":["bug"]}],"has_more":true}
+{"type":"issue","number":52,"url":"https://github.com/yournook/app/issues/52","title":"Fix it","body":"Now.","is_closed":true}

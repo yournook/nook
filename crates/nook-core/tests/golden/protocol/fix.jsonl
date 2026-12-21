@@ -1,0 +1,3 @@
+{"type":"plan_fix","project":"app","task":7}
+{"type":"fix_task","project":"app","task":7,"faults":[{"kind":"gate_not_passed","name":"lint"},{"kind":"conflict","base":"main"},{"kind":"changes_requested","by":["mika"]},{"kind":"check_failed","name":"test"},{"kind":"closed"}],"prompt":"Fix it."}
+{"type":"fix_plan","faults":[{"kind":"check_failed","name":"test","details":["test a ... FAILED"]}],"pull_request":40,"prompt":"Fix it.","ignored_comments":2}

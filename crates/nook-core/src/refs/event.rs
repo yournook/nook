@@ -45,3 +45,24 @@ impl fmt::Display for RefChange {
         }
     }
 }
+
+#[cfg(test)]
+pub(crate) mod samples {
+    use super::{RefChange, RefsChanged};
+    use crate::event::Event;
+    use crate::protocol::Response;
+    use crate::protocol::samples::sample_recorded;
+
+    pub(crate) fn all() -> Vec<Response> {
+        vec![sample_recorded(
+            13,
+            Event::RefsChanged(RefsChanged {
+                changes: vec![RefChange {
+                    name: "refs/heads/main".to_owned(),
+                    old: Some("ba5e".to_owned()),
+                    new: None,
+                }],
+            }),
+        )]
+    }
+}

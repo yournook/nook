@@ -10,6 +10,7 @@
 //! alone, and recorded like every other prompt.
 
 mod error;
+pub(crate) mod protocol;
 
 use std::fmt::Write as _;
 use std::path::Path;

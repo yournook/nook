@@ -1,0 +1,109 @@
+//! The examples of every message, collected from the features, which have them next to their
+//! code. The golden files are made of them.
+
+use std::time::{Duration, UNIX_EPOCH};
+
+use super::{ErrorCode, PROTOCOL_VERSION, Request, Response, SessionInput};
+use crate::event::{Event, RecordedEvent};
+use crate::task::TaskId;
+
+/// The examples of one feature.
+#[derive(Default)]
+pub(crate) struct Samples {
+    pub(crate) requests: Vec<Request>,
+    /// What an attached client sends, which only a session has.
+    pub(crate) inputs: Vec<SessionInput>,
+    /// The responses, with the events of the feature.
+    pub(crate) responses: Vec<Response>,
+}
+
+impl Samples {
+    /// Those of a feature that has nothing but events.
+    fn of_events(responses: Vec<Response>) -> Self {
+        Self {
+            responses,
+            ..Self::default()
+        }
+    }
+}
+
+/// The examples of every feature, each with the name of its golden file.
+#[rustfmt::skip]
+pub(super) fn features() -> Vec<(&'static str, Samples)> {
+    vec![
+        // One line for each feature, sorted by name.
+        ("agent", Samples::of_events(crate::agent::event::samples::all())),
+        ("changes", crate::changes::protocol::samples::all()),
+        ("check", Samples::of_events(crate::check::event::samples::all())),
+        ("commit", Samples::of_events(crate::commit::event::samples::all())),
+        ("config", Samples::of_events(crate::config::event::samples::all())),
+        ("conversation", crate::conversation::protocol::samples::all()),
+        ("decision", crate::decision::protocol::samples::all()),
+        ("fix", crate::fix::protocol::samples::all()),
+        ("issue", crate::issue::protocol::samples::all()),
+        ("judgment", Samples::of_events(crate::judgment::event::samples::all())),
+        ("note", Samples::of_events(crate::note::event::samples::all())),
+        ("note_issue", crate::note_issue::protocol::samples::all()),
+        ("prepared", Samples::of_events(crate::prepared::event::samples::all())),
+        ("project", crate::project::protocol::samples::all()),
+        ("pull_request", crate::pull_request::protocol::samples::all()),
+        ("recheck", crate::recheck::protocol::samples::all()),
+        ("recovery", Samples::of_events(crate::recovery::event::samples::all())),
+        ("refs", Samples::of_events(crate::refs::event::samples::all())),
+        ("retry", crate::retry::protocol::samples::all()),
+        ("risk", Samples::of_events(crate::judgment::risk::event::samples::all())),
+        ("shared", shared()),
+        ("status", crate::status::protocol::samples::all()),
+        ("subscription", crate::subscription::protocol::samples::all()),
+        ("task", crate::task::protocol::samples::all()),
+        ("task_log", crate::task_log::protocol::samples::all()),
+        ("terminal", crate::terminal::protocol::samples::all()),
+        ("usage", crate::usage::protocol::samples::all()),
+        ("worktree", crate::worktree::protocol::samples::all()),
+    ]
+}
+
+/// Those of what several features share: the handshake, `ping`, and every error code.
+fn shared() -> Samples {
+    Samples {
+        requests: vec![
+            Request::Hello {
+                protocol: PROTOCOL_VERSION,
+            },
+            Request::Ping,
+        ],
+        responses: vec![
+            Response::Welcome {
+                protocol: PROTOCOL_VERSION,
+                version: "0.1.0".to_owned(),
+            },
+            Response::Pong,
+            Response::error(ErrorCode::RequestFailed, "no task 7"),
+            Response::error(ErrorCode::InvalidJson, "expected value at line 1 column 1"),
+            Response::error(ErrorCode::InvalidRequest, "a request has a \"type\""),
+            Response::error(ErrorCode::UnknownCommand, "unknown command \"nope\""),
+            Response::error(ErrorCode::HandshakeRequired, "send hello first"),
+            Response::error(ErrorCode::LineTooLong, "the line is too long"),
+            Response::error(
+                ErrorCode::VersionMismatch {
+                    daemon_protocol: 1,
+                    client_protocol: 2,
+                    active_tasks: 0,
+                },
+                "the daemon speaks protocol 1, but the client speaks protocol 2",
+            ),
+        ],
+        ..Samples::default()
+    }
+}
+
+/// `event` as a client that follows the project gets it. Any `seq` will do, also one that
+/// another example has.
+pub(crate) fn sample_recorded(seq: u64, event: Event) -> Response {
+    Response::Event(Box::new(RecordedEvent {
+        seq,
+        task: TaskId::new(7).unwrap(),
+        recorded_at: UNIX_EPOCH + Duration::from_millis(1_700_000_000_000 + seq),
+        event,
+    }))
+}

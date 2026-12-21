@@ -44,7 +44,7 @@ use crate::conversation::quote;
 use crate::environment::Environment;
 use crate::event::{CheckOutcome, PullRequest, RecordedEvent, Verdict};
 use crate::fix::replaces_closed;
-use crate::git::{git_line, run_git, set_up, set_up_with_hooks};
+use crate::git::{git_line, run_git, set_up, set_up_with_hooks, without_logins};
 use crate::issue::Issue;
 use crate::lock::ProjectLock;
 use crate::spawn::spawn;
@@ -453,19 +453,6 @@ fn parse_url(url: &str) -> Option<String> {
     (is_name(owner) && is_name(name)).then(|| format!("{owner}/{name}"))
 }
 
-/// `text` in which no URL has a user and a password, which must not be shown.
-fn without_logins(text: &str) -> String {
-    let mut parts = text.split("://");
-    let mut shown = parts.next().unwrap_or_default().to_owned();
-    for part in parts {
-        let is_end = |char: char| char.is_whitespace() || "/?#".contains(char);
-        let (host, rest) = part.split_at(part.find(is_end).unwrap_or(part.len()));
-        let host = host.rsplit_once('@').map_or(host, |(_, host)| host);
-        shown.extend(["://", host, rest]);
-    }
-    shown
-}
-
 /// What was asked, how the gates of the last run ended, and who approved it. If that is
 /// longer than GitHub takes, what was asked is cut, and the text says so.
 fn body_for(details: &TaskDetails) -> String {
@@ -791,13 +778,14 @@ mod tests {
 
     use super::{
         PullRequestError, added_to, body_for, commit_to_push, fetch, parse_url, push_failure,
-        query_value, without_logins,
+        query_value,
     };
     use crate::Error;
     use crate::config::OnFail;
     use crate::environment::Environment;
     use crate::event::{CheckOutcome, CheckResult, PullRequest};
     use crate::fix::Fault;
+    use crate::git::without_logins;
     use crate::issue::Issue;
     use crate::status::{AgentReport, CheckReport, TaskDetails, TaskReport};
     use crate::task::{TaskId, TaskState};

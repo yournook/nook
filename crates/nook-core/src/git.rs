@@ -184,6 +184,19 @@ pub(crate) fn untracked_path(record: &str) -> Option<&Path> {
     record.strip_prefix("?? ").map(Path::new)
 }
 
+/// `text` in which no URL has a user and a password, which must not be shown.
+pub(crate) fn without_logins(text: &str) -> String {
+    let mut parts = text.split("://");
+    let mut shown = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let is_end = |char: char| char.is_whitespace() || "/?#".contains(char);
+        let (host, rest) = part.split_at(part.find(is_end).unwrap_or(part.len()));
+        let host = host.rsplit_once('@').map_or(host, |(_, host)| host);
+        shown.extend(["://", host, rest]);
+    }
+    shown
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;

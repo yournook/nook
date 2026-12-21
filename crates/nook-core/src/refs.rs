@@ -44,7 +44,7 @@ use sha2::{Digest, Sha256};
 use crate::Error;
 use crate::branch::{BranchError, default_branch};
 use crate::event::{Event, RecordedEvent, RefChange, RefsChanged, StateChanged};
-use crate::git::{failure, run_git};
+use crate::git::{failure, run_git, without_logins};
 use crate::lock::ProjectLock;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -297,7 +297,8 @@ fn differences(
         .chain(now.keys().filter(|name| !before.contains_key(*name)));
     names
         .map(|name| RefChange {
-            name: name.clone(),
+            // As in `url.https://<token>@github.com/.insteadOf`.
+            name: without_logins(name),
             old: before.get(name).cloned(),
             new: now.get(name).cloned(),
         })

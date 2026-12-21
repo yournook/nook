@@ -319,6 +319,10 @@ async fn an_agent_that_changes_git_for_later_tasks_makes_the_task_an_error() {
         ),
         ("git config core.hooksPath /nowhere", "core.hookspath"),
         (
+            "git config url.https://secret@github.com/.insteadOf gh:",
+            "url.https://github.com/.insteadof",
+        ),
+        (
             "echo true > \"$(git rev-parse --git-common-dir)/hooks/post-checkout\"",
             "hooks/post-checkout",
         ),
@@ -349,6 +353,7 @@ async fn an_agent_that_changes_git_for_later_tasks_makes_the_task_an_error() {
 
         assert_eq!(task.state, TaskState::Error, "{script}: {}", task.reason);
         assert!(task.reason.contains(name), "{}", task.reason);
+        assert!(!task.reason.contains("secret"), "{}", task.reason);
     }
 }
 

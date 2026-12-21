@@ -6,12 +6,24 @@ use crate::event::{Signal, SignalKind, Subject};
 /// Protected without any rule: later tasks are judged by what it says.
 const CONFIG_FILE: (&str, &str) = ("nook.toml", "it sets how Nook runs and checks tasks");
 
+/// Protected without any rule, in every directory: with it, a commit can have something
+/// else than the files that the checks ran on.
+const ATTRIBUTES_FILE: (&str, &str) = (
+    ".gitattributes",
+    "it sets how Git converts files when it commits them",
+);
+
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
     let signal = |path: &str| {
         let (config_file, config_reason) = CONFIG_FILE;
         let mut reasons = Vec::new();
         if path.eq_ignore_ascii_case(config_file) {
             reasons.push(config_reason);
+        }
+        let (attributes_file, attributes_reason) = ATTRIBUTES_FILE;
+        let name = path.rsplit('/').next().unwrap_or(path);
+        if name.eq_ignore_ascii_case(attributes_file) {
+            reasons.push(attributes_reason);
         }
         for rule in &facts.config.config.protect {
             let matches = rule.paths.iter().any(|pattern| pattern.matches(path));
@@ -57,9 +69,16 @@ mod tests {
         };
         let changes = DiffSummary {
             base_commit: "ba5e".to_owned(),
-            files: ["docs/a.md", "docs/b.md", "nook.toml", "sub/nook.toml"]
-                .map(file)
-                .to_vec(),
+            files: [
+                ".gitattributes",
+                "docs/a.md",
+                "docs/b.md",
+                "nook.toml",
+                "sub/.gitattributes",
+                "sub/nook.toml",
+            ]
+            .map(file)
+            .to_vec(),
         };
         let found = facts(&changes, |facts| {
             let mut config = facts.config.clone();
@@ -75,9 +94,13 @@ mod tests {
         assert_eq!(
             details,
             [
+                "the protected file .gitattributes changed (it sets how Git converts files when \
+                 it commits them)",
                 "the protected file docs/a.md changed (specs; first)",
                 "the protected file docs/b.md changed (specs)",
                 "the protected file nook.toml changed (it sets how Nook runs and checks tasks)",
+                "the protected file sub/.gitattributes changed (it sets how Git converts files \
+                 when it commits them)",
             ]
         );
     }

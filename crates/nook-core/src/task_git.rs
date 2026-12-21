@@ -385,12 +385,19 @@ impl TaskGit {
     /// Fails if the worktree holds something else than `commit`: another commit
     /// is checked out, or a file differs from it or is not in it. Ignored files
     /// do not count, and neither does what is untracked at or below `prepared`.
+    ///
+    /// Every file is read. Git takes a file for unchanged if its size and times are those
+    /// in the index, but it compares the times in whole seconds, so an index from before a
+    /// check does not do. The attributes come from `commit`: with a `.gitattributes` that
+    /// is ignored, the agent could make Git convert a file to what the commit has. Git
+    /// before 2.41 reads them from the worktree instead.
     pub(crate) fn ensure_matches(&self, commit: &str, prepared: &[PathBuf]) -> Result<(), Error> {
+        remove(&self.index)?;
         self.read(commit)?;
         let head = self.head()?;
         let mut changes = Vec::new();
         if head == commit {
-            let status = self.run(&[
+            let args = [
                 "status",
                 "--porcelain",
                 "-z",
@@ -398,7 +405,10 @@ impl TaskGit {
                 // Compared below. Git would run in them with their settings.
                 "--ignore-submodules=dirty",
                 "--no-renames",
-            ])?;
+            ];
+            let mut command = self.command(&self.worktree, &self.index, &args);
+            command.env("GIT_ATTR_SOURCE", commit);
+            let status = git::output_of(&args, command)?;
             let is_prepared = |path: &Path| prepared.iter().any(|entry| path.starts_with(entry));
             changes.extend(
                 status
@@ -465,7 +475,9 @@ impl TaskGit {
         let index = self.index.with_extension("submodule");
         let command = |args: &[&str]| {
             let mut command = self.command(&dir, &index, args);
-            command.env(ALTERNATES, objects.trim_end_matches('\n'));
+            command
+                .env(ALTERNATES, objects.trim_end_matches('\n'))
+                .env("GIT_ATTR_SOURCE", commit);
             command
         };
         let run = |args: &[&str]| git::output_of(args, command(args));
@@ -500,8 +512,8 @@ impl TaskGit {
             .env("GIT_COMMON_DIR", &self.common_dir)
             .env("GIT_WORK_TREE", worktree)
             .env("GIT_INDEX_FILE", index)
-            // The index must be one file, and the files must be read again if
-            // anything about them changed.
+            // The index must be one file, and the files must be read again if Git can
+            // tell that anything about them changed.
             .args(["-c", "core.splitIndex=false"])
             .args(["-c", "core.untrackedCache=false"])
             .args(["-c", "core.trustctime=true"])

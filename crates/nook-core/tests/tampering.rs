@@ -158,7 +158,9 @@ async fn an_agent_cannot_hide_lines_from_the_diff_for_the_checks() {
         .run("echo bad > code; echo 'code -diff' > .gitattributes")
         .await;
 
-    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    // The gate passed. The changed attributes need a person.
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    assert!(task.reason.contains("passed"), "{}", task.reason);
 }
 
 #[tokio::test]
@@ -421,4 +423,73 @@ async fn a_check_cannot_hide_a_change_from_the_next_one_with_a_setting() {
 
     assert_eq!(task.state, TaskState::Error, "{}", task.reason);
     assert!(task.reason.contains("filter.lie.clean"), "{}", task.reason);
+}
+
+/// Git converts a file as `.gitattributes` says, both when it commits and when it
+/// compares.
+#[tokio::test]
+async fn attributes_of_the_agent_cannot_hide_what_the_commit_has() {
+    for (ignore, expected, says) in [
+        ("", TaskState::NeedsReview, ".gitattributes"),
+        (
+            "echo .gitattributes > .gitignore;",
+            TaskState::Error,
+            "M code",
+        ),
+    ] {
+        let fixture = Fixture::new(&["! grep -q bad code"]);
+
+        // "+AGIAYQBk-" is "bad" in UTF-7.
+        let task = fixture
+            .run(&format!(
+                "{ignore} echo 'code working-tree-encoding=UTF-7' > .gitattributes; \
+                 echo '+AGIAYQBk-' > code"
+            ))
+            .await;
+
+        assert_eq!(fixture.committed(&task, "code"), "bad");
+        assert_eq!(task.state, expected, "{}", task.reason);
+        assert!(task.reason.contains(says), "{}", task.reason);
+    }
+}
+
+/// Such as line ends, and Git LFS with its filter.
+#[tokio::test]
+async fn files_that_the_base_branch_converts_match_the_commit() {
+    let fixture = Fixture::new(&["test \"$(cat big)\" = LARGE"]);
+    fixture
+        .repo
+        .git(&["config", "filter.case.clean", "tr A-Z a-z"]);
+    fixture
+        .repo
+        .git(&["config", "filter.case.smudge", "tr a-z A-Z"]);
+    fixture
+        .repo
+        .write(".gitattributes", "big filter=case\ncode text eol=crlf\n");
+    fixture.repo.commit("convert files");
+
+    let task = fixture
+        .run("echo LARGE > big; printf 'changed\\r\\n' > code")
+        .await;
+
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    assert_eq!(fixture.committed(&task, "big"), "large");
+    assert_eq!(fixture.committed(&task, "code"), "changed");
+}
+
+/// Git compares the times of a file in whole seconds. The first check waits for a new
+/// second, so that the second one changes the file in the same one.
+#[tokio::test]
+async fn a_change_of_the_same_size_within_a_second_is_seen() {
+    let old = "touch -t 202001010000 code";
+    let fixture = Fixture::new(&[
+        &format!("now=$(date +%s); while test $(date +%s) = $now; do :; done; {old}"),
+        &format!("printf good > code; {old}"),
+        IS_GOOD,
+    ]);
+
+    let task = fixture.run("printf evil > code").await;
+
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    assert!(task.reason.contains("M code"), "{}", task.reason);
 }

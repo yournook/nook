@@ -14,8 +14,9 @@
 //! history of the base branch. The number of the task is in a trailer.
 //!
 //! The commit has the author that git is configured with for the repository.
-//! No hook runs and the commit is not signed: a hook could change or refuse the
-//! commit, and a signing program could wait for a passphrase that nobody types.
+//! No hook file runs and the commit is not signed: a hook could change or refuse the
+//! commit, and a signing program could wait for a passphrase that nobody types. Git has
+//! no option against a hook that is a command in the configuration (`hook.<name>.command`).
 
 pub(crate) mod event;
 
@@ -144,8 +145,6 @@ pub(crate) fn commit(
         .is_none();
     if created {
         git.run(&[
-            "-c",
-            "core.hooksPath=/dev/null",
             "commit",
             "--quiet",
             "--no-gpg-sign",

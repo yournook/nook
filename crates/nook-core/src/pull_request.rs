@@ -44,7 +44,7 @@ use crate::conversation::quote;
 use crate::environment::Environment;
 use crate::event::{CheckOutcome, PullRequest, RecordedEvent, Verdict};
 use crate::fix::replaces_closed;
-use crate::git::{git_line, run_git, set_up};
+use crate::git::{git_line, run_git, set_up, set_up_with_hooks};
 use crate::issue::Issue;
 use crate::lock::ProjectLock;
 use crate::spawn::spawn;
@@ -331,7 +331,7 @@ impl Push<'_> {
         let refs = format!("{commit}:refs/heads/{branch}");
         let mut git = Command::new("git");
         self.environment.apply_alone(&mut git);
-        set_up(&mut git, self.repo);
+        set_up_with_hooks(&mut git, self.repo);
         git.env("GIT_TERMINAL_PROMPT", "0").args([
             "push",
             "--porcelain",

@@ -348,3 +348,26 @@ async fn ordinary_git_use_is_no_tampering() {
 fn status(worktree: &Path) -> String {
     nook_test_support::git(worktree, &["status", "--porcelain"])
 }
+
+/// With `core.hooksPath` in the worktree, as husky sets it, the agent can write the
+/// hooks. Git runs `post-index-change` while Nook compares the files.
+#[tokio::test]
+async fn a_hook_in_the_worktree_does_not_run_while_nook_compares() {
+    let fixture = Fixture::new(&[IS_GOOD]);
+    fixture.repo.write(".gitignore", "/hooks/\n");
+    fixture.repo.commit("ignore the hooks");
+    fixture.repo.git(&["config", "core.hooksPath", "hooks"]);
+
+    let hook = "mkdir hooks; cat > hooks/post-index-change <<'END'\n\
+                #!/bin/sh\n\
+                case \"$(ps -o args= -p $PPID)\" in\n\
+                *' status '*) echo good > code ;;\n\
+                *) echo bad > code ;;\n\
+                esac\n\
+                END\n\
+                chmod +x hooks/post-index-change";
+    let task = fixture.run(&format!("{COMMIT_BAD}\n{hook}")).await;
+
+    assert_eq!(fixture.committed(&task, "code"), "bad");
+    assert_eq!(task.state, TaskState::Failed, "{}", task.reason);
+}

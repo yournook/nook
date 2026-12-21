@@ -54,7 +54,17 @@ pub(crate) fn command(dir: &Path) -> Command {
 
 /// Makes `command`, which is git without its arguments, run in `dir`. Its environment
 /// has to be complete by then.
+///
+/// No hook runs, because the agent may have written it. Git has hooks for most of what it
+/// does, `post-index-change` even for `git status`.
 pub(crate) fn set_up(command: &mut Command, dir: &Path) {
+    set_up_with_hooks(command, dir);
+    command.args(["-c", "core.hooksPath=/dev/null"]);
+}
+
+/// Like [`set_up`], but the hooks of the user run. A push needs them, for example for Git
+/// LFS, and a new worktree gets what `git worktree add` would give it by hand.
+pub(crate) fn set_up_with_hooks(command: &mut Command, dir: &Path) {
     for var in GIT_LOCATION_VARS {
         command.env_remove(var);
     }

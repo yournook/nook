@@ -2,8 +2,14 @@
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(doc)]
+use crate::Error;
 use crate::event::Event;
+use crate::store::EventStore;
+#[cfg(doc)]
+use crate::store::StoreError;
+#[cfg(doc)]
+use crate::task::TaskError;
+use crate::task::TaskId;
 
 /// The data of [`Event::ProcessGroupStarted`]. A process group was started for the task: its
 /// setup, agent, or check.
@@ -19,6 +25,22 @@ pub struct ProcessGroupStarted {
     /// The ID of the boot the group was started in, from
     /// [`crate::recovery::boot_id`].
     pub boot_id: String,
+}
+
+impl EventStore {
+    /// Records that a process group was started for a task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
+    pub fn record_process_group(
+        &mut self,
+        id: TaskId,
+        started: ProcessGroupStarted,
+    ) -> Result<(), Error> {
+        self.record(id, &Event::ProcessGroupStarted(started))
+    }
 }
 
 #[cfg(test)]

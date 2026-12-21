@@ -3,13 +3,18 @@
 use std::fmt;
 use std::time::Duration;
 
+use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 
+use crate::Error;
 use crate::config::OnFail;
-#[cfg(doc)]
-use crate::event::Event;
-use crate::event::millis;
+use crate::event::{Event, millis};
 use crate::project::ProjectName;
+#[cfg(doc)]
+use crate::store::StoreError;
+use crate::store::{EventStore, to_json};
+#[cfg(doc)]
+use crate::task::TaskError;
 use crate::task::TaskId;
 
 /// The data of [`Event::CheckResult`]. A check finished.
@@ -148,6 +153,70 @@ pub enum CheckOutcome {
     TimedOut,
 }
 
+/// Says which check of task `id` runs or waits now, if one does.
+pub(crate) fn set_check(
+    conn: &Connection,
+    id: TaskId,
+    running: Option<&CheckStarted>,
+    waiting: Option<&CheckWaiting>,
+) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE tasks SET running_check = ?2, waiting_check = ?3 WHERE id = ?1",
+        params![
+            id,
+            running.map(to_json).transpose()?,
+            waiting.map(to_json).transpose()?,
+        ],
+    )?;
+    Ok(())
+}
+
+impl EventStore {
+    /// Records which checks the run of a task is to have.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
+    pub fn record_checks_planned(
+        &mut self,
+        id: TaskId,
+        planned: ChecksPlanned,
+    ) -> Result<(), Error> {
+        self.record(id, &Event::ChecksPlanned(planned))
+    }
+
+    /// Records that a check is about to run.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
+    pub fn record_check_started(&mut self, id: TaskId, started: CheckStarted) -> Result<(), Error> {
+        self.record(id, &Event::CheckStarted(started))
+    }
+
+    /// Records that a check waits for that of another task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
+    pub fn record_check_waiting(&mut self, id: TaskId, waiting: CheckWaiting) -> Result<(), Error> {
+        self.record(id, &Event::CheckWaiting(waiting))
+    }
+
+    /// Records the result of a check.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
+    pub fn record_check(&mut self, id: TaskId, result: CheckResult) -> Result<(), Error> {
+        self.record(id, &Event::CheckResult(result))
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod samples {
     use std::time::Duration;
@@ -218,5 +287,44 @@ pub(crate) mod samples {
             sample_recorded(7, Event::CheckWaiting(sample_waiting(Some("web")))),
             sample_recorded(8, Event::CheckResult(sample_result())),
         ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::config::OnFail;
+    use crate::event::Event;
+    use crate::store::fixture::{Fixture, created};
+
+    #[test]
+    fn a_check_result_of_an_older_nook_is_read() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        let data = serde_json::json!({
+            "name": "test",
+            "outcome": "passed",
+            "exit_code": 0,
+            "duration_ms": 1234,
+            "commit": "c0ffee",
+            "base_commit": "ba5e",
+            "env_hash": "e1",
+        });
+        store
+            .conn()
+            .execute(
+                "INSERT INTO events (task_id, kind, data, recorded_at)
+                 VALUES (?1, 'check_result', ?2, 0)",
+                (1, data.to_string()),
+            )
+            .unwrap();
+
+        let events = store.events(id).unwrap();
+
+        let Event::CheckResult(result) = &events[1].event else {
+            panic!("expected a check result, got {:?}", events[1].event);
+        };
+        assert_eq!(result.config_commit, "ba5e");
+        assert_eq!(result.on_fail, OnFail::Fail);
     }
 }

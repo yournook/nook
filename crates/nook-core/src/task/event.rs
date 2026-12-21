@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
+use rusqlite::{Connection, named_params, params};
 use serde::{Deserialize, Serialize};
 
 use crate::event::{Decision, Event, RecordedEvent, Retry};
@@ -11,6 +12,7 @@ use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
 use crate::status::TaskReport;
+use crate::store::to_json;
 use crate::subscription::TaskOverview;
 use crate::task::{TaskId, TaskState, TaskTitle};
 
@@ -83,6 +85,58 @@ impl TaskCreated {
             note: None,
         };
         tasks.insert(id, overview);
+    }
+
+    /// Inserts the row of the new task `id`, created at `recorded_at`. A column that is not
+    /// named here is NULL until another event sets it.
+    pub(crate) fn apply_to_table(
+        &self,
+        conn: &Connection,
+        id: TaskId,
+        recorded_at: i64,
+    ) -> rusqlite::Result<()> {
+        let issue = self.issue.as_ref().map(to_json).transpose()?;
+        conn.execute(
+            "INSERT INTO tasks (
+                 id,
+                 branch,
+                 worktree,
+                 state,
+                 reason,
+                 created_at,
+                 prompt,
+                 interactive,
+                 issue,
+                 title,
+                 state_since
+             ) VALUES (
+                 :id,
+                 :branch,
+                 :worktree,
+                 :state,
+                 :reason,
+                 :created_at,
+                 :prompt,
+                 :interactive,
+                 :issue,
+                 :title,
+                 :state_since
+             )",
+            named_params! {
+                ":id": id,
+                ":branch": self.branch,
+                ":worktree": self.worktree.to_str(),
+                ":state": self.state,
+                ":reason": self.reason,
+                ":created_at": recorded_at,
+                ":prompt": self.prompt,
+                ":interactive": self.interactive,
+                ":issue": issue,
+                ":title": self.title.as_ref().map(TaskTitle::as_str),
+                ":state_since": recorded_at,
+            },
+        )?;
+        Ok(())
     }
 }
 
@@ -161,6 +215,31 @@ impl StateChanged {
         if let Some(overview) = overview {
             overview.change_state(self, recorded_at);
         }
+    }
+
+    /// Changes the row of the task `id`.
+    pub(crate) fn apply_to_table(
+        &self,
+        conn: &Connection,
+        id: TaskId,
+        recorded_at: i64,
+    ) -> rusqlite::Result<()> {
+        conn.execute(
+            "UPDATE tasks SET state = ?2, reason = ?3, state_since = ?4, running_check = NULL, \
+             waiting_check = NULL, previous_state = ?5, \
+             interactive = COALESCE(?6, interactive), push_failed = NULL, \
+             note = CASE WHEN ?7 THEN NULL ELSE note END WHERE id = ?1",
+            params![
+                id,
+                self.to,
+                self.reason,
+                recorded_at,
+                self.previous_state(),
+                self.interactive(),
+                self.decision.is_some(),
+            ],
+        )?;
+        Ok(())
     }
 }
 
@@ -358,6 +437,7 @@ mod tests {
     use std::time::UNIX_EPOCH;
 
     use super::{Event, RecordedEvent, StateChanged, current_run};
+    use crate::store::fixture::{Fixture, created};
     use crate::task::TaskId;
     use crate::task::TaskState::{
         self, Error, Failed, NeedsReview, Passed, Preparing, Queued, Running, Verifying,
@@ -437,5 +517,21 @@ mod tests {
             .collect();
 
         assert_eq!(runs, [1, 1, 1, 2, 2, 3, 3]);
+    }
+
+    #[test]
+    fn the_title_of_a_task_is_kept_and_rebuilt() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let title = Some("Fix \"it\"".parse().unwrap());
+        let with_title = created("nook/1").with_title(title.clone());
+        store.create_task(|_| with_title).unwrap();
+        store.create_task(|_| created("nook/2")).unwrap();
+
+        let tasks = store.tasks().unwrap();
+        assert_eq!(tasks[0].given_title, title);
+        assert_eq!(tasks[1].given_title, None);
+        store.rebuild().unwrap();
+        assert_eq!(store.tasks().unwrap(), tasks);
     }
 }

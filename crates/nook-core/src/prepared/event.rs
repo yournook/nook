@@ -4,8 +4,14 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(doc)]
+use crate::Error;
 use crate::event::Event;
+use crate::store::EventStore;
+#[cfg(doc)]
+use crate::store::StoreError;
+#[cfg(doc)]
+use crate::task::TaskError;
+use crate::task::TaskId;
 
 /// The data of [`Event::WorktreePrepared`]: what nook put in the worktree, so
 /// that cleaning the task can tell it from the work of the agent. The last one counts.
@@ -33,6 +39,22 @@ pub struct SharedLink {
     pub path: PathBuf,
     /// The directory it points to.
     pub target: PathBuf,
+}
+
+impl EventStore {
+    /// Records what nook put in the worktree of a task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
+    pub(crate) fn record_prepared(
+        &mut self,
+        id: TaskId,
+        prepared: WorktreePrepared,
+    ) -> Result<(), Error> {
+        self.record(id, &Event::WorktreePrepared(prepared))
+    }
 }
 
 #[cfg(test)]

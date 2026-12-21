@@ -4,8 +4,14 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(doc)]
+use crate::Error;
 use crate::event::Event;
+use crate::store::EventStore;
+#[cfg(doc)]
+use crate::store::StoreError;
+#[cfg(doc)]
+use crate::task::TaskError;
+use crate::task::TaskId;
 
 /// The data of [`Event::RefsChanged`]. Refs other than the task branch, or shared Git
 /// settings, changed while the agent or the checks ran.
@@ -43,6 +49,23 @@ impl fmt::Display for RefChange {
             (Some(old), None) => write!(f, "{name} was deleted at {old}"),
             (None, None) => write!(f, "{name} did not change"),
         }
+    }
+}
+
+impl EventStore {
+    /// Records that refs other than the task branch, or shared Git settings,
+    /// changed while the agent or the checks of a task ran.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
+    pub(crate) fn record_refs_changed(
+        &mut self,
+        id: TaskId,
+        changed: RefsChanged,
+    ) -> Result<(), Error> {
+        self.record(id, &Event::RefsChanged(changed))
     }
 }
 

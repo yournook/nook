@@ -4,9 +4,15 @@ use std::num::NonZeroUsize;
 
 use serde::{Deserialize, Serialize};
 
+use crate::Error;
 use crate::config::{Agent, Gate, LoadedConfig, Protect, RiskRule, Worktree};
-#[cfg(doc)]
 use crate::event::Event;
+use crate::store::EventStore;
+#[cfg(doc)]
+use crate::store::StoreError;
+#[cfg(doc)]
+use crate::task::TaskError;
+use crate::task::TaskId;
 
 /// The data of [`Event::ConfigRecorded`]: the settings of both files, merged, as
 /// the task runs with them. A later change of either file does not reach it.
@@ -57,6 +63,22 @@ impl From<&LoadedConfig> for ConfigRecorded {
             worktree: config.worktree.clone(),
             env: config.env.keys().cloned().collect(),
         }
+    }
+}
+
+impl EventStore {
+    /// Records the configuration that a task runs with.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
+    pub(crate) fn record_config(
+        &mut self,
+        id: TaskId,
+        config: ConfigRecorded,
+    ) -> Result<(), Error> {
+        self.record(id, &Event::ConfigRecorded(config))
     }
 }
 

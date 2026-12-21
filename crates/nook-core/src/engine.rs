@@ -11,6 +11,7 @@ use crate::error::describe;
 use crate::event::Verdict;
 use crate::fix::Fault;
 use crate::issue::Issue;
+use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
@@ -85,7 +86,11 @@ pub enum Command {
     },
     /// Runs the checks of a task that has ended again, as [`Scheduler::recheck`]
     /// does.
-    RecheckTask { project: ProjectName, task: TaskId },
+    RecheckTask {
+        project: ProjectName,
+        task: TaskId,
+        more_time: Vec<GateLimit>,
+    },
     /// Runs the agent of a task that has ended again, as [`Scheduler::retry`] does.
     RetryTask {
         project: ProjectName,
@@ -335,9 +340,14 @@ impl Engine {
                 .decide(project, task, verdict)
                 .await
                 .map(Response::from),
-            Command::RecheckTask { project, task } => {
-                scheduler.recheck(project, task).await.map(Response::from)
-            }
+            Command::RecheckTask {
+                project,
+                task,
+                more_time,
+            } => scheduler
+                .recheck(project, task, more_time)
+                .await
+                .map(Response::from),
             Command::RetryTask {
                 project,
                 task,

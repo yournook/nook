@@ -4,17 +4,17 @@
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                                                      merging stays with you ┃──
 ▌ 1 ┃ ✓ ready  PR #40 ▸ checks run                                                                  tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… ┃
-    ┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃… ┃
+    ┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃  ┃
     ┃│   #47 Delete accounts that were n…  claude │ │ ▸ checks run, nook/12 into main, 1 commit                   │┃━━┛
     ┃│ pull request                               │ │ closes issue #47                                            │┃
     ┃│ ▸ #40 Delete accounts never confirmed      │ │                                                             │┃ ─╮
     ┃│ gates                                      │ │ checks on GitHub  ▸ lint                                    │┃… │
-    ┃│   ✓ test                              2.3s │ │ review            none yet                                  │┃d │
+    ┃│   ✓ test                              2.3s │ │ review            none yet                                  │┃  │
     ┃│   ✓ mutation                          2.3s │ │                                                             │┃──╯
     ┃│ commits  1                                 │ │ https://github.com/yournook/app/pull/40                     │┃
     ┃│   ccccccc Delete accounts never confirmed  │ │ pushed  c0de                                                │┃ ─╮
     ┃│ changes  2 files                           │ │                                                             │┃… │
-    ┃│   src/export.ts                      +4 -1 │ │                                                             │┃d │
+    ┃│   src/export.ts                      +4 -1 │ │                                                             │┃  │
     ┃│   src/main.ts                        +1 -0 │ │                                                             │┃──╯
     ┃│ logs                                       │ │                                                             │┃
     ┃│   setup                                    │ │                                                             │┃
@@ -145,8 +145,7 @@
 6:52-52 line
 6:114-114 line
 6:115-115 green
-6:116-116 hover on #252536
-6:117-117 on #252536
+6:116-117 on #252536
 6:118-118 #4e6356 on #252536
 7:4-5 green
 7:43-48 dim
@@ -196,7 +195,6 @@
 11:52-52 line
 11:114-114 line
 11:115-115 green
-11:116-116 hover
 11:118-118 #323345
 12:4-5 green
 12:9-9 green bold
@@ -239,7 +237,6 @@
 16:52-52 line
 16:114-114 line
 16:115-115 green
-16:116-116 hover
 16:118-118 #323345
 17:4-5 green
 17:44-45 dim

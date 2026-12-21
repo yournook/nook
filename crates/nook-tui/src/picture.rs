@@ -21,12 +21,13 @@ use ratatui::style::{Color, Modifier};
 
 use crate::app::{App, Bottom};
 use crate::fixtures::{
-    app, asked_screens, changed, checked, failed_after, failed_and_in_conflict, first_try, github,
-    give_results, in_state, last_gate_waits, like_the_design, like_the_design_with_pull_requests,
-    main_moved_on, managing, mika_asks_for_changes, no_plan, no_project, note_screens, open,
-    press_keys, pull_request, pull_request_of_a_retry, put, ready_pull_requests, render, results,
-    review_details, second_gate_failed, talking_like_the_design, tell, test_fails_on_github,
-    text_like_the_design, third_gate_runs, usage, verifying,
+    app, asked_screens, changed, checked, did_not_finish, failed_after, failed_and_in_conflict,
+    first_try, github, give_results, in_state, last_gate_waits, like_the_design,
+    like_the_design_with_pull_requests, main_moved_on, managing, mika_asks_for_changes, no_plan,
+    no_project, note_screens, open, press_keys, pull_request, pull_request_of_a_retry, put,
+    ready_pull_requests, render, results, review_details, second_gate_failed,
+    talking_like_the_design, tell, test_fails_on_github, text_like_the_design, third_gate_runs,
+    usage, verifying,
 };
 use crate::parts::control;
 use crate::reader::{Results, Source};
@@ -264,6 +265,20 @@ fn running_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)
     ]
 }
 
+/// The details of task 21, whose gate `mutants` did not finish, among the tasks of the
+/// design.
+fn did_not_finish_details(scheme: Scheme, size: (u16, u16)) -> App {
+    let (mut tasks, _) = like_the_design();
+    let (overview, results) = did_not_finish();
+    tasks.retain(|other| other.task.id != overview.task.id);
+    tasks.push(overview.clone());
+    let mut app = app(scheme, tasks);
+    render(&mut app, size.0, size.1);
+    app.spaces.shown_mut().select(overview.task.id);
+    open(&mut app, results, &text_like_the_design);
+    app
+}
+
 /// The board with the task `id` chosen.
 fn chosen(scheme: Scheme, size: (u16, u16), id: u64) -> App {
     let mut app = board(scheme, size);
@@ -325,6 +340,14 @@ fn write_pictures() {
                     app
                 }),
                 ("recheck", after(board(scheme, size), "c")),
+                (
+                    "details-did-not-finish",
+                    did_not_finish_details(scheme, size),
+                ),
+                (
+                    "more-time",
+                    after(did_not_finish_details(scheme, size), "c"),
+                ),
                 ("drop", after(board(scheme, size), "D")),
                 ("closed", after(board(scheme, size), "v")),
                 ("closed-keys", after(board(scheme, size), "v ")),
@@ -388,6 +411,32 @@ fn write_pictures() {
                 let scheme = format!("{scheme:?}").to_lowercase();
                 let file = target.join(format!("{name}-{}-{scheme}.svg", size.0));
                 let picture = svg(&render(&mut app, size.0, size.1), ink, paper);
+                std::fs::write(&file, picture).unwrap();
+                println!("{}", file.display());
+            }
+        }
+    }
+}
+
+/// The board in the widths that [`write_pictures`] does not have, in dark and light
+/// colors, to see how the columns share the room. They are beside the others, in the same
+/// directory.
+#[test]
+#[ignore = "it writes pictures and checks nothing"]
+fn write_pictures_of_the_columns() {
+    let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/pictures");
+    std::fs::create_dir_all(&target).unwrap();
+    for scheme in [Scheme::Dark, Scheme::Light] {
+        for size in [(100, 30), (160, 40)] {
+            for name in ["board", "board-pull-request", "board-ready-pull-requests"] {
+                let mut app = match name {
+                    "board" => board(scheme, size),
+                    "board-pull-request" => with_pull_requests(scheme, size),
+                    _ => app(scheme, ready_pull_requests()),
+                };
+                let scheme = format!("{scheme:?}").to_lowercase();
+                let file = target.join(format!("{name}-{}-{scheme}.svg", size.0));
+                let picture = svg(&render(&mut app, size.0, size.1), "", "");
                 std::fs::write(&file, picture).unwrap();
                 println!("{}", file.display());
             }

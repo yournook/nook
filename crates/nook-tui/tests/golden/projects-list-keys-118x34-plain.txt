@@ -1,16 +1,16 @@
  nook api  ? help                                                                             2 need you  1/4 running
                      │
-  Projects           │ Queued 0   Working             1   Needs you                         2   Ready              1
-                     │ ────────   ─────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-  1 app              │           ╭─ ⠋ 3 ───────── 20s ─╮ ╭─ ? 1 ─────────────────────── 10m ─╮ ╭─ ✓ 4 ───────── 1h ─╮
-    ?6  ▸4  ·1  ✓2   │           │ Task number 3       │ │ Task number 1                     │ │ Task number 4      │
-                     │           │ the agent works     │ │ the task changed nothing          │ │ all checks passed  │
-▌●2 api              │           ╰─────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ───────────╯ ╰────────────────────╯
+  Projects           │ Queued 0   Working             1   Needs you               2   Ready                        1
+                     │ ────────   ─────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
+  1 app              │           ╭─ ⠋ 3 ───────── 20s ─╮ ╭─ ? 1 ───────────── 10m ─╮ ╭─ ✓ 4 ─────────────────── 1h ─╮
+    ?6  ▸4  ·1  ✓2   │           │ Task number 3       │ │ Task number 1           │ │ Task number 4                │
+                     │           │ the agent works     │ │ the task changed nothi… │ │ all checks passed            │
+▌●2 api              │           ╰─────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ──────╯
 ▌   ?2  ▸1  ✓1       │
-                     │                                   ╭─ ✗ 2 ──────────────────────── 5m ─╮
-  3 website          │                                   │ Task number 2                     │
-    ✓1               │                                   │ test: exit code 101               │
-                     │                                   ╰ ✓agent ✗gates ?you ·PR ───────────╯
+                     │                                   ╭─ ✗ 2 ────────────── 5m ─╮
+  3 website          │                                   │ Task number 2           │
+    ✓1               │                                   │ test: exit code 101     │
+                     │                                   ╰ ✓agent ✗gates ?you ·PR ─╯
   4 docs             │
     no open tasks    │
                      │
@@ -54,14 +54,14 @@
 2:54-54 dim
 2:58-62 dim
 2:64-66 dim
-2:92-92 dim
-2:96-100 dim
+2:82-82 dim
+2:86-90 dim
 2:115-115 dim
 3:21-21 bold
 3:23-30 dim
 3:34-54 dim
-3:58-92 dim
-3:96-115 dim
+3:58-82 dim
+3:86-115 dim
 4:2-2 dim
 4:21-21 bold
 4:33-34 dim
@@ -73,13 +73,13 @@
 4:57-58 dim
 4:60-60 dim
 4:62-62 dim
-4:64-86 dim
-4:88-90 dim
-4:92-93 dim
-4:95-96 dim
-4:98-98 dim
-4:100-100 dim
-4:102-110 dim
+4:64-76 dim
+4:78-80 dim
+4:82-83 dim
+4:85-86 dim
+4:88-88 dim
+4:90-90 dim
+4:92-110 dim
 4:112-113 dim
 4:115-116 dim
 5:3-3 reversed
@@ -96,11 +96,11 @@
 5:59-62 dim
 5:64-69 dim
 5:71-71 dim
-5:93-93 dim
-5:95-95 dim
-5:97-100 dim
-5:102-107 dim
-5:109-109 dim
+5:83-83 dim
+5:85-85 dim
+5:87-90 dim
+5:92-97 dim
+5:99-99 dim
 5:116-116 dim
 6:21-21 bold
 6:33-33 dim
@@ -112,12 +112,12 @@
 6:59-61 dim
 6:63-66 dim
 6:68-74 dim
-6:76-82 dim
-6:93-93 dim
-6:95-95 dim
-6:97-99 dim
-6:101-106 dim
-6:108-113 dim
+6:76-81 dim
+6:83-83 dim
+6:85-85 dim
+6:87-89 dim
+6:91-96 dim
+6:98-103 dim
 6:116-116 dim
 7:0-1 bold
 7:2-2 dim
@@ -129,8 +129,13 @@
 7:66-71 dim
 7:73-76 dim
 7:78-80 dim
-7:82-93 dim
-7:95-116 dim
+7:82-83 dim
+7:85-85 dim
+7:87-92 dim
+7:94-99 dim
+7:101-104 dim
+7:106-108 dim
+7:110-116 dim
 8:0-0 bold
 8:3-3 reversed
 8:4-5 bold | reversed
@@ -140,30 +145,30 @@
 9:57-58 dim
 9:60-60 dim
 9:62-62 dim
-9:64-87 dim
-9:89-90 dim
-9:92-93 dim
+9:64-77 dim
+9:79-80 dim
+9:82-83 dim
 10:2-2 dim
 10:21-21 bold
 10:57-57 dim
 10:59-62 dim
 10:64-69 dim
 10:71-71 dim
-10:93-93 dim
+10:83-83 dim
 11:21-21 bold
 11:57-57 dim
 11:59-63 dim
 11:65-68 dim
 11:70-73 dim
 11:75-77 dim
-11:93-93 dim
+11:83-83 dim
 12:21-21 bold
 12:57-57 dim
 12:59-64 dim
 12:66-71 dim
 12:73-76 dim
 12:78-80 dim
-12:82-93 dim
+12:82-83 dim
 13:2-2 dim
 13:21-21 bold
 14:4-5 dim

@@ -4,7 +4,7 @@
     ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
 ▌ 1 ┃ ? undecided  1 reason, all looked at                                                                         ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ note of the agent ─────────────────────────────────────────╮┃… │
-    ┃│ asked                                      │ │ The agent wrote this, and it can be wrong.                  │┃d │
+    ┃│ asked                                      │ │ The agent wrote this, and it can be wrong.                  │┃  │
     ┃│   Use the new logger in the mailer  claude │ │ A retry can hang in the mailer                              │┃──╯
     ┃│ why it needs you                           │ │                                                             │┃
     ┃│ ▸ note left                                │ │ If the server closes the connection while send() waits, the │┃
@@ -164,7 +164,6 @@
 6:96-113 on note
 6:114-114 line
 6:115-115 yellow
-6:116-116 hover
 6:118-118 #323345
 7:4-5 yellow
 7:43-48 dim

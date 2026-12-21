@@ -4,7 +4,7 @@
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                                                      merging stays with you ┃──
 ▌ 1 ┃ ✓ ready  PR #40 ▸ waits for GitHub                                                            tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃  ┃
-    ┃│ asked                                      │ │ Task number 11                                              │┃… ┃
+    ┃│ asked                                      │ │ Task number 11                                              │┃  ┃
     ┃│   Task number 11                    claude │ │                                                             │┃━━┛
     ┃│ pull request                               │ │ GitHub was not asked yet                                    │┃
     ┃│ ▸ #40 Task number 11                       │ │                                                             │┃ ─╮
@@ -101,7 +101,6 @@
 6:52-52 dim
 6:114-114 dim
 6:115-115 bold
-6:116-116 dim
 6:118-118 dim
 7:4-5 bold
 7:43-48 dim

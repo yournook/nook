@@ -22,6 +22,12 @@
 //! on the same code is a signal, so that running checks until they pass does not
 //! hide a flaky test.
 //!
+//! A recheck can give the checks that ran out of time more time. Then only those
+//! run, and each other check keeps the result that it had in the run before, if it
+//! ran there with the same command on the same commit and environment. A check
+//! whose last result on the same code timed out gets the directory of that run in
+//! `NOOK_STOPPED_CHECK_DIR`, so that it can go on from where it stopped.
+//!
 //! A check whose gate is exclusive first waits until no other one of any project
 //! runs, see [`crate::exclusive`]. Its timeout counts from its start. If the task is
 //! stopped or the daemon stops while it waits, it never starts, and the task ends as
@@ -44,13 +50,14 @@ use tokio::task::spawn_blocking;
 use crate::Error;
 use crate::config::{self, LoadedConfig, OnFail};
 use crate::environment::{CheckVariables, Environment};
-use crate::error::{describe, describe_exit};
+use crate::error::{describe, describe_exit, describe_exit_code};
 use crate::event::{
     CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned, DiffSummary, OtherTask,
     PlannedCheck, RefChange, StateChanged,
 };
 use crate::exclusive::{Line, Place};
 use crate::judgment::{self, EarlierCheck, EndedCheck, Facts};
+use crate::limit;
 use crate::note;
 use crate::prepared;
 use crate::project::ProjectName;
@@ -93,8 +100,51 @@ pub struct CheckRun<'a> {
     pub changes: &'a DiffSummary,
     /// The checks of earlier runs, oldest first. Empty for the first run.
     pub earlier: &'a [EarlierCheck],
+    /// The log directory of the task, which holds those of all runs.
+    pub task_logs: &'a Path,
+    /// The run before, if this one goes on with more time for the checks that did not
+    /// finish in it. The checks that finished keep their results then.
+    pub goes_on_from: Option<u32>,
     /// Where the exclusive checks of the daemon wait for their turn.
     pub line: &'a Line,
+}
+
+/// What a run does with a gate.
+#[derive(Debug)]
+enum Plan<'a> {
+    /// It takes over this result of the run before, because the check finished there on
+    /// the same code.
+    Keep(&'a EarlierCheck),
+    /// It runs the check. `stopped` is the directory of the files of the last run of
+    /// the same check on the same code, if it was stopped at its limit.
+    Run { stopped: Option<PathBuf> },
+}
+
+impl<'a> CheckRun<'a> {
+    /// What this run does with `gate`. An earlier check is the same one if it ran the
+    /// same command on the same commit and in the same environment. Only its last
+    /// result counts.
+    fn plan(&self, gate: &config::Gate) -> Plan<'a> {
+        let env_hash = self.environment.hash().to_string();
+        let same = |earlier: &&EarlierCheck| {
+            earlier.command.as_deref() == Some(gate.command.as_str())
+                && earlier.result.commit == self.commit
+                && earlier.result.env_hash == env_hash
+        };
+        let Some(last) = self.earlier.iter().rfind(same) else {
+            return Plan::Run { stopped: None };
+        };
+        match last.result.outcome {
+            CheckOutcome::TimedOut => {
+                let dir = task_log::check_dir(self.task_logs, &last.step());
+                Plan::Run {
+                    stopped: dir.is_dir().then_some(dir),
+                }
+            }
+            _ if self.goes_on_from == Some(last.run) => Plan::Keep(last),
+            _ => Plan::Run { stopped: None },
+        }
+    }
 }
 
 /// Runs every check of a Verifying task and returns the task, which is then
@@ -236,7 +286,32 @@ async fn run_all(
         if failed && check.on_fail == OnFail::Review {
             break;
         }
-        match run_one(supervisor, store, run, number, check, cancel.as_mut()).await {
+        let stopped = match run.plan(check) {
+            Plan::Keep(earlier) => {
+                let kept = keep(store, run, earlier).map_err(|error| {
+                    let reason = format!("could not keep the result of {:?}", check.name);
+                    (
+                        Trigger::CheckNotStarted,
+                        format!("{reason}: {}", describe(&error)),
+                    )
+                })?;
+                failed |= kept.failure_with(OnFail::Fail).is_some();
+                ended.push(kept);
+                continue;
+            }
+            Plan::Run { stopped } => stopped,
+        };
+        let ran = run_one(
+            supervisor,
+            store,
+            run,
+            number,
+            check,
+            stopped,
+            cancel.as_mut(),
+        )
+        .await;
+        match ran {
             Ok(check) => {
                 failed |= check.failure_with(OnFail::Fail).is_some();
                 ended.push(check);
@@ -272,14 +347,33 @@ async fn run_all(
     Ok(ended)
 }
 
+/// Records the result of the `earlier` check again, as one of this run that it took over.
+fn keep(
+    store: &mut EventStore,
+    run: &CheckRun<'_>,
+    earlier: &EarlierCheck,
+) -> Result<EndedCheck, Error> {
+    let result = CheckResult {
+        taken_from: Some(earlier.result.taken_from.unwrap_or(earlier.run)),
+        ..earlier.result.clone()
+    };
+    let failure =
+        (result.outcome != CheckOutcome::Passed).then(|| describe_exit_code(result.exit_code));
+    tracing::info!(task = %run.task.id, check = result.name, "a check kept its result");
+    store.record_check(run.task.id, result.clone())?;
+    Ok(EndedCheck { result, failure })
+}
+
 /// Runs `check`, the `number`th from 1, to its end, stops what is left of its
-/// process group, and records the result.
+/// process group, and records the result. `stopped` is the directory of the files
+/// of the run that was stopped at its limit, if the check goes on from there.
 async fn run_one(
     supervisor: &Supervisor,
     store: &mut EventStore,
     run: &CheckRun<'_>,
     number: usize,
     check: &config::Gate,
+    stopped: Option<PathBuf>,
     mut cancel: Pin<&mut impl Future<Output = ()>>,
 ) -> Result<EndedCheck, Error> {
     let position = CheckStarted {
@@ -298,7 +392,7 @@ async fn run_one(
     spawn_blocking(move || git.ensure_matches(&commit, &prepared))
         .await
         .expect("comparing the worktree does not panic")?;
-    let command = command(run, number, check)?;
+    let command = command(run, number, check, stopped.as_deref())?;
     store.record_check_started(run.task.id, position)?;
     let ended = step::run(
         supervisor,
@@ -323,7 +417,7 @@ async fn run_one(
         End::TimedOut => (
             CheckOutcome::TimedOut,
             None,
-            Some(format!("timed out after {:?}", check.timeout)),
+            Some(format!("did not finish in {}", limit::show(check.timeout))),
         ),
         End::Interrupted | End::Finished => return Err(interrupted(&check.name)),
     };
@@ -338,6 +432,8 @@ async fn run_one(
         commit: run.commit.to_owned(),
         config_commit: run.config.config_commit.clone(),
         env_hash: run.environment.hash().to_string(),
+        timeout: Some(check.timeout),
+        taken_from: None,
     };
     store.record_check(run.task.id, result.clone())?;
     Ok(EndedCheck { result, failure })
@@ -388,7 +484,12 @@ fn interrupted(check: &str) -> Error {
     }
 }
 
-fn command(run: &CheckRun<'_>, number: usize, check: &config::Gate) -> Result<StepCommand, Error> {
+fn command(
+    run: &CheckRun<'_>,
+    number: usize,
+    check: &config::Gate,
+    stopped: Option<&Path>,
+) -> Result<StepCommand, Error> {
     let mut command = Command::new("/bin/sh");
     command.args(["-c", &check.command]);
     let step = task_log::check_step(number);
@@ -401,6 +502,7 @@ fn command(run: &CheckRun<'_>, number: usize, check: &config::Gate) -> Result<St
         check: Some(CheckVariables {
             diff: run.diff,
             dir: &dir,
+            stopped,
         }),
     };
     let command = surroundings.apply(command, &step)?;

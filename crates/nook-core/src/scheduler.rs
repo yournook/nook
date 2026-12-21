@@ -70,6 +70,7 @@ use crate::event::{
 };
 use crate::exclusive::Line;
 use crate::issue::{self, Issue, NamedIssue, OpenIssues};
+use crate::limit::GateLimit;
 use crate::lock::ProjectLock;
 use crate::note_issue::{self, IssueDraft};
 use crate::paths::NookDir;
@@ -1179,8 +1180,13 @@ impl Scheduler {
     /// run on the same commit, with the same command and environment, makes the
     /// task Needs review when it ends.
     ///
+    /// If `more_time` is not empty, the gates that it names, which did not finish in
+    /// the last run, get the new limits, for this task only. Only the checks without a
+    /// result in the last run run again then, and the others keep theirs.
+    ///
     /// A refusal changes nothing, and the checks are, in this order: the task
-    /// is not Needs review, Failed, or Error; a person rejected it; it has no
+    /// is not Needs review, Failed, or Error; a person rejected it; `more_time` names a
+    /// gate that finished, or gives a limit that a `nook.toml` cannot have; it has no
     /// recorded commit; its branch is gone or points elsewhere; its worktree is
     /// gone or not one of the repository; its worktree differs from the
     /// commit; and no slot is free. A queued task would take a slot first.
@@ -1190,7 +1196,7 @@ impl Scheduler {
     /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
     /// [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no
     /// such project or task, [`Error::NotRecheckable`], [`Error::RejectedTask`],
-    /// [`Error::CommitMissing`], [`Error::BranchNotFound`],
+    /// [`Error::NoMoreTime`], [`Error::CommitMissing`], [`Error::BranchNotFound`],
     /// [`Error::BranchMoved`], [`Error::WorktreeGone`],
     /// [`Error::WorktreeChanged`], [`Error::NoFreeSlot`], the errors of
     /// [`config::load`](crate::config::load) and of the event store.
@@ -1198,14 +1204,24 @@ impl Scheduler {
     /// # Panics
     ///
     /// Panics if rechecking the task panics.
-    pub async fn recheck(&self, project: ProjectName, id: TaskId) -> Result<Task, Error> {
+    pub async fn recheck(
+        &self,
+        project: ProjectName,
+        id: TaskId,
+        more_time: Vec<GateLimit>,
+    ) -> Result<Task, Error> {
         let this = self.clone();
-        spawn_blocking(move || this.recheck_now(&project, id))
+        spawn_blocking(move || this.recheck_now(&project, id, more_time))
             .await
             .expect("rechecking a task does not panic")
     }
 
-    fn recheck_now(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
+    fn recheck_now(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        more_time: Vec<GateLimit>,
+    ) -> Result<Task, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let limit = loaded.config.max_parallel;
         let mut store = self.open_store(project)?;
@@ -1215,6 +1231,7 @@ impl Scheduler {
             let task = store.task(id)?;
             let events = store.events(id)?;
             recheck::ensure_recheckable(&task, &events)?;
+            recheck::ensure_more_time_fits(&task, &events, &more_time)?;
             let recheck = Recheck::read(&task, &events)?;
             Ok((task, recheck))
         })?;
@@ -1243,11 +1260,18 @@ impl Scheduler {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         // Queued tasks have waited longer, so they take free slots first.
         self.fill(running, &mut store, project, limit)?;
-        let change = StateChanged::new(
-            task.state,
-            Trigger::Recheck,
-            "the user asked for a recheck".to_owned(),
-        )?;
+        let reason = if more_time.is_empty() {
+            "the user asked for a recheck".to_owned()
+        } else {
+            let gates = more_time.iter().map(|gate| {
+                let limit = crate::limit::show(gate.timeout);
+                format!("{:?} {limit}", gate.name)
+            });
+            let gates: Vec<String> = gates.collect();
+            format!("the user gave more time: {}", gates.join(", "))
+        };
+        let change =
+            StateChanged::new(task.state, Trigger::Recheck, reason)?.with_more_time(more_time);
         let task = store.change_state_in_slot(id, change, limit)?;
         running.start(self, project, task.clone());
         Ok(task)
@@ -2234,7 +2258,9 @@ mod tests {
 
     #[tokio::test]
     async fn a_recheck_waits_for_a_run_that_has_yet_to_compare_the_refs() {
-        let ask = Scheduler::recheck_now;
+        let ask = |scheduler: &Scheduler, project: &ProjectName, id| {
+            scheduler.recheck_now(project, id, Vec::new())
+        };
         run_again_while_the_earlier_run_ends(TaskState::Verifying, TaskState::Verifying, ask).await;
     }
 

@@ -454,6 +454,14 @@ pub enum Error {
     /// A person rejected the task, so it is not checked again.
     #[error("task {id} was rejected by the user, so it is not rechecked")]
     RejectedTask { id: TaskId },
+    /// A recheck was to give a gate more time that it cannot have.
+    #[error("the gate {gate:?} of task {id} gets no more time: {why}")]
+    NoMoreTime {
+        id: TaskId,
+        gate: String,
+        /// Why not, such as `it did not run out of time in the last run`.
+        why: String,
+    },
     /// A task whose agent cannot run again was to be retried.
     #[error(
         "task {id} is {state}; only a task that failed, ended in an error, or was dropped can be \

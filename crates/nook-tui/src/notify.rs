@@ -193,6 +193,7 @@ mod tests {
             decision: None,
             retry: None,
             interrupted: false,
+            more_time: Vec::new(),
         }
     }
 

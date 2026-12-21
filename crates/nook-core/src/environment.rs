@@ -30,13 +30,14 @@ use crate::task::TaskId;
 
 /// The variables that differ between tasks by design, so they are left out
 /// of the [`EnvHash`].
-pub const TASK_VARIABLES: [&str; 6] = [
+pub const TASK_VARIABLES: [&str; 7] = [
     "NOOK_TASK_ID",
     "NOOK_WORKTREE",
     "NOOK_PROJECT",
     "NOOK_BRANCH",
     "NOOK_DIFF",
     "NOOK_CHECK_DIR",
+    "NOOK_STOPPED_CHECK_DIR",
 ];
 
 /// How long the login shell may take. Profiles took 10 to 47 ms in the
@@ -87,6 +88,10 @@ pub struct CheckVariables<'a> {
     /// `NOOK_CHECK_DIR`, the absolute path of an empty directory outside the
     /// worktree, for the files that the check writes.
     pub dir: &'a Path,
+    /// `NOOK_STOPPED_CHECK_DIR`, the `NOOK_CHECK_DIR` of the last run of the same
+    /// check, if that run did not finish within its limit and ran the same command on
+    /// the same commit in the same environment. Unset otherwise.
+    pub stopped: Option<&'a Path>,
 }
 
 /// A set of environment variables, sorted by name.
@@ -255,7 +260,7 @@ impl Environment {
     /// `task`, which win over a variable of the same name. Those of
     /// [`CheckVariables`] are unset if the command is not a check.
     pub fn apply<'c>(&self, command: &'c mut Command, task: &TaskVariables<'_>) -> &'c mut Command {
-        let [id, worktree, project, branch, diff, dir] = TASK_VARIABLES;
+        let [id, worktree, project, branch, diff, dir, stopped] = TASK_VARIABLES;
         command
             .env_clear()
             .envs(&self.0)
@@ -266,6 +271,10 @@ impl Environment {
         match task.check {
             Some(check) => command.env(diff, check.diff).env(dir, check.dir),
             None => command.env_remove(diff).env_remove(dir),
+        };
+        match task.check.and_then(|check| check.stopped) {
+            Some(path) => command.env(stopped, path),
+            None => command.env_remove(stopped),
         }
     }
 }

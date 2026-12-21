@@ -1,16 +1,16 @@
  nook app  ? help     ╭─ Open a pull request for task 11? ─────────────────────────────────── ✕ ─╮g  1 queued  3 closed
                      ││ push      nook/11 to yournook/app, 2 commits                             │
-  Projects           ││ into      main                                                           │Ready              2
+  Projects           ││ into      main                                                           │                   2
                      ││                                                                          │────────────────────
-▌ 1 app              ││ Nook writes into it:                                                     │━ ✓ 11 ━━━━━━━━ 5h ━┓
-▌   ?6  ▸4  ·1  ✓2   ││   Checked by Nook:                                                       │ Use the new logge… ┃
-                     ││                                                                          │ every check passed ┃
-                     ││   - gates: ✓ format ✓ lint ✓ test ✓ mutation                             │━━━━━━━━━━━━━━━━━━━━┛
+▌ 1 app              ││ Nook writes into it:                                                     │━━━━━━━━━━━━━━━ 5h ━┓
+▌   ?6  ▸4  ·1  ✓2   ││   Checked by Nook:                                                       │ new logger in the… ┃
+                     ││                                                                          │heck passed         ┃
+                     ││   - gates: ✓ format ✓ lint ✓ test ✓ mutation                             │✓gates -you ·PR ━━━━┛
                      ││   - approved: nothing needed a person                                    │
-                     ││   - runs: 2                                                              │─ ✓ 10 ──────── 1d ─╮
-                     ││                                                                          │ Remove the unused… │
-                     ││   <details>                                                              │ every check passed │
-                     ││   <summary>Prompt of run 2</summary>                                     │────────────────────╯
+                     ││   - runs: 2                                                              │─────────────── 1d ─╮
+                     ││                                                                          │the unused feature… │
+                     ││   <details>                                                              │heck passed         │
+                     ││   <summary>Prompt of run 2</summary>                                     │✓gates -you ·PR ────╯
                      ││                                                                          │
                      ││   > Log the address of the receiver too                                  │
                      ││                                                                          │
@@ -58,7 +58,7 @@
 2:2-9 bold
 2:21-21 dim
 2:22-22 bold
-2:97-102 bold
+2:97-97 bold
 2:117-117 bold
 3:21-21 dim
 3:22-22 bold
@@ -68,10 +68,7 @@
 4:4-6 bold
 4:21-21 dim
 4:22-22 bold
-4:97-98 bold
-4:100-100 bold
-4:102-103 dim
-4:105-112 bold
+4:97-112 bold
 4:114-115 dim
 4:117-118 bold
 5:0-0 dim
@@ -86,16 +83,15 @@
 5:37-41 dim
 5:97-97 bold
 5:99-101 bold
-5:103-105 bold
-5:107-109 bold
-5:111-116 bold
+5:103-108 bold
+5:110-111 bold
+5:113-116 bold
 5:118-118 bold
 6:21-21 dim
 6:22-22 bold
 6:97-97 bold
-6:99-103 dim
-6:105-109 dim
-6:111-116 dim
+6:98-101 dim
+6:103-108 dim
 6:118-118 bold
 7:21-21 dim
 7:22-22 bold
@@ -109,7 +105,10 @@
 7:53-56 dim
 7:58-58 dim
 7:60-67 dim
-7:97-118 bold
+7:97-97 bold
+7:105-108 dim
+7:110-112 dim
+7:114-118 bold
 8:21-21 dim
 8:22-22 bold
 8:26-26 dim
@@ -125,10 +124,7 @@
 9:28-32 dim
 9:34-34 dim
 9:97-97 bold
-9:98-98 dim
-9:100-100 bold
-9:102-103 dim
-9:105-112 dim
+9:98-112 dim
 9:114-115 dim
 9:117-118 dim
 10:21-21 dim
@@ -139,9 +135,8 @@
 11:22-22 bold
 11:26-34 dim
 11:97-97 bold
-11:99-103 dim
-11:105-109 dim
-11:111-116 dim
+11:98-101 dim
+11:103-108 dim
 11:118-118 dim
 12:21-21 dim
 12:22-22 bold
@@ -150,7 +145,9 @@
 12:45-47 dim
 12:49-59 dim
 12:97-97 bold
-12:98-118 dim
+12:105-108 dim
+12:110-112 dim
+12:114-118 dim
 13:21-21 dim
 13:22-22 bold
 13:97-97 bold

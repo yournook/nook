@@ -24,6 +24,7 @@ use nook_core::Error;
 use nook_core::daemon::Daemon;
 use nook_core::event::Verdict;
 use nook_core::init::{self, Initialized, NookToml};
+use nook_core::limit::{self, GateLimit};
 use nook_core::logging::{self, LogSink};
 use nook_core::paths::NookDir;
 use nook_core::pattern::PathPattern;
@@ -375,11 +376,26 @@ enum TaskCommand {
     /// if its worktree is gone or has changes, or if no slot is free. A recheck
     /// never waits in the queue.
     ///
+    /// A gate that reached its limit in the last run can get more time with
+    /// `--more-time`. Then only the gates that did not finish run again, each with
+    /// twice its last limit or the one given with `--limit`, and the others keep
+    /// their results. The limits are for this task only, and `nook.toml` stays as it
+    /// is. A gate that goes on gets the files of its stopped run in
+    /// `NOOK_STOPPED_CHECK_DIR`, if the commit, the command and the environment are
+    /// the same.
+    ///
     /// Returns at once. Follow the task with `nook status`.
     Recheck {
         /// The ID of the task to check again.
         #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
         task_id: TaskId,
+        /// Run again only the gates that did not finish, with twice their last limit.
+        #[arg(long)]
+        more_time: bool,
+        /// The limit of a gate that did not finish, such as `mutants=90m`, instead of
+        /// twice its last one. Implies `--more-time`. Can be given more than once.
+        #[arg(long = "limit", value_name = "GATE=LIMIT", value_parser = gate_limit)]
+        limits: Vec<GateLimit>,
     },
     /// Run the agent of a task again, on top of what it already did.
     ///
@@ -524,6 +540,22 @@ enum DaemonCommand {
     Stop,
 }
 
+/// Reads `--limit`: the name of a gate, `=`, and a limit such as `90m`.
+fn gate_limit(text: &str) -> Result<GateLimit, String> {
+    let Some((name, given)) = text.split_once('=') else {
+        return Err(format!(
+            "expected GATE=LIMIT, such as mutants=90m, not {text:?}"
+        ));
+    };
+    if name.is_empty() {
+        return Err(format!("the name of the gate is missing in {text:?}"));
+    }
+    Ok(GateLimit {
+        name: name.to_owned(),
+        timeout: limit::parse(given)?,
+    })
+}
+
 fn main() -> ExitCode {
     let error = match run() {
         Ok(code) => return code,
@@ -617,7 +649,11 @@ fn run_task_command(action: TaskCommand) -> anyhow::Result<()> {
             task::decide(task_id, Verdict::Rejected { reason })
         }
         TaskCommand::Stop { task_id } => task::stop(task_id),
-        TaskCommand::Recheck { task_id } => task::recheck(task_id),
+        TaskCommand::Recheck {
+            task_id,
+            more_time,
+            limits,
+        } => task::recheck(task_id, more_time, limits),
         TaskCommand::Retry {
             task_id,
             prompt,

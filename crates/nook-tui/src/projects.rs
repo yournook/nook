@@ -255,8 +255,7 @@ mod tests {
     use nook_core::project::ProjectName;
     use nook_core::protocol::{Response, Snapshot};
     use nook_core::pull_request::PullRequestCheckOutcome;
-    use nook_core::subscription::TaskOverview;
-    use nook_core::task::{TaskId, TaskState};
+    use nook_core::task::{Task, TaskId, TaskState};
     use ratatui::crossterm::event::{
         Event as Input, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
     };
@@ -282,7 +281,7 @@ mod tests {
         name.parse().unwrap()
     }
 
-    fn tasks(states: &[(u64, TaskState)]) -> Vec<TaskOverview> {
+    fn tasks(states: &[(u64, TaskState)]) -> Vec<Task> {
         let make = |&(number, state)| task(number, state, "why", 60);
         states.iter().map(make).collect()
     }

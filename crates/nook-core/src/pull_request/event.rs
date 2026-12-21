@@ -1,14 +1,12 @@
 //! What is recorded about the pull request of a task. What GitHub says about it is in
 //! `status.rs`.
 
-use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::event::Event;
 use crate::pull_request::PullRequestStatus;
-use crate::store::{EventStore, set_column, to_json};
-use crate::subscription::TaskOverview;
+use crate::store::EventStore;
 use crate::task::{TaskId, TaskState};
 
 /// A pull request on GitHub that has the changes of a task.
@@ -28,29 +26,6 @@ pub struct PullRequest {
     pub commit: String,
 }
 
-impl PullRequest {
-    /// Changes the overview of the task, if there is one.
-    pub(crate) fn apply_to(self, overview: Option<&mut TaskOverview>) {
-        if let Some(overview) = overview {
-            overview.pull_request = Some(self);
-            overview.pull_request_status = None;
-            overview.pull_request_unreachable = None;
-            overview.push_failed = None;
-        }
-    }
-
-    /// Changes the row of the task `id`.
-    pub(crate) fn apply_to_table(&self, conn: &Connection, id: TaskId) -> rusqlite::Result<()> {
-        let pull_request = to_json(self)?;
-        conn.execute(
-            "UPDATE tasks SET pull_request = ?2, pull_request_status = NULL, \
-             pull_request_unreachable = NULL, push_failed = NULL WHERE id = ?1",
-            params![id, pull_request],
-        )?;
-        Ok(())
-    }
-}
-
 /// The data of [`Event::PushFailed`]. Nook could not push a Passed task on its own, or could
 /// not open its pull request. It leaves that to the user from then on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,20 +34,6 @@ pub struct PushFailed {
     pub commit: String,
     /// Why, and whether only the pull request is missing.
     pub detail: String,
-}
-
-impl PushFailed {
-    /// Changes the overview of the task, if there is one.
-    pub(crate) fn apply_to(self, overview: Option<&mut TaskOverview>) {
-        if let Some(overview) = overview {
-            overview.push_failed = Some(self);
-        }
-    }
-
-    /// Changes the row of the task `id`.
-    pub(crate) fn apply_to_table(&self, conn: &Connection, id: TaskId) -> rusqlite::Result<()> {
-        set_column(conn, id, "push_failed", self)
-    }
 }
 
 impl EventStore {
@@ -86,7 +47,7 @@ impl EventStore {
         id: TaskId,
         pull_request: PullRequest,
     ) -> Result<(), Error> {
-        self.record(id, &Event::PullRequestRecorded(pull_request))
+        self.record(id, Event::PullRequestRecorded(pull_request))
     }
 
     /// Records the pull request that a commit of a task was pushed to, and what is left
@@ -102,7 +63,7 @@ impl EventStore {
             .into_iter()
             .chain(status)
             .collect();
-        self.record_if(id, &events, |_| true)
+        self.record_if(id, events, |_| true)
     }
 
     /// Records what GitHub said about `pull_request`, or that it does not answer, unless
@@ -117,7 +78,7 @@ impl EventStore {
         pull_request: &PullRequest,
         event: Event,
     ) -> Result<(), Error> {
-        self.record_if(id, &[event], |task| {
+        self.record_if(id, vec![event], |task| {
             task.pull_request.as_ref() == Some(pull_request)
         })
     }
@@ -130,7 +91,7 @@ impl EventStore {
         failed: PushFailed,
     ) -> Result<(), Error> {
         let commit = failed.commit.clone();
-        self.record_if(id, &[Event::PushFailed(failed)], |task| {
+        self.record_if(id, vec![Event::PushFailed(failed)], |task| {
             task.state == TaskState::Passed && task.commit == Some(commit)
         })
     }
@@ -248,7 +209,7 @@ mod tests {
     use crate::event::CommitRecorded;
     use crate::protocol::Response;
     use crate::store::fixture::{Fixture, change, created};
-    use crate::subscription::{LiveTasks, TaskOverview};
+    use crate::subscription::LiveTasks;
     use crate::task::TaskState;
 
     /// The task moves on while Nook tries to push it, so the failure can come too late.
@@ -291,16 +252,12 @@ mod tests {
             for event in store.events(id).unwrap() {
                 live.apply(Response::Event(Box::new(event)));
             }
-            assert_eq!(
-                live.task(id),
-                Some(&TaskOverview::new(task, &[])),
-                "{state:?}"
-            );
+            assert_eq!(live.task(id), Some(&task), "{state:?}");
         }
     }
 
     #[test]
-    fn the_last_pull_request_of_a_task_is_kept_and_rebuilt() {
+    fn the_last_pull_request_of_a_task_is_kept() {
         let fixture = Fixture::new();
         let mut store = fixture.open();
         let id = store.create_task(|_| created("nook/1")).unwrap().id;
@@ -318,7 +275,6 @@ mod tests {
 
         let task = store.task(id).unwrap();
         assert_eq!(task.pull_request, Some(pull_request("c2")));
-        store.rebuild().unwrap();
-        assert_eq!(store.task(id).unwrap(), task);
+        assert_eq!(fixture.open().task(id).unwrap(), task);
     }
 }

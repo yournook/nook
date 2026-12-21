@@ -147,83 +147,98 @@ pub(crate) fn is_link_to(path: &Path, target: &Path) -> bool {
     fs::read_link(path).is_ok_and(|actual| actual == target)
 }
 
-/// Prepared files and links moved out of a worktree, so that git removes the
-/// worktree without being forced to. They can be put back if git refuses.
-#[derive(Debug)]
-pub(crate) struct SetAside {
-    worktree: PathBuf,
-    dir: PathBuf,
-    /// The paths in the worktree. Each is stored in `dir` under its index.
-    paths: Vec<PathBuf>,
+/// Runs `remove`, which removes `worktree`, while the prepared files and links at `paths` are
+/// not in there, so that git does not have to be forced. They are deleted for good after it,
+/// or put back if it fails or one of them cannot be moved. A link is moved and deleted
+/// itself; its target is not touched.
+pub(crate) fn set_aside(
+    worktree: &Path,
+    paths: &[PathBuf],
+    remove: impl FnOnce() -> Result<(), Error>,
+) -> Result<(), Error> {
+    if paths.is_empty() {
+        return remove();
+    }
+    let mut dir = worktree.as_os_str().to_owned();
+    // A branch name cannot contain `~`, so no worktree has this path.
+    dir.push("~prepared");
+    let dir = PathBuf::from(dir);
+    let failed = |path: &Path, source| {
+        Error::failed(
+            format!(
+                "could not remove {}, so the worktree was not removed",
+                path.display()
+            ),
+            source,
+        )
+    };
+    // Left by a crash. It holds only unchanged copies and links.
+    match fs::remove_dir_all(&dir) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(failed(&dir, error)),
+        _ => {}
+    }
+    DirBuilder::new()
+        .mode(0o700)
+        .create(&dir)
+        .map_err(|error| failed(&dir, error))?;
+    let mut moved = Vec::new();
+    let removed = paths
+        .iter()
+        .try_for_each(|path| {
+            let aside = dir.join(moved.len().to_string());
+            fs::rename(worktree.join(path), &aside).map_err(|error| failed(path, error))?;
+            moved.push((aside, path));
+            Ok(())
+        })
+        .and_then(|()| remove());
+    if removed.is_ok() {
+        // `remove_dir_all` removes a symlink itself and never follows it.
+        if let Err(error) = fs::remove_dir_all(&dir) {
+            tracing::warn!(%error, "could not remove {}", dir.display());
+        }
+        return Ok(());
+    }
+    for (aside, path) in moved {
+        if let Err(error) = fs::rename(&aside, worktree.join(path)) {
+            tracing::warn!(%error, "could not move {} back to {}", aside.display(), path.display());
+        }
+    }
+    // Fails if something could not be put back, and then keeps it.
+    let _ = fs::remove_dir(&dir);
+    removed
 }
 
-impl SetAside {
-    /// Moves `paths` out of `worktree` into a directory next to it. A link is
-    /// moved itself; its target is not touched. If a move fails, the paths
-    /// already moved are put back.
-    pub(crate) fn new(worktree: &Path, paths: Vec<PathBuf>) -> Result<Self, Error> {
-        let mut dir = worktree.as_os_str().to_owned();
-        // A branch name cannot contain `~`, so no worktree has this path.
-        dir.push("~prepared");
-        let mut aside = Self {
-            worktree: worktree.to_path_buf(),
-            dir: dir.into(),
-            paths: Vec::new(),
-        };
-        if paths.is_empty() {
-            return Ok(aside);
-        }
-        let failed = |path: &Path, source| {
-            Error::failed(
-                format!(
-                    "could not remove {}, so the worktree was not removed",
-                    path.display()
-                ),
-                source,
-            )
-        };
-        // Left by a crash. It holds only unchanged copies and links.
-        match fs::remove_dir_all(&aside.dir) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => {
-                return Err(failed(&aside.dir, error));
-            }
-            _ => {}
-        }
-        DirBuilder::new()
-            .mode(0o700)
-            .create(&aside.dir)
-            .map_err(|error| failed(&aside.dir, error))?;
-        for path in paths {
-            let to = aside.dir.join(aside.paths.len().to_string());
-            if let Err(error) = fs::rename(worktree.join(&path), to) {
-                aside.restore();
-                return Err(failed(&path, error));
-            }
-            aside.paths.push(path);
-        }
-        Ok(aside)
-    }
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt as _;
 
-    /// Puts everything back where it was.
-    pub(crate) fn restore(self) {
-        for (index, path) in self.paths.iter().enumerate() {
-            let from = self.dir.join(index.to_string());
-            if let Err(error) = fs::rename(&from, self.worktree.join(path)) {
-                tracing::warn!(%error, "could not move {} back to {}", from.display(), path.display());
-            }
-        }
-        // Fails if something could not be put back, and then keeps it.
-        let _ = fs::remove_dir(&self.dir);
-    }
+    use nook_test_support::TempHome;
 
-    /// Deletes everything for good, after the worktree is gone.
-    pub(crate) fn delete(self) {
-        if self.paths.is_empty() {
-            return;
-        }
-        // `remove_dir_all` removes a symlink itself and never follows it.
-        if let Err(error) = fs::remove_dir_all(&self.dir) {
-            tracing::warn!(%error, "could not remove {}", self.dir.display());
-        }
+    use super::set_aside;
+    use crate::Error;
+
+    #[test]
+    fn only_the_owner_can_read_what_is_set_aside_and_it_comes_back_after_a_failure() {
+        let home = TempHome::new();
+        let worktree = home.path().join("nook-1");
+        fs::create_dir(&worktree).unwrap();
+        fs::write(worktree.join(".env"), "SECRET=1").unwrap();
+        let aside = home.path().join("nook-1~prepared");
+        fs::create_dir(&aside).unwrap();
+        fs::write(aside.join("left by a crash"), "").unwrap();
+
+        let removed = set_aside(&worktree, &[".env".into()], || {
+            assert!(!worktree.join(".env").exists());
+            assert_eq!(fs::read_dir(&aside).unwrap().count(), 1);
+            let mode = fs::metadata(&aside).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o700);
+            Err(Error::other("git refused"))
+        });
+
+        assert_eq!(removed.unwrap_err().to_string(), "git refused");
+        let content = fs::read_to_string(worktree.join(".env")).unwrap();
+        assert_eq!(content, "SECRET=1");
+        assert!(!aside.exists());
     }
 }

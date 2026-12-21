@@ -144,7 +144,7 @@ async fn only_what_the_user_confirmed_is_merged() {
         );
     }
     assert_eq!(fixture.code_on_main(), "base");
-    assert_eq!(fixture.task().task.state, TaskState::Passed);
+    assert_eq!(fixture.task().state, TaskState::Passed);
 }
 
 #[tokio::test]
@@ -314,7 +314,7 @@ async fn a_merge_that_github_refuses_says_why_and_changes_nothing() {
     let expected = "pull request #1 was not merged: \
                     At least 1 approving review is required (HTTP 405)";
     assert_eq!(refused.unwrap_err().to_string(), expected);
-    assert_eq!(fixture.task().task.state, TaskState::Passed);
+    assert_eq!(fixture.task().state, TaskState::Passed);
 
     // The refusal left nothing behind that would stop the next try.
     fixture.github.refuse_merges(None);

@@ -7,7 +7,7 @@ use nook_client as client;
 use nook_client::text::one_line;
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
-use nook_core::protocol::{Request, StopTask};
+use nook_core::protocol::Request;
 use nook_core::task::{TaskId, TaskState};
 
 use crate::current_project;
@@ -34,10 +34,10 @@ pub fn stop(StopArgs { task_id: id }: StopArgs) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?.name;
     let mut connection = client::connect(&nook)?;
-    let request = Request::StopTask(StopTask {
+    let request = Request::StopTask {
         project: project.clone(),
         task: id,
-    });
+    };
     let task = connection.request_task(&request)?;
     if task.state != TaskState::Error {
         if connection.task_details(project, id)?.back_in_run.is_some() {

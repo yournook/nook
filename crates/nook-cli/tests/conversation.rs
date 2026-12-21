@@ -16,7 +16,7 @@ use nook_core::event::{CheckOutcome, SignalKind, Verdict};
 use nook_core::note::FORM;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{FinishSession, Request, Response, StartConversation};
+use nook_core::protocol::{Request, Response};
 use nook_core::status::TaskDetails;
 use nook_core::store::EventStore;
 use nook_core::subscription::LiveTasks;
@@ -106,10 +106,10 @@ impl Fixture {
     }
 
     fn start_conversation(&self, id: u64) -> Response {
-        let request = Request::StartConversation(StartConversation {
+        let request = Request::StartConversation {
             project: project(),
             task: task_id(id),
-        });
+        };
         let response = self.connection().request(&request);
         response.expect("the daemon should answer")
     }
@@ -394,10 +394,10 @@ fn a_task_is_as_it_was_after_a_conversation_in_which_nothing_happened() {
     // Enter alone, the command to leave an agent, `f` in the UI, and a stop.
     fixture.say(1, "");
     fixture.say(2, "/exit");
-    let finish = Request::FinishSession(FinishSession {
+    let finish = Request::FinishSession {
         project: project(),
         task: task_id(3),
-    });
+    };
     let finished = fixture.connection().request(&finish);
     assert!(
         matches!(finished, Ok(Response::FinishRequested)),
@@ -487,7 +487,7 @@ fn an_agent_that_asks_waits_for_the_user_until_it_gets_an_answer() {
     let mut read_until = |waits: bool| {
         wait_until(LONG * 2, || {
             live.apply(messages.recv_timeout(LONG).expect("a message should come"));
-            let task = &live.task(task_id(1)).expect("it is in the snapshot").task;
+            let task = &live.task(task_id(1)).expect("it is in the snapshot");
             assert_eq!(task.state, TaskState::Running);
             let is_so = task.waits_for_user() == waits;
             is_so.then_some(()).ok_or(task.activity)

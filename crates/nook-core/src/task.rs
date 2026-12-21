@@ -1,7 +1,8 @@
 //! Tasks: one run of a coding agent on its own branch and worktree.
 
 pub(crate) mod event;
-pub(crate) mod protocol;
+pub(crate) mod fold;
+pub(crate) mod history;
 
 use std::fmt;
 use std::path::PathBuf;
@@ -12,9 +13,10 @@ use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, Value
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::event::{CheckStarted, CheckWaiting, PullRequest, PushFailed};
+use crate::activity::Activity;
+use crate::event::{CheckStarted, CheckWaiting, PullRequest, PushFailed, unix_millis};
 use crate::issue::Issue;
-use crate::pull_request::{PullRequestStatus, PullRequestUnreachable};
+use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 
 /// The ID of a task, a sequential number per project starting at 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -134,6 +136,12 @@ impl TaskState {
         }
     }
 
+    /// Whether something runs in the task, which then takes one of the slots.
+    #[must_use]
+    pub fn is_active(self) -> bool {
+        matches!(self, Self::Preparing | Self::Running | Self::Verifying)
+    }
+
     /// Whether the user is done with the task, so that it no longer holds its
     /// branch and its worktree.
     #[must_use]
@@ -163,37 +171,6 @@ impl TaskState {
 impl fmt::Display for TaskState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
-    }
-}
-
-/// The error returned when a string is not the name of a [`TaskState`].
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("unknown task state {0:?}")]
-pub struct UnknownTaskState(String);
-
-impl FromStr for TaskState {
-    type Err = UnknownTaskState;
-
-    fn from_str(name: &str) -> Result<Self, Self::Err> {
-        Self::ALL
-            .into_iter()
-            .find(|state| state.as_str() == name)
-            .ok_or_else(|| UnknownTaskState(name.to_owned()))
-    }
-}
-
-impl ToSql for TaskState {
-    fn to_sql(&self, assign: Assign) -> rusqlite::Result<()> {
-        self.as_str().to_sql(assign)
-    }
-}
-
-impl FromSql for TaskState {
-    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
-        value
-            .as_str()?
-            .parse()
-            .map_err(|error| FromSqlError::Other(Box::new(error)))
     }
 }
 
@@ -249,8 +226,8 @@ impl From<TaskTitle> for String {
     }
 }
 
-/// The current state of a task, as derived from its events.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A task as it is now, which [`fold`] derives from its events.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Task {
     /// The ID of the task.
     pub id: TaskId,
@@ -262,23 +239,33 @@ pub struct Task {
     pub state: TaskState,
     /// Why the task entered its current state.
     pub reason: String,
-    /// When the task was created.
-    pub created_at: SystemTime,
     /// What the agent is asked to do. `None` for a task recorded without a
     /// prompt.
     pub prompt: Option<String>,
     /// Whether the user talks to the agent on a terminal.
     pub interactive: bool,
-    /// When the task entered its current state.
+    /// When the task entered its current state, in milliseconds since the epoch.
+    #[serde(rename = "state_since_ms", with = "unix_millis")]
     pub state_since: SystemTime,
+    /// The sequence number of the event with which it did.
+    pub state_event: u64,
+    /// How many runs the task has had, counting the one that runs or is queued: 1, and one
+    /// more for each recheck, each retry, and each conversation, also if nothing happened
+    /// in it.
+    pub runs: u32,
     /// The state before the current one, or `None` for a task that has only
-    /// been created.
+    /// been created. It tells where a task that ended in an error stopped.
     pub previous_state: Option<TaskState>,
     /// The check that runs now, if one does. Only a Verifying task has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub running_check: Option<CheckStarted>,
     /// The check that waits for that of another task, if one does. A task has never
     /// both this and a `running_check`.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub waiting_check: Option<Box<CheckWaiting>>,
+    /// Whether every check that ended since the checks began last has passed, or `None` if
+    /// none has ended.
+    pub checks_passed: Option<bool>,
     /// The commit with the changes of the task, or `None` as long as there is none
     /// and if nothing changed.
     pub commit: Option<String>,
@@ -287,17 +274,24 @@ pub struct Task {
     /// What GitHub said about that pull request last, if it was asked already.
     pub pull_request_status: Option<PullRequestStatus>,
     /// Why that is old, if GitHub does not answer anymore.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub pull_request_unreachable: Option<PullRequestUnreachable>,
     /// Why Nook did not push the commit on its own, if it tried and failed.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub push_failed: Option<PushFailed>,
     /// The issue that the user started the task from, as they read it.
     pub issue: Option<Issue>,
     /// The title that the user gave the task, if they did. [`Task::title`] is never
     /// missing.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub given_title: Option<TaskTitle>,
     /// The first line of the last note that an agent left, until a person decides about
     /// the task.
     pub note: Option<String>,
+    /// What the agent or the check that runs is doing, or `None` if none runs. No event says
+    /// it: only the daemon that runs it knows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub activity: Option<Activity>,
 }
 
 impl Task {
@@ -313,6 +307,106 @@ impl Task {
         let title = first.unwrap_or(&self.branch).trim();
         title.chars().take(LONGEST_TITLE).collect()
     }
+
+    /// Takes in what the agent or the check that runs is doing. A task in which nothing runs
+    /// has no activity, also if it ended after somebody looked.
+    pub(crate) fn tell(&mut self, activity: Option<Activity>) {
+        let runs = self.state == TaskState::Running || self.running_check.is_some();
+        self.activity = activity.filter(|_| runs);
+    }
+
+    /// Whether the agent waits for the user, so that the task needs them although it
+    /// has not ended.
+    #[must_use]
+    pub fn waits_for_user(&self) -> bool {
+        self.activity
+            .is_some_and(|activity| activity.waits_for_user)
+    }
+
+    /// What the user has to know about the commits of the pull request that Nook did not
+    /// push, if it has some.
+    #[must_use]
+    pub fn about_other_commits(&self) -> Option<&'static str> {
+        pull_request::about_other_commits(
+            &self.pull_request_readiness(),
+            self.pull_request.as_ref(),
+            self.pull_request_status.as_ref(),
+        )
+    }
+
+    /// Whether something is wrong with the task that its agent can fix: a gate, unless a
+    /// person rejected the task, or its pull request. [`crate::fix`] says what.
+    #[must_use]
+    pub fn can_be_fixed(&self) -> bool {
+        match self.state {
+            TaskState::Failed => self.previous_state != Some(TaskState::NeedsReview),
+            TaskState::Passed => {
+                let problems = self.pull_request_problems();
+                problems.iter().any(|problem| *problem != Problem::Merged)
+            }
+            _ => false,
+        }
+    }
+
+    /// Why the pull request of the task needs the user, with the most important reason
+    /// first. The verdict of the task is not one of them, and stays what it is.
+    #[must_use]
+    pub fn pull_request_problems(&self) -> Vec<Problem<'_>> {
+        pull_request::problems(
+            self.state,
+            self.commit.as_deref(),
+            self.pull_request.as_ref(),
+            self.pull_request_status.as_ref(),
+        )
+    }
+
+    /// Whether the pull request of the task can be merged now, and if not, why.
+    #[must_use]
+    pub fn pull_request_readiness(&self) -> Readiness<'_> {
+        pull_request::readiness(
+            self.state,
+            self.commit.as_deref(),
+            self.pull_request.as_ref(),
+            self.pull_request_status.as_ref(),
+        )
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod samples {
+    use std::path::PathBuf;
+    use std::time::UNIX_EPOCH;
+
+    use super::{Task, TaskId, TaskState};
+
+    /// A task in `state` of which nothing else is known.
+    pub(crate) fn task(state: TaskState) -> Task {
+        Task {
+            id: TaskId::new(1).unwrap(),
+            branch: "nook/1".to_owned(),
+            worktree: PathBuf::from("/w"),
+            state,
+            reason: "test".to_owned(),
+            state_event: 1,
+            runs: 1,
+            checks_passed: None,
+            prompt: None,
+            state_since: UNIX_EPOCH,
+            running_check: None,
+            waiting_check: None,
+            previous_state: None,
+            commit: None,
+            pull_request: None,
+            pull_request_status: None,
+            pull_request_unreachable: None,
+            push_failed: None,
+            interactive: false,
+            issue: None,
+            given_title: None,
+            note: None,
+            activity: None,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -322,13 +416,11 @@ mod tests {
     #[test]
     fn state_names_round_trip() {
         for state in TaskState::ALL {
-            assert_eq!(state.as_str().parse::<TaskState>(), Ok(state));
-            assert_eq!(
-                serde_json::to_value(state).unwrap(),
-                serde_json::Value::from(state.as_str())
-            );
+            let name = serde_json::Value::from(state.as_str());
+            assert_eq!(serde_json::to_value(state).unwrap(), name);
+            assert_eq!(serde_json::from_value::<TaskState>(name).unwrap(), state);
         }
-        assert!("Running".parse::<TaskState>().is_err());
+        assert!(serde_json::from_str::<TaskState>("\"Running\"").is_err());
     }
 
     #[test]

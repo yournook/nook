@@ -14,11 +14,8 @@
 //! step can be done again.
 
 use std::collections::{BTreeMap, HashMap};
-use std::fs::{self, DirBuilder, OpenOptions};
-use std::io::{self, Write as _};
-use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
+use std::io;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 
 use tokio::task::spawn_blocking;
@@ -31,11 +28,13 @@ use crate::branch::base_branch;
 use crate::config::load_project;
 use crate::error::describe;
 use crate::event::{Event, PullRequest};
-use crate::git;
+use crate::git::git;
+use crate::github::GitHub;
+use crate::private;
 use crate::project::{ProjectName, Registry};
 use crate::pull_request::{
-    self, BATCH, GitHub, Mergeability, PullRequestCheckOutcome, PullRequestState,
-    PullRequestStatus, PullRequestUnreachable,
+    self, BATCH, Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
+    PullRequestUnreachable,
 };
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
@@ -46,10 +45,6 @@ pub(crate) const INTERVAL: Duration = Duration::from_secs(60);
 
 /// The most intervals from one try to the next while GitHub does not answer.
 const LONGEST_PAUSE: u32 = 10;
-
-/// Tells the files that are being written apart, because the user can let Nook ask while
-/// it asks on its own.
-static WRITES: AtomicU64 = AtomicU64::new(0);
 
 /// How often the log of a failed job is asked for. GitHub may have it a little later than
 /// the result, or never.
@@ -505,40 +500,32 @@ impl Round<'_> {
 /// The files that a merge of `base` into `head` leaves in conflict. Changes nothing but
 /// the objects of the repository.
 fn files_in_conflict(repo: &Path, head: &str, base: &str) -> Result<Vec<String>, Error> {
-    let args = [
-        "merge-tree",
-        "--write-tree",
-        "--name-only",
-        "--no-messages",
-        "-z",
-        head,
-        base,
-    ];
-    let output = git::run(repo, &args)?;
+    let mut merge = git(
+        repo,
+        [
+            "merge-tree",
+            "--write-tree",
+            "--name-only",
+            "--no-messages",
+            "-z",
+            head,
+            base,
+        ],
+    );
+    let output = merge.output()?;
     // It ends with 1 if there is a conflict.
     if !matches!(output.status.code(), Some(0 | 1)) {
-        return Err(git::failure(&args, &output.stderr));
+        return Err(merge.failure(&output));
     }
     let output = String::from_utf8_lossy(&output.stdout);
     let files = output.split('\0').skip(1).filter(|file| !file.is_empty());
     Ok(files.map(str::to_owned).collect())
 }
 
-/// Writes the end of `log` to `path`, which only its owner can read.
+/// Writes the end of `log` to `path`.
 fn keep_log(path: &Path, log: &[u8]) -> io::Result<()> {
-    if let Some(dir) = path.parent() {
-        DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
-    }
-    let write = WRITES.fetch_add(1, Ordering::Relaxed);
-    let partial = path.with_extension(format!("{write}.partial"));
-    OpenOptions::new()
-        .create(true)
-        .write(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&partial)?
-        .write_all(&log[log.len().saturating_sub(LOG_LIMIT)..])?;
-    fs::rename(&partial, path)
+    private::create_parent(path)?;
+    private::replace(path, &log[log.len().saturating_sub(LOG_LIMIT)..])
 }
 
 #[cfg(test)]

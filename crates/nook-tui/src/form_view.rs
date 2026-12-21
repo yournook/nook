@@ -5,8 +5,7 @@ use nook_core::event::SignalKind;
 use nook_core::fix::{Fault, FixPlan};
 use nook_core::pull_request::{MergeMethod, reviews_said};
 use nook_core::status::TaskDetails;
-use nook_core::subscription::TaskOverview;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::task::{Task, TaskId, TaskState};
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
@@ -745,8 +744,8 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
 
 /// Where the agent of another run goes on, what it gets, and what it gets if the field is
 /// empty.
-fn retry(overview: Option<&TaskOverview>) -> [String; 3] {
-    let is_dropped = overview.is_some_and(|overview| overview.task.state == TaskState::Dropped);
+fn retry(overview: Option<&Task>) -> [String; 3] {
+    let is_dropped = overview.is_some_and(|overview| overview.state == TaskState::Dropped);
     let from = if is_dropped {
         format!("The agent goes on from the branch {}.", branch(overview))
     } else {
@@ -766,8 +765,8 @@ fn retry(overview: Option<&TaskOverview>) -> [String; 3] {
 }
 
 /// The name of the branch, or nothing if the task is not known.
-fn branch(overview: Option<&TaskOverview>) -> &str {
-    overview.map_or("", |overview| &overview.task.branch)
+fn branch(overview: Option<&Task>) -> &str {
+    overview.map_or("", |overview| &overview.branch)
 }
 
 /// What is wrong with a task, and what its agent gets to fix it.

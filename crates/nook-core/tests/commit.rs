@@ -603,3 +603,23 @@ async fn a_diff_file_that_cannot_be_written_moves_the_task_to_error() {
         task.reason
     );
 }
+
+/// The index is copied into the worktree, and a shared part would stay behind.
+#[tokio::test]
+async fn the_index_is_one_file_whatever_the_settings_say() {
+    let mut fixture = Fixture::new(&[]);
+    fixture.repo.git(&["config", "core.splitIndex", "true"]);
+
+    let agent = FakeAgent::new().write("added", "x");
+    fixture.run(agent).await.unwrap();
+
+    let git_dir = git(fixture.worktree(), &["rev-parse", "--git-dir"]);
+    let names = std::fs::read_dir(git_dir).unwrap();
+    let names = names.map(|entry| entry.unwrap().file_name().into_string().unwrap());
+    let names: Vec<String> = names.collect();
+    assert!(names.contains(&"index".to_owned()), "{names:?}");
+    assert!(
+        !names.iter().any(|name| name.starts_with("sharedindex")),
+        "{names:?}"
+    );
+}

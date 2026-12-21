@@ -75,9 +75,9 @@
 //! two versions use to find out that they differ. Change them never. Change
 //! [`PROTOCOL_VERSION`] for everything else.
 //!
-//! The fields of a request, what the daemon does for it, and the fields of a response are
-//! in a `protocol.rs` next to the code of the feature. [`Request`] and [`Response`] have one
-//! line for each.
+//! [`Request`] and [`Response`] have the fields of every message, and
+//! [`Engine::handle`] says what the daemon does for each request. A type of its own is in
+//! a `protocol.rs` next to the code of its feature.
 //!
 //! The wire format is stable: the golden files in
 //! `tests/golden/protocol/` fix the JSON of every message, so changing
@@ -95,45 +95,38 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::VERSION;
-pub use crate::changes::protocol::*;
-pub use crate::conversation::protocol::*;
-pub use crate::decision::protocol::*;
+use crate::changes::ChangesSoFar;
 use crate::engine::Engine;
-use crate::event::{IssueOpened, RecordedEvent};
-use crate::fix::FixPlan;
-pub use crate::fix::protocol::*;
-pub use crate::issue::protocol::*;
+use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
+use crate::fix::{Fault, FixPlan};
 use crate::issue::{NamedIssue, OpenIssues};
+use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
-pub use crate::note_issue::protocol::*;
-pub use crate::project::protocol::*;
-pub use crate::pull_request::protocol::*;
-use crate::pull_request::{MergePlan, Plan};
-pub use crate::recheck::protocol::*;
-pub use crate::retry::protocol::*;
-pub use crate::status::protocol::*;
+use crate::project::ProjectName;
+use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, Target};
+use crate::scheduler::NewTask;
 use crate::status::{TaskDetails, TaskReport};
 pub use crate::subscription::protocol::*;
 use crate::subscription::{Slots, Subscription};
-use crate::task::Task;
-pub use crate::task::protocol::*;
-pub use crate::task_log::protocol::*;
+use crate::task::{Task, TaskId};
 pub use crate::terminal::protocol::*;
 use crate::terminal::{Attachment, TerminalSize};
 use crate::usage::{Usage, Watcher};
 pub use crate::worktree::protocol::*;
+use crate::worktree::{DropOutcome, Outcome};
 
 #[cfg(test)]
 pub(crate) mod samples;
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 48;
+pub const PROTOCOL_VERSION: u32 = 50;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
 pub const MAX_LINE_BYTES: usize = 1024 * 1024;
 
-/// A message from a client to the daemon.
+/// A message from a client to the daemon. Its `type` is the variant in snake case. In
+/// those about a task, `project` is the project of the task and `task` its ID.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Request {
@@ -144,39 +137,275 @@ pub enum Request {
     },
     /// Asks whether the daemon is alive. It answers [`Response::Pong`].
     Ping,
-    // One line for each other request. Its `type` is the variant in snake case.
-    Run(Run),
-    RunInteractive(RunInteractive),
-    Attach(Attach),
-    FinishSession(FinishSession),
-    ShowChanges(ShowChanges),
-    Wait(Wait),
-    Interrupt(Interrupt),
-    StopTask(StopTask),
-    ListTasks(ListTasks),
-    ShowTask(ShowTask),
-    CleanTask(CleanTask),
-    DropTask(DropTask),
-    DecideTask(DecideTask),
-    RecheckTask(RecheckTask),
-    RetryTask(RetryTask),
-    PlanFix(PlanFix),
-    FixTask(FixTask),
-    ListIssues(ListIssues),
-    ReadIssue(ReadIssue),
-    StartConversation(StartConversation),
-    PlanPullRequest(PlanPullRequest),
-    OpenPullRequest(OpenPullRequest),
-    PlanMerge(PlanMerge),
-    MergePullRequest(MergePullRequest),
-    ClosePullRequest(ClosePullRequest),
-    DraftIssue(DraftIssue),
-    OpenIssue(OpenIssue),
-    Subscribe(Subscribe),
+    /// Creates a task. It answers [`Response::Task`] without waiting for it.
+    Run(NewTask),
+    /// Shows the terminal of an interactive agent and takes over the connection.
+    /// It answers with the messages described in the documentation of
+    /// [`crate::protocol`], or with an error if it is refused.
+    Attach {
+        project: ProjectName,
+        task: TaskId,
+        /// The size that the terminal gets.
+        #[serde(flatten)]
+        size: TerminalSize,
+    },
+    /// Ends the session of an interactive agent that runs. What the agent left is
+    /// committed and checked, as after an agent that exited with code 0. It answers
+    /// [`Response::FinishRequested`] without waiting for that, so the agent may still be
+    /// stopping then, and is refused if no session runs.
+    FinishSession {
+        project: ProjectName,
+        task: TaskId,
+    },
+    /// Asks what an interactive agent has changed since its session started, with and
+    /// without a commit. It answers [`Response::Changes`], and is refused if no session
+    /// runs and the gates after it do not run either.
+    ShowChanges {
+        project: ProjectName,
+        task: TaskId,
+        /// The `computation` of the last answer in this session.
+        known: Option<u64>,
+    },
+    /// Waits until a task has ended. It answers [`Response::Task`] then.
+    Wait {
+        project: ProjectName,
+        task: TaskId,
+    },
+    /// Interrupts an active task and cancels a queued one. It answers
+    /// [`Response::InterruptRequested`]. The task may still be stopping then, or
+    /// may have ended before the request.
+    Interrupt {
+        project: ProjectName,
+        task: TaskId,
+    },
+    /// Stops an active task and waits until it has ended. It answers
+    /// [`Response::Task`] then. It is refused if the task is queued or has
+    /// ended.
+    StopTask {
+        project: ProjectName,
+        task: TaskId,
+    },
+    /// Lists the tasks of a project. It answers [`Response::Tasks`].
+    ListTasks {
+        /// The project of the tasks.
+        project: ProjectName,
+    },
+    /// Asks for the results of a task. It answers [`Response::TaskDetails`].
+    ShowTask {
+        project: ProjectName,
+        task: TaskId,
+    },
+    /// Removes the worktree of a finished task, and its branch if that is
+    /// merged, or cancels a queued task. It answers [`Response::TaskCleaned`].
+    CleanTask {
+        project: ProjectName,
+        task: TaskId,
+    },
+    /// Gives up a task that is queued or has ended: removes its worktree and keeps
+    /// its branch, with what was not committed yet. It answers
+    /// [`Response::TaskDropped`].
+    DropTask {
+        project: ProjectName,
+        task: TaskId,
+        /// Why, if the user wrote it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        note: Option<String>,
+    },
+    /// Approves or rejects a task that needs review. It answers
+    /// [`Response::TaskDecided`].
+    DecideTask {
+        project: ProjectName,
+        task: TaskId,
+        /// The run whose results the client showed. The decision is refused if the task ran
+        /// again since. `None` if the client showed nothing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
+        /// What the person decided.
+        verdict: Verdict,
+    },
+    /// Runs the checks of a task that has ended again, on the commit that was
+    /// checked, and returns at once. It answers [`Response::Task`] with the task
+    /// as it is then, which is Verifying. It is refused, and changes nothing, if
+    /// the task cannot be rechecked.
+    RecheckTask {
+        project: ProjectName,
+        task: TaskId,
+        /// The new limits of the gates that did not finish in the last run, for this
+        /// task only. If there are any, only the checks without a result in that run
+        /// run again, and the others keep theirs.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        more_time: Vec<GateLimit>,
+    },
+    /// Runs the agent of a task that failed, ended in an error, or was dropped
+    /// again, in the worktree of the task, and returns at once. It answers [`Response::Task`]
+    /// with the task as it is then, which is Preparing or Queued. It is refused,
+    /// and changes nothing, if the task cannot be retried.
+    RetryTask {
+        project: ProjectName,
+        task: TaskId,
+        /// What the user adds. The agent gets it after everything that they asked for
+        /// before. If missing, it gets only what they wrote when they created the task.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        prompt: Option<String>,
+        /// The name of the agent, or the agent of the last run if missing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent: Option<String>,
+    },
+    /// Asks what [`Request::FixTask`] would do for a task. Asks GitHub about its pull
+    /// request and starts nothing. It answers [`Response::FixPlan`], or with an error if
+    /// nothing is wrong that the agent can fix.
+    PlanFix {
+        project: ProjectName,
+        task: TaskId,
+    },
+    /// Runs the agent of a task again to fix what is wrong with it or with its pull
+    /// request, and returns at once. Sent only after the user has confirmed `faults`, and
+    /// refused if something else is wrong by now. It answers [`Response::Task`] with the
+    /// task as it is then, which is Preparing or Queued.
+    FixTask {
+        project: ProjectName,
+        task: TaskId,
+        /// What is wrong, from [`Response::FixPlan`].
+        faults: Vec<Fault>,
+        /// What the agent is told: the text of the plan, or what the user made of it.
+        prompt: String,
+        /// The name of the agent, or the agent of the last run if missing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent: Option<String>,
+    },
+    /// Asks GitHub for the open issues of the repository. It answers
+    /// [`Response::OpenIssues`], or with what is missing.
+    ListIssues {
+        /// The project of the repository.
+        project: ProjectName,
+    },
+    /// Asks GitHub for one issue of the repository, open or closed, also if it is too old
+    /// for [`Request::ListIssues`]. It answers [`Response::Issue`], or with why there is
+    /// none.
+    ReadIssue {
+        /// The project of the repository.
+        project: ProjectName,
+        /// The number of the issue.
+        number: u64,
+    },
+    /// Starts a conversation with the agent about a task that has stopped, in the
+    /// worktree of the task, also if every slot is in use. It answers
+    /// [`Response::Task`] with the task, which is then Running, and
+    /// [`Request::Attach`] gives access to the terminal. It is refused, and changes
+    /// nothing, if the task has not stopped or is cleaned, or if its agent cannot run
+    /// interactively.
+    StartConversation {
+        project: ProjectName,
+        task: TaskId,
+    },
+    /// Asks what [`Request::OpenPullRequest`] would do for a task. Asks GitHub and
+    /// changes nothing. It answers [`Response::PullRequestPlan`], or with what is
+    /// missing.
+    PlanPullRequest {
+        project: ProjectName,
+        task: TaskId,
+    },
+    /// Pushes the checked commit of a Passed task, and opens a pull request unless
+    /// the branch has an open one. Sent only after the user has confirmed `target` or
+    /// asked for the push with a command that prints it, and refused if the push would
+    /// go elsewhere by now. It answers
+    /// [`Response::PullRequest`]. After a failure it can be sent again.
+    OpenPullRequest {
+        project: ProjectName,
+        task: TaskId,
+        /// The target of the [`Plan`] that the user saw.
+        target: Target,
+        /// The title of a new pull request.
+        title: String,
+        /// Whether a new pull request is a draft.
+        draft: bool,
+    },
+    /// Asks what [`Request::MergePullRequest`] would do for a task. Asks GitHub and
+    /// changes nothing there. It answers [`Response::MergePlan`], or with why the pull
+    /// request cannot be merged now.
+    PlanMerge {
+        project: ProjectName,
+        task: TaskId,
+    },
+    /// Merges the pull request of a Passed task on GitHub. Sent only after the user has
+    /// confirmed `target` or asked for the merge with a command that prints it, and
+    /// refused if something else would be merged by now. It answers [`Response::Task`],
+    /// with the task closed as merged if GitHub said already that it is. After a failure
+    /// it can be sent again.
+    MergePullRequest {
+        project: ProjectName,
+        task: TaskId,
+        /// The target of the [`MergePlan`] that the user saw.
+        target: MergeTarget,
+        /// One of the methods of the [`MergePlan`].
+        method: MergeMethod,
+    },
+    /// Closes the pull request of a task on GitHub without a merge. The branch and the
+    /// task stay. Sent only when the user asks for it, and refused if `number` is not the
+    /// pull request of the task. It answers [`Response::Task`]. After a failure it can be
+    /// sent again.
+    ClosePullRequest {
+        project: ProjectName,
+        task: TaskId,
+        /// The number of the pull request that the user saw.
+        number: u64,
+        /// Why, if the user said so. It becomes a comment on the pull request, which stays
+        /// open if that cannot be written.
+        reason: Option<String>,
+    },
+    /// Drafts an issue on GitHub from the note that the agent of a task left. Asks
+    /// nobody and changes nothing. It answers [`Response::IssueDraft`], or with what is
+    /// missing.
+    DraftIssue {
+        project: ProjectName,
+        task: TaskId,
+        /// The run whose note it is from, or the last run with a note that has no
+        /// issue if missing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
+    },
+    /// Opens an issue on GitHub from a note. Sent only after the user has seen the
+    /// repository, the title, and the whole text, and refused if the note has an
+    /// issue or the repository is another one by now. It answers
+    /// [`Response::IssueOpened`] with the issue, which is recorded with the task.
+    OpenIssue {
+        project: ProjectName,
+        task: TaskId,
+        /// The [`IssueDraft`] as the user confirmed it. Its title and text are sent
+        /// as they are.
+        #[serde(flatten)]
+        confirmed: IssueDraft,
+    },
+    /// Follows the events of a project and takes over the connection. It
+    /// answers with the messages described in the documentation of
+    /// [`crate::protocol`], or with an error if it is refused.
+    Subscribe {
+        /// The project to follow.
+        project: ProjectName,
+        /// The sequence number of the last event the client has. The first
+        /// message is then the next event, and there is no snapshot. Without
+        /// it, the first message is the snapshot.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after: Option<u64>,
+    },
     WatchUsage,
     RefreshUsage,
-    DeleteLogs(DeleteLogs),
-    RemoveProject(RemoveProject),
+    /// Deletes the logs of one closed task, or of all of them. It answers
+    /// [`Response::LogsDeleted`].
+    DeleteLogs {
+        /// The project of the tasks.
+        project: ProjectName,
+        /// The ID of the task, or every closed task of the project if missing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        task: Option<TaskId>,
+    },
+    /// Makes nook forget a project, whose repository and data stay. It is
+    /// refused while a task is queued or active. It answers
+    /// [`Response::ProjectRemoved`].
+    RemoveProject {
+        /// The project to remove.
+        project: ProjectName,
+    },
 }
 
 impl Request {
@@ -235,7 +464,7 @@ pub(crate) mod base64_text {
     }
 }
 
-/// A message from the daemon to a client.
+/// A message from the daemon to a client. Its `type` is the variant in snake case.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Response {
@@ -251,24 +480,50 @@ pub enum Response {
     /// The task that a request created, waited for, or changed, as it is then. Several
     /// features answer with it.
     Task(TaskReport),
-    // One line for each other response. Its `type` is the variant in snake case.
     InterruptRequested,
     FinishRequested,
-    Changes(ShownChanges),
-    Tasks(Tasks),
+    /// The answer to [`Request::ShowChanges`].
+    Changes {
+        /// How often the daemon has computed the changes in this session.
+        computation: u64,
+        /// The changes, or `None` if they are still those that the client knows.
+        changes: Option<ChangesSoFar>,
+    },
+    /// The answer to [`Request::ListTasks`].
+    Tasks {
+        /// Every task of the project, ordered by ID.
+        tasks: Vec<TaskReport>,
+    },
     TaskDetails(Box<TaskDetails>),
-    TaskCleaned(TaskCleaned),
+    TaskCleaned(Ended<Outcome>),
     OpenIssues(OpenIssues),
     Issue(NamedIssue),
-    TaskDecided(TaskDecided),
-    TaskDropped(TaskDropped),
+    /// The answer to [`Request::DecideTask`].
+    TaskDecided {
+        /// The task as it is then.
+        task: TaskReport,
+        /// Whether Nook now pushes the task to a pull request without being asked.
+        is_pushed: bool,
+    },
+    TaskDropped(Ended<DropOutcome>),
     FixPlan(Box<FixPlan>),
     PullRequestPlan(Box<Plan>),
-    PullRequest(OpenedPullRequest),
+    /// The answer to [`Request::OpenPullRequest`].
+    PullRequest {
+        /// The task.
+        task: TaskReport,
+        /// The pull request that has its changes now.
+        pull_request: Box<PullRequest>,
+    },
     MergePlan(Box<MergePlan>),
     IssueDraft(Box<IssueDraft>),
     IssueOpened(IssueOpened),
-    LogsDeleted(LogsDeleted),
+    /// The answer to [`Request::DeleteLogs`].
+    LogsDeleted {
+        /// The tasks whose logs were deleted, ordered by ID. A task that had no
+        /// logs is not among them.
+        tasks: Vec<TaskId>,
+    },
     ProjectRemoved,
     Snapshot(Snapshot),
     Event(Box<RecordedEvent>),
@@ -721,6 +976,24 @@ mod tests {
         let response = handle(&mut session, &hello_line(PROTOCOL_VERSION));
 
         assert!(matches!(response, Response::Welcome { .. }));
+    }
+
+    #[test]
+    fn a_new_task_is_either_a_prompt_or_a_conversation() {
+        let run = |work: &str| format!(r#"{{"type":"run","project":"app"{work}}}"#);
+        for (work, refused) in [
+            ("", Some("needs a `prompt` or a `conversation`")),
+            (r#","prompt":"p","conversation":null"#, Some("not both")),
+            (r#","prompt":"p""#, None),
+            (r#","conversation":null"#, None),
+            (r#","conversation":"p""#, None),
+        ] {
+            let read = serde_json::from_str::<Request>(&run(work));
+            match refused {
+                Some(why) => assert!(read.unwrap_err().to_string().contains(why), "{work}"),
+                None => assert!(read.is_ok(), "{work}: {read:?}"),
+            }
+        }
     }
 
     #[test]

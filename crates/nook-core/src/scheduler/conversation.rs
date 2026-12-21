@@ -3,18 +3,13 @@
 //! waiting, so it starts also if every slot is in use. The project then has more
 //! active tasks than its limit, and no other task starts until there are fewer again.
 
-use tokio::task::spawn_blocking;
-
 use super::Scheduler;
+use super::run_again::{Again, Runs};
 use crate::Error;
-use crate::branch::base_branch;
-use crate::config::load_project;
 use crate::conversation;
-use crate::event::{Retry, StateChanged};
-use crate::project::{ProjectName, Registry};
-use crate::retry::History;
+use crate::event::Retry;
+use crate::project::ProjectName;
 use crate::task::{Task, TaskId};
-use crate::transition::Trigger;
 
 impl Scheduler {
     /// Starts a conversation about a task that has stopped: its agent runs
@@ -49,67 +44,47 @@ impl Scheduler {
         project: ProjectName,
         id: TaskId,
     ) -> Result<Task, Error> {
-        let this = self.clone();
-        spawn_blocking(move || this.start_conversation_now(&project, id))
-            .await
-            .expect("starting a conversation does not panic")
-    }
-
-    fn start_conversation_now(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
-        let (registered, loaded) = load_project(&self.0.nook, project)?;
-        let mut store = self.open_store(project)?;
-        // The lock is held to the end. It is taken before `running`, and never the
-        // other way round.
-        let (_lock, (task, history, agent)) = self.lock_when_over(project, id, || {
-            let task = store.task(id)?;
-            conversation::ensure_stopped(&task)?;
-            let history = History::read(&store.events(id)?);
-            if !history.is_ready() {
-                return Err(Error::other(format!(
-                    "the worktree of task {id} was never ready, so there is nothing to talk about \
-                     yet; retry the task instead"
-                )));
-            }
-            let agent = loaded.config.agent(history.agent.as_deref())?;
-            agent.check_interactive(true)?;
-            Ok((task, history, agent))
-        })?;
-        // Found again when the run starts.
-        let repo = &registered.git_dir;
-        let index = self.0.nook.task_index(project, id);
-        let base = base_branch(repo, &loaded.config)?;
-        history.find_worktree(repo, &task, index, &base)?;
-
-        let mut running = self.running();
-        let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
-        // The project may have been removed while the configuration was read.
-        Registry::load(&self.0.nook)?.find_by_name(project)?;
-        let change = StateChanged::new(
-            task.state,
-            Trigger::Talk,
-            "the user started a conversation".to_owned(),
-        )?
-        .with_retry(Retry {
-            prompt: history.asked,
-            agent: agent.name.clone(),
-            interactive: Some(true),
-            fix: Vec::new(),
-        });
-        let task = store.change_state(id, change)?;
-        running.start(self, project, task.clone());
-        Ok(task)
+        self.blocking(move |this| {
+            this.run_again(&project, id, |task, history, _, config| {
+                conversation::ensure_stopped(task)?;
+                if !history.is_ready() {
+                    return Err(Error::other(format!(
+                        "the worktree of task {id} was never ready, so there is nothing to talk \
+                         about yet; retry the task instead"
+                    )));
+                }
+                let agent = config.agent(history.agent())?;
+                agent.check_interactive(true)?;
+                let retry = Retry {
+                    prompt: history.asked().map(str::to_owned),
+                    agent: agent.name.clone(),
+                    interactive: Some(true),
+                    fix: Vec::new(),
+                };
+                Ok(Again {
+                    reason: "the user started a conversation".to_owned(),
+                    runs: Runs::Conversation(retry),
+                })
+            })
+        })
+        .await
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use tokio::runtime::Handle;
+
+    use crate::project::ProjectName;
     use crate::scheduler::Scheduler;
     use crate::scheduler::tests::run_again_while_the_earlier_run_ends;
     use crate::task::TaskState;
 
     #[tokio::test]
     async fn a_conversation_waits_for_a_run_that_has_yet_to_compare_the_refs() {
-        let ask = Scheduler::start_conversation_now;
+        let ask = |scheduler: &Scheduler, project: &ProjectName, id| {
+            Handle::current().block_on(scheduler.start_conversation(project.clone(), id))
+        };
         run_again_while_the_earlier_run_ends(TaskState::Running, TaskState::Running, ask).await;
     }
 }

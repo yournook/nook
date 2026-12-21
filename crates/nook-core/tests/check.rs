@@ -14,10 +14,10 @@ use nook_core::event::{
     Subject, TaskCreated,
 };
 use nook_core::exclusive::Line;
-use nook_core::judgment::EarlierCheck;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::refs::GitSettings;
+use nook_core::status::CheckReport;
 use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
@@ -122,11 +122,11 @@ impl Fixture {
 
     /// The `number`th check of run 1, which ran `command` on the commit to verify in
     /// the environment of the fixture, with a limit of 1s.
-    fn earlier(&self, number: usize, command: &str, outcome: CheckOutcome) -> EarlierCheck {
+    fn earlier(&self, number: usize, command: &str, outcome: CheckOutcome) -> CheckReport {
         let name = ["first", "second"][number - 1];
-        EarlierCheck {
+        CheckReport {
+            step: format!("check-{number}"),
             run: 1,
-            number,
             command: Some(command.to_owned()),
             result: CheckResult {
                 name: name.to_owned(),
@@ -148,7 +148,7 @@ impl Fixture {
     async fn run_after(
         &mut self,
         checks: &[config::Gate],
-        earlier: &[EarlierCheck],
+        earlier: &[CheckReport],
         goes_on: bool,
     ) -> Task {
         self.config.config.gates = checks.to_vec();
@@ -608,7 +608,7 @@ async fn a_kept_result_has_the_name_and_the_on_fail_that_its_gate_has_now() {
 
 #[tokio::test]
 async fn only_the_same_check_on_the_same_code_gets_the_files_of_its_stopped_run() {
-    type Change = fn(&mut EarlierCheck);
+    type Change = fn(&mut CheckReport);
     let checks = [
         check("first", "true"),
         check("second", SAYS_WHERE_IT_STOPPED),
@@ -635,7 +635,11 @@ async fn only_the_same_check_on_the_same_code_gets_the_files_of_its_stopped_run(
             |earlier| earlier.command = None,
             false,
         ),
-        ("a missing directory", |earlier| earlier.number = 3, false),
+        (
+            "a missing directory",
+            |earlier| earlier.step = "check-3".to_owned(),
+            false,
+        ),
     ];
 
     for (case, change, gets_files) in cases {
@@ -666,7 +670,7 @@ async fn a_check_that_finished_after_it_was_stopped_does_not_get_the_files() {
         check("second", SAYS_WHERE_IT_STOPPED),
     ];
     let timed_out = fixture.earlier(2, SAYS_WHERE_IT_STOPPED, CheckOutcome::TimedOut);
-    let passed = EarlierCheck {
+    let passed = CheckReport {
         run: 2,
         ..fixture.earlier(2, SAYS_WHERE_IT_STOPPED, CheckOutcome::Passed)
     };

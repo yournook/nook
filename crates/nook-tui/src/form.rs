@@ -10,16 +10,12 @@ use nook_core::limit::{self, GateLimit};
 use nook_core::note_issue::IssueDraft;
 use nook_core::pattern::PathPattern;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{
-    ClosePullRequest, DecideTask, DropTask, FixTask, MergePullRequest, OpenIssue, OpenPullRequest,
-    OpenedPullRequest, RecheckTask, Request, Response, RetryTask, Run, RunInteractive, StopTask,
-    TaskDecided, TaskDropped,
-};
+use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{MergeMethod, MergePlan, Plan};
+use nook_core::scheduler::{NewTask, Work};
 use nook_core::status::TaskReport;
-use nook_core::subscription::TaskOverview;
-use nook_core::task::{TaskId, TaskState};
-use nook_core::worktree::DropOutcome;
+use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::worktree::{DropOutcome, Ended};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use ratatui::layout::Position;
 
@@ -502,7 +498,7 @@ impl App {
             self.bottom = Bottom::Wrong("There is no task here.".to_owned());
             return;
         };
-        let (id, state) = (overview.task.id, overview.task.state);
+        let (id, state) = (overview.id, overview.state);
         if !action.is_possible(overview) {
             let done = action.done();
             let is_fix = action == Action::Fix;
@@ -526,7 +522,7 @@ impl App {
         }
         let first = match &overview.prompt {
             Some(_) if action == Action::Retry && was_rejected(overview) => {
-                format!("The last attempt was rejected: {}", overview.task.reason)
+                format!("The last attempt was rejected: {}", overview.reason)
             }
             _ => String::new(),
         };
@@ -587,7 +583,7 @@ impl App {
             self.bottom = Bottom::Wrong("There is no task here.".to_owned());
             return;
         };
-        let id = overview.task.id;
+        let id = overview.id;
         if overview.note.is_none() {
             self.bottom = Bottom::Wrong(format!("The agent of task {id} left no note."));
             return;
@@ -865,22 +861,22 @@ impl App {
                     Way::Write | Way::Pick => None,
                 };
                 return Ok(if form.talks {
-                    Request::RunInteractive(RunInteractive {
+                    Request::Run(NewTask {
                         project,
                         branch,
                         agent: agent(),
                         scope,
-                        prompt: (!is_empty).then(|| text.to_owned()),
+                        work: Work::Conversation((!is_empty).then(|| text.to_owned())),
                         issue,
                         title: None,
                     })
                 } else {
-                    Request::Run(Run {
+                    Request::Run(NewTask {
                         project,
                         branch,
                         agent: agent(),
                         scope,
-                        prompt: text.to_owned(),
+                        work: Work::Prompt(text.to_owned()),
                         issue,
                         title: None,
                     })
@@ -894,25 +890,25 @@ impl App {
                     return Err("The reasons could not be read, so you have not seen them.".into());
                 };
                 let reason = (!is_empty).then(|| text.trim().to_owned());
-                Request::DecideTask(DecideTask {
+                Request::DecideTask {
                     project,
                     task,
                     run: Some(results.details.runs),
                     verdict: Verdict::Approved { reason },
-                })
+                }
             }
             Action::Reject if is_empty => {
                 return Err("Say why, so that the next attempt can do better.".to_owned());
             }
-            Action::Reject => Request::DecideTask(DecideTask {
+            Action::Reject => Request::DecideTask {
                 project,
                 task,
                 run: form.run,
                 verdict: Verdict::Rejected {
                     reason: text.trim().to_owned(),
                 },
-            }),
-            Action::Stop => Request::StopTask(StopTask { project, task }),
+            },
+            Action::Stop => Request::StopTask { project, task },
             Action::Recheck => {
                 self.ensure_seen(form, task, "results")?;
                 let more_time = if form.more_time {
@@ -920,32 +916,32 @@ impl App {
                 } else {
                     Vec::new()
                 };
-                Request::RecheckTask(RecheckTask {
+                Request::RecheckTask {
                     project,
                     task,
                     more_time,
-                })
+                }
             }
-            Action::Retry => Request::RetryTask(RetryTask {
+            Action::Retry => Request::RetryTask {
                 project,
                 task,
                 prompt: (!is_empty).then(|| text.to_owned()),
                 agent: agent(),
-            }),
+            },
             Action::Fix => return request_for_fix(form, project, task, agent()),
             Action::PullRequest => return request_for_pull_request(form, project, task),
             Action::Merge => return request_for_merge(form, project, task),
-            Action::Close => Request::ClosePullRequest(ClosePullRequest {
+            Action::Close => Request::ClosePullRequest {
                 project,
                 task,
                 number: form.closes.ok_or("There is no pull request.")?,
                 reason: (!is_empty).then(|| text.trim().to_owned()),
-            }),
-            Action::Drop => Request::DropTask(DropTask {
+            },
+            Action::Drop => Request::DropTask {
                 project,
                 task,
                 note: (!is_empty).then(|| text.trim().to_owned()),
-            }),
+            },
         })
     }
 
@@ -1105,7 +1101,7 @@ impl App {
     /// anymore, unless a pull request is offered for that.
     fn go_on(&mut self, purpose: Purpose, response: &Response, place: usize, goes_on: bool) {
         let task = match response {
-            Response::Task(task) | Response::TaskDecided(TaskDecided { task, .. }) => task,
+            Response::Task(task) | Response::TaskDecided { task, .. } => task,
             Response::TaskDropped(dropped) => dropped.task.as_ref(),
             _ => return,
         };
@@ -1161,21 +1157,23 @@ impl App {
         purpose: Purpose,
         response: &Response,
     ) -> bool {
-        let (Purpose::Act(Action::Approve, _), Response::TaskDecided(decided)) =
+        let (Purpose::Act(Action::Approve, _), Response::TaskDecided { task, .. }) =
             (purpose, response)
         else {
             return false;
         };
-        let task = &decided.task;
         self.told(project, task)
             .is_some_and(|overview| overview.commit_to_push().is_ok())
     }
 
     /// The task of `project` as it is when it is in the state that `task` says.
-    fn told(&self, project: &ProjectName, task: &TaskReport) -> Option<TaskOverview> {
+    fn told(&self, project: &ProjectName, task: &TaskReport) -> Option<Task> {
         let overview = self.spaces.by_project(project)?.live.task(task.id)?;
-        Some(TaskOverview {
-            task: task.clone(),
+        Some(Task {
+            state: task.state,
+            reason: task.reason.clone(),
+            waiting_check: task.waiting_check.clone(),
+            activity: task.activity,
             ..overview.clone()
         })
     }
@@ -1312,7 +1310,7 @@ fn request_for_fix(
     }
     // The field does not keep every character as it was.
     let is_changed = text != form.first;
-    Ok(Request::FixTask(FixTask {
+    Ok(Request::FixTask {
         project,
         task,
         faults: plan.faults(),
@@ -1322,7 +1320,7 @@ fn request_for_fix(
             plan.prompt.clone()
         },
         agent,
-    }))
+    })
 }
 
 fn request_for_pull_request(
@@ -1342,13 +1340,13 @@ fn request_for_pull_request(
     if form.opens_one() && title.is_empty() {
         return Err("The title is empty.".to_owned());
     }
-    Ok(Request::OpenPullRequest(OpenPullRequest {
+    Ok(Request::OpenPullRequest {
         project,
         task,
         target: plan.target.clone(),
         title: title.to_owned(),
         draft: form.pull_request.draft,
-    }))
+    })
 }
 
 fn request_for_merge(form: &Form, project: ProjectName, task: TaskId) -> Result<Request, String> {
@@ -1357,12 +1355,12 @@ fn request_for_merge(form: &Form, project: ProjectName, task: TaskId) -> Result<
         return Err("GitHub has just answered. Look at it first.".to_owned());
     };
     let method = plan.methods.get(form.merge.at());
-    Ok(Request::MergePullRequest(MergePullRequest {
+    Ok(Request::MergePullRequest {
         project,
         task,
         target: plan.target.clone(),
         method: *method.ok_or("The repository allows no merge.")?,
-    }))
+    })
 }
 
 /// The issue exactly as the dialog shows it, to the repository that it names. Only
@@ -1376,7 +1374,7 @@ fn request_for_issue(form: &Form, project: ProjectName, task: TaskId) -> Result<
     if title.is_empty() {
         return Err("The title is empty.".to_owned());
     }
-    Ok(Request::OpenIssue(OpenIssue {
+    Ok(Request::OpenIssue {
         project,
         task,
         confirmed: IssueDraft {
@@ -1385,7 +1383,7 @@ fn request_for_issue(form: &Form, project: ProjectName, task: TaskId) -> Result<
             title: title.to_owned(),
             body: form.text.text().to_owned(),
         },
-    }))
+    })
 }
 
 /// `text` with a capital letter at its start.
@@ -1422,14 +1420,14 @@ fn more_time(text: &str) -> Result<Vec<GateLimit>, String> {
 /// can get a pull request.
 fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
     let (task, outcome) = match response {
-        Response::Task(task) | Response::TaskDecided(TaskDecided { task, .. }) => (task, None),
-        Response::PullRequest(OpenedPullRequest { task, pull_request }) => {
+        Response::Task(task) | Response::TaskDecided { task, .. } => (task, None),
+        Response::PullRequest { task, pull_request } => {
             return Bottom::Message(format!(
                 "Task {} is in pull request #{}. m merges it once GitHub allows it.",
                 task.id, pull_request.number
             ));
         }
-        Response::TaskDropped(TaskDropped { task, outcome, .. }) => (task.as_ref(), Some(outcome)),
+        Response::TaskDropped(Ended { task, outcome, .. }) => (task.as_ref(), Some(outcome)),
         Response::IssueOpened(opened) => {
             let number = opened.issue.number;
             return Bottom::done(match purpose.task() {
@@ -1453,7 +1451,14 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
             format!("Created task {id} on {}. It waits for a slot.", task.branch)
         }
         Purpose::New => format!("Created task {id} on {}.", task.branch),
-        Purpose::Act(Action::Approve, _) if matches!(response, Response::TaskDecided(decided) if decided.is_pushed) =>
+        Purpose::Act(Action::Approve, _)
+            if matches!(
+                response,
+                Response::TaskDecided {
+                    is_pushed: true,
+                    ..
+                }
+            ) =>
         {
             format!("Approved task {id}. Nook pushes it to a pull request. Nothing is merged.")
         }
@@ -1519,17 +1524,13 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
 mod tests {
     use nook_core::event::Verdict;
     use nook_core::fix::FixPlan;
-    use nook_core::protocol::{
-        ClosePullRequest, DecideTask, DropTask, FixTask, MergePullRequest, OpenIssue,
-        OpenPullRequest, OpenedPullRequest, RecheckTask, Request, Response, RetryTask, Run,
-        RunInteractive, TaskDecided,
-    };
+    use nook_core::protocol::{Request, Response};
     use nook_core::pull_request::{
         MergeMethod, MergePlan, Plan, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
     };
+    use nook_core::scheduler::{NewTask, Work};
     use nook_core::status::TaskReport;
-    use nook_core::subscription::TaskOverview;
-    use nook_core::task::{TaskId, TaskState};
+    use nook_core::task::{Task, TaskId, TaskState};
     use ratatui::crossterm::event::{
         Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
         MouseEventKind,
@@ -1585,7 +1586,7 @@ mod tests {
         let mut app = app(
             Scheme::Plain,
             vec![
-                TaskOverview {
+                Task {
                     note: Some("The mailer can hang".to_owned()),
                     ..task(1, state, "why", 1)
                 },
@@ -1656,10 +1657,10 @@ mod tests {
         task: TaskReport,
     ) {
         let response = match request {
-            Request::DecideTask(_) => Response::TaskDecided(TaskDecided {
+            Request::DecideTask { .. } => Response::TaskDecided {
                 task,
                 is_pushed: false,
-            }),
+            },
             _ => Response::Task(task),
         };
         app.answered(Answer::Done {
@@ -1744,13 +1745,13 @@ mod tests {
             assert!(shown.contains(part), "{part}: {shown}");
         }
         press(&mut app, KeyCode::Enter);
-        let Request::FixTask(FixTask {
+        let Request::FixTask {
             task,
             faults,
             prompt,
             agent,
             ..
-        }) = only_request(&mut app).2
+        } = only_request(&mut app).2
         else {
             panic!("another request");
         };
@@ -1769,7 +1770,7 @@ mod tests {
         screen(&mut app, (120, 34));
         press(&mut app, KeyCode::Enter);
 
-        let Request::FixTask(FixTask { prompt, .. }) = only_request(&mut app).2 else {
+        let Request::FixTask { prompt, .. } = only_request(&mut app).2 else {
             panic!("another request");
         };
         assert_eq!(prompt, format!("{}Keep it short, i.e. tiny.", plan.prompt));
@@ -1877,7 +1878,7 @@ mod tests {
     /// The method that the dialog asks for.
     #[track_caller]
     fn method_sent(app: &mut App) -> MergeMethod {
-        let Request::MergePullRequest(MergePullRequest { method, .. }) = only_request(app).2 else {
+        let Request::MergePullRequest { method, .. } = only_request(app).2 else {
             panic!("another request");
         };
         method
@@ -1926,16 +1927,16 @@ mod tests {
             }
             press(&mut app, KeyCode::Enter);
             let sent = only_request(&mut app);
-            let expected = Request::MergePullRequest(MergePullRequest {
+            let expected = Request::MergePullRequest {
                 project: app.spaces.shown().project.clone(),
                 task: id(1),
                 target: merge_plan().target,
                 method: MergeMethod::Squash,
-            });
+            };
             assert_eq!(sent.2, expected);
             assert!(screen(&mut app, (120, 34)).contains("Merging…"));
 
-            done(&mut app, sent, task(1, state, "PR #40", 1).task);
+            done(&mut app, sent, task(1, state, "PR #40", 1).into());
             assert!(app.form.is_none());
             assert_eq!(app.details.is_none(), state == TaskState::Merged);
             assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
@@ -2042,10 +2043,10 @@ mod tests {
         assert!(
             matches!(
                 request,
-                Request::MergePullRequest(MergePullRequest {
+                Request::MergePullRequest {
                     method: MergeMethod::Merge,
                     ..
-                })
+                }
             ),
             "{request:?}"
         );
@@ -2068,12 +2069,12 @@ mod tests {
 
     /// The request to close the pull request of task 1.
     fn close_with(app: &App, reason: Option<&str>) -> Request {
-        Request::ClosePullRequest(ClosePullRequest {
+        Request::ClosePullRequest {
             project: app.spaces.shown().project.clone(),
             task: id(1),
             number: 40,
             reason: reason.map(str::to_owned),
-        })
+        }
     }
 
     #[test]
@@ -2255,7 +2256,7 @@ mod tests {
         assert_eq!(sent.2, close_with(&app, None));
         assert!(screen(&mut app, (120, 34)).contains("Closing…"));
 
-        done(&mut app, sent, task(1, TaskState::Passed, "why", 1).task);
+        done(&mut app, sent, task(1, TaskState::Passed, "why", 1).into());
         assert!(app.details.is_some());
         let said = "Closed the pull request of task 1. t does it again, D drops it.";
         assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
@@ -2264,7 +2265,7 @@ mod tests {
         type_keys(&mut app, "X");
         press(&mut app, KeyCode::Enter);
         let sent = only_request(&mut app);
-        done(&mut app, sent, task(1, TaskState::Failed, "why", 1).task);
+        done(&mut app, sent, task(1, TaskState::Failed, "why", 1).into());
         let said = "Closed the pull request of task 1.";
         assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
     }
@@ -2283,7 +2284,7 @@ mod tests {
             }
             press(&mut app, KeyCode::Enter);
             let sent = only_request(&mut app);
-            done(&mut app, sent, task(1, TaskState::Passed, "why", 1).task);
+            done(&mut app, sent, task(1, TaskState::Passed, "why", 1).into());
             assert_eq!(app.chosen(), Some(id(1)), "{key}");
         }
     }
@@ -2355,13 +2356,13 @@ mod tests {
         assert!(screen(&mut app, (120, 34)).contains("[x] Open it as a draft"));
         press(&mut app, KeyCode::Enter);
 
-        let expected = Request::OpenPullRequest(OpenPullRequest {
+        let expected = Request::OpenPullRequest {
             project: app.spaces.shown().project.clone(),
             task: id(1),
             target: plan(1, None).target,
             title: "Use the new logger in the mailer 2".to_owned(),
             draft: true,
-        });
+        };
         let sent = only_request(&mut app);
         assert_eq!(sent.2, expected);
         assert!(screen(&mut app, (120, 34)).contains("Pushing…"));
@@ -2371,10 +2372,10 @@ mod tests {
             project: app.spaces.shown().project.clone(),
             form,
             purpose,
-            result: Ok(Box::new(Response::PullRequest(OpenedPullRequest {
-                task: task(1, TaskState::Passed, "why", 1).task,
+            result: Ok(Box::new(Response::PullRequest {
+                task: task(1, TaskState::Passed, "why", 1).into(),
                 pull_request: Box::new(pull_request(1)),
-            }))),
+            })),
         });
         assert!(app.form.is_none());
         let said = "Task 1 is in pull request #40. m merges it once GitHub allows it.";
@@ -2461,8 +2462,7 @@ mod tests {
         assert!(shown.contains("1 of them are not from the task"), "{shown}");
         assert!(!shown.contains("draft"), "{shown}");
         press(&mut app, KeyCode::Enter);
-        let Request::OpenPullRequest(OpenPullRequest { target, .. }) = only_request(&mut app).2
-        else {
+        let Request::OpenPullRequest { target, .. } = only_request(&mut app).2 else {
             panic!("another request");
         };
         assert_eq!(target.pull_request, Some(40));
@@ -2471,11 +2471,11 @@ mod tests {
     #[test]
     fn without_anything_to_push_the_key_says_why() {
         let passed = || task(1, TaskState::Passed, "why", 1);
-        let unchanged = TaskOverview {
+        let unchanged = Task {
             commit: None,
             ..passed()
         };
-        let pushed = TaskOverview {
+        let pushed = Task {
             pull_request: Some(pull_request(1)),
             ..passed()
         };
@@ -2510,7 +2510,7 @@ mod tests {
         press(&mut app, KeyCode::Enter);
         let sent = only_request(&mut app);
         let passed = task(1, TaskState::Passed, "approved by the user", 1);
-        done(&mut app, sent, passed.task.clone());
+        done(&mut app, sent, passed.clone().into());
 
         let said = "Approved task 1. p opens a pull request. Nothing is merged.";
         assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
@@ -2526,11 +2526,11 @@ mod tests {
             press(app, KeyCode::Enter);
             let (form, purpose, request) = only_request(app);
             match request {
-                Request::DecideTask(DecideTask { run, .. }) => (form, purpose, run),
+                Request::DecideTask { run, .. } => (form, purpose, run),
                 other => panic!("{other:?}"),
             }
         };
-        let after = |runs| TaskOverview {
+        let after = |runs| Task {
             runs,
             ..task(1, TaskState::NeedsReview, "why", 1)
         };
@@ -2565,14 +2565,17 @@ mod tests {
 
     #[test]
     fn after_an_approval_the_message_asks_for_no_key_if_nook_pushes_the_task() {
-        let task = task(1, TaskState::Passed, "approved by the user", 1).task;
+        let task = task(1, TaskState::Passed, "approved by the user", 1);
         let approve = super::Purpose::Act(Action::Approve, id(1));
         for (is_pushed, says) in [
             (true, "Nook pushes it to a pull request."),
             (false, "p opens a pull request."),
         ] {
             let task = task.clone();
-            let decided = Response::TaskDecided(TaskDecided { task, is_pushed });
+            let decided = Response::TaskDecided {
+                task: task.into(),
+                is_pushed,
+            };
             let said = format!("Approved task 1. {says} Nothing is merged.");
             assert_eq!(super::said(approve, &decided, true), Bottom::Message(said));
         }
@@ -2649,7 +2652,7 @@ mod tests {
             press(&mut app, KeyCode::Enter);
 
             let sent = only_request(&mut app);
-            let expected = Request::OpenIssue(OpenIssue {
+            let expected = Request::OpenIssue {
                 project: app.spaces.shown().project.clone(),
                 task: id(11),
                 confirmed: IssueDraft {
@@ -2657,7 +2660,7 @@ mod tests {
                     body: format!("{}Also in 2.1.", draft.body),
                     ..draft.clone()
                 },
-            });
+            };
             assert_eq!(sent.2, expected);
             assert!(screen(&mut app, size).contains("Opening the issue…"));
 
@@ -2722,7 +2725,7 @@ mod tests {
                 assert!(shown.contains(part), "{why}, {part}: {shown}");
             }
             press(&mut app, KeyCode::Enter);
-            let Request::OpenIssue(OpenIssue { confirmed, .. }) = only_request(&mut app).2 else {
+            let Request::OpenIssue { confirmed, .. } = only_request(&mut app).2 else {
                 panic!("another request");
             };
             assert_eq!(confirmed.title, "A retry can hang in the mailer now");
@@ -2949,7 +2952,7 @@ mod tests {
         screen(&mut app, (120, 34));
         type_keys(&mut app, " More.");
         press(&mut app, KeyCode::Enter);
-        let Request::OpenIssue(OpenIssue { confirmed, .. }) = only_request(&mut app).2 else {
+        let Request::OpenIssue { confirmed, .. } = only_request(&mut app).2 else {
             panic!("another request");
         };
         assert_eq!(confirmed.title, "A retry can hang in the mailer now");
@@ -3127,7 +3130,7 @@ mod tests {
         assert_eq!(app.wanted(), None, "the list has no box");
 
         press(&mut app, KeyCode::Char('a'));
-        assert_eq!(app.wanted().unwrap().task, overview.task.id);
+        assert_eq!(app.wanted().unwrap().task, overview.id);
         press(&mut app, KeyCode::Enter);
         let shown = screen(&mut app, size);
         assert!(
@@ -3153,14 +3156,14 @@ mod tests {
         type_keys(&mut app, " The tests were wrong ");
         press(&mut app, KeyCode::Enter);
         let (_, _, request) = only_request(&mut app);
-        let expected = Request::DecideTask(DecideTask {
+        let expected = Request::DecideTask {
             project: "app".parse().unwrap(),
-            task: overview.task.id,
+            task: overview.id,
             run: Some(1),
             verdict: Verdict::Approved {
                 reason: Some("The tests were wrong".to_owned()),
             },
-        });
+        };
         assert_eq!(request, expected);
     }
 
@@ -3181,7 +3184,7 @@ mod tests {
         let revision = app.wanted().unwrap().revision;
         app.read(crate::reader::Read::Results {
             project: app.spaces.shown().project.clone(),
-            task: overview.task.id,
+            task: overview.id,
             revision,
             results: Err("the daemon does not run".to_owned()),
         });
@@ -3262,12 +3265,12 @@ mod tests {
         press(&mut app, KeyCode::Enter);
 
         let asked = only_request(&mut app);
-        let expected = Request::Run(Run {
+        let expected = Request::Run(NewTask {
             project: "app".parse().unwrap(),
             branch: Some("fix/login".to_owned()),
             agent: Some("codex".to_owned()),
             scope: vec!["src/**".parse().unwrap(), "docs/*.md".parse().unwrap()],
-            prompt: prompt.to_owned(),
+            work: Work::Prompt(prompt.to_owned()),
             issue: None,
             title: None,
         });
@@ -3275,7 +3278,7 @@ mod tests {
 
         // It is chosen on the board as soon as it is known.
         let created = task(4, TaskState::Queued, "waits for a slot", 0);
-        done(&mut app, asked, created.task.clone());
+        done(&mut app, asked, created.clone().into());
         assert!(app.form.is_none());
         put(&mut app, created);
         assert_eq!(app.spaces.shown().selected, Some(id(4)));
@@ -3300,7 +3303,11 @@ mod tests {
                 assert!(shown.contains(row), "{row}: {shown}");
             }
             press(&mut app, KeyCode::Enter);
-            let Request::Run(Run { prompt, .. }) = only_request(&mut app).2 else {
+            let Request::Run(NewTask {
+                work: Work::Prompt(prompt),
+                ..
+            }) = only_request(&mut app).2
+            else {
                 panic!("no task was started");
             };
             assert_eq!(prompt, LONG_PROMPT);
@@ -3327,12 +3334,12 @@ mod tests {
             press(&mut app, KeyCode::Enter);
 
             let asked = only_request(&mut app);
-            let expected = Request::RunInteractive(RunInteractive {
+            let expected = Request::Run(NewTask {
                 project: "app".parse().unwrap(),
                 branch: None,
                 agent: Some("claude".to_owned()),
                 scope: Vec::new(),
-                prompt: None,
+                work: Work::Conversation(None),
                 issue: None,
                 title: None,
             });
@@ -3341,7 +3348,7 @@ mod tests {
             // The conversation opens as soon as the task is known.
             let mut created = task(4, TaskState::Queued, "waits for a slot", 0);
             created.interactive = true;
-            done(&mut app, asked, created.task.clone());
+            done(&mut app, asked, created.clone().into());
             assert!(app.talk.is_none());
             put(&mut app, created);
             assert_eq!(app.talk.as_ref().map(|talk| talk.task), Some(id(4)));
@@ -3363,7 +3370,7 @@ mod tests {
         type_keys(&mut app, "b");
         press(&mut app, KeyCode::Enter);
 
-        let Request::Run(Run { agent, branch, .. }) = only_request(&mut app).2 else {
+        let Request::Run(NewTask { agent, branch, .. }) = only_request(&mut app).2 else {
             panic!("another request");
         };
         assert_eq!(
@@ -3412,7 +3419,7 @@ mod tests {
             type_keys(&mut app, keys);
             press(&mut app, KeyCode::Enter);
             match only_request(&mut app).2 {
-                Request::RetryTask(RetryTask { prompt, agent, .. }) => (prompt, agent),
+                Request::RetryTask { prompt, agent, .. } => (prompt, agent),
                 other => panic!("{other:?}"),
             }
         };
@@ -3437,7 +3444,7 @@ mod tests {
 
     fn more_time_of(app: &mut App) -> Vec<(String, u64)> {
         match only_request(app).2 {
-            Request::RecheckTask(RecheckTask { more_time, .. }) => more_time
+            Request::RecheckTask { more_time, .. } => more_time
                 .into_iter()
                 .map(|gate| (gate.name, gate.timeout.as_secs()))
                 .collect(),
@@ -3545,8 +3552,9 @@ mod tests {
     #[test]
     fn the_question_of_an_approval_says_which_gate_did_not_finish() {
         let (overview, mut results) = did_not_finish();
-        let overview = TaskOverview {
-            task: task(21, TaskState::NeedsReview, "why", 1).task,
+        let overview = Task {
+            state: TaskState::NeedsReview,
+            reason: "why".to_owned(),
             ..overview
         };
         for check in &mut results.details.checks {
@@ -3590,7 +3598,7 @@ mod tests {
         app.asks.clear();
         press(&mut app, KeyCode::Enter);
         match only_request(&mut app).2 {
-            Request::DropTask(DropTask { note, .. }) => assert_eq!(note, None),
+            Request::DropTask { note, .. } => assert_eq!(note, None),
             other => panic!("{other:?}"),
         }
     }
@@ -3622,7 +3630,7 @@ mod tests {
     #[test]
     fn what_the_user_can_do_next_stays_and_what_is_only_confirmed_goes_away() {
         let answer = |purpose, state| {
-            let response = Response::Task(task(1, state, "why", 1).task);
+            let response = Response::Task(task(1, state, "why", 1).into());
             super::said(purpose, &response, false)
         };
         let act = |action| super::Purpose::Act(action, id(1));
@@ -3667,8 +3675,8 @@ mod tests {
             press(&mut app, KeyCode::Esc);
             type_keys(&mut app, "/abc");
 
-            let stopped = task(1, TaskState::Error, "stopped", 0).task;
-            let result = result.map(|()| Box::new(Response::Task(stopped)));
+            let stopped = task(1, TaskState::Error, "stopped", 0);
+            let result = result.map(|()| Box::new(Response::Task(stopped.into())));
             let expected = match &result {
                 Ok(_) => Bottom::done("Stopped task 1."),
                 Err(_) => Bottom::Wrong("Task 1 was not stopped: it has ended".to_owned()),
@@ -3687,14 +3695,14 @@ mod tests {
     }
 
     /// Decides about the chosen task and gives the answer before or after the event.
-    fn decide(app: &mut App, keys: &str, now: &TaskOverview, event_first: bool) {
+    fn decide(app: &mut App, keys: &str, now: &Task, event_first: bool) {
         type_keys(app, keys);
         press(app, KeyCode::Enter);
         let asked = only_request(app);
         if event_first {
             put(app, now.clone());
         }
-        done(app, asked, now.task.clone());
+        done(app, asked, now.clone().into());
         if !event_first {
             put(app, now.clone());
         }
@@ -3725,7 +3733,7 @@ mod tests {
             assert_eq!(app.spaces.shown().selected, Some(id(2)), "{event_first}");
 
             press(&mut app, KeyCode::Enter);
-            let queued = TaskOverview {
+            let queued = Task {
                 previous_state: Some(TaskState::Failed),
                 ..task(2, TaskState::Queued, "waits", 0)
             };
@@ -3763,7 +3771,7 @@ mod tests {
         let mut app = board(TaskState::NeedsReview, (120, 34));
         type_keys(&mut app, ":reject　Too slow");
         press(&mut app, KeyCode::Enter);
-        let Request::DecideTask(DecideTask { verdict, .. }) = only_request(&mut app).2 else {
+        let Request::DecideTask { verdict, .. } = only_request(&mut app).2 else {
             panic!("another request");
         };
         let reason = "Too slow".to_owned();
@@ -3875,7 +3883,7 @@ mod tests {
         let revision = app.wanted().unwrap().revision;
         app.read(crate::reader::Read::Results {
             project: app.spaces.shown().project.clone(),
-            task: overview.task.id,
+            task: overview.id,
             revision,
             results: Err("the daemon does not run".to_owned()),
         });
@@ -3901,10 +3909,7 @@ mod tests {
             app.asks.retain(|ask| !matches!(ask, Ask::FixPlan { .. }));
             press(&mut app, KeyCode::Enter);
             let request = only_request(&mut app).2;
-            assert!(matches!(
-                request,
-                Request::RetryTask(RetryTask { prompt: None, .. })
-            ));
+            assert!(matches!(request, Request::RetryTask { prompt: None, .. }));
         }
     }
 
@@ -3917,7 +3922,7 @@ mod tests {
         type_keys(&mut app, "t!");
         press(&mut app, KeyCode::Enter);
         match only_request(&mut app).2 {
-            Request::RetryTask(RetryTask { prompt, .. }) => {
+            Request::RetryTask { prompt, .. } => {
                 let added = "The last attempt was rejected: too slow!";
                 assert_eq!(prompt.as_deref(), Some(added));
             }

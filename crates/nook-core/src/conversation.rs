@@ -9,8 +9,6 @@
 //! The agent gets that text as its prompt. It is written from the events of the task
 //! alone, and recorded like every other prompt.
 
-pub(crate) mod protocol;
-
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -19,6 +17,7 @@ use crate::error::describe_exit_code;
 use crate::event::{CheckOutcome, CheckResult, Event, PullRequest, RecordedEvent, Verdict};
 use crate::pull_request::{Comment, Conflict, Mergeability, Problem, PullRequestStatus};
 use crate::status::{self, CheckReport, TaskDetails};
+use crate::task::history::History;
 use crate::task::{Task, TaskState};
 
 /// The most signals that the agent is told about. More would make the prompt longer
@@ -71,7 +70,11 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
         reason: reason.unwrap_or_default(),
         ..task.clone()
     };
-    Some(describe(&status::describe(stopped, logs, before.to_vec())))
+    Some(describe(&status::describe(
+        stopped,
+        logs,
+        History::read(before.to_vec()),
+    )))
 }
 
 /// Says what there is to know about the stopped task of `details`.

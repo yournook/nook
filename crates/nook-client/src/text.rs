@@ -7,7 +7,7 @@
 
 use std::time::SystemTime;
 
-use nook_core::status::TaskReport;
+use nook_core::activity::Activity;
 
 /// What a task says whose agent waits for the user.
 pub const WAITS_FOR_YOU: &str = "waits for you";
@@ -25,11 +25,11 @@ pub fn age(since: SystemTime, now: SystemTime) -> String {
     }
 }
 
-/// How long what runs in `task` has printed nothing, such as `quiet 4m`, once that is
+/// How long what does `activity` has printed nothing, such as `quiet 4m`, once that is
 /// long enough to say so.
 #[must_use]
-pub fn quiet(task: &TaskReport, now: SystemTime) -> Option<String> {
-    let quiet = task.quiet_for(now)?;
+pub fn quiet(activity: Option<Activity>, now: SystemTime) -> Option<String> {
+    let quiet = activity?.quiet_for(now)?;
     Some(format!("quiet {}", age(now - quiet, now)))
 }
 
@@ -71,8 +71,6 @@ mod tests {
     use std::time::{Duration, UNIX_EPOCH};
 
     use nook_core::activity::Activity;
-    use nook_core::status::TaskReport;
-    use nook_core::task::{TaskId, TaskState};
 
     use super::{age, lines, one_line, quiet};
 
@@ -98,23 +96,26 @@ mod tests {
     #[test]
     fn a_task_says_how_long_it_is_quiet_from_one_minute_on() {
         let printed = UNIX_EPOCH + Duration::from_hours(1);
-        let task = |last_output| TaskReport {
-            id: TaskId::new(1).expect("the ID is valid"),
-            branch: "nook/1".to_owned(),
-            state: TaskState::Running,
-            reason: String::new(),
-            waiting_check: None,
-            activity: Some(Activity {
+        let activity = |last_output| {
+            Some(Activity {
                 last_output,
                 waits_for_user: false,
-            }),
+            })
         };
-        let after = |seconds| quiet(&task(Some(printed)), printed + Duration::from_secs(seconds));
+        let after = |seconds| {
+            quiet(
+                activity(Some(printed)),
+                printed + Duration::from_secs(seconds),
+            )
+        };
 
         assert_eq!(after(59), None);
         assert_eq!(after(60).as_deref(), Some("quiet 1m"));
         assert_eq!(after(4 * 60 + 59).as_deref(), Some("quiet 4m"));
-        assert_eq!(quiet(&task(None), printed + Duration::from_hours(1)), None);
+        assert_eq!(
+            quiet(activity(None), printed + Duration::from_hours(1)),
+            None
+        );
     }
 
     #[test]

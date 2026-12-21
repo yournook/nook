@@ -13,6 +13,7 @@ use crate::event::{CheckOutcome, Event};
 use crate::exclusive::Place;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
+use crate::scheduler::{NewTask, Work};
 use crate::status::{self, UnfinishedState};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
@@ -95,7 +96,7 @@ impl Fixture {
         let prompt = "a prompt".to_owned();
         let request = self
             .scheduler
-            .request(project, None, None, Vec::new(), prompt);
+            .request(NewTask::new(project, Work::Prompt(prompt)));
         assert_eq!(request.await.unwrap().id, id);
     }
 
@@ -149,7 +150,7 @@ impl Fixture {
 
     /// Waits until `last` is the last thing that was recorded about the checks of `key`.
     async fn until(&self, key: Key, last: &str) {
-        let mut recorded = self.scheduler.0.recorded.subscribe();
+        let mut recorded = self.scheduler.0.stores.subscribe();
         let reached = async {
             while self.checks(key).last().is_none_or(|is| is != last) {
                 recorded.changed().await.unwrap();

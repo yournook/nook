@@ -1,12 +1,12 @@
 //! Tasks that ran more than once.
 
-use nook_core::subscription::TaskOverview;
+use nook_core::task::Task;
 
 use super::*;
 
 /// The board of [`like_the_design`], where some tasks of every group ran more than once,
 /// with an issue and without one.
-pub(crate) fn like_the_design_and_run_again() -> Vec<TaskOverview> {
+pub(crate) fn like_the_design_and_run_again() -> Vec<Task> {
     let (mut tasks, _) = like_the_design();
     for (id, runs) in [
         (10, 2),

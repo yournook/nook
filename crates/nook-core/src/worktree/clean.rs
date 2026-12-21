@@ -1,6 +1,5 @@
 //! Ending a task: removing its worktree, and its branch if that is merged.
 
-use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fmt;
 use std::os::unix::ffi::OsStrExt;
@@ -8,24 +7,17 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use super::protocol::Ended;
 use crate::Error;
+use crate::bases::is_ancestor;
 use crate::branch::resolve_branch;
-use crate::event::{Event, StateChanged, WorktreePrepared, current_run};
-use crate::git::{failure, git, run, run_git, untracked_path};
+use crate::event::{Event, StateChanged, WorktreePrepared};
+use crate::git::{STATUS, git, listed, untracked_path};
 use crate::lock::ProjectLock;
-use crate::prepared::{self, SetAside};
+use crate::prepared;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
-
-/// What [`clean`] did to a task.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Cleaned {
-    /// The task after it became Cleaned.
-    pub task: Task,
-    /// What happened to its worktree and branch.
-    pub outcome: Outcome,
-}
 
 /// What [`clean`] did to the worktree and branch of a task.
 ///
@@ -113,12 +105,11 @@ pub fn clean(
     repo: &Path,
     id: TaskId,
     base: &str,
-) -> Result<Cleaned, Error> {
+) -> Result<Ended<Outcome>, Error> {
     let (mut task, mut trigger) = cleanable(store, id)?;
 
     let _lock;
-    let has_run = current_run(&store.events(id)?) > 1;
-    let outcome = if task.state == TaskState::Queued && !has_run {
+    let outcome = if task.state == TaskState::Queued && task.runs == 1 {
         Outcome::Cancelled
     } else {
         // Held until the new state is recorded, so that whoever compares the
@@ -134,7 +125,7 @@ pub fn clean(
     };
     let change = StateChanged::new(task.state, trigger, outcome.to_string())?;
     let task = store.change_state(id, change)?;
-    Ok(Cleaned { task, outcome })
+    Ok(Ended::new(task, outcome))
 }
 
 /// Reads task `id` and the trigger that cleans it, or fails if its state cannot
@@ -179,13 +170,9 @@ fn remove_worktree_and_branch(
     let branch_commit = branch_commit.ok_or_else(|| Error::BranchNotFound {
         branch: task.branch.clone(),
     })?;
-    let merged = git(
-        repo,
-        &["merge-base", "--is-ancestor", &branch_commit, &base_commit],
-    )?
-    .is_some();
+    let merged = is_ancestor(repo, &branch_commit, &base_commit)?;
 
-    remove_worktree(repo, &task.worktree, untracked_prepared)?;
+    remove_worktree(repo, &task.worktree, &untracked_prepared)?;
     if !merged {
         return Ok(Outcome::BranchKept(KeptBecause::Unmerged {
             base: base.to_owned(),
@@ -200,7 +187,7 @@ fn remove_worktree_and_branch(
 /// of another one, only the alias is deleted.
 pub(super) fn delete_branch(repo: &Path, branch: &str, commit: &str) -> Result<(), Error> {
     let name = format!("refs/heads/{branch}");
-    run_git(repo, &["update-ref", "--no-deref", "-d", &name, commit]).map(drop)
+    git(repo, ["update-ref", "--no-deref", "-d", &name, commit]).run()
 }
 
 /// Removes `worktree`, with the files and links at `untracked_prepared` in it. Git
@@ -209,18 +196,14 @@ pub(super) fn delete_branch(repo: &Path, branch: &str, commit: &str) -> Result<(
 pub(super) fn remove_worktree(
     repo: &Path,
     worktree: &Path,
-    untracked_prepared: Vec<PathBuf>,
+    untracked_prepared: &[PathBuf],
 ) -> Result<(), Error> {
     let name = worktree
         .to_str()
         .ok_or_else(|| Error::non_utf8_path(worktree))?;
-    let aside = SetAside::new(worktree, untracked_prepared)?;
-    if let Err(error) = run_git(repo, &["worktree", "remove", name]) {
-        aside.restore();
-        return Err(error);
-    }
-    aside.delete();
-    Ok(())
+    prepared::set_aside(worktree, untracked_prepared, || {
+        git(repo, ["worktree", "remove", name]).run()
+    })
 }
 
 /// Fails if `worktree` has uncommitted changes other than untracked paths of
@@ -229,41 +212,23 @@ fn check_no_changes(
     worktree: &Path,
     prepared: Option<&WorktreePrepared>,
 ) -> Result<Vec<PathBuf>, Error> {
-    let unchanged: HashSet<PathBuf> = prepared
-        .into_iter()
-        .flat_map(|prepared| prepared::unchanged(prepared, worktree))
-        .collect();
-    // Every untracked file by itself, not only the directory it is in. With
-    // `--no-renames`, every record is a status and one path.
-    let args = [
-        "status",
-        "--porcelain",
-        "-z",
-        "--untracked-files=all",
-        "--no-renames",
-    ];
-    let status = run_git(worktree, &args)?;
-    let (ours, changes): (Vec<&str>, Vec<&str>) = status
-        .split_terminator('\0')
-        .partition(|record| untracked_path(record).is_some_and(|path| unchanged.contains(path)));
-    if changes.is_empty() {
-        Ok(ours
-            .into_iter()
-            .filter_map(untracked_path)
-            .map(Path::to_path_buf)
-            .collect())
-    } else {
-        // A path may contain control characters, even a newline.
-        let changes = changes
-            .iter()
-            .map(|record| record.replace(char::is_control, "?"))
-            .collect::<Vec<_>>()
-            .join("\n");
-        Err(Error::other(format!(
-            "the worktree {} has uncommitted changes and was not removed:\n{changes}",
-            worktree.display()
-        )))
+    let unchanged = prepared.map_or_default(|prepared| prepared::unchanged(prepared, worktree));
+    let mut ours = Vec::new();
+    let mut changes = Vec::new();
+    for entry in git(worktree, STATUS).entries()? {
+        match untracked_path(&entry) {
+            Some(path) if unchanged.contains(path) => ours.push(path.to_path_buf()),
+            _ => changes.push(entry),
+        }
     }
+    if changes.is_empty() {
+        return Ok(ours);
+    }
+    Err(Error::other(format!(
+        "the worktree {} has uncommitted changes and was not removed:\n{}",
+        worktree.display(),
+        listed(&changes)
+    )))
 }
 
 /// The last record of what [`prepare`](super::prepare()) put in the worktree of the task.
@@ -295,16 +260,12 @@ pub(crate) fn has_worktree(repo: &Path, task: &Task) -> Result<bool, Error> {
 
 /// The worktrees in `git worktree list` that have the local branch `branch` checked out.
 pub(super) fn worktrees_on(repo: &Path, branch: &str) -> Result<Vec<PathBuf>, Error> {
-    let args = ["worktree", "list", "--porcelain", "-z"];
-    let output = run(repo, &args)?;
-    if !output.status.success() {
-        return Err(failure(&args, &output.stderr));
-    }
+    let list = git(repo, ["worktree", "list", "--porcelain", "-z"]).bytes()?;
     let expected_branch = format!("refs/heads/{branch}");
     let mut found = Vec::new();
     // In each entry, the `worktree` field comes before the `branch` field.
     let mut listed: Option<PathBuf> = None;
-    for field in output.stdout.split(|&byte| byte == 0) {
+    for field in list.split(|&byte| byte == 0) {
         if let Some(path) = field.strip_prefix(b"worktree ") {
             listed = Some(canonical(Path::new(OsStr::from_bytes(path))));
         } else if field.strip_prefix(b"branch ") == Some(expected_branch.as_bytes()) {

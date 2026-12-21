@@ -8,8 +8,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::Response;
-use nook_core::subscription::{LiveTasks, TaskOverview};
-use nook_core::task::TaskId;
+use nook_core::subscription::LiveTasks;
+use nook_core::task::{Task, TaskId};
 
 use crate::app::{Board, Group, Link};
 use crate::card::{Standing, needs_you};
@@ -159,7 +159,7 @@ impl Space {
     fn waiting(&self) -> BTreeSet<TaskId> {
         let tasks = self.live.tasks();
         let waiting = tasks.filter(|it| needs_you(it));
-        waiting.map(|overview| overview.task.id).collect()
+        waiting.map(|overview| overview.id).collect()
     }
 
     /// Makes the selection fit the tasks: the task that is followed is chosen once
@@ -169,7 +169,7 @@ impl Space {
     pub(crate) fn sync(&mut self) -> Option<TaskId> {
         let is_open = |id: &TaskId| {
             let overview = self.live.task(*id);
-            overview.is_some_and(|overview| !overview.task.state.is_closed())
+            overview.is_some_and(|overview| !overview.state.is_closed())
         };
         let mut talk = None;
         if let Some(id) = self.follow.filter(is_open) {
@@ -203,7 +203,7 @@ impl Space {
     }
 
     /// The selected task.
-    pub(crate) fn selected_task(&self) -> Option<&TaskOverview> {
+    pub(crate) fn selected_task(&self) -> Option<&Task> {
         self.selected.and_then(|id| self.live.task(id))
     }
 }

@@ -1,10 +1,8 @@
 //! Interrupting and stopping a task.
 
-use tokio::task::spawn_blocking;
-
 use super::Scheduler;
 use crate::Error;
-use crate::event::{StateChanged, current_run};
+use crate::event::StateChanged;
 use crate::project::{ProjectName, Registry};
 #[cfg(doc)]
 use crate::store::EventStore;
@@ -27,10 +25,8 @@ impl Scheduler {
     ///
     /// Panics if interrupting the task panics.
     pub async fn interrupt(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
-        let this = self.clone();
-        spawn_blocking(move || this.interrupt_now(project, id))
+        self.blocking(move |this| this.interrupt_now(project, id))
             .await
-            .expect("interrupting a task does not panic")
     }
 
     fn interrupt_now(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
@@ -43,7 +39,7 @@ impl Scheduler {
         if let Some(controls) = running.controls.get(&(project, id)) {
             controls.interrupt.send_replace(true);
         } else if task.state == TaskState::Queued {
-            if current_run(&store.events(id)?) > 1 {
+            if task.runs > 1 {
                 return Err(not_stoppable(id, task.state));
             }
             let change = StateChanged::new(
@@ -70,10 +66,9 @@ impl Scheduler {
     ///
     /// Panics if stopping the task panics.
     pub async fn stop(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
-        let (this, name) = (self.clone(), project.clone());
-        spawn_blocking(move || this.interrupt_active(name, id))
-            .await
-            .expect("stopping a task does not panic")?;
+        let name = project.clone();
+        self.blocking(move |this| this.interrupt_active(name, id))
+            .await?;
         self.wait(project, id).await
     }
 
@@ -116,7 +111,7 @@ mod tests {
     use crate::lock::ProjectLock;
     use crate::paths::NookDir;
     use crate::project::ProjectName;
-    use crate::scheduler::Scheduler;
+    use crate::scheduler::{NewTask, Scheduler, Work};
     use crate::store::EventStore;
     use crate::supervisor::Supervisor;
     use crate::task::TaskState;
@@ -145,7 +140,7 @@ mod tests {
         let store = EventStore::open(&nook, &project).unwrap();
         let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
         let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
-        let mut recorded = scheduler.0.recorded.subscribe();
+        let mut recorded = scheduler.0.stores.subscribe();
         let mut reach = async |id, state| {
             let reached = async {
                 while store.task(id).unwrap().state != state {
@@ -156,7 +151,7 @@ mod tests {
             assert!(in_time, "not {state}: {:?}", store.task(id).unwrap());
         };
         let prompt = "a prompt".to_owned();
-        let request = scheduler.request(project.clone(), None, None, Vec::new(), prompt);
+        let request = scheduler.request(NewTask::new(project.clone(), Work::Prompt(prompt)));
         let id = request.await.unwrap().id;
         // The refs to compare with are read by then, so the lock is free.
         reach(id, TaskState::Running).await;

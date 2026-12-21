@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use crate::agent::write_executable;
 use crate::git::git;
+use crate::repo::TestRepo;
 use crate::shell::test_is_there;
 
 /// What stands in for `gh`. It knows the requests that nook sends, and refuses a pull
@@ -286,6 +287,19 @@ impl FakeGitHub {
         let github = Self { dir };
         github.allow_merges([true; 3], "MERGE");
         github
+    }
+
+    /// Makes this the `origin` of `repo`, and pushes its `main`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if git fails.
+    pub fn be_origin_of(&self, repo: &TestRepo) {
+        repo.git(&["remote", "add", "origin", Self::URL]);
+        let remote = self.repository();
+        let remote = remote.to_str().expect("the path should be UTF-8");
+        repo.git(&["push", "-q", remote, "main"]);
+        repo.git(&["update-ref", "refs/remotes/origin/main", "main"]);
     }
 
     /// The directory of the repository.

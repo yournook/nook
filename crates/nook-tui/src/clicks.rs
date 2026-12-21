@@ -7,8 +7,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use nook_core::pull_request::ReviewVerdict;
-use nook_core::subscription::TaskOverview;
-use nook_core::task::TaskState;
+use nook_core::task::{Task, TaskState};
 use nook_test_support::assert_golden;
 use ratatui::crossterm::event::{Event, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
@@ -216,7 +215,7 @@ fn many(size: (u16, u16)) -> App {
     let tasks = (1..=100).map(|id| {
         let state = states[usize::try_from(id % 5).unwrap()];
         let is_open = matches!(state, TaskState::Passed | TaskState::Merged);
-        TaskOverview {
+        Task {
             pull_request: is_open.then(|| pull_request(id)),
             ..task(id, state, "because of the test", id * 97)
         }
@@ -287,7 +286,7 @@ fn a_click_in_a_conversation_is_for_the_agent_the_changes_or_the_window() {
 fn a_click_in_the_terminal_of_an_agent_that_asks_for_the_mouse_is_for_the_agent() {
     map("talk-mouse", |size| {
         let mut app = board(size);
-        let talks = TaskOverview {
+        let talks = Task {
             interactive: true,
             ..task(20, TaskState::Running, "setup finished", 480)
         };

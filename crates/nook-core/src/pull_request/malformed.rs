@@ -13,7 +13,9 @@
 
 use std::path::Path;
 
-use nook_test_support::{Allow, FixedGh, TempHome, TestRepo, assert_malformed_answers_refused};
+use nook_test_support::{
+    Allow, FixedGh, TempHome, TestRepo, assert_malformed_answers_refused, write_executable,
+};
 use serde_json::{Value, json};
 use tokio::runtime::Builder;
 use tokio::task::spawn_blocking;
@@ -293,4 +295,55 @@ fn an_issue_is_refused_if_it_cannot_be_read() {
     check_issues(&issue(8), ALLOWED, |repo, environment| {
         named_issue(repo, environment, 8).map(drop)
     });
+}
+
+/// `gh` prints what GitHub could read and ends with 1 if there is an error for a part.
+#[test]
+fn a_status_is_refused_if_github_could_not_read_a_part_of_it() {
+    let status_after = |changed: fn(&mut Value), errors: Value| {
+        let mut pull = pull_request();
+        changed(&mut pull);
+        let answer = json!({ "data": { "repository": { "p7": pull } }, "errors": errors });
+        blocking(move || {
+            let home = TempHome::new();
+            let script = format!(
+                "#!/bin/sh\ncat <<'END'\n{answer}\nEND\necho 'gh: No access' >&2\nexit 1\n"
+            );
+            write_executable(&home.path().join("gh"), &script);
+            let path = format!("{}:/usr/bin:/bin", home.path().display());
+            let environment = Environment::from_iter([("PATH", path)]);
+            let github = GitHub {
+                environment: &environment,
+                repository: "yournook/app",
+            };
+            let status = github.status_of(&[7]);
+            status
+                .map(|found| found.len())
+                .map_err(|error| error.to_string())
+        })
+    };
+    let at = |path: Value| json!([{ "message": "No access", "path": path }]);
+    let refused = Err("GitHub did not answer as expected: No access".to_owned());
+
+    let no_reviews = |pull: &mut Value| pull["latestOpinionatedReviews"] = Value::Null;
+    let path = json!(["repository", "p7", "latestOpinionatedReviews"]);
+    assert_eq!(status_after(no_reviews, at(path)), refused);
+    let no_checks =
+        |pull: &mut Value| pull["commits"]["nodes"][0]["commit"]["statusCheckRollup"] = Value::Null;
+    let path = json!([
+        "repository",
+        "p7",
+        "commits",
+        "nodes",
+        0,
+        "commit",
+        "statusCheckRollup"
+    ]);
+    assert_eq!(status_after(no_checks, at(path)), refused);
+    let nowhere = json!([{ "message": "No access" }]);
+    assert_eq!(status_after(|_| {}, nowhere), refused);
+
+    // A pull request that GitHub does not show is no reason to know nothing of the others.
+    let gone = |pull: &mut Value| *pull = Value::Null;
+    assert_eq!(status_after(gone, at(json!(["repository", "p7"]))), Ok(0));
 }

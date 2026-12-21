@@ -11,7 +11,7 @@ use std::time::Duration;
 use nook_core::environment::Environment;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::scheduler::Scheduler;
+use nook_core::scheduler::{NewTask, Scheduler, Work};
 use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
@@ -64,13 +64,10 @@ async fn run_task(files: &[(&str, &[u8])], setup: &str, agent: &str, checks: [&s
     let store = EventStore::open(&nook, &project).unwrap();
 
     let id = scheduler
-        .request(
+        .request(NewTask::new(
             project.clone(),
-            None,
-            None,
-            Vec::new(),
-            "a prompt".to_owned(),
-        )
+            Work::Prompt("a prompt".to_owned()),
+        ))
         .await
         .unwrap()
         .id;

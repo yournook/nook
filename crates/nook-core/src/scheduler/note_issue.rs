@@ -3,8 +3,6 @@
 use std::path::Path;
 use std::sync::PoisonError;
 
-use tokio::task::spawn_blocking;
-
 use super::Scheduler;
 use crate::Error;
 use crate::event::IssueOpened;
@@ -32,14 +30,12 @@ impl Scheduler {
         id: TaskId,
         run: Option<u32>,
     ) -> Result<IssueDraft, Error> {
-        let this = self.clone();
-        spawn_blocking(move || {
+        self.blocking(move |this| {
             this.with_note(&project, id, |repo, _, details| {
                 note_issue::draft(repo, details, run)
             })
         })
         .await
-        .expect("drafting an issue does not panic")
     }
 
     /// Opens the issue that the user confirmed on GitHub, and records it with the task.
@@ -59,8 +55,7 @@ impl Scheduler {
         id: TaskId,
         confirmed: IssueDraft,
     ) -> Result<IssueOpened, Error> {
-        let this = self.clone();
-        spawn_blocking(move || {
+        self.blocking(move |this| {
             // Two clients that confirm at once get one issue: the second sees the first.
             let _alone = note_issue::OPENING
                 .lock()
@@ -70,7 +65,6 @@ impl Scheduler {
             })
         })
         .await
-        .expect("opening an issue does not panic")
     }
 
     fn with_note<T>(

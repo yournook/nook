@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use super::*;
 use crate::event::Subject;
+use crate::scheduler::{NewTask, Work};
 
 impl Fixture {
     /// The commit of the local branch of task 1, if there is one.
@@ -18,7 +19,7 @@ impl Fixture {
     async fn merge(&mut self) -> String {
         self.github.merge(1, Merge::Squash);
         self.round().await;
-        let task = self.task().task;
+        let task = self.task();
         assert_eq!(task.state, TaskState::Merged, "{}", task.reason);
         assert!(!self.worktree().exists());
         task.reason
@@ -46,7 +47,7 @@ impl Fixture {
             wait_while(&waits)
         );
         let scheduler = &self.scheduler;
-        let requested = scheduler.request(project(), None, None, Vec::new(), script);
+        let requested = scheduler.request(NewTask::new(project(), Work::Prompt(script)));
         let id = requested.await.unwrap().id;
         spawn_blocking(move || wait_until(LONG, || started.exists().then_some(()).ok_or(())))
             .await

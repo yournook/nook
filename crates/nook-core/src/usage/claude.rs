@@ -20,11 +20,11 @@ use crate::Error;
 use crate::config::load_project;
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
-use crate::fix::plain;
 use crate::paths::NookDir;
 use crate::project::Registry;
 use crate::spawn::spawn;
 use crate::supervisor::{KillOnDrop, ProcessGroup};
+use crate::text::plain;
 
 /// How long an answer may take. It usually takes 2 to 5 seconds, but more than 40 on a
 /// busy machine. Nobody waits for it in front of the screen.

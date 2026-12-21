@@ -456,8 +456,9 @@ class Board:
 
     def __exit__(self, *_):
         os.killpg(self.process.pid, signal.SIGTERM)
-        self.process.wait()
+        # First, or it could wait for somebody to read the last thing that it draws.
         os.close(self.master)
+        self.process.wait()
 
     def read(self, seconds):
         """Reads for `seconds` at most. Returns whether something was drawn."""

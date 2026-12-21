@@ -9,7 +9,7 @@ use nook_core::environment::Environment;
 use nook_core::event::{Event, RefChange, SignalKind, Subject, Verdict};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::scheduler::Scheduler;
+use nook_core::scheduler::{NewTask, Scheduler, Work};
 use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
@@ -81,11 +81,20 @@ impl Fixture {
 
     /// Starts a task that runs `agent`, whose script is kept in `name`.
     async fn start(&self, name: &str, agent: FakeAgent) -> Task {
+        self.start_on(None, name, agent).await
+    }
+
+    /// Like [`start`](Self::start), with the name of the branch.
+    async fn start_on(&self, branch: Option<&str>, name: &str, agent: FakeAgent) -> Task {
+        let branch = branch.map(str::to_owned);
         let dir = self.home.path().join(name);
         std::fs::create_dir(&dir).unwrap();
         let prompt = agent.write_to(&dir).path().to_str().unwrap().to_owned();
         self.scheduler
-            .request(self.project.clone(), None, None, Vec::new(), prompt)
+            .request(NewTask {
+                branch,
+                ..NewTask::new(self.project.clone(), Work::Prompt(prompt))
+            })
             .await
             .unwrap()
     }
@@ -485,7 +494,7 @@ async fn a_decision_about_a_task_does_not_hide_that_an_agent_moved_its_branch() 
     };
     let project = fixture.project.clone();
     let decision = fixture.scheduler.decide(project, decided.id, None, verdict);
-    assert_eq!(decision.await.unwrap().task.state, TaskState::Failed);
+    assert_eq!(decision.await.unwrap().0.state, TaskState::Failed);
     gate.open();
 
     let task = fixture.wait_for_end(&task).await;
@@ -507,9 +516,9 @@ async fn an_agent_that_moves_the_branch_of_a_new_queued_task_sends_its_task_to_r
     let task = fixture.start("agent", agent).await;
     fixture.wait_for(&task, TaskState::Running).await;
 
-    let queued = fixture.start("queued", FakeAgent::new()).await;
+    let taken = Some("nook/2");
+    let queued = fixture.start_on(taken, "queued", FakeAgent::new()).await;
     assert_eq!(queued.state, TaskState::Queued);
-    assert_eq!(queued.branch, "nook/2");
     gate.open();
 
     let task = fixture.wait_for_end(&task).await;
@@ -517,6 +526,37 @@ async fn an_agent_that_moves_the_branch_of_a_new_queued_task_sends_its_task_to_r
     fixture.assert_changed(&task, "refs/heads/nook/2", Some(&old), Some(&new));
     // It cannot create its branch. Waited for, so that nothing outlives the test.
     fixture.wait_for(&queued, TaskState::Error).await;
+}
+
+#[tokio::test]
+async fn the_branch_of_a_task_that_ran_again_and_ended_meanwhile_is_not_reported() {
+    let fixture = Fixture::new();
+    let old = fixture.repo.head();
+    let retried = fixture.start("retried", FakeAgent::new().exit(1)).await;
+    fixture.wait_for(&retried, TaskState::Error).await;
+    // The next run gets a new worktree, which the waiting task does not know.
+    let project = fixture.project.clone();
+    let dropped = fixture
+        .scheduler
+        .drop_task(project.clone(), retried.id, None);
+    assert_eq!(dropped.await.unwrap().task.state, TaskState::Dropped);
+    let _ = committing().write_to(&fixture.home.path().join("retried"));
+    let gate = fixture.gate();
+    let waiting = fixture
+        .start("waiting", committing().step(gate.step()))
+        .await;
+    fixture.wait_for(&waiting, TaskState::Running).await;
+
+    let retry = fixture.scheduler.retry(project, retried.id, None, None);
+    retry.await.unwrap();
+    fixture.wait_for(&retried, TaskState::Passed).await;
+    let moved = fixture.repo.git(&["rev-parse", "refs/heads/nook/1"]);
+    assert_ne!(moved, old);
+    gate.open();
+
+    let waiting = fixture.wait_for_end(&waiting).await;
+    assert_eq!(waiting.state, TaskState::Passed, "{}", waiting.reason);
+    assert_eq!(fixture.changes(&waiting), []);
 }
 
 /// It may have run since the other task started, so its branch may have moved.

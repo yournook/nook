@@ -5,14 +5,13 @@ use std::time::Duration;
 use nook_core::config::OnFail;
 use nook_core::event::{CheckOutcome, CheckStarted, CheckWaiting, OtherTask};
 use nook_core::status::{UnfinishedCheck, UnfinishedState};
-use nook_core::subscription::TaskOverview;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::task::{Task, TaskId, TaskState};
 
 use super::*;
 use crate::reader::{Results, RunningGate};
 
-pub(crate) fn verifying(id: u64, gate: (u32, u32, &str), seconds: u64) -> TaskOverview {
-    TaskOverview {
+pub(crate) fn verifying(id: u64, gate: (u32, u32, &str), seconds: u64) -> Task {
+    Task {
         running_check: Some(CheckStarted {
             name: gate.2.to_owned(),
             number: gate.0,
@@ -25,12 +24,12 @@ pub(crate) fn verifying(id: u64, gate: (u32, u32, &str), seconds: u64) -> TaskOv
 
 /// A task whose last gate `name` waits for that of task 19 of the project `of`, or of
 /// its own project.
-pub(crate) fn waiting(id: u64, name: &str, of: Option<&str>, seconds: u64) -> TaskOverview {
-    let mut overview = TaskOverview {
+pub(crate) fn waiting(id: u64, name: &str, of: Option<&str>, seconds: u64) -> Task {
+    let mut overview = Task {
         running_check: None,
         ..verifying(id, (4, 4, name), seconds)
     };
-    overview.task.waiting_check = Some(Box::new(CheckWaiting {
+    overview.waiting_check = Some(Box::new(CheckWaiting {
         name: name.to_owned(),
         number: 4,
         total: 4,
@@ -56,8 +55,8 @@ pub(crate) fn timed_out(results: Results, name: &str, limit: Duration) -> Result
 
 /// Task 21, which failed because its gate `mutants` did not finish within 45 minutes,
 /// after `lint` passed.
-pub(crate) fn did_not_finish() -> (TaskOverview, Results) {
-    let overview = TaskOverview {
+pub(crate) fn did_not_finish() -> (Task, Results) {
+    let overview = Task {
         previous_state: Some(TaskState::Verifying),
         ..task(
             21,
@@ -104,8 +103,8 @@ pub(crate) fn without_names(mut results: Results) -> Results {
 }
 
 /// Task 17 whose second gate failed, so that the two gates after it did not run.
-pub(crate) fn second_gate_failed() -> (TaskOverview, Results) {
-    let overview = TaskOverview {
+pub(crate) fn second_gate_failed() -> (Task, Results) {
+    let overview = Task {
         prompt: Some("Export the customer list as CSV".to_owned()),
         previous_state: Some(TaskState::Verifying),
         ..task(17, TaskState::Failed, "lint: exit code 1", 140)
@@ -120,8 +119,8 @@ pub(crate) fn second_gate_failed() -> (TaskOverview, Results) {
 
 /// Task 19 while its third gate runs, for 1 minute and 20 seconds, and the fourth is
 /// still to come.
-pub(crate) fn third_gate_runs() -> (TaskOverview, Results) {
-    let overview = TaskOverview {
+pub(crate) fn third_gate_runs() -> (Task, Results) {
+    let overview = Task {
         prompt: Some("Replace the hand-written date parser".to_owned()),
         ..verifying(19, (3, 4, "test"), 140)
     };
@@ -144,8 +143,8 @@ pub(crate) fn third_gate_runs() -> (TaskOverview, Results) {
 
 /// Task 21 while its last gate waits for that of task 19 of the project `of`, or of its
 /// own project.
-pub(crate) fn last_gate_waits(of: Option<&str>) -> (TaskOverview, Results) {
-    let overview = TaskOverview {
+pub(crate) fn last_gate_waits(of: Option<&str>) -> (Task, Results) {
+    let overview = Task {
         prompt: Some("Sort the results by date".to_owned()),
         ..waiting(21, "mutants", of, 140)
     };

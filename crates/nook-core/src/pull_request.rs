@@ -5,8 +5,7 @@
 //! forces, and never merges on its own. The user can have Nook merge or close a pull
 //! request, see [`end`].
 //!
-//! GitHub is asked through `gh`, the GitHub CLI, which brings the login. `git` and
-//! `gh` run with the environment of the login shell and without that of the
+//! GitHub is asked through [`crate::github`]. `git` and `gh` run with the environment of the login shell and without that of the
 //! project, whose `[env]` is made for the agent.
 //!
 //! Nook does both on its own when a task has passed, see `scheduler/push.rs`, and when the
@@ -22,41 +21,35 @@ mod end;
 pub(crate) mod event;
 #[cfg(test)]
 mod malformed;
-pub(crate) mod protocol;
 mod readiness;
 mod status;
 
 use std::fmt::Write as _;
-use std::io;
 use std::path::Path;
-use std::process::{Command, Output, Stdio};
 use std::time::Duration;
 
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tokio::io::AsyncWriteExt as _;
-use tokio::runtime::Handle;
-use tokio::time::timeout;
 
 use crate::Error;
-use crate::bases::{Bases, has_commit};
+use crate::bases::has_commit;
 use crate::branch::ensure_at;
 use crate::conversation::quote;
 use crate::environment::Environment;
-use crate::event::{CheckOutcome, PullRequest, RecordedEvent, Verdict};
-use crate::fix::replaces_closed;
-use crate::git::{git_line, run_git, set_up, set_up_with_hooks, without_logins};
+use crate::event::{CheckOutcome, PullRequest, Verdict};
+use crate::git::{Hooks, git, git_with_remote, without_logins};
+use crate::github::{GitHub, REMOTE, parse_url, query_value, repository_of, run};
 use crate::issue::Issue;
 use crate::lock::ProjectLock;
-use crate::spawn::spawn;
 use crate::status::TaskDetails;
 use crate::store::EventStore;
+use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 
 pub(crate) use answer::{BATCH, kept_of_comment};
 pub use end::{MergeMethod, MergePlan, MergeTarget};
-pub(crate) use end::{merge_target, no_open_pull_request, to_close, to_merge};
-pub use readiness::{Checks, Open, Readiness, Stop};
+pub(crate) use end::{merge_target, no_open_pull_request};
+pub use readiness::{Checks, Open, Readiness};
 pub(crate) use readiness::{about_other_commits, readiness, was_there_before_the_last_push};
 pub(crate) use status::problems;
 pub use status::{
@@ -65,17 +58,11 @@ pub use status::{
     reviews_said,
 };
 
-/// The remote that Nook pushes to.
-const REMOTE: &str = "origin";
-
 /// How long a push may take. A hook of the repository can run meanwhile.
 const PUSH_TIMEOUT: Duration = Duration::from_mins(10);
 
 /// How long getting the base branch from GitHub may take.
 const FETCH_TIMEOUT: Duration = Duration::from_mins(2);
-
-/// How long GitHub may take to answer.
-const ANSWER_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// How many characters the text of a pull request can have. GitHub refuses a longer one.
 const LONGEST_BODY: usize = 65_536;
@@ -111,52 +98,50 @@ pub struct Plan {
     pub body: String,
 }
 
-/// The commit that a pull request of a task lacks: one with changes that passed, and
-/// that Nook has not pushed to the pull request yet. One that was closed without a merge
-/// lacks every commit, because another one can take its place.
-///
-/// # Errors
-///
-/// Fails if the task is not Passed, if it changed nothing, and if its pull request has
-/// the commit.
-pub fn commit_to_push<'a>(
-    (id, state): (TaskId, TaskState),
-    commit: Option<&'a str>,
-    pull_request: Option<&PullRequest>,
-    status: Option<&PullRequestStatus>,
-) -> Result<&'a str, Error> {
-    if state != TaskState::Passed {
-        return Err(Error::other(format!(
-            "task {id} is {state}, and only a passed task gets a pull request"
-        )));
-    }
-    let commit = commit.ok_or_else(|| {
-        Error::other(format!(
-            "task {id} changed nothing, so there is nothing for a pull request"
-        ))
-    })?;
-    let is_closed = status.is_some_and(|status| status.state == PullRequestState::Closed);
-    match pull_request {
-        Some(pull_request) if pull_request.commit == commit && !is_closed => {
-            Err(Error::other(format!(
-                "pull request #{} already has every commit of task {id}",
-                pull_request.number
-            )))
+impl Task {
+    /// The commit that a pull request of the task lacks: one with changes that passed, and
+    /// that Nook has not pushed to the pull request yet. One that was closed without a merge
+    /// lacks every commit, because another one can take its place.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the task is not Passed, if it changed nothing, and if its pull request has
+    /// the commit.
+    pub fn commit_to_push(&self) -> Result<&str, Error> {
+        let (id, state) = (self.id, self.state);
+        if state != TaskState::Passed {
+            return Err(Error::other(format!(
+                "task {id} is {state}, and only a passed task gets a pull request"
+            )));
         }
-        _ => Ok(commit),
+        let commit = self.commit.as_deref().ok_or_else(|| {
+            Error::other(format!(
+                "task {id} changed nothing, so there is nothing for a pull request"
+            ))
+        })?;
+        let status = self.pull_request_status.as_ref();
+        let is_closed = status.is_some_and(|status| status.state == PullRequestState::Closed);
+        match &self.pull_request {
+            Some(pull_request) if pull_request.commit == commit && !is_closed => {
+                Err(Error::other(format!(
+                    "pull request #{} already has every commit of task {id}",
+                    pull_request.number
+                )))
+            }
+            _ => Ok(commit),
+        }
     }
 }
 
 /// Whether Nook may push `task` without being asked: its pull request lacks a commit that
 /// passed, or there is none yet. One that is closed or merged is left to the user, unless
 /// they let the agent do the task again after it was closed. So is a push that failed.
-/// `events` are those of the task.
-pub(crate) fn is_left_to_nook(task: &Task, events: &[RecordedEvent]) -> bool {
+pub(crate) fn is_left_to_nook(task: &Task, history: &History) -> bool {
     let state = task.pull_request_status.as_ref().map(|known| known.state);
     lacks_commit(task)
         && match state {
             None | Some(PullRequestState::Open) => true,
-            Some(PullRequestState::Closed) => replaces_closed(events),
+            Some(PullRequestState::Closed) => history.replaces_closed,
             Some(PullRequestState::Merged) => false,
         }
 }
@@ -164,13 +149,11 @@ pub(crate) fn is_left_to_nook(task: &Task, events: &[RecordedEvent]) -> bool {
 /// Whether a commit of `task` passed that no pull request has, and no push of it failed.
 pub(crate) fn lacks_commit(task: &Task) -> bool {
     let pull_request = task.pull_request.as_ref();
-    let commit = commit_to_push(
-        (task.id, task.state),
-        task.commit.as_deref(),
-        pull_request,
-        None,
-    );
-    task.push_failed.is_none() && commit.is_ok()
+    let pushed = pull_request.map(|pull_request| &pull_request.commit);
+    task.state == TaskState::Passed
+        && task.push_failed.is_none()
+        && task.commit.is_some()
+        && task.commit.as_ref() != pushed
 }
 
 /// The task to push and what that needs.
@@ -193,12 +176,14 @@ impl Push<'_> {
     pub(crate) fn plan(&self, store: &EventStore, details: &TaskDetails) -> Result<Plan, Error> {
         let (task, target, open) = self.find(store)?;
         // What GitHub named as its own is there, although no remote branch knows it.
-        let seen = Bases::read(&store.events(self.id)?).on_github(self.repo)?;
+        let seen = store.history(self.id)?.bases.on_github(self.repo)?;
         let missing = |commit: &str| {
             let remotes = format!("--remotes={REMOTE}");
             let mut args = vec!["rev-list", "--count", commit, "--not", &remotes];
             args.extend(seen.iter().map(String::as_str));
-            run_git(self.repo, &args).map(|count| count.trim().parse().unwrap_or(0))
+            git(self.repo, args)
+                .text()
+                .map(|count| count.trim().parse().unwrap_or(0))
         };
         let from_base = match &details.diff {
             Some(diff) => missing(&diff.base_commit)?,
@@ -291,7 +276,7 @@ impl Push<'_> {
         let Plan { target, title, .. } = self.plan(store, details)?;
         if let Some(PullRequest { number, .. }) = details.pull_request
             && target.pull_request != Some(number)
-            && !replaces_closed(&store.events(self.id)?)
+            && !store.history(self.id)?.replaces_closed
         {
             return Err(Error::other(format!(
                 "pull request #{number} is not open anymore, so nothing was pushed"
@@ -306,13 +291,7 @@ impl Push<'_> {
         let (task, commit) = {
             let _lock = ProjectLock::acquire(self.lock)?;
             let task = store.task(self.id)?;
-            let commit = commit_to_push(
-                (task.id, task.state),
-                task.commit.as_deref(),
-                task.pull_request.as_ref(),
-                task.pull_request_status.as_ref(),
-            )?
-            .to_owned();
+            let commit = task.commit_to_push()?.to_owned();
             ensure_at(self.repo, self.id, &task.branch, &commit, "pushed")?;
             (task, commit)
         };
@@ -343,17 +322,15 @@ impl Push<'_> {
             ))
         };
         let refs = format!("{commit}:refs/heads/{branch}");
-        let mut git = Command::new("git");
-        self.environment.apply_alone(&mut git);
-        set_up_with_hooks(&mut git, self.repo);
-        git.env("GIT_TERMINAL_PROMPT", "0").args([
+        let push = [
             "push",
             "--porcelain",
             "--no-follow-tags",
             "--recurse-submodules=no",
             REMOTE,
             &refs,
-        ]);
+        ];
+        let git = git_with_remote(Hooks::On, self.environment, self.repo, push);
         let output = run(git, &[], PUSH_TIMEOUT).map_err(|error| failed(error.to_string()))?;
         if output.status.success() {
             return Ok(());
@@ -396,9 +373,6 @@ pub(crate) fn fetch(repo: &Path, environment: &Environment, commit: &str) -> Res
     if has_commit(repo, commit)? {
         return Ok(());
     }
-    let mut git = Command::new("git");
-    environment.apply_alone(&mut git);
-    set_up(&mut git, repo);
     let args = [
         "fetch",
         "--quiet",
@@ -409,7 +383,7 @@ pub(crate) fn fetch(repo: &Path, environment: &Environment, commit: &str) -> Res
         REMOTE,
         commit,
     ];
-    git.env("GIT_TERMINAL_PROMPT", "0").args(args);
+    let git = git_with_remote(Hooks::Off, environment, repo, args);
     let failed = |detail: String| Error::git("fetch", detail);
     let output = run(git, &[], FETCH_TIMEOUT).map_err(|error| failed(error.to_string()))?;
     if output.status.success() {
@@ -419,70 +393,12 @@ pub(crate) fn fetch(repo: &Path, environment: &Environment, commit: &str) -> Res
     Err(failed(without_logins(said.trim())))
 }
 
-/// The repository on GitHub that a push to [`REMOTE`] goes to.
-pub(crate) fn repository_of(repo: &Path) -> Result<String, Error> {
-    let no_remote = || {
-        Error::other(
-            "the repository has no remote \"origin\" to push to; add one with `git remote add \
-             origin <url>`",
-        )
-    };
-    if git_line(repo, &["config", "--get-regexp", r"^remote\.origin\."])?.is_none() {
-        return Err(no_remote());
-    }
-    let urls = run_git(repo, &["remote", "get-url", "--push", "--all", REMOTE])?;
-    let mut repositories = urls.lines().map(|url| {
-        parse_url(url).ok_or_else(|| {
-            Error::other(format!(
-                "the remote \"origin\" is not on github.com, so there is no pull request: {}",
-                without_logins(url)
-            ))
-        })
-    });
-    let first = repositories.next().ok_or_else(no_remote)??;
-    // Git pushes to every one of them.
-    if repositories.next().is_some() {
-        return Err(Error::other(
-            "the remote \"origin\" has several push URLs, and Nook pushes to one repository only",
-        ));
-    }
-    Ok(first)
-}
-
-/// `owner/name` in the URL of a repository on GitHub.
-fn parse_url(url: &str) -> Option<String> {
-    let (host, path) = match url.split_once("://") {
-        Some((scheme, rest)) => {
-            ["https", "http", "ssh", "git"]
-                .iter()
-                .find(|known| scheme.eq_ignore_ascii_case(known))?;
-            rest.split_once('/')?
-        }
-        None => url.split_once(':')?,
-    };
-    let host = host.rsplit_once('@').map_or(host, |(_, host)| host);
-    let host = host.split_once(':').map_or(host, |(host, _)| host);
-    ["github.com", "www.github.com", "ssh.github.com"]
-        .iter()
-        .find(|known| host.eq_ignore_ascii_case(known))?;
-    let path = path.trim_matches('/');
-    let (owner, name) = path.strip_suffix(".git").unwrap_or(path).split_once('/')?;
-    let is_name = |name: &str| {
-        let mut chars = name.chars();
-        !matches!(name, "" | "." | "..")
-            && chars.all(|char| char.is_ascii_alphanumeric() || "-_.".contains(char))
-    };
-    (is_name(owner) && is_name(name)).then(|| format!("{owner}/{name}"))
-}
-
 /// What was asked, how the gates of the run ended that the state is from, and who approved
 /// it. If that is longer than GitHub takes, what was asked is cut, and the text says so.
 fn body_for(details: &TaskDetails) -> String {
     let checks = details.checks.iter();
     let gates: Vec<String> = checks
         .filter(|check| check.run == details.checked_run())
-        // The last run may have had no gate, and an earlier one checked something else.
-        .filter(|check| Some(&check.result.commit) == details.commit.as_ref())
         .map(|check| {
             let mark = match check.result.outcome {
                 CheckOutcome::Passed => "✓",
@@ -648,162 +564,19 @@ struct Opened {
     title: String,
 }
 
-/// One repository on GitHub, through `gh`.
-pub(crate) struct GitHub<'a> {
-    pub(crate) environment: &'a Environment,
-    pub(crate) repository: &'a str,
-}
-
 impl GitHub<'_> {
     /// The open pull request of `branch`. One of a branch with the same name in a
     /// fork is another one.
     fn find(&self, branch: &str) -> Result<Option<Opened>, Error> {
         let owner = self.repository.split('/').next().unwrap_or_default();
         let head = query_value(&format!("{owner}:{branch}"));
-        let found: Vec<Opened> = self.api(&format!("pulls?state=open&head={head}"), None)?;
+        let found: Vec<Opened> = self.get(&format!("pulls?state=open&head={head}"))?;
         Ok(found.into_iter().next())
     }
 
     fn open(&self, request: &Value) -> Result<Opened, Error> {
-        self.api("pulls", Some(request))
+        self.send("POST", "pulls", request)
     }
-
-    /// Asks for `path` of the repository, or sends `input` to it.
-    pub(crate) fn api<T: for<'de> Deserialize<'de>>(
-        &self,
-        path: &str,
-        input: Option<&Value>,
-    ) -> Result<T, Error> {
-        match input {
-            Some(input) => self.send("POST", path, input),
-            None => parsed(&self.read(path)?),
-        }
-    }
-
-    /// Sends `input` to `path` of the repository with the HTTP method `method`.
-    fn send<T: for<'de> Deserialize<'de>>(
-        &self,
-        method: &str,
-        path: &str,
-        input: &Value,
-    ) -> Result<T, Error> {
-        let path = format!("repos/{}/{path}", self.repository);
-        let args = [&path, "--method", method, "--input", "-"];
-        let output = self.call(&args, input.to_string().as_bytes())?;
-        self.failure(&output)
-            .map_or_else(|| parsed(&output.stdout), Err)
-    }
-
-    /// Asks for `path` of the repository, which is not JSON.
-    fn read(&self, path: &str) -> Result<Vec<u8>, Error> {
-        let path = format!("repos/{}/{path}", self.repository);
-        let output = self.call(&[&path], &[])?;
-        self.failure(&output).map_or(Ok(output.stdout), Err)
-    }
-
-    /// Runs `gh api` with `args`.
-    fn call(&self, args: &[&str], input: &[u8]) -> Result<Output, Error> {
-        let mut gh = Command::new("gh");
-        self.environment
-            .apply_alone(&mut gh)
-            .env("GH_PROMPT_DISABLED", "1")
-            .args(["api", "--hostname", "github.com"])
-            .args(args);
-        run(gh, input, ANSWER_TIMEOUT).map_err(|error| {
-            if error.kind() == io::ErrorKind::NotFound {
-                Error::other(
-                    "the GitHub CLI `gh` was not found; install it from https://cli.github.com and \
-                     run `gh auth login`",
-                )
-            } else {
-                Error::GitHub {
-                    detail: error.to_string(),
-                }
-            }
-        })
-    }
-
-    /// Why `gh` failed, if it did.
-    fn failure(&self, output: &Output) -> Option<Error> {
-        if output.status.success() {
-            return None;
-        }
-        let said = String::from_utf8_lossy(&output.stderr);
-        // `gh` ends with 4 if it has no login.
-        if output.status.code() == Some(4) {
-            return Some(Error::other(
-                "you are not logged in to GitHub; run `gh auth login`",
-            ));
-        }
-        if said.contains("(HTTP 404)") {
-            return Some(Error::NoAccessToRepository {
-                repository: self.repository.to_owned(),
-            });
-        }
-        let lines = said
-            .lines()
-            .map(|line| line.trim().trim_start_matches("gh: "));
-        let lines: Vec<&str> = lines.filter(|line| !line.is_empty()).collect();
-        Some(Error::GitHub {
-            detail: if lines.is_empty() {
-                format!("gh {}", crate::error::describe_exit(output.status))
-            } else {
-                lines.join(" ")
-            },
-        })
-    }
-}
-
-/// A field that GitHub always sends, and sends as `null` if there is nothing. Without this,
-/// serde reads a field that is missing as `null`, and Nook would go on with an answer that
-/// lost it.
-pub(crate) fn nullable<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
-where
-    D: Deserializer<'de>,
-    T: Deserialize<'de>,
-{
-    Option::deserialize(deserializer)
-}
-
-/// The JSON that GitHub answered.
-fn parsed<T: for<'de> Deserialize<'de>>(answer: &[u8]) -> Result<T, Error> {
-    serde_json::from_slice(answer).map_err(|error| Error::GitHub {
-        detail: format!("the answer cannot be read: {error}"),
-    })
-}
-
-/// `text` as a value in the query of a URL.
-fn query_value(text: &str) -> String {
-    let encode = |byte: u8| match byte {
-        b'-' | b'.' | b'_' | b'~' | b'/' => char::from(byte).to_string(),
-        _ if byte.is_ascii_alphanumeric() => char::from(byte).to_string(),
-        _ => format!("%{byte:02X}"),
-    };
-    text.bytes().map(encode).collect()
-}
-
-/// Runs `command` with `input` for at most `limit`. It is killed after that.
-fn run(command: Command, input: &[u8], limit: Duration) -> io::Result<Output> {
-    Handle::current().block_on(async {
-        let mut command = tokio::process::Command::from(command);
-        command
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
-        let mut child = spawn(&mut command)?;
-        if let Some(mut stdin) = child.stdin.take() {
-            // A program that has ended already says itself why.
-            let _ = stdin.write_all(input).await;
-        }
-        timeout(limit, child.wait_with_output())
-            .await
-            .unwrap_or_else(|_| {
-                let seconds = limit.as_secs();
-                let message = format!("no answer after {seconds} seconds");
-                Err(io::Error::new(io::ErrorKind::TimedOut, message))
-            })
-    })
 }
 
 #[cfg(test)]
@@ -816,7 +589,7 @@ mod tests {
     use tokio::runtime::Builder;
     use tokio::task::spawn_blocking;
 
-    use super::{added_to, body_for, commit_to_push, fetch, parse_url, push_failure, query_value};
+    use super::{added_to, body_for, fetch, push_failure};
     use crate::config::OnFail;
     use crate::environment::Environment;
     use crate::event::{CheckOutcome, CheckResult, PullRequest};
@@ -824,17 +597,22 @@ mod tests {
     use crate::git::without_logins;
     use crate::issue::Issue;
     use crate::status::{AgentReport, CheckReport, TaskDetails, TaskReport};
-    use crate::task::{TaskId, TaskState};
+    use crate::task::samples::task;
+    use crate::task::{Task, TaskId, TaskState};
     use crate::transition::transitions;
 
     #[test]
     fn only_a_passed_task_with_changes_that_were_not_pushed_has_something_to_push() {
-        let id = TaskId::new(7).unwrap();
+        let task = |state, commit: Option<&str>, pull_request| Task {
+            id: TaskId::new(7).unwrap(),
+            commit: commit.map(str::to_owned),
+            pull_request,
+            ..task(state)
+        };
         let states: HashSet<TaskState> = transitions().map(|(_, _, to)| to).collect();
         assert!(states.contains(&TaskState::Passed));
         for state in states {
-            let found = commit_to_push((id, state), Some("c2"), None, None);
-            match found {
+            match task(state, Some("c2"), None).commit_to_push() {
                 Ok(commit) => assert_eq!((state, commit), (TaskState::Passed, "c2")),
                 Err(error) => {
                     assert_eq!(
@@ -846,10 +624,9 @@ mod tests {
             }
         }
 
-        let passed = (id, TaskState::Passed);
-        let unchanged = commit_to_push(passed, None, None, None);
+        let passed = |commit, pull_request| task(TaskState::Passed, commit, pull_request);
         assert_eq!(
-            unchanged.unwrap_err().to_string(),
+            passed(None, None).commit_to_push().unwrap_err().to_string(),
             "task 7 changed nothing, so there is nothing for a pull request"
         );
         let pushed = |commit: &str| PullRequest {
@@ -858,46 +635,13 @@ mod tests {
             title: String::new(),
             commit: commit.to_owned(),
         };
+        let behind = passed(Some("c2"), Some(pushed("c1")));
+        assert_eq!(behind.commit_to_push().unwrap(), "c2");
+        let up_to_date = passed(Some("c2"), Some(pushed("c2")));
         assert_eq!(
-            commit_to_push(passed, Some("c2"), Some(&pushed("c1")), None).unwrap(),
-            "c2"
-        );
-        let up_to_date = commit_to_push(passed, Some("c2"), Some(&pushed("c2")), None);
-        assert_eq!(
-            up_to_date.unwrap_err().to_string(),
+            up_to_date.commit_to_push().unwrap_err().to_string(),
             "pull request #40 already has every commit of task 7"
         );
-    }
-
-    #[test]
-    fn the_repository_is_found_in_every_form_of_a_github_url() {
-        for url in [
-            "https://github.com/yournook/nook",
-            "https://github.com/yournook/nook.git",
-            "https://github.com/yournook/nook/",
-            "https://me:secret@GitHub.com/yournook/nook.git",
-            "git@github.com:yournook/nook.git",
-            "github.com:yournook/nook",
-            "ssh://git@github.com/yournook/nook.git",
-            "ssh://git@ssh.github.com:443/yournook/nook.git",
-        ] {
-            assert_eq!(parse_url(url).as_deref(), Some("yournook/nook"), "{url}");
-        }
-        for url in [
-            "https://gitlab.com/yournook/nook",
-            "https://github.com.example.com/yournook/nook",
-            "https://example.com/github.com/nook",
-            "https://github.com@example.com/yournook/nook",
-            "https://github.com/yournook",
-            "https://github.com/yournook/nook/pulls",
-            "https://github.com/yournook/..",
-            "https://github.com/yournook/nook?a=b",
-            "/srv/git/github.com:yournook/nook",
-            "../nook.git",
-            "file:///srv/nook.git",
-        ] {
-            assert_eq!(parse_url(url), None, "{url}");
-        }
     }
 
     #[test]
@@ -907,11 +651,6 @@ mod tests {
         for other in ["/srv/a@b.git", "https://example.com/@me/b.git"] {
             assert_eq!(without_logins(other), other);
         }
-    }
-
-    #[test]
-    fn a_branch_is_one_value_of_a_query() {
-        assert_eq!(query_value("me:fix/a&b#1é"), "me%3Afix/a%26b%231%C3%A9");
     }
 
     #[test]
@@ -966,10 +705,8 @@ mod tests {
     #[test]
     fn only_what_the_user_added_to_an_issue_is_repeated() {
         let issue = Issue {
-            number: 52,
-            url: "https://github.com/yournook/app/issues/52".to_owned(),
-            title: "Limit the login".to_owned(),
             body: "Thanks @someone. Fixes #7.\n".to_owned(),
+            ..issue_52()
         };
         let text = issue.text();
 
@@ -1045,6 +782,7 @@ mod tests {
             commit: None,
             runs,
             back_in_run: None,
+            settled_in_run: None,
             checks: Vec::new(),
             unfinished_checks: Vec::new(),
             limits: Vec::new(),
@@ -1065,6 +803,7 @@ mod tests {
         let check = |run, name: &str| CheckReport {
             step: String::new(),
             run,
+            command: None,
             result: CheckResult {
                 name: name.to_owned(),
                 on_fail: OnFail::Fail,
@@ -1080,22 +819,17 @@ mod tests {
         };
         let mut details = TaskDetails {
             checks: vec![check(1, "first"), check(2, "second")],
-            commit: Some("c0ffee".to_owned()),
             ..described(2, Vec::new(), None)
         };
         assert!(body_for(&details).contains("- gates: ✓ second\n"));
 
-        // Nothing happened in the conversation that was run 3.
+        // The agent of run 3 changed nothing.
         details.runs = 3;
-        details.back_in_run = Some(2);
-        assert!(body_for(&details).contains("- gates: ✓ second\n"));
-
-        // Something was written in it, but nothing changed.
-        details.back_in_run = None;
+        details.settled_in_run = Some(2);
         assert!(body_for(&details).contains("- gates: ✓ second\n"));
 
         // Run 3 changed something, and there was no gate anymore.
-        details.commit = Some("f00d".to_owned());
+        details.settled_in_run = None;
         assert!(body_for(&details).contains("- gates: none\n"));
     }
 

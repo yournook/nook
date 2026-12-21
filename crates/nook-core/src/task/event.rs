@@ -1,20 +1,14 @@
 //! What is recorded about a task and its states.
 
-use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::time::SystemTime;
 
-use rusqlite::{Connection, named_params, params};
 use serde::{Deserialize, Serialize};
 
-use crate::event::{Decision, Event, RecordedEvent, Retry};
+use crate::event::{Decision, Retry};
 use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
-use crate::status::TaskReport;
-use crate::store::to_json;
-use crate::subscription::TaskOverview;
-use crate::task::{TaskId, TaskState, TaskTitle};
+use crate::task::{TaskState, TaskTitle};
 
 /// The data of [`Event::TaskCreated`]. The task was created. Always the first event of a
 /// task.
@@ -51,94 +45,6 @@ pub struct TaskCreated {
     /// older than this field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<TaskTitle>,
-}
-
-impl TaskCreated {
-    /// Puts the overview of the new task `id`, created at `recorded_at`, into `tasks`.
-    pub(crate) fn apply_to(
-        self,
-        tasks: &mut BTreeMap<TaskId, TaskOverview>,
-        id: TaskId,
-        recorded_at: SystemTime,
-    ) {
-        let overview = TaskOverview {
-            task: TaskReport {
-                id,
-                branch: self.branch,
-                state: self.state,
-                reason: self.reason,
-                waiting_check: None,
-                activity: None,
-            },
-            prompt: self.prompt,
-            interactive: self.interactive,
-            state_since: recorded_at,
-            runs: 1,
-            previous_state: None,
-            running_check: None,
-            checks_passed: None,
-            commit: None,
-            pull_request: None,
-            pull_request_status: None,
-            pull_request_unreachable: None,
-            push_failed: None,
-            issue: self.issue,
-            note: None,
-        };
-        tasks.insert(id, overview);
-    }
-
-    /// Inserts the row of the new task `id`, created at `recorded_at`. A column that is not
-    /// named here is NULL until another event sets it.
-    pub(crate) fn apply_to_table(
-        &self,
-        conn: &Connection,
-        id: TaskId,
-        recorded_at: i64,
-    ) -> rusqlite::Result<()> {
-        let issue = self.issue.as_ref().map(to_json).transpose()?;
-        conn.execute(
-            "INSERT INTO tasks (
-                 id,
-                 branch,
-                 worktree,
-                 state,
-                 reason,
-                 created_at,
-                 prompt,
-                 interactive,
-                 issue,
-                 title,
-                 state_since
-             ) VALUES (
-                 :id,
-                 :branch,
-                 :worktree,
-                 :state,
-                 :reason,
-                 :created_at,
-                 :prompt,
-                 :interactive,
-                 :issue,
-                 :title,
-                 :state_since
-             )",
-            named_params! {
-                ":id": id,
-                ":branch": self.branch,
-                ":worktree": self.worktree.to_str(),
-                ":state": self.state,
-                ":reason": self.reason,
-                ":created_at": recorded_at,
-                ":prompt": self.prompt,
-                ":interactive": self.interactive,
-                ":issue": issue,
-                ":title": self.title.as_ref().map(TaskTitle::as_str),
-                ":state_since": recorded_at,
-            },
-        )?;
-        Ok(())
-    }
 }
 
 /// The data of [`Event::StateChanged`]. The task moved to another state.
@@ -220,70 +126,6 @@ impl StateChanged {
     pub(crate) fn interactive(&self) -> Option<bool> {
         self.retry.as_ref().and_then(|retry| retry.interactive)
     }
-
-    /// Changes the overview of the task, if there is one.
-    pub(crate) fn apply_to(self, overview: Option<&mut TaskOverview>, recorded_at: SystemTime) {
-        if let Some(overview) = overview {
-            overview.change_state(self, recorded_at);
-        }
-    }
-
-    /// Changes the row of the task `id`.
-    pub(crate) fn apply_to_table(
-        &self,
-        conn: &Connection,
-        id: TaskId,
-        recorded_at: i64,
-    ) -> rusqlite::Result<()> {
-        conn.execute(
-            "UPDATE tasks SET state = ?2, reason = ?3, state_since = ?4, running_check = NULL, \
-             waiting_check = NULL, previous_state = ?5, \
-             interactive = COALESCE(?6, interactive), push_failed = NULL, \
-             note = CASE WHEN ?7 THEN NULL ELSE note END WHERE id = ?1",
-            params![
-                id,
-                self.to,
-                self.reason,
-                recorded_at,
-                self.previous_state(),
-                self.interactive(),
-                self.decision.is_some(),
-            ],
-        )?;
-        Ok(())
-    }
-}
-
-impl TaskOverview {
-    fn change_state(&mut self, change: StateChanged, at: SystemTime) {
-        let previous = change.previous_state();
-        self.runs += u32::from(change.starts_run());
-        self.interactive = change.interactive().unwrap_or(self.interactive);
-        self.task.state = change.to;
-        self.task.reason = change.reason;
-        self.state_since = at;
-        self.previous_state = Some(previous);
-        self.running_check = None;
-        self.task.waiting_check = None;
-        self.task.activity = None;
-        self.push_failed = None;
-        if change.decision.is_some() {
-            self.note = None;
-        }
-    }
-}
-
-/// The run that the last of `events` belongs to, counted from 1. A run starts
-/// with the task and with every change that makes a finished task active or queued
-/// again: a recheck, a retry, or a conversation, also one in which nothing happened. It is
-/// how many runs the task has had, as the board and `nook status` show it. Only the
-/// changes of the state count, so the other events may be left out.
-#[must_use]
-pub fn current_run(events: &[RecordedEvent]) -> u32 {
-    let starts = events.iter().filter(
-        |recorded| matches!(&recorded.event, Event::StateChanged(change) if change.starts_run()),
-    );
-    1 + u32::try_from(starts.count()).unwrap_or(u32::MAX - 1)
 }
 
 #[cfg(test)]
@@ -292,10 +134,10 @@ pub(crate) mod samples {
 
     use super::{StateChanged, TaskCreated};
     use crate::event::{Decider, Decision, Event, Retry, Verdict};
-    use crate::fix::protocol::samples::sample_faults;
-    use crate::issue::protocol::samples::sample_issue;
     use crate::limit::GateLimit;
     use crate::protocol::Response;
+    use crate::protocol::samples::fix::sample_faults;
+    use crate::protocol::samples::issue::sample_issue;
     use crate::protocol::samples::sample_recorded;
     use crate::task::TaskState;
 
@@ -447,12 +289,13 @@ pub(crate) mod samples {
 mod tests {
     use std::time::UNIX_EPOCH;
 
-    use super::{Event, RecordedEvent, StateChanged, current_run};
+    use super::StateChanged;
+    use crate::event::{Event, RecordedEvent};
     use crate::store::fixture::{Fixture, created};
-    use crate::task::TaskId;
     use crate::task::TaskState::{
         self, Error, Failed, NeedsReview, Passed, Preparing, Queued, Running, Verifying,
     };
+    use crate::task::{Task, TaskId};
 
     fn change(from: TaskState, to: TaskState) -> StateChanged {
         StateChanged {
@@ -508,7 +351,7 @@ mod tests {
     }
 
     #[test]
-    fn the_run_is_counted_from_the_events_alone() {
+    fn a_task_counts_its_runs() {
         let changes = [
             (Running, Verifying),
             (Verifying, Failed),
@@ -517,21 +360,26 @@ mod tests {
             (NeedsReview, Verifying),
             (Verifying, Error),
         ];
-        let events: Vec<RecordedEvent> = changes
+        let changes = { changes.into_iter() }.map(|(from, to)| change(from, to));
+        let created = Event::TaskCreated(created("nook/1"));
+        let events = [created]
             .into_iter()
-            .zip(1..)
-            .map(|((from, to), seq)| recorded(seq, Event::StateChanged(change(from, to))))
-            .collect();
+            .chain(changes.map(Event::StateChanged));
 
-        let runs: Vec<u32> = (0..=events.len())
-            .map(|end| current_run(&events[..end]))
+        let mut task = None;
+        let runs: Vec<u32> = (1..)
+            .zip(events)
+            .map(|(seq, event)| {
+                task = Task::after(task.take(), &recorded(seq, event));
+                task.as_ref().unwrap().runs
+            })
             .collect();
 
         assert_eq!(runs, [1, 1, 1, 2, 2, 3, 3]);
     }
 
     #[test]
-    fn the_title_of_a_task_is_kept_and_rebuilt() {
+    fn the_title_of_a_task_is_kept() {
         let fixture = Fixture::new();
         let mut store = fixture.open();
         let title = Some("Fix \"it\"".parse().unwrap());
@@ -542,7 +390,6 @@ mod tests {
         let tasks = store.tasks().unwrap();
         assert_eq!(tasks[0].given_title, title);
         assert_eq!(tasks[1].given_title, None);
-        store.rebuild().unwrap();
-        assert_eq!(store.tasks().unwrap(), tasks);
+        assert_eq!(fixture.open().tasks().unwrap(), tasks);
     }
 }

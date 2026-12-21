@@ -7,27 +7,20 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::clean::{branch_commit, delete_branch, has_worktree, remove_worktree, worktrees_on};
+use super::protocol::Ended;
 use crate::Error;
 use crate::commit::commit;
 use crate::config::LoadedConfig;
 use crate::event::{PullRequest, StateChanged, WorktreeCreated};
-use crate::git::untracked_path;
+use crate::git::{STATUS, listed, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared;
-use crate::retry::{Found, History, Readiness};
+use crate::retry::Found;
 use crate::store::EventStore;
+use crate::task::history::{History, Readiness};
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
 use crate::transition::Trigger;
-
-/// What dropping did to a task.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Dropped {
-    /// The task after it became Dropped.
-    pub task: Task,
-    /// What happened to its worktree.
-    pub outcome: DropOutcome,
-}
 
 /// What dropping did to the worktree of a task. Dropping always keeps the branch.
 ///
@@ -117,7 +110,7 @@ pub(crate) fn drop_task(
     place: &Place<'_>,
     id: TaskId,
     note: Option<String>,
-) -> Result<Dropped, Error> {
+) -> Result<Ended<DropOutcome>, Error> {
     // Held until the new state is recorded, as in `clean`, because the branch may
     // move.
     let _lock = ProjectLock::acquire(place.lock)?;
@@ -129,15 +122,15 @@ pub(crate) fn drop_task(
             task.state
         ))
     })?;
-    let history = History::read(&store.events(id)?);
-    let outcome = if task.state == TaskState::Queued && history.run == 1 {
+    let history = store.history(id)?;
+    let outcome = if task.state == TaskState::Queued && task.runs == 1 {
         DropOutcome::Cancelled
     } else {
         close_worktree(store, place, &task, &history)?
     };
     let change = StateChanged::new(task.state, Trigger::Drop, outcome.reason(note))?;
     let task = store.change_state(id, change)?;
-    Ok(Dropped { task, outcome })
+    Ok(Ended::new(task, outcome))
 }
 
 /// Closes the task `id`, whose pull request `pull_request` was merged on GitHub, as
@@ -174,7 +167,7 @@ pub(crate) fn close_merged(
     if StateChanged::new(task.state, Trigger::Merge, reason.clone()).is_err() {
         return Ok(None);
     }
-    let history = History::read(&store.events(id)?);
+    let history = store.history(id)?;
     let outcome = close_worktree(store, place, &task, &history)?;
     let kept = delete_merged_branch(place.repo, &task.branch, merged)?;
     let reason = with_details(reason, outcome.saved().into_iter().chain(kept));
@@ -212,8 +205,7 @@ fn delete_merged_branch(repo: &Path, branch: &str, merged: &str) -> Result<Optio
             short(merged)
         )
     } else if let Some(worktree) = worktrees_on(repo, branch)?.first() {
-        // A path may contain control characters, even a newline.
-        let worktree = worktree.to_string_lossy().replace(char::is_control, "?");
+        let worktree = listed(&[worktree.to_string_lossy()]);
         format!("it is checked out in {worktree}")
     } else if let Err(error) = delete_branch(repo, branch, merged) {
         // For example because it moved just now. Git explains some failures in a paragraph.
@@ -237,7 +229,7 @@ fn close_worktree(
         if !is_listed {
             return Ok(DropOutcome::NoWorktree);
         }
-        remove_worktree(place.repo, &task.worktree, Vec::new())?;
+        remove_worktree(place.repo, &task.worktree, &[])?;
         return Ok(DropOutcome::WorktreeRemoved { saved: None });
     }
     if history.readiness == Readiness::Removed && !is_listed {
@@ -254,8 +246,8 @@ fn close_worktree(
     let prepared: Vec<PathBuf> = prepared::paths(&settings).collect();
     let unchanged = untouched_copies(&git, task, history, &prepared)?;
     let merged = history.bases.merged(&git, &base_commit)?;
-    let recorded = commit(&git, task, history.run, &merged, &prepared)?;
-    remove_worktree(place.repo, &task.worktree, unchanged)?;
+    let recorded = commit(&git, task, &merged, &prepared)?;
+    remove_worktree(place.repo, &task.worktree, &unchanged)?;
     if history.base_commit.is_none() {
         // A task from before this was recorded. A later run needs it.
         store.record_worktree_created(task.id, WorktreeCreated { base_commit })?;
@@ -279,31 +271,21 @@ fn untouched_copies(
         .map_or_default(|placed| prepared::unchanged(placed, &task.worktree));
     // Compared with the commit, not with what the agent left in the index.
     git.read("HEAD")?;
-    let status = git.run(&[
-        "status",
-        "--porcelain",
-        "-z",
-        "--untracked-files=all",
-        "--no-renames",
-    ])?;
+    let status = git.git(STATUS).entries()?;
     let (ours, edited): (Vec<PathBuf>, Vec<PathBuf>) = status
-        .split_terminator('\0')
-        .filter_map(untracked_path)
+        .iter()
+        .filter_map(|entry| untracked_path(entry))
         .filter(|path| prepared.iter().any(|entry| path.starts_with(entry)))
         .map(Path::to_path_buf)
         .partition(|path| unchanged.contains(path));
     if edited.is_empty() {
         return Ok(ours);
     }
-    // A path may contain control characters, even a newline.
-    let changes = edited
-        .iter()
-        .map(|path| path.to_string_lossy().replace(char::is_control, "?"))
-        .collect::<Vec<_>>()
-        .join("\n");
+    let edited: Vec<_> = edited.iter().map(|path| path.to_string_lossy()).collect();
     Err(Error::other(format!(
         "the worktree {} was not removed, because files that Nook copied into it were edited, and \
-         Nook does not commit those; copy what you need and delete them:\n{changes}",
-        task.worktree.display()
+         Nook does not commit those; copy what you need and delete them:\n{}",
+        task.worktree.display(),
+        listed(&edited)
     )))
 }

@@ -113,7 +113,7 @@ fn draw_form(
         Some(error) => wrap(error, room, ERROR_ROWS),
         None => vec![String::new()],
     };
-    let field_rows = field_rows(form);
+    let field_rows = field_rows(form, frame_width);
     let more_rows = match form.rows().len() {
         0 | 1 => 0,
         all => u16::try_from(all).unwrap_or(0),
@@ -243,8 +243,9 @@ fn scroll_hint(canvas: &mut Canvas<'_>, frame: Rect, above: usize, hidden: usize
 /// What is above the field for the note of a dropped task.
 const WHY: &str = "Why, if you want to keep a note";
 
-/// How many rows there are to type in, if the screen has room for them.
-fn field_rows(form: &Form) -> u16 {
+/// How many rows there are to type in, in a dialog of this width, if the screen has room
+/// for them.
+fn field_rows(form: &Form, frame_width: u16) -> u16 {
     match form.purpose {
         Purpose::New | Purpose::Act(Action::Retry, _) => 7,
         Purpose::Act(Action::Fix, _) if form.fix.edits => 7,
@@ -254,11 +255,8 @@ fn field_rows(form: &Form) -> u16 {
         Purpose::Act(Action::PullRequest, _) => u16::from(!form.rows().is_empty()),
         // All of the text, as far as the screen has room.
         Purpose::Issue(_) if !form.rows().is_empty() => {
-            let room = usize::from(WIDTH.saturating_sub(7));
-            let lines = form.text.text().split('\n');
-            let rows: usize = lines
-                .map(|line| wrap(line, room, usize::MAX).len().max(1))
-                .sum();
+            // The border, and the space beside the field and in it, take 6 columns.
+            let rows = form.text.height(frame_width.saturating_sub(6));
             u16::try_from(rows).unwrap_or(u16::MAX)
         }
         Purpose::Act(Action::Stop | Action::Fix | Action::Recheck, _) | Purpose::Issue(_) => 0,

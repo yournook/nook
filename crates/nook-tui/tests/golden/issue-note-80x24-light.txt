@@ -8,13 +8,13 @@
  ┃│ The text, as it is sent. ↑ ↓ go through all of it.                       │┃
  ┃│  A retry can hang in the mailer                                          │┃
  ┃│                                                                          │┃
- ┃│  If the server closes the connection while send() waits, the loop in s   │┃
- ┃│  rc/mailer.rs never ends. I did not change it, because the task is abo   │┃
- ┃│  ut the logger. It needs an issue of its own.                            │┃
+ ┃│  If the server closes the connection while send() waits, the loop in     │┃
+ ┃│  src/mailer.rs never ends. I did not change it, because the task is      │┃
+ ┃│  about the logger. It needs an issue of its own.                         │┃
  ┃│                                                                          │┃
  ┃│  ---                                                                     │┃
- ┃│  From a note that the agent of Nook task 11 left in run 1, on the bran   │┃
- ┃│  ch `nook/11`.                                                           │┃
+ ┃│  From a note that the agent of Nook task 11 left in run 1, on the        │┃
+ ┃│  branch `nook/11`.                                                       │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃

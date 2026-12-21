@@ -72,6 +72,10 @@ pub(crate) const LANGUAGES: [(&str, &str); 9] = [
     ("flags", "🇯🇵🇰🇷🇹🇭🇮🇳 from 🇯🇵 to 🇫🇷"),
 ];
 
+/// A prompt that takes two rows in the dialog for a new task.
+pub(crate) const LONG_PROMPT: &str = "Show a warning on the billing page when the trial of a \
+                                      customer ends in 3 days. Link to docs/billing.md from it.";
+
 /// The time of every drawing in the tests.
 pub(crate) fn now() -> SystemTime {
     UNIX_EPOCH + Duration::from_hours(500_000)

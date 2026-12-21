@@ -21,13 +21,13 @@ use ratatui::style::{Color, Modifier};
 
 use crate::app::{App, Bottom};
 use crate::fixtures::{
-    app, asked_screens, changed, checked, did_not_finish, failed_after, failed_and_in_conflict,
-    first_try, github, give_results, in_state, last_gate_waits, like_the_design,
-    like_the_design_with_pull_requests, main_moved_on, managing, mika_asks_for_changes, no_plan,
-    no_project, note_screens, open, press_keys, pull_request, pull_request_of_a_retry, put,
-    ready_pull_requests, render, results, review_details, second_gate_failed,
-    talking_like_the_design, tell, test_fails_on_github, text_like_the_design, third_gate_runs,
-    usage, verifying,
+    LONG_PROMPT, app, asked_screens, changed, checked, did_not_finish, failed_after,
+    failed_and_in_conflict, first_try, github, give_results, in_state, last_gate_waits,
+    like_the_design, like_the_design_with_pull_requests, main_moved_on, managing,
+    mika_asks_for_changes, no_plan, no_project, note_screens, open, press_keys, pull_request,
+    pull_request_of_a_retry, put, ready_pull_requests, render, results, review_details,
+    second_gate_failed, talking_like_the_design, tell, test_fails_on_github, text_like_the_design,
+    third_gate_runs, usage, verifying,
 };
 use crate::parts::control;
 use crate::reader::{Results, Source};
@@ -312,6 +312,10 @@ fn write_pictures() {
                         board(scheme, size),
                         "nShow a warning when the trial ends in 3 days",
                     ),
+                ),
+                (
+                    "new-task-long",
+                    after(board(scheme, size), &format!("n{LONG_PROMPT}")),
                 ),
                 ("new-task-issues", after(board(scheme, size), "n\u{14}")),
                 (

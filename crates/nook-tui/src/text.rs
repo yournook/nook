@@ -8,6 +8,8 @@
 //! Only as much of a text as can be shown is looked at, so that a prompt of a
 //! megabyte costs no more than a short one.
 
+use std::ops::Range;
+
 use nook_client::text::one_line;
 use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
@@ -170,6 +172,14 @@ pub(crate) fn word_rows(raw: &str, columns: usize) -> Vec<String> {
     }
     let text = one_line(raw);
     let cells: Vec<(&str, usize)> = text.graphemes(true).map(|it| (it, width(it))).collect();
+    { break_between_words(&cells, columns).into_iter() }
+        .map(|row| cells[row].iter().map(|(it, _)| *it).collect())
+        .collect()
+}
+
+/// The rows of [`word_rows`], as ranges of `cells`: the graphemes of one line, each with
+/// the columns that it takes.
+pub(crate) fn break_between_words(cells: &[(&str, usize)], columns: usize) -> Vec<Range<usize>> {
     let is_space = |at: usize| cells[at].0.trim().is_empty();
     let can_break_before = |at: usize| {
         let (before, after) = (cells[at - 1], cells[at]);
@@ -188,14 +198,13 @@ pub(crate) fn word_rows(raw: &str, columns: usize) -> Vec<String> {
         }
         let grapheme_width = cells[at].1;
         if is_space(at) {
-            if used + grapheme_width <= columns {
-                used += grapheme_width;
-            }
+            // A wide space that hangs fills the row, too.
+            used = columns.min(used + grapheme_width);
             continue;
         }
         if used + grapheme_width > columns && at > start {
             let end = next.unwrap_or(at);
-            rows.push(cells[start..end].iter().map(|(it, _)| *it).collect());
+            rows.push(start..end);
             used = cells[end..at].iter().map(|(_, width)| width).sum();
             (start, next) = (end, None);
         }
@@ -203,7 +212,7 @@ pub(crate) fn word_rows(raw: &str, columns: usize) -> Vec<String> {
         has_word = true;
     }
     if start < cells.len() {
-        rows.push(cells[start..].iter().map(|(it, _)| *it).collect());
+        rows.push(start..cells.len());
     }
     rows
 }
@@ -416,6 +425,9 @@ mod tests {
         assert_eq!(word_rows("abc", 0), Vec::<String>::new());
         assert_eq!(word_rows("検", 1), ["検"]);
         assert_eq!(drawn("検 a", 1), ["", "a"]);
+        // A wide space that does not fit hangs as well, and no word follows it there.
+        assert_eq!(word_rows("abcd\u{3000}e", 5), ["abcd\u{3000}", "e"]);
+        assert_eq!(word_rows("abcd\u{3000}e", 7), ["abcd\u{3000}e"]);
     }
 
     #[test]

@@ -12,14 +12,13 @@ use ratatui::style::Style;
 
 use crate::app::{App, Bottom, Layout};
 use crate::asker::Ask;
-use crate::canvas::{Canvas, THIN};
 use crate::card::age;
 use crate::form_view::centered;
 use crate::input::LETTER_HINT;
-use crate::parts::{Button, Look, buttons, columns, cross, edge_hint, titled};
-use crate::text::{fit, wrap_words};
-use crate::theme::{Hue, Theme};
-use crate::ui::Does;
+use crate::parts::{Button, Look, columns};
+use crate::text::wrap_words;
+use crate::theme::Hue;
+use crate::ui::{Area, Does, Ui};
 
 /// What the numbers are about. Nook asks no other agent yet.
 const TOOL: &str = "claude";
@@ -38,11 +37,9 @@ const WIDTH: u16 = 56;
 /// message, and the last one.
 const FREE_ROWS: u16 = 3;
 
-/// Where the parts of a limit begin in its row, and how wide its bar is.
+/// Where the bar of a limit begins in its row, and how wide it is.
 const BAR_AT: u16 = 19;
 const BAR_WIDTH: u16 = 14;
-const PERCENT_AT: u16 = BAR_AT + BAR_WIDTH + 1;
-const TIME_AT: u16 = PERCENT_AT + 8;
 
 /// The most rows that a reason takes.
 const REASON_ROWS: usize = 4;
@@ -126,35 +123,14 @@ fn parts(report: &Report, now: SystemTime, only_one: bool) -> Vec<(String, bool)
     shown.into_iter().map(|it| in_short(it, now)).collect()
 }
 
-/// The space before a part on the board.
-fn gap(index: usize) -> u16 {
-    if index == 0 { 2 } else { 3 }
-}
-
-fn width_of(parts: &[(String, bool)]) -> u16 {
-    let parts = parts.iter().enumerate();
-    columns(TOOL)
-        + parts
-            .map(|(index, (text, _))| gap(index) + columns(text))
-            .sum::<u16>()
-}
-
-/// Says the usage at the right end of `row`. Returns where it is, or `None` if no agent
-/// runs Claude Code as far as is known, or if the row is too narrow.
-pub(crate) fn on_the_board(
-    app: &App,
-    canvas: &mut Canvas<'_>,
-    look: Look,
-    row: Rect,
-) -> Option<Rect> {
-    let usage = app.usage.as_ref()?;
+/// Says the usage at the right end of `row`, and takes its place away from the row. Says
+/// nothing if no agent runs Claude Code as far as is known, or if the row is too narrow.
+pub(crate) fn on_the_board(app: &App, ui: &mut Ui<'_>, row: &mut Rect) {
+    let Some(usage) = &app.usage else { return };
     let is_used = match &usage.answer {
         None => usage.asking,
         Some(answer) => answer.finding != Finding::NotUsed,
     };
-    if !is_used {
-        return None;
-    }
     // Below the width of the columns, the buttons need the room.
     let only_one = app.layout == Layout::List;
     let numbers = usage.numbers(app.clock);
@@ -162,32 +138,33 @@ pub(crate) fn on_the_board(
     if parts.is_empty() {
         parts.push((NO_NUMBER.to_owned(), false));
     }
-    let theme = look.theme;
-    let width = width_of(&parts);
-    if row.width < width + FREE_COLUMNS {
-        return None;
+    // Two empty cells are after the name, and three between the parts.
+    let widths = parts.iter().map(|(text, _)| 3 + columns(text));
+    let width = columns(TOOL) + widths.sum::<u16>() - 1;
+    if !is_used || row.width < width + FREE_COLUMNS {
+        return;
     }
-    let area = Rect {
-        x: row.right() - 1 - width,
-        width,
-        ..row
-    };
-    let name = if look.is_over(area) {
+    row.take_right(1);
+    let mut rest = row.take_right(width);
+    row.take_right(1);
+    ui.hits.push((rest, Does::Key(KeyCode::Char('u').into())));
+    let theme = ui.theme();
+    let name = if ui.look.is_over(rest) {
         theme.bold(Hue::Text)
     } else {
         theme.fg(Hue::Dim)
     };
-    let mut x = area.x + canvas.put(area.x, area.y, TOOL, name);
-    for (index, (text, is_near)) in parts.iter().enumerate() {
-        x += gap(index);
+    ui.put_next(&mut rest, TOOL, name);
+    rest.take_left(2);
+    for (text, is_near) in &parts {
         let style = if *is_near {
             theme.bold(Hue::Yellow)
         } else {
             theme.fg(Hue::Dim)
         };
-        x += canvas.put(x, area.y, text, style);
+        ui.put_next(&mut rest, text, style);
+        rest.take_left(3);
     }
-    Some(area)
 }
 
 /// One row of the dialog.
@@ -252,94 +229,82 @@ fn lines(usage: Option<&Usage>, now: SystemTime, look: Look, room: usize) -> Vec
 }
 
 /// Draws the dialog in the middle of `screen`, if it is open.
-pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) {
+pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
     if !app.shows_usage {
         return;
     }
-    let look = app.look_on_top();
-    let theme = look.theme;
+    let theme = ui.theme();
+    let dim = theme.fg(Hue::Dim);
     let width = WIDTH.min(screen.width.saturating_sub(4));
     let room = usize::from(width.saturating_sub(4));
-    let lines = lines(app.usage.as_ref(), app.clock, look, room);
+    let lines = lines(app.usage.as_ref(), app.clock, ui.look, room);
     // The borders, an empty row, and the buttons.
     let wanted = u16::try_from(lines.len()).unwrap_or(u16::MAX);
     let height = wanted
         .saturating_add(4)
         .min(screen.height.saturating_sub(FREE_ROWS));
     let frame = centered(screen, width, height);
-    let mut canvas = canvas.within(frame);
-    canvas.fill(frame, theme.ground(Hue::Panel));
-    let title = ("Usage", theme.bold(Hue::Blue));
-    titled(&mut canvas, frame, &THIN, theme.edge(Hue::Blue), title);
-    let hits = &mut app.hits.places;
-    hits.extend([(screen, Does::Close), (frame, Does::Nothing)]);
-    hits.push((cross(&mut canvas, look, frame), Does::Close));
-    let row = |y| Rect {
-        x: frame.x + 2,
-        y,
-        width: width.saturating_sub(4),
-        height: 1,
-    };
-    let foot = row(frame.bottom().saturating_sub(2));
-    let rows = frame.y + 1..foot.y.saturating_sub(1);
-    if rows.len() < lines.len() {
-        edge_hint(&mut canvas, frame, "a larger window shows more", theme);
-    }
-    for (line, y) in lines.iter().zip(rows) {
-        let row = row(y);
-        match line {
-            Line::Head(hint) => {
-                canvas.put(row.x, y, TOOL, theme.bold(Hue::Text));
-                let x = row.right().saturating_sub(columns(hint));
-                canvas.put(x, y, hint, theme.fg(Hue::Dim));
-            }
-            Line::Limit(limit) => draw_limit(&mut canvas, theme, row, limit, app),
-            Line::Credits(are_on) => {
-                let said = if *are_on { "on" } else { "off" };
-                canvas.put(row.x + 2, y, "credits", theme.fg(Hue::Text));
-                canvas.put(row.x + BAR_AT, y, said, theme.fg(Hue::Dim));
-            }
-            Line::Text(text, style) => {
-                canvas.put(row.x, y, &fit(text, room), *style);
-            }
-        }
-    }
+    let mut inner = ui.dialog(screen, frame, ("Usage", Hue::Blue));
     let all = [
         Button::new(KeyCode::Char('r'), "r", "refresh"),
         Button::new(KeyCode::Esc, "esc", "close"),
     ];
-    buttons(&mut canvas, look, foot, &all, &mut app.hits.places);
+    ui.buttons(inner.take_bottom(1).inset(), &all);
+    inner.take_bottom(1);
+    inner.take_left(1);
+    if usize::from(inner.height) < lines.len() {
+        ui.hint(frame, "a larger window shows more");
+    }
+    for (line, mut row) in lines.iter().zip(inner.rows()) {
+        match line {
+            Line::Head(hint) => {
+                row.take_right(1);
+                ui.put_last(&mut row, hint, dim);
+                ui.put(row, TOOL, theme.bold(Hue::Text));
+            }
+            Line::Limit(limit) => draw_limit(ui, row, limit, app),
+            Line::Credits(are_on) => {
+                let mut name = row.take_left(BAR_AT);
+                name.take_left(2);
+                ui.put(name, "credits", theme.fg(Hue::Text));
+                ui.put(row, if *are_on { "on" } else { "off" }, dim);
+            }
+            Line::Text(text, style) => {
+                ui.put(row, text, *style);
+            }
+        }
+    }
 }
 
-fn draw_limit(canvas: &mut Canvas<'_>, theme: Theme, row: Rect, limit: &Limit, app: &App) {
-    let mut put = |x: u16, text: &str, style| canvas.put(row.x + x, row.y, text, style);
-    let name = fit(&limit.name, usize::from(BAR_AT - 3));
-    put(2, &name, theme.fg(Hue::Text));
+fn draw_limit(ui: &mut Ui<'_>, mut row: Rect, limit: &Limit, app: &App) {
+    let theme = ui.theme();
+    let (dim, text) = (theme.fg(Hue::Dim), theme.fg(Hue::Text));
+    let mut name = row.take_left(BAR_AT);
+    name.take_left(2);
+    name.take_right(1);
+    ui.put(name, &limit.name, text);
     if limit.is_over(app.clock) {
-        put(BAR_AT, "has reset", theme.fg(Hue::Dim));
+        ui.put(row, "has reset", dim);
         return;
     }
-    let (full, number) = if limit.is_near {
-        (theme.fg(Hue::Yellow), theme.bold(Hue::Yellow))
+    let (mark, full, number) = if limit.is_near {
+        ("!", theme.fg(Hue::Yellow), theme.bold(Hue::Yellow))
     } else {
-        (theme.fg(Hue::Text), theme.fg(Hue::Text))
+        ("", text, text)
     };
     // Only what is not used at all has an empty bar.
     let filled = (limit.percent * u32::from(BAR_WIDTH)).div_ceil(100);
-    for cell in 0..BAR_WIDTH {
-        let (symbol, style) = if u32::from(cell) < filled {
-            ("▓", full)
-        } else {
-            ("░", theme.fg(Hue::Line))
-        };
-        put(BAR_AT + cell, symbol, style);
-    }
-    let mark = if limit.is_near { "!" } else { "" };
+    let filled = u16::try_from(filled).map_or(BAR_WIDTH, |filled| filled.min(BAR_WIDTH));
+    let mut bar = row.take_left(BAR_WIDTH);
+    ui.put_next(&mut bar, &"▓".repeat(filled.into()), full);
+    ui.put(bar, &"░".repeat(bar.width.into()), theme.fg(Hue::Line));
+    row.take_left(1);
     let percent = format!("{:>6}", format!("{mark} {}%", limit.percent));
-    put(PERCENT_AT, &percent, number);
+    ui.put_next(&mut row, &percent, number);
+    row.take_left(2);
     let resets = limit.resets_at;
     if let Some(time) = resets.and_then(|at| clock(at, app.clock, &app.zone)) {
-        put(TIME_AT, &time, theme.fg(Hue::Dim));
+        ui.put(row, &time, dim);
     }
 }
 

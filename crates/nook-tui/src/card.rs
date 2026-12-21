@@ -13,13 +13,13 @@ use ratatui::layout::Rect;
 use ratatui::style::Style;
 
 use crate::app::Group;
-use crate::canvas::{Canvas, THICK, THIN};
+use crate::canvas::{THICK, THIN};
 use crate::motion::Mark;
-use crate::number::{Numbered, link, link_in_reason};
-use crate::parts::{Look, columns, row_ground};
+use crate::number::Numbered;
+use crate::parts::{Look, columns};
 use crate::text::{fit, width};
 use crate::theme::{Hue, Theme};
-use crate::ui::Does;
+use crate::ui::{Area, Ui};
 
 /// How tall a card is.
 pub(crate) const CARD_HEIGHT: u16 = 4;
@@ -326,103 +326,89 @@ fn labels(overview: &TaskOverview, has_room: impl Fn(&[String], bool) -> bool) -
 }
 
 /// Draws the card of `overview` into `area`, which is as wide as it is told
-/// and as tall as [`CARD_HEIGHT`]. Returns the numbers on it that can be clicked.
+/// and as tall as [`CARD_HEIGHT`].
 pub(crate) fn draw(
-    canvas: &mut Canvas<'_>,
+    ui: &mut Ui<'_>,
     area: Rect,
     overview: &TaskOverview,
     chosen: bool,
     now: SystemTime,
-    look: Look,
-) -> Vec<(Rect, Does)> {
-    let mut numbers = Vec::new();
-    let Rect { x, y, width: w, .. } = area;
-    if w < 6 {
-        return numbers;
+) {
+    if area.width < 6 {
+        return;
     }
-    let theme = look.theme;
-    let state = overview.task.state;
+    let theme = ui.theme();
+    let dim = theme.fg(Hue::Dim);
     let Standing { mark, hue, .. } = Standing::of(overview);
-    let (border, line) = match state {
+    let (border, line) = match overview.task.state {
         _ if chosen => (&THICK, theme.edge(hue)),
         TaskState::Failed | TaskState::Error => (&THIN, theme.fg(hue)),
         _ => (&THIN, theme.fg(Hue::Line)),
     };
-    let dim = theme.fg(Hue::Dim);
-    let right = x + w - 1;
-    let between = usize::from(w - 4);
-    row_ground(canvas, look, area, chosen);
-    canvas.frame(area, border, line);
+    ui.row_ground(area, chosen);
+    ui.canvas.frame(area, border, line);
+    let inside = area.inset().inset();
 
     // The top: the mark, the number, the issue, the run, and the age on the right.
-    let mark = look.motion.symbol(mark);
-    canvas.put(x + 2, y, &format!(" {mark} "), theme.bold(hue));
-    let number = fit(&overview.task.id.to_string(), between.saturating_sub(4));
+    let number = overview.task.id.to_string();
+    let number = fit(&number, usize::from(inside.width).saturating_sub(4));
     let age = format!(" {} ", age(overview.state_since, now));
     // There is a line between any two of them.
     let has_room = |labels: &[String], with_age: bool| {
-        let labels: usize = labels.iter().map(|label| 3 + width(label)).sum();
-        let age = if with_age { 1 + width(&age) } else { 0 };
-        4 + width(&number) + labels + age < between
+        let labels: u16 = labels.iter().map(|label| 3 + columns(label)).sum();
+        let age = if with_age { 1 + columns(&age) } else { 0 };
+        4 + columns(&number) + labels + age < inside.width
     };
     let labels = labels(overview, has_room);
-    let mut end = x + 5 + canvas.put(x + 5, y, &number, dim);
+    let mut top = inside.row(0);
+    // The line of the border stays where nothing is put.
+    let mark = format!(" {} ", ui.look.motion.symbol(mark));
+    ui.canvas.put(top.x, top.y, &mark, theme.bold(hue));
+    top.take_left(3);
+    ui.put_next(&mut top, &number, dim);
     for label in &labels {
-        canvas.put(end, y, " ", dim);
-        // The line of the border stays in the cell between the two spaces.
-        end += 2;
-        let used = canvas.put(end, y, &format!(" {label}"), dim);
+        ui.canvas.put(top.x, top.y, " ", dim);
+        top.take_left(2);
+        let label = format!(" {label}");
         // Only the label of the issue has its number.
-        if let Some(number) = Numbered::issue_of(overview) {
-            link(canvas, look, (end + 1, y, label), &number, &mut numbers);
-        }
-        end += used;
+        ui.put_linked(&mut top, &label, dim, Numbered::issue_of(overview).as_ref());
     }
     if has_room(&labels, false) {
-        canvas.put(end, y, " ", dim);
+        ui.canvas.put(top.x, top.y, " ", dim);
     }
     if has_room(&labels, true) {
-        canvas.put(right - 1 - columns(&age), y, &age, dim);
+        let x = area.right() - 2 - columns(&age);
+        ui.canvas.put(x, top.y, &age, dim);
     }
 
-    let has_steps = w >= WIDTH_FOR_STEPS;
+    let has_steps = area.width >= WIDTH_FOR_STEPS;
     // The number of the pull request is in the steps if they have room for it, and then
     // only there.
     let number = overview.pull_request.as_ref();
     let number = number.map(|open| format!(" #{}", open.number));
-    let room = usize::from(w.saturating_sub(WIDTH_FOR_STEPS));
-    let number = number.filter(|number| has_steps && width(number) <= room);
-    let styles = text_styles(theme, overview, chosen);
-    let texts = [
-        fit(title(overview), between),
-        fit_reason(overview, now, between, number.is_none()),
-    ];
-    for ((text, style), y) in texts.iter().zip(styles).zip(y + 1..) {
-        canvas.put(x + 2, y, text, style);
-    }
-    if number.is_none() {
-        let reason = (x + 2, y + 2, texts[1].as_str());
-        link_in_reason(canvas, look, reason, overview, &mut numbers);
-    }
+    let room = area.width.saturating_sub(WIDTH_FOR_STEPS);
+    let number = number.filter(|number| has_steps && columns(number) <= room);
+    let [title_style, reason_style] = text_styles(theme, overview, chosen);
+    ui.put(inside.row(1), title(overview), title_style);
+    let reason = fit_reason(overview, now, inside.width.into(), number.is_none());
+    let to = Numbered::in_reason(overview).filter(|_| number.is_none());
+    ui.put_linked(&mut inside.row(2), &reason, reason_style, to.as_ref());
 
     if has_steps {
-        let mut steps = steps(overview, look, "");
+        let mut steps = steps(overview, ui.look, "");
         if let Some(number) = &number {
             steps[3].0.push_str(number);
         }
-        let mut at = x + 1;
+        // Only the last step can have a number.
+        let to = Numbered::pull_request_of(overview);
+        let mut row = area.inset().row(3);
         for (step, style) in steps {
-            at += canvas.put(at, y + 3, " ", style);
-            let used = canvas.put(at, y + 3, &step, style);
-            // Only the last step can have a number.
-            if let Some(number) = Numbered::pull_request_of(overview) {
-                link(canvas, look, (at, y + 3, &step), &number, &mut numbers);
-            }
-            at += used;
+            ui.canvas.put(row.x, row.y, " ", style);
+            row.take_left(1);
+            ui.put_linked(&mut row, &step, style, to.as_ref());
         }
-        canvas.put(at, y + 3, " ", dim);
+        ui.canvas.put(row.x, row.y, " ", dim);
     }
-    numbers
 }
 
 #[cfg(test)]
@@ -441,7 +427,6 @@ mod tests {
 
     use super::{CARD_HEIGHT, Standing, draw, fit_reason, reason, title, waits_on_pull_request};
     use crate::app::Group;
-    use crate::canvas::Canvas;
     use crate::fixtures::*;
     use crate::motion::{Mark, Motion};
     use crate::parts::Look;
@@ -772,9 +757,9 @@ mod tests {
     fn top(overview: &TaskOverview, w: u16, chosen: bool) -> String {
         let area = Rect::new(0, 0, w, CARD_HEIGHT);
         let mut buffer = Buffer::empty(area);
-        let look = still(Scheme::Plain);
-        let mut canvas = Canvas::new(&mut buffer);
-        draw(&mut canvas, area, overview, chosen, now(), look);
+        draw_in(&mut buffer, still(Scheme::Plain), |ui| {
+            draw(ui, area, overview, chosen, now());
+        });
         (0..w).map(|x| buffer[(x, 0)].symbol()).collect()
     }
 
@@ -1175,15 +1160,9 @@ mod tests {
     fn card(overview: &TaskOverview, w: u16) -> Vec<String> {
         let area = Rect::new(0, 0, w, CARD_HEIGHT);
         let mut buffer = Buffer::empty(area);
-        let mut canvas = Canvas::new(&mut buffer);
-        draw(
-            &mut canvas,
-            area,
-            overview,
-            false,
-            now(),
-            still(Scheme::Plain),
-        );
+        draw_in(&mut buffer, still(Scheme::Plain), |ui| {
+            draw(ui, area, overview, false, now());
+        });
         (0..CARD_HEIGHT)
             .map(|y| (0..w).map(|x| buffer[(x, y)].symbol()).collect())
             .collect()

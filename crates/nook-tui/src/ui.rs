@@ -1,17 +1,23 @@
-//! What a click or the wheel does at each place of the screen.
+//! What the screens are drawn with: areas that are cut into parts, and one handle that draws
+//! a part and notes what a click or the wheel does there.
 
 use nook_core::project::ProjectName;
 use nook_core::task::TaskId;
 use ratatui::crossterm::event::KeyEvent;
-use ratatui::layout::{Position, Rect};
+use ratatui::layout::{Margin, Position, Rect};
+use ratatui::style::Style;
 
 use crate::app::Group;
+use crate::canvas::{Border, Canvas, THICK, THIN};
 use crate::details::Pane;
 use crate::form_view::FormHits;
 use crate::help::HelpHits;
-use crate::number::{NumberDialogHits, Numbered};
+use crate::number::{NumberDialogHits, Numbered, link};
+use crate::parts::{self, Button, Look, columns, cross, help_and_cross};
 use crate::project_form_view::ProjectFormHits;
 use crate::select::Place;
+use crate::text::fit;
+use crate::theme::{Hue, Theme};
 
 /// What a place on the screen is there for. A click does it, and the wheel moves what is
 /// there.
@@ -121,6 +127,184 @@ impl Hits {
             Does::Changes => area.contains(position).then_some(None),
             _ => None,
         })?
+    }
+}
+
+/// Cutting an area into parts. What is taken away from one is not in it anymore.
+pub(crate) trait Area: Sized {
+    /// The row that is `at` rows below the first one. It has no height below the last one.
+    fn row(self, at: u16) -> Rect;
+    /// What is inside a border.
+    fn inside(self) -> Rect;
+    /// What is between an empty column at each side.
+    fn inset(self) -> Rect;
+    fn take_left(&mut self, columns: u16) -> Rect;
+    fn take_right(&mut self, columns: u16) -> Rect;
+    fn take_top(&mut self, rows: u16) -> Rect;
+    fn take_bottom(&mut self, rows: u16) -> Rect;
+}
+
+impl Area for Rect {
+    fn row(mut self, at: u16) -> Rect {
+        self.take_top(at);
+        self.take_top(1)
+    }
+
+    fn inside(self) -> Rect {
+        self.inner(Margin::new(1, 1))
+    }
+
+    fn inset(self) -> Rect {
+        self.inner(Margin::new(1, 0))
+    }
+
+    fn take_left(&mut self, columns: u16) -> Rect {
+        let width = columns.min(self.width);
+        let taken = Self { width, ..*self };
+        (self.x, self.width) = (self.x + width, self.width - width);
+        taken
+    }
+
+    fn take_right(&mut self, columns: u16) -> Rect {
+        let mut taken = *self;
+        *self = taken.take_left(self.width.saturating_sub(columns));
+        taken
+    }
+
+    fn take_top(&mut self, rows: u16) -> Rect {
+        let height = rows.min(self.height);
+        let taken = Self { height, ..*self };
+        (self.y, self.height) = (self.y + height, self.height - height);
+        taken
+    }
+
+    fn take_bottom(&mut self, rows: u16) -> Rect {
+        let mut taken = *self;
+        *self = taken.take_top(self.height.saturating_sub(rows));
+        taken
+    }
+}
+
+/// What a screen is drawn with. What draws a part also notes what a click on it does.
+pub(crate) struct Ui<'a> {
+    pub(crate) canvas: Canvas<'a>,
+    pub(crate) look: Look,
+    /// The places of what was drawn, as in [`Hits`].
+    pub(crate) hits: &'a mut Vec<(Rect, Does)>,
+}
+
+impl Ui<'_> {
+    /// The same, clipped to `area`.
+    pub(crate) fn within(&mut self, area: Rect) -> Ui<'_> {
+        Ui {
+            canvas: self.canvas.within(area),
+            look: self.look,
+            hits: self.hits,
+        }
+    }
+
+    pub(crate) fn theme(&self) -> Theme {
+        self.look.theme
+    }
+
+    pub(crate) fn fill(&mut self, area: Rect, hue: Hue) {
+        self.canvas.fill(area, self.look.theme.ground(hue));
+    }
+
+    /// Writes what fits of `text` from the left end of `row` on. Returns where it is.
+    pub(crate) fn put(&mut self, row: Rect, text: &str, style: Style) -> Rect {
+        let text = fit(text, row.width.into());
+        if row.height > 0 {
+            self.canvas.put(row.x, row.y, &text, style);
+        }
+        let width = columns(&text);
+        Rect { width, ..row }
+    }
+
+    /// The same, and takes the columns of the text away from `rest`, so that what is put
+    /// next is after it.
+    pub(crate) fn put_next(&mut self, rest: &mut Rect, text: &str, style: Style) -> Rect {
+        let at = self.put(*rest, text, style);
+        rest.take_left(at.width)
+    }
+
+    /// The same at the right end of `rest`, so that what is put last next is before it.
+    pub(crate) fn put_last(&mut self, rest: &mut Rect, text: &str, style: Style) -> Rect {
+        let text = fit(text, rest.width.into());
+        let at = rest.take_right(columns(&text));
+        self.put(at, &text, style)
+    }
+
+    /// Does what [`put_next`](Self::put_next) does. The number of `to` in the text can be
+    /// clicked.
+    pub(crate) fn put_linked(
+        &mut self,
+        rest: &mut Rect,
+        text: &str,
+        style: Style,
+        to: Option<&Numbered>,
+    ) {
+        let text = fit(text, rest.width.into());
+        let at = self.put_next(rest, &text, style);
+        if let Some(to) = to {
+            let text = (at.x, at.y, text.as_str());
+            link(&mut self.canvas, self.look, text, to, self.hits);
+        }
+    }
+
+    /// Draws `all` from the left end of `row` on, as far as there is room.
+    pub(crate) fn buttons(&mut self, row: Rect, all: &[Button]) {
+        parts::buttons(&mut self.canvas, self.look, row, all, self.hits);
+    }
+
+    pub(crate) fn foot(&mut self, row: Rect, all: &[Button], moves: &str) {
+        parts::foot(&mut self.canvas, self.look, row, all, moves, self.hits);
+    }
+
+    /// Draws a border with a title. Returns what is inside it.
+    pub(crate) fn titled(
+        &mut self,
+        area: Rect,
+        (border, line): (&Border, Style),
+        (title, hue): (&str, Hue),
+    ) -> Rect {
+        let title = (title, self.theme().bold(hue));
+        parts::titled(&mut self.canvas, area, border, line, title);
+        area.inside()
+    }
+
+    /// Says something at the right end of the lower edge of the frame `area`.
+    pub(crate) fn hint(&mut self, area: Rect, hint: &str) {
+        parts::edge_hint(&mut self.canvas, area, hint, self.look.theme);
+    }
+
+    /// Draws the `frame` of a screen that is open over the board, with the button of the
+    /// help. A click on its cross or beside it closes it. Returns what is inside it.
+    pub(crate) fn window(&mut self, screen: Rect, frame: Rect, title: (&str, Hue)) -> Rect {
+        let line = self.theme().edge(title.1);
+        self.fill(frame, Hue::Ground);
+        self.hits
+            .extend([(screen, Does::Close), (frame, Does::Nothing)]);
+        let inside = self.titled(frame, (&THICK, line), title);
+        help_and_cross(&mut self.canvas, self.look, frame, self.hits);
+        inside
+    }
+
+    /// The same for a dialog, which is over everything else and has no button of the help.
+    pub(crate) fn dialog(&mut self, screen: Rect, frame: Rect, title: (&str, Hue)) -> Rect {
+        let line = self.theme().edge(title.1);
+        self.fill(frame, Hue::Panel);
+        self.hits
+            .extend([(screen, Does::Close), (frame, Does::Nothing)]);
+        let inside = self.titled(frame, (&THIN, line), title);
+        let cross = cross(&mut self.canvas, self.look, frame);
+        self.hits.push((cross, Does::Close));
+        inside
+    }
+
+    /// Draws the background of a row that is chosen or under the pointer.
+    pub(crate) fn row_ground(&mut self, row: Rect, chosen: bool) {
+        parts::row_ground(&mut self.canvas, self.look, row, chosen);
     }
 }
 

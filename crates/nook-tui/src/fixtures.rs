@@ -16,15 +16,18 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{Event, KeyCode};
+use ratatui::layout::Rect;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::app::{App, Update};
 use crate::asker::{Answer, Ask};
-use crate::parts::control;
+use crate::canvas::Canvas;
+use crate::parts::{Look, control};
 use crate::reader::{Piece, Read, Results, Source};
 use crate::space::Spaces;
 use crate::text::{fit_row, width};
 use crate::theme::{Depth, Scheme, Theme};
+use crate::ui::{Does, Ui};
 use crate::view::draw;
 
 // One line for each feature, sorted by name, and one in `features.rs`.
@@ -195,6 +198,21 @@ pub(crate) fn render(app: &mut App, width: u16, height: u16) -> Buffer {
         .backend()
         .buffer()
         .clone()
+}
+
+/// Draws a part of a screen. Returns the places that it notes.
+pub(crate) fn draw_in(
+    buffer: &mut Buffer,
+    look: Look,
+    draw: impl FnOnce(&mut Ui<'_>),
+) -> Vec<(Rect, Does)> {
+    let mut hits = Vec::new();
+    draw(&mut Ui {
+        canvas: Canvas::new(buffer),
+        look,
+        hits: &mut hits,
+    });
+    hits
 }
 
 /// Draws the app as it is at the time `now`. The backend also has the cursor.

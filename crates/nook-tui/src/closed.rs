@@ -9,18 +9,13 @@ use ratatui::layout::Rect;
 
 use crate::action::Action;
 use crate::app::{App, Bottom, Layout};
-use crate::canvas::{Canvas, THICK};
 use crate::card::{Standing, age, reason, title};
 use crate::dialog::frame_in;
-use crate::number::link_in_reason;
-use crate::parts::{Button, Look, edge_hint, foot, help_and_cross, row_ground, scrolled, titled};
-use crate::text::{fit, width};
+use crate::number::Numbered;
+use crate::parts::{Button, scrolled};
 use crate::theme::Hue;
-use crate::ui::Does;
-
-/// The rows in the frame that are not for tasks: the note and an empty row above
-/// them, and a message and the keys below.
-const OTHER_ROWS: u16 = 4;
+use crate::ui::{Area, Does, Ui};
+use crate::view::widths;
 
 /// The list, while it is open. The details of a task can be open over it.
 #[derive(Debug, Default)]
@@ -122,164 +117,102 @@ impl App {
 /// Draws the list over the faded `screen`. Returns the last row in the frame, with an
 /// empty one above it for a message. Draws nothing if there is no room or the list is
 /// not open.
-pub(crate) fn draw(
-    app: &mut App,
-    now: SystemTime,
-    canvas: &mut Canvas<'_>,
-    screen: Rect,
-) -> Option<Rect> {
-    let look = app.look();
-    let theme = look.theme;
-    let frame = frame_in(screen, app.layout == Layout::List, &app.spaces.shown().link);
-    let closed = app.closed.as_mut()?;
+pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect> {
+    let (closed, space) = (app.closed.as_mut()?, app.spaces.shown());
+    let frame = frame_in(screen, app.layout == Layout::List, &space.link);
     if frame.width < 4 || frame.height < 4 {
         return None;
     }
-    let tasks = closed_tasks(&app.spaces.shown().live);
-    canvas.fill(frame, theme.ground(Hue::Ground));
-    let mut canvas = canvas.within(frame);
+    let theme = ui.theme();
+    let tasks = closed_tasks(&space.live);
     let plural = if tasks.len() == 1 { "" } else { "s" };
     let heading = format!("closed  {} task{plural}", tasks.len());
-    let heading = (&*heading, theme.bold(Hue::Blue));
-    titled(&mut canvas, frame, &THICK, theme.edge(Hue::Blue), heading);
-    let hits = &mut app.hits.places;
-    hits.extend([(screen, Does::Close), (frame, Does::Nothing)]);
-    help_and_cross(&mut canvas, look, frame, hits);
-
-    let inner = Rect {
-        x: frame.x + 1,
-        y: frame.y + 1,
-        width: frame.width - 2,
-        height: frame.height - 2,
-    };
-    let dim = theme.fg(Hue::Dim);
-    let note = if tasks.is_empty() {
-        "No task is closed yet."
+    let mut inner = ui.window(screen, frame, (&heading, Hue::Blue));
+    // Above the last row is an empty one for a message, and one is below the note.
+    let last = inner.take_bottom(1);
+    inner.take_bottom(1);
+    let note = inner.take_top(2).row(0).inset();
+    let (said, moves) = if tasks.is_empty() {
+        ("No task is closed yet.", "")
     } else {
-        "Their worktrees are gone. A dropped task can run again from its branch."
+        let said = "Their worktrees are gone. A dropped task can run again from its branch.";
+        (said, "j k move  / find")
     };
-    let room = usize::from(inner.width);
-    canvas.put(inner.x + 1, inner.y, &fit(note, room - 2), dim);
+    ui.put(note, said, theme.fg(Hue::Dim));
 
-    closed.room = usize::from(inner.height.saturating_sub(OTHER_ROWS));
+    closed.room = usize::from(inner.height);
     let kept = Some(closed.at..=closed.at);
     let first = scrolled(closed.scroll, kept, closed.room, tasks.len());
     closed.scroll = first;
-    let shown = tasks.iter().skip(first).take(closed.room);
-    let widths = widths(&tasks, now);
-    for (overview, y) in shown.zip(inner.y + 2..) {
-        let row = Rect {
-            y,
-            height: 1,
-            ..inner
-        };
+    let widths = widths(tasks.iter().copied(), app.clock);
+    for (overview, row) in tasks.iter().skip(first).zip(inner.rows()) {
+        ui.hits.push((row, Does::Task(overview.task.id)));
         let is_chosen = closed.selected == Some(overview.task.id);
-        hits.push((row, Does::Task(overview.task.id)));
-        hits.extend(closed_row(
-            &mut canvas,
-            row,
-            overview,
-            is_chosen,
-            widths,
-            now,
-            look,
-        ));
+        closed_row(ui, row, overview, is_chosen, widths, app.clock);
     }
     let below = tasks.len().saturating_sub(first + closed.room);
     if first > 0 || below > 0 {
-        edge_hint(
-            &mut canvas,
-            frame,
-            &format!("↑ {first}  ↓ {below} more"),
-            theme,
-        );
+        ui.hint(frame, &format!("↑ {first}  ↓ {below} more"));
     }
 
-    let last = Rect {
-        y: inner.bottom() - 1,
-        height: 1,
-        ..inner
-    };
     if !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
         let mut all = vec![
             Button::new(KeyCode::Char(' '), "space", "keys"),
             Button::new(KeyCode::Char('q'), "q", "close"),
         ];
-        let chosen = closed
-            .selected
-            .and_then(|id| app.spaces.shown().live.task(id));
-        if let Some(overview) = chosen {
+        if let Some(overview) = closed.selected.and_then(|id| space.live.task(id)) {
             all.push(Button::new(KeyCode::Enter, "enter", "open"));
             all.extend(Action::offered(overview).into_iter().map(Action::button));
         }
         if app.search.is_some() {
             all.push(Button::new(KeyCode::Char('n'), "n", "next match"));
         }
-        let moves = if tasks.is_empty() {
-            ""
-        } else {
-            "j k move  / find"
-        };
-        foot(&mut canvas, look, last, &all, moves, hits);
+        ui.foot(last, &all, moves);
     }
     Some(last)
 }
 
-/// How wide the longest number and the longest age are.
-fn widths(tasks: &[&TaskOverview], now: SystemTime) -> (usize, usize) {
-    let ids = tasks.iter();
-    let ids = ids.map(|overview| overview.task.id.to_string().len());
-    let ages = tasks.iter();
-    let ages = ages.map(|overview| width(&age(overview.state_since, now)));
-    (ids.max().unwrap_or(1), ages.max().unwrap_or(2))
-}
-
-/// One task. Half of the row is for the title, and the rest for how it ended. Returns
-/// the numbers in the row that can be clicked.
+/// One task. Half of the row is for the title, and the rest for how it ended.
 fn closed_row(
-    canvas: &mut Canvas<'_>,
+    ui: &mut Ui<'_>,
     row: Rect,
     overview: &TaskOverview,
     is_chosen: bool,
     (id_width, age_width): (usize, usize),
     now: SystemTime,
-    look: Look,
-) -> Vec<(Rect, Does)> {
-    let theme = look.theme;
-    let state = overview.task.state;
+) {
+    let theme = ui.theme();
     let standing = Standing::of(overview);
     let (dim, hue) = (theme.fg(Hue::Dim), theme.fg(standing.hue));
-    let room = usize::from(row.width);
-    row_ground(canvas, look, row, is_chosen);
-    let mut put = |x: usize, text: &str, room: usize, style| {
-        let x = row.x + u16::try_from(x).unwrap_or(u16::MAX);
-        canvas.put(x, row.y, &fit(text, room), style);
-    };
+    ui.row_ground(row, is_chosen);
+    let mut right = row;
+    let mut left = right.take_left(row.width / 2);
+    left.take_left(1);
     if is_chosen {
-        put(1, "▌", 1, hue);
+        ui.put(left, "▌", hue);
     }
-    put(2, look.motion.symbol(standing.mark), 1, hue);
+    left.take_left(1);
+    let mark = ui.look.motion.symbol(standing.mark);
+    ui.put_next(&mut left, mark, hue);
+    left.take_left(1);
     let id = format!("{:>id_width$}", overview.task.id);
-    put(4, &id, id_width, dim);
-    let (title_at, state_at) = (6 + id_width, room / 2 + 1);
+    ui.put_next(&mut left, &id, dim);
+    left.take_left(2);
     let name = if is_chosen {
         theme.bold(Hue::Text)
     } else {
         theme.fg(Hue::Text)
     };
-    let title_room = state_at.saturating_sub(title_at + 1);
-    put(title_at, title(overview), title_room, name);
-    put(state_at, state.as_str(), 7, hue);
-    let why_at = state_at + 9;
-    let age_at = room.saturating_sub(1 + age_width);
-    let why = fit(&reason(overview, now), age_at.saturating_sub(why_at + 1));
-    put(why_at, &why, room, dim);
+    ui.put(left, title(overview), name);
+
+    let mut right = right.inset();
     let age = format!("{:>age_width$}", age(overview.state_since, now));
-    put(age_at, &age, age_width, dim);
-    let mut numbers = Vec::new();
-    let why_at = row.x + u16::try_from(why_at).unwrap_or(u16::MAX);
-    link_in_reason(canvas, look, (why_at, row.y, &why), overview, &mut numbers);
-    numbers
+    ui.put_last(&mut right, &age, dim);
+    right.take_right(1);
+    let state = right.take_left(9).take_left(7);
+    ui.put(state, overview.task.state.as_str(), hue);
+    let to = Numbered::in_reason(overview);
+    ui.put_linked(&mut right, &reason(overview, now), dim, to.as_ref());
 }
 
 #[cfg(test)]

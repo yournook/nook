@@ -85,6 +85,13 @@ impl Numbered {
         Some(Self::Asked(overview.task.id, issue.number))
     }
 
+    /// The pull request, if the reason of the task can name it. Only a reason that Nook
+    /// wrote names it, and before anything that is not from Nook.
+    pub(crate) fn in_reason(overview: &TaskOverview) -> Option<Self> {
+        let names_it = matches!(overview.task.state, TaskState::Passed | TaskState::Merged);
+        Self::pull_request_of(overview).filter(|_| names_it)
+    }
+
     fn number(&self) -> u64 {
         match self {
             Self::PullRequest(_, number) | Self::Asked(_, number) => *number,
@@ -152,8 +159,7 @@ pub(crate) fn link_in_title(
     link(canvas, look, (frame.x + 3, frame.y, &shown), of, hits);
 }
 
-/// The same for the pull request in the reason of a task. Only a reason that Nook wrote
-/// names it, and before anything that is not from Nook.
+/// Does what [`link`] does for the pull request in the `reason` of a task.
 pub(crate) fn link_in_reason(
     canvas: &mut Canvas<'_>,
     look: Look,
@@ -161,9 +167,7 @@ pub(crate) fn link_in_reason(
     overview: &TaskOverview,
     hits: &mut Vec<(Rect, Does)>,
 ) {
-    if matches!(overview.task.state, TaskState::Passed | TaskState::Merged)
-        && let Some(open) = Numbered::pull_request_of(overview)
-    {
+    if let Some(open) = Numbered::in_reason(overview) {
         link(canvas, look, reason, &open, hits);
     }
 }
@@ -703,9 +707,9 @@ mod tests {
         for (columns, row) in [(30, 2), (40, 3)] {
             let area = Rect::new(0, 0, columns, 4);
             let mut buffer = Buffer::empty(area);
-            let mut canvas = Canvas::new(&mut buffer);
-            let look = app.look();
-            let hits = card::draw(&mut canvas, area, &overview, false, now(), look);
+            let hits = draw_in(&mut buffer, app.look(), |ui| {
+                card::draw(ui, area, &overview, false, now());
+            });
             assert_eq!(hits.len(), 1, "{}", text(&buffer));
             assert_eq!(hits[0].0.y, row, "{columns}");
             assert_eq!(hits[0].1, Does::Number(Numbered::PullRequest(id(1), 40)));
@@ -1253,8 +1257,9 @@ mod tests {
         for (columns, says) in [(40, "issue #52"), (30, "#52")] {
             let area = Rect::new(0, 0, columns, 4);
             let mut buffer = Buffer::empty(area);
-            let mut canvas = Canvas::new(&mut buffer);
-            let hits = card::draw(&mut canvas, area, &overview, false, now(), app.look());
+            let hits = draw_in(&mut buffer, app.look(), |ui| {
+                card::draw(ui, area, &overview, false, now());
+            });
             assert!(text(&buffer).contains("run 52"), "{}", text(&buffer));
             assert_eq!(hits.len(), 1);
             assert_eq!(cells(&buffer, hits[0].0), says);

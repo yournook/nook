@@ -1,0 +1,1 @@
+{"type":"event","seq":19,"task":7,"recorded_at_ms":1700000000019,"kind":"risk_judged","data":{"level":"high","rules":[{"level":"high","reason":"dependency change","files":["Cargo.lock"]}]}}

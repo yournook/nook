@@ -7,7 +7,7 @@ use nook_core::issue::{Issue, NamedIssue};
 use nook_core::paths::NookDir;
 use nook_core::pattern::PathPattern;
 use nook_core::project::{ProjectName, Registry};
-use nook_core::protocol::{Request, Response};
+use nook_core::protocol::{ReadIssue, Request, Response, Run, RunInteractive, Wait};
 use nook_core::status::TaskReport;
 use nook_core::task::{TaskState, TaskTitle};
 use tokio::signal::unix::{SignalKind, signal};
@@ -34,7 +34,7 @@ pub fn run(
     let project = current_project(&Registry::load(&nook)?)?.name;
     let mut connection = client::connect(&nook)?;
     let (prompt, issue) = with_issue(&mut connection, &project, prompt, issue)?;
-    let request = Request::Run {
+    let request = Request::Run(Run {
         project: project.clone(),
         branch,
         agent,
@@ -42,7 +42,7 @@ pub fn run(
         prompt: prompt.context("the parser requires a prompt or an issue")?,
         issue,
         title,
-    };
+    });
     if !wait {
         create(connection, &request)?;
         return Ok(ExitCode::SUCCESS);
@@ -80,7 +80,7 @@ pub fn run_interactive(
     let project = current_project(&Registry::load(&nook)?)?.name;
     let mut connection = client::connect(&nook)?;
     let (prompt, issue) = with_issue(&mut connection, &project, prompt, issue)?;
-    let request = Request::RunInteractive {
+    let request = Request::RunInteractive(RunInteractive {
         project: project.clone(),
         branch,
         agent,
@@ -88,7 +88,7 @@ pub fn run_interactive(
         prompt,
         issue,
         title,
-    };
+    });
     let (connection, task) = create(connection, &request)?;
     session::attach(&nook, connection, project, task.id)
 }
@@ -104,10 +104,10 @@ fn with_issue(
     let Some(number) = number else {
         return Ok((written, None));
     };
-    let request = Request::ReadIssue {
+    let request = Request::ReadIssue(ReadIssue {
         project: project.clone(),
         number,
-    };
+    });
     let NamedIssue { issue, is_closed } = match connection.request(&request)? {
         Response::Issue(found) => found,
         other => return Err(client::unexpected(other)),
@@ -145,10 +145,10 @@ async fn create_and_wait(
         signal(SignalKind::interrupt()).context("could not install a signal handler")?;
     let (mut connection, created) = create(connection, request)?;
     let id = created.id;
-    let wait = Request::Wait {
+    let wait = Request::Wait(Wait {
         project: project.clone(),
         task: id,
-    };
+    });
     let mut ended = spawn_blocking(move || connection.request_task(&wait));
     let mut interrupted = false;
     loop {

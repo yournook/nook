@@ -314,7 +314,7 @@ fn closed_row(
 
 #[cfg(test)]
 mod tests {
-    use nook_core::protocol::{Request, Response};
+    use nook_core::protocol::{DropTask, Request, Response, TaskDropped};
     use nook_core::subscription::TaskOverview;
     use nook_core::task::{TaskId, TaskState};
     use nook_core::worktree::DropOutcome;
@@ -496,7 +496,7 @@ mod tests {
         press_keys(&mut app, "vt");
         render(&mut app, 120, 34);
         let (form, purpose, request) = confirm(&mut app);
-        assert!(matches!(request, Request::RetryTask { task, .. } if task == id(3)));
+        assert!(matches!(request, Request::RetryTask(retry) if retry.task == id(3)));
         let running = task(3, TaskState::Preparing, "a slot became free", 0);
         let report = running.task.clone();
         let result = Ok(Box::new(Response::Task(report)));
@@ -530,21 +530,21 @@ mod tests {
             press_keys(&mut app, &format!("D{typed}"));
             render(&mut app, 120, 34);
             let (form, purpose, request) = confirm(&mut app);
-            let Request::DropTask {
+            let Request::DropTask(DropTask {
                 task, note: sent, ..
-            } = request
+            }) = request
             else {
                 panic!("{request:?}");
             };
             assert_eq!((task, sent), (id(1), note));
             let closed = dropped(1, 0);
-            let result = Ok(Box::new(Response::TaskDropped {
+            let result = Ok(Box::new(Response::TaskDropped(TaskDropped {
                 task: Box::new(closed.task.clone()),
                 worktree: "/w".into(),
                 outcome: DropOutcome::WorktreeRemoved {
                     saved: Some("0123456789abcdef".to_owned()),
                 },
-            }));
+            })));
             app.answered(Answer::Done {
                 project: app.spaces.shown().project.clone(),
                 form,

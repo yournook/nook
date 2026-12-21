@@ -13,7 +13,9 @@ use std::time::{Duration, SystemTime};
 
 use nook_client::text::one_line;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{Request, Response};
+use nook_core::protocol::{
+    FinishSession, Request, Response, SessionOutput, ShowChanges, StartConversation,
+};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
@@ -354,7 +356,7 @@ impl App {
         self.asks.push(Ask::Talk {
             project: project.clone(),
             task: id,
-            request: Request::StartConversation { project, task: id },
+            request: Request::StartConversation(StartConversation { project, task: id }),
         });
     }
 
@@ -572,10 +574,10 @@ impl App {
         talk.phase = Phase::Finishing;
         self.asks.push(Ask::Finish {
             talk: talk.number,
-            request: Request::FinishSession {
+            request: Request::FinishSession(FinishSession {
                 project: self.spaces.shown().project.clone(),
                 task: talk.task,
-            },
+            }),
         });
     }
 
@@ -615,7 +617,7 @@ impl App {
                 }
                 talk.parser.screen_mut().set_size(size.rows, size.cols);
             }
-            What::Message(Response::SessionOutput { bytes }) => {
+            What::Message(Response::SessionOutput(SessionOutput { bytes })) => {
                 talk.parser.process(&bytes);
                 talk.turn.printed(now);
                 let copied = talk.parser.callbacks_mut().take();
@@ -672,11 +674,11 @@ impl App {
         if talk.phase != Phase::Waiting && is_active && talk.changes.begin_to_ask(now) {
             self.asks.push(Ask::Changes {
                 talk: talk.number,
-                request: Request::ShowChanges {
+                request: Request::ShowChanges(ShowChanges {
                     project: space.project.clone(),
                     task: talk.task,
                     known: talk.changes.known(),
-                },
+                }),
             });
         }
     }
@@ -744,7 +746,9 @@ fn size_of(area: Rect) -> Option<TerminalSize> {
 mod tests {
     use std::time::{Duration, SystemTime};
 
-    use nook_core::protocol::{Request, Response};
+    use nook_core::protocol::{
+        FinishSession, Request, Response, SessionOutput, ShowChanges, StartConversation,
+    };
     use nook_core::subscription::TaskOverview;
     use nook_core::task::{TaskId, TaskState};
     use nook_core::terminal::TerminalSize;
@@ -800,7 +804,10 @@ mod tests {
 
     fn print(app: &mut App, output: &str) {
         let bytes = output.as_bytes().to_vec();
-        tell(app, What::Message(Response::SessionOutput { bytes }));
+        tell(
+            app,
+            What::Message(Response::SessionOutput(SessionOutput { bytes })),
+        );
     }
 
     /// What the agent was sent since the last call.
@@ -990,11 +997,11 @@ mod tests {
         let asks = app.asks.drain(..);
         asks.filter_map(|ask| match ask {
             Ask::Changes { request, .. } => {
-                let Request::ShowChanges {
+                let Request::ShowChanges(ShowChanges {
                     project,
                     task,
                     known,
-                } = request
+                }) = request
                 else {
                     panic!("{request:?}");
                 };
@@ -1261,10 +1268,10 @@ mod tests {
             panic!("{asks:?}");
         };
         assert_eq!(*talk, number);
-        let expected = Request::FinishSession {
+        let expected = Request::FinishSession(FinishSession {
             project: "app".parse().unwrap(),
             task: id(5),
-        };
+        });
         assert_eq!(*request, expected);
         assert!(status(&mut app, now()).contains("⠋ the session ends"));
 
@@ -1321,7 +1328,10 @@ mod tests {
         let tasks = asks.filter_map(|ask| match ask {
             Ask::Talk { task, request, .. } => {
                 let project = "app".parse().unwrap();
-                assert_eq!(request, Request::StartConversation { project, task });
+                assert_eq!(
+                    request,
+                    Request::StartConversation(StartConversation { project, task })
+                );
                 Some(task)
             }
             _ => None,

@@ -40,6 +40,7 @@
 //! newer nook can still be read and updated by an older one.
 
 mod error;
+pub(crate) mod protocol;
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;

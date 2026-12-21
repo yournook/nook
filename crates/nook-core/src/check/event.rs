@@ -147,3 +147,76 @@ pub enum CheckOutcome {
     /// The check ran longer than its timeout.
     TimedOut,
 }
+
+#[cfg(test)]
+pub(crate) mod samples {
+    use std::time::Duration;
+
+    use super::{
+        CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned, OtherTask,
+        PlannedCheck,
+    };
+    use crate::config::OnFail;
+    use crate::event::Event;
+    use crate::protocol::Response;
+    use crate::protocol::samples::sample_recorded;
+    use crate::task::TaskId;
+
+    pub(crate) fn sample_waiting(project: Option<&str>) -> CheckWaiting {
+        CheckWaiting {
+            name: "mutants".to_owned(),
+            number: 2,
+            total: 3,
+            waits_for: OtherTask {
+                project: project.map(|name| name.parse().unwrap()),
+                task: TaskId::new(19).unwrap(),
+            },
+        }
+    }
+
+    pub(crate) fn sample_result() -> CheckResult {
+        CheckResult {
+            name: "test".to_owned(),
+            on_fail: OnFail::Fail,
+            outcome: CheckOutcome::Failed,
+            exit_code: Some(1),
+            duration: Duration::from_millis(1234),
+            commit: "c0ffee".to_owned(),
+            config_commit: "c0f1".to_owned(),
+            env_hash: "e1".to_owned(),
+            timeout: Some(Duration::from_secs(60)),
+            taken_from: Some(1),
+        }
+    }
+
+    pub(crate) fn all() -> Vec<Response> {
+        vec![
+            sample_recorded(
+                4,
+                Event::CheckStarted(CheckStarted {
+                    name: "test".to_owned(),
+                    number: 1,
+                    total: 2,
+                }),
+            ),
+            sample_recorded(
+                5,
+                Event::ChecksPlanned(ChecksPlanned {
+                    checks: vec![
+                        PlannedCheck {
+                            name: "test".to_owned(),
+                            on_fail: OnFail::Fail,
+                        },
+                        PlannedCheck {
+                            name: "mutants".to_owned(),
+                            on_fail: OnFail::Review,
+                        },
+                    ],
+                }),
+            ),
+            sample_recorded(6, Event::CheckWaiting(sample_waiting(None))),
+            sample_recorded(7, Event::CheckWaiting(sample_waiting(Some("web")))),
+            sample_recorded(8, Event::CheckResult(sample_result())),
+        ]
+    }
+}

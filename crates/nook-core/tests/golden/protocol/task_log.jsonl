@@ -1,0 +1,3 @@
+{"type":"delete_logs","project":"app","task":7}
+{"type":"delete_logs","project":"app"}
+{"type":"logs_deleted","tasks":[7]}

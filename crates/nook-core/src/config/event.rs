@@ -59,3 +59,63 @@ impl From<&LoadedConfig> for ConfigRecorded {
         }
     }
 }
+
+#[cfg(test)]
+pub(crate) mod samples {
+    use std::num::NonZeroUsize;
+    use std::time::Duration;
+
+    use super::ConfigRecorded;
+    use crate::config::{Agent, ConfigFile, Gate, OnFail, Protect, RiskLevel, RiskRule, Worktree};
+    use crate::event::Event;
+    use crate::protocol::Response;
+    use crate::protocol::samples::sample_recorded;
+
+    fn sample_config() -> ConfigRecorded {
+        ConfigRecorded {
+            config_commit: "c0f1".to_owned(),
+            max_parallel: NonZeroUsize::MIN,
+            agents: vec![Agent {
+                name: "plain".to_owned(),
+                command: "claude".to_owned(),
+                args: vec!["{prompt}".to_owned()],
+                interactive_args: Some(vec!["{prompt}".to_owned()]),
+                prompt: "/skill {task}".to_owned(),
+                timeout: Duration::from_secs(60),
+                file: ConfigFile::Home,
+            }],
+            gates: vec![Gate {
+                name: "test".to_owned(),
+                command: "cargo test".to_owned(),
+                timeout: Duration::from_secs(30),
+                on_fail: OnFail::Review,
+                exclusive: true,
+                file: ConfigFile::Project,
+            }],
+            protect: vec![Protect {
+                paths: vec!["docs/spec/**".parse().unwrap()],
+                reason: "people approve the specs".to_owned(),
+                file: ConfigFile::Project,
+            }],
+            risk: vec![RiskRule {
+                paths: vec!["Cargo.lock".parse().unwrap()],
+                level: RiskLevel::High,
+                reason: "dependency change".to_owned(),
+                file: ConfigFile::Home,
+            }],
+            auto_pull_request: true,
+            worktree: Worktree {
+                base: Some("main".to_owned()),
+                setup: None,
+                setup_timeout: Duration::from_secs(10),
+                copy: vec![".env".into()],
+                shared: vec!["target".into()],
+            },
+            env: vec!["API_KEY".to_owned()],
+        }
+    }
+
+    pub(crate) fn all() -> Vec<Response> {
+        vec![sample_recorded(18, Event::ConfigRecorded(sample_config()))]
+    }
+}

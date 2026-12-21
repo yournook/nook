@@ -301,7 +301,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use nook_core::issue::{Issue, OpenIssue, OpenIssues};
-    use nook_core::protocol::{Request, Response};
+    use nook_core::protocol::{Request, Response, Run, RunInteractive};
     use nook_core::subscription::TaskOverview;
     use nook_core::task::{TaskId, TaskState};
     use ratatui::crossterm::event::{
@@ -421,7 +421,7 @@ mod tests {
     fn started(app: &mut App) -> (String, Option<Issue>) {
         let mut runs = app.asks.drain(..).filter_map(|ask| match ask {
             Ask::Do {
-                request: Request::Run { prompt, issue, .. },
+                request: Request::Run(Run { prompt, issue, .. }),
                 ..
             } => Some((prompt, issue)),
             _ => None,
@@ -466,7 +466,9 @@ mod tests {
         press(app, KeyCode::Enter);
         match app.asks.pop() {
             Some(Ask::Do {
-                request: Request::Run { branch, .. } | Request::RunInteractive { branch, .. },
+                request:
+                    Request::Run(Run { branch, .. })
+                    | Request::RunInteractive(RunInteractive { branch, .. }),
                 ..
             }) => branch,
             other => panic!("no task was asked for: {other:?}"),

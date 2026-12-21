@@ -15,6 +15,7 @@
 //! watches this agent.
 
 mod error;
+pub(crate) mod protocol;
 
 use std::fmt::{self, Write as _};
 use std::fs::File;
@@ -103,7 +104,8 @@ pub struct FaultReport {
     pub details: Vec<String>,
 }
 
-/// What a fix of a task would do. The user confirms it.
+/// What a fix of a task would do. The user confirms it. The answer to
+/// [`Request::PlanFix`](crate::protocol::Request::PlanFix).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FixPlan {
     /// What is wrong. One fix is for all of it.

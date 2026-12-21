@@ -12,7 +12,11 @@ use nook_core::event::Verdict;
 use nook_core::limit::{self, GateLimit};
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
-use nook_core::protocol::{Request, Response};
+use nook_core::protocol::{
+    CleanTask, ClosePullRequest, DecideTask, DeleteLogs, DropTask, LogsDeleted, MergePullRequest,
+    OpenPullRequest, OpenedPullRequest, PlanMerge, PlanPullRequest, RecheckTask, Request, Response,
+    RetryTask, StopTask, TaskCleaned, TaskDropped,
+};
 use nook_core::pull_request::{MergeMethod, MergePlan, Plan, reviews_said};
 use nook_core::status::{StepLog, TaskReport};
 use nook_core::task::{TaskId, TaskState};
@@ -242,12 +246,12 @@ pub fn clean(id: TaskId) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?.name;
     let mut connection = client::connect(&nook)?;
-    match connection.request(&Request::CleanTask { project, task: id })? {
-        Response::TaskCleaned {
+    match connection.request(&Request::CleanTask(CleanTask { project, task: id }))? {
+        Response::TaskCleaned(TaskCleaned {
             task,
             worktree,
             outcome,
-        } => print!("{}", summary(&task, &worktree, &outcome)),
+        }) => print!("{}", summary(&task, &worktree, &outcome)),
         other => return Err(client::unexpected(other)),
     }
     Ok(())
@@ -259,17 +263,17 @@ pub fn drop_task(id: TaskId, note: Option<String>) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?.name;
     let mut connection = client::connect(&nook)?;
-    let request = Request::DropTask {
+    let request = Request::DropTask(DropTask {
         project,
         task: id,
         note,
-    };
+    });
     match connection.request(&request)? {
-        Response::TaskDropped {
+        Response::TaskDropped(TaskDropped {
             task,
             worktree,
             outcome,
-        } => print!("{}", drop_summary(&task, &worktree, &outcome)),
+        }) => print!("{}", drop_summary(&task, &worktree, &outcome)),
         other => return Err(client::unexpected(other)),
     }
     Ok(())
@@ -281,10 +285,10 @@ pub fn stop(id: TaskId) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?.name;
     let mut connection = client::connect(&nook)?;
-    let request = Request::StopTask {
+    let request = Request::StopTask(StopTask {
         project: project.clone(),
         task: id,
-    };
+    });
     let task = connection.request_task(&request)?;
     if task.state != TaskState::Error {
         if connection.task_details(project, id)?.back_in_run.is_some() {
@@ -321,11 +325,11 @@ pub fn recheck(id: TaskId, more_time: bool, limits: Vec<GateLimit>) -> anyhow::R
     } else {
         None
     };
-    connection.request_task(&Request::RecheckTask {
+    connection.request_task(&Request::RecheckTask(RecheckTask {
         project,
         task: id,
         more_time: more_time.clone().unwrap_or_default(),
-    })?;
+    }))?;
     match more_time {
         Some(given) => {
             let given: Vec<String> = given
@@ -369,12 +373,12 @@ fn with_more_time(
 pub fn retry(id: TaskId, prompt: Option<String>, agent: Option<String>) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?.name;
-    let task = client::connect(&nook)?.request_task(&Request::RetryTask {
+    let task = client::connect(&nook)?.request_task(&Request::RetryTask(RetryTask {
         project,
         task: id,
         prompt,
         agent,
-    })?;
+    }))?;
     match task.state {
         TaskState::Queued => println!("queued task {id} for a retry"),
         _ => println!("retrying task {id}"),
@@ -394,10 +398,10 @@ pub fn open_pull_request(
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?;
     let mut connection = client::connect(&nook)?;
-    let request = Request::PlanPullRequest {
+    let request = Request::PlanPullRequest(PlanPullRequest {
         project: project.name.clone(),
         task: id,
-    };
+    });
     let mut plan = match connection.request(&request)? {
         Response::PullRequestPlan(plan) => *plan,
         other => return Err(client::unexpected(other)),
@@ -410,15 +414,15 @@ pub fn open_pull_request(
     if !json {
         terminal::print(&plan_summary(&plan, draft))?;
     }
-    let request = Request::OpenPullRequest {
+    let request = Request::OpenPullRequest(OpenPullRequest {
         project: project.name.clone(),
         task: id,
         target: plan.target,
         title: plan.title,
         draft,
-    };
+    });
     let (task, pull_request) = match connection.request(&request)? {
-        Response::PullRequest { task, pull_request } => (task, *pull_request),
+        Response::PullRequest(OpenedPullRequest { task, pull_request }) => (task, *pull_request),
         other => return Err(client::unexpected(other)),
     };
     if json {
@@ -465,10 +469,10 @@ pub fn merge(id: TaskId, number: Option<u64>, method: Option<MergeMethod>) -> an
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?.name;
     let mut connection = client::connect(&nook)?;
-    let request = Request::PlanMerge {
+    let request = Request::PlanMerge(PlanMerge {
         project: project.clone(),
         task: id,
-    };
+    });
     let plan = match connection.request(&request)? {
         Response::MergePlan(plan) => *plan,
         other => return Err(client::unexpected(other)),
@@ -496,12 +500,12 @@ pub fn merge(id: TaskId, number: Option<u64>, method: Option<MergeMethod>) -> an
         );
     }
     terminal::print(&merge_summary(&plan, method))?;
-    let task = connection.request_task(&Request::MergePullRequest {
+    let task = connection.request_task(&Request::MergePullRequest(MergePullRequest {
         project,
         task: id,
         target: plan.target,
         method,
-    })?;
+    }))?;
     terminal::print(&if task.state == TaskState::Merged {
         format!("\nmerged pull request #{open} and closed task {id}\n")
     } else {
@@ -537,12 +541,12 @@ pub fn close_pull_request(id: TaskId, reason: Option<String>) -> anyhow::Result<
     let Some(open) = details.pull_request else {
         bail!("task {id} has no open pull request");
     };
-    connection.request_task(&Request::ClosePullRequest {
+    connection.request_task(&Request::ClosePullRequest(ClosePullRequest {
         project,
         task: id,
         number: open.number,
         reason,
-    })?;
+    }))?;
     println!("closed pull request #{} of task {id}", open.number);
     Ok(())
 }
@@ -556,11 +560,11 @@ pub fn decide(id: TaskId, verdict: Verdict) -> anyhow::Result<()> {
         Verdict::Approved { .. } => "approved",
         Verdict::Rejected { .. } => "rejected",
     };
-    client::connect(&nook)?.request_task(&Request::DecideTask {
+    client::connect(&nook)?.request_task(&Request::DecideTask(DecideTask {
         project,
         task: id,
         verdict,
-    })?;
+    }))?;
     println!("{word} task {id}");
     Ok(())
 }
@@ -571,10 +575,11 @@ pub fn delete_logs(id: Option<TaskId>) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?.name;
     let mut connection = client::connect(&nook)?;
-    let deleted = match connection.request(&Request::DeleteLogs { project, task: id })? {
-        Response::LogsDeleted { tasks } => tasks,
-        other => return Err(client::unexpected(other)),
-    };
+    let deleted =
+        match connection.request(&Request::DeleteLogs(DeleteLogs { project, task: id }))? {
+            Response::LogsDeleted(LogsDeleted { tasks }) => tasks,
+            other => return Err(client::unexpected(other)),
+        };
     match id {
         Some(id) if deleted.is_empty() => println!("task {id} has no logs"),
         None if deleted.is_empty() => println!("no closed task has logs"),

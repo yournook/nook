@@ -1077,7 +1077,7 @@ fn bottom(app: &mut App, canvas: &mut Canvas<'_>, last: Rect, left: u16) -> Opti
 mod tests {
     use nook_core::config::OnFail;
     use nook_core::event::CheckStarted;
-    use nook_core::protocol::Response;
+    use nook_core::protocol::{Response, Snapshot};
     use nook_core::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
     use nook_core::status::UnfinishedState;
     use nook_core::subscription::TaskOverview;
@@ -1133,10 +1133,10 @@ mod tests {
         let mut app = blank_app(Scheme::Plain);
         from_daemon(
             &mut app,
-            Update::Message(Response::Snapshot {
+            Update::Message(Response::Snapshot(Snapshot {
                 seq: 1,
                 tasks: vec![task(1, TaskState::Passed, "ok", 1)],
-            }),
+            })),
         );
 
         let head = lines(&mut app, 100, 30).remove(0);
@@ -1149,7 +1149,7 @@ mod tests {
         let mut working = blank_app(Scheme::Plain);
         from_daemon(
             &mut working,
-            Update::Message(Response::Snapshot {
+            Update::Message(Response::Snapshot(Snapshot {
                 seq: 1,
                 tasks: vec![
                     task(1, TaskState::Running, "started", 1),
@@ -1157,7 +1157,7 @@ mod tests {
                     task(3, TaskState::Verifying, "started", 1),
                     task(4, TaskState::Running, "started", 1),
                 ],
-            }),
+            })),
         );
         let head = lines(&mut working, 100, 30).remove(0);
         assert!(head.ends_with("4 running"), "{head:?}");
@@ -1186,10 +1186,10 @@ mod tests {
 
         from_daemon(
             &mut app,
-            Update::Message(Response::Snapshot {
+            Update::Message(Response::Snapshot(Snapshot {
                 seq: 2,
                 tasks: vec![task(1, TaskState::Running, "started", 1)],
-            }),
+            })),
         );
         assert_eq!(
             lines(&mut app, 100, 30)[1],

@@ -615,7 +615,7 @@ mod tests {
 
     use nook_core::init::NookToml;
     use nook_core::project::{DisplayName, Project, ProjectName};
-    use nook_core::protocol::Response;
+    use nook_core::protocol::{Response, Snapshot};
     use nook_core::task::TaskState;
     use ratatui::crossterm::event::{
         Event as Input, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
@@ -1487,10 +1487,10 @@ mod tests {
         let new = app.spaces.by_project(&name("docs")).unwrap().number;
         assert_ne!(new, old);
 
-        let late = Response::Snapshot {
+        let late = Response::Snapshot(Snapshot {
             seq: 1,
             tasks: vec![task(9, TaskState::Running, "late", 1)],
-        };
+        });
         app.daemon(old, Update::Message(late.clone()));
         assert_eq!(
             app.spaces

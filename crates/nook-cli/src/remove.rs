@@ -4,7 +4,7 @@ use nook_client as client;
 use nook_client::text::one_line;
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
-use nook_core::protocol::{Request, Response};
+use nook_core::protocol::{RemoveProject, Request, Response};
 
 use crate::current_project;
 
@@ -17,9 +17,9 @@ pub fn remove(name: Option<&str>) -> anyhow::Result<()> {
         Some(name) => registry.find(name)?,
         None => current_project(&registry)?,
     };
-    let request = Request::RemoveProject {
+    let request = Request::RemoveProject(RemoveProject {
         project: project.name,
-    };
+    });
     match client::connect(&nook)?.request(&request)? {
         Response::ProjectRemoved => {}
         other => return Err(client::unexpected(other)),

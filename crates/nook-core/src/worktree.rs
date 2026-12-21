@@ -52,6 +52,7 @@ mod drop_task;
 mod error;
 pub(crate) mod event;
 mod prepare;
+pub(crate) mod protocol;
 
 pub(crate) use clean::has_worktree;
 pub use clean::{Cleaned, KeptBecause, Outcome, clean};

@@ -21,3 +21,21 @@ pub struct AgentPrompted {
     /// agent.
     pub prompt: String,
 }
+
+#[cfg(test)]
+pub(crate) mod samples {
+    use super::AgentPrompted;
+    use crate::event::Event;
+    use crate::protocol::Response;
+    use crate::protocol::samples::sample_recorded;
+
+    pub(crate) fn all() -> Vec<Response> {
+        vec![sample_recorded(
+            14,
+            Event::AgentPrompted(AgentPrompted {
+                agent: "plain".to_owned(),
+                prompt: "/skill fix \"it\"".to_owned(),
+            }),
+        )]
+    }
+}

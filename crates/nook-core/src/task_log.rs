@@ -19,6 +19,7 @@
 //! loses what is still in its buffer when a script calls `process.exit()`.
 
 mod error;
+pub(crate) mod protocol;
 
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Write};

@@ -98,7 +98,7 @@ fn show(connection: Connection, project: ProjectName, id: TaskId) -> anyhow::Res
             Ok(Response::SessionResized(TerminalSize { rows, cols })) => {
                 display.parser.screen_mut().set_size(rows, cols);
             }
-            Ok(Response::SessionOutput { bytes }) => display.parser.process(&bytes),
+            Ok(Response::SessionOutput(output)) => display.parser.process(&output.bytes),
             Ok(Response::SessionEnded) => return Ok(Left::Ended),
             Ok(other) => return Err(unexpected(other)),
             Err(_) if detached.load(Ordering::SeqCst) => return Ok(Left::Detached),

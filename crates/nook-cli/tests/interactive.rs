@@ -15,7 +15,9 @@ use nook_core::changes::ChangesSoFar;
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{Request, Response};
+use nook_core::protocol::{
+    FinishSession, Request, Response, RunInteractive, SessionOutput, ShowChanges, ShownChanges,
+};
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
@@ -147,7 +149,7 @@ impl Fixture {
         // Starts the daemon.
         let status = self.command(&["status"]).output().expect("nook should run");
         assert!(status.status.success(), "{status:?}");
-        let run = Request::RunInteractive {
+        let run = Request::RunInteractive(RunInteractive {
             project: project(),
             branch: None,
             agent: None,
@@ -155,7 +157,7 @@ impl Fixture {
             prompt: None,
             issue: None,
             title: None,
-        };
+        });
         match self.connection().request(&run) {
             Ok(Response::Task(task)) => assert_eq!(task.id, id()),
             other => panic!("expected a task, got {other:?}"),
@@ -214,7 +216,7 @@ fn read_until(session: &mut SessionReader, until: &[u8]) -> Vec<u8> {
     let mut output = Vec::new();
     while !output.windows(until.len()).any(|bytes| bytes == until) {
         match session.next() {
-            Ok(Response::SessionOutput { bytes }) => output.extend(bytes),
+            Ok(Response::SessionOutput(SessionOutput { bytes })) => output.extend(bytes),
             Ok(Response::SessionResized(_)) => {}
             other => panic!("the session ended: {other:?} after {output:?}"),
         }
@@ -491,10 +493,10 @@ fn finishing_a_session_stops_its_processes_and_goes_on_to_the_checks() {
     terminal.wait_for_text(LONG, "waiting");
     let jobs = fixture.jobs();
     let finish = || {
-        let finish = Request::FinishSession {
+        let finish = Request::FinishSession(FinishSession {
             project: project(),
             task: id(),
-        };
+        });
         fixture.connection().request(&finish).expect("it answers")
     };
 
@@ -522,16 +524,16 @@ fn finishing_a_session_stops_its_processes_and_goes_on_to_the_checks() {
 /// Asks what the agent has changed, and returns the number of the computation and the
 /// changes, if they are not those of the computation `known`.
 fn changes(fixture: &Fixture, known: Option<u64>) -> (u64, Option<ChangesSoFar>) {
-    let show = Request::ShowChanges {
+    let show = Request::ShowChanges(ShowChanges {
         project: project(),
         task: id(),
         known,
-    };
+    });
     match fixture.connection().request(&show).expect("it answers") {
-        Response::Changes {
+        Response::Changes(ShownChanges {
             computation,
             changes,
-        } => (computation, changes),
+        }) => (computation, changes),
         other => panic!("{other:?}"),
     }
 }

@@ -20,7 +20,7 @@ use nook_client::Attempt;
 use nook_core::event::{Event, PullRequest};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{Request, Response};
+use nook_core::protocol::{FixTask, PlanFix, Request, Response, StartConversation};
 use nook_core::store::EventStore;
 use nook_core::task::TaskId;
 use nook_core::task::TaskState::{
@@ -222,20 +222,20 @@ impl Fixture {
     #[track_caller]
     fn fix(&self, id: u64) -> TaskState {
         let (project, task) = (project(), TaskId::new(id).expect("it is not 0"));
-        let plan = self.request(&Request::PlanFix {
+        let plan = self.request(&Request::PlanFix(PlanFix {
             project: project.clone(),
             task,
-        });
+        }));
         let Response::FixPlan(plan) = plan else {
             panic!("another answer: {plan:?}");
         };
-        let fixed = self.request(&Request::FixTask {
+        let fixed = self.request(&Request::FixTask(FixTask {
             project,
             task,
             faults: plan.faults(),
             prompt: plan.prompt,
             agent: None,
-        });
+        }));
         let Response::Task(report) = fixed else {
             panic!("another answer: {fixed:?}");
         };
@@ -797,7 +797,7 @@ fn every_stopped_task_is_talked_about() {
     };
     let start = |id| {
         let (project, task) = (project(), TaskId::new(id).expect("the ID is valid"));
-        let request = Request::StartConversation { project, task };
+        let request = Request::StartConversation(StartConversation { project, task });
         let started = connection().request_task(&request);
         assert_eq!(started.expect("it starts").state, Running);
         task

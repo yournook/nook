@@ -10,6 +10,7 @@
 //! later runs of the task too, and never to another task.
 
 mod error;
+pub(crate) mod protocol;
 
 pub use error::RecheckError;
 

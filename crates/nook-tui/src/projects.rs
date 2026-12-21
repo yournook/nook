@@ -316,7 +316,7 @@ mod tests {
 
     use nook_core::event::{Event, RecordedEvent, StateChanged};
     use nook_core::project::ProjectName;
-    use nook_core::protocol::Response;
+    use nook_core::protocol::{Response, Snapshot};
     use nook_core::pull_request::PullRequestCheckOutcome;
     use nook_core::subscription::TaskOverview;
     use nook_core::task::{TaskId, TaskState};
@@ -569,10 +569,10 @@ mod tests {
         let again = tasks(&[(1, NeedsReview), (2, Passed)]);
         app.daemon(
             WEB,
-            Update::Message(Response::Snapshot {
+            Update::Message(Response::Snapshot(Snapshot {
                 seq: 9,
                 tasks: again,
-            }),
+            })),
         );
         assert!(!is_marked(&app, "web"), "what waited before is not new");
 
@@ -580,10 +580,10 @@ mod tests {
         let more = tasks(&[(1, NeedsReview), (2, Failed)]);
         app.daemon(
             WEB,
-            Update::Message(Response::Snapshot {
+            Update::Message(Response::Snapshot(Snapshot {
                 seq: 10,
                 tasks: more,
-            }),
+            })),
         );
         assert!(
             is_marked(&app, "web"),

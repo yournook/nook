@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 use jiff::tz::TimeZone;
 use nook_core::event::Event;
 use nook_core::project::ProjectName;
-use nook_core::protocol::Response;
+use nook_core::protocol::{Response, TaskActivity};
 use nook_core::subscription::{LiveTasks, TaskOverview};
 use nook_core::task::{TaskId, TaskState};
 use nook_core::usage::Usage;
@@ -537,7 +537,9 @@ impl App {
                     if change.is_by_user(talked(recorded.task)))
             }
             // The user sees it.
-            Update::Message(Response::Activity { task, .. }) => on_screen != Some(*task),
+            Update::Message(Response::Activity(TaskActivity { task, .. })) => {
+                on_screen != Some(*task)
+            }
             _ => false,
         };
         match update {
@@ -923,7 +925,7 @@ mod tests {
     use nook_core::activity::Activity;
     use nook_core::event::{Event, RecordedEvent, StateChanged};
     use nook_core::project::ProjectName;
-    use nook_core::protocol::Response;
+    use nook_core::protocol::{Response, Snapshot, TaskActivity};
     use nook_core::task::{TaskId, TaskState};
     use ratatui::crossterm::event::{Event as Key, KeyCode};
 
@@ -959,7 +961,7 @@ mod tests {
                 .collect();
             app.daemon(
                 number,
-                Update::Message(Response::Snapshot { seq: 1, tasks }),
+                Update::Message(Response::Snapshot(Snapshot { seq: 1, tasks })),
             );
         }
         app
@@ -1020,7 +1022,10 @@ mod tests {
         let tasks = web
             .map(|(number, state)| task(number, state, "r", 1))
             .to_vec();
-        app.daemon(WEB, Update::Message(Response::Snapshot { seq: 2, tasks }));
+        app.daemon(
+            WEB,
+            Update::Message(Response::Snapshot(Snapshot { seq: 2, tasks })),
+        );
         app.daemon(WEB, Update::Lost("gone".to_owned()));
 
         let hidden = app.spaces.by_number_mut(WEB).unwrap();
@@ -1047,7 +1052,10 @@ mod tests {
         let tasks = tasks
             .map(|(number, state)| task(number, state, "r", 1))
             .to_vec();
-        app.daemon(WEB, Update::Message(Response::Snapshot { seq: 2, tasks }));
+        app.daemon(
+            WEB,
+            Update::Message(Response::Snapshot(Snapshot { seq: 2, tasks })),
+        );
 
         let hidden = app.spaces.by_number_mut(WEB).unwrap();
         assert_eq!(hidden.selected, Some(id(3)));
@@ -1092,13 +1100,13 @@ mod tests {
         assert_eq!(app.wanted().unwrap().revision, revision);
 
         for waits_for_user in [false, true] {
-            let message = Response::Activity {
+            let message = Response::Activity(TaskActivity {
                 task: id(1),
                 activity: Activity {
                     last_output: Some(UNIX_EPOCH),
                     waits_for_user,
                 },
-            };
+            });
             app.daemon(WEB, Update::Message(message));
             let web = app.spaces.by_number_mut(WEB).unwrap();
             assert_eq!(web.is_marked, waits_for_user);
@@ -1209,7 +1217,10 @@ mod tests {
         let revision = app.wanted().unwrap().revision;
 
         let tasks = vec![task(7, TaskState::Queued, "r", 1)];
-        app.daemon(9, Update::Message(Response::Snapshot { seq: 3, tasks }));
+        app.daemon(
+            9,
+            Update::Message(Response::Snapshot(Snapshot { seq: 3, tasks })),
+        );
         app.daemon(9, Update::Lost("gone".to_owned()));
         app.daemon(9, Update::OtherVersion);
         app.daemon(0, event(1, TaskState::Passed));
@@ -1296,7 +1307,7 @@ mod tests {
         let (project, request) = asked.expect("the daemon was asked");
         assert_eq!(project, name("web"));
         assert!(
-            matches!(request, nook_core::protocol::Request::Run { project, .. } if project == name("web"))
+            matches!(request, nook_core::protocol::Request::Run(run) if run.project == name("web"))
         );
     }
 }
@@ -1306,7 +1317,7 @@ mod pull_request_tests {
     use std::time::Duration;
 
     use nook_core::activity::Activity;
-    use nook_core::protocol::Response;
+    use nook_core::protocol::{Response, TaskActivity};
     use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
     use nook_core::subscription::TaskOverview;
     use nook_core::task::{TaskId, TaskState};
@@ -1452,13 +1463,13 @@ mod pull_request_tests {
             assert!(shows(&mut app, 240, "the agent works · quiet 4m", size));
 
             app.clock = now() + Duration::from_secs(240);
-            let printed = Response::Activity {
+            let printed = Response::Activity(TaskActivity {
                 task: TaskId::new(1).unwrap(),
                 activity: Activity {
                     last_output: Some(app.clock),
                     waits_for_user: false,
                 },
-            };
+            });
             from_daemon(&mut app, Update::Message(printed));
             assert!(!shows(&mut app, 240, "quiet", size));
             assert!(shows(&mut app, 240, "the agent works", size));

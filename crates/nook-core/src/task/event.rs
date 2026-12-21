@@ -197,6 +197,163 @@ pub fn current_run(events: &[RecordedEvent]) -> u32 {
 }
 
 #[cfg(test)]
+pub(crate) mod samples {
+    use std::time::Duration;
+
+    use super::{StateChanged, TaskCreated};
+    use crate::event::{Decider, Decision, Event, Retry, Verdict};
+    use crate::fix::protocol::samples::sample_faults;
+    use crate::issue::protocol::samples::sample_issue;
+    use crate::limit::GateLimit;
+    use crate::protocol::Response;
+    use crate::protocol::samples::sample_recorded;
+    use crate::task::TaskState;
+
+    pub(crate) fn all() -> Vec<Response> {
+        vec![
+            sample_recorded(
+                1,
+                Event::TaskCreated(TaskCreated {
+                    branch: "nook/7".to_owned(),
+                    worktree: "/n/worktrees/app/nook-7".into(),
+                    state: TaskState::Queued,
+                    reason: "waiting for one of 1 slots".to_owned(),
+                    agent: Some("plain".to_owned()),
+                    prompt: Some("fix \"it\"".to_owned()),
+                    scope: vec!["src/**".parse().unwrap()],
+                    interactive: true,
+                    issue: Some(sample_issue()),
+                    title: Some("Fix \"it\"".parse().unwrap()),
+                }),
+            ),
+            sample_recorded(
+                2,
+                Event::StateChanged(StateChanged {
+                    from: TaskState::Queued,
+                    to: TaskState::Preparing,
+                    reason: "a slot became free".to_owned(),
+                    decision: None,
+                    retry: None,
+                    interrupted: false,
+                    back_from: None,
+                    more_time: Vec::new(),
+                }),
+            ),
+            sample_recorded(
+                3,
+                Event::StateChanged(StateChanged {
+                    from: TaskState::NeedsReview,
+                    to: TaskState::Verifying,
+                    reason: "the user gave more time: \"mutants\" 90m".to_owned(),
+                    decision: None,
+                    retry: None,
+                    interrupted: false,
+                    back_from: None,
+                    more_time: vec![GateLimit {
+                        name: "mutants".to_owned(),
+                        timeout: Duration::from_mins(90),
+                    }],
+                }),
+            ),
+            sample_recorded(
+                17,
+                Event::StateChanged(StateChanged {
+                    from: TaskState::NeedsReview,
+                    to: TaskState::Passed,
+                    reason: "the empty change is intended".to_owned(),
+                    decision: Some(Decision {
+                        by: Decider::User,
+                        commit: "c0ffee".to_owned(),
+                        verdict: Verdict::Approved {
+                            reason: Some("the empty change is intended".to_owned()),
+                        },
+                    }),
+                    retry: None,
+                    interrupted: false,
+                    back_from: None,
+                    more_time: Vec::new(),
+                }),
+            ),
+            sample_recorded(
+                21,
+                Event::StateChanged(StateChanged {
+                    from: TaskState::Failed,
+                    to: TaskState::Preparing,
+                    reason: "the user asked for a retry".to_owned(),
+                    decision: None,
+                    retry: Some(Retry {
+                        prompt: Some("fix the lint".to_owned()),
+                        agent: "plain".to_owned(),
+                        interactive: None,
+                        fix: Vec::new(),
+                    }),
+                    interrupted: false,
+                    back_from: None,
+                    more_time: Vec::new(),
+                }),
+            ),
+            sample_recorded(
+                22,
+                Event::StateChanged(StateChanged {
+                    from: TaskState::Passed,
+                    to: TaskState::Running,
+                    reason: "the user started a conversation".to_owned(),
+                    decision: None,
+                    retry: Some(Retry {
+                        prompt: None,
+                        agent: "plain".to_owned(),
+                        interactive: Some(true),
+                        fix: sample_faults(),
+                    }),
+                    interrupted: false,
+                    back_from: None,
+                    more_time: Vec::new(),
+                }),
+            ),
+            sample_recorded(
+                27,
+                Event::StateChanged(StateChanged {
+                    from: TaskState::Passed,
+                    to: TaskState::Merged,
+                    reason: "PR #40".to_owned(),
+                    decision: None,
+                    retry: None,
+                    interrupted: false,
+                    back_from: None,
+                    more_time: Vec::new(),
+                }),
+            ),
+            sample_recorded(
+                28,
+                Event::StateChanged(StateChanged {
+                    from: TaskState::Running,
+                    to: TaskState::Error,
+                    reason: "the agent was interrupted by the user".to_owned(),
+                    decision: None,
+                    retry: None,
+                    interrupted: true,
+                    back_from: None,
+                    more_time: Vec::new(),
+                }),
+            ),
+            sample_recorded(
+                29,
+                Event::StateChanged(StateChanged {
+                    from: TaskState::Running,
+                    to: TaskState::Failed,
+                    reason: "\"test\" exited with code 1".to_owned(),
+                    decision: None,
+                    retry: None,
+                    interrupted: false,
+                    back_from: Some(TaskState::Verifying),
+                    more_time: Vec::new(),
+                }),
+            ),
+        ]
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use std::time::UNIX_EPOCH;
 

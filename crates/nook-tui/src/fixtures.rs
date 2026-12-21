@@ -17,7 +17,7 @@ use nook_core::issue::{Issue, OpenIssue, OpenIssues};
 use nook_core::note::{FORM, LastMessage, NOTE_LEFT};
 use nook_core::note_issue::IssueDraft;
 use nook_core::project::{DisplayName, Project, ProjectName};
-use nook_core::protocol::Response;
+use nook_core::protocol::{Response, SessionOutput, Snapshot, TaskActivity};
 use nook_core::pull_request::{
     Comment, Conflict, MergeMethod, MergePlan, MergeTarget, Mergeability, Plan, Problem,
     PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
@@ -140,10 +140,10 @@ pub(crate) fn waits_for_the_user(id: u64) -> TaskOverview {
 /// Tells the app that the agent of task `id` printed something `seconds` ago, and
 /// whether it waits for the user.
 pub(crate) fn act(app: &mut App, id: u64, seconds: u64, waits_for_user: bool) {
-    let message = Response::Activity {
+    let message = Response::Activity(TaskActivity {
         task: TaskId::new(id).unwrap(),
         activity: activity(seconds, waits_for_user),
-    };
+    });
     from_daemon(app, Update::Message(message));
 }
 
@@ -748,7 +748,7 @@ pub(crate) fn app(scheme: Scheme, tasks: Vec<TaskOverview>) -> App {
     let mut app = blank_app(scheme);
     from_daemon(
         &mut app,
-        Update::Message(Response::Snapshot { seq: 1, tasks }),
+        Update::Message(Response::Snapshot(Snapshot { seq: 1, tasks })),
     );
     from_daemon(
         &mut app,
@@ -772,7 +772,7 @@ pub(crate) fn projects_app(scheme: Scheme, projects: &[(&str, &str, Vec<TaskOver
         let tasks = tasks.clone();
         app.daemon(
             number,
-            Update::Message(Response::Snapshot { seq: 1, tasks }),
+            Update::Message(Response::Snapshot(Snapshot { seq: 1, tasks })),
         );
         let slots = Slots {
             max_parallel: std::num::NonZeroUsize::new(4),
@@ -895,7 +895,10 @@ pub(crate) fn put(app: &mut App, overview: TaskOverview) {
     tasks.retain(|other| other.task.id != overview.task.id);
     tasks.push(overview);
     tasks.sort_by_key(|overview| overview.task.id);
-    from_daemon(app, Update::Message(Response::Snapshot { seq: 2, tasks }));
+    from_daemon(
+        app,
+        Update::Message(Response::Snapshot(Snapshot { seq: 2, tasks })),
+    );
 }
 
 /// Draws the app on a screen of `width` and `height`.
@@ -932,7 +935,10 @@ pub(crate) fn talk_to(app: &mut App, id: u64, size: (u16, u16), output: &[u8]) {
     let size: TerminalSize = given.expect("the session was opened");
     tell(app, What::Message(Response::SessionResized(size)));
     let bytes = output.to_vec();
-    tell(app, What::Message(Response::SessionOutput { bytes }));
+    tell(
+        app,
+        What::Message(Response::SessionOutput(SessionOutput { bytes })),
+    );
 }
 
 /// Tells the app what comes from the session of the open conversation.

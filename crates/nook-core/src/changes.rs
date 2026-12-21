@@ -14,6 +14,7 @@
 //! and Git is at rest for most of the time also if it is slow.
 
 mod error;
+pub(crate) mod protocol;
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Read as _};

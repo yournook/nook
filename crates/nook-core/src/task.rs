@@ -2,6 +2,7 @@
 
 mod error;
 pub(crate) mod event;
+pub(crate) mod protocol;
 
 use std::fmt;
 use std::path::PathBuf;

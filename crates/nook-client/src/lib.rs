@@ -17,7 +17,10 @@ use anyhow::{Context, anyhow, bail};
 use nook_core::daemon::LockHolder;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response, SessionInput};
+use nook_core::protocol::{
+    Attach, ErrorCode, Interrupt, ListTasks, PROTOCOL_VERSION, Request, Response, SessionInput,
+    ShowTask, Subscribe, Tasks,
+};
 use nook_core::status::{TaskDetails, TaskReport};
 use nook_core::task::TaskId;
 use nook_core::terminal::TerminalSize;
@@ -80,8 +83,8 @@ impl Connection {
     /// Returns the errors of [`Connection::request`] and the error that the
     /// daemon answers with.
     pub fn tasks(&mut self, project: ProjectName) -> anyhow::Result<Vec<TaskReport>> {
-        match self.request(&Request::ListTasks { project })? {
-            Response::Tasks { tasks } => Ok(tasks),
+        match self.request(&Request::ListTasks(ListTasks { project }))? {
+            Response::Tasks(Tasks { tasks }) => Ok(tasks),
             other => Err(unexpected(other)),
         }
     }
@@ -97,7 +100,7 @@ impl Connection {
         project: ProjectName,
         id: TaskId,
     ) -> anyhow::Result<TaskDetails> {
-        match self.request(&Request::ShowTask { project, task: id })? {
+        match self.request(&Request::ShowTask(ShowTask { project, task: id }))? {
             Response::TaskDetails(details) => Ok(*details),
             other => Err(unexpected(other)),
         }
@@ -113,10 +116,10 @@ impl Connection {
     pub fn subscribe(mut self, project: ProjectName) -> anyhow::Result<Subscription> {
         send(
             &mut self.reader,
-            &Request::Subscribe {
+            &Request::Subscribe(Subscribe {
                 project,
                 after: None,
-            },
+            }),
         )
         .context("could not talk to the daemon")?;
         Ok(Subscription {
@@ -149,11 +152,11 @@ impl Connection {
         id: TaskId,
         size: TerminalSize,
     ) -> anyhow::Result<(SessionReader, SessionWriter)> {
-        let attach = Request::Attach {
+        let attach = Request::Attach(Attach {
             project,
             task: id,
             size,
-        };
+        });
         send(&mut self.reader, &attach)
             .and_then(|()| self.reader.get_ref().try_clone())
             .map(|stream| {
@@ -172,7 +175,7 @@ impl Connection {
     /// Returns the errors of [`Connection::request`] and the error that the
     /// daemon answers with.
     pub fn interrupt(&mut self, project: ProjectName, id: TaskId) -> anyhow::Result<()> {
-        match self.request(&Request::Interrupt { project, task: id })? {
+        match self.request(&Request::Interrupt(Interrupt { project, task: id }))? {
             Response::InterruptRequested => Ok(()),
             other => Err(unexpected(other)),
         }

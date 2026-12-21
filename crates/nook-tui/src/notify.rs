@@ -154,7 +154,7 @@ mod tests {
     use nook_core::activity::Activity;
     use nook_core::config::Notify;
     use nook_core::event::{Event, RecordedEvent, StateChanged};
-    use nook_core::protocol::Response;
+    use nook_core::protocol::{Response, Snapshot, TaskActivity};
     use nook_core::pull_request::PullRequestState;
     use nook_core::task::{TaskId, TaskState};
     use ratatui::crossterm::event::Event as Input;
@@ -187,7 +187,7 @@ mod tests {
         let tasks = (1..=3).map(|id| task(id, state, "started", 5)).collect();
         app.daemon(
             number,
-            Update::Message(Response::Snapshot { seq: 1, tasks }),
+            Update::Message(Response::Snapshot(Snapshot { seq: 1, tasks })),
         );
     }
 
@@ -216,13 +216,13 @@ mod tests {
 
     /// Tells the app whether the agent of task 1 of the space `number` waits.
     fn waits(app: &mut App, number: u64, waits_for_user: bool) {
-        let message = Response::Activity {
+        let message = Response::Activity(TaskActivity {
             task: TaskId::new(1).unwrap(),
             activity: Activity {
                 last_output: Some(now()),
                 waits_for_user,
             },
-        };
+        });
         app.daemon(number, Update::Message(message));
     }
 
@@ -382,10 +382,10 @@ mod tests {
             running.task.state = TaskState::Running;
             running.interactive = interactive;
             let space = app.spaces.by_number_mut(WEB).unwrap();
-            space.apply(Response::Snapshot {
+            space.apply(Response::Snapshot(Snapshot {
                 seq: 1,
                 tasks: vec![running],
-            });
+            }));
             let back = StateChanged {
                 from: TaskState::Running,
                 ..to(TaskState::Passed)
@@ -437,10 +437,10 @@ mod tests {
         overview.prompt = Some(evil.replace("\r\n", " "));
         app.daemon(
             WEB,
-            Update::Message(Response::Snapshot {
+            Update::Message(Response::Snapshot(Snapshot {
                 seq: 1,
                 tasks: vec![overview],
-            }),
+            })),
         );
         let failed = StateChanged {
             reason: evil.to_owned(),

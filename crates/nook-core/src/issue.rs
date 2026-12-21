@@ -11,6 +11,7 @@
 //! daemon uses if the client names no branch.
 
 mod error;
+pub(crate) mod protocol;
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -84,7 +85,8 @@ impl Issue {
     }
 }
 
-/// An issue that the user named by its number.
+/// An issue that the user named by its number. The answer to
+/// [`Request::ReadIssue`](crate::protocol::Request::ReadIssue).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NamedIssue {
     /// The issue.
@@ -104,7 +106,8 @@ pub struct OpenIssue {
     pub labels: Vec<String>,
 }
 
-/// The open issues of a repository.
+/// The open issues of a repository. The answer to
+/// [`Request::ListIssues`](crate::protocol::Request::ListIssues).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpenIssues {
     /// The issues, the newest first.

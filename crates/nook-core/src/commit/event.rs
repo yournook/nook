@@ -56,3 +56,35 @@ pub struct FileChange {
     /// Lines deleted, or `None` for a binary file.
     pub deleted: Option<u64>,
 }
+
+#[cfg(test)]
+pub(crate) mod samples {
+    use super::{CommitRecorded, DiffSummary, FileChange};
+    use crate::event::Event;
+    use crate::protocol::Response;
+    use crate::protocol::samples::sample_recorded;
+
+    pub(crate) fn sample_diff() -> DiffSummary {
+        DiffSummary {
+            base_commit: "ba5e".to_owned(),
+            files: vec![FileChange {
+                path: "src/lib.rs".to_owned(),
+                added: Some(10),
+                deleted: Some(2),
+            }],
+        }
+    }
+
+    pub(crate) fn all() -> Vec<Response> {
+        vec![
+            sample_recorded(
+                9,
+                Event::CommitRecorded(CommitRecorded {
+                    commit: "c0ffee".to_owned(),
+                    created: true,
+                }),
+            ),
+            sample_recorded(10, Event::DiffSummaryRecorded(sample_diff())),
+        ]
+    }
+}

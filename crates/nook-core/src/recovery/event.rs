@@ -20,3 +20,21 @@ pub struct ProcessGroupStarted {
     /// [`crate::recovery::boot_id`].
     pub boot_id: String,
 }
+
+#[cfg(test)]
+pub(crate) mod samples {
+    use super::ProcessGroupStarted;
+    use crate::event::Event;
+    use crate::protocol::Response;
+    use crate::protocol::samples::sample_recorded;
+
+    pub(crate) fn all() -> Vec<Response> {
+        vec![sample_recorded(
+            11,
+            Event::ProcessGroupStarted(ProcessGroupStarted {
+                pgid: 4242,
+                boot_id: "b007".to_owned(),
+            }),
+        )]
+    }
+}

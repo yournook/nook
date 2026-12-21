@@ -12,7 +12,7 @@ use std::time::Duration;
 use nook_core::config::OnFail;
 use nook_core::event::PullRequest;
 use nook_core::protocol::Response;
-use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
+use nook_core::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskId;
 use ratatui::buffer::Buffer;
@@ -20,16 +20,7 @@ use ratatui::crossterm::event::Event;
 use ratatui::style::{Color, Modifier};
 
 use crate::app::{App, Bottom};
-use crate::fixtures::{
-    LONG_PROMPT, app, asked_screens, changed, checked, did_not_finish, failed_after,
-    failed_and_in_conflict, first_try, github, give_results, in_state, last_gate_waits,
-    like_the_design, like_the_design_and_quiet, like_the_design_and_run_again,
-    like_the_design_with_pull_requests, main_moved_on, managing, mika_asks_for_changes, no_plan,
-    no_project, note_screens, open, other_commits, press_keys, pull_request,
-    pull_request_of_a_retry, put, ready_pull_requests, render, results, review_details,
-    second_gate_failed, talking_like_the_design, tell, test_fails_on_github, text_like_the_design,
-    third_gate_runs, usage, verifying, waits_for_the_user, with_check, with_review,
-};
+use crate::fixtures::*;
 use crate::parts::control;
 use crate::reader::{Results, Source};
 use crate::session::What;
@@ -181,10 +172,10 @@ fn with_runs(scheme: Scheme, size: (u16, u16)) -> App {
     app
 }
 
-/// The pictures of what GitHub says about the pull request of a task.
+/// The pictures of what GitHub says about the pull request of a task, but for those of
+/// [`pull_request_screens`].
 fn pull_request_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let details = |name, status| (name, review_details(scheme, size, status));
-    let closed = in_state(github(), PullRequestState::Closed);
     let fix = |status, keys| after(review_details(scheme, size, status), keys);
     let approved = || {
         let passed = with_check(github(), "test", PullRequestCheckOutcome::Passed);
@@ -192,9 +183,6 @@ fn pull_request_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str,
     };
     vec![
         ("pull-request-retry", pull_request_of_a_retry(scheme, size)),
-        ("fix-pull-request", fix(failed_and_in_conflict(), "t")),
-        ("fix-edit", after(fix(failed_and_in_conflict(), "t"), "e")),
-        ("fix-closed", fix(closed, "t")),
         ("board-pull-request", with_pull_requests(scheme, size)),
         ("board-ready-pull-requests", {
             let mut app = app(scheme, ready_pull_requests());
@@ -206,7 +194,6 @@ fn pull_request_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str,
             let running = PullRequestCheckOutcome::Running;
             with_check(github(), "test", running)
         }),
-        details("details-pull-request-other-commits", other_commits()),
         (
             "details-pull-request-other-commits-merge",
             fix(other_commits(), "m"),
@@ -214,14 +201,7 @@ fn pull_request_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str,
         ("merge", fix(approved(), "m")),
         ("close", fix(approved(), "XAnother way is better.")),
         ("show-pull-request", fix(approved(), "P")),
-        (
-            "show-pull-request-changes",
-            fix(mika_asks_for_changes(), "P"),
-        ),
         ("show-issue", after(board(scheme, size), "P")),
-        details("details-pull-request-changes", mika_asks_for_changes()),
-        details("details-pull-request-failed", test_fails_on_github()),
-        details("details-pull-request-conflict", main_moved_on()),
         (
             "closed-merged",
             after(with_pull_requests(scheme, size), "v"),
@@ -457,14 +437,16 @@ fn write_pictures() {
                     ),
                 ),
             ];
-            let more = pull_request_pictures(scheme, size);
-            let more = more
-                .into_iter()
-                .chain(usage_pictures(scheme, size))
-                .chain(running_pictures(scheme, size))
-                .chain(asked_screens(scheme, size))
-                .chain(note_screens(scheme, size));
-            for (name, mut app) in pictures.into_iter().chain(more) {
+            let more = [
+                // One line for each feature.
+                pull_request_pictures(scheme, size),
+                pull_request_screens(scheme, size),
+                usage_pictures(scheme, size),
+                running_pictures(scheme, size),
+                asked_screens(scheme, size),
+                note_screens(scheme, size),
+            ];
+            for (name, mut app) in pictures.into_iter().chain(more.into_iter().flatten()) {
                 let scheme = format!("{scheme:?}").to_lowercase();
                 let file = target.join(format!("{name}-{}-{scheme}.svg", size.0));
                 let picture = svg(&render(&mut app, size.0, size.1), ink, paper);

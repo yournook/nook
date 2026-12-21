@@ -466,13 +466,7 @@ mod tests {
     use super::*;
     use crate::asker::{Answer, Ask};
     use crate::card;
-    use crate::fixtures::{
-        LANGUAGES, app, controls, github, issue, like_the_design,
-        like_the_design_with_pull_requests, mika_asks_for_changes, note, now, observe, open,
-        other_commits, plan, press_keys, pull_request, put, render, review_details, talk_to,
-        talking_like_the_design, task, tell, text, text_like_the_design, unreachable_for,
-        with_a_note, with_check, with_comment, with_status,
-    };
+    use crate::fixtures::*;
     use crate::parts::control;
     use crate::session::What;
     use crate::text::width;

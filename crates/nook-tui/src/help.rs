@@ -423,10 +423,7 @@ mod tests {
     use crate::app::{App, Bottom};
     use crate::asker::{Answer, Ask};
     use crate::canvas::{THICK, THIN};
-    use crate::fixtures::{
-        app, like_the_design_with_pull_requests, managing, named, no_project, open, press_keys,
-        put, render, several_signals, talking_like_the_design, task, text,
-    };
+    use crate::fixtures::*;
     use crate::menu::tests::{Made, screens};
     use crate::motion::TURN;
     use crate::parts::control;

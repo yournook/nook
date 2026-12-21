@@ -761,10 +761,7 @@ mod tests {
     use super::{Answered, Phase, control};
     use crate::app::{App, Bottom};
     use crate::asker::{Answer, Ask};
-    use crate::fixtures::{
-        app, give_results, now, numbered, put, render, render_at, results, so_far, states, talk_to,
-        task, tell, text, verifying,
-    };
+    use crate::fixtures::*;
     use crate::session::{Command, Update, What};
     use crate::theme::Scheme;
     use nook_core::changes::{Change, ChangesSoFar};

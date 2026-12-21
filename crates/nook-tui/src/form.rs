@@ -1494,12 +1494,7 @@ mod tests {
     use crate::action::Action;
     use crate::app::{App, Bottom};
     use crate::asker::{Answer, Ask};
-    use crate::fixtures::{
-        LANGUAGES, LONG_PROMPT, app, conflicting, did_not_finish, fix_plan, github, give_draft,
-        give_results, in_state, merge_plan, named, note_draft, open, other_commits, plan,
-        pull_request, put, render, results, several_signals, task, text, with_a_note, with_check,
-        with_status,
-    };
+    use crate::fixtures::*;
     use crate::parts::control;
     use crate::reader::Results;
     use crate::theme::Scheme;

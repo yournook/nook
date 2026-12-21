@@ -373,10 +373,7 @@ mod tests {
     use super::{clock, left};
     use crate::app::{App, Bottom};
     use crate::asker::Ask;
-    use crate::fixtures::{
-        app, failed_after, first_try, found, like_the_design, managing, now, press_keys, render,
-        render_at, task, text, usage,
-    };
+    use crate::fixtures::*;
     use crate::theme::Scheme;
 
     const MINUTE: Duration = Duration::from_mins(1);

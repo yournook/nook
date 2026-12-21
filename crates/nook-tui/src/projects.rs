@@ -328,10 +328,7 @@ mod tests {
     use crate::action::Action;
     use crate::app::{App, Bottom, Group, Update};
     use crate::asker::Ask;
-    use crate::fixtures::{
-        four_projects, github, many_projects, no_project, press_keys, projects_app, render, task,
-        text, with_check, with_status,
-    };
+    use crate::fixtures::*;
     use crate::theme::Scheme;
 
     use TaskState::{Failed, NeedsReview, Passed, Running};

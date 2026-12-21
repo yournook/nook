@@ -161,9 +161,7 @@ mod tests {
 
     use super::{GATHER, Notifier, is_tmux};
     use crate::app::{App, Update};
-    use crate::fixtures::{
-        self, github, in_state, mika_asks_for_changes, now, observe, spaces, task, with_status,
-    };
+    use crate::fixtures::{self, *};
     use crate::theme::{Depth, Scheme, Theme};
 
     /// The numbers of the spaces of `api`, which is shown, and `web`.

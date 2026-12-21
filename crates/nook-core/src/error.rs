@@ -14,10 +14,7 @@ use std::process::ExitStatus;
 /// A variant without a message of its own has that of the error in it, and the same
 /// sources.
 #[derive(Debug, thiserror::Error)]
-#[error(transparent)]
 pub enum Error {
-    PullRequest(#[from] crate::pull_request::PullRequestError),
-
     /// Anything that only people read: `text` says what did not work, or why a request
     /// was refused and what to do about it.
     #[error("{text}")]
@@ -26,32 +23,25 @@ pub enum Error {
         source: Option<Box<dyn std::error::Error + Send + Sync>>,
     },
     #[error("no project named \"{name}\" is registered")]
-    ProjectNotFound {
-        name: String,
-    },
+    ProjectNotFound { name: String },
     #[error(
         "the repository {} is not registered with nook; run `nook init` in it, or \
          `nook project relocate <project>` if it is the repository of a project and was moved",
         repository.display()
     )]
-    ProjectNotRegistered {
-        repository: PathBuf,
-    },
+    ProjectNotRegistered { repository: PathBuf },
     #[error("a nook daemon is already running for {}", dir.display())]
-    DaemonAlreadyRunning {
-        dir: PathBuf,
-    },
+    DaemonAlreadyRunning { dir: PathBuf },
     #[error("no task {id}")]
-    TaskNotFound {
-        id: crate::task::TaskId,
-    },
+    TaskNotFound { id: crate::task::TaskId },
+    /// A task is pushed for one request at a time.
+    #[error("task {id} is being pushed; try again when that is over")]
+    PushInProgress { id: crate::task::TaskId },
     #[error(
         "the local branch {branch:?} does not exist in this repository; if it is the \
          worktree.base of nook.toml or ~/.nook/nook.toml, change it there"
     )]
-    BranchNotFound {
-        branch: String,
-    },
+    BranchNotFound { branch: String },
     #[error(
         "could not determine the default branch: none of origin/HEAD, \
          init.defaultBranch, main or master exists as a local branch"
@@ -79,15 +69,10 @@ pub enum Error {
     DaemonStopping,
     /// A git command could not be run or exited with an unexpected failure.
     #[error("git {command} failed: {detail}")]
-    Git {
-        command: String,
-        detail: String,
-    },
+    Git { command: String, detail: String },
     /// The path cannot be stored because it is not valid UTF-8.
     #[error("the path {} is not valid UTF-8", path.display())]
-    NonUtf8Path {
-        path: PathBuf,
-    },
+    NonUtf8Path { path: PathBuf },
     /// The repository has no remote to push to.
     #[error(
         "the repository has no remote \"origin\" to push to; add one with `git remote add origin <url>`"
@@ -98,9 +83,7 @@ pub enum Error {
     SeveralPushUrls,
     /// The remote is not a repository on GitHub.
     #[error("the remote \"origin\" is not on github.com, so there is no pull request: {url}")]
-    NotOnGitHub {
-        url: String,
-    },
+    NotOnGitHub { url: String },
     /// Nook asks GitHub with the GitHub CLI.
     #[error(
         "the GitHub CLI `gh` was not found; install it from https://cli.github.com and run `gh auth login`"
@@ -113,25 +96,16 @@ pub enum Error {
     #[error(
         "GitHub has no repository {repository} that your login can see; `gh auth status` shows the login"
     )]
-    NoAccessToRepository {
-        repository: String,
-    },
+    NoAccessToRepository { repository: String },
     /// GitHub did not do what it was asked for.
     #[error("GitHub did not answer as expected: {detail}")]
-    GitHub {
-        detail: String,
-    },
+    GitHub { detail: String },
     /// The user interrupted a step of a task. `step` names it.
     #[error("{step} was interrupted by the user")]
-    Interrupted {
-        step: String,
-    },
+    Interrupted { step: String },
     /// A file that Nook reads or writes for git could not be used.
     #[error("could not use {}: {detail}", path.display())]
-    GitFile {
-        path: PathBuf,
-        detail: String,
-    },
+    GitFile { path: PathBuf, detail: String },
 }
 
 impl Error {
@@ -188,7 +162,6 @@ mod tests {
     use std::io;
 
     use super::{Error, describe};
-    use crate::pull_request::PullRequestError;
 
     #[test]
     fn the_error_of_a_feature_adds_nothing_to_the_message_or_the_chain() {
@@ -201,10 +174,10 @@ mod tests {
         assert!(source.is::<io::Error>(), "{source:?}");
         assert!(source.source().is_none());
 
-        let nested = Error::from(PullRequestError::PullRequestNotOpened {
-            branch: "nook/1".to_owned(),
-            source: Box::new(error),
-        });
+        let nested = Error::failed(
+            "nook/1 was pushed, but no pull request was opened; try again to open it",
+            error,
+        );
         assert_eq!(
             describe(&nested),
             "nook/1 was pushed, but no pull request was opened; try again to open it: \

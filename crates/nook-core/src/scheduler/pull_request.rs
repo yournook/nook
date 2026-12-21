@@ -8,7 +8,7 @@ use crate::branch::base_branch;
 use crate::config::load_project;
 use crate::event::PullRequest;
 use crate::project::ProjectName;
-use crate::pull_request::{Plan, PullRequestError, Push, Target};
+use crate::pull_request::{Plan, Push, Target};
 use crate::status::{self, TaskDetails};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
@@ -29,7 +29,7 @@ impl<'a> Pushing<'a> {
         let mut running = scheduler.running();
         let running = running.as_mut().ok_or(Error::DaemonStopping)?;
         if !running.pushing.insert(key.clone()) {
-            return Err(PullRequestError::PushInProgress { id }.into());
+            return Err(Error::PushInProgress { id });
         }
         Ok(Self { scheduler, key })
     }

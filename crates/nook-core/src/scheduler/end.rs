@@ -12,8 +12,8 @@ use crate::Error;
 use crate::error::describe;
 use crate::project::ProjectName;
 use crate::pull_request::{
-    GitHub, MergeMethod, MergePlan, MergeTarget, PullRequestError, PullRequestState,
-    kept_of_comment, merge_target, repository_with,
+    GitHub, MergeMethod, MergePlan, MergeTarget, PullRequestState, kept_of_comment, merge_target,
+    no_open_pull_request, repository_with,
 };
 use crate::subscription::TaskOverview;
 use crate::task::{Task, TaskId};
@@ -79,7 +79,10 @@ impl Scheduler {
             if !this.has_ended_as(&project, id, target.number, PullRequestState::Merged)? {
                 let _pushing = Pushing::new(&this, &project, id)?;
                 if merge_target(&this.overview(&project, id)?)? != target {
-                    return Err(PullRequestError::MergeTargetChanged { id }.into());
+                    return Err(Error::other(format!(
+                        "the pull request of task {id} is not as you confirmed it, so nothing was \
+                         merged; look at it again"
+                    )));
                 }
                 this.github(&target.repository).merge(&target, method)?;
                 tracing::info!(task = %id, number = target.number, "merged the pull request");
@@ -118,7 +121,7 @@ impl Scheduler {
                 let pull_request = task.pull_request_to_close()?;
                 let repository = repository_with(pull_request)
                     .filter(|_| pull_request.number == number)
-                    .ok_or(PullRequestError::NoOpenPullRequest { id })?;
+                    .ok_or_else(|| no_open_pull_request(id))?;
                 let github = this.github(&repository);
                 // An earlier try may have written it before it failed.
                 let status = task.pull_request_status.iter();

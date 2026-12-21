@@ -10,7 +10,6 @@ use crate::Error;
 use crate::branch::base_branch;
 use crate::config::load_project;
 use crate::project::ProjectName;
-use crate::pull_request::PullRequestError;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
 use crate::worktree::{self, Cleaned, Dropped};
@@ -132,10 +131,8 @@ impl Scheduler {
                 Ok(pushing) if store.task(id)?.pull_request == seen.pull_request => {
                     return Ok(pushing);
                 }
-                Ok(_) => return Err(PullRequestError::PushInProgress { id }.into()),
-                Err(Error::PullRequest(PullRequestError::PushInProgress { .. }))
-                    if Instant::now() < deadline =>
-                {
+                Ok(_) => return Err(Error::PushInProgress { id }),
+                Err(Error::PushInProgress { .. }) if Instant::now() < deadline => {
                     sleep(PUSH_POLL);
                 }
                 Err(error) => return Err(error),

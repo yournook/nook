@@ -19,7 +19,6 @@
 
 mod answer;
 mod end;
-mod error;
 pub(crate) mod event;
 pub(crate) mod protocol;
 mod readiness;
@@ -54,8 +53,7 @@ use crate::task::{Task, TaskId, TaskState};
 
 pub(crate) use answer::{BATCH, kept_of_comment};
 pub use end::{MergeMethod, MergePlan, MergeTarget};
-pub(crate) use end::{merge_target, to_close, to_merge};
-pub use error::PullRequestError;
+pub(crate) use end::{merge_target, no_open_pull_request, to_close, to_merge};
 pub use readiness::{Checks, Open, Readiness, Stop};
 pub(crate) use readiness::{about_other_commits, readiness, was_there_before_the_last_push};
 pub(crate) use status::problems;
@@ -126,17 +124,22 @@ pub fn commit_to_push<'a>(
     status: Option<&PullRequestStatus>,
 ) -> Result<&'a str, Error> {
     if state != TaskState::Passed {
-        return Err(PullRequestError::NotPassed { id, state }.into());
+        return Err(Error::other(format!(
+            "task {id} is {state}, and only a passed task gets a pull request"
+        )));
     }
-    let commit = commit.ok_or(PullRequestError::NothingToPush { id })?;
+    let commit = commit.ok_or_else(|| {
+        Error::other(format!(
+            "task {id} changed nothing, so there is nothing for a pull request"
+        ))
+    })?;
     let is_closed = status.is_some_and(|status| status.state == PullRequestState::Closed);
     match pull_request {
         Some(pull_request) if pull_request.commit == commit && !is_closed => {
-            Err(PullRequestError::PullRequestUpToDate {
-                id,
-                number: pull_request.number,
-            }
-            .into())
+            Err(Error::other(format!(
+                "pull request #{} already has every commit of task {id}",
+                pull_request.number
+            )))
         }
         _ => Ok(commit),
     }
@@ -227,10 +230,14 @@ impl Push<'_> {
             ..found
         };
         if !is_same || found != *target {
-            return Err(PullRequestError::PushTargetChanged { id: self.id }.into());
+            return Err(Error::other(format!(
+                "task {} would go elsewhere than you confirmed, so nothing was pushed; look at it \
+                 again",
+                self.id
+            )));
         }
         if open.is_none() && title.trim().is_empty() {
-            return Err(PullRequestError::MissingTitle.into());
+            return Err(Error::other("a pull request needs a title"));
         }
         self.push(&task.branch, &target.commit)?;
         let opened = match open {
@@ -243,9 +250,14 @@ impl Push<'_> {
                 "draft": draft,
             })),
         };
-        let opened = opened.map_err(|source| PullRequestError::PullRequestNotOpened {
-            branch: task.branch.clone(),
-            source: Box::new(source),
+        let opened = opened.map_err(|source| {
+            Error::failed(
+                format!(
+                    "{} was pushed, but no pull request was opened; try again to open it",
+                    task.branch
+                ),
+                source,
+            )
         })?;
         let pull_request = PullRequest {
             number: opened.number,
@@ -279,7 +291,9 @@ impl Push<'_> {
             && target.pull_request != Some(number)
             && !replaces_closed(&store.events(self.id)?)
         {
-            return Err(PullRequestError::PullRequestNotOpen { number }.into());
+            return Err(Error::other(format!(
+                "pull request #{number} is not open anymore, so nothing was pushed"
+            )));
         }
         self.open(store, details, &target, &title, false)?;
         Ok(())
@@ -322,10 +336,9 @@ impl Push<'_> {
     /// GitHub. Nothing else is pushed, whatever the settings say.
     fn push(&self, branch: &str, commit: &str) -> Result<(), Error> {
         let failed = |detail: String| {
-            Error::from(PullRequestError::PushFailed {
-                branch: branch.to_owned(),
-                detail,
-            })
+            Error::other(format!(
+                "{branch} was not pushed, and nothing was forced: {detail}"
+            ))
         };
         let refs = format!("{commit}:refs/heads/{branch}");
         let mut git = Command::new("git");
@@ -777,11 +790,7 @@ mod tests {
     use tokio::runtime::Builder;
     use tokio::task::spawn_blocking;
 
-    use super::{
-        PullRequestError, added_to, body_for, commit_to_push, fetch, parse_url, push_failure,
-        query_value,
-    };
-    use crate::Error;
+    use super::{added_to, body_for, commit_to_push, fetch, parse_url, push_failure, query_value};
     use crate::config::OnFail;
     use crate::environment::Environment;
     use crate::event::{CheckOutcome, CheckResult, PullRequest};
@@ -802,12 +811,9 @@ mod tests {
             match found {
                 Ok(commit) => assert_eq!((state, commit), (TaskState::Passed, "c2")),
                 Err(error) => {
-                    assert!(
-                        matches!(
-                            error,
-                            Error::PullRequest(PullRequestError::NotPassed { .. })
-                        ),
-                        "{error}"
+                    assert_eq!(
+                        error.to_string(),
+                        format!("task 7 is {state}, and only a passed task gets a pull request")
                     );
                     assert_ne!(state, TaskState::Passed);
                 }
@@ -816,10 +822,10 @@ mod tests {
 
         let passed = (id, TaskState::Passed);
         let unchanged = commit_to_push(passed, None, None, None);
-        assert!(matches!(
-            unchanged,
-            Err(Error::PullRequest(PullRequestError::NothingToPush { .. }))
-        ));
+        assert_eq!(
+            unchanged.unwrap_err().to_string(),
+            "task 7 changed nothing, so there is nothing for a pull request"
+        );
         let pushed = |commit: &str| PullRequest {
             number: 40,
             url: String::new(),
@@ -831,13 +837,10 @@ mod tests {
             "c2"
         );
         let up_to_date = commit_to_push(passed, Some("c2"), Some(&pushed("c2")), None);
-        assert!(matches!(
-            up_to_date,
-            Err(Error::PullRequest(PullRequestError::PullRequestUpToDate {
-                number: 40,
-                ..
-            }))
-        ));
+        assert_eq!(
+            up_to_date.unwrap_err().to_string(),
+            "pull request #40 already has every commit of task 7"
+        );
     }
 
     #[test]

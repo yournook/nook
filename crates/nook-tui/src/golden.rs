@@ -284,7 +284,13 @@ fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
     after_keys("new-task-issues", &ALL, like_the_pictures, "n\u{14}");
     after_keys("new-task-from-issue", &ALL, like_the_pictures, "n\u{14}");
     after_keys("asked-from-issue", &ALL, open_task, "o");
-    after_keys("recheck", &TWO, like_the_pictures, "c");
+    let rechecking = |size| {
+        let mut app = like_the_pictures(size);
+        press_keys(&mut app, "c");
+        give_results(&mut app, like_the_design().1);
+        app
+    };
+    after_keys("recheck", &TWO, rechecking, "");
     after_keys("drop", &TWO, like_the_pictures, "D");
     after_keys("stop", &TWO, with_chosen(20), "s");
     after_keys("fix", &ALL, with_chosen(17), "t");

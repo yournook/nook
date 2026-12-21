@@ -703,6 +703,14 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
             says.title = format!("Check task {task} again?");
             line("The gates run again on the same commit.", text);
             line("The agent does not run.", text);
+            match app.known(task) {
+                Known::Reading => line("Reading which gates did not finish…", dim),
+                Known::Failed(why) => {
+                    let why = format!("The gates that did not finish could not be read: {why}");
+                    line(&why, theme.bold(Hue::Red));
+                }
+                Known::Results(_) => {}
+            }
         }
         Action::Close => {
             says.title = format!("Close pull request #{}", form.closes.unwrap_or(0));

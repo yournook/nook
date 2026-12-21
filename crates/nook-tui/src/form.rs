@@ -119,7 +119,7 @@ pub(crate) struct Form {
     pub(crate) more_time: bool,
     /// The first reason that is shown.
     pub(crate) scroll: usize,
-    /// Which results the reasons that were drawn last are from.
+    /// Which results were known when the dialog was drawn last.
     pub(crate) shown: Option<u64>,
     pub(crate) error: Option<String>,
     /// Whether the daemon was asked and has not answered.
@@ -336,6 +336,18 @@ impl Form {
         }
     }
 
+    fn take_more_time(&mut self, gates: &str) {
+        if self.sending || gates == self.first || self.text.text() != self.first {
+            return;
+        }
+        self.text = Field::lines();
+        self.text.insert(gates);
+        self.text.text().clone_into(&mut self.first);
+        self.more_time = !gates.is_empty();
+        self.row = self.rows().first().copied();
+        self.error = None;
+    }
+
     /// Takes in what is wrong with the task. A text that the user changed stays.
     fn take_fix_plan(&mut self, plan: Result<Box<FixPlan>, String>) {
         if let Ok(plan) = &plan {
@@ -511,7 +523,6 @@ impl App {
             Some(_) if action == Action::Retry && was_rejected(overview) => {
                 format!("The last attempt was rejected: {}", overview.task.reason)
             }
-            _ if action == Action::Recheck => self.more_time_for(id),
             _ => String::new(),
         };
         let number = overview.pull_request.as_ref().map(|open| open.number);
@@ -521,28 +532,32 @@ impl App {
         }
     }
 
-    /// The gates of `task` that did not finish, each in a line with the limit that Nook
-    /// suggests, or nothing if every gate finished or the results are not read yet.
-    fn more_time_for(&self, task: TaskId) -> String {
+    /// Puts the gates that did not finish into the dialog of a recheck, each in a line
+    /// with the limit that Nook suggests, once the results are read. What the user wrote
+    /// stays.
+    pub(crate) fn offer_more_time(&mut self) {
+        let Some(Purpose::Act(Action::Recheck, task)) = self.form.as_ref().map(|it| it.purpose)
+        else {
+            return;
+        };
         let Known::Results(results) = self.known(task) else {
-            return String::new();
+            return;
         };
         let gates = results.details.did_not_finish().into_iter();
         let lines: Vec<String> = gates
             .map(|gate| format!("{} {}", gate.name, limit::show(gate.timeout)))
             .collect();
-        lines.join("\n")
+        if let Some(form) = &mut self.form {
+            form.take_more_time(&lines.join("\n"));
+        }
     }
 
     pub(crate) fn open_form(&mut self, purpose: Purpose, first: &str, typed: &str) {
         let mut form = Form::new(self.next_number(), purpose, first, typed);
-        if matches!(purpose, Purpose::Act(Action::Recheck, _)) && !first.is_empty() {
-            form.more_time = true;
-            form.row = Some(Row::Text);
-        }
         self.ask_for_agents(&form);
         self.ask_for_plan(&mut form);
         self.form = Some(form);
+        self.offer_more_time();
         self.bottom = Bottom::Keys;
     }
 
@@ -866,18 +881,10 @@ impl App {
         };
         Ok(match action {
             Action::Approve => {
-                match self.known(task) {
-                    Known::Results(_) if form.shown == self.known_revision(task) => {}
-                    Known::Results(_) => {
-                        return Err("The reasons have just been read. Look at them first.".into());
-                    }
-                    Known::Reading => return Err("The reasons are still being read.".to_owned()),
-                    Known::Failed(_) => {
-                        return Err(
-                            "The reasons could not be read, so you have not seen them.".into()
-                        );
-                    }
+                if let Known::Failed(_) = self.known(task) {
+                    return Err("The reasons could not be read, so you have not seen them.".into());
                 }
+                self.ensure_seen(form, task, "reasons")?;
                 let reason = (!is_empty).then(|| text.trim().to_owned());
                 Request::DecideTask(DecideTask {
                     project,
@@ -896,15 +903,19 @@ impl App {
                 },
             }),
             Action::Stop => Request::StopTask(StopTask { project, task }),
-            Action::Recheck => Request::RecheckTask(RecheckTask {
-                project,
-                task,
-                more_time: if form.more_time {
+            Action::Recheck => {
+                self.ensure_seen(form, task, "results")?;
+                let more_time = if form.more_time {
                     more_time(text)?
                 } else {
                     Vec::new()
-                },
-            }),
+                };
+                Request::RecheckTask(RecheckTask {
+                    project,
+                    task,
+                    more_time,
+                })
+            }
             Action::Retry => Request::RetryTask(RetryTask {
                 project,
                 task,
@@ -926,6 +937,18 @@ impl App {
                 note: (!is_empty).then(|| text.trim().to_owned()),
             }),
         })
+    }
+
+    /// Refuses as long as the dialog has not shown the results of `task`, unless they
+    /// cannot be read. `what` is what it shows of them.
+    fn ensure_seen(&self, form: &Form, task: TaskId, what: &str) -> Result<(), String> {
+        match self.known(task) {
+            Known::Reading => Err(format!("The {what} are still being read.")),
+            Known::Results(_) if form.shown != self.known_revision(task) => Err(format!(
+                "The {what} have just been read. Look at them first."
+            )),
+            Known::Results(_) | Known::Failed(_) => Ok(()),
+        }
     }
 
     /// Opens the dialog and confirms it at once, as `:reject <reason>` and
@@ -1496,7 +1519,7 @@ mod tests {
     use crate::asker::{Answer, Ask};
     use crate::fixtures::*;
     use crate::parts::control;
-    use crate::reader::Results;
+    use crate::reader::{Read, Results};
     use crate::theme::Scheme;
     use nook_core::event::{IssueOpened, NoteIssue};
     use nook_core::note_issue::IssueDraft;
@@ -3322,6 +3345,7 @@ mod tests {
         render(&mut app, 120, 34);
         open(&mut app, results, &named);
         type_keys(&mut app, keys);
+        render(&mut app, 120, 34);
         app
     }
 
@@ -3361,6 +3385,47 @@ mod tests {
         app.asks.clear();
         press(&mut app, KeyCode::Enter);
         assert_eq!(more_time_of(&mut app), [("mutants".to_owned(), 2 * 3600)]);
+    }
+
+    #[test]
+    fn a_recheck_waits_until_it_is_known_which_gates_did_not_finish() {
+        for size in SIZES {
+            let (overview, results) = did_not_finish();
+            let mut app = app(Scheme::Plain, vec![overview]);
+            render(&mut app, size.0, size.1);
+            type_keys(&mut app, "c");
+            let shown = screen(&mut app, size);
+            assert!(shown.contains("Reading which gates"), "{shown}");
+            press(&mut app, KeyCode::Enter);
+            nothing_sent(&mut app);
+
+            give_results(&mut app, results);
+            press(&mut app, KeyCode::Enter);
+            nothing_sent(&mut app);
+            let shown = screen(&mut app, size);
+            assert!(shown.contains("mutants 90m"), "{shown}");
+
+            press(&mut app, KeyCode::Enter);
+            assert_eq!(more_time_of(&mut app), [("mutants".to_owned(), 90 * 60)]);
+        }
+    }
+
+    #[test]
+    fn a_recheck_says_if_it_cannot_be_known_which_gates_did_not_finish() {
+        let mut app = app(Scheme::Plain, vec![did_not_finish().0]);
+        render(&mut app, 80, 24);
+        type_keys(&mut app, "c");
+        let wanted = app.wanted().unwrap();
+        app.read(Read::Results {
+            project: wanted.project,
+            task: wanted.task,
+            revision: wanted.revision,
+            results: Err("no space left".to_owned()),
+        });
+        let shown = screen(&mut app, (80, 24));
+        assert!(shown.contains("no space left"), "{shown}");
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(more_time_of(&mut app), []);
     }
 
     #[test]
@@ -3419,7 +3484,9 @@ mod tests {
     #[test]
     fn a_task_whose_gates_finished_is_checked_again_without_a_question_about_time() {
         let mut app = board(TaskState::Failed, (120, 34));
+        give_results(&mut app, results(&task(1, TaskState::Failed, "why", 1)));
         type_keys(&mut app, "c");
+        render(&mut app, 120, 34);
         let form = app.form.as_ref().unwrap();
         assert!(!form.more_time);
         assert_eq!(form.rows(), []);
@@ -3555,7 +3622,13 @@ mod tests {
             let checking = task(3, TaskState::Verifying, "checks", 0);
             app.spaces.shown_mut().select(id(3));
             app.settle_details();
-            decide(&mut app, "c", &checking, event_first);
+            type_keys(&mut app, "c");
+            give_results(
+                &mut app,
+                results(&task(3, TaskState::NeedsReview, "why", 1)),
+            );
+            render(&mut app, 120, 34);
+            decide(&mut app, "", &checking, event_first);
             assert_eq!(app.spaces.shown().selected, Some(id(2)), "{event_first}");
             assert_eq!(app.bottom, Bottom::done("The gates of task 3 run again."));
 

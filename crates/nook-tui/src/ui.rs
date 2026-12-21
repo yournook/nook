@@ -2,6 +2,7 @@
 //! a part and notes what a click or the wheel does there.
 
 use nook_core::project::ProjectName;
+use nook_core::pull_request::MergeMethod;
 use nook_core::task::TaskId;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::{Margin, Position, Rect};
@@ -10,13 +11,12 @@ use ratatui::style::{Modifier, Style};
 use crate::app::Group;
 use crate::canvas::{Border, Canvas, THICK, THIN};
 use crate::details::Pane;
-use crate::form_view::FormHits;
+use crate::form::Row;
 use crate::help::Topic;
 use crate::number::{Numbered, link};
 use crate::parts::{self, Button, Look, columns, cross};
-use crate::project_form_view::ProjectFormHits;
 use crate::select::Place;
-use crate::text::{fit, wrap};
+use crate::text::{fit, fit_end, wrap};
 use crate::theme::{Hue, Theme};
 
 /// What a place on the screen is there for. A click does it, and the wheel moves what is
@@ -58,8 +58,18 @@ pub(crate) enum Does {
     Topic(Topic),
     /// Chooses the entry at this place in the list of what can be done.
     Entry(usize),
-    /// A dialog, which knows itself where its parts are. It has the whole screen.
-    Dialog,
+    /// Beside a dialog, which closes unless it has something that the user wrote.
+    Leave,
+    /// Gives a row of a dialog the keys.
+    Row(Row),
+    /// Chooses an agent in a dialog.
+    Agent(String),
+    /// Chooses how a pull request is merged.
+    Method(MergeMethod),
+    /// Shows the tab of a new task with the issues, or the other one.
+    Tab(bool),
+    /// Chooses the item at this place in the list of a dialog, and goes on with it.
+    Pick(usize),
 }
 
 impl Does {
@@ -83,10 +93,6 @@ impl Does {
 pub(crate) struct Hits {
     /// The places in the order in which they were drawn: one covers those before it.
     pub(crate) places: Vec<(Rect, Does)>,
-    /// The dialog that asks before something is done, if one is open.
-    pub(crate) form: Option<FormHits>,
-    /// The dialog about a project, if one is open.
-    pub(crate) project_form: Option<ProjectFormHits>,
 }
 
 impl Hits {
@@ -317,6 +323,34 @@ impl Ui<'_> {
         self.with_cross(screen, frame, &THIN, title).0
     }
 
+    /// The same for a dialog with a field, which a click beside it closes only if the field
+    /// is empty. Its title can name the pull request or the issue that it is about.
+    pub(crate) fn form(
+        &mut self,
+        screen: Rect,
+        frame: Rect,
+        (title, hue): (&str, Hue),
+        number: Option<&Numbered>,
+    ) -> Rect {
+        self.fill(frame, Hue::Panel);
+        let line = self.theme().edge(hue);
+        let inside = self.titled(frame, (&THIN, line), (title, hue));
+        let mut links = Vec::new();
+        if let Some(number) = number {
+            let shown = fit_end(title, usize::from(frame.width).saturating_sub(6));
+            let at = (frame.x + 3, frame.y, shown.as_str());
+            link(&mut self.canvas, self.look, at, number, &mut links);
+        }
+        let cross = cross(&mut self.canvas, self.look, frame);
+        self.hits.extend([
+            (screen, Does::Leave),
+            (frame, Does::Nothing),
+            (cross, Does::Close),
+        ]);
+        self.hits.extend(links);
+        inside
+    }
+
     /// Returns what is inside the frame, and where its cross is.
     fn with_cross(
         &mut self,
@@ -362,10 +396,10 @@ impl Ui<'_> {
 #[cfg(test)]
 impl Hits {
     /// The places that nothing covers, with what `what` gives for them.
-    fn seen<T>(&self, what: impl Fn(&Does) -> Option<T>) -> Vec<(Rect, T)> {
+    pub(crate) fn seen<T>(&self, what: impl Fn(&Does) -> Option<T>) -> Vec<(Rect, T)> {
         let covers = |does: &Does| {
-            use Does::{Close, Dialog, Nothing, Projects};
-            matches!(does, Nothing | Close | Projects | Dialog)
+            use Does::{Close, Leave, Nothing, Projects};
+            matches!(does, Nothing | Close | Projects | Leave)
         };
         let places = self.places.iter().enumerate();
         let places = places.filter_map(|(at, (area, does))| {

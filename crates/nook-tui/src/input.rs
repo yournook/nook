@@ -413,7 +413,6 @@ impl App {
         };
         let place = self.hits.at(position, steps != 0).cloned();
         match place {
-            Some((_, Does::Dialog)) => self.dialog_mouse(mouse.kind, position),
             Some((area, Does::Text(Place::Agent))) => self.terminal_mouse(mouse, area),
             _ if is_click => self.click(place),
             Some((_, does)) if steps != 0 => self.wheel(&does, steps),
@@ -421,15 +420,6 @@ impl App {
         }
         if is_click {
             self.begin_to_select(position);
-        }
-    }
-
-    /// The mouse over the dialog on top, which has its places in its own hits.
-    fn dialog_mouse(&mut self, kind: MouseEventKind, position: Position) {
-        match self.top() {
-            Top::Form => self.form_mouse(kind, position),
-            Top::ProjectForm => self.project_form_mouse(kind, position),
-            _ => {}
         }
     }
 
@@ -474,12 +464,18 @@ impl App {
             Does::Page => self.open_page_of_window(),
             Does::Topic(topic) => self.help = Some(topic),
             Does::Entry(at) => self.choose_entry(at),
+            Does::Leave => self.leave_dialog(),
+            Does::Pick(at) if self.top() == Top::ProjectForm => self.pick_project(at),
+            does @ (Does::Row(_)
+            | Does::Agent(_)
+            | Does::Method(_)
+            | Does::Tab(_)
+            | Does::Pick(_)) => self.click_in_form(does),
             Does::Nothing
             | Does::Projects
             | Does::Column(_)
             | Does::List
-            | Does::Text(Place::Agent)
-            | Does::Dialog => {}
+            | Does::Text(Place::Agent) => {}
         }
     }
 
@@ -490,6 +486,8 @@ impl App {
             Top::Usage => self.shows_usage = false,
             Top::Number => self.number = None,
             Top::Menu => self.menu = None,
+            Top::Form => self.form = None,
+            Top::ProjectForm => self.project_form = None,
             _ if self.talk.is_some() => self.leave_talk(),
             _ if self.details.is_some() => self.details = None,
             _ => self.closed = None,
@@ -517,6 +515,8 @@ impl App {
         match self.top() {
             Top::Help(topic) => return self.help = Some(topic.step(steps)),
             Top::Number => return self.scroll_number(rows),
+            Top::Form => return self.scroll_form(steps),
+            Top::ProjectForm => return self.scroll_project_form(steps),
             _ => {}
         }
         match does {

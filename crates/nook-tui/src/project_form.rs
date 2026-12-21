@@ -10,13 +10,12 @@ use std::path::{Path, PathBuf};
 use nook_client::text::one_line;
 use nook_core::init::NookToml;
 use nook_core::project::{DisplayName, Project, ProjectName};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEventKind};
-use ratatui::layout::Position;
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::app::{App, Bottom};
 use crate::asker::{Ask, Then, Want, Work};
 use crate::field::Field;
-use crate::form::{KEPT, sentence};
+use crate::form::sentence;
 use crate::space::Space;
 use crate::text::{fit, fold};
 
@@ -444,35 +443,27 @@ impl App {
         }
     }
 
-    pub(crate) fn project_form_mouse(&mut self, kind: MouseEventKind, position: Position) {
-        let (Some(form), Some(hits)) = (&mut self.project_form, &self.hits.project_form) else {
-            return;
-        };
-        match kind {
-            MouseEventKind::Down(MouseButton::Left) => {
-                if hits.cross.contains(position) {
-                    self.project_form = None;
-                } else if !hits.frame.contains(position) {
-                    if !form.has_text() {
-                        self.project_form = None;
-                    } else if !form.sending {
-                        form.error = Some(KEPT.to_owned());
-                    }
-                } else if !form.sending {
-                    let row = hits.rows.iter().find(|(area, _)| area.contains(position));
-                    if let Some(&(_, at)) = row {
-                        form.choose(at);
-                        if let Some(mut form) = self.project_form.take()
-                            && !self.confirm_project_form(&mut form)
-                        {
-                            self.project_form = Some(form);
-                        }
-                    }
-                }
+    /// A click on a repository chooses it and adds it, unless the daemon has not
+    /// answered yet.
+    pub(crate) fn pick_project(&mut self, at: usize) {
+        if let Some(mut form) = self.project_form.take() {
+            if form.sending {
+                self.project_form = Some(form);
+                return;
             }
-            MouseEventKind::ScrollUp if form.change == Change::Add => form.step(-1),
-            MouseEventKind::ScrollDown if form.change == Change::Add => form.step(1),
-            _ => {}
+            form.choose(at);
+            if !self.confirm_project_form(&mut form) {
+                self.project_form = Some(form);
+            }
+        }
+    }
+
+    /// The wheel moves in the list of repositories, also while the daemon is asked.
+    pub(crate) fn scroll_project_form(&mut self, steps: isize) {
+        if let Some(form) = &mut self.project_form
+            && form.change == Change::Add
+        {
+            form.step(steps);
         }
     }
 
@@ -619,6 +610,7 @@ fn said_about_adding(added: &Added, projects: &[(Project, String)]) -> Bottom {
 #[cfg(test)]
 mod tests {
     use crate::fixtures::answers::Asked;
+    use crate::ui::Does;
     use std::path::{Path, PathBuf};
 
     use nook_core::init::NookToml;
@@ -1031,8 +1023,8 @@ mod tests {
     fn the_cross_cancels_and_a_click_beside_a_dialog_with_text_says_what_would_be_lost() {
         let mut app = adding();
         render(&mut app, 120, 34);
-        let hits = app.hits.project_form.as_ref().unwrap();
-        let (cross, outside) = (hits.cross, (0, 33));
+        let (_, cross) = app.hits.window();
+        let outside = (0, 33);
         type_keys(&mut app, "/code");
 
         click(&mut app, outside.0, outside.1);
@@ -1056,9 +1048,7 @@ mod tests {
     fn a_click_on_a_repository_adds_it_and_the_wheel_moves_the_choice() {
         let mut app = adding();
         render(&mut app, 120, 34);
-        let hits = app.hits.project_form.as_ref().unwrap();
-        let (area, at) = hits.rows[2];
-        assert_eq!(at, 2);
+        let area = app.hits.place(&Does::Pick(2)).unwrap();
 
         click(&mut app, area.x + 2, area.y);
 
@@ -1069,10 +1059,18 @@ mod tests {
 
         let mut app = adding();
         render(&mut app, 120, 34);
-        let position = ratatui::layout::Position::new(30, 12);
-        app.project_form_mouse(MouseEventKind::ScrollDown, position);
-        app.project_form_mouse(MouseEventKind::ScrollDown, position);
-        app.project_form_mouse(MouseEventKind::ScrollUp, position);
+        for kind in [
+            MouseEventKind::ScrollDown,
+            MouseEventKind::ScrollDown,
+            MouseEventKind::ScrollUp,
+        ] {
+            app.event(Input::Mouse(MouseEvent {
+                kind,
+                column: 30,
+                row: 12,
+                modifiers: KeyModifiers::NONE,
+            }));
+        }
         assert_eq!(form(&app).at(6), 1);
     }
 

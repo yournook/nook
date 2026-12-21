@@ -167,14 +167,11 @@ fn dialogs(app: &mut App, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
     ui.look = app.look_on_top();
     usage::draw(app, ui, area);
     if app.has_dialog() {
-        ui.hits.push((area, Does::Dialog));
+        // Also where a small window has no room for the dialog.
+        ui.hits.push((area, Does::Nothing));
     }
-    // These note their buttons in the app.
-    std::mem::swap(&mut app.hits.places, ui.hits);
-    let canvas = &mut ui.canvas;
-    let cursor = form_view::draw(app, canvas, area);
-    let cursor = cursor.or(project_form_view::draw(app, canvas, area));
-    std::mem::swap(&mut app.hits.places, ui.hits);
+    let cursor = form_view::draw(app, ui, area);
+    let cursor = cursor.or(project_form_view::draw(app, ui, area));
     menu::draw(app, ui, area);
     help_view::draw(app, ui, area);
     // It can be over a dialog that asks before something is done.

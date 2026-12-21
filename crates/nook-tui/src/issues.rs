@@ -304,6 +304,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use crate::fixtures::answers::Asked;
+    use crate::ui::Does;
     use nook_core::issue::{Issue, OpenIssue, OpenIssues};
     use nook_core::protocol::{Request, Response, Run, RunInteractive};
     use nook_core::subscription::TaskOverview;
@@ -634,7 +635,7 @@ mod tests {
 
         // The tabs can be clicked, and the text is sent without the issue.
         screen(&mut app);
-        let tab = app.hits.form.as_ref().unwrap().tabs[0].0;
+        let tab = app.hits.place(&Does::Tab(false)).unwrap();
         click(&mut app, tab);
         press(&mut app, KeyCode::Enter);
         assert_eq!(started(&mut app), ("My own task".to_owned(), None));
@@ -805,7 +806,9 @@ mod tests {
         }
         shows(&mut app, "#1 ");
         shows(&mut app, "↑ 490  ↓ 0 more");
-        let rows = &app.hits.form.as_ref().unwrap().issues;
+        let rows = app
+            .hits
+            .seen(|does| matches!(does, Does::Pick(_)).then_some(()));
         let (first, count) = (rows[0].0, rows.len());
         assert_eq!(count, 10);
         // Its number shows what is known about it, and chooses nothing.

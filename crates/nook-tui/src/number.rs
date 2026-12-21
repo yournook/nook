@@ -139,15 +139,15 @@ pub(crate) fn link(
 }
 
 /// The same for a number in the `title` of `frame`, as [`titled`] has drawn it.
-pub(crate) fn link_in_title(
-    canvas: &mut Canvas<'_>,
-    look: Look,
-    (frame, title): (Rect, &str),
-    of: &Numbered,
-    hits: &mut Vec<(Rect, Does)>,
-) {
+pub(crate) fn link_in_title(ui: &mut Ui<'_>, (frame, title): (Rect, &str), of: &Numbered) {
     let shown = fit_end(title, usize::from(frame.width).saturating_sub(6));
-    link(canvas, look, (frame.x + 3, frame.y, &shown), of, hits);
+    link(
+        &mut ui.canvas,
+        ui.look,
+        (frame.x + 3, frame.y, &shown),
+        of,
+        ui.hits,
+    );
 }
 
 /// The same for `issue` in the lines of `pager` that name it, as they were drawn in `area`.
@@ -985,7 +985,7 @@ mod tests {
         let mut app = board(NARROW);
         press_keys(&mut app, "n\u{14}");
         drawn(&mut app, NARROW);
-        let cross = app.hits.form.as_ref().unwrap().cross;
+        let (_, cross) = app.hits.window();
         app.show_number(Numbered::Listed(issue(61)));
         let without = drawn(&mut app, NARROW);
         let frame = frame(&app);
@@ -1040,7 +1040,12 @@ mod tests {
             let mut canvas = Canvas::new(&mut buffer);
             let style = app.theme.fg(Hue::Line);
             parts::titled(&mut canvas, area, &THIN, style, (title, style));
-            link_in_title(&mut canvas, app.look(), (area, title), &of, &mut hits);
+            let mut ui = Ui {
+                canvas,
+                look: app.look(),
+                hits: &mut hits,
+            };
+            link_in_title(&mut ui, (area, title), &of);
             assert_eq!(hits.len(), 1, "{title}");
             let found = cells(&buffer, hits[0].0);
             assert_eq!(found, "issue #52", "{title}: {}", text(&buffer));

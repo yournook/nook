@@ -20,8 +20,7 @@ use nook_core::status::TaskReport;
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 use nook_core::worktree::DropOutcome;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
-use ratatui::layout::Position;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::action::{Action, was_rejected};
 use crate::app::{App, Bottom, Group, Link};
@@ -30,6 +29,7 @@ use crate::card::needs_you;
 use crate::field::Field;
 use crate::issues::{Picker, Way};
 use crate::reader::Reading;
+use crate::ui::Does;
 
 /// What a dialog says when a click beside it would close it and lose what the user
 /// wrote.
@@ -1277,60 +1277,66 @@ impl App {
         }
     }
 
-    pub(crate) fn form_mouse(&mut self, kind: MouseEventKind, position: Position) {
-        let (Some(form), Some(hits)) = (&mut self.form, &self.hits.form) else {
+    /// Does what a click on a part of the open dialog does. Nothing changes while the
+    /// daemon has not answered.
+    pub(crate) fn click_in_form(&mut self, does: Does) {
+        self.change_form(|app, form| {
+            if form.sending {
+                return false;
+            }
+            match does {
+                Does::Tab(issues) => app.show_tab(form, issues),
+                Does::Pick(at) => {
+                    form.picker.at = at;
+                    return app.pick(form);
+                }
+                Does::Row(row) => {
+                    form.row = Some(row);
+                    form.pull_request.draft ^= row == Row::Draft;
+                    form.talks ^= row == Row::Talk;
+                }
+                // They are in their rows.
+                Does::Agent(agent) => {
+                    form.row = Some(Row::Agent);
+                    form.chosen = Some(agent);
+                }
+                Does::Method(method) => {
+                    form.row = Some(Row::Method);
+                    form.merge.chosen = Some(method);
+                }
+                _ => {}
+            }
+            false
+        });
+    }
+
+    /// A click beside the open dialog closes it, unless it has something that the user
+    /// wrote.
+    pub(crate) fn leave_dialog(&mut self) {
+        let (has_text, sending, error) = match (&mut self.form, &mut self.project_form) {
+            (Some(form), _) => (form.has_text(), form.sending, &mut form.error),
+            (None, Some(form)) => (form.has_text(), form.sending, &mut form.error),
+            (None, None) => return,
+        };
+        if !has_text {
+            self.form = None;
+            self.project_form = None;
+        } else if !sending {
+            *error = Some(KEPT.to_owned());
+        }
+    }
+
+    /// The wheel over the open dialog moves its list, or its reasons.
+    pub(crate) fn scroll_form(&mut self, steps: isize) {
+        let Some(form) = &mut self.form else {
             return;
         };
-        match kind {
-            MouseEventKind::Down(MouseButton::Left) => {
-                if hits.cross.contains(position) {
-                    self.form = None;
-                } else if !hits.frame.contains(position) {
-                    if !form.has_text() {
-                        self.form = None;
-                    } else if !form.sending {
-                        form.error = Some(KEPT.to_owned());
-                    }
-                } else if !form.sending {
-                    let mut tabs = hits.tabs.iter();
-                    let tab = tabs.find(|(area, _)| area.contains(position));
-                    let mut issues = hits.issues.iter();
-                    let issue = issues.find(|(area, _)| area.contains(position));
-                    if let Some(&(_, issues)) = tab {
-                        self.change_form(|app, form| {
-                            app.show_tab(form, issues);
-                            false
-                        });
-                        return;
-                    }
-                    if let Some(&(_, at)) = issue {
-                        self.change_form(|app, form| {
-                            form.picker.at = at;
-                            app.pick(form)
-                        });
-                        return;
-                    }
-                    let row = hits.rows.iter().find(|(area, _)| area.contains(position));
-                    if let Some(&(_, row)) = row {
-                        form.row = Some(row);
-                        form.pull_request.draft ^= row == Row::Draft;
-                        form.talks ^= row == Row::Talk;
-                    }
-                    let agent = hits.agents.iter().find(|(area, _)| area.contains(position));
-                    if let Some((_, agent)) = agent {
-                        form.chosen = Some(agent.clone());
-                    }
-                    let mut methods = hits.methods.iter();
-                    if let Some(&(_, method)) = methods.find(|(area, _)| area.contains(position)) {
-                        form.merge.chosen = Some(method);
-                    }
-                }
-            }
-            MouseEventKind::ScrollUp if form.way == Way::Pick => form.picker.step(-1),
-            MouseEventKind::ScrollDown if form.way == Way::Pick => form.picker.step(1),
-            MouseEventKind::ScrollUp => form.scroll = form.scroll.saturating_sub(1),
-            MouseEventKind::ScrollDown => form.scroll += 1,
-            _ => {}
+        if form.way == Way::Pick {
+            form.picker.step(steps);
+        } else if steps < 0 {
+            form.scroll = form.scroll.saturating_sub(1);
+        } else {
+            form.scroll += 1;
         }
     }
 }
@@ -1557,6 +1563,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
 #[cfg(test)]
 mod tests {
     use crate::asker::{Got, Then};
+    use crate::ui::Does;
     use nook_core::event::Verdict;
     use nook_core::fix::FixPlan;
     use nook_core::protocol::{
@@ -2014,11 +2021,7 @@ mod tests {
 
         let mut app = ready_to_merge("m");
         give_merge_plan(&mut app, Ok(merge_plan()));
-        let methods = &app.hits.form.as_ref().unwrap().methods;
-        let (area, _) = methods
-            .iter()
-            .find(|(_, method)| *method == Rebase)
-            .unwrap();
+        let area = app.hits.place(&Does::Method(Rebase)).unwrap();
         let (x, y) = (area.x + 1, area.y);
         click(&mut app, x, y);
         press(&mut app, KeyCode::Enter);
@@ -2950,12 +2953,7 @@ mod tests {
 
         press(&mut app, KeyCode::Tab);
         let (at, shown) = cursor(&mut app);
-        let rows = &app.hits.form.as_ref().unwrap().rows;
-        let text = rows
-            .iter()
-            .find(|(_, row)| *row == super::Row::Text)
-            .unwrap()
-            .0;
+        let text = app.hits.place(&Does::Row(super::Row::Text)).unwrap();
         assert!(text.contains(at), "{at:?} {text:?} {shown}");
     }
 
@@ -3013,9 +3011,7 @@ mod tests {
                 };
                 give_draft(&mut app, Ok(draft));
                 let shown = screen(&mut app, size);
-                let hits = app.hits.form.as_ref().unwrap();
-                let mut all = hits.rows.iter();
-                let text = all.find(|(_, row)| *row == super::Row::Text).unwrap().0;
+                let text = app.hits.place(&Does::Row(super::Row::Text)).unwrap();
                 assert_eq!(text.height, rows, "{body:?} {size:?}: {shown}");
                 assert!(shown.contains(&body[body.len() - 1..]), "{shown}");
             }
@@ -3035,7 +3031,7 @@ mod tests {
                 };
                 give_draft(&mut app, Ok(draft));
                 let buffer = render(&mut app, size.0, size.1);
-                let frame = app.hits.form.as_ref().unwrap().frame;
+                let (frame, _) = app.hits.window();
                 let right = frame.right() - 1;
                 let edge = buffer[(right, frame.y + 1)].symbol().to_owned();
                 assert_ne!(edge, " ");
@@ -3076,8 +3072,7 @@ mod tests {
                     let shown = screen(&mut app, size);
                     assert!(shown.contains("esc cancel"), "{key}: {shown}");
 
-                    let hits = app.hits.form.as_ref().unwrap();
-                    let (frame, cross) = (hits.frame, hits.cross);
+                    let (frame, cross) = app.hits.window();
                     match way_out {
                         "esc" => press(&mut app, KeyCode::Esc),
                         "the button" => {
@@ -3349,7 +3344,7 @@ mod tests {
             give_agents(&mut app, &["claude"]);
             if by_mouse {
                 render(&mut app, 120, 34);
-                let row = app.hits.form.as_ref().unwrap().rows[2].0;
+                let row = app.hits.place(&Does::Row(super::Row::Talk)).unwrap();
                 click_on(&mut app, row);
             } else {
                 for _ in 0..2 {
@@ -3389,8 +3384,8 @@ mod tests {
         give_agents(&mut app, &["claude", "codex"]);
         type_keys(&mut app, "Fix it");
         render(&mut app, 120, 34);
-        let hits = app.hits.form.as_ref().unwrap();
-        let (agent, branch) = (hits.agents[1].0, hits.rows[3].0);
+        let agent = app.hits.place(&Does::Agent("codex".to_owned())).unwrap();
+        let branch = app.hits.place(&Does::Row(super::Row::Branch)).unwrap();
 
         click_on(&mut app, agent);
         click(&mut app, branch.x + 10, branch.y);

@@ -529,7 +529,7 @@ fn draw_text(
     let title = format!("{}{stream}", item.title);
     let mut inside = ui.titled(area, (&THIN, border), (&title, Hue::Blue));
     if let Some(number) = &item.number {
-        link_in_title(&mut ui.canvas, ui.look, (area, &title), number, ui.hits);
+        link_in_title(ui, (area, &title), number);
     }
     let room = inside.inset();
     if room.is_empty() {

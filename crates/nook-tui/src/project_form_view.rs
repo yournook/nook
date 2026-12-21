@@ -5,12 +5,13 @@ use ratatui::layout::Rect;
 use ratatui::style::Style;
 
 use crate::app::App;
-use crate::canvas::{Canvas, THIN};
+use crate::canvas::Canvas;
 use crate::form_view::{VALUE_AT, WIDTH, centered, field};
-use crate::parts::{Button, Look, buttons, cross, edge_hint, error_below_list, row_ground, titled};
+use crate::parts::{Button, Look, buttons, edge_hint, error_below_list, row_ground};
 use crate::project_form::{Change, PATH_HINT, ProjectForm};
 use crate::text::{fit, fit_end, wrap_words};
 use crate::theme::{Hue, Theme};
+use crate::ui::{Does, Ui};
 
 /// How tall the dialog that adds a project is.
 const ADD_HEIGHT: u16 = 17;
@@ -31,56 +32,23 @@ const ERROR_ROWS: usize = 4;
 /// What the dialog that adds a project says above its field.
 const NOTE: &str = "A Git repository on this computer. Find it, or write its path.";
 
-/// Where the parts of a dialog about a project were drawn the last time, for the
-/// mouse.
-#[derive(Debug)]
-pub(crate) struct ProjectFormHits {
-    pub(crate) frame: Rect,
-    pub(crate) cross: Rect,
-    /// The rows of the repositories, with their places among the rows.
-    pub(crate) rows: Vec<(Rect, usize)>,
-}
-
 /// Draws the open dialog about a project in the middle of `screen`. Returns where
 /// the cursor belongs, if it has a field.
-pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) -> Option<(u16, u16)> {
+pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16, u16)> {
     let mut form = app.project_form.take()?;
     let cursor = match form.change {
-        Change::Add => draw_add(app, &mut form, canvas, screen),
-        Change::Rename(_) | Change::Remove(_) => draw_about(app, &mut form, canvas, screen),
+        Change::Add => draw_add(app, &mut form, ui, screen),
+        Change::Rename(_) | Change::Remove(_) => draw_about(app, &mut form, ui, screen),
     };
     app.project_form = Some(form);
     cursor
-}
-
-/// The frame of a dialog with its title, its cross, and its background.
-fn open_frame(
-    canvas: &mut Canvas<'_>,
-    look: Look,
-    frame: Rect,
-    (title, hue): (&str, Hue),
-) -> ProjectFormHits {
-    let theme = look.theme;
-    canvas.fill(frame, theme.ground(Hue::Panel));
-    titled(
-        canvas,
-        frame,
-        &THIN,
-        theme.edge(hue),
-        (title, theme.bold(hue)),
-    );
-    ProjectFormHits {
-        frame,
-        cross: cross(canvas, look, frame),
-        rows: Vec::new(),
-    }
 }
 
 /// The dialog that finds a repository to add.
 fn draw_add(
     app: &mut App,
     form: &mut ProjectForm,
-    canvas: &mut Canvas<'_>,
+    ui: &mut Ui<'_>,
     screen: Rect,
 ) -> Option<(u16, u16)> {
     let look = app.look_on_top();
@@ -91,8 +59,9 @@ fn draw_add(
         return None;
     }
     let frame = centered(screen, width, height);
-    let mut canvas = canvas.within(frame);
-    let mut hits = open_frame(&mut canvas, look, frame, ("Add a project", Hue::Blue));
+    let mut ui = ui.within(frame);
+    ui.form(screen, frame, ("Add a project", Hue::Blue), None);
+    let Ui { canvas, hits, .. } = &mut ui;
     let row = |y: u16| Rect {
         x: frame.x + 2,
         y: frame.y + y,
@@ -124,7 +93,7 @@ fn draw_add(
             height: listed,
             ..row(5)
         };
-        repositories(form, &mut canvas, look, area, &mut hits);
+        repositories(form, &mut canvas, look, area, hits);
         let style = theme.bold(Hue::Red);
         for (line, y) in error.iter().zip(errors_at..) {
             canvas.put(frame.x + 2, y, line, style);
@@ -137,20 +106,14 @@ fn draw_add(
         rows.saturating_sub(form.first_row + visible),
     );
     if first + below > 0 {
-        edge_hint(
-            &mut canvas,
-            frame,
-            &format!("↑ {first}  ↓ {below} more"),
-            theme,
-        );
+        edge_hint(canvas, frame, &format!("↑ {first}  ↓ {below} more"), theme);
     }
     let adds = (rows > 0).then(|| Button::new(KeyCode::Enter, "enter", "add").filled(Hue::Blue));
     let hint = Some("↑ ↓  choose");
-    last_row(app, form, &mut canvas, look, last, (adds, hint, Hue::Blue));
+    last_row(form, (canvas, look, hits), last, (adds, hint, Hue::Blue));
     if form.sending {
         cursor = None;
     }
-    app.hits.project_form = Some(hits);
     cursor
 }
 
@@ -160,7 +123,7 @@ fn repositories(
     canvas: &mut Canvas<'_>,
     look: Look,
     area: Rect,
-    hits: &mut ProjectFormHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) {
     let theme = look.theme;
     let dim = theme.fg(Hue::Dim);
@@ -194,7 +157,7 @@ fn repositories(
             height: 1,
         };
         row_ground(&mut canvas, look, line, chosen);
-        hits.rows.push((line, index));
+        hits.push((line, Does::Pick(index)));
         let (name, path) = form.texts(row);
         let style = if chosen {
             theme.bold(Hue::Text)
@@ -279,7 +242,7 @@ fn about(form: &ProjectForm, theme: Theme, room: usize) -> About {
 fn draw_about(
     app: &mut App,
     form: &mut ProjectForm,
-    canvas: &mut Canvas<'_>,
+    ui: &mut Ui<'_>,
     screen: Rect,
 ) -> Option<(u16, u16)> {
     let look = app.look_on_top();
@@ -311,8 +274,9 @@ fn draw_about(
         return None;
     }
     let frame = centered(screen, width, height);
-    let mut canvas = canvas.within(frame);
-    let hits = open_frame(&mut canvas, look, frame, (&title, hue));
+    let mut ui = ui.within(frame);
+    ui.form(screen, frame, (&title, hue), None);
+    let Ui { canvas, hits, .. } = &mut ui;
     let buttons_at = frame.bottom().saturating_sub(2);
     let errors_at = buttons_at.saturating_sub(len(error.len()));
     let mut cursor = None;
@@ -355,11 +319,10 @@ fn draw_about(
         height: 1,
     };
     let main = Button::new(KeyCode::Enter, "enter", verb).filled(hue);
-    last_row(app, form, &mut canvas, look, last, (Some(main), None, hue));
+    last_row(form, (canvas, look, hits), last, (Some(main), None, hue));
     if form.sending {
         cursor = None;
     }
-    app.hits.project_form = Some(hits);
     cursor
 }
 
@@ -374,10 +337,8 @@ enum Line {
 
 /// Draws the buttons and the keys of the dialog, or that it waits for the thread.
 fn last_row(
-    app: &mut App,
     form: &ProjectForm,
-    canvas: &mut Canvas<'_>,
-    look: Look,
+    (canvas, look, hits): (&mut Canvas<'_>, Look, &mut Vec<(Rect, Does)>),
     last: Rect,
     (main, hint, hue): (Option<Button>, Option<&str>, Hue),
 ) {
@@ -395,7 +356,7 @@ fn last_row(
         .into_iter()
         .chain([Button::new(KeyCode::Esc, "esc", "cancel")])
         .collect();
-    let used = buttons(canvas, look, last, &all, &mut app.hits.places);
+    let used = buttons(canvas, look, last, &all, hits);
     if let Some(hint) = hint {
         let room = usize::from(last.width.saturating_sub(used + 1));
         canvas.put(

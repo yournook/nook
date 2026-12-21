@@ -546,3 +546,29 @@ async fn a_submodule_that_was_filled_in_cannot_be_emptied() {
         }
     }
 }
+
+/// `ignore = all` keeps the submodule out of most of what Git prints.
+#[tokio::test]
+async fn another_commit_of_a_submodule_is_a_change_whatever_gitmodules_says() {
+    let protect = "[[protect]]\npaths = [\"sub\"]\nreason = \"vendored\"\n";
+    let fixture = Fixture::with(protect, &["true"]);
+    let modules = "[submodule \"sub\"]\npath = sub\nurl = ../other\nignore = all\n";
+    fixture.repo.write(".gitmodules", modules);
+    fixture.repo.git(&["add", ".gitmodules"]);
+    let (other, commit) = other_repository(&fixture, "other");
+    add_submodule(&fixture.repo, "sub", &commit);
+    let newer = other.write("file", "y\n").commit("newer");
+
+    let task = fixture
+        .run(&format!(
+            "git update-index --cacheinfo 160000,{newer},sub; git commit -qm newer"
+        ))
+        .await;
+
+    let reason = &task.reason;
+    assert_eq!(task.state, TaskState::NeedsReview, "{reason}");
+    assert!(
+        reason.contains("the protected file sub changed"),
+        "{reason}"
+    );
+}

@@ -41,6 +41,10 @@ use crate::task_git::TaskGitError;
 use crate::task_log::TaskLogError;
 use crate::transition::Trigger;
 
+/// Without it, Git leaves out a submodule that has `ignore = all` in `.gitmodules`, which
+/// the agent can write.
+const ALL_SUBMODULES: &str = "--ignore-submodules=none";
+
 /// Commits the changes left in the worktree of `task`, if there are any, and
 /// records and returns the commit to verify and its diff summary. The whole diff
 /// goes to the file `diff`, which only its owner can read. The file is empty if
@@ -140,7 +144,7 @@ pub(crate) fn commit(
     git.refuse_new_repositories(base_commit)?;
 
     let created = git
-        .find(&["diff-index", "--cached", "--quiet", "HEAD"])?
+        .find(&["diff-index", "--cached", "--quiet", ALL_SUBMODULES, "HEAD"])?
         .is_none();
     if created {
         git.run(&[
@@ -178,6 +182,7 @@ fn diff_summary(git: &TaskGit, base_commit: String, commit: &str) -> Result<Diff
         "-z",
         "--numstat",
         "--no-renames",
+        ALL_SUBMODULES,
         &base_commit,
         commit,
     ])?;

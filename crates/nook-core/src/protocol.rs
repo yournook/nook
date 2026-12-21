@@ -979,6 +979,24 @@ mod tests {
     }
 
     #[test]
+    fn a_new_task_is_either_a_prompt_or_a_conversation() {
+        let run = |work: &str| format!(r#"{{"type":"run","project":"app"{work}}}"#);
+        for (work, refused) in [
+            ("", Some("needs a `prompt` or a `conversation`")),
+            (r#","prompt":"p","conversation":null"#, Some("not both")),
+            (r#","prompt":"p""#, None),
+            (r#","conversation":null"#, None),
+            (r#","conversation":"p""#, None),
+        ] {
+            let read = serde_json::from_str::<Request>(&run(work));
+            match refused {
+                Some(why) => assert!(read.unwrap_err().to_string().contains(why), "{work}"),
+                None => assert!(read.is_ok(), "{work}: {read:?}"),
+            }
+        }
+    }
+
+    #[test]
     fn a_line_that_is_not_utf8_is_invalid_json() {
         let response = handle_bytes(&mut Session::new(), &[b'{', 0xff, 0xfe]);
 

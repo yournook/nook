@@ -19,13 +19,44 @@ use crate::transition::Trigger;
 /// What the agent of a new task is started for. In [`Request::Run`] it is the field
 /// `prompt` or the field `conversation`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case", try_from = "WorkFields")]
 pub enum Work {
     /// To do what the user wrote on its own.
     Prompt(String),
     /// To talk to the user on a terminal, which [`Request::Attach`] gives access to,
     /// perhaps about what the user wrote first.
     Conversation(Option<String>),
+}
+
+/// The fields of [`Work`] as a request has them: exactly one of the two.
+#[derive(Deserialize)]
+struct WorkFields {
+    prompt: Option<String>,
+    /// There if the field is, also if it is `null`.
+    #[serde(default, deserialize_with = "present")]
+    conversation: Option<Talk>,
+}
+
+/// The field `conversation`: what the user wrote first, if anything.
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct Talk(Option<String>);
+
+fn present<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Talk>, D::Error> {
+    Talk::deserialize(deserializer).map(Some)
+}
+
+impl TryFrom<WorkFields> for Work {
+    type Error = &'static str;
+
+    fn try_from(fields: WorkFields) -> Result<Self, Self::Error> {
+        match (fields.prompt, fields.conversation) {
+            (Some(prompt), None) => Ok(Self::Prompt(prompt)),
+            (None, Some(Talk(prompt))) => Ok(Self::Conversation(prompt)),
+            (None, None) => Err("a task needs a `prompt` or a `conversation`"),
+            (Some(_), Some(_)) => Err("a task has a `prompt` or a `conversation`, not both"),
+        }
+    }
 }
 
 /// What a client asks for when it creates a task, with [`Request::Run`].

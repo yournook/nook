@@ -1,7 +1,7 @@
 //! `nook status`: show the tasks of a project, as text or as JSON.
 
 use std::fmt::Write as _;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use anyhow::Context;
 use nook_core::config::OnFail;
@@ -21,7 +21,7 @@ use nook_core::task::{TaskId, TaskState};
 use serde::Serialize;
 
 use nook_client as client;
-use nook_client::text::one_line;
+use nook_client::text::{WAITS_FOR_YOU, one_line, quiet};
 
 use crate::{current_project, terminal};
 
@@ -70,7 +70,7 @@ pub fn status(id: Option<TaskId>, closed: bool, json: bool) -> anyhow::Result<()
         if json {
             to_json(&project, One { task })?
         } else {
-            details(&task)
+            details(&task, SystemTime::now())
         }
     } else {
         let mut tasks = connection.tasks(project.name.clone())?;
@@ -138,7 +138,7 @@ fn list(project: &str, tasks: &[TaskReport]) -> String {
     let mut text = if open.is_empty() {
         format!("the project \"{project}\" has no open tasks\n")
     } else {
-        rows(&open)
+        rows(&open, SystemTime::now())
     };
     if !closed.is_empty() {
         let plural = if closed.len() == 1 { "" } else { "s" };
@@ -158,23 +158,51 @@ fn closed_list(project: &str, tasks: &[TaskReport]) -> String {
             one_line(project)
         );
     }
-    rows(&tasks.iter().collect::<Vec<_>>())
+    rows(&tasks.iter().collect::<Vec<_>>(), SystemTime::now())
 }
 
-fn rows(tasks: &[&TaskReport]) -> String {
+fn rows(tasks: &[&TaskReport], now: SystemTime) -> String {
     let header = ["ID", "STATE", "BRANCH", "REASON"].map(str::to_owned);
     let rows = tasks.iter().map(|task| {
         [
             task.id.to_string(),
             task.state.to_string(),
             one_line(&task.branch),
-            match &task.waiting_check {
-                Some(waiting) => one_line(&waiting.to_string()),
-                None => one_line(&task.reason),
-            },
+            short_reason(task, now),
         ]
     });
     table("", &[header].into_iter().chain(rows).collect::<Vec<_>>())
+}
+
+/// What the task waits for, or why it is in its state and how long it has been quiet.
+fn short_reason(task: &TaskReport, now: SystemTime) -> String {
+    if let Some(waiting) = &task.waiting_check {
+        return one_line(&waiting.to_string());
+    }
+    if task.waits_for_user() {
+        return WAITS_FOR_YOU.to_owned();
+    }
+    let reason = one_line(&task.reason);
+    match quiet(task, now) {
+        Some(quiet) => format!("{reason} · {quiet}"),
+        None => reason,
+    }
+}
+
+/// What the agent or the gate that runs is doing, if there is something to say about it.
+fn activity(task: &TaskReport, now: SystemTime) -> Option<String> {
+    let waits = task.waits_for_user().then(|| WAITS_FOR_YOU.to_owned());
+    let facts: Vec<_> = waits.into_iter().chain(quiet(task, now)).collect();
+    (!facts.is_empty()).then(|| facts.join(" · "))
+}
+
+/// How many runs a task had, and which one its state is from if that is not the last.
+fn runs_line(details: &TaskDetails) -> Option<String> {
+    let runs = details.runs;
+    match details.back_in_run {
+        Some(run) => Some(format!("{runs}, nothing happened after run {run}")),
+        None => (runs > 1).then(|| runs.to_string()),
+    }
 }
 
 fn agent_line(agent: &str, interactive: bool) -> String {
@@ -228,7 +256,7 @@ fn pull_request_facts(details: &TaskDetails) -> Vec<(&'static str, String)> {
     facts.into_iter().flatten().collect()
 }
 
-fn details(details: &TaskDetails) -> String {
+fn details(details: &TaskDetails, now: SystemTime) -> String {
     let TaskDetails {
         task,
         worktree,
@@ -240,7 +268,8 @@ fn details(details: &TaskDetails) -> String {
         agent_prompt: _,
         agent_runs,
         commit,
-        runs,
+        runs: _,
+        back_in_run: _,
         checks: _,
         unfinished_checks: _,
         limits: _,
@@ -259,6 +288,10 @@ fn details(details: &TaskDetails) -> String {
     let waiting = task.waiting_check.as_ref().map(ToString::to_string);
     if let Some(waiting) = &waiting {
         facts.insert(0, ["waiting", waiting]);
+    }
+    let activity = activity(task, now);
+    if let Some(activity) = &activity {
+        facts.insert(0, ["activity", activity]);
     }
     let worktree = worktree.to_string_lossy();
     if task.state != TaskState::Queued && !task.state.is_closed() {
@@ -283,9 +316,9 @@ fn details(details: &TaskDetails) -> String {
     }
     let on_github = pull_request_facts(details);
     facts.extend(on_github.iter().map(|(name, text)| [*name, text]));
-    let runs_text = runs.to_string();
-    if *runs > 1 {
-        facts.push(["runs", &runs_text]);
+    let runs = runs_line(details);
+    if let Some(runs) = &runs {
+        facts.push(["runs", runs]);
     }
     let facts: Vec<_> = facts.iter().map(|fact| fact.map(one_line)).collect();
     let mut text = format!("task {} {}\n{}", task.id, task.state, table("  ", &facts));
@@ -561,9 +594,53 @@ mod tests {
         Checks, Mergeability, Open, Problem, PullRequestState, PullRequestStatus, Readiness, Rules,
         Stop,
     };
-    use nook_core::status::AgentReport;
+    use std::time::{Duration, UNIX_EPOCH};
 
-    use super::{agent_sections, pull_request_line};
+    use nook_core::activity::Activity;
+    use nook_core::status::{AgentReport, TaskReport};
+    use nook_core::task::{TaskId, TaskState};
+
+    use super::{activity, agent_sections, pull_request_line, rows};
+
+    #[test]
+    fn a_task_says_that_it_waits_or_how_long_it_is_quiet() {
+        let printed = UNIX_EPOCH + Duration::from_hours(1);
+        let now = printed + Duration::from_mins(4);
+        let task = |last_output, waits_for_user| TaskReport {
+            id: TaskId::new(1).expect("the ID is valid"),
+            branch: "nook/1".to_owned(),
+            state: TaskState::Running,
+            reason: "ready".to_owned(),
+            waiting_check: None,
+            activity: Some(Activity {
+                last_output: Some(last_output),
+                waits_for_user,
+            }),
+        };
+        let lines = |task: &TaskReport| {
+            let rows = rows(&[task], now);
+            let row = rows.lines().nth(1).expect("the task has a row").to_owned();
+            (row, activity(task, now))
+        };
+        let expected = |reason: &str, activity: Option<&str>| {
+            let row = format!("1   running  nook/1  {reason}");
+            (row, activity.map(str::to_owned))
+        };
+
+        assert_eq!(lines(&task(now, false)), expected("ready", None));
+        assert_eq!(
+            lines(&task(printed, false)),
+            expected("ready · quiet 4m", Some("quiet 4m"))
+        );
+        assert_eq!(
+            lines(&task(now, true)),
+            expected("waits for you", Some("waits for you"))
+        );
+        assert_eq!(
+            lines(&task(printed, true)),
+            expected("waits for you", Some("waits for you · quiet 4m"))
+        );
+    }
 
     #[test]
     fn a_note_says_which_run_left_it_if_there_are_several() {

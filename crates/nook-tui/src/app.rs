@@ -86,10 +86,12 @@ impl Group {
     pub(crate) const LIST: [Self; 4] = [Self::NeedsYou, Self::Working, Self::Queued, Self::Ready];
 
     /// The group of a task, or `None` for a task that is not on the board. A task that
-    /// passed needs the user as long as its pull request does.
+    /// passed needs the user as long as its pull request does, and one that runs as long
+    /// as its agent waits for them.
     pub(crate) fn of(overview: &TaskOverview) -> Option<Self> {
         match overview.task.state {
             TaskState::Queued => Some(Self::Queued),
+            TaskState::Running if overview.task.waits_for_user() => Some(Self::NeedsYou),
             TaskState::Preparing | TaskState::Running | TaskState::Verifying => Some(Self::Working),
             TaskState::NeedsReview | TaskState::Failed | TaskState::Error => Some(Self::NeedsYou),
             TaskState::Passed if !overview.pull_request_problems().is_empty() => {
@@ -134,6 +136,8 @@ pub(crate) struct Board {
     columns: [Vec<TaskId>; 4],
     /// How many tasks are closed, so that they are not on the board.
     pub(crate) closed: usize,
+    /// How many tasks have a slot. One whose agent waits for the user has it too.
+    pub(crate) running: usize,
 }
 
 impl Board {
@@ -146,19 +150,26 @@ impl Board {
                 Some(group) => board.columns[group.column()].push(overview.task.id),
                 None => board.closed += 1,
             }
+            if matches!(
+                overview.task.state,
+                TaskState::Preparing | TaskState::Running | TaskState::Verifying
+            ) {
+                board.running += 1;
+            }
         }
         // The tasks come by ascending ID. The ones that wait for a slot start
         // in that order, and every other group shows the newest first.
         for group in [Group::Working, Group::Ready] {
             board.columns[group.column()].reverse();
         }
-        // What only waits for a decision comes first, a pull request that needs
-        // the user among it, then what failed a gate, and then what went wrong.
+        // What only waits for a decision or an answer comes first, a pull request that
+        // needs the user among it, then what failed a gate, and then what went wrong.
         needs_you.sort_by_key(|overview| {
-            let is_decision =
-                overview.task.state == TaskState::NeedsReview || waits_on_pull_request(overview);
+            let waits = overview.task.state == TaskState::NeedsReview
+                || overview.task.waits_for_user()
+                || waits_on_pull_request(overview);
             (
-                !is_decision,
+                !waits,
                 overview.task.state == TaskState::Error,
                 std::cmp::Reverse(overview.task.id),
             )
@@ -504,13 +515,17 @@ impl App {
         let project = space.project.clone();
         let mut begins_to_need_you = false;
         let talked = |id| space.live.task(id).is_some_and(|task| task.interactive);
+        let on_screen = self.talk.as_ref().filter(|_| is_shown).map(|it| it.task);
         // What a snapshot shows already waited, or began to while nobody listened.
-        let is_news = matches!(
-            &update,
-            Update::Message(Response::Event(recorded))
-                if !matches!(&recorded.event, Event::StateChanged(change)
+        let is_news = match &update {
+            Update::Message(Response::Event(recorded)) => {
+                !matches!(&recorded.event, Event::StateChanged(change)
                     if change.is_by_user(talked(recorded.task)))
-        );
+            }
+            // The user sees it.
+            Update::Message(Response::Activity { task, .. }) => on_screen != Some(*task),
+            _ => false,
+        };
         match update {
             Update::Message(Response::Error { message, .. }) => space.link = Link::Lost(message),
             Update::Message(message) => {
@@ -885,6 +900,7 @@ fn contains(overview: &TaskOverview, needle: &str, now: SystemTime) -> bool {
 mod tests {
     use std::time::UNIX_EPOCH;
 
+    use nook_core::activity::Activity;
     use nook_core::event::{Event, RecordedEvent, StateChanged};
     use nook_core::project::ProjectName;
     use nook_core::protocol::Response;
@@ -893,7 +909,7 @@ mod tests {
 
     use super::{App, Bottom, Link, Update};
     use crate::asker::{Answer, Ask};
-    use crate::fixtures::{give_results, press_keys, results, spaces, task};
+    use crate::fixtures::{act, give_results, press_keys, results, spaces, task};
     use crate::form::Purpose;
     use crate::reader::Read;
     use crate::session::Command;
@@ -947,6 +963,7 @@ mod tests {
                 decision: None,
                 retry: None,
                 interrupted: false,
+                back_from: None,
                 more_time: Vec::new(),
             }),
         })))
@@ -1043,6 +1060,29 @@ mod tests {
 
         assert!(app.details.as_ref().unwrap().known().is_none());
         assert_ne!(app.wanted().unwrap().revision, revision);
+    }
+
+    #[test]
+    fn what_an_agent_prints_leaves_the_results_as_they_are_and_marks_a_hidden_project() {
+        let mut app = two_projects(&[(1, TaskState::Running)], &[(1, TaskState::Running)]);
+        app.open_details();
+        app.settle_details();
+        let revision = app.wanted().unwrap().revision;
+        act(&mut app, 1, 0, false);
+        assert_eq!(app.wanted().unwrap().revision, revision);
+
+        for waits_for_user in [false, true] {
+            let message = Response::Activity {
+                task: id(1),
+                activity: Activity {
+                    last_output: Some(UNIX_EPOCH),
+                    waits_for_user,
+                },
+            };
+            app.daemon(WEB, Update::Message(message));
+            let web = app.spaces.by_number_mut(WEB).unwrap();
+            assert_eq!(web.is_marked, waits_for_user);
+        }
     }
 
     #[test]
@@ -1243,15 +1283,19 @@ mod tests {
 
 #[cfg(test)]
 mod pull_request_tests {
+    use std::time::Duration;
+
+    use nook_core::activity::Activity;
+    use nook_core::protocol::Response;
     use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
     use nook_core::subscription::TaskOverview;
     use nook_core::task::{TaskId, TaskState};
     use ratatui::crossterm::event::{Event, KeyCode};
 
-    use super::{Board, Group};
+    use super::{App, Board, Group, Update};
     use crate::fixtures::{
-        app, conflicting, github, in_state, observe, put, render, task, text, with_check,
-        with_review, with_status,
+        act, app, conflicting, from_daemon, github, in_state, now, observe, put, render, render_at,
+        task, text, with_check, with_review, with_status,
     };
     use crate::theme::Scheme;
 
@@ -1366,6 +1410,73 @@ mod pull_request_tests {
 
         assert_eq!(app.spaces.shown().selected, TaskId::new(2));
         assert_eq!(ids(&app.spaces.shown().board(), Group::NeedsYou), [2, 1]);
+    }
+
+    /// Whether the board shows `needle` `seconds` after [`now`].
+    fn shows(app: &mut App, seconds: u64, needle: &str, size: (u16, u16)) -> bool {
+        let at = now() + Duration::from_secs(seconds);
+        let screen = text(render_at(app, at, size).backend().buffer());
+        screen.contains(needle)
+    }
+
+    #[test]
+    fn a_card_says_that_the_agent_is_quiet_after_a_minute_until_it_prints_again() {
+        for size in [(80, 24), (120, 34)] {
+            let running = task(1, TaskState::Running, "setup finished", 600);
+            let mut app = app(Scheme::Plain, vec![running]);
+            assert!(!shows(&mut app, 3600, "quiet", size), "it never printed");
+
+            act(&mut app, 1, 0, false);
+            assert!(!shows(&mut app, 59, "quiet", size));
+            assert!(shows(&mut app, 60, "the agent works · quiet 1m", size));
+            assert!(shows(&mut app, 240, "the agent works · quiet 4m", size));
+
+            app.clock = now() + Duration::from_secs(240);
+            let printed = Response::Activity {
+                task: TaskId::new(1).unwrap(),
+                activity: Activity {
+                    last_output: Some(app.clock),
+                    waits_for_user: false,
+                },
+            };
+            from_daemon(&mut app, Update::Message(printed));
+            assert!(!shows(&mut app, 240, "quiet", size));
+            assert!(shows(&mut app, 240, "the agent works", size));
+        }
+    }
+
+    #[test]
+    fn a_conversation_that_waits_needs_the_user_until_the_agent_goes_on() {
+        let mut talk = task(2, TaskState::Running, "talk", 600);
+        talk.interactive = true;
+        let others = [
+            task(1, TaskState::NeedsReview, "a signal", 60),
+            task(3, TaskState::Failed, "f", 60),
+            talk,
+        ];
+        let mut app = app(Scheme::Plain, others.to_vec());
+        app.spaces.shown_mut().select(TaskId::new(2).unwrap());
+        assert_eq!(ids(&app.spaces.shown().board(), Group::Working), [2]);
+
+        act(&mut app, 2, 10, true);
+
+        let board = app.spaces.shown().board();
+        assert_eq!(ids(&board, Group::NeedsYou), [2, 1, 3]);
+        assert_eq!(ids(&board, Group::Working), Vec::<u64>::new());
+        assert_eq!(app.spaces.shown().selected, TaskId::new(2));
+        for size in [(80, 24), (120, 34)] {
+            assert!(shows(&mut app, 0, "waits for you", size));
+            assert!(shows(&mut app, 0, "3 need you", size));
+            assert!(shows(&mut app, 0, "1/4 running", size), "it has its slot");
+        }
+
+        act(&mut app, 2, 0, false);
+
+        let board = app.spaces.shown().board();
+        assert_eq!(ids(&board, Group::NeedsYou), [1, 3]);
+        assert_eq!(ids(&board, Group::Working), [2]);
+        assert!(!shows(&mut app, 0, "waits for you", (120, 34)));
+        assert!(shows(&mut app, 0, "talking with you", (120, 34)));
     }
 
     #[test]

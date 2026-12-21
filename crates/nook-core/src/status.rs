@@ -5,11 +5,12 @@
 //! describes that output, so a change here has to update it.
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
+use crate::activity::Activity;
 use crate::config::OnFail;
 use crate::event::{
     AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary, Event, NoteIssue,
@@ -39,6 +40,34 @@ pub struct TaskReport {
     pub reason: String,
     /// The check of a Verifying task that waits for that of another task, if one does.
     pub waiting_check: Option<Box<CheckWaiting>>,
+    /// What the agent or the check that runs is doing, or `None` if none runs. Only the
+    /// daemon that runs it knows, so it is no part of a [`Task`].
+    pub activity: Option<Activity>,
+}
+
+impl TaskReport {
+    /// Takes in what the agent or the check that runs is doing. `check_runs` is whether a
+    /// check of the task runs. A task in which nothing runs has no activity, also if it
+    /// ended after somebody looked.
+    pub(crate) fn tell(&mut self, activity: Option<Activity>, check_runs: bool) {
+        let runs = self.state == TaskState::Running || check_runs;
+        self.activity = activity.filter(|_| runs);
+    }
+
+    /// Whether the agent waits for the user, so that the task needs them although it
+    /// has not ended.
+    #[must_use]
+    pub fn waits_for_user(&self) -> bool {
+        self.activity
+            .is_some_and(|activity| activity.waits_for_user)
+    }
+
+    /// How long the agent or the check that runs has printed nothing, once that is long
+    /// enough to say so.
+    #[must_use]
+    pub fn quiet_for(&self, now: SystemTime) -> Option<Duration> {
+        self.activity?.quiet_for(now)
+    }
 }
 
 impl From<Task> for TaskReport {
@@ -49,6 +78,7 @@ impl From<Task> for TaskReport {
             state: task.state,
             reason: task.reason,
             waiting_check: task.waiting_check,
+            activity: None,
         }
     }
 }
@@ -86,6 +116,9 @@ pub struct TaskDetails {
     /// How many runs the task has had, counting the one that runs or is queued: 1,
     /// and one more for each recheck and each retry.
     pub runs: u32,
+    /// The run that the state is from, if every later one was a conversation in which
+    /// nothing happened. The task is then as it was after this run.
+    pub back_in_run: Option<u32>,
     /// The checks that have ended in every run, in the order they ran.
     pub checks: Vec<CheckReport>,
     /// The checks without a result in every run, in the order they run, which is after
@@ -148,6 +181,9 @@ impl TaskDetails {
     /// one if the task is as it was because a conversation or a fix changed nothing.
     #[must_use]
     pub fn checked_run(&self) -> u32 {
+        if let Some(run) = self.back_in_run {
+            return run;
+        }
         let last = self.checks.last().map(|check| check.run);
         match (self.task.state, last) {
             (TaskState::Passed | TaskState::Failed, Some(run)) => run,
@@ -325,6 +361,10 @@ struct Found {
 
 /// Describes `task`, whose log directory is `logs`, as of `events`, which are those
 /// of the task up to its state.
+#[expect(
+    clippy::too_many_lines,
+    reason = "it has one arm for each kind of event"
+)]
 pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> TaskDetails {
     let agent_runs = agent_runs(&events);
     let interactive = agent_runs.last().is_some_and(|(_, talks)| *talks);
@@ -334,7 +374,10 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
     let mut found = Found::default();
     // What holds again if an agent changed nothing.
     let mut before_run = Found::default();
+    let mut stopped_in = 1;
+    let mut back_in_run = None;
     for recorded in events {
+        let number = u32::try_from(runs.len()).unwrap_or(u32::MAX);
         let run = runs.last_mut().expect("there is a run");
         match recorded.event {
             Event::CommitRecorded(recorded) => found.commit = Some(recorded.commit),
@@ -356,11 +399,17 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
                     }
                     found.risk = None;
                     found.signals.clear();
+                    back_in_run = None;
                 }
                 // Only an agent that changed nothing leads from here to there.
-                if change.from == TaskState::Running
-                    && matches!(change.to, TaskState::Passed | TaskState::Failed)
-                {
+                let is_unchanged = change.from == TaskState::Running
+                    && matches!(change.to, TaskState::Passed | TaskState::Failed);
+                if change.back_from.is_some() {
+                    back_in_run = Some(stopped_in);
+                } else if !change.from.is_finished() && change.to.is_finished() && !is_unchanged {
+                    stopped_in = number;
+                }
+                if change.back_from.is_some() || is_unchanged {
                     found = std::mem::take(&mut before_run);
                 }
                 found.decision = change.decision.or(found.decision);
@@ -416,6 +465,7 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
         agent_runs,
         commit,
         runs: u32::try_from(runs.len()).unwrap_or(u32::MAX),
+        back_in_run,
         checks,
         unfinished_checks,
         limits,
@@ -612,20 +662,23 @@ fn step_log(files: LogFiles, run: u32, checks: &RunChecks, state: Option<TaskSta
 mod tests {
     use std::fs;
     use std::path::PathBuf;
-    use std::time::Duration;
+    use std::time::{Duration, UNIX_EPOCH};
 
     use nook_test_support::TempHome;
 
     use super::UnfinishedState::{self, DidNotRun, Running, Stopped, ToCome, Waiting};
-    use super::{TaskDetails, details};
+    use super::{TaskDetails, TaskReport, details};
+    use crate::activity::Activity;
     use crate::config::OnFail::{self, Fail, Review};
     use crate::config::RiskLevel;
     use crate::event::{
         AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
-        IssueOpened, NoteIssue, OtherTask, PlannedCheck, Retry, Risk, Signal, SignalKind,
-        SignalsFound, StateChanged, TaskCreated,
+        CommitRecorded, Decider, Decision, DiffSummary, IssueOpened, NoteIssue, OtherTask,
+        PlannedCheck, Retry, Risk, Signal, SignalKind, SignalsFound, StateChanged, TaskCreated,
+        Verdict,
     };
     use crate::paths::NookDir;
+    use crate::retry::History;
     use crate::store::EventStore;
     use crate::task::{Task, TaskId, TaskState};
     use crate::task_log;
@@ -752,6 +805,24 @@ mod tests {
                 }),
                 ..change.unwrap()
             };
+            self.task = self.store.change_state(self.task.id, change).unwrap();
+        }
+
+        /// Ends a conversation in which nothing happened.
+        fn go_back(&mut self) {
+            let events = self.store.events(self.task.id).unwrap();
+            let stop = History::read(&events).stopped.unwrap();
+            let back = StateChanged::back_to(stop);
+            self.task = self.store.change_state(self.task.id, back).unwrap();
+        }
+
+        fn decide(&mut self, verdict: Verdict) {
+            let decision = Decision {
+                by: Decider::User,
+                commit: "c0ffee".to_owned(),
+                verdict,
+            };
+            let change = StateChanged::decided(self.task.state, decision).unwrap();
             self.task = self.store.change_state(self.task.id, change).unwrap();
         }
 
@@ -923,6 +994,119 @@ mod tests {
         assert_eq!(details.task.state, TaskState::NeedsReview);
         // These runs are from before the names of the checks were recorded.
         assert_eq!(details.unfinished_checks, []);
+    }
+
+    #[test]
+    fn after_a_conversation_in_which_nothing_happened_all_is_as_it_was_before() {
+        let mut fixture = verifying(&[("test", Fail)]);
+        let committed = CommitRecorded {
+            commit: "c0ffee".to_owned(),
+            created: true,
+        };
+        { fixture.store.record_commit(fixture.task.id, committed) }.unwrap();
+        let summary = DiffSummary {
+            base_commit: "ba5e".to_owned(),
+            files: Vec::new(),
+        };
+        { fixture.store.record_diff_summary(fixture.task.id, summary) }.unwrap();
+        fixture.check(1, 1, "test", Some(CheckOutcome::Passed));
+        let risk = Risk {
+            level: RiskLevel::Medium,
+            rules: Vec::new(),
+        };
+        fixture.store.record_risk(fixture.task.id, risk).unwrap();
+        fixture.signal("first");
+        fixture.change(Trigger::SignalsFound);
+        fixture.decide(Verdict::Rejected {
+            reason: "Use a table".to_owned(),
+        });
+        let before = fixture.details();
+        assert_eq!((before.back_in_run, before.checked_run()), (None, 1));
+
+        for runs in [2, 3] {
+            fixture.retry(Trigger::Talk, TaskState::Running, true);
+            let talking = fixture.details();
+            assert_eq!((talking.back_in_run, talking.decision), (None, None));
+            fixture.go_back();
+
+            let after = fixture.details();
+            assert_eq!((after.runs, after.back_in_run), (runs, Some(1)));
+            assert_eq!(after.checked_run(), 1);
+            let expected = TaskDetails {
+                interactive: true,
+                agent: Some("plain".to_owned()),
+                agent_runs: after.agent_runs.clone(),
+                runs,
+                back_in_run: Some(1),
+                ..before.clone()
+            };
+            assert_eq!(after, expected);
+        }
+
+        fixture.change(Trigger::Recheck);
+        let again = fixture.details();
+        assert_eq!((again.back_in_run, again.checked_run()), (None, 4));
+    }
+
+    #[test]
+    fn a_task_goes_back_to_the_last_run_that_its_state_is_from() {
+        // A run without a change leaves the task as it was after the first one.
+        let mut fixture = verifying(&[("test", Fail)]);
+        fixture.change(Trigger::ChecksPassed);
+        fixture.retry(Trigger::Talk, TaskState::Running, true);
+        fixture.change(Trigger::NothingChanged);
+        fixture.retry(Trigger::Talk, TaskState::Running, true);
+        fixture.go_back();
+        assert_eq!(fixture.details().back_in_run, Some(1));
+
+        // One that had checks does not, and neither does one that ended in an error.
+        let mut fixture = verifying(&[("test", Fail)]);
+        fixture.change(Trigger::CheckFailed);
+        fixture.change(Trigger::Recheck);
+        fixture.change(Trigger::CheckFailed);
+        fixture.retry(Trigger::Talk, TaskState::Running, true);
+        fixture.go_back();
+        assert_eq!(fixture.details().back_in_run, Some(2));
+        fixture.retry(Trigger::Talk, TaskState::Running, true);
+        fixture.change(Trigger::Interrupted);
+        fixture.retry(Trigger::Talk, TaskState::Running, true);
+        fixture.go_back();
+        assert_eq!(fixture.task.state, TaskState::Error);
+        assert_eq!(fixture.details().back_in_run, Some(4));
+    }
+
+    #[test]
+    fn only_a_task_in_which_something_runs_has_an_activity() {
+        let printed = UNIX_EPOCH + Duration::from_secs(100);
+        let activity = |waits_for_user| Activity {
+            last_output: Some(printed),
+            waits_for_user,
+        };
+        let mut fixture = Fixture::new();
+        let told = |fixture: &Fixture, now, check_runs| {
+            let mut report = TaskReport::from(fixture.task.clone());
+            report.tell(now, check_runs);
+            report
+        };
+        let preparing = told(&fixture, Some(activity(true)), false);
+        assert_eq!(preparing.activity, None);
+        fixture.change(Trigger::PreparationSucceeded);
+        let running = told(&fixture, Some(activity(true)), false);
+        assert!(running.waits_for_user());
+        let after = |seconds| running.quiet_for(printed + Duration::from_secs(seconds));
+        assert_eq!(
+            (after(59), after(60)),
+            (None, Some(Duration::from_secs(60)))
+        );
+        assert!(!told(&fixture, Some(activity(false)), false).waits_for_user());
+        let silent = told(&fixture, None, false);
+        assert!(!silent.waits_for_user());
+        assert_eq!(silent.quiet_for(printed), None);
+
+        fixture.change(Trigger::AgentSucceeded);
+        assert_eq!(told(&fixture, Some(activity(false)), false).activity, None);
+        let checking = told(&fixture, Some(activity(false)), true);
+        assert_eq!(checking.activity, Some(activity(false)));
     }
 
     /// A Verifying task that is to run the `gates`.

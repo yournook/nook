@@ -118,7 +118,8 @@ impl EventStore {
     ///
     /// Returns [`StoreError::CreateDatabase`] if the directory or file cannot be
     /// created, [`StoreError::DatabaseTooNew`] if a newer nook has migrated the
-    /// database, and [`StoreError::Database`] if SQLite fails.
+    /// database, [`StoreError::ForeignDatabase`] if another program made it, and
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn open(nook: &NookDir, project: &ProjectName) -> Result<Self, Error> {
         Self::open_signaling(nook, project, watch::Sender::new(()))
     }
@@ -228,6 +229,15 @@ impl EventStore {
         let version = user_version(&tx).in_db(path)?;
         if !needs_migration(version)? {
             return Ok(());
+        }
+        let count = "SELECT count(*) FROM sqlite_schema";
+        if version == 0
+            && tx
+                .query_row(count, [], |row| row.get::<_, u32>(0))
+                .in_db(path)?
+                > 0
+        {
+            return Err(StoreError::ForeignDatabase { path: path.clone() }.into());
         }
         for migration in &MIGRATIONS[version as usize..] {
             tx.execute_batch(migration).in_db(path)?;
@@ -1167,6 +1177,7 @@ mod tests {
                 matches!(error, Error::Store(StoreError::InvalidEvent { seq: 2, .. })),
                 "{error:?}"
             );
+            assert!(error.to_string().contains("to start again"), "{error}");
         }
     }
 
@@ -1584,5 +1595,21 @@ mod tests {
             "{error:?}"
         );
         assert!(error.to_string().contains("upgrade nook"), "{error}");
+    }
+
+    #[test]
+    fn a_database_of_another_program_gets_no_tables_of_nook() {
+        let fixture = Fixture::new();
+        let path = fixture.nook.database(&fixture.project);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let other = rusqlite::Connection::open(&path).unwrap();
+        other.execute_batch("CREATE TABLE songs (name)").unwrap();
+
+        let error = EventStore::open(&fixture.nook, &fixture.project).unwrap_err();
+
+        assert!(error.to_string().contains("to start again"), "{error}");
+        let count = "SELECT count(*) FROM sqlite_schema";
+        let tables: u32 = other.query_row(count, [], |row| row.get(0)).unwrap();
+        assert_eq!(tables, 1);
     }
 }

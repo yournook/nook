@@ -366,7 +366,7 @@ fn push_failure(stdout: &str, stderr: &str) -> String {
     if all.is_empty() {
         "git said nothing about it".to_owned()
     } else {
-        all.join(" ")
+        without_logins(&all.join(" "))
     }
 }
 
@@ -404,9 +404,8 @@ pub(crate) fn fetch(repo: &Path, environment: &Environment, commit: &str) -> Res
     if output.status.success() {
         return Ok(());
     }
-    Err(failed(
-        String::from_utf8_lossy(&output.stderr).trim().to_owned(),
-    ))
+    let said = String::from_utf8_lossy(&output.stderr);
+    Err(failed(without_logins(said.trim())))
 }
 
 /// The repository on GitHub that a push to [`REMOTE`] goes to.
@@ -417,7 +416,7 @@ pub(crate) fn repository_of(repo: &Path) -> Result<String, Error> {
     let urls = run_git(repo, &["remote", "get-url", "--push", "--all", REMOTE])?;
     let mut repositories = urls.lines().map(|url| {
         parse_url(url).ok_or_else(|| Error::NotOnGitHub {
-            url: without_login(url),
+            url: without_logins(url),
         })
     });
     let first = repositories.next().ok_or(Error::NoRemote)??;
@@ -454,14 +453,17 @@ fn parse_url(url: &str) -> Option<String> {
     (is_name(owner) && is_name(name)).then(|| format!("{owner}/{name}"))
 }
 
-/// `url` without a user and a password, which must not be shown.
-fn without_login(url: &str) -> String {
-    let Some((scheme, rest)) = url.split_once("://") else {
-        return url.to_owned();
-    };
-    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
-    let host = host.rsplit_once('@').map_or(host, |(_, host)| host);
-    format!("{scheme}://{host}/{path}")
+/// `text` in which no URL has a user and a password, which must not be shown.
+fn without_logins(text: &str) -> String {
+    let mut parts = text.split("://");
+    let mut shown = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let is_end = |char: char| char.is_whitespace() || "/?#".contains(char);
+        let (host, rest) = part.split_at(part.find(is_end).unwrap_or(part.len()));
+        let host = host.rsplit_once('@').map_or(host, |(_, host)| host);
+        shown.extend(["://", host, rest]);
+    }
+    shown
 }
 
 /// What was asked, how the gates of the last run ended, and who approved it. If that is
@@ -783,12 +785,17 @@ mod tests {
     use std::path::PathBuf;
     use std::time::Duration;
 
+    use nook_test_support::{TempHome, TestRepo};
+    use tokio::runtime::Builder;
+    use tokio::task::spawn_blocking;
+
     use super::{
-        PullRequestError, added_to, body_for, commit_to_push, parse_url, push_failure, query_value,
-        without_login,
+        PullRequestError, added_to, body_for, commit_to_push, fetch, parse_url, push_failure,
+        query_value, without_logins,
     };
     use crate::Error;
     use crate::config::OnFail;
+    use crate::environment::Environment;
     use crate::event::{CheckOutcome, CheckResult, PullRequest};
     use crate::fix::Fault;
     use crate::issue::Issue;
@@ -877,9 +884,11 @@ mod tests {
 
     #[test]
     fn a_url_is_shown_without_its_login() {
-        let shown = without_login("https://me:secret@gitlab.com/a/b.git");
+        let shown = without_logins("https://me:secret@gitlab.com/a/b.git");
         assert_eq!(shown, "https://gitlab.com/a/b.git");
-        assert_eq!(without_login("/srv/a@b.git"), "/srv/a@b.git");
+        for other in ["/srv/a@b.git", "https://example.com/@me/b.git"] {
+            assert_eq!(without_logins(other), other);
+        }
     }
 
     #[test]
@@ -898,6 +907,41 @@ mod tests {
         assert_eq!(
             push_failure(stdout, stderr),
             "[remote rejected] (protected branch hook declined) remote: GH006: Protected branch"
+        );
+    }
+
+    #[test]
+    fn the_reason_of_a_refused_push_has_no_login() {
+        let stdout = "To https://secret@github.com/a/b\n!\tc:refs/heads/a\t[rejected]\n";
+        let stderr = "fatal: could not read Password for 'https://secret@github.com': terminal \
+                      prompts disabled\nsee https://me:secret@github.com/a/b and me@example.com\n";
+        assert_eq!(
+            push_failure(stdout, stderr),
+            "[rejected] fatal: could not read Password for 'https://github.com': terminal prompts \
+             disabled see https://github.com/a/b and me@example.com"
+        );
+    }
+
+    #[test]
+    fn the_reason_of_a_failed_fetch_has_no_login() {
+        let dir = TempHome::new();
+        let repo = TestRepo::init(dir.path().join("repo"));
+        repo.git(&["remote", "add", "origin", "ssh://git@github.com/a/b.git"]);
+        let says = "echo \"no Password for 'https://secret@github.com'\" >&2; false";
+        repo.git(&["config", "core.sshCommand", says]);
+        let path = std::env::var_os("PATH").unwrap();
+        let environment = Environment::from_iter([("PATH", path)]);
+        let runtime = Builder::new_current_thread().enable_all().build().unwrap();
+        let repo = repo.path().to_owned();
+        let work = move || fetch(&repo, &environment, &"c0".repeat(20));
+
+        let fetched = runtime.block_on(async { spawn_blocking(work).await });
+
+        let error = fetched.unwrap().unwrap_err();
+        let error = error.to_string();
+        assert!(
+            error.contains("no Password for 'https://github.com'"),
+            "{error}"
         );
     }
 

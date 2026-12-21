@@ -3,7 +3,7 @@
 This page says how the terminal UI of Nook is meant to look, so that every screen is built from the same parts. [terminal-ui.md](terminal-ui.md) says how to use what is built.
 
 > [!NOTE]
-> The pictures show a mock with made-up tasks, not Nook. Much of what they show is not built yet.
+> The pictures show Nook with made-up tasks. A test draws them, see [A screen that is not here](#a-screen-that-is-not-here).
 
 Where a picture and the text differ, the text is right. If the text of an issue is newer than this page, change this page with it.
 
@@ -59,7 +59,7 @@ Nook paints every cell, also the background, so the theme or the transparency of
 | Merged | `✓` | `mauve` |
 | Dropped | `-` | `dim` |
 
-The mock draws `✗` for an error too. `!` is right, because it tells the two apart without color.
+An error has `!` and not `✗`, which tells the two apart without color.
 
 The steps `agent`, `gates`, `you`, and `PR` take the same marks: `✓` green, `✗` and `!` red, `?` yellow, `⠹` blue, `·` and `-` dim. `✗`, `!`, `?`, and `⠹` are bold.
 
@@ -71,7 +71,6 @@ The steps `agent`, `gates`, `you`, and `PR` take the same marks: `✓` green, `�
 - A gate that waits for the one of another task is `·` in `dim` and has no time, because it does not run yet. If `mutants waits for task 19` does not fit on a card, the name of the gate is cut first: `mut… waits for task 19`. The box below says only `· mutants waits`.
 - A gate that has not run yet is `· mutants`, and one that will not run in this run is `- mutants` with `did not run`. Both are `dim`, the mark and the name.
 - With the motion turned off, `▸` takes the place of the mark that turns.
-- The pictures were made before it turned, and show `▸`.
 
 ## Parts
 
@@ -188,7 +187,6 @@ A row has the mark, the number, the issue, the title, the reason, and the age. T
 
 - Each project has two rows and one empty row after them: its number and name, and then the numbers of its tasks, each in the color of its mark. `?` and its number are bold on the background `yellow`, or reversed without color. A bold `yellow` `●` is in front of the number of a project in which a task began to need you since its board was last open.
 - The rule is `yellow` while the list has the keys, and `line` otherwise. The chosen card then has a thin border and no background.
-- The pictures do not show two things that were decided later (#107): the background behind the number of tasks that need you, and the `●`.
 
 ![The dialog that adds a project, with a field to find it and the repositories below](images/terminal-ui/add-a-project.png)
 
@@ -232,7 +230,7 @@ Below 100 columns, the list is above the text and has nine rows:
 - **Status.** The row below the steps says where the conversation stands: `⠹ working` in `mauve`, `? undecided` in `yellow`, or `✓ decided` in `green`, and the number of changed files. At its right is the button for the next step: `it is decided`, and then `end talk, run gates`. While the keys go to the agent, its key is `ctrl+g a` or `ctrl+g f`.
 - **After the end.** The frame has the color of the state, and the status row says what that of the details says. What the agent printed last stays.
 - While the keys go to the agent, its border is thick and `mauve`, and the last row shows only how to stop typing and how to end the conversation: `type /exit end talk, run gates`. At its right is `other keys go to the agent`, or `keys go to the agent` below 100 columns. Otherwise its border is thin and `line`, and that of the changes is `blue`.
-- What the agent draws keeps its own colors. The mock draws a simple conversation in its place.
+- What the agent draws keeps its own colors. The pictures have a simple conversation in its place.
 
 ![The terminal of the agent in 80 columns](images/terminal-ui/talk-to-the-agent-80-columns.png)
 
@@ -242,7 +240,7 @@ A dialog is in the middle of the screen, at most 76 cells wide, with the backgro
 
 Approve. The signals are listed, and the ones that were not looked at are `yellow`:
 
-![The dialog that approves a task and lists its six reasons](images/terminal-ui/approve.png)
+![The dialog that approves a task and lists its five reasons](images/terminal-ui/approve.png)
 
 Reject:
 
@@ -329,4 +327,11 @@ Every mark and every key of the list above has a place in a topic, and all of a 
 
 ## A screen that is not here
 
-Build it from the parts above, and add it to this page with a picture.
+Build it from the parts above, and add it to this page with a picture. The pictures come from `crates/nook-tui/src/picture.rs`. After a change of a screen, make them again:
+
+```sh
+cargo test -p nook-tui write_pictures -- --ignored
+rsvg-convert -w 2232 target/pictures/board-120-dark.svg -o docs/images/terminal-ui/board-dark.png
+```
+
+A picture of 80 columns is 1512 pixels wide.

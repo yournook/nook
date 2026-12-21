@@ -106,7 +106,7 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) {
         Button::new(KeyCode::Enter, "enter", "read more").filled(Hue::Blue),
         Button::new(KeyCode::Esc, "esc", "close"),
     ];
-    let used = buttons(&mut canvas, look, foot, &all, &mut app.hits.buttons);
+    let used = buttons(&mut canvas, look, foot, &all, &mut app.hits.places);
     let hint = "j k  topic";
     if used + columns(hint) < foot.width {
         canvas.put(foot.x + used + 1, foot.y, hint, theme.fg(Hue::Dim));

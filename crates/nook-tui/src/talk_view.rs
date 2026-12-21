@@ -23,9 +23,10 @@ use crate::motion::Mark;
 use crate::number::link_in_reason;
 use crate::parts::{Button, control, edge_hint, foot, titled};
 use crate::select::{Place, Selection};
-use crate::talk::{self, END, Part, Phase, Talk, TalkHits, buttons_with, can_start, is_talking};
+use crate::talk::{self, END, Part, Phase, Talk, buttons_with, can_start, is_talking};
 use crate::text::{width, wrap};
 use crate::theme::{Hue, Theme};
+use crate::ui::Does;
 
 /// How much of the width the terminal takes if the changes are beside it.
 const TERMINAL_PERCENT: u32 = 52;
@@ -66,9 +67,10 @@ pub(crate) fn draw(
         Known::Results(results) => Some(results.details.runs).filter(|&runs| runs > 1),
         Known::Reading | Known::Failed(_) => None,
     };
-    let buttons = &mut app.hits.buttons;
+    let hits = &mut app.hits.places;
+    hits.extend([(screen, Does::Close), (frame, Does::Nothing)]);
     let about = (place, hue, run);
-    let cross = top_line(&mut canvas, frame, overview, about, now, look, buttons);
+    top_line(&mut canvas, frame, overview, about, now, look, hits);
 
     let inner = Rect {
         x: frame.x + 1,
@@ -84,12 +86,11 @@ pub(crate) fn draw(
     };
     let (status, hue, next) = status(app, overview, now);
     steps_line(&mut canvas, row(inner.y), overview, &status.next, look);
-    let buttons = &mut app.hits.buttons;
+    let hits = &mut app.hits.places;
     let status_row = row(inner.y + 1);
     let next = next.as_slice();
-    let more = status_line(&mut canvas, status_row, &status, (hue, next), look, buttons);
-    let numbers = &mut app.hits.numbers;
-    link_in_reason(&mut canvas, look, more.at(), overview, numbers);
+    let more = status_line(&mut canvas, status_row, &status, (hue, next), look, hits);
+    link_in_reason(&mut canvas, look, more.at(), overview, hits);
 
     let area = Rect {
         y: inner.y + 2,
@@ -104,6 +105,9 @@ pub(crate) fn draw(
         }
         Layout::List => (area, (part == Part::Changes).then_some(area)),
     };
+    // It keeps its size while the changes are shown in its place.
+    let hits = &mut app.hits.places;
+    hits.push((inside(terminal), Does::Text(Place::Agent)));
     let cursor = if changes == Some(terminal) {
         None
     } else {
@@ -115,22 +119,15 @@ pub(crate) fn draw(
     let last = row(inner.bottom() - 1);
     if inner.height > 2 && !matches!(app.bottom, Bottom::Command(_)) {
         let (all, moves) = keys_of(app, overview, part);
-        foot(&mut canvas, look, last, &all, moves, &mut app.hits.buttons);
+        foot(&mut canvas, look, last, &all, moves, &mut app.hits.places);
     }
-    let changes_text = match (changes, &mut app.talk) {
-        (Some(area), Some(talk)) => {
-            let (is_chosen, selection) = (part == Part::Changes, app.selection.as_mut());
-            draw_changes(&mut canvas, area, talk, selection, is_chosen, theme)
-        }
-        _ => None,
-    };
-    app.hits.talk = Some(TalkHits {
-        frame,
-        cross,
-        screen: inside(terminal),
-        changes,
-        changes_text,
-    });
+    if let (Some(area), Some(talk)) = (changes, &mut app.talk) {
+        let (is_chosen, selection) = (part == Part::Changes, app.selection.as_mut());
+        let text = draw_changes(&mut canvas, area, talk, selection, is_chosen, theme);
+        let hits = &mut app.hits.places;
+        hits.push((area, Does::Changes));
+        hits.extend(text.map(|text| (text, Does::Text(Place::Changes))));
+    }
     Some(Drawn { last, cursor })
 }
 

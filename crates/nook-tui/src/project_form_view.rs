@@ -395,7 +395,7 @@ fn last_row(
         .into_iter()
         .chain([Button::new(KeyCode::Esc, "esc", "cancel")])
         .collect();
-    let used = buttons(canvas, look, last, &all, &mut app.hits.buttons);
+    let used = buttons(canvas, look, last, &all, &mut app.hits.places);
     if let Some(hint) = hint {
         let room = usize::from(last.width.saturating_sub(used + 1));
         canvas.put(

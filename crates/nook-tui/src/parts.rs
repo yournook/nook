@@ -11,6 +11,7 @@ use crate::canvas::{Border, Canvas};
 use crate::motion::Motion;
 use crate::text::{fit, fit_end, width};
 use crate::theme::{Hue, Theme};
+use crate::ui::Does;
 
 /// What decides how a part looks, apart from the part itself.
 #[derive(Debug, Clone, Copy)]
@@ -84,9 +85,6 @@ pub(crate) fn control(letter: char) -> KeyEvent {
     KeyEvent::new(KeyCode::Char(letter), KeyModifiers::CONTROL)
 }
 
-/// Where the buttons were drawn, with their keys.
-pub(crate) type ButtonHits = Vec<(Rect, KeyEvent)>;
-
 /// The width of a text as the buffer counts it.
 pub(crate) fn columns(text: &str) -> u16 {
     u16::try_from(width(text)).unwrap_or(u16::MAX)
@@ -99,7 +97,7 @@ pub(crate) fn buttons(
     look: Look,
     row: Rect,
     buttons: &[Button],
-    hits: &mut ButtonHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) -> u16 {
     let theme = look.theme;
     let mut used = 0;
@@ -138,7 +136,7 @@ pub(crate) fn buttons(
         canvas.fill(area, ground);
         let label = canvas.put(area.x + 1, area.y, button.label, key);
         canvas.put(area.x + 2 + label, area.y, &button.name, name);
-        hits.push((area, button.key));
+        hits.push((area, Does::Key(button.key)));
         used += width + 1;
     }
     used
@@ -151,7 +149,7 @@ pub(crate) fn buttons_at_the_right(
     look: Look,
     row: Rect,
     all: &[Button],
-    hits: &mut ButtonHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) -> u16 {
     let wanted: u16 = all.iter().map(|button| button.width() + 1).sum();
     let left = row.width.saturating_sub(wanted);
@@ -173,7 +171,7 @@ pub(crate) fn foot(
     row: Rect,
     all: &[Button],
     moves: &str,
-    hits: &mut ButtonHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) {
     canvas.fill(row, look.theme.ground(Hue::Panel));
     let inner = Rect {
@@ -266,15 +264,16 @@ pub(crate) fn cross(canvas: &mut Canvas<'_>, look: Look, frame: Rect) -> Rect {
     area
 }
 
-/// Draws the cross as [`cross`] does, and before it the button of the help, for a frame
-/// that covers the first row of the screen.
+/// Draws the cross as [`cross`] does, for the window on top, and before it the button of the
+/// help, for a frame that covers the first row of the screen.
 pub(crate) fn help_and_cross(
     canvas: &mut Canvas<'_>,
     look: Look,
     frame: Rect,
-    hits: &mut ButtonHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) -> Rect {
     let cross = cross(canvas, look, frame);
+    hits.push((cross, Does::Close));
     let Some(x) = cross.x.checked_sub(4).filter(|&x| x > frame.x) else {
         return cross;
     };
@@ -286,6 +285,6 @@ pub(crate) fn help_and_cross(
     };
     canvas.fill(area, look.theme.ground(ground));
     canvas.put(area.x, area.y, " ? ", look.theme.bold(Hue::Yellow));
-    hits.push((area, KeyCode::Char('?').into()));
+    hits.push((area, Does::Key(KeyCode::Char('?').into())));
     cross
 }

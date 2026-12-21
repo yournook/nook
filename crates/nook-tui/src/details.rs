@@ -25,6 +25,7 @@ use nook_core::task::{TaskId, TaskState};
 
 use crate::asked;
 use crate::card::{Standing, has_other_commits, reason, waits_on_pull_request};
+use crate::dialog::silence;
 use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
 use crate::motion::Mark;
 use crate::number::Numbered;
@@ -289,6 +290,18 @@ impl Details {
             scroll: 0,
             search: None,
         }
+    }
+
+    /// What is said above the text of the chosen item: what it says itself, or that GitHub
+    /// does not answer.
+    pub(crate) fn note(&self, now: SystemTime) -> String {
+        let item = self.current();
+        let note = item.and_then(|item| {
+            let silent = item.unreachable.as_ref();
+            let silent = silent.map(|unreachable| silence(unreachable, now));
+            item.note.clone().or(silent)
+        });
+        note.unwrap_or_default()
     }
 
     /// The issue that the task is from, once the results were read.
@@ -1495,6 +1508,7 @@ mod tests {
     use crate::app::App;
     use crate::fixtures::*;
     use crate::reader::{Piece, Read, Results, Source};
+    use crate::select::Place;
     use crate::theme::Scheme;
 
     const SIZE: (u16, u16) = (132, 40);
@@ -1821,7 +1835,7 @@ mod tests {
                     continue;
                 }
                 let id = item.id.clone();
-                let body = app.hits.dialog.as_ref().unwrap().body.unwrap();
+                let body = app.hits.text(Place::Text).unwrap();
                 let width = usize::from(body.width);
                 let pager = app.details.as_mut().unwrap().pager().unwrap();
                 pager.go_to_start();
@@ -2552,7 +2566,7 @@ mod tests {
     /// The row with the steps and the one with the state, without the frame.
     fn header(app: &mut App) -> [String; 2] {
         let screen = screen(app);
-        let top = usize::from(app.hits.dialog.as_ref().unwrap().frame.y);
+        let top = usize::from(app.hits.window().0.y);
         let row = |at: usize| {
             let line = screen.lines().nth(top + at).unwrap();
             line.split('┃').nth(1).unwrap().trim().to_owned()

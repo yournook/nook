@@ -2116,11 +2116,7 @@ mod tests {
 
     /// The button of the details whose key is `m`, if there is one.
     fn merge_button(app: &App) -> Option<Rect> {
-        let mut buttons = app.hits.buttons.iter();
-        let is_merge = |key: &KeyEvent| key.code == KeyCode::Char('m');
-        buttons
-            .find(|(_, key)| is_merge(key))
-            .map(|(area, _)| *area)
+        app.hits.button(KeyCode::Char('m'))
     }
 
     #[test]
@@ -3055,10 +3051,8 @@ mod tests {
                     match way_out {
                         "esc" => press(&mut app, KeyCode::Esc),
                         "the button" => {
-                            let buttons = app.hits.buttons.clone();
-                            let is_esc = |key: &KeyEvent| key.code == KeyCode::Esc;
-                            let button = buttons.iter().find(|(_, key)| is_esc(key));
-                            click_on(&mut app, button.unwrap().0);
+                            let button = app.hits.button(KeyCode::Esc);
+                            click_on(&mut app, button.unwrap());
                         }
                         "the cross" => click_on(&mut app, cross),
                         _ => click(&mut app, frame.x - 1, frame.y),

@@ -146,7 +146,7 @@ pub(crate) fn draw(
     let next = verb.map(|verb| Button::new(KeyCode::Enter, "enter", verb).filled(Hue::Blue));
     let cancel = Button::new(KeyCode::Esc, "esc", "cancel");
     let all: Vec<Button> = next.into_iter().chain([cancel]).collect();
-    let used = buttons(&mut canvas, look, last, &all, &mut app.hits.buttons);
+    let used = buttons(&mut canvas, look, last, &all, &mut app.hits.places);
     let hint = fit(
         "↑ ↓  choose",
         usize::from(last.width.saturating_sub(used + 1)),
@@ -234,7 +234,7 @@ fn list(
         let number = format!("#{}", open.issue.number);
         canvas.put(area.x, y, &number, style(Hue::Yellow));
         let listed = Numbered::Listed(open.issue.clone());
-        let numbers = &mut app.hits.numbers;
+        let numbers = &mut app.hits.places;
         link(&mut canvas, look, (area.x, y, &number), &listed, numbers);
         let hue = if task.is_some() { Hue::Dim } else { Hue::Text };
         let title_room = right_at.saturating_sub(area.x + title_at + 1);

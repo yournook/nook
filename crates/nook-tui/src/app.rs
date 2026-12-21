@@ -11,34 +11,31 @@ use nook_core::protocol::{Response, TaskActivity};
 use nook_core::subscription::{LiveTasks, TaskOverview};
 use nook_core::task::{TaskId, TaskState};
 use nook_core::usage::Usage;
-use ratatui::layout::{Position, Rect};
+use ratatui::layout::Position;
 
 use crate::asker::Ask;
 use crate::card::{Standing, reason, waits_on_pull_request};
 use crate::clipboard::Clipboard;
-use crate::closed::{Closed, ClosedHits, closed_tasks};
+use crate::closed::{Closed, closed_tasks};
 use crate::details::Details;
-use crate::dialog::DialogHits;
 use crate::field::Field;
 use crate::form::Form;
-use crate::form_view::FormHits;
-use crate::help::{HelpHits, Topic};
+use crate::help::Topic;
 use crate::motion::Motion;
 use crate::notify::Notifier;
-use crate::number::{NumberDialog, NumberDialogHits, NumberHits};
-use crate::parts::{ButtonHits, Look};
+use crate::number::NumberDialog;
+use crate::parts::Look;
 use crate::project_form::ProjectForm;
-use crate::project_form_view::ProjectFormHits;
-use crate::projects::{ProjectHits, ProjectList};
+use crate::projects::ProjectList;
 use crate::reader::{Read, Reading, Results, Wanted};
 use crate::select::{Press, Selection};
 use crate::session::Command;
 use crate::space::{Spaces, ToFollow};
-use crate::talk::{Talk, TalkHits};
+use crate::talk::Talk;
 use crate::terminal::Keyboard;
 use crate::text::fold;
 use crate::theme::{Hue, Theme};
-use crate::usage::UsageHits;
+use crate::ui::Hits;
 
 /// The width from which the board has four columns. Below it, there is one
 /// list.
@@ -259,42 +256,6 @@ impl Layout {
             Self::List
         }
     }
-}
-
-/// Where things were drawn the last time, for the mouse.
-#[derive(Debug, Default)]
-pub(crate) struct Hits {
-    /// A card, or a row of the list, and its task.
-    pub(crate) cards: Vec<(Rect, TaskId)>,
-    /// A whole column.
-    pub(crate) columns: Vec<(Rect, Group)>,
-    /// The area of the list.
-    pub(crate) list: Option<Rect>,
-    /// The buttons, with their keys.
-    pub(crate) buttons: ButtonHits,
-    /// The list of the closed tasks, if it is open.
-    pub(crate) closed: Option<ClosedHits>,
-    /// The details, if they are open.
-    pub(crate) dialog: Option<DialogHits>,
-    /// The conversation, if one is open.
-    pub(crate) talk: Option<TalkHits>,
-    /// The dialog that asks before something is done, if one is open.
-    pub(crate) form: Option<FormHits>,
-    /// The dialog about a project, if one is open.
-    pub(crate) project_form: Option<ProjectFormHits>,
-    /// The list of what can be done, if it is open: its frame, and the rows that
-    /// can be chosen, with their places among all of them.
-    pub(crate) menu: Option<(Rect, Vec<(Rect, usize)>)>,
-    /// The help, if it is open.
-    pub(crate) help: Option<HelpHits>,
-    /// The dialog with the usage, if it is open.
-    pub(crate) usage: Option<UsageHits>,
-    /// The numbers that can be clicked, with what each of them names.
-    pub(crate) numbers: NumberHits,
-    /// The dialog about a pull request or an issue, if it is open.
-    pub(crate) number: Option<NumberDialogHits>,
-    /// The list of projects, if it is drawn.
-    pub(crate) projects: ProjectHits,
 }
 
 #[derive(Debug)]

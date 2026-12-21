@@ -13,17 +13,18 @@ use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 
 use crate::action::Action;
-use crate::app::{App, Board, Bottom, Group, Hits, Layout, LeaveKey, Link};
+use crate::app::{App, Board, Bottom, Group, Layout, LeaveKey, Link};
 use crate::canvas::{Canvas, THIN};
 use crate::card::{self, CARD_HEIGHT, Standing, age, fit_reason, reason, text_styles, title};
 use crate::details::{fit_about, kind_of, was_looked_at};
 use crate::motion::{Mark, Motion};
-use crate::number::{NumberHits, Numbered, link, link_in_reason};
-use crate::parts::{Button, ButtonHits, Look, buttons, columns, foot, message, row_ground, titled};
+use crate::number::{Numbered, link, link_in_reason};
+use crate::parts::{Button, Look, buttons, columns, foot, message, row_ground, titled};
 use crate::projects::{DOCK_WIDTH, LIST_WIDTH};
 use crate::reader::Results;
 use crate::text::{fit, width, wrap};
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
+use crate::ui::{Does, Hits};
 use crate::{
     closed, dialog, form_view, help_view, menu, number, project_form_view, projects_view, talk,
     talk_view, usage,
@@ -89,12 +90,11 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     canvas.fill(area, theme.ground(Hue::Ground));
     let heading = head(app, &board, &mut canvas, area, look);
     let field_is_open = matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_));
-    if !field_is_open {
+    app.hits.places.extend(heading);
+    if field_is_open {
         // In an open field, their keys would be letters.
-        app.hits.buttons.extend(heading.buttons);
-    }
-    if !has_keys {
-        app.hits.projects.opens.extend(heading.opens);
+        let places = &mut app.hits.places;
+        places.retain(|(_, does)| !matches!(does, Does::Key(_)));
     }
     if board.is_empty() {
         empty(app, &mut canvas, board_area, look);
@@ -116,10 +116,6 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     let shows_list = app.shows_the_list();
     if shows_list {
         projects_view::draw(app, &mut canvas, area, look);
-        // Over the board, it covers the numbers in the rows of the tasks.
-        let list = app.hits.projects.area.unwrap_or_default();
-        let numbers = &mut app.hits.numbers;
-        numbers.retain(|(number, _)| !number.intersects(list));
     }
     let mut last = Rect {
         y: area.bottom().saturating_sub(1),
@@ -131,8 +127,7 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     }
     let mut in_the_terminal = None;
     if is_covered {
-        app.hits.buttons.clear();
-        app.hits.numbers.clear();
+        app.hits.places.push((area, Does::Nothing));
         canvas.fade(theme, BEHIND_A_TASK);
         if app.details.is_none() {
             if let Some(inside) = closed::draw(app, now, &mut canvas, area) {
@@ -159,8 +154,7 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     };
     notice(app, &mut canvas, beside_the_list);
     if app.is_covered() {
-        app.hits.buttons.clear();
-        app.hits.numbers.clear();
+        app.hits.places.push((area, Does::Dialog));
         in_the_terminal = None;
     }
     let in_a_dialog = dialogs(app, &mut canvas, area);
@@ -186,8 +180,7 @@ fn dialogs(app: &mut App, canvas: &mut Canvas<'_>, area: Rect) -> Option<(u16, u
         return cursor;
     }
     // It can be over a dialog that asks before something is done.
-    app.hits.buttons.clear();
-    app.hits.numbers.clear();
+    app.hits.places.push((area, Does::Dialog));
     number::draw(app, canvas, area);
     None
 }
@@ -216,81 +209,79 @@ fn foot_of(app: &mut App, board: &Board, canvas: &mut Canvas<'_>, look: Look, la
         width: usage.map_or(last.width, |usage| usage.x - last.x - 1),
         ..last
     };
-    foot(canvas, look, row, &all, "", &mut app.hits.buttons);
-    let usage = usage.map(|area| (area, KeyCode::Char('u').into()));
-    app.hits.buttons.extend(usage);
+    foot(canvas, look, row, &all, "", &mut app.hits.places);
+    let usage = usage.map(|area| (area, Does::Key(KeyCode::Char('u').into())));
+    app.hits.places.extend(usage);
 }
 
-/// What the first row has that can be clicked.
-struct HeadHits {
-    /// The button of the help, and where it says how many tasks are closed, which
-    /// opens their list.
-    buttons: ButtonHits,
-    /// What opens the list of projects: the name of the project, and what is said
-    /// about the others.
-    opens: Vec<Rect>,
-}
-
-/// What a number of the first row is about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Count {
-    /// The tasks that need the user, which have a background if there are some.
-    NeedYou(bool),
-    /// The tasks that need the user in the other projects.
-    Elsewhere,
-    Closed,
-    Other,
+/// A number of the first row.
+struct Count {
+    text: String,
+    style: Style,
+    /// Whether its background goes on for a cell at each side.
+    is_filled: bool,
+    /// What a click on it does.
+    does: Option<Does>,
 }
 
 /// The numbers of the first row, with the most important one first.
-fn counts(app: &App, board: &Board) -> Vec<(String, Style, Count)> {
+fn counts(app: &App, board: &Board) -> Vec<Count> {
     let theme = app.theme;
-    let dim = theme.fg(Hue::Dim);
-    let has_projects = !app.spaces.is_empty();
+    let count = |text: String| Count {
+        text,
+        style: theme.fg(Hue::Dim),
+        is_filled: false,
+        does: None,
+    };
     let need = board.column(Group::NeedsYou).len();
-    let running = board.running;
     let queued = board.column(Group::Queued).len();
-    let max = app
-        .spaces
-        .shown()
-        .live
-        .slots()
-        .and_then(|slots| slots.max_parallel);
     let elsewhere = app.elsewhere();
-    let mut parts: Vec<(String, Style, Count)> = Vec::new();
-    if !has_projects {
-        // There is nothing to count.
-    } else if need > 0 {
-        let filled = theme.filled(Hue::Yellow).add_modifier(Modifier::BOLD);
-        parts.push((format!("{need} need you"), filled, Count::NeedYou(true)));
-    } else if elsewhere.waiting > 0 {
-        parts.push(("0 need you".to_owned(), dim, Count::NeedYou(false)));
-    } else {
-        parts.push(("nothing needs you".to_owned(), dim, Count::NeedYou(false)));
-    }
-    if has_projects && !app.shows_the_list() && elsewhere.waiting > 0 {
-        let mark = if elsewhere.is_marked { "●" } else { "" };
-        let text = format!("{mark}+{} elsewhere", elsewhere.waiting);
-        parts.push((text, theme.bold(Hue::Yellow), Count::Elsewhere));
-    }
-    if has_projects {
-        let running = match max {
-            Some(max) => format!("{running}/{max} running"),
-            None => format!("{running} running"),
-        };
-        parts.push((running, dim, Count::Other));
+    let mut all = Vec::new();
+    if !app.spaces.is_empty() {
+        all.push(if need > 0 {
+            Count {
+                style: theme.filled(Hue::Yellow).add_modifier(Modifier::BOLD),
+                is_filled: true,
+                ..count(format!("{need} need you"))
+            }
+        } else if elsewhere.waiting > 0 {
+            count("0 need you".to_owned())
+        } else {
+            count("nothing needs you".to_owned())
+        });
+        if elsewhere.waiting > 0 && !app.shows_the_list() {
+            let mark = if elsewhere.is_marked { "●" } else { "" };
+            all.push(Count {
+                style: theme.bold(Hue::Yellow),
+                does: (!app.list_has_keys()).then_some(Does::OpenProjects),
+                ..count(format!("{mark}+{} elsewhere", elsewhere.waiting))
+            });
+        }
+        let slots = app.spaces.shown().live.slots();
+        let max = slots.and_then(|slots| slots.max_parallel);
+        let max = max.map_or(String::new(), |max| format!("/{max}"));
+        all.push(count(format!("{}{max} running", board.running)));
     }
     if queued > 0 {
-        parts.push((format!("{queued} queued"), dim, Count::Other));
+        all.push(count(format!("{queued} queued")));
     }
     if board.closed > 0 {
-        parts.push((format!("{} closed", board.closed), dim, Count::Closed));
+        all.push(Count {
+            does: Some(Does::Key(KeyCode::Char('v').into())),
+            ..count(format!("{} closed", board.closed))
+        });
     }
-    parts
+    all
 }
 
-/// The first row.
-fn head(app: &App, board: &Board, canvas: &mut Canvas<'_>, area: Rect, look: Look) -> HeadHits {
+/// The first row. Returns what can be clicked in it.
+fn head(
+    app: &App,
+    board: &Board,
+    canvas: &mut Canvas<'_>,
+    area: Rect,
+    look: Look,
+) -> Vec<(Rect, Does)> {
     let theme = look.theme;
     let has_projects = !app.spaces.is_empty();
     let mut parts = counts(app, board);
@@ -315,53 +306,47 @@ fn head(app: &App, board: &Board, canvas: &mut Canvas<'_>, area: Rect, look: Loo
     let label_at = area.x + u16::try_from(label_start).unwrap_or(0);
     let label = fit(&app.spaces.shown().label, label_room);
     let used = canvas.put(label_at, area.y, &label, theme.bold(Hue::Text));
-    let mut hits = HeadHits {
-        buttons: Vec::new(),
-        opens: Vec::new(),
-    };
+    let mut hits = Vec::new();
     if has_help {
         let x = label_at + used + u16::from(used > 0);
         let width = row.right().saturating_sub(x);
         let place = Rect { x, width, ..row };
         let help = [Button::new(KeyCode::Char('?'), "?", "help")];
-        buttons(canvas, look, place, &help, &mut hits.buttons);
+        buttons(canvas, look, place, &help, &mut hits);
     }
-    if has_projects {
-        hits.opens.push(Rect {
+    if has_projects && !app.list_has_keys() {
+        let name = Rect {
             x: label_at,
             width: used,
             ..row
-        });
+        };
+        hits.push((name, Does::OpenProjects));
     }
     let mut x = u16::try_from(whole.saturating_sub(counts + 1)).unwrap_or(0);
-    for (index, (text, style, count)) in parts.iter().enumerate() {
+    for (index, count) in parts.into_iter().enumerate() {
         if index > 0 {
             x += 2;
         }
         let at = area.x + x;
-        if *count == Count::NeedYou(true) && x > 0 {
-            canvas.put(at - 1, area.y, " ", *style);
-            canvas.put(at + columns(text), area.y, " ", *style);
+        if count.is_filled && x > 0 {
+            canvas.put(at - 1, area.y, " ", count.style);
+            canvas.put(at + columns(&count.text), area.y, " ", count.style);
         }
-        let width = canvas.put(at, area.y, text, *style);
+        let width = canvas.put(at, area.y, &count.text, count.style);
         let area = Rect {
             x: at,
             width,
             ..row
         };
-        match count {
-            Count::Closed => hits.buttons.push((area, KeyCode::Char('v').into())),
-            Count::Elsewhere => hits.opens.push(area),
-            Count::NeedYou(_) | Count::Other => {}
-        }
+        hits.extend(count.does.map(|does| (area, does)));
         x += width;
     }
     hits
 }
 
-fn counts_width(parts: &[(String, Style, Count)]) -> usize {
-    let widths = parts.iter().map(|(text, ..)| width(text));
-    widths.sum::<usize>() + 2 * parts.len().saturating_sub(1)
+fn counts_width(counts: &[Count]) -> usize {
+    let widths = counts.iter().map(|count| width(&count.text));
+    widths.sum::<usize>() + 2 * counts.len().saturating_sub(1)
 }
 
 /// What is wrong with the connection, if something is.
@@ -414,7 +399,7 @@ fn empty(app: &mut App, canvas: &mut Canvas<'_>, area: Rect, look: Look) {
             height: 1,
         };
         if row.y + 2 < area.bottom() {
-            buttons(canvas, look, row, &button, &mut app.hits.buttons);
+            buttons(canvas, look, row, &button, &mut app.hits.places);
         }
     }
 }
@@ -478,7 +463,7 @@ fn board_of(
             ..area
         };
         let numbers = box_below(app, overview, canvas, area);
-        app.hits.numbers.extend(numbers);
+        app.hits.places.extend(numbers);
     }
 }
 
@@ -494,7 +479,7 @@ fn draw_column(
     let theme = look.theme;
     let ids = board.column(group);
     let mut canvas = canvas.within(column);
-    app.hits.columns.push((column, group));
+    app.hits.places.push((column, Does::Column(group)));
 
     let area = Rect {
         y: column.y + 2,
@@ -562,8 +547,9 @@ fn draw_column(
         };
         let chosen = app.spaces.shown().selected == Some(id) && !has_keys;
         let numbers = card::draw(&mut canvas, card_area, overview, chosen, now, look);
-        app.hits.numbers.extend(numbers);
-        app.hits.cards.push((card_area.intersection(area), id));
+        let hits = &mut app.hits.places;
+        hits.push((card_area.intersection(area), Does::Task(id)));
+        hits.extend(numbers);
         y += CARD_HEIGHT + 1;
     }
     let below = total - first - visible;
@@ -580,8 +566,8 @@ fn box_below(
     overview: &TaskOverview,
     canvas: &mut Canvas<'_>,
     area: Rect,
-) -> NumberHits {
-    let mut numbers = NumberHits::new();
+) -> Vec<(Rect, Does)> {
+    let mut numbers = Vec::new();
     let look = app.look();
     let theme = app.theme;
     let hue = Standing::of(overview).hue;
@@ -872,7 +858,7 @@ fn list(
         }
     }
     app.spaces.shown_mut().list_scroll = first;
-    app.hits.list = Some(body);
+    app.hits.places.push((body, Does::List));
 
     let widths = {
         let tasks = || app.spaces.shown().live.tasks();
@@ -900,8 +886,8 @@ fn list(
                     ..body
                 };
                 let numbers = task_row(&mut canvas, row, overview, chosen, widths, now, look);
-                app.hits.numbers.extend(numbers);
-                app.hits.cards.push((row, *id));
+                app.hits.places.push((row, Does::Task(*id)));
+                app.hits.places.extend(numbers);
             }
         }
     }
@@ -938,8 +924,8 @@ fn task_row(
     (id_width, age_width): (usize, usize),
     now: SystemTime,
     look: Look,
-) -> NumberHits {
-    let mut numbers = NumberHits::new();
+) -> Vec<(Rect, Does)> {
+    let mut numbers = Vec::new();
     let theme = look.theme;
     let Standing { mark, hue, .. } = Standing::of(overview);
     let dim = theme.fg(Hue::Dim);
@@ -1096,6 +1082,7 @@ mod tests {
     use crate::fixtures::*;
     use crate::reader::Results;
     use crate::theme::Scheme;
+    use crate::ui::Does;
 
     fn lines(app: &mut App, width: u16, height: u16) -> Vec<String> {
         text(&render(app, width, height))
@@ -1576,7 +1563,9 @@ mod tests {
                 .collect();
             let mut app = app(Scheme::Plain, tasks);
             render(&mut app, 120, 34);
-            app.hits.columns.clone()
+            let places = app.hits.places.into_iter();
+            let columns = places.filter(|(_, does)| matches!(does, Does::Column(_)));
+            columns.collect::<Vec<_>>()
         };
         let (runs, failed, passed) = (TaskState::Running, TaskState::Failed, TaskState::Passed);
 
@@ -1616,7 +1605,7 @@ mod tests {
 
             let mut seen = std::collections::BTreeSet::new();
             let mut chosen = Vec::new();
-            let cards = app.hits.cards.clone();
+            let cards = app.hits.tasks();
             assert_eq!(cards.len(), 8);
             for (area, id) in &cards {
                 let rows = (area.y..area.bottom()).map(|y| {
@@ -1640,11 +1629,9 @@ mod tests {
             for (key, pane) in [('h', Pane::List), ('l', Pane::Text)] {
                 app.event(Event::Key(KeyCode::Char(key).into()));
                 let buffer = render(&mut app, width, height);
-                let hits = app.hits.dialog.as_ref().unwrap();
-                for (area, has_the_keys) in [
-                    (hits.list, pane == Pane::List),
-                    (hits.text, pane == Pane::Text),
-                ] {
+                for other in [Pane::List, Pane::Text] {
+                    let area = app.hits.place(&Does::Pane(other)).unwrap();
+                    let has_the_keys = pane == other;
                     let corner = buffer[(area.x, area.y)].modifier;
                     assert_eq!(corner.contains(Modifier::BOLD), has_the_keys);
                     assert_eq!(corner.contains(Modifier::DIM), !has_the_keys);
@@ -1657,7 +1644,7 @@ mod tests {
     fn what_is_under_the_pointer_is_lighter() {
         let mut app = app(Scheme::Dark, vec![task(1, TaskState::Running, "", 1)]);
         render(&mut app, 120, 34);
-        let &(button, _) = app.hits.buttons.last().unwrap();
+        let &(button, _) = app.hits.buttons().last().unwrap();
         let ground = |app: &mut App, x, y| {
             app.event(Event::Mouse(MouseEvent {
                 kind: MouseEventKind::Moved,
@@ -1784,7 +1771,7 @@ mod tests {
                         );
                     }
                 }
-                for &(area, id) in &app.hits.cards {
+                for (area, id) in app.hits.tasks() {
                     if app.layout != crate::app::Layout::Columns || area.height != 4 {
                         continue;
                     }

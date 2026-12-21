@@ -15,10 +15,11 @@ use ratatui::style::Style;
 use crate::app::Group;
 use crate::canvas::{Canvas, THICK, THIN};
 use crate::motion::Mark;
-use crate::number::{NumberHits, Numbered, link, link_in_reason};
+use crate::number::{Numbered, link, link_in_reason};
 use crate::parts::{Look, columns, row_ground};
 use crate::text::{fit, width};
 use crate::theme::{Hue, Theme};
+use crate::ui::Does;
 
 /// How tall a card is.
 pub(crate) const CARD_HEIGHT: u16 = 4;
@@ -333,8 +334,8 @@ pub(crate) fn draw(
     chosen: bool,
     now: SystemTime,
     look: Look,
-) -> NumberHits {
-    let mut numbers = NumberHits::new();
+) -> Vec<(Rect, Does)> {
+    let mut numbers = Vec::new();
     let Rect { x, y, width: w, .. } = area;
     if w < 6 {
         return numbers;

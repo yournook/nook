@@ -11,6 +11,7 @@ use crate::projects::LIST_WIDTH;
 use crate::space::Space;
 use crate::text::{fit, width};
 use crate::theme::{Hue, Theme};
+use crate::ui::Does;
 use crate::view::more;
 
 /// The rows above the first project: an empty one, the heading, and an empty one.
@@ -103,19 +104,20 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, area: Rect, look: Loo
         "+ add a project",
         theme.fg(Hue::Dim),
     );
-    app.hits.projects.add = Some(Rect {
+    let add = Rect {
         y: add_row,
         width: list.width - 1,
         height: 1,
         ..list
-    });
+    };
+    let hits = &mut app.hits.places;
+    hits.extend([(list, Does::Projects), (add, Does::AddProject)]);
 
     let top = list.y + ABOVE_PROJECTS;
     let room = usize::from(add_row.saturating_sub(top));
     let total = app.spaces.len();
     let (first, visible) = window(total, room, app.spaces.position(), app.projects.scroll);
     app.projects.scroll = first;
-    let mut hits = Vec::new();
     let place = Rect {
         y: top,
         height: add_row.saturating_sub(top),
@@ -140,15 +142,14 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, area: Rect, look: Loo
             (at + 1, space),
             (is_shown, has_keys),
         );
-        hits.push((row.intersection(place), space.project.clone()));
+        let shows = Does::Project(space.project.clone());
+        hits.push((row.intersection(place), shows));
     }
     if visible < total {
         let (above, below) = (first, total - first - visible);
         let text = fit(&more(above, below), usize::from(LIST_WIDTH - 1 - NUMBER_AT));
         canvas.put(list.x + NUMBER_AT, add_row - 1, &text, theme.fg(Hue::Dim));
     }
-    app.hits.projects.area = Some(list);
-    app.hits.projects.rows = hits;
 }
 
 /// The two rows of a project. `is_shown` and `has_keys` say how its row is marked.

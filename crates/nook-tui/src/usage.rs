@@ -6,8 +6,8 @@ use std::time::{Duration, SystemTime};
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use nook_core::usage::{Answer, Finding, Limit, LimitKind, Report, Usage};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
-use ratatui::layout::{Position, Rect};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
 use ratatui::style::Style;
 
 use crate::app::{App, Bottom, Layout};
@@ -19,6 +19,7 @@ use crate::input::LETTER_HINT;
 use crate::parts::{Button, Look, buttons, columns, cross, edge_hint, titled};
 use crate::text::{fit, wrap_words};
 use crate::theme::{Hue, Theme};
+use crate::ui::Does;
 
 /// What the numbers are about. Nook asks no other agent yet.
 const TOOL: &str = "claude";
@@ -49,13 +50,6 @@ const REASON_ROWS: usize = 4;
 /// For how long the name of a day says which one it is.
 const DAYS_WITH_NAMES: Duration = Duration::from_hours(6 * 24);
 
-/// Where the dialog was drawn the last time, for the mouse.
-#[derive(Debug)]
-pub(crate) struct UsageHits {
-    pub(crate) frame: Rect,
-    pub(crate) cross: Rect,
-}
-
 impl App {
     /// Does what `key` does while the dialog is open.
     pub(crate) fn usage_key(&mut self, key: KeyEvent) {
@@ -69,15 +63,6 @@ impl App {
                 self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
             }
             _ => {}
-        }
-    }
-
-    pub(crate) fn usage_mouse(&mut self, kind: MouseEventKind, position: Position) {
-        if let Some(hits) = &self.hits.usage
-            && kind == MouseEventKind::Down(MouseButton::Left)
-            && (hits.cross.contains(position) || !hits.frame.contains(position))
-        {
-            self.shows_usage = false;
         }
     }
 }
@@ -286,7 +271,9 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) {
     canvas.fill(frame, theme.ground(Hue::Panel));
     let title = ("Usage", theme.bold(Hue::Blue));
     titled(&mut canvas, frame, &THIN, theme.edge(Hue::Blue), title);
-    let cross = cross(&mut canvas, look, frame);
+    let hits = &mut app.hits.places;
+    hits.extend([(screen, Does::Close), (frame, Does::Nothing)]);
+    hits.push((cross(&mut canvas, look, frame), Does::Close));
     let row = |y| Rect {
         x: frame.x + 2,
         y,
@@ -321,8 +308,7 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) {
         Button::new(KeyCode::Char('r'), "r", "refresh"),
         Button::new(KeyCode::Esc, "esc", "close"),
     ];
-    buttons(&mut canvas, look, foot, &all, &mut app.hits.buttons);
-    app.hits.usage = Some(UsageHits { frame, cross });
+    buttons(&mut canvas, look, foot, &all, &mut app.hits.places);
 }
 
 fn draw_limit(canvas: &mut Canvas<'_>, theme: Theme, row: Rect, limit: &Limit, app: &App) {
@@ -411,9 +397,7 @@ mod tests {
 
     /// Where the usage can be clicked.
     fn place(app: &App) -> Rect {
-        let key = KeyCode::Char('u').into();
-        let mut buttons = app.hits.buttons.iter();
-        buttons.find(|(_, it)| *it == key).unwrap().0
+        app.hits.button(KeyCode::Char('u')).unwrap()
     }
 
     fn screen(app: &mut App, size: (u16, u16)) -> String {
@@ -553,7 +537,7 @@ mod tests {
 
                     let mut end = 0;
                     let mut texts = Vec::new();
-                    let hits = app.hits.buttons.iter().map(|(area, _)| *area);
+                    let hits = app.hits.buttons().into_iter().map(|(area, _)| area);
                     for area in hits.filter(|area| area.y == last && *area != place) {
                         assert!(area.x > end && area.right() + 2 <= place.x, "{area:?}");
                         assert_eq!(cells(end, area.x).trim(), "");
@@ -727,8 +711,7 @@ mod tests {
         for key in ["/", ":"] {
             press_keys(&mut app, key);
             assert_eq!(rows(&mut app, SIZE), [key, ""]);
-            let mut buttons = app.hits.buttons.iter();
-            assert!(buttons.all(|(_, it)| *it != KeyCode::Char('u').into()));
+            assert_eq!(app.hits.button(KeyCode::Char('u')), None);
             app.event(Event::Key(KeyCode::Esc.into()));
         }
     }
@@ -784,8 +767,7 @@ mod tests {
                 }
                 assert!(app.shows_usage, "{opens}");
                 render(&mut app, SIZE.0, SIZE.1);
-                let hits = app.hits.usage.as_ref().unwrap();
-                let (frame, cross): (Rect, Rect) = (hits.frame, hits.cross);
+                let (frame, cross) = app.hits.window();
                 click(&mut app, (frame.x + 1, frame.y + 1));
                 assert!(app.shows_usage, "a click inside does nothing");
                 match way {

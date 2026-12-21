@@ -8,7 +8,7 @@ use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskId;
 use nook_core::task::TaskState;
 use ratatui::crossterm::event::KeyCode;
-use ratatui::layout::{Position, Rect};
+use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -19,15 +19,16 @@ use crate::card::{Standing, age, steps, title, waits_on_pull_request};
 use crate::details::{Details, Item, Looked, Pane, Status, TextState, Tone, fit_about};
 use crate::doc::{LineKind, Pager, Row as TextRow};
 use crate::motion::{Mark, Motion};
-use crate::number::{NumberHits, Numbered, link, link_in_reason, link_in_title, link_lines};
+use crate::number::{Numbered, link, link_in_reason, link_in_title, link_lines};
 use crate::parts::{
-    Button, ButtonHits, Look, buttons, buttons_at_the_right, columns, edge_hint, foot,
-    help_and_cross, row_ground, titled,
+    Button, Look, buttons, buttons_at_the_right, columns, edge_hint, foot, help_and_cross,
+    row_ground, titled,
 };
 use crate::select::{Place, Selection, Span, Spot};
 use crate::talk;
 use crate::text::{fit, fit_end, width, wrap, wrap_between_words};
 use crate::theme::{Hue, Theme};
+use crate::ui::Does;
 
 /// How wide the list is beside the text.
 const LIST_WIDTH: u16 = 46;
@@ -37,30 +38,6 @@ const LIST_HEIGHT: u16 = 9;
 
 /// The rows inside the frame from which the actions have a row of their own.
 const ROWS_FOR_ACTIONS: u16 = 26;
-
-/// Where the parts of the dialog were drawn the last time, for the mouse.
-#[derive(Debug, Default)]
-pub(crate) struct DialogHits {
-    pub(crate) frame: Rect,
-    pub(crate) cross: Rect,
-    pub(crate) list: Rect,
-    pub(crate) text: Rect,
-    /// The rows of what is said above the text, and what is said.
-    pub(crate) note: Option<(Rect, String)>,
-    /// The rows of the text itself, if there is one.
-    pub(crate) body: Option<Rect>,
-    /// The rows of the items, with the place of the item among all of them.
-    pub(crate) items: Vec<(Rect, usize)>,
-}
-
-impl DialogHits {
-    pub(crate) fn item(&self, position: Position) -> Option<usize> {
-        let mut items = self.items.iter();
-        items
-            .find(|(area, _)| area.contains(position))
-            .map(|&(_, at)| at)
-    }
-}
 
 /// Where the task is among those that need the user, or its mark.
 fn place_of(task: TaskId, mark: Mark, waiting: &[TaskId], motion: Motion) -> String {
@@ -90,10 +67,8 @@ pub(crate) fn draw(
     if frame.width < 4 || frame.height < 4 {
         return None;
     }
-    let mut hits = DialogHits {
-        frame,
-        ..DialogHits::default()
-    };
+    let hits = &mut app.hits.places;
+    hits.extend([(screen, Does::Close), (frame, Does::Nothing)]);
     canvas.fill(frame, theme.ground(Hue::Ground));
     let mut canvas = canvas.within(frame);
     let Standing { mark, hue, .. } = Standing::of(overview);
@@ -102,8 +77,7 @@ pub(crate) fn draw(
     let waiting = board.column(Group::NeedsYou);
     let place = place_of(overview.task.id, mark, waiting, look.motion);
     let about = (&*place, hue, None);
-    let (button_hits, numbers) = (&mut app.hits.buttons, &mut app.hits.numbers);
-    hits.cross = top_line(&mut canvas, frame, overview, about, now, look, button_hits);
+    top_line(&mut canvas, frame, overview, about, now, look, hits);
 
     let inner = Rect {
         x: frame.x + 1,
@@ -127,8 +101,8 @@ pub(crate) fn draw(
     };
     let status_row = row(inner.y + 1);
     let next = (hue, next);
-    let more = status_line(&mut canvas, status_row, &status, next, look, button_hits);
-    link_in_reason(&mut canvas, look, more.at(), overview, numbers);
+    let more = status_line(&mut canvas, status_row, &status, next, look, hits);
+    link_in_reason(&mut canvas, look, more.at(), overview, hits);
 
     // The last row, the one above it for a message, and above that the actions.
     let foot_row = row(inner.bottom() - 1);
@@ -150,7 +124,6 @@ pub(crate) fn draw(
         ..inner
     };
     let (list, text) = areas(body, narrow);
-    (hits.list, hits.text) = (list, text);
     draw_list(
         &mut canvas,
         list,
@@ -158,10 +131,10 @@ pub(crate) fn draw(
         &app.spaces.shown().looked,
         hue,
         look,
-        (&mut hits, &mut *numbers),
+        hits,
     );
     let with = (now, look, app.selection.as_mut());
-    draw_text(&mut canvas, text, details, with, (&mut hits, numbers));
+    draw_text(&mut canvas, text, details, with, hits);
     if inner.height > 2 && !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
         let area = Rect {
             y: foot_row.y.saturating_sub(2),
@@ -176,13 +149,12 @@ pub(crate) fn draw(
             has_page: page_large,
             merge_waits: merge_waits.clone().filter(|_| has_room),
         };
-        large_buttons(&mut canvas, look, area, large, button_hits);
+        large_buttons(&mut canvas, look, area, large, hits);
         let talk = talk.filter(|_| !talks_large);
         let small = small_buttons(&small, talk, merge_waits.filter(|_| !has_room));
         let (all, moves) = keys_of(details, small, others_wait, has_page && !page_large);
-        foot(&mut canvas, look, foot_row, &all, moves, button_hits);
+        foot(&mut canvas, look, foot_row, &all, moves, hits);
     }
-    app.hits.dialog = Some(hits);
     Some(foot_row)
 }
 
@@ -274,7 +246,7 @@ fn large_buttons(
         has_page,
         merge_waits,
     }: LargeButtons<'_>,
-    hits: &mut ButtonHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) {
     let name = |action| match action {
         Action::PullRequest if has_pull_request => "Push to the pull request".to_owned(),
@@ -352,7 +324,7 @@ fn keys_of(
 }
 
 /// The title, the number, the run if it is given, and the age of the task, the button
-/// of the help, and the cross. Returns where the cross is.
+/// of the help, and the cross.
 pub(crate) fn top_line(
     canvas: &mut Canvas<'_>,
     frame: Rect,
@@ -360,8 +332,8 @@ pub(crate) fn top_line(
     (place, hue, run): (&str, Hue, Option<u32>),
     now: SystemTime,
     look: Look,
-    hits: &mut ButtonHits,
-) -> Rect {
+    hits: &mut Vec<(Rect, Does)>,
+) {
     let theme = look.theme;
     let y = frame.y;
     let cross = help_and_cross(canvas, look, frame, hits);
@@ -382,7 +354,6 @@ pub(crate) fn top_line(
         let style = theme.bold(hue);
         canvas.put(frame.x + 2, y, &format!(" {heading} "), style);
     }
-    cross
 }
 
 /// The steps of the task, and what comes next.
@@ -428,7 +399,7 @@ pub(crate) fn status_line(
     status: &Status,
     (hue, buttons): (Hue, &[Button]),
     look: Look,
-    hits: &mut ButtonHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) -> Drawn {
     let theme = look.theme;
     canvas.fill(row, theme.ground(Hue::Panel));
@@ -479,10 +450,11 @@ fn draw_list(
     looked: &Looked,
     hue: Hue,
     look: Look,
-    (hits, numbers): (&mut DialogHits, &mut NumberHits),
+    hits: &mut Vec<(Rect, Does)>,
 ) {
     let theme = look.theme;
     let border = pane_border(theme, details.pane == Pane::List, hue);
+    hits.push((area, Does::Pane(Pane::List)));
     titled(canvas, area, &THIN, border, ("task", theme.bold(hue)));
     let height = usize::from(area.height).saturating_sub(2);
     let room = usize::from(area.width).saturating_sub(4);
@@ -534,7 +506,9 @@ fn draw_list(
                 canvas.put(x, y, &fit(title, room), theme.bold(tone.hue()));
                 continue;
             }
-            Row::Item(at, _) | Row::About(at, _) => hits.items.push((row_area, *at)),
+            Row::Item(at, _) | Row::About(at, _) => {
+                hits.push((row_area, Does::Item(*at)));
+            }
         }
         row_ground(canvas, look, row_area, is_chosen(row));
         match row {
@@ -553,7 +527,7 @@ fn draw_list(
                 };
                 canvas.put(x, y, pointer.0, theme.fg(pointer.1));
                 let place = (x + 2, y, room - 2);
-                item_line(canvas, place, item, is_chosen(row), look, numbers);
+                item_line(canvas, place, item, is_chosen(row), look, hits);
             }
         }
     }
@@ -584,7 +558,7 @@ fn item_line(
     item: &Item,
     chosen: bool,
     look: Look,
-    numbers: &mut NumberHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) {
     let (theme, motion) = (look.theme, look.motion);
     let mut style = match item.signal() {
@@ -612,7 +586,7 @@ fn item_line(
         number => (None, number),
     };
     if let Some(number) = beside {
-        link(canvas, look, (end, y, &right), number, numbers);
+        link(canvas, look, (end, y, &right), number, hits);
     }
     let room = room.saturating_sub(used + usize::from(used > 0) * 2);
     let text = if item.is_path() {
@@ -622,7 +596,7 @@ fn item_line(
     };
     let used = canvas.put(x, y, &text, style);
     if let Some(number) = in_text {
-        link(canvas, look, (x, y, &text), number, numbers);
+        link(canvas, look, (x, y, &text), number, hits);
     }
     // What a note says is on the next line.
     let is_note = |signal: &&Signal| matches!(signal.subject, Some(Subject::Note { .. }));
@@ -661,10 +635,11 @@ fn draw_text(
     area: Rect,
     details: &mut Details,
     (now, look, mut selection): (SystemTime, Look, Option<&mut Selection>),
-    (hits, numbers): (&mut DialogHits, &mut NumberHits),
+    hits: &mut Vec<(Rect, Does)>,
 ) {
     let theme = look.theme;
     let border = pane_border(theme, details.pane == Pane::Text, Hue::Blue);
+    hits.push((area, Does::Pane(Pane::Text)));
     let Some(item) = details.current() else {
         canvas.frame(area, &THIN, border);
         return;
@@ -678,7 +653,7 @@ fn draw_text(
     let title = format!("{}{stream}", item.title);
     titled(canvas, area, &THIN, border, (&title, theme.bold(Hue::Blue)));
     if let Some(number) = &item.number {
-        link_in_title(canvas, look, (area, &title), number, numbers);
+        link_in_title(canvas, look, (area, &title), number, hits);
     }
     let height = usize::from(area.height).saturating_sub(2);
     let room = usize::from(area.width).saturating_sub(4);
@@ -686,25 +661,24 @@ fn draw_text(
         return;
     }
     let (x, mut y) = (area.x + 2, area.y + 1);
-    let silent = item.unreachable.as_ref();
-    let silent = silent.map(|unreachable| silence(unreachable, now));
-    let note = item.note.clone().or(silent).unwrap_or_default();
     let note_area = Rect {
         x,
         y,
         width: area.width - 4,
         height: area.height / 2,
     };
-    let rows = wrap_between_words(&note, room, height / 2);
+    let rows = wrap_between_words(&details.note(now), room, height / 2);
     let still = still_in(&mut selection, Place::Note);
     let note_area = draw_note(canvas, note_area, &rows, still, theme);
+    if !note_area.is_empty() {
+        hits.push((note_area, Does::Text(Place::Note)));
+    }
     if let Some(number @ Numbered::FromNote(..)) = &item.number {
         for (row, y) in rows.iter().zip(note_area.y..) {
-            link(canvas, look, (x, y, row), number, numbers);
+            link(canvas, look, (x, y, row), number, hits);
         }
     }
     y += note_area.height;
-    hits.note = Some((note_area, note)).filter(|(area, _)| !area.is_empty());
     let height = height - rows.len();
     let (is_log, grows) = (item.is_log(), item.grows());
 
@@ -740,11 +714,11 @@ fn draw_text(
         width: area.width - 2,
         height: area.bottom() - 1 - y,
     };
-    hits.body = Some(text_in(inside));
+    hits.push((text_in(inside), Does::Text(Place::Text)));
     let marks = (search.as_deref(), span);
     let hint = pager_rows(canvas, inside, pager, marks, theme);
     if let Some(issue) = issue {
-        link_lines(canvas, look, (text_in(inside), pager), &issue, numbers);
+        link_lines(canvas, look, (text_in(inside), pager), &issue, hits);
     }
     edge_hint(canvas, area, &hint, theme);
 }
@@ -891,7 +865,7 @@ mod tests {
         };
         let mut canvas = Canvas::new(&mut buffer);
         let buttons = (Hue::Green, &[][..]);
-        let mut hits = ButtonHits::new();
+        let mut hits = Vec::new();
         let more = status_line(&mut canvas, row, &status, buttons, app.look(), &mut hits);
         let said = format!("{}…", "a".repeat(18));
         assert_eq!(more.at(), (10, 0, said.as_str()));

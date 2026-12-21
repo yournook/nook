@@ -25,6 +25,7 @@ use crate::issues::GITHUB;
 use crate::parts::{Button, Look, columns, cross, edge_hint, foot, titled};
 use crate::text::{fit, fit_end};
 use crate::theme::Hue;
+use crate::ui::Does;
 
 /// The rows on the screen that the dialog leaves free: the first one, the one for a
 /// message, and the last one.
@@ -49,9 +50,6 @@ pub(crate) enum Numbered {
     /// An open issue to start a task from, as GitHub has just given it.
     Listed(Issue),
 }
-
-/// Where the numbers were drawn, with what they name.
-pub(crate) type NumberHits = Vec<(Rect, Numbered)>;
 
 /// What the dialog says about a number.
 pub(crate) struct About {
@@ -121,7 +119,7 @@ pub(crate) fn link(
     look: Look,
     (x, y, text): (u16, u16, &str),
     of: &Numbered,
-    hits: &mut NumberHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) {
     let number = format!("#{}", of.number());
     let Some(at) = text.find(&number) else {
@@ -138,7 +136,7 @@ pub(crate) fn link(
     };
     let area = canvas.underline(area, look.is_over(area));
     if !area.is_empty() {
-        hits.push((area, of.clone()));
+        hits.push((area, Does::Number(of.clone())));
     }
 }
 
@@ -148,7 +146,7 @@ pub(crate) fn link_in_title(
     look: Look,
     (frame, title): (Rect, &str),
     of: &Numbered,
-    hits: &mut NumberHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) {
     let shown = fit_end(title, usize::from(frame.width).saturating_sub(6));
     link(canvas, look, (frame.x + 3, frame.y, &shown), of, hits);
@@ -161,7 +159,7 @@ pub(crate) fn link_in_reason(
     look: Look,
     reason: (u16, u16, &str),
     overview: &TaskOverview,
-    hits: &mut NumberHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) {
     if matches!(overview.task.state, TaskState::Passed | TaskState::Merged)
         && let Some(open) = Numbered::pull_request_of(overview)
@@ -176,7 +174,7 @@ pub(crate) fn link_lines(
     look: Look,
     (area, pager): (Rect, &mut Pager),
     issue: &Numbered,
-    hits: &mut NumberHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) {
     let rows = pager.view(usize::from(area.width), usize::from(area.height), None);
     for (row, y) in rows.iter().zip(area.y..) {
@@ -419,7 +417,7 @@ fn draw_dialog(
         && let Some(issue) = Numbered::issue_of(overview)
     {
         let text = (text_in(inside), &mut open.pager);
-        link_lines(&mut canvas, look, text, &issue, &mut app.hits.numbers);
+        link_lines(&mut canvas, look, text, &issue, &mut app.hits.places);
     }
 
     let page = fit(&url, room);
@@ -451,7 +449,7 @@ fn draw_dialog(
         height: 1,
         ..inside
     };
-    foot(&mut canvas, look, last, &all, moves, &mut app.hits.buttons);
+    foot(&mut canvas, look, last, &all, moves, &mut app.hits.places);
     app.hits.number = Some(NumberDialogHits { frame, cross, link });
 }
 
@@ -515,9 +513,10 @@ mod tests {
     /// Where `number` can be clicked, and what is drawn there.
     fn places(app: &mut App, size: (u16, u16), number: &Numbered) -> Vec<(Rect, String)> {
         let buffer = drawn(app, size);
-        let found = app.hits.numbers.iter().filter(|(_, about)| about == number);
+        let found = app.hits.numbers().into_iter();
         found
-            .map(|&(area, _)| (area, cells(&buffer, area)))
+            .filter(|(_, about)| about == number)
+            .map(|(area, _)| (area, cells(&buffer, area)))
             .collect()
     }
 
@@ -624,9 +623,7 @@ mod tests {
 
     /// Where the button with `code` is in the dialog.
     fn button(app: &App, code: KeyCode) -> (u16, u16) {
-        let mut buttons = app.hits.buttons.iter();
-        let found = buttons.find(|(_, key)| *key == KeyEvent::from(code));
-        let area = found.unwrap().0;
+        let area = app.hits.button(code).unwrap();
         (area.x, area.y)
     }
 
@@ -692,7 +689,7 @@ mod tests {
             press(&mut app, KeyCode::Char('v'));
             let merged = Numbered::PullRequest(id(25), 38);
             assert_eq!(said_at(&mut app, size, &merged), ["PR #38"]);
-            assert_eq!(app.hits.numbers.len(), 1);
+            assert_eq!(app.hits.numbers().len(), 1);
             let says = ["─ pull request #38 ─", "GitHub was not asked yet"];
             each_place_opens(&mut app, size, &merged, &says);
             assert!(app.closed.is_some());
@@ -711,7 +708,7 @@ mod tests {
             let hits = card::draw(&mut canvas, area, &overview, false, now(), look);
             assert_eq!(hits.len(), 1, "{}", text(&buffer));
             assert_eq!(hits[0].0.y, row, "{columns}");
-            assert_eq!(hits[0].1, Numbered::PullRequest(id(1), 40));
+            assert_eq!(hits[0].1, Does::Number(Numbered::PullRequest(id(1), 40)));
             assert_eq!(cells(&buffer, hits[0].0), "PR #40");
         }
     }
@@ -828,7 +825,7 @@ mod tests {
         press(&mut app, KeyCode::Char('v'));
         let shown = screen(&mut app, WIDE);
         assert!(shown.contains("PR #40 broke it"), "{shown}");
-        assert!(app.hits.numbers.is_empty(), "{:?}", app.hits.numbers);
+        assert_eq!(app.hits.numbers(), []);
     }
 
     #[test]
@@ -1053,8 +1050,8 @@ mod tests {
         assert!(!frame.contains(cross.as_position()), "both can be seen");
         app.pointer = Some(cross.as_position());
         assert_eq!(render(&mut app, NARROW.0, NARROW.1), without);
-        let buttons = app.hits.buttons.iter().map(|(area, _)| area);
-        let numbers = app.hits.numbers.iter().map(|(area, _)| area);
+        let buttons = app.hits.buttons().into_iter().map(|(area, _)| area);
+        let numbers = app.hits.numbers().into_iter().map(|(area, _)| area);
         for area in buttons.chain(numbers) {
             assert!(frame.contains(area.as_position()), "{area}");
         }
@@ -1069,7 +1066,7 @@ mod tests {
         let app = app(Scheme::Dark, vec![]);
         let found = |said: &str, clip: u16| {
             let mut buffer = Buffer::empty(Rect::new(0, 0, 60, 1));
-            let mut hits = NumberHits::new();
+            let mut hits = Vec::new();
             let mut canvas = Canvas::new(&mut buffer);
             let mut canvas = canvas.within(Rect::new(0, 0, clip, 1));
             link(&mut canvas, app.look(), (3, 0, said), &of, &mut hits);
@@ -1097,7 +1094,7 @@ mod tests {
         let app = app(Scheme::Dark, vec![]);
         for title in ["issue #52", "New issue #52?", "A new issue #52?"] {
             let mut buffer = Buffer::empty(Rect::new(0, 0, 24, 5));
-            let mut hits = NumberHits::new();
+            let mut hits = Vec::new();
             let mut canvas = Canvas::new(&mut buffer);
             let style = app.theme.fg(Hue::Line);
             titled(&mut canvas, area, &THIN, style, (title, style));

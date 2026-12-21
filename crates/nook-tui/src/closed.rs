@@ -4,18 +4,19 @@ use std::time::SystemTime;
 
 use nook_core::subscription::{LiveTasks, TaskOverview};
 use nook_core::task::TaskId;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEventKind};
-use ratatui::layout::{Position, Rect};
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::layout::Rect;
 
 use crate::action::Action;
 use crate::app::{App, Bottom, Layout};
 use crate::canvas::{Canvas, THICK};
 use crate::card::{Standing, age, reason, title};
 use crate::dialog::frame_in;
-use crate::number::{NumberHits, link_in_reason};
+use crate::number::link_in_reason;
 use crate::parts::{Button, Look, edge_hint, foot, help_and_cross, row_ground, titled};
 use crate::text::{fit, width};
 use crate::theme::Hue;
+use crate::ui::Does;
 
 /// The rows in the frame that are not for tasks: the note and an empty row above
 /// them, and a message and the keys below.
@@ -30,14 +31,6 @@ pub(crate) struct Closed {
     at: usize,
     /// The first task that is shown.
     scroll: usize,
-}
-
-/// Where things were drawn the last time, for the mouse.
-#[derive(Debug, Default)]
-pub(crate) struct ClosedHits {
-    frame: Rect,
-    cross: Rect,
-    rows: Vec<(Rect, TaskId)>,
     /// How many tasks there is room for.
     room: usize,
 }
@@ -90,7 +83,7 @@ impl App {
     }
 
     /// Moves the choice by `steps` tasks. It stops at the ends.
-    fn step_closed(&mut self, steps: isize) {
+    pub(crate) fn step_closed(&mut self, steps: isize) {
         if let Some(closed) = &mut self.closed {
             let last = closed_tasks(&self.spaces.shown().live)
                 .len()
@@ -103,14 +96,13 @@ impl App {
 
     /// Moves the choice by half of the tasks in view.
     pub(crate) fn half_page_closed(&mut self, down: bool) {
-        let room = self.hits.closed.as_ref().map_or(0, |hits| hits.room);
+        let room = self.closed.as_ref().map_or(0, |closed| closed.room);
         let half = isize::try_from((room / 2).max(1)).unwrap_or(1);
         self.step_closed(if down { half } else { -half });
     }
 
-    /// Does what `key` does in the list. Returns whether it has a meaning of its own
-    /// there.
-    pub(crate) fn closed_key(&mut self, key: KeyEvent) -> bool {
+    /// Does what `key` does in the list.
+    pub(crate) fn closed_key(&mut self, key: KeyEvent) {
         match key.code {
             KeyCode::Esc if self.search.is_some() => self.search = None,
             KeyCode::Char('q' | 'v') | KeyCode::Esc => self.closed = None,
@@ -122,32 +114,7 @@ impl App {
             KeyCode::Enter => self.open_details(),
             KeyCode::Char('n') if self.search.is_some() => self.find_again(true),
             KeyCode::Char('N') => self.find_again(false),
-            _ => return false,
-        }
-        true
-    }
-
-    pub(crate) fn closed_mouse(&mut self, kind: MouseEventKind, position: Position) {
-        let Some(hits) = &self.hits.closed else {
-            return;
-        };
-        match kind {
-            MouseEventKind::Down(MouseButton::Left) => {
-                if hits.cross.contains(position) || !hits.frame.contains(position) {
-                    self.closed = None;
-                    return;
-                }
-                let mut rows = hits.rows.iter();
-                let hit = rows.find(|(area, _)| area.contains(position));
-                match hit.map(|&(_, id)| id) {
-                    Some(id) if self.chosen() == Some(id) => self.open_details(),
-                    Some(id) => self.select_closed(id),
-                    None => {}
-                }
-            }
-            MouseEventKind::ScrollUp => self.step_closed(-1),
-            MouseEventKind::ScrollDown => self.step_closed(1),
-            _ => {}
+            code => self.common_key(code),
         }
     }
 }
@@ -175,11 +142,9 @@ pub(crate) fn draw(
     let heading = format!("closed  {} task{plural}", tasks.len());
     let heading = (&*heading, theme.bold(Hue::Blue));
     titled(&mut canvas, frame, &THICK, theme.edge(Hue::Blue), heading);
-    let mut hits = ClosedHits {
-        frame,
-        cross: help_and_cross(&mut canvas, look, frame, &mut app.hits.buttons),
-        ..ClosedHits::default()
-    };
+    let hits = &mut app.hits.places;
+    hits.extend([(screen, Does::Close), (frame, Does::Nothing)]);
+    help_and_cross(&mut canvas, look, frame, hits);
 
     let inner = Rect {
         x: frame.x + 1,
@@ -196,13 +161,13 @@ pub(crate) fn draw(
     let room = usize::from(inner.width);
     canvas.put(inner.x + 1, inner.y, &fit(note, room - 2), dim);
 
-    hits.room = usize::from(inner.height.saturating_sub(OTHER_ROWS));
+    closed.room = usize::from(inner.height.saturating_sub(OTHER_ROWS));
     let first = closed
         .scroll
-        .min(tasks.len().saturating_sub(hits.room))
-        .clamp((closed.at + 1).saturating_sub(hits.room), closed.at);
+        .min(tasks.len().saturating_sub(closed.room))
+        .clamp((closed.at + 1).saturating_sub(closed.room), closed.at);
     closed.scroll = first;
-    let shown = tasks.iter().skip(first).take(hits.room);
+    let shown = tasks.iter().skip(first).take(closed.room);
     let widths = widths(&tasks, now);
     for (overview, y) in shown.zip(inner.y + 2..) {
         let row = Rect {
@@ -211,11 +176,18 @@ pub(crate) fn draw(
             ..inner
         };
         let is_chosen = closed.selected == Some(overview.task.id);
-        let numbers = closed_row(&mut canvas, row, overview, is_chosen, widths, now, look);
-        app.hits.numbers.extend(numbers);
-        hits.rows.push((row, overview.task.id));
+        hits.push((row, Does::Task(overview.task.id)));
+        hits.extend(closed_row(
+            &mut canvas,
+            row,
+            overview,
+            is_chosen,
+            widths,
+            now,
+            look,
+        ));
     }
-    let below = tasks.len().saturating_sub(first + hits.room);
+    let below = tasks.len().saturating_sub(first + closed.room);
     if first > 0 || below > 0 {
         edge_hint(
             &mut canvas,
@@ -250,9 +222,8 @@ pub(crate) fn draw(
         } else {
             "j k move  / find"
         };
-        foot(&mut canvas, look, last, &all, moves, &mut app.hits.buttons);
+        foot(&mut canvas, look, last, &all, moves, hits);
     }
-    app.hits.closed = Some(hits);
     Some(last)
 }
 
@@ -275,7 +246,7 @@ fn closed_row(
     (id_width, age_width): (usize, usize),
     now: SystemTime,
     look: Look,
-) -> NumberHits {
+) -> Vec<(Rect, Does)> {
     let theme = look.theme;
     let state = overview.task.state;
     let standing = Standing::of(overview);
@@ -307,7 +278,7 @@ fn closed_row(
     put(why_at, &why, room, dim);
     let age = format!("{:>age_width$}", age(overview.state_since, now));
     put(age_at, &age, age_width, dim);
-    let mut numbers = NumberHits::new();
+    let mut numbers = Vec::new();
     let why_at = row.x + u16::try_from(why_at).unwrap_or(u16::MAX);
     link_in_reason(canvas, look, (why_at, row.y, &why), overview, &mut numbers);
     numbers
@@ -417,7 +388,7 @@ mod tests {
                     "q" => press_keys(&mut app, "q"),
                     "esc" => press(&mut app, KeyCode::Esc),
                     _ => {
-                        let cross = app.hits.dialog.as_ref().unwrap().cross;
+                        let (_, cross) = app.hits.window();
                         click_on(&mut app, cross);
                     }
                 }
@@ -434,13 +405,11 @@ mod tests {
     fn a_click_on_the_count_opens_the_list_and_one_outside_closes_it() {
         for size in SIZES {
             let mut app = board(size);
-            let key = KeyCode::Char('v').into();
-            let mut buttons = app.hits.buttons.iter();
-            let count = buttons.find(|(_, other)| *other == key).unwrap().0;
+            let count = app.hits.button(KeyCode::Char('v')).unwrap();
             click_on(&mut app, count);
             assert!(app.closed.is_some());
             render(&mut app, size.0, size.1);
-            let row = app.hits.closed.as_ref().unwrap().rows[2];
+            let row = app.hits.tasks()[2];
             click_on(&mut app, row.0);
             assert_eq!(app.chosen(), Some(row.1));
             click_on(&mut app, Rect::new(0, 0, 1, 1));
@@ -456,13 +425,11 @@ mod tests {
             press_keys(&mut app, "vG");
             let shown = screen(&mut app, size);
             assert_eq!(app.chosen(), Some(id(60)));
-            let hits = app.hits.closed.as_ref().unwrap();
-            assert_eq!(hits.rows.last().unwrap().1, id(60));
+            assert_eq!(app.hits.tasks().last().unwrap().1, id(60));
             assert!(shown.contains("↓ 0 more"), "{shown}");
             press_keys(&mut app, "g");
             render(&mut app, size.0, size.1);
-            let hits = app.hits.closed.as_ref().unwrap();
-            assert_eq!(hits.rows[0].1, id(1));
+            assert_eq!(app.hits.tasks()[0].1, id(1));
         }
     }
 

@@ -55,6 +55,7 @@ mod talk_view;
 mod terminal;
 mod text;
 mod theme;
+mod ui;
 mod usage;
 mod view;
 

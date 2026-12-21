@@ -349,12 +349,7 @@ mod tests {
     fn the_issue_of_a_task_is_kept_and_rebuilt() {
         let fixture = Fixture::new();
         let mut store = fixture.open();
-        let issue = Issue {
-            number: 52,
-            url: "https://github.com/yournook/app/issues/52".to_owned(),
-            title: "Fix \"it\"".to_owned(),
-            body: "Now.\n\nAll.".to_owned(),
-        };
+        let issue = issue("Fix \"it\"", "Now.\n\nAll.");
         let from_issue = created("nook/1").with_issue(Some(issue.clone()));
         let id = store.create_task(|_| from_issue).unwrap().id;
         store.create_task(|_| created("nook/2")).unwrap();

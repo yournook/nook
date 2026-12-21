@@ -195,15 +195,14 @@ mod tests {
     use std::time::{Duration, UNIX_EPOCH};
 
     use super::*;
+    use crate::pull_request::event::samples::sample_pull_request;
     use crate::pull_request::{Conflict, PullRequestCheck, Review, ReviewVerdict};
     use crate::task::TaskId;
 
     fn pull_request() -> PullRequest {
         PullRequest {
-            number: 40,
-            url: "https://github.com/yournook/app/pull/40".to_owned(),
-            title: "Fix it".to_owned(),
             commit: "c0de".to_owned(),
+            ..sample_pull_request()
         }
     }
 

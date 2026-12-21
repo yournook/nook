@@ -98,10 +98,7 @@ impl Fixture {
         repo.write("guarded", "base\n");
         repo.write("src/lib.rs", TESTS);
         repo.commit("initial commit");
-        repo.git(&["remote", "add", "origin", FakeGitHub::URL]);
-        let remote = github.repository();
-        repo.git(&["push", "-q", remote.to_str().unwrap(), "main"]);
-        repo.git(&["update-ref", "refs/remotes/origin/main", "main"]);
+        github.be_origin_of(&repo);
         home.register_project("app", repo.path());
         let path = format!("{dir}/github/bin:{}", std::env::var("PATH").unwrap());
         let ssh = format!("{dir}/github/bin/ssh");

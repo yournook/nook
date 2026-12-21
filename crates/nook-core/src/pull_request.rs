@@ -720,10 +720,8 @@ mod tests {
     #[test]
     fn only_what_the_user_added_to_an_issue_is_repeated() {
         let issue = Issue {
-            number: 52,
-            url: "https://github.com/yournook/app/issues/52".to_owned(),
-            title: "Limit the login".to_owned(),
             body: "Thanks @someone. Fixes #7.\n".to_owned(),
+            ..issue_52()
         };
         let text = issue.text();
 

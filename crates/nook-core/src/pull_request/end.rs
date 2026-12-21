@@ -272,20 +272,11 @@ impl Allowed {
 #[cfg(test)]
 mod tests {
     use super::{Allowed, MergeMethod, MergePlan, MergeTarget, to_close, to_merge};
-    use crate::event::PullRequest;
+    use crate::pull_request::event::samples::sample_pull_request;
     use crate::pull_request::{
         Checks, Open, Problem, Readiness, Review, ReviewVerdict, reviews_said,
     };
     use crate::task::{TaskId, TaskState};
-
-    fn pull_request() -> PullRequest {
-        PullRequest {
-            number: 40,
-            url: "https://github.com/yournook/app/pull/40".to_owned(),
-            title: "Fix it".to_owned(),
-            commit: "c0de".to_owned(),
-        }
-    }
 
     #[test]
     fn a_pull_request_that_is_not_ready_says_why_it_is_not_merged() {
@@ -298,7 +289,7 @@ mod tests {
             })
         };
         let why = |state, readiness| {
-            let pull_request = pull_request();
+            let pull_request = sample_pull_request();
             let found = to_merge((id, state), Some(&pull_request), &readiness);
             found.map(|found| found.number).map_err(|e| e.to_string())
         };
@@ -358,7 +349,7 @@ mod tests {
     #[test]
     fn every_task_on_the_board_can_have_its_open_pull_request_closed() {
         let id = TaskId::new(7).unwrap();
-        let pull_request = pull_request();
+        let pull_request = sample_pull_request();
         for (state, can_be_closed) in [
             (TaskState::Passed, true),
             (TaskState::Failed, true),

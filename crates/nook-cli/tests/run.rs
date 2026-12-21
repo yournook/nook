@@ -499,6 +499,22 @@ fn a_task_that_the_daemon_refuses_is_not_created() {
 }
 
 #[test]
+fn an_empty_prompt_starts_no_task() {
+    let fixture = Fixture::new(&FakeAgent::new(), "", "true");
+    let _stop = StopDaemon(&fixture.home);
+
+    // Nothing at all is a wrong command line already.
+    for prompt in [" ", " \n"] {
+        let output = fixture.nook(&["run", prompt]);
+
+        assert_eq!(output.status.code(), Some(1), "{prompt:?}: {output:?}");
+        let why = stderr_of(&output);
+        assert!(why.contains("the prompt is empty"), "{why}");
+    }
+    assert_eq!(fixture.tasks(), []);
+}
+
+#[test]
 fn outside_a_project_it_fails_without_starting_a_daemon() {
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));

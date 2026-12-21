@@ -320,10 +320,7 @@ async fn a_blank_prompt_is_refused() {
 
     let refused = fixture.fix(check_failed(), " \n").await;
 
-    assert!(matches!(
-        refused,
-        Err(Error::Task(TaskError::PromptMissing { .. }))
-    ));
+    assert!(matches!(refused, Err(Error::Task(TaskError::PromptEmpty))));
     assert_eq!(fixture.task().task.state, TaskState::Passed);
 }
 

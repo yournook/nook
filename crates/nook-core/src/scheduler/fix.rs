@@ -59,7 +59,7 @@ impl Scheduler {
     ///
     /// Returns [`FixError::NothingToFix`] if nothing is wrong anymore,
     /// [`FixError::FaultsChanged`] if something else is wrong than `confirmed`,
-    /// [`TaskError::PromptMissing`] if `prompt` is blank, and for everything else the errors of
+    /// [`TaskError::PromptEmpty`] if `prompt` is blank, and for everything else the errors of
     /// [`Scheduler::retry`].
     ///
     /// # Panics
@@ -80,7 +80,7 @@ impl Scheduler {
             this.run_again(&project, id, |store, history, config| {
                 fix::ensure_still(&status::details(store, &logs, id)?, &confirmed)?;
                 if prompt.trim().is_empty() {
-                    return Err(TaskError::PromptMissing { id }.into());
+                    return Err(TaskError::PromptEmpty.into());
                 }
                 let agent = config.agent(agent.as_deref().or(history.agent.as_deref()))?;
                 let what: Vec<String> = confirmed.iter().map(Fault::to_string).collect();

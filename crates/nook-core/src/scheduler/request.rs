@@ -15,7 +15,7 @@ use crate::pattern::PathPattern;
 use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
-use crate::task::{Task, TaskTitle};
+use crate::task::{Task, TaskError, TaskTitle};
 use crate::transition::Trigger;
 
 /// What the agent of a new task is started for.
@@ -52,7 +52,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
+    /// Returns [`TaskError::PromptEmpty`] if `prompt` is blank,
+    /// [`Error::DaemonStopping`] once the scheduler is closed,
     /// [`ProjectError::ProjectNotFound`] if there is no such project, and the errors
     /// of [`config::load`](crate::config::load),
     /// [`Config::agent`](crate::config::Config::agent), [`BranchName::parse`] and
@@ -89,7 +90,7 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns the errors of [`Scheduler::request`], [`ConfigError::NoInteractiveArgs`] if
+    /// Returns the errors of [`Scheduler::request`] but the one about the prompt, [`ConfigError::NoInteractiveArgs`] if
     /// the agent cannot run interactively, and [`ConfigError::PromptNotPassed`] if it
     /// would not get the `prompt`.
     ///
@@ -140,6 +141,9 @@ impl Scheduler {
             issue,
             title,
         } = new;
+        if matches!(&work, Work::Prompt(prompt) if prompt.trim().is_empty()) {
+            return Err(TaskError::PromptEmpty.into());
+        }
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let limit = loaded.config.max_parallel;
         let agent = loaded.config.agent(agent.as_deref())?;

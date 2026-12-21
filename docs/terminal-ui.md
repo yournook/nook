@@ -40,6 +40,8 @@ A card shows the mark and the number of the task, how long it has been in its st
 
 For a task [from an issue](#tasks-from-an-issue), the issue follows the number of the task: `4 ─ issue #176`. A narrow card and the list show only `4 ─ #176`. A pull request is always written `PR #191`, so `#176` alone is the issue. A very narrow card leaves out the age before the issue.
 
+If a task ran more than once, `run 2` follows, or the number of its last run: `4 ─ issue #176 ─ run 2`. Each retry, each fix, each recheck, and each [conversation about a task that has stopped](#a-conversation-about-a-task-that-has-stopped) is a run, also a conversation in which nothing happened, and a run that is still queued. It is the number that `nook status <task-id>` shows as `runs`. A narrow card leaves it out before the age and the number of the issue, and the list does not show it. The details show it too.
+
 | Mark | Of a task | Of a step in `✓agent ✓gates ?you ·PR` |
 |---|---|---|
 | `·` | Queued, or its gate [waits for another task](#exclusive-gates) | Not yet |

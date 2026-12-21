@@ -4,10 +4,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use nook_core::config::{Config, ConfigFile, OnFail, Settings};
-use nook_test_support::git;
+use nook_test_support::{TempHome, git, stderr_of, stdout_of, write_executable};
 
 /// The commands that only CI runs.
-const ONLY_IN_CI: [&str; 3] = [
+const ONLY_IN_CI: [&str; 4] = [
+    // The gate "test" in parts, which run at the same time.
+    "scripts/test-with-unwritable-home.sh --part ${{ matrix.part }}",
     // The gate "mutants" needs an installed cargo-mutants, and CI tests it.
     "cargo install cargo-mutants --version \"=$CARGO_MUTANTS_VERSION\" --locked",
     "cargo test -p nook-cli --test mutants --locked -- --ignored",
@@ -68,6 +70,51 @@ fn the_gates_that_fail_a_task_are_the_commands_of_ci() {
     in_ci.sort_unstable();
     expected.sort_unstable();
     assert_eq!(in_ci, expected);
+}
+
+/// The arguments that the script for the tests gives to `cargo` for a part.
+fn cargo_arguments(part: &str) -> Vec<String> {
+    let home = TempHome::new();
+    let bin = home.path().join("bin");
+    fs::create_dir(&bin).expect("the directory should be created");
+    write_executable(&bin.join("cargo"), "#!/bin/sh\nprintf '%s\\n' \"$@\"\n");
+    let tools = std::env::var("PATH").expect("PATH is set");
+    let output = home
+        .command(root().join("scripts/test-with-unwritable-home.sh"))
+        .args(["--part", part])
+        .env("PATH", format!("{}:{tools}", bin.display()))
+        .output()
+        .expect("the script should run");
+    assert!(output.status.success(), "{part}: {}", stderr_of(&output));
+    stdout_of(&output).lines().map(str::to_owned).collect()
+}
+
+/// `cargo test` runs the tests that match one of the names, and with `--skip` those
+/// that match none, so the same names in both leave out no test and repeat none.
+#[test]
+fn the_parts_of_ci_run_every_test_exactly_once() {
+    let workflow = fs::read_to_string(root().join(".github/workflows/ci.yml")).expect("CI exists");
+    let parts: Vec<&str> = workflow
+        .lines()
+        .filter_map(|line| line.trim_start().strip_prefix("part: "))
+        .collect();
+    assert_eq!(parts, ["libraries", "cli-slow", "cli-rest"]);
+
+    let libraries = "test --locked --workspace --exclude nook-platform-experiments \
+                     --exclude nook-cli --";
+    assert_eq!(cargo_arguments("libraries").join(" "), libraries);
+
+    let of_cli = ["test", "--locked", "--package", "nook-cli", "--"];
+    let slow = cargo_arguments("cli-slow");
+    let names = slow.strip_prefix(&of_cli.map(str::to_owned)).expect("cli");
+    assert_ne!(names.len(), 0, "without a name, every test would run");
+    let skipped = names.iter().map(|name| format!("--skip={name}"));
+    let rest: Vec<String> = of_cli
+        .map(str::to_owned)
+        .into_iter()
+        .chain(skipped)
+        .collect();
+    assert_eq!(cargo_arguments("cli-rest"), rest);
 }
 
 /// A file that `tests/all/main.rs` does not name is not compiled, and its tests

@@ -1912,6 +1912,7 @@ mod tests {
             prompt: Some("fix \"it\"\nnow".to_owned()),
             interactive: true,
             state_since: UNIX_EPOCH + Duration::from_millis(1_700_000_000_123),
+            runs: 2,
             previous_state: Some(TaskState::Running),
             running_check,
             commit: Some("c0ffee".to_owned()),

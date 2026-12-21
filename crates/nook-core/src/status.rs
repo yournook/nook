@@ -14,7 +14,7 @@ use crate::activity::Activity;
 use crate::config::OnFail;
 use crate::event::{
     AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary, Event, NoteIssue,
-    PlannedCheck, PullRequest, PushFailed, RecordedEvent, Risk, Signal,
+    PlannedCheck, PullRequest, PushFailed, RecordedEvent, Risk, Signal, current_run,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -114,7 +114,8 @@ pub struct TaskDetails {
     /// The commit to verify, once the agent has ended. A retry starts without one.
     pub commit: Option<String>,
     /// How many runs the task has had, counting the one that runs or is queued: 1,
-    /// and one more for each recheck and each retry.
+    /// and one more for each recheck, each retry, and each conversation, also if nothing
+    /// happened in it. It is the [`current_run`], which the board shows too.
     pub runs: u32,
     /// The run that the state is from, if every later one was a conversation in which
     /// nothing happened. The task is then as it was after this run.
@@ -369,6 +370,7 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
     let agent_runs = agent_runs(&events);
     let interactive = agent_runs.last().is_some_and(|(_, talks)| *talks);
     let limits = recheck::limits(&events);
+    let last_run = current_run(&events);
     let mut scope = Vec::new();
     let mut runs = vec![RunChecks::default()];
     let mut found = Found::default();
@@ -464,7 +466,7 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
         agent_prompt,
         agent_runs,
         commit,
-        runs: u32::try_from(runs.len()).unwrap_or(u32::MAX),
+        runs: last_run,
         back_in_run,
         checks,
         unfinished_checks,

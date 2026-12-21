@@ -1,0 +1,222 @@
+ nook app  ? help                                                    nothing needs you  1/4 running
+
+ Queued 0   Working              1   Needs you                  0   Ready                        6
+ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
+           ┏━ ⠋ 36 ━━━━━━━━━━ 3m ━┓                                ╭─ ✓ 35 ───────────────── 20m ─╮
+           ┃ Rework the settings… ┃                                │ Add rate limiting            │
+           ┃ the agent works      ┃                                │ ✓ checks passed, needs an a… │
+           ┗━━━━━━━━━━━━━━━━━━━━━━┛                                ╰ ✓agent ✓gates -you ·PR #216 ─╯
+
+                                                                   ╭─ ✓ 34 ───────────────── 20m ─╮
+                                                                   │ Remove the unused flags      │
+                                                                   │ ✓ checks passed, draft       │
+                                                                   ╰ ✓agent ✓gates -you ·PR #215 ─╯
+
+                                                                   ╭─ ✓ 33 ───────────────── 20m ─╮
+                                                                   │ Update the changelog         │
+                                                                   │ ▸ waits for GitHub           │
+                                                                   ╰ ✓agent ✓gates -you ▸PR #214 ─╯
+                                                                     ↓ 3 more
+
+
+
+╭─ 36 Rework the settings page ────────────────────────────────────────────────────────────────────╮
+│ the agent works                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│ Rework the settings page                                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  space keys   enter open   s stop   n new   o task
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-68 on panel
+0:69-75 dim on panel
+0:76-76 on panel
+0:77-81 dim on panel
+0:82-82 on panel
+0:83-85 dim on panel
+0:86-87 on panel
+0:88-90 dim on panel
+0:91-91 on panel
+0:92-98 dim on panel
+0:99-99 on panel
+2:1-6 dim bold
+2:8-8 dim bold
+2:12-18 blue bold
+2:33-33 blue bold
+2:37-41 yellow bold
+2:43-45 yellow bold
+2:64-64 yellow bold
+2:68-72 green bold
+2:97-97 green bold
+3:1-8 dim
+3:12-33 blue
+3:37-64 yellow
+3:68-97 green
+4:11-12 blue on surface
+4:13-13 on surface
+4:14-14 blue on surface bold
+4:15-15 on surface
+4:16-17 dim on surface
+4:18-18 on surface
+4:19-28 blue on surface
+4:29-29 on surface
+4:30-31 dim on surface
+4:32-32 on surface
+4:33-34 blue on surface
+4:67-68 line
+4:70-70 green bold
+4:72-73 dim
+4:75-91 line
+4:93-95 dim
+4:97-98 line
+5:11-11 blue on surface
+5:12-12 on surface
+5:13-18 on surface bold
+5:19-19 on surface
+5:20-22 on surface bold
+5:23-23 on surface
+5:24-32 on surface bold
+5:33-33 on surface
+5:34-34 blue on surface
+5:67-67 line
+5:98-98 line
+6:11-11 blue on surface
+6:12-12 on surface
+6:13-15 dim on surface
+6:16-16 on surface
+6:17-21 dim on surface
+6:22-22 on surface
+6:23-27 dim on surface
+6:28-33 on surface
+6:34-34 blue on surface
+6:67-67 line
+6:69-69 dim
+6:71-76 dim
+6:78-84 dim
+6:86-90 dim
+6:92-93 dim
+6:95-96 dim
+6:98-98 line
+7:11-34 blue on surface
+7:67-67 line
+7:69-74 green
+7:76-81 green
+7:83-86 dim
+7:88-90 yellow
+7:92-95 yellow
+7:97-98 line
+9:67-68 line
+9:70-70 green bold
+9:72-73 dim
+9:75-91 line
+9:93-95 dim
+9:97-98 line
+10:67-67 line
+10:98-98 line
+11:67-67 line
+11:69-69 dim
+11:71-76 dim
+11:78-84 dim
+11:86-90 dim
+11:98-98 line
+12:67-67 line
+12:69-74 green
+12:76-81 green
+12:83-86 dim
+12:88-90 yellow
+12:92-95 yellow
+12:97-98 line
+14:67-68 line
+14:70-70 green bold
+14:72-73 dim
+14:75-91 line
+14:93-95 dim
+14:97-98 line
+15:67-67 line
+15:98-98 line
+16:67-67 line
+16:69-69 dim
+16:71-75 dim
+16:77-79 dim
+16:81-86 dim
+16:98-98 line
+17:67-67 line
+17:69-74 green
+17:76-81 green
+17:83-86 dim
+17:88-90 blue
+17:92-95 blue
+17:97-98 line
+18:69-69 dim
+18:71-71 dim
+18:73-76 dim
+22:0-1 blue on panel
+22:2-2 on panel
+22:3-4 blue on panel bold
+22:5-5 on panel
+22:6-11 blue on panel bold
+22:12-12 on panel
+22:13-15 blue on panel bold
+22:16-16 on panel
+22:17-24 blue on panel bold
+22:25-25 on panel
+22:26-29 blue on panel bold
+22:30-30 on panel
+22:31-99 blue on panel
+23:0-0 blue on panel
+23:1-1 on panel
+23:2-4 dim on panel
+23:5-5 on panel
+23:6-10 dim on panel
+23:11-11 on panel
+23:12-16 dim on panel
+23:17-98 on panel
+23:99-99 blue on panel
+24:0-0 blue on panel
+24:1-98 on panel
+24:99-99 blue on panel
+25:0-0 blue on panel
+25:1-98 on panel
+25:99-99 blue on panel
+26:0-0 blue on panel
+26:1-1 on panel
+26:2-7 dim on panel
+26:8-8 on panel
+26:9-11 dim on panel
+26:12-12 on panel
+26:13-20 dim on panel
+26:21-21 on panel
+26:22-25 dim on panel
+26:26-98 on panel
+26:99-99 blue on panel
+27:0-99 blue on panel
+29:0-0 on panel
+29:1-1 on surface
+29:2-6 yellow on surface bold
+29:7-12 on surface
+29:13-13 on panel
+29:14-14 on surface
+29:15-19 yellow on surface bold
+29:20-25 on surface
+29:26-26 on panel
+29:27-27 on surface
+29:28-28 yellow on surface bold
+29:29-34 on surface
+29:35-35 on panel
+29:36-36 on surface
+29:37-37 yellow on surface bold
+29:38-42 on surface
+29:43-43 on panel
+29:44-44 on surface
+29:45-45 yellow on surface bold
+29:46-51 on surface
+29:52-99 on panel

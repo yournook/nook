@@ -4,12 +4,12 @@
     ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
 ▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ 2 runs, last one first · Nook added text after the prompt   │┃d ┃
+    ┃│ asked                                      │ │ 2 runs, last one first · Nook added text after the prompt   │┃  ┃
     ┃│ ▸ fix: CI failed: test, co…  claude-poteto │ │ run 2, the last one  claude-poteto                          │┃━━┛
     ┃│   the whole text for the agent             │ │ Nook added before the prompt: /pstack:poteto-mode           │┃
     ┃│ gates  run 1 of 2                          │ │ Nook wrote this prompt to fix: CI failed: test, conflict    │┃ ─╮
     ┃│   ✓ test                              2.3s │ │ with main                                                   │┃… │
-    ┃│ commits  1                                 │ │ Fix what is wrong with task 11. An agent worked on it       │┃d │
+    ┃│ commits  1                                 │ │ Fix what is wrong with task 11. An agent worked on it       │┃  │
     ┃│   ccccccc Use the new logger               │ │ before you, in this worktree and on the branch nook/11.     │┃──╯
     ┃│ changes  1 file                            │ │                                                             │┃
     ┃│   src/mailer.rs                     +12 -5 │ │ ## The pull request conflicts with main                     │┃
@@ -150,7 +150,6 @@
 6:105-110 103
 6:114-114 241
 6:115-115 151
-6:116-116 239
 6:118-118 240
 7:4-5 151
 7:6-6 on 237
@@ -229,7 +228,6 @@
 11:52-52 241
 11:114-114 241
 11:115-115 151
-11:116-116 239
 11:118-118 237
 12:4-5 151
 12:50-50 151

@@ -4,7 +4,7 @@
     ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
 ▌ 1 ┃ ? undecided  1 reason, all looked at                                                                         ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ note of the agent ─────────────────────────────────────────╮┃… │
-    ┃│ asked          ╭─ Open an issue from the note of task 11? ──────────────────────────── ✕ ─╮                │┃d │
+    ┃│ asked          ╭─ Open an issue from the note of task 11? ──────────────────────────── ✕ ─╮                │┃  │
     ┃│   Use the new l│ in        yournook/app                                                   │                │┃──╯
     ┃│ why it needs yo│ Anyone who can read yournook/app can read it. Enter sends it.            │                │┃
     ┃│ ▸ note left    │                                                                          │nd() waits, the │┃
@@ -169,7 +169,6 @@
 6:98-113 on note
 6:114-114 line
 6:115-115 yellow
-6:116-116 hover
 6:118-118 #323345
 7:4-5 yellow
 7:22-22 green on panel

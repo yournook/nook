@@ -1,11 +1,11 @@
  nook app  ? help                                                                               1 need you  0/4 running
                      │
-  Projects           │ Queued 0   Working              0   Needs you                          1   Ready              0
-                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │                                    ┏━ ✗ 17 ━━━━━━━━━━━━━━━━━━━━━━━━ 2m ━┓
-▌   ?1               │                                    ┃ Export the customer list as CSV    ┃
-                     │                                    ┃ lint: exit code 1                  ┃
-                     │                                    ┗ ✓agent ✗gates ?you ·PR ━━━━━━━━━━━━┛
+  Projects           │ Queued 0   Working              0   Needs you                1   Ready                        0
+                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
+▌ 1 app              │                                    ┏━ ✗ 17 ━━━━━━━━━━━━━━ 2m ━┓
+▌   ?1               │                                    ┃ Export the customer lis… ┃
+                     │                                    ┃ lint: exit code 1        ┃
+                     │                                    ┗ ✓agent ✗gates ?you ·PR ━━┛
                      │
                      │
                      │
@@ -54,8 +54,8 @@
 2:55-55 bold
 2:59-63 bold
 2:65-67 bold
-2:94-94 bold
-2:98-102 bold
+2:84-84 bold
+2:88-92 bold
 2:117-117 bold
 3:21-21 dim
 3:23-30 dim
@@ -66,9 +66,9 @@
 4:58-59 bold
 4:61-61 bold
 4:63-64 dim
-4:66-89 bold
-4:91-92 dim
-4:94-95 bold
+4:66-79 bold
+4:81-82 dim
+4:84-85 bold
 5:0-0 dim
 5:3-3 reversed
 5:4-5 bold | reversed
@@ -79,18 +79,16 @@
 5:67-69 bold
 5:71-78 bold
 5:80-83 bold
-5:85-86 bold
-5:88-90 bold
-5:95-95 bold
+5:85-85 bold
 6:21-21 dim
 6:58-58 bold
-6:95-95 bold
+6:85-85 bold
 7:21-21 dim
 7:58-58 bold
 7:67-72 bold
 7:74-77 bold
 7:79-81 dim
-7:83-95 bold
+7:83-85 bold
 8:21-21 dim
 9:21-21 dim
 10:21-21 dim

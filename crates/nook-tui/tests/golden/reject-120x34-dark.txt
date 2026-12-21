@@ -4,12 +4,12 @@
     ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
 ▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃… │
-    ┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans        │┃d │
+    ┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans        │┃  │
     ┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                      │┃──╯
     ┃│ why it needs you                           │ │ @@ -18,9 +18,9 @@ ## Login                                  │┃
     ┃│ ▸ protected file changed  Specs are appro… │ │  A login needs an email address and a password.             │┃ ─╮
     ┃│   docs/spec/auth.md:20                     │ │                                                             │┃… │
-    ┃│ ● protected fil╭─ Reject task 18 ───────────────────────────────────────────────────── ✕ ─╮ed for 15 minut │┃d │
+    ┃│ ● protected fil╭─ Reject task 18 ───────────────────────────────────────────────────── ✕ ─╮ed for 15 minut │┃  │
     ┃│   tests/legacy_│ Add rate limiting to the login endpoint                                  │                │┃──╯
     ┃│ ● high risk  A │                                                                          │er attempts are │┃
     ┃│   Cargo.lock   │ What is wrong? You can run the task again afterwards.                    │                │┃
@@ -161,7 +161,6 @@
 6:106-113 on note
 6:114-114 line
 6:115-115 yellow
-6:116-116 hover
 6:118-118 #323345
 7:4-5 yellow
 7:43-48 dim
@@ -242,7 +241,6 @@
 11:108-112 red on removed
 11:114-114 line
 11:115-115 yellow
-11:116-116 hover
 11:118-118 #323345
 12:4-5 yellow
 12:22-22 red on panel

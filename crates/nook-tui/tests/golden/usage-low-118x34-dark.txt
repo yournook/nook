@@ -1,27 +1,27 @@
  nook app  ? help                                                         6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │ Queued         1   Working             4   Needs you                 6   Ready              2
-                     │ ────────────────   ─────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───────── 0s ─╮ ┏━ ? 18 ━ issue #52 ━━ 12m ━┓ ╭─ ✓ 11 ──────── 5h ─╮
-▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread messag… │ ┃ Add rate limiting to the… ┃ │ Use the new logge… │
-                     ││ waits for a s… │ │ setup               │ ┃ every check passed, but … ┃ │ every check passed │
-                     │╰────────────────╯ ╰─────────────────────╯ ┗ ✓agent ✓gates ?you ·PR ━━━┛ ╰────────────────────╯
+  Projects           │ Queued         1   Working         4   Needs you               6   Ready                    2
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ────────────── 5h ─╮
+▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in t… │
+                     ││ waits for a s… │ │ setup           │ ┃ every check passed, bu… ┃ │ every check passed       │
+                     │╰────────────────╯ ╰─────────────────╯ ┗ ✓agent ✓gates ?you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ──╯
                      │
-                     │                   ╭─ ⠋ 21 ──────── 21m ─╮ ╭─ ? 16 ────────────── 50m ─╮ ╭─ ✓ 10 ──────── 1d ─╮
-                     │                   │ Rework the setting… │ │ Regenerate the API clien… │ │ Remove the unused… │
-                     │                   │ the agent works     │ │ every check passed, but … │ │ every check passed │
-                     │                   ╰─────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ───╯ ╰────────────────────╯
+                     │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ────────────── 1d ─╮
+                     │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused featu… │
+                     │                   │ the agent works │ │ every check passed, bu… │ │ every check passed       │
+                     │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ──╯
                      │
-                     │                   ╭─ ⠋ 20 ───────── 8m ─╮ ╭─ ? 14 ─ issue #55 ─── 1h ─╮
-                     │                   │ Sort the search re… │ │ Fix the crash when the c… │
-                     │                   │ the agent works     │ │ the task changed nothing  │
-                     │                   ╰─────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ───╯
+                     │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
+                     │                   │ Sort the searc… │ │ Fix the crash when the… │
+                     │                   │ the agent works │ │ the task changed nothi… │
+                     │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
                      │
-                     │                   ╭─ ⠋ 19 ───────── 1m ─╮ ╭─ ? 12 ─ issue #47 ─── 2h ─╮
-                     │                   │ Replace the hand-w… │ │ Delete accounts never co… │
-                     │                   │ gate 2 of 4: lint   │ │ every check passed, but … │
-                     │                   ╰─────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ───╯
-                     │                                             ↓ 2 more
+                     │                   ╭─ ⠋ 19 ───── 1m ─╮ ╭─ ? 12 ─ #47 ─────── 2h ─╮
+                     │                   │ Replace the ha… │ │ Delete accounts never … │
+                     │                   │ gate 2 of 4: l… │ │ every check passed, bu… │
+                     │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
+                     │                                         ↓ 2 more
                      │
                      │
                      │╭─ 18 Add rate limiting to the login endpoint ─────────────────────────────────────────────────╮
@@ -68,17 +68,17 @@
 2:23-28 dim bold
 2:38-38 dim bold
 2:42-48 blue bold
-2:62-62 blue bold
-2:66-70 yellow bold
-2:72-74 yellow bold
-2:92-92 yellow bold
-2:96-100 green bold
+2:58-58 blue bold
+2:62-66 yellow bold
+2:68-70 yellow bold
+2:86-86 yellow bold
+2:90-94 green bold
 2:115-115 green bold
 3:21-21 line
 3:23-38 dim
-3:42-62 blue
-3:66-92 yellow
-3:96-115 green
+3:42-58 blue
+3:62-86 yellow
+3:90-115 green
 4:0-0 dim on surface
 4:1-1 on surface
 4:2-2 dim on surface
@@ -94,30 +94,28 @@
 4:41-42 line
 4:44-44 blue bold
 4:46-47 dim
-4:49-57 line
-4:59-60 dim
-4:62-63 line
-4:65-66 yellow on surface
-4:67-67 on surface
-4:68-68 yellow on surface bold
-4:69-69 on surface
-4:70-71 dim on surface
-4:72-72 on surface
-4:73-73 yellow on surface
+4:49-53 line
+4:55-56 dim
+4:58-59 line
+4:61-62 yellow on surface
+4:63-63 on surface
+4:64-64 yellow on surface bold
+4:65-65 on surface
+4:66-67 dim on surface
+4:68-68 on surface
+4:69-69 yellow on surface
+4:70-70 on surface
+4:71-73 dim on surface
 4:74-74 on surface
-4:75-79 dim on surface
-4:80-80 on surface
-4:81-83 dim on surface
-4:84-84 on surface
-4:85-86 yellow on surface
-4:87-87 on surface
-4:88-90 dim on surface
-4:91-91 on surface
-4:92-93 yellow on surface
-4:95-96 line
-4:98-98 green bold
-4:100-101 dim
-4:103-110 line
+4:75-80 yellow on surface
+4:81-81 on surface
+4:82-84 dim on surface
+4:85-85 on surface
+4:86-87 yellow on surface
+4:89-90 line
+4:92-92 green bold
+4:94-95 dim
+4:97-110 line
 4:112-113 dim
 4:115-116 line
 5:0-0 dim on surface
@@ -135,21 +133,21 @@
 5:21-22 line
 5:39-39 line
 5:41-41 line
-5:63-63 line
-5:65-65 yellow on surface
+5:59-59 line
+5:61-61 yellow on surface
+5:62-62 on surface
+5:63-65 on surface bold
 5:66-66 on surface
-5:67-69 on surface bold
-5:70-70 on surface
-5:71-74 on surface bold
-5:75-75 on surface
-5:76-83 on surface bold
-5:84-84 on surface
-5:85-86 on surface bold
-5:87-87 on surface
-5:88-91 on surface bold
-5:92-92 on surface
-5:93-93 yellow on surface
-5:95-95 line
+5:67-70 on surface bold
+5:71-71 on surface
+5:72-79 on surface bold
+5:80-80 on surface
+5:81-82 on surface bold
+5:83-83 on surface
+5:84-85 on surface bold
+5:86-86 on surface
+5:87-87 yellow on surface
+5:89-89 line
 5:116-116 line
 6:21-22 line
 6:24-28 dim
@@ -159,198 +157,201 @@
 6:39-39 line
 6:41-41 line
 6:43-47 dim
-6:63-63 line
-6:65-65 yellow on surface
-6:66-66 on surface
-6:67-71 yellow on surface
-6:72-72 on surface
-6:73-77 yellow on surface
-6:78-78 on surface
-6:79-85 yellow on surface
+6:59-59 line
+6:61-61 yellow on surface
+6:62-62 on surface
+6:63-67 yellow on surface
+6:68-68 on surface
+6:69-73 yellow on surface
+6:74-74 on surface
+6:75-81 yellow on surface
+6:82-82 on surface
+6:83-85 yellow on surface
 6:86-86 on surface
-6:87-89 yellow on surface
-6:90-90 on surface
-6:91-91 yellow on surface
-6:92-92 on surface
-6:93-93 yellow on surface
-6:95-95 line
+6:87-87 yellow on surface
+6:89-89 line
+6:91-95 dim
 6:97-101 dim
-6:103-107 dim
-6:109-114 dim
+6:103-108 dim
 6:116-116 line
 7:21-39 line
-7:41-63 line
-7:65-65 yellow on surface
-7:66-66 on surface
-7:67-72 green on surface
-7:73-73 on surface
-7:74-79 green on surface
-7:80-80 on surface
-7:81-84 yellow on surface bold
+7:41-59 line
+7:61-61 yellow on surface
+7:62-62 on surface
+7:63-68 green on surface
+7:69-69 on surface
+7:70-75 green on surface
+7:76-76 on surface
+7:77-80 yellow on surface bold
+7:81-81 on surface
+7:82-84 dim on surface
 7:85-85 on surface
-7:86-88 dim on surface
-7:89-89 on surface
-7:90-93 yellow on surface
-7:95-116 line
+7:86-87 yellow on surface
+7:89-89 line
+7:91-96 green
+7:98-103 green
+7:105-108 dim
+7:110-112 dim
+7:114-116 line
 8:21-21 line
 9:21-21 line
 9:41-42 line
 9:44-44 blue bold
 9:46-47 dim
-9:49-56 line
-9:58-60 dim
-9:62-63 line
-9:65-66 line
-9:68-68 yellow bold
-9:70-71 dim
-9:73-86 line
-9:88-90 dim
-9:92-93 line
-9:95-96 line
-9:98-98 green bold
-9:100-101 dim
-9:103-110 line
+9:49-52 line
+9:54-56 dim
+9:58-59 line
+9:61-62 line
+9:64-64 yellow bold
+9:66-67 dim
+9:69-80 line
+9:82-84 dim
+9:86-87 line
+9:89-90 line
+9:92-92 green bold
+9:94-95 dim
+9:97-110 line
 9:112-113 dim
 9:115-116 line
 10:21-21 line
 10:41-41 line
-10:63-63 line
-10:65-65 line
-10:67-76 bold
+10:59-59 line
+10:61-61 line
+10:63-72 bold
+10:74-76 bold
 10:78-80 bold
-10:82-84 bold
-10:86-91 bold
-10:93-93 line
-10:95-95 line
+10:82-85 bold
+10:87-87 line
+10:89-89 line
 10:116-116 line
 11:21-21 line
 11:41-41 line
 11:43-45 dim
 11:47-51 dim
 11:53-57 dim
-11:63-63 line
-11:65-65 line
-11:67-71 yellow
-11:73-77 yellow
-11:79-85 yellow
-11:87-89 yellow
-11:91-91 yellow
-11:93-93 line
-11:95-95 line
+11:59-59 line
+11:61-61 line
+11:63-67 yellow
+11:69-73 yellow
+11:75-81 yellow
+11:83-85 yellow
+11:87-87 line
+11:89-89 line
+11:91-95 dim
 11:97-101 dim
-11:103-107 dim
-11:109-114 dim
+11:103-108 dim
 11:116-116 line
 12:21-21 line
-12:41-63 line
-12:65-65 line
-12:67-72 green
-12:74-79 green
-12:81-84 yellow bold
-12:86-88 dim
-12:90-93 line
-12:95-116 line
+12:41-59 line
+12:61-61 line
+12:63-68 green
+12:70-75 green
+12:77-80 yellow bold
+12:82-84 dim
+12:86-87 line
+12:89-89 line
+12:91-96 green
+12:98-103 green
+12:105-108 dim
+12:110-112 dim
+12:114-116 line
 13:21-21 line
 14:21-21 line
 14:41-42 line
 14:44-44 blue bold
 14:46-47 dim
-14:49-57 line
-14:59-60 dim
-14:62-63 line
-14:65-66 line
-14:68-68 yellow bold
-14:70-71 dim
-14:73-73 line
-14:75-79 dim
-14:81-83 dim
-14:85-87 line
-14:89-90 dim
-14:92-93 line
+14:49-53 line
+14:55-56 dim
+14:58-59 line
+14:61-62 line
+14:64-64 yellow bold
+14:66-67 dim
+14:69-69 line
+14:71-73 dim
+14:75-81 line
+14:83-84 dim
+14:86-87 line
 15:21-21 line
 15:41-41 line
-15:63-63 line
-15:65-65 line
+15:59-59 line
+15:61-61 line
+15:63-65 bold
 15:67-69 bold
-15:71-73 bold
-15:75-79 bold
-15:81-84 bold
-15:86-88 bold
-15:90-91 bold
-15:93-93 line
+15:71-75 bold
+15:77-80 bold
+15:82-85 bold
+15:87-87 line
 16:21-21 line
 16:41-41 line
 16:43-45 dim
 16:47-51 dim
 16:53-57 dim
-16:63-63 line
-16:65-65 line
-16:67-69 yellow
-16:71-74 yellow
-16:76-82 yellow
-16:84-90 yellow
-16:93-93 line
+16:59-59 line
+16:61-61 line
+16:63-65 yellow
+16:67-70 yellow
+16:72-78 yellow
+16:80-85 yellow
+16:87-87 line
 17:21-21 line
-17:41-63 line
-17:65-65 line
-17:67-72 green
-17:74-79 green
-17:81-84 yellow bold
-17:86-88 dim
-17:90-93 line
+17:41-59 line
+17:61-61 line
+17:63-68 green
+17:70-75 green
+17:77-80 yellow bold
+17:82-84 dim
+17:86-87 line
 18:21-21 line
 19:21-21 line
 19:41-42 line
 19:44-44 cyan bold
 19:46-47 dim
-19:49-57 line
-19:59-60 dim
-19:62-63 line
-19:65-66 line
-19:68-68 yellow bold
-19:70-71 dim
-19:73-73 line
-19:75-79 dim
-19:81-83 dim
-19:85-87 line
-19:89-90 dim
-19:92-93 line
+19:49-53 line
+19:55-56 dim
+19:58-59 line
+19:61-62 line
+19:64-64 yellow bold
+19:66-67 dim
+19:69-69 line
+19:71-73 dim
+19:75-81 line
+19:83-84 dim
+19:86-87 line
 20:21-21 line
 20:41-41 line
-20:63-63 line
-20:65-65 line
-20:67-72 bold
-20:74-81 bold
-20:83-87 bold
-20:89-91 bold
-20:93-93 line
+20:59-59 line
+20:61-61 line
+20:63-68 bold
+20:70-77 bold
+20:79-83 bold
+20:85-85 bold
+20:87-87 line
 21:21-21 line
 21:41-41 line
 21:43-46 dim
 21:48-48 dim
 21:50-51 dim
 21:53-54 dim
-21:56-59 dim
-21:63-63 line
-21:65-65 line
-21:67-71 yellow
-21:73-77 yellow
-21:79-85 yellow
-21:87-89 yellow
-21:91-91 yellow
-21:93-93 line
+21:56-57 dim
+21:59-59 line
+21:61-61 line
+21:63-67 yellow
+21:69-73 yellow
+21:75-81 yellow
+21:83-85 yellow
+21:87-87 line
 22:21-21 line
-22:41-63 line
-22:65-65 line
-22:67-72 green
-22:74-79 green
-22:81-84 yellow bold
-22:86-88 dim
-22:90-93 line
+22:41-59 line
+22:61-61 line
+22:63-68 green
+22:70-75 green
+22:77-80 yellow bold
+22:82-84 dim
+22:86-87 line
 23:21-21 line
-23:67-67 dim
-23:69-69 dim
-23:71-74 dim
+23:63-63 dim
+23:65-65 dim
+23:67-70 dim
 24:21-21 line
 25:21-21 line
 26:21-21 line

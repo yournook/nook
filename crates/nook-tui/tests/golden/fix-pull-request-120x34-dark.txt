@@ -4,12 +4,12 @@
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                               fix lets the agent merge main ┃──
 ▌ 1 ┃ ? undecided  PR #40 conflicts with main                                                       tab next task  ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… │
-    ┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃d │
+    ┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃  │
     ┃│   #47 Delete accounts that were n…  claude │ │ conflict, nook/12 into main, 1 commit                       │┃──╯
     ┃│ pull request  conflict                     │ │ closes issue #47                                            │┃
     ┃│ ▸ #40 Delete accounts never confirmed      │ │                                                             │┃ ─╮
     ┃│ gates          ╭─ Fix PR #40? ──────────────────────────────────────────────────────── ✕ ─╮                │┃… │
-    ┃│   ✓ test       │ Conflict with main                                                       │                │┃d │
+    ┃│   ✓ test       │ Conflict with main                                                       │                │┃  │
     ┃│   ✓ mutation   │   src/mailer.rs                                                          │                │┃──╯
     ┃│ commits  1     │ CI failed: test                                                          │                │┃
     ┃│   ccccccc Delet│   test login_locks_after_5_attempts ... FAILED                           │                │┃
@@ -147,7 +147,6 @@
 6:52-52 line
 6:114-114 line
 6:115-115 yellow
-6:116-116 hover
 6:118-118 #323345
 7:4-5 yellow
 7:43-48 dim
@@ -221,7 +220,6 @@
 11:97-97 blue on panel
 11:114-114 line
 11:115-115 yellow
-11:116-116 hover
 11:118-118 #323345
 12:4-5 yellow
 12:9-9 green bold

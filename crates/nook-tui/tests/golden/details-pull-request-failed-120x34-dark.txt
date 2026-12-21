@@ -4,12 +4,12 @@
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                              fix gives the log to the agent ┃──
 ▌ 1 ┃ ? undecided  PR #40 CI failed: test                                                           tab next task  ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… │
-    ┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃d │
+    ┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃  │
     ┃│   #47 Delete accounts that were n…  claude │ │ check failed, nook/12 into main, 1 commit                   │┃──╯
     ┃│ pull request  check failed                 │ │ closes issue #47                                            │┃
     ┃│ ▸ #40 Delete accounts never confirmed      │ │                                                             │┃ ─╮
     ┃│ gates                                      │ │ checks on GitHub  ✓ build  ✗ test  ▸ lint                   │┃… │
-    ┃│   ✓ test                              2.3s │ │   log of test  /logs/pull-request/test.log                  │┃d │
+    ┃│   ✓ test                              2.3s │ │   log of test  /logs/pull-request/test.log                  │┃  │
     ┃│   ✓ mutation                          2.3s │ │ review            none yet                                  │┃──╯
     ┃│ commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Delete accounts never confirmed  │ │ https://github.com/yournook/app/pull/40                     │┃
@@ -148,7 +148,6 @@
 6:52-52 line
 6:114-114 line
 6:115-115 yellow
-6:116-116 hover
 6:118-118 #323345
 7:4-5 yellow
 7:43-48 dim
@@ -220,7 +219,6 @@
 11:69-95 dim
 11:114-114 line
 11:115-115 yellow
-11:116-116 hover
 11:118-118 #323345
 12:4-5 yellow
 12:9-9 green bold

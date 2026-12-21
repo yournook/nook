@@ -4,12 +4,12 @@
     ┃ ⠋ agent ─ · gates ─ · you ─ · PR                                                             next: the gates ┃──
 ▌ 1 ┃ ? undecided  your turn, 3 files changed                                              ctrl+g a it is decided  ┃ ─╮
 ▌   ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ╭─ changes so far  3 files ────────────────────────╮┃… │
-    ┃┃> Keep the limit at 5 attempts, as the spec says.      ┃ │ M docs/spec/auth.md  +2 -0                       │┃d │
+    ┃┃> Keep the limit at 5 attempts, as the spec says.      ┃ │ M docs/spec/auth.md  +2 -0                       │┃  │
     ┃┃                                                       ┃ │ @@ -41,3 +41,5 @@                                │┃──╯
     ┃┃● Done. The limit is 5, as the spec says. I restored   ┃ │  ## Failed logins                                │┃
     ┃┃  docs/spec/auth.md and both tests, and they pass.     ┃ │                                                  │┃ ─╮
     ┃┃    Edit src/rate_limit.rs (+1 -1)                     ┃ │ +After 5 failed attempts within a minute, the ad │┃… │
-    ┃┃    Restore docs/spec/auth.md, tests/legacy_login.rs   ┃ │ dress is refused                                 │┃d │
+    ┃┃    Restore docs/spec/auth.md, tests/legacy_login.rs   ┃ │ dress is refused                                 │┃  │
     ┃┃  The new dependency in Cargo.lock is still there. Is t┃ │ +for 15 minutes.                                 │┃──╯
     ┃┃hat fine?                                              ┃ │  The answer does not say whether the account exi │┃
     ┃┃                                                       ┃ │ sts.                                             │┃
@@ -162,7 +162,6 @@
 6:89-90 111 bold
 6:114-114 241
 6:115-115 183
-6:116-116 239
 6:118-118 237
 7:4-5 183
 7:61-61 183
@@ -223,7 +222,6 @@
 11:81-112 on 236
 11:114-114 241
 11:115-115 183
-11:116-116 239
 11:118-118 237
 12:4-5 183
 12:61-61 183

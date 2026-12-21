@@ -4,7 +4,7 @@
     ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
 ▌ 1 ┃ ? undecided  1 reason, all looked at                                                                         ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ last message ──────────────────────────────────────────────╮┃… │
-    ┃│ asked                                      │ │ The mailer uses the new logger now, and every test passes.  │┃d │
+    ┃│ asked                                      │ │ The mailer uses the new logger now, and every test passes.  │┃  │
     ┃│   Use the new logger in the mailer  claude │ │                                                             │┃──╯
     ┃│ why it needs you                           │ │ <nook-note>                                                 │┃
     ┃│ ○ note left                                │ │ A retry can hang in the mailer                              │┃
@@ -137,7 +137,6 @@
 6:52-52 241
 6:114-114 241
 6:115-115 223
-6:116-116 239
 6:118-118 237
 7:4-5 223
 7:43-48 103

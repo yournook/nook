@@ -96,6 +96,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         prompt: Some(format!("Task number {id}\nwith a second line")),
         interactive: false,
         state_since: now() - Duration::from_secs(seconds),
+        runs: 1,
         previous_state: None,
         running_check: None,
         commit: match state {
@@ -158,6 +159,25 @@ pub(crate) fn like_the_design_and_quiet() -> Vec<TaskOverview> {
     let waits = waits_for_the_user(18);
     (talk.task, talk.interactive) = (waits.task, true);
     (talk.state_since, talk.previous_state) = (waits.state_since, Some(TaskState::NeedsReview));
+    talk.runs = 2;
+    tasks
+}
+
+/// The board of [`like_the_design`], where some tasks of every group ran more than once,
+/// with an issue and without one.
+pub(crate) fn like_the_design_and_run_again() -> Vec<TaskOverview> {
+    let (mut tasks, _) = like_the_design();
+    for (id, runs) in [
+        (10, 2),
+        (12, 2),
+        (15, 2),
+        (17, 12),
+        (19, 3),
+        (20, 2),
+        (23, 2),
+    ] {
+        by_id(&mut tasks, id).runs = runs;
+    }
     tasks
 }
 
@@ -1841,6 +1861,7 @@ pub(crate) fn ready_pull_requests() -> Vec<TaskOverview> {
             ..pull_request(36)
         }),
         pull_request_status: Some(passed()),
+        runs: 2,
         ..task(36, TaskState::Running, "", 3 * 60)
     };
     vec![

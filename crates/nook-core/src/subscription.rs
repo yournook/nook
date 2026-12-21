@@ -58,6 +58,8 @@ pub struct TaskOverview {
     /// epoch.
     #[serde(rename = "state_since_ms", with = "unix_millis")]
     pub state_since: SystemTime,
+    /// How many runs the task has had, as in [`crate::status::TaskDetails::runs`].
+    pub runs: u32,
     /// The state before the current one, or `None` for a task that has only
     /// been created. It tells where a task that ended in an error stopped.
     pub previous_state: Option<TaskState>,
@@ -82,6 +84,27 @@ pub struct TaskOverview {
 }
 
 impl TaskOverview {
+    /// The overview of `task`, whose [`current_run`](crate::event::current_run) is `runs`.
+    #[must_use]
+    pub fn new(task: Task, runs: u32) -> Self {
+        Self {
+            prompt: task.prompt.clone(),
+            interactive: task.interactive,
+            state_since: task.state_since,
+            runs,
+            previous_state: task.previous_state,
+            running_check: task.running_check.clone(),
+            commit: task.commit.clone(),
+            pull_request: task.pull_request.clone(),
+            pull_request_status: task.pull_request_status.clone(),
+            pull_request_unreachable: task.pull_request_unreachable.clone(),
+            push_failed: task.push_failed.clone(),
+            issue: task.issue.clone(),
+            note: task.note.clone(),
+            task: task.into(),
+        }
+    }
+
     /// The commit that a pull request of the task lacks, as
     /// [`pull_request::commit_to_push`] decides it.
     ///
@@ -167,6 +190,7 @@ impl TaskOverview {
 
     fn change_state(&mut self, change: StateChanged, at: SystemTime) {
         let previous = change.previous_state();
+        self.runs += u32::from(change.starts_run());
         self.interactive = change.interactive().unwrap_or(self.interactive);
         self.task.state = change.to;
         self.task.reason = change.reason;
@@ -178,26 +202,6 @@ impl TaskOverview {
         self.push_failed = None;
         if change.decision.is_some() {
             self.note = None;
-        }
-    }
-}
-
-impl From<Task> for TaskOverview {
-    fn from(task: Task) -> Self {
-        Self {
-            prompt: task.prompt.clone(),
-            interactive: task.interactive,
-            state_since: task.state_since,
-            previous_state: task.previous_state,
-            running_check: task.running_check.clone(),
-            commit: task.commit.clone(),
-            pull_request: task.pull_request.clone(),
-            pull_request_status: task.pull_request_status.clone(),
-            pull_request_unreachable: task.pull_request_unreachable.clone(),
-            push_failed: task.push_failed.clone(),
-            issue: task.issue.clone(),
-            note: task.note.clone(),
-            task: task.into(),
         }
     }
 }
@@ -329,6 +333,7 @@ impl LiveTasks {
                     prompt: created.prompt,
                     interactive: created.interactive,
                     state_since: recorded_at,
+                    runs: 1,
                     previous_state: None,
                     running_check: None,
                     commit: None,
@@ -459,8 +464,8 @@ impl Subscription {
                         .await?;
                     self.after = Some(snapshot.seq);
                     self.activities = self.scheduler.activities(&self.project).await;
-                    let overview = |task: Task| {
-                        let mut overview = TaskOverview::from(task);
+                    let overview = |(task, runs)| {
+                        let mut overview = TaskOverview::new(task, runs);
                         overview.tell(self.activities.get(&overview.task.id).copied());
                         overview
                     };
@@ -880,7 +885,9 @@ mod tests {
         let snapshot = store.snapshot().unwrap();
         Response::Snapshot {
             seq: snapshot.seq,
-            tasks: snapshot.tasks.into_iter().map(TaskOverview::from).collect(),
+            tasks: { snapshot.tasks.into_iter() }
+                .map(|(task, runs)| TaskOverview::new(task, runs))
+                .collect(),
         }
     }
 
@@ -944,6 +951,40 @@ mod tests {
         assert_eq!(note_after(Operation::LeaveNote { task: 0 }), look);
         assert_eq!(note_after(failed), look);
         assert_eq!(note_after(Operation::Decide { task: 0 }), None);
+    }
+
+    #[test]
+    fn an_event_that_starts_a_run_counts_also_if_nothing_happens_in_it() {
+        let home = TempHome::new();
+        let nook = NookDir::new(home.nook_dir());
+        let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+        let mut live = LiveTasks::default();
+        let mut seq = 0;
+        let mut runs_after = |operation| {
+            run(&mut store, &operation);
+            for recorded in store.events_after(seq, usize::MAX >> 1).unwrap() {
+                seq = recorded.seq;
+                live.apply(Response::Event(Box::new(recorded)));
+            }
+            live.tasks().next().unwrap().runs
+        };
+        let to = |to| Operation::Move {
+            task: 0,
+            to,
+            interactive: None,
+        };
+
+        assert_eq!(runs_after(Operation::Create(None)), 1);
+        assert_eq!(runs_after(to(TaskState::Verifying)), 1);
+        assert_eq!(runs_after(to(TaskState::Failed)), 1);
+        // A retry that waits is a run already, and still the same one when it starts.
+        assert_eq!(runs_after(to(TaskState::Queued)), 2);
+        assert_eq!(runs_after(to(TaskState::Preparing)), 2);
+        assert_eq!(runs_after(to(TaskState::Failed)), 2);
+        // A conversation in which nothing happened.
+        assert_eq!(runs_after(to(TaskState::Running)), 3);
+        assert_eq!(runs_after(Operation::GoBack { task: 0 }), 3);
+        assert_eq!(runs_after(to(TaskState::Dropped)), 3);
     }
 
     #[test]

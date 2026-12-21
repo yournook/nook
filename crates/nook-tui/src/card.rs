@@ -314,21 +314,25 @@ impl Progress {
     }
 }
 
-/// The issue of the task, as the top line of its card shows it after the number of the
-/// task. `has_room` says whether a text fits, with the age at its right or without it.
-/// The user looks for a task by its issue, so the word `issue` and then the age go
-/// before the number of the issue does.
-fn issue_label(
-    overview: &TaskOverview,
-    has_room: impl Fn(Option<&str>, bool) -> bool,
-) -> Option<String> {
-    let short = format!("#{}", overview.issue.as_ref()?.number);
-    let long = format!("issue {short}");
-    if has_room(Some(&long), true) {
-        Some(long)
-    } else {
-        has_room(Some(&short), false).then_some(short)
-    }
+/// The issue of the task and how often it ran, as the top line of its card shows them after
+/// the number of the task. `has_room` says whether they fit, with the age at their right or
+/// without it. The user looks for a task by its issue, so its number goes last. The word
+/// `issue` goes before the run does, and the age after it. Without the run, the line is that
+/// of a task that ran once.
+fn labels(overview: &TaskOverview, has_room: impl Fn(&[String], bool) -> bool) -> Vec<String> {
+    let short = overview.issue.as_ref().map(|it| format!("#{}", it.number));
+    let long = short.as_ref().map(|short| format!("issue {short}"));
+    let run = (overview.runs > 1).then(|| format!("run {}", overview.runs));
+    let ways = [
+        ([&long, &run], true),
+        ([&short, &run], true),
+        ([&long, &None], true),
+        ([&short, &None], false),
+    ];
+    ways.into_iter()
+        .map(|(way, with_age)| (way.into_iter().flatten().cloned().collect(), with_age))
+        .find_map(|(way, with_age): (Vec<_>, _)| has_room(&way, with_age).then_some(way))
+        .unwrap_or_default()
 }
 
 /// Draws the card of `overview` into `area`, which is as wide as it is told
@@ -359,30 +363,29 @@ pub(crate) fn draw(
     row_ground(canvas, look, area, chosen);
     canvas.frame(area, border, line);
 
-    // The top: the mark, the number, the issue, and the age on the right.
+    // The top: the mark, the number, the issue, the run, and the age on the right.
     let mark = look.motion.symbol(mark(overview));
     canvas.put(x + 2, y, &format!(" {mark} "), theme.bold(hue));
     let number = fit(&overview.task.id.to_string(), between.saturating_sub(4));
     let age = format!(" {} ", age(overview.state_since, now));
     // There is a line between any two of them.
-    let has_room = |issue: Option<&str>, with_age: bool| {
-        let issue = issue.map_or(0, |issue| 3 + width(issue));
+    let has_room = |labels: &[String], with_age: bool| {
+        let labels: usize = labels.iter().map(|label| 3 + width(label)).sum();
         let age = if with_age { 1 + width(&age) } else { 0 };
-        4 + width(&number) + issue + age < between
+        4 + width(&number) + labels + age < between
     };
-    let issue = issue_label(overview, has_room);
-    let issue = issue.as_deref();
+    let labels = labels(overview, has_room);
     let mut end = x + 5 + canvas.put(x + 5, y, &number, dim);
-    if let Some(issue) = issue {
+    for label in &labels {
         canvas.put(end, y, " ", dim);
         // The line of the border stays in the cell between the two spaces.
         end += 2;
-        end += canvas.put(end, y, &format!(" {issue}"), dim);
+        end += canvas.put(end, y, &format!(" {label}"), dim);
     }
-    if has_room(issue, false) {
+    if has_room(&labels, false) {
         canvas.put(end, y, " ", dim);
     }
-    if has_room(issue, true) {
+    if has_room(&labels, true) {
         canvas.put(right - 1 - columns(&age), y, &age, dim);
     }
 
@@ -816,6 +819,75 @@ mod tests {
             (9, "╭─ ▸ 4──╮"),
         ] {
             assert_eq!(top(&running(None), w, false), expected, "{w}");
+        }
+    }
+
+    /// The columns are 20, 28, and 33 cells wide. Without the run, the lines are those of
+    /// [`a_card_shows_the_issue_as_long_as_there_is_room`].
+    #[test]
+    fn a_card_says_how_often_the_task_ran_as_long_as_there_is_room() {
+        let overview = TaskOverview {
+            runs: 2,
+            ..running(Some(176))
+        };
+        for (w, expected) in [
+            (38, "╭─ ▸ 4 ─ issue #176 ─ run 2 ──── 3m ─╮"),
+            (36, "╭─ ▸ 4 ─ issue #176 ─ run 2 ── 3m ─╮"),
+            // The word goes before the run does.
+            (35, "╭─ ▸ 4 ─ #176 ─ run 2 ─────── 3m ─╮"),
+            (33, "╭─ ▸ 4 ─ #176 ─ run 2 ───── 3m ─╮"),
+            (30, "╭─ ▸ 4 ─ #176 ─ run 2 ── 3m ─╮"),
+            // The run goes before the age and the issue do.
+            (29, "╭─ ▸ 4 ─ issue #176 ─── 3m ─╮"),
+            (28, "╭─ ▸ 4 ─ issue #176 ── 3m ─╮"),
+            (27, "╭─ ▸ 4 ─ #176 ─────── 3m ─╮"),
+            (20, "╭─ ▸ 4 ─ #176 ─────╮"),
+            (16, "╭─ ▸ 4 ─── 3m ─╮"),
+            (9, "╭─ ▸ 4──╮"),
+        ] {
+            assert_eq!(top(&overview, w, false), expected, "{w}");
+        }
+    }
+
+    #[test]
+    fn a_card_without_an_issue_says_how_often_the_task_ran() {
+        let overview = TaskOverview {
+            runs: 2,
+            ..running(None)
+        };
+        for (w, expected) in [
+            (33, "╭─ ▸ 4 ─ run 2 ──────────── 3m ─╮"),
+            (28, "╭─ ▸ 4 ─ run 2 ─────── 3m ─╮"),
+            (23, "╭─ ▸ 4 ─ run 2 ── 3m ─╮"),
+            (22, "╭─ ▸ 4 ───────── 3m ─╮"),
+            (20, "╭─ ▸ 4 ─────── 3m ─╮"),
+            (14, "╭─ ▸ 4 ──────╮"),
+        ] {
+            assert_eq!(top(&overview, w, false), expected, "{w}");
+        }
+        let often = TaskOverview {
+            runs: 12,
+            ..overview
+        };
+        assert_eq!(top(&often, 24, false), "╭─ ▸ 4 ─ run 12 ── 3m ─╮");
+        assert_eq!(top(&often, 23, false), "╭─ ▸ 4 ────────── 3m ─╮");
+    }
+
+    #[test]
+    fn the_line_before_the_run_is_that_of_the_border() {
+        let with = |issue| TaskOverview {
+            runs: 2,
+            ..running(issue)
+        };
+        for (issue, w, expected) in [
+            (Some(176), 38, "┏━ ▸ 4 ━ issue #176 ━ run 2 ━━━━ 3m ━┓"),
+            (Some(176), 30, "┏━ ▸ 4 ━ #176 ━ run 2 ━━ 3m ━┓"),
+            (Some(176), 20, "┏━ ▸ 4 ━ #176 ━━━━━┓"),
+            (None, 28, "┏━ ▸ 4 ━ run 2 ━━━━━━━ 3m ━┓"),
+            (None, 23, "┏━ ▸ 4 ━ run 2 ━━ 3m ━┓"),
+            (None, 20, "┏━ ▸ 4 ━━━━━━━ 3m ━┓"),
+        ] {
+            assert_eq!(top(&with(issue), w, true), expected, "{w}");
         }
     }
 

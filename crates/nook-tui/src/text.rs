@@ -13,7 +13,7 @@ use std::ops::Range;
 use nook_client::text::one_line;
 use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::UnicodeWidthStr;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 /// The mark that replaces what was cut.
 const ELLIPSIS: &str = "…";
@@ -177,6 +177,14 @@ pub(crate) fn word_rows(raw: &str, columns: usize) -> Vec<String> {
         .collect()
 }
 
+/// Whether a row can end before and after a grapheme that takes `columns`, also without a
+/// space. A grapheme of Hindi can take two columns because it is made of several narrow
+/// letters, such as `क्र`. It is a part of a word like any other narrow letter.
+fn is_wide((grapheme, columns): (&str, usize)) -> bool {
+    let is_narrow_letter = |char: char| char.is_alphabetic() && char.width() == Some(1);
+    columns > 1 && !grapheme.starts_with(is_narrow_letter)
+}
+
 /// The rows of [`word_rows`], as ranges of `cells`: the graphemes of one line, each with
 /// the columns that it takes.
 pub(crate) fn break_between_words(cells: &[(&str, usize)], columns: usize) -> Vec<Range<usize>> {
@@ -185,7 +193,7 @@ pub(crate) fn break_between_words(cells: &[(&str, usize)], columns: usize) -> Ve
         let (before, after) = (cells[at - 1], cells[at]);
         !is_space(at)
             && !NO_BREAK_BEFORE.contains(after.0)
-            && (is_space(at - 1) || before.1 > 1 || after.1 > 1)
+            && (is_space(at - 1) || is_wide(before) || is_wide(after))
     };
     let mut rows = Vec::new();
     // Where the row begins, how wide it is without the spaces that hang, and where the
@@ -439,6 +447,20 @@ mod tests {
         assert_eq!(word_rows("abc日本", 4), ["abc", "日本"]);
         assert_eq!(word_rows("日本abc", 4), ["日本", "abc"]);
         assert_eq!(word_rows("日本abc", 5), ["日本", "abc"]);
+    }
+
+    #[test]
+    fn a_word_with_wide_clusters_of_narrow_letters_is_kept_whole() {
+        // Each of these takes two columns, but it is a part of a word.
+        for cluster in ["क्र", "फ़ि", "ल्ट", "जो"] {
+            assert_eq!(width(cluster), 2, "{cluster}");
+        }
+        assert_eq!(word_rows("नए क्रम में", 5), ["नए ", "क्रम में"]);
+        assert_eq!(word_rows("और फ़िल्टर जोड़ें", 7), ["और ", "फ़िल्टर ", "जोड़ें"]);
+        // Like any other word, one that is wider than a row is cut.
+        assert_eq!(word_rows("फ़िल्टर", 4), ["फ़िल्ट", "र"]);
+        // A flag is made of narrow characters, too, but not of letters.
+        assert_eq!(word_rows("🇯🇵ab", 3), ["🇯🇵", "ab"]);
     }
 
     #[test]

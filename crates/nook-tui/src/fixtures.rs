@@ -927,9 +927,13 @@ pub(crate) fn controls(char: char) -> bool {
 /// Checks that `rows`, the rows of one line in `columns` with the spaces that hang after
 /// them, are broken between words: each fits but for those spaces, no row but the first
 /// begins with a space, and a word that goes on in the next row is wider than a row. A
-/// row may end at a wide character, as text in a language without spaces does.
+/// row may end at a wide character, as text in a language without spaces does, but not at
+/// a cluster that is wide because it is made of several narrow letters, as in Hindi.
 pub(crate) fn assert_between_words(rows: &[String], columns: usize) {
-    let is_narrow = |grapheme: &&str| !grapheme.trim().is_empty() && width(grapheme) == 1;
+    let is_letter = |char: char| char.is_alphabetic() && width(char.encode_utf8(&mut [0; 4])) == 1;
+    let is_in_word = |grapheme: &&str| {
+        !grapheme.trim().is_empty() && (width(grapheme) == 1 || grapheme.starts_with(is_letter))
+    };
     for row in rows {
         let hangs = &row[fit_row(row, columns).len()..];
         assert!(hangs.trim().is_empty(), "{row:?} is wider than {columns}");
@@ -937,13 +941,13 @@ pub(crate) fn assert_between_words(rows: &[String], columns: usize) {
     for pair in rows.windows(2) {
         let (before, after) = (&pair[0], &pair[1]);
         assert!(!after.starts_with(' '), "{after:?} begins with a space");
-        let head = before.graphemes(true).rev().take_while(is_narrow);
-        let tail = after.graphemes(true).take_while(is_narrow);
+        let head = before.graphemes(true).rev().take_while(is_in_word);
+        let tail = after.graphemes(true).take_while(is_in_word);
         let (head, tail): (Vec<&str>, Vec<&str>) = (head.collect(), tail.collect());
         if head.is_empty() || tail.is_empty() {
             continue;
         }
-        let word = head.len() + tail.len();
+        let word: usize = head.iter().chain(&tail).map(|it| width(it)).sum();
         assert!(
             word > columns,
             "a word of {word} columns is broken in {columns}: {before:?} {after:?}"

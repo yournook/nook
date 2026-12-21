@@ -627,7 +627,7 @@ The fields for finding and for a command have one line, and so have the note of 
 | `ctrl+w`, `alt+backspace`, `ctrl+backspace` | Deletes the word before the cursor |
 | `ctrl+u` | Deletes to the start of the line |
 
-- A long line is shown on several rows, broken between words. Text without spaces is broken at any wide character, and a word that is wider than a row is cut. What is sent has none of these breaks.
+- A long line is shown on several rows, broken between words. Text without spaces is broken at any wide character, such as a kanji, and a word that is wider than a row is cut. A Hindi letter that takes two columns is not such a character, so Hindi words stay whole. What is sent has none of these breaks.
 - A character is what a person takes for one. A Thai letter with its vowel signs, a letter with its accent, a flag, and a family emoji are each one step.
 - Words follow the Unicode rules, which use no dictionary. In Chinese, in Thai, and in the kanji and hiragana of Japanese, a step can be a single character.
 - Pasted text never sends, if the terminal marks it as pasted (bracketed paste), as current terminals do. Its line breaks and tabs reach the agent unchanged. Escape sequences and other control characters are removed from it. A field of one line turns line breaks and tabs into spaces.

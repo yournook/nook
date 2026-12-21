@@ -186,7 +186,9 @@ pub fn home_paths(text: &str, home: &Path) -> Vec<String> {
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use nook_test_support::{FakeGitHub, TempHome, TestRepo};
+    use nook_test_support::{
+        FakeGitHub, FixedGh, TempHome, TestRepo, assert_malformed_answers_refused,
+    };
     use serde_json::json;
     use tokio::runtime::{Builder, Runtime};
     use tokio::task::spawn_blocking;
@@ -327,6 +329,23 @@ mod tests {
         assert_eq!(fixture.draft().unwrap_err().to_string(), twice);
         assert_eq!(fixture.open(&confirmed).unwrap_err().to_string(), twice);
         assert_eq!(fixture.github.opened_issues().len(), 1);
+    }
+
+    #[test]
+    fn an_answer_of_github_that_cannot_be_read_records_no_issue() {
+        let valid =
+            json!({ "number": 61, "html_url": "https://github.com/yournook/app/issues/61" });
+        assert_malformed_answers_refused(&valid, &[], |bytes| {
+            // Each try needs a note without an issue.
+            let mut fixture = Fixture::new();
+            let gh = FixedGh::new(fixture.home.path());
+            fixture.environment = Environment::from_iter([("PATH", gh.path())]);
+            gh.print(bytes);
+            let drafted = fixture.draft().unwrap();
+            let opened = fixture.open(&drafted).is_ok();
+            assert_eq!(fixture.issue().is_some(), opened);
+            opened
+        });
     }
 
     #[test]

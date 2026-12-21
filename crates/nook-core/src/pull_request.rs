@@ -21,6 +21,8 @@ mod answer;
 mod end;
 mod error;
 pub(crate) mod event;
+#[cfg(test)]
+mod malformed;
 pub(crate) mod protocol;
 mod readiness;
 mod status;
@@ -31,7 +33,7 @@ use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt as _;
 use tokio::runtime::Handle;
@@ -738,6 +740,17 @@ impl GitHub<'_> {
     }
 }
 
+/// A field that GitHub always sends, and sends as `null` if there is nothing. Without this,
+/// serde reads a field that is missing as `null`, and Nook would go on with an answer that
+/// lost it.
+pub(crate) fn nullable<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::deserialize(deserializer)
+}
+
 /// The JSON that GitHub answered.
 fn parsed<T: for<'de> Deserialize<'de>>(answer: &[u8]) -> Result<T, Error> {
     serde_json::from_slice(answer).map_err(|error| Error::GitHub {
@@ -765,29 +778,35 @@ fn run(command: Command, input: &[u8], limit: Duration) -> io::Result<Output> {
             .stderr(Stdio::piped())
             .kill_on_drop(true);
         let mut child = spawn(&mut command)?;
-        if let Some(mut stdin) = child.stdin.take() {
-            // A program that has ended already says itself why.
-            let _ = stdin.write_all(input).await;
-        }
-        timeout(limit, child.wait_with_output())
-            .await
-            .unwrap_or_else(|_| {
-                let seconds = limit.as_secs();
-                let message = format!("no answer after {seconds} seconds");
-                Err(io::Error::new(io::ErrorKind::TimedOut, message))
-            })
+        let answer = async {
+            if let Some(mut stdin) = child.stdin.take() {
+                // A program that has ended already says itself why.
+                let _ = stdin.write_all(input).await;
+            }
+            child.wait_with_output().await
+        };
+        timeout(limit, answer).await.unwrap_or_else(|_| {
+            let seconds = limit.as_secs();
+            let message = format!("no answer after {seconds} seconds");
+            Err(io::Error::new(io::ErrorKind::TimedOut, message))
+        })
     })
 }
 
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
+    use std::io::ErrorKind;
     use std::path::PathBuf;
+    use std::process::Command;
     use std::time::Duration;
+
+    use tokio::runtime::Builder;
+    use tokio::task::spawn_blocking;
 
     use super::{
         PullRequestError, added_to, body_for, commit_to_push, parse_url, push_failure, query_value,
-        without_login,
+        run, without_login,
     };
     use crate::Error;
     use crate::config::OnFail;
@@ -797,6 +816,20 @@ mod tests {
     use crate::status::{AgentReport, CheckReport, TaskDetails, TaskReport};
     use crate::task::{TaskId, TaskState};
     use crate::transition::transitions;
+
+    #[test]
+    fn a_program_that_does_not_read_its_input_is_stopped_after_the_limit() {
+        let runtime = Builder::new_current_thread().enable_all().build().unwrap();
+        // More than fits into the pipe.
+        let input = vec![b'x'; 1 << 20];
+        let work = move || {
+            let mut sleep = Command::new("sleep");
+            sleep.arg("30");
+            run(sleep, &input, Duration::from_millis(100))
+        };
+        let result = runtime.block_on(async { spawn_blocking(work).await });
+        assert_eq!(result.unwrap().unwrap_err().kind(), ErrorKind::TimedOut);
+    }
 
     #[test]
     fn only_a_passed_task_with_changes_that_were_not_pushed_has_something_to_push() {

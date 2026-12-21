@@ -4,13 +4,14 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 use serde_json::{Value, json};
 
-use super::GitHub;
 use super::status::{
     Comment, Conflict, Mergeability, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
     PullRequestStatus, Review, ReviewVerdict, Rules,
 };
+use super::{GitHub, nullable};
 use crate::Error;
 
 /// How many pull requests one request asks for. GitHub limits how much one may ask for.
@@ -21,26 +22,27 @@ const LONGEST_COMMENT: usize = 4000;
 
 /// What is asked about each pull request. Only people who can write to the repository
 /// can request changes, because anyone can review in a public one. `mergeStateStatus`
-/// says whether a rule of the repository stops the merge.
+/// says whether a rule of the repository stops the merge. Every page says both whether
+/// there is one before it and one after it, so that no answer has to be read as a guess.
 const FIELDS: &str = "fragment fields on PullRequest {
   state isDraft mergeable mergeStateStatus reviewDecision headRefOid baseRefName
   baseRef { target { oid } }
   latestOpinionatedReviews(first: 30, writersOnly: true) {
-    pageInfo { hasNextPage } nodes { id state author { login } }
+    pageInfo { hasNextPage hasPreviousPage } nodes { id state author { login } }
   }
-  reviews(last: 30) { pageInfo { hasPreviousPage } nodes { ...said } }
+  reviews(last: 30) { pageInfo { hasNextPage hasPreviousPage } nodes { ...said } }
   reviewThreads(last: 50) {
-    pageInfo { hasPreviousPage }
+    pageInfo { hasNextPage hasPreviousPage }
     nodes {
       isResolved path line
-      comments(first: 10) { pageInfo { hasNextPage } nodes { ...said } }
+      comments(first: 10) { pageInfo { hasNextPage hasPreviousPage } nodes { ...said } }
     }
   }
-  comments(last: 30) { pageInfo { hasPreviousPage } nodes { ...said } }
+  comments(last: 30) { pageInfo { hasNextPage hasPreviousPage } nodes { ...said } }
   commits(last: 1) { nodes { commit { oid statusCheckRollup {
     state
     contexts(first: 100) {
-      pageInfo { hasNextPage }
+      pageInfo { hasNextPage hasPreviousPage }
       nodes {
         __typename
         ... on CheckRun {
@@ -95,13 +97,40 @@ impl GitHub<'_> {
     ) -> Result<T, Error> {
         let args = ["graphql", "--input", "-"];
         let output = self.call(&args, request.to_string().as_bytes())?;
-        // `gh` fails also if only one of the pull requests cannot be read.
+        if !output.status.success()
+            && !misses_only_pull_requests(&output.stdout)
+            && let Some(failure) = self.failure(&output)
+        {
+            return Err(failure);
+        }
         serde_json::from_slice(&output.stdout).map_err(|error| {
             self.failure(&output).unwrap_or_else(|| Error::GitHub {
                 detail: format!("the answer cannot be read: {error}"),
             })
         })
     }
+}
+
+/// Whether `answer`, with which `gh` failed, only lacks whole pull requests, such as one
+/// that GitHub does not show. For a part of one that GitHub could not read, such as its
+/// reviews, it sends `null`, which must not be read as "there are none".
+fn misses_only_pull_requests(answer: &[u8]) -> bool {
+    serde_json::from_slice::<Failed>(answer).is_ok_and(|failed| {
+        let mut paths = failed.errors.iter().map(|error| error.path.len());
+        // `repository`, or `repository` and the name of a pull request in the query.
+        paths.all(|depth| (1..=2).contains(&depth))
+    })
+}
+
+#[derive(Debug, Deserialize)]
+struct Failed {
+    errors: Vec<Failure>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Failure {
+    /// The keys and indexes that lead to what is missing.
+    path: Vec<IgnoredAny>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -111,6 +140,7 @@ struct Answer {
 
 #[derive(Debug, Deserialize)]
 struct Data {
+    #[serde(deserialize_with = "nullable")]
     repository: Option<HashMap<String, Option<Pull>>>,
 }
 
@@ -118,17 +148,18 @@ struct Data {
 #[serde(rename_all = "camelCase")]
 struct Pull {
     state: PullState,
-    #[serde(default)]
     is_draft: bool,
     mergeable: String,
-    #[serde(default)]
-    merge_state_status: Option<String>,
-    #[serde(default)]
+    merge_state_status: String,
+    #[serde(deserialize_with = "nullable")]
     review_decision: Option<String>,
     head_ref_oid: String,
     base_ref_name: String,
+    #[serde(deserialize_with = "nullable")]
     base_ref: Option<Ref>,
+    #[serde(deserialize_with = "nullable")]
     latest_opinionated_reviews: Option<List<Opinion>>,
+    #[serde(deserialize_with = "nullable")]
     reviews: Option<List<Said>>,
     review_threads: List<Thread>,
     comments: List<Said>,
@@ -145,6 +176,7 @@ enum PullState {
 
 #[derive(Debug, Deserialize)]
 struct Ref {
+    #[serde(deserialize_with = "nullable")]
     target: Option<Target>,
 }
 
@@ -166,8 +198,7 @@ struct List<T> {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-#[derive(Default)]
+#[serde(rename_all = "camelCase")]
 struct PageInfo {
     has_next_page: bool,
     has_previous_page: bool,
@@ -189,6 +220,7 @@ struct Author {
 struct Opinion {
     id: String,
     state: String,
+    #[serde(deserialize_with = "nullable")]
     author: Option<Author>,
 }
 
@@ -196,7 +228,8 @@ struct Opinion {
 struct Said {
     body: String,
     #[serde(rename = "authorAssociation")]
-    association: Option<String>,
+    association: String,
+    #[serde(deserialize_with = "nullable")]
     author: Option<Author>,
 }
 
@@ -205,6 +238,7 @@ struct Said {
 struct Thread {
     is_resolved: bool,
     path: String,
+    #[serde(deserialize_with = "nullable")]
     line: Option<u64>,
     comments: List<Said>,
 }
@@ -218,6 +252,7 @@ struct CommitNode {
 #[serde(rename_all = "camelCase")]
 struct Commit {
     oid: String,
+    #[serde(deserialize_with = "nullable")]
     status_check_rollup: Option<Rollup>,
 }
 
@@ -234,21 +269,26 @@ enum Context {
     CheckRun {
         name: String,
         status: String,
+        #[serde(deserialize_with = "nullable")]
         conclusion: Option<String>,
+        #[serde(deserialize_with = "nullable")]
         database_id: Option<u64>,
+        #[serde(deserialize_with = "nullable")]
         details_url: Option<String>,
-        check_suite: Option<Suite>,
+        check_suite: Suite,
     },
     #[serde(rename_all = "camelCase")]
     StatusContext {
         context: String,
         state: String,
+        #[serde(deserialize_with = "nullable")]
         target_url: Option<String>,
     },
 }
 
 #[derive(Debug, Deserialize)]
 struct Suite {
+    #[serde(deserialize_with = "nullable")]
     app: Option<App>,
 }
 
@@ -269,10 +309,7 @@ impl From<Pull> for PullRequestStatus {
             }),
             _ => Mergeability::Unknown,
         };
-        let rules = rules(
-            pull.merge_state_status.as_deref(),
-            pull.review_decision.as_deref(),
-        );
+        let rules = rules(&pull.merge_state_status, pull.review_decision.as_deref());
         let reviews = pull.latest_opinionated_reviews;
         let mut has_more = reviews
             .as_ref()
@@ -337,14 +374,14 @@ impl From<Pull> for PullRequestStatus {
 /// `reviewDecision`. GitHub says `BEHIND` only if the branch has to be up to date. A draft
 /// hides every rule but the one about reviews, and a conflict or a failed check needs the
 /// user anyway.
-fn rules(merge_state: Option<&str>, review: Option<&str>) -> Rules {
+fn rules(merge_state: &str, review: Option<&str>) -> Rules {
     let needs_approval = matches!(review, Some("REVIEW_REQUIRED" | "CHANGES_REQUESTED"));
     match merge_state {
-        None | Some("UNKNOWN") => Rules::Unknown,
-        Some("BLOCKED" | "DRAFT") if needs_approval => Rules::NeedsApproval,
-        Some("BLOCKED") => Rules::Blocked,
-        Some("BEHIND") => Rules::Behind,
-        Some(_) => Rules::Met,
+        "UNKNOWN" => Rules::Unknown,
+        "BLOCKED" | "DRAFT" if needs_approval => Rules::NeedsApproval,
+        "BLOCKED" => Rules::Blocked,
+        "BEHIND" => Rules::Behind,
+        _ => Rules::Met,
     }
 }
 
@@ -394,7 +431,7 @@ impl Context {
                 details_url,
                 check_suite,
             } => {
-                let app = check_suite.and_then(|suite| suite.app);
+                let app = check_suite.app;
                 let is_action = app.is_some_and(|app| app.slug == "github-actions");
                 PullRequestCheck {
                     name: clean(&name),
@@ -456,8 +493,8 @@ impl Said {
             line,
             body,
             by_member: matches!(
-                self.association.as_deref(),
-                Some("OWNER" | "MEMBER" | "COLLABORATOR")
+                self.association.as_str(),
+                "OWNER" | "MEMBER" | "COLLABORATOR"
             ),
         })
     }
@@ -490,12 +527,15 @@ mod tests {
     use super::*;
 
     fn list(nodes: &Value) -> Value {
-        json!({ "pageInfo": { "hasNextPage": false }, "nodes": nodes })
+        let info = json!({ "hasNextPage": false, "hasPreviousPage": false });
+        json!({ "pageInfo": info, "nodes": nodes })
     }
 
     fn pull() -> Value {
         json!({
-            "state": "OPEN", "mergeable": "MERGEABLE", "headRefOid": "c1", "baseRefName": "main",
+            "state": "OPEN", "isDraft": false, "mergeable": "MERGEABLE",
+            "mergeStateStatus": "UNKNOWN", "reviewDecision": null,
+            "headRefOid": "c1", "baseRefName": "main",
             "baseRef": { "target": { "oid": "b1" } },
             "latestOpinionatedReviews": list(&json!([])),
             "reviews": list(&json!([])),
@@ -506,7 +546,8 @@ mod tests {
     }
 
     fn with_checks(mut pull: Value, state: &str, has_more: bool, nodes: &Value) -> Value {
-        let contexts = json!({ "pageInfo": { "hasNextPage": has_more }, "nodes": nodes });
+        let info = json!({ "hasNextPage": has_more, "hasPreviousPage": false });
+        let contexts = json!({ "pageInfo": info, "nodes": nodes });
         let rollup = json!({ "state": state, "contexts": contexts });
         pull["commits"] =
             json!({ "nodes": [{ "commit": { "oid": "c1", "statusCheckRollup": rollup } }] });
@@ -633,7 +674,7 @@ mod tests {
         let mut draft = pull();
         draft["isDraft"] = json!(true);
         assert!(read(draft).is_draft);
-        // GitHub had not been asked for them.
+        // GitHub has not worked the rules out yet.
         let before = read(pull());
         assert_eq!((before.is_draft, before.rules), (false, Rules::Unknown));
     }
@@ -664,8 +705,11 @@ mod tests {
         bare["baseRef"] = Value::Null;
         bare["mergeable"] = json!("CONFLICTING");
         bare["latestOpinionatedReviews"] = Value::Null;
-        bare["reviews"] = list(&json!([{ "body": " ", "author": { "login": "mika" } }]));
-        bare["comments"] = list(&json!([{ "body": "a".repeat(5000), "author": null }]));
+        let approval =
+            json!({ "body": " ", "authorAssociation": "NONE", "author": { "login": "mika" } });
+        let long = json!({ "body": "a".repeat(5000), "authorAssociation": "NONE", "author": null });
+        bare["reviews"] = list(&json!([approval]));
+        bare["comments"] = list(&json!([long]));
 
         let status = read(bare);
 

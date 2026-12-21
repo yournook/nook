@@ -191,10 +191,12 @@ pub(crate) fn without_logins(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::process::Command;
 
-    use nook_test_support::{TempHome, TestRepo};
+    use nook_test_support::{TempHome, TestRepo, write_executable};
 
-    use super::run_git;
+    use super::{GIT_LOCATION_VARS, run_git, set_up};
+    use crate::environment::Environment;
 
     #[test]
     fn a_failure_says_only_what_went_wrong() {
@@ -241,5 +243,56 @@ mod tests {
         assert_eq!(repo.git(&count), "1", "the cache is used");
 
         assert_eq!(run_git(repo.path(), &count).unwrap(), "2\n");
+    }
+
+    /// The agent can write the file, which names other parents for a commit.
+    #[test]
+    fn commits_are_counted_without_grafts() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        let commit = |content: &str| repo.write("file", content).commit(content);
+        let [base, _, shown] = [commit("base"), commit("hidden"), commit("shown")];
+        repo.write(".git/info/grafts", format!("{shown} {base}\n"));
+        let count = ["rev-list", "--count", &shown, "--not", &base];
+        assert_eq!(repo.git(&count), "1", "the grafts are used");
+
+        assert_eq!(run_git(repo.path(), &count).unwrap(), "2\n");
+    }
+
+    #[test]
+    fn no_program_of_the_repository_watches_the_files() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write("file", "x\n").commit("a commit");
+        let (program, ran) = (home.path().join("watch"), home.path().join("ran"));
+        write_executable(&program, &format!("#!/bin/sh\ntouch '{}'\n", ran.display()));
+        repo.git(&["config", "core.fsmonitor", program.to_str().unwrap()]);
+
+        run_git(repo.path(), &["status"]).unwrap();
+
+        assert!(!ran.exists());
+        repo.git(&["status"]);
+        assert!(ran.exists(), "git alone runs it");
+    }
+
+    #[test]
+    fn the_environment_cannot_name_another_repository() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write("file", "x\n").commit("a commit");
+        let environment: Environment = GIT_LOCATION_VARS
+            .map(|name| (name, "/nonexistent".to_owned()))
+            .into_iter()
+            .chain([("PATH", std::env::var("PATH").unwrap())])
+            .collect();
+        let mut git = Command::new("git");
+        environment.apply_alone(&mut git);
+        set_up(&mut git, repo.path());
+
+        let status = git.args(["status", "--porcelain"]).output().unwrap();
+
+        assert_eq!(String::from_utf8_lossy(&status.stderr), "");
+        assert!(status.status.success());
+        assert!(status.stdout.is_empty(), "{status:?}");
     }
 }

@@ -2,8 +2,14 @@
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(doc)]
+use crate::Error;
 use crate::event::Event;
+use crate::store::EventStore;
+#[cfg(doc)]
+use crate::store::StoreError;
+#[cfg(doc)]
+use crate::task::TaskError;
+use crate::task::TaskId;
 
 /// The data of [`Event::AgentPrompted`]. There is no such event for an
 /// interactive agent that was started without a prompt.
@@ -20,6 +26,22 @@ pub struct AgentPrompted {
     /// place of `{task}`, and after it [`FORM`](crate::note::FORM) if nobody talks to the
     /// agent.
     pub prompt: String,
+}
+
+impl EventStore {
+    /// Records the whole text that the agent of a task gets.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
+    pub fn record_agent_prompt(
+        &mut self,
+        id: TaskId,
+        prompted: AgentPrompted,
+    ) -> Result<(), Error> {
+        self.record(id, &Event::AgentPrompted(prompted))
+    }
 }
 
 #[cfg(test)]

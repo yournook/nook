@@ -1,10 +1,17 @@
 //! What is recorded about the commit and the changes of a task.
 
+use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 
-#[cfg(doc)]
+use crate::Error;
 use crate::event::Event;
+use crate::store::EventStore;
+#[cfg(doc)]
+use crate::store::StoreError;
 use crate::subscription::TaskOverview;
+#[cfg(doc)]
+use crate::task::TaskError;
+use crate::task::TaskId;
 
 /// The data of [`Event::CommitRecorded`]. The code state to verify was recorded.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,6 +29,15 @@ impl CommitRecorded {
         if let Some(overview) = overview {
             overview.commit = Some(self.commit);
         }
+    }
+
+    /// Changes the row of the task `id`.
+    pub(crate) fn apply_to_table(&self, conn: &Connection, id: TaskId) -> rusqlite::Result<()> {
+        conn.execute(
+            "UPDATE tasks SET commit_hash = ?2 WHERE id = ?1",
+            params![id, self.commit],
+        )?;
+        Ok(())
     }
 }
 
@@ -44,6 +60,17 @@ impl DiffSummary {
             overview.commit = None;
         }
     }
+
+    /// Changes the row of the task `id`.
+    pub(crate) fn apply_to_table(&self, conn: &Connection, id: TaskId) -> rusqlite::Result<()> {
+        if self.files.is_empty() {
+            conn.execute(
+                "UPDATE tasks SET commit_hash = NULL WHERE id = ?1",
+                params![id],
+            )?;
+        }
+        Ok(())
+    }
 }
 
 /// One changed file in a [`DiffSummary`].
@@ -55,6 +82,28 @@ pub struct FileChange {
     pub added: Option<u64>,
     /// Lines deleted, or `None` for a binary file.
     pub deleted: Option<u64>,
+}
+
+impl EventStore {
+    /// Records the commit that holds the changes of a task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
+    pub fn record_commit(&mut self, id: TaskId, commit: CommitRecorded) -> Result<(), Error> {
+        self.record(id, &Event::CommitRecorded(commit))
+    }
+
+    /// Records the changes of a task against its base.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
+    pub fn record_diff_summary(&mut self, id: TaskId, summary: DiffSummary) -> Result<(), Error> {
+        self.record(id, &Event::DiffSummaryRecorded(summary))
+    }
 }
 
 #[cfg(test)]

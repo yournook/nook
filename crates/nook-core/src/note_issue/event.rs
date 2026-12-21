@@ -2,8 +2,14 @@
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(doc)]
+use crate::Error;
 use crate::event::Event;
+use crate::store::EventStore;
+#[cfg(doc)]
+use crate::store::StoreError;
+#[cfg(doc)]
+use crate::task::TaskError;
+use crate::task::TaskId;
 
 /// The data of [`Event::IssueOpened`]. The user opened an issue on GitHub from the note of a
 /// run, after they had seen it.
@@ -23,6 +29,18 @@ pub struct NoteIssue {
     pub number: u64,
     /// Its page.
     pub url: String,
+}
+
+impl EventStore {
+    /// Records the issue that the user opened from a note.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
+    pub(crate) fn record_issue(&mut self, id: TaskId, opened: IssueOpened) -> Result<(), Error> {
+        self.record(id, &Event::IssueOpened(opened))
+    }
 }
 
 #[cfg(test)]

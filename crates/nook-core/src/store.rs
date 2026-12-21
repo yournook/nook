@@ -8,8 +8,14 @@
 //!
 //! The schema is versioned with `PRAGMA user_version`. Opening the store
 //! applies the migrations the database has not seen yet.
+//!
+//! What a feature records, and what that does to the `tasks` table, is next to the data of
+//! its events, in the `event.rs` of the feature.
 
 mod error;
+#[cfg(test)]
+pub(crate) mod fixture;
+mod migrations;
 
 use std::collections::BTreeMap;
 use std::fs::{DirBuilder, OpenOptions};
@@ -31,18 +37,16 @@ use tokio::sync::watch;
 
 use crate::Error;
 use crate::event::{
-    AgentNote, AgentPrompted, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
-    CommitRecorded, ConfigRecorded, DiffSummary, Event, IssueOpened, ProcessGroupStarted,
-    PullRequest, PushFailed, RecordedEvent, RefsChanged, Risk, SignalsFound, StateChanged,
-    TaskCreated, WorktreeCreated, WorktreePrepared, current_run, from_millis, to_millis,
+    Event, RecordedEvent, StateChanged, TaskCreated, current_run, from_millis, set_check, to_millis,
 };
 use crate::paths::NookDir;
 use crate::project::ProjectName;
-use crate::pull_request::PullRequestStatus;
 use crate::recheck::RecheckError;
 use crate::task::{Task, TaskError, TaskId, TaskState, TaskTitle};
 use crate::transition::Trigger;
 use crate::worktree::WorktreeError;
+
+use migrations::MIGRATIONS;
 
 /// How long to wait for another connection to release the database.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -50,182 +54,6 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 /// How long to wait before the switch to WAL mode is tried again after another
 /// connection held it up.
 const WAL_RETRY: Duration = Duration::from_millis(5);
-
-/// The schema migrations, in order. Migration `n` (from 0) takes the database
-/// from `user_version` `n` to `n + 1`. Never edit or remove a migration that
-/// has been released; add a new one instead. A new kind of event needs a new
-/// migration too, even an empty one; see [`crate::event`].
-const MIGRATIONS: &[&str] = &[
-    r"
-CREATE TABLE events (
-    seq INTEGER PRIMARY KEY,
-    task_id INTEGER NOT NULL,
-    kind TEXT NOT NULL,
-    data TEXT NOT NULL,
-    recorded_at INTEGER NOT NULL
-) STRICT;
-
-CREATE INDEX events_by_task ON events (task_id, seq);
-
-CREATE TRIGGER events_are_not_updated BEFORE UPDATE ON events
-BEGIN
-    SELECT RAISE(ABORT, 'events are append-only');
-END;
-
-CREATE TRIGGER events_are_not_deleted BEFORE DELETE ON events
-BEGIN
-    SELECT RAISE(ABORT, 'events are append-only');
-END;
-
-CREATE TABLE tasks (
-    id INTEGER PRIMARY KEY,
-    branch TEXT NOT NULL,
-    worktree TEXT NOT NULL,
-    state TEXT NOT NULL,
-    reason TEXT NOT NULL,
-    created_at INTEGER NOT NULL
-) STRICT;
-
-CREATE UNIQUE INDEX tasks_by_active_branch ON tasks (branch) WHERE state <> 'cleaned';
-CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree) WHERE state <> 'cleaned';
-",
-    // The `process_group_started` event.
-    "",
-    // The `worktree_prepared` event.
-    "",
-    // The `refs_changed` event.
-    "",
-    // `config_commit` instead of `base_commit` in the `check_result` event.
-    "",
-    // The `check_started` event, and what a client that follows the project
-    // shows: the prompt, when the state began, and the check that runs.
-    r"
-ALTER TABLE tasks ADD COLUMN prompt TEXT;
-ALTER TABLE tasks ADD COLUMN state_since INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE tasks ADD COLUMN running_check TEXT;
-
-UPDATE tasks SET
-    prompt = (
-        SELECT json_extract(data, '$.prompt') FROM events
-        WHERE task_id = tasks.id AND kind = 'task_created'
-        ORDER BY seq DESC LIMIT 1
-    ),
-    state_since = COALESCE((
-        SELECT recorded_at FROM events
-        WHERE task_id = tasks.id AND kind IN ('task_created', 'state_changed')
-        ORDER BY seq DESC LIMIT 1
-    ), 0);
-",
-    // The `agent_prompted` event.
-    "",
-    // The `signals_found` event and the state `needs_review`.
-    "",
-    // The state before the current one, which a client that follows the
-    // project shows.
-    r"
-ALTER TABLE tasks ADD COLUMN previous_state TEXT;
-
-UPDATE tasks SET previous_state = (
-    SELECT json_extract(data, '$.from') FROM events
-    WHERE task_id = tasks.id AND kind = 'state_changed'
-    ORDER BY seq DESC LIMIT 1
-);
-",
-    // The `config_recorded` event and the signal `no_gate`.
-    "",
-    // The signal `gate_not_passed`.
-    "",
-    // The signal `protected_file_changed`.
-    "",
-    // The `risk_judged` event and the signal `high_risk`.
-    "",
-    // The signal `result_changed`.
-    "",
-    // `interactive` in the `task_created` event, which an older nook would
-    // ignore and run the agent without a terminal.
-    "",
-    // The `scope` in the `task_created` event, which an older nook would ignore.
-    "",
-    // The `worktree_created` event and `retry` in the `state_changed` event. An
-    // older nook would create a worktree for a retry.
-    "",
-    // The signals `test_weakened` and `tests_not_compared`.
-    "",
-    // The signal `ref_changed`.
-    "",
-    // Whether the user talks to the agent, which a client that follows the project
-    // shows.
-    r"
-ALTER TABLE tasks ADD COLUMN interactive INTEGER NOT NULL DEFAULT 0;
-
-UPDATE tasks SET interactive = COALESCE((
-    SELECT json_extract(data, '$.interactive') FROM events
-    WHERE task_id = tasks.id AND kind = 'task_created'
-    ORDER BY seq DESC LIMIT 1
-), 0);
-",
-    // The `pull_request_recorded` event, and what decides whether a pull request
-    // can be opened. A last diff without files means that nothing changed.
-    r"
-ALTER TABLE tasks ADD COLUMN commit_hash TEXT;
-ALTER TABLE tasks ADD COLUMN pull_request TEXT;
-
-UPDATE tasks SET commit_hash = (
-    SELECT CASE
-        WHEN last.kind = 'commit_recorded' OR json_array_length(last.data, '$.files') > 0 THEN (
-            SELECT json_extract(data, '$.commit') FROM events
-            WHERE task_id = tasks.id AND kind = 'commit_recorded'
-            ORDER BY seq DESC LIMIT 1
-        )
-    END
-    FROM events AS last
-    WHERE last.task_id = tasks.id AND last.kind IN ('commit_recorded', 'diff_summary_recorded')
-    ORDER BY last.seq DESC LIMIT 1
-);
-",
-    // `interactive` in the `retry` of the `state_changed` event, and one that moves
-    // a task that has ended to Running. An older nook would not know that the user
-    // talks to the agent.
-    "",
-    // The state `dropped`, whose tasks hold no branch and no worktree either.
-    r"
-DROP INDEX tasks_by_active_branch;
-DROP INDEX tasks_by_active_worktree;
-CREATE UNIQUE INDEX tasks_by_active_branch ON tasks (branch)
-    WHERE state NOT IN ('cleaned', 'dropped');
-CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree)
-    WHERE state NOT IN ('cleaned', 'dropped');
-",
-    // The `issue` in the `task_created` event, which an older nook would ignore.
-    "ALTER TABLE tasks ADD COLUMN issue TEXT;",
-    // The `pull_request_observed` and `pull_request_unreachable` events, and the state
-    // `merged`, whose tasks hold no branch and no worktree either.
-    r"
-ALTER TABLE tasks ADD COLUMN pull_request_status TEXT;
-ALTER TABLE tasks ADD COLUMN pull_request_unreachable TEXT;
-
-DROP INDEX tasks_by_active_branch;
-DROP INDEX tasks_by_active_worktree;
-CREATE UNIQUE INDEX tasks_by_active_branch ON tasks (branch)
-    WHERE state NOT IN ('cleaned', 'dropped', 'merged');
-CREATE UNIQUE INDEX tasks_by_active_worktree ON tasks (worktree)
-    WHERE state NOT IN ('cleaned', 'dropped', 'merged');
-",
-    // The `push_failed` event.
-    "ALTER TABLE tasks ADD COLUMN push_failed TEXT;",
-    // `fix` in the `retry` of the `state_changed` event, and one that moves a task from
-    // Passed to Preparing. An older nook would push no other pull request for it.
-    "",
-    // The `title` in the `task_created` event, which an older nook would ignore.
-    "ALTER TABLE tasks ADD COLUMN title TEXT;",
-    // The `note_left` event and the signal `note_left`.
-    "ALTER TABLE tasks ADD COLUMN note TEXT;",
-    // The `check_waiting` event, and `exclusive` in the gates of the `config_recorded`
-    // event.
-    "ALTER TABLE tasks ADD COLUMN waiting_check TEXT;",
-    // The `checks_planned` event.
-    "",
-];
 
 /// The events of one task. A separate query from [`ALL_EVENTS`], because
 /// `?1 IS NULL OR task_id = ?1` would keep SQLite from using `events_by_task`.
@@ -238,11 +66,29 @@ const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM ev
 const STATE_CHANGES: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
                              WHERE kind = 'state_changed' ORDER BY seq";
 
-/// The columns of the tasks table, in the order `task_from_row` reads them and
-/// `apply_to_tasks` binds them.
-const TASK_COLUMNS: &str = "id, branch, worktree, state, reason, created_at, prompt, state_since, running_check, \
-     previous_state, interactive, commit_hash, pull_request, issue, \
-     pull_request_status, pull_request_unreachable, push_failed, title, note, waiting_check";
+/// The columns of the tasks table, which `task_from_row` reads by their names. Each has a
+/// line of its own that begins with the comma, so that a new one changes no other line.
+const TASK_COLUMNS: &str = "id\
+    , branch\
+    , worktree\
+    , state\
+    , reason\
+    , created_at\
+    , prompt\
+    , state_since\
+    , running_check\
+    , previous_state\
+    , interactive\
+    , commit_hash\
+    , pull_request\
+    , issue\
+    , pull_request_status\
+    , pull_request_unreachable\
+    , push_failed\
+    , title\
+    , note\
+    , waiting_check\
+    ";
 
 /// The tasks of a project and the last event they are derived from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -594,264 +440,14 @@ impl EventStore {
         Ok(task)
     }
 
-    /// Records which checks the run of a task is to have.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
-    pub fn record_checks_planned(
-        &mut self,
-        id: TaskId,
-        planned: ChecksPlanned,
-    ) -> Result<(), Error> {
-        self.record(id, &Event::ChecksPlanned(planned))
-    }
-
-    /// Records that a check is about to run.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
-    pub fn record_check_started(&mut self, id: TaskId, started: CheckStarted) -> Result<(), Error> {
-        self.record(id, &Event::CheckStarted(started))
-    }
-
-    /// Records that a check waits for that of another task.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
-    pub fn record_check_waiting(&mut self, id: TaskId, waiting: CheckWaiting) -> Result<(), Error> {
-        self.record(id, &Event::CheckWaiting(waiting))
-    }
-
-    /// Records the result of a check.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
-    pub fn record_check(&mut self, id: TaskId, result: CheckResult) -> Result<(), Error> {
-        self.record(id, &Event::CheckResult(result))
-    }
-
-    /// Records the commit that holds the changes of a task.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
-    pub fn record_commit(&mut self, id: TaskId, commit: CommitRecorded) -> Result<(), Error> {
-        self.record(id, &Event::CommitRecorded(commit))
-    }
-
-    /// Records the changes of a task against its base.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
-    pub fn record_diff_summary(&mut self, id: TaskId, summary: DiffSummary) -> Result<(), Error> {
-        self.record(id, &Event::DiffSummaryRecorded(summary))
-    }
-
-    /// Records that a process group was started for a task.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
-    pub fn record_process_group(
-        &mut self,
-        id: TaskId,
-        started: ProcessGroupStarted,
-    ) -> Result<(), Error> {
-        self.record(id, &Event::ProcessGroupStarted(started))
-    }
-
-    /// Records that the branch and the worktree of a task were created.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
-    pub(crate) fn record_worktree_created(
-        &mut self,
-        id: TaskId,
-        created: WorktreeCreated,
-    ) -> Result<(), Error> {
-        self.record(id, &Event::WorktreeCreated(created))
-    }
-
-    /// Records what nook put in the worktree of a task.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
-    pub(crate) fn record_prepared(
-        &mut self,
-        id: TaskId,
-        prepared: WorktreePrepared,
-    ) -> Result<(), Error> {
-        self.record(id, &Event::WorktreePrepared(prepared))
-    }
-
-    /// Records that refs other than the task branch, or shared Git settings,
-    /// changed while the agent or the checks of a task ran.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
-    pub(crate) fn record_refs_changed(
-        &mut self,
-        id: TaskId,
-        changed: RefsChanged,
-    ) -> Result<(), Error> {
-        self.record(id, &Event::RefsChanged(changed))
-    }
-
-    /// Records the whole text that the agent of a task gets.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
-    pub fn record_agent_prompt(
-        &mut self,
-        id: TaskId,
-        prompted: AgentPrompted,
-    ) -> Result<(), Error> {
-        self.record(id, &Event::AgentPrompted(prompted))
-    }
-
-    /// Records the note that the agent of a task left.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
-    pub(crate) fn record_note(&mut self, id: TaskId, note: AgentNote) -> Result<(), Error> {
-        self.record(id, &Event::NoteLeft(note))
-    }
-
-    /// Records the issue that the user opened from a note.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
-    pub(crate) fn record_issue(&mut self, id: TaskId, opened: IssueOpened) -> Result<(), Error> {
-        self.record(id, &Event::IssueOpened(opened))
-    }
-
-    /// Records the configuration that a task runs with.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
-    pub(crate) fn record_config(
-        &mut self,
-        id: TaskId,
-        config: ConfigRecorded,
-    ) -> Result<(), Error> {
-        self.record(id, &Event::ConfigRecorded(config))
-    }
-
-    /// Records the risk of a task.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
-    pub fn record_risk(&mut self, id: TaskId, risk: Risk) -> Result<(), Error> {
-        self.record(id, &Event::RiskJudged(risk))
-    }
-
-    /// Records every signal that was found for a task.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
-    pub fn record_signals(&mut self, id: TaskId, found: SignalsFound) -> Result<(), Error> {
-        self.record(id, &Event::SignalsFound(found))
-    }
-
-    /// Records the pull request that has the changes of a task.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
-    pub fn record_pull_request(
-        &mut self,
-        id: TaskId,
-        pull_request: PullRequest,
-    ) -> Result<(), Error> {
-        self.record(id, &Event::PullRequestRecorded(pull_request))
-    }
-
-    /// Records the pull request that a commit of a task was pushed to, and what is left
-    /// of its `status` after that.
-    pub(crate) fn record_push(
-        &mut self,
-        id: TaskId,
-        pull_request: PullRequest,
-        status: Option<PullRequestStatus>,
-    ) -> Result<(), Error> {
-        let status = status.map(|status| Event::PullRequestObserved(Box::new(status)));
-        let events: Vec<Event> = [Event::PullRequestRecorded(pull_request)]
-            .into_iter()
-            .chain(status)
-            .collect();
-        self.record_if(id, &events, |_| true)
-    }
-
-    /// Records what GitHub said about `pull_request`, or that it does not answer, unless
-    /// the task has been pushed since it was asked.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
-    pub fn record_about_pull_request(
-        &mut self,
-        id: TaskId,
-        pull_request: &PullRequest,
-        event: Event,
-    ) -> Result<(), Error> {
-        self.record_if(id, &[event], |task| {
-            task.pull_request.as_ref() == Some(pull_request)
-        })
-    }
-
-    /// Records that Nook could not push a task on its own, unless the task is not Passed
-    /// with that commit anymore.
-    pub(crate) fn record_push_failed(
-        &mut self,
-        id: TaskId,
-        failed: PushFailed,
-    ) -> Result<(), Error> {
-        let commit = failed.commit.clone();
-        self.record_if(id, &[Event::PushFailed(failed)], |task| {
-            task.state == TaskState::Passed && task.commit == Some(commit)
-        })
-    }
-
     /// Appends an event that does not change the state of the task.
-    fn record(&mut self, id: TaskId, event: &Event) -> Result<(), Error> {
+    pub(crate) fn record(&mut self, id: TaskId, event: &Event) -> Result<(), Error> {
         self.record_if(id, std::slice::from_ref(event), |_| true)
     }
 
     /// Appends events that do not change the state of the task in one transaction, if
     /// `may` allows it for the task as it is then.
-    fn record_if(
+    pub(crate) fn record_if(
         &mut self,
         id: TaskId,
         events: &[Event],
@@ -1030,7 +626,8 @@ fn append(conn: &Connection, id: TaskId, event: &Event) -> rusqlite::Result<()> 
 }
 
 /// Applies one event to the `tasks` table. This is the only place that
-/// writes to it, so appending and rebuilding cannot disagree.
+/// writes to it, so appending and rebuilding cannot disagree. The SQL for a kind
+/// is next to its data, in a function that must be called only from here.
 fn apply_to_tasks(
     conn: &Connection,
     id: TaskId,
@@ -1038,88 +635,18 @@ fn apply_to_tasks(
     recorded_at: i64,
 ) -> rusqlite::Result<()> {
     match event {
-        Event::TaskCreated(created) => {
-            let issue = created.issue.as_ref().map(to_json).transpose()?;
-            conn.execute(
-                &format!(
-                    "INSERT INTO tasks ({TASK_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6, NULL, NULL, ?8, NULL, NULL, ?9, NULL, NULL, NULL, ?10, NULL, NULL)"
-                ),
-                params![
-                    id,
-                    created.branch,
-                    created.worktree.to_str(),
-                    created.state,
-                    created.reason,
-                    recorded_at,
-                    created.prompt,
-                    created.interactive,
-                    issue,
-                    created.title.as_ref().map(TaskTitle::as_str),
-                ],
-            )?;
-        }
-        Event::StateChanged(change) => {
-            conn.execute(
-                "UPDATE tasks SET state = ?2, reason = ?3, state_since = ?4, running_check = NULL, \
-                 waiting_check = NULL, previous_state = ?5, \
-                 interactive = COALESCE(?6, interactive), push_failed = NULL, \
-                 note = CASE WHEN ?7 THEN NULL ELSE note END WHERE id = ?1",
-                params![
-                    id,
-                    change.to,
-                    change.reason,
-                    recorded_at,
-                    change.previous_state(),
-                    change.interactive(),
-                    change.decision.is_some(),
-                ],
-            )?;
-        }
-        Event::NoteLeft(note) => {
-            conn.execute(
-                "UPDATE tasks SET note = ?2 WHERE id = ?1",
-                params![id, note.first_line()],
-            )?;
-        }
+        Event::TaskCreated(created) => created.apply_to_table(conn, id, recorded_at)?,
+        Event::StateChanged(change) => change.apply_to_table(conn, id, recorded_at)?,
+        Event::NoteLeft(note) => note.apply_to_table(conn, id)?,
         Event::CheckStarted(started) => set_check(conn, id, Some(started), None)?,
         Event::CheckWaiting(waiting) => set_check(conn, id, None, Some(waiting))?,
         Event::CheckResult(_) => set_check(conn, id, None, None)?,
-        Event::CommitRecorded(recorded) => {
-            conn.execute(
-                "UPDATE tasks SET commit_hash = ?2 WHERE id = ?1",
-                params![id, recorded.commit],
-            )?;
-        }
-        Event::DiffSummaryRecorded(summary) => {
-            if summary.files.is_empty() {
-                conn.execute(
-                    "UPDATE tasks SET commit_hash = NULL WHERE id = ?1",
-                    params![id],
-                )?;
-            }
-        }
-        Event::PullRequestRecorded(pull_request) => {
-            let pull_request = to_json(pull_request)?;
-            conn.execute(
-                "UPDATE tasks SET pull_request = ?2, pull_request_status = NULL, \
-                 pull_request_unreachable = NULL, push_failed = NULL WHERE id = ?1",
-                params![id, pull_request],
-            )?;
-        }
-        Event::PullRequestObserved(status) => {
-            let status = to_json(status)?;
-            conn.execute(
-                "UPDATE tasks SET pull_request_status = ?2, pull_request_unreachable = NULL \
-                 WHERE id = ?1",
-                params![id, status],
-            )?;
-        }
-        Event::PullRequestUnreachable(unreachable) => {
-            set_column(conn, id, "pull_request_unreachable", unreachable)?;
-        }
-        Event::PushFailed(failed) => {
-            set_column(conn, id, "push_failed", failed)?;
-        }
+        Event::CommitRecorded(recorded) => recorded.apply_to_table(conn, id)?,
+        Event::DiffSummaryRecorded(summary) => summary.apply_to_table(conn, id)?,
+        Event::PullRequestRecorded(pull_request) => pull_request.apply_to_table(conn, id)?,
+        Event::PullRequestObserved(status) => status.apply_to_table(conn, id)?,
+        Event::PullRequestUnreachable(unreachable) => unreachable.apply_to_table(conn, id)?,
+        Event::PushFailed(failed) => failed.apply_to_table(conn, id)?,
         Event::ProcessGroupStarted(_)
         | Event::WorktreeCreated(_)
         | Event::WorktreePrepared(_)
@@ -1134,26 +661,8 @@ fn apply_to_tasks(
     Ok(())
 }
 
-/// Says which check of task `id` runs or waits now, if one does.
-fn set_check(
-    conn: &Connection,
-    id: TaskId,
-    running: Option<&CheckStarted>,
-    waiting: Option<&CheckWaiting>,
-) -> rusqlite::Result<()> {
-    conn.execute(
-        "UPDATE tasks SET running_check = ?2, waiting_check = ?3 WHERE id = ?1",
-        params![
-            id,
-            running.map(to_json).transpose()?,
-            waiting.map(to_json).transpose()?,
-        ],
-    )?;
-    Ok(())
-}
-
 /// Puts `value` as JSON into `column` of task `id`.
-fn set_column(
+pub(crate) fn set_column(
     conn: &Connection,
     id: TaskId,
     column: &str,
@@ -1167,7 +676,7 @@ fn set_column(
 }
 
 /// `value` as the text of a column.
-fn to_json(value: &impl serde::Serialize) -> rusqlite::Result<String> {
+pub(crate) fn to_json(value: &impl serde::Serialize) -> rusqlite::Result<String> {
     serde_json::to_string(value)
         .map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))
 }
@@ -1331,30 +840,31 @@ fn find_task(conn: &Connection, id: TaskId) -> rusqlite::Result<Option<Task>> {
 
 fn task_from_row(row: &Row<'_>) -> rusqlite::Result<Task> {
     Ok(Task {
-        id: row.get(0)?,
-        branch: row.get(1)?,
-        worktree: PathBuf::from(row.get::<_, String>(2)?),
-        state: row.get::<_, TaskState>(3)?,
-        reason: row.get(4)?,
-        created_at: from_millis(row.get(5)?),
-        prompt: row.get(6)?,
-        state_since: from_millis(row.get(7)?),
-        running_check: json_from_row(row, 8)?,
-        previous_state: row.get(9)?,
-        interactive: row.get(10)?,
-        commit: row.get(11)?,
-        pull_request: json_from_row(row, 12)?,
-        issue: json_from_row(row, 13)?,
-        pull_request_status: json_from_row(row, 14)?,
-        pull_request_unreachable: json_from_row(row, 15)?,
-        push_failed: json_from_row(row, 16)?,
-        given_title: title_from_row(row, 17)?,
-        note: row.get(18)?,
-        waiting_check: json_from_row(row, 19)?,
+        id: row.get("id")?,
+        branch: row.get("branch")?,
+        worktree: PathBuf::from(row.get::<_, String>("worktree")?),
+        state: row.get::<_, TaskState>("state")?,
+        reason: row.get("reason")?,
+        created_at: from_millis(row.get("created_at")?),
+        prompt: row.get("prompt")?,
+        state_since: from_millis(row.get("state_since")?),
+        running_check: json_from_row(row, "running_check")?,
+        previous_state: row.get("previous_state")?,
+        interactive: row.get("interactive")?,
+        commit: row.get("commit_hash")?,
+        pull_request: json_from_row(row, "pull_request")?,
+        issue: json_from_row(row, "issue")?,
+        pull_request_status: json_from_row(row, "pull_request_status")?,
+        pull_request_unreachable: json_from_row(row, "pull_request_unreachable")?,
+        push_failed: json_from_row(row, "push_failed")?,
+        given_title: title_from_row(row, "title")?,
+        note: row.get("note")?,
+        waiting_check: json_from_row(row, "waiting_check")?,
     })
 }
 
-fn title_from_row(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<TaskTitle>> {
+fn title_from_row(row: &Row<'_>, column: &str) -> rusqlite::Result<Option<TaskTitle>> {
+    let column = row.as_ref().column_index(column)?;
     row.get::<_, Option<String>>(column)?
         .map(TaskTitle::try_from)
         .transpose()
@@ -1363,7 +873,8 @@ fn title_from_row(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<TaskT
         })
 }
 
-fn json_from_row<T: DeserializeOwned>(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<T>> {
+fn json_from_row<T: DeserializeOwned>(row: &Row<'_>, column: &str) -> rusqlite::Result<Option<T>> {
+    let column = row.as_ref().column_index(column)?;
     row.get::<_, Option<String>>(column)?
         .map(|text| serde_json::from_str(&text))
         .transpose()
@@ -1395,77 +906,19 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::time::Duration;
 
-    use nook_test_support::TempHome;
-    use rusqlite::Connection;
     use tokio::sync::watch;
 
+    use super::fixture::{Fixture, change, created};
     use super::{EVENTS_OF_TASK, EventStore, MIGRATIONS, StoreError, active_task};
     use crate::Error;
     use crate::config::OnFail;
     use crate::event::{
-        AgentNote, AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CheckWaiting,
-        ChecksPlanned, CommitRecorded, CopiedFile, Decider, Decision, DiffSummary, Event,
-        FileChange, OtherTask, PlannedCheck, PullRequest, RefChange, RefsChanged, SharedLink,
-        Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
-        WorktreePrepared, from_millis,
+        AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile,
+        DiffSummary, Event, FileChange, RefChange, RefsChanged, SharedLink, TaskCreated,
+        WorktreePrepared,
     };
-    use crate::issue::Issue;
-    use crate::paths::NookDir;
-    use crate::project::ProjectName;
-    use crate::pull_request::{Readiness, Rules};
-    use crate::subscription::TaskOverview;
     use crate::task::{TaskError, TaskId, TaskState};
     use crate::worktree::WorktreeError;
-
-    struct Fixture {
-        _temp: TempHome,
-        nook: NookDir,
-        project: ProjectName,
-    }
-
-    impl Fixture {
-        fn new() -> Self {
-            let temp = TempHome::new();
-            let nook = NookDir::new(temp.nook_dir());
-            Self {
-                _temp: temp,
-                nook,
-                project: "app".parse().unwrap(),
-            }
-        }
-
-        fn open(&self) -> EventStore {
-            EventStore::open(&self.nook, &self.project).unwrap()
-        }
-    }
-
-    fn created(branch: &str) -> TaskCreated {
-        TaskCreated {
-            branch: branch.to_owned(),
-            worktree: PathBuf::from("/n/worktrees/app").join(branch.replace('/', "-")),
-            state: TaskState::Preparing,
-            reason: "started".to_owned(),
-            prompt: None,
-            agent: None,
-            scope: Vec::new(),
-            interactive: false,
-            issue: None,
-            title: None,
-        }
-    }
-
-    fn change(from: TaskState, to: TaskState, reason: &str) -> StateChanged {
-        StateChanged {
-            from,
-            to,
-            reason: reason.to_owned(),
-            decision: None,
-            retry: None,
-            interrupted: false,
-            back_from: None,
-            more_time: Vec::new(),
-        }
-    }
 
     fn check(name: &str, outcome: CheckOutcome) -> CheckResult {
         CheckResult {
@@ -1885,170 +1338,6 @@ mod tests {
     }
 
     #[test]
-    fn signals_are_stored_with_stable_names() {
-        let fixture = Fixture::new();
-        let mut store = fixture.open();
-        let id = store.create_task(|_| created("nook/1")).unwrap().id;
-        let signal = |subject| Signal {
-            kind: SignalKind::NothingChanged,
-            subject,
-            detail: "look".to_owned(),
-        };
-        let file = |line| Subject::File {
-            path: "a.rs".to_owned(),
-            line,
-        };
-        let found = SignalsFound {
-            signals: vec![
-                signal(None),
-                signal(Some(file(None))),
-                signal(Some(file(Some(7)))),
-                signal(Some(Subject::Check {
-                    name: "test".to_owned(),
-                })),
-                signal(Some(Subject::Ref {
-                    name: "refs/heads/main".to_owned(),
-                    old: Some("ba5e".to_owned()),
-                    new: None,
-                })),
-                signal(Some(Subject::Note { run: 2 })),
-            ],
-        };
-        store.record_signals(id, found).unwrap();
-        let (kind, data): (String, String) = store
-            .conn
-            .query_row("SELECT kind, data FROM events WHERE seq = 2", [], |row| {
-                Ok((row.get(0)?, row.get(1)?))
-            })
-            .unwrap();
-        assert_eq!(kind, "signals_found");
-        let signal = |subject: serde_json::Value| {
-            serde_json::json!({
-                "kind": "nothing_changed",
-                "subject": subject,
-                "detail": "look",
-            })
-        };
-        assert_eq!(
-            serde_json::from_str::<serde_json::Value>(&data).unwrap(),
-            serde_json::json!({ "signals": [
-                { "kind": "nothing_changed", "detail": "look" },
-                signal(serde_json::json!({ "type": "file", "path": "a.rs" })),
-                signal(serde_json::json!({ "type": "file", "path": "a.rs", "line": 7 })),
-                signal(serde_json::json!({ "type": "check", "name": "test" })),
-                signal(serde_json::json!({
-                    "type": "ref", "name": "refs/heads/main", "old": "ba5e", "new": null,
-                })),
-                signal(serde_json::json!({ "type": "note", "run": 2 })),
-            ] })
-        );
-    }
-
-    #[test]
-    fn a_decision_is_stored_with_stable_names_and_older_changes_have_none() {
-        let fixture = Fixture::new();
-        let mut store = fixture.open();
-        let id = store.create_task(|_| created("nook/1")).unwrap().id;
-        let decided = |from, to, verdict| StateChanged {
-            decision: Some(Decision {
-                by: Decider::User,
-                commit: "c0ffee".to_owned(),
-                verdict,
-            }),
-            ..change(from, to, "decided")
-        };
-        let approved = Verdict::Approved { reason: None };
-        let change_approved = decided(TaskState::Preparing, TaskState::Passed, approved);
-        store.change_state(id, change_approved).unwrap();
-        let rejected = Verdict::Rejected {
-            reason: "no".to_owned(),
-        };
-        let change_rejected = decided(TaskState::Passed, TaskState::Failed, rejected);
-        store.change_state(id, change_rejected).unwrap();
-        let old = r#"{"from":"failed","to":"cleaned","reason":"old"}"#;
-        store
-            .conn
-            .execute(
-                "INSERT INTO events (task_id, kind, data, recorded_at)
-                 VALUES (?1, 'state_changed', ?2, 0)",
-                rusqlite::params![id, old],
-            )
-            .unwrap();
-
-        let rows: Vec<(String, String)> = store
-            .conn
-            .prepare("SELECT kind, data FROM events WHERE seq > 1 ORDER BY seq")
-            .unwrap()
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
-            .unwrap()
-            .collect::<Result<_, _>>()
-            .unwrap();
-        let data =
-            |index: usize| -> serde_json::Value { serde_json::from_str(&rows[index].1).unwrap() };
-        assert!(rows.iter().all(|row| row.0 == "state_changed"));
-        assert_eq!(
-            data(0),
-            serde_json::json!({
-                "from": "preparing",
-                "to": "passed",
-                "reason": "decided",
-                "decision": {
-                    "by": "user",
-                    "commit": "c0ffee",
-                    "verdict": "approved",
-                    "reason": null,
-                },
-            })
-        );
-        assert_eq!(
-            data(1)["decision"],
-            serde_json::json!({
-                "by": "user",
-                "commit": "c0ffee",
-                "verdict": "rejected",
-                "reason": "no",
-            })
-        );
-        let events = store.events(id).unwrap();
-        let Some(Event::StateChanged(last)) = events.last().map(|recorded| &recorded.event) else {
-            panic!("the last event is not a state change: {events:?}");
-        };
-        assert_eq!(last.decision, None);
-    }
-
-    #[test]
-    fn a_check_result_of_an_older_nook_is_read() {
-        let fixture = Fixture::new();
-        let mut store = fixture.open();
-        let id = store.create_task(|_| created("nook/1")).unwrap().id;
-        let data = serde_json::json!({
-            "name": "test",
-            "outcome": "passed",
-            "exit_code": 0,
-            "duration_ms": 1234,
-            "commit": "c0ffee",
-            "base_commit": "ba5e",
-            "env_hash": "e1",
-        });
-        store
-            .conn
-            .execute(
-                "INSERT INTO events (task_id, kind, data, recorded_at)
-                 VALUES (?1, 'check_result', ?2, 0)",
-                (1, data.to_string()),
-            )
-            .unwrap();
-
-        let events = store.events(id).unwrap();
-
-        let Event::CheckResult(result) = &events[1].event else {
-            panic!("expected a check result, got {:?}", events[1].event);
-        };
-        assert_eq!(result.config_commit, "ba5e");
-        assert_eq!(result.on_fail, OnFail::Fail);
-    }
-
-    #[test]
     fn events_cannot_be_updated_or_deleted() {
         let fixture = Fixture::new();
         let mut store = fixture.open();
@@ -2133,139 +1422,6 @@ mod tests {
     }
 
     #[test]
-    fn a_database_at_the_previous_schema_version_gets_the_prompt_and_the_state_start() {
-        let fixture = Fixture::new();
-        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
-        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
-        for migration in &MIGRATIONS[..4] {
-            old.execute_batch(migration).unwrap();
-        }
-        old.pragma_update(None, "user_version", 4).unwrap();
-        let insert_event = |task: u64, kind: &str, data: &str, recorded_at: i64| {
-            old.execute(
-                "INSERT INTO events (task_id, kind, data, recorded_at) VALUES (?1, ?2, ?3, ?4)",
-                rusqlite::params![task, kind, data, recorded_at],
-            )
-            .unwrap();
-        };
-        let created = |id: u64, state: &str, prompt: &str| {
-            format!(
-                r#"{{"branch":"b{id}","worktree":"/w{id}","state":"{state}","reason":"r"{prompt}}}"#
-            )
-        };
-        insert_event(
-            1,
-            "task_created",
-            &created(1, "preparing", r#","prompt":"do it""#),
-            1000,
-        );
-        insert_event(
-            1,
-            "commit_recorded",
-            r#"{"commit":"c0ffee","created":true}"#,
-            1500,
-        );
-        insert_event(
-            1,
-            "state_changed",
-            r#"{"from":"preparing","to":"running","reason":"ready"}"#,
-            2000,
-        );
-        insert_event(2, "task_created", &created(2, "queued", ""), 3000);
-        for (id, state, reason, created_at) in
-            [(1, "running", "ready", 1000), (2, "queued", "r", 3000)]
-        {
-            old.execute(
-                "INSERT INTO tasks (id, branch, worktree, state, reason, created_at) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                rusqlite::params![
-                    id,
-                    format!("b{id}"),
-                    format!("/w{id}"),
-                    state,
-                    reason,
-                    created_at
-                ],
-            )
-            .unwrap();
-        }
-        drop(old);
-
-        let mut store = fixture.open();
-
-        let tasks = store.tasks().unwrap();
-        assert_eq!(tasks[0].prompt.as_deref(), Some("do it"));
-        assert_eq!(tasks[0].state_since, from_millis(2000));
-        assert_eq!(tasks[0].running_check, None);
-        assert_eq!(tasks[1].prompt, None);
-        assert_eq!(tasks[1].state_since, from_millis(3000));
-        // The migrated rows are what replaying the events gives.
-        store.rebuild().unwrap();
-        let rebuilt = store.tasks().unwrap();
-        assert_eq!(rebuilt[0].prompt, tasks[0].prompt);
-        assert_eq!(rebuilt[0].state_since, tasks[0].state_since);
-        assert_eq!(rebuilt[1].state_since, tasks[1].state_since);
-    }
-
-    /// The task changed nothing and passed, which it would not do today.
-    #[test]
-    fn a_database_from_before_needs_review_keeps_its_tasks_and_events() {
-        let fixture = Fixture::new();
-        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
-        let path = fixture.nook.database(&fixture.project);
-        let old = Connection::open(&path).unwrap();
-        for migration in &MIGRATIONS[..7] {
-            old.execute_batch(migration).unwrap();
-        }
-        old.pragma_update(None, "user_version", 7).unwrap();
-        old.execute_batch(
-            r#"
-INSERT INTO events (task_id, kind, data, recorded_at) VALUES
-(1, 'task_created', '{"branch":"b1","worktree":"/w1","state":"preparing","reason":"r","prompt":"do it"}', 1000),
-(1, 'state_changed', '{"from":"preparing","to":"running","reason":"ready"}', 2000),
-(1, 'state_changed', '{"from":"running","to":"verifying","reason":"exited"}', 3000),
-(1, 'diff_summary_recorded', '{"base_commit":"ba5e","files":[]}', 4000),
-(1, 'state_changed', '{"from":"verifying","to":"passed","reason":"every check passed"}', 5000),
-(2, 'task_created', '{"branch":"b2","worktree":"/w2","state":"queued","reason":"full"}', 6000);
-INSERT INTO tasks VALUES
-(1, 'b1', '/w1', 'passed', 'every check passed', 1000, 'do it', 5000, NULL),
-(2, 'b2', '/w2', 'queued', 'full', 6000, NULL, 6000, NULL);
-"#,
-        )
-        .unwrap();
-        let rows = |conn: &Connection| -> Vec<Vec<rusqlite::types::Value>> {
-            // The columns that the old database has.
-            [
-                "SELECT * FROM events ORDER BY seq",
-                "SELECT id, branch, worktree, state, reason, created_at, prompt, state_since, \
-                 running_check FROM tasks ORDER BY id",
-            ]
-            .into_iter()
-            .flat_map(|query| {
-                let mut statement = conn.prepare(query).unwrap();
-                let columns = statement.column_count();
-                let rows = statement
-                    .query_map([], |row| (0..columns).map(|index| row.get(index)).collect())
-                    .unwrap();
-                rows.collect::<Result<Vec<_>, _>>().unwrap()
-            })
-            .collect()
-        };
-        let before = rows(&old);
-        drop(old);
-
-        let mut store = fixture.open();
-
-        assert_eq!(rows(&store.conn), before);
-        let tasks = store.tasks().unwrap();
-        let states: Vec<TaskState> = tasks.iter().map(|task| task.state).collect();
-        assert_eq!(states, [TaskState::Passed, TaskState::Queued]);
-        assert_eq!(store.events(tasks[0].id).unwrap().len(), 5);
-        store.rebuild().unwrap();
-        assert_eq!(store.tasks().unwrap(), tasks);
-    }
-
-    #[test]
     fn a_task_knows_the_state_before_its_current_one() {
         let fixture = Fixture::new();
         let mut store = fixture.open();
@@ -2288,508 +1444,6 @@ INSERT INTO tasks VALUES
             Some(TaskState::Verifying),
             "an event that is not a change of state leaves it"
         );
-    }
-
-    #[test]
-    fn tasks_that_were_cleaned_before_tasks_could_be_dropped_are_still_closed() {
-        let fixture = Fixture::new();
-        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
-        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
-        let before = 22;
-        for migration in &MIGRATIONS[..before] {
-            old.execute_batch(migration).unwrap();
-        }
-        old.pragma_update(None, "user_version", before).unwrap();
-        old.execute_batch(
-            r#"
-INSERT INTO events (task_id, kind, data, recorded_at) VALUES
-(1, 'task_created', '{"branch":"b","worktree":"/n/worktrees/app/b","state":"queued","reason":"r"}', 1000),
-(1, 'state_changed', '{"from":"queued","to":"cleaned","reason":"cleaned by the user"}', 2000),
-(2, 'task_created', '{"branch":"b","worktree":"/n/worktrees/app/b","state":"queued","reason":"r"}', 3000);
-INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since) VALUES
-(1, 'b', '/n/worktrees/app/b', 'cleaned', 'cleaned by the user', 1000, 2000),
-(2, 'b', '/n/worktrees/app/b', 'queued', 'r', 3000, 3000);
-"#,
-        )
-        .unwrap();
-        drop(old);
-
-        let mut store = fixture.open();
-
-        let closed = |store: &EventStore| -> Vec<(u64, String)> {
-            let tasks = store.tasks().unwrap().into_iter();
-            tasks
-                .filter(|task| task.state.is_closed())
-                .map(|task| (task.id.get(), task.reason))
-                .collect()
-        };
-        let expected = [(1, "cleaned by the user".to_owned())];
-        assert_eq!(closed(&store), expected);
-        store.rebuild().unwrap();
-        assert_eq!(closed(&store), expected);
-        // A dropped task frees its branch, as a cleaned one does.
-        let dropped = change(TaskState::Queued, TaskState::Dropped, "no");
-        store
-            .change_state(TaskId::new(2).unwrap(), dropped)
-            .unwrap();
-        store.create_task(|_| created("b")).unwrap();
-    }
-
-    #[test]
-    fn an_older_database_gets_the_previous_state_and_whether_the_user_talks_to_the_agent() {
-        let fixture = Fixture::new();
-        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
-        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
-        let before = 8;
-        for migration in &MIGRATIONS[..before] {
-            old.execute_batch(migration).unwrap();
-        }
-        old.pragma_update(None, "user_version", before).unwrap();
-        let insert_event = |task: u64, kind: &str, data: &str| {
-            old.execute(
-                "INSERT INTO events (task_id, kind, data, recorded_at) VALUES (?1, ?2, ?3, 1000)",
-                rusqlite::params![task, kind, data],
-            )
-            .unwrap();
-        };
-        let created = |id: u64| {
-            format!(r#"{{"branch":"b{id}","worktree":"/w{id}","state":"preparing","reason":"r"}}"#)
-        };
-        let moved =
-            |from: &str, to: &str| format!(r#"{{"from":"{from}","to":"{to}","reason":"r"}}"#);
-        insert_event(1, "task_created", &created(1));
-        insert_event(1, "state_changed", &moved("preparing", "running"));
-        insert_event(1, "state_changed", &moved("running", "verifying"));
-        insert_event(1, "state_changed", &moved("verifying", "error"));
-        let interactive = created(2).replace('}', r#","interactive":true}"#);
-        insert_event(2, "task_created", &interactive);
-        for (id, state) in [(1, "error"), (2, "preparing")] {
-            old.execute(
-                "INSERT INTO tasks (id, branch, worktree, state, reason, created_at) \
-                 VALUES (?1, ?2, ?3, ?4, 'r', 1000)",
-                rusqlite::params![id, format!("b{id}"), format!("/w{id}"), state],
-            )
-            .unwrap();
-        }
-        drop(old);
-
-        let mut store = fixture.open();
-
-        let tasks = store.tasks().unwrap();
-        assert_eq!(tasks[0].previous_state, Some(TaskState::Verifying));
-        assert_eq!(tasks[1].previous_state, None);
-        assert_eq!([tasks[0].interactive, tasks[1].interactive], [false, true]);
-        store.rebuild().unwrap();
-        let rebuilt = store.tasks().unwrap();
-        assert_eq!(rebuilt[0].previous_state, tasks[0].previous_state);
-        assert_eq!(rebuilt[1].previous_state, tasks[1].previous_state);
-        assert_eq!(
-            [rebuilt[0].interactive, rebuilt[1].interactive],
-            [false, true]
-        );
-    }
-
-    #[test]
-    fn a_database_before_pull_requests_were_followed_can_close_a_merged_task() {
-        let fixture = Fixture::new();
-        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
-        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
-        let before = MIGRATIONS
-            .iter()
-            .position(|migration| migration.contains("pull_request_status"))
-            .unwrap();
-        for migration in &MIGRATIONS[..before] {
-            old.execute_batch(migration).unwrap();
-        }
-        old.pragma_update(None, "user_version", before).unwrap();
-        old.execute_batch(
-            r#"
-INSERT INTO events (task_id, kind, data, recorded_at) VALUES
-(1, 'task_created', '{"branch":"b","worktree":"/w","state":"queued","reason":"r"}', 1000),
-(1, 'state_changed', '{"from":"verifying","to":"passed","reason":"r"}', 2000),
-(1, 'pull_request_recorded', '{"number":40,"url":"u","title":"t","commit":"c0ffee"}', 3000);
-INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since, pull_request)
-VALUES (1, 'b', '/w', 'passed', 'r', 1000, 2000,
-    '{"number":40,"url":"u","title":"t","commit":"c0ffee"}');
-"#,
-        )
-        .unwrap();
-        drop(old);
-
-        let mut store = fixture.open();
-
-        let id = TaskId::new(1).unwrap();
-        let task = store.task(id).unwrap();
-        assert_eq!(task.pull_request.unwrap().number, 40);
-        assert_eq!(task.pull_request_status, None);
-        assert_eq!(task.pull_request_unreachable, None);
-        let merged = change(TaskState::Passed, TaskState::Merged, "PR #40");
-        store.change_state(id, merged).unwrap();
-        // A merged task frees its branch, as a dropped one does.
-        store.create_task(|_| created("b")).unwrap();
-        store.rebuild().unwrap();
-        assert_eq!(store.task(id).unwrap().state, TaskState::Merged);
-    }
-
-    /// A status of a pull request from before Nook asked whether it is a draft, whether a
-    /// rule stops it, and whether its checks are registered. It waits for the next answer.
-    #[test]
-    fn a_status_from_before_drafts_and_rules_waits_for_github() {
-        let fixture = Fixture::new();
-        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
-        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
-        for migration in MIGRATIONS {
-            old.execute_batch(migration).unwrap();
-        }
-        old.pragma_update(None, "user_version", MIGRATIONS.len())
-            .unwrap();
-        let status = r#"{"state":"open","commit":"c0ffee","base":"main","base_commit":null,
-            "mergeability":{"state":"clean"},"checks":[],"reviews":[],"comments":[],
-            "has_more":false}"#;
-        let pull_request = r#"{"number":40,"url":"u","title":"t","commit":"c0ffee"}"#;
-        old.execute_batch(&format!(
-            r#"
-INSERT INTO events (task_id, kind, data, recorded_at) VALUES
-(1, 'task_created', '{{"branch":"b","worktree":"/w","state":"queued","reason":"r"}}', 1000),
-(1, 'state_changed', '{{"from":"verifying","to":"passed","reason":"r"}}', 2000),
-(1, 'pull_request_recorded', '{pull_request}', 3000),
-(1, 'pull_request_observed', '{status}', 4000);
-INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since, pull_request,
-    pull_request_status)
-VALUES (1, 'b', '/w', 'passed', 'r', 1000, 2000, '{pull_request}', '{status}');
-"#
-        ))
-        .unwrap();
-        drop(old);
-
-        let mut store = fixture.open();
-        let id = TaskId::new(1).unwrap();
-        for _ in 0..2 {
-            let status = store.task(id).unwrap().pull_request_status.unwrap();
-            assert_eq!(
-                (status.is_draft, status.rules, status.checks_registered),
-                (false, Rules::Unknown, false)
-            );
-            let overview = TaskOverview::new(store.task(id).unwrap(), 1);
-            let Readiness::Open(open) = overview.pull_request_readiness() else {
-                panic!("the pull request should be open");
-            };
-            assert_eq!(open.to_string(), "▸ waits for GitHub");
-            store.rebuild().unwrap();
-        }
-    }
-
-    /// What tells whether a pull request can be opened, for a task with a commit, one
-    /// that changed nothing after all, and one without a commit.
-    #[test]
-    fn a_database_before_pull_requests_gets_the_commit_from_the_last_diff() {
-        let fixture = Fixture::new();
-        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
-        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
-        let before = MIGRATIONS
-            .iter()
-            .position(|migration| migration.contains("commit_hash"))
-            .unwrap();
-        for migration in &MIGRATIONS[..before] {
-            old.execute_batch(migration).unwrap();
-        }
-        old.pragma_update(None, "user_version", before).unwrap();
-        let commit = |hash: &str| format!(r#"{{"commit":"{hash}","created":true}}"#);
-        let file = r#"{"path":"a","added":1,"deleted":0}"#;
-        let diff = |files: &str| format!(r#"{{"base_commit":"ba5e","files":[{files}]}}"#);
-        for (id, events) in [
-            (
-                1,
-                vec![
-                    ("commit_recorded", commit("c1")),
-                    ("diff_summary_recorded", diff(file)),
-                ],
-            ),
-            (
-                2,
-                vec![
-                    ("commit_recorded", commit("c1")),
-                    ("diff_summary_recorded", diff(file)),
-                    ("commit_recorded", commit("c2")),
-                    ("diff_summary_recorded", diff("")),
-                ],
-            ),
-            (3, vec![]),
-        ] {
-            let created = format!(
-                r#"{{"branch":"b{id}","worktree":"/w{id}","state":"preparing","reason":"r"}}"#
-            );
-            for (kind, data) in std::iter::once(("task_created", created)).chain(events) {
-                old.execute(
-                    "INSERT INTO events (task_id, kind, data, recorded_at) \
-                     VALUES (?1, ?2, ?3, 1000)",
-                    rusqlite::params![id, kind, data],
-                )
-                .unwrap();
-            }
-            old.execute(
-                "INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since) \
-                 VALUES (?1, ?2, ?3, 'preparing', 'r', 1000, 1000)",
-                rusqlite::params![id, format!("b{id}"), format!("/w{id}")],
-            )
-            .unwrap();
-        }
-        drop(old);
-
-        let mut store = fixture.open();
-
-        let tasks = store.tasks().unwrap();
-        let commits: Vec<_> = tasks.iter().map(|task| task.commit.as_deref()).collect();
-        assert_eq!(commits, [Some("c1"), None, None]);
-        store.rebuild().unwrap();
-        assert_eq!(store.tasks().unwrap(), tasks);
-    }
-
-    #[test]
-    fn the_issue_of_a_task_is_kept_and_rebuilt() {
-        let fixture = Fixture::new();
-        let mut store = fixture.open();
-        let issue = Issue {
-            number: 52,
-            url: "https://github.com/yournook/app/issues/52".to_owned(),
-            title: "Fix \"it\"".to_owned(),
-            body: "Now.\n\nAll.".to_owned(),
-        };
-        let from_issue = created("nook/1").with_issue(Some(issue.clone()));
-        let id = store.create_task(|_| from_issue).unwrap().id;
-        store.create_task(|_| created("nook/2")).unwrap();
-
-        let tasks = store.tasks().unwrap();
-        assert_eq!(tasks[0].id, id);
-        assert_eq!(tasks[0].issue, Some(issue));
-        assert_eq!(tasks[1].issue, None);
-        store.rebuild().unwrap();
-        assert_eq!(store.tasks().unwrap(), tasks);
-    }
-
-    fn note(text: &str) -> AgentNote {
-        AgentNote {
-            text: text.to_owned(),
-            is_cut: false,
-            is_complete: true,
-        }
-    }
-
-    #[test]
-    fn the_last_note_of_a_task_is_kept_until_a_person_decides_and_is_rebuilt() {
-        let fixture = Fixture::new();
-        let mut store = fixture.open();
-        let id = store.create_task(|_| created("nook/1")).unwrap().id;
-        store.create_task(|_| created("nook/2")).unwrap();
-        let data = |store: &EventStore| {
-            let sql = "SELECT data FROM events WHERE kind = 'note_left'";
-            let data: String = store.conn.query_row(sql, [], |row| row.get(0)).unwrap();
-            serde_json::from_str::<serde_json::Value>(&data).unwrap()
-        };
-
-        store.record_note(id, note("first\nmore")).unwrap();
-        assert_eq!(
-            data(&store),
-            serde_json::json!({ "text": "first\nmore", "is_cut": false, "is_complete": true })
-        );
-        store.record_note(id, note("second")).unwrap();
-        let failed = change(TaskState::Preparing, TaskState::NeedsReview, "look");
-        let task = store.change_state(id, failed).unwrap();
-        assert_eq!(task.note.as_deref(), Some("second"));
-        let tasks = store.tasks().unwrap();
-        assert_eq!(tasks[1].note, None);
-        store.rebuild().unwrap();
-        assert_eq!(store.tasks().unwrap(), tasks);
-
-        let approved = StateChanged {
-            decision: Some(Decision {
-                by: Decider::User,
-                commit: "c0ffee".to_owned(),
-                verdict: Verdict::Approved { reason: None },
-            }),
-            ..change(TaskState::NeedsReview, TaskState::Passed, "read")
-        };
-        assert_eq!(store.change_state(id, approved).unwrap().note, None);
-        store.rebuild().unwrap();
-        assert_eq!(store.task(id).unwrap().note, None);
-    }
-
-    #[test]
-    fn a_database_from_before_notes_keeps_its_tasks_and_can_record_one() {
-        let fixture = Fixture::new();
-        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
-        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
-        let before = MIGRATIONS
-            .iter()
-            .position(|migration| migration.contains("COLUMN note"))
-            .unwrap();
-        for migration in &MIGRATIONS[..before] {
-            old.execute_batch(migration).unwrap();
-        }
-        old.pragma_update(None, "user_version", before).unwrap();
-        old.execute_batch(
-            r#"
-INSERT INTO events (task_id, kind, data, recorded_at) VALUES
-(1, 'task_created', '{"branch":"b1","worktree":"/w1","state":"running","reason":"r"}', 1000);
-INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since) VALUES
-(1, 'b1', '/w1', 'running', 'r', 1000, 1000);
-"#,
-        )
-        .unwrap();
-        drop(old);
-
-        let mut store = fixture.open();
-
-        let tasks = store.tasks().unwrap();
-        assert_eq!(tasks.len(), 1);
-        assert_eq!(tasks[0].note, None);
-        store.rebuild().unwrap();
-        assert_eq!(store.tasks().unwrap(), tasks);
-        store.record_note(tasks[0].id, note("look")).unwrap();
-        let task = store.task(tasks[0].id).unwrap();
-        assert_eq!(task.note.as_deref(), Some("look"));
-    }
-
-    #[test]
-    fn a_database_from_before_exclusive_checks_keeps_its_tasks_and_can_record_a_wait() {
-        let fixture = Fixture::new();
-        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
-        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
-        let before = MIGRATIONS
-            .iter()
-            .position(|migration| migration.contains("COLUMN waiting_check"))
-            .unwrap();
-        for migration in &MIGRATIONS[..before] {
-            old.execute_batch(migration).unwrap();
-        }
-        old.pragma_update(None, "user_version", before).unwrap();
-        old.execute_batch(
-            r#"
-INSERT INTO events (task_id, kind, data, recorded_at) VALUES
-(1, 'task_created', '{"branch":"b1","worktree":"/w1","state":"verifying","reason":"r"}', 1000),
-(1, 'check_started', '{"name":"test","number":1,"total":2}', 1000);
-INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since, running_check)
-VALUES (1, 'b1', '/w1', 'verifying', 'r', 1000, 1000, '{"name":"test","number":1,"total":2}');
-"#,
-        )
-        .unwrap();
-        drop(old);
-
-        let mut store = fixture.open();
-
-        let tasks = store.tasks().unwrap();
-        assert_eq!(tasks.len(), 1);
-        assert_eq!(tasks[0].running_check.as_ref().unwrap().name, "test");
-        assert_eq!(tasks[0].waiting_check, None);
-        store.rebuild().unwrap();
-        assert_eq!(store.tasks().unwrap(), tasks);
-
-        let waiting = CheckWaiting {
-            name: "mutants".to_owned(),
-            number: 2,
-            total: 2,
-            waits_for: OtherTask {
-                project: Some("web".parse().unwrap()),
-                task: TaskId::new(19).unwrap(),
-            },
-        };
-        let id = tasks[0].id;
-        store.record_check_waiting(id, waiting.clone()).unwrap();
-        let task = store.task(id).unwrap();
-        assert_eq!(task.waiting_check.as_deref(), Some(&waiting));
-        store.rebuild().unwrap();
-        assert_eq!(store.task(id).unwrap(), task);
-    }
-
-    #[test]
-    fn a_database_from_before_the_names_of_the_checks_keeps_its_tasks_and_can_record_them() {
-        let fixture = Fixture::new();
-        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
-        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
-        // The change before this one added the gates that wait.
-        let before = MIGRATIONS
-            .iter()
-            .position(|migration| migration.contains("COLUMN waiting_check"))
-            .unwrap()
-            + 1;
-        for migration in &MIGRATIONS[..before] {
-            old.execute_batch(migration).unwrap();
-        }
-        old.pragma_update(None, "user_version", before).unwrap();
-        old.execute_batch(
-            r#"
-INSERT INTO events (task_id, kind, data, recorded_at) VALUES
-(1, 'task_created', '{"branch":"b1","worktree":"/w1","state":"verifying","reason":"r"}', 1000),
-(1, 'check_started', '{"name":"test","number":1,"total":2}', 1000);
-INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since, running_check)
-VALUES (1, 'b1', '/w1', 'verifying', 'r', 1000, 1000, '{"name":"test","number":1,"total":2}');
-"#,
-        )
-        .unwrap();
-        drop(old);
-
-        let mut store = fixture.open();
-
-        let tasks = store.tasks().unwrap();
-        assert_eq!(tasks.len(), 1);
-        assert_eq!(tasks[0].running_check.as_ref().unwrap().name, "test");
-        let id = tasks[0].id;
-        let logs = fixture.nook.task_logs(&fixture.project, id);
-        let details = crate::status::details(&store, &logs, id).unwrap();
-        assert_eq!(details.unfinished_checks, []);
-
-        let planned = ChecksPlanned {
-            checks: vec![PlannedCheck {
-                name: "mutants".to_owned(),
-                on_fail: OnFail::Review,
-            }],
-        };
-        store.record_checks_planned(id, planned.clone()).unwrap();
-        let last = store.events(id).unwrap().pop().unwrap();
-        assert_eq!(last.event, Event::ChecksPlanned(planned));
-        // What runs stays as it is.
-        assert_eq!(store.tasks().unwrap(), tasks);
-        store.rebuild().unwrap();
-        assert_eq!(store.tasks().unwrap(), tasks);
-    }
-
-    #[test]
-    fn the_title_of_a_task_is_kept_and_rebuilt() {
-        let fixture = Fixture::new();
-        let mut store = fixture.open();
-        let title = Some("Fix \"it\"".parse().unwrap());
-        let with_title = created("nook/1").with_title(title.clone());
-        store.create_task(|_| with_title).unwrap();
-        store.create_task(|_| created("nook/2")).unwrap();
-
-        let tasks = store.tasks().unwrap();
-        assert_eq!(tasks[0].given_title, title);
-        assert_eq!(tasks[1].given_title, None);
-        store.rebuild().unwrap();
-        assert_eq!(store.tasks().unwrap(), tasks);
-    }
-
-    #[test]
-    fn the_last_pull_request_of_a_task_is_kept_and_rebuilt() {
-        let fixture = Fixture::new();
-        let mut store = fixture.open();
-        let id = store.create_task(|_| created("nook/1")).unwrap().id;
-        assert_eq!(store.task(id).unwrap().pull_request, None);
-        let pull_request = |commit: &str| PullRequest {
-            number: 40,
-            url: "https://github.com/yournook/app/pull/40".to_owned(),
-            title: "Fix \"it\"".to_owned(),
-            commit: commit.to_owned(),
-        };
-
-        for commit in ["c1", "c2"] {
-            store.record_pull_request(id, pull_request(commit)).unwrap();
-        }
-
-        let task = store.task(id).unwrap();
-        assert_eq!(task.pull_request, Some(pull_request("c2")));
-        store.rebuild().unwrap();
-        assert_eq!(store.task(id).unwrap(), task);
     }
 
     #[test]
@@ -2849,90 +1503,6 @@ VALUES (1, 'b1', '/w1', 'verifying', 'r', 1000, 1000, '{"name":"test","number":1
         let tasks: Vec<_> = snapshot.tasks.into_iter().map(|(task, _)| task).collect();
         assert_eq!(tasks, store.tasks().unwrap());
         assert_eq!(store.active_tasks().unwrap(), 2);
-    }
-
-    /// The first task ran a second time from the queue, had a conversation in which nothing
-    /// happened, was rechecked, and has another conversation now. The others ran once.
-    #[test]
-    fn a_database_from_before_the_board_knew_the_runs_has_those_of_the_status() {
-        let fixture = Fixture::new();
-        std::fs::create_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
-        let old = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
-        let before = MIGRATIONS
-            .iter()
-            .position(|migration| migration.contains("COLUMN waiting_check"))
-            .unwrap();
-        for migration in &MIGRATIONS[..before] {
-            old.execute_batch(migration).unwrap();
-        }
-        old.pragma_update(None, "user_version", before).unwrap();
-        let insert_event = |task: u64, kind: &str, data: &str| {
-            old.execute(
-                "INSERT INTO events (task_id, kind, data, recorded_at) VALUES (?1, ?2, ?3, 1000)",
-                rusqlite::params![task, kind, data],
-            )
-            .unwrap();
-        };
-        let retry = r#","retry":{"prompt":"p","agent":"plain"}"#;
-        let talk = r#","retry":{"agent":"plain","interactive":true}"#;
-        let ran_often = [
-            ("preparing", "running", ""),
-            ("running", "verifying", ""),
-            ("verifying", "failed", ""),
-            ("failed", "queued", retry),
-            ("queued", "preparing", ""),
-            ("preparing", "running", ""),
-            ("running", "verifying", ""),
-            ("verifying", "needs_review", ""),
-            ("needs_review", "running", talk),
-            ("running", "needs_review", r#","back_from":"verifying""#),
-            ("needs_review", "verifying", ""),
-            ("verifying", "passed", ""),
-            ("passed", "running", talk),
-        ];
-        // It was decided and closed, which starts no run.
-        let ran_once = [
-            ("preparing", "running", ""),
-            ("running", "verifying", ""),
-            ("verifying", "needs_review", ""),
-            ("needs_review", "passed", ""),
-            ("passed", "cleaned", ""),
-        ];
-        let tasks = [
-            (1_u64, "running", &ran_often[..]),
-            (2, "cleaned", &ran_once[..]),
-            (3, "preparing", &[][..]),
-        ];
-        for (id, state, changes) in tasks {
-            let created = format!(
-                r#"{{"branch":"b{id}","worktree":"/w{id}","state":"preparing","reason":"r"}}"#
-            );
-            insert_event(id, "task_created", &created);
-            for (from, to, more) in changes {
-                let change = format!(r#"{{"from":"{from}","to":"{to}","reason":"r"{more}}}"#);
-                insert_event(id, "state_changed", &change);
-            }
-            old.execute(
-                "INSERT INTO tasks (id, branch, worktree, state, reason, created_at, state_since) \
-                 VALUES (?1, ?2, ?3, ?4, 'r', 1000, 1000)",
-                rusqlite::params![id, format!("b{id}"), format!("/w{id}"), state],
-            )
-            .unwrap();
-        }
-        drop(old);
-
-        let store = fixture.open();
-
-        let on_the_board: Vec<(u64, u32)> = { store.snapshot().unwrap().tasks.into_iter() }
-            .map(|(task, runs)| (task.id.get(), TaskOverview::new(task, runs).runs))
-            .collect();
-        assert_eq!(on_the_board, [(1, 5), (2, 1), (3, 1)]);
-        for (id, runs) in on_the_board {
-            let id = TaskId::new(id).unwrap();
-            let logs = fixture.nook.task_logs(&fixture.project, id);
-            let details = crate::status::details(&store, &logs, id).unwrap();
-            assert_eq!(details.runs, runs, "task {id}");
-        }
     }
 
     #[test]

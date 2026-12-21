@@ -218,6 +218,7 @@ mod tests {
 
     use super::{Issue, NamedIssue, named_issue};
     use crate::environment::Environment;
+    use crate::store::fixture::{Fixture, created};
 
     fn issue(title: &str, body: &str) -> Issue {
         Issue {
@@ -324,5 +325,27 @@ mod tests {
     fn a_title_like_an_option_or_a_command_does_not_come_first() {
         assert_eq!(text("--help", ""), "Issue #52: --help");
         assert_eq!(text(" /clear", "now"), "Issue #52: /clear\n\nnow");
+    }
+
+    #[test]
+    fn the_issue_of_a_task_is_kept_and_rebuilt() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let issue = Issue {
+            number: 52,
+            url: "https://github.com/yournook/app/issues/52".to_owned(),
+            title: "Fix \"it\"".to_owned(),
+            body: "Now.\n\nAll.".to_owned(),
+        };
+        let from_issue = created("nook/1").with_issue(Some(issue.clone()));
+        let id = store.create_task(|_| from_issue).unwrap().id;
+        store.create_task(|_| created("nook/2")).unwrap();
+
+        let tasks = store.tasks().unwrap();
+        assert_eq!(tasks[0].id, id);
+        assert_eq!(tasks[0].issue, Some(issue));
+        assert_eq!(tasks[1].issue, None);
+        store.rebuild().unwrap();
+        assert_eq!(store.tasks().unwrap(), tasks);
     }
 }

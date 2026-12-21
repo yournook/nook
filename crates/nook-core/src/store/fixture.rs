@@ -1,0 +1,77 @@
+//! What the tests of the store share with those of the features that record in it.
+
+use std::path::PathBuf;
+
+use nook_test_support::TempHome;
+use rusqlite::Connection;
+
+use crate::event::{AgentNote, StateChanged, TaskCreated};
+use crate::paths::NookDir;
+use crate::project::ProjectName;
+use crate::store::EventStore;
+use crate::task::TaskState;
+
+pub(crate) struct Fixture {
+    _temp: TempHome,
+    pub(crate) nook: NookDir,
+    pub(crate) project: ProjectName,
+}
+
+impl Fixture {
+    pub(crate) fn new() -> Self {
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        Self {
+            _temp: temp,
+            nook,
+            project: "app".parse().unwrap(),
+        }
+    }
+
+    pub(crate) fn open(&self) -> EventStore {
+        EventStore::open(&self.nook, &self.project).unwrap()
+    }
+}
+
+impl EventStore {
+    /// The database, for a test outside of the store that looks at what is stored.
+    pub(crate) fn conn(&self) -> &Connection {
+        &self.conn
+    }
+}
+
+pub(crate) fn created(branch: &str) -> TaskCreated {
+    TaskCreated {
+        branch: branch.to_owned(),
+        worktree: PathBuf::from("/n/worktrees/app").join(branch.replace('/', "-")),
+        state: TaskState::Preparing,
+        reason: "started".to_owned(),
+        prompt: None,
+        agent: None,
+        scope: Vec::new(),
+        interactive: false,
+        issue: None,
+        title: None,
+    }
+}
+
+pub(crate) fn change(from: TaskState, to: TaskState, reason: &str) -> StateChanged {
+    StateChanged {
+        from,
+        to,
+        reason: reason.to_owned(),
+        decision: None,
+        retry: None,
+        interrupted: false,
+        back_from: None,
+        more_time: Vec::new(),
+    }
+}
+
+pub(crate) fn note(text: &str) -> AgentNote {
+    AgentNote {
+        text: text.to_owned(),
+        is_cut: false,
+        is_complete: true,
+    }
+}

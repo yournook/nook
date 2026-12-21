@@ -1,11 +1,19 @@
 //! What is recorded about the pull request of a task. What GitHub says about it is in
 //! `status.rs`.
 
+use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 
-#[cfg(doc)]
+use crate::Error;
 use crate::event::Event;
+use crate::pull_request::PullRequestStatus;
+#[cfg(doc)]
+use crate::store::StoreError;
+use crate::store::{EventStore, set_column, to_json};
 use crate::subscription::TaskOverview;
+#[cfg(doc)]
+use crate::task::TaskError;
+use crate::task::{TaskId, TaskState};
 
 /// A pull request on GitHub that has the changes of a task.
 ///
@@ -34,6 +42,17 @@ impl PullRequest {
             overview.push_failed = None;
         }
     }
+
+    /// Changes the row of the task `id`.
+    pub(crate) fn apply_to_table(&self, conn: &Connection, id: TaskId) -> rusqlite::Result<()> {
+        let pull_request = to_json(self)?;
+        conn.execute(
+            "UPDATE tasks SET pull_request = ?2, pull_request_status = NULL, \
+             pull_request_unreachable = NULL, push_failed = NULL WHERE id = ?1",
+            params![id, pull_request],
+        )?;
+        Ok(())
+    }
 }
 
 /// The data of [`Event::PushFailed`]. Nook could not push a Passed task on its own, or could
@@ -52,6 +71,74 @@ impl PushFailed {
         if let Some(overview) = overview {
             overview.push_failed = Some(self);
         }
+    }
+
+    /// Changes the row of the task `id`.
+    pub(crate) fn apply_to_table(&self, conn: &Connection, id: TaskId) -> rusqlite::Result<()> {
+        set_column(conn, id, "push_failed", self)
+    }
+}
+
+impl EventStore {
+    /// Records the pull request that has the changes of a task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
+    pub fn record_pull_request(
+        &mut self,
+        id: TaskId,
+        pull_request: PullRequest,
+    ) -> Result<(), Error> {
+        self.record(id, &Event::PullRequestRecorded(pull_request))
+    }
+
+    /// Records the pull request that a commit of a task was pushed to, and what is left
+    /// of its `status` after that.
+    pub(crate) fn record_push(
+        &mut self,
+        id: TaskId,
+        pull_request: PullRequest,
+        status: Option<PullRequestStatus>,
+    ) -> Result<(), Error> {
+        let status = status.map(|status| Event::PullRequestObserved(Box::new(status)));
+        let events: Vec<Event> = [Event::PullRequestRecorded(pull_request)]
+            .into_iter()
+            .chain(status)
+            .collect();
+        self.record_if(id, &events, |_| true)
+    }
+
+    /// Records what GitHub said about `pull_request`, or that it does not answer, unless
+    /// the task has been pushed since it was asked.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
+    pub fn record_about_pull_request(
+        &mut self,
+        id: TaskId,
+        pull_request: &PullRequest,
+        event: Event,
+    ) -> Result<(), Error> {
+        self.record_if(id, &[event], |task| {
+            task.pull_request.as_ref() == Some(pull_request)
+        })
+    }
+
+    /// Records that Nook could not push a task on its own, unless the task is not Passed
+    /// with that commit anymore.
+    pub(crate) fn record_push_failed(
+        &mut self,
+        id: TaskId,
+        failed: PushFailed,
+    ) -> Result<(), Error> {
+        let commit = failed.commit.clone();
+        self.record_if(id, &[Event::PushFailed(failed)], |task| {
+            task.state == TaskState::Passed && task.commit == Some(commit)
+        })
     }
 }
 
@@ -158,5 +245,34 @@ pub(crate) mod samples {
             sample_recorded(25, Event::PullRequestUnreachable(sample_unreachable())),
             sample_recorded(26, Event::PushFailed(sample_push_failed())),
         ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PullRequest;
+    use crate::store::fixture::{Fixture, created};
+
+    #[test]
+    fn the_last_pull_request_of_a_task_is_kept_and_rebuilt() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        assert_eq!(store.task(id).unwrap().pull_request, None);
+        let pull_request = |commit: &str| PullRequest {
+            number: 40,
+            url: "https://github.com/yournook/app/pull/40".to_owned(),
+            title: "Fix \"it\"".to_owned(),
+            commit: commit.to_owned(),
+        };
+
+        for commit in ["c1", "c2"] {
+            store.record_pull_request(id, pull_request(commit)).unwrap();
+        }
+
+        let task = store.task(id).unwrap();
+        assert_eq!(task.pull_request, Some(pull_request("c2")));
+        store.rebuild().unwrap();
+        assert_eq!(store.task(id).unwrap(), task);
     }
 }

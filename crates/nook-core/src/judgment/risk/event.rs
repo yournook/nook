@@ -2,11 +2,17 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::Error;
 use crate::config::RiskLevel;
 #[cfg(doc)]
 use crate::config::RiskRule;
-#[cfg(doc)]
 use crate::event::Event;
+use crate::store::EventStore;
+#[cfg(doc)]
+use crate::store::StoreError;
+#[cfg(doc)]
+use crate::task::TaskError;
+use crate::task::TaskId;
 
 /// The data of [`Event::RiskJudged`]: how much harm the task does if it is wrong.
 ///
@@ -31,6 +37,18 @@ pub struct MatchedRiskRule {
     pub reason: String,
     /// The paths of the files, relative to the repository root. Never empty.
     pub files: Vec<String>,
+}
+
+impl EventStore {
+    /// Records the risk of a task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
+    pub fn record_risk(&mut self, id: TaskId, risk: Risk) -> Result<(), Error> {
+        self.record(id, &Event::RiskJudged(risk))
+    }
 }
 
 #[cfg(test)]

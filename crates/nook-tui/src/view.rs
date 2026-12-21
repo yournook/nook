@@ -116,6 +116,10 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     let shows_list = app.shows_the_list();
     if shows_list {
         projects_view::draw(app, &mut canvas, area, look);
+        // Over the board, it covers the numbers in the rows of the tasks.
+        let list = app.hits.projects.area.unwrap_or_default();
+        let numbers = &mut app.hits.numbers;
+        numbers.retain(|(number, _)| !number.intersects(list));
     }
     let mut last = Rect {
         y: area.bottom().saturating_sub(1),

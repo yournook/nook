@@ -1,27 +1,27 @@
 aaaaaaaaaabbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa........a
 ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-ccccccccceeeccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-fffffffffgggfffffffffcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-fffffffffhhhfffffffffcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-ccccccccciiiccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-jjjjjjjjjjjjjjjjjjjjjcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-jjjjjjjjjjjjjjjjjjjjjcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-kkkkkkkkkkkkkkkkkkkkkcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-kkkkkkkkkkkkkkkkkkkkkcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-lllllllllllllllllllllcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-lllllllllllllllllllllcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+eeeeeeeeeeeeeeeeeeeeecdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+eeeeeeeeeeeeeeeeeeeeecdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+fffffffffffffffffffffcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+fffffffffffffffffffffcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+gggggggggggggggggggggcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+gggggggggggggggggggggcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+hhhhhhhhhhhhhhhhhhhhhcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+hhhhhhhhhhhhhhhhhhhhhcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-mmmmmmmmmmmmmmmmmmmmmcaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaannnnnnnaooooooooaooooooooooaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+iiiiiiiiiiiiiiiiiiiiicaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaajjjjjjjakkkkkkkkakkkkkkkkkkaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: projects have keys: false
   wheel: 
@@ -31,25 +31,17 @@ c click:
   wheel: board api; chosen Some(TaskId(1))
 d click: projects have keys: false
   wheel: chosen Some(TaskId(16))
-e click: number Some(Asked(TaskId(18), 52))
+e click: projects have keys: false
   wheel: board api; chosen Some(TaskId(1))
-f click: projects have keys: false
+f click: board api; chosen Some(TaskId(1)); projects have keys: false
   wheel: board api; chosen Some(TaskId(1))
-g click: number Some(Asked(TaskId(14), 55))
+g click: board website; chosen Some(TaskId(1)); projects have keys: false
   wheel: board api; chosen Some(TaskId(1))
-h click: number Some(Asked(TaskId(12), 47))
+h click: board docs; chosen None; projects have keys: false
   wheel: board api; chosen Some(TaskId(1))
-i click: number Some(Asked(TaskId(17), 49))
+i click: project form true; asks for ["Repositories"]
   wheel: board api; chosen Some(TaskId(1))
-j click: board api; chosen Some(TaskId(1)); projects have keys: false
-  wheel: board api; chosen Some(TaskId(1))
-k click: board website; chosen Some(TaskId(1)); projects have keys: false
-  wheel: board api; chosen Some(TaskId(1))
-l click: board docs; chosen None; projects have keys: false
-  wheel: board api; chosen Some(TaskId(1))
-m click: project form true; asks for ["Repositories"]
-  wheel: board api; chosen Some(TaskId(1))
-n click: project form true; asks for ["Repositories"]
+j click: project form true; asks for ["Repositories"]
   wheel: 
-o click: project form true
+k click: project form true
   wheel: 

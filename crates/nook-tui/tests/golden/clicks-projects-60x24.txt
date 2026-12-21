@@ -1,27 +1,27 @@
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa........a
 bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-bbbbbbbbbdddbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-eeeeeeeeefffeeeeeeeeebcccccccccccccccccccccccccccccccccccccc
-eeeeeeeeegggeeeeeeeeebcccccccccccccccccccccccccccccccccccccc
-bbbbbbbbbhhhbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-iiiiiiiiiiiiiiiiiiiiibcccccccccccccccccccccccccccccccccccccc
-iiiiiiiiiiiiiiiiiiiiibcccccccccccccccccccccccccccccccccccccc
-bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-jjjjjjjjjjjjjjjjjjjjjbcccccccccccccccccccccccccccccccccccccc
-jjjjjjjjjjjjjjjjjjjjjbcccccccccccccccccccccccccccccccccccccc
-bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-kkkkkkkkkkkkkkkkkkkkkbcccccccccccccccccccccccccccccccccccccc
-kkkkkkkkkkkkkkkkkkkkkbcccccccccccccccccccccccccccccccccccccc
 bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
 bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+dddddddddddddddddddddbcccccccccccccccccccccccccccccccccccccc
+dddddddddddddddddddddbcccccccccccccccccccccccccccccccccccccc
+bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+eeeeeeeeeeeeeeeeeeeeebcccccccccccccccccccccccccccccccccccccc
+eeeeeeeeeeeeeeeeeeeeebcccccccccccccccccccccccccccccccccccccc
+bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+fffffffffffffffffffffbcccccccccccccccccccccccccccccccccccccc
+fffffffffffffffffffffbcccccccccccccccccccccccccccccccccccccc
+bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+gggggggggggggggggggggbcccccccccccccccccccccccccccccccccccccc
+gggggggggggggggggggggbcccccccccccccccccccccccccccccccccccccc
 bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
 bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
 bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
 bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
 bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-lllllllllllllllllllllbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaammmmmmmannnnnnnnannnnnnnnnnaaaaaaaa
+bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+hhhhhhhhhhhhhhhhhhhhhbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaiiiiiiiajjjjjjjjajjjjjjjjjjaaaaaaaa
 
 a click: projects have keys: false
   wheel: 
@@ -29,25 +29,17 @@ b click:
   wheel: board api; chosen Some(TaskId(1))
 c click: projects have keys: false
   wheel: chosen Some(TaskId(16))
-d click: number Some(Asked(TaskId(18), 52))
+d click: projects have keys: false
   wheel: board api; chosen Some(TaskId(1))
-e click: projects have keys: false
+e click: board api; chosen Some(TaskId(1)); projects have keys: false
   wheel: board api; chosen Some(TaskId(1))
-f click: number Some(Asked(TaskId(14), 55))
+f click: board website; chosen Some(TaskId(1)); projects have keys: false
   wheel: board api; chosen Some(TaskId(1))
-g click: number Some(Asked(TaskId(12), 47))
+g click: board docs; chosen None; projects have keys: false
   wheel: board api; chosen Some(TaskId(1))
-h click: number Some(Asked(TaskId(17), 49))
+h click: project form true; asks for ["Repositories"]
   wheel: board api; chosen Some(TaskId(1))
-i click: board api; chosen Some(TaskId(1)); projects have keys: false
-  wheel: board api; chosen Some(TaskId(1))
-j click: board website; chosen Some(TaskId(1)); projects have keys: false
-  wheel: board api; chosen Some(TaskId(1))
-k click: board docs; chosen None; projects have keys: false
-  wheel: board api; chosen Some(TaskId(1))
-l click: project form true; asks for ["Repositories"]
-  wheel: board api; chosen Some(TaskId(1))
-m click: project form true; asks for ["Repositories"]
+i click: project form true; asks for ["Repositories"]
   wheel: 
-n click: project form true
+j click: project form true
   wheel: 

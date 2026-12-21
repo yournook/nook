@@ -253,7 +253,8 @@ def build(options):
         for command in (BUILD, BUILD_TESTS, CLIPPY):
             timed(command, copy, env)
         # A public item, so that the crates that depend on nook-core see a change.
-        changed.write_text(f"{text}\n/// Changed by scripts/measure.py.\npub const MEASURED: u32 = {number};\n")
+        item = f"\n/// Changed by scripts/measure.py.\npub const MEASURED: u32 = {number};\n\nmod "
+        changed.write_text(text.replace("\nmod ", item, 1))
         for name, command in names.items():
             if "change" in name:
                 runs[name].append(timed(command, copy, env))
@@ -659,11 +660,11 @@ def main():
         for group in groups:
             print(f"{group}:", flush=True)
             globals()[group](options)
+            if options.json:
+                options.json.write_text(json.dumps({**about, "results": results}, indent=1) + "\n")
             for left in options.tmp.iterdir():
                 if left.name != "release":
                     shutil.rmtree(left, ignore_errors=True)
-    if options.json:
-        options.json.write_text(json.dumps({**about, "results": results}, indent=1) + "\n")
 
 
 if __name__ == "__main__":

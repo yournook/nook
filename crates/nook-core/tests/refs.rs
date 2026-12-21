@@ -9,7 +9,7 @@ use nook_core::environment::Environment;
 use nook_core::event::{Event, RefChange, SignalKind, Subject, Verdict};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::scheduler::Scheduler;
+use nook_core::scheduler::{NewTask, Scheduler, Work};
 use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
@@ -91,7 +91,10 @@ impl Fixture {
         std::fs::create_dir(&dir).unwrap();
         let prompt = agent.write_to(&dir).path().to_str().unwrap().to_owned();
         self.scheduler
-            .request(self.project.clone(), branch, None, Vec::new(), prompt)
+            .request(NewTask {
+                branch: branch,
+                ..NewTask::new(self.project.clone(), Work::Prompt(prompt))
+            })
             .await
             .unwrap()
     }

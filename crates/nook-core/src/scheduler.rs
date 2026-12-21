@@ -75,7 +75,7 @@ use crate::transition::Trigger;
 
 pub(crate) use follow::INTERVAL as FOLLOW_INTERVAL;
 use pull_request::Pushing;
-pub(crate) use request::{NewTask, Work};
+pub use request::{NewTask, Work};
 
 /// How long to wait before the event store is tried again after it failed.
 const STORE_RETRY: Duration = Duration::from_secs(1);
@@ -593,6 +593,7 @@ mod tests {
     use crate::lock::ProjectLock;
     use crate::paths::NookDir;
     use crate::project::ProjectName;
+    use crate::scheduler::{NewTask, Work};
     use crate::store::EventStore;
     use crate::supervisor::Supervisor;
     use crate::task::{Task, TaskId, TaskState};
@@ -672,7 +673,7 @@ mod tests {
         let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
         let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
         let prompt = "a prompt".to_owned();
-        let request = scheduler.request(project.clone(), None, None, Vec::new(), prompt);
+        let request = scheduler.request(NewTask::new(project.clone(), Work::Prompt(prompt)));
         let id = request.await.unwrap().id;
         let task = scheduler.wait(&project, id).await.unwrap();
         assert_eq!(task.state, TaskState::Failed, "{task:?}");
@@ -780,7 +781,7 @@ mod tests {
         let scheduler = Scheduler::new(nook, Arc::new(Supervisor::new()), environment);
         let mut recorded = scheduler.0.stores.subscribe();
         let prompt = "a prompt".to_owned();
-        let request = scheduler.request(project.clone(), None, None, Vec::new(), prompt);
+        let request = scheduler.request(NewTask::new(project.clone(), Work::Prompt(prompt)));
         let id = request.await.unwrap().id;
         // Nothing else is recorded before the step ends.
         let step_runs = async {

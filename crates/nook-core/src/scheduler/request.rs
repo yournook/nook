@@ -14,116 +14,72 @@ use crate::transition::Trigger;
 
 /// What the agent of a new task is started for.
 #[derive(Debug)]
-pub(crate) enum Work {
+pub enum Work {
     /// To do this on its own.
     Prompt(String),
-    /// To talk to the user, perhaps about this first.
+    /// To talk to the user on a terminal, which [`Scheduler::attach`] gives access to,
+    /// perhaps about this first.
     Conversation(Option<String>),
 }
 
 /// What a client asks for when it creates a task.
 #[derive(Debug)]
-pub(crate) struct NewTask {
+pub struct NewTask {
+    /// The project to run the task in.
+    pub project: ProjectName,
     /// The name of the branch to create. If it is missing, the branch is named after
     /// the issue, or after the ID of the task if there is none, with a number after it if
     /// that name is taken.
-    pub(crate) branch: Option<String>,
+    pub branch: Option<String>,
     /// The name of a configured agent, or the first one if missing.
-    pub(crate) agent: Option<String>,
+    pub agent: Option<String>,
     /// The files that the task is expected to change. Not judged if empty.
-    pub(crate) scope: Vec<PathPattern>,
-    pub(crate) work: Work,
-    pub(crate) issue: Option<Issue>,
-    pub(crate) title: Option<TaskTitle>,
+    pub scope: Vec<PathPattern>,
+    pub work: Work,
+    /// The issue that the user started the task from.
+    pub issue: Option<Issue>,
+    pub title: Option<TaskTitle>,
+}
+
+impl NewTask {
+    /// A task of `project` for `work`, with nothing else given.
+    #[must_use]
+    pub fn new(project: ProjectName, work: Work) -> Self {
+        Self {
+            project,
+            branch: None,
+            agent: None,
+            scope: Vec::new(),
+            work,
+            issue: None,
+            title: None,
+        }
+    }
 }
 
 impl Scheduler {
-    /// Creates a task that asks an agent of `project` to do `prompt`, and
-    /// returns it without waiting for it: Preparing if a slot is free, and
-    /// Queued otherwise. `branch` is the name of the branch to create and
-    /// defaults to [`BranchName::for_task`]. `agent` is the name of a configured
-    /// agent and defaults to the first one. `scope` are the files that the task is
-    /// expected to change, and empty if that is not to be judged.
+    /// Creates the task `new`, and returns it without waiting for it: Preparing if a slot
+    /// is free, and Queued otherwise.
     ///
     /// # Errors
     ///
-    /// Fails if `prompt` is blank, once the scheduler is closed, if there is no such
-    /// project, and as [`config::load`](crate::config::load),
+    /// Fails if the prompt is blank and the agent works alone, once the scheduler is
+    /// closed, if there is no such project, if the agent of a conversation cannot run
+    /// interactively or would not get the prompt, and as
+    /// [`config::load`](crate::config::load),
     /// [`Config::agent`](crate::config::Config::agent), [`BranchName::parse`], and
     /// [`EventStore::request_task`] do.
     ///
     /// # Panics
     ///
     /// Panics if creating the task panics.
-    pub async fn request(
-        &self,
-        project: ProjectName,
-        branch: Option<String>,
-        agent: Option<String>,
-        scope: Vec<PathPattern>,
-        prompt: String,
-    ) -> Result<Task, Error> {
-        self.request_new(
-            project,
-            NewTask {
-                branch,
-                agent,
-                scope,
-                work: Work::Prompt(prompt),
-                issue: None,
-                title: None,
-            },
-        )
-        .await
+    pub async fn request(&self, new: NewTask) -> Result<Task, Error> {
+        self.blocking(move |this| this.request_now(new)).await
     }
 
-    /// Creates a task like [`Scheduler::request`], but with an agent that the user
-    /// talks to on a terminal, which [`Scheduler::attach`] gives access to. The
-    /// agent may start without a `prompt`.
-    ///
-    /// # Errors
-    ///
-    /// Fails as [`Scheduler::request`] does, but not for a blank prompt. Also fails if
-    /// the agent cannot run interactively or would not get the `prompt`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if creating the task panics.
-    pub async fn request_interactive(
-        &self,
-        project: ProjectName,
-        branch: Option<String>,
-        agent: Option<String>,
-        scope: Vec<PathPattern>,
-        prompt: Option<String>,
-    ) -> Result<Task, Error> {
-        self.request_new(
-            project,
-            NewTask {
-                branch,
-                agent,
-                scope,
-                work: Work::Conversation(prompt),
-                issue: None,
-                title: None,
-            },
-        )
-        .await
-    }
-
-    /// Creates the task `new`, as [`Scheduler::request`] and
-    /// [`Scheduler::request_interactive`] do.
-    pub(crate) async fn request_new(
-        &self,
-        project: ProjectName,
-        new: NewTask,
-    ) -> Result<Task, Error> {
-        self.blocking(move |this| this.request_now(&project, new))
-            .await
-    }
-
-    fn request_now(&self, project: &ProjectName, new: NewTask) -> Result<Task, Error> {
+    fn request_now(&self, new: NewTask) -> Result<Task, Error> {
         let NewTask {
+            project,
             branch,
             agent,
             scope,
@@ -131,6 +87,7 @@ impl Scheduler {
             issue,
             title,
         } = new;
+        let project = &project;
         if matches!(&work, Work::Prompt(prompt) if prompt.trim().is_empty()) {
             return Err(Error::other("the prompt is empty"));
         }
@@ -252,19 +209,15 @@ mod tests {
         async fn start(&self, branch: Option<&str>, title: &str) -> Result<Task, Error> {
             let new = NewTask {
                 branch: branch.map(str::to_owned),
-                agent: None,
-                scope: Vec::new(),
-                work: Work::Prompt(title.to_owned()),
                 issue: Some(Issue {
                     number: 52,
                     url: "https://github.com/yournook/app/issues/52".to_owned(),
                     title: title.to_owned(),
                     body: String::new(),
                 }),
-                title: None,
+                ..NewTask::new(self.project.clone(), Work::Prompt(title.to_owned()))
             };
-            let project = self.project.clone();
-            let task = self.scheduler.request_new(project, new).await?;
+            let task = self.scheduler.request(new).await?;
             self.scheduler.wait(&self.project, task.id).await
         }
 

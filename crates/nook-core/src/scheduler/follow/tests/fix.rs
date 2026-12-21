@@ -5,6 +5,7 @@ use super::*;
 use crate::Error;
 use crate::event::Verdict;
 use crate::fix::{Fault, FixPlan};
+use crate::scheduler::{NewTask, Work};
 
 const NOTHING_TO_FIX: &str = "there is nothing left to fix about task 1, so no agent was started";
 
@@ -325,7 +326,7 @@ async fn a_fix_waits_for_a_slot() {
     let waits = wait_while(&format!("[ ! -e '{}' ]", gate.display()));
     for _ in 0..10 {
         let scheduler = &fixture.scheduler;
-        let requested = scheduler.request(project(), None, None, Vec::new(), waits.clone());
+        let requested = scheduler.request(NewTask::new(project(), Work::Prompt(waits.clone())));
         requested.await.unwrap();
     }
 

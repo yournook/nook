@@ -111,7 +111,7 @@ mod tests {
     use crate::lock::ProjectLock;
     use crate::paths::NookDir;
     use crate::project::ProjectName;
-    use crate::scheduler::Scheduler;
+    use crate::scheduler::{NewTask, Scheduler, Work};
     use crate::store::EventStore;
     use crate::supervisor::Supervisor;
     use crate::task::TaskState;
@@ -151,7 +151,7 @@ mod tests {
             assert!(in_time, "not {state}: {:?}", store.task(id).unwrap());
         };
         let prompt = "a prompt".to_owned();
-        let request = scheduler.request(project.clone(), None, None, Vec::new(), prompt);
+        let request = scheduler.request(NewTask::new(project.clone(), Work::Prompt(prompt)));
         let id = request.await.unwrap().id;
         // The refs to compare with are read by then, so the lock is free.
         reach(id, TaskState::Running).await;

@@ -13,6 +13,7 @@ use crate::event::{CheckOutcome, Event};
 use crate::exclusive::Place;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
+use crate::scheduler::{NewTask, Work};
 use crate::status::{self, UnfinishedState};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
@@ -95,7 +96,7 @@ impl Fixture {
         let prompt = "a prompt".to_owned();
         let request = self
             .scheduler
-            .request(project, None, None, Vec::new(), prompt);
+            .request(NewTask::new(project, Work::Prompt(prompt)));
         assert_eq!(request.await.unwrap().id, id);
     }
 

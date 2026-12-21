@@ -43,17 +43,15 @@ pub struct Run {
 impl Run {
     pub(crate) async fn handle(self, scheduler: &Scheduler) -> Result<Response, Error> {
         scheduler
-            .request_new(
-                self.project,
-                NewTask {
-                    branch: self.branch,
-                    agent: self.agent,
-                    scope: self.scope,
-                    work: Work::Prompt(self.prompt),
-                    issue: self.issue,
-                    title: self.title,
-                },
-            )
+            .request(NewTask {
+                project: self.project,
+                branch: self.branch,
+                agent: self.agent,
+                scope: self.scope,
+                work: Work::Prompt(self.prompt),
+                issue: self.issue,
+                title: self.title,
+            })
             .await
             .map(Response::from)
     }
@@ -92,17 +90,15 @@ pub struct RunInteractive {
 impl RunInteractive {
     pub(crate) async fn handle(self, scheduler: &Scheduler) -> Result<Response, Error> {
         scheduler
-            .request_new(
-                self.project,
-                NewTask {
-                    branch: self.branch,
-                    agent: self.agent,
-                    scope: self.scope,
-                    work: Work::Conversation(self.prompt),
-                    issue: self.issue,
-                    title: self.title,
-                },
-            )
+            .request(NewTask {
+                project: self.project,
+                branch: self.branch,
+                agent: self.agent,
+                scope: self.scope,
+                work: Work::Conversation(self.prompt),
+                issue: self.issue,
+                title: self.title,
+            })
             .await
             .map(Response::from)
     }

@@ -16,7 +16,7 @@ use nook_core::event::{
 };
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::scheduler::Scheduler;
+use nook_core::scheduler::{NewTask, Scheduler, Work};
 use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
@@ -69,13 +69,10 @@ impl Fixture {
 
     async fn request(&self) -> Task {
         self.scheduler
-            .request(
+            .request(NewTask::new(
                 self.project.clone(),
-                None,
-                None,
-                Vec::new(),
-                "a prompt".to_owned(),
-            )
+                Work::Prompt("a prompt".to_owned()),
+            ))
             .await
             .unwrap()
     }
@@ -483,13 +480,10 @@ async fn a_request_for_an_unknown_project_is_refused() {
 
     let error = fixture
         .scheduler
-        .request(
+        .request(NewTask::new(
             "other".parse().unwrap(),
-            None,
-            None,
-            Vec::new(),
-            "a prompt".to_owned(),
-        )
+            Work::Prompt("a prompt".to_owned()),
+        ))
         .await
         .unwrap_err();
 
@@ -564,13 +558,10 @@ async fn a_project_is_only_removed_once_every_task_has_ended() {
 async fn a_project_is_not_removed_while_a_task_is_being_created() {
     for delay in 0..10 {
         let fixture = Fixture::new(1);
-        let request = fixture.scheduler.request(
+        let request = fixture.scheduler.request(NewTask::new(
             fixture.project.clone(),
-            None,
-            None,
-            Vec::new(),
-            "a prompt".to_owned(),
-        );
+            Work::Prompt("a prompt".to_owned()),
+        ));
         let remove = async {
             tokio::time::sleep(Duration::from_millis(delay * 4)).await;
             fixture
@@ -894,7 +885,7 @@ async fn a_client_that_attaches_to_a_queued_task_waits_for_its_session() {
     let project = &fixture.project;
     let task = fixture
         .scheduler
-        .request_interactive(project.clone(), None, None, Vec::new(), None);
+        .request(NewTask::new(project.clone(), Work::Conversation(None)));
     let id = task.await.unwrap().id;
     fixture.wait_for(&[Running, Queued]).await;
     let size = TerminalSize::DEFAULT;

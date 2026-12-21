@@ -18,6 +18,10 @@ pub struct DecideTask {
     pub project: ProjectName,
     /// The ID of the task.
     pub task: TaskId,
+    /// The run whose results the client showed. The decision is refused if the task ran
+    /// again since. `None` if the client showed nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run: Option<u32>,
     /// What the person decided.
     pub verdict: Verdict,
 }
@@ -34,7 +38,7 @@ pub struct TaskDecided {
 impl DecideTask {
     pub(crate) async fn handle(self, scheduler: &Scheduler) -> Result<Response, Error> {
         scheduler
-            .decide(self.project, self.task, self.verdict)
+            .decide(self.project, self.task, self.run, self.verdict)
             .await
             .map(Response::TaskDecided)
     }
@@ -55,11 +59,13 @@ pub(crate) mod samples {
                 Request::DecideTask(DecideTask {
                     project: "app".parse().unwrap(),
                     task: TaskId::new(7).unwrap(),
+                    run: None,
                     verdict: Verdict::Approved { reason: None },
                 }),
                 Request::DecideTask(DecideTask {
                     project: "app".parse().unwrap(),
                     task: TaskId::new(7).unwrap(),
+                    run: Some(2),
                     verdict: Verdict::Approved {
                         reason: Some("the empty change is intended".to_owned()),
                     },
@@ -67,6 +73,7 @@ pub(crate) mod samples {
                 Request::DecideTask(DecideTask {
                     project: "app".parse().unwrap(),
                     task: TaskId::new(7).unwrap(),
+                    run: Some(1),
                     verdict: Verdict::Rejected {
                         reason: "the change is wrong".to_owned(),
                     },

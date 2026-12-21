@@ -380,7 +380,10 @@ async fn an_approval_says_whether_nook_pushes_the_task() {
         let task = fixture.run(script).await;
         assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
         let verdict = Verdict::Approved { reason: None };
-        let decided = fixture.scheduler.decide(project(), task.id, verdict).await;
+        let decided = fixture
+            .scheduler
+            .decide(project(), task.id, None, verdict)
+            .await;
         decided.unwrap().is_pushed
     };
 

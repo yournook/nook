@@ -107,6 +107,9 @@ pub(crate) struct Form {
     pub(crate) merge: ForMerge,
     /// The number of the pull request that the dialog closes.
     pub(crate) closes: Option<u64>,
+    /// The last run of the task when the dialog was opened, or when the daemon refused
+    /// what it asks for.
+    run: Option<u32>,
     pub(crate) fix: ForFix,
     pub(crate) issue: ForIssue,
     /// Where the text of a new task comes from.
@@ -247,6 +250,7 @@ impl Form {
             pull_request: ForPullRequest::default(),
             merge: ForMerge::default(),
             closes: None,
+            run: None,
             fix: ForFix::default(),
             issue: ForIssue::default(),
             way: Way::Write,
@@ -556,6 +560,7 @@ impl App {
         let mut form = Form::new(self.next_number(), purpose, first, typed);
         self.ask_for_agents(&form);
         self.ask_for_plan(&mut form);
+        form.run = self.last_run(&form);
         self.form = Some(form);
         self.offer_more_time();
         self.bottom = Bottom::Keys;
@@ -711,6 +716,12 @@ impl App {
             Some(Err(failure)) => Known::Failed(failure),
             None => Known::Reading,
         }
+    }
+
+    /// The last run of the task that the dialog is about.
+    fn last_run(&self, form: &Form) -> Option<u32> {
+        let overview = self.spaces.shown().live.task(form.task()?)?;
+        Some(overview.runs)
     }
 
     /// The agent of the last run of the task that the dialog is about.
@@ -881,14 +892,15 @@ impl App {
         };
         Ok(match action {
             Action::Approve => {
-                if let Known::Failed(_) = self.known(task) {
-                    return Err("The reasons could not be read, so you have not seen them.".into());
-                }
                 self.ensure_seen(form, task, "reasons")?;
+                let Known::Results(results) = self.known(task) else {
+                    return Err("The reasons could not be read, so you have not seen them.".into());
+                };
                 let reason = (!is_empty).then(|| text.trim().to_owned());
                 Request::DecideTask(DecideTask {
                     project,
                     task,
+                    run: Some(results.details.runs),
                     verdict: Verdict::Approved { reason },
                 })
             }
@@ -898,6 +910,7 @@ impl App {
             Action::Reject => Request::DecideTask(DecideTask {
                 project,
                 task,
+                run: form.run,
                 verdict: Verdict::Rejected {
                     reason: text.trim().to_owned(),
                 },
@@ -1028,6 +1041,7 @@ impl App {
                     // A part of it may be done, such as the push, or something else may be
                     // wrong by now.
                     self.ask_for_plan(&mut open);
+                    open.run = self.last_run(&open);
                     self.form = Some(open);
                 }
             }
@@ -2510,6 +2524,49 @@ mod tests {
     }
 
     #[test]
+    fn a_decision_names_the_run_that_was_shown() {
+        let decided_run = |app: &mut App| {
+            press(app, KeyCode::Enter);
+            let (form, purpose, request) = only_request(app);
+            match request {
+                Request::DecideTask(DecideTask { run, .. }) => (form, purpose, run),
+                other => panic!("{other:?}"),
+            }
+        };
+        let after = |runs| TaskOverview {
+            runs,
+            ..task(1, TaskState::NeedsReview, "why", 1)
+        };
+        let results_of = |runs| {
+            let mut results = results(&after(runs));
+            results.details.runs = runs;
+            results
+        };
+
+        let mut app = app(Scheme::Plain, vec![after(1)]);
+        render(&mut app, 120, 34);
+        type_keys(&mut app, "a");
+        give_results(&mut app, results_of(1));
+        render(&mut app, 120, 34);
+        assert_eq!(decided_run(&mut app).2, Some(1));
+        press(&mut app, KeyCode::Esc);
+
+        type_keys(&mut app, "rToo slow");
+        // Another client had the gates run again.
+        put(&mut app, after(2));
+        let (form, purpose, run) = decided_run(&mut app);
+        assert_eq!(run, Some(1));
+        app.answered(Answer::Done {
+            project: app.spaces.shown().project.clone(),
+            form,
+            purpose,
+            result: Err("task 1 ran again since you looked at it".to_owned()),
+        });
+        // The user knows that now.
+        assert_eq!(decided_run(&mut app).2, Some(2));
+    }
+
+    #[test]
     fn after_an_approval_the_message_asks_for_no_key_if_nook_pushes_the_task() {
         let task = task(1, TaskState::Passed, "approved by the user", 1).task;
         let approve = super::Purpose::Act(Action::Approve, id(1));
@@ -3104,6 +3161,7 @@ mod tests {
         let expected = Request::DecideTask(DecideTask {
             project: "app".parse().unwrap(),
             task: overview.task.id,
+            run: Some(1),
             verdict: Verdict::Approved {
                 reason: Some("The tests were wrong".to_owned()),
             },

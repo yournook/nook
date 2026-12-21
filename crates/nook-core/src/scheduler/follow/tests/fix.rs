@@ -177,7 +177,7 @@ async fn a_fix_that_changes_nothing_leaves_the_task_as_it_was() {
     let fixture = Fixture::new();
     fixture.run("echo mine > guarded").await;
     let verdict = Verdict::Approved { reason: None };
-    let decided = fixture.scheduler.decide(project(), id(1), verdict);
+    let decided = fixture.scheduler.decide(project(), id(1), None, verdict);
     decided.await.unwrap();
     fixture.push(id(1)).await;
     let approved = fixture.details().await;
@@ -301,7 +301,10 @@ async fn a_task_that_the_user_rejected_has_nothing_to_fix() {
     assert_eq!(task.state, TaskState::NeedsReview);
     let reason = "Not like this.".to_owned();
     let rejected = Verdict::Rejected { reason };
-    let decided = fixture.scheduler.decide(project(), id(1), rejected).await;
+    let decided = fixture
+        .scheduler
+        .decide(project(), id(1), None, rejected)
+        .await;
     assert_eq!(decided.unwrap().task.state, TaskState::Failed);
 
     assert!(!fixture.task().can_be_fixed());

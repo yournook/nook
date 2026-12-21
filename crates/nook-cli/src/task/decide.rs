@@ -68,6 +68,7 @@ fn decide(id: TaskId, verdict: Verdict) -> anyhow::Result<()> {
     let request = Request::DecideTask(DecideTask {
         project,
         task: id,
+        run: None,
         verdict,
     });
     match client::connect(&nook)?.request(&request)? {

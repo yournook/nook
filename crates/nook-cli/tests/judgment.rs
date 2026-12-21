@@ -10,11 +10,13 @@ use std::process::{Output, Stdio};
 use std::thread;
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
+use nook_client::Attempt;
 use nook_core::config::OnFail;
 use nook_core::event::{CheckOutcome, Event, SignalKind, Verdict};
 use nook_core::note::FORM;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
+use nook_core::protocol::{DecideTask, Request, Response};
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{
@@ -820,6 +822,49 @@ fn a_crash_between_the_judgment_and_its_result_ends_in_an_error() {
     fixture.nook(&["daemon", "start"], 0);
 
     assert_eq!(fixture.state(1), TaskState::Error);
+}
+
+#[test]
+fn a_decision_about_a_run_is_refused_once_the_task_ran_again() {
+    let fixture = Fixture::new(&format!("{MUST}{MAY}"));
+    let _stop = StopDaemon(&fixture.home);
+    fixture.go(&agent_runs(FakeAgent::new(), &[]));
+    let commit = fixture.details(1)["commit"].clone();
+    // The same commit is judged in another way now.
+    fixture.go(&recheck(&["may"]));
+    assert_eq!(fixture.details(1)["commit"], commit);
+    assert_eq!(fixture.state(1), TaskState::NeedsReview);
+    let before = fixture.events(1);
+
+    let decide = |run, verdict: Verdict| {
+        let Ok(Attempt::Ready(mut connection)) = nook_client::attempt(&fixture.nook_dir()) else {
+            panic!("the daemon should answer");
+        };
+        let request = Request::DecideTask(DecideTask {
+            project: project(),
+            task: task_id(1),
+            run: Some(run),
+            verdict,
+        });
+        connection
+            .request(&request)
+            .expect("the daemon should answer")
+    };
+    let approved = Verdict::Approved { reason: None };
+    let rejected = Verdict::Rejected {
+        reason: "no".to_owned(),
+    };
+    for verdict in [approved.clone(), rejected] {
+        let Response::Error { message, .. } = decide(1, verdict) else {
+            panic!("the decision should be refused");
+        };
+        let says = "look at the results of run 2";
+        assert!(message.contains(says), "{message}");
+    }
+    assert_eq!(fixture.events(1), before);
+
+    decide(2, approved);
+    assert_eq!(fixture.state(1), TaskState::Passed);
 }
 
 #[test]

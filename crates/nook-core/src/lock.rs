@@ -19,7 +19,7 @@
 //! releases it when the holder dies, so a crash leaves no stale lock.
 
 use std::fs::{File, TryLockError};
-use std::io;
+use std::io::{self, Write as _};
 use std::path::Path;
 
 use crate::Error;
@@ -31,14 +31,10 @@ use crate::private;
 /// The standard library opens files with `O_CLOEXEC`, so a child process
 /// started with `Command` does not inherit the descriptor and cannot keep the
 /// lock after its holder is gone.
+///
+/// The project registry and the daemon of a data directory have such a lock too.
 #[derive(Debug)]
-pub struct ProjectLock(
-    #[expect(
-        dead_code,
-        reason = "the file is held open for its lock and never read"
-    )]
-    File,
-);
+pub struct ProjectLock(File);
 
 impl ProjectLock {
     /// Takes the lock on the file `path`, which is the
@@ -68,17 +64,23 @@ impl ProjectLock {
             Err(TryLockError::Error(source)) => Err(lock_error(path)(source)),
         }
     }
+
+    /// Replaces the contents of the lock file with `text`, which says who holds it.
+    pub(crate) fn write(&mut self, text: &str) -> io::Result<()> {
+        self.0.set_len(0)?;
+        self.0.write_all(text.as_bytes())
+    }
 }
 
 /// Opens the lock file `path`, creating it and its directory.
 fn open(path: &Path) -> Result<File, Error> {
-    // No truncation: a lock file can say who holds it, and this may be another one.
+    // No truncation: it can say who holds the lock, see `ProjectLock::write`.
     private::create_parent(path)
         .and_then(|()| private::file().write(true).truncate(false).open(path))
         .map_err(lock_error(path))
 }
 
-fn lock_error(path: &Path) -> impl Fn(io::Error) -> Error {
+pub(crate) fn lock_error(path: &Path) -> impl Fn(io::Error) -> Error {
     move |source| Error::failed(format!("could not lock {}", path.display()), source)
 }
 

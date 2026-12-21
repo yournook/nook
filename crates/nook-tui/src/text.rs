@@ -161,7 +161,7 @@ pub(crate) fn wrap_words(raw: &str, columns: usize, rows: usize) -> Vec<String> 
 const NO_BREAK_BEFORE: &str = "、。，．）」』】〉》！？";
 
 /// `raw`, which is one line, escaped and broken into rows between words, so that a
-/// sentence is read as one. Text in a language without spaces is broken at any wide
+/// sentence is read as one. Chinese, Japanese, and emoji are broken at any wide
 /// character. A word that is wider than a row is cut. Every grapheme is in a row, so
 /// that the rows are the line: the spaces where a row ends hang after it, beyond
 /// `columns` if they do not fit, and no row but the first begins with one. Use
@@ -178,11 +178,27 @@ pub(crate) fn word_rows(raw: &str, columns: usize) -> Vec<String> {
 }
 
 /// Whether a row can end before and after a grapheme that takes `columns`, also without a
-/// space. A grapheme of Hindi can take two columns because it is made of several narrow
-/// letters, such as `क्र`. It is a part of a word like any other narrow letter.
-fn is_wide((grapheme, columns): (&str, usize)) -> bool {
-    let is_narrow_letter = |char: char| char.is_alphabetic() && char.width() == Some(1);
-    columns > 1 && !grapheme.starts_with(is_narrow_letter)
+/// space: Chinese, Japanese, and emoji are wide and written without spaces. The other wide
+/// graphemes are [parts of a word](is_letter_of_a_word).
+fn breaks_a_word((grapheme, columns): (&str, usize)) -> bool {
+    columns > 1 && !grapheme.starts_with(is_letter_of_a_word)
+}
+
+/// Whether a grapheme that begins with `char` is kept with the letters next to it, however
+/// wide it is. The ranges are from `Scripts.txt` and `EastAsianWidth.txt` of Unicode.
+fn is_letter_of_a_word(char: char) -> bool {
+    match char {
+        // The wide letters of Hangul. Korean has spaces between its words.
+        '\u{1100}'..='\u{115f}'
+        | '\u{3131}'..='\u{318e}'
+        | '\u{a960}'..='\u{a97c}'
+        | '\u{ac00}'..='\u{d7a3}' => true,
+        // Half-width katakana is narrow, but two columns wide with a sound mark.
+        '\u{ff66}'..='\u{ff9d}' => false,
+        // Several narrow letters can be one wide grapheme, such as `क्र` in Hindi and `น้ำ`
+        // in Thai.
+        _ => char.is_alphabetic() && char.width() == Some(1),
+    }
 }
 
 /// The rows of [`word_rows`], as ranges of `cells`: the graphemes of one line, each with
@@ -193,7 +209,7 @@ pub(crate) fn break_between_words(cells: &[(&str, usize)], columns: usize) -> Ve
         let (before, after) = (cells[at - 1], cells[at]);
         !is_space(at)
             && !NO_BREAK_BEFORE.contains(after.0)
-            && (is_space(at - 1) || is_wide(before) || is_wide(after))
+            && (is_space(at - 1) || breaks_a_word(before) || breaks_a_word(after))
     };
     let mut rows = Vec::new();
     // Where the row begins, how wide it is without the spaces that hang, and where the
@@ -461,6 +477,71 @@ mod tests {
         assert_eq!(word_rows("फ़िल्टर", 4), ["फ़िल्ट", "र"]);
         // A flag is made of narrow characters, too, but not of letters.
         assert_eq!(word_rows("🇯🇵ab", 3), ["🇯🇵", "ab"]);
+    }
+
+    #[test]
+    fn a_korean_word_is_kept_whole_although_its_syllables_are_wide() {
+        assert_eq!(word_rows("검색 결과를", 10), ["검색 ", "결과를"]);
+        assert_eq!(word_rows("검색 결과를", 11), ["검색 결과를"]);
+        assert_eq!(word_rows("새 PR을", 6), ["새 ", "PR을"]);
+        // Like any other word, one that is wider than a row is cut.
+        assert_eq!(word_rows("추가합니다", 6), ["추가합", "니다"]);
+        // The first and the last wide letter of each block of Hangul.
+        for letter in [
+            "\u{1100}", "\u{115f}", "\u{3131}", "\u{318e}", "\u{a960}", "\u{a97c}", "\u{ac00}",
+            "\u{d7a3}",
+        ] {
+            assert_eq!(width(letter), 2, "{letter:?}");
+            let word = format!("a{letter}");
+            assert_eq!(word_rows(&format!("b {word}"), 4), ["b ", &word]);
+        }
+        // Chinese characters in the same text are broken as in Chinese.
+        assert_eq!(word_rows("가나 漢字", 7), ["가나 漢", "字"]);
+    }
+
+    #[test]
+    fn half_width_katakana_is_broken_at_a_letter_with_a_sound_mark() {
+        assert_eq!(word_rows("ﾍﾟｰｼﾞとﾀﾞｯｼｭ", 9), ["ﾍﾟｰｼﾞとﾀﾞ", "ｯｼｭ"]);
+        // The first and the last letter.
+        assert_eq!(word_rows("abｦﾞ", 3), ["ab", "ｦﾞ"]);
+        assert_eq!(word_rows("abﾝﾞ", 3), ["ab", "ﾝﾞ"]);
+    }
+
+    #[test]
+    fn thai_is_broken_at_its_spaces_and_cut_only_if_it_is_wider_than_a_row() {
+        // This letter takes two columns, but it is a part of a word.
+        assert_eq!(width("น้ำ"), 2);
+        assert_eq!(word_rows("กรอง น้ำหนัก", 9), ["กรอง ", "น้ำหนัก"]);
+        assert_eq!(word_rows("กรอง หนักน้ำ", 9), ["กรอง ", "หนักน้ำ"]);
+        assert_eq!(word_rows("กรองน้ำหนัก", 6), ["กรองน้ำ", "หนัก"]);
+        assert_eq!(word_rows("กรองน้ำหนัก", 7), ["กรองน้ำห", "นัก"]);
+    }
+
+    #[test]
+    fn languages_with_spaces_keep_their_words_and_others_fill_their_rows() {
+        let text_of = |name: &str| LANGUAGES.iter().find(|(it, _)| *it == name).unwrap().1;
+        for columns in 3..=60 {
+            for language in ["Hindi", "Korean", "Thai"] {
+                let text = text_of(language);
+                let rows = word_rows(text, columns);
+                for word in text.split(' ').filter(|word| width(word) <= columns) {
+                    let is_whole = rows.iter().any(|row| row.contains(word));
+                    assert!(is_whole, "{word} in {columns}: {rows:?}");
+                }
+            }
+            for language in ["Chinese", "Japanese"] {
+                let rows = word_rows(text_of(language), columns);
+                for pair in rows.windows(2) {
+                    // A mark that closes takes what is before it to the next row.
+                    let mut next = pair[1].graphemes(true);
+                    let first = next.next().unwrap();
+                    let mark = next.next().filter(|it| ["，", "。"].contains(it));
+                    let more = width(first) + mark.map_or(0, width);
+                    let is_full = width(&pair[0]) + more > columns;
+                    assert!(is_full, "{language} in {columns}: {rows:?}");
+                }
+            }
+        }
     }
 
     #[test]

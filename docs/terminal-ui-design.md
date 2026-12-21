@@ -88,6 +88,20 @@ Both have the background `panel`.
 
 What a drag with the mouse selects is `ink` on `blue`, in place of the colors of the text. Without color it is reversed and underlined, because the text of an agent can be reversed already. Only the characters of the text are marked, not the empty rest of a row. When the button is released, the marks go away, and a message says for 4 seconds how many lines were sent to the clipboard of the terminal.
 
+### Long lines
+
+Text in the details and in the fields is broken into rows between words. Both use the same rules, `break_between_words` in `text.rs`. Whether a row can end inside a stretch without spaces depends on how the script is written, not on how wide a character is:
+
+| Text | Where a row ends |
+|---|---|
+| Chinese and Japanese, also in full width | At any wide character, because there are no spaces. No row begins with a mark that closes, such as `。` or `」`. Half-width katakana is narrow, so a row ends only at a letter with a sound mark, such as `ﾀﾞ`. |
+| Korean | At a space. The syllables are wide, but the words have spaces between them. |
+| Hindi | At a space. A letter with its vowel sign can take two columns, such as `जो`, and is still a part of its word. |
+| Thai | At a space. Thai has spaces between phrases, not between words. Only a dictionary tells where a word ends, and Nook has none, so a row is left short rather than ended inside a word. |
+| Emoji | Before and after each one. A flag, a family, and an emoji with a skin color are one character and are never cut. |
+
+A word that is wider than a row fills it and goes on in the next one. So does a Thai phrase, which can then be cut inside a word. The cut is always between characters as a person counts them, so no letter loses its vowel sign.
+
 ### Buttons
 
 - A button is one row: a space, the key in bold `yellow`, a space, the name in `text`, and a space, on `surface`. One cell separates two buttons. Under the pointer, the background is `hover` and the name is bold.

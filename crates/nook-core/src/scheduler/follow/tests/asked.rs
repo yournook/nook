@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use super::*;
 use crate::issue::Issue;
+use crate::note::FORM;
 use crate::scheduler::{NewTask, Work};
 
 impl Fixture {
@@ -93,8 +94,8 @@ async fn after_a_fix_the_prompt_of_the_person_is_there_and_not_that_of_the_fix()
     assert_eq!(fixture.opened().await, with(&format!("{says}{prompt}")));
 }
 
-#[tokio::test]
-async fn a_task_from_an_issue_closes_it_and_has_what_was_added_to_it() {
+/// A task from the issue `true`, with a script after its text that fails.
+async fn failed_from_an_issue() -> Fixture {
     let fixture = Fixture::new();
     let issue = Issue {
         number: 52,
@@ -114,6 +115,54 @@ async fn a_task_from_an_issue_closes_it_and_has_what_was_added_to_it() {
     assert_eq!(requested.await.unwrap().id, id(1));
     let task = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
     assert_eq!(task.state, TaskState::Error);
+    fixture
+}
+
+#[tokio::test]
+async fn the_agent_of_a_retry_gets_the_issue_and_every_text_that_was_added() {
+    let fixture = failed_from_an_issue().await;
+    for script in [Some("exit 4"), None] {
+        let script = script.map(str::to_owned);
+        let retried = fixture.scheduler.retry(project(), id(1), script, None);
+        retried.await.unwrap();
+        let task = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
+        assert_eq!(task.state, TaskState::Error);
+    }
+    fixture.retry(Some("echo mine > code")).await;
+
+    let runs = fixture.details().await.agent_runs;
+    let got: Vec<&str> = runs
+        .iter()
+        .map(|run| {
+            let got = run.agent_prompt.as_deref().unwrap();
+            got.strip_suffix(FORM).unwrap().trim_end()
+        })
+        .collect();
+    let before = "The user runs this task again and adds to what they asked for. The oldest part \
+                  is first, and what they ask for now is at the end. If two parts disagree, the \
+                  later one counts.\n\n\
+                  ## What the user asked for\n\ntrue\nexit 3\n\n";
+    let second = format!("{before}## What the user asks for now\n\nexit 4");
+    let last = format!(
+        "{before}## What the user asked for after that\n\nexit 4\n\n\
+         ## What the user asks for now\n\necho mine > code"
+    );
+    // Without a text, the agent gets the same as the first one.
+    assert_eq!(got, ["true\nexit 3", &second, "true\nexit 3", &last]);
+    // What the user wrote for each run is still known apart from that.
+    let wrote: Vec<_> = runs
+        .iter()
+        .filter_map(|run| run.prompt.as_deref())
+        .collect();
+    assert_eq!(
+        wrote,
+        ["true\nexit 3", "exit 4", "true\nexit 3", "echo mine > code"]
+    );
+}
+
+#[tokio::test]
+async fn a_task_from_an_issue_closes_it_and_has_what_was_added_to_it() {
+    let fixture = failed_from_an_issue().await;
     fixture.retry(Some("true\necho mine > code")).await;
 
     let last = block("Prompt of run 2", "echo mine > code");

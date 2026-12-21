@@ -570,7 +570,8 @@ fn line(event: &Event) -> Option<String> {
         Event::AgentPrompted(prompted) => {
             let prompt = prompted.prompt.strip_suffix(FORM);
             let prompt = prompt.expect("every agent is told how to leave a note");
-            format!("prompt: {}", prompt.trim_end())
+            let last = prompt.trim_end().lines().last();
+            format!("prompt: {}", last.expect("the prompt is not empty"))
         }
         Event::CheckResult(result) => format!("{}: {:?}", result.name, result.outcome),
         Event::SignalsFound(found) => {

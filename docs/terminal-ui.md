@@ -259,6 +259,7 @@ A drag over the text or over the reason above it [copies it](#copying-text).
   The first line says that there is a text after the prompt, because that can be out of view. If the task is from an issue, the issue comes first, so the line also says if there is a text before the prompt.
 - **A long text before the prompt.** In the last run only its beginning is there, after `Nook added before the prompt, see the whole text:`, so that the start of your prompt stays in view. The next item in the list has the rest. The earlier runs have no such item, so nothing is cut there.
 - **The whole text.** If the agent of the last run got more than the prompt, `the whole text for the agent` is the next item in the list. It shows that text as one piece, with the prompt in its place. `nook status <task-id>` prints the whole text of every run.
+- **A retry with a text.** The agent also got what you asked for before: the first prompt, with the text of the issue if there is one, and then what you added in earlier retries. Each part is under a heading that says what it is, and what you wrote last is at the end. This counts as text that Nook added before the prompt, so the whole text has all of it.
 - **When the parts cannot be told apart.** If your prompt is not in the text as you wrote it, or is in there more than once, the first line says that the agent got another text, and the whole text is below the prompt.
 - **The same prompt again.** If an earlier run had the same prompt as a later one, only the number of that run is there.
 - **A fix.** The line above the prompt says what was to be fixed, such as `Nook wrote this prompt to fix: conflict with main`. You confirmed that prompt before the fix started.
@@ -327,7 +328,7 @@ Each key but `i` opens a dialog, and nothing happens before you press `enter` th
 | `s` | Stops the setup, the agent, or the gates | Working | `nook task stop` |
 | `i` | Starts [a conversation](#a-conversation-about-a-task-that-has-stopped) with the agent about the task, at once | Needs review, Failed, Error, or Passed | |
 | `t` | Lets the agent [fix what is wrong](#fix-what-is-wrong) | Failed, or Passed with a pull request that needs you | |
-| `t` | Runs the agent again in the same worktree, with a prompt that you can change. A dropped task gets a new worktree from its branch | Failed after you rejected the task, Error, or Dropped. For another Failed task, press `t` again in the dialog for a fix | `nook task retry` |
+| `t` | Runs the agent again in the same worktree, with what you asked for before and what you add to it. A dropped task gets a new worktree from its branch | Failed after you rejected the task, Error, or Dropped. For another Failed task, press `t` again in the dialog for a fix | `nook task retry` |
 | `c` | Runs the gates again on the same commit, or gives those that [did not finish](#gates-that-did-not-finish) more time | Needs review, Failed, or Error, if there is a commit and you did not reject the task | `nook task recheck` |
 | `p` | Pushes the task and opens a [pull request](#pull-requests) | Passed, if it has commits that its pull request lacks | `nook task pr`, which does not ask |
 | `m` | [Merges the pull request](#merge-or-close-it) on GitHub | Passed, if its pull request can be merged now | `nook task merge <id> --pr <number>`, which does not ask |
@@ -337,7 +338,7 @@ Each key but `i` opens a dialog, and nothing happens before you press `enter` th
 
 - **The daemon decides.** A dialog stays open until the daemon has answered. If the task has changed in the meantime and the daemon refuses, the dialog says why, and nothing else happens.
 - **Approve** lists every reason why the task needs you and says how many you have not looked at, also from the board. It can be confirmed once the reasons of the last run have been shown.
-- **Run again** starts with what you wrote for the task. After a rejection, your reason is added below it. The agent is that of the last run until you choose another one.
+- **Run again** takes what you want to add. The agent gets the first prompt, with the text of the issue if there is one, then what you added in earlier retries, and this last. After a rejection, your reason is already in the field. If you leave the field empty, the agent gets only the first prompt again. The agent is that of the last run until you choose another one.
 - **New task** takes the prompt, and after `tab` the agent, whether you [talk with it](#talking-with-the-agent), the name of the branch, and the scope. A branch that you do not name is called `nook/<id>`, or after the title of the [issue](#tasks-from-an-issue). Once the task is created, a message says the name that it got. Patterns of the scope are separated by spaces, so a pattern with a space in it needs `nook run --scope`.
 - **Drop** commits what was not committed to the branch first, and says which commit that is. Ignored files, such as build output, are deleted. If you edited a file that Nook copied into the worktree, such as `.env`, the task is not dropped, because Nook does not commit those. To remove a merged branch too, use `nook task clean`.
 - After an action in the details, they stay open and show the new state. Only dropping goes back to the board, and a merge that closed the task. On the board, the next task that needs you is chosen once this one does not need you anymore, unless you approved one that can get a pull request: it stays chosen, so that you see its pull request, or why there is none. After `n`, the new task is chosen.
@@ -369,14 +370,14 @@ If it is clear what is wrong with a task, `t` says what it is and what the agent
 | A review requests changes | The comments of the pull request |
 | The pull request was closed without a merge | The comments of the pull request. It does the task again in another way |
 
-The dialog lists everything that is wrong, and one fix is for all of it. The agent also gets what you asked for in the first place. Nook writes the prompt from fixed texts, not with an AI.
+The dialog lists everything that is wrong, and one fix is for all of it. The agent also gets what you asked for in the first place, and what you added in later retries. Nook writes the prompt from fixed texts, not with an AI.
 
 | Key in the dialog | What it does |
 |---|---|
 | `enter` | Starts the fix |
 | `e` | Shows the whole prompt, to change it or to choose another agent first |
 | `i` | Starts [a conversation](#a-conversation-about-a-task-that-has-stopped) instead |
-| `t` | Runs a Failed task again with the prompt that you wrote for it |
+| `t` | Runs a Failed task again with what you asked for, and with what you add to it |
 | `D` | Drops the task, if its pull request was closed |
 | `esc` | Does nothing |
 
@@ -503,7 +504,7 @@ For both:
 Your prompt is in a closed block at the end of the text, because it is written for the agent. What Nook or the `prompt` of an agent in `nook.toml` adds to it is left out.
 
 - **If the task had more than one run,** a line such as `runs: 3` says so, and the name of each block says which runs had that prompt. The same prompt is there only once.
-- **If you retried the task with another prompt,** the prompt of the last run comes first and the one of the first run follows. Nook cannot tell whether the last one replaces the first or only asks for a correction, such as "add a test for this". The prompts of the runs between them are left out.
+- **If you added a text when you retried the task,** what you added last comes first, and the prompt of the first run follows. What you added in the runs between them is left out.
 - **The prompt of [a fix](#fix-what-is-wrong) is left out,** also if you changed it, because it can have logs and comments of others in it. The line about the runs says which of them were fixes. What you asked for in the last run before the fix counts as the last prompt.
 - **What you type in a conversation** is not in the text.
 - **For a task from an issue,** the text begins with `Closes #52.`, so that GitHub closes the issue when the pull request is merged into the default branch. The text of the issue is left out, and what you added to it in the first run follows. If you changed the text of the issue itself, your whole prompt follows. If you asked for something else in the last run, that is in a closed block at the end.

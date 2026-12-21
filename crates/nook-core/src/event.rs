@@ -207,10 +207,10 @@ pub struct StateChanged {
 /// it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Retry {
-    /// What the agent is asked to do in this run: what the person wrote for the
-    /// retry, or else what they wrote for the task. For a conversation, what the
-    /// last run was asked to do. `None` if that is nothing, as an interactive task
-    /// can be started without a prompt.
+    /// What the person wrote for the retry, without what they asked for before, which the
+    /// agent gets too. If they wrote nothing, what they wrote for the task. For a
+    /// conversation, what the last run was asked to do. `None` if that is nothing, as an
+    /// interactive task can be started without a prompt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt: Option<String>,
     /// The name of the agent of this run.

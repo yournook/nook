@@ -195,8 +195,8 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
     fixture.nook(&["task", "recheck", "2"]);
     fixture.wait_for(2, review, 2);
     fixture.nook(&["task", "reject", "2", "--reason", "Too slow"]);
-    let prompt = format!("{PROMPT}\n\nThe last attempt was rejected: Too slow!");
-    fixture.nook(&["task", "retry", "2", "--prompt", &prompt, "--agent", "fake"]);
+    let added = "The last attempt was rejected: Too slow!";
+    fixture.nook(&["task", "retry", "2", "--prompt", added, "--agent", "fake"]);
     fixture.wait_for(2, review, 3);
     fixture.nook(&["task", "approve", "2", "--reason", "Fine"]);
     fixture.nook(&["task", "drop", "2", "--note", "Not worth it"]);

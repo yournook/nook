@@ -47,7 +47,7 @@
 2:2-2 bold
 2:4-5 dim
 2:7-7 dim
-2:9-11 dim
+2:9-11 dim | underlined
 2:13-15 bold
 2:17-20 bold
 2:22-29 bold
@@ -67,7 +67,7 @@
 4:2-2 bold
 4:4-5 dim
 4:7-7 dim
-4:9-11 dim
+4:9-11 dim | underlined
 4:13-15 bold
 4:17-19 bold
 4:21-25 bold
@@ -78,7 +78,7 @@
 5:2-2 bold
 5:4-5 dim
 5:7-7 dim
-5:9-11 dim
+5:9-11 dim | underlined
 5:13-18 bold
 5:20-27 bold
 5:29-33 bold
@@ -87,7 +87,7 @@
 6:2-2 bold
 6:4-5 dim
 6:7-7 dim
-6:9-11 dim
+6:9-11 dim | underlined
 6:13-18 bold
 6:20-22 bold
 6:24-31 bold

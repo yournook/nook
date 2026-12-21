@@ -34,6 +34,7 @@ mod last;
 mod menu;
 mod motion;
 mod notify;
+mod number;
 mod parts;
 mod patch;
 mod project_form;

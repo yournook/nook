@@ -98,8 +98,8 @@
 5:118-118 dim
 6:4-4 bold
 6:9-10 dim
-6:70-71 dim
-6:73-75 dim
+6:70-71 dim | underlined
+6:73-75 dim | underlined
 6:112-113 dim
 6:115-115 bold
 6:118-118 dim

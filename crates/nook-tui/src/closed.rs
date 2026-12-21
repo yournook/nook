@@ -12,6 +12,7 @@ use crate::app::{App, Bottom, Layout};
 use crate::canvas::{Canvas, THICK};
 use crate::card::{age, mark, reason, state_hue, title};
 use crate::dialog::frame_in;
+use crate::number::{NumberHits, link_in_reason};
 use crate::parts::{Button, Look, edge_hint, foot, help_and_cross, row_ground, titled};
 use crate::text::{fit, width};
 use crate::theme::Hue;
@@ -210,7 +211,8 @@ pub(crate) fn draw(
             ..inner
         };
         let is_chosen = closed.selected == Some(overview.task.id);
-        closed_row(&mut canvas, row, overview, is_chosen, widths, now, look);
+        let numbers = closed_row(&mut canvas, row, overview, is_chosen, widths, now, look);
+        app.hits.numbers.extend(numbers);
         hits.rows.push((row, overview.task.id));
     }
     let below = tasks.len().saturating_sub(first + hits.room);
@@ -263,7 +265,8 @@ fn widths(tasks: &[&TaskOverview], now: SystemTime) -> (usize, usize) {
     (ids.max().unwrap_or(1), ages.max().unwrap_or(2))
 }
 
-/// One task. Half of the row is for the title, and the rest for how it ended.
+/// One task. Half of the row is for the title, and the rest for how it ended. Returns
+/// the numbers in the row that can be clicked.
 fn closed_row(
     canvas: &mut Canvas<'_>,
     row: Rect,
@@ -272,7 +275,7 @@ fn closed_row(
     (id_width, age_width): (usize, usize),
     now: SystemTime,
     look: Look,
-) {
+) -> NumberHits {
     let theme = look.theme;
     let state = overview.task.state;
     let (dim, hue) = (theme.fg(Hue::Dim), theme.fg(state_hue(overview)));
@@ -299,14 +302,14 @@ fn closed_row(
     put(state_at, state.as_str(), 7, hue);
     let why_at = state_at + 9;
     let age_at = room.saturating_sub(1 + age_width);
-    put(
-        why_at,
-        &reason(overview, now),
-        age_at.saturating_sub(why_at + 1),
-        dim,
-    );
+    let why = fit(&reason(overview, now), age_at.saturating_sub(why_at + 1));
+    put(why_at, &why, room, dim);
     let age = format!("{:>age_width$}", age(overview.state_since, now));
     put(age_at, &age, age_width, dim);
+    let mut numbers = NumberHits::new();
+    let why_at = row.x + u16::try_from(why_at).unwrap_or(u16::MAX);
+    link_in_reason(canvas, look, (why_at, row.y, &why), overview, &mut numbers);
+    numbers
 }
 
 #[cfg(test)]

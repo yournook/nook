@@ -20,6 +20,7 @@ use crate::field::Field;
 use crate::form::{Form, Known, Purpose, Row, sentence};
 use crate::issues::Way;
 use crate::issues_view;
+use crate::number::{Numbered, link, link_in_title};
 use crate::parts::{Button, Look, buttons, columns, cross, titled};
 use crate::text::{fit, fit_end, width, wrap, wrap_words};
 use crate::theme::{Hue, Theme};
@@ -144,6 +145,12 @@ fn draw_form(
     canvas.fill(frame, theme.ground(Hue::Panel));
     let heading = (says.title.as_str(), theme.bold(hue));
     titled(&mut canvas, frame, &THIN, theme.edge(hue), heading);
+    let number = numbered(app, form);
+    if let Some(number) = &number {
+        let title = (frame, says.title.as_str());
+        let numbers = &mut app.hits.numbers;
+        link_in_title(&mut canvas, look, title, number, numbers);
+    }
     let mut hits = FormHits {
         frame,
         cross: cross(&mut canvas, look, frame),
@@ -168,6 +175,12 @@ fn draw_form(
         let mut y = frame.y + 1;
         for (line, style) in &says.before {
             canvas.put(frame.x + 2, y, line, *style);
+            // Another line can have a title that a person wrote.
+            let names_it = line.starts_with(FROM_ISSUE) || line.starts_with(INTO_NUMBER);
+            if let Some(number) = number.as_ref().filter(|_| names_it) {
+                let line = (frame.x + 2, y, line.as_str());
+                link(&mut canvas, look, line, number, &mut app.hits.numbers);
+            }
             y += 1;
         }
         if form.purpose == Purpose::New {
@@ -214,6 +227,14 @@ fn draw_form(
     cursor
 }
 
+/// The pull request or the issue whose number the dialog names.
+fn numbered(app: &App, form: &Form) -> Option<Numbered> {
+    if let Way::Issue(issue) = &form.way {
+        return Some(Numbered::Listed(issue.clone()));
+    }
+    Numbered::pull_request_of(app.spaces.shown().live.task(form.task()?)?)
+}
+
 /// The title of an issue, above its text, in `area`. Returns where the cursor belongs,
 /// if the title has the keys.
 fn title_row(
@@ -245,6 +266,10 @@ fn scroll_hint(canvas: &mut Canvas<'_>, frame: Rect, above: usize, hidden: usize
     let hint = format!("↑ {above}  ↓ {} more", hidden - above);
     crate::parts::edge_hint(canvas, frame, &hint, theme);
 }
+
+/// How the lines begin that name an issue or a pull request.
+const FROM_ISSUE: &str = "From issue #";
+const INTO_NUMBER: &str = "into      #";
 
 /// What is above the field for the note of a dropped task.
 const WHY: &str = "Why, if you want to keep a note";
@@ -602,7 +627,7 @@ fn new_task(form: &Form, theme: Theme, room: usize) -> Says {
     let (title, ask) = match &form.way {
         Way::Issue(issue) => (
             format!("New task for issue #{}", issue.number),
-            format!("From issue #{}. Change the text as you like.", issue.number),
+            format!("{FROM_ISSUE}{}. Change the text as you like.", issue.number),
         ),
         Way::Write | Way::Pick => (
             "New task".to_owned(),
@@ -860,7 +885,7 @@ fn pull_request(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
         text,
     );
     match target.pull_request {
-        Some(number) => line(&format!("into      #{number} {}", plan.title), text),
+        Some(number) => line(&format!("{INTO_NUMBER}{number} {}", plan.title), text),
         None => line(&format!("into      {}", target.base), text),
     }
     if plan.from_base > 0 {

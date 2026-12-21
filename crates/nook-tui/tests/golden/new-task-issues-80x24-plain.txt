@@ -83,7 +83,7 @@
 6:77-77 bold
 6:78-78 dim
 7:2-2 bold
-7:4-6 bold
+7:4-6 bold | underlined
 7:10-12 bold
 7:14-18 bold
 7:20-23 bold
@@ -94,17 +94,22 @@
 7:77-77 bold
 7:78-78 dim
 8:1-2 bold
+8:4-6 underlined
 8:77-77 bold
 9:2-2 bold
+9:4-6 underlined
 9:77-77 bold
 9:78-78 dim
 10:2-2 bold
+10:4-6 underlined
 10:77-77 bold
 10:78-78 dim
 11:2-2 bold
+11:4-6 underlined
 11:77-77 bold
 11:78-78 dim
 12:2-2 bold
+12:4-6 underlined
 12:10-14 dim
 12:16-19 dim
 12:21-23 dim
@@ -118,6 +123,7 @@
 12:78-78 dim
 13:1-1 bold | dim
 13:2-2 bold
+13:4-6 underlined
 13:10-14 dim
 13:16-18 dim
 13:20-21 dim
@@ -127,6 +133,7 @@
 13:74-75 dim
 13:77-77 bold
 14:2-2 bold
+14:4-6 underlined
 14:10-15 dim
 14:17-19 dim
 14:21-28 dim
@@ -138,6 +145,7 @@
 14:77-77 bold
 14:78-78 dim
 15:1-2 bold
+15:4-6 underlined
 15:10-15 dim
 15:17-24 dim
 15:26-29 dim

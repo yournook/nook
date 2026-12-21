@@ -19,7 +19,7 @@ use crate::form::Form;
 use crate::text::fold;
 
 /// What every page that Nook opens begins with.
-const GITHUB: &str = "https://github.com/";
+pub(crate) const GITHUB: &str = "https://github.com/";
 
 /// Where the text of a new task comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -277,13 +277,22 @@ impl App {
     /// Opens the page of the current task in the browser, or says why there is none.
     pub(crate) fn open_page(&mut self) {
         let Some((name, url)) = self.page() else {
-            self.bottom = Bottom::Wrong(match self.current() {
-                Some(id) => format!("Task {id} has no issue and no pull request on GitHub."),
-                None => "There is no task here.".to_owned(),
-            });
+            self.say_that_there_is_no_page();
             return;
         };
         let url = url.to_owned();
+        self.open_in_the_browser(&name, url);
+    }
+
+    pub(crate) fn say_that_there_is_no_page(&mut self) {
+        self.bottom = Bottom::Wrong(match self.current() {
+            Some(id) => format!("Task {id} has no issue and no pull request on GitHub."),
+            None => "There is no task here.".to_owned(),
+        });
+    }
+
+    /// Opens `url`, which is the page of what is called `name`.
+    pub(crate) fn open_in_the_browser(&mut self, name: &str, url: String) {
         self.bottom = Bottom::done(format!("Opening {name} in the browser."));
         self.asks.push(Ask::Open { url });
     }
@@ -794,7 +803,16 @@ mod tests {
         let rows = &app.hits.form.as_ref().unwrap().issues;
         let (first, count) = (rows[0].0, rows.len());
         assert_eq!(count, 10);
+        // Its number shows what is known about it, and chooses nothing.
         click(&mut app, first);
+        shows(&mut app, "─ issue #10 ─");
+        press(&mut app, KeyCode::Esc);
+        assert!(!screen(&mut app).contains("issue #10"));
+        let title = Rect {
+            x: first.x + 8,
+            ..first
+        };
+        click(&mut app, title);
         shows(&mut app, "New task for issue #10");
     }
 

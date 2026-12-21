@@ -102,7 +102,11 @@
 3:3-3 yellow on panel bold
 3:4-4 on panel
 3:5-13 yellow on panel bold
-3:14-61 on panel
+3:14-15 on panel
+3:16-17 on panel underlined
+3:18-18 on panel
+3:19-21 on panel underlined
+3:22-61 on panel
 3:62-62 on surface
 3:63-65 yellow on surface bold
 3:66-76 on surface
@@ -119,14 +123,15 @@
 5:77-78 yellow
 5:79-79 on #252536
 6:1-2 yellow
+6:6-8 underlined
 6:70-75 dim
 6:77-78 yellow
 7:1-1 yellow
 7:2-3 blue on panel
 7:4-4 on panel
-7:5-6 blue on panel bold
+7:5-6 blue on panel bold | underlined
 7:7-7 on panel
-7:8-10 blue on panel bold
+7:8-10 blue on panel bold | underlined
 7:11-11 on panel
 7:12-14 blue on panel bold
 7:15-15 on panel

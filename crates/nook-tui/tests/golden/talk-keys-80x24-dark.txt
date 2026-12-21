@@ -4,7 +4,6 @@
  ┃ ? undecided  your turn, 3 files changed                   a it is decided  ┃
  ┃╭─ the terminal of the agent, i to type ───────────────────────────────────╮┃
  ┃│> Keep the limit at 5 attempts, as the spec says.                         │┃
- ┃│                                                                          │┃
 ╭─ what you can do here ───────────────────────────────────────────────────╮ │┃
 │ task 18                             go                                   │ │┃
 │  i         type to the agent         q         back to the details       │ │┃
@@ -13,6 +12,7 @@
 │  s         stop                      :         type a command            │ │┃
 │  o         what was asked            ?         what it all means         │ │┃
 │  O         issue #52 on GitHub       ctrl+c x2 leave nook                │ │┃
+│  P         show issue #52                                                │ │┃
 │ move                                                                     │ │┃
 │  j k       scroll the terminal                                           │ │┃
 │  gg G      to its start, its end                                         │ │┃
@@ -134,52 +134,57 @@
 5:47-51 dim
 5:77-77 line
 5:78-78 mauve
-6:1-1 mauve
-6:2-2 line
+6:0-1 yellow on panel
+6:2-2 on panel
+6:3-6 yellow on panel bold
+6:7-7 on panel
+6:8-10 yellow on panel bold
+6:11-11 on panel
+6:12-14 yellow on panel bold
+6:15-15 on panel
+6:16-17 yellow on panel bold
+6:18-18 on panel
+6:19-22 yellow on panel bold
+6:23-23 on panel
+6:24-75 yellow on panel
 6:77-77 line
 6:78-78 mauve
-7:0-1 yellow on panel
-7:2-2 on panel
-7:3-6 yellow on panel bold
-7:7-7 on panel
-7:8-10 yellow on panel bold
-7:11-11 on panel
-7:12-14 yellow on panel bold
-7:15-15 on panel
-7:16-17 yellow on panel bold
-7:18-18 on panel
-7:19-22 yellow on panel bold
-7:23-23 on panel
-7:24-75 yellow on panel
+7:0-0 yellow on panel
+7:1-1 on panel
+7:2-5 blue on panel bold
+7:6-6 on panel
+7:7-8 blue on panel bold
+7:9-37 on panel
+7:38-39 blue on panel bold
+7:40-74 on panel
+7:75-75 yellow on panel
 7:77-77 line
 7:78-78 mauve
 8:0-0 yellow on panel
 8:1-1 on panel
-8:2-5 blue on panel bold
-8:6-6 on panel
-8:7-8 blue on panel bold
-8:9-37 on panel
-8:38-39 blue on panel bold
+8:2-2 on surface
+8:3-3 yellow on surface bold
+8:4-12 on surface
+8:13-16 on surface bold
+8:17-17 on surface
+8:18-19 on surface bold
+8:20-20 on surface
+8:21-23 on surface bold
+8:24-24 on surface
+8:25-29 on surface bold
+8:30-36 on surface
+8:37-38 on panel
+8:39-39 yellow on panel bold
 8:40-74 on panel
 8:75-75 yellow on panel
 8:77-77 line
 8:78-78 mauve
 9:0-0 yellow on panel
-9:1-1 on panel
-9:2-2 on surface
-9:3-3 yellow on surface bold
-9:4-12 on surface
-9:13-16 on surface bold
-9:17-17 on surface
-9:18-19 on surface bold
-9:20-20 on surface
-9:21-23 on surface bold
-9:24-24 on surface
-9:25-29 on surface bold
-9:30-36 on surface
-9:37-38 on panel
-9:39-39 yellow on panel bold
-9:40-74 on panel
+9:1-2 on panel
+9:3-3 yellow on panel bold
+9:4-38 on panel
+9:39-44 yellow on panel bold
+9:45-74 on panel
 9:75-75 yellow on panel
 9:77-77 line
 9:78-78 mauve
@@ -187,8 +192,8 @@
 10:1-2 on panel
 10:3-3 yellow on panel bold
 10:4-38 on panel
-10:39-44 yellow on panel bold
-10:45-74 on panel
+10:39-39 yellow on panel bold
+10:40-74 on panel
 10:75-75 yellow on panel
 10:77-77 line
 10:78-78 mauve
@@ -215,19 +220,17 @@
 13:1-2 on panel
 13:3-3 yellow on panel bold
 13:4-38 on panel
-13:39-39 yellow on panel bold
-13:40-74 on panel
+13:39-44 yellow on panel bold
+13:45-45 on panel
+13:46-47 yellow on panel bold
+13:48-74 on panel
 13:75-75 yellow on panel
 13:77-77 line
 13:78-78 mauve
 14:0-0 yellow on panel
 14:1-2 on panel
 14:3-3 yellow on panel bold
-14:4-38 on panel
-14:39-44 yellow on panel bold
-14:45-45 on panel
-14:46-47 yellow on panel bold
-14:48-74 on panel
+14:4-74 on panel
 14:75-75 yellow on panel
 14:77-77 line
 14:78-78 mauve

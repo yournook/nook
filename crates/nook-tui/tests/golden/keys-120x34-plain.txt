@@ -24,7 +24,7 @@
 │  D         drop                                                          ?         what it all means           │
 │  o         what was asked                                                v         closed tasks                │
 │  O         issue #52 on GitHub                                           w         projects                    │
-│                                                                          b         hide or show the list       │─────╮
+│  P         show issue #52                                                b         hide or show the list       │─────╮
 │                                                                          1-9       go to a project             │     │
 │                                                                          u         usage of your plan          │  …  │
 │                                                                          q q       leave nook                  │les  │
@@ -82,7 +82,7 @@
 4:64-64 bold
 4:66-67 dim
 4:69-69 bold
-4:71-73 dim
+4:71-73 dim | underlined
 4:75-80 bold
 4:82-84 dim
 4:86-87 bold
@@ -202,7 +202,7 @@
 14:64-64 bold
 14:66-67 dim
 14:69-69 dim
-14:71-73 dim
+14:71-73 dim | underlined
 14:75-81 dim
 14:83-84 dim
 14:86-87 dim
@@ -279,6 +279,7 @@
 25:75-75 bold
 25:113-113 bold
 26:0-0 bold
+26:3-3 bold
 26:75-75 bold
 26:113-113 bold
 27:0-0 bold

@@ -58,7 +58,7 @@
 2:2-2 yellow bold
 2:4-5 dim
 2:7-7 line
-2:9-11 dim
+2:9-11 dim underlined
 2:13-15 bold
 2:17-20 bold
 2:22-29 bold
@@ -90,7 +90,7 @@
 4:2-2 yellow bold
 4:4-5 dim
 4:7-7 line
-4:9-11 dim
+4:9-11 dim underlined
 4:13-15 bold
 4:17-19 bold
 4:21-25 bold
@@ -105,7 +105,7 @@
 5:2-2 yellow bold
 5:4-5 dim
 5:7-7 line
-5:9-11 dim
+5:9-11 dim underlined
 5:13-18 bold
 5:20-27 bold
 5:29-33 bold

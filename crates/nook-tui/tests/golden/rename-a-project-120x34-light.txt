@@ -102,7 +102,7 @@
 4:64-64 #bfa67b bold
 4:66-67 #aeb0bd
 4:69-69 #c6c9d3
-4:71-73 #aeb0bd
+4:71-73 #aeb0bd underlined
 4:75-80 #c6c9d3
 4:82-84 #aeb0bd
 4:86-87 #c6c9d3
@@ -409,9 +409,9 @@
 30:21-21 yellow bold
 30:22-22 #bfa67b on #ebedf2
 30:23-23 on #ebedf2
-30:24-28 #87a7eb on #ebedf2
+30:24-28 #87a7eb on #ebedf2 underlined
 30:29-29 on #ebedf2
-30:30-32 #87a7eb on #ebedf2
+30:30-32 #87a7eb on #ebedf2 underlined
 30:33-34 on #ebedf2
 30:35-37 #aeb0bd on #ebedf2
 30:38-38 on #ebedf2

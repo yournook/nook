@@ -20,6 +20,7 @@ use crate::dialog::{
 };
 use crate::form::Known;
 use crate::motion::Mark;
+use crate::number::link_in_reason;
 use crate::parts::{Button, control, edge_hint, foot, titled};
 use crate::select::{Place, Selection};
 use crate::talk::{self, END, Part, Phase, Talk, TalkHits, buttons_with, can_start, is_talking};
@@ -86,7 +87,9 @@ pub(crate) fn draw(
     let buttons = &mut app.hits.buttons;
     let status_row = row(inner.y + 1);
     let next = next.as_slice();
-    status_line(&mut canvas, status_row, &status, (hue, next), look, buttons);
+    let more = status_line(&mut canvas, status_row, &status, (hue, next), look, buttons);
+    let numbers = &mut app.hits.numbers;
+    link_in_reason(&mut canvas, look, more.at(), overview, numbers);
 
     let area = Rect {
         y: inner.y + 2,

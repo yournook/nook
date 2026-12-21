@@ -158,9 +158,9 @@
 6:59-59 line
 6:61-61 yellow on surface
 6:62-62 on surface
-6:63-64 yellow on surface
+6:63-64 yellow on surface underlined
 6:65-65 on surface
-6:66-68 yellow on surface
+6:66-68 yellow on surface underlined
 6:69-69 on surface
 6:70-71 yellow on surface
 6:72-72 on surface
@@ -170,8 +170,8 @@
 6:85-86 on surface
 6:87-87 yellow on surface
 6:89-89 line
-6:91-92 dim
-6:94-96 dim
+6:91-92 dim underlined
+6:94-96 dim underlined
 6:98-98 dim
 6:100-105 dim
 6:107-109 dim
@@ -207,7 +207,7 @@
 9:64-64 yellow bold
 9:66-67 dim
 9:69-69 line
-9:71-73 dim
+9:71-73 dim underlined
 9:75-80 line
 9:82-84 dim
 9:86-87 line
@@ -296,7 +296,7 @@
 19:64-64 yellow bold
 19:66-67 dim
 19:69-69 line
-19:71-73 dim
+19:71-73 dim underlined
 19:75-81 line
 19:83-84 dim
 19:86-87 line
@@ -359,9 +359,9 @@
 27:21-21 line
 27:22-22 yellow on panel
 27:23-23 on panel
-27:24-25 yellow on panel
+27:24-25 yellow on panel underlined
 27:26-26 on panel
-27:27-29 yellow on panel
+27:27-29 yellow on panel underlined
 27:30-30 on panel
 27:31-32 yellow on panel
 27:33-33 on panel

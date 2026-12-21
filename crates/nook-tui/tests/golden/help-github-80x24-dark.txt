@@ -4,8 +4,8 @@
   │ The projects           │             opens one.                          │m
   │ The line on a card     │ p           Does so by hand, once you confirm.  │h
   │ Gates                  │ O           Opens the PR or issue on GitHub.    │h
-  │ Approve, reject, drop  │ issue       n and then ctrl+t lists the open    │m
-  │ Talking to the agent   │             issues.                             │h
+  │ Approve, reject, drop  │ P           Shows it here. Or click its #40.    │m
+  │ Talking to the agent   │ issue       n, ctrl+t lists the open issues.    │h
  W│ GitHub                 │ I           Opens an issue from a note.         │
   │ Agents                 │ review      If it asks for changes, or a check  │s
   │ Keys                   │             fails, the task needs you. t lets   │m
@@ -99,14 +99,16 @@
 6:3-26 on panel
 6:27-27 line on panel
 6:28-28 on panel
-6:29-33 yellow on panel bold
-6:34-76 on panel
+6:29-29 yellow on panel bold
+6:30-76 on panel
 6:77-77 blue on panel
 6:78-78 dim
 7:2-2 blue on panel
 7:3-26 on panel
 7:27-27 line on panel
-7:28-76 on panel
+7:28-28 on panel
+7:29-33 yellow on panel bold
+7:34-76 on panel
 7:77-77 blue on panel
 7:78-78 dim
 8:1-1 blue bold

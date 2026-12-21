@@ -905,6 +905,12 @@ fn a_phase_1_database_is_refused_as_it_is_until_its_directory_is_moved_away() {
         fixture.stdout(&["status"]),
         "the project \"app\" has no tasks\n"
     );
+
+    // The branches of the old tasks are still there.
+    fixture.repo.branch("nook/1");
+    fixture.stdout(&["run", "do it"]);
+    let list = fixture.stdout(&["status"]);
+    assert!(list.contains("nook/1-2"), "{list}");
 }
 
 #[test]

@@ -76,6 +76,8 @@ pub(crate) fn set_up_with_hooks(command: &mut Command, dir: &Path) {
         .env("GIT_GRAFT_FILE", "/dev/null")
         .arg("-C")
         .arg(dir)
+        // Said about each graft file, and it would be the reason of every failure.
+        .args(["-c", "advice.graftFileDeprecated=false"])
         // A cache of the parents of each commit, which the agent can write.
         .args(["-c", "core.commitGraph=false"])
         // A program from the configuration of the repository, which would run
@@ -189,6 +191,21 @@ mod tests {
     use nook_test_support::{TempHome, TestRepo};
 
     use super::run_git;
+    use crate::Error;
+
+    #[test]
+    fn a_failure_says_only_what_went_wrong() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write("file", "x\n").commit("a commit");
+
+        let failed = run_git(repo.path(), &["merge-base", "HEAD", "nonsense"]);
+
+        let Err(Error::Git { detail, .. }) = failed else {
+            panic!("{failed:?}");
+        };
+        assert_eq!(detail, "fatal: Not a valid object name nonsense");
+    }
 
     /// The agent can write the commit graph, a cache in which Git looks up the parents of
     /// a commit.

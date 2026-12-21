@@ -315,7 +315,7 @@ impl Registry {
         nook: &NookDir,
         change: impl FnOnce(&mut Self) -> Result<T, Error>,
     ) -> Result<T, Error> {
-        let _lock = lock_registry(nook)?;
+        let _lock = ProjectLock::acquire(&nook.projects_lock())?;
         let before = Self::load(nook)?;
         let mut after = before.clone();
         let done = change(&mut after)?;
@@ -763,26 +763,6 @@ fn random_suffix() -> String {
     (0..SUFFIX_LEN).map(|_| fastrand::digit(36)).collect()
 }
 
-/// Creates the data directory if needed and locks the registry until the
-/// returned file is dropped.
-fn lock_registry(nook: &NookDir) -> Result<File, Error> {
-    let write_error = |path: PathBuf| {
-        move |source| Error::failed(format!("could not write {}", path.display()), source)
-    };
-    nook.create()
-        .map_err(write_error(nook.root().to_path_buf()))?;
-    let lock_path = nook.projects_lock();
-    let lock = OpenOptions::new()
-        .create(true)
-        .write(true)
-        .truncate(false)
-        .mode(0o600)
-        .open(&lock_path)
-        .map_err(write_error(lock_path.clone()))?;
-    lock.lock().map_err(write_error(lock_path))?;
-    Ok(lock)
-}
-
 /// Replaces `path` with `contents` through a temporary file and a rename,
 /// then syncs the directory so that the rename survives a crash.
 fn write_atomically(path: &Path, contents: &[u8]) -> Result<(), Error> {
@@ -885,6 +865,7 @@ mod tests {
         internal_name_base, register, register_with, relocate, rename, unregister,
     };
     use crate::Error;
+    use crate::lock::ProjectLock;
     use crate::paths::NookDir;
 
     fn init_repo(dir: &Path) {
@@ -1800,6 +1781,26 @@ mod tests {
     }
 
     #[test]
+    fn a_date_that_is_an_unknown_key_survives_a_rename() {
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        let repo = temp.path().join("repo");
+        init_repo(&repo);
+        temp.register_project("app", &repo);
+        let text = std::fs::read_to_string(nook.projects_file()).unwrap();
+        std::fs::write(
+            nook.projects_file(),
+            format!("{}\nseen = 1979-05-27T07:32:00Z\n", text.trim_end()),
+        )
+        .unwrap();
+
+        rename(&nook, &name("app"), display("Shop")).unwrap();
+
+        let text = std::fs::read_to_string(nook.projects_file()).unwrap();
+        assert!(text.contains("seen = 1979-05-27T07:32:00Z"), "{text}");
+    }
+
+    #[test]
     fn a_path_written_by_hand_matches_through_a_symbolic_link() {
         let temp = TempHome::new();
         let nook = NookDir::new(temp.nook_dir());
@@ -1898,7 +1899,7 @@ mod tests {
         let repo = temp.path().join("repo");
         init_repo(&repo);
         let project = added(&nook, &repo, None);
-        let lock = super::lock_registry(&nook).unwrap();
+        let lock = ProjectLock::acquire(&nook.projects_lock()).unwrap();
         let (done, finished) = std::sync::mpsc::channel();
 
         std::thread::scope(|scope| {
@@ -1977,6 +1978,10 @@ mod tests {
             (
                 "[projects.app]\ngit_dir = \"/a\"\nname = 1",
                 "`projects.app.name`: invalid type: integer `1`",
+            ),
+            (
+                "[projects.app]\ngit_dir = \"/a\"\nname = 1979-05-27",
+                "`projects.app.name`: invalid type: ",
             ),
             (
                 "[projects.app]\ngit_dir = \"/a\"\nname = \" \"",

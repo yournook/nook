@@ -42,13 +42,13 @@ use std::time::SystemTime;
 use sha2::{Digest, Sha256};
 
 use crate::Error;
-use crate::branch::{BranchError, default_branch};
+use crate::branch::default_branch;
 use crate::event::{Event, RecordedEvent, RefChange, RefsChanged, StateChanged};
 use crate::git::{failure, run_git, without_logins};
 use crate::lock::ProjectLock;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
-use crate::task_git::{TaskGit, TaskGitError, file_error, read_if_exists};
+use crate::task_git::{TaskGit, file_error, read_if_exists};
 use crate::transition::Trigger;
 use crate::worktree::was_branch_deleted;
 
@@ -79,10 +79,10 @@ impl GitSettings {
             return Ok(());
         }
         let changes: Vec<String> = changes.iter().map(ToString::to_string).collect();
-        Err(TaskGitError::SettingsChanged {
-            changes: changes.join(", "),
-        }
-        .into())
+        Err(Error::other(format!(
+            "Git settings changed since the agent started: {}",
+            changes.join(", ")
+        )))
     }
 }
 
@@ -337,7 +337,7 @@ fn read_refs(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
         Ok(branch) => {
             refs.insert(DEFAULT_BRANCH.to_owned(), branch);
         }
-        Err(Error::Branch(BranchError::DefaultBranchNotFound)) => {}
+        Err(Error::DefaultBranchNotFound) => {}
         Err(error) => return Err(error),
     }
     Ok(refs)

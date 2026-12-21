@@ -5,12 +5,8 @@
 //! [`StateChanged`] values built here never describe a transition the table
 //! does not allow. The event store does not judge transitions itself.
 
-mod error;
-
 use std::fmt;
 use std::path::PathBuf;
-
-pub use error::TransitionError;
 
 use crate::Error;
 use crate::event::{Decision, Retry, StateChanged, TaskCreated, Verdict};
@@ -236,7 +232,10 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         Some(Dropped) => matches!(trigger, Retry | RetryAtLimit),
     };
     if !accepted {
-        return Err(TransitionError::InvalidTransition { from, trigger }.into());
+        return Err(crate::Error::other(format!(
+            "{} cannot take the trigger {trigger}",
+            describe_state(from)
+        )));
     }
     Ok(match trigger {
         Run | Retry | Fix | SlotFreed => Preparing,
@@ -265,6 +264,14 @@ pub fn transitions() -> impl Iterator<Item = (Option<TaskState>, Trigger, TaskSt
     })
 }
 
+/// Names the state a transition starts from; `None` is a task not yet created.
+fn describe_state(state: Option<TaskState>) -> String {
+    match state {
+        Some(state) => format!("a {state} task"),
+        None => "a new task".to_owned(),
+    }
+}
+
 /// Checks that `reason` says something, for the error of a transition.
 fn require_reason(
     from: Option<TaskState>,
@@ -272,7 +279,10 @@ fn require_reason(
     reason: String,
 ) -> Result<String, Error> {
     if reason.trim().is_empty() {
-        return Err(TransitionError::MissingReason { from, trigger }.into());
+        return Err(Error::other(format!(
+            "the trigger {trigger} for {} needs a reason",
+            describe_state(from)
+        )));
     }
     Ok(reason)
 }
@@ -435,7 +445,7 @@ mod tests {
     use proptest::prelude::*;
     use proptest::sample::select;
 
-    use super::{TransitionError, Trigger};
+    use super::Trigger;
     use crate::Error;
     use crate::event::{Decider, Decision, Event, StateChanged, TaskCreated, Verdict};
     use crate::paths::NookDir;
@@ -545,14 +555,11 @@ mod tests {
                 }
                 rejected += 1;
                 let error = apply(from, trigger).unwrap_err();
-                assert!(
-                    matches!(error, Error::Transition(TransitionError::InvalidTransition { from: f, trigger: t }) if f == from && t == trigger),
-                    "{from:?} on {trigger}: {error:?}"
+                let task = from.map_or("a new task".to_owned(), |from| format!("a {from} task"));
+                assert_eq!(
+                    error.to_string(),
+                    format!("{task} cannot take the trigger {trigger}")
                 );
-                let message = error.to_string();
-                let state = from.map_or("new", TaskState::as_str);
-                assert!(message.contains(state), "{message}");
-                assert!(message.contains(trigger.as_str()), "{message}");
             }
         }
         assert_eq!(
@@ -592,13 +599,13 @@ mod tests {
         for reason in ["", "  \n"] {
             let error =
                 StateChanged::new(Running, Trigger::AgentSucceeded, reason.to_owned()).unwrap_err();
-            assert!(matches!(
-                error,
-                Error::Transition(TransitionError::MissingReason {
-                    from: Some(Running),
-                    trigger: Trigger::AgentSucceeded
-                })
-            ));
+            assert_eq!(
+                error.to_string(),
+                format!(
+                    "the trigger {} for a running task needs a reason",
+                    Trigger::AgentSucceeded
+                )
+            );
             let error = TaskCreated::new(
                 Trigger::Run,
                 "b".to_owned(),
@@ -606,13 +613,10 @@ mod tests {
                 reason.to_owned(),
             )
             .unwrap_err();
-            assert!(matches!(
-                error,
-                Error::Transition(TransitionError::MissingReason {
-                    from: None,
-                    trigger: Trigger::Run
-                })
-            ));
+            assert_eq!(
+                error.to_string(),
+                format!("the trigger {} for a new task needs a reason", Trigger::Run)
+            );
         }
     }
 
@@ -654,29 +658,23 @@ mod tests {
             })
         };
         let error = StateChanged::decided(Passed, rejected("wrong")).unwrap_err();
-        assert!(matches!(
-            error,
-            Error::Transition(TransitionError::InvalidTransition {
-                from: Some(Passed),
-                trigger: Trigger::Reject
-            })
-        ));
+        assert_eq!(
+            error.to_string(),
+            "a passed task cannot take the trigger reject"
+        );
         let error = StateChanged::decided(NeedsReview, rejected(" ")).unwrap_err();
-        assert!(matches!(
-            error,
-            Error::Transition(TransitionError::MissingReason {
-                from: Some(NeedsReview),
-                trigger: Trigger::Reject
-            })
-        ));
+        assert_eq!(
+            error.to_string(),
+            format!("the trigger reject for a {NeedsReview} task needs a reason")
+        );
         let blank = Verdict::Approved {
             reason: Some(" ".to_owned()),
         };
         let error = StateChanged::decided(NeedsReview, decision(blank)).unwrap_err();
-        assert!(matches!(
-            error,
-            Error::Transition(TransitionError::MissingReason { .. })
-        ));
+        assert_eq!(
+            error.to_string(),
+            format!("the trigger approve for a {NeedsReview} task needs a reason")
+        );
     }
 
     #[test]
@@ -746,9 +744,10 @@ mod tests {
                     }
                     Err(error) => {
                         prop_assert_eq!(table_row(Some(state), trigger), None);
-                        let is_invalid_transition =
-                            matches!(error, Error::Transition(TransitionError::InvalidTransition { from: Some(from), .. }) if from == state);
-                        prop_assert!(is_invalid_transition);
+                        prop_assert_eq!(
+                            error.to_string(),
+                            format!("a {state} task cannot take the trigger {trigger}")
+                        );
                     }
                 }
             }

@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::WorktreeError;
 use super::clean::{branch_commit, delete_branch, has_worktree, remove_worktree, worktrees_on};
 use crate::Error;
 use crate::commit::commit;
@@ -124,10 +123,11 @@ pub(crate) fn drop_task(
     let _lock = ProjectLock::acquire(place.lock)?;
     let task = store.task(id)?;
     StateChanged::new(task.state, Trigger::Drop, "checking".to_owned()).map_err(|_| {
-        WorktreeError::NotDroppable {
-            id,
-            state: task.state,
-        }
+        Error::other(format!(
+            "task {id} is {}; only a task that is queued, needs review, passed, failed, or ended \
+             in an error can be dropped",
+            task.state
+        ))
     })?;
     let history = History::read(&store.events(id)?);
     let outcome = if task.state == TaskState::Queued && history.run == 1 {
@@ -295,14 +295,15 @@ fn untouched_copies(
     if edited.is_empty() {
         return Ok(ours);
     }
-    Err(WorktreeError::CopiesEdited {
-        path: task.worktree.clone(),
-        // A path may contain control characters, even a newline.
-        changes: edited
-            .iter()
-            .map(|path| path.to_string_lossy().replace(char::is_control, "?"))
-            .collect::<Vec<_>>()
-            .join("\n"),
-    }
-    .into())
+    // A path may contain control characters, even a newline.
+    let changes = edited
+        .iter()
+        .map(|path| path.to_string_lossy().replace(char::is_control, "?"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    Err(Error::other(format!(
+        "the worktree {} was not removed, because files that Nook copied into it were edited, and \
+         Nook does not commit those; copy what you need and delete them:\n{changes}",
+        task.worktree.display()
+    )))
 }

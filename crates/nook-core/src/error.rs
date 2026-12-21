@@ -17,22 +17,13 @@ use std::process::ExitStatus;
 #[error(transparent)]
 pub enum Error {
     // One line for each feature, sorted by name.
-    Branch(#[from] crate::branch::BranchError),
-    Changes(#[from] crate::changes::ChangesError),
     Config(#[from] crate::config::ConfigError),
     Daemon(#[from] crate::daemon::DaemonError),
     Environment(#[from] crate::environment::EnvironmentError),
     Logging(#[from] crate::logging::LoggingError),
-    Prepare(#[from] crate::worktree::PrepareError),
     Project(#[from] crate::project::ProjectError),
     PullRequest(#[from] crate::pull_request::PullRequestError),
-    Store(#[from] crate::store::StoreError),
     Supervisor(#[from] crate::supervisor::SupervisorError),
-    Task(#[from] crate::task::TaskError),
-    TaskGit(#[from] crate::task_git::TaskGitError),
-    TaskLog(#[from] crate::task_log::TaskLogError),
-    Transition(#[from] crate::transition::TransitionError),
-    Worktree(#[from] crate::worktree::WorktreeError),
 
     /// Anything that only people read: `text` says what did not work, or why a request
     /// was refused and what to do about it.
@@ -40,6 +31,29 @@ pub enum Error {
     Other {
         text: String,
         source: Option<Box<dyn std::error::Error + Send + Sync>>,
+    },
+    #[error("no task {id}")]
+    TaskNotFound {
+        id: crate::task::TaskId,
+    },
+    #[error(
+        "the local branch {branch:?} does not exist in this repository; if it is the \
+         worktree.base of nook.toml or ~/.nook/nook.toml, change it there"
+    )]
+    BranchNotFound {
+        branch: String,
+    },
+    #[error(
+        "could not determine the default branch: none of origin/HEAD, \
+         init.defaultBranch, main or master exists as a local branch"
+    )]
+    DefaultBranchNotFound,
+    /// The event store could not be created or used, which can be over when it is tried
+    /// again, such as on a full disk.
+    #[error("{what}")]
+    EventStore {
+        what: String,
+        source: Box<dyn std::error::Error + Send + Sync>,
     },
     /// The home directory of the current user could not be determined.
     #[error("could not find the home directory; set HOME to an absolute path")]

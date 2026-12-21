@@ -12,7 +12,7 @@ use crate::event::{Retry, StateChanged};
 use crate::project::{ProjectName, Registry};
 use crate::retry::{self, History};
 use crate::store::EventStore;
-use crate::task::{Task, TaskError, TaskId};
+use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
 
 /// Another run of the agent of a task that has ended.
@@ -77,14 +77,14 @@ impl Scheduler {
             retry::ensure_retryable(&store.task(id)?)?;
             let is_blank = prompt.is_some_and(|prompt| prompt.trim().is_empty());
             if is_blank && !history.created_interactive {
-                return Err(TaskError::PromptEmpty.into());
+                return Err(Error::other("the prompt is empty"));
             }
             let prompt = prompt.or(history.requests.first()).map(str::to_owned);
             let agent = config.agent(agent.or(history.agent.as_deref()))?;
             if history.created_interactive {
                 agent.check_interactive(prompt.is_some())?;
             } else if prompt.is_none() {
-                return Err(TaskError::PromptMissing { id }.into());
+                return Err(Error::other(format!("task {id} has no recorded prompt")));
             }
             Ok(Again {
                 triggers: (Trigger::Retry, Trigger::RetryAtLimit),

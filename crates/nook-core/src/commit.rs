@@ -36,7 +36,6 @@ use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged, curren
 use crate::store::EventStore;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
-use crate::task_log::TaskLogError;
 use crate::transition::Trigger;
 
 /// Without it, Git leaves out a submodule that has `ignore = all` in `.gitmodules`, which
@@ -105,8 +104,12 @@ async fn commit_and_record(
             let base_commit = bases.merged(&git, &base_commit)?;
             let recorded = commit(&git, &task, run, &base_commit, &prepared)?;
             let patch = git.diff(&base_commit, &recorded.commit)?;
-            write_private(&diff, &patch)
-                .map_err(|source| TaskLogError::WriteTaskDiff { path: diff, source })?;
+            write_private(&diff, &patch).map_err(|source| {
+                Error::failed(
+                    format!("could not write the diff {}", diff.display()),
+                    source,
+                )
+            })?;
             let summary = diff_summary(&git, base_commit, &recorded.commit)?;
             Ok::<_, Error>((recorded, summary))
         })

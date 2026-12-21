@@ -8,9 +8,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::WorktreeError;
 use crate::Error;
-use crate::branch::{BranchError, resolve_branch};
+use crate::branch::resolve_branch;
 use crate::event::{Event, StateChanged, WorktreePrepared, current_run};
 use crate::git::{failure, git, run, run_git, untracked_path};
 use crate::lock::ProjectLock;
@@ -148,10 +147,10 @@ fn cleanable(store: &EventStore, id: TaskId) -> Result<(Task, Trigger), Error> {
         Trigger::Clean
     };
     StateChanged::new(task.state, trigger, "checking".to_owned()).map_err(|_| {
-        WorktreeError::NotCleanable {
-            id,
-            state: task.state,
-        }
+        Error::other(format!(
+            "task {id} is {}; only a queued, passed, failed, or error task can be cleaned",
+            task.state
+        ))
     })?;
     Ok((task, trigger))
 }
@@ -177,7 +176,7 @@ fn remove_worktree_and_branch(
         Vec::new()
     };
     let base_commit = resolve_branch(repo, base)?;
-    let branch_commit = branch_commit.ok_or_else(|| BranchError::BranchNotFound {
+    let branch_commit = branch_commit.ok_or_else(|| Error::BranchNotFound {
         branch: task.branch.clone(),
     })?;
     let merged = git(
@@ -254,16 +253,16 @@ fn check_no_changes(
             .map(Path::to_path_buf)
             .collect())
     } else {
-        Err(WorktreeError::WorktreeDirty {
-            path: worktree.to_path_buf(),
-            // A path may contain control characters, even a newline.
-            changes: changes
-                .iter()
-                .map(|record| record.replace(char::is_control, "?"))
-                .collect::<Vec<_>>()
-                .join("\n"),
-        }
-        .into())
+        // A path may contain control characters, even a newline.
+        let changes = changes
+            .iter()
+            .map(|record| record.replace(char::is_control, "?"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        Err(Error::other(format!(
+            "the worktree {} has uncommitted changes and was not removed:\n{changes}",
+            worktree.display()
+        )))
     }
 }
 
@@ -283,7 +282,7 @@ fn last_prepared(store: &EventStore, id: TaskId) -> Result<Option<WorktreePrepar
 pub(super) fn branch_commit(repo: &Path, branch: &str) -> Result<Option<String>, Error> {
     match resolve_branch(repo, branch) {
         Ok(commit) => Ok(Some(commit)),
-        Err(Error::Branch(BranchError::BranchNotFound { .. })) => Ok(None),
+        Err(Error::BranchNotFound { .. }) => Ok(None),
         Err(error) => Err(error),
     }
 }

@@ -48,7 +48,6 @@ use crate::task::Task;
 
 mod clean;
 mod drop_task;
-mod error;
 pub(crate) mod event;
 mod prepare;
 pub(crate) mod protocol;
@@ -57,8 +56,7 @@ pub(crate) use clean::has_worktree;
 pub use clean::{Cleaned, KeptBecause, Outcome, clean};
 pub use drop_task::{DropOutcome, Dropped};
 pub(crate) use drop_task::{Place, close_merged, drop_task, was_branch_deleted};
-pub use error::WorktreeError;
-pub use prepare::{Preparation, PrepareError, prepare};
+pub use prepare::{Preparation, prepare};
 
 /// Creates the branch and the worktree of `task`, starting at the local
 /// branch `base`, and returns the full hash of the commit the branch starts at.
@@ -82,10 +80,10 @@ pub fn create(lock: &Path, repo: &Path, task: &Task, base: &str) -> Result<Strin
     ensure_free(&task.worktree)?;
     let branch_ref = format!("refs/heads/{}", task.branch);
     if git_line(repo, &["rev-parse", "--verify", "--quiet", &branch_ref])?.is_some() {
-        return Err(WorktreeError::BranchExists {
-            branch: task.branch.clone(),
-        }
-        .into());
+        return Err(Error::other(format!(
+            "the branch {:?} already exists, so the task was not started",
+            task.branch
+        )));
     }
     // The commit hash, not the branch name, so the start point cannot move
     // or be ambiguous.
@@ -118,10 +116,10 @@ pub(crate) fn restore(lock: &Path, repo: &Path, task: &Task) -> Result<(), Error
 fn ensure_free(worktree: &Path) -> Result<(), Error> {
     // `symlink_metadata` so that a dangling symlink counts as taken.
     if std::fs::symlink_metadata(worktree).is_ok() {
-        return Err(WorktreeError::WorktreeExists {
-            path: worktree.to_path_buf(),
-        }
-        .into());
+        return Err(Error::other(format!(
+            "{} already exists, so the task was not started",
+            worktree.display()
+        )));
     }
     Ok(())
 }
@@ -137,9 +135,8 @@ fn add<'a>(
             .recursive(true)
             .mode(0o700)
             .create(parent)
-            .map_err(|source| WorktreeError::CreateWorktreeDir {
-                path: parent.to_path_buf(),
-                source,
+            .map_err(|source| {
+                Error::failed(format!("could not create {}", parent.display()), source)
             })?;
     }
     let worktree = worktree.to_str().ok_or_else(|| Error::NonUtf8Path {

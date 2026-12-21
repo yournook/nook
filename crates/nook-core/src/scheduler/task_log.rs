@@ -5,7 +5,7 @@ use crate::Error;
 use crate::lock::ProjectLock;
 use crate::project::{ProjectName, Registry};
 use crate::task::TaskId;
-use crate::task_log::{self, TaskLogError};
+use crate::task_log;
 use crate::task_run::with_store;
 
 impl Scheduler {
@@ -36,7 +36,10 @@ impl Scheduler {
             let closed = if let Some(id) = id {
                 let state = store.task(id)?.state;
                 if !state.is_closed() {
-                    return Err(TaskLogError::NotClosed { id, state }.into());
+                    return Err(Error::other(format!(
+                        "task {id} is {state}; only the logs of a cleaned or dropped task can be \
+                         deleted"
+                    )));
                 }
                 vec![id]
             } else {

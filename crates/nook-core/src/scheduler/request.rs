@@ -11,7 +11,7 @@ use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
-use crate::task::{Task, TaskError, TaskTitle};
+use crate::task::{Task, TaskTitle};
 use crate::transition::Trigger;
 
 /// What the agent of a new task is started for.
@@ -135,7 +135,7 @@ impl Scheduler {
             title,
         } = new;
         if matches!(&work, Work::Prompt(prompt) if prompt.trim().is_empty()) {
-            return Err(TaskError::PromptEmpty.into());
+            return Err(Error::other("the prompt is empty"));
         }
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let limit = loaded.config.max_parallel;
@@ -220,14 +220,12 @@ mod tests {
 
     use super::{NewTask, Work};
     use crate::Error;
-    use crate::branch::BranchError;
     use crate::issue::Issue;
     use crate::paths::NookDir;
     use crate::project::ProjectName;
     use crate::scheduler::Scheduler;
     use crate::supervisor::Supervisor;
     use crate::task::{Task, TaskState};
-    use crate::worktree::WorktreeError;
 
     /// The project `app`, whose agent and gate do nothing.
     struct Fixture {
@@ -345,20 +343,14 @@ mod tests {
         let task = fixture.start(Some("mine"), "Fix the crash").await.unwrap();
         assert_eq!(task.branch, "mine");
         let again = fixture.start(Some("mine"), "Fix the crash").await;
-        assert!(
-            matches!(
-                again,
-                Err(Error::Worktree(WorktreeError::BranchInUse { .. }))
-            ),
-            "{again:?}"
+        assert_eq!(
+            again.unwrap_err().to_string(),
+            "the branch \"mine\" is already used by task 1"
         );
         let wrong = fixture.start(Some("a..b"), "Fix the crash").await;
-        assert!(
-            matches!(
-                wrong,
-                Err(Error::Branch(BranchError::InvalidBranchName { .. }))
-            ),
-            "{wrong:?}"
+        assert_eq!(
+            wrong.unwrap_err().to_string(),
+            "\"a..b\" is not a valid branch name"
         );
     }
 }

@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use crate::Error;
 use crate::bases::Bases;
-use crate::branch::{BranchError, resolve_branch};
+use crate::branch::resolve_branch;
 use crate::config::{LoadedConfig, Worktree};
 use crate::event::{Event, RecordedEvent, StateChanged, WorktreePrepared, current_run};
 use crate::git::git_line;
@@ -220,13 +220,11 @@ impl History {
                 Ok(_) => Ok(Found::Branch {
                     base_commit: base_commit.clone(),
                 }),
-                Err(Error::Branch(BranchError::BranchNotFound { branch })) => {
-                    Err(Error::other(format!(
-                        "the branch {branch:?} of the dropped task {} is gone, so the task cannot \
-                         run again",
-                        task.id
-                    )))
-                }
+                Err(Error::BranchNotFound { branch }) => Err(Error::other(format!(
+                    "the branch {branch:?} of the dropped task {} is gone, so the task cannot run \
+                     again",
+                    task.id
+                ))),
                 Err(error) => Err(error),
             };
         }

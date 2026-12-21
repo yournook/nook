@@ -15,7 +15,7 @@ use crate::prepared;
 use crate::project::{ProjectName, Registry};
 use crate::recheck::{self, Recheck};
 use crate::task::{Task, TaskId};
-use crate::task_git::{TaskGit, TaskGitError};
+use crate::task_git::{TaskGit, worktree_gone};
 use crate::transition::Trigger;
 use crate::worktree::has_worktree;
 
@@ -84,11 +84,7 @@ impl Scheduler {
         let repo = &registered.git_dir;
         ensure_at(repo, id, &task.branch, &recheck.commit, "rechecked")?;
         if !has_worktree(repo, &task)? || !task.worktree.exists() {
-            return Err(TaskGitError::WorktreeGone {
-                id,
-                path: task.worktree,
-            }
-            .into());
+            return Err(worktree_gone(id, &task.worktree));
         }
         // What the agent may have changed in the worktree is compared here, and
         // again when the run starts.

@@ -22,8 +22,6 @@ use serde::{Deserialize, Serialize};
 pub use settings::Settings;
 
 use crate::Error;
-#[cfg(doc)]
-use crate::branch::BranchError;
 use crate::branch::{default_branch, resolve_branch};
 use crate::event::millis;
 use crate::git::{git, git_line};
@@ -334,7 +332,7 @@ impl fmt::Display for ConfigIssue {
 ///
 /// # Errors
 ///
-/// Returns [`BranchError::BranchNotFound`] if `branch` is not a local branch. Also fails
+/// Returns [`Error::BranchNotFound`] if `branch` is not a local branch. Also fails
 /// if a file is not valid, if the one of the repository is not a regular file, if
 /// `~/.nook/nook.toml` cannot be read, and if git cannot be run.
 pub fn load(nook: &NookDir, repo: &Path, branch: &str) -> Result<LoadedConfig, Error> {
@@ -481,7 +479,6 @@ mod tests {
         Settings,
     };
     use crate::Error;
-    use crate::branch::BranchError;
     use crate::paths::NookDir;
 
     const MINIMAL: &str = r#"
@@ -1130,7 +1127,7 @@ mod tests {
         for branch in ["nope", "", "--all", "only-a-tag", "HEAD", "refs/heads/main"] {
             let error = load(dir.path(), branch).unwrap_err();
             assert!(
-                matches!(error, Error::Branch(BranchError::BranchNotFound { .. })),
+                matches!(error, Error::BranchNotFound { .. }),
                 "{branch:?}: {error}"
             );
         }

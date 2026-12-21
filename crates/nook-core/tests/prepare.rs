@@ -16,7 +16,7 @@ use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
-use nook_core::worktree::{self, Preparation, PrepareError};
+use nook_core::worktree::{self, Preparation};
 use nook_test_support::{
     TempHome, TestRepo, kill_process_group, live_processes_in_group, run_until_stopped,
 };
@@ -177,9 +177,10 @@ fn a_missing_copy_file_stops_the_task_before_setup() {
 
     let error = fixture.prepare().unwrap_err();
 
-    assert!(
-        matches!(&error, Error::Prepare(PrepareError::CopyFileMissing { path }) if path == Path::new("missing.env")),
-        "{error:?}"
+    assert_eq!(
+        error.to_string(),
+        "missing.env is listed in worktree.copy of nook.toml or ~/.nook/nook.toml but is missing \
+         from the repository"
     );
     let task = fixture.stored_task();
     assert_eq!(task.state, TaskState::Error);
@@ -236,9 +237,10 @@ fn a_missing_shared_directory_stops_the_task() {
 
     let error = fixture.prepare().unwrap_err();
 
-    assert!(
-        matches!(&error, Error::Prepare(PrepareError::SharedDirMissing { path }) if path == Path::new("node_modules")),
-        "{error:?}"
+    assert_eq!(
+        error.to_string(),
+        "node_modules is listed in worktree.shared of nook.toml or ~/.nook/nook.toml but is not a \
+         directory in the repository"
     );
     let task = fixture.stored_task();
     assert_eq!(task.state, TaskState::Error);
@@ -277,10 +279,7 @@ fn a_failing_setup_writes_its_logs_and_stops_the_task() {
 
     let error = fixture.prepare().unwrap_err();
 
-    assert!(
-        matches!(&error, Error::Prepare(PrepareError::SetupFailed { .. })),
-        "{error:?}"
-    );
+    assert_eq!(error.to_string(), "setup exited with code 3");
     let task = fixture.stored_task();
     assert_eq!(task.state, TaskState::Error);
     assert!(
@@ -342,10 +341,7 @@ fn a_setup_past_its_timeout_is_stopped_and_stops_the_task() {
 
     let error = fixture.prepare().unwrap_err();
 
-    assert!(
-        matches!(&error, Error::Prepare(PrepareError::SetupTimedOut { .. })),
-        "{error:?}"
-    );
+    assert_eq!(error.to_string(), "setup timed out after 1s");
     let task = fixture.stored_task();
     assert_eq!(task.state, TaskState::Error);
     assert_eq!(task.reason, "setup timed out after 1s");

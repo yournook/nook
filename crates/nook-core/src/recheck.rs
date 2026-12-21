@@ -17,7 +17,7 @@ use crate::decision::last_commit;
 use crate::event::{CheckOutcome, DiffSummary, Event, RecordedEvent, Verdict, current_run};
 use crate::judgment::EarlierCheck;
 use crate::limit::GateLimit;
-use crate::task::{Task, TaskError, TaskState};
+use crate::task::{Task, TaskState};
 
 /// What was recorded about the runs of a task that has ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,7 +47,7 @@ impl Recheck {
     /// started, which is so if it did not end. The commit of an earlier run does not
     /// count then, because the agent may have changed the worktree since.
     pub(crate) fn read(task: &Task, events: &[RecordedEvent]) -> Result<Self, Error> {
-        let missing = || TaskError::CommitMissing { id: task.id };
+        let missing = || Error::other(format!("task {} has no recorded commit", task.id));
         let agent_run = &events[last_agent_run(events)..];
         let changes = agent_run
             .iter()
@@ -270,7 +270,6 @@ mod tests {
     use std::time::{Duration, UNIX_EPOCH};
 
     use super::{Recheck, ensure_more_time_fits, ensure_recheckable, limits};
-    use crate::Error;
     use crate::config::{ConfigFile, Gate, OnFail, Worktree};
     use crate::event::{
         CheckOutcome, CheckResult, CommitRecorded, ConfigRecorded, Decider, Decision, DiffSummary,
@@ -278,8 +277,10 @@ mod tests {
     };
     use crate::limit::GateLimit;
     use crate::status;
-    use crate::task::{Task, TaskError, TaskId, TaskState};
+    use crate::task::{Task, TaskId, TaskState};
     use crate::transition::Trigger;
+
+    const NO_COMMIT: &str = "task 1 has no recorded commit";
 
     fn task(state: TaskState) -> Task {
         Task {
@@ -528,10 +529,7 @@ mod tests {
             verified()[1..].to_vec(),
         ] {
             let error = Recheck::read(&task(TaskState::Failed), &events(all)).unwrap_err();
-            assert!(
-                matches!(error, Error::Task(TaskError::CommitMissing { .. })),
-                "{error:?}"
-            );
+            assert_eq!(error.to_string(), NO_COMMIT);
         }
     }
 
@@ -625,10 +623,7 @@ mod tests {
 
         for run in [2, 3] {
             all.push(talk());
-            assert!(matches!(
-                read(&all),
-                Err(Error::Task(TaskError::CommitMissing { .. }))
-            ));
+            assert_eq!(read(&all).unwrap_err().to_string(), NO_COMMIT);
             all.push(back());
             let recheck = read(&all).unwrap();
             assert_eq!((&*recheck.commit, recheck.run), ("c0ffee", run));

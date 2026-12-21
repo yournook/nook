@@ -66,10 +66,8 @@ use crate::paths::NookDir;
 #[cfg(doc)]
 use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
-use crate::store::{EventStore, StoreError};
+use crate::store::EventStore;
 use crate::supervisor::Supervisor;
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_run::{TaskRun, with_store};
 use crate::terminal::{self, Host, Terminal};
@@ -232,7 +230,7 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there
+    /// Returns [`ProjectError::ProjectNotFound`] and [`Error::TaskNotFound`] if there
     /// is no such project or task. Also fails if a newer nook has migrated the event
     /// store.
     ///
@@ -520,11 +518,7 @@ impl Scheduler {
                 .await
                 .expect("using the event store does not panic");
             let error = match result {
-                Err(
-                    error @ Error::Store(
-                        StoreError::CreateDatabase { .. } | StoreError::Database { .. },
-                    ),
-                ) => error,
+                Err(error @ Error::EventStore { .. }) => error,
                 result => return result,
             };
             // Once only, because the log may be on the same full disk.

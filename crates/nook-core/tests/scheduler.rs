@@ -20,7 +20,6 @@ use nook_core::scheduler::Scheduler;
 use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
-use nook_core::task_git::TaskGitError;
 use nook_core::terminal::TerminalSize;
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Outcome};
@@ -810,9 +809,13 @@ async fn a_retry_is_refused_if_a_worktree_that_was_never_ready_is_gone() {
         .retry(fixture.project.clone(), id, None, None);
     let error = retried.await.unwrap_err();
 
-    assert!(
-        matches!(&error, Error::TaskGit(TaskGitError::WorktreeGone { id: gone, path }) if *gone == id && *path == task.worktree),
-        "{error:?}"
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "the worktree {} of task {id} is gone, or is no longer a worktree of this repository, so \
+             the task cannot run again",
+            task.worktree.display()
+        )
     );
     assert_eq!(fixture.store.events(id).unwrap(), events);
 }
@@ -873,9 +876,14 @@ async fn a_recheck_is_refused_if_the_worktree_is_only_partly_there() {
         let rechecked = fixture.scheduler.recheck(project, id, Vec::new()).await;
 
         let error = rechecked.unwrap_err();
-        assert!(
-            matches!(&error, Error::TaskGit(TaskGitError::WorktreeGone { id: gone, path }) if *gone == id && *path == task.worktree),
-            "listed: {is_listed}, {error:?}"
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "the worktree {} of task {id} is gone, or is no longer a worktree of this repository, so \
+                 the task cannot run again",
+                task.worktree.display()
+            ),
+            "listed: {is_listed}"
         );
         assert_eq!(fixture.states(), [TaskState::Failed]);
     }

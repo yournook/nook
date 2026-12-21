@@ -1,20 +1,17 @@
 //! Preparing a worktree: copying files, linking directories, and running
 //! `worktree.setup`.
 
-mod error;
-
 use std::fs::{self, DirBuilder};
 use std::io;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
-pub use error::PrepareError;
 use tokio::process::Command;
 
 use crate::Error;
 use crate::config;
 use crate::environment::Environment;
-use crate::error::describe;
+use crate::error::{describe, describe_exit};
 use crate::event::{StateChanged, WorktreePrepared};
 use crate::prepared;
 use crate::project::ProjectName;
@@ -149,10 +146,11 @@ fn copy_file(repo: &Path, worktree: &Path, entry: &Path) -> Result<(), Error> {
     match fs::metadata(&source) {
         Ok(_) => {}
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Err(PrepareError::CopyFileMissing {
-                path: entry.to_path_buf(),
-            }
-            .into());
+            return Err(Error::other(format!(
+                "{} is listed in worktree.copy of nook.toml or ~/.nook/nook.toml but is missing \
+                 from the repository",
+                entry.display()
+            )));
         }
         Err(error) => return Err(prepare_error(entry, error)),
     }
@@ -170,10 +168,11 @@ fn link_directory(repo: &Path, worktree: &Path, entry: &Path) -> Result<(), Erro
         Err(error) => return Err(prepare_error(entry, error)),
     };
     if !is_dir {
-        return Err(PrepareError::SharedDirMissing {
-            path: entry.to_path_buf(),
-        }
-        .into());
+        return Err(Error::other(format!(
+            "{} is listed in worktree.shared of nook.toml or ~/.nook/nook.toml but is not a \
+             directory in the repository",
+            entry.display()
+        )));
     }
     let link = worktree.join(entry);
     if prepared::is_link_to(&link, &target) {
@@ -185,11 +184,10 @@ fn link_directory(repo: &Path, worktree: &Path, entry: &Path) -> Result<(), Erro
 }
 
 fn prepare_error(entry: &Path, source: io::Error) -> Error {
-    PrepareError::PrepareWorktree {
-        path: entry.to_path_buf(),
+    Error::failed(
+        format!("could not prepare {} in the worktree", entry.display()),
         source,
-    }
-    .into()
+    )
 }
 
 fn create_parent(path: &Path) -> io::Result<()> {
@@ -221,10 +219,10 @@ async fn run_setup(
     ended.stopped?;
     match ended.end? {
         End::Exited(status) if status.success() => Ok(()),
-        End::Exited(status) => Err(PrepareError::SetupFailed { status }.into()),
+        End::Exited(status) => Err(Error::other(format!("setup {}", describe_exit(status)))),
         End::Interrupted | End::Finished => Err(Error::Interrupted {
             step: "setup".to_owned(),
         }),
-        End::TimedOut => Err(PrepareError::SetupTimedOut { timeout }.into()),
+        End::TimedOut => Err(Error::other(format!("setup timed out after {timeout:?}"))),
     }
 }

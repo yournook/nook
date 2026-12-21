@@ -13,7 +13,7 @@ use crate::event::Retry;
 use crate::fix::{self, Fault, FixPlan};
 use crate::project::{ProjectError, ProjectName};
 use crate::status;
-use crate::task::{Task, TaskError, TaskId};
+use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
 
 impl Scheduler {
@@ -75,7 +75,7 @@ impl Scheduler {
             this.run_again(&project, id, |store, history, config| {
                 fix::ensure_still(&status::details(store, &logs, id)?, &confirmed)?;
                 if prompt.trim().is_empty() {
-                    return Err(TaskError::PromptEmpty.into());
+                    return Err(Error::other("the prompt is empty"));
                 }
                 let agent = config.agent(agent.as_deref().or(history.agent.as_deref()))?;
                 let what: Vec<String> = confirmed.iter().map(Fault::to_string).collect();
@@ -100,7 +100,7 @@ impl Scheduler {
         match self.ask_about(project, id) {
             Err(
                 error @ (Error::Project(ProjectError::ProjectNotFound { .. })
-                | Error::Task(TaskError::TaskNotFound { .. })),
+                | Error::TaskNotFound { .. }),
             ) => Err(error),
             Err(error) => {
                 tracing::warn!(

@@ -3,8 +3,6 @@
 //!
 //! Only local refs are used and nothing is fetched.
 
-mod error;
-
 use std::path::Path;
 
 use unicode_normalization::UnicodeNormalization;
@@ -15,8 +13,6 @@ use crate::config::Config;
 use crate::git::{git_line, run, run_git};
 use crate::issue::Issue;
 use crate::task::TaskId;
-
-pub use error::BranchError;
 
 /// The longest name that is made from a title. With a number after it, the message
 /// that a task was created still fits into a row of 80 columns.
@@ -38,11 +34,7 @@ impl BranchName {
     ///
     /// Fails if the name is not valid or git cannot be run.
     pub fn parse(repo: &Path, name: &str) -> Result<Self, Error> {
-        let invalid = || {
-            Error::from(BranchError::InvalidBranchName {
-                branch: name.to_owned(),
-            })
-        };
+        let invalid = || Error::other(format!("{name:?} is not a valid branch name"));
         if name.starts_with('-') {
             return Err(invalid());
         }
@@ -162,7 +154,7 @@ pub(crate) fn known_names(repo: &Path) -> Result<Vec<String>, Error> {
 ///
 /// # Errors
 ///
-/// Returns [`BranchError::DefaultBranchNotFound`] if no default branch can be determined.
+/// Returns [`Error::DefaultBranchNotFound`] if no default branch can be determined.
 /// Also fails if git cannot be run.
 pub fn base_branch(repo: &Path, config: &Config) -> Result<String, Error> {
     match &config.worktree.base {
@@ -179,7 +171,7 @@ pub fn base_branch(repo: &Path, config: &Config) -> Result<String, Error> {
 ///
 /// # Errors
 ///
-/// Returns [`BranchError::DefaultBranchNotFound`] if none of them exists. Also fails if
+/// Returns [`Error::DefaultBranchNotFound`] if none of them exists. Also fails if
 /// git cannot be run.
 pub fn default_branch(repo: &Path) -> Result<String, Error> {
     let origin_head = git_line(
@@ -202,15 +194,13 @@ pub fn default_branch(repo: &Path) -> Result<String, Error> {
             return Ok(name);
         }
     }
-    Err(BranchError::DefaultBranchNotFound.into())
+    Err(Error::DefaultBranchNotFound)
 }
 
 /// Resolves the local branch `branch` to the full hash of its commit.
 pub(crate) fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error> {
-    let not_found = || {
-        Error::from(BranchError::BranchNotFound {
-            branch: branch.to_owned(),
-        })
+    let not_found = || Error::BranchNotFound {
+        branch: branch.to_owned(),
     };
     if branch.is_empty() || branch.starts_with('-') {
         return Err(not_found());
@@ -224,7 +214,7 @@ pub(crate) fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error>
 ///
 /// # Errors
 ///
-/// Returns [`BranchError::BranchNotFound`] if the branch is gone. Also fails if it points
+/// Returns [`Error::BranchNotFound`] if the branch is gone. Also fails if it points
 /// elsewhere or git cannot be run.
 pub(crate) fn ensure_at(
     repo: &Path,
@@ -237,14 +227,10 @@ pub(crate) fn ensure_at(
     if current == checked {
         return Ok(());
     }
-    Err(BranchError::BranchMoved {
-        id,
-        branch: branch.to_owned(),
-        checked: checked.to_owned(),
-        current,
-        action,
-    }
-    .into())
+    Err(Error::other(format!(
+        "the branch {branch:?} of task {id} points to {current}, but the commit that was checked \
+         is {checked}, so the task was not {action}"
+    )))
 }
 
 #[cfg(test)]
@@ -253,7 +239,7 @@ mod tests {
 
     use nook_test_support::{TempHome, TestRepo, git};
 
-    use super::{BranchError, BranchName, default_branch};
+    use super::{BranchName, default_branch};
     use crate::Error;
     use crate::issue::Issue;
     use crate::task::TaskId;
@@ -279,9 +265,9 @@ mod tests {
         let repo = TestRepo::init(home.path().join("repo"));
         for name in ["-x", "a..b", "@{-1}", "foo.lock", "", "a b"] {
             let error = BranchName::parse(repo.path(), name).unwrap_err();
-            assert!(
-                matches!(&error, Error::Branch(BranchError::InvalidBranchName { branch }) if branch == name),
-                "{name:?} gave {error:?}"
+            assert_eq!(
+                error.to_string(),
+                format!("{name:?} is not a valid branch name")
             );
         }
     }
@@ -408,7 +394,7 @@ mod tests {
         git(dir.path(), &["branch", "-m", "master", "trunk"]);
         assert!(matches!(
             default_branch(dir.path()),
-            Err(Error::Branch(BranchError::DefaultBranchNotFound))
+            Err(Error::DefaultBranchNotFound)
         ));
         git(dir.path(), &["config", "init.defaultBranch", "trunk"]);
         assert_eq!(default_branch(dir.path()).unwrap(), "trunk");

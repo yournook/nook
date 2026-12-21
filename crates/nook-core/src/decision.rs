@@ -16,7 +16,7 @@ use crate::lock::ProjectLock;
 use crate::store::EventStore;
 #[cfg(doc)]
 use crate::subscription::TaskOverview;
-use crate::task::{Task, TaskError, TaskId, TaskState};
+use crate::task::{Task, TaskId, TaskState};
 
 /// Records that a person decided `verdict` about task `id`, which moves it to
 /// Passed or Failed.
@@ -65,7 +65,8 @@ pub fn decide(
              look at the results of run {last} and decide again"
         )));
     }
-    let commit = last_commit(&events).ok_or(TaskError::CommitMissing { id })?;
+    let commit = last_commit(&events)
+        .ok_or_else(|| Error::other(format!("task {id} has no recorded commit")))?;
     if matches!(verdict, Verdict::Approved { .. }) {
         ensure_at(repo, id, &task.branch, &commit, "approved")?;
     }

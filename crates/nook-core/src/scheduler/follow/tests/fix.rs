@@ -5,7 +5,6 @@ use super::*;
 use crate::Error;
 use crate::event::Verdict;
 use crate::fix::{Fault, FixPlan};
-use crate::task::TaskError;
 
 const NOTHING_TO_FIX: &str = "there is nothing left to fix about task 1, so no agent was started";
 
@@ -313,7 +312,7 @@ async fn a_blank_prompt_is_refused() {
 
     let refused = fixture.fix(check_failed(), " \n").await;
 
-    assert!(matches!(refused, Err(Error::Task(TaskError::PromptEmpty))));
+    assert_eq!(refused.unwrap_err().to_string(), "the prompt is empty");
     assert_eq!(fixture.task().task.state, TaskState::Passed);
 }
 

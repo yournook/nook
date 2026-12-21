@@ -142,8 +142,7 @@ fn add(repo: &Path, options: &[&str], worktree: &Path, start: &str) -> Result<()
         .args(["worktree", "add", "--quiet"])
         .args(options)
         .args([worktree, start])
-        .bytes()
-        .map(drop)
+        .run()
 }
 
 /// The working tree that the repository with the Git directory `git_dir` was

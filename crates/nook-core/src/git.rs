@@ -176,6 +176,11 @@ impl Git {
         }
     }
 
+    /// Runs git for what it does.
+    pub(crate) fn run(self) -> Result<(), Error> {
+        self.bytes().map(drop)
+    }
+
     /// What git prints, as text.
     pub(crate) fn text(self) -> Result<String, Error> {
         self.bytes()

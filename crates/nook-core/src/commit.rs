@@ -138,7 +138,7 @@ pub(crate) fn commit(
 ) -> Result<CommitRecorded, Error> {
     git.ensure_on_branch(&task.branch)?;
     git.read("HEAD")?;
-    git.git(["add", "--all"]).bytes()?;
+    git.git(["add", "--all"]).run()?;
     git.leave_out(prepared)?;
     git.refuse_new_repositories(base_commit)?;
 
@@ -154,7 +154,7 @@ pub(crate) fn commit(
             "--message",
             &message(task, run),
         ])
-        .bytes()?;
+        .run()?;
     }
     git.publish_index()?;
     let commit = git.head()?;

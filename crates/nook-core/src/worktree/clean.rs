@@ -188,9 +188,7 @@ fn remove_worktree_and_branch(
 /// of another one, only the alias is deleted.
 pub(super) fn delete_branch(repo: &Path, branch: &str, commit: &str) -> Result<(), Error> {
     let name = format!("refs/heads/{branch}");
-    git(repo, ["update-ref", "--no-deref", "-d", &name, commit])
-        .bytes()
-        .map(drop)
+    git(repo, ["update-ref", "--no-deref", "-d", &name, commit]).run()
 }
 
 /// Removes `worktree`, with the files and links at `untracked_prepared` in it. Git
@@ -205,7 +203,7 @@ pub(super) fn remove_worktree(
         .to_str()
         .ok_or_else(|| Error::non_utf8_path(worktree))?;
     prepared::set_aside(worktree, untracked_prepared, || {
-        git(repo, ["worktree", "remove", name]).bytes().map(drop)
+        git(repo, ["worktree", "remove", name]).run()
     })
 }
 

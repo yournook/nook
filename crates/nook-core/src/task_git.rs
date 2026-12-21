@@ -198,7 +198,7 @@ impl TaskGit {
     /// Fills the index with `commit`. Entries that stay the same keep what is
     /// known about their files.
     pub(crate) fn read(&self, commit: &str) -> Result<(), Error> {
-        self.git(["read-tree", "--reset", commit]).bytes().map(drop)
+        self.git(["read-tree", "--reset", commit]).run()
     }
 
     /// The commit that is checked out.
@@ -248,7 +248,7 @@ impl TaskGit {
                     "--",
                     path,
                 ])
-                .bytes()?;
+                .run()?;
             }
         }
         Ok(())
@@ -277,7 +277,7 @@ impl TaskGit {
                     .env("GIT_OBJECT_DIRECTORY", &objects)
                     .env(ALTERNATES, &repository)
             };
-            git(&["add", "--all"]).bytes()?;
+            git(&["add", "--all"]).run()?;
             self.leave_out(prepared)?;
             let tree = git(&["write-tree"]).text()?;
             Ok(tree.trim().to_owned())
@@ -459,7 +459,7 @@ impl TaskGit {
         };
         remove(&index)?;
         let found = (|| {
-            git(&["read-tree", commit]).bytes()?;
+            git(&["read-tree", commit]).run()?;
             // Reads the files. Exits with status 1 if one of them differs.
             git(&["update-index", "-q", "--refresh"]).find()?;
             let modified = git(&["diff-files", "--name-only", "-z"]).entries()?;

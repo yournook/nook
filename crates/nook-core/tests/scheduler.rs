@@ -279,6 +279,48 @@ async fn a_raised_limit_applies_to_the_tasks_that_already_wait() {
     assert_eq!(fixture.history(), (vec![1, 2, 3, 4], 3));
 }
 
+/// A queued task has waited longer than the user who asks for a recheck, so it takes
+/// the slot that a raised limit gives.
+#[tokio::test]
+async fn a_queued_task_takes_a_free_slot_before_a_recheck() {
+    use TaskState::{Error, Failed, Preparing, Queued, Running};
+    let fixture = Fixture::new(1);
+    let path = fixture.repo.path().join("nook.toml");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let failing = text.replace("command = \"true\"", "command = \"false\"");
+    fixture.repo.write_nook_toml(&failing);
+    fixture.repo.commit("fail the checks");
+    fixture.let_agent_succeed();
+    let checked = fixture.request().await;
+    fixture.wait_for(&[Failed]).await;
+    let _ = FakeAgent::new()
+        .step(Step::WaitForFile(fixture.home.path().join("gate")))
+        .exit(1)
+        .write_to(fixture.home.path());
+    fixture.request().await;
+    fixture.request().await;
+    fixture.wait_for(&[Failed, Running, Queued]).await;
+    fixture
+        .repo
+        .write_nook_toml(&failing.replace("max_parallel = 1", "max_parallel = 2"));
+    fixture.repo.commit("raise the limit");
+
+    let recheck = fixture
+        .scheduler
+        .recheck(fixture.project.clone(), checked.id, Vec::new());
+
+    assert_eq!(
+        recheck.await.unwrap_err().to_string(),
+        "all 2 slots of the project are in use, so the task was not rechecked; try again when a \
+         task has ended"
+    );
+    let states = fixture.states();
+    assert_eq!(states[..2], [Failed, Running]);
+    assert!(matches!(states[2], Preparing | Running), "{states:?}");
+    fixture.open_gate();
+    fixture.wait_for(&[Failed, Error, Error]).await;
+}
+
 #[tokio::test]
 async fn the_changes_of_a_successful_agent_are_committed_before_the_task_ends() {
     let fixture = Fixture::new(1);

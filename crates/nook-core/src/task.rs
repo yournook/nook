@@ -258,9 +258,11 @@ pub struct Task {
     /// been created. It tells where a task that ended in an error stopped.
     pub previous_state: Option<TaskState>,
     /// The check that runs now, if one does. Only a Verifying task has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub running_check: Option<CheckStarted>,
     /// The check that waits for that of another task, if one does. A task has never
     /// both this and a `running_check`.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub waiting_check: Option<Box<CheckWaiting>>,
     /// Whether every check that ended since the checks began last has passed, or `None` if
     /// none has ended.
@@ -273,19 +275,23 @@ pub struct Task {
     /// What GitHub said about that pull request last, if it was asked already.
     pub pull_request_status: Option<PullRequestStatus>,
     /// Why that is old, if GitHub does not answer anymore.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub pull_request_unreachable: Option<PullRequestUnreachable>,
     /// Why Nook did not push the commit on its own, if it tried and failed.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub push_failed: Option<PushFailed>,
     /// The issue that the user started the task from, as they read it.
     pub issue: Option<Issue>,
     /// The title that the user gave the task, if they did. [`Task::title`] is never
     /// missing.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub given_title: Option<TaskTitle>,
     /// The first line of the last note that an agent left, until a person decides about
     /// the task.
     pub note: Option<String>,
     /// What the agent or the check that runs is doing, or `None` if none runs. No event says
     /// it: only the daemon that runs it knows.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub activity: Option<Activity>,
 }
 

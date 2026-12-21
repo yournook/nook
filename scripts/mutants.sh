@@ -78,9 +78,10 @@ finish() {
     # This script itself does not count as a process of the run.
     exec 9>&-
     # In a process group of its own, because Nook kills the group of a gate some
-    # seconds after it asked it to stop.
+    # seconds after it asked it to stop. Bash and its child both create that group, and the
+    # one that comes second can print that it was not permitted, which changes nothing.
     set -m
-    clean_up </dev/null >/dev/null 2>&1 &
+    { clean_up </dev/null >/dev/null 2>&1 & } 2>/dev/null
     set +m
     wait $! || true
     if [ -e "$run" ]; then

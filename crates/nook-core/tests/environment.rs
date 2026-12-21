@@ -213,7 +213,7 @@ async fn checks_and_agents_see_the_task_variables_and_only_checks_their_own() {
     std::fs::create_dir(&worktree).unwrap();
     let shell = stand_in_shell(home.path(), PROFILE);
     // A daemon that a check of another nook started can inherit these.
-    let stale = ["NOOK_DIFF", "NOOK_CHECK_DIR"]
+    let stale = ["NOOK_DIFF", "NOOK_CHECK_DIR", "NOOK_STOPPED_CHECK_DIR"]
         .map(|name| (name.to_owned(), "/stale".to_owned()))
         .into();
     let environment = Environment::from_shell(&shell, DEADLINE)
@@ -222,7 +222,8 @@ async fn checks_and_agents_see_the_task_variables_and_only_checks_their_own() {
         .with_overrides(&stale);
     let project: ProjectName = "demo".parse().unwrap();
     let diff = home.path().join("42.diff");
-    let dir = home.path().join("check-1.files");
+    let dir = home.path().join("run-2/check-1.files");
+    let stopped = home.path().join("check-1.files");
     let task = TaskVariables {
         id: TaskId::new(42).unwrap(),
         worktree: &worktree,
@@ -230,10 +231,19 @@ async fn checks_and_agents_see_the_task_variables_and_only_checks_their_own() {
         branch: "feature/login",
         check: None,
     };
+    let check_variables = CheckVariables {
+        diff: &diff,
+        dir: &dir,
+        stopped: None,
+    };
     let for_check = TaskVariables {
+        check: Some(check_variables),
+        ..task
+    };
+    let going_on = TaskVariables {
         check: Some(CheckVariables {
-            diff: &diff,
-            dir: &dir,
+            stopped: Some(&stopped),
+            ..check_variables
         }),
         ..task
     };
@@ -252,12 +262,16 @@ async fn checks_and_agents_see_the_task_variables_and_only_checks_their_own() {
             .collect()
     };
 
-    let check: BTreeMap<String, String> = output_of(&environment, &for_check, "env")
-        .await
-        .lines()
-        .filter_map(|line| line.split_once('='))
-        .map(|(name, value)| (name.to_owned(), value.to_owned()))
-        .collect();
+    let env_of = async |variables| -> BTreeMap<String, String> {
+        output_of(&environment, variables, "env")
+            .await
+            .lines()
+            .filter_map(|line| line.split_once('='))
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .collect()
+    };
+    let check = env_of(&for_check).await;
+    let goes_on = env_of(&going_on).await;
     let agent = FakeAgent::new().step(Step::RecordEnv).write_to(home.path());
     let mut command = Command::new(agent.path());
     command.current_dir(&worktree);
@@ -269,6 +283,9 @@ async fn checks_and_agents_see_the_task_variables_and_only_checks_their_own() {
     expected.insert("NOOK_DIFF".to_owned(), diff.display().to_string());
     expected.insert("NOOK_CHECK_DIR".to_owned(), dir.display().to_string());
     assert_eq!(task_variables(check), expected);
+    let stopped = stopped.display().to_string();
+    expected.insert("NOOK_STOPPED_CHECK_DIR".to_owned(), stopped);
+    assert_eq!(task_variables(goes_on), expected);
 }
 
 /// The clock stands still until the script runs, so the time that the script

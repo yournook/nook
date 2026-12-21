@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":37}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":38}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
@@ -89,6 +89,7 @@ use crate::engine::{Command, Engine};
 use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
 use crate::fix::{Fault, FixPlan};
 use crate::issue::{Issue, OpenIssues};
+use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
@@ -101,7 +102,7 @@ use crate::usage::{Usage, Watcher};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 37;
+pub const PROTOCOL_VERSION: u32 = 38;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -280,6 +281,11 @@ pub enum Request {
         project: ProjectName,
         /// The ID of the task.
         task: TaskId,
+        /// The new limits of the gates that did not finish in the last run, for this
+        /// task only. If there are any, only the checks without a result in that run
+        /// run again, and the others keep theirs.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        more_time: Vec<GateLimit>,
     },
     /// Runs the agent of a task that failed, ended in an error, or was dropped
     /// again, in the worktree of the task, and returns at once. It answers [`Response::Task`]
@@ -887,7 +893,15 @@ impl Session {
                 task,
                 verdict,
             },
-            Request::RecheckTask { project, task } => Command::RecheckTask { project, task },
+            Request::RecheckTask {
+                project,
+                task,
+                more_time,
+            } => Command::RecheckTask {
+                project,
+                task,
+                more_time,
+            },
             Request::RetryTask {
                 project,
                 task,
@@ -1044,6 +1058,7 @@ mod tests {
     };
     use crate::fix::{Fault, FaultReport, FixPlan};
     use crate::issue::{Issue, OpenIssue, OpenIssues};
+    use crate::limit::GateLimit;
     use crate::note::LastMessage;
     use crate::note_issue::IssueDraft;
     use crate::pull_request::{
@@ -1169,6 +1184,15 @@ mod tests {
             Request::RecheckTask {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
+                more_time: Vec::new(),
+            },
+            Request::RecheckTask {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+                more_time: vec![GateLimit {
+                    name: "mutants".to_owned(),
+                    timeout: Duration::from_mins(90),
+                }],
             },
             sample_retry(None, None),
             sample_retry(Some("fix the lint"), Some("plain")),
@@ -1438,6 +1462,10 @@ mod tests {
                 },
             ],
             unfinished_checks: sample_unfinished(),
+            limits: vec![GateLimit {
+                name: "mutants".to_owned(),
+                timeout: Duration::from_mins(90),
+            }],
             risk: Some(sample_risk()),
             signals: sample_signals(),
             decision: Some(Decision {
@@ -1511,6 +1539,8 @@ mod tests {
             commit: "c0ffee".to_owned(),
             config_commit: "c0f1".to_owned(),
             env_hash: "e1".to_owned(),
+            timeout: Some(Duration::from_secs(60)),
+            taken_from: Some(1),
         }
     }
 
@@ -1589,6 +1619,19 @@ mod tests {
                 decision: None,
                 retry: None,
                 interrupted: false,
+                more_time: Vec::new(),
+            }),
+            Event::StateChanged(StateChanged {
+                from: TaskState::NeedsReview,
+                to: TaskState::Verifying,
+                reason: "the user gave more time: \"mutants\" 90m".to_owned(),
+                decision: None,
+                retry: None,
+                interrupted: false,
+                more_time: vec![GateLimit {
+                    name: "mutants".to_owned(),
+                    timeout: Duration::from_mins(90),
+                }],
             }),
             Event::CheckStarted(CheckStarted {
                 name: "test".to_owned(),
@@ -1657,6 +1700,7 @@ mod tests {
                 }),
                 retry: None,
                 interrupted: false,
+                more_time: Vec::new(),
             }),
             Event::ConfigRecorded(sample_config()),
             Event::RiskJudged(sample_risk()),
@@ -1675,6 +1719,7 @@ mod tests {
                     fix: Vec::new(),
                 }),
                 interrupted: false,
+                more_time: Vec::new(),
             }),
             Event::StateChanged(StateChanged {
                 from: TaskState::Passed,
@@ -1688,6 +1733,7 @@ mod tests {
                     fix: sample_faults(),
                 }),
                 interrupted: false,
+                more_time: Vec::new(),
             }),
             Event::PullRequestRecorded(sample_pull_request()),
             Event::PullRequestObserved(Box::new(sample_status())),
@@ -1700,6 +1746,7 @@ mod tests {
                 decision: None,
                 retry: None,
                 interrupted: false,
+                more_time: Vec::new(),
             }),
             Event::StateChanged(StateChanged {
                 from: TaskState::Running,
@@ -1708,6 +1755,7 @@ mod tests {
                 decision: None,
                 retry: None,
                 interrupted: true,
+                more_time: Vec::new(),
             }),
             Event::IssueOpened(sample_issue_opened()),
         ];

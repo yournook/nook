@@ -1435,6 +1435,7 @@ mod tests {
             decision: None,
             retry: None,
             interrupted: false,
+            more_time: Vec::new(),
         }
     }
 
@@ -1452,6 +1453,8 @@ mod tests {
             commit: "c0ffee".to_owned(),
             config_commit: "ba5e".to_owned(),
             env_hash: "e1".to_owned(),
+            timeout: None,
+            taken_from: None,
         }
     }
 

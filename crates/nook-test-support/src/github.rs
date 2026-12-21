@@ -68,6 +68,12 @@ graphql)
         cat "$dir/fails" >&2
         exit 1
     fi
+    case "$request" in
+    *mergeCommitAllowed*)
+        printf '{"data":{"repository":%s}}' "$(cat "$dir/merge-methods")"
+        exit
+        ;;
+    esac
     none='{"pageInfo":{},"nodes":[]}'
     separator=''
     base=$(in_app rev-parse refs/heads/main)
@@ -107,6 +113,22 @@ graphql)
     page="${4##*=}"
     if [ -e "$dir/issues/$page.json" ]; then cat "$dir/issues/$page.json"; else echo '[]'; fi
     ;;
+'repos/yournook/app/issues/'*'/comments')
+    [ "$5 $6 $7 $8" = '--method POST --input -' ]
+    request=$(cat)
+    if [ -e "$dir/refuses-comments" ]; then
+        echo "gh: $(cat "$dir/refuses-comments") (HTTP 403)" >&2
+        exit 1
+    fi
+    pull=${4%/comments}
+    pull="$dir/pulls/${pull##*/}"
+    if [ ! -e "$pull.json" ] || [ -e "$pull.state" ]; then
+        echo 'gh: Not Found (HTTP 404)' >&2
+        exit 1
+    fi
+    printf '%s\n' "$request" >> "$pull.written"
+    printf '%s' "$request"
+    ;;
 'repos/yournook/app/issues/'*)
     issue="$dir/issues/issue-${4##*/}.json"
     if [ ! -e "$issue" ]; then
@@ -145,6 +167,47 @@ graphql)
     printf '%s' "$request" > "$dir/pulls/$number.request"
     printf '{"number":%s,"html_url":"https://github.com/yournook/app/pull/%s","title":%s}' \
         "$number" "$number" "$title" | tee "$dir/pulls/$number.json"
+    ;;
+'repos/yournook/app/pulls/'*'/merge')
+    [ "$5 $6 $7 $8" = '--method PUT --input -' ]
+    request=$(cat)
+    pull=${4%/merge}
+    pull="$dir/pulls/${pull##*/}"
+    if [ -e "$dir/refuses-merges" ]; then
+        echo "gh: $(cat "$dir/refuses-merges") (HTTP 405)" >&2
+        exit 1
+    fi
+    if [ -e "$dir/push-before-merge" ]; then
+        in_app update-ref "refs/heads/$(cat "$pull.head")" "$(cat "$dir/push-before-merge")"
+    fi
+    head=$(in_app rev-parse "refs/heads/$(cat "$pull.head")")
+    case "$request" in
+    *"\"sha\":\"$head\""*) ;;
+    *)
+        echo 'gh: Head branch was modified. Review and try the merge again. (HTTP 409)' >&2
+        exit 1
+        ;;
+    esac
+    tree=$(in_app merge-tree --write-tree main "$head")
+    set -- -p main -m 'Merged by nook'
+    case "$request" in *'"merge_method":"merge"'*) set -- "$@" -p "$head" ;; esac
+    commit=$(in_app -c user.name=GitHub -c user.email=github@example.com commit-tree "$tree" "$@")
+    in_app update-ref refs/heads/main "$commit"
+    printf '%s\n' "$request" >> "$dir/merges"
+    printf '%s' "$head" > "$pull.merged-head"
+    printf MERGED > "$pull.state"
+    printf '{"sha":"%s","merged":true}' "$commit"
+    ;;
+'repos/yournook/app/pulls/'*)
+    [ "$5 $6 $7 $8" = '--method PATCH --input -' ]
+    [ "$(cat)" = '{"state":"closed"}' ]
+    if [ -e "$dir/refuses-closes" ]; then
+        echo "gh: $(cat "$dir/refuses-closes") (HTTP 403)" >&2
+        exit 1
+    fi
+    pull="$dir/pulls/${4##*/}"
+    printf CLOSED > "$pull.state"
+    cat "$pull.json"
     ;;
 *)
     echo 'gh: Not Found (HTTP 404)' >&2
@@ -220,7 +283,9 @@ impl FakeGitHub {
         }
         let profile = PROFILE.replace("{dir}", path);
         fs::write(home.join(".profile"), profile).expect("the profile should be written");
-        Self { dir }
+        let github = Self { dir };
+        github.allow_merges([true; 3], "MERGE");
+        github
     }
 
     /// The directory of the repository.
@@ -504,6 +569,73 @@ impl FakeGitHub {
     /// Panics if the file cannot be written.
     pub fn close(&self, number: u64) {
         fs::write(self.part(number, "state"), "CLOSED").expect("the state should be written");
+    }
+
+    /// Sets whether the repository allows a merge commit, a squash, and a rebase, and which
+    /// of them is the default: `MERGE`, `SQUASH`, or `REBASE`.
+    pub fn allow_merges(&self, [merge, squash, rebase]: [bool; 3], default: &str) {
+        let methods = json!({
+            "mergeCommitAllowed": merge,
+            "squashMergeAllowed": squash,
+            "rebaseMergeAllowed": rebase,
+            "viewerDefaultMergeMethod": default,
+        });
+        self.set("merge-methods", Some(&methods.to_string()));
+    }
+
+    /// The JSON of every merge that `gh` was asked for and GitHub did.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a request is not JSON.
+    #[must_use]
+    pub fn merges(&self) -> Vec<Value> {
+        let parse = |line: String| serde_json::from_str(&line).expect("it should be JSON");
+        self.lines("merges").into_iter().map(parse).collect()
+    }
+
+    /// Refuses to merge a pull request through `gh` and says `why`, until it is `None`.
+    pub fn refuse_merges(&self, why: Option<&str>) {
+        self.set("refuses-merges", why);
+    }
+
+    /// Refuses to close a pull request through `gh` and says `why`, until it is `None`.
+    pub fn refuse_closes(&self, why: Option<&str>) {
+        self.set("refuses-closes", why);
+    }
+
+    /// Refuses to write a comment through `gh` and says `why`, until it is `None`.
+    pub fn refuse_comments(&self, why: Option<&str>) {
+        self.set("refuses-comments", why);
+    }
+
+    /// The comments that `gh` wrote on pull request `number` while it was open.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a request is not JSON with a text.
+    #[must_use]
+    pub fn comments(&self, number: u64) -> Vec<String> {
+        let body = |line: String| {
+            let request: Value = serde_json::from_str(&line).expect("it should be JSON");
+            let body = request["body"].as_str().expect("it should have a text");
+            body.to_owned()
+        };
+        let lines = self.lines(&format!("pulls/{number}.written"));
+        lines.into_iter().map(body).collect()
+    }
+
+    /// Lets another commit reach `branch` just before GitHub looks at a merge, and returns
+    /// that commit.
+    #[must_use]
+    pub fn push_before_merge(&self, branch: &str) -> String {
+        let repo = self.repository();
+        let tree = format!("{branch}^{{tree}}");
+        let author = ["-c", "user.name=Mika", "-c", "user.email=mika@example.com"];
+        let commit = ["commit-tree", &tree, "-p", branch, "-m", "Unseen"];
+        let commit = git(&repo, &[&author[..], &commit[..]].concat());
+        self.set("push-before-merge", Some(&commit));
+        commit
     }
 
     /// Lets every question about pull requests fail with `why`, until it is `None`.

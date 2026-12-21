@@ -19,9 +19,9 @@ use nook_core::note_issue::IssueDraft;
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::Response;
 use nook_core::pull_request::{
-    Comment, Conflict, Mergeability, Plan, Problem, PullRequestCheck, PullRequestCheckOutcome,
-    PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
-    Target,
+    Comment, Conflict, MergeMethod, MergePlan, MergeTarget, Mergeability, Plan, Problem,
+    PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
+    PullRequestUnreachable, Review, ReviewVerdict, Rules, Target,
 };
 use nook_core::status::{
     AgentReport, CheckReport, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
@@ -585,6 +585,22 @@ pub(crate) fn plan(id: u64, open: Option<u64>) -> Box<Plan> {
                - gates: ✓ format ✓ lint ✓ test ✓ mutation\n\
                - approved: nothing needed a person\n"
             .to_owned(),
+    })
+}
+
+/// What a merge of pull request 40 would be, with every method.
+pub(crate) fn merge_plan() -> Box<MergePlan> {
+    Box::new(MergePlan {
+        target: MergeTarget {
+            repository: "yournook/app".to_owned(),
+            number: 40,
+            base: "main".to_owned(),
+            commit: "c0de".to_owned(),
+        },
+        title: "Use the new logger in the mailer".to_owned(),
+        checks: 3,
+        reviews: with_review(github(), "mika", ReviewVerdict::Approved, false).reviews,
+        methods: vec![MergeMethod::Squash, MergeMethod::Merge, MergeMethod::Rebase],
     })
 }
 
@@ -1936,6 +1952,10 @@ pub(crate) fn press_keys(app: &mut App, keys: &str) {
         Some(Ask::Plan { form, task, .. }) => {
             let plan = Ok(plan(task.get(), None));
             app.answered(Answer::Plan { form, plan });
+        }
+        Some(Ask::MergePlan { form, .. }) => {
+            let plan = Ok(merge_plan());
+            app.answered(Answer::MergePlan { form, plan });
         }
         _ => {}
     }

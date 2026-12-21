@@ -13,9 +13,9 @@
           │ Approve, reject, drop  │ I           Opens an issue from a note.                                 │·PR ────╯
           │ Talking to the agent   │ review      If it asks for changes, or a check fails, the task needs    │
           │ GitHub                 │             you. t lets the agent fix it, i talks to it.                │
-          │ Agents                 │ merge       You do it on GitHub. Then nook closes the task.             │
-          │ Keys                   │ #40         A number of GitHub. Task 18 is one of nook.                 │
-          │                        │                                                                         │
+          │ Agents                 │ m           Merges it, once you confirm.                                │
+          │ Keys                   │ X           Only closes it. The task stays.                             │
+          │                        │ #40         A number of GitHub. Task 18 is one of nook.                 │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -227,20 +227,22 @@
 15:11-34 on panel
 15:35-35 line on panel
 15:36-36 on panel
-15:37-41 yellow on panel bold
-15:42-108 on panel
+15:37-37 yellow on panel bold
+15:38-108 on panel
 15:109-109 blue on panel
 16:10-10 blue on panel
 16:11-34 on panel
 16:35-35 line on panel
 16:36-36 on panel
-16:37-39 yellow on panel bold
-16:40-108 on panel
+16:37-37 yellow on panel bold
+16:38-108 on panel
 16:109-109 blue on panel
 17:10-10 blue on panel
 17:11-34 on panel
 17:35-35 line on panel
-17:36-108 on panel
+17:36-36 on panel
+17:37-39 yellow on panel bold
+17:40-108 on panel
 17:109-109 blue on panel
 18:10-10 blue on panel
 18:11-34 on panel

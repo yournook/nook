@@ -12,7 +12,7 @@ use std::time::Duration;
 use nook_core::config::OnFail;
 use nook_core::event::PullRequest;
 use nook_core::protocol::Response;
-use nook_core::pull_request::PullRequestState;
+use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskId;
 use ratatui::buffer::Buffer;
@@ -27,7 +27,8 @@ use crate::fixtures::{
     managing, mika_asks_for_changes, no_plan, no_project, note_screens, open, press_keys,
     pull_request, pull_request_of_a_retry, put, ready_pull_requests, render, results,
     review_details, second_gate_failed, talking_like_the_design, tell, test_fails_on_github,
-    text_like_the_design, third_gate_runs, usage, verifying, waits_for_the_user,
+    text_like_the_design, third_gate_runs, usage, verifying, waits_for_the_user, with_check,
+    with_review,
 };
 use crate::parts::control;
 use crate::reader::{Results, Source};
@@ -169,6 +170,10 @@ fn pull_request_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str,
     let details = |name, status| (name, review_details(scheme, size, status));
     let closed = in_state(github(), PullRequestState::Closed);
     let fix = |status, keys| after(review_details(scheme, size, status), keys);
+    let approved = || {
+        let passed = with_check(github(), "test", PullRequestCheckOutcome::Passed);
+        with_review(passed, "mika", ReviewVerdict::Approved, false)
+    };
     vec![
         ("pull-request-retry", pull_request_of_a_retry(scheme, size)),
         ("fix-pull-request", fix(failed_and_in_conflict(), "t")),
@@ -180,6 +185,13 @@ fn pull_request_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str,
             render(&mut app, size.0, size.1);
             app
         }),
+        details("details-pull-request-ready", approved()),
+        details("details-pull-request-running", {
+            let running = PullRequestCheckOutcome::Running;
+            with_check(github(), "test", running)
+        }),
+        ("merge", fix(approved(), "m")),
+        ("close", fix(approved(), "XAnother way is better.")),
         details("details-pull-request-changes", mika_asks_for_changes()),
         details("details-pull-request-failed", test_fails_on_github()),
         details("details-pull-request-conflict", main_moved_on()),

@@ -1,6 +1,6 @@
  nook app  ? help                   5 need you  4/4 running  1 queued  3 closed
  ┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                    merging stays with you ┃
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                               m merges it ┃
  ┃ ✓ ready  PR #40 ✓ ready to merge                            tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked  from GitHub                                                       │┃
@@ -19,9 +19,9 @@
  ┃│ checks on GitHub  none                                                   │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-5 of 9 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   i talk   D drop   tab next   O GitHub     j k move ┃
+ ┃  space keys   q close   m merge   i talk   X close PR   D drop   tab next  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk   D drop   n new   o task
+  space keys   enter open   m merge   i talk   X close PR   D drop   n new
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -86,10 +86,9 @@
 2:29-29 line
 2:31-31 green
 2:33-34 green
-2:55-61 dim
-2:63-67 dim
-2:69-72 dim
-2:74-76 dim
+2:66-66 dim
+2:68-73 dim
+2:75-76 dim
 2:78-78 green
 3:1-1 green
 3:2-2 on panel
@@ -198,25 +197,23 @@
 21:25-25 on panel
 21:26-26 on surface
 21:27-27 yellow on surface bold
-21:28-33 on surface
-21:34-34 on panel
-21:35-35 on surface
-21:36-36 yellow on surface bold
-21:37-42 on surface
-21:43-43 on panel
-21:44-44 on surface
-21:45-47 yellow on surface bold
-21:48-53 on surface
-21:54-54 on panel
-21:55-55 on surface
-21:56-56 yellow on surface bold
-21:57-64 on surface
-21:65-68 on panel
-21:69-69 dim on panel
-21:70-70 on panel
-21:71-71 dim on panel
-21:72-72 on panel
-21:73-76 dim on panel
+21:28-34 on surface
+21:35-35 on panel
+21:36-36 on surface
+21:37-37 yellow on surface bold
+21:38-43 on surface
+21:44-44 on panel
+21:45-45 on surface
+21:46-46 yellow on surface bold
+21:47-56 on surface
+21:57-57 on panel
+21:58-58 on surface
+21:59-59 yellow on surface bold
+21:60-65 on surface
+21:66-66 on panel
+21:67-67 on surface
+21:68-70 yellow on surface bold
+21:71-76 on surface
 21:77-77 on panel
 21:78-78 green
 22:1-78 green
@@ -236,24 +233,32 @@
 23:27-27 on #252536
 23:28-28 #6b635b on #252536 bold
 23:29-29 on #252536
-23:30-33 #5b5e73 on #252536
-23:34-34 on #252536
-23:35-35 on #1c1c2b
-23:36-36 on #252536
-23:37-37 #6b635b on #252536 bold
-23:38-38 on #252536
-23:39-42 #5b5e73 on #252536
-23:43-43 on #252536
-23:44-44 on #1c1c2b
-23:45-45 on #252536
-23:46-46 #6b635b on #252536 bold
-23:47-47 on #252536
-23:48-50 #5b5e73 on #252536
-23:51-51 on #252536
-23:52-52 on #1c1c2b
-23:53-53 on #252536
-23:54-54 #6b635b on #252536 bold
-23:55-55 on #252536
-23:56-59 #5b5e73 on #252536
-23:60-60 on #252536
-23:61-79 on #1c1c2b
+23:30-34 #5b5e73 on #252536
+23:35-35 on #252536
+23:36-36 on #1c1c2b
+23:37-37 on #252536
+23:38-38 #6b635b on #252536 bold
+23:39-39 on #252536
+23:40-43 #5b5e73 on #252536
+23:44-44 on #252536
+23:45-45 on #1c1c2b
+23:46-46 on #252536
+23:47-47 #6b635b on #252536 bold
+23:48-48 on #252536
+23:49-53 #5b5e73 on #252536
+23:54-54 on #252536
+23:55-56 #5b5e73 on #252536
+23:57-57 on #252536
+23:58-58 on #1c1c2b
+23:59-59 on #252536
+23:60-60 #6b635b on #252536 bold
+23:61-61 on #252536
+23:62-65 #5b5e73 on #252536
+23:66-66 on #252536
+23:67-67 on #1c1c2b
+23:68-68 on #252536
+23:69-69 #6b635b on #252536 bold
+23:70-70 on #252536
+23:71-73 #5b5e73 on #252536
+23:74-74 on #252536
+23:75-79 on #1c1c2b

@@ -13,7 +13,7 @@ use nook_core::limit::{self, GateLimit};
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
 use nook_core::protocol::{Request, Response};
-use nook_core::pull_request::Plan;
+use nook_core::pull_request::{MergeMethod, MergePlan, Plan, reviews_said};
 use nook_core::status::{StepLog, TaskReport};
 use nook_core::task::{TaskId, TaskState};
 use nook_core::task_log::SETTLED;
@@ -456,6 +456,95 @@ fn plan_summary(plan: &Plan, draft: bool) -> String {
         return facts;
     }
     format!("{facts}\ntext\n{}", status::indented(&plan.body))
+}
+
+/// Merges the pull request of the task `id` of the project of the current directory if
+/// its number is `number`, with `method` or else the default of the repository. Says what
+/// is merged how before it is done, and what became of the task afterwards.
+pub fn merge(id: TaskId, number: Option<u64>, method: Option<MergeMethod>) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let mut connection = client::connect(&nook)?;
+    let request = Request::PlanMerge {
+        project: project.clone(),
+        task: id,
+    };
+    let plan = match connection.request(&request)? {
+        Response::MergePlan(plan) => *plan,
+        other => return Err(client::unexpected(other)),
+    };
+    let open = plan.target.number;
+    match number {
+        Some(number) if number == open => {}
+        Some(number) => {
+            bail!("nothing was merged: the pull request of task {id} is #{open} and not #{number}")
+        }
+        None => bail!(
+            "nothing was merged: name the pull request with `--pr {open}` to merge #{open} \"{}\" into {}",
+            one_line(&plan.title),
+            one_line(&plan.target.base)
+        ),
+    }
+    let Some(method) = method.or(plan.methods.first().copied()) else {
+        bail!("nothing was merged: the repository allows no way of merging");
+    };
+    if !plan.methods.contains(&method) {
+        let allowed: Vec<&str> = plan.methods.iter().map(|known| known.as_str()).collect();
+        bail!(
+            "nothing was merged: the repository does not allow {method}, but {}",
+            allowed.join(", ")
+        );
+    }
+    terminal::print(&merge_summary(&plan, method))?;
+    let task = connection.request_task(&Request::MergePullRequest {
+        project,
+        task: id,
+        target: plan.target,
+        method,
+    })?;
+    terminal::print(&if task.state == TaskState::Merged {
+        format!("\nmerged pull request #{open} and closed task {id}\n")
+    } else {
+        format!("\nmerged pull request #{open}, and task {id} is still open\n")
+    })
+}
+
+/// What is merged where and how, and what GitHub says about it.
+fn merge_summary(plan: &MergePlan, method: MergeMethod) -> String {
+    let target = &plan.target;
+    let facts = [
+        ["repository", &target.repository],
+        [
+            "pull request",
+            &format!("#{} {}", target.number, plan.title),
+        ],
+        ["into", &target.base],
+        ["commit", &target.commit],
+        ["checks", &plan.checks_said()],
+        ["review", &reviews_said(&plan.reviews)],
+        ["method", method.as_str()],
+    ];
+    status::table("", &facts.map(|fact| fact.map(one_line)))
+}
+
+/// Closes the pull request of the task `id` of the project of the current directory
+/// without a merge, with `reason` as a comment there, and says so.
+pub fn close_pull_request(id: TaskId, reason: Option<String>) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let mut connection = client::connect(&nook)?;
+    let details = connection.task_details(project.clone(), id)?;
+    let Some(open) = details.pull_request else {
+        bail!("task {id} has no open pull request");
+    };
+    connection.request_task(&Request::ClosePullRequest {
+        project,
+        task: id,
+        number: open.number,
+        reason,
+    })?;
+    println!("closed pull request #{} of task {id}", open.number);
+    Ok(())
 }
 
 /// Records the decision `verdict` about the task `id` of the project of the

@@ -89,7 +89,10 @@ impl GitHub<'_> {
         self.read(&format!("actions/jobs/{job}/logs"))
     }
 
-    fn graphql<T: for<'de> Deserialize<'de>>(&self, request: &Value) -> Result<T, Error> {
+    pub(super) fn graphql<T: for<'de> Deserialize<'de>>(
+        &self,
+        request: &Value,
+    ) -> Result<T, Error> {
         let args = ["graphql", "--input", "-"];
         let output = self.call(&args, request.to_string().as_bytes())?;
         // `gh` fails also if only one of the pull requests cannot be read.

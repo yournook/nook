@@ -1,7 +1,7 @@
  nook app  ? help                                                           5 need you  4/4 running  1 queued  3 closed
                      │
   Pr┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 3
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                                                      merging stays with you ┃──
+    ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                                                                 m merges it ┃──
 ▌ 1 ┃ ✓ ready  PR #40 ✓ ready to merge                                                              tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… ┃
     ┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃  ┃
@@ -26,12 +26,12 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃───╮
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  i Talk to the agent                                                                                         ┃   │
+    ┃  m Merge   i Talk to the agent                                                                               ┃   │
     ┃                                                                                                              ┃s  │
-    ┃  space keys   q close   D drop   tab next   O GitHub                  j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   X close PR   D drop   tab next   O GitHub     j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   i talk   D drop   n new   o task
+  space keys   enter open   m merge   i talk   X close PR   D drop   n new   o task
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -99,10 +99,9 @@
 3:32-32 line
 3:34-34 green
 3:36-37 green
-3:92-98 dim
-3:100-104 dim
-3:106-109 dim
-3:111-113 dim
+3:103-103 dim
+3:105-110 dim
+3:112-113 dim
 3:115-115 green
 3:116-117 #4e6356
 4:0-0 hover on #252536
@@ -299,17 +298,22 @@
 27:116-118 on #1c1c2b
 27:119-119 #4e6356 on #1c1c2b
 28:4-4 green
-28:6-6 on mauve
-28:7-7 ink on mauve bold
-28:8-8 on mauve
-28:9-12 ink on mauve bold
-28:13-13 on mauve
-28:14-15 ink on mauve bold
+28:6-6 on green
+28:7-7 ink on green bold
+28:8-8 on green
+28:9-13 ink on green bold
+28:14-14 on green
 28:16-16 on mauve
-28:17-19 ink on mauve bold
-28:20-20 on mauve
-28:21-25 ink on mauve bold
+28:17-17 ink on mauve bold
+28:18-18 on mauve
+28:19-22 ink on mauve bold
+28:23-23 on mauve
+28:24-25 ink on mauve bold
 28:26-26 on mauve
+28:27-29 ink on mauve bold
+28:30-30 on mauve
+28:31-35 ink on mauve bold
+28:36-36 on mauve
 28:115-115 green
 28:116-118 on #1c1c2b
 28:119-119 #4e6356 on #1c1c2b
@@ -330,16 +334,20 @@
 30:28-28 on panel
 30:29-29 on surface
 30:30-30 yellow on surface bold
-30:31-36 on surface
-30:37-37 on panel
-30:38-38 on surface
-30:39-41 yellow on surface bold
-30:42-47 on surface
-30:48-48 on panel
-30:49-49 on surface
-30:50-50 yellow on surface bold
-30:51-58 on surface
-30:59-75 on panel
+30:31-40 on surface
+30:41-41 on panel
+30:42-42 on surface
+30:43-43 yellow on surface bold
+30:44-49 on surface
+30:50-50 on panel
+30:51-51 on surface
+30:52-54 yellow on surface bold
+30:55-60 on surface
+30:61-61 on panel
+30:62-62 on surface
+30:63-63 yellow on surface bold
+30:64-71 on surface
+30:72-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
 30:78-78 dim on panel
@@ -382,24 +390,38 @@
 33:27-27 on #252536
 33:28-28 #6b635b on #252536 bold
 33:29-29 on #252536
-33:30-33 #5b5e73 on #252536
-33:34-34 on #252536
-33:35-35 on #1c1c2b
-33:36-36 on #252536
-33:37-37 #6b635b on #252536 bold
-33:38-38 on #252536
-33:39-42 #5b5e73 on #252536
-33:43-43 on #252536
-33:44-44 on #1c1c2b
-33:45-45 on #252536
-33:46-46 #6b635b on #252536 bold
-33:47-47 on #252536
-33:48-50 #5b5e73 on #252536
-33:51-51 on #252536
-33:52-52 on #1c1c2b
-33:53-53 on #252536
-33:54-54 #6b635b on #252536 bold
-33:55-55 on #252536
-33:56-59 #5b5e73 on #252536
-33:60-60 on #252536
-33:61-119 on #1c1c2b
+33:30-34 #5b5e73 on #252536
+33:35-35 on #252536
+33:36-36 on #1c1c2b
+33:37-37 on #252536
+33:38-38 #6b635b on #252536 bold
+33:39-39 on #252536
+33:40-43 #5b5e73 on #252536
+33:44-44 on #252536
+33:45-45 on #1c1c2b
+33:46-46 on #252536
+33:47-47 #6b635b on #252536 bold
+33:48-48 on #252536
+33:49-53 #5b5e73 on #252536
+33:54-54 on #252536
+33:55-56 #5b5e73 on #252536
+33:57-57 on #252536
+33:58-58 on #1c1c2b
+33:59-59 on #252536
+33:60-60 #6b635b on #252536 bold
+33:61-61 on #252536
+33:62-65 #5b5e73 on #252536
+33:66-66 on #252536
+33:67-67 on #1c1c2b
+33:68-68 on #252536
+33:69-69 #6b635b on #252536 bold
+33:70-70 on #252536
+33:71-73 #5b5e73 on #252536
+33:74-74 on #252536
+33:75-75 on #1c1c2b
+33:76-76 on #252536
+33:77-77 #6b635b on #252536 bold
+33:78-78 on #252536
+33:79-82 #5b5e73 on #252536
+33:83-83 on #252536
+33:84-119 on #1c1c2b

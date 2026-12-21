@@ -2,7 +2,8 @@
 //!
 //! Nook pushes only what the gates ran on: the recorded commit, named by its hash,
 //! and only while the branch still points to it. It pushes to `origin`, never
-//! forces, and never merges.
+//! forces, and never merges on its own. The user can have Nook merge or close a pull
+//! request, see [`end`].
 //!
 //! GitHub is asked through `gh`, the GitHub CLI, which brings the login. `git` and
 //! `gh` run with the environment of the login shell and without that of the
@@ -17,6 +18,7 @@
 //! twice.
 
 mod answer;
+mod end;
 mod readiness;
 mod status;
 
@@ -48,12 +50,15 @@ use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 
 pub(crate) use answer::BATCH;
+pub use end::{MergeMethod, MergePlan, MergeTarget};
+pub(crate) use end::{merge_target, to_close, to_merge};
 pub(crate) use readiness::readiness;
 pub use readiness::{Checks, Open, Readiness, Stop};
 pub(crate) use status::problems;
 pub use status::{
     Comment, Conflict, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome,
     PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
+    reviews_said,
 };
 
 /// The remote that Nook pushes to.
@@ -649,19 +654,24 @@ impl GitHub<'_> {
         path: &str,
         input: Option<&Value>,
     ) -> Result<T, Error> {
+        match input {
+            Some(input) => self.send("POST", path, input),
+            None => parsed(&self.read(path)?),
+        }
+    }
+
+    /// Sends `input` to `path` of the repository with the HTTP method `method`.
+    fn send<T: for<'de> Deserialize<'de>>(
+        &self,
+        method: &str,
+        path: &str,
+        input: &Value,
+    ) -> Result<T, Error> {
         let path = format!("repos/{}/{path}", self.repository);
-        let mut args = vec![path.as_str()];
-        if input.is_some() {
-            args.extend(["--method", "POST", "--input", "-"]);
-        }
-        let input = input.map_or_else(String::new, Value::to_string);
-        let output = self.call(&args, input.as_bytes())?;
-        if let Some(error) = self.failure(&output) {
-            return Err(error);
-        }
-        serde_json::from_slice(&output.stdout).map_err(|error| Error::GitHub {
-            detail: format!("the answer cannot be read: {error}"),
-        })
+        let args = [&path, "--method", method, "--input", "-"];
+        let output = self.call(&args, input.to_string().as_bytes())?;
+        self.failure(&output)
+            .map_or_else(|| parsed(&output.stdout), Err)
     }
 
     /// Asks for `path` of the repository, which is not JSON.
@@ -717,6 +727,13 @@ impl GitHub<'_> {
             },
         })
     }
+}
+
+/// The JSON that GitHub answered.
+fn parsed<T: for<'de> Deserialize<'de>>(answer: &[u8]) -> Result<T, Error> {
+    serde_json::from_slice(answer).map_err(|error| Error::GitHub {
+        detail: format!("the answer cannot be read: {error}"),
+    })
 }
 
 /// `text` as a value in the query of a URL.

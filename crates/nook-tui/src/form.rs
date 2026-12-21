@@ -11,7 +11,7 @@ use nook_core::note_issue::IssueDraft;
 use nook_core::pattern::PathPattern;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
-use nook_core::pull_request::Plan;
+use nook_core::pull_request::{MergeMethod, MergePlan, Plan};
 use nook_core::status::TaskReport;
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
@@ -51,7 +51,10 @@ impl Purpose {
     pub(crate) fn has_one_line(self) -> bool {
         matches!(
             self,
-            Self::Act(Action::Approve | Action::Drop | Action::PullRequest, _)
+            Self::Act(
+                Action::Approve | Action::Drop | Action::PullRequest | Action::Close,
+                _
+            )
         )
     }
 }
@@ -68,6 +71,8 @@ pub(crate) enum Row {
     Scope,
     /// Whether the pull request is a draft.
     Draft,
+    /// How the pull request is merged.
+    Method,
     /// What the user looks for among the issues.
     Find,
     /// The title of an issue.
@@ -95,6 +100,9 @@ pub(crate) struct Form {
     /// The agent that the user chose.
     chosen: Option<String>,
     pub(crate) pull_request: ForPullRequest,
+    pub(crate) merge: ForMerge,
+    /// The number of the pull request that the dialog closes.
+    pub(crate) closes: Option<u64>,
     pub(crate) fix: ForFix,
     pub(crate) issue: ForIssue,
     /// Where the text of a new task comes from.
@@ -124,6 +132,41 @@ pub(crate) struct ForPullRequest {
     /// Whether that was drawn.
     pub(crate) is_shown: bool,
     pub(crate) draft: bool,
+}
+
+/// What only the dialog for a merge has.
+#[derive(Debug, Default)]
+pub(crate) struct ForMerge {
+    /// What would be merged, or why nothing can be, once GitHub has answered.
+    pub(crate) plan: Option<Result<Box<MergePlan>, String>>,
+    /// Whether that was drawn.
+    pub(crate) is_shown: bool,
+    /// How the user wants it merged, if they chose that.
+    pub(crate) chosen: Option<MergeMethod>,
+}
+
+impl ForMerge {
+    /// How the repository allows a merge, with the default first.
+    pub(crate) fn methods(&self) -> &[MergeMethod] {
+        match &self.plan {
+            Some(Ok(plan)) => &plan.methods,
+            _ => &[],
+        }
+    }
+
+    /// The place of the method that is marked, among [`Self::methods`].
+    pub(crate) fn at(&self) -> usize {
+        let mut methods = self.methods().iter();
+        let chosen = methods.position(|method| Some(*method) == self.chosen);
+        chosen.unwrap_or(0)
+    }
+
+    fn turn(&mut self, forward: bool) {
+        let count = self.methods().len();
+        let by = if forward { 1 } else { count.saturating_sub(1) };
+        let next = (self.at() + by).checked_rem(count);
+        self.chosen = next.map(|at| self.methods()[at]);
+    }
 }
 
 /// What only the dialog for a fix has.
@@ -198,6 +241,8 @@ impl Form {
             agents: None,
             chosen: None,
             pull_request: ForPullRequest::default(),
+            merge: ForMerge::default(),
+            closes: None,
             fix: ForFix::default(),
             issue: ForIssue::default(),
             way: Way::Write,
@@ -224,16 +269,20 @@ impl Form {
             Purpose::New => &[Row::Text, Row::Agent, Row::Talk, Row::Branch, Row::Scope],
             Purpose::Act(Action::Retry, _) => &[Row::Text, Row::Agent],
             Purpose::Act(Action::Fix, _) if self.fix.edits => &[Row::Text, Row::Agent],
-            Purpose::Act(Action::Approve | Action::Reject | Action::Drop, _) => &[Row::Text],
+            Purpose::Act(Action::Approve | Action::Reject | Action::Close | Action::Drop, _) => {
+                &[Row::Text]
+            }
             Purpose::Act(Action::PullRequest, _) if self.opens_one() => &[Row::Text, Row::Draft],
             Purpose::Act(Action::Recheck, _) if self.more_time => &[Row::Text],
-            Purpose::Act(Action::Stop | Action::Fix | Action::Recheck | Action::PullRequest, _) => {
-                &[]
-            }
+            Purpose::Act(Action::Merge, _) if self.merge.methods().len() > 1 => &[Row::Method],
             Purpose::Issue(_) if matches!(self.issue.draft, Some(Ok(_))) => {
                 &[Row::Title, Row::Text]
             }
-            Purpose::Issue(_) => &[],
+            Purpose::Act(
+                Action::Stop | Action::Fix | Action::Recheck | Action::PullRequest | Action::Merge,
+                _,
+            )
+            | Purpose::Issue(_) => &[],
         }
     }
 
@@ -246,6 +295,7 @@ impl Form {
     fn waits_for_plan(&self) -> bool {
         match self.purpose {
             Purpose::Act(Action::PullRequest, _) => self.pull_request.plan.is_none(),
+            Purpose::Act(Action::Merge, _) => self.merge.plan.is_none(),
             Purpose::Act(Action::Fix, _) => self.fix.plan.is_none(),
             Purpose::Issue(_) => self.issue.draft.is_none(),
             _ => false,
@@ -255,6 +305,7 @@ impl Form {
     /// Whether the daemon said what is missing for what the dialog is about.
     pub(crate) fn lacks_something(&self) -> bool {
         matches!(self.pull_request.plan, Some(Err(_)))
+            || matches!(self.merge.plan, Some(Err(_)))
             || matches!(self.fix.plan, Some(Err(_)))
             || matches!(self.issue.draft, Some(Err(_)))
     }
@@ -314,6 +365,13 @@ impl Form {
         }
     }
 
+    /// Takes in what would be merged. The method that the user chose stays.
+    fn take_merge_plan(&mut self, plan: Result<Box<MergePlan>, String>) {
+        self.merge.plan = Some(plan);
+        self.merge.is_shown = false;
+        self.row = self.rows().first().copied();
+    }
+
     /// Whether a pull request that was closed is to be done again.
     pub(crate) fn is_about_closed(&self) -> bool {
         let plan = self.fix.plan.as_ref().and_then(|plan| plan.as_ref().ok());
@@ -335,7 +393,7 @@ impl Form {
             Row::Scope => Some(&mut self.scope),
             Row::Find => Some(&mut self.picker.find),
             Row::Title => Some(&mut self.issue.title),
-            Row::Agent | Row::Talk | Row::Draft => None,
+            Row::Agent | Row::Talk | Row::Draft | Row::Method => None,
         }
     }
 
@@ -427,11 +485,13 @@ impl App {
         if !action.is_possible(overview) {
             let done = action.done();
             let is_fix = action == Action::Fix;
-            let nothing_to_push = match action {
+            let what_is_missing = match action {
                 Action::PullRequest => overview.commit_to_push().err(),
+                Action::Merge => overview.pull_request_to_merge().err(),
+                Action::Close => overview.pull_request_to_close().err(),
                 _ => None,
             };
-            let why = if let Some(error) = nothing_to_push {
+            let why = if let Some(error) = what_is_missing {
                 sentence(&error.to_string())
             } else if is_fix {
                 format!("Nothing is wrong with task {id} that its agent could fix.")
@@ -452,7 +512,11 @@ impl App {
             _ if action == Action::Recheck => self.more_time_for(id),
             _ => String::new(),
         };
+        let number = overview.pull_request.as_ref().map(|open| open.number);
         self.open_form(Purpose::Act(action, id), &first, text);
+        if let Some(form) = self.form.as_mut().filter(|_| action == Action::Close) {
+            form.closes = number;
+        }
     }
 
     /// The gates of `task` that did not finish, each in a line with the limit that Nook
@@ -531,7 +595,8 @@ impl App {
         self.bottom = Bottom::Keys;
     }
 
-    /// Finds out what a pull request, a fix, or an issue would be, if `form` is for one.
+    /// Finds out what a pull request, a merge, a fix, or an issue would be, if `form` is
+    /// for one.
     fn ask_for_plan(&mut self, form: &mut Form) {
         if let Purpose::Issue(task) = form.purpose {
             let error = self.ensure_same_version().err();
@@ -546,30 +611,41 @@ impl App {
             }
             return;
         }
-        let Purpose::Act(action @ (Action::PullRequest | Action::Fix), task) = form.purpose else {
+        let Purpose::Act(action, task) = form.purpose else {
             return;
         };
         let error = self.ensure_same_version().err();
+        let can_ask = error.is_none();
         let (number, project) = (form.number, self.spaces.shown().project.clone());
-        if action == Action::Fix {
-            form.fix.plan = error.clone().map(Err);
-        } else {
-            form.pull_request.plan = error.clone().map(Err);
-        }
-        if error.is_none() {
-            self.asks.push(if action == Action::Fix {
+        let ask = match action {
+            Action::Fix => {
+                form.fix.plan = error.map(Err);
                 Ask::FixPlan {
                     form: number,
                     project,
                     task,
                 }
-            } else {
+            }
+            Action::PullRequest => {
+                form.pull_request.plan = error.map(Err);
                 Ask::Plan {
                     form: number,
                     project,
                     task,
                 }
-            });
+            }
+            Action::Merge => {
+                form.merge.plan = error.map(Err);
+                Ask::MergePlan {
+                    form: number,
+                    project,
+                    task,
+                }
+            }
+            _ => return,
+        };
+        if can_ask {
+            self.asks.push(ask);
         }
     }
 
@@ -673,6 +749,9 @@ impl App {
                     KeyCode::Left | KeyCode::Right if form.row == Some(Row::Agent) => {
                         let last = self.last_agent(&form);
                         form.turn(last.as_deref(), code == KeyCode::Right);
+                    }
+                    KeyCode::Left | KeyCode::Right if form.row == Some(Row::Method) => {
+                        form.merge.turn(code == KeyCode::Right);
                     }
                     KeyCode::Char(' ') if form.row == Some(Row::Draft) => {
                         form.pull_request.draft = !form.pull_request.draft;
@@ -842,6 +921,13 @@ impl App {
             }
             Action::Fix => return request_for_fix(form, project, task, agent()),
             Action::PullRequest => return request_for_pull_request(form, project, task),
+            Action::Merge => return request_for_merge(form, project, task),
+            Action::Close => Request::ClosePullRequest {
+                project,
+                task,
+                number: form.closes.ok_or("There is no pull request.")?,
+                reason: (!is_empty).then(|| text.trim().to_owned()),
+            },
             Action::Drop => Request::DropTask {
                 project,
                 task,
@@ -850,7 +936,8 @@ impl App {
         })
     }
 
-    /// Opens the dialog and confirms it at once, as `:reject <reason>` does.
+    /// Opens the dialog and confirms it at once, as `:reject <reason>` and
+    /// `:close-pr <reason>` do.
     pub(crate) fn act_at_once(&mut self, action: Action, text: &str) {
         self.act(action, text);
         if let Some(mut form) = self.form.take() {
@@ -882,6 +969,13 @@ impl App {
                     && let Some(open) = &mut self.form
                 {
                     open.take_plan(plan.map_err(|error| sentence(&one_line(&error))));
+                }
+            }
+            Answer::MergePlan { form, plan } => {
+                if is_open(self, form)
+                    && let Some(open) = &mut self.form
+                {
+                    open.take_merge_plan(plan.map_err(|error| sentence(&one_line(&error))));
                 }
             }
             Answer::FixPlan { form, plan } => {
@@ -930,6 +1024,9 @@ impl App {
             } => {
                 let what = match purpose {
                     Purpose::New => "No new task".to_owned(),
+                    Purpose::Act(action @ (Action::Merge | Action::Close), task) => {
+                        format!("The pull request of task {task} was not {}", action.done())
+                    }
                     Purpose::Act(action, task) => format!("Task {task} was not {}", action.done()),
                     Purpose::Issue(task) => format!("No issue was opened from task {task}"),
                 };
@@ -973,7 +1070,7 @@ impl App {
     }
 
     /// Chooses what the user sees after something was done. An open task stays
-    /// open, unless it was dropped, because nothing comes next. On the board, the next
+    /// open, unless it was dropped or merged, because nothing comes next. On the board, the next
     /// task that needs the user is chosen in place of one that does not need them
     /// anymore, unless a pull request is offered for that.
     fn go_on(&mut self, purpose: Purpose, response: &Response, place: usize, goes_on: bool) {
@@ -994,6 +1091,14 @@ impl App {
             Purpose::Act(Action::Drop, _) => {
                 self.details = None;
                 self.close_talk();
+            }
+            // What it means for the task comes from GitHub, so the user stays here.
+            Purpose::Act(Action::Merge | Action::Close, _) => {
+                if task.state.is_closed() {
+                    self.details = None;
+                    self.close_talk();
+                }
+                return;
             }
             // It is no longer among the closed tasks.
             Purpose::Act(Action::Retry, _) if self.closed.take().is_some() => {
@@ -1143,6 +1248,10 @@ impl App {
                     if let Some((_, agent)) = agent {
                         form.chosen = Some(agent.clone());
                     }
+                    let mut methods = hits.methods.iter();
+                    if let Some(&(_, method)) = methods.find(|(area, _)| area.contains(position)) {
+                        form.merge.chosen = Some(method);
+                    }
                 }
             }
             MouseEventKind::ScrollUp if form.way == Way::Pick => form.picker.step(-1),
@@ -1209,6 +1318,20 @@ fn request_for_pull_request(
     })
 }
 
+fn request_for_merge(form: &Form, project: ProjectName, task: TaskId) -> Result<Request, String> {
+    let plan = form.merge.plan.as_ref().filter(|_| form.merge.is_shown);
+    let Some(Ok(plan)) = plan else {
+        return Err("GitHub has just answered. Look at it first.".to_owned());
+    };
+    let method = plan.methods.get(form.merge.at());
+    Ok(Request::MergePullRequest {
+        project,
+        task,
+        target: plan.target.clone(),
+        method: *method.ok_or("The repository allows no merge.")?,
+    })
+}
+
 /// The issue exactly as the dialog shows it, to the repository that it names. Only
 /// the spaces around the title go.
 fn request_for_issue(form: &Form, project: ProjectName, task: TaskId) -> Result<Request, String> {
@@ -1269,7 +1392,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
         Response::Task(task) => (task, None),
         Response::PullRequest { task, pull_request } => {
             return Bottom::Message(format!(
-                "Task {} is in pull request #{}. Merging stays with you.",
+                "Task {} is in pull request #{}. m merges it once GitHub allows it.",
                 task.id, pull_request.number
             ));
         }
@@ -1320,6 +1443,17 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
         }
         Purpose::Act(Action::Retry, _) => format!("Task {id} runs again."),
         Purpose::Act(Action::PullRequest, _) => format!("Pushed task {id}."),
+        Purpose::Act(Action::Merge, _) if task.state == TaskState::Merged => {
+            format!("Merged and closed task {id}. v shows the closed tasks.")
+        }
+        // GitHub did not say so yet, or the task has something that was not pushed.
+        Purpose::Act(Action::Merge, _) => {
+            format!("Merged the pull request of task {id}. The task is still open.")
+        }
+        Purpose::Act(Action::Close, _) if task.state == TaskState::Passed => {
+            format!("Closed the pull request of task {id}. t does it again, D drops it.")
+        }
+        Purpose::Act(Action::Close, _) => format!("Closed the pull request of task {id}."),
         Purpose::Act(Action::Recheck, _) => format!("The gates of task {id} run again."),
         Purpose::Act(Action::Drop, _) => match outcome {
             Some(DropOutcome::Cancelled) => {
@@ -1336,7 +1470,10 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
     };
     match purpose {
         // They say what comes next, or which commit has the changes.
-        Purpose::Act(Action::Approve | Action::Reject | Action::Drop, _) => Bottom::Message(text),
+        Purpose::Act(
+            Action::Approve | Action::Reject | Action::Merge | Action::Close | Action::Drop,
+            _,
+        ) => Bottom::Message(text),
         _ => Bottom::done(text),
     }
 }
@@ -1347,7 +1484,7 @@ mod tests {
     use nook_core::fix::FixPlan;
     use nook_core::protocol::{Request, Response};
     use nook_core::pull_request::{
-        Plan, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
+        MergeMethod, MergePlan, Plan, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
     };
     use nook_core::status::TaskReport;
     use nook_core::subscription::TaskOverview;
@@ -1363,8 +1500,8 @@ mod tests {
     use crate::asker::{Answer, Ask};
     use crate::fixtures::{
         LANGUAGES, LONG_PROMPT, app, conflicting, did_not_finish, fix_plan, github, give_draft,
-        give_results, in_state, named, note_draft, open, plan, pull_request, put, render, results,
-        several_signals, task, text, with_a_note, with_check, with_status,
+        give_results, in_state, merge_plan, named, note_draft, open, plan, pull_request, put,
+        render, results, several_signals, task, text, with_a_note, with_check, with_status,
     };
     use crate::parts::control;
     use crate::reader::Results;
@@ -1437,6 +1574,7 @@ mod tests {
             } => Some((form, purpose, request)),
             Ask::Agents { .. }
             | Ask::Plan { .. }
+            | Ask::MergePlan { .. }
             | Ask::FixPlan { .. }
             | Ask::IssueDraft { .. }
             | Ask::Issues { .. }
@@ -1668,6 +1806,454 @@ mod tests {
         assert!(matches!(app.asks.last(), Some(Ask::Talk { task, .. }) if *task == id(1)));
     }
 
+    /// Answers what would be merged, and draws it.
+    #[track_caller]
+    fn give_merge_plan(app: &mut App, plan: Result<Box<MergePlan>, &str>) -> String {
+        let Some(Ask::MergePlan { form, task, .. }) = app.asks.pop() else {
+            panic!("the daemon was not asked");
+        };
+        assert_eq!(task, id(1));
+        let plan = plan.map_err(str::to_owned);
+        app.answered(Answer::MergePlan { form, plan });
+        screen(app, (120, 34))
+    }
+
+    /// Task 1, whose pull request can be merged, after `keys`.
+    fn ready_to_merge(keys: &str) -> App {
+        let mut app = app(Scheme::Plain, vec![with_status(1, github(), 60)]);
+        render(&mut app, 120, 34);
+        type_keys(&mut app, keys);
+        app
+    }
+
+    /// The method that the dialog asks for.
+    #[track_caller]
+    fn method_sent(app: &mut App) -> MergeMethod {
+        let Request::MergePullRequest { method, .. } = only_request(app).2 else {
+            panic!("another request");
+        };
+        method
+    }
+
+    #[test]
+    fn a_merge_is_sent_as_it_was_shown_and_closes_the_details() {
+        for (state, said) in [
+            (
+                TaskState::Merged,
+                "Merged and closed task 1. v shows the closed tasks.",
+            ),
+            (
+                TaskState::Passed,
+                "Merged the pull request of task 1. The task is still open.",
+            ),
+        ] {
+            let mut app = ready_to_merge("");
+            let overview = with_status(1, github(), 60);
+            open(&mut app, results(&overview), &named);
+            type_keys(&mut app, "m");
+            assert!(screen(&mut app, (120, 34)).contains("Asking GitHub…"));
+            press(&mut app, KeyCode::Enter);
+            let [Ask::MergePlan { form, .. }] = app.asks[..] else {
+                panic!("{:?}", app.asks);
+            };
+            app.asks.clear();
+            let plan = Ok(merge_plan());
+            app.answered(Answer::MergePlan { form, plan });
+            press(&mut app, KeyCode::Enter);
+            nothing_sent_yet(&mut app, "GitHub has just answered. Look at it first.");
+
+            let shown = screen(&mut app, (120, 34));
+            for part in [
+                "Merge pull request #40?",
+                "Use the new logger in the mailer",
+                "into    main of yournook/app",
+                "commit  c0de",
+                "checks  ✓ 3 checks passed",
+                "review  approved by mika",
+                "how      squash ",
+                "A merge cannot be undone.",
+                "Nook then closes task 1.",
+            ] {
+                assert!(shown.contains(part), "{part}: {shown}");
+            }
+            press(&mut app, KeyCode::Enter);
+            let sent = only_request(&mut app);
+            let expected = Request::MergePullRequest {
+                project: app.spaces.shown().project.clone(),
+                task: id(1),
+                target: merge_plan().target,
+                method: MergeMethod::Squash,
+            };
+            assert_eq!(sent.2, expected);
+            assert!(screen(&mut app, (120, 34)).contains("Merging…"));
+
+            done(&mut app, sent, task(1, state, "PR #40", 1).task);
+            assert!(app.form.is_none());
+            assert_eq!(app.details.is_none(), state == TaskState::Merged);
+            assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
+        }
+    }
+
+    #[test]
+    fn a_merge_cannot_be_confirmed_before_it_was_shown() {
+        let mut app = ready_to_merge("m");
+        let shown = screen(&mut app, (120, 34));
+        assert!(
+            shown.contains("Merge the pull request of task 1?"),
+            "{shown}"
+        );
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(app.form.as_ref().unwrap().error, None);
+
+        let Some(Ask::MergePlan { form, .. }) = app.asks.pop() else {
+            panic!("the daemon was not asked");
+        };
+        let plan = Ok(merge_plan());
+        app.answered(Answer::MergePlan { form, plan });
+        // There is no room for the dialog.
+        render(&mut app, 10, 4);
+        press(&mut app, KeyCode::Enter);
+        nothing_sent_yet(&mut app, "GitHub has just answered. Look at it first.");
+    }
+
+    #[test]
+    fn the_list_of_keys_names_the_pull_request_that_is_merged_or_closed() {
+        let shown = screen(&mut ready_to_merge(" "), (120, 34));
+        assert!(shown.contains("merge PR #40"), "{shown}");
+        assert!(shown.contains("close PR #40"), "{shown}");
+    }
+
+    #[test]
+    fn the_arrows_and_a_click_choose_how_it_is_merged() {
+        use MergeMethod::{Merge, Rebase, Squash};
+        for (keys, method) in [
+            (&[KeyCode::Right][..], Merge),
+            (&[KeyCode::Right, KeyCode::Right], Rebase),
+            (&[KeyCode::Right, KeyCode::Right, KeyCode::Right], Squash),
+            (&[KeyCode::Left], Rebase),
+        ] {
+            let mut app = ready_to_merge("m");
+            let shown = give_merge_plan(&mut app, Ok(merge_plan()));
+            assert!(shown.contains("how     "), "{shown}");
+            assert!(shown.contains("← → another way"), "{shown}");
+            for &key in keys {
+                press(&mut app, key);
+            }
+            press(&mut app, KeyCode::Enter);
+            assert_eq!(method_sent(&mut app), method, "{keys:?}");
+        }
+
+        let mut app = ready_to_merge("m");
+        give_merge_plan(&mut app, Ok(merge_plan()));
+        let methods = &app.hits.form.as_ref().unwrap().methods;
+        let (area, _) = methods
+            .iter()
+            .find(|(_, method)| *method == Rebase)
+            .unwrap();
+        let (x, y) = (area.x + 1, area.y);
+        click(&mut app, x, y);
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(method_sent(&mut app), Rebase);
+    }
+
+    #[test]
+    fn the_only_way_to_merge_is_named_and_there_is_nothing_to_choose() {
+        let mut app = ready_to_merge("m");
+        let only = MergePlan {
+            methods: vec![MergeMethod::Rebase],
+            ..*merge_plan()
+        };
+        let shown = give_merge_plan(&mut app, Ok(Box::new(only)));
+        assert!(shown.contains("how     rebase"), "{shown}");
+        assert!(!shown.contains("squash"), "{shown}");
+        assert!(!shown.contains("another way"), "{shown}");
+        press(&mut app, KeyCode::Right);
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(method_sent(&mut app), MergeMethod::Rebase);
+    }
+
+    #[test]
+    fn a_merge_that_is_refused_says_why_and_asks_github_again() {
+        let mut app = ready_to_merge("m");
+        give_merge_plan(&mut app, Ok(merge_plan()));
+        press(&mut app, KeyCode::Right);
+        press(&mut app, KeyCode::Enter);
+        let (form, purpose, _) = only_request(&mut app);
+        app.answered(Answer::Done {
+            project: app.spaces.shown().project.clone(),
+            form,
+            purpose,
+            result: Err("pull request #40 was not merged: a review is missing".to_owned()),
+        });
+
+        // The way that the user chose stays.
+        let shown = give_merge_plan(&mut app, Ok(merge_plan()));
+        assert!(shown.contains("a review is missing"), "{shown}");
+        press(&mut app, KeyCode::Enter);
+        let (form, purpose, request) = only_request(&mut app);
+        assert!(
+            matches!(
+                request,
+                Request::MergePullRequest {
+                    method: MergeMethod::Merge,
+                    ..
+                }
+            ),
+            "{request:?}"
+        );
+
+        app.answered(Answer::Done {
+            project: app.spaces.shown().project.clone(),
+            form,
+            purpose,
+            result: Err("it was not merged".to_owned()),
+        });
+        let why = "pull request #40 cannot be merged now: its checks still run";
+        let shown = give_merge_plan(&mut app, Err(why));
+        for part in ["its checks still run", "Nothing was merged.", "try again"] {
+            assert!(shown.contains(part), "{part}: {shown}");
+        }
+        press(&mut app, KeyCode::Enter);
+        assert!(matches!(app.asks[..], [Ask::MergePlan { .. }]));
+        nothing_sent(&mut app);
+    }
+
+    /// The request to close the pull request of task 1.
+    fn close_with(app: &App, reason: Option<&str>) -> Request {
+        Request::ClosePullRequest {
+            project: app.spaces.shown().project.clone(),
+            task: id(1),
+            number: 40,
+            reason: reason.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn a_cancelled_merge_or_close_sends_nothing() {
+        for keys in ["m", "XToo big"] {
+            let mut app = ready_to_merge(keys);
+            if keys == "m" {
+                let shown = give_merge_plan(&mut app, Ok(merge_plan()));
+                assert!(shown.contains("esc cancel"), "{shown}");
+            }
+            press(&mut app, KeyCode::Esc);
+            assert!(app.form.is_none(), "{keys}");
+            press(&mut app, KeyCode::Enter);
+            nothing_sent(&mut app);
+        }
+    }
+
+    #[test]
+    fn the_reason_of_a_close_is_optional_and_a_command_can_bring_it() {
+        for (typed, reason) in [("X", None), ("X  ", None), ("X Too big ", Some("Too big"))] {
+            let mut app = ready_to_merge(typed);
+            press(&mut app, KeyCode::Enter);
+            assert_eq!(only_request(&mut app).2, close_with(&app, reason));
+        }
+
+        let mut app = ready_to_merge(":close-pr Too big");
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(only_request(&mut app).2, close_with(&app, Some("Too big")));
+
+        let mut app = ready_to_merge(":close-pr");
+        press(&mut app, KeyCode::Enter);
+        nothing_sent(&mut app);
+        assert!(screen(&mut app, (120, 34)).contains("Close pull request #40"));
+
+        // Closing alone could mean the details.
+        let mut app = ready_to_merge(":close");
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(app.bottom, Bottom::Wrong("Not a command: close".to_owned()));
+    }
+
+    /// The button of the details whose key is `m`, if there is one.
+    fn merge_button(app: &App) -> Option<Rect> {
+        let mut buttons = app.hits.buttons.iter();
+        let is_merge = |key: &KeyEvent| key.code == KeyCode::Char('m');
+        buttons
+            .find(|(_, key)| is_merge(key))
+            .map(|(area, _)| *area)
+    }
+
+    #[test]
+    fn a_click_on_the_button_asks_before_it_merges() {
+        for size in [(120, 34), (80, 24)] {
+            let mut app = ready_to_merge("");
+            open(&mut app, results(&with_status(1, github(), 60)), &named);
+            screen(&mut app, size);
+            let area = merge_button(&app).unwrap();
+            click_on(&mut app, area);
+            let shown = give_merge_plan(&mut app, Ok(merge_plan()));
+            assert!(shown.contains("Merge pull request #40?"), "{shown}");
+            nothing_sent(&mut app);
+            press(&mut app, KeyCode::Enter);
+            assert_eq!(method_sent(&mut app), MergeMethod::Squash);
+        }
+    }
+
+    #[test]
+    fn the_details_say_whether_the_pull_request_can_be_merged_and_the_button_why_not() {
+        use PullRequestCheckOutcome::{Failed, Running};
+        let running = with_check(github(), "lint", Running);
+        for (status, state, why) in [
+            (running, "PR #40 ▸ checks run", "its checks still run"),
+            (
+                with_check(github(), "test", Failed),
+                "PR #40 CI failed: test",
+                "CI failed: test",
+            ),
+            (
+                conflicting(github(), None),
+                "PR #40 conflicts with main",
+                "conflicts with main",
+            ),
+        ] {
+            for size in [(120, 34), (80, 24)] {
+                for clicks in [true, false] {
+                    let overview = with_status(1, status.clone(), 60);
+                    let mut app = app(Scheme::Plain, vec![overview.clone()]);
+                    render(&mut app, 120, 34);
+                    open(&mut app, results(&overview), &named);
+                    let shown = screen(&mut app, size);
+                    assert!(shown.contains(state), "{shown}");
+                    let names = if size.0 == 120 {
+                        ["m Merge, not yet", "i Talk to the agent", "D drop"]
+                    } else {
+                        ["i talk", "m no merge   X close PR", "D drop"]
+                    };
+                    for name in names {
+                        assert!(shown.contains(name), "{name}: {shown}");
+                    }
+
+                    if clicks {
+                        let area = merge_button(&app).unwrap();
+                        click_on(&mut app, area);
+                    } else {
+                        press(&mut app, KeyCode::Char('m'));
+                    }
+                    assert!(app.form.is_none());
+                    assert!(app.asks.is_empty(), "{:?}", app.asks);
+                    let said = format!("Pull request #40 cannot be merged now: {why}");
+                    assert_eq!(app.bottom, Bottom::Wrong(said));
+                }
+            }
+        }
+
+        let mut ready = ready_to_merge("");
+        open(&mut ready, results(&with_status(1, github(), 60)), &named);
+        let shown = screen(&mut ready, (120, 34));
+        assert!(shown.contains("PR #40 ✓ ready to merge"), "{shown}");
+        assert!(shown.contains("m Merge "), "{shown}");
+        assert!(!shown.contains("not yet"), "{shown}");
+
+        // Without an open one, there is nothing to say about a merge.
+        for overview in [
+            task(1, TaskState::Passed, "why", 1),
+            with_status(1, closed(), 1),
+        ] {
+            let mut app = app(Scheme::Plain, vec![overview.clone()]);
+            render(&mut app, 120, 34);
+            open(&mut app, results(&overview), &named);
+            screen(&mut app, (120, 34));
+            assert_eq!(merge_button(&app), None);
+        }
+    }
+
+    #[test]
+    fn a_pull_request_is_closed_without_a_question_and_the_task_stays() {
+        let mut app = ready_to_merge("");
+        open(&mut app, results(&with_status(1, github(), 60)), &named);
+        type_keys(&mut app, "X");
+        let shown = screen(&mut app, (120, 34));
+        for part in [
+            "Close pull request #40 ",
+            "It is closed on GitHub and not merged.",
+            "Why, if you want a comment there that says so",
+            "enter close it",
+        ] {
+            assert!(shown.contains(part), "{part}: {shown}");
+        }
+        nothing_sent(&mut app);
+        press(&mut app, KeyCode::Enter);
+        let sent = only_request(&mut app);
+        assert_eq!(sent.2, close_with(&app, None));
+        assert!(screen(&mut app, (120, 34)).contains("Closing…"));
+
+        done(&mut app, sent, task(1, TaskState::Passed, "why", 1).task);
+        assert!(app.details.is_some());
+        let said = "Closed the pull request of task 1. t does it again, D drops it.";
+        assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
+
+        // One that failed goes on with its own problem.
+        type_keys(&mut app, "X");
+        press(&mut app, KeyCode::Enter);
+        let sent = only_request(&mut app);
+        done(&mut app, sent, task(1, TaskState::Failed, "why", 1).task);
+        let said = "Closed the pull request of task 1.";
+        assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
+    }
+
+    #[test]
+    fn the_board_stays_at_the_task_whose_pull_request_was_ended() {
+        for key in ["m", "X"] {
+            let waits = task(2, TaskState::NeedsReview, "why", 1);
+            let mut app = app(Scheme::Plain, vec![with_status(1, github(), 60), waits]);
+            render(&mut app, 120, 34);
+            app.spaces.shown_mut().select(id(1));
+            app.settle_details();
+            type_keys(&mut app, key);
+            if key == "m" {
+                give_merge_plan(&mut app, Ok(merge_plan()));
+            }
+            press(&mut app, KeyCode::Enter);
+            let sent = only_request(&mut app);
+            done(&mut app, sent, task(1, TaskState::Passed, "why", 1).task);
+            assert_eq!(app.chosen(), Some(id(1)), "{key}");
+        }
+    }
+
+    #[test]
+    fn the_keys_say_why_there_is_nothing_to_merge_or_to_close() {
+        let running = with_check(github(), "lint", PullRequestCheckOutcome::Running);
+        let none = task(1, TaskState::Passed, "why", 1);
+        for (overview, key, said) in [
+            (
+                with_status(1, running, 1),
+                "m",
+                "Pull request #40 cannot be merged now: its checks still run",
+            ),
+            (none.clone(), "m", "Task 1 has no open pull request"),
+            (none, "X", "Task 1 has no open pull request"),
+            (
+                with_status(1, closed(), 1),
+                "X",
+                "Task 1 has no open pull request",
+            ),
+        ] {
+            let mut app = app(Scheme::Plain, vec![overview]);
+            render(&mut app, 120, 34);
+            type_keys(&mut app, key);
+            assert!(app.form.is_none());
+            assert_eq!(app.bottom, Bottom::Wrong(said.to_owned()));
+        }
+    }
+
+    #[test]
+    fn a_refusal_after_the_dialog_was_closed_is_about_the_pull_request() {
+        let mut app = ready_to_merge("X");
+        press(&mut app, KeyCode::Enter);
+        let (form, purpose, _) = only_request(&mut app);
+        press(&mut app, KeyCode::Esc);
+        app.answered(Answer::Done {
+            project: app.spaces.shown().project.clone(),
+            form,
+            purpose,
+            result: Err("no answer".to_owned()),
+        });
+        let said = "The pull request of task 1 was not closed: no answer";
+        assert_eq!(app.bottom, Bottom::Wrong(said.to_owned()));
+    }
+
     #[test]
     fn a_pull_request_is_sent_as_it_was_shown_with_the_title_and_draft_of_the_user() {
         let mut app = board(TaskState::Passed, (120, 34));
@@ -1715,7 +2301,7 @@ mod tests {
             })),
         });
         assert!(app.form.is_none());
-        let said = "Task 1 is in pull request #40. Merging stays with you.";
+        let said = "Task 1 is in pull request #40. m merges it once GitHub allows it.";
         assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
     }
 

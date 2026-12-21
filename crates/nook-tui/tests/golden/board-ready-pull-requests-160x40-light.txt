@@ -37,7 +37,7 @@
                      ││ Rework the settings page                                                                                                               │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   s stop   n new   o task
+  space keys   enter open   s stop   X close PR   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -334,9 +334,13 @@
 39:35-35 on panel
 39:36-36 on surface
 39:37-37 yellow on surface bold
-39:38-42 on surface
-39:43-43 on panel
-39:44-44 on surface
-39:45-45 yellow on surface bold
-39:46-51 on surface
-39:52-159 on panel
+39:38-47 on surface
+39:48-48 on panel
+39:49-49 on surface
+39:50-50 yellow on surface bold
+39:51-55 on surface
+39:56-56 on panel
+39:57-57 on surface
+39:58-58 yellow on surface bold
+39:59-64 on surface
+39:65-159 on panel

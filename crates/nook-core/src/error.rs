@@ -365,6 +365,27 @@ pub enum Error {
     /// the user decides about another one.
     #[error("pull request #{number} is not open anymore, so nothing was pushed")]
     PullRequestNotOpen { number: u64 },
+    /// The task has no pull request that could be merged or closed.
+    #[error("task {id} has no open pull request")]
+    NoOpenPullRequest { id: TaskId },
+    /// The pull request is open but waits for something, or needs the user.
+    #[error("pull request #{number} cannot be merged now: {why}")]
+    NotMergeable { number: u64, why: String },
+    /// The base branch, the commit, or the pull request is not the one that the user
+    /// confirmed.
+    #[error(
+        "the pull request of task {id} is not as you confirmed it, so nothing was merged; look at it again"
+    )]
+    MergeTargetChanged { id: TaskId },
+    /// GitHub refused to merge or to close a pull request.
+    #[error("pull request #{number} was not {what}: {detail}")]
+    PullRequestNotEnded {
+        number: u64,
+        /// `merged` or `closed`.
+        what: &'static str,
+        /// What GitHub said.
+        detail: String,
+    },
     /// The repository has no remote to push to.
     #[error(
         "the repository has no remote \"origin\" to push to; add one with `git remote add origin <url>`"

@@ -26,12 +26,12 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃───╮
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  t Fix   i Talk to the agent   O Open on GitHub                                                              ┃   │
+    ┃  t Fix   m Merge, not yet   i Talk to the agent   O Open on GitHub                                           ┃   │
     ┃                                                                                                              ┃s  │
-    ┃  space keys   q close   D drop   tab next                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   X close PR   D drop   tab next                j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   t fix   i talk   D drop   n new   o task
+  space keys   enter open   t fix   i talk   X close PR   D drop   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -256,26 +256,30 @@
 28:8-8 reversed
 28:9-11 bold | reversed
 28:12-12 reversed
-28:14-14 reversed
-28:15-15 bold | reversed
-28:16-16 reversed
-28:17-20 bold | reversed
-28:21-21 reversed
-28:22-23 bold | reversed
-28:24-24 reversed
-28:25-27 bold | reversed
-28:28-28 reversed
-28:29-33 bold | reversed
-28:34-34 reversed
-28:36-36 reversed
-28:37-37 bold | reversed
-28:38-38 reversed
-28:39-42 bold | reversed
+28:15-15 dim
+28:17-22 dim
+28:24-26 dim
+28:28-30 dim
+28:33-33 reversed
+28:34-34 bold | reversed
+28:35-35 reversed
+28:36-39 bold | reversed
+28:40-40 reversed
+28:41-42 bold | reversed
 28:43-43 reversed
-28:44-45 bold | reversed
-28:46-46 reversed
-28:47-52 bold | reversed
+28:44-46 bold | reversed
+28:47-47 reversed
+28:48-52 bold | reversed
 28:53-53 reversed
+28:55-55 reversed
+28:56-56 bold | reversed
+28:57-57 reversed
+28:58-61 bold | reversed
+28:62-62 reversed
+28:63-64 bold | reversed
+28:65-65 reversed
+28:66-71 bold | reversed
+28:72-72 reversed
 28:115-115 bold
 28:119-119 dim
 29:4-4 bold
@@ -286,7 +290,8 @@
 30:7-11 bold
 30:20-20 bold
 30:30-30 bold
-30:39-41 bold
+30:43-43 bold
+30:52-54 bold
 30:76-76 dim
 30:78-78 dim
 30:80-83 dim
@@ -313,8 +318,11 @@
 33:36-36 dim
 33:38-41 dim
 33:45-45 dim
-33:47-50 dim
-33:54-54 dim
-33:56-58 dim
-33:62-62 dim
-33:64-67 dim
+33:47-51 dim
+33:53-54 dim
+33:58-58 dim
+33:60-63 dim
+33:67-67 dim
+33:69-71 dim
+33:75-75 dim
+33:77-80 dim

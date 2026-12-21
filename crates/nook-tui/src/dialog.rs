@@ -131,14 +131,17 @@ pub(crate) fn draw(
     // The last row, the one above it for a message, and above that the actions.
     let foot_row = row(inner.bottom() - 1);
     let has_room = inner.height >= ROWS_FOR_ACTIONS;
+    let is_small = |action| matches!(action, Action::Recheck | Action::Close | Action::Drop);
     let (large, small): (Vec<Action>, Vec<Action>) = Action::offered(overview)
         .into_iter()
-        .partition(|&action| has_room && !matches!(action, Action::Recheck | Action::Drop));
+        .partition(|&action| has_room && !is_small(action));
     let talk = talk::button(overview);
     let talks_large = talk.is_some() && has_room;
     // What the user is to look at on GitHub is a button of its own.
     let page_large = has_page && waits_on_pull_request(overview) && has_room;
-    let has_large = talks_large || page_large || !large.is_empty();
+    let merge_waits = Action::merge_that_waits(overview, !has_room);
+    let waits_large = merge_waits.is_some() && has_room;
+    let has_large = talks_large || page_large || waits_large || !large.is_empty();
     let body = Rect {
         y: inner.y + 2,
         height: inner.height.saturating_sub(4 + u16::from(has_large)),
@@ -169,14 +172,30 @@ pub(crate) fn draw(
             talks: talks_large.then(|| talk::is_open(overview)),
             has_pull_request: overview.pull_request.is_some() && pull_request_is_open(overview),
             has_page: page_large,
+            merge_waits: merge_waits.clone().filter(|_| has_room),
         };
         large_buttons(&mut canvas, look, area, large, button_hits);
-        let small = talk::buttons_with(talk.filter(|_| !talks_large), &small);
+        let talk = talk.filter(|_| !talks_large);
+        let small = small_buttons(&small, talk, merge_waits.filter(|_| !has_room));
         let (all, moves) = keys_of(details, small, others_wait, has_page && !page_large);
         foot(&mut canvas, look, foot_row, &all, moves, button_hits);
     }
     app.hits.dialog = Some(hits);
     Some(foot_row)
+}
+
+/// The buttons of `actions` and of the conversation for the last row. The one for a merge
+/// that is not possible now is where that of a possible one would be.
+fn small_buttons(
+    actions: &[Action],
+    talk: Option<Button>,
+    merge_waits: Option<Button>,
+) -> Vec<Button> {
+    let ends = |action: &&Action| matches!(action, Action::Close | Action::Drop);
+    let mut all = talk::buttons_with(talk, actions);
+    let at = all.len() - actions.iter().filter(ends).count();
+    all.splice(at..at, merge_waits);
+    all
 }
 
 /// Whether the pull request that Nook opened for the task is still open, or no
@@ -236,6 +255,8 @@ struct LargeButtons<'a> {
     has_pull_request: bool,
     /// Whether the page of the task on GitHub has a button.
     has_page: bool,
+    /// The button for a merge that is not possible now, which is after the actions.
+    merge_waits: Option<Button>,
 }
 
 /// Draws the filled buttons in `row`.
@@ -249,6 +270,7 @@ fn large_buttons(
         talks,
         has_pull_request,
         has_page,
+        merge_waits,
     }: LargeButtons<'_>,
     hits: &mut ButtonHits,
 ) {
@@ -262,13 +284,15 @@ fn large_buttons(
         Action::Fix => "Fix".to_owned(),
         Action::Retry => "Run again".to_owned(),
         Action::Recheck => "Check again".to_owned(),
+        Action::Merge => "Merge".to_owned(),
+        Action::Close => "Close the pull request".to_owned(),
         Action::Drop => "Drop".to_owned(),
     };
     let button = |&action: &Action| {
         let key = KeyCode::Char(action.key());
         Button::new(key, action.label(), name(action)).filled(action.hue())
     };
-    let mut all: Vec<Button> = actions.iter().map(button).collect();
+    let mut all: Vec<Button> = actions.iter().map(button).chain(merge_waits).collect();
     if let Some(goes_on) = talks {
         let (at, name) = if goes_on {
             (0, "Go on talking")

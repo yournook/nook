@@ -354,8 +354,8 @@ impl App {
             ("closed", _) if rest.is_empty() => self.open_closed(),
             ("help", _) if rest.is_empty() => self.open_help(),
             ("new", _) => self.open_form(Purpose::New, "", rest),
-            (_, Some(Action::Reject)) if !rest.is_empty() => {
-                self.act_at_once(Action::Reject, rest);
+            (_, Some(action @ (Action::Reject | Action::Close))) if !rest.is_empty() => {
+                self.act_at_once(action, rest);
             }
             (
                 _,
@@ -721,13 +721,13 @@ mod tests {
     fn another_command_says_that_it_is_not_one() {
         let mut app = drawn(132, 40);
 
-        type_keys(&mut app, ":merge it");
+        type_keys(&mut app, ":ship it");
         press(&mut app, KeyCode::Enter);
 
         assert!(!app.leave);
         assert_eq!(
             app.bottom,
-            Bottom::Wrong("Not a command: merge it".to_owned())
+            Bottom::Wrong("Not a command: ship it".to_owned())
         );
     }
 

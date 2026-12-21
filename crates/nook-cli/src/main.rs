@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use anyhow::Context;
 use clap::builder::{NonEmptyStringValueParser, TypedValueParser};
-use clap::{ArgGroup, CommandFactory, Parser, Subcommand, value_parser};
+use clap::{ArgGroup, CommandFactory, Parser, Subcommand, ValueEnum, value_parser};
 use nook_client::text::{lines, one_line};
 use nook_client::{self as client, EXIT_ALREADY_RUNNING};
 use nook_core::Error;
@@ -30,6 +30,7 @@ use nook_core::paths::NookDir;
 use nook_core::pattern::PathPattern;
 use nook_core::project::{DisplayName, Project, Registration, Registry};
 use nook_core::protocol::{Request, Response};
+use nook_core::pull_request::MergeMethod;
 use nook_core::task::{TaskId, TaskTitle};
 use rustix::process::{Pid, Signal, getpid, kill_process, setsid, test_kill_process};
 
@@ -464,6 +465,49 @@ enum TaskCommand {
         #[arg(long)]
         json: bool,
     },
+    /// Merge the open pull request of a task on GitHub.
+    ///
+    /// Nook never does this on its own. The command does not ask, so it has to name the
+    /// pull request with `--pr`, and is refused without it. Prints the pull request, the
+    /// base branch, the commit, its checks, its review, and the way of merging, and then
+    /// merges. A merge cannot be undone.
+    ///
+    /// It is refused, and nothing is merged, if the pull request is not that of the
+    /// task, if a check failed or still runs, if a request for changes has no answer, if
+    /// there is a conflict, or if GitHub refuses. There is no way around that. Only the
+    /// commit that the checks of Nook ran on is merged, so a push in between stops it.
+    ///
+    /// Nook then closes the task and removes its worktree. The branch on GitHub is left
+    /// to the settings of the repository.
+    ///
+    /// It needs the GitHub CLI, `gh`, with a login.
+    Merge {
+        /// The ID of the task.
+        #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+        task_id: TaskId,
+        /// The number of the pull request that you want to merge.
+        #[arg(long, value_name = "NUMBER")]
+        pr: Option<u64>,
+        /// How to merge it, if the repository allows that [default: the default of the
+        /// repository, or else a merge commit].
+        #[arg(long, value_enum)]
+        method: Option<Method>,
+    },
+    /// Close the open pull request of a task on GitHub without a merge.
+    ///
+    /// Does not ask, because a closed pull request can be opened again on GitHub. The
+    /// task, its worktree, and its branches stay, and the task needs you: let its agent do
+    /// it again, or drop it.
+    ///
+    /// It needs the GitHub CLI, `gh`, with a login.
+    ClosePr {
+        /// The ID of the task.
+        #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+        task_id: TaskId,
+        /// Why you close it. It becomes a comment on the pull request.
+        #[arg(long, value_name = "TEXT", value_parser = NonEmptyStringValueParser::new())]
+        reason: Option<String>,
+    },
     /// Give up a task that is queued or has ended.
     ///
     /// Removes the worktree and keeps the branch and the logs. What is not
@@ -516,6 +560,27 @@ enum TaskCommand {
         #[arg(long)]
         all: bool,
     },
+}
+
+/// How a pull request is merged, as GitHub calls it.
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum Method {
+    /// With a merge commit.
+    Merge,
+    /// As one new commit.
+    Squash,
+    /// With every commit made again on top of the base branch.
+    Rebase,
+}
+
+impl From<Method> for MergeMethod {
+    fn from(method: Method) -> Self {
+        match method {
+            Method::Merge => Self::Merge,
+            Method::Squash => Self::Squash,
+            Method::Rebase => Self::Rebase,
+        }
+    }
 }
 
 #[derive(Debug, Subcommand)]
@@ -665,6 +730,12 @@ fn run_task_command(action: TaskCommand) -> anyhow::Result<()> {
             draft,
             json,
         } => task::open_pull_request(task_id, title, draft, json),
+        TaskCommand::Merge {
+            task_id,
+            pr,
+            method,
+        } => task::merge(task_id, pr, method.map(MergeMethod::from)),
+        TaskCommand::ClosePr { task_id, reason } => task::close_pull_request(task_id, reason),
         TaskCommand::Drop { task_id, note } => task::drop_task(task_id, note),
         TaskCommand::Clean { task_id } => task::clean(task_id),
         // The parser makes sure that the ID is missing only with `--all`.

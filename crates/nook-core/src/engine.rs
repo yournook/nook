@@ -16,7 +16,7 @@ use crate::note_issue::IssueDraft;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::protocol::{ErrorCode, Response};
-use crate::pull_request::Target;
+use crate::pull_request::{MergeMethod, MergeTarget, Target};
 use crate::scheduler::{NewTask, Scheduler, Work};
 use crate::subscription::Subscription;
 use crate::task::{TaskId, TaskTitle};
@@ -122,6 +122,23 @@ pub enum Command {
         target: Target,
         title: String,
         draft: bool,
+    },
+    /// Finds out what merging a pull request would do, as [`Scheduler::plan_merge`] does.
+    PlanMerge { project: ProjectName, task: TaskId },
+    /// Merges the pull request of a task, as [`Scheduler::merge_pull_request`] does.
+    MergePullRequest {
+        project: ProjectName,
+        task: TaskId,
+        target: MergeTarget,
+        method: MergeMethod,
+    },
+    /// Closes the pull request of a task without a merge, as
+    /// [`Scheduler::close_pull_request`] does.
+    ClosePullRequest {
+        project: ProjectName,
+        task: TaskId,
+        number: u64,
+        reason: Option<String>,
     },
     /// Drafts an issue from a note, as [`Scheduler::draft_issue`] does.
     DraftIssue {
@@ -386,6 +403,28 @@ impl Engine {
                 draft,
             } => scheduler
                 .open_pull_request(project, task, target, title, draft)
+                .await
+                .map(Response::from),
+            Command::PlanMerge { project, task } => scheduler
+                .plan_merge(project, task)
+                .await
+                .map(|plan| Response::MergePlan(Box::new(plan))),
+            Command::MergePullRequest {
+                project,
+                task,
+                target,
+                method,
+            } => scheduler
+                .merge_pull_request(project, task, target, method)
+                .await
+                .map(Response::from),
+            Command::ClosePullRequest {
+                project,
+                task,
+                number,
+                reason,
+            } => scheduler
+                .close_pull_request(project, task, number, reason)
                 .await
                 .map(Response::from),
             Command::DraftIssue { project, task, run } => scheduler

@@ -106,7 +106,8 @@ A word that is wider than a row fills it and goes on in the next one. So does a 
 ### Buttons
 
 - A button is one row: a space, the key in bold `yellow`, a space, the name in `text`, and a space, on `surface`. One cell separates two buttons. Under the pointer, the background is `hover` and the name is bold.
-- The main button of a dialog and the actions of an open task are filled with a color, with key and name in bold `ink`: `green` to approve, push, or open a pull request, `red` to reject, stop, drop, or remove, `mauve` to talk, `blue` for everything else.
+- The main button of a dialog and the actions of an open task are filled with a color, with key and name in bold `ink`: `green` to approve, push, or open or merge a pull request, `red` to reject, stop, drop, remove, or close a pull request, `mauve` to talk, `blue` for everything else.
+- The button to merge stays if a merge is not possible now, because the user looks for it there. Its key and its name are then `dim` on `surface`, it does not change under the pointer, and its name says so in words: `Merge, not yet`, or `no merge` in the last row. Pressing it says why.
 
 ### Frames
 
@@ -200,7 +201,7 @@ A row has the mark, the number, the issue, the title, the reason, and the age. T
   - **80x24.** Only five rows of the text are in view, and the start of the last prompt is one of them, unless the task is from an issue. So a text before the prompt of the last run that does not fit into one row is cut: `Nook added before the prompt, see the whole text: You work in the repos…`. The item of the list has the rest. The row `Nook wrote this prompt to fix: conflict with main` is cut there too, and takes the place of the empty row. In an earlier run nothing is cut.
   - **Scrolling.** Nothing is folded, so the keys that scroll and `/` reach every run.
 - **Log.** Text in `text`, and lines that report a failure in `red`. What was found with `/` is `ink` on `yellow`.
-- **Actions.** From 26 rows inside the frame on, a row of filled buttons is above the last one: `Approve all 6`, `Reject`, `Talk to the agent`, `Open on GitHub`, and in other states `Fix`, `Run again`, `Open a pull request`, or `Stop`. With fewer rows, they are small buttons in the last row.
+- **Actions.** From 26 rows inside the frame on, a row of filled buttons is above the last one: `Approve all 6`, `Reject`, `Talk to the agent`, `Open on GitHub`, and in other states `Fix`, `Run again`, `Open a pull request`, `Merge`, or `Stop`. With fewer rows, they are small buttons in the last row.
 
 A failed task looks the same in `red`:
 
@@ -273,6 +274,8 @@ If a later try failed, the numbers stay with their own age at the top. After an 
 Open a pull request:
 
 ![The dialog that shows what is pushed and what Nook writes into the pull request](images/terminal-ui/pull-request.png)
+
+Merge a pull request: `green`. The title of the pull request is above rows for the branch, the commit, the checks, and the review. The ways of merging are in a row like the agents of a new task, only if the repository allows more than one. Close a pull request: `red`, with a field of one row for the reason.
 
 Drop a task:
 

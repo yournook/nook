@@ -3,6 +3,7 @@
 use nook_client::text::one_line;
 use nook_core::event::SignalKind;
 use nook_core::fix::{Fault, FixPlan};
+use nook_core::pull_request::{MergeMethod, reviews_said};
 use nook_core::status::TaskDetails;
 use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
@@ -56,6 +57,8 @@ pub(crate) struct FormHits {
     pub(crate) rows: Vec<(Rect, Row)>,
     /// The agents that can be chosen, by name.
     pub(crate) agents: Vec<(Rect, String)>,
+    /// How a pull request can be merged.
+    pub(crate) methods: Vec<(Rect, MergeMethod)>,
     /// The tabs of a new task. The flag is whether it is the one with the issues.
     pub(crate) tabs: Vec<(Rect, bool)>,
     /// The issues, with their places among those that match.
@@ -84,6 +87,7 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) -> Opti
     // Without room for a dialog, nothing was shown.
     let task = form.task().filter(|_| app.hits.form.is_some());
     form.pull_request.is_shown = task.is_some() && form.pull_request.plan.is_some();
+    form.merge.is_shown = task.is_some() && form.merge.plan.is_some();
     form.fix.is_shown = task.is_some() && form.fix.plan.is_some();
     form.issue.is_shown = task.is_some() && form.issue.draft.is_some();
     form.shown = task
@@ -114,9 +118,11 @@ fn draw_form(
         None => vec![String::new()],
     };
     let field_rows = field_rows(form, frame_width);
-    let more_rows = match form.rows().len() {
-        0 | 1 => 0,
-        all => u16::try_from(all).unwrap_or(0),
+    let more_rows = match form.rows() {
+        // There is no field above it.
+        [Row::Method] => 1,
+        [] | [_] => 0,
+        all => u16::try_from(all.len()).unwrap_or(0),
     };
     let len = |lines: usize| u16::try_from(lines).unwrap_or(u16::MAX);
     // The border, an empty row, the error, and the buttons.
@@ -251,7 +257,7 @@ fn field_rows(form: &Form, frame_width: u16) -> u16 {
         Purpose::Act(Action::Fix, _) if form.fix.edits => 7,
         Purpose::Act(Action::Reject, _) => 3,
         Purpose::Act(Action::Recheck, _) if form.more_time => 3,
-        Purpose::Act(Action::Approve | Action::Drop, _) => 1,
+        Purpose::Act(Action::Approve | Action::Close | Action::Drop, _) => 1,
         Purpose::Act(Action::PullRequest, _) => u16::from(!form.rows().is_empty()),
         // All of the text, as far as the screen has room.
         Purpose::Issue(_) if !form.rows().is_empty() => {
@@ -259,7 +265,8 @@ fn field_rows(form: &Form, frame_width: u16) -> u16 {
             let rows = form.text.height(frame_width.saturating_sub(6));
             u16::try_from(rows).unwrap_or(u16::MAX)
         }
-        Purpose::Act(Action::Stop | Action::Fix | Action::Recheck, _) | Purpose::Issue(_) => 0,
+        Purpose::Act(Action::Stop | Action::Fix | Action::Recheck | Action::Merge, _)
+        | Purpose::Issue(_) => 0,
     }
 }
 
@@ -276,7 +283,8 @@ fn named_rows(
     let theme = look.theme;
     let mut cursor = None;
     // The title of an issue is above its text.
-    let named = form.rows().iter().skip(1).filter(|&&row| row != Row::Text);
+    let named = form.rows().iter();
+    let named = named.filter(|row| !matches!(row, Row::Text | Row::Title));
     for (y, &which) in (rows.y..).zip(named) {
         let area = Rect {
             y,
@@ -288,6 +296,7 @@ fn named_rows(
             Row::Text | Row::Talk | Row::Find | Row::Title => "",
             Row::Draft if form.pull_request.draft => "[x] Open it as a draft",
             Row::Draft => "[ ] Open it as a draft",
+            Row::Method => "how",
             Row::Agent => "agent",
             Row::Branch => "branch",
             Row::Scope => "scope",
@@ -326,6 +335,10 @@ fn named_rows(
                 canvas.put(area.x, y, &fit(&text, room), style);
                 None
             }
+            Row::Method => {
+                methods(form, canvas, look, value, hits);
+                None
+            }
             Row::Text | Row::Agent | Row::Find => {
                 agents(app, form, canvas, look, value, hits);
                 None
@@ -346,6 +359,8 @@ fn last_row(app: &mut App, form: &Form, canvas: &mut Canvas<'_>, look: Look, las
         let waits = match form.purpose {
             Purpose::Act(Action::Stop, _) => "Waiting until it has ended…",
             Purpose::Act(Action::PullRequest, _) => "Pushing…",
+            Purpose::Act(Action::Merge, _) => "Merging…",
+            Purpose::Act(Action::Close, _) => "Closing…",
             Purpose::Issue(_) => "Opening the issue…",
             _ => "Asking the daemon…",
         };
@@ -387,7 +402,8 @@ fn main_button(app: &App, form: &Form) -> (Hue, &'static str) {
         Purpose::Act(action, task) => {
             let verb = match action {
                 Action::Retry => "run",
-                Action::Fix if form.lacks_something() => "try again",
+                Action::Fix | Action::Merge if form.lacks_something() => "try again",
+                Action::Close => "close it",
                 Action::Fix if form.is_about_closed() => "do it again",
                 Action::PullRequest => match &form.pull_request.plan {
                     Some(Err(_)) => "try again",
@@ -421,6 +437,7 @@ fn hint(app: &App, form: &Form) -> String {
     };
     match form.row {
         Some(Row::Agent) => format!("← → another agent  {next}"),
+        Some(Row::Method) => "← → another way".to_owned(),
         Some(Row::Talk | Row::Draft) => format!("space changes it  {next}"),
         Some(Row::Text) if !form.purpose.has_one_line() => {
             format!("{} new line  {next}", app.keyboard.new_line())
@@ -498,16 +515,48 @@ fn agents(
         if chip_area.right() > area.right() {
             break;
         }
-        let style = if Some(index) == at {
-            theme.filled(Hue::Blue).add_modifier(Modifier::BOLD)
-        } else if look.is_over(chip_area) {
-            theme.ground(Hue::Hover).add_modifier(Modifier::BOLD)
-        } else {
-            theme.ground(Hue::Surface)
-        };
-        canvas.fill(chip_area, style);
-        canvas.put(x, area.y, chip, style);
+        draw_chip(canvas, look, chip_area, chip, Some(index) == at);
         hits.agents.push((chip_area, names[index].clone()));
+        x += chip_area.width + 1;
+    }
+}
+
+/// Draws one of several things to choose from in `area`.
+fn draw_chip(canvas: &mut Canvas<'_>, look: Look, area: Rect, chip: &str, is_marked: bool) {
+    let theme = look.theme;
+    let style = if is_marked {
+        theme.filled(Hue::Blue).add_modifier(Modifier::BOLD)
+    } else if look.is_over(area) {
+        theme.ground(Hue::Hover).add_modifier(Modifier::BOLD)
+    } else {
+        theme.ground(Hue::Surface)
+    };
+    canvas.fill(area, style);
+    canvas.put(area.x, area.y, chip, style);
+}
+
+/// How a pull request is merged, as GitHub calls it.
+fn method_name(method: MergeMethod) -> &'static str {
+    match method {
+        MergeMethod::Merge => "merge commit",
+        MergeMethod::Squash => "squash",
+        MergeMethod::Rebase => "rebase",
+    }
+}
+
+/// The ways to merge to choose from, which fit into every dialog.
+fn methods(form: &Form, canvas: &mut Canvas<'_>, look: Look, area: Rect, hits: &mut FormHits) {
+    let marked = form.merge.at();
+    let mut x = area.x;
+    for (index, &method) in form.merge.methods().iter().enumerate() {
+        let chip = format!(" {} ", method_name(method));
+        let chip_area = Rect {
+            x,
+            width: columns(&chip),
+            ..area
+        };
+        draw_chip(canvas, look, chip_area, &chip, index == marked);
+        hits.methods.push((chip_area, method));
         x += chip_area.width + 1;
     }
 }
@@ -540,31 +589,45 @@ fn unfinished(details: &TaskDetails) -> Vec<String> {
         .collect()
 }
 
+/// What the dialog that closes a pull request says above the field for the reason.
+const CLOSES: [&str; 4] = [
+    "It is closed on GitHub and not merged.",
+    "The task, its worktree, and its branches stay.",
+    "",
+    "Why, if you want a comment there that says so",
+];
+
+/// What the dialog for a new task says.
+fn new_task(form: &Form, theme: Theme, room: usize) -> Says {
+    let (title, ask) = match &form.way {
+        Way::Issue(issue) => (
+            format!("New task for issue #{}", issue.number),
+            format!("From issue #{}. Change the text as you like.", issue.number),
+        ),
+        Way::Write | Way::Pick => (
+            "New task".to_owned(),
+            "What should the agent do?".to_owned(),
+        ),
+    };
+    // The tabs are in the first row.
+    let rows = [String::new(), String::new(), fit(&ask, room)];
+    Says {
+        title,
+        before: rows.map(|row| (row, theme.fg(Hue::Text))).into(),
+        ..Says::default()
+    }
+}
+
 fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
     let text = theme.fg(Hue::Text);
     let dim = theme.fg(Hue::Dim);
     let mut says = Says::default();
     let (action, task) = match form.purpose {
-        Purpose::New => {
-            let (title, ask) = match &form.way {
-                Way::Issue(issue) => (
-                    format!("New task for issue #{}", issue.number),
-                    format!("From issue #{}. Change the text as you like.", issue.number),
-                ),
-                Way::Write | Way::Pick => (
-                    "New task".to_owned(),
-                    "What should the agent do?".to_owned(),
-                ),
-            };
-            says.title = title;
-            // The tabs are in the first row.
-            let rows = [String::new(), String::new(), fit(&ask, room)];
-            says.before.extend(rows.map(|row| (row, text)));
-            return says;
-        }
+        Purpose::New => return new_task(form, theme, room),
         Purpose::Act(Action::PullRequest, task) => {
             return pull_request(form, task, theme, room);
         }
+        Purpose::Act(Action::Merge, task) => return merge(form, task, theme, room),
         Purpose::Act(Action::Fix, task) => return fix(form, task, theme, room),
         Purpose::Issue(task) => return issue(app, form, task, theme, room),
         Purpose::Act(action, task) => (action, task),
@@ -621,7 +684,13 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
             line("The gates run again on the same commit.", text);
             line("The agent does not run.", text);
         }
-        Action::Fix | Action::PullRequest => {}
+        Action::Close => {
+            says.title = format!("Close pull request #{}", form.closes.unwrap_or(0));
+            for said in CLOSES {
+                line(said, text);
+            }
+        }
+        Action::Fix | Action::PullRequest | Action::Merge => {}
         Action::Drop if is_cancelled(app, task) => {
             says.title = format!("Cancel task {task}?");
             line(
@@ -816,6 +885,57 @@ fn pull_request(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
     }
     says.after.push((String::new(), text));
     says.after.push(("Title".to_owned(), text));
+    says
+}
+
+/// What is merged where, and what that means for the task, or why it cannot be merged.
+fn merge(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
+    let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
+    let mut says = Says {
+        title: format!("Merge the pull request of task {task}?"),
+        ..Says::default()
+    };
+    let plan = match &form.merge.plan {
+        None => {
+            says.before.push(("Asking GitHub…".to_owned(), dim));
+            return says;
+        }
+        Some(Err(why)) => {
+            let lines = wrap_words(why, room, MISSING_ROWS).into_iter();
+            says.before
+                .extend(lines.map(|line| (line, theme.bold(Hue::Red))));
+            says.before.push(("Nothing was merged.".to_owned(), dim));
+            return says;
+        }
+        Some(Ok(plan)) => plan,
+    };
+    let target = &plan.target;
+    says.title = format!("Merge pull request #{}?", target.number);
+    let mut line = |line: &str, style: Style| says.before.push((fit(line, room), style));
+    line(&one_line(&plan.title), theme.bold(Hue::Text));
+    line("", text);
+    let commit = target.commit.get(..12).unwrap_or(&target.commit);
+    line(
+        &format!("into    {} of {}", target.base, target.repository),
+        text,
+    );
+    line(&format!("commit  {commit}"), text);
+    line(&format!("checks  {}", plan.checks_said()), text);
+    let reviews = one_line(&reviews_said(&plan.reviews));
+    line(&format!("review  {reviews}"), text);
+    if let [only] = plan.methods[..] {
+        line(&format!("how     {}", method_name(only)), text);
+    }
+    line("", text);
+    line("A merge cannot be undone.", theme.bold(Hue::Text));
+    line(
+        &format!("Nook then closes task {task}. It removes the worktree"),
+        text,
+    );
+    line("and deletes the branch here. The logs are kept.", text);
+    if plan.methods.len() > 1 {
+        line("", text);
+    }
     says
 }
 

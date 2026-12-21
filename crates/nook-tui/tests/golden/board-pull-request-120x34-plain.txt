@@ -31,7 +31,7 @@
                      ││ Show the plan on the invoice                                                                   │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   t fix   i talk   D drop   n new   o task
+  space keys   enter open   t fix   i talk   X close PR   D drop   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -290,5 +290,6 @@
 33:28-28 bold
 33:36-36 bold
 33:45-45 bold
-33:54-54 bold
-33:62-62 bold
+33:58-58 bold
+33:67-67 bold
+33:75-75 bold

@@ -31,7 +31,7 @@
                      ││ Show the plan on the invoice                                                                   │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   t fix   i talk   D drop   n new   o task
+  space keys   enter open   t fix   i talk   X close PR   D drop   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -420,13 +420,17 @@
 33:43-43 on panel
 33:44-44 on surface
 33:45-45 yellow on surface bold
-33:46-51 on surface
-33:52-52 on panel
-33:53-53 on surface
-33:54-54 yellow on surface bold
-33:55-59 on surface
-33:60-60 on panel
-33:61-61 on surface
-33:62-62 yellow on surface bold
-33:63-68 on surface
-33:69-119 on panel
+33:46-55 on surface
+33:56-56 on panel
+33:57-57 on surface
+33:58-58 yellow on surface bold
+33:59-64 on surface
+33:65-65 on panel
+33:66-66 on surface
+33:67-67 yellow on surface bold
+33:68-72 on surface
+33:73-73 on panel
+33:74-74 on surface
+33:75-75 yellow on surface bold
+33:76-81 on surface
+33:82-119 on panel

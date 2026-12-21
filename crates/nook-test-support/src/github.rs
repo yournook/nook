@@ -74,7 +74,7 @@ graphql)
         exit
         ;;
     esac
-    none='{"pageInfo":{},"nodes":[]}'
+    none='{"pageInfo":{"hasNextPage":false,"hasPreviousPage":false},"nodes":[]}'
     separator=''
     base=$(in_app rev-parse refs/heads/main)
     printf '{"data":{"repository":{'
@@ -207,7 +207,7 @@ graphql)
     fi
     pull="$dir/pulls/${4##*/}"
     printf CLOSED > "$pull.state"
-    cat "$pull.json"
+    sed 's/}$/,"state":"closed"}/' "$pull.json"
     ;;
 *)
     echo 'gh: Not Found (HTTP 404)' >&2

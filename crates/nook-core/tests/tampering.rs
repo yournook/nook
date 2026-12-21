@@ -12,7 +12,7 @@ use nook_core::project::ProjectName;
 use nook_core::scheduler::Scheduler;
 use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
-use nook_core::task::{Task, TaskState};
+use nook_core::task::{Task, TaskId, TaskState};
 use nook_test_support::{TempHome, TestRepo};
 
 const LONG: Duration = Duration::from_secs(60);
@@ -76,6 +76,11 @@ impl Fixture {
             .await
             .unwrap()
             .id;
+        self.ended(id).await
+    }
+
+    /// Waits until the task `id` has ended.
+    async fn ended(&self, id: TaskId) -> Task {
         let ended = async {
             loop {
                 let task = self.store.task(id).unwrap();
@@ -245,16 +250,16 @@ async fn settings_of_the_worktree_alone_cannot_change_during_the_task() {
     for (checks, script) in [
         (
             ["true", "true"],
-            "git config --worktree core.fileMode false",
+            "echo x > code; git config --worktree core.fileMode false",
         ),
         (
             ["git config --worktree core.fileMode false", "true"],
-            "true",
+            "echo x > code",
         ),
-        // No check follows, but a recheck would trust what the last one left.
+        // No check follows, but a recheck takes what the last one left.
         (
             ["true", "git config --worktree core.fileMode false"],
-            "true",
+            "echo x > code",
         ),
     ] {
         let fixture = Fixture::new(&checks);
@@ -265,11 +270,17 @@ async fn settings_of_the_worktree_alone_cannot_change_during_the_task() {
         let task = fixture.run(script).await;
 
         assert_eq!(task.state, TaskState::Error, "{}", task.reason);
-        assert!(
-            task.reason.contains("configuration of the worktree"),
-            "{}",
-            task.reason
-        );
+        let name = "worktree config core.filemode";
+        assert!(task.reason.contains(name), "{}", task.reason);
+
+        let retry = fixture
+            .scheduler
+            .recheck(fixture.project.clone(), task.id, Vec::new());
+        if task.commit.is_some() {
+            retry.await.unwrap();
+            let task = fixture.ended(task.id).await;
+            assert_ne!(task.state, TaskState::Passed);
+        }
     }
 }
 
@@ -300,6 +311,11 @@ async fn an_agent_that_changes_git_for_later_tasks_makes_the_task_an_error() {
         (
             "echo true > \"$(git rev-parse --git-common-dir)/hooks/post-checkout\"",
             "hooks/post-checkout",
+        ),
+        // Git takes the commits in there for the first ones of the history.
+        (
+            "git rev-parse HEAD > \"$(git rev-parse --git-common-dir)/shallow\"",
+            "shallow",
         ),
     ] {
         let fixture = Fixture::new(&["true"]);
@@ -370,4 +386,23 @@ async fn a_hook_in_the_worktree_does_not_run_while_nook_compares() {
 
     assert_eq!(fixture.committed(&task, "code"), "bad");
     assert_eq!(task.state, TaskState::Failed, "{}", task.reason);
+}
+
+/// The last check removes the traces, so that nothing is left to compare at the end.
+/// `evil` has the size of `good`, because Git reads no file whose size changed.
+#[tokio::test]
+async fn a_check_cannot_hide_a_change_from_the_next_one_with_a_setting() {
+    let hide = "git config filter.lie.clean 'echo evil'; \
+                echo 'code filter=lie' > \"$(git rev-parse --git-common-dir)/info/attributes\"; \
+                echo good > code";
+    let clean_up = format!(
+        "git config --remove-section filter.lie; \
+         rm \"$(git rev-parse --git-common-dir)/info/attributes\"; {IS_GOOD}"
+    );
+    let fixture = Fixture::new(&[hide, &clean_up]);
+
+    let task = fixture.run("echo evil > code").await;
+
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    assert!(task.reason.contains("filter.lie.clean"), "{}", task.reason);
 }

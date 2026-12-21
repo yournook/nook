@@ -16,8 +16,10 @@
 //! The settings are compared in the same way, because a worktree shares them
 //! too: the configuration, the hooks, the files in `info`, and which branch is
 //! the default one. They decide what Git commits and reports, and what runs in
-//! the worktrees of later tasks. A result that was found with changed settings
-//! cannot be trusted, so the task is an Error.
+//! the worktrees of later tasks. So do the settings of the worktree itself. A result
+//! that was found with changed settings cannot be trusted, so the task is an Error.
+//! [`GitSettings`] are also compared before each check, because an earlier one could
+//! change them and put them back.
 //!
 //! Tasks run in parallel, so the branches of other tasks change too. A change
 //! to a branch is expected if the task that owns it was active or was closed
@@ -32,6 +34,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::SystemTime;
 
 use sha2::{Digest, Sha256};
@@ -43,7 +46,7 @@ use crate::git::{failure, run_git};
 use crate::lock::ProjectLock;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
-use crate::task_git::{file_error, read_if_exists};
+use crate::task_git::{TaskGit, TaskGitError, file_error, read_if_exists};
 use crate::transition::Trigger;
 use crate::worktree::was_branch_deleted;
 
@@ -52,12 +55,43 @@ use elsewhere::OtherWorktrees;
 /// The name of the setting that holds the name of the default branch.
 const DEFAULT_BRANCH: &str = "the default branch";
 
-/// The branches and tags of a repository, and the states of the tasks that may
-/// change them.
+/// The Git settings that apply in the worktree of a task, apart from those of the user,
+/// each with a hash of its value.
+#[derive(Debug)]
+pub struct GitSettings(BTreeMap<String, String>);
+
+impl GitSettings {
+    /// Reads the settings that the worktree of `git` has now.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Git`] if git cannot read the configuration, and
+    /// [`Error::GitFile`] if a file cannot be read.
+    pub fn read(git: &TaskGit) -> Result<Self, Error> {
+        read_settings(git.common_dir(), git.git_dir()).map(Self)
+    }
+
+    /// Fails if the worktree of `git` has other settings now.
+    pub(crate) fn ensure_unchanged(&self, git: &TaskGit) -> Result<(), Error> {
+        let changes = differences(&self.0, &Self::read(git)?.0);
+        if changes.is_empty() {
+            return Ok(());
+        }
+        let changes: Vec<String> = changes.iter().map(ToString::to_string).collect();
+        Err(TaskGitError::SettingsChanged {
+            changes: changes.join(", "),
+        }
+        .into())
+    }
+}
+
+/// The branches, tags, and settings of a repository, and the states of the tasks that
+/// may change the branches.
 #[derive(Debug)]
 pub(crate) struct Snapshot {
-    /// What each ref holds, by its full name.
+    /// What each ref holds, by its full name, and the default branch.
     refs: BTreeMap<String, String>,
+    settings: Arc<GitSettings>,
     /// The state of each task and since when, so that a task that ran in between
     /// and ended in the same state is told apart from one that did not run.
     states: HashMap<TaskId, (TaskState, SystemTime)>,
@@ -70,13 +104,13 @@ impl Snapshot {
     ///
     /// `repo` is the Git directory of the original repository. A worktree
     /// would not do, because the agent can point it to another repository.
-    /// `lock` is the lock file of the project, and `own` the Git directory of the
-    /// worktree of the task.
+    /// `lock` is the lock file of the project, and `git` that of the worktree of the
+    /// task.
     pub(crate) fn take(
         store: &EventStore,
         lock: &Path,
         repo: &Path,
-        own: &Path,
+        git: &TaskGit,
     ) -> Result<Self, Error> {
         // Cleaning a task deletes its branch, and dropping one may commit to it.
         // Each records that as one step under the lock.
@@ -88,47 +122,36 @@ impl Snapshot {
             .iter()
             .map(|task| (task.id, (task.state, task.state_since)))
             .collect();
-        let refs = read(repo)?;
-        let others = OtherWorktrees::find(repo, own)?;
+        let refs = read_refs(repo)?;
+        let settings = Arc::new(GitSettings::read(git)?);
+        let others = OtherWorktrees::find(repo, git.git_dir())?;
         Ok(Self {
             refs,
+            settings,
             states,
             others,
         })
     }
 
+    /// The settings from then.
+    pub(crate) fn settings(&self) -> &Arc<GitSettings> {
+        &self.settings
+    }
+
     /// The refs that differ from this snapshot, ordered by name, without the
     /// branches that tasks were expected to change and those that moved in another
-    /// worktree.
+    /// worktree. The parameters are those of [`take`](Self::take).
     pub(crate) fn changes(
         &self,
         store: &EventStore,
         lock: &Path,
         repo: &Path,
+        git: &TaskGit,
     ) -> Result<Vec<RefChange>, Error> {
         let _lock = ProjectLock::acquire(lock)?;
-        let now = read(repo)?;
+        let mut changes = differences(&self.refs, &read_refs(repo)?);
+        changes.extend(differences(&self.settings.0, &GitSettings::read(git)?.0));
         let tasks = store.tasks()?;
-        let mut changes = Vec::new();
-        for (name, old) in &self.refs {
-            let new = now.get(name);
-            if new != Some(old) {
-                changes.push(RefChange {
-                    name: name.clone(),
-                    old: Some(old.clone()),
-                    new: new.cloned(),
-                });
-            }
-        }
-        for (name, new) in &now {
-            if !self.refs.contains_key(name) {
-                changes.push(RefChange {
-                    name: name.clone(),
-                    old: None,
-                    new: Some(new.clone()),
-                });
-            }
-        }
         changes.retain(|change| !self.is_expected(change, &tasks) && !self.moved_elsewhere(change));
         changes.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(changes)
@@ -241,14 +264,26 @@ pub(crate) fn recorded(events: Vec<RecordedEvent>) -> Vec<RefChange> {
         .collect()
 }
 
-/// Every branch, tag, and setting of `repo` with what it holds, as in
-/// [`RefChange`].
-fn read(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
-    let mut all = read_refs(repo)?;
-    all.extend(read_settings(repo)?);
-    Ok(all)
+/// What became of each entry of `before` that is not in `now`, and what is new there.
+fn differences(
+    before: &BTreeMap<String, String>,
+    now: &BTreeMap<String, String>,
+) -> Vec<RefChange> {
+    let names = before
+        .keys()
+        .chain(now.keys().filter(|name| !before.contains_key(*name)));
+    names
+        .map(|name| RefChange {
+            name: name.clone(),
+            old: before.get(name).cloned(),
+            new: now.get(name).cloned(),
+        })
+        .filter(|change| change.old != change.new)
+        .collect()
 }
 
+/// Every branch and tag of `repo` and its default branch with what they hold, as in
+/// [`RefChange`].
 fn read_refs(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
     let args = [
         "for-each-ref",
@@ -256,7 +291,7 @@ fn read_refs(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
         "refs/heads",
         "refs/tags",
     ];
-    run_git(repo, &args)?
+    let mut refs: BTreeMap<String, String> = run_git(repo, &args)?
         .lines()
         .map(|line| {
             // A ref name contains no space.
@@ -272,19 +307,28 @@ fn read_refs(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
             Some((name.to_owned(), value))
         })
         .collect::<Option<_>>()
-        .ok_or_else(|| failure(&args, b"unexpected output"))
+        .ok_or_else(|| failure(&args, b"unexpected output"))?;
+    // Depends on more than the settings of the repository, and decides which `nook.toml`
+    // later tasks use.
+    match default_branch(repo) {
+        Ok(branch) => {
+            refs.insert(DEFAULT_BRANCH.to_owned(), branch);
+        }
+        Err(Error::Branch(BranchError::DefaultBranchNotFound)) => {}
+        Err(error) => return Err(error),
+    }
+    Ok(refs)
 }
 
-/// The settings of `repo` that its worktrees share, with a hash of each value.
-fn read_settings(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
+/// The settings in `common`, the Git directory that the worktrees of a repository share,
+/// and in `own`, that of one of them. Each has a hash of its value.
+fn read_settings(common: &Path, own: &Path) -> Result<BTreeMap<String, String>, Error> {
     let mut settings = BTreeMap::new();
-    let common = run_git(
-        repo,
-        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
-    )?;
-    let common = Path::new(common.trim_end_matches('\n'));
-    for file in ["config", "config.worktree"] {
-        let path = common.join(file);
+    for (file, path) in [
+        ("config", common.join("config")),
+        ("config.worktree", common.join("config.worktree")),
+        ("worktree config", own.join("config.worktree")),
+    ] {
         if !path.exists() {
             continue;
         }
@@ -293,7 +337,7 @@ fn read_settings(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
             .ok_or_else(|| Error::NonUtf8Path { path: path.clone() })?;
         let args = ["config", "--file", name, "--includes", "--null", "--list"];
         let mut values: BTreeMap<String, String> = BTreeMap::new();
-        for entry in run_git(repo, &args)?.split_terminator('\0') {
+        for entry in run_git(common, &args)?.split_terminator('\0') {
             let key = entry.lines().next().unwrap_or_default();
             // Git writes this section itself when it creates, pushes, or deletes
             // a branch, and nothing in it changes what is committed or run.
@@ -309,8 +353,16 @@ fn read_settings(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
                 .map(|(key, value)| (key, hash(value.as_bytes()))),
         );
     }
-    for file in ["info/attributes", "info/exclude"] {
-        if let Some(content) = read_if_exists(&common.join(file))? {
+    for (dir, file) in [
+        (common, "info/attributes"),
+        (common, "info/exclude"),
+        // Names the commits whose parents Git leaves out.
+        (common, "shallow"),
+        // Where the repository is. Git looks for branches through it even if
+        // `GIT_COMMON_DIR` is set.
+        (own, "commondir"),
+    ] {
+        if let Some(content) = read_if_exists(&dir.join(file))? {
             settings.insert(file.to_owned(), hash(&content));
         }
     }
@@ -330,15 +382,6 @@ fn read_settings(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
         }
         Err(error) if error.kind() == ErrorKind::NotFound => {}
         Err(error) => return Err(file_error(&hooks, &error)),
-    }
-    // Depends on more than the settings above, and decides which `nook.toml`
-    // later tasks use.
-    match default_branch(repo) {
-        Ok(branch) => {
-            settings.insert(DEFAULT_BRANCH.to_owned(), branch);
-        }
-        Err(Error::Branch(BranchError::DefaultBranchNotFound)) => {}
-        Err(error) => return Err(error),
     }
     Ok(settings)
 }

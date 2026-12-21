@@ -60,8 +60,7 @@ use crate::transition::Trigger;
 ///
 /// Returns [`TaskGitError::NotOnTaskBranch`] if the agent left another branch or no
 /// branch checked out, [`TaskGitError::NestedRepository`] if it left a new repository in
-/// the worktree, [`TaskGitError::WorktreeConfigChanged`] if it changed the configuration
-/// of the worktree, [`Error::Git`] if git cannot be run or a git command
+/// the worktree, [`Error::Git`] if git cannot be run or a git command
 /// fails, [`TaskLogError::WriteTaskDiff`] if the diff cannot be written, and the errors
 /// of recording in the store.
 ///

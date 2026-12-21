@@ -5,8 +5,8 @@
 //! with another repository in place of `.git`, or with a nested repository.
 //! [`TaskGit`] is opened before the agent starts. It keeps using the Git
 //! directory it found then, and an index of its own that it fills from the disk.
-//! The settings that the repository shares with the worktree are not covered
-//! here: [`refs`](crate::refs) compares them.
+//! The settings of the worktree and those that the repository shares with it are not
+//! covered here: [`refs`](crate::refs) compares them.
 
 mod error;
 
@@ -24,11 +24,6 @@ use crate::task::TaskId;
 
 /// How many changed files an error names.
 const MAX_LISTED: usize = 10;
-
-/// The files in the Git directory of a worktree that say how it works: its own
-/// configuration, and where the repository is. Git looks for branches through
-/// the second one even if `GIT_COMMON_DIR` is set.
-const OWN_SETTINGS: [&str; 2] = ["config.worktree", "commondir"];
 
 /// Names more directories in which git looks for objects.
 const ALTERNATES: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
@@ -56,8 +51,6 @@ pub struct TaskGit {
     index: PathBuf,
     /// Where [`keep_files`](Self::keep_files) put its objects. Deleted on drop.
     objects: Option<PathBuf>,
-    /// What [`OWN_SETTINGS`] held when this was opened.
-    own_settings: [Option<Vec<u8>>; 2],
 }
 
 impl TaskGit {
@@ -74,15 +67,13 @@ impl TaskGit {
             let args = ["rev-parse", "--path-format=absolute", which];
             git::run_git(worktree, &args).map(|path| PathBuf::from(path.trim_end_matches('\n')))
         };
-        let mut git = Self {
+        let git = Self {
             worktree: worktree.to_path_buf(),
             git_dir: dir("--git-dir")?,
             common_dir: dir("--git-common-dir")?,
             index,
             objects: None,
-            own_settings: [None, None],
         };
-        git.own_settings = git.read_own_settings()?;
         // Left by a crash.
         remove(&git.index)?;
         Ok(git)
@@ -98,9 +89,7 @@ impl TaskGit {
     /// to the `.git` of this worktree. A copy of the repository, or the Git
     /// directory of another worktree, does not do.
     ///
-    /// The settings of the worktree itself are taken as they are. The checks of
-    /// a run compare them once more after the last one, but a run that ended
-    /// before that did not, and a retry takes what its agent left.
+    /// The settings of the worktree itself are taken as they are.
     ///
     /// # Errors
     ///
@@ -144,15 +133,6 @@ impl TaskGit {
             return Err(gone());
         }
         Self::open(worktree, index)
-    }
-
-    /// Fails if the settings of the worktree itself are not what they were when
-    /// this was opened.
-    pub(crate) fn ensure_settings_unchanged(&self) -> Result<(), Error> {
-        if self.read_own_settings()? != self.own_settings {
-            return Err(TaskGitError::WorktreeConfigChanged.into());
-        }
-        Ok(())
     }
 
     /// Fails unless `branch` is checked out in the worktree.
@@ -217,7 +197,6 @@ impl TaskGit {
     /// Fills the index with `commit`. Entries that stay the same keep what is
     /// known about their files.
     pub(crate) fn read(&self, commit: &str) -> Result<(), Error> {
-        self.ensure_settings_unchanged()?;
         self.run(&["read-tree", "--reset", commit]).map(drop)
     }
 
@@ -240,6 +219,11 @@ impl TaskGit {
     /// The Git directory of the worktree itself.
     pub(crate) fn git_dir(&self) -> &Path {
         &self.git_dir
+    }
+
+    /// The Git directory that the worktrees of the repository share.
+    pub(crate) fn common_dir(&self) -> &Path {
+        &self.common_dir
     }
 
     /// Takes out of the index what is at or below the `prepared` paths, unless `HEAD`
@@ -526,11 +510,6 @@ impl TaskGit {
             command.env(ALTERNATES, alternate(objects));
         }
         command
-    }
-
-    fn read_own_settings(&self) -> Result<[Option<Vec<u8>>; 2], Error> {
-        let [config, common] = OWN_SETTINGS.map(|name| read_if_exists(&self.git_dir.join(name)));
-        Ok([config?, common?])
     }
 }
 

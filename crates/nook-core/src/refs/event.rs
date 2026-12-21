@@ -22,7 +22,7 @@ pub struct RefsChanged {
 }
 
 /// One branch or tag in [`RefsChanged`], or one Git setting that every task of
-/// the repository shares.
+/// the repository shares or that only the worktree of the task has.
 ///
 /// A ref holds the hash of a commit, or of the tag object for an annotated tag.
 /// A symbolic ref holds `ref: ` and the name of the ref it points to. A setting

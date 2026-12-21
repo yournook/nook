@@ -131,6 +131,21 @@ fn a_dropped_task_keeps_its_branch_its_logs_and_the_note_in_each_state() {
 }
 
 #[test]
+fn the_name_of_a_branch_cannot_control_the_terminal() {
+    let fixture = Fixture::new(&FakeAgent::new().write("added", "x\n"), PASSING);
+    let _stop = StopDaemon(&fixture.home);
+    let run = ["run", "a prompt", "--wait", "--branch", "fix\u{202e}x"];
+    fixture.nook(&run, 0);
+
+    let stdout = stdout_of(&fixture.nook(&["task", "drop", "1"], 0));
+
+    assert!(
+        stdout.ends_with("kept the branch fix\\u{202e}x\n"),
+        "{stdout}"
+    );
+}
+
+#[test]
 fn a_queued_task_is_cancelled_and_a_running_one_is_refused() {
     let home = TempHome::new();
     let gate = home.path().join("never");

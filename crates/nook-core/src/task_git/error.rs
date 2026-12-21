@@ -22,9 +22,9 @@ pub enum TaskGitError {
         branch: String,
         head: Option<String>,
     },
-    /// The agent or a check changed the git configuration of the worktree.
-    #[error("the git configuration of the worktree changed")]
-    WorktreeConfigChanged,
+    /// An earlier check changed Git settings that decide what Git says about the worktree.
+    #[error("Git settings changed since the agent started: {changes}")]
+    SettingsChanged { changes: String },
     /// The agent left a repository of its own in the worktree.
     #[error(
         "{} is a git repository of its own, so its files would not be in the \

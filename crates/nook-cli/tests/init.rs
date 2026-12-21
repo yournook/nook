@@ -107,6 +107,18 @@ fn registers_the_repository_under_the_name_of_its_folder() {
 }
 
 #[test]
+fn the_name_of_the_folder_cannot_control_the_terminal() {
+    let home = TempHome::new();
+    let repo = repo(&home, "a\u{202e}b");
+
+    let created = succeed(&init(&home, repo.path(), &["Shop"]));
+    let kept = succeed(&init(&home, repo.path(), &[]));
+
+    assert!(created.contains("a\\u{202e}b/nook.toml\n"), "{created}");
+    assert!(kept.ends_with("a\\u{202e}b/nook.toml\n"), "{kept}");
+}
+
+#[test]
 fn a_name_that_is_given_is_the_name_on_the_screen_only() {
     let home = TempHome::new();
     let repo = repo(&home, "repo");

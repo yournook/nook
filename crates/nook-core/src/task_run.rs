@@ -304,8 +304,9 @@ impl<'a> TaskRun<'a> {
         let (lock, git_dir) = (self.nook.project_lock(self.project), self.git_dir.clone());
         let index = self.nook.task_index(self.project, task.id);
         with_store(self.nook, self.project, move |store| {
-            let git = TaskGit::reopen(id, &git_dir, &worktree, index)?;
-            let refs = refs::Snapshot::take(store, &lock, &git_dir, git.git_dir())?;
+            let mut git = TaskGit::reopen(id, &git_dir, &worktree, index)?;
+            git.remember_submodules()?;
+            let refs = refs::Snapshot::take(store, &lock, &git_dir, &git)?;
             Ok(Before {
                 refs: Arc::new(refs),
                 git: Arc::new(git),
@@ -422,6 +423,7 @@ impl<'a> TaskRun<'a> {
             config: checked.loaded,
             commit: checked.commit,
             git: &before.git,
+            settings: before.refs.settings(),
             environment: &self.environment,
             logs: &self.logs(task, checked.run),
             diff: &self.diff(task),
@@ -445,9 +447,9 @@ impl<'a> TaskRun<'a> {
 
     async fn changed_refs(&self, task: &Task, before: &Before) -> Result<Vec<RefChange>, Error> {
         let (lock, git_dir) = (self.nook.project_lock(self.project), self.git_dir.clone());
-        let refs = before.refs.clone();
+        let (refs, git) = (before.refs.clone(), before.git.clone());
         with_store(self.nook, self.project, move |store| {
-            refs.changes(store, &lock, &git_dir)
+            refs.changes(store, &lock, &git_dir, &git)
         })
         .await
         .inspect_err(|error| {

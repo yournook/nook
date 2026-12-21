@@ -54,7 +54,17 @@ pub(crate) fn command(dir: &Path) -> Command {
 
 /// Makes `command`, which is git without its arguments, run in `dir`. Its environment
 /// has to be complete by then.
+///
+/// No hook runs, because the agent may have written it. Git has hooks for most of what it
+/// does, `post-index-change` even for `git status`.
 pub(crate) fn set_up(command: &mut Command, dir: &Path) {
+    set_up_with_hooks(command, dir);
+    command.args(["-c", "core.hooksPath=/dev/null"]);
+}
+
+/// Like [`set_up`], but the hooks of the user run. A push needs them, for example for Git
+/// LFS, and a new worktree gets what `git worktree add` would give it by hand.
+pub(crate) fn set_up_with_hooks(command: &mut Command, dir: &Path) {
     for var in GIT_LOCATION_VARS {
         command.env_remove(var);
     }
@@ -66,6 +76,10 @@ pub(crate) fn set_up(command: &mut Command, dir: &Path) {
         .env("GIT_GRAFT_FILE", "/dev/null")
         .arg("-C")
         .arg(dir)
+        // Said about each graft file, and it would be the reason of every failure.
+        .args(["-c", "advice.graftFileDeprecated=false"])
+        // A cache of the parents of each commit, which the agent can write.
+        .args(["-c", "core.commitGraph=false"])
         // A program from the configuration of the repository, which would run
         // outside the process group of any task.
         .args(["-c", "core.fsmonitor=false"]);
@@ -168,4 +182,74 @@ pub(crate) fn failure(args: &[&str], stderr: &[u8]) -> Error {
 /// The path in a record of `git status --porcelain -z`, if it is untracked.
 pub(crate) fn untracked_path(record: &str) -> Option<&Path> {
     record.strip_prefix("?? ").map(Path::new)
+}
+
+/// `text` in which no URL has a user and a password, which must not be shown.
+pub(crate) fn without_logins(text: &str) -> String {
+    let mut parts = text.split("://");
+    let mut shown = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let is_end = |char: char| char.is_whitespace() || "/?#".contains(char);
+        let (host, rest) = part.split_at(part.find(is_end).unwrap_or(part.len()));
+        let host = host.rsplit_once('@').map_or(host, |(_, host)| host);
+        shown.extend(["://", host, rest]);
+    }
+    shown
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use nook_test_support::{TempHome, TestRepo};
+
+    use super::run_git;
+    use crate::Error;
+
+    #[test]
+    fn a_failure_says_only_what_went_wrong() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write("file", "x\n").commit("a commit");
+
+        let failed = run_git(repo.path(), &["merge-base", "HEAD", "nonsense"]);
+
+        let Err(Error::Git { detail, .. }) = failed else {
+            panic!("{failed:?}");
+        };
+        assert_eq!(detail, "fatal: Not a valid object name nonsense");
+    }
+
+    /// The agent can write the commit graph, a cache in which Git looks up the parents of
+    /// a commit.
+    #[test]
+    fn commits_are_counted_without_the_cache() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        let commit = |content: &str| repo.write("file", content).commit(content);
+        let commits = [commit("base"), commit("hidden"), commit("shown")];
+        repo.git(&["commit-graph", "write", "--reachable"]);
+        let cache = repo.path().join(".git/objects/info/commit-graph");
+        let mut bytes = fs::read(&cache).unwrap();
+        // The commits are in the order of their hashes. Each has the hash of its tree and
+        // then the position of its first parent.
+        let mut sorted = commits.clone();
+        sorted.sort();
+        let position = |commit: &String| sorted.iter().position(|other| other == commit).unwrap();
+        let chunks = usize::from(bytes[6]);
+        let data = (0..chunks)
+            .map(|chunk| &bytes[8 + 12 * chunk..][..12])
+            .find(|entry| entry.starts_with(b"CDAT"))
+            .map(|entry| u64::from_be_bytes(entry[4..].try_into().unwrap()))
+            .unwrap();
+        let parent = usize::try_from(data).unwrap() + 36 * position(&commits[2]) + 20;
+        let base = u32::try_from(position(&commits[0])).unwrap();
+        bytes[parent..parent + 4].copy_from_slice(&base.to_be_bytes());
+        fs::remove_file(&cache).unwrap();
+        fs::write(&cache, bytes).unwrap();
+        let count = ["rev-list", "--count", &commits[2], "--not", &commits[0]];
+        assert_eq!(repo.git(&count), "1", "the cache is used");
+
+        assert_eq!(run_git(repo.path(), &count).unwrap(), "2\n");
+    }
 }

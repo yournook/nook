@@ -810,8 +810,10 @@ mod tests {
         let mut changes = open(&home, &repo, Bases::default(), &[]);
         now(&mut changes);
 
-        let settings = repo.path().join(".git/config.worktree");
-        fs::write(&settings, "[core]\n").unwrap();
+        // Git finds no repository without this file.
+        let head = repo.path().join(".git/HEAD");
+        let away = head.with_extension("away");
+        fs::rename(&head, &away).unwrap();
         changes.rests_until = None;
         for _ in 0..2 {
             let failure = changes.since(Some(1));
@@ -821,7 +823,7 @@ mod tests {
             ));
         }
 
-        fs::remove_file(&settings).unwrap();
+        fs::rename(&away, &head).unwrap();
         changes.rests_until = None;
         let (_, found) = changes.since(Some(1)).unwrap();
         assert_eq!(found, Some(ChangesSoFar::default()));

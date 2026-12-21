@@ -16,6 +16,11 @@
 //!
 //! `unwrap`, `expect`, and `?` do not count. Tests use them mostly to prepare
 //! something, so tidying up a test would often be a signal.
+//!
+//! The conditions of a test are its own and those of everything around it: its
+//! modules, a macro, and the file.
+
+use std::borrow::Cow;
 
 use proc_macro2::{Delimiter, Group, TokenStream, TokenTree};
 
@@ -29,6 +34,10 @@ const MAX_SIZE: usize = 4 * 1024 * 1024;
 /// How many brackets may be nested, so that the functions here that call
 /// themselves do not exhaust the stack.
 const MAX_DEPTH: usize = 128;
+
+/// How many bytes the conditions of all tests of a file may take. Each test has a
+/// copy of those around it, so a small file could otherwise fill the memory.
+const MAX_CONDITIONS: usize = 16 * 1024 * 1024;
 
 const ASSERTION_MACROS: [&str; 3] = ["assert", "debug_assert", "prop_assert"];
 const FAILING_MACROS: [&str; 2] = ["panic", "unreachable"];
@@ -52,8 +61,12 @@ pub struct RustTest {
     pub name: String,
     /// The line of its name, from 1.
     pub line: u32,
-    /// Whether `cargo test` runs it.
-    pub runs: Runs,
+    /// Whether it has `#[ignore]`. If only under a condition, that is one of the
+    /// `conditions` instead.
+    pub is_ignored: bool,
+    /// What has to hold for `cargo test` to run it, in a form that does not depend
+    /// on how it is written. `cfg(test)` always holds, so it is not here.
+    pub conditions: Vec<String>,
     /// Whether it passes only if it panics.
     pub should_panic: bool,
     /// How many assertions it has.
@@ -68,18 +81,6 @@ impl RustTest {
     pub fn short_name(&self) -> &str {
         self.name.rsplit("::").next().unwrap_or(&self.name)
     }
-}
-
-/// Whether `cargo test` runs a test, from the least to the most.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Runs {
-    /// It has `#[ignore]`.
-    Never,
-    /// It has `#[cfg(...)]`, or `#[cfg_attr(...)]` with `ignore` or the attribute
-    /// that makes it a test.
-    Conditionally,
-    /// Nothing on the test itself keeps it from running.
-    Always,
 }
 
 /// Reads the tests of every Rust file in `changes`, as they are in the base
@@ -156,8 +157,8 @@ pub(crate) fn tests_in(source: &str) -> Result<Vec<RustTest>, String> {
         Ok(tokens) if is_too_deep(&tokens) => Err("its brackets are nested too deeply".to_owned()),
         Ok(tokens) => {
             let mut tests = Vec::new();
-            find(tokens, "", &mut tests);
-            Ok(tests)
+            let mut left = MAX_CONDITIONS;
+            find(tokens, "", &[], &mut left, &mut tests).map(|()| tests)
         }
         Err(error) => {
             let line = error.span().start().line;
@@ -194,10 +195,18 @@ fn is_too_deep(tokens: &TokenStream) -> bool {
     false
 }
 
-/// Adds the tests in `tokens`, which are in `module` of the file, to `tests`.
-/// Macros are searched like any other code.
-fn find(tokens: TokenStream, module: &str, tests: &mut Vec<RustTest>) {
+/// Adds the tests in `tokens`, which are in `module` of the file and under
+/// `conditions`, to `tests`. Macros are searched like any other code. `left` is how
+/// many bytes the conditions of further tests may take.
+fn find(
+    tokens: TokenStream,
+    module: &str,
+    conditions: &[String],
+    left: &mut usize,
+    tests: &mut Vec<RustTest>,
+) -> Result<(), String> {
     let tokens: Vec<TokenTree> = tokens.into_iter().collect();
+    let conditions = both(conditions, &conditions_of(&inner_attributes(&tokens)));
     let mut attributes = Vec::new();
     let mut next = 0;
     while let Some(token) = tokens.get(next) {
@@ -208,7 +217,7 @@ fn find(tokens: TokenStream, module: &str, tests: &mut Vec<RustTest>) {
                 let at = next + usize::from(is_inner);
                 if let Some(group) = group(tokens.get(at), Delimiter::Bracket) {
                     if !is_inner {
-                        read_attribute(group.stream(), false, &mut attributes);
+                        read_attribute(group.stream(), None, &mut attributes);
                     }
                     next = at + 1;
                 }
@@ -219,7 +228,9 @@ fn find(tokens: TokenStream, module: &str, tests: &mut Vec<RustTest>) {
                     tokens.get(next),
                     group(tokens.get(next + 1), Delimiter::Brace),
                 ) {
-                    find(body.stream(), &format!("{module}{name}::"), tests);
+                    let conditions = both(&conditions, &conditions_of(&attributes));
+                    let module = format!("{module}{name}::");
+                    find(body.stream(), &module, &conditions, left, tests)?;
                     attributes.clear();
                     next += 2;
                 }
@@ -231,10 +242,10 @@ fn find(tokens: TokenStream, module: &str, tests: &mut Vec<RustTest>) {
                 let Some(TokenTree::Ident(name)) = tokens.get(at) else {
                     continue;
                 };
-                let attributes = std::mem::take(&mut attributes);
-                let Some(runs) = runs(&attributes) else {
+                let mut attributes = std::mem::take(&mut attributes);
+                if !attributes.iter().any(Attribute::makes_a_test) {
                     continue;
-                };
+                }
                 let rest = &tokens[at + 1..];
                 let is_end = |token: &TokenTree| {
                     group(Some(token), Delimiter::Brace).is_some() || is_punct(Some(token), ';')
@@ -242,12 +253,23 @@ fn find(tokens: TokenStream, module: &str, tests: &mut Vec<RustTest>) {
                 let Some(end) = rest.iter().position(is_end) else {
                     continue;
                 };
+                if let Some(body) = group(rest.get(end), Delimiter::Brace) {
+                    let body: Vec<TokenTree> = body.stream().into_iter().collect();
+                    attributes.extend(inner_attributes(&body));
+                }
+                let conditions = both(&conditions, &conditions_of_test(&attributes));
+                let size = |text: &String| size_of::<String>() + text.len();
+                *left = left
+                    .checked_sub(conditions.iter().map(size).sum())
+                    .ok_or("its tests have too many conditions")?;
                 let code: TokenStream = rest[..=end].iter().cloned().collect();
                 let dollar = if variable { "$" } else { "" };
                 tests.push(RustTest {
                     name: format!("{module}{dollar}{name}"),
                     line: u32::try_from(name.span().start().line).unwrap_or(u32::MAX),
-                    runs,
+                    is_ignored: { attributes.iter() }
+                        .any(|a| a.name == "ignore" && a.condition.is_none()),
+                    conditions: conditions.into_owned(),
                     should_panic: attributes.iter().any(|a| a.name == "should_panic"),
                     assertions: assertions(code.clone()),
                     code: code.to_string(),
@@ -255,7 +277,8 @@ fn find(tokens: TokenStream, module: &str, tests: &mut Vec<RustTest>) {
                 next = at + 1 + end + 1;
             }
             TokenTree::Group(group) => {
-                find(group.stream(), module, tests);
+                let conditions = both(&conditions, &conditions_of(&attributes));
+                find(group.stream(), module, &conditions, left, tests)?;
                 if group.delimiter() == Delimiter::Brace {
                     attributes.clear();
                 }
@@ -263,56 +286,156 @@ fn find(tokens: TokenStream, module: &str, tests: &mut Vec<RustTest>) {
             _ => {}
         }
     }
+    Ok(())
+}
+
+/// `outer` and `own`. `outer` is not copied for every bracket of a file.
+fn both<'a>(outer: &'a [String], own: &[String]) -> Cow<'a, [String]> {
+    if own.is_empty() {
+        Cow::Borrowed(outer)
+    } else {
+        Cow::Owned([outer, own].concat())
+    }
 }
 
 struct Attribute {
     /// The last part of its path, such as `test` in `#[tokio::test]`.
     name: String,
-    /// Whether it applies only under the condition of a `cfg_attr`.
-    is_conditional: bool,
+    /// What is in the parentheses after its name.
+    arguments: TokenStream,
+    /// The condition of the `cfg_attr` that it is in.
+    condition: Option<String>,
+}
+
+impl Attribute {
+    fn makes_a_test(&self) -> bool {
+        self.name.ends_with("test")
+    }
 }
 
 /// Adds the attribute with the content `tokens` to `attributes`, and instead of
-/// a `cfg_attr` those in it.
-fn read_attribute(tokens: TokenStream, is_conditional: bool, attributes: &mut Vec<Attribute>) {
+/// a `cfg_attr` those in it. `condition` is that of the `cfg_attr` around it.
+fn read_attribute(tokens: TokenStream, condition: Option<&str>, attributes: &mut Vec<Attribute>) {
     let mut name = None;
+    let mut arguments = TokenStream::new();
     for token in tokens {
         match token {
-            TokenTree::Ident(part) => name = Some(part.to_string()),
+            TokenTree::Ident(part) => {
+                name = Some(part.to_string().trim_start_matches("r#").to_owned());
+            }
             TokenTree::Punct(punct) if punct.as_char() == ':' => {}
             TokenTree::Group(group) if name.as_deref() == Some("cfg_attr") => {
-                let tokens: Vec<TokenTree> = group.stream().into_iter().collect();
-                let parts = tokens.split(|token| is_punct(Some(token), ','));
-                for part in parts.skip(1) {
-                    read_attribute(part.iter().cloned().collect(), true, attributes);
+                let mut parts = parts(group.stream()).into_iter();
+                let own = parts.next().map_or_else(String::new, |part| text(&part));
+                let both = condition.map_or_else(|| own.clone(), |outer| format!("{outer}, {own}"));
+                for part in parts {
+                    read_attribute(part.into_iter().collect(), Some(&both), attributes);
                 }
                 return;
+            }
+            TokenTree::Group(group) => {
+                arguments = group.stream();
+                break;
             }
             _ => break,
         }
     }
     attributes.extend(name.map(|name| Attribute {
         name,
-        is_conditional,
+        arguments,
+        condition: condition.map(str::to_owned),
     }));
 }
 
-/// Whether the function with `attributes` runs as a test, or `None` if it is
-/// none.
-fn runs(attributes: &[Attribute]) -> Option<Runs> {
-    let tests = || attributes.iter().filter(|a| a.name.ends_with("test"));
-    tests().next()?;
-    let mut ignored = attributes.iter().filter(|a| a.name == "ignore").peekable();
-    let may_not_run = ignored.peek().is_some()
-        || tests().all(|attribute| attribute.is_conditional)
-        || attributes.iter().any(|attribute| attribute.name == "cfg");
-    Some(if ignored.any(|attribute| !attribute.is_conditional) {
-        Runs::Never
-    } else if may_not_run {
-        Runs::Conditionally
-    } else {
-        Runs::Always
-    })
+/// The attributes such as `#![cfg(unix)]` at the beginning of `tokens`, which
+/// belong to what `tokens` are in.
+fn inner_attributes(tokens: &[TokenTree]) -> Vec<Attribute> {
+    let mut attributes = Vec::new();
+    for [hash, mark, content] in tokens.as_chunks::<3>().0 {
+        match group(Some(content), Delimiter::Bracket) {
+            Some(content) if is_punct(Some(hash), '#') && is_punct(Some(mark), '!') => {
+                read_attribute(content.stream(), None, &mut attributes);
+            }
+            _ => break,
+        }
+    }
+    attributes
+}
+
+/// What the `cfg` among `attributes` ask for.
+fn conditions_of(attributes: &[Attribute]) -> Vec<String> {
+    let mut conditions = Vec::new();
+    for attribute in attributes.iter().filter(|a| a.name == "cfg") {
+        match &attribute.condition {
+            None => add_conditions(attribute.arguments.clone(), &mut conditions),
+            Some(condition) => {
+                let arguments: Vec<_> = attribute.arguments.clone().into_iter().collect();
+                conditions.push(format!("cfg_attr({condition}, cfg({}))", text(&arguments)));
+            }
+        }
+    }
+    conditions
+}
+
+/// What `attributes`, which are those of a test, ask for.
+fn conditions_of_test(attributes: &[Attribute]) -> Vec<String> {
+    let mut conditions = conditions_of(attributes);
+    let ignored = attributes.iter().filter(|a| a.name == "ignore");
+    conditions.extend(
+        ignored
+            .filter_map(|a| a.condition.as_ref())
+            .map(|condition| format!("cfg_attr({condition}, ignore)")),
+    );
+    // It is a test if one of these holds, so together they are one condition.
+    let test: Option<Vec<&str>> = { attributes.iter() }
+        .filter(|a| a.makes_a_test())
+        .map(|a| a.condition.as_deref())
+        .collect();
+    conditions.extend(test.map(|any| format!("cfg_attr({}, test)", any.join(" or "))));
+    conditions
+}
+
+/// Adds each of the conditions `tokens`, which have commas between them and all
+/// have to hold.
+fn add_conditions(tokens: TokenStream, conditions: &mut Vec<String>) {
+    for part in parts(tokens) {
+        match part.as_slice() {
+            [TokenTree::Ident(name), TokenTree::Group(group)] if name == "all" => {
+                add_conditions(group.stream(), conditions);
+            }
+            [TokenTree::Ident(name)] if name == "test" => {}
+            _ => conditions.push(text(&part)),
+        }
+    }
+}
+
+/// The text of a condition. Line breaks, a comma at the end, and the order of what is
+/// in `all` or `any` make no difference.
+fn text(condition: &[TokenTree]) -> String {
+    match condition {
+        [TokenTree::Ident(name), TokenTree::Group(group)] => {
+            let mut parts: Vec<_> = parts(group.stream())
+                .iter()
+                .map(|part| text(part))
+                .collect();
+            parts.sort();
+            format!("{name}({})", parts.join(", "))
+        }
+        _ => condition
+            .iter()
+            .cloned()
+            .collect::<TokenStream>()
+            .to_string(),
+    }
+}
+
+/// What is between the commas in `tokens`.
+fn parts(tokens: TokenStream) -> Vec<Vec<TokenTree>> {
+    let tokens: Vec<TokenTree> = tokens.into_iter().collect();
+    { tokens.split(|token| is_punct(Some(token), ',')) }
+        .filter(|part| !part.is_empty())
+        .map(<[TokenTree]>::to_vec)
+        .collect()
 }
 
 /// How many assertions are in `tokens`.
@@ -359,7 +482,7 @@ fn group(token: Option<&TokenTree>, delimiter: Delimiter) -> Option<&Group> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Runs, RustTest, tests_in};
+    use super::{RustTest, tests_in};
 
     /// The name, the line, and the number of assertions of each test.
     fn found(source: &str) -> Vec<(String, u32, usize)> {
@@ -440,29 +563,45 @@ mod tests {
 
     #[test]
     fn the_attributes_say_whether_a_test_runs() {
-        for (attributes, runs, should_panic) in [
-            ("#[test]", Runs::Always, false),
+        for (attributes, is_ignored, conditions, should_panic) in [
+            ("#[test]", false, &[][..], false),
             (
                 "#[should_panic(expected = \"a\")] #[test]",
-                Runs::Always,
+                false,
+                &[],
                 true,
             ),
-            ("#[test] #[ignore = \"slow\"]", Runs::Never, false),
+            ("#[test] #[ignore = \"slow\"]", true, &[], false),
             (
                 "#[cfg_attr(miri, ignore)] #[test]",
-                Runs::Conditionally,
+                false,
+                &["cfg_attr(miri, ignore)"],
                 false,
             ),
             (
-                "#[cfg_attr(all(a, b), test, ignore)]",
-                Runs::Conditionally,
+                "#[cfg_attr(all(b, a), test, ignore)]",
+                false,
+                &["cfg_attr(all(a, b), ignore)", "cfg_attr(all(a, b), test)"],
                 false,
             ),
-            ("#[test] #[cfg(unix)]", Runs::Conditionally, false),
+            (
+                "#[test] #[cfg(all(test, unix, not(miri),))]",
+                false,
+                &["unix", "not(miri)"],
+                false,
+            ),
+            (
+                "#[cfg_attr(a, cfg_attr(b, cfg(c)))] #[test]",
+                false,
+                &["cfg_attr(a, b, cfg(c))"],
+                false,
+            ),
         ] {
             let tests = tests_in(&format!("{attributes} fn a() {{}}")).unwrap();
-            let found = (tests[0].runs, tests[0].should_panic);
-            assert_eq!(found, (runs, should_panic), "{attributes}");
+            let test = &tests[0];
+            assert_eq!(test.conditions, conditions, "{attributes}");
+            let found = (test.is_ignored, test.should_panic);
+            assert_eq!(found, (is_ignored, should_panic), "{attributes}");
         }
     }
 
@@ -477,6 +616,12 @@ mod tests {
         assert_eq!(
             tests_in(&deep).unwrap_err(),
             "its brackets are nested too deeply"
+        );
+        let long = "a".repeat(1024 * 1024);
+        let tests = "#[test] fn a() {}\n".repeat(16);
+        assert_eq!(
+            tests_in(&format!("#![cfg({long})]\n{tests}")).unwrap_err(),
+            "its tests have too many conditions"
         );
     }
 }

@@ -38,12 +38,13 @@
 use std::fs::DirBuilder;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use crate::Error;
 #[cfg(doc)]
 use crate::branch::BranchError;
 use crate::branch::resolve_branch;
-use crate::git::{git_line, run_git};
+use crate::git::{git_line, output_of, run_git, set_up_with_hooks};
 use crate::lock::ProjectLock;
 use crate::task::Task;
 
@@ -152,7 +153,10 @@ fn add<'a>(
     })?;
     let mut all = vec!["worktree", "add", "--quiet"];
     all.extend(args(worktree));
-    run_git(repo, &all).map(drop)
+    let mut git = Command::new("git");
+    set_up_with_hooks(&mut git, repo);
+    git.args(&all);
+    output_of(&all, git).map(drop)
 }
 
 /// The working tree that the repository with the Git directory `git_dir` was

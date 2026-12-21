@@ -5,18 +5,19 @@
 //! with another repository in place of `.git`, or with a nested repository.
 //! [`TaskGit`] is opened before the agent starts. It keeps using the Git
 //! directory it found then, and an index of its own that it fills from the disk.
-//! The settings that the repository shares with the worktree are not covered
-//! here: [`refs`](crate::refs) compares them.
+//! The settings of the worktree and those that the repository shares with it are not
+//! covered here: [`refs`](crate::refs) compares them.
 
 mod error;
 
-use std::fs::{self, DirBuilder};
-use std::io::ErrorKind;
-use std::os::unix::fs::DirBuilderExt as _;
+use std::fs::{self, DirBuilder, OpenOptions};
+use std::io::{ErrorKind, Read as _};
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub use error::TaskGitError;
+use rustix::fs::OFlags;
 
 use crate::Error;
 use crate::git::{self, PATCH_OPTIONS, untracked_path};
@@ -24,11 +25,6 @@ use crate::task::TaskId;
 
 /// How many changed files an error names.
 const MAX_LISTED: usize = 10;
-
-/// The files in the Git directory of a worktree that say how it works: its own
-/// configuration, and where the repository is. Git looks for branches through
-/// the second one even if `GIT_COMMON_DIR` is set.
-const OWN_SETTINGS: [&str; 2] = ["config.worktree", "commondir"];
 
 /// Names more directories in which git looks for objects.
 const ALTERNATES: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
@@ -56,8 +52,8 @@ pub struct TaskGit {
     index: PathBuf,
     /// Where [`keep_files`](Self::keep_files) put its objects. Deleted on drop.
     objects: Option<PathBuf>,
-    /// What [`OWN_SETTINGS`] held when this was opened.
-    own_settings: [Option<Vec<u8>>; 2],
+    /// The submodules that [`remember_submodules`](Self::remember_submodules) found.
+    filled_in: Vec<PathBuf>,
 }
 
 impl TaskGit {
@@ -74,15 +70,14 @@ impl TaskGit {
             let args = ["rev-parse", "--path-format=absolute", which];
             git::run_git(worktree, &args).map(|path| PathBuf::from(path.trim_end_matches('\n')))
         };
-        let mut git = Self {
+        let git = Self {
             worktree: worktree.to_path_buf(),
             git_dir: dir("--git-dir")?,
             common_dir: dir("--git-common-dir")?,
             index,
             objects: None,
-            own_settings: [None, None],
+            filled_in: Vec::new(),
         };
-        git.own_settings = git.read_own_settings()?;
         // Left by a crash.
         remove(&git.index)?;
         Ok(git)
@@ -98,9 +93,7 @@ impl TaskGit {
     /// to the `.git` of this worktree. A copy of the repository, or the Git
     /// directory of another worktree, does not do.
     ///
-    /// The settings of the worktree itself are taken as they are. The checks of
-    /// a run compare them once more after the last one, but a run that ended
-    /// before that did not, and a retry takes what its agent left.
+    /// The settings of the worktree itself are taken as they are.
     ///
     /// # Errors
     ///
@@ -146,12 +139,28 @@ impl TaskGit {
         Self::open(worktree, index)
     }
 
-    /// Fails if the settings of the worktree itself are not what they were when
-    /// this was opened.
-    pub(crate) fn ensure_settings_unchanged(&self) -> Result<(), Error> {
-        if self.read_own_settings()? != self.own_settings {
-            return Err(TaskGitError::WorktreeConfigChanged.into());
+    /// Finds the submodules that are filled in now, also those in other submodules. No
+    /// agent may run. [`ensure_matches`](Self::ensure_matches) then expects their files,
+    /// and cannot tell without this whether an empty one was ever filled in.
+    pub(crate) fn remember_submodules(&mut self) -> Result<(), Error> {
+        let args = ["ls-tree", "-r", "-z", "--full-tree", "HEAD"];
+        let mut entries = self.run(&args)?;
+        let mut found = vec![PathBuf::new()];
+        let mut searched = 0;
+        while let Some(repository) = found.get(searched).cloned() {
+            if searched > 0 {
+                // One in which nothing is checked out has no submodules either.
+                let dir = self.worktree.join(&repository);
+                entries = git::run_git(&dir, &args).unwrap_or_default();
+            }
+            searched += 1;
+            let submodules = gitlinks(&entries).map(|(path, _)| repository.join(path));
+            found.extend(submodules.filter(|path| {
+                let pointer = self.worktree.join(path).join(".git");
+                fs::symlink_metadata(pointer).is_ok()
+            }));
         }
+        self.filled_in = found.split_off(1);
         Ok(())
     }
 
@@ -217,7 +226,6 @@ impl TaskGit {
     /// Fills the index with `commit`. Entries that stay the same keep what is
     /// known about their files.
     pub(crate) fn read(&self, commit: &str) -> Result<(), Error> {
-        self.ensure_settings_unchanged()?;
         self.run(&["read-tree", "--reset", commit]).map(drop)
     }
 
@@ -240,6 +248,11 @@ impl TaskGit {
     /// The Git directory of the worktree itself.
     pub(crate) fn git_dir(&self) -> &Path {
         &self.git_dir
+    }
+
+    /// The Git directory that the worktrees of the repository share.
+    pub(crate) fn common_dir(&self) -> &Path {
+        &self.common_dir
     }
 
     /// Takes out of the index what is at or below the `prepared` paths, unless `HEAD`
@@ -400,12 +413,19 @@ impl TaskGit {
     /// Fails if the worktree holds something else than `commit`: another commit
     /// is checked out, or a file differs from it or is not in it. Ignored files
     /// do not count, and neither does what is untracked at or below `prepared`.
+    ///
+    /// Every file is read. Git takes a file for unchanged if its size and times are those
+    /// in the index, but it compares the times in whole seconds, so an index from before a
+    /// check does not do. The attributes come from `commit`: with a `.gitattributes` that
+    /// is ignored, the agent could make Git convert a file to what the commit has. Git
+    /// before 2.41 reads them from the worktree instead.
     pub(crate) fn ensure_matches(&self, commit: &str, prepared: &[PathBuf]) -> Result<(), Error> {
+        remove(&self.index)?;
         self.read(commit)?;
         let head = self.head()?;
         let mut changes = Vec::new();
         if head == commit {
-            let status = self.run(&[
+            let args = [
                 "status",
                 "--porcelain",
                 "-z",
@@ -413,7 +433,10 @@ impl TaskGit {
                 // Compared below. Git would run in them with their settings.
                 "--ignore-submodules=dirty",
                 "--no-renames",
-            ])?;
+            ];
+            let mut command = self.command(&self.worktree, &self.index, &args);
+            command.env("GIT_ATTR_SOURCE", commit);
+            let status = git::output_of(&args, command)?;
             let is_prepared = |path: &Path| prepared.iter().any(|entry| path.starts_with(entry));
             changes.extend(
                 status
@@ -450,7 +473,8 @@ impl TaskGit {
 
     /// Adds to `changes` how the submodule at `path` differs from `commit`. Git
     /// itself would ask the repository in there, which the agent controls. Only
-    /// its objects are used here. A submodule that is not filled in is empty.
+    /// its objects are used here. A submodule that is not filled in is empty, or its
+    /// directory is missing. Git says nothing about either.
     fn compare_submodule(
         &self,
         path: &Path,
@@ -458,12 +482,15 @@ impl TaskGit {
         changes: &mut Vec<String>,
     ) -> Result<(), Error> {
         let dir = self.worktree.join(path);
-        let mut entries = match fs::read_dir(&dir) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        let is_empty = match fs::read_dir(&dir) {
+            Ok(mut entries) => entries.next().is_none(),
+            Err(error) if error.kind() == ErrorKind::NotFound => true,
             Err(error) => return Err(file_error(&dir, &error)),
         };
-        if entries.next().is_none() {
+        if is_empty {
+            if self.filled_in.iter().any(|filled| filled == path) {
+                changes.push(format!(" D {}/", path.display()));
+            }
             return Ok(());
         }
         if fs::symlink_metadata(dir.join(".git")).is_err() {
@@ -480,7 +507,9 @@ impl TaskGit {
         let index = self.index.with_extension("submodule");
         let command = |args: &[&str]| {
             let mut command = self.command(&dir, &index, args);
-            command.env(ALTERNATES, objects.trim_end_matches('\n'));
+            command
+                .env(ALTERNATES, objects.trim_end_matches('\n'))
+                .env("GIT_ATTR_SOURCE", commit);
             command
         };
         let run = |args: &[&str]| git::output_of(args, command(args));
@@ -515,8 +544,8 @@ impl TaskGit {
             .env("GIT_COMMON_DIR", &self.common_dir)
             .env("GIT_WORK_TREE", worktree)
             .env("GIT_INDEX_FILE", index)
-            // The index must be one file, and the files must be read again if
-            // anything about them changed.
+            // The index must be one file, and the files must be read again if Git can
+            // tell that anything about them changed.
             .args(["-c", "core.splitIndex=false"])
             .args(["-c", "core.untrackedCache=false"])
             .args(["-c", "core.trustctime=true"])
@@ -526,11 +555,6 @@ impl TaskGit {
             command.env(ALTERNATES, alternate(objects));
         }
         command
-    }
-
-    fn read_own_settings(&self) -> Result<[Option<Vec<u8>>; 2], Error> {
-        let [config, common] = OWN_SETTINGS.map(|name| read_if_exists(&self.git_dir.join(name)));
-        Ok([config?, common?])
     }
 }
 
@@ -559,7 +583,17 @@ fn gitlinks(entries: &str) -> impl Iterator<Item = (&str, &str)> {
 
 /// The content of the file at `path`, or `None` if there is none.
 pub(crate) fn read_if_exists(path: &Path) -> Result<Option<Vec<u8>>, Error> {
-    match fs::read(path) {
+    let read = || {
+        let mut content = Vec::new();
+        // The agent can put a FIFO in its place, which would wait for a writer.
+        OpenOptions::new()
+            .read(true)
+            .custom_flags(OFlags::NONBLOCK.bits().cast_signed())
+            .open(path)?
+            .read_to_end(&mut content)?;
+        Ok::<_, std::io::Error>(content)
+    };
+    match read() {
         Ok(content) => Ok(Some(content)),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
         Err(error) => Err(file_error(path, &error)),

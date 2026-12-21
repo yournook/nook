@@ -887,6 +887,21 @@ fn of_checks(details: &Value, run: u64, field: &str) -> Vec<(String, Value)> {
 }
 
 #[test]
+fn the_name_of_a_gate_cannot_control_the_terminal() {
+    let gates = slow_and_fast().replace("name = \"slow\"", "name = \"slow\\u202e\"");
+    let fixture = Fixture::new(&adds_a_file(), &gates);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.run(4);
+
+    let output = fixture.nook(&["task", "recheck", "1", "--limit", "slow\u{202e}=30s"], 0);
+
+    assert_eq!(
+        stdout_of(&output),
+        "rechecking task 1 with more time: slow\\u{202e} 30s\n"
+    );
+}
+
+#[test]
 fn a_gate_that_did_not_finish_goes_on_with_more_time_and_the_others_keep_their_results() {
     let fixture = Fixture::new(&adds_a_file(), &slow_and_fast());
     let _stop = StopDaemon(&fixture.home);

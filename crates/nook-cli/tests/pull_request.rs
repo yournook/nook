@@ -1071,6 +1071,22 @@ fn a_retry_that_passes_goes_to_the_same_pull_request() {
     git(&fixture.github.repository(), &args);
 }
 
+/// Git LFS uploads its files with this hook.
+#[test]
+fn a_pre_push_hook_of_the_repository_runs_and_can_stop_the_push() {
+    let fixture = Fixture::automatic();
+    let hooks = fixture.repo.path().join(".git/hooks");
+    fs::create_dir_all(&hooks).unwrap();
+    let script = "#!/bin/sh\necho 'no, says the hook' >&2\nexit 1\n";
+    write_executable(&hooks.join("pre-push"), script);
+
+    let _stop = fixture.started();
+    let why = fixture.wait_for_failure();
+
+    assert!(why.contains("no, says the hook"), "{why}");
+    fixture.assert_nothing_happened();
+}
+
 #[test]
 fn a_commit_after_the_gates_is_not_pushed_and_the_card_says_why() {
     let fixture = Fixture::automatic();

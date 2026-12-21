@@ -20,9 +20,7 @@
 
 pub(crate) mod event;
 
-use std::fs::{DirBuilder, OpenOptions};
 use std::io::{self, Write as _};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -32,6 +30,7 @@ use crate::Error;
 use crate::config;
 use crate::error::describe;
 use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged};
+use crate::private;
 use crate::store::EventStore;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
@@ -194,14 +193,10 @@ fn diff_summary(git: &TaskGit, base_commit: String, commit: &str) -> Result<Diff
 /// Writes a file that only its owner can access, and its directory if needed.
 /// What an earlier run wrote is replaced.
 fn write_private(path: &Path, contents: &[u8]) -> io::Result<()> {
-    if let Some(dir) = path.parent() {
-        DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
-    }
-    OpenOptions::new()
-        .create(true)
+    private::create_parent(path)?;
+    private::file()
         .write(true)
         .truncate(true)
-        .mode(0o600)
         .open(path)?
         .write_all(contents)
 }

@@ -355,3 +355,69 @@ fn if_unchanged(change: &StateChanged) -> Option<Trigger> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::time::UNIX_EPOCH;
+
+    use super::History;
+    use crate::event::{
+        CopiedFile, Event, PullRequest, RecordedEvent, Retry, StateChanged, WorktreePrepared,
+    };
+    use crate::fix::Fault;
+    use crate::task::{TaskId, TaskState};
+    use crate::transition::Trigger;
+
+    fn history(events: Vec<Event>) -> History {
+        let recorded = (1..).zip(events).map(|(seq, event)| RecordedEvent {
+            seq,
+            task: TaskId::new(1).unwrap(),
+            recorded_at: UNIX_EPOCH,
+            event,
+        });
+        History::read(recorded.collect())
+    }
+
+    fn changed(from: TaskState, trigger: Trigger) -> StateChanged {
+        StateChanged::new(from, trigger, "test".to_owned()).unwrap()
+    }
+
+    #[test]
+    fn only_the_first_pull_request_after_a_closed_one_needs_no_new_answer() {
+        let mut fix = changed(TaskState::Passed, Trigger::Fix);
+        fix.retry = Some(Retry {
+            prompt: None,
+            agent: "fake".to_owned(),
+            interactive: None,
+            fix: vec![Fault::Closed],
+        });
+        let mut events = vec![Event::StateChanged(fix)];
+        assert!(history(events.clone()).replaces_closed);
+        events.push(Event::PullRequestRecorded(PullRequest {
+            number: 41,
+            url: "https://github.com/yournook/app/pull/41".to_owned(),
+            title: "Fix it".to_owned(),
+            commit: "c0de".to_owned(),
+        }));
+        assert!(!history(events).replaces_closed);
+    }
+
+    #[test]
+    fn what_was_put_in_a_worktree_is_forgotten_when_it_is_removed() {
+        let copied = CopiedFile {
+            path: PathBuf::from(".env"),
+            sha256: "5ec7e7".to_owned(),
+        };
+        let mut events = vec![Event::WorktreePrepared(WorktreePrepared {
+            copied: vec![copied],
+            shared: Vec::new(),
+        })];
+        assert!(history(events.clone()).placed.is_some());
+        events.push(Event::StateChanged(changed(
+            TaskState::Failed,
+            Trigger::Drop,
+        )));
+        assert!(history(events).placed.is_none());
+    }
+}

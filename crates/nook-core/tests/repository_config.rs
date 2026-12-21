@@ -48,6 +48,27 @@ fn every_protected_or_risky_path_matches_a_tracked_file() {
 }
 
 #[test]
+fn every_clippy_toml_is_protected() {
+    if !root().join(".git").exists() {
+        return;
+    }
+    let files = git(&root(), &["ls-files", "-z"]);
+    let lints: Vec<_> = files
+        .split('\0')
+        .filter(|file| file.ends_with("clippy.toml"))
+        .collect();
+    assert_ne!(lints.len(), 0, "no crate has a clippy.toml");
+    let config = config();
+    for file in lints {
+        let mut patterns = config.protect.iter().flat_map(|rule| &rule.paths);
+        assert!(
+            patterns.any(|pattern| pattern.matches(file)),
+            "{file} is not protected"
+        );
+    }
+}
+
+#[test]
 fn the_gates_that_fail_a_task_are_the_commands_of_ci() {
     let workflow = fs::read_to_string(root().join(".github/workflows/ci.yml")).expect("CI exists");
     let mut in_ci: Vec<&str> = workflow

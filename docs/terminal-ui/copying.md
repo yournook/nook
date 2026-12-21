@@ -18,7 +18,7 @@ copy = false
 
 Then Nook selects nothing and never writes the clipboard, also not for an agent. Like the notifications, this belongs to you, so the `nook.toml` of a repository cannot have it.
 
-Nook asks your terminal to write the clipboard (`OSC 52`), so it also works over SSH. No terminal answers, so the last row says that the text was sent, not that it arrived. If it did not, the clipboard has what it had before.
+Nook asks your terminal to write the clipboard (`OSC 52`), so it also works over SSH. No terminal answers, so the row above the last one says that the text was sent, not that it arrived. If it did not, the clipboard has what it had before.
 
 | Terminal | What to turn on | The longest text |
 |---|---|---|

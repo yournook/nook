@@ -246,8 +246,10 @@ mod tests {
             store.record_note(id, note).unwrap();
             let fakes = home.path().join("github/bin");
             let path = format!("{}:{}", fakes.display(), std::env::var("PATH").unwrap());
+            // Without a HOME, a real `gh` would write its files into this repository.
+            let own_home = home.path().display().to_string();
             Self {
-                environment: Environment::from_iter([("PATH", path)]),
+                environment: Environment::from_iter([("PATH", path), ("HOME", own_home)]),
                 runtime: Builder::new_current_thread().enable_all().build().unwrap(),
                 home,
                 repo,

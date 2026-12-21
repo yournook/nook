@@ -140,8 +140,9 @@
 7:89-94 green
 7:96-101 green
 7:103-106 dim
-7:108-110 yellow
-7:112-115 yellow
+7:108-108 yellow
+7:109-110 yellow underlined
+7:112-115 yellow underlined
 7:117-118 line
 8:21-21 line
 9:21-21 line
@@ -168,8 +169,9 @@
 12:89-94 green
 12:96-101 green
 12:103-106 dim
-12:108-110 yellow
-12:112-115 yellow
+12:108-108 yellow
+12:109-110 yellow underlined
+12:112-115 yellow underlined
 12:117-118 line
 13:21-21 line
 14:21-21 line
@@ -194,8 +196,9 @@
 17:89-94 green
 17:96-101 green
 17:103-106 dim
-17:108-110 yellow
-17:112-115 yellow
+17:108-108 yellow
+17:109-110 yellow underlined
+17:112-115 yellow underlined
 17:117-118 line
 18:21-21 line
 19:21-21 line
@@ -220,8 +223,9 @@
 22:89-94 green
 22:96-101 green
 22:103-106 dim
-22:108-110 blue
-22:112-115 blue
+22:108-108 blue
+22:109-110 blue underlined
+22:112-115 blue underlined
 22:117-118 line
 23:21-21 line
 23:89-89 dim

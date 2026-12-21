@@ -88,8 +88,8 @@
 4:87-87 bold
 4:89-90 dim
 4:92-92 bold
-4:94-98 dim
-4:100-102 dim
+4:94-98 dim | underlined
+4:100-102 dim | underlined
 4:104-118 bold
 4:120-122 dim
 4:124-125 bold
@@ -234,8 +234,8 @@
 14:87-87 bold
 14:89-90 dim
 14:92-92 dim
-14:94-98 dim
-14:100-102 dim
+14:94-98 dim | underlined
+14:100-102 dim | underlined
 14:104-119 dim
 14:121-122 dim
 14:124-125 dim
@@ -283,8 +283,8 @@
 19:87-87 bold
 19:89-90 dim
 19:92-92 dim
-19:94-98 dim
-19:100-102 dim
+19:94-98 dim | underlined
+19:100-102 dim | underlined
 19:104-119 dim
 19:121-122 dim
 19:124-125 dim
@@ -321,8 +321,8 @@
 24:21-21 dim
 24:87-87 bold
 24:89-90 dim
-24:94-98 dim
-24:100-102 dim
+24:94-98 dim | underlined
+24:100-102 dim | underlined
 24:120-122 dim
 25:21-21 dim
 25:86-91 bold
@@ -356,6 +356,8 @@
 34:21-21 dim
 35:21-21 dim
 36:21-21 dim
+36:24-28 underlined
+36:30-32 underlined
 36:35-37 dim
 36:39-42 dim
 36:44-51 dim

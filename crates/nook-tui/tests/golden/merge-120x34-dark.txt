@@ -113,7 +113,11 @@
 4:6-6 green on panel bold
 4:7-7 on panel
 4:8-12 green on panel bold
-4:13-98 on panel
+4:13-14 on panel
+4:15-16 on panel underlined
+4:17-17 on panel
+4:18-20 on panel underlined
+4:21-98 on panel
 4:99-99 on surface
 4:100-102 yellow on surface bold
 4:103-113 on surface
@@ -128,9 +132,9 @@
 5:8-11 green bold
 5:13-50 green
 5:52-53 line
-5:55-58 blue bold
-5:60-66 blue bold
-5:68-70 blue bold
+5:55-58 blue bold | underlined
+5:60-66 blue bold | underlined
+5:68-70 blue bold | underlined
 5:72-114 line
 5:115-115 green
 5:116-116 #5b5e73 on #252536 bold
@@ -147,6 +151,7 @@
 6:116-117 on #252536
 6:118-118 #4e6356 on #252536
 7:4-5 green
+7:9-11 underlined
 7:43-48 dim
 7:50-50 green
 7:52-52 line
@@ -160,11 +165,12 @@
 8:24-24 on panel
 8:25-29 green on panel bold
 8:30-30 on panel
-8:31-34 green on panel bold
+8:31-34 green on panel bold | underlined
 8:35-35 on panel
-8:36-42 green on panel bold
+8:36-42 green on panel bold | underlined
 8:43-43 on panel
-8:44-47 green on panel bold
+8:44-46 green on panel bold | underlined
+8:47-47 green on panel bold
 8:48-48 on panel
 8:49-92 green on panel
 8:93-93 on surface
@@ -177,7 +183,7 @@
 9:6-6 on surface
 9:7-7 blue on surface
 9:8-8 on surface
-9:9-11 on surface bold
+9:9-11 on surface bold | underlined
 9:12-12 on surface
 9:13-18 on surface bold
 9:19-19 on surface

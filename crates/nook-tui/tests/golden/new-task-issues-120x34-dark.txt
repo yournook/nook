@@ -105,7 +105,7 @@
 4:68-68 on surface
 4:69-69 yellow on surface
 4:70-70 on surface
-4:71-73 dim on surface
+4:71-73 dim on surface underlined
 4:74-74 on surface
 4:75-80 yellow on surface
 4:81-81 on surface
@@ -254,7 +254,7 @@
 12:21-21 line
 12:22-22 blue on panel
 12:23-23 on surface
-12:24-26 yellow on surface bold
+12:24-26 yellow on surface bold | underlined
 12:27-29 on surface
 12:30-32 on surface bold
 12:33-33 on surface
@@ -280,7 +280,7 @@
 13:21-21 line
 13:22-22 blue on panel
 13:23-23 on panel
-13:24-26 yellow on panel
+13:24-26 yellow on panel underlined
 13:27-74 on panel
 13:75-77 cyan on panel
 13:78-96 on panel
@@ -288,7 +288,7 @@
 14:21-21 line
 14:22-22 blue on panel
 14:23-23 on panel
-14:24-26 yellow on panel
+14:24-26 yellow on panel underlined
 14:27-74 on panel
 14:75-81 cyan on panel
 14:82-96 on panel
@@ -296,7 +296,7 @@
 15:21-21 line
 15:22-22 blue on panel
 15:23-23 on panel
-15:24-26 yellow on panel
+15:24-26 yellow on panel underlined
 15:27-74 on panel
 15:75-77 cyan on panel
 15:78-96 on panel
@@ -304,7 +304,7 @@
 16:21-21 line
 16:22-22 blue on panel
 16:23-23 on panel
-16:24-26 yellow on panel
+16:24-26 yellow on panel underlined
 16:27-74 on panel
 16:75-81 cyan on panel
 16:82-96 on panel
@@ -312,7 +312,7 @@
 17:21-21 line
 17:22-22 blue on panel
 17:23-23 on panel
-17:24-26 yellow on panel
+17:24-26 yellow on panel underlined
 17:27-29 on panel
 17:30-34 dim on panel
 17:35-35 on panel
@@ -338,7 +338,7 @@
 18:21-21 line
 18:22-22 blue on panel
 18:23-23 on panel
-18:24-26 yellow on panel
+18:24-26 yellow on panel underlined
 18:27-29 on panel
 18:30-34 dim on panel
 18:35-35 on panel
@@ -360,7 +360,7 @@
 19:21-21 line
 19:22-22 blue on panel
 19:23-23 on panel
-19:24-26 yellow on panel
+19:24-26 yellow on panel underlined
 19:27-29 on panel
 19:30-35 dim on panel
 19:36-36 on panel
@@ -384,7 +384,7 @@
 20:21-21 line
 20:22-22 blue on panel
 20:23-23 on panel
-20:24-26 yellow on panel
+20:24-26 yellow on panel underlined
 20:27-29 on panel
 20:30-35 dim on panel
 20:36-36 on panel
@@ -530,9 +530,9 @@
 30:21-21 line
 30:22-22 yellow on panel
 30:23-23 on panel
-30:24-28 blue on panel
+30:24-28 blue on panel underlined
 30:29-29 on panel
-30:30-32 blue on panel
+30:30-32 blue on panel underlined
 30:33-34 on panel
 30:35-37 dim on panel
 30:38-38 on panel

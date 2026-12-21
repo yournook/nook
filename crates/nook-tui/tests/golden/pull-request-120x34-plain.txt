@@ -82,7 +82,7 @@
 4:64-64 bold
 4:66-67 dim
 4:69-69 dim
-4:71-73 dim
+4:71-73 dim | underlined
 4:75-80 dim
 4:82-84 dim
 4:86-87 dim

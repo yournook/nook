@@ -4,7 +4,7 @@ use std::num::NonZeroU16;
 
 use ratatui::buffer::{Buffer, CellDiffOption};
 use ratatui::layout::Rect;
-use ratatui::style::Style;
+use ratatui::style::{Modifier, Style};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::text;
@@ -98,6 +98,20 @@ impl<'a> Canvas<'a> {
             column = end;
         }
         column.saturating_sub(x)
+    }
+
+    /// Underlines what is in `area`, and makes it bold if `is_bold`. Returns the part of
+    /// `area` that can be drawn on.
+    pub(crate) fn underline(&mut self, area: Rect, is_bold: bool) -> Rect {
+        let area = self.clip.intersection(area);
+        for position in area.positions() {
+            let modifier = &mut self.buffer[position].modifier;
+            modifier.insert(Modifier::UNDERLINED);
+            if is_bold {
+                modifier.insert(Modifier::BOLD);
+            }
+        }
+        area
     }
 
     /// Writes `symbol` into `count` cells from (`x`, `y`) on.

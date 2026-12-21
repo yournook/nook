@@ -88,6 +88,8 @@
 4:4-4 bold
 4:6-6 bold
 4:8-16 bold
+4:19-20 underlined
+4:22-24 underlined
 4:100-102 bold
 4:115-115 bold
 4:117-118 dim
@@ -96,9 +98,9 @@
 5:8-11 bold
 5:13-50 bold
 5:52-53 dim
-5:55-58 bold
-5:60-66 bold
-5:68-70 bold
+5:55-58 bold | underlined
+5:60-66 bold | underlined
+5:68-70 bold | underlined
 5:72-114 dim
 5:115-115 bold
 5:116-116 dim
@@ -113,6 +115,7 @@
 6:115-115 bold
 6:118-118 dim
 7:4-5 bold
+7:9-11 underlined
 7:43-48 dim
 7:50-50 bold
 7:52-52 dim
@@ -125,10 +128,12 @@
 8:21-28 bold
 8:50-50 bold
 8:52-52 dim
+8:61-65 underlined
+8:67-69 underlined
 8:114-114 dim
 8:115-115 bold
 9:4-5 bold
-9:9-11 bold
+9:9-11 bold | underlined
 9:13-18 bold
 9:20-27 bold
 9:29-33 bold
@@ -142,8 +147,9 @@
 10:7-11 bold
 10:22-23 bold
 10:25-27 bold
-10:29-30 bold
-10:32-35 bold
+10:29-30 bold | underlined
+10:32-34 bold | underlined
+10:35-35 bold
 10:37-92 bold
 10:94-94 bold
 10:96-97 bold

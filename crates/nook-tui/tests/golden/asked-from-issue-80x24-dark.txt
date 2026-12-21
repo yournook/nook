@@ -119,7 +119,7 @@
 6:3-3 on surface
 6:4-4 blue on surface
 6:5-5 on surface
-6:6-8 on surface bold
+6:6-8 on surface bold | underlined
 6:9-9 on surface
 6:10-14 on surface bold
 6:15-15 on surface
@@ -172,12 +172,13 @@
 12:76-78 yellow
 13:1-1 yellow
 13:2-3 line
-13:5-9 blue bold
-13:11-13 blue bold
+13:5-9 blue bold | underlined
+13:11-13 blue bold | underlined
 13:15-77 line
 13:78-78 yellow
 14:1-1 yellow
 14:2-2 line
+14:4-6 underlined
 14:77-77 line
 14:78-78 yellow
 15:1-1 yellow

@@ -11,6 +11,7 @@ use nook_core::event::NoteIssue;
 use nook_core::event::{
     AgentNote, CheckOutcome, DiffSummary, PullRequest, Risk, Signal, Subject, Verdict,
 };
+use nook_core::issue::Issue;
 use nook_core::limit;
 use nook_core::note::NOTE_LEFT;
 use nook_core::project::ProjectName;
@@ -26,6 +27,7 @@ use crate::asked;
 use crate::card::{has_other_commits, mark, reason, waits_on_pull_request};
 use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
 use crate::motion::Mark;
+use crate::number::Numbered;
 use crate::patch::counts_of;
 use crate::reader::{Piece, Results, Source, Wanted};
 use crate::talk::can_start;
@@ -110,6 +112,8 @@ pub(crate) struct Item {
     pub(crate) title: String,
     /// Why what the text says about GitHub is old, if it is.
     pub(crate) unreachable: Option<PullRequestUnreachable>,
+    /// The pull request or the issue whose number it shows.
+    pub(crate) number: Option<Numbered>,
     show: Show,
     /// Whether the text is a log that still grows.
     grows: bool,
@@ -180,6 +184,7 @@ impl Item {
             about: None,
             note: None,
             unreachable: None,
+            number: None,
             title: text.clone(),
             text,
             show,
@@ -309,6 +314,12 @@ impl Details {
             (Some(failure), _) => Some(Err(failure)),
             (None, results) => results.as_ref().map(Ok),
         }
+    }
+
+    /// The issue that the task is from, once the results were read.
+    pub(crate) fn issue(&self) -> Option<Numbered> {
+        let issue = self.results.as_ref()?.details.issue.as_ref()?;
+        Some(Numbered::Asked(self.task, issue.number))
     }
 
     pub(crate) fn wanted(&self, project: ProjectName) -> Wanted {
@@ -881,6 +892,11 @@ fn beside_note(issue: Option<&NoteIssue>, run: &str) -> String {
     format!("{issue}  {run}").trim().to_owned()
 }
 
+/// The issue that was opened from a note, whose number is beside the note.
+fn number_of_note(details: &TaskDetails, issue: Option<&NoteIssue>) -> Option<Numbered> {
+    issue.map(|issue| Numbered::FromNote(details.task.id, issue.clone()))
+}
+
 /// The notes that are not among the signals, because the task did not get that far or is
 /// decided, the last one first.
 fn other_notes(details: &TaskDetails) -> Vec<Item> {
@@ -895,6 +911,7 @@ fn other_notes(details: &TaskDetails) -> Vec<Item> {
             Some(Item {
                 title: of_run(details, "note of the agent", report.run),
                 note: Some(above_note(note, report.issue.as_ref())),
+                number: number_of_note(details, report.issue.as_ref()),
                 right: beside_note(report.issue.as_ref(), &of_run(details, "", report.run)),
                 ..Item::new(
                     ItemId::Note(report.run),
@@ -978,39 +995,61 @@ fn pull_request(results: &Results, open: &PullRequest) -> Section {
         None => "pull request".to_owned(),
     };
     let name = format!("#{} {}", open.number, open.title);
+    let mut lines = pull_request_text(&KnownPullRequest {
+        open,
+        status: details.pull_request_status.as_ref(),
+        problems,
+        readiness: details.pull_request_readiness(),
+        other_commits: details.about_other_commits(),
+        issue: details.issue.as_ref(),
+        branch: &details.task.branch,
+        commits: results.commits.as_ref().map_or(0, Vec::len),
+    });
+    let quiet = |text| (LineKind::Quiet, text);
+    lines.push(quiet(String::new()));
+    lines.push(quiet(one_line(&open.url)));
+    lines.push(quiet(format!("pushed  {}", one_line(&open.commit))));
     let item = Item {
         title: format!("pull request #{}", open.number),
         unreachable: details.pull_request_unreachable.clone(),
-        ..Item::new(
-            ItemId::PullRequest,
-            name,
-            Show::Styled(pull_request_text(results, open, &problems)),
-        )
+        number: Some(Numbered::PullRequest(details.task.id, open.number)),
+        ..Item::new(ItemId::PullRequest, name, Show::Styled(lines))
     };
     section(&heading, Tone::Busy, vec![item])
+}
+
+/// What is known about the pull request of a task, for its text.
+pub(crate) struct KnownPullRequest<'a> {
+    pub(crate) open: &'a PullRequest,
+    /// What GitHub said last, if it was asked.
+    pub(crate) status: Option<&'a PullRequestStatus>,
+    pub(crate) problems: Vec<Problem<'a>>,
+    pub(crate) readiness: Readiness<'a>,
+    /// What the user has to know about commits that Nook did not push.
+    pub(crate) other_commits: Option<&'static str>,
+    /// The issue that it closes.
+    pub(crate) issue: Option<&'a Issue>,
+    pub(crate) branch: &'a str,
+    /// How many commits the task has, or 0 if that is not known.
+    pub(crate) commits: usize,
 }
 
 /// What the text of a pull request says. Much of it is from GitHub, and so from anyone
 /// who can write to the pull request. Every line is one line, and is escaped when it is
 /// drawn.
-fn pull_request_text(
-    results: &Results,
-    open: &PullRequest,
-    problems: &[Problem<'_>],
-) -> Vec<(LineKind, String)> {
+pub(crate) fn pull_request_text(known: &KnownPullRequest<'_>) -> Vec<(LineKind, String)> {
     use LineKind::{Plain, Quiet};
-    let details = &results.details;
     let blank = || (Plain, String::new());
-    let mut lines = vec![(Plain, one_line(&open.title))];
-    let closes = details
-        .issue
-        .as_ref()
-        .map(|issue| (Plain, format!("closes issue #{}", issue.number)));
-    if let Some(status) = &details.pull_request_status {
-        lines.push(state_line(results, status, problems));
+    let mut lines = vec![(Plain, one_line(&known.open.title))];
+    let closes = known.issue.map(|issue| {
+        let text = format!("closes issue #{}", issue.number);
+        (LineKind::Issue, text)
+    });
+    if let Some(status) = known.status {
+        lines.push(state_line(known, status));
         lines.extend(closes);
         lines.push(blank());
-        lines.extend(review_lines(status, details.about_other_commits()));
+        lines.extend(review_lines(status, known.other_commits));
         for comment in &status.comments {
             lines.push(blank());
             lines.extend(comment_lines(comment));
@@ -1025,35 +1064,23 @@ fn pull_request_text(
         lines.push(blank());
         lines.push((Quiet, "GitHub was not asked yet".to_owned()));
     }
-    lines.push(blank());
-    lines.push((Quiet, one_line(&open.url)));
-    lines.push((Quiet, format!("pushed  {}", one_line(&open.commit))));
     lines
 }
 
 /// How the pull request stands, and where it goes.
-fn state_line(
-    results: &Results,
-    status: &PullRequestStatus,
-    problems: &[Problem<'_>],
-) -> (LineKind, String) {
-    let readiness = results.details.pull_request_readiness();
-    let what = match (problems.first(), status.state, readiness) {
+fn state_line(known: &KnownPullRequest<'_>, status: &PullRequestStatus) -> (LineKind, String) {
+    let problems = &known.problems;
+    let what = match (problems.first(), status.state, &known.readiness) {
         (Some(problem), _, _) => short(problem).to_owned(),
         (None, PullRequestState::Merged, _) => "merged".to_owned(),
         (None, PullRequestState::Closed, _) => "closed".to_owned(),
         (None, PullRequestState::Open, Readiness::Open(how)) => how.to_string(),
         (None, PullRequestState::Open, _) => "open".to_owned(),
     };
-    let mut text = format!(
-        "{what}, {} into {}",
-        results.details.task.branch, status.base
-    );
-    if let Ok(commits) = &results.commits
-        && !commits.is_empty()
-    {
-        let plural = if commits.len() == 1 { "" } else { "s" };
-        text = format!("{text}, {} commit{plural}", commits.len());
+    let mut text = format!("{what}, {} into {}", known.branch, status.base);
+    if known.commits > 0 {
+        let plural = if known.commits == 1 { "" } else { "s" };
+        text = format!("{text}, {} commit{plural}", known.commits);
     }
     let kind = if problems.is_empty() {
         LineKind::Plain
@@ -1260,8 +1287,10 @@ fn asked_items(details: &TaskDetails) -> Vec<Item> {
         ),
         None => (asked::name(details), "what was asked".to_owned()),
     };
+    let issue = details.issue.as_ref();
     let mut items = vec![Item {
         title,
+        number: issue.map(|issue| Numbered::Asked(details.task.id, issue.number)),
         right: details.agent.clone().unwrap_or_default(),
         ..Item::new(ItemId::Asked, name, Show::Styled(asked::lines(details)))
     }];
@@ -1287,6 +1316,7 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
             title: of_run(details, "note of the agent", run),
             about: about_of(signal),
             note: Some(above_note(note, issue)),
+            number: number_of_note(details, issue),
             right: beside_note(issue, ""),
             ..Item::new(
                 ItemId::Signal(signal.clone()),

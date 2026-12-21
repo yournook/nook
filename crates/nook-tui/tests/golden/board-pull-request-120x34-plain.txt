@@ -119,10 +119,12 @@
 6:43-47 dim
 6:59-59 dim
 6:61-61 bold
+6:63-64 underlined
+6:66-68 underlined
 6:87-87 bold
 6:89-89 dim
-6:91-92 dim
-6:94-96 dim
+6:91-92 dim | underlined
+6:94-96 dim | underlined
 6:98-98 dim
 6:100-105 dim
 6:107-109 dim
@@ -148,7 +150,7 @@
 9:64-64 bold
 9:66-67 dim
 9:69-69 dim
-9:71-73 dim
+9:71-73 dim | underlined
 9:75-80 dim
 9:82-84 dim
 9:86-87 dim
@@ -225,7 +227,7 @@
 19:64-64 bold
 19:66-67 dim
 19:69-69 dim
-19:71-73 dim
+19:71-73 dim | underlined
 19:75-81 dim
 19:83-84 dim
 19:86-87 dim
@@ -270,6 +272,8 @@
 26:45-47 bold
 26:49-55 bold
 27:21-21 dim
+27:24-25 underlined
+27:27-29 underlined
 28:21-21 dim
 29:21-21 dim
 30:21-21 dim

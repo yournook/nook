@@ -238,6 +238,8 @@
 28:21-21 dim
 29:21-21 dim
 30:21-21 dim
+30:24-28 underlined
+30:30-32 underlined
 30:35-40 dim
 30:42-44 dim
 30:46-53 dim

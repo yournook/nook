@@ -3,7 +3,7 @@
 use std::time::SystemTime;
 
 use nook_core::event::{Signal, Subject};
-use nook_core::pull_request::PullRequestState;
+use nook_core::pull_request::{PullRequestState, PullRequestUnreachable};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskId;
 use nook_core::task::TaskState;
@@ -19,6 +19,7 @@ use crate::card::{Progress, age, hue_of, mark, title, waits_on_pull_request};
 use crate::details::{Details, Item, Looked, Pane, Status, TextState, Tone, fit_about};
 use crate::doc::{LineKind, Pager, Row as TextRow};
 use crate::motion::Motion;
+use crate::number::{NumberHits, Numbered, link, link_in_reason, link_in_title, link_lines};
 use crate::parts::{
     Button, ButtonHits, Look, buttons, buttons_at_the_right, columns, edge_hint, foot,
     help_and_cross, row_ground, titled,
@@ -101,7 +102,7 @@ pub(crate) fn draw(
     let waiting = board.column(Group::NeedsYou);
     let place = place_of(overview, waiting, look.motion);
     let about = (&*place, hue, None);
-    let button_hits = &mut app.hits.buttons;
+    let (button_hits, numbers) = (&mut app.hits.buttons, &mut app.hits.numbers);
     hits.cross = top_line(&mut canvas, frame, overview, about, now, look, button_hits);
 
     let inner = Rect {
@@ -126,7 +127,8 @@ pub(crate) fn draw(
     };
     let status_row = row(inner.y + 1);
     let next = (hue, next);
-    status_line(&mut canvas, status_row, &status, next, look, button_hits);
+    let more = status_line(&mut canvas, status_row, &status, next, look, button_hits);
+    link_in_reason(&mut canvas, look, more.at(), overview, numbers);
 
     // The last row, the one above it for a message, and above that the actions.
     let foot_row = row(inner.bottom() - 1);
@@ -156,10 +158,10 @@ pub(crate) fn draw(
         &app.spaces.shown().looked,
         hue,
         look,
-        &mut hits,
+        (&mut hits, &mut *numbers),
     );
-    let with = (now, theme, app.selection.as_mut());
-    draw_text(&mut canvas, text, details, with, &mut hits);
+    let with = (now, look, app.selection.as_mut());
+    draw_text(&mut canvas, text, details, with, (&mut hits, numbers));
     if inner.height > 2 && !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
         let area = Rect {
             y: foot_row.y.saturating_sub(2),
@@ -406,6 +408,20 @@ pub(crate) fn steps_line(
     }
 }
 
+/// What was drawn from a place on.
+pub(crate) struct Drawn {
+    x: u16,
+    y: u16,
+    text: String,
+}
+
+impl Drawn {
+    pub(crate) fn at(&self) -> (u16, u16, &str) {
+        (self.x, self.y, &self.text)
+    }
+}
+
+/// Draws where a task stands. Returns what is said after the name of that.
 pub(crate) fn status_line(
     canvas: &mut Canvas<'_>,
     row: Rect,
@@ -413,7 +429,7 @@ pub(crate) fn status_line(
     (hue, buttons): (Hue, &[Button]),
     look: Look,
     hits: &mut ButtonHits,
-) {
+) -> Drawn {
     let theme = look.theme;
     canvas.fill(row, theme.ground(Hue::Panel));
     let name = format!("{} {}", look.motion.symbol(status.mark), status.name);
@@ -432,8 +448,10 @@ pub(crate) fn status_line(
     let left = buttons_at_the_right(canvas, look, side, buttons, hits);
     let room = usize::from((wanted + left).min(inner.width).saturating_sub(1));
     let used = canvas.put(inner.x, row.y, &fit(&name, room), theme.bold(hue));
-    let more = fit(&status.more, room.saturating_sub(usize::from(used) + 2));
-    canvas.put(inner.x + used + 2, row.y, &more, theme.fg(Hue::Text));
+    let text = fit(&status.more, room.saturating_sub(usize::from(used) + 2));
+    let (x, y) = (inner.x + used + 2, row.y);
+    canvas.put(x, y, &text, theme.fg(Hue::Text));
+    Drawn { x, y, text }
 }
 
 /// The border of a part, which has a color while the part has the keys.
@@ -461,7 +479,7 @@ fn draw_list(
     looked: &Looked,
     hue: Hue,
     look: Look,
-    hits: &mut DialogHits,
+    (hits, numbers): (&mut DialogHits, &mut NumberHits),
 ) {
     let theme = look.theme;
     let border = pane_border(theme, details.pane == Pane::List, hue);
@@ -534,7 +552,8 @@ fn draw_list(
                     None => (" ", Hue::Dim),
                 };
                 canvas.put(x, y, pointer.0, theme.fg(pointer.1));
-                item_line(canvas, (x + 2, y, room - 2), item, is_chosen(row), look);
+                let place = (x + 2, y, room - 2);
+                item_line(canvas, place, item, is_chosen(row), look, numbers);
             }
         }
     }
@@ -565,6 +584,7 @@ fn item_line(
     item: &Item,
     chosen: bool,
     look: Look,
+    numbers: &mut NumberHits,
 ) {
     let (theme, motion) = (look.theme, look.motion);
     let mut style = match item.signal() {
@@ -586,6 +606,14 @@ fn item_line(
     let used = width(&right);
     let end = x + u16::try_from(room - used).unwrap_or(0);
     canvas.put(end, y, &right, dim);
+    // The text of a note is from the agent, so a number in it is no link.
+    let (beside, in_text) = match item.number.as_ref() {
+        Some(number @ Numbered::FromNote(..)) => (Some(number), None),
+        number => (None, number),
+    };
+    if let Some(number) = beside {
+        link(canvas, look, (end, y, &right), number, numbers);
+    }
     let room = room.saturating_sub(used + usize::from(used > 0) * 2);
     let text = if item.is_path() {
         fit_end(&item.text, room)
@@ -593,6 +621,9 @@ fn item_line(
         fit(&item.text, room)
     };
     let used = canvas.put(x, y, &text, style);
+    if let Some(number) = in_text {
+        link(canvas, look, (x, y, &text), number, numbers);
+    }
     // What a note says is on the next line.
     let is_note = |signal: &&Signal| matches!(signal.subject, Some(Subject::Note { .. }));
     if let Some(signal) = item.signal().filter(|signal| !is_note(signal)) {
@@ -604,7 +635,7 @@ fn item_line(
 /// The style of a line, and its background if it has one.
 fn line_style(theme: Theme, kind: LineKind) -> (Style, Option<Hue>) {
     match kind {
-        LineKind::Plain => (theme.fg(Hue::Text), None),
+        LineKind::Plain | LineKind::Issue => (theme.fg(Hue::Text), None),
         LineKind::Added => (theme.fg(Hue::Green), Some(Hue::Added)),
         LineKind::Removed => (theme.fg(Hue::Red), Some(Hue::Removed)),
         LineKind::Hunk => (theme.fg(Hue::Cyan), None),
@@ -616,13 +647,23 @@ fn line_style(theme: Theme, kind: LineKind) -> (Style, Option<Hue>) {
     }
 }
 
+/// Why what is said about a pull request is old.
+pub(crate) fn silence(unreachable: &PullRequestUnreachable, now: SystemTime) -> String {
+    let since = age(unreachable.last_answer, now);
+    format!(
+        "GitHub does not answer since {since}: {}",
+        unreachable.detail
+    )
+}
+
 fn draw_text(
     canvas: &mut Canvas<'_>,
     area: Rect,
     details: &mut Details,
-    (now, theme, mut selection): (SystemTime, Theme, Option<&mut Selection>),
-    hits: &mut DialogHits,
+    (now, look, mut selection): (SystemTime, Look, Option<&mut Selection>),
+    (hits, numbers): (&mut DialogHits, &mut NumberHits),
 ) {
+    let theme = look.theme;
     let border = pane_border(theme, details.pane == Pane::Text, Hue::Blue);
     let Some(item) = details.current() else {
         canvas.frame(area, &THIN, border);
@@ -636,19 +677,17 @@ fn draw_text(
     };
     let title = format!("{}{stream}", item.title);
     titled(canvas, area, &THIN, border, (&title, theme.bold(Hue::Blue)));
+    if let Some(number) = &item.number {
+        link_in_title(canvas, look, (area, &title), number, numbers);
+    }
     let height = usize::from(area.height).saturating_sub(2);
     let room = usize::from(area.width).saturating_sub(4);
     if height == 0 || room == 0 {
         return;
     }
     let (x, mut y) = (area.x + 2, area.y + 1);
-    let silent = item.unreachable.as_ref().map(|unreachable| {
-        let since = age(unreachable.last_answer, now);
-        format!(
-            "GitHub does not answer since {since}: {}",
-            unreachable.detail
-        )
-    });
+    let silent = item.unreachable.as_ref();
+    let silent = silent.map(|unreachable| silence(unreachable, now));
     let note = item.note.clone().or(silent).unwrap_or_default();
     let note_area = Rect {
         x,
@@ -659,6 +698,11 @@ fn draw_text(
     let rows = wrap_between_words(&note, room, height / 2);
     let still = still_in(&mut selection, Place::Note);
     let note_area = draw_note(canvas, note_area, &rows, still, theme);
+    if let Some(number @ Numbered::FromNote(..)) = &item.number {
+        for (row, y) in rows.iter().zip(note_area.y..) {
+            link(canvas, look, (x, y, row), number, numbers);
+        }
+    }
     y += note_area.height;
     hits.note = Some((note_area, note)).filter(|(area, _)| !area.is_empty());
     let height = height - rows.len();
@@ -683,6 +727,7 @@ fn draw_text(
         return;
     }
     let search = details.search.clone();
+    let issue = details.issue();
     let still = still_in(&mut selection, Place::Text);
     let (pager, span) = match (still, details.pager()) {
         (Some(still), _) => still,
@@ -698,6 +743,9 @@ fn draw_text(
     hits.body = Some(text_in(inside));
     let marks = (search.as_deref(), span);
     let hint = pager_rows(canvas, inside, pager, marks, theme);
+    if let Some(issue) = issue {
+        link_lines(canvas, look, (text_in(inside), pager), &issue, numbers);
+    }
     edge_hint(canvas, area, &hint, theme);
 }
 
@@ -817,5 +865,36 @@ fn text_row(
             style
         };
         x += canvas.put(x, y, grapheme, style);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use nook_core::task::TaskState;
+    use ratatui::buffer::Buffer;
+
+    use super::*;
+    use crate::fixtures::{app, task, text};
+    use crate::motion::Mark;
+    use crate::theme::Scheme;
+
+    #[test]
+    fn a_long_reason_ends_one_column_before_the_end_of_the_status_line() {
+        let app = app(Scheme::Plain, vec![task(1, TaskState::Passed, "", 1)]);
+        let row = Rect::new(0, 0, 30, 1);
+        let mut buffer = Buffer::empty(row);
+        let status = Status {
+            mark: Mark::Still("✓"),
+            name: "ready",
+            more: "a".repeat(40),
+            next: String::new(),
+        };
+        let mut canvas = Canvas::new(&mut buffer);
+        let buttons = (Hue::Green, &[][..]);
+        let mut hits = ButtonHits::new();
+        let more = status_line(&mut canvas, row, &status, buttons, app.look(), &mut hits);
+        let said = format!("{}…", "a".repeat(18));
+        assert_eq!(more.at(), (10, 0, said.as_str()));
+        assert_eq!(text(&buffer).trim_end(), format!(" ✓ ready  {said}"));
     }
 }

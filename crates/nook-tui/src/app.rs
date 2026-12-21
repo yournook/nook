@@ -25,6 +25,7 @@ use crate::form_view::FormHits;
 use crate::help::{HelpHits, Topic};
 use crate::motion::Motion;
 use crate::notify::Notifier;
+use crate::number::{NumberDialog, NumberDialogHits, NumberHits};
 use crate::parts::{ButtonHits, Look};
 use crate::project_form::ProjectForm;
 use crate::project_form_view::ProjectFormHits;
@@ -305,6 +306,10 @@ pub(crate) struct Hits {
     pub(crate) help: Option<HelpHits>,
     /// The dialog with the usage, if it is open.
     pub(crate) usage: Option<UsageHits>,
+    /// The numbers that can be clicked, with what each of them names.
+    pub(crate) numbers: NumberHits,
+    /// The dialog about a pull request or an issue, if it is open.
+    pub(crate) number: Option<NumberDialogHits>,
     /// The list of projects, if it is drawn.
     pub(crate) projects: ProjectHits,
 }
@@ -371,6 +376,9 @@ pub(crate) struct App {
     pub(crate) usage: Option<Usage>,
     /// Whether the dialog with the usage is open, over everything else.
     pub(crate) shows_usage: bool,
+    /// The dialog about a pull request or an issue, over everything else. It is boxed, so
+    /// that the state of the UI stays small.
+    pub(crate) number: Option<Box<NumberDialog>>,
     /// Where the user is, for the time of a reset.
     pub(crate) zone: TimeZone,
     /// What the asking thread has to do, until it is given to it.
@@ -427,6 +435,7 @@ impl App {
             help: None,
             usage: None,
             shows_usage: false,
+            number: None,
             zone: TimeZone::UTC,
             asks: Vec::new(),
             last_number: 0,
@@ -453,7 +462,11 @@ impl App {
     /// Whether a dialog, the list of keys, the usage, or the help is over the screen.
     /// They take the keys, and what is behind them cannot be clicked.
     pub(crate) fn is_covered(&self) -> bool {
-        self.has_dialog() || self.menu.is_some() || self.help.is_some() || self.shows_usage
+        self.has_dialog()
+            || self.menu.is_some()
+            || self.help.is_some()
+            || self.shows_usage
+            || self.number.is_some()
     }
 
     /// How things are drawn that only a dialog, the list of keys, or the help can
@@ -465,11 +478,12 @@ impl App {
         }
     }
 
-    /// How things are drawn that nothing covers.
+    /// How things are drawn that nothing covers, or only the dialog about a pull request
+    /// or an issue.
     pub(crate) fn look_on_top(&self) -> Look {
         Look {
             theme: self.theme,
-            pointer: self.pointer,
+            pointer: self.pointer.filter(|_| self.number.is_none()),
             motion: self.motion(),
         }
     }
@@ -716,6 +730,11 @@ impl App {
             self.details = None;
             self.close_talk();
         }
+        if let Some(open) = &self.number
+            && self.about(&open.about).is_none()
+        {
+            self.number = None;
+        }
         if let Some(id) = self.spaces.shown_mut().sync() {
             if self.list_has_keys() {
                 // The conversation does not open over the list of projects.
@@ -752,8 +771,9 @@ impl App {
         if matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_)) {
             self.bottom = Bottom::Keys;
         }
-        // The dialog is about a task of the board that is left.
+        // The dialogs are about a task of the board that is left.
         self.form = None;
+        self.number = None;
         self.glance = None;
     }
 

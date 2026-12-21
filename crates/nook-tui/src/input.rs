@@ -16,7 +16,7 @@ use crate::form::Purpose;
 const ESCAPE_HINT: &str = "Press q twice to leave nook. The tasks keep running.";
 
 /// How far the wheel moves a text.
-const WHEEL_ROWS: isize = 3;
+pub(crate) const WHEEL_ROWS: isize = 3;
 
 /// How many cards `ctrl+d` and `ctrl+u` move.
 const CARDS: isize = 3;
@@ -54,8 +54,9 @@ impl App {
 
     /// Does what `key` does on the screen that is shown.
     pub(crate) fn key(&mut self, mut key: KeyEvent) {
-        let types =
+        let has_field =
             self.has_dialog() || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_));
+        let types = has_field && self.number.is_none();
         if !types {
             key.code = half_width(key.code);
         }
@@ -73,9 +74,8 @@ impl App {
                 return;
             }
             self.bottom = Bottom::Keys;
-            if key.code == KeyCode::Esc
-                && (self.has_dialog() || self.help.is_some() || self.shows_usage)
-            {
+            let is_over = self.help.is_some() || self.shows_usage || self.number.is_some();
+            if key.code == KeyCode::Esc && (self.has_dialog() || is_over) {
                 // It only takes the question back, and keeps what was written.
                 return;
             }
@@ -92,6 +92,11 @@ impl App {
         if self.shows_usage {
             self.bottom = Bottom::Keys;
             self.usage_key(key);
+            return;
+        }
+        if self.number.is_some() {
+            self.bottom = Bottom::Keys;
+            self.number_key(key);
             return;
         }
         if self.form.is_some() {
@@ -199,6 +204,7 @@ impl App {
             'i' => self.talk_to_current(),
             'o' => self.show_asked(),
             'O' => self.open_page(),
+            'P' => self.show_current_number(),
             'I' => self.offer_issue_from_chosen_note(),
             _ if !char.is_ascii() => self.bottom = Bottom::Wrong(LETTER_HINT.to_owned()),
             _ => {
@@ -374,6 +380,10 @@ impl App {
 
     /// Pasted text goes into an open field and does nothing otherwise.
     fn paste(&mut self, pasted: &str) {
+        if self.number.is_some() {
+            // The field of the dialog behind it cannot be seen.
+            return;
+        }
         if self.form.is_some() {
             self.paste_into_form(pasted);
         } else if self.project_form.is_some() {
@@ -402,6 +412,11 @@ impl App {
                 self.key(key);
                 return;
             }
+            let mut numbers = self.hits.numbers.iter();
+            if let Some((_, about)) = numbers.find(|(area, _)| area.contains(position)) {
+                self.show_number(about.clone());
+                return;
+            }
         }
         if let Some(topic) = self.help {
             self.help_mouse(topic, mouse.kind, position);
@@ -409,6 +424,10 @@ impl App {
         }
         if self.shows_usage {
             self.usage_mouse(mouse.kind, position);
+            return;
+        }
+        if self.number.is_some() {
+            self.number_mouse(mouse.kind, position);
             return;
         }
         if self.form.is_some() {

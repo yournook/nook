@@ -24,7 +24,7 @@
 │  D         drop                                                          ?         what it all means           │
 │  o         what was asked                                                v         closed tasks                │
 │  O         issue #52 on GitHub                                           w         projects                    │
-│                                                                          b         hide or show the list       │─────╮
+│  P         show issue #52                                                b         hide or show the list       │─────╮
 │                                                                          1-9       go to a project             │     │
 │                                                                          u         usage of your plan          │  …  │
 │                                                                          q q       leave nook                  │les  │
@@ -105,7 +105,7 @@
 4:68-68 on surface
 4:69-69 yellow on surface
 4:70-70 on surface
-4:71-73 dim on surface
+4:71-73 dim on surface underlined
 4:74-74 on surface
 4:75-80 yellow on surface
 4:81-81 on surface
@@ -267,7 +267,7 @@
 14:64-64 yellow bold
 14:66-67 dim
 14:69-69 line
-14:71-73 dim
+14:71-73 dim underlined
 14:75-81 line
 14:83-84 dim
 14:86-87 line
@@ -398,7 +398,9 @@
 25:76-112 on panel
 25:113-113 yellow on panel
 26:0-0 yellow on panel
-26:1-74 on panel
+26:1-2 on panel
+26:3-3 yellow on panel bold
+26:4-74 on panel
 26:75-75 yellow on panel bold
 26:76-112 on panel
 26:113-119 yellow on panel

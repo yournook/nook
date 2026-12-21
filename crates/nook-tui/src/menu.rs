@@ -186,6 +186,10 @@ impl App {
                 let name = format!("{name} on GitHub");
                 entries.push(does("O", KeyCode::Char('O'), name));
             }
+            if let Some(number) = self.current_number() {
+                let name = format!("show {}", number.name());
+                entries.push(does("P", KeyCode::Char('P'), name));
+            }
             if overview.note.is_some() {
                 entries.push(does("I", KeyCode::Char('I'), "open an issue from the note"));
             }

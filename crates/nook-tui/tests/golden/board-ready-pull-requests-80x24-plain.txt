@@ -47,8 +47,8 @@
 3:7-7 dim
 4:2-2 bold
 4:4-5 dim
-4:42-43 dim
-4:45-48 dim
+4:42-43 dim | underlined
+4:45-48 dim | underlined
 4:50-52 dim
 4:54-58 dim
 4:60-67 dim
@@ -57,8 +57,8 @@
 4:76-78 dim
 5:2-2 bold
 5:4-5 dim
-5:42-43 dim
-5:45-48 dim
+5:42-43 dim | underlined
+5:45-48 dim | underlined
 5:50-50 dim
 5:52-57 dim
 5:59-65 dim
@@ -67,8 +67,8 @@
 5:76-78 dim
 6:2-2 bold
 6:4-5 dim
-6:42-43 dim
-6:45-48 dim
+6:42-43 dim | underlined
+6:45-48 dim | underlined
 6:50-50 dim
 6:52-57 dim
 6:59-65 dim
@@ -76,8 +76,8 @@
 6:76-78 dim
 7:2-2 bold
 7:4-5 dim
-7:42-43 dim
-7:45-48 dim
+7:42-43 dim | underlined
+7:45-48 dim | underlined
 7:50-50 dim
 7:52-56 dim
 7:58-60 dim
@@ -85,16 +85,16 @@
 7:76-78 dim
 8:2-2 bold
 8:4-5 dim
-8:42-43 dim
-8:45-48 dim
+8:42-43 dim | underlined
+8:45-48 dim | underlined
 8:50-50 dim
 8:52-57 dim
 8:59-61 dim
 8:76-78 dim
 9:2-2 bold
 9:4-5 dim
-9:42-43 dim
-9:45-48 dim
+9:42-43 dim | underlined
+9:45-48 dim | underlined
 9:50-50 dim
 9:52-56 dim
 9:58-59 dim
@@ -102,8 +102,8 @@
 9:76-78 dim
 10:2-2 bold
 10:4-5 dim
-10:42-43 dim
-10:45-48 dim
+10:42-43 dim | underlined
+10:45-48 dim | underlined
 10:50-50 dim
 10:52-56 dim
 10:58-59 dim

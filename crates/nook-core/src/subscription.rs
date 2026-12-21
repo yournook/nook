@@ -120,6 +120,17 @@ impl TaskOverview {
         )
     }
 
+    /// What the user has to know about the commits of the pull request that Nook did not
+    /// push, if it has some.
+    #[must_use]
+    pub fn about_other_commits(&self) -> Option<&'static str> {
+        pull_request::about_other_commits(
+            &self.pull_request_readiness(),
+            self.pull_request.as_ref(),
+            self.pull_request_status.as_ref(),
+        )
+    }
+
     /// The pull request of the task if it can be merged now.
     ///
     /// # Errors

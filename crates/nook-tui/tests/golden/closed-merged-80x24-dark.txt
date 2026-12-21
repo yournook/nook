@@ -117,8 +117,8 @@
 5:4-4 mauve
 5:6-7 dim
 5:41-46 mauve
-5:50-51 dim
-5:53-55 dim
+5:50-51 dim underlined
+5:53-55 dim underlined
 5:75-76 dim
 5:78-78 blue
 6:1-1 blue

@@ -447,6 +447,10 @@ fn the_details_of_a_pull_request_say_what_github_says_and_what_waits_for_the_use
     let make = |size| review_details(Scheme::Dark, size, ready.clone());
     after_keys("merge", &ALL, make, "m");
     after_keys("close", &TWO, make, "X");
+    after_keys("show-pull-request", &ALL, make, "P");
+    let changes = |size| review_details(Scheme::Dark, size, mika_asks_for_changes());
+    after_keys("show-pull-request-changes", &TWO, changes, "P");
+    after_keys("show-issue", &ALL, like_the_pictures, "P");
     for (name, status) in cases {
         for size in SIZES {
             golden_of(name, &TWO, size, || {

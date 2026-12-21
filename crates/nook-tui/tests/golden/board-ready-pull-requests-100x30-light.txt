@@ -116,8 +116,9 @@
 7:69-74 green
 7:76-81 green
 7:83-86 dim
-7:88-90 yellow
-7:92-95 yellow
+7:88-88 yellow
+7:89-90 yellow underlined
+7:92-95 yellow underlined
 7:97-98 line
 9:67-68 line
 9:70-70 green bold
@@ -139,8 +140,9 @@
 12:69-74 green
 12:76-81 green
 12:83-86 dim
-12:88-90 yellow
-12:92-95 yellow
+12:88-88 yellow
+12:89-90 yellow underlined
+12:92-95 yellow underlined
 12:97-98 line
 14:67-68 line
 14:70-70 green bold
@@ -160,8 +162,9 @@
 17:69-74 green
 17:76-81 green
 17:83-86 dim
-17:88-90 yellow
-17:92-95 yellow
+17:88-88 yellow
+17:89-90 yellow underlined
+17:92-95 yellow underlined
 17:97-98 line
 18:69-69 dim
 18:71-71 dim

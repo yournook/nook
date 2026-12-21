@@ -114,9 +114,9 @@
 4:91-91 on surface
 4:92-92 yellow on surface
 4:93-93 on surface
-4:94-98 dim on surface
+4:94-98 dim on surface underlined
 4:99-99 on surface
-4:100-102 dim on surface
+4:100-102 dim on surface underlined
 4:103-103 on surface
 4:104-118 yellow on surface
 4:119-119 on surface
@@ -310,8 +310,8 @@
 14:87-87 yellow bold
 14:89-90 dim
 14:92-92 line
-14:94-98 dim
-14:100-102 dim
+14:94-98 dim underlined
+14:100-102 dim underlined
 14:104-119 line
 14:121-122 dim
 14:124-125 line
@@ -368,8 +368,8 @@
 19:87-87 yellow bold
 19:89-90 dim
 19:92-92 line
-19:94-98 dim
-19:100-102 dim
+19:94-98 dim underlined
+19:100-102 dim underlined
 19:104-104 line
 19:106-108 dim
 19:110-110 dim
@@ -421,8 +421,8 @@
 24:87-87 red bold
 24:89-90 dim
 24:92-92 red
-24:94-98 dim
-24:100-102 dim
+24:94-98 dim underlined
+24:100-102 dim underlined
 24:104-104 red
 24:106-108 dim
 24:110-111 dim
@@ -512,9 +512,9 @@
 36:21-21 line
 36:22-22 yellow on panel
 36:23-23 on panel
-36:24-28 blue on panel
+36:24-28 blue on panel underlined
 36:29-29 on panel
-36:30-32 blue on panel
+36:30-32 blue on panel underlined
 36:33-34 on panel
 36:35-37 dim on panel
 36:38-38 on panel

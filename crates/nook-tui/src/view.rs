@@ -18,14 +18,15 @@ use crate::canvas::{Canvas, THIN};
 use crate::card::{self, CARD_HEIGHT, age, fit_reason, hue_of, mark, reason, text_styles, title};
 use crate::details::{fit_about, kind_of, was_looked_at};
 use crate::motion::{Mark, Motion};
+use crate::number::{NumberHits, Numbered, link, link_in_reason};
 use crate::parts::{Button, ButtonHits, Look, buttons, columns, foot, message, row_ground, titled};
 use crate::projects::{DOCK_WIDTH, LIST_WIDTH};
 use crate::reader::Results;
 use crate::text::{fit, width, wrap};
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
 use crate::{
-    closed, dialog, form_view, help_view, menu, project_form_view, projects_view, talk, talk_view,
-    usage,
+    closed, dialog, form_view, help_view, menu, number, project_form_view, projects_view, talk,
+    talk_view, usage,
 };
 
 /// How tall the box under the board is, with its border.
@@ -127,6 +128,7 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     let mut in_the_terminal = None;
     if is_covered {
         app.hits.buttons.clear();
+        app.hits.numbers.clear();
         canvas.fade(theme, BEHIND_A_TASK);
         if app.details.is_none() {
             if let Some(inside) = closed::draw(app, now, &mut canvas, area) {
@@ -154,21 +156,36 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     notice(app, &mut canvas, beside_the_list);
     if app.is_covered() {
         app.hits.buttons.clear();
+        app.hits.numbers.clear();
         in_the_terminal = None;
     }
-    let in_a_form = form_view::draw(app, &mut canvas, area);
-    let in_a_form = in_a_form.or(project_form_view::draw(app, &mut canvas, area));
-    menu::draw(app, &mut canvas, area);
-    help_view::draw(app, &mut canvas, area);
-    usage::draw(app, &mut canvas, area);
+    let in_a_dialog = dialogs(app, &mut canvas, area);
     let cursor = bottom(app, &mut canvas, last, said)
-        .or(in_a_form)
+        .or(in_a_dialog)
         .or(in_the_terminal);
     app.turns_in = turns_in(&board, &canvas, look.motion);
     canvas.fit(theme);
     if let Some((x, y)) = cursor {
         frame.set_cursor_position((x, y));
     }
+}
+
+/// Draws the dialogs that are over everything else. Returns where the cursor belongs, if
+/// one of them has a field with the keys.
+fn dialogs(app: &mut App, canvas: &mut Canvas<'_>, area: Rect) -> Option<(u16, u16)> {
+    let cursor = form_view::draw(app, canvas, area);
+    let cursor = cursor.or(project_form_view::draw(app, canvas, area));
+    menu::draw(app, canvas, area);
+    help_view::draw(app, canvas, area);
+    usage::draw(app, canvas, area);
+    if app.number.is_none() {
+        return cursor;
+    }
+    // It can be over a dialog that asks before something is done.
+    app.hits.buttons.clear();
+    app.hits.numbers.clear();
+    number::draw(app, canvas, area);
+    None
 }
 
 /// How long it is until a mark on the screen turns, if one does. A dialog can be over
@@ -456,7 +473,8 @@ fn board_of(
             height: BOX_HEIGHT,
             ..area
         };
-        box_below(app, overview, canvas, area);
+        let numbers = box_below(app, overview, canvas, area);
+        app.hits.numbers.extend(numbers);
     }
 }
 
@@ -539,7 +557,8 @@ fn draw_column(
             ..area
         };
         let chosen = app.spaces.shown().selected == Some(id) && !has_keys;
-        card::draw(&mut canvas, card_area, overview, chosen, now, look);
+        let numbers = card::draw(&mut canvas, card_area, overview, chosen, now, look);
+        app.hits.numbers.extend(numbers);
         app.hits.cards.push((card_area.intersection(area), id));
         y += CARD_HEIGHT + 1;
     }
@@ -550,8 +569,16 @@ fn draw_column(
     }
 }
 
-/// The box under the board with more of the chosen task.
-fn box_below(app: &App, overview: &TaskOverview, canvas: &mut Canvas<'_>, area: Rect) {
+/// The box under the board with more of the chosen task. Returns the numbers in it that
+/// can be clicked.
+fn box_below(
+    app: &App,
+    overview: &TaskOverview,
+    canvas: &mut Canvas<'_>,
+    area: Rect,
+) -> NumberHits {
+    let mut numbers = NumberHits::new();
+    let look = app.look();
     let theme = app.theme;
     let hue = hue_of(overview);
     let mut canvas = canvas.within(area);
@@ -578,6 +605,8 @@ fn box_below(app: &App, overview: &TaskOverview, canvas: &mut Canvas<'_>, area: 
                 .zip(inner.y..)
             {
                 canvas.put(inner.x, y, line, style);
+                let line = (inner.x, y, line.as_str());
+                link_in_reason(&mut canvas, look, line, overview, &mut numbers);
             }
         }
     }
@@ -586,14 +615,19 @@ fn box_below(app: &App, overview: &TaskOverview, canvas: &mut Canvas<'_>, area: 
         height: 1,
         ..inner
     };
-    gates(overview, results, app.look(), &mut canvas, row);
+    gates(overview, results, look, &mut canvas, row);
     let asked = overview.prompt.as_deref().unwrap_or("not recorded");
     let dim = theme.fg(Hue::Dim);
     let issue = overview.issue.as_ref();
     let issue = issue.map_or(String::new(), |issue| format!("issue #{}  ", issue.number));
     let used = canvas.put(inner.x, inner.y + 3, &issue, theme.fg(Hue::Blue));
+    if let Some(number) = Numbered::issue_of(overview) {
+        let issue = (inner.x, inner.y + 3, issue.as_str());
+        link(&mut canvas, look, issue, &number, &mut numbers);
+    }
     let room = room.saturating_sub(usize::from(used));
     canvas.put(inner.x + used, inner.y + 3, &fit(asked, room), dim);
+    numbers
 }
 
 /// The signals in two rows, with `…` at the end if there are more.
@@ -861,7 +895,8 @@ fn list(
                     height: 1,
                     ..body
                 };
-                task_row(&mut canvas, row, overview, chosen, widths, now, look);
+                let numbers = task_row(&mut canvas, row, overview, chosen, widths, now, look);
+                app.hits.numbers.extend(numbers);
                 app.hits.cards.push((row, *id));
             }
         }
@@ -890,6 +925,7 @@ pub(crate) fn more(above: usize, below: usize) -> String {
     format!("{} more", parts.join("  "))
 }
 
+/// A task in the list. Returns the numbers in its row that can be clicked.
 fn task_row(
     canvas: &mut Canvas<'_>,
     area: Rect,
@@ -898,7 +934,8 @@ fn task_row(
     (id_width, age_width): (usize, usize),
     now: SystemTime,
     look: Look,
-) {
+) -> NumberHits {
+    let mut numbers = NumberHits::new();
     let theme = look.theme;
     let hue = hue_of(overview);
     let dim = theme.fg(Hue::Dim);
@@ -934,7 +971,11 @@ fn task_row(
     let title_at = 4 + id_width + 3 + width(&issue) + 1;
     let title_at = if !issue.is_empty() && title_at + TITLE_BESIDE_ISSUE <= start + title_width {
         canvas.put(cell(4 + id_width + 1), y, "─", theme.fg(Hue::Line));
-        canvas.put(cell(4 + id_width + 3), y, &issue, dim);
+        let at = cell(4 + id_width + 3);
+        canvas.put(at, y, &issue, dim);
+        if let Some(number) = Numbered::issue_of(overview) {
+            link(canvas, look, (at, y, &issue), &number, &mut numbers);
+        }
         title_at
     } else {
         start
@@ -946,11 +987,14 @@ fn task_row(
     if reason_at < end {
         let text = fit_reason(overview, now, end - 1 - reason_at, true);
         canvas.put(cell(reason_at), y, &text, reason_style);
+        let reason = (cell(reason_at), y, text.as_str());
+        link_in_reason(canvas, look, reason, overview, &mut numbers);
     }
     if end < whole {
         let age = format!("{:>age_width$}", age(overview.state_since, now));
         canvas.put(cell(end), y, &age, dim);
     }
+    numbers
 }
 
 /// What can be done on the board.

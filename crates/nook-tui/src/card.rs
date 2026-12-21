@@ -15,6 +15,7 @@ use ratatui::style::Style;
 use crate::app::Group;
 use crate::canvas::{Canvas, THICK, THIN};
 use crate::motion::Mark;
+use crate::number::{NumberHits, Numbered, link, link_in_reason};
 use crate::parts::{Look, columns, row_ground};
 use crate::talk::is_talking;
 use crate::text::{fit, width};
@@ -346,7 +347,7 @@ fn labels(overview: &TaskOverview, has_room: impl Fn(&[String], bool) -> bool) -
 }
 
 /// Draws the card of `overview` into `area`, which is as wide as it is told
-/// and as tall as [`CARD_HEIGHT`].
+/// and as tall as [`CARD_HEIGHT`]. Returns the numbers on it that can be clicked.
 pub(crate) fn draw(
     canvas: &mut Canvas<'_>,
     area: Rect,
@@ -354,10 +355,11 @@ pub(crate) fn draw(
     chosen: bool,
     now: SystemTime,
     look: Look,
-) {
+) -> NumberHits {
+    let mut numbers = NumberHits::new();
     let Rect { x, y, width: w, .. } = area;
     if w < 6 {
-        return;
+        return numbers;
     }
     let theme = look.theme;
     let state = overview.task.state;
@@ -390,7 +392,12 @@ pub(crate) fn draw(
         canvas.put(end, y, " ", dim);
         // The line of the border stays in the cell between the two spaces.
         end += 2;
-        end += canvas.put(end, y, &format!(" {label}"), dim);
+        let used = canvas.put(end, y, &format!(" {label}"), dim);
+        // Only the label of the issue has its number.
+        if let Some(number) = Numbered::issue_of(overview) {
+            link(canvas, look, (end + 1, y, label), &number, &mut numbers);
+        }
+        end += used;
     }
     if has_room(&labels, false) {
         canvas.put(end, y, " ", dim);
@@ -413,6 +420,10 @@ pub(crate) fn draw(
     for ((text, style), y) in texts.iter().zip(styles).zip(y + 1..) {
         canvas.put(x + 2, y, text, style);
     }
+    if number.is_none() {
+        let reason = (x + 2, y + 2, texts[1].as_str());
+        link_in_reason(canvas, look, reason, overview, &mut numbers);
+    }
 
     if let Some(progress) = progress {
         let mut steps = progress.steps(look, "");
@@ -422,10 +433,16 @@ pub(crate) fn draw(
         let mut at = x + 1;
         for (step, style) in steps {
             at += canvas.put(at, y + 3, " ", style);
-            at += canvas.put(at, y + 3, &step, style);
+            let used = canvas.put(at, y + 3, &step, style);
+            // Only the last step can have a number.
+            if let Some(number) = Numbered::pull_request_of(overview) {
+                link(canvas, look, (at, y + 3, &step), &number, &mut numbers);
+            }
+            at += used;
         }
         canvas.put(at, y + 3, " ", dim);
     }
+    numbers
 }
 
 #[cfg(test)]
@@ -776,6 +793,14 @@ mod tests {
         let mut canvas = Canvas::new(&mut buffer);
         draw(&mut canvas, area, overview, chosen, now(), look);
         (0..w).map(|x| buffer[(x, 0)].symbol()).collect()
+    }
+
+    #[test]
+    fn a_card_is_drawn_if_it_is_at_least_6_columns_wide() {
+        for w in 0..=5 {
+            assert_eq!(top(&running(Some(176)), w, false).trim(), "", "{w}");
+        }
+        assert_eq!(top(&running(Some(176)), 6, false), "╭─ ▸ ╮");
     }
 
     /// Task 4, which has been running for 3 minutes.

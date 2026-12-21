@@ -95,7 +95,11 @@
 3:3-3 green on panel bold
 3:4-4 on panel
 3:5-9 green on panel bold
-3:10-61 on panel
+3:10-11 on panel
+3:12-13 on panel underlined
+3:14-14 on panel
+3:15-17 on panel underlined
+3:18-61 on panel
 3:62-62 on surface
 3:63-65 yellow on surface bold
 3:66-76 on surface
@@ -114,11 +118,11 @@
 6:4-4 on panel
 6:5-9 red on panel bold
 6:10-10 on panel
-6:11-14 red on panel bold
+6:11-14 red on panel bold | underlined
 6:15-15 on panel
-6:16-22 red on panel bold
+6:16-22 red on panel bold | underlined
 6:23-23 on panel
-6:24-26 red on panel bold
+6:24-26 red on panel bold | underlined
 6:27-27 on panel
 6:28-72 red on panel
 6:73-73 on surface

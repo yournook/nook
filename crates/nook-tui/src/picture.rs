@@ -110,6 +110,15 @@ fn svg(buffer: &Buffer, ink: &str, paper: &str) -> String {
                 "<text x=\"{left}\" y=\"{}\" fill=\"{fg}\"{bold}{dim}>{symbol}</text>",
                 top + 15
             );
+            if cell.modifier.contains(Modifier::UNDERLINED) {
+                // A line of its own, so that it has no gap between two characters.
+                let _ = writeln!(
+                    texts,
+                    "<rect x=\"{left}\" y=\"{}\" width=\"{}\" height=\"1\" fill=\"{fg}\"{dim}/>",
+                    top + 17,
+                    CELL.0
+                );
+            }
         }
     }
     out + &texts + "</svg>\n"
@@ -204,6 +213,12 @@ fn pull_request_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str,
         ),
         ("merge", fix(approved(), "m")),
         ("close", fix(approved(), "XAnother way is better.")),
+        ("show-pull-request", fix(approved(), "P")),
+        (
+            "show-pull-request-changes",
+            fix(mika_asks_for_changes(), "P"),
+        ),
+        ("show-issue", after(board(scheme, size), "P")),
         details("details-pull-request-changes", mika_asks_for_changes()),
         details("details-pull-request-failed", test_fails_on_github()),
         details("details-pull-request-conflict", main_moved_on()),

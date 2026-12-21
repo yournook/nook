@@ -72,6 +72,8 @@
 3:1-1 bold
 3:3-3 bold
 3:5-13 bold
+3:16-17 underlined
+3:19-21 underlined
 3:63-65 bold
 3:78-78 bold
 4:1-3 bold
@@ -79,8 +81,9 @@
 4:10-78 bold
 5:1-3 bold
 5:5-7 bold
-5:9-10 bold
-5:12-15 bold
+5:9-10 bold | underlined
+5:12-14 bold | underlined
+5:15-15 bold
 5:17-72 bold
 5:74-74 bold
 5:76-78 bold

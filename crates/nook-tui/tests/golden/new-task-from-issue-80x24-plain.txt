@@ -46,8 +46,8 @@
 2:5-7 bold
 2:9-12 bold
 2:14-16 bold
-2:18-22 bold
-2:24-26 bold
+2:18-22 bold | underlined
+2:24-26 bold | underlined
 2:28-72 bold
 2:74-74 bold
 2:76-77 bold
@@ -69,6 +69,8 @@
 4:77-77 bold
 4:78-78 dim
 5:2-2 bold
+5:9-13 underlined
+5:15-17 underlined
 5:77-77 bold
 5:78-78 dim
 6:2-2 bold

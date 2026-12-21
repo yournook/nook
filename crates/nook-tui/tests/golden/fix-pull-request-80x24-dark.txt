@@ -100,7 +100,11 @@
 3:3-3 yellow on panel bold
 3:4-4 on panel
 3:5-13 yellow on panel bold
-3:14-61 on panel
+3:14-15 on panel
+3:16-17 on panel underlined
+3:18-18 on panel
+3:19-21 on panel underlined
+3:22-61 on panel
 3:62-62 on surface
 3:63-65 yellow on surface bold
 3:66-76 on surface
@@ -115,9 +119,10 @@
 5:4-4 on panel
 5:5-7 blue on panel bold
 5:8-8 on panel
-5:9-10 blue on panel bold
+5:9-10 blue on panel bold | underlined
 5:11-11 on panel
-5:12-15 blue on panel bold
+5:12-14 blue on panel bold | underlined
+5:15-15 blue on panel bold
 5:16-16 on panel
 5:17-72 blue on panel
 5:73-73 on surface

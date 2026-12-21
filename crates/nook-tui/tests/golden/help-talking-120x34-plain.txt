@@ -11,9 +11,9 @@
           │ The line on a card     │             gets them all.                                              │eature… │
           │ Gates                  │ d           Shows the changes, or goes back.                            │        │
           │ Approve, reject, drop  │ a           Marks it as decided, for yourself.                          │·PR ────╯
-          │ Talking to the agent   │ f           Ends the conversation, commits the changes, and runs the    │
-          │ GitHub                 │             gates. If the task passes, a pull request opens. Later, i   │
-          │ Agents                 │             starts a new conversation.                                  │
+          │ Talking to the agent   │ f           Ends the conversation. Then the gates run, and if they      │
+          │ GitHub                 │             pass, a PR opens. If you said nothing and nothing changed,  │
+          │ Agents                 │             all is as before.                                           │
           │ Keys                   │ q           Only leaves. The agent goes on.                             │
           │                        │                                                                         │
           │                        │ ⠹ working   The agent is busy.                                          │

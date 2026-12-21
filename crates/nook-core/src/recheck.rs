@@ -31,8 +31,8 @@ pub(crate) struct Recheck {
     pub(crate) earlier: Vec<EarlierCheck>,
     /// The run that the events end in.
     pub(crate) run: u32,
-    /// The run before, if the user gave the checks that did not finish there more
-    /// time, so that those that finished keep their results.
+    /// The [`settled_run`] before this one, if the user gave the checks that did not
+    /// finish there more time, so that those that finished keep their results.
     pub(crate) goes_on_from: Option<u32>,
 }
 
@@ -47,10 +47,7 @@ impl Recheck {
     /// have changed the worktree since.
     pub(crate) fn read(task: &Task, events: &[RecordedEvent]) -> Result<Self, Error> {
         let missing = || Error::CommitMissing { id: task.id };
-        let last_start = events.iter().rposition(
-            |recorded| matches!(&recorded.event, Event::StateChanged(change) if change.retry.is_some()),
-        );
-        let agent_run = &events[last_start.unwrap_or(0)..];
+        let agent_run = &events[last_agent_run(events)..];
         let changes = agent_run
             .iter()
             .rev()
@@ -67,23 +64,59 @@ impl Recheck {
                 _ => None,
             });
         let run = current_run(events);
-        let start = events
-            .iter()
-            .rev()
-            .find_map(|recorded| match &recorded.event {
-                Event::StateChanged(change) if change.starts_run() => Some(change),
-                _ => None,
-            });
-        let goes_on = start.is_some_and(|change| !change.more_time.is_empty());
+        let start = events.iter().rposition(
+            |recorded| matches!(&recorded.event, Event::StateChanged(change) if change.starts_run()),
+        );
+        let goes_on_from = start.and_then(|at| match &events[at].event {
+            Event::StateChanged(change) if !change.more_time.is_empty() => {
+                Some(settled_run(&events[..at]))
+            }
+            _ => None,
+        });
         Ok(Self {
             commit,
             changes,
             worktree,
             earlier: earlier_checks(events),
             run,
-            goes_on_from: goes_on.then(|| run - 1),
+            goes_on_from,
         })
     }
+}
+
+/// Where in `events` the agent last started, without a conversation in which nothing
+/// happened. The commit of the run before it still holds after such a one.
+fn last_agent_run(events: &[RecordedEvent]) -> usize {
+    let (mut start, mut before) = (0, 0);
+    for (at, recorded) in events.iter().enumerate() {
+        if let Event::StateChanged(change) = &recorded.event {
+            if change.retry.is_some() {
+                (before, start) = (start, at);
+            }
+            if change.back_from.is_some() {
+                start = before;
+            }
+        }
+    }
+    start
+}
+
+/// The run that the task has its state from at the end of `events`: the last one, but not
+/// a conversation in which nothing happened.
+fn settled_run(events: &[RecordedEvent]) -> u32 {
+    let (mut last, mut settled, mut before) = (1, 1, 1);
+    for recorded in events {
+        if let Event::StateChanged(change) = &recorded.event {
+            if change.starts_run() {
+                last += 1;
+                (before, settled) = (settled, last);
+            }
+            if change.back_from.is_some() {
+                settled = before;
+            }
+        }
+    }
+    settled
 }
 
 /// Every check that ended in `events`, which are those of one task, with its run
@@ -145,7 +178,7 @@ pub(crate) fn ensure_more_time_fits(
     events: &[RecordedEvent],
     more_time: &[GateLimit],
 ) -> Result<(), Error> {
-    let run = current_run(events);
+    let run = settled_run(events);
     let earlier = earlier_checks(events);
     let last_result = |name: &str| {
         let mut of_the_run = earlier.iter().filter(|check| check.run == run);
@@ -221,7 +254,7 @@ mod tests {
     use crate::config::{ConfigFile, Gate, OnFail, Worktree};
     use crate::event::{
         CheckOutcome, CheckResult, CommitRecorded, ConfigRecorded, Decider, Decision, DiffSummary,
-        Event, RecordedEvent, StateChanged, TaskCreated, Verdict,
+        Event, RecordedEvent, Retry, StateChanged, TaskCreated, Verdict,
     };
     use crate::limit::GateLimit;
     use crate::task::{Task, TaskId, TaskState};
@@ -473,6 +506,67 @@ mod tests {
         ] {
             let error = Recheck::read(&task(TaskState::Failed), &events(all)).unwrap_err();
             assert!(matches!(error, Error::CommitMissing { .. }), "{error:?}");
+        }
+    }
+
+    /// The start of a conversation about a task that failed.
+    fn talk() -> Event {
+        let change = StateChanged::new(TaskState::Failed, Trigger::Talk, "test".to_owned());
+        Event::StateChanged(change.unwrap().with_retry(Retry {
+            prompt: None,
+            agent: "plain".to_owned(),
+            interactive: Some(true),
+            fix: Vec::new(),
+        }))
+    }
+
+    #[test]
+    fn after_conversations_in_which_nothing_happened_a_check_can_still_go_on() {
+        let failed = changed(TaskState::Verifying, Trigger::CheckFailed);
+        let Event::StateChanged(stop) = failed.clone() else {
+            unreachable!("it is a change");
+        };
+        let mut all = vec![config("make test", ".env")];
+        all.extend(verified());
+        all.extend([result("test", CheckOutcome::TimedOut), failed]);
+        let task = task(TaskState::Failed);
+        let limit = GateLimit {
+            name: "test".to_owned(),
+            timeout: Duration::from_mins(2),
+        };
+        for run in [2, 3] {
+            all.push(talk());
+            let fits =
+                ensure_more_time_fits(&task, &events(all.clone()), std::slice::from_ref(&limit));
+            assert!(matches!(fits, Err(Error::NoMoreTime { .. })), "it goes on");
+            all.push(Event::StateChanged(StateChanged::back_to(stop.clone())));
+            let before = events(all.clone());
+            ensure_more_time_fits(&task, &before, std::slice::from_ref(&limit)).unwrap();
+
+            let mut goes_on = all.clone();
+            goes_on.push(more_time(TaskState::Failed, &[("test", 120)]));
+            let recheck = Recheck::read(&task, &events(goes_on)).unwrap();
+            assert_eq!((recheck.run, recheck.goes_on_from), (run + 1, Some(1)));
+        }
+    }
+
+    #[test]
+    fn a_conversation_in_which_nothing_happened_leaves_the_commit_of_the_run_before() {
+        let failed = changed(TaskState::Verifying, Trigger::CheckFailed);
+        let Event::StateChanged(stop) = failed.clone() else {
+            unreachable!("it is a change");
+        };
+        let back = || Event::StateChanged(StateChanged::back_to(stop.clone()));
+        let mut all = verified();
+        all.push(failed);
+        let read = |all: &[Event]| Recheck::read(&task(TaskState::Failed), &events(all.to_vec()));
+
+        for run in [2, 3] {
+            all.push(talk());
+            assert!(matches!(read(&all), Err(Error::CommitMissing { .. })));
+            all.push(back());
+            let recheck = read(&all).unwrap();
+            assert_eq!((&*recheck.commit, recheck.run), ("c0ffee", run));
         }
     }
 

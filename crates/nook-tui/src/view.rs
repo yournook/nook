@@ -227,7 +227,7 @@ fn counts(app: &App, board: &Board) -> Vec<(String, Style, Count)> {
     let dim = theme.fg(Hue::Dim);
     let has_projects = !app.spaces.is_empty();
     let need = board.column(Group::NeedsYou).len();
-    let running = board.column(Group::Working).len();
+    let running = board.running;
     let queued = board.column(Group::Queued).len();
     let max = app
         .spaces

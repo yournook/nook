@@ -122,6 +122,8 @@ pub(crate) struct Changes {
     /// The tree with the files from the start, or the commit that was checked out
     /// then if they could not be kept.
     start: String,
+    /// The commit that was checked out then.
+    head_at_start: String,
     /// The commit that the task branch started at.
     base_commit: String,
     bases: Bases,
@@ -156,18 +158,20 @@ impl Changes {
         prepared: Vec<PathBuf>,
         objects: PathBuf,
     ) -> Result<Self, Error> {
+        let head = git.head()?;
         let start = match git.keep_files(objects, &prepared) {
             Ok(tree) => tree,
             Err(error) => {
                 let error = describe(&error);
                 tracing::warn!(error, "could not keep the files from before a conversation");
-                git.run(&["rev-parse", "HEAD"])?.trim().to_owned()
+                head.clone()
             }
         };
         Ok(Self {
             merged_at_start: bases.merged(&git, &base_commit)?,
             git,
             start,
+            head_at_start: head,
             base_commit,
             bases,
             prepared,
@@ -209,6 +213,35 @@ impl Changes {
         }
     }
 
+    /// Whether the worktree is as it was at the start: `branch` is checked out, with the
+    /// same commit and the same files. Ignored files do not count. What was in a
+    /// submodule at the start is not known, so with one it never is.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of git, and [`Error::NotOnTaskBranch`].
+    pub(crate) fn is_untouched(&self, branch: &str) -> Result<bool, Error> {
+        self.git.ensure_on_branch(branch)?;
+        if self.git.head()? != self.head_at_start {
+            return Ok(false);
+        }
+        let Differing { tracked, new } = self.differing(&self.start)?;
+        Ok(tracked.is_empty() && new.is_empty() && !self.git.has_submodules()?)
+    }
+
+    /// The paths of the files that are not as in `start`, without what nook put in the
+    /// worktree.
+    fn differing(&self, start: &str) -> Result<Differing, Error> {
+        self.git.read(start)?;
+        let mut differing = self.git.paths_that_differ(start)?;
+        // They are not committed either.
+        differing.new.retain(|path| {
+            let mut prepared = self.prepared.iter();
+            !prepared.any(|entry| Path::new(path).starts_with(entry))
+        });
+        Ok(differing)
+    }
+
     fn compute(&self) -> Result<ChangesSoFar, Error> {
         let merged = self.bases.merged(&self.git, &self.base_commit)?;
         let start = if merged == self.merged_at_start {
@@ -216,13 +249,7 @@ impl Changes {
         } else {
             &merged
         };
-        self.git.read(start)?;
-        let Differing { tracked, mut new } = self.git.paths_that_differ(start)?;
-        // They are not committed either.
-        new.retain(|path| {
-            let mut prepared = self.prepared.iter();
-            !prepared.any(|entry| Path::new(path).starts_with(entry))
-        });
+        let Differing { tracked, new } = self.differing(start)?;
         let mut total = tracked.len() + new.len();
 
         let mut files = Vec::new();
@@ -710,6 +737,57 @@ mod tests {
     fn a_slow_computation_is_followed_by_a_longer_rest() {
         assert_eq!(rest_after(Duration::ZERO), INTERVAL);
         assert_eq!(rest_after(Duration::from_secs(3)), Duration::from_secs(12));
+    }
+
+    #[test]
+    fn it_is_untouched_until_a_file_or_the_commit_is_another_one() {
+        let home = TempHome::new();
+        let repo = repo(&home);
+        repo.write(".gitignore", "ignored\n").write("file", "one\n");
+        repo.commit("base");
+        // What the run before left is there at the start.
+        repo.write("file", "two\n").write("left", "left\n");
+        repo.write("copied.env", "secret\n");
+        let changes = open(&home, &repo, Bases::default(), &["copied.env"]);
+        let is_untouched = || changes.is_untouched("main").unwrap();
+        assert!(is_untouched());
+
+        repo.write("ignored", "x\n").write("copied.env", "more\n");
+        assert!(is_untouched());
+        repo.write("new", "x\n");
+        assert!(!is_untouched());
+        repo.delete("new");
+        assert!(is_untouched());
+        for path in ["file", "left"] {
+            let before = fs::read(repo.path().join(path)).unwrap();
+            repo.write(path, "edited\n");
+            assert!(!is_untouched(), "{path}");
+            repo.write(path, before);
+            assert!(is_untouched(), "{path}");
+        }
+
+        repo.git(&["switch", "-q", "-c", "other"]);
+        let elsewhere = changes.is_untouched("main");
+        assert!(matches!(elsewhere, Err(Error::NotOnTaskBranch { .. })));
+        repo.git(&["switch", "-q", "main"]);
+        repo.git(&["commit", "-q", "--allow-empty", "-m", "no files"]);
+        assert!(!is_untouched());
+    }
+
+    #[test]
+    fn with_a_submodule_it_is_never_known_to_be_untouched() {
+        let home = TempHome::new();
+        let repo = repo(&home);
+        repo.write("file", "one\n");
+        let nested = TestRepo::init(repo.path().join("nested"));
+        nested.git(&["config", "user.name", "Dev"]);
+        nested.git(&["config", "user.email", "dev@example.com"]);
+        nested.write("file", "one\n").commit("nested");
+        repo.commit("base");
+
+        let changes = open(&home, &repo, Bases::default(), &[]);
+
+        assert!(!changes.is_untouched("main").unwrap());
     }
 
     #[test]

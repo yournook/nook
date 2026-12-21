@@ -717,6 +717,33 @@ mod tests {
     }
 
     #[test]
+    fn a_variable_that_the_environment_cannot_hold_is_refused() {
+        let text =
+            "[env]\nVALUE = \"a\\u0000b\"\n\"NA\\u0000ME\" = \"x\"\n\"\" = \"x\"\nOK = \"x\"\n";
+        let mut found: Vec<_> = issues(text)
+            .into_iter()
+            .map(|issue| (issue.path, issue.message))
+            .collect();
+        found.sort_unstable();
+        let name = "variable names must not be empty or contain '=' or NUL";
+        let expected = [
+            ("env.\"\"", name),
+            ("env.NA\0ME", name),
+            ("env.VALUE", "must not contain NUL"),
+        ];
+        assert_eq!(
+            found,
+            expected.map(|(path, message)| (path.to_owned(), message.to_owned()))
+        );
+    }
+
+    #[test]
+    fn an_entry_cannot_say_which_file_it_is_from() {
+        let text = "[[agent]]\nname = \"a\"\ncommand = \"c\"\nfile = \"home\"\n";
+        assert_eq!(issue_paths(text), ["agent[0].file"]);
+    }
+
+    #[test]
     fn agent_command_is_required_and_not_defaulted() {
         let text = "[[agent]]\nname = \"a\"\nargs = []\n[[gate]]\nname = \"t\"\ncommand = \"c\"\n";
         assert_eq!(issue_paths(text), ["agent[0].command"]);

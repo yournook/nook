@@ -17,11 +17,11 @@
 pub(crate) mod protocol;
 
 use std::convert::Infallible;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File};
 use std::future::pending;
 use std::io::{self, Write};
 use std::num::NonZeroU16;
-use std::os::unix::fs::{FileExt, OpenOptionsExt};
+use std::os::unix::fs::FileExt;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -35,6 +35,7 @@ use tokio::time::timeout;
 
 use crate::Error;
 use crate::activity::{Session, Watch};
+use crate::private;
 use crate::protocol::{Response, SessionOutput};
 
 /// The most bytes that are read from a terminal or a recording at once.
@@ -216,12 +217,10 @@ impl Recording {
     /// Creates an empty one in the directory `dir`.
     fn create(dir: &Path, limit: u64) -> Result<Self, Error> {
         let path = dir.join("agent.recording");
-        let file = OpenOptions::new()
-            .create(true)
+        let file = private::file()
             .truncate(true)
             .read(true)
             .write(true)
-            .mode(0o600)
             .open(&path)
             .and_then(|file| fs::remove_file(&path).map(|()| file))
             .map_err(not_recorded)?;
@@ -461,8 +460,9 @@ impl Screen<'_> {
 
 #[cfg(test)]
 mod tests {
-    use nook_test_support::TempHome;
     use std::os::unix::fs::PermissionsExt as _;
+
+    use nook_test_support::TempHome;
 
     use super::{CHUNK, Host, Recording, Response, SessionOutput, TerminalSize, channel};
 

@@ -40,6 +40,7 @@ pub mod note_issue;
 pub mod paths;
 pub mod pattern;
 mod prepared;
+mod private;
 pub mod project;
 pub mod protocol;
 pub mod pull_request;

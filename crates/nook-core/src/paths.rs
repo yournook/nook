@@ -30,13 +30,12 @@
 //! It never changes, so these paths stay where they are when the name that
 //! people see is changed.
 
-use std::fs::DirBuilder;
 use std::io;
-use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 
 use crate::Error;
 use crate::branch::BranchName;
+use crate::private;
 use crate::project::ProjectName;
 use crate::task::TaskId;
 
@@ -92,10 +91,7 @@ impl NookDir {
     ///
     /// Returns the I/O error if the directory cannot be created.
     pub fn create(&self) -> io::Result<()> {
-        DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(&self.root)
+        private::create_dir(&self.root)
     }
 
     /// The Unix domain socket the daemon listens on.

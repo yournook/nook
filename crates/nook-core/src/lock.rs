@@ -18,12 +18,12 @@
 //! Because it is a file lock, it also holds across processes, and the OS
 //! releases it when the holder dies, so a crash leaves no stale lock.
 
-use std::fs::{DirBuilder, File, OpenOptions, TryLockError};
+use std::fs::{File, TryLockError};
 use std::io;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::Path;
 
 use crate::Error;
+use crate::private;
 
 /// Exclusive access to the repository metadata of one project, held until the
 /// guard is dropped, or until the process dies for any reason.
@@ -72,20 +72,9 @@ impl ProjectLock {
 
 /// Opens the lock file `path`, creating it and its directory.
 fn open(path: &Path) -> Result<File, Error> {
-    if let Some(dir) = path.parent() {
-        DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(dir)
-            .map_err(lock_error(path))?;
-    }
-    // No truncation: the file is never read or written, only locked.
-    OpenOptions::new()
-        .create(true)
-        .write(true)
-        .truncate(false)
-        .mode(0o600)
-        .open(path)
+    // No truncation: a lock file can say who holds it, and this may be another one.
+    private::create_parent(path)
+        .and_then(|()| private::file().write(true).truncate(false).open(path))
         .map_err(lock_error(path))
 }
 

@@ -393,11 +393,12 @@ impl Daemon {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
     use std::path::PathBuf;
 
     use nook_test_support::TempHome;
 
-    use super::{Daemon, SOCKET_PATH_LIMIT, check_socket_path};
+    use super::{Daemon, LockHolder, SOCKET_PATH_LIMIT, check_socket_path};
     use crate::Error;
     use crate::paths::NookDir;
 
@@ -411,6 +412,11 @@ mod tests {
             Daemon::start(&nook).await,
             Err(Error::DaemonAlreadyRunning { .. })
         ));
+        // The one that was refused leaves the process ID of the first in the file.
+        let holder = LockHolder::Daemon(Some(rustix::process::getpid()));
+        assert_eq!(LockHolder::find(&nook).unwrap(), holder);
+        let lock = std::fs::metadata(nook.daemon_lock()).unwrap();
+        assert_eq!(lock.permissions().mode() & 0o777, 0o600);
 
         // Releasing the lock is checked across processes, in the CLI tests. Here
         // another test thread may fork a child that briefly holds a copy of

@@ -312,9 +312,13 @@ fn open(path: &Path) -> io::Result<File> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
     use std::path::Path;
 
-    use super::{check_step, run_dir, step_id};
+    use nook_test_support::TempHome;
+
+    use super::{check_step, create_check_dir, run_dir, step_id};
 
     #[test]
     fn the_first_run_keeps_the_log_directory_and_a_later_one_has_its_own() {
@@ -340,5 +344,18 @@ mod tests {
                 "run-3/check-1"
             ]
         );
+    }
+
+    #[test]
+    fn the_directory_of_a_check_is_private_and_has_nothing_of_an_earlier_start() {
+        let home = TempHome::new();
+        let dir = home.path().join("check-1.files");
+        for _ in 0..2 {
+            create_check_dir(&dir).unwrap();
+            assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+            let mode = fs::metadata(&dir).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o700);
+            fs::write(dir.join("left"), "").unwrap();
+        }
     }
 }

@@ -1941,7 +1941,10 @@ mod tests {
         assert_eq!(seen, before);
         let after = std::fs::read_to_string(nook.projects_file()).unwrap();
         assert!(after.contains("Shop"), "{after}");
-        assert!(!nook.projects_file().with_extension("toml.tmp").exists());
+        let left = std::fs::read_dir(nook.root()).unwrap();
+        let mut left: Vec<_> = left.map(|entry| entry.unwrap().file_name()).collect();
+        left.sort();
+        assert_eq!(left, ["projects.toml", "projects.toml.lock"]);
     }
 
     #[test]

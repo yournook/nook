@@ -100,7 +100,7 @@ pub async fn run(
     let prompt = begin(store, &run, note::with_form)?;
     let (id, timeout) = (run.task.id, run.agent.timeout);
     let command = command(&run, &run.agent.args, prompt.as_deref());
-    let ended = match run.surroundings().apply(command, "agent") {
+    let ended = match run.surroundings().apply(command, "agent", None) {
         Ok(command) => step::run(supervisor, store, id, command, timeout, cancel).await,
         Err(error) => Err(error),
     };
@@ -154,15 +154,13 @@ pub(crate) async fn converse(
 ) -> Result<Task, Error> {
     let prompt = begin(store, &run, str::to_owned)?;
     let (id, timeout) = (run.task.id, run.agent.timeout);
+    host.watch.begin_session(prompt.is_some());
     let command = run.agent.interactive_args().and_then(|args| {
         let command = command(&run, args, prompt.as_deref());
-        run.surroundings().apply_on_terminal(command, "agent")
+        run.surroundings().apply(command, "agent", Some(&mut host))
     });
-    host.watch.begin_session(prompt.is_some());
     let ended = match command {
-        Ok(command) => {
-            step::run_on_terminal(supervisor, store, id, command, &mut host, timeout, cancel).await
-        }
+        Ok(command) => step::run(supervisor, store, id, command, timeout, cancel).await,
         Err(error) => Err(error),
     };
     let has_message = host.watch.end_session();

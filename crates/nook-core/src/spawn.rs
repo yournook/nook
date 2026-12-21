@@ -18,7 +18,7 @@ use std::io;
 use std::process::{Output, Stdio};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use pty_process::Pty;
+use pty_process::{Pts, Pty};
 
 use crate::terminal::TerminalSize;
 
@@ -52,15 +52,29 @@ pub(crate) fn output(command: &mut std::process::Command) -> io::Result<Output> 
     spawn_blocking(command)?.wait_with_output()
 }
 
-/// Starts `command` on a new terminal of `size`. The returned [`Pty`] is the other
-/// end of the terminal.
+/// Opens a terminal of `size`: the end that Nook reads, and the one for a process.
+pub(crate) fn open_terminal(size: TerminalSize) -> io::Result<(Pty, Pts)> {
+    let _starting = starting();
+    let (pty, pts) = pty_process::open().map_err(as_io)?;
+    pty.resize(size.into()).map_err(as_io)?;
+    Ok((pty, pts))
+}
+
+/// Starts `command` as the leader of a new session on `terminal`, which is its
+/// standard input, output, and error.
 pub(crate) fn spawn_on_terminal(
     command: tokio::process::Command,
-    size: TerminalSize,
-) -> pty_process::Result<(tokio::process::Child, Pty)> {
+    terminal: Pts,
+) -> io::Result<tokio::process::Child> {
     let _starting = starting();
-    let (pty, pts) = pty_process::open()?;
-    pty.resize(size.into())?;
-    let child = pty_process::Command::from(command).spawn(pts)?;
-    Ok((child, pty))
+    pty_process::Command::from(command)
+        .spawn(terminal)
+        .map_err(as_io)
+}
+
+fn as_io(error: pty_process::Error) -> io::Error {
+    match error {
+        pty_process::Error::Io(error) => error,
+        error => io::Error::other(error.to_string()),
+    }
 }

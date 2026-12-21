@@ -224,7 +224,7 @@ fn crashing_daemon_fixture() {
         command.stdout(Stdio::null()).stderr(Stdio::null());
         let pgid = daemon
             .supervisor()
-            .spawn(command)
+            .spawn(command, None)
             .expect("the agent should start")
             .pgid;
         store

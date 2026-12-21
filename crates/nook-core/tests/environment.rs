@@ -90,7 +90,7 @@ fn daemon_fixture() {
         );
         let status = daemon
             .supervisor()
-            .spawn(check)
+            .spawn(check, None)
             .expect("the check should start")
             .wait()
             .await

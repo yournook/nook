@@ -24,7 +24,6 @@ use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use tokio::process::Command;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 use tokio::time::sleep;
@@ -224,27 +223,16 @@ impl Trimmer {
     }
 }
 
-/// Sends the standard output and error of `command` to `<name>.stdout` and
-/// `<name>.stderr` in `logs`, the directory of one run, replacing what an
-/// earlier start of the step wrote. The directory is created if needed. It and
-/// the files are accessible only by their owner. The returned [`Trimmer`] limits
-/// their size. Must be called inside a Tokio runtime.
+/// Creates `<name>.stdout` and `<name>.stderr` in `logs`, the directory of one
+/// run, for the standard output and error of a step, replacing what an earlier
+/// start of the step wrote, and returns them for the step to write to. The
+/// directory is created if needed. It and the files are accessible only by their
+/// owner. The returned [`Trimmer`] limits their size. Must be called inside a
+/// Tokio runtime.
 ///
 /// # Errors
 ///
 /// Fails if the directory or a file cannot be created.
-pub(crate) fn redirect(command: &mut Command, logs: &Path, name: &str) -> Result<Trimmer, Error> {
-    let ([stdout, stderr], trimmer) = create(logs, name)?;
-    command.stdout(stdout).stderr(stderr);
-    Ok(trimmer)
-}
-
-/// Creates the log files of [`redirect`], for the standard output and error, and
-/// leaves it to the caller to write to them.
-///
-/// # Errors
-///
-/// Returns the errors of [`redirect`].
 pub(crate) fn create(logs: &Path, name: &str) -> Result<([File; 2], Trimmer), Error> {
     private::create_dir(logs).map_err(|source| not_opened(logs, source))?;
     let open = |kind: &str| {

@@ -484,7 +484,7 @@ fn command(
     number: usize,
     check: &config::Gate,
     stopped: Option<&Path>,
-) -> Result<StepCommand, Error> {
+) -> Result<StepCommand<'static>, Error> {
     let mut command = Command::new("/bin/sh");
     command.args(["-c", &check.command]);
     let step = task_log::check_step(number);
@@ -500,7 +500,7 @@ fn command(
             stopped,
         }),
     };
-    let command = surroundings.apply(command, &step)?;
+    let command = surroundings.apply(command, &step, None)?;
     task_log::create_check_dir(&dir)?;
     Ok(command)
 }

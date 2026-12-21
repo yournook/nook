@@ -42,7 +42,7 @@ fn supervising_daemon_fixture() {
         sleep.arg("600").stdout(Stdio::null()).stderr(Stdio::null());
         let pgid = daemon
             .supervisor()
-            .spawn(sleep)
+            .spawn(sleep, None)
             .expect("sleep should start")
             .pgid;
         let mut stdout = std::io::stdout();

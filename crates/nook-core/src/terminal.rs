@@ -26,7 +26,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use pty_process::Pty;
+use pty_process::{Pts, Pty};
 use rustix::io::Errno;
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -37,6 +37,8 @@ use crate::Error;
 use crate::activity::{Session, Watch};
 use crate::private;
 use crate::protocol::{Response, SessionOutput};
+use crate::spawn;
+use crate::step::End;
 
 /// The most bytes that are read from a terminal or a recording at once.
 const CHUNK: usize = 16 * 1024;
@@ -271,59 +273,30 @@ enum Activity {
 }
 
 impl Host {
-    /// Completes once the user has finished the session, also if it already was.
-    pub(crate) fn finished(&self) -> impl Future<Output = ()> + use<> {
-        let mut finished = self.finished.clone();
-        async move {
-            if finished.wait_for(|&yes| yes).await.is_err() {
-                // No client can finish it anymore.
-                pending::<()>().await;
-            }
-        }
-    }
-
-    /// Starts the recording of an agent that is about to run, with the size of its
-    /// terminal. `logs` is the directory for the recording, and
-    /// `log` gets the output as it is.
+    /// Starts the recording of an agent that is about to run, and opens its terminal
+    /// with the size that the clients want. `logs` is the directory for the
+    /// recording, and `log` gets the output as it is. The returned [`Pts`] is the end
+    /// of the terminal for the agent.
     ///
     /// # Errors
     ///
-    /// Fails if the recording cannot be written.
-    pub(crate) fn prepare(&mut self, logs: &Path, log: File) -> Result<Prepared<'_>, Error> {
+    /// Fails if the recording cannot be written, or the terminal cannot be opened.
+    pub(crate) fn open(&mut self, logs: &Path, log: File) -> Result<(Pts, Screen<'_>), Error> {
         let size = *self.size.borrow_and_update();
         let mut recording = Recording::create(logs, RECORDING_LIMIT)?;
         recording.append(&Response::SessionResized(size), &self.recorded)?;
-        Ok(Prepared {
-            size,
+        let (pty, pts) = spawn::open_terminal(size)
+            .map_err(|source| Error::failed("could not open a terminal", source))?;
+        let screen = Screen {
             host: self,
-            recording,
-            log,
-        })
-    }
-}
-
-/// A recording that has begun, for a terminal that does not exist yet.
-#[derive(Debug)]
-pub(crate) struct Prepared<'h> {
-    /// The size that the terminal has to start with.
-    pub(crate) size: TerminalSize,
-    host: &'h mut Host,
-    recording: Recording,
-    log: File,
-}
-
-impl<'h> Prepared<'h> {
-    /// Goes on with the terminal of the agent that has started.
-    pub(crate) fn run(self, pty: Pty) -> Screen<'h> {
-        Screen {
-            host: self.host,
             pty,
-            recording: Some(self.recording),
-            log: self.log,
+            recording: Some(recording),
+            log,
             input: Vec::new(),
             output_ended: false,
             buffer: vec![0; CHUNK],
-        }
+        };
+        Ok((pts, screen))
     }
 }
 
@@ -343,16 +316,31 @@ pub(crate) struct Screen<'h> {
 }
 
 impl Screen<'_> {
-    /// Passes output, input, and sizes on until none came for `limit`.
+    /// Passes output, input, and sizes on until the user has finished the session,
+    /// also if it already was, or until none came for `limit`.
     ///
     /// # Errors
     ///
     /// Fails if the output cannot be recorded, or is more than Nook records.
-    pub(crate) async fn until_idle(&mut self, limit: Duration) -> Result<(), Error> {
-        while let Ok(step) = timeout(limit, self.step()).await {
-            step?;
+    pub(crate) async fn until_over(&mut self, limit: Duration) -> Result<End, Error> {
+        let mut finished = self.host.finished.clone();
+        let finished = async move {
+            if finished.wait_for(|&yes| yes).await.is_err() {
+                // No client can finish it anymore.
+                pending::<()>().await;
+            }
+        };
+        let idle = async {
+            while let Ok(step) = timeout(limit, self.step()).await {
+                step?;
+            }
+            Ok(End::TimedOut)
+        };
+        tokio::select! {
+            biased;
+            () = finished => Ok(End::Finished),
+            idle = idle => idle,
         }
-        Ok(())
     }
 
     /// Passes output, input, and sizes on without an end, also if the output
@@ -370,7 +358,7 @@ impl Screen<'_> {
     ///
     /// # Errors
     ///
-    /// Returns the errors of [`Screen::until_idle`].
+    /// Returns the errors of [`Screen::until_over`].
     pub(crate) fn finish(mut self) -> Result<(), Error> {
         self.drain()
     }

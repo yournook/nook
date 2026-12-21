@@ -27,8 +27,9 @@
 # - first-pass.log and second-pass.log: what cargo-mutants printed in each pass.
 # - first-pass.timeout and second-pass.timeout: the test timeout of a pass that left
 #   out the run on the unchanged code.
-# - first-pass.caught, first-pass.unviable, first-pass.left: what the first pass found
-#   once it ended. `left` are the mutants that the second pass tries.
+# - first-pass.caught, first-pass.unviable, first-pass.left, first-pass.timed-out: what
+#   the first pass found once it ended. `left` are the mutants that the second pass
+#   tries, also those that timed out.
 # - first-pass.earlier-caught and so on: what stopped runs found in a pass before this
 #   run went on with it.
 #
@@ -142,9 +143,6 @@ export CARGO_PROFILE_DEV_DEBUG=0
 #   decides which tests run and when they fail.
 # - --max-fail stops every test at the first failure, which is enough to catch a
 #   mutant.
-# - --minimum-test-timeout leaves time for the tests that fail only after they
-#   waited for 60 s.
-minimum=120
 #
 # It runs in the background, because bash handles a signal only after a command in
 # the foreground has ended. Bash ignores SIGINT and SIGQUIT in the background, and the
@@ -153,9 +151,20 @@ mutants=(
     perl -e '$SIG{INT} = $SIG{QUIT} = "DEFAULT"; exec @ARGV or die "cargo: $!\n"'
     cargo mutants --no-config --jobs 2
     --test-tool nextest --cargo-arg=--config-file="$config"
-    --cargo-test-arg=--max-fail=1:immediate --minimum-test-timeout "$minimum"
+    --cargo-test-arg=--max-fail=1:immediate
     --in-diff "$NOOK_DIFF" --output "$NOOK_CHECK_DIR"
 )
+# The least time in seconds that the tests of one mutant get in each pass.
+# cargo-mutants gives them five times as long as its run on the unchanged code took, if
+# that is more.
+# - The first pass leaves time for the tests that fail only after they waited for 60 s.
+# - In the second pass, a mutant that no test catches runs all tests to the end. That
+#   takes much longer than on the unchanged code, which is tested alone, because another
+#   mutant and the tasks of Nook run at the same time. More than 129 s was common, and
+#   then a missed mutant counted as timed out. 15 minutes are far above that, and above
+#   the 5 minutes after which nextest stops a single test that hangs.
+first_minimum=120
+second_minimum=900
 results="$NOOK_CHECK_DIR/mutants.out"
 files="$NOOK_CHECK_DIR"
 
@@ -218,9 +227,9 @@ esac
 
 # The test timeout of the pass $1 in the stopped run, if its tests passed on the
 # unchanged code: the one that it was given, or else five times as long as those tests
-# took and at least the minimum, as cargo-mutants sets it. It fails otherwise.
+# took and at least the minimum $2, as cargo-mutants sets it. It fails otherwise.
 stopped_timeout() {
-    local seconds
+    local seconds minimum="$2"
     if [ -s "$stopped/$1-pass.timeout" ]; then
         cat "$stopped/$1-pass.timeout"
         return 0
@@ -274,19 +283,19 @@ if [ $# -eq 0 ]; then
             add_to caught "$files/first-pass.earlier-caught"
             add_to unviable "$files/first-pass.earlier-unviable"
             first=(--iterate)
-            if timeout="$(stopped_timeout first)"; then
+            if timeout="$(stopped_timeout first "$first_minimum")"; then
                 first+=(--baseline skip --timeout "$timeout")
                 echo "$timeout" > "$files/first-pass.timeout"
             fi
             ;;
         second)
-            for kept in caught unviable left log; do
+            for kept in caught unviable left timed-out log; do
                 cp "$stopped/first-pass.$kept" "$files/first-pass.$kept" 2>/dev/null || true
             done
             go_on second
             add_to caught "$files/first-pass.caught" "$files/second-pass.earlier-caught"
             add_to unviable "$files/first-pass.unviable" "$files/second-pass.earlier-unviable"
-            if timeout="$(stopped_timeout second)"; then
+            if timeout="$(stopped_timeout second "$second_minimum")"; then
                 second+=(--baseline skip --timeout "$timeout")
                 echo "$timeout" > "$files/second-pass.timeout"
             fi
@@ -303,7 +312,7 @@ if [ $# -eq 0 ] && [ "$from" != second ]; then
     log="$files/first-pass.log"
     echo "First pass: the mutants in ${own[*]}, with the tests of their own crate. Its output is in $log"
     exec 9> "$run/alive"
-    "${mutants[@]}" "${own[@]/#/--package=}" ${first[@]+"${first[@]}"} > "$log" 2>&1 &
+    "${mutants[@]}" --minimum-test-timeout "$first_minimum" "${own[@]/#/--package=}" ${first[@]+"${first[@]}"} > "$log" 2>&1 &
     exec 9>&-
     code=0
     wait $! || code=$?
@@ -318,6 +327,7 @@ if [ $# -eq 0 ] && [ "$from" != second ]; then
     { names caught; earlier first caught; } | sort -u > "$files/first-pass.caught"
     { names unviable; earlier first unviable; } | sort -u > "$files/first-pass.unviable"
     names missed timeout | sort -u > "$files/first-pass.left"
+    names timeout | sort -u > "$files/first-pass.timed-out"
     for package in "${own[@]}"; do
         echo "$package: its own tests caught $(count "$files/first-pass.caught" "crates/$package/") mutants and left $(count "$files/first-pass.left" "crates/$package/")"
     done
@@ -335,7 +345,8 @@ log="$files/second-pass.log"
 end="mutants.sh: the end of $log"
 : > "$log"
 exec 9> "$run/alive"
-"${mutants[@]}" --test-package nook-cli,nook-client,nook-core,nook-tui "${second[@]}" >> "$log" 2>&1 &
+"${mutants[@]}" --minimum-test-timeout "$second_minimum" \
+    --test-package nook-cli,nook-client,nook-core,nook-tui "${second[@]}" >> "$log" 2>&1 &
 cargo=$!
 show "$log" "$end" &
 shown=$!
@@ -379,6 +390,8 @@ if [ $# -eq 0 ]; then
     echo "Both passes: $(count "$run/tried" "") mutants, $(count "$run/caught" "") caught," \
         "$(count "$run/missed" "") missed, $(count "$run/timeout" "") timed out," \
         "$(count "$run/unviable" "") unviable"
+    echo "Timed out: $(count "$files/first-pass.timed-out" "") in the first pass," \
+        "$(count "$run/timeout" "") in the second"
     while read -r mutant; do
         echo "missed: $mutant"
     done < "$run/missed"

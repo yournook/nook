@@ -22,7 +22,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::event::AgentNote;
-use crate::fix::plain;
+use crate::text::plain;
 
 /// The most bytes of the end of the output that count as the last message.
 const MESSAGE_LIMIT: usize = 16 * 1024;

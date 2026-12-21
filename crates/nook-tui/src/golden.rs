@@ -1133,6 +1133,21 @@ fn every_dialog_has_its_place_on_a_small_screen() {
 }
 
 #[test]
+fn a_long_error_has_rows_of_the_list_of_issues() {
+    for size in DIALOG_SIZES {
+        golden_of("dialog-error-new-task-issues", &["dark"], size, || {
+            let (_, make) = dialogs()
+                .into_iter()
+                .find(|(name, _)| *name == "new-task-issues")
+                .unwrap();
+            let mut app = make(size);
+            app.form.as_mut().unwrap().error = Some(REFUSED.to_owned());
+            app
+        });
+    }
+}
+
+#[test]
 fn every_dialog_says_why_the_daemon_refused() {
     for size in DIALOG_SIZES {
         for (name, make) in refused_dialogs() {

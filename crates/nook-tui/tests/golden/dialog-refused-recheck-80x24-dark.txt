@@ -12,10 +12,10 @@
  ┃│                                                                          │┃
  ┃│ the task was changed by another client while this dialog was open, so no │┃
  ┃│ thing was done; close it with esc, look at the task again in its details │┃
- ┃│ , and then decide whether you still want to do this, because the answer… │┃
+ ┃│ , and then decide whether you still want to do this, because the answer  │┃
+ ┃│ may be another one                                                       │┃
  ┃│  enter recheck   esc cancel                                              │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃│  a line                                                                  │┃
  ┃│ -the old line                                                            │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-4 of 5 ─╯┃
  ┃                                                                            ┃
@@ -268,31 +268,40 @@
 14:64-64 on panel
 14:65-67 red on panel bold
 14:68-68 on panel
-14:69-75 red on panel bold
-14:76-76 on panel
+14:69-74 red on panel bold
+14:75-76 on panel
 14:77-77 blue on panel
 14:78-78 yellow
 15:1-1 yellow
 15:2-2 blue on panel
 15:3-3 on panel
-15:4-4 on blue
-15:5-9 ink on blue bold
-15:10-10 on blue
-15:11-17 ink on blue bold
-15:18-18 on blue
-15:19-19 on panel
-15:20-20 on surface
-15:21-23 yellow on surface bold
-15:24-31 on surface
-15:32-76 on panel
+15:4-6 red on panel bold
+15:7-7 on panel
+15:8-9 red on panel bold
+15:10-10 on panel
+15:11-17 red on panel bold
+15:18-18 on panel
+15:19-21 red on panel bold
+15:22-76 on panel
 15:77-77 blue on panel
 15:78-78 yellow
 16:1-1 yellow
-16:2-77 blue on panel
+16:2-2 blue on panel
+16:3-3 on panel
+16:4-4 on blue
+16:5-9 ink on blue bold
+16:10-10 on blue
+16:11-17 ink on blue bold
+16:18-18 on blue
+16:19-19 on panel
+16:20-20 on surface
+16:21-23 yellow on surface bold
+16:24-31 on surface
+16:32-76 on panel
+16:77-77 blue on panel
 16:78-78 yellow
 17:1-1 yellow
-17:2-2 line
-17:77-77 line
+17:2-77 blue on panel
 17:78-78 yellow
 18:1-1 yellow
 18:2-2 line

@@ -10,18 +10,18 @@
   │   Checked by Nook:                                                       │s
   │                                                                          │m
   │   - gates: ✓ format ✓ lint ✓ test ✓ mutation                             │m
-  │   - approved: nothing needed a person                                    │m
- Q│                                                                          │
-  │ Title                                                                    │m
- R│  Use the new logger in the mailer                                        │
- ▌│                                                                          │h
-  │ [ ] Open it as a draft                                                   │d
-  │                                                                          │
+  │                                                                          │m
+ Q│ Title                                                                    │
+  │  Use the new logger in the mailer                                        │m
+ R│                                                                          │
+ ▌│ [ ] Open it as a draft                                                   │h
+  │                                                                          │d
   │ the task was changed by another client while this dialog was open, so no │
   │ thing was done; close it with esc, look at the task again in its details │
-  │ , and then decide whether you still want to do this, because the answer… │
+  │ , and then decide whether you still want to do this, because the answer  │
+  │ may be another one                                                       │
   │  enter push and open   esc cancel   tab next                             │
-  ╰──────────────────────────────────────────────────────────────────────────╯
+  ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 1 more ─╯
 --- styles
 0:0-0 on panel
 0:1-1 mauve on panel bold
@@ -145,19 +145,7 @@
 11:77-77 green on panel
 11:78-78 dim
 12:2-2 green on panel
-12:3-5 on panel
-12:6-6 dim on panel
-12:7-7 on panel
-12:8-16 dim on panel
-12:17-17 on panel
-12:18-24 dim on panel
-12:25-25 on panel
-12:26-31 dim on panel
-12:32-32 on panel
-12:33-33 dim on panel
-12:34-34 on panel
-12:35-40 dim on panel
-12:41-76 on panel
+12:3-76 on panel
 12:77-77 green on panel
 12:78-78 dim
 13:1-1 dim bold
@@ -165,14 +153,14 @@
 13:3-76 on panel
 13:77-77 green on panel
 14:2-2 green on panel
-14:3-76 on panel
+14:3-3 on panel
+14:4-75 on surface
+14:76-76 on panel
 14:77-77 green on panel
 14:78-78 dim
 15:1-1 green bold
 15:2-2 green on panel
-15:3-3 on panel
-15:4-75 on surface
-15:76-76 on panel
+15:3-76 on panel
 15:77-77 green on panel
 16:0-0 on surface
 16:1-1 green on surface
@@ -186,102 +174,110 @@
 17:77-77 green on panel
 17:78-78 dim
 18:2-2 green on panel
-18:3-76 on panel
+18:3-3 on panel
+18:4-6 red on panel bold
+18:7-7 on panel
+18:8-11 red on panel bold
+18:12-12 on panel
+18:13-15 red on panel bold
+18:16-16 on panel
+18:17-23 red on panel bold
+18:24-24 on panel
+18:25-26 red on panel bold
+18:27-27 on panel
+18:28-34 red on panel bold
+18:35-35 on panel
+18:36-41 red on panel bold
+18:42-42 on panel
+18:43-47 red on panel bold
+18:48-48 on panel
+18:49-52 red on panel bold
+18:53-53 on panel
+18:54-59 red on panel bold
+18:60-60 on panel
+18:61-63 red on panel bold
+18:64-64 on panel
+18:65-69 red on panel bold
+18:70-70 on panel
+18:71-72 red on panel bold
+18:73-73 on panel
+18:74-75 red on panel bold
+18:76-76 on panel
 18:77-77 green on panel
 19:2-2 green on panel
 19:3-3 on panel
-19:4-6 red on panel bold
-19:7-7 on panel
-19:8-11 red on panel bold
-19:12-12 on panel
-19:13-15 red on panel bold
-19:16-16 on panel
-19:17-23 red on panel bold
-19:24-24 on panel
-19:25-26 red on panel bold
-19:27-27 on panel
-19:28-34 red on panel bold
-19:35-35 on panel
-19:36-41 red on panel bold
-19:42-42 on panel
-19:43-47 red on panel bold
-19:48-48 on panel
-19:49-52 red on panel bold
-19:53-53 on panel
-19:54-59 red on panel bold
-19:60-60 on panel
-19:61-63 red on panel bold
+19:4-8 red on panel bold
+19:9-9 on panel
+19:10-12 red on panel bold
+19:13-13 on panel
+19:14-18 red on panel bold
+19:19-19 on panel
+19:20-24 red on panel bold
+19:25-25 on panel
+19:26-27 red on panel bold
+19:28-28 on panel
+19:29-32 red on panel bold
+19:33-33 on panel
+19:34-37 red on panel bold
+19:38-38 on panel
+19:39-42 red on panel bold
+19:43-43 on panel
+19:44-45 red on panel bold
+19:46-46 on panel
+19:47-49 red on panel bold
+19:50-50 on panel
+19:51-54 red on panel bold
+19:55-55 on panel
+19:56-60 red on panel bold
+19:61-61 on panel
+19:62-63 red on panel bold
 19:64-64 on panel
-19:65-69 red on panel bold
-19:70-70 on panel
-19:71-72 red on panel bold
-19:73-73 on panel
-19:74-75 red on panel bold
+19:65-67 red on panel bold
+19:68-68 on panel
+19:69-75 red on panel bold
 19:76-76 on panel
 19:77-77 green on panel
 20:2-2 green on panel
 20:3-3 on panel
-20:4-8 red on panel bold
+20:4-4 red on panel bold
+20:5-5 on panel
+20:6-8 red on panel bold
 20:9-9 on panel
-20:10-12 red on panel bold
-20:13-13 on panel
-20:14-18 red on panel bold
-20:19-19 on panel
-20:20-24 red on panel bold
-20:25-25 on panel
-20:26-27 red on panel bold
-20:28-28 on panel
-20:29-32 red on panel bold
+20:10-13 red on panel bold
+20:14-14 on panel
+20:15-20 red on panel bold
+20:21-21 on panel
+20:22-28 red on panel bold
+20:29-29 on panel
+20:30-32 red on panel bold
 20:33-33 on panel
-20:34-37 red on panel bold
-20:38-38 on panel
-20:39-42 red on panel bold
-20:43-43 on panel
-20:44-45 red on panel bold
-20:46-46 on panel
-20:47-49 red on panel bold
+20:34-38 red on panel bold
+20:39-39 on panel
+20:40-43 red on panel bold
+20:44-44 on panel
+20:45-46 red on panel bold
+20:47-47 on panel
+20:48-49 red on panel bold
 20:50-50 on panel
-20:51-54 red on panel bold
-20:55-55 on panel
-20:56-60 red on panel bold
-20:61-61 on panel
-20:62-63 red on panel bold
+20:51-55 red on panel bold
+20:56-56 on panel
+20:57-63 red on panel bold
 20:64-64 on panel
 20:65-67 red on panel bold
 20:68-68 on panel
-20:69-75 red on panel bold
-20:76-76 on panel
+20:69-74 red on panel bold
+20:75-76 on panel
 20:77-77 green on panel
 21:2-2 green on panel
 21:3-3 on panel
-21:4-4 red on panel bold
-21:5-5 on panel
-21:6-8 red on panel bold
-21:9-9 on panel
-21:10-13 red on panel bold
-21:14-14 on panel
-21:15-20 red on panel bold
-21:21-21 on panel
-21:22-28 red on panel bold
-21:29-29 on panel
-21:30-32 red on panel bold
-21:33-33 on panel
-21:34-38 red on panel bold
-21:39-39 on panel
-21:40-43 red on panel bold
-21:44-44 on panel
-21:45-46 red on panel bold
-21:47-47 on panel
-21:48-49 red on panel bold
-21:50-50 on panel
-21:51-55 red on panel bold
-21:56-56 on panel
-21:57-63 red on panel bold
-21:64-64 on panel
-21:65-67 red on panel bold
-21:68-68 on panel
-21:69-75 red on panel bold
-21:76-76 on panel
+21:4-6 red on panel bold
+21:7-7 on panel
+21:8-9 red on panel bold
+21:10-10 on panel
+21:11-17 red on panel bold
+21:18-18 on panel
+21:19-21 red on panel bold
+21:22-76 on panel
 21:77-77 green on panel
 22:2-2 green on panel
 22:3-3 on panel
@@ -306,5 +302,17 @@
 22:77-77 green on panel
 23:0-0 on panel
 23:1-1 on surface
-23:2-77 green on panel
+23:2-60 green on panel
+23:61-61 on panel
+23:62-62 dim on panel
+23:63-63 on panel
+23:64-64 dim on panel
+23:65-66 on panel
+23:67-67 dim on panel
+23:68-68 on panel
+23:69-69 dim on panel
+23:70-70 on panel
+23:71-74 dim on panel
+23:75-75 on panel
+23:76-77 green on panel
 23:78-79 on panel

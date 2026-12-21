@@ -10,7 +10,9 @@ use crate::form::{Form, Row};
 use crate::form_view::{FormHits, WIDTH, field};
 use crate::issues::Listing;
 use crate::number::{Numbered, link};
-use crate::parts::{Button, Look, buttons, columns, cross, edge_hint, row_ground, titled};
+use crate::parts::{
+    Button, Look, buttons, columns, cross, edge_hint, error_below_list, row_ground, titled,
+};
 use crate::text::{fit, wrap};
 use crate::theme::Hue;
 
@@ -99,6 +101,12 @@ pub(crate) fn draw(
         height: 1,
     };
     let last = row(height - 2);
+    let (error, listed) = error_below_list(
+        form.error.as_deref(),
+        width - 4,
+        height.saturating_sub(OTHER_ROWS),
+    );
+    let errors_at = frame.y + height - 2 - u16::try_from(error.len()).unwrap_or(0);
     let mut cursor = None;
     {
         let mut canvas = canvas.within(Rect {
@@ -118,23 +126,16 @@ pub(crate) fn draw(
             cursor = field(&mut canvas, theme, find, &mut form.picker.find, hint);
         }
         let area = Rect {
-            height: height.saturating_sub(OTHER_ROWS),
+            height: listed,
             ..row(5)
         };
         list(app, form, &mut canvas, look, area, &mut hits);
-        if let Some(error) = &form.error {
-            let error = fit(error, usize::from(width - 4));
-            let style = theme.bold(Hue::Red);
-            canvas.put(frame.x + 2, frame.y + height - 3, &error, style);
+        let style = theme.bold(Hue::Red);
+        for (line, y) in error.iter().zip(errors_at..) {
+            canvas.put(frame.x + 2, y, line, style);
         }
     }
-    edge(
-        form,
-        &mut canvas,
-        frame,
-        look,
-        usize::from(height.saturating_sub(OTHER_ROWS)),
-    );
+    edge(form, &mut canvas, frame, look, usize::from(listed));
 
     let verb = match &form.picker.listing {
         Some(Listing::Failed(_)) => Some("try again"),

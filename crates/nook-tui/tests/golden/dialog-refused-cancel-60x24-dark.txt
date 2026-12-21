@@ -2,21 +2,21 @@
  Needs you 6
   ? 18 ─ #52 Add rate limiting… every check passed, bu… 12m
   ? 16  Regenerate the API cli… every check passed, bu… 50m
-  ? 14 ─ #55 Fix the crash whe… the task changed nothi…  1h
   ╭─ Cancel task 23? ──────────────────────────────── ✕ ─╮h
-  │ Update the changelog for 0.4.0                       │m
-  │                                                      │h
- W│ It waits for a slot and has never run, so there is … │
-  │                                                      │s
-  │ Why, if you want to keep a note                      │m
+  │ Update the changelog for 0.4.0                       │h
+  │                                                      │m
+  │ It waits for a slot and has never run, so there is … │h
+ W│                                                      │
+  │ Why, if you want to keep a note                      │s
   │                                                      │m
   │                                                      │m
- Q│ the task was changed by another client while this di │
- ▌│ alog was open, so nothing was done; close it with es │m
- R│ c, look at the task again in its details, and then … │
-  │  enter cancel it   esc cancel                        │h
-  ╰──────────────────────────────────────────────────────╯d
-
+  │ the task was changed by another client while this di │m
+ Q│ alog was open, so nothing was done; close it with es │
+ ▌│ c, look at the task again in its details, and then d │m
+ R│ ecide whether you still want to do this, because the │
+  │  answer may be another one                           │h
+  │  enter cancel it   esc cancel                        │d
+  ╰──────────────────────────────────────────────────────╯
 
 
 
@@ -74,45 +74,36 @@
 3:44-50 yellow
 3:52-54 yellow
 3:56-58 dim
-4:2-2 yellow bold
-4:4-5 dim
-4:7-7 line
-4:9-11 dim underlined
-4:13-15 bold
-4:17-19 bold
-4:21-25 bold
-4:27-30 bold
-4:32-34 yellow
-4:36-39 yellow
-4:41-47 yellow
-4:49-54 yellow
-4:57-58 dim
-5:2-3 red on panel
-5:4-4 on panel
-5:5-10 red on panel bold
-5:11-11 on panel
-5:12-15 red on panel bold
-5:16-16 on panel
-5:17-19 red on panel bold
-5:20-20 on panel
-5:21-52 red on panel
-5:53-53 on surface
-5:54-54 on surface bold
-5:55-55 on surface
-5:56-57 red on panel
+4:2-3 red on panel
+4:4-4 on panel
+4:5-10 red on panel bold
+4:11-11 on panel
+4:12-15 red on panel bold
+4:16-16 on panel
+4:17-19 red on panel bold
+4:20-20 on panel
+4:21-52 red on panel
+4:53-53 on surface
+4:54-54 on surface bold
+4:55-55 on surface
+4:56-57 red on panel
+4:58-58 dim
+5:2-2 red on panel
+5:3-3 on panel
+5:4-9 on panel bold
+5:10-10 on panel
+5:11-13 on panel bold
+5:14-14 on panel
+5:15-23 on panel bold
+5:24-24 on panel
+5:25-27 on panel bold
+5:28-28 on panel
+5:29-33 on panel bold
+5:34-56 on panel
+5:57-57 red on panel
 5:58-58 dim
 6:2-2 red on panel
-6:3-3 on panel
-6:4-9 on panel bold
-6:10-10 on panel
-6:11-13 on panel bold
-6:14-14 on panel
-6:15-23 on panel bold
-6:24-24 on panel
-6:25-27 on panel bold
-6:28-28 on panel
-6:29-33 on panel bold
-6:34-56 on panel
+6:3-56 on panel
 6:57-57 red on panel
 6:58-58 dim
 7:2-2 red on panel
@@ -128,37 +119,59 @@
 9:57-57 red on panel
 9:58-58 dim
 10:2-2 red on panel
-10:3-56 on panel
+10:3-3 on panel
+10:4-55 on surface
+10:56-56 on panel
 10:57-57 red on panel
 10:58-58 dim
 11:2-2 red on panel
-11:3-3 on panel
-11:4-55 on surface
-11:56-56 on panel
+11:3-56 on panel
 11:57-57 red on panel
 11:58-58 dim
 12:2-2 red on panel
-12:3-56 on panel
+12:3-3 on panel
+12:4-6 red on panel bold
+12:7-7 on panel
+12:8-11 red on panel bold
+12:12-12 on panel
+12:13-15 red on panel bold
+12:16-16 on panel
+12:17-23 red on panel bold
+12:24-24 on panel
+12:25-26 red on panel bold
+12:27-27 on panel
+12:28-34 red on panel bold
+12:35-35 on panel
+12:36-41 red on panel bold
+12:42-42 on panel
+12:43-47 red on panel bold
+12:48-48 on panel
+12:49-52 red on panel bold
+12:53-53 on panel
+12:54-55 red on panel bold
+12:56-56 on panel
 12:57-57 red on panel
 12:58-58 dim
 13:1-1 dim bold
 13:2-2 red on panel
 13:3-3 on panel
-13:4-6 red on panel bold
-13:7-7 on panel
-13:8-11 red on panel bold
+13:4-7 red on panel bold
+13:8-8 on panel
+13:9-11 red on panel bold
 13:12-12 on panel
-13:13-15 red on panel bold
-13:16-16 on panel
-13:17-23 red on panel bold
-13:24-24 on panel
-13:25-26 red on panel bold
-13:27-27 on panel
-13:28-34 red on panel bold
-13:35-35 on panel
-13:36-41 red on panel bold
-13:42-42 on panel
-13:43-47 red on panel bold
+13:13-17 red on panel bold
+13:18-18 on panel
+13:19-20 red on panel bold
+13:21-21 on panel
+13:22-28 red on panel bold
+13:29-29 on panel
+13:30-32 red on panel bold
+13:33-33 on panel
+13:34-38 red on panel bold
+13:39-39 on panel
+13:40-44 red on panel bold
+13:45-45 on panel
+13:46-47 red on panel bold
 13:48-48 on panel
 13:49-52 red on panel bold
 13:53-53 on panel
@@ -169,27 +182,29 @@
 14:1-1 dim on surface
 14:2-2 red on panel
 14:3-3 on panel
-14:4-7 red on panel bold
-14:8-8 on panel
-14:9-11 red on panel bold
-14:12-12 on panel
-14:13-17 red on panel bold
+14:4-5 red on panel bold
+14:6-6 on panel
+14:7-10 red on panel bold
+14:11-11 on panel
+14:12-13 red on panel bold
+14:14-14 on panel
+14:15-17 red on panel bold
 14:18-18 on panel
-14:19-20 red on panel bold
-14:21-21 on panel
-14:22-28 red on panel bold
+14:19-22 red on panel bold
+14:23-23 on panel
+14:24-28 red on panel bold
 14:29-29 on panel
-14:30-32 red on panel bold
-14:33-33 on panel
-14:34-38 red on panel bold
-14:39-39 on panel
-14:40-44 red on panel bold
+14:30-31 red on panel bold
+14:32-32 on panel
+14:33-35 red on panel bold
+14:36-36 on panel
+14:37-44 red on panel bold
 14:45-45 on panel
-14:46-47 red on panel bold
-14:48-48 on panel
-14:49-52 red on panel bold
-14:53-53 on panel
-14:54-55 red on panel bold
+14:46-48 red on panel bold
+14:49-49 on panel
+14:50-53 red on panel bold
+14:54-54 on panel
+14:55-55 red on panel bold
 14:56-56 on panel
 14:57-57 red on panel
 14:58-58 dim on surface
@@ -197,49 +212,58 @@
 15:1-1 green bold
 15:2-2 red on panel
 15:3-3 on panel
-15:4-5 red on panel bold
-15:6-6 on panel
-15:7-10 red on panel bold
-15:11-11 on panel
-15:12-13 red on panel bold
-15:14-14 on panel
-15:15-17 red on panel bold
-15:18-18 on panel
-15:19-22 red on panel bold
-15:23-23 on panel
-15:24-28 red on panel bold
-15:29-29 on panel
-15:30-31 red on panel bold
+15:4-8 red on panel bold
+15:9-9 on panel
+15:10-16 red on panel bold
+15:17-17 on panel
+15:18-20 red on panel bold
+15:21-21 on panel
+15:22-26 red on panel bold
+15:27-27 on panel
+15:28-31 red on panel bold
 15:32-32 on panel
-15:33-35 red on panel bold
-15:36-36 on panel
-15:37-44 red on panel bold
-15:45-45 on panel
-15:46-48 red on panel bold
-15:49-49 on panel
-15:50-53 red on panel bold
-15:54-54 on panel
-15:55-55 red on panel bold
+15:33-34 red on panel bold
+15:35-35 on panel
+15:36-37 red on panel bold
+15:38-38 on panel
+15:39-43 red on panel bold
+15:44-44 on panel
+15:45-51 red on panel bold
+15:52-52 on panel
+15:53-55 red on panel bold
 15:56-56 on panel
 15:57-57 red on panel
 16:2-2 red on panel
-16:3-3 on panel
-16:4-4 on red
-16:5-9 ink on red bold
-16:10-10 on red
-16:11-16 ink on red bold
-16:17-17 on red
-16:18-19 ink on red bold
-16:20-20 on red
-16:21-21 on panel
-16:22-22 on surface
-16:23-25 yellow on surface bold
-16:26-33 on surface
-16:34-56 on panel
+16:3-4 on panel
+16:5-10 red on panel bold
+16:11-11 on panel
+16:12-14 red on panel bold
+16:15-15 on panel
+16:16-17 red on panel bold
+16:18-18 on panel
+16:19-25 red on panel bold
+16:26-26 on panel
+16:27-29 red on panel bold
+16:30-56 on panel
 16:57-57 red on panel
 16:58-58 dim
-17:2-57 red on panel
+17:2-2 red on panel
+17:3-3 on panel
+17:4-4 on red
+17:5-9 ink on red bold
+17:10-10 on red
+17:11-16 ink on red bold
+17:17-17 on red
+17:18-19 ink on red bold
+17:20-20 on red
+17:21-21 on panel
+17:22-22 on surface
+17:23-25 yellow on surface bold
+17:26-33 on surface
+17:34-56 on panel
+17:57-57 red on panel
 17:58-58 dim
+18:2-57 red on panel
 23:0-0 on panel
 23:1-1 on surface
 23:2-6 yellow on surface bold

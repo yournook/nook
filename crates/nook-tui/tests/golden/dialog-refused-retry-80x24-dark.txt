@@ -17,10 +17,10 @@
  ┃│                                                                          │┃
  ┃│ the task was changed by another client while this dialog was open, so no │┃
  ┃│ thing was done; close it with esc, look at the task again in its details │┃
- ┃│ , and then decide whether you still want to do this, because the answer… │┃
+ ┃│ , and then decide whether you still want to do this, because the answer  │┃
+ ┃│ may be another one                                                       │┃
  ┃│  enter run   esc cancel   ctrl+j new line  tab next                      │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ ┗╰──────────────────────────────────────────────────────────────────────────╯┛
   space keys   enter open   t fix   i talk   c recheck   D drop   n new
 --- styles
 0:0-0 on #1c1c2b
@@ -285,39 +285,51 @@
 19:64-64 on panel
 19:65-67 red on panel bold
 19:68-68 on panel
-19:69-75 red on panel bold
-19:76-76 on panel
+19:69-74 red on panel bold
+19:75-76 on panel
 19:77-77 blue on panel
 19:78-78 red
 20:1-1 red
 20:2-2 blue on panel
 20:3-3 on panel
-20:4-4 on blue
-20:5-9 ink on blue bold
-20:10-10 on blue
-20:11-13 ink on blue bold
-20:14-14 on blue
-20:15-15 on panel
-20:16-16 on surface
-20:17-19 yellow on surface bold
-20:20-27 on surface
-20:28-29 on panel
-20:30-35 dim on panel
-20:36-36 on panel
-20:37-39 dim on panel
-20:40-40 on panel
-20:41-44 dim on panel
-20:45-46 on panel
-20:47-49 dim on panel
-20:50-50 on panel
-20:51-54 dim on panel
-20:55-76 on panel
+20:4-6 red on panel bold
+20:7-7 on panel
+20:8-9 red on panel bold
+20:10-10 on panel
+20:11-17 red on panel bold
+20:18-18 on panel
+20:19-21 red on panel bold
+20:22-76 on panel
 20:77-77 blue on panel
 20:78-78 red
 21:1-1 red
-21:2-77 blue on panel
+21:2-2 blue on panel
+21:3-3 on panel
+21:4-4 on blue
+21:5-9 ink on blue bold
+21:10-10 on blue
+21:11-13 ink on blue bold
+21:14-14 on blue
+21:15-15 on panel
+21:16-16 on surface
+21:17-19 yellow on surface bold
+21:20-27 on surface
+21:28-29 on panel
+21:30-35 dim on panel
+21:36-36 on panel
+21:37-39 dim on panel
+21:40-40 on panel
+21:41-44 dim on panel
+21:45-46 on panel
+21:47-49 dim on panel
+21:50-50 on panel
+21:51-54 dim on panel
+21:55-76 on panel
+21:77-77 blue on panel
 21:78-78 red
-22:1-78 red
+22:1-1 red
+22:2-77 blue on panel
+22:78-78 red
 23:0-0 on #1c1c2b
 23:1-1 on #252536
 23:2-6 #6b635b on #252536 bold

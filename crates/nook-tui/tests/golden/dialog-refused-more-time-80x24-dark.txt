@@ -15,10 +15,10 @@
  ┃│                                                                          │┃
  ┃│ the task was changed by another client while this dialog was open, so no │┃
  ┃│ thing was done; close it with esc, look at the task again in its details │┃
- ┃│ , and then decide whether you still want to do this, because the answer… │┃
+ ┃│ , and then decide whether you still want to do this, because the answer  │┃
+ ┃│ may be another one                                                       │┃
  ┃│  enter recheck   esc cancel   ctrl+j new line                            │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃                                                                            ┃
  ┃  space keys   q close   t fix   i talk   c recheck   D drop   e stderr     ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   t fix   i talk   c recheck   D drop   n new
@@ -286,35 +286,46 @@
 17:64-64 on panel
 17:65-67 red on panel bold
 17:68-68 on panel
-17:69-75 red on panel bold
-17:76-76 on panel
+17:69-74 red on panel bold
+17:75-76 on panel
 17:77-77 blue on panel
 17:78-78 red
 18:1-1 red
 18:2-2 blue on panel
 18:3-3 on panel
-18:4-4 on blue
-18:5-9 ink on blue bold
-18:10-10 on blue
-18:11-17 ink on blue bold
-18:18-18 on blue
-18:19-19 on panel
-18:20-20 on surface
-18:21-23 yellow on surface bold
-18:24-31 on surface
-18:32-33 on panel
-18:34-39 dim on panel
-18:40-40 on panel
-18:41-43 dim on panel
-18:44-44 on panel
-18:45-48 dim on panel
-18:49-76 on panel
+18:4-6 red on panel bold
+18:7-7 on panel
+18:8-9 red on panel bold
+18:10-10 on panel
+18:11-17 red on panel bold
+18:18-18 on panel
+18:19-21 red on panel bold
+18:22-76 on panel
 18:77-77 blue on panel
 18:78-78 red
 19:1-1 red
-19:2-77 blue on panel
+19:2-2 blue on panel
+19:3-3 on panel
+19:4-4 on blue
+19:5-9 ink on blue bold
+19:10-10 on blue
+19:11-17 ink on blue bold
+19:18-18 on blue
+19:19-19 on panel
+19:20-20 on surface
+19:21-23 yellow on surface bold
+19:24-31 on surface
+19:32-33 on panel
+19:34-39 dim on panel
+19:40-40 on panel
+19:41-43 dim on panel
+19:44-44 on panel
+19:45-48 dim on panel
+19:49-76 on panel
+19:77-77 blue on panel
 19:78-78 red
 20:1-1 red
+20:2-77 blue on panel
 20:78-78 red
 21:1-1 red
 21:2-2 on panel

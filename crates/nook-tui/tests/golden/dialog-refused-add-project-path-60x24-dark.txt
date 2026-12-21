@@ -11,11 +11,11 @@
   │                                                      │m
   │                                                      │m
   │                                                      │m
-  │                                                      │
-  │                                                      │m
-  │                                                      │
-  │                                                      │h
-  │ The task was changed by another client while this d… │d
+  │ The task was changed by another client while this di │
+  │ alog was open, so nothing was done; close it with es │m
+  │ c, look at the task again in its details, and then d │
+  │ ecide whether you still want to do this, because the │h
+  │  answer may be another one                           │d
   │  enter add   esc cancel   ↑ ↓  choose                │
   ╰──────────────────────────────────────────────────────╯
                      │
@@ -128,45 +128,121 @@
 12:58-58 #56586d
 13:0-1 on panel
 13:2-2 blue on panel
-13:3-56 on panel
+13:3-3 on panel
+13:4-6 red on panel bold
+13:7-7 on panel
+13:8-11 red on panel bold
+13:12-12 on panel
+13:13-15 red on panel bold
+13:16-16 on panel
+13:17-23 red on panel bold
+13:24-24 on panel
+13:25-26 red on panel bold
+13:27-27 on panel
+13:28-34 red on panel bold
+13:35-35 on panel
+13:36-41 red on panel bold
+13:42-42 on panel
+13:43-47 red on panel bold
+13:48-48 on panel
+13:49-52 red on panel bold
+13:53-53 on panel
+13:54-55 red on panel bold
+13:56-56 on panel
 13:57-57 blue on panel
 14:0-1 on panel
 14:2-2 blue on panel
-14:3-56 on panel
+14:3-3 on panel
+14:4-7 red on panel bold
+14:8-8 on panel
+14:9-11 red on panel bold
+14:12-12 on panel
+14:13-17 red on panel bold
+14:18-18 on panel
+14:19-20 red on panel bold
+14:21-21 on panel
+14:22-28 red on panel bold
+14:29-29 on panel
+14:30-32 red on panel bold
+14:33-33 on panel
+14:34-38 red on panel bold
+14:39-39 on panel
+14:40-44 red on panel bold
+14:45-45 on panel
+14:46-47 red on panel bold
+14:48-48 on panel
+14:49-52 red on panel bold
+14:53-53 on panel
+14:54-55 red on panel bold
+14:56-56 on panel
 14:57-57 blue on panel
 14:58-58 #56586d
 15:0-1 on panel
 15:2-2 blue on panel
-15:3-56 on panel
+15:3-3 on panel
+15:4-5 red on panel bold
+15:6-6 on panel
+15:7-10 red on panel bold
+15:11-11 on panel
+15:12-13 red on panel bold
+15:14-14 on panel
+15:15-17 red on panel bold
+15:18-18 on panel
+15:19-22 red on panel bold
+15:23-23 on panel
+15:24-28 red on panel bold
+15:29-29 on panel
+15:30-31 red on panel bold
+15:32-32 on panel
+15:33-35 red on panel bold
+15:36-36 on panel
+15:37-44 red on panel bold
+15:45-45 on panel
+15:46-48 red on panel bold
+15:49-49 on panel
+15:50-53 red on panel bold
+15:54-54 on panel
+15:55-55 red on panel bold
+15:56-56 on panel
 15:57-57 blue on panel
 16:0-1 on panel
 16:2-2 blue on panel
-16:3-56 on panel
+16:3-3 on panel
+16:4-8 red on panel bold
+16:9-9 on panel
+16:10-16 red on panel bold
+16:17-17 on panel
+16:18-20 red on panel bold
+16:21-21 on panel
+16:22-26 red on panel bold
+16:27-27 on panel
+16:28-31 red on panel bold
+16:32-32 on panel
+16:33-34 red on panel bold
+16:35-35 on panel
+16:36-37 red on panel bold
+16:38-38 on panel
+16:39-43 red on panel bold
+16:44-44 on panel
+16:45-51 red on panel bold
+16:52-52 on panel
+16:53-55 red on panel bold
+16:56-56 on panel
 16:57-57 blue on panel
 16:58-58 #56586d
 17:0-1 on panel
 17:2-2 blue on panel
-17:3-3 on panel
-17:4-6 red on panel bold
-17:7-7 on panel
-17:8-11 red on panel bold
-17:12-12 on panel
-17:13-15 red on panel bold
-17:16-16 on panel
-17:17-23 red on panel bold
-17:24-24 on panel
-17:25-26 red on panel bold
-17:27-27 on panel
-17:28-34 red on panel bold
-17:35-35 on panel
-17:36-41 red on panel bold
-17:42-42 on panel
-17:43-47 red on panel bold
-17:48-48 on panel
-17:49-52 red on panel bold
-17:53-53 on panel
-17:54-55 red on panel bold
-17:56-56 on panel
+17:3-4 on panel
+17:5-10 red on panel bold
+17:11-11 on panel
+17:12-14 red on panel bold
+17:15-15 on panel
+17:16-17 red on panel bold
+17:18-18 on panel
+17:19-25 red on panel bold
+17:26-26 on panel
+17:27-29 red on panel bold
+17:30-56 on panel
 17:57-57 blue on panel
 17:58-58 #56586d
 18:0-1 on panel

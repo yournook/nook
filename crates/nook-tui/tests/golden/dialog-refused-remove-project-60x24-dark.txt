@@ -2,19 +2,19 @@
                      │
   Projects           │limiting… every check passed, bu… 12m
                      │ API cli… every check passed, bu… 50m
-▌ 1 app              │rash whe… the task changed nothi…  1h
 ▌ ╭─ Remove app from nook ─────────────────────────── ✕ ─╮h
-  │ /code/app                                            │m
- ●│ Nook no longer shows it and runs no tasks in it.     │h
-  │                                                      │
-  │ Nothing is deleted: the repository, its branches,    │s
-  │ its worktrees, nook.toml, and the tasks stay as they │m
+▌ │ /code/app                                            │h
+  │ Nook no longer shows it and runs no tasks in it.     │m
+ ●│                                                      │h
+  │ Nothing is deleted: the repository, its branches,    │
+  │ its worktrees, nook.toml, and the tasks stay as they │s
   │ are.                                                 │m
   │ Add it again with n, and its tasks are back.         │m
-  │ The task was changed by another client while this    │
-  │ dialog was open, so nothing was done; close it with  │m
-  │ esc, look at the task again in its details, and then │
-  │ decide whether you still want to do this, because…   │h
+  │ The task was changed by another client while this    │m
+  │ dialog was open, so nothing was done; close it with  │
+  │ esc, look at the task again in its details, and then │m
+  │ decide whether you still want to do this, because    │
+  │ the answer may be another one                        │h
   │  enter remove   esc cancel                           │d
   ╰──────────────────────────────────────────────────────╯
                      │
@@ -71,41 +71,33 @@
 3:56-58 #56586d
 4:0-0 yellow on surface bold
 4:1-1 on surface
-4:2-2 dim on surface
-4:3-3 on surface
-4:4-6 on surface bold
-4:7-20 on surface
-4:21-21 yellow on panel bold
-4:22-25 #767a91 bold
-4:27-30 #767a91 bold
-4:32-34 #8c806f
-4:36-39 #8c806f
-4:41-47 #8c806f
-4:49-54 #8c806f
-4:57-58 #56586d
+4:2-3 red on panel
+4:4-4 on panel
+4:5-10 red on panel bold
+4:11-11 on panel
+4:12-14 red on panel bold
+4:15-15 on panel
+4:16-19 red on panel bold
+4:20-20 on panel
+4:21-24 red on panel bold
+4:25-25 on panel
+4:26-52 red on panel
+4:53-53 on surface
+4:54-54 on surface bold
+4:55-55 on surface
+4:56-57 red on panel
+4:58-58 #56586d
 5:0-0 yellow on surface bold
 5:1-1 on surface
-5:2-3 red on panel
-5:4-4 on panel
-5:5-10 red on panel bold
-5:11-11 on panel
-5:12-14 red on panel bold
-5:15-15 on panel
-5:16-19 red on panel bold
-5:20-20 on panel
-5:21-24 red on panel bold
-5:25-25 on panel
-5:26-52 red on panel
-5:53-53 on surface
-5:54-54 on surface bold
-5:55-55 on surface
-5:56-57 red on panel
+5:2-2 red on panel
+5:3-3 on panel
+5:4-12 on panel bold
+5:13-56 on panel
+5:57-57 red on panel
 5:58-58 #56586d
 6:0-1 on panel
 6:2-2 red on panel
-6:3-3 on panel
-6:4-12 on panel bold
-6:13-56 on panel
+6:3-56 on panel
 6:57-57 red on panel
 6:58-58 #56586d
 7:0-0 on panel
@@ -130,128 +122,140 @@
 10:58-58 #56586d
 11:0-1 on panel
 11:2-2 red on panel
-11:3-56 on panel
+11:3-3 on panel
+11:4-6 dim on panel
+11:7-7 on panel
+11:8-9 dim on panel
+11:10-10 on panel
+11:11-15 dim on panel
+11:16-16 on panel
+11:17-20 dim on panel
+11:21-21 on panel
+11:22-23 dim on panel
+11:24-24 on panel
+11:25-27 dim on panel
+11:28-28 on panel
+11:29-31 dim on panel
+11:32-32 on panel
+11:33-37 dim on panel
+11:38-38 on panel
+11:39-41 dim on panel
+11:42-42 on panel
+11:43-47 dim on panel
+11:48-56 on panel
 11:57-57 red on panel
 11:58-58 #56586d
 12:0-1 on panel
 12:2-2 red on panel
 12:3-3 on panel
-12:4-6 dim on panel
+12:4-6 red on panel bold
 12:7-7 on panel
-12:8-9 dim on panel
-12:10-10 on panel
-12:11-15 dim on panel
+12:8-11 red on panel bold
+12:12-12 on panel
+12:13-15 red on panel bold
 12:16-16 on panel
-12:17-20 dim on panel
-12:21-21 on panel
-12:22-23 dim on panel
+12:17-23 red on panel bold
 12:24-24 on panel
-12:25-27 dim on panel
-12:28-28 on panel
-12:29-31 dim on panel
-12:32-32 on panel
-12:33-37 dim on panel
-12:38-38 on panel
-12:39-41 dim on panel
+12:25-26 red on panel bold
+12:27-27 on panel
+12:28-34 red on panel bold
+12:35-35 on panel
+12:36-41 red on panel bold
 12:42-42 on panel
-12:43-47 dim on panel
-12:48-56 on panel
+12:43-47 red on panel bold
+12:48-48 on panel
+12:49-52 red on panel bold
+12:53-56 on panel
 12:57-57 red on panel
 12:58-58 #56586d
 13:0-1 on panel
 13:2-2 red on panel
 13:3-3 on panel
-13:4-6 red on panel bold
-13:7-7 on panel
-13:8-11 red on panel bold
-13:12-12 on panel
-13:13-15 red on panel bold
-13:16-16 on panel
-13:17-23 red on panel bold
-13:24-24 on panel
-13:25-26 red on panel bold
-13:27-27 on panel
-13:28-34 red on panel bold
+13:4-9 red on panel bold
+13:10-10 on panel
+13:11-13 red on panel bold
+13:14-14 on panel
+13:15-19 red on panel bold
+13:20-20 on panel
+13:21-22 red on panel bold
+13:23-23 on panel
+13:24-30 red on panel bold
+13:31-31 on panel
+13:32-34 red on panel bold
 13:35-35 on panel
-13:36-41 red on panel bold
-13:42-42 on panel
-13:43-47 red on panel bold
-13:48-48 on panel
-13:49-52 red on panel bold
-13:53-56 on panel
+13:36-40 red on panel bold
+13:41-41 on panel
+13:42-46 red on panel bold
+13:47-47 on panel
+13:48-49 red on panel bold
+13:50-50 on panel
+13:51-54 red on panel bold
+13:55-56 on panel
 13:57-57 red on panel
 14:0-1 on panel
 14:2-2 red on panel
 14:3-3 on panel
-14:4-9 red on panel bold
-14:10-10 on panel
-14:11-13 red on panel bold
-14:14-14 on panel
-14:15-19 red on panel bold
+14:4-7 red on panel bold
+14:8-8 on panel
+14:9-12 red on panel bold
+14:13-13 on panel
+14:14-15 red on panel bold
+14:16-16 on panel
+14:17-19 red on panel bold
 14:20-20 on panel
-14:21-22 red on panel bold
-14:23-23 on panel
-14:24-30 red on panel bold
+14:21-24 red on panel bold
+14:25-25 on panel
+14:26-30 red on panel bold
 14:31-31 on panel
-14:32-34 red on panel bold
-14:35-35 on panel
-14:36-40 red on panel bold
-14:41-41 on panel
-14:42-46 red on panel bold
+14:32-33 red on panel bold
+14:34-34 on panel
+14:35-37 red on panel bold
+14:38-38 on panel
+14:39-46 red on panel bold
 14:47-47 on panel
-14:48-49 red on panel bold
-14:50-50 on panel
-14:51-54 red on panel bold
-14:55-56 on panel
+14:48-50 red on panel bold
+14:51-51 on panel
+14:52-55 red on panel bold
+14:56-56 on panel
 14:57-57 red on panel
 14:58-58 #56586d
 15:0-1 on panel
 15:2-2 red on panel
 15:3-3 on panel
-15:4-7 red on panel bold
-15:8-8 on panel
-15:9-12 red on panel bold
-15:13-13 on panel
-15:14-15 red on panel bold
-15:16-16 on panel
-15:17-19 red on panel bold
-15:20-20 on panel
-15:21-24 red on panel bold
-15:25-25 on panel
-15:26-30 red on panel bold
-15:31-31 on panel
-15:32-33 red on panel bold
-15:34-34 on panel
-15:35-37 red on panel bold
-15:38-38 on panel
-15:39-46 red on panel bold
-15:47-47 on panel
-15:48-50 red on panel bold
-15:51-51 on panel
-15:52-55 red on panel bold
-15:56-56 on panel
+15:4-9 red on panel bold
+15:10-10 on panel
+15:11-17 red on panel bold
+15:18-18 on panel
+15:19-21 red on panel bold
+15:22-22 on panel
+15:23-27 red on panel bold
+15:28-28 on panel
+15:29-32 red on panel bold
+15:33-33 on panel
+15:34-35 red on panel bold
+15:36-36 on panel
+15:37-38 red on panel bold
+15:39-39 on panel
+15:40-44 red on panel bold
+15:45-45 on panel
+15:46-52 red on panel bold
+15:53-56 on panel
 15:57-57 red on panel
 16:0-1 on panel
 16:2-2 red on panel
 16:3-3 on panel
-16:4-9 red on panel bold
-16:10-10 on panel
-16:11-17 red on panel bold
+16:4-6 red on panel bold
+16:7-7 on panel
+16:8-13 red on panel bold
+16:14-14 on panel
+16:15-17 red on panel bold
 16:18-18 on panel
-16:19-21 red on panel bold
-16:22-22 on panel
-16:23-27 red on panel bold
-16:28-28 on panel
-16:29-32 red on panel bold
-16:33-33 on panel
-16:34-35 red on panel bold
-16:36-36 on panel
-16:37-38 red on panel bold
-16:39-39 on panel
-16:40-44 red on panel bold
-16:45-45 on panel
-16:46-53 red on panel bold
-16:54-56 on panel
+16:19-20 red on panel bold
+16:21-21 on panel
+16:22-28 red on panel bold
+16:29-29 on panel
+16:30-32 red on panel bold
+16:33-56 on panel
 16:57-57 red on panel
 16:58-58 #56586d
 17:0-1 on panel

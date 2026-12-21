@@ -7,7 +7,7 @@ use ratatui::style::Style;
 use crate::app::App;
 use crate::canvas::{Canvas, THIN};
 use crate::form_view::{VALUE_AT, WIDTH, centered, field};
-use crate::parts::{Button, Look, buttons, cross, edge_hint, row_ground, titled};
+use crate::parts::{Button, Look, buttons, cross, edge_hint, error_below_list, row_ground, titled};
 use crate::project_form::{Change, PATH_HINT, ProjectForm};
 use crate::text::{fit, fit_end, wrap_words};
 use crate::theme::{Hue, Theme};
@@ -25,7 +25,7 @@ const NAME_WIDTH: u16 = 24;
 /// How many columns of a title are for the name of the project.
 const TITLE_NAME: usize = 24;
 
-/// How many rows an error can take.
+/// How many rows an error has at least.
 const ERROR_ROWS: usize = 4;
 
 /// What the dialog that adds a project says above its field.
@@ -101,6 +101,9 @@ fn draw_add(
     };
     let room = usize::from(width - 4);
     let last = row(height - 2);
+    let error = form.error.as_deref();
+    let (error, listed) = error_below_list(error, width - 4, height.saturating_sub(OTHER_ROWS));
+    let errors_at = frame.y + height - 2 - u16::try_from(error.len()).unwrap_or(0);
     let mut cursor = None;
     {
         let mut canvas = canvas.within(Rect {
@@ -118,22 +121,17 @@ fn draw_add(
             cursor = field(&mut canvas, theme, find, &mut form.field, "");
         }
         let area = Rect {
-            height: height.saturating_sub(OTHER_ROWS),
+            height: listed,
             ..row(5)
         };
         repositories(form, &mut canvas, look, area, &mut hits);
-        if let Some(error) = &form.error {
-            let style = theme.bold(Hue::Red);
-            canvas.put(
-                row(height - 3).x,
-                row(height - 3).y,
-                &fit(error, room),
-                style,
-            );
+        let style = theme.bold(Hue::Red);
+        for (line, y) in error.iter().zip(errors_at..) {
+            canvas.put(frame.x + 2, y, line, style);
         }
     }
     let rows = form.rows().len();
-    let visible = usize::from(height.saturating_sub(OTHER_ROWS));
+    let visible = usize::from(listed);
     let (first, below) = (
         form.first_row,
         rows.saturating_sub(form.first_row + visible),
@@ -297,11 +295,13 @@ fn draw_about(
         verb,
         lines,
     } = about(form, theme, room);
+    let len = |lines: usize| u16::try_from(lines).unwrap_or(u16::MAX);
+    // The error has the rows that the text does not need.
+    let rows = usize::from(screen.height.saturating_sub(len(lines.len()) + 3));
     let error = match &form.error {
-        Some(error) => wrap_words(error, room, ERROR_ROWS),
+        Some(error) => wrap_words(error, room, rows.max(ERROR_ROWS)),
         None => vec![String::new()],
     };
-    let len = |lines: usize| u16::try_from(lines).unwrap_or(u16::MAX);
     // The borders, the error, and the buttons.
     let fixed = len(error.len()) + 3;
     let most = usize::from(screen.height.saturating_sub(fixed));

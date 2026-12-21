@@ -16,10 +16,10 @@
  ┃│                                                                          │┃
  ┃│ the task was changed by another client while this dialog was open, so no │┃
  ┃│ thing was done; close it with esc, look at the task again in its details │┃
- ┃│ , and then decide whether you still want to do this, because the answer… │┃
+ ┃│ , and then decide whether you still want to do this, because the answer  │┃
+ ┃│ may be another one                                                       │┃
  ┃│  enter merge   esc cancel   ← → another way                              │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃  space keys   q close   m merge   i talk   X close PR   D drop   tab next  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   m merge   i talk   X close PR   D drop   n new
 --- styles
@@ -290,66 +290,48 @@
 18:64-64 on panel
 18:65-67 red on panel bold
 18:68-68 on panel
-18:69-75 red on panel bold
-18:76-76 on panel
+18:69-74 red on panel bold
+18:75-76 on panel
 18:77-77 green on panel
 18:78-78 green
 19:1-1 green
 19:2-2 green on panel
 19:3-3 on panel
-19:4-4 on green
-19:5-9 ink on green bold
-19:10-10 on green
-19:11-15 ink on green bold
-19:16-16 on green
-19:17-17 on panel
-19:18-18 on surface
-19:19-21 yellow on surface bold
-19:22-29 on surface
-19:30-31 on panel
-19:32-32 dim on panel
-19:33-33 on panel
-19:34-34 dim on panel
-19:35-35 on panel
-19:36-42 dim on panel
-19:43-43 on panel
-19:44-46 dim on panel
-19:47-76 on panel
+19:4-6 red on panel bold
+19:7-7 on panel
+19:8-9 red on panel bold
+19:10-10 on panel
+19:11-17 red on panel bold
+19:18-18 on panel
+19:19-21 red on panel bold
+19:22-76 on panel
 19:77-77 green on panel
 19:78-78 green
 20:1-1 green
-20:2-77 green on panel
+20:2-2 green on panel
+20:3-3 on panel
+20:4-4 on green
+20:5-9 ink on green bold
+20:10-10 on green
+20:11-15 ink on green bold
+20:16-16 on green
+20:17-17 on panel
+20:18-18 on surface
+20:19-21 yellow on surface bold
+20:22-29 on surface
+20:30-31 on panel
+20:32-32 dim on panel
+20:33-33 on panel
+20:34-34 dim on panel
+20:35-35 on panel
+20:36-42 dim on panel
+20:43-43 on panel
+20:44-46 dim on panel
+20:47-76 on panel
+20:77-77 green on panel
 20:78-78 green
 21:1-1 green
-21:2-2 on panel
-21:3-3 on surface
-21:4-8 yellow on surface bold
-21:9-14 on surface
-21:15-15 on panel
-21:16-16 on surface
-21:17-17 yellow on surface bold
-21:18-24 on surface
-21:25-25 on panel
-21:26-26 on surface
-21:27-27 yellow on surface bold
-21:28-34 on surface
-21:35-35 on panel
-21:36-36 on surface
-21:37-37 yellow on surface bold
-21:38-43 on surface
-21:44-44 on panel
-21:45-45 on surface
-21:46-46 yellow on surface bold
-21:47-56 on surface
-21:57-57 on panel
-21:58-58 on surface
-21:59-59 yellow on surface bold
-21:60-65 on surface
-21:66-66 on panel
-21:67-67 on surface
-21:68-70 yellow on surface bold
-21:71-76 on surface
-21:77-77 on panel
+21:2-77 green on panel
 21:78-78 green
 22:1-78 green
 23:0-0 on #1c1c2b

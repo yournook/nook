@@ -31,7 +31,7 @@ pub(crate) const WIDTH: u16 = 76;
 /// Where the value of a row with a name begins.
 pub(crate) const VALUE_AT: u16 = 8;
 
-/// How many rows an error can take.
+/// How many rows an error has at least.
 const ERROR_ROWS: usize = 3;
 
 /// How many rows there are for what a pull request lacks.
@@ -115,10 +115,6 @@ fn draw_form(
         return None;
     }
     let says = says(app, form, theme, room);
-    let error = match &form.error {
-        Some(error) => wrap(error, room, ERROR_ROWS),
-        None => vec![String::new()],
-    };
     let field_rows = field_rows(form, frame_width);
     let more_rows = match form.rows() {
         // There is no field above it.
@@ -127,6 +123,17 @@ fn draw_form(
         all => u16::try_from(all.len()).unwrap_or(0),
     };
     let len = |lines: usize| u16::try_from(lines).unwrap_or(u16::MAX);
+    // The error has the rows that the reasons and the field can do without.
+    let least = match says.reasons.len() {
+        0 => field_rows.min(1),
+        _ => field_rows + 1,
+    };
+    let least = len(says.before.len() + says.after.len()) + more_rows + 4 + least;
+    let error_rows = usize::from(screen.height.saturating_sub(least)).max(ERROR_ROWS);
+    let error = match &form.error {
+        Some(error) => wrap(error, room, error_rows),
+        None => vec![String::new()],
+    };
     // The border, an empty row, the error, and the buttons.
     let fixed = len(says.before.len() + says.after.len() + error.len()) + more_rows + 4;
     let most = screen.height.saturating_sub(fixed);

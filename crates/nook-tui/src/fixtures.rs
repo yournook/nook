@@ -16,21 +16,26 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{Event, KeyCode};
+use ratatui::layout::Rect;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::app::{App, Update};
-use crate::asker::{Answer, Ask};
-use crate::parts::control;
+use crate::canvas::Canvas;
+use crate::fixtures::answers::Asked;
+use crate::parts::{Look, control};
 use crate::reader::{Piece, Read, Results, Source};
 use crate::space::Spaces;
 use crate::text::{fit_row, width};
 use crate::theme::{Depth, Scheme, Theme};
+use crate::ui::{Does, Ui};
 use crate::view::draw;
 
 // One line for each feature, sorted by name, and one in `features.rs`.
 mod activity;
+pub(crate) mod answers;
 mod asked;
 mod design;
+mod dialogs;
 mod fix;
 mod gate;
 mod issue;
@@ -196,6 +201,21 @@ pub(crate) fn render(app: &mut App, width: u16, height: u16) -> Buffer {
         .backend()
         .buffer()
         .clone()
+}
+
+/// Draws a part of a screen. Returns the places that it notes.
+pub(crate) fn draw_in(
+    buffer: &mut Buffer,
+    look: Look,
+    draw: impl FnOnce(&mut Ui<'_>),
+) -> Vec<(Rect, Does)> {
+    let mut hits = Vec::new();
+    draw(&mut Ui {
+        canvas: Canvas::new(buffer),
+        look,
+        hits: &mut hits,
+    });
+    hits
 }
 
 /// Draws the app as it is at the time `now`. The backend also has the cursor.
@@ -463,31 +483,31 @@ pub(crate) fn press_keys(app: &mut App, keys: &str) {
         };
         app.event(Event::Key(key));
     }
-    match app.asks.pop() {
-        Some(Ask::Repositories { form, .. }) => {
+    match app.asks.pop().map(answers::asked) {
+        Some((form, Asked::Repositories)) => {
             let found = Ok(repositories());
-            app.answered(Answer::Repositories { form, found });
+            app.answered(answers::repositories(form, found));
         }
-        Some(Ask::Agents { form, .. }) => {
+        Some((form, Asked::Agents)) => {
             let agents = ["claude", "codex", "tests"].map(str::to_owned);
             let agents = Ok(agents.to_vec());
-            app.answered(Answer::Agents { form, agents });
+            app.answered(answers::agents(form, agents));
         }
-        Some(Ask::Issues { form, .. }) => {
+        Some((form, Asked::Issues)) => {
             let issues = Ok(issues());
-            app.answered(Answer::Issues { form, issues });
+            app.answered(answers::issues(form, issues));
         }
-        Some(Ask::FixPlan { form, .. }) => {
+        Some((form, Asked::Fix(..))) => {
             let plan = Ok(Box::new(fix_plan(app)));
-            app.answered(Answer::FixPlan { form, plan });
+            app.answered(answers::fix_plan(form, plan));
         }
-        Some(Ask::Plan { form, task, .. }) => {
+        Some((form, Asked::PullRequest(_, task))) => {
             let plan = Ok(plan(task.get(), None));
-            app.answered(Answer::Plan { form, plan });
+            app.answered(answers::plan(form, plan));
         }
-        Some(Ask::MergePlan { form, .. }) => {
+        Some((form, Asked::Merge(..))) => {
             let plan = Ok(merge_plan());
-            app.answered(Answer::MergePlan { form, plan });
+            app.answered(answers::merge_plan(form, plan));
         }
         _ => {}
     }

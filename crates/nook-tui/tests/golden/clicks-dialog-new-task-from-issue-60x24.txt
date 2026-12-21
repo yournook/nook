@@ -1,0 +1,51 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aa................bbbbbbbbb..........................aaa..aa
+aa..cccccccccc.ddddddddddddddddddddd......................aa
+aa........................................................aa
+aa.......eeeeeeeee........................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa..fffffffffffffffffgggggggfhhhhhhhffffffffffffffffffff..aa
+aa..iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii..aa
+aa..jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj..aa
+aa..kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk..aa
+aa........................................................aa
+aa........................................................aa
+aa..lllllllllllll.mmmmmmmmmmmm............................aa
+aa........................................................aa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: form None
+  wheel: 
+b click: number Some(Listed(Issue { number: 63, url: "https://github.com/yournook/app/issues/63", title: "CSV files show broken characters in Excel", body: "Accented letters are unreadable when an exported CSV is opened in Excel.\nAdd a BOM, or let the user choose the encoding." }))
+  wheel: 
+c click: cursor (5, 6); row 2 ╭─ New task ─────────────────────────────────────── ✕ ─╮m [╭─ New task ─────────────────────────────────────── ✕ ─╮]; row 3 │  Write it   From a GitHub issue               ctrl+t │m [│ Write it ctrl+t│]
+  wheel: 
+d click: cursor (10, 5); row 2 ╭─ New task ─────────────────────────────────────── ✕ ─╮m [╭─ New task ─────────────────────────────────────── ✕ ─╮]; row 5 ▌│ find  a word of the title, a label, or a number      │h [││]
+  wheel: 
+e click: number Some(Listed(Issue { number: 63, url: "https://github.com/yournook/app/issues/63", title: "CSV files show broken characters in Excel", body: "Accented letters are unreadable when an exported CSV is opened in Excel.\nAdd a BOM, or let the user choose the encoding." }))
+  wheel: row 5 ▌│ From issue #63. Change the text as you like.         │h [│issue #63│]
+f click: cursor (0, 0); row 14 │ agent    claude   codex   tests                      │m [│agent claude │]; row 20 │  enter start   esc cancel   ← → another agent  tab … │ [│ enter start esc│]
+  wheel: 
+g click: cursor (0, 0); row 14 │ agent    claude   codex   tests                      │m [│agent codex │]; row 20 │  enter start   esc cancel   ← → another agent  tab … │ [│ enter start esc│]
+  wheel: row 14 │ agent    claude   codex   tests                      │m [│ claude  codex │]
+h click: cursor (0, 0); row 14 │ agent    claude   codex   tests                      │m [│agent tests │]; row 20 │  enter start   esc cancel   ← → another agent  tab … │ [│ enter start esc│]
+  wheel: row 14 │ agent    claude   codex   tests                      │m [│ claude  tests │]
+i click: cursor (0, 0); row 15 R│ [x] Talk with the agent instead of letting it work … │ [R│[x] Talk with the agent instead of letting it work …│]; row 20 │  enter start   esc cancel   space changes it  tab n… │ [│ enter start esc│]
+  wheel: 
+j click: cursor (54, 16); row 16 │ branch   csv-files-show-broken-characters-in-excel   │h [│branch│]; row 20 │  enter start   esc cancel   tab next                 │ [│ enter start esc│]
+  wheel: 
+k click: cursor (13, 17); row 17 │ scope    any file, or patterns: src/** docs/*.md     │d [│scope│]; row 20 │  enter start   esc cancel   tab next                 │ [│ enter start esc│]
+  wheel: 
+l click: asks for ["Do"]; cursor (0, 0); row 20 │ Asking the daemon…                                   │ [│Asking the daemon…│]
+  wheel: 
+m click: form None
+  wheel: row 20 │  enter start   esc cancel   ctrl+j new line  tab ne… │ [│ enter start esccancel│]

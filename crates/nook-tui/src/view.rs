@@ -12,17 +12,19 @@ use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 
 use crate::action::Action;
-use crate::app::{App, Board, Bottom, Group, Hits, Layout, LeaveKey, Link};
+use crate::app::{App, Board, Bottom, Group, Layout, LeaveKey, Link};
 use crate::canvas::{Canvas, THIN};
-use crate::card::{self, CARD_HEIGHT, age, fit_reason, hue_of, mark, reason, text_styles, title};
+use crate::card::{self, CARD_HEIGHT, Standing, age, fit_reason, reason, text_styles, title};
 use crate::details::{fit_about, kind_of, was_looked_at};
+use crate::form_view::centered;
 use crate::motion::{Mark, Motion};
-use crate::number::{NumberHits, Numbered, link, link_in_reason};
-use crate::parts::{Button, ButtonHits, Look, buttons, columns, foot, message, row_ground, titled};
+use crate::number::Numbered;
+use crate::parts::{Button, Look, columns, message, scrolled};
 use crate::projects::{DOCK_WIDTH, LIST_WIDTH};
 use crate::reader::Results;
 use crate::text::{fit, width, wrap};
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
+use crate::ui::{Area, Does, Hits, Ui};
 use crate::{
     closed, dialog, form_view, help_view, menu, number, project_form_view, projects_view, talk,
     talk_view, usage,
@@ -73,72 +75,62 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     app.projects.is_wide = area.width >= DOCK_WIDTH;
     let board = app.spaces.shown().board();
     let theme = app.theme;
-    let mut look = app.look();
+    let look = app.look();
     let is_covered = app.details.is_some() || app.closed.is_some();
-    // The board behind an open task or list cannot be clicked.
-    look.pointer = look.pointer.filter(|_| !is_covered);
-    let has_keys = app.list_has_keys();
-    let beside = if app.is_docked() { LIST_WIDTH } else { 0 };
-    let board_area = Rect {
-        x: area.x + beside,
-        width: area.width.saturating_sub(beside),
-        ..area
+    let mut places = Vec::new();
+    let mut ui = Ui {
+        canvas: Canvas::new(frame.buffer_mut()),
+        look: Look {
+            // The board behind an open task or list cannot be clicked.
+            pointer: look.pointer.filter(|_| !is_covered),
+            ..look
+        },
+        hits: &mut places,
     };
-    let mut canvas = Canvas::new(frame.buffer_mut());
-    canvas.fill(area, theme.ground(Hue::Ground));
-    let heading = head(app, &board, &mut canvas, area, look);
+    ui.fill(area, Hue::Ground);
+    head(app, &board, &mut ui, area.row(0));
     let field_is_open = matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_));
-    if !field_is_open {
+    if field_is_open {
         // In an open field, their keys would be letters.
-        app.hits.buttons.extend(heading.buttons);
+        ui.hits.retain(|(_, does)| !matches!(does, Does::Key(_)));
     }
-    if !has_keys {
-        app.hits.projects.opens.extend(heading.opens);
+    let mut beside = area;
+    if app.is_docked() {
+        beside.take_left(LIST_WIDTH);
     }
-    if board.is_empty() {
-        empty(app, &mut canvas, board_area, look);
-    } else {
-        match app.layout {
-            Layout::Columns => board_of(app, &board, now, &mut canvas, board_area, look),
-            Layout::List => list(app, &board, now, &mut canvas, board_area, look),
-        }
+    match app.layout {
+        _ if board.is_empty() => empty(app, &mut ui, beside),
+        Layout::Columns => board_of(app, &board, &mut ui, beside),
+        Layout::List => list(app, &board, &mut ui, beside),
     }
     // Without a project, nothing is on the board that could step back.
-    if has_keys && !app.spaces.is_empty() {
-        let behind = Rect {
-            y: area.y + 1,
-            height: area.height.saturating_sub(2),
-            ..board_area
-        };
-        canvas.within(behind).fade(theme, BESIDE_THE_LIST);
+    if app.list_has_keys() && !app.spaces.is_empty() {
+        let mut behind = beside;
+        behind.take_top(1);
+        behind.take_bottom(1);
+        ui.canvas.within(behind).fade(theme, BESIDE_THE_LIST);
     }
     let shows_list = app.shows_the_list();
     if shows_list {
-        projects_view::draw(app, &mut canvas, area, look);
+        projects_view::draw(app, &mut ui, area);
     }
-    let mut last = Rect {
-        y: area.bottom().saturating_sub(1),
-        height: area.height.min(1),
-        ..area
-    };
+    let mut last = area.row(area.height.saturating_sub(1));
     if is_covered || !field_is_open {
-        foot_of(app, &board, &mut canvas, look, last);
+        foot_of(app, &board, &mut ui, last);
     }
     let mut in_the_terminal = None;
     if is_covered {
-        app.hits.buttons.clear();
-        app.hits.numbers.clear();
-        canvas.fade(theme, BEHIND_A_TASK);
+        ui.hits.push((area, Does::Nothing));
+        ui.canvas.fade(theme, BEHIND_A_TASK);
+        ui.look = look;
         if app.details.is_none() {
-            if let Some(inside) = closed::draw(app, now, &mut canvas, area) {
-                last = inside;
-            }
+            last = closed::draw(app, &mut ui, area).unwrap_or(last);
         } else if app.talk.is_some() {
-            if let Some(drawn) = talk_view::draw(app, now, &mut canvas, area) {
+            if let Some(drawn) = talk_view::draw(app, &mut ui, area) {
                 (last, in_the_terminal) = (drawn.last, drawn.cursor);
             }
-        } else if let Some(inside) = dialog::draw(app, now, &mut canvas, area) {
-            last = inside;
+        } else {
+            last = dialog::draw(app, &mut ui, area).unwrap_or(last);
         }
     }
     // What is said about the board does not cover the list that stands beside it.
@@ -147,23 +139,19 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     } else {
         0
     };
-    let beside_the_list = Rect {
-        x: area.x + said,
-        width: area.width.saturating_sub(said),
-        ..area
-    };
-    notice(app, &mut canvas, beside_the_list);
+    let mut second = area.row(1);
+    second.take_left(said);
+    notice(app, &mut ui, second);
     if app.is_covered() {
-        app.hits.buttons.clear();
-        app.hits.numbers.clear();
         in_the_terminal = None;
     }
-    let in_a_dialog = dialogs(app, &mut canvas, area);
-    let cursor = bottom(app, &mut canvas, last, said)
+    let in_a_dialog = dialogs(app, &mut ui, area);
+    let cursor = bottom(app, &mut ui, last, said)
         .or(in_a_dialog)
         .or(in_the_terminal);
-    app.turns_in = turns_in(&board, &canvas, look.motion);
-    canvas.fit(theme);
+    app.turns_in = turns_in(&board, &ui.canvas, look.motion);
+    ui.canvas.fit(theme);
+    app.hits.places = places;
     if let Some((x, y)) = cursor {
         frame.set_cursor_position((x, y));
     }
@@ -171,20 +159,23 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
 
 /// Draws the dialogs that are over everything else. Returns where the cursor belongs, if
 /// one of them has a field with the keys.
-fn dialogs(app: &mut App, canvas: &mut Canvas<'_>, area: Rect) -> Option<(u16, u16)> {
-    let cursor = form_view::draw(app, canvas, area);
-    let cursor = cursor.or(project_form_view::draw(app, canvas, area));
-    menu::draw(app, canvas, area);
-    help_view::draw(app, canvas, area);
-    usage::draw(app, canvas, area);
-    if app.number.is_none() {
-        return cursor;
+fn dialogs(app: &mut App, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
+    if !app.is_covered() {
+        return None;
     }
+    ui.look = app.look_on_top();
+    usage::draw(app, ui, area);
+    if app.has_dialog() {
+        // Also where a small window has no room for the dialog.
+        ui.hits.push((area, Does::Nothing));
+    }
+    let cursor = form_view::draw(app, ui, area);
+    let cursor = cursor.or(project_form_view::draw(app, ui, area));
+    menu::draw(app, ui, area);
+    help_view::draw(app, ui, area);
     // It can be over a dialog that asks before something is done.
-    app.hits.buttons.clear();
-    app.hits.numbers.clear();
-    number::draw(app, canvas, area);
-    None
+    number::draw(app, ui, area);
+    cursor.filter(|_| app.number.is_none())
 }
 
 /// How long it is until a mark on the screen turns, if one does. A dialog can be over
@@ -199,164 +190,119 @@ fn turns_in(board: &Board, canvas: &Canvas<'_>, motion: Motion) -> Option<Durati
 
 /// The last row: what can be done now, and at the right the usage of Claude Code, whose
 /// place does not depend on the buttons.
-fn foot_of(app: &mut App, board: &Board, canvas: &mut Canvas<'_>, look: Look, last: Rect) {
+fn foot_of(app: &App, board: &Board, ui: &mut Ui<'_>, last: Rect) {
     let all = if app.list_has_keys() {
         projects_view::buttons(app)
     } else {
         buttons_of(app, board)
     };
-    canvas.fill(last, look.theme.ground(Hue::Panel));
-    let usage = usage::on_the_board(app, canvas, look, last);
-    let row = Rect {
-        width: usage.map_or(last.width, |usage| usage.x - last.x - 1),
-        ..last
-    };
-    foot(canvas, look, row, &all, "", &mut app.hits.buttons);
-    let usage = usage.map(|area| (area, KeyCode::Char('u').into()));
-    app.hits.buttons.extend(usage);
+    ui.fill(last, Hue::Panel);
+    let mut row = last;
+    usage::on_the_board(app, ui, &mut row);
+    ui.foot(row, &all, "");
 }
 
-/// What the first row has that can be clicked.
-struct HeadHits {
-    /// The button of the help, and where it says how many tasks are closed, which
-    /// opens their list.
-    buttons: ButtonHits,
-    /// What opens the list of projects: the name of the project, and what is said
-    /// about the others.
-    opens: Vec<Rect>,
-}
-
-/// What a number of the first row is about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Count {
-    /// The tasks that need the user, which have a background if there are some.
-    NeedYou(bool),
-    /// The tasks that need the user in the other projects.
-    Elsewhere,
-    Closed,
-    Other,
+/// A number of the first row.
+struct Count {
+    text: String,
+    style: Style,
+    /// Whether its background goes on for a cell at each side.
+    is_filled: bool,
+    /// What a click on it does.
+    does: Option<Does>,
 }
 
 /// The numbers of the first row, with the most important one first.
-fn counts(app: &App, board: &Board) -> Vec<(String, Style, Count)> {
+fn counts(app: &App, board: &Board) -> Vec<Count> {
     let theme = app.theme;
-    let dim = theme.fg(Hue::Dim);
-    let has_projects = !app.spaces.is_empty();
+    let count = |text: String| Count {
+        text,
+        style: theme.fg(Hue::Dim),
+        is_filled: false,
+        does: None,
+    };
     let need = board.column(Group::NeedsYou).len();
-    let running = board.running;
     let queued = board.column(Group::Queued).len();
-    let max = app
-        .spaces
-        .shown()
-        .live
-        .slots()
-        .and_then(|slots| slots.max_parallel);
     let elsewhere = app.elsewhere();
-    let mut parts: Vec<(String, Style, Count)> = Vec::new();
-    if !has_projects {
-        // There is nothing to count.
-    } else if need > 0 {
-        let filled = theme.filled(Hue::Yellow).add_modifier(Modifier::BOLD);
-        parts.push((format!("{need} need you"), filled, Count::NeedYou(true)));
-    } else if elsewhere.waiting > 0 {
-        parts.push(("0 need you".to_owned(), dim, Count::NeedYou(false)));
-    } else {
-        parts.push(("nothing needs you".to_owned(), dim, Count::NeedYou(false)));
-    }
-    if has_projects && !app.shows_the_list() && elsewhere.waiting > 0 {
-        let mark = if elsewhere.is_marked { "●" } else { "" };
-        let text = format!("{mark}+{} elsewhere", elsewhere.waiting);
-        parts.push((text, theme.bold(Hue::Yellow), Count::Elsewhere));
-    }
-    if has_projects {
-        let running = match max {
-            Some(max) => format!("{running}/{max} running"),
-            None => format!("{running} running"),
-        };
-        parts.push((running, dim, Count::Other));
+    let mut all = Vec::new();
+    if !app.spaces.is_empty() {
+        all.push(if need > 0 {
+            Count {
+                style: theme.filled(Hue::Yellow).add_modifier(Modifier::BOLD),
+                is_filled: true,
+                ..count(format!("{need} need you"))
+            }
+        } else if elsewhere.waiting > 0 {
+            count("0 need you".to_owned())
+        } else {
+            count("nothing needs you".to_owned())
+        });
+        if elsewhere.waiting > 0 && !app.shows_the_list() {
+            let mark = if elsewhere.is_marked { "●" } else { "" };
+            all.push(Count {
+                style: theme.bold(Hue::Yellow),
+                does: (!app.list_has_keys()).then_some(Does::OpenProjects),
+                ..count(format!("{mark}+{} elsewhere", elsewhere.waiting))
+            });
+        }
+        let slots = app.spaces.shown().live.slots();
+        let max = slots.and_then(|slots| slots.max_parallel);
+        let max = max.map_or(String::new(), |max| format!("/{max}"));
+        all.push(count(format!("{}{max} running", board.running)));
     }
     if queued > 0 {
-        parts.push((format!("{queued} queued"), dim, Count::Other));
+        all.push(count(format!("{queued} queued")));
     }
     if board.closed > 0 {
-        parts.push((format!("{} closed", board.closed), dim, Count::Closed));
+        all.push(Count {
+            does: Some(Does::Key(KeyCode::Char('v').into())),
+            ..count(format!("{} closed", board.closed))
+        });
     }
-    parts
+    all
 }
 
 /// The first row.
-fn head(app: &App, board: &Board, canvas: &mut Canvas<'_>, area: Rect, look: Look) -> HeadHits {
-    let theme = look.theme;
-    let has_projects = !app.spaces.is_empty();
-    let mut parts = counts(app, board);
-    let whole = usize::from(area.width);
-    let label_start = width(" nook ");
+fn head(app: &App, board: &Board, ui: &mut Ui<'_>, row: Rect) {
+    let theme = ui.theme();
+    let mut counts = counts(app, board);
+    // Each has two empty cells before it.
+    let wanted = |counts: &[Count]| -> u16 {
+        let widths = counts.iter().map(|count| 2 + columns(&count.text));
+        widths.sum()
+    };
+    ui.fill(row, Hue::Panel);
+    let mut rest = row.inset();
+    ui.put_next(&mut rest, "nook", theme.bold(Hue::Mauve));
+    rest.take_left(1);
     // Drop the counts from the right until the name of the project has some room.
-    while !parts.is_empty() && whole < label_start + 4 + counts_width(&parts) + 1 {
-        parts.pop();
+    while !counts.is_empty() && rest.width < 2 + wanted(&counts) {
+        counts.pop();
     }
-    let counts = counts_width(&parts);
-    let label_room = whole.saturating_sub(label_start + counts + usize::from(counts > 0) * 2 + 1);
-    // The name of the project keeps some room.
-    let help_room = usize::from(columns(" ? help ")) + 1;
-    let has_help = label_room >= help_room + 4;
-    let label_room = label_room - if has_help { help_room } else { 0 };
-    let row = Rect {
-        height: area.height.min(1),
-        ..area
-    };
-    canvas.fill(row, theme.ground(Hue::Panel));
-    canvas.put(area.x + 1, area.y, "nook", theme.bold(Hue::Mauve));
-    let label_at = area.x + u16::try_from(label_start).unwrap_or(0);
-    let label = fit(&app.spaces.shown().label, label_room);
-    let used = canvas.put(label_at, area.y, &label, theme.bold(Hue::Text));
-    let mut hits = HeadHits {
-        buttons: Vec::new(),
-        opens: Vec::new(),
-    };
-    if has_help {
-        let x = label_at + used + u16::from(used > 0);
-        let width = row.right().saturating_sub(x);
-        let place = Rect { x, width, ..row };
-        let help = [Button::new(KeyCode::Char('?'), "?", "help")];
-        buttons(canvas, look, place, &help, &mut hits.buttons);
-    }
-    if has_projects {
-        hits.opens.push(Rect {
-            x: label_at,
-            width: used,
-            ..row
-        });
-    }
-    let mut x = u16::try_from(whole.saturating_sub(counts + 1)).unwrap_or(0);
-    for (index, (text, style, count)) in parts.iter().enumerate() {
-        if index > 0 {
-            x += 2;
+    let mut at_the_right = rest.take_right(wanted(&counts));
+    for count in counts {
+        at_the_right.take_left(2);
+        let place = ui.put_next(&mut at_the_right, &count.text, count.style);
+        if count.is_filled {
+            ui.canvas.put(place.x - 1, row.y, " ", count.style);
+            ui.canvas.put(place.right(), row.y, " ", count.style);
         }
-        let at = area.x + x;
-        if *count == Count::NeedYou(true) && x > 0 {
-            canvas.put(at - 1, area.y, " ", *style);
-            canvas.put(at + columns(text), area.y, " ", *style);
-        }
-        let width = canvas.put(at, area.y, text, *style);
-        let area = Rect {
-            x: at,
-            width,
-            ..row
-        };
-        match count {
-            Count::Closed => hits.buttons.push((area, KeyCode::Char('v').into())),
-            Count::Elsewhere => hits.opens.push(area),
-            Count::NeedYou(_) | Count::Other => {}
-        }
-        x += width;
+        ui.hits.extend(count.does.map(|does| (place, does)));
     }
-    hits
-}
 
-fn counts_width(parts: &[(String, Style, Count)]) -> usize {
-    let widths = parts.iter().map(|(text, ..)| width(text));
-    widths.sum::<usize>() + 2 * parts.len().saturating_sub(1)
+    let help_width = columns(" ? help ") + 1;
+    let has_help = rest.width >= help_width + 4;
+    let mut name = rest;
+    name.take_right(if has_help { help_width } else { 0 });
+    let name = ui.put(name, &app.spaces.shown().label, theme.bold(Hue::Text));
+    if !app.spaces.is_empty() && !app.list_has_keys() {
+        ui.hits.push((name, Does::OpenProjects));
+    }
+    if has_help {
+        rest.take_left(name.width + u16::from(name.width > 0));
+        let help = Button::new(KeyCode::Char('?'), "?", "help");
+        ui.buttons(rest, &[help]);
+    }
 }
 
 /// What is wrong with the connection, if something is.
@@ -364,9 +310,8 @@ fn has_notice(app: &App) -> bool {
     matches!(app.spaces.shown().link, Link::Lost(_) | Link::OtherVersion)
 }
 
-/// Says in the second row that the tasks may be out of date, also behind an open
-/// task.
-fn notice(app: &App, canvas: &mut Canvas<'_>, area: Rect) {
+/// Says in the second `row` that the tasks may be out of date, also behind an open task.
+fn notice(app: &App, ui: &mut Ui<'_>, mut row: Rect) {
     let notice = match &app.spaces.shown().link {
         Link::Connecting | Link::Live => return,
         Link::Lost(reason) => {
@@ -376,41 +321,29 @@ fn notice(app: &App, canvas: &mut Canvas<'_>, area: Rect) {
                                Open nook again. The tasks may be out of date."
             .to_owned(),
     };
-    let row = Rect {
-        y: area.y + 1,
-        height: 1,
-        ..area
-    };
-    canvas.fill(row, app.theme.ground(Hue::Ground));
-    let room = usize::from(area.width).saturating_sub(1);
-    let style = app.theme.bold(Hue::Red);
-    canvas.put(area.x + 1, row.y, &fit(&notice, room), style);
+    ui.fill(row, Hue::Ground);
+    row.take_left(1);
+    ui.put(row, &notice, ui.theme().bold(Hue::Red));
 }
 
 /// One line in the middle of a board without a task.
-fn empty(app: &mut App, canvas: &mut Canvas<'_>, area: Rect, look: Look) {
-    let text = match app.spaces.shown().link {
-        _ if app.spaces.is_empty() => "No projects yet. n adds one.",
+fn empty(app: &App, ui: &mut Ui<'_>, area: Rect) {
+    let has_projects = !app.spaces.is_empty();
+    let link = &app.spaces.shown().link;
+    let text = match link {
+        _ if !has_projects => "No projects yet. n adds one.",
         Link::Connecting => "Connecting to the nook daemon…",
         Link::Live => "No open tasks.",
         Link::Lost(_) | Link::OtherVersion => return,
     };
     let text = fit(text, usize::from(area.width).saturating_sub(2));
-    let x = area.x + (area.width - columns(&text)) / 2;
-    let y = area.y + area.height / 2;
-    canvas.put(x, y, &text, app.theme.bold(Hue::Text));
-    if app.spaces.shown().link == Link::Live && !app.spaces.is_empty() {
-        let button = [Button::new(KeyCode::Char('n'), "n", "new task")];
+    let middle = area.height / 2;
+    let row = centered(area.row(middle), columns(&text), 1);
+    ui.put(row, &text, ui.theme().bold(Hue::Text));
+    if *link == Link::Live && has_projects && middle + 4 < area.height {
+        let button = Button::new(KeyCode::Char('n'), "n", "new task");
         let width = columns(" n new task ").min(area.width);
-        let row = Rect {
-            x: area.x + (area.width - width) / 2,
-            y: y + 2,
-            width,
-            height: 1,
-        };
-        if row.y + 2 < area.bottom() {
-            buttons(canvas, look, row, &button, &mut app.hits.buttons);
-        }
+        ui.buttons(centered(area.row(middle + 2), width, 1), &[button]);
     }
 }
 
@@ -441,62 +374,31 @@ fn column_widths(total: u16, folded: bool) -> [u16; 4] {
     [queued, working, needs_you, ready]
 }
 
-fn board_of(
-    app: &mut App,
-    board: &Board,
-    now: SystemTime,
-    canvas: &mut Canvas<'_>,
-    area: Rect,
-    look: Look,
-) {
+fn board_of(app: &mut App, board: &Board, ui: &mut Ui<'_>, mut area: Rect) {
     let folded = board.column(Group::Queued).is_empty();
     let widths = column_widths(area.width, folded);
-    let body = area.bottom().saturating_sub(BELOW_BODY);
     let has_box = area.height >= ABOVE_CARDS + CARD_HEIGHT + BOX_HEIGHT + BELOW_BODY;
-    let cards_end = if has_box { body - BOX_HEIGHT } else { body };
-    let mut x = area.x;
+    area.take_top(2);
+    area.take_bottom(BELOW_BODY);
+    let below = if has_box { BOX_HEIGHT } else { 0 };
+    let below = area.take_bottom(below);
     for (group, width) in Group::COLUMNS.into_iter().zip(widths) {
-        let y = area.y + 2;
-        let column = Rect {
-            x,
-            y,
-            width,
-            height: cards_end.saturating_sub(y),
-        };
-        draw_column(app, board, group, now, canvas, column, look);
-        x = x.saturating_add(width);
+        draw_column(app, board.column(group), group, ui, area.take_left(width));
     }
     if has_box && let Some(overview) = app.spaces.shown().selected_task() {
-        let area = Rect {
-            y: cards_end,
-            height: BOX_HEIGHT,
-            ..area
-        };
-        let numbers = box_below(app, overview, canvas, area);
-        app.hits.numbers.extend(numbers);
+        box_below(app, overview, ui, below);
     }
 }
 
-fn draw_column(
-    app: &mut App,
-    board: &Board,
-    group: Group,
-    now: SystemTime,
-    canvas: &mut Canvas<'_>,
-    column: Rect,
-    look: Look,
-) {
-    let theme = look.theme;
-    let ids = board.column(group);
-    let mut canvas = canvas.within(column);
-    app.hits.columns.push((column, group));
+fn draw_column(app: &mut App, ids: &[TaskId], group: Group, ui: &mut Ui<'_>, column: Rect) {
+    let theme = ui.theme();
+    ui.hits.push((column, Does::Column(group)));
+    let mut area = column;
+    area.take_right(1);
+    let mut top = area.take_top(2);
+    top.take_left(1);
+    top.take_right(1);
 
-    let area = Rect {
-        y: column.y + 2,
-        width: column.width.saturating_sub(1),
-        height: column.height.saturating_sub(2),
-        ..column
-    };
     let total = ids.len();
     // Each card has an empty row after it, which the last one does not need.
     let slot = usize::from(CARD_HEIGHT + 1);
@@ -512,29 +414,20 @@ fn draw_column(
         .selected
         .and_then(|id| ids.iter().position(|&other| other == id));
     let scroll = &mut space.scroll[group.column()];
-    let mut first = (*scroll).min(total.saturating_sub(visible));
-    if let Some(at) = at {
-        if at < first {
-            first = at;
-        } else if at >= first + visible {
-            first = at + 1 - visible;
-        }
-    }
+    let first = scrolled(*scroll, at.map(|at| at..=at), visible, total);
     *scroll = first;
 
     let heading = theme.bold(group.hue());
-    let rule_width = column.width.saturating_sub(3);
-    let count = ids.len().to_string();
-    let title = fit(group.title(), usize::from(rule_width));
-    let used = canvas.put(column.x + 1, column.y, &title, heading);
-    if rule_width > used + columns(&count) {
-        let x = column.x + 1 + rule_width - columns(&count);
-        canvas.put(x, column.y, &count, heading);
-    }
-    let above = format!("↑{first}");
-    if first > 0 && rule_width > used + columns(&above) + columns(&count) + 1 {
-        let dim = theme.fg(Hue::Dim);
-        canvas.put(column.x + 2 + used, column.y, &above, dim);
+    let mut row = top.row(0);
+    ui.put_next(&mut row, group.title(), heading);
+    let count = total.to_string();
+    if row.width > columns(&count) {
+        ui.put_last(&mut row, &count, heading);
+        row.take_left(1);
+        let above = format!("↑{first}");
+        if first > 0 && row.width > columns(&above) {
+            ui.put(row, &above, theme.fg(Hue::Dim));
+        }
     }
     let rule = if group == Group::NeedsYou {
         "━"
@@ -542,90 +435,72 @@ fn draw_column(
         "─"
     };
     let style = theme.fg(group.hue());
-    canvas.repeat(column.x + 1, column.y + 1, rule, rule_width, style);
+    let mut ui = ui.within(column);
+    ui.canvas.repeat(top.x, top.y + 1, rule, top.width, style);
 
-    let mut canvas = canvas.within(area);
+    let mut ui = ui.within(area);
     let mut y = area.y;
     for &id in ids.iter().skip(first).take(visible) {
-        let Some(overview) = app.spaces.shown().live.task(id) else {
+        let space = app.spaces.shown();
+        let Some(overview) = space.live.task(id) else {
             continue;
         };
-        let card_area = Rect {
+        let card = Rect {
             y,
             height: CARD_HEIGHT,
             ..area
         };
-        let chosen = app.spaces.shown().selected == Some(id) && !has_keys;
-        let numbers = card::draw(&mut canvas, card_area, overview, chosen, now, look);
-        app.hits.numbers.extend(numbers);
-        app.hits.cards.push((card_area.intersection(area), id));
+        ui.hits.push((card.intersection(area), Does::Task(id)));
+        let chosen = space.selected == Some(id) && !has_keys;
+        card::draw(&mut ui, card, overview, chosen, app.clock);
         y += CARD_HEIGHT + 1;
     }
     let below = total - first - visible;
     if below > 0 {
         let more = format!("↓ {below} more");
-        canvas.put(area.x + 2, y - 1, &more, theme.fg(Hue::Dim));
+        let dim = theme.fg(Hue::Dim);
+        ui.canvas.put(area.x + 2, y - 1, &more, dim);
     }
 }
 
-/// The box under the board with more of the chosen task. Returns the numbers in it that
-/// can be clicked.
-fn box_below(app: &App, overview: &Task, canvas: &mut Canvas<'_>, area: Rect) -> NumberHits {
-    let mut numbers = NumberHits::new();
-    let look = app.look();
-    let theme = app.theme;
-    let hue = hue_of(overview);
-    let mut canvas = canvas.within(area);
-    canvas.fill(area, theme.ground(Hue::Panel));
+/// The box under the board with more of the chosen task.
+fn box_below(app: &App, overview: &Task, ui: &mut Ui<'_>, area: Rect) {
+    let theme = ui.theme();
+    let hue = Standing::of(overview).hue;
+    ui.fill(area, Hue::Panel);
     let room = usize::from(area.width).saturating_sub(6);
     let heading = fit(&format!("{} {}", overview.id, title(overview)), room);
-    let heading = (&*heading, theme.bold(hue));
-    titled(&mut canvas, area, &THIN, theme.fg(hue), heading);
-    let inner = Rect {
-        x: area.x + 2,
-        y: area.y + 1,
-        width: area.width.saturating_sub(5),
-        height: area.height - 2,
-    };
-    let room = usize::from(inner.width);
+    let mut inner = ui.titled(area, (&THIN, theme.fg(hue)), (&heading, hue));
+    inner.take_left(1);
+    inner.take_right(2);
     let results = app.glance();
-    let has_signals = results.is_some_and(|results| !results.details.signals.is_empty());
+    let top = inner.take_top(2);
     match results {
-        Some(results) if has_signals => signals(app, results, &mut canvas, inner),
+        Some(results) if !results.details.signals.is_empty() => signals(app, results, ui, top),
         _ => {
             let [_, style] = text_styles(theme, overview, false);
-            for (line, y) in wrap(&reason(overview, app.clock), room, 2)
-                .iter()
-                .zip(inner.y..)
-            {
-                canvas.put(inner.x, y, line, style);
-                let line = (inner.x, y, line.as_str());
-                link_in_reason(&mut canvas, look, line, overview, &mut numbers);
+            let pull_request = Numbered::in_reason(overview);
+            let lines = wrap(&reason(overview, app.clock), top.width.into(), 2);
+            for (line, mut row) in lines.iter().zip(top.rows()) {
+                ui.put_linked(&mut row, line, style, pull_request.as_ref());
             }
         }
     }
-    let row = Rect {
-        y: inner.y + 2,
-        height: 1,
-        ..inner
-    };
-    gates(overview, results, look, &mut canvas, row);
-    let asked = overview.prompt.as_deref().unwrap_or("not recorded");
-    let dim = theme.fg(Hue::Dim);
-    let issue = overview.issue.as_ref();
-    let issue = issue.map_or(String::new(), |issue| format!("issue #{}  ", issue.number));
-    let used = canvas.put(inner.x, inner.y + 3, &issue, theme.fg(Hue::Blue));
-    if let Some(number) = Numbered::issue_of(overview) {
-        let issue = (inner.x, inner.y + 3, issue.as_str());
-        link(&mut canvas, look, issue, &number, &mut numbers);
+    if let Some(results) = results {
+        gates(overview, results, ui, inner.row(0));
     }
-    let room = room.saturating_sub(usize::from(used));
-    canvas.put(inner.x + used, inner.y + 3, &fit(asked, room), dim);
-    numbers
+    let mut row = inner.row(1);
+    if let Some(issue) = Numbered::issue_of(overview) {
+        ui.put_linked(&mut row, &issue.name(), theme.fg(Hue::Blue), Some(&issue));
+        row.take_left(2);
+    }
+    let asked = overview.prompt.as_deref().unwrap_or("not recorded");
+    ui.put(row, asked, theme.fg(Hue::Dim));
 }
 
 /// The signals in two rows, with `…` at the end if there are more.
-fn signals(app: &App, results: &Results, canvas: &mut Canvas<'_>, area: Rect) {
+fn signals(app: &App, results: &Results, ui: &mut Ui<'_>, area: Rect) {
+    let canvas = &mut ui.canvas;
     let theme = app.theme;
     let dim = theme.fg(Hue::Dim);
     let end = area.right().saturating_sub(2);
@@ -743,15 +618,8 @@ fn gates_of<'a>(overview: &'a Task, results: &'a Results, motion: Motion) -> Vec
 /// The gates of the last run, and at the right how much the task changed. If there
 /// is no room for all gates, those that passed are counted, and then those that did not
 /// run.
-fn gates(
-    overview: &Task,
-    results: Option<&Results>,
-    look: Look,
-    canvas: &mut Canvas<'_>,
-    row: Rect,
-) {
-    let Some(results) = results else { return };
-    let (theme, motion) = (look.theme, look.motion);
+fn gates(overview: &Task, results: &Results, ui: &mut Ui<'_>, mut row: Rect) {
+    let theme = ui.theme();
     let details = &results.details;
     let dim = theme.fg(Hue::Dim);
     let count = |count: usize, name: &str| {
@@ -767,15 +635,15 @@ fn gates(
         ),
         (Some(diff), Err(_)) => count(diff.files.len(), "file"),
     };
-    let at = row.right().saturating_sub(columns(&changed));
-    canvas.put(at, row.y, &changed, dim);
+    ui.put_last(&mut row, &changed, dim);
+    row.take_right(2);
+    let room = usize::from(row.width);
+    ui.put_next(&mut row, "gates", dim);
+    row.take_left(2);
 
-    let mut all = gates_of(overview, results, motion);
-    let room = usize::from(at.saturating_sub(row.x + 2));
-    let mut x = row.x + canvas.put(row.x, row.y, "gates", dim) + 2;
+    let mut all = gates_of(overview, results, ui.look.motion);
     if all.is_empty() {
-        let text = fit("none has run", room.saturating_sub(7));
-        canvas.put(x, row.y, &text, dim);
+        ui.put(row, "none has run", dim);
         return;
     }
     let total = all.len();
@@ -792,16 +660,18 @@ fn gates(
         all.remove(last.unwrap_or(0));
     }
     for gate in &all {
-        let left = usize::from(at.saturating_sub(x + 4));
+        let left = usize::from(row.width.saturating_sub(2));
         let left = left.saturating_sub(room_for_more(all.len()));
         // A long name leaves the room to what is said after it.
         let name = fit(gate.name, left.saturating_sub(width(&gate.more)));
         let text = fit(&format!("{name}{}", gate.more), left);
         let text = format!("{} {text}", gate.mark);
-        x += canvas.put(x, row.y, &text, theme.fg(gate.hue)) + 2;
+        ui.put_next(&mut row, &text, theme.fg(gate.hue));
+        row.take_left(2);
     }
     if all.len() < total {
-        canvas.put(x, row.y, &format!("+{} more", total - all.len()), dim);
+        let more = format!("+{} more", total - all.len());
+        ui.canvas.put(row.x, row.y, &more, dim);
     }
 }
 
@@ -811,22 +681,13 @@ enum Row {
     Task(TaskId),
 }
 
-fn list(
-    app: &mut App,
-    board: &Board,
-    now: SystemTime,
-    canvas: &mut Canvas<'_>,
-    area: Rect,
-    look: Look,
-) {
-    let theme = look.theme;
+fn list(app: &mut App, board: &Board, ui: &mut Ui<'_>, mut area: Rect) {
+    let theme = ui.theme();
+    let dim = theme.fg(Hue::Dim);
     let has_keys = app.list_has_keys();
-    let above = 1 + u16::from(has_notice(app));
-    let body = Rect {
-        y: area.y + above,
-        height: area.height.saturating_sub(above + BELOW_BODY),
-        ..area
-    };
+    area.take_top(1 + u16::from(has_notice(app)));
+    area.take_bottom(BELOW_BODY);
+    ui.hits.push((area, Does::List));
     let mut rows = Vec::new();
     for group in Group::LIST {
         let ids = board.column(group);
@@ -836,75 +697,65 @@ fn list(
         }
     }
     let total = rows.len();
-    let height = usize::from(body.height);
+    let height = usize::from(area.height);
     let visible = if total <= height {
         total
     } else {
         height.saturating_sub(1)
     };
+    let space = app.spaces.shown_mut();
     let at = rows
         .iter()
-        .position(|row| matches!(row, Row::Task(id) if app.spaces.shown().selected == Some(*id)));
-    let mut first = app
-        .spaces
-        .shown()
-        .list_scroll
-        .min(total.saturating_sub(visible));
-    if let Some(at) = at {
-        if at < first {
-            first = at;
-        } else if at >= first + visible {
-            first = at + 1 - visible;
-        }
-        // The heading of the group goes with its first task.
-        if first > 0 && at == first && matches!(rows[first - 1], Row::Heading(..)) {
-            first -= 1;
-        }
+        .position(|row| matches!(row, Row::Task(id) if space.selected == Some(*id)));
+    let kept = at.map(|at| at..=at);
+    let mut first = scrolled(space.list_scroll, kept, visible, total);
+    // The heading of the group goes with its first task.
+    if first > 0 && at == Some(first) && matches!(rows[first - 1], Row::Heading(..)) {
+        first -= 1;
     }
-    app.spaces.shown_mut().list_scroll = first;
-    app.hits.list = Some(body);
+    space.list_scroll = first;
 
-    let widths = {
-        let tasks = || app.spaces.shown().live.tasks();
-        let ids = tasks().map(|overview| overview.id.to_string().len());
-        let ages = tasks().map(|overview| width(&age(overview.state_since, now)));
-        (ids.max().unwrap_or(1), ages.max().unwrap_or(2))
-    };
-    let dim = theme.fg(Hue::Dim);
-    let mut canvas = canvas.within(body);
-    for (row, y) in rows.iter().skip(first).take(visible).zip(body.y..) {
-        match row {
+    let space = app.spaces.shown();
+    let widths = widths(space.live.tasks(), app.clock);
+    let mut lines = area.rows();
+    for (row, mut line) in rows.iter().skip(first).take(visible).zip(&mut lines) {
+        match *row {
             Row::Heading(group, count) => {
-                let title = fit(group.title(), usize::from(body.width).saturating_sub(1));
-                let used = canvas.put(body.x + 1, y, &title, theme.bold(group.hue()));
-                canvas.put(body.x + 2 + used, y, &count.to_string(), dim);
+                line.take_left(1);
+                ui.put_next(&mut line, group.title(), theme.bold(group.hue()));
+                line.take_left(1);
+                ui.put(line, &count.to_string(), dim);
             }
             Row::Task(id) => {
-                let Some(overview) = app.spaces.shown().live.task(*id) else {
+                let Some(overview) = space.live.task(id) else {
                     continue;
                 };
-                let chosen = app.spaces.shown().selected == Some(*id) && !has_keys;
-                let row = Rect {
-                    y,
-                    height: 1,
-                    ..body
-                };
-                let numbers = task_row(&mut canvas, row, overview, chosen, widths, now, look);
-                app.hits.numbers.extend(numbers);
-                app.hits.cards.push((row, *id));
+                ui.hits.push((line, Does::Task(id)));
+                let chosen = space.selected == Some(id) && !has_keys;
+                task_row(ui, line, overview, chosen, widths, app.clock);
             }
         }
     }
-    if visible < total {
+    if visible < total
+        && let Some(mut line) = lines.next()
+    {
         let tasks = |rows: &[Row]| {
             let tasks = rows.iter().filter(|row| matches!(row, Row::Task(_)));
             tasks.count()
         };
         let (above, below) = (tasks(&rows[..first]), tasks(&rows[first + visible..]));
-        let y = body.y + u16::try_from(visible).unwrap_or(0);
-        let more = fit(&more(above, below), usize::from(body.width));
-        canvas.put(body.x + 1, y, &more, dim);
+        line.take_left(1);
+        ui.put(line, &more(above, below), dim);
     }
+}
+
+/// How wide the longest number and the longest age of `tasks` are.
+pub(crate) fn widths<'a>(tasks: impl Iterator<Item = &'a Task>, now: SystemTime) -> (usize, usize) {
+    tasks.fold((1, 2), |(id, longest), overview| {
+        let number = width(&overview.id.to_string());
+        let age = width(&age(overview.state_since, now));
+        (id.max(number), longest.max(age))
+    })
 }
 
 /// `↑ 2  ↓ 3 more`
@@ -919,76 +770,67 @@ pub(crate) fn more(above: usize, below: usize) -> String {
     format!("{} more", parts.join("  "))
 }
 
-/// A task in the list. Returns the numbers in its row that can be clicked.
+/// A task in the list.
 fn task_row(
-    canvas: &mut Canvas<'_>,
+    ui: &mut Ui<'_>,
     area: Rect,
     overview: &Task,
     chosen: bool,
     (id_width, age_width): (usize, usize),
     now: SystemTime,
-    look: Look,
-) -> NumberHits {
-    let mut numbers = NumberHits::new();
-    let theme = look.theme;
-    let hue = hue_of(overview);
+) {
+    let theme = ui.theme();
+    let Standing { mark, hue, .. } = Standing::of(overview);
     let dim = theme.fg(Hue::Dim);
     let whole = usize::from(area.width);
-    let (x, y) = (area.x, area.y);
-    let cell = |at: usize| x + u16::try_from(at).unwrap_or(0);
-    row_ground(canvas, look, area, chosen);
-    if chosen {
-        canvas.put(x + 1, y, "▌", theme.fg(hue));
-    }
-    let mark = look.motion.symbol(mark(overview));
-    canvas.put(x + 2, y, mark, theme.bold(hue));
-    let id = format!("{:>id_width$}", overview.id);
-    canvas.put(x + 4, y, &id, dim);
-
+    // Where the title begins.
     let start = 5 + id_width.max(3);
-    let rest = whole.saturating_sub(start);
-    let end = if rest >= age_width + 6 {
-        whole - age_width - 1
-    } else {
-        whole
-    };
-    let room = end.saturating_sub(start);
+    let mut rest = area;
+    ui.row_ground(area, chosen);
+    if whole >= start + age_width + 6 {
+        let age = format!("{:>age_width$} ", age(overview.state_since, now));
+        ui.put(rest.take_right(columns(&age)), &age, dim);
+    }
+    let room = usize::from(rest.width).saturating_sub(start);
     let title_width = if room >= 30 {
         (whole * 52 / 100).saturating_sub(start)
     } else {
         room
     };
-    let issue = overview.issue.as_ref();
-    let issue = issue.map_or(String::new(), |issue| format!("#{}", issue.number));
+    let mut left = rest.take_left(u16::try_from(start + title_width).unwrap_or(u16::MAX));
+
+    left.take_left(1);
+    if chosen {
+        ui.put(left, "▌", theme.fg(hue));
+    }
+    left.take_left(1);
+    let mark = ui.look.motion.symbol(mark);
+    ui.put_next(&mut left, mark, theme.bold(hue));
+    left.take_left(1);
+    let id = format!("{:>id_width$}", overview.id);
+    ui.put_next(&mut left, &id, dim);
     // The issue takes its room from the title of its row alone, so that the others
     // stay where they are. A line separates the two numbers, as on a card.
-    let title_at = 4 + id_width + 3 + width(&issue) + 1;
-    let title_at = if !issue.is_empty() && title_at + TITLE_BESIDE_ISSUE <= start + title_width {
-        canvas.put(cell(4 + id_width + 1), y, "─", theme.fg(Hue::Line));
-        let at = cell(4 + id_width + 3);
-        canvas.put(at, y, &issue, dim);
-        if let Some(number) = Numbered::issue_of(overview) {
-            link(canvas, look, (at, y, &issue), &number, &mut numbers);
-        }
-        title_at
+    let issue = overview.issue.as_ref();
+    let issue = issue.map(|issue| format!("#{}", issue.number));
+    let with_issue = issue.filter(|it| 4 + width(it) + TITLE_BESIDE_ISSUE <= left.width.into());
+    if let Some(issue) = with_issue {
+        left.take_left(1);
+        ui.put_next(&mut left, "─", theme.fg(Hue::Line));
+        left.take_left(1);
+        let to = Numbered::issue_of(overview);
+        ui.put_linked(&mut left, &issue, dim, to.as_ref());
+        left.take_left(1);
     } else {
-        start
-    };
+        // A short number leaves its room empty.
+        left.take_left(if id_width < 3 { 4 - columns(&id) } else { 1 });
+    }
     let [title_style, reason_style] = text_styles(theme, overview, chosen);
-    let text = fit(title(overview), start + title_width - title_at);
-    canvas.put(cell(title_at), y, &text, title_style);
-    let reason_at = start + title_width + 1;
-    if reason_at < end {
-        let text = fit_reason(overview, now, end - 1 - reason_at, true);
-        canvas.put(cell(reason_at), y, &text, reason_style);
-        let reason = (cell(reason_at), y, text.as_str());
-        link_in_reason(canvas, look, reason, overview, &mut numbers);
-    }
-    if end < whole {
-        let age = format!("{:>age_width$}", age(overview.state_since, now));
-        canvas.put(cell(end), y, &age, dim);
-    }
-    numbers
+    ui.put(left, title(overview), title_style);
+    let mut right = rest.inset();
+    let reason = fit_reason(overview, now, right.width.into(), true);
+    let to = Numbered::in_reason(overview);
+    ui.put_linked(&mut right, &reason, reason_style, to.as_ref());
 }
 
 /// What can be done on the board.
@@ -1014,8 +856,9 @@ fn buttons_of(app: &App, board: &Board) -> Vec<Button> {
 
 /// Draws what is said above the `last` row, from `left` cells in, or the field in
 /// it. Returns where the cursor belongs, if a field is open.
-fn bottom(app: &mut App, canvas: &mut Canvas<'_>, last: Rect, left: u16) -> Option<(u16, u16)> {
+fn bottom(app: &mut App, ui: &mut Ui<'_>, last: Rect, left: u16) -> Option<(u16, u16)> {
     let theme = app.theme;
+    let canvas = &mut ui.canvas;
     // What goes away on its own is not where what stays is.
     let at_the_right = matches!(app.bottom, Bottom::Done { .. });
     let mut say = |text: &str, hue| {
@@ -1085,6 +928,7 @@ mod tests {
     use crate::fixtures::*;
     use crate::reader::Results;
     use crate::theme::Scheme;
+    use crate::ui::Does;
 
     fn lines(app: &mut App, width: u16, height: u16) -> Vec<String> {
         text(&render(app, width, height))
@@ -1565,7 +1409,9 @@ mod tests {
                 .collect();
             let mut app = app(Scheme::Plain, tasks);
             render(&mut app, 120, 34);
-            app.hits.columns.clone()
+            let places = app.hits.places.into_iter();
+            let columns = places.filter(|(_, does)| matches!(does, Does::Column(_)));
+            columns.collect::<Vec<_>>()
         };
         let (runs, failed, passed) = (TaskState::Running, TaskState::Failed, TaskState::Passed);
 
@@ -1605,7 +1451,7 @@ mod tests {
 
             let mut seen = std::collections::BTreeSet::new();
             let mut chosen = Vec::new();
-            let cards = app.hits.cards.clone();
+            let cards = app.hits.tasks();
             assert_eq!(cards.len(), 8);
             for (area, id) in &cards {
                 let rows = (area.y..area.bottom()).map(|y| {
@@ -1629,11 +1475,9 @@ mod tests {
             for (key, pane) in [('h', Pane::List), ('l', Pane::Text)] {
                 app.event(Event::Key(KeyCode::Char(key).into()));
                 let buffer = render(&mut app, width, height);
-                let hits = app.hits.dialog.as_ref().unwrap();
-                for (area, has_the_keys) in [
-                    (hits.list, pane == Pane::List),
-                    (hits.text, pane == Pane::Text),
-                ] {
+                for other in [Pane::List, Pane::Text] {
+                    let area = app.hits.place(&Does::Pane(other)).unwrap();
+                    let has_the_keys = pane == other;
                     let corner = buffer[(area.x, area.y)].modifier;
                     assert_eq!(corner.contains(Modifier::BOLD), has_the_keys);
                     assert_eq!(corner.contains(Modifier::DIM), !has_the_keys);
@@ -1646,7 +1490,7 @@ mod tests {
     fn what_is_under_the_pointer_is_lighter() {
         let mut app = app(Scheme::Dark, vec![task(1, TaskState::Running, "", 1)]);
         render(&mut app, 120, 34);
-        let &(button, _) = app.hits.buttons.last().unwrap();
+        let &(button, _) = app.hits.buttons().last().unwrap();
         let ground = |app: &mut App, x, y| {
             app.event(Event::Mouse(MouseEvent {
                 kind: MouseEventKind::Moved,
@@ -1773,7 +1617,7 @@ mod tests {
                         );
                     }
                 }
-                for &(area, id) in &app.hits.cards {
+                for (area, id) in app.hits.tasks() {
                     if app.layout != crate::app::Layout::Columns || area.height != 4 {
                         continue;
                     }

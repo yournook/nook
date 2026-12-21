@@ -12,17 +12,18 @@ use ratatui::style::{Modifier, Style};
 
 use crate::action::{Action, is_cancelled_by_dropping};
 use crate::app::App;
-use crate::canvas::{Canvas, THIN};
+use crate::canvas::Canvas;
 use crate::card::title;
 use crate::details::{fit_about, kind_of, was_looked_at};
 use crate::field::Field;
 use crate::form::{Form, Known, Purpose, Row, sentence};
 use crate::issues::Way;
 use crate::issues_view;
-use crate::number::{Numbered, link, link_in_title};
-use crate::parts::{Button, Look, buttons, columns, cross, titled};
+use crate::number::{Numbered, link};
+use crate::parts::{Button, Look, buttons, columns};
 use crate::text::{fit, fit_end, width, wrap, wrap_words};
 use crate::theme::{Hue, Theme};
+use crate::ui::{Does, Ui};
 
 /// How wide a dialog is at most.
 pub(crate) const WIDTH: u16 = 76;
@@ -30,7 +31,7 @@ pub(crate) const WIDTH: u16 = 76;
 /// Where the value of a row with a name begins.
 pub(crate) const VALUE_AT: u16 = 8;
 
-/// How many rows an error can take.
+/// How many rows an error has at least.
 const ERROR_ROWS: usize = 3;
 
 /// How many rows there are for what a pull request lacks.
@@ -49,22 +50,6 @@ pub(crate) fn centered(screen: Rect, width: u16, height: u16) -> Rect {
     }
 }
 
-/// Where the parts of the dialog were drawn the last time, for the mouse.
-#[derive(Debug, Default)]
-pub(crate) struct FormHits {
-    pub(crate) frame: Rect,
-    pub(crate) cross: Rect,
-    pub(crate) rows: Vec<(Rect, Row)>,
-    /// The agents that can be chosen, by name.
-    pub(crate) agents: Vec<(Rect, String)>,
-    /// How a pull request can be merged.
-    pub(crate) methods: Vec<(Rect, MergeMethod)>,
-    /// The tabs of a new task. The flag is whether it is the one with the issues.
-    pub(crate) tabs: Vec<(Rect, bool)>,
-    /// The issues, with their places among those that match.
-    pub(crate) issues: Vec<(Rect, usize)>,
-}
-
 /// What a dialog says above its field.
 #[derive(Default)]
 struct Says {
@@ -77,33 +62,31 @@ struct Says {
 
 /// Draws the open dialog of `app` in the middle of `screen`. Returns where the
 /// cursor belongs, if it has a field.
-pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) -> Option<(u16, u16)> {
+pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16, u16)> {
     let mut form = app.form.take()?;
+    let places = ui.hits.len();
     let cursor = if form.way == Way::Pick {
-        issues_view::draw(app, &mut form, canvas, screen)
+        issues_view::draw(app, &mut form, ui, screen)
     } else {
-        draw_form(app, &mut form, canvas, screen)
+        draw_form(app, &mut form, ui, screen)
     };
-    // Without room for a dialog, nothing was shown.
-    let task = form.task().filter(|_| app.hits.form.is_some());
+    // Without room for a dialog, nothing was shown, and it has no places.
+    let task = form.task().filter(|_| ui.hits.len() > places);
     form.pull_request.is_shown = task.is_some() && form.pull_request.plan.is_some();
     form.merge.is_shown = task.is_some() && form.merge.plan.is_some();
     form.fix.is_shown = task.is_some() && form.fix.plan.is_some();
     form.issue.is_shown = task.is_some() && form.issue.draft.is_some();
     form.shown = task
         .filter(|&task| matches!(app.known(task), Known::Results(_)))
-        .and_then(|task| app.known_revision(task));
+        .and_then(|task| app.reading_of(task))
+        .map(|reading| reading.revision);
     app.form = Some(form);
     cursor
 }
 
+/// Returns where the cursor belongs, if the dialog has room and a field.
 #[expect(clippy::too_many_lines, reason = "it lays out every part of a dialog")]
-fn draw_form(
-    app: &mut App,
-    form: &mut Form,
-    canvas: &mut Canvas<'_>,
-    screen: Rect,
-) -> Option<(u16, u16)> {
+fn draw_form(app: &mut App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16, u16)> {
     let look = app.look_on_top();
     let theme = look.theme;
     let (hue, _) = main_button(app, form);
@@ -113,10 +96,6 @@ fn draw_form(
         return None;
     }
     let says = says(app, form, theme, room);
-    let error = match &form.error {
-        Some(error) => wrap(error, room, ERROR_ROWS),
-        None => vec![String::new()],
-    };
     let field_rows = field_rows(form, frame_width);
     let more_rows = match form.rows() {
         // There is no field above it.
@@ -125,6 +104,17 @@ fn draw_form(
         all => u16::try_from(all.len()).unwrap_or(0),
     };
     let len = |lines: usize| u16::try_from(lines).unwrap_or(u16::MAX);
+    // The error has the rows that the reasons and the field can do without.
+    let least = match says.reasons.len() {
+        0 => field_rows.min(1),
+        _ => field_rows + 1,
+    };
+    let least = len(says.before.len() + says.after.len()) + more_rows + 4 + least;
+    let error_rows = usize::from(screen.height.saturating_sub(least)).max(ERROR_ROWS);
+    let error = match &form.error {
+        Some(error) => wrap(error, room, error_rows),
+        None => vec![String::new()],
+    };
     // The border, an empty row, the error, and the buttons.
     let fixed = len(says.before.len() + says.after.len() + error.len()) + more_rows + 4;
     let most = screen.height.saturating_sub(fixed);
@@ -140,21 +130,10 @@ fn draw_form(
         width: frame_width,
         height,
     };
-    let mut canvas = canvas.within(frame);
-    canvas.fill(frame, theme.ground(Hue::Panel));
-    let heading = (says.title.as_str(), theme.bold(hue));
-    titled(&mut canvas, frame, &THIN, theme.edge(hue), heading);
+    let mut ui = ui.within(frame);
     let number = numbered(app, form);
-    if let Some(number) = &number {
-        let title = (frame, says.title.as_str());
-        let numbers = &mut app.hits.numbers;
-        link_in_title(&mut canvas, look, title, number, numbers);
-    }
-    let mut hits = FormHits {
-        frame,
-        cross: cross(&mut canvas, look, frame),
-        ..FormHits::default()
-    };
+    ui.form(screen, frame, (&says.title, hue), number.as_ref());
+    let Ui { canvas, hits, .. } = &mut ui;
 
     let row = |y: u16, height: u16| Rect {
         x: frame.x + 2,
@@ -179,16 +158,16 @@ fn draw_form(
             let names_it = line.starts_with(FROM_ISSUE) || line.starts_with(INTO_NUMBER);
             if let Some(number) = number.as_ref().filter(|_| names_it) {
                 let line = (frame.x + 2, y, line.as_str());
-                link(&mut canvas, look, line, number, &mut app.hits.numbers);
+                link(&mut canvas, look, line, number, hits);
             }
             y += 1;
         }
         if form.purpose == Purpose::New {
             let tabs = row(frame.y + 1, 1);
-            issues_view::tabs(&mut canvas, look, tabs, form.way != Way::Write, &mut hits);
+            issues_view::tabs(&mut canvas, look, tabs, form.way != Way::Write, hits);
         }
         if form.rows().contains(&Row::Title) {
-            cursor = title_row(form, &mut canvas, theme, row(y, 1), &mut hits);
+            cursor = title_row(form, &mut canvas, theme, row(y, 1), hits);
             y += 2;
         }
         form.scroll = form.scroll.min(hidden);
@@ -200,7 +179,7 @@ fn draw_form(
         }
         if field_rows > 0 {
             let area = row(y, field_rows);
-            hits.rows.push((area, Row::Text));
+            hits.push((area, Does::Row(Row::Text)));
             let has_the_keys = form.row == Some(Row::Text);
             let at = field(&mut canvas, theme, area, &mut form.text, "");
             cursor = at.filter(|_| has_the_keys).or(cursor);
@@ -210,19 +189,18 @@ fn draw_form(
             height: errors_at.saturating_sub(y),
             ..row(y, 1)
         };
-        cursor = named_rows(app, form, &mut canvas, look, below, &mut hits).or(cursor);
+        cursor = named_rows(app, form, &mut canvas, look, below, hits).or(cursor);
     }
     if hidden > 0 {
-        scroll_hint(&mut canvas, frame, form.scroll, hidden, theme);
+        scroll_hint(canvas, frame, form.scroll, hidden, theme);
     }
     for (line, y) in error.iter().zip(errors_at..) {
         canvas.put(frame.x + 2, y, line, theme.bold(Hue::Red));
     }
-    last_row(app, form, &mut canvas, look, row(buttons_at, 1));
+    last_row(app, form, (canvas, look, hits), row(buttons_at, 1));
     if form.sending {
         cursor = None;
     }
-    app.hits.form = Some(hits);
     cursor
 }
 
@@ -241,9 +219,9 @@ fn title_row(
     canvas: &mut Canvas<'_>,
     theme: Theme,
     area: Rect,
-    hits: &mut FormHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) -> Option<(u16, u16)> {
-    hits.rows.push((area, Row::Title));
+    hits.push((area, Does::Row(Row::Title)));
     let has_the_keys = form.row == Some(Row::Title);
     let style = if has_the_keys {
         theme.bold(Hue::Yellow)
@@ -302,7 +280,7 @@ fn named_rows(
     canvas: &mut Canvas<'_>,
     look: Look,
     rows: Rect,
-    hits: &mut FormHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) -> Option<(u16, u16)> {
     let theme = look.theme;
     let mut cursor = None;
@@ -315,7 +293,7 @@ fn named_rows(
             height: 1,
             ..rows
         };
-        hits.rows.push((area, which));
+        hits.push((area, Does::Row(which)));
         let name = match which {
             Row::Text | Row::Talk | Row::Find | Row::Title => "",
             Row::Draft if form.pull_request.draft => "[x] Open it as a draft",
@@ -376,7 +354,12 @@ fn named_rows(
 }
 
 /// Draws the buttons and the keys of the dialog, or that it waits for the daemon.
-fn last_row(app: &mut App, form: &Form, canvas: &mut Canvas<'_>, look: Look, last: Rect) {
+fn last_row(
+    app: &mut App,
+    form: &Form,
+    (canvas, look, hits): (&mut Canvas<'_>, Look, &mut Vec<(Rect, Does)>),
+    last: Rect,
+) {
     let theme = look.theme;
     let (hue, verb) = main_button(app, form);
     if form.sending {
@@ -395,7 +378,7 @@ fn last_row(app: &mut App, form: &Form, canvas: &mut Canvas<'_>, look: Look, las
             all.extend(fix_buttons(app, form));
         }
         all.push(Button::new(KeyCode::Esc, "esc", "cancel"));
-        let used = buttons(canvas, look, last, &all, &mut app.hits.buttons);
+        let used = buttons(canvas, look, last, &all, hits);
         let hint = hint(app, form);
         let room = usize::from(last.width.saturating_sub(used + 1));
         let hint = fit(&hint, room);
@@ -498,7 +481,7 @@ fn agents(
     canvas: &mut Canvas<'_>,
     look: Look,
     area: Rect,
-    hits: &mut FormHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) {
     let theme = look.theme;
     let names = match &form.agents {
@@ -540,7 +523,7 @@ fn agents(
             break;
         }
         draw_chip(canvas, look, chip_area, chip, Some(index) == at);
-        hits.agents.push((chip_area, names[index].clone()));
+        hits.push((chip_area, Does::Agent(names[index].clone())));
         x += chip_area.width + 1;
     }
 }
@@ -569,7 +552,13 @@ fn method_name(method: MergeMethod) -> &'static str {
 }
 
 /// The ways to merge to choose from, which fit into every dialog.
-fn methods(form: &Form, canvas: &mut Canvas<'_>, look: Look, area: Rect, hits: &mut FormHits) {
+fn methods(
+    form: &Form,
+    canvas: &mut Canvas<'_>,
+    look: Look,
+    area: Rect,
+    hits: &mut Vec<(Rect, Does)>,
+) {
     let marked = form.merge.at();
     let mut x = area.x;
     for (index, &method) in form.merge.methods().iter().enumerate() {
@@ -580,7 +569,7 @@ fn methods(form: &Form, canvas: &mut Canvas<'_>, look: Look, area: Rect, hits: &
             ..area
         };
         draw_chip(canvas, look, chip_area, &chip, index == marked);
-        hits.methods.push((chip_area, method));
+        hits.push((chip_area, Does::Method(method)));
         x += chip_area.width + 1;
     }
 }

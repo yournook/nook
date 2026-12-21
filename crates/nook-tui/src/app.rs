@@ -11,34 +11,31 @@ use nook_core::protocol::{Response, TaskActivity};
 use nook_core::subscription::LiveTasks;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::usage::Usage;
-use ratatui::layout::{Position, Rect};
+use ratatui::layout::Position;
 
 use crate::asker::Ask;
-use crate::card::{reason, waits_on_pull_request};
+use crate::card::{Standing, reason, waits_on_pull_request};
 use crate::clipboard::Clipboard;
-use crate::closed::{Closed, ClosedHits, closed_tasks};
+use crate::closed::{Closed, closed_tasks};
 use crate::details::Details;
-use crate::dialog::DialogHits;
 use crate::field::Field;
 use crate::form::Form;
-use crate::form_view::FormHits;
-use crate::help::{HelpHits, Topic};
+use crate::help::Topic;
 use crate::motion::Motion;
 use crate::notify::Notifier;
-use crate::number::{NumberDialog, NumberDialogHits, NumberHits};
-use crate::parts::{ButtonHits, Look};
+use crate::number::NumberDialog;
+use crate::parts::Look;
 use crate::project_form::ProjectForm;
-use crate::project_form_view::ProjectFormHits;
-use crate::projects::{ProjectHits, ProjectList};
-use crate::reader::{Read, Results, Wanted};
+use crate::projects::ProjectList;
+use crate::reader::{Read, Reading, Results, Wanted};
 use crate::select::{Press, Selection};
 use crate::session::Command;
 use crate::space::{Spaces, ToFollow};
-use crate::talk::{Talk, TalkHits};
+use crate::talk::Talk;
 use crate::terminal::Keyboard;
 use crate::text::fold;
 use crate::theme::{Hue, Theme};
-use crate::usage::UsageHits;
+use crate::ui::Hits;
 
 /// The width from which the board has four columns. Below it, there is one
 /// list.
@@ -86,23 +83,6 @@ impl Group {
     /// through all tasks.
     pub(crate) const LIST: [Self; 4] = [Self::NeedsYou, Self::Working, Self::Queued, Self::Ready];
 
-    /// The group of a task, or `None` for a task that is not on the board. A task that
-    /// passed needs the user as long as its pull request does, and one that runs as long
-    /// as its agent waits for them.
-    pub(crate) fn of(overview: &Task) -> Option<Self> {
-        match overview.state {
-            TaskState::Queued => Some(Self::Queued),
-            TaskState::Running if overview.waits_for_user() => Some(Self::NeedsYou),
-            TaskState::Preparing | TaskState::Running | TaskState::Verifying => Some(Self::Working),
-            TaskState::NeedsReview | TaskState::Failed | TaskState::Error => Some(Self::NeedsYou),
-            TaskState::Passed if !overview.pull_request_problems().is_empty() => {
-                Some(Self::NeedsYou)
-            }
-            TaskState::Passed => Some(Self::Ready),
-            TaskState::Cleaned | TaskState::Dropped | TaskState::Merged => None,
-        }
-    }
-
     pub(crate) fn title(self) -> &'static str {
         match self {
             Self::Queued => "Queued",
@@ -146,7 +126,7 @@ impl Board {
         let mut board = Self::default();
         let mut needs_you: Vec<&Task> = Vec::new();
         for overview in live.tasks() {
-            match Group::of(overview) {
+            match Standing::of(overview).group {
                 Some(Group::NeedsYou) => needs_you.push(overview),
                 Some(group) => board.columns[group.column()].push(overview.id),
                 None => board.closed += 1,
@@ -276,57 +256,6 @@ impl Layout {
     }
 }
 
-/// Where things were drawn the last time, for the mouse.
-#[derive(Debug, Default)]
-pub(crate) struct Hits {
-    /// A card, or a row of the list, and its task.
-    pub(crate) cards: Vec<(Rect, TaskId)>,
-    /// A whole column.
-    pub(crate) columns: Vec<(Rect, Group)>,
-    /// The area of the list.
-    pub(crate) list: Option<Rect>,
-    /// The buttons, with their keys.
-    pub(crate) buttons: ButtonHits,
-    /// The list of the closed tasks, if it is open.
-    pub(crate) closed: Option<ClosedHits>,
-    /// The details, if they are open.
-    pub(crate) dialog: Option<DialogHits>,
-    /// The conversation, if one is open.
-    pub(crate) talk: Option<TalkHits>,
-    /// The dialog that asks before something is done, if one is open.
-    pub(crate) form: Option<FormHits>,
-    /// The dialog about a project, if one is open.
-    pub(crate) project_form: Option<ProjectFormHits>,
-    /// The list of what can be done, if it is open: its frame, and the rows that
-    /// can be chosen, with their places among all of them.
-    pub(crate) menu: Option<(Rect, Vec<(Rect, usize)>)>,
-    /// The help, if it is open.
-    pub(crate) help: Option<HelpHits>,
-    /// The dialog with the usage, if it is open.
-    pub(crate) usage: Option<UsageHits>,
-    /// The numbers that can be clicked, with what each of them names.
-    pub(crate) numbers: NumberHits,
-    /// The dialog about a pull request or an issue, if it is open.
-    pub(crate) number: Option<NumberDialogHits>,
-    /// The list of projects, if it is drawn.
-    pub(crate) projects: ProjectHits,
-}
-
-/// The results of the selected task, which the box under the board shows. They are
-/// read for this one task, so nothing has to be sent for all the others.
-#[derive(Debug)]
-struct Glance {
-    task: TaskId,
-    /// Another number when they have to be read again.
-    revision: u64,
-    /// What was read last, if anything was.
-    results: Option<Results>,
-    /// Why the results could not be read the last time.
-    failure: Option<String>,
-    /// Whether the last event of the task is in what was read last.
-    is_current: bool,
-}
-
 #[derive(Debug)]
 pub(crate) struct App {
     /// The projects, and which one has its board shown. What is below belongs to the
@@ -337,7 +266,9 @@ pub(crate) struct App {
     pub(crate) choosing: Option<ProjectName>,
     /// How the list of projects is placed.
     pub(crate) projects: ProjectList,
-    glance: Option<Glance>,
+    /// The results of the selected task, which the box under the board shows. They are
+    /// read for this one task, so nothing has to be sent for all the others.
+    glance: Option<Reading>,
     /// The list of the closed tasks, if it is open over the board.
     pub(crate) closed: Option<Closed>,
     /// The details that are open over the board, or over that list.
@@ -457,6 +388,16 @@ impl App {
         }
     }
 
+    /// Whether the open dialog has something that the user wrote.
+    #[cfg(test)]
+    pub(crate) fn has_dialog_text(&self) -> bool {
+        let task = self.form.as_ref().is_some_and(crate::form::Form::has_text);
+        task || self
+            .project_form
+            .as_ref()
+            .is_some_and(|form| form.has_text())
+    }
+
     /// Whether a dialog, the list of keys, the usage, or the help is over the screen.
     /// They take the keys, and what is behind them cannot be clicked.
     pub(crate) fn is_covered(&self) -> bool {
@@ -512,13 +453,12 @@ impl App {
             if let Some(details) = &mut self.details
                 && is_about(details.task)
             {
-                details.outdated(number);
+                details.reading.outdated(number);
             }
             if let Some(glance) = &mut self.glance
                 && is_about(glance.task)
             {
-                glance.revision = number;
-                glance.is_current = false;
+                glance.outdated(number);
             }
         }
         let Some(space) = self.spaces.by_number_mut(number) else {
@@ -583,14 +523,7 @@ impl App {
             && let Some(glance) = &mut self.glance
             && glance.task == *task
         {
-            match results {
-                Ok(results) => {
-                    glance.results = Some((**results).clone());
-                    glance.failure = None;
-                }
-                Err(failure) => glance.failure = Some(failure.clone()),
-            }
-            glance.is_current = *revision == glance.revision;
+            glance.take(*revision, results.clone());
         }
         if let Some(details) = &mut self.details {
             match read {
@@ -643,15 +576,11 @@ impl App {
             .and_then(|glance| glance.results.as_ref())
     }
 
-    /// The results of `task`, or why there are none, if they were read since its
-    /// last event.
-    pub(crate) fn known_at_a_glance(&self, task: TaskId) -> Option<Result<&Results, &str>> {
-        let glance = self.glance.as_ref();
-        let glance = glance.filter(|glance| glance.task == task && glance.is_current)?;
-        match (&glance.failure, &glance.results) {
-            (Some(failure), _) => Some(Err(failure)),
-            (None, results) => results.as_ref().map(Ok),
-        }
+    /// What is read of `task`, for the open details or at a glance.
+    pub(crate) fn reading_of(&self, task: TaskId) -> Option<&Reading> {
+        let details = self.details.as_ref().map(|details| &details.reading);
+        let mut all = details.into_iter().chain(&self.glance);
+        all.find(|reading| reading.task == task)
     }
 
     /// Makes the glance that of the task that a dialog is about, or else that of
@@ -661,21 +590,7 @@ impl App {
         let about = self.form.as_ref().and_then(Form::task).or(selected);
         if self.glance.as_ref().map(|glance| glance.task) != about {
             let revision = self.next_number();
-            self.glance = about.map(|task| Glance {
-                task,
-                revision,
-                results: None,
-                failure: None,
-                is_current: false,
-            });
-        }
-    }
-
-    /// Which results `known` gives for `task`.
-    pub(crate) fn known_revision(&self, task: TaskId) -> Option<u64> {
-        match &self.details {
-            Some(details) if details.task == task => Some(details.revision),
-            _ => self.glance.as_ref().map(|glance| glance.revision),
+            self.glance = about.map(|task| Reading::new(task, revision));
         }
     }
 
@@ -691,22 +606,12 @@ impl App {
         };
         if self.details.as_ref().is_none_or(|open| open.task != id) {
             let number = self.next_number();
+            // Nothing that is there already is read again.
             let read = self.glance.as_ref().filter(|glance| glance.task == id);
-            self.details = Some(match read {
-                // Nothing that is there already is read again.
-                Some(Glance {
-                    revision,
-                    results: Some(results),
-                    failure: None,
-                    is_current: true,
-                    ..
-                }) => {
-                    let mut details = Details::new(id, *revision);
-                    details.take_results(*revision, Ok(Box::new(results.clone())));
-                    details
-                }
-                _ => Details::new(id, number),
-            });
+            let read = read.filter(|glance| matches!(glance.known(), Some(Ok(_))));
+            let read = read.cloned();
+            let reading = read.unwrap_or_else(|| Reading::new(id, number));
+            self.details = Some(Details::new(reading));
         }
     }
 
@@ -841,22 +746,11 @@ impl App {
         let space = self.spaces.shown();
         let board = space.board();
         let needs = board.column(Group::NeedsYou);
-        let Some(last) = needs.len().checked_sub(1) else {
-            if !self.go_to_a_project_that_needs_you(forward) {
-                self.bottom = Bottom::done("No task needs you.");
-            }
-            return;
-        };
-        let at = space
-            .selected
-            .and_then(|id| needs.iter().position(|&o| o == id));
-        let target = match (at, forward) {
-            (Some(at), true) => (at + 1) % (last + 1),
-            (Some(at), false) => (at + last) % (last + 1),
-            (None, true) => 0,
-            (None, false) => last,
-        };
-        self.spaces.shown_mut().select(needs[target]);
+        if let Some(&next) = around(needs.to_vec(), space.selected, forward).first() {
+            self.spaces.shown_mut().select(next);
+        } else if !self.go_to_a_project_that_needs_you(forward) {
+            self.bottom = Bottom::done("No task needs you.");
+        }
     }
 
     /// Selects the next task of the board, or of the list of the closed ones if that
@@ -872,24 +766,12 @@ impl App {
             }
             None => self.spaces.shown().board().in_list_order(),
         };
-        let from = self
-            .chosen()
-            .and_then(|id| order.iter().position(|&o| o == id));
-        let len = order.len();
-        let found = (1..=len)
-            .map(|offset| match (from, forward) {
-                (Some(from), true) => (from + offset) % len,
-                (Some(from), false) => (from + len - offset % len) % len,
-                (None, true) => offset - 1,
-                (None, false) => len - offset,
-            })
-            .map(|index| order[index])
+        let live = &self.spaces.shown().live;
+        let found = around(order, self.chosen(), forward)
+            .into_iter()
             .find(|&id| {
-                self.spaces
-                    .shown()
-                    .live
-                    .task(id)
-                    .is_some_and(|overview| contains(overview, &needle, self.clock))
+                let overview = live.task(id);
+                overview.is_some_and(|overview| contains(overview, &needle, self.clock))
             });
         match found {
             Some(id) if self.closed.is_some() => self.select_closed(id),
@@ -899,6 +781,17 @@ impl App {
             }
         }
     }
+}
+
+/// `all` in the order in which one comes to them after `from`, or before it if `forward` is
+/// false, going round. `from` itself is the last one.
+pub(crate) fn around<T: PartialEq>(mut all: Vec<T>, from: Option<T>, forward: bool) -> Vec<T> {
+    if !forward {
+        all.reverse();
+    }
+    let from = from.and_then(|from| all.iter().position(|it| *it == from));
+    all.rotate_left(from.map_or(0, |at| at + 1));
+    all
 }
 
 /// What is said about a conversation that was not opened.
@@ -919,6 +812,8 @@ fn contains(overview: &Task, needle: &str, now: SystemTime) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use crate::fixtures::answers::Asked;
+
     use std::time::UNIX_EPOCH;
 
     use nook_core::activity::Activity;
@@ -929,7 +824,7 @@ mod tests {
     use ratatui::crossterm::event::{Event as Key, KeyCode};
 
     use super::{App, Bottom, Link, Update};
-    use crate::asker::{Answer, Ask};
+
     use crate::fixtures::*;
     use crate::form::Purpose;
     use crate::reader::Read;
@@ -1072,20 +967,20 @@ mod tests {
         app.settle_details();
         let overview = app.spaces.shown().selected_task().unwrap().clone();
         give_results(&mut app, results(&overview));
-        assert!(app.details.as_ref().unwrap().known().is_some());
+        assert!(app.details.as_ref().unwrap().reading.known().is_some());
         let revision = app.wanted().unwrap().revision;
 
         app.daemon(WEB, event(1, TaskState::Passed));
 
         assert!(
-            app.details.as_ref().unwrap().known().is_some(),
+            app.details.as_ref().unwrap().reading.known().is_some(),
             "the results are still up to date"
         );
         assert_eq!(app.wanted().unwrap().revision, revision);
 
         app.daemon(API, event(1, TaskState::Passed));
 
-        assert!(app.details.as_ref().unwrap().known().is_none());
+        assert!(app.details.as_ref().unwrap().reading.known().is_none());
         assert_ne!(app.wanted().unwrap().revision, revision);
     }
 
@@ -1138,7 +1033,7 @@ mod tests {
             results: Ok(Box::new(results.clone())),
         };
         app.read(from_web);
-        assert!(app.details.as_ref().unwrap().known().is_none());
+        assert!(app.details.as_ref().unwrap().reading.known().is_none());
 
         let from_api = Read::Results {
             project: name("api"),
@@ -1147,7 +1042,7 @@ mod tests {
             results: Ok(Box::new(results)),
         };
         app.read(from_api);
-        assert!(app.details.as_ref().unwrap().known().is_some());
+        assert!(app.details.as_ref().unwrap().reading.known().is_some());
     }
 
     #[test]
@@ -1233,13 +1128,15 @@ mod tests {
     #[test]
     fn an_answer_for_a_hidden_project_names_it_and_one_for_the_shown_project_does_not() {
         let mut app = two_projects(&[(1, TaskState::Running)], &[(3, TaskState::Running)]);
-        let done = |project: &str| Answer::Done {
-            form: 0,
-            project: name(project),
-            purpose: Purpose::New,
-            result: Ok(Box::new(Response::Task(
-                task(3, TaskState::Running, "r", 1).into(),
-            ))),
+        let done = |project: &str| {
+            answers::done(
+                0,
+                name(project),
+                Purpose::New,
+                Ok(Box::new(Response::Task(
+                    task(3, TaskState::Running, "r", 1).into(),
+                ))),
+            )
         };
 
         app.answered(done("web"));
@@ -1249,12 +1146,12 @@ mod tests {
         let said = "Created task 3 on nook/3.";
         assert_eq!(app.bottom, Bottom::done(said));
 
-        let refused = Answer::Done {
-            form: 0,
-            project: name("web"),
-            purpose: Purpose::New,
-            result: Err("the daemon does not run".to_owned()),
-        };
+        let refused = answers::done(
+            0,
+            name("web"),
+            Purpose::New,
+            Err("the daemon does not run".to_owned()),
+        );
         app.answered(refused);
         let said = "web: No new task: the daemon does not run";
         assert_eq!(app.bottom, Bottom::Wrong(said.to_owned()));
@@ -1269,11 +1166,7 @@ mod tests {
             .starting
             .insert(id(3));
 
-        let started = Answer::Started {
-            project: name("web"),
-            task: id(3),
-            result: Ok(()),
-        };
+        let started = answers::started(name("web"), id(3), Ok(()));
         app.answered(started);
 
         assert!(app.talk.is_none());
@@ -1297,16 +1190,18 @@ mod tests {
         press_keys(&mut app, "do it");
         app.event(Key::Key(KeyCode::Enter.into()));
 
-        let asked = app.asks.drain(..).find_map(|ask| match ask {
-            Ask::Do {
-                project, request, ..
-            } => Some((project, request)),
-            _ => None,
-        });
+        let asked = app
+            .asks
+            .drain(..)
+            .map(answers::asked)
+            .find_map(|ask| match ask {
+                (_, Asked::Do(project, _, request)) => Some((project, request)),
+                _ => None,
+            });
         let (project, request) = asked.expect("the daemon was asked");
         assert_eq!(project, name("web"));
         assert!(
-            matches!(request, nook_core::protocol::Request::Run(run) if run.project == name("web"))
+            matches!(*request, nook_core::protocol::Request::Run(run) if run.project == name("web"))
         );
     }
 }

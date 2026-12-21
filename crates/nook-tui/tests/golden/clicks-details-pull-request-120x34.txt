@@ -1,0 +1,85 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaa.......................................................................................................bbb.aaa..aaaa
+aaaa................................................................................................................aaaa
+aaaa...........cccccc..............................................................................ddddddddddddddd..aaaa
+aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fffggggggggggggggggffffffffffffffffffffffffffffffffffffffffffff.aaaa
+aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.eiiijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiie.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fhhhhhhhhkkkkkkkkkhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.eeeellleeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.ennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnne.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.eooooooooooooooooooooooooooooooooooooooooooooe.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.eppppppppppppppppppppppppppppppppppppppppppppe.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.eqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqe.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.errrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrre.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.esssssssssssssssssssssssssssssssssssssssssssse.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
+aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.aaaa
+aaaa..ttttttttt.uuuuuuuuuuuuuuuuuuuuu...............................................................................aaaa
+aaaa................................................................................................................aaaa
+aaaa..vvvvvvvvvvvv.aaaaaaaaa.wwwwwwwwwwww.xxxxxxxx.dddddddddd.yyyyyyyyyy............................................aaaa
+aaaa................................................................................................................aaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: no details
+  wheel: 
+b click: help Some(Decisions)
+  wheel: 
+c click: number Some(PullRequest(TaskId(12), 40))
+  wheel: 
+d click: chosen Some(TaskId(18)); details of 18; item None; text from None
+  wheel: 
+e click: 
+  wheel: item Some(2); text from None
+f click: pane Text
+  wheel: text from Some((5, 30))
+g click: number Some(PullRequest(TaskId(12), 40))
+  wheel: text from Some((5, 30))
+h click: pane Text; selects Some(Text)
+  wheel: text from Some((5, 30))
+i click: item Some(0)
+  wheel: item Some(2); text from None
+j click: number Some(Asked(TaskId(12), 47))
+  wheel: item Some(2); text from None
+k click: number Some(Asked(TaskId(12), 47))
+  wheel: text from Some((5, 30))
+l click: number Some(PullRequest(TaskId(12), 40))
+  wheel: item Some(2); text from None
+m click: item Some(2); text from None
+  wheel: item Some(2); text from None
+n click: item Some(3); text from None
+  wheel: item Some(2); text from None
+o click: item Some(4); text from None
+  wheel: item Some(2); text from None
+p click: item Some(5); text from None
+  wheel: item Some(2); text from None
+q click: item Some(6); text from None
+  wheel: item Some(2); text from None
+r click: item Some(7); text from None
+  wheel: item Some(2); text from None
+s click: item Some(8); text from None
+  wheel: item Some(2); text from None
+t click: form Some(Act(Merge, TaskId(12))); asks for ["MergePlan"]
+  wheel: 
+u click: bottom Message("Starting a conversation about task 12."); asks for ["Talk"]
+  wheel: 
+v click: menu Some(0)
+  wheel: 
+w click: form Some(Act(Close, TaskId(12)))
+  wheel: 
+x click: form Some(Act(Drop, TaskId(12)))
+  wheel: 
+y click: bottom Done { text: "Opening PR #40 in the browser.", since: None }; asks for ["Open"]
+  wheel: 

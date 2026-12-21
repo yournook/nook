@@ -2,10 +2,9 @@
 //! and where a task began to need the user.
 
 use nook_core::project::ProjectName;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
-use ratatui::layout::{Position, Rect};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use crate::app::{App, Bottom, Group, LeaveKey};
+use crate::app::{App, Bottom, Group, LeaveKey, around};
 use crate::input::LETTER_HINT;
 use crate::project_form::Change;
 
@@ -36,20 +35,6 @@ impl Default for ProjectList {
             scroll: 0,
         }
     }
-}
-
-/// Where things were drawn the last time, for the mouse.
-#[derive(Debug, Default)]
-pub(crate) struct ProjectHits {
-    /// The list, if it is drawn.
-    pub(crate) area: Option<Rect>,
-    /// The two rows of each project.
-    pub(crate) rows: Vec<(Rect, ProjectName)>,
-    /// What opens the list when a click is on it: the name of the project and what
-    /// is said about the others, in the first row.
-    pub(crate) opens: Vec<Rect>,
-    /// `+ add a project`, which a click takes for `n`.
-    pub(crate) add: Option<Rect>,
 }
 
 /// What is going on in the projects other than the shown one.
@@ -170,7 +155,7 @@ impl App {
     }
 
     /// Shows the project `steps` places on. It stops at the ends.
-    fn show_nearby(&mut self, steps: isize) {
+    pub(crate) fn show_nearby(&mut self, steps: isize) {
         let from = self.spaces.position();
         self.show_at(from.saturating_add_signed(steps));
     }
@@ -197,16 +182,9 @@ impl App {
     /// chooses its first one, or its last one if `forward` is false. Returns whether
     /// there is such a project.
     pub(crate) fn go_to_a_project_that_needs_you(&mut self, forward: bool) -> bool {
-        let count = self.spaces.len();
-        let here = self.spaces.position();
-        let found = (1..count)
-            .map(|step| {
-                if forward {
-                    (here + step) % count
-                } else {
-                    (here + count - step) % count
-                }
-            })
+        let places = (0..self.spaces.len()).collect();
+        let found = around(places, Some(self.spaces.position()), forward)
+            .into_iter()
             .find_map(|place| {
                 let space = self.spaces.nth(place)?;
                 let board = space.board();
@@ -267,51 +245,11 @@ impl App {
             _ => {}
         }
     }
-
-    /// Does what a click or the wheel does with the list. Returns whether that was
-    /// all, or the board has to take it too.
-    pub(crate) fn projects_mouse(&mut self, kind: MouseEventKind, position: Position) -> bool {
-        let hits = &self.hits.projects;
-        let in_list = hits.area.is_some_and(|area| area.contains(position));
-        match kind {
-            MouseEventKind::Down(MouseButton::Left) if in_list => {
-                let row = hits.rows.iter().find(|(row, _)| row.contains(position));
-                let adds = hits.add.is_some_and(|area| area.contains(position));
-                if let Some(project) = row.map(|(_, project)| project.clone()) {
-                    self.show(&project);
-                    self.give_the_board_the_keys();
-                } else if adds {
-                    self.open_project_form(Change::Add);
-                }
-                true
-            }
-            MouseEventKind::Down(MouseButton::Left) if self.list_has_keys() => {
-                self.give_the_board_the_keys();
-                !self.is_docked()
-            }
-            MouseEventKind::Down(MouseButton::Left) => {
-                let opens = hits.opens.iter().any(|area| area.contains(position));
-                if opens {
-                    self.give_the_list_the_keys();
-                }
-                opens
-            }
-            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown if in_list => {
-                self.give_the_list_the_keys();
-                self.show_nearby(if kind == MouseEventKind::ScrollUp {
-                    -1
-                } else {
-                    1
-                });
-                true
-            }
-            _ => false,
-        }
-    }
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::fixtures::answers::Asked;
     use std::time::UNIX_EPOCH;
 
     use nook_core::event::{Event, RecordedEvent, StateChanged};
@@ -326,9 +264,10 @@ mod tests {
 
     use crate::action::Action;
     use crate::app::{App, Bottom, Group, Update};
-    use crate::asker::Ask;
+
     use crate::fixtures::*;
     use crate::theme::Scheme;
+    use crate::ui::Does;
 
     use TaskState::{Failed, NeedsReview, Passed, Running};
 
@@ -492,9 +431,7 @@ mod tests {
                 }
                 "click" => {
                     render(&mut app, 132, 40);
-                    let rows = &app.hits.projects.rows;
-                    let row = rows.iter().find(|(_, project)| *project == name("web"));
-                    let area = row.unwrap().0;
+                    let area = app.hits.place(&Does::Project(name("web"))).unwrap();
                     click(&mut app, area.x + 5, area.y);
                 }
                 _ => {
@@ -671,7 +608,7 @@ mod tests {
     fn asks_nothing_for_a_task(app: &App) -> bool {
         app.asks
             .iter()
-            .all(|ask| matches!(ask, Ask::Repositories { .. }))
+            .all(|ask| matches!(answers::of(ask), (_, Asked::Repositories)))
     }
 
     #[test]
@@ -1110,12 +1047,7 @@ mod tests {
         let mut app = two(Scheme::Plain);
         type_keys(&mut app, "w");
         render(&mut app, 132, 40);
-        let rows = &app.hits.projects.rows;
-        let web = rows
-            .iter()
-            .find(|(_, project)| *project == name("web"))
-            .unwrap()
-            .0;
+        let web = app.hits.place(&Does::Project(name("web"))).unwrap();
 
         click(&mut app, web.x + 6, web.y + 1);
 
@@ -1128,13 +1060,7 @@ mod tests {
         let mut app = two(Scheme::Plain);
         type_keys(&mut app, "w");
         render(&mut app, 132, 40);
-        let (area, _) = app
-            .hits
-            .cards
-            .iter()
-            .find(|(_, card)| *card == id(2))
-            .copied()
-            .unwrap();
+        let area = app.hits.place(&Does::Task(id(2))).unwrap();
 
         click(&mut app, area.x + 3, area.y + 1);
 

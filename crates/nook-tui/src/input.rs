@@ -3,14 +3,18 @@
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
-use ratatui::layout::Position;
+use ratatui::layout::{Position, Rect};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::action::Action;
-use crate::app::{App, Bottom, Group, Layout, LeaveKey};
+use crate::app::{App, Bottom, Group, LeaveKey};
 use crate::details::{Details, Pane};
 use crate::field::{Field, Typed};
 use crate::form::Purpose;
+use crate::help::Topic;
+use crate::project_form::Change;
+use crate::select::Place;
+use crate::ui::Does;
 
 /// What is said when `esc` is pressed on the board.
 const ESCAPE_HINT: &str = "Press q twice to leave nook. The tasks keep running.";
@@ -23,6 +27,25 @@ const CARDS: isize = 3;
 
 /// What is said when a key of the board is a letter of another script.
 pub(crate) const LETTER_HINT: &str = "The keys are English letters. Switch the input to English.";
+
+/// What can get the keys. What comes first is above what comes after it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Top {
+    Help(Topic),
+    Usage,
+    Number,
+    Form,
+    ProjectForm,
+    Menu,
+    /// The list of projects, while it has the keys.
+    Projects,
+    /// The field in the last row.
+    Field,
+    Talk,
+    Details,
+    Closed,
+    Board,
+}
 
 impl App {
     /// Does what an event of the terminal asks for.
@@ -50,6 +73,26 @@ impl App {
         }
         self.say_what_waited();
         self.settle_details();
+    }
+
+    /// What gets the keys, because it is above everything else that is open.
+    pub(crate) fn top(&self) -> Top {
+        if let Some(topic) = self.help {
+            return Top::Help(topic);
+        }
+        match self.bottom {
+            _ if self.shows_usage => Top::Usage,
+            _ if self.number.is_some() => Top::Number,
+            _ if self.form.is_some() => Top::Form,
+            _ if self.project_form.is_some() => Top::ProjectForm,
+            _ if self.menu.is_some() => Top::Menu,
+            _ if self.list_has_keys() => Top::Projects,
+            Bottom::Find(_) | Bottom::Command(_) => Top::Field,
+            _ if self.talk.is_some() => Top::Talk,
+            _ if self.details.is_some() => Top::Details,
+            _ if self.closed.is_some() => Top::Closed,
+            _ => Top::Board,
+        }
     }
 
     /// Does what `key` does on the screen that is shown.
@@ -84,72 +127,35 @@ impl App {
             self.bottom = Bottom::Leave(LeaveKey::CtrlC);
             return;
         }
-        if let Some(topic) = self.help {
+        if self.top() == Top::Menu && self.menu_key(key) {
+            return;
+        }
+        // Another key closed the list of keys, and is for what was behind it.
+        let top = self.top();
+        if top != Top::Field {
             self.bottom = Bottom::Keys;
-            self.help_key(topic, key);
-            return;
         }
-        if self.shows_usage {
-            self.bottom = Bottom::Keys;
-            self.usage_key(key);
-            return;
-        }
-        if self.number.is_some() {
-            self.bottom = Bottom::Keys;
-            self.number_key(key);
-            return;
-        }
-        if self.form.is_some() {
-            self.bottom = Bottom::Keys;
-            self.form_key(key);
-            return;
-        }
-        if self.project_form.is_some() {
-            self.bottom = Bottom::Keys;
-            self.project_form_key(key);
-            return;
-        }
-        if self.menu.is_some() && self.menu_key(key) {
-            return;
-        }
-        if self.list_has_keys() {
-            self.bottom = Bottom::Keys;
-            self.projects_key(key);
-            return;
-        }
-        match &mut self.bottom {
-            Bottom::Find(_) | Bottom::Command(_) => self.field_key(key),
-            Bottom::Keys
-            | Bottom::Message(_)
-            | Bottom::Done { .. }
-            | Bottom::Wrong(_)
-            | Bottom::Leave(_) => {
-                self.bottom = Bottom::Keys;
-                // With exact keys, `ctrl+c` on a Russian keyboard is a letter of
-                // its script too.
-                let other_script = matches!(key.code, KeyCode::Char(char) if !char.is_ascii());
-                if modified && !other_script {
-                    if key.modifiers == KeyModifiers::CONTROL {
-                        if self.talk.is_some() {
-                            self.talk_control(key.code);
-                        } else {
-                            self.half_page(key.code);
-                        }
-                    }
-                } else if self.talk.is_some() {
-                    if !self.talk_key(key.code) {
-                        self.common_key(key.code);
-                    }
-                } else if self.details.is_some() {
-                    self.details_key(key);
-                } else if self.closed.is_some() {
-                    if !self.closed_key(key) {
-                        self.common_key(key.code);
-                    }
-                } else {
-                    self.board_key(key);
-                }
+        // With exact keys, `ctrl+c` on a Russian keyboard is a letter of its script too.
+        let other_script = matches!(key.code, KeyCode::Char(char) if !char.is_ascii());
+        let modified = modified && !other_script;
+        let control = key.modifiers == KeyModifiers::CONTROL;
+        match top {
+            Top::Help(topic) => self.help_key(topic, key),
+            Top::Usage => self.usage_key(key),
+            Top::Number => self.number_key(key),
+            Top::Form => self.form_key(key),
+            Top::ProjectForm => self.project_form_key(key),
+            Top::Projects => self.projects_key(key),
+            Top::Field => self.field_key(key),
+            Top::Talk if modified && control => self.talk_control(key.code),
+            Top::Details | Top::Closed | Top::Board if modified && control => {
+                self.half_page(key.code);
             }
+            _ if modified => {}
+            Top::Talk => self.talk_key(key.code),
+            Top::Details => self.details_key(key),
+            Top::Closed => self.closed_key(key),
+            Top::Menu | Top::Board => self.board_key(key),
         }
     }
 
@@ -188,7 +194,7 @@ impl App {
     }
 
     /// The keys that do the same on the board, in the details, and in a conversation.
-    fn common_key(&mut self, code: KeyCode) {
+    pub(crate) fn common_key(&mut self, code: KeyCode) {
         let KeyCode::Char(char) = code else {
             return;
         };
@@ -399,152 +405,154 @@ impl App {
         if self.select_with(mouse) {
             return;
         }
-        self.click_or_move(mouse, position);
-        if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
+        let is_click = mouse.kind == MouseEventKind::Down(MouseButton::Left);
+        let steps = match mouse.kind {
+            MouseEventKind::ScrollUp => -1,
+            MouseEventKind::ScrollDown => 1,
+            _ => 0,
+        };
+        let place = self.hits.at(position, steps != 0).cloned();
+        match place {
+            Some((area, Does::Text(Place::Agent))) => self.terminal_mouse(mouse, area),
+            _ if is_click => self.click(place),
+            Some((_, does)) if steps != 0 => self.wheel(&does, steps),
+            _ => {}
+        }
+        if is_click {
             self.begin_to_select(position);
         }
     }
 
-    fn click_or_move(&mut self, mouse: MouseEvent, position: Position) {
-        if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
-            let mut buttons = self.hits.buttons.iter();
-            if let Some(&(_, key)) = buttons.find(|(area, _)| area.contains(position)) {
-                self.key(key);
+    /// Does what a click on `place` does.
+    fn click(&mut self, place: Option<(Rect, Does)>) {
+        let does = place.map_or(Does::Nothing, |(_, does)| does);
+        if self.top() == Top::Projects
+            && matches!(
+                does,
+                Does::Nothing | Does::Column(_) | Does::List | Does::Task(_)
+            )
+        {
+            // A click beside the list of projects goes back to the board. Where the list is
+            // over the board, that is all.
+            self.give_the_board_the_keys();
+            if !self.is_docked() {
                 return;
             }
-            let mut numbers = self.hits.numbers.iter();
-            if let Some((_, about)) = numbers.find(|(area, _)| area.contains(position)) {
-                self.show_number(about.clone());
-                return;
+        }
+        match does {
+            Does::Close => self.close_window(),
+            Does::Key(key) => self.key(key),
+            Does::Number(number) => self.show_number(number),
+            Does::OpenProjects => self.give_the_list_the_keys(),
+            Does::Project(project) => {
+                self.show(&project);
+                self.give_the_board_the_keys();
             }
-        }
-        if let Some(topic) = self.help {
-            self.help_mouse(topic, mouse.kind, position);
-            return;
-        }
-        if self.shows_usage {
-            self.usage_mouse(mouse.kind, position);
-            return;
-        }
-        if self.number.is_some() {
-            self.number_mouse(mouse.kind, position);
-            return;
-        }
-        if self.form.is_some() {
-            self.form_mouse(mouse.kind, position);
-            return;
-        }
-        if self.project_form.is_some() {
-            self.project_form_mouse(mouse.kind, position);
-            return;
-        }
-        if self.menu.is_some() {
-            self.menu_mouse(mouse.kind, position);
-            return;
-        }
-        if self.talk.is_some() {
-            self.talk_mouse(mouse);
-            return;
-        }
-        if self.details.is_some() {
-            self.details_mouse(mouse.kind, position);
-            return;
-        }
-        if self.closed.is_some() {
-            self.closed_mouse(mouse.kind, position);
-            return;
-        }
-        if self.projects_mouse(mouse.kind, position) {
-            return;
-        }
-        match mouse.kind {
-            MouseEventKind::Down(MouseButton::Left) => {
-                let hit = self
-                    .hits
-                    .cards
-                    .iter()
-                    .find(|(area, _)| area.contains(position))
-                    .map(|&(_, id)| id);
-                match hit {
-                    Some(id) if self.spaces.shown().selected == Some(id) => self.open_details(),
-                    Some(id) => self.spaces.shown_mut().select(id),
-                    None => {}
-                }
-            }
-            MouseEventKind::ScrollUp => self.wheel(position, -1),
-            MouseEventKind::ScrollDown => self.wheel(position, 1),
-            _ => {}
-        }
-    }
-
-    fn details_mouse(&mut self, kind: MouseEventKind, position: Position) {
-        let (Some(details), Some(hits)) = (&mut self.details, &self.hits.dialog) else {
-            return;
-        };
-        let in_text = hits.text.contains(position);
-        let in_list = hits.list.contains(position);
-        match kind {
-            MouseEventKind::Down(MouseButton::Left) => {
-                if hits.cross.contains(position) || !hits.frame.contains(position) {
-                    self.details = None;
-                } else if in_text {
-                    details.pane = Pane::Text;
-                } else if in_list {
+            Does::AddProject => self.open_project_form(Change::Add),
+            Does::Task(id) if self.chosen() == Some(id) => self.open_details(),
+            Does::Task(id) if self.closed.is_some() => self.select_closed(id),
+            Does::Task(id) => self.spaces.shown_mut().select(id),
+            Does::Item(at) => {
+                if let Some(details) = &mut self.details {
                     details.pane = Pane::List;
-                    if let Some(at) = hits.item(position) {
-                        details.choose(at);
-                    }
+                    details.choose(at);
                 }
             }
-            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
-                let direction = if kind == MouseEventKind::ScrollUp {
-                    -1
-                } else {
-                    1
-                };
-                if in_list {
-                    details.step(direction);
-                } else if in_text && let Some(pager) = details.pager() {
-                    pager.scroll(direction * WHEEL_ROWS);
-                }
-            }
+            Does::Pane(pane) => self.choose_pane(pane),
+            Does::Text(Place::Note | Place::Text) => self.choose_pane(Pane::Text),
+            Does::Changes | Does::Text(Place::Changes) => self.choose_changes(),
+            Does::Page => self.open_page_of_window(),
+            Does::Topic(topic) => self.help = Some(topic),
+            Does::Entry(at) => self.choose_entry(at),
+            Does::Leave => self.leave_dialog(),
+            Does::Pick(at) if self.top() == Top::ProjectForm => self.pick_project(at),
+            does @ (Does::Row(_)
+            | Does::Agent(_)
+            | Does::Method(_)
+            | Does::Tab(_)
+            | Does::Pick(_)) => self.click_in_form(does),
+            Does::Nothing
+            | Does::Projects
+            | Does::Column(_)
+            | Does::List
+            | Does::Text(Place::Agent) => {}
+        }
+    }
+
+    /// Closes what is open over the board, or only what is on top of that.
+    fn close_window(&mut self) {
+        match self.top() {
+            Top::Help(_) => self.help = None,
+            Top::Usage => self.shows_usage = false,
+            Top::Number => self.number = None,
+            Top::Menu => self.menu = None,
+            Top::Form => self.form = None,
+            Top::ProjectForm => self.project_form = None,
+            _ if self.talk.is_some() => self.leave_talk(),
+            _ if self.details.is_some() => self.details = None,
+            _ => self.closed = None,
+        }
+    }
+
+    /// Opens the page that the window on top is about.
+    fn open_page_of_window(&mut self) {
+        match self.top() {
+            Top::Help(topic) => self.read_more(topic),
+            Top::Number => self.open_page_of_number(),
             _ => {}
         }
     }
 
-    /// The wheel over a column moves in it if the selected task is there, and
-    /// else selects its first task. Over the list it moves.
-    fn wheel(&mut self, position: Position, steps: isize) {
-        match self.layout {
-            Layout::List => {
-                if self.hits.list.is_some_and(|area| area.contains(position)) {
-                    self.step(steps);
+    fn choose_pane(&mut self, pane: Pane) {
+        if let Some(details) = &mut self.details {
+            details.pane = pane;
+        }
+    }
+
+    /// Moves what is at a place by `steps` of the wheel.
+    fn wheel(&mut self, does: &Does, steps: isize) {
+        let rows = steps * WHEEL_ROWS;
+        match self.top() {
+            Top::Help(topic) => return self.help = Some(topic.step(steps)),
+            Top::Number => return self.scroll_number(rows),
+            Top::Form => return self.scroll_form(steps),
+            Top::ProjectForm => return self.scroll_project_form(steps),
+            _ => {}
+        }
+        match does {
+            Does::Projects => {
+                self.give_the_list_the_keys();
+                self.show_nearby(steps);
+            }
+            Does::List => self.step(steps),
+            Does::Column(group) => self.wheel_over_column(*group, steps),
+            // Also beside the list of the closed tasks.
+            Does::Nothing | Does::Close if self.top() == Top::Closed => self.step_closed(steps),
+            Does::Pane(Pane::List) => {
+                if let Some(details) = &mut self.details {
+                    details.step(steps);
                 }
             }
-            Layout::Columns => {
-                let Some(group) = self
-                    .hits
-                    .columns
-                    .iter()
-                    .find(|(area, _)| area.contains(position))
-                    .map(|&(_, group)| group)
-                else {
-                    return;
-                };
-                let board = self.spaces.shown().board();
-                if self
-                    .spaces
-                    .shown()
-                    .selected
-                    .and_then(|id| board.position(id))
-                    .map(|(g, _)| g)
-                    == Some(group)
-                {
-                    self.step(steps);
-                } else if let Some(&first) = board.column(group).first() {
-                    self.spaces.shown_mut().select(first);
+            Does::Pane(Pane::Text) | Does::Text(Place::Note | Place::Text) => {
+                if let Some(pager) = self.details.as_mut().and_then(Details::pager) {
+                    pager.scroll(rows);
                 }
             }
+            Does::Changes | Does::Text(Place::Changes) => self.scroll_changes(rows),
+            _ => {}
+        }
+    }
+
+    /// The wheel over a column moves in it if the selected task is there, and else
+    /// selects its first task.
+    fn wheel_over_column(&mut self, group: Group, steps: isize) {
+        let space = self.spaces.shown();
+        let board = space.board();
+        let selected = space.selected.and_then(|id| board.position(id));
+        if selected.is_some_and(|(selected, _)| selected == group) {
+            self.step(steps);
+        } else if let Some(&first) = board.column(group).first() {
+            self.spaces.shown_mut().select(first);
         }
     }
 }
@@ -578,6 +586,7 @@ mod tests {
     use crate::fixtures::*;
     use crate::reader::Source;
     use crate::theme::Scheme;
+    use crate::ui::Does;
     use nook_core::config::OnFail;
 
     fn press(app: &mut App, code: KeyCode) {
@@ -1138,12 +1147,8 @@ mod tests {
 
     /// The middle of the card of task `number`, as the last drawing put it.
     fn middle_of(app: &App, number: u64) -> (u16, u16) {
-        let (area, _) = app
-            .hits
-            .cards
-            .iter()
-            .find(|(_, task)| *task == id(number))
-            .unwrap_or_else(|| panic!("task {number} is not on the screen"));
+        let card = app.hits.place(&Does::Task(id(number)));
+        let area = card.unwrap_or_else(|| panic!("task {number} is not on the screen"));
         (area.x + area.width / 2, area.y + area.height / 2)
     }
 
@@ -1354,7 +1359,7 @@ mod tests {
             };
             let mut first = make();
             render(&mut first, size.0, size.1);
-            let buttons = first.hits.buttons.clone();
+            let buttons = first.hits.buttons();
             assert!(!buttons.is_empty(), "{name}");
             for (area, key) in buttons {
                 for at in [area.x, area.right() - 1] {
@@ -1418,7 +1423,8 @@ mod tests {
             };
             let mut app = make();
             render(&mut app, 132, 40);
-            let buttons = app.hits.buttons.iter().map(|(area, _)| (area.x, area.y));
+            let buttons = app.hits.buttons().into_iter();
+            let buttons = buttons.map(|(area, _)| (area.x, area.y));
             let grid = (0..40)
                 .step_by(6)
                 .flat_map(|y| (y % 5..132).step_by(29).map(move |x| (x, y)));

@@ -1,0 +1,308 @@
+ n╭─ New task for issue #63 ───────────────────────── ✕ ─╮d
+ N│  Write it   From a GitHub issue               ctrl+t │
+  │                                                      │m
+  │ From issue #63. Change the text as you like.         │m
+  │  CSV files show broken characters in Excel           │h
+ ▌│                                                      │h
+  │  Accented letters are unreadable when an exported    │m
+  │  CSV is opened in Excel.                             │h
+ W│  Add a BOM, or let the user choose the encoding.     │
+  │                                                      │s
+  │                                                      │m
+  │                                                      │m
+  │ agent    claude   codex   tests                      │m
+ Q│ [ ] Talk with the agent instead of letting it work … │
+  │ branch   csv-files-show-broken-characters-in-excel   │m
+ R│ scope    any file, or patterns: src/** docs/*.md     │
+  │                                                      │h
+  │ the task was changed by another client while this di │d
+  │ alog was open, so nothing was done; close it with es │
+  │ c, look at the task again in its details, and then d │
+  │ ecide whether you still want to do this, because the │
+  │  answer may be another one                           │
+  │  enter start   esc cancel   ctrl+j new line  tab ne… │
+  ╰──────────────────────────────────────────────────────╯
+--- styles
+0:0-0 on panel
+0:1-1 mauve on panel bold
+0:2-3 blue on panel
+0:4-4 on panel
+0:5-7 blue on panel bold
+0:8-8 on panel
+0:9-12 blue on panel bold
+0:13-13 on panel
+0:14-16 blue on panel bold
+0:17-17 on panel
+0:18-22 blue on panel bold | underlined
+0:23-23 on panel
+0:24-26 blue on panel bold | underlined
+0:27-27 on panel
+0:28-52 blue on panel
+0:53-53 on surface
+0:54-54 on surface bold
+0:55-55 on surface
+0:56-57 blue on panel
+0:58-58 dim on panel
+0:59-59 on panel
+1:1-1 yellow bold
+1:2-2 blue on panel
+1:3-3 on panel
+1:4-13 on surface
+1:14-14 on panel
+1:15-15 on blue
+1:16-19 ink on blue bold
+1:20-20 on blue
+1:21-21 ink on blue bold
+1:22-22 on blue
+1:23-28 ink on blue bold
+1:29-29 on blue
+1:30-34 ink on blue bold
+1:35-35 on blue
+1:36-49 on panel
+1:50-55 yellow on panel bold
+1:56-56 on panel
+1:57-57 blue on panel
+2:2-2 blue on panel
+2:3-56 on panel
+2:57-57 blue on panel
+2:58-58 dim
+3:2-2 blue on panel
+3:3-8 on panel
+3:9-13 on panel underlined
+3:14-14 on panel
+3:15-17 on panel underlined
+3:18-56 on panel
+3:57-57 blue on panel
+3:58-58 dim
+4:2-2 blue on panel
+4:3-3 on panel
+4:4-55 on surface
+4:56-56 on panel
+4:57-57 blue on panel
+4:58-58 dim
+5:0-0 on surface
+5:1-1 yellow on surface
+5:2-2 blue on panel
+5:3-3 on panel
+5:4-55 on surface
+5:56-56 on panel
+5:57-57 blue on panel
+5:58-58 dim on surface
+5:59-59 on surface
+6:2-2 blue on panel
+6:3-3 on panel
+6:4-55 on surface
+6:56-56 on panel
+6:57-57 blue on panel
+6:58-58 dim
+7:2-2 blue on panel
+7:3-3 on panel
+7:4-55 on surface
+7:56-56 on panel
+7:57-57 blue on panel
+7:58-58 dim
+8:1-1 blue bold
+8:2-2 blue on panel
+8:3-3 on panel
+8:4-55 on surface
+8:56-56 on panel
+8:57-57 blue on panel
+9:2-2 blue on panel
+9:3-3 on panel
+9:4-55 on surface
+9:56-56 on panel
+9:57-57 blue on panel
+9:58-58 dim
+10:2-2 blue on panel
+10:3-3 on panel
+10:4-55 on surface
+10:56-56 on panel
+10:57-57 blue on panel
+10:58-58 dim
+11:2-2 blue on panel
+11:3-56 on panel
+11:57-57 blue on panel
+11:58-58 dim
+12:2-2 blue on panel
+12:3-11 on panel
+12:12-12 on blue
+12:13-18 ink on blue bold
+12:19-19 on blue
+12:20-20 on panel
+12:21-27 on surface
+12:28-28 on panel
+12:29-35 on surface
+12:36-56 on panel
+12:57-57 blue on panel
+12:58-58 dim
+13:1-1 dim bold
+13:2-2 blue on panel
+13:3-56 on panel
+13:57-57 blue on panel
+14:2-2 blue on panel
+14:3-11 on panel
+14:12-55 on surface
+14:56-56 on panel
+14:57-57 blue on panel
+14:58-58 dim
+15:1-1 green bold
+15:2-2 blue on panel
+15:3-11 on panel
+15:12-12 on surface
+15:13-15 dim on surface
+15:16-16 on surface
+15:17-21 dim on surface
+15:22-22 on surface
+15:23-24 dim on surface
+15:25-25 on surface
+15:26-34 dim on surface
+15:35-35 on surface
+15:36-41 dim on surface
+15:42-42 on surface
+15:43-51 dim on surface
+15:52-55 on surface
+15:56-56 on panel
+15:57-57 blue on panel
+16:2-2 blue on panel
+16:3-56 on panel
+16:57-57 blue on panel
+16:58-58 dim
+17:2-2 blue on panel
+17:3-3 on panel
+17:4-6 red on panel bold
+17:7-7 on panel
+17:8-11 red on panel bold
+17:12-12 on panel
+17:13-15 red on panel bold
+17:16-16 on panel
+17:17-23 red on panel bold
+17:24-24 on panel
+17:25-26 red on panel bold
+17:27-27 on panel
+17:28-34 red on panel bold
+17:35-35 on panel
+17:36-41 red on panel bold
+17:42-42 on panel
+17:43-47 red on panel bold
+17:48-48 on panel
+17:49-52 red on panel bold
+17:53-53 on panel
+17:54-55 red on panel bold
+17:56-56 on panel
+17:57-57 blue on panel
+17:58-58 dim
+18:2-2 blue on panel
+18:3-3 on panel
+18:4-7 red on panel bold
+18:8-8 on panel
+18:9-11 red on panel bold
+18:12-12 on panel
+18:13-17 red on panel bold
+18:18-18 on panel
+18:19-20 red on panel bold
+18:21-21 on panel
+18:22-28 red on panel bold
+18:29-29 on panel
+18:30-32 red on panel bold
+18:33-33 on panel
+18:34-38 red on panel bold
+18:39-39 on panel
+18:40-44 red on panel bold
+18:45-45 on panel
+18:46-47 red on panel bold
+18:48-48 on panel
+18:49-52 red on panel bold
+18:53-53 on panel
+18:54-55 red on panel bold
+18:56-56 on panel
+18:57-57 blue on panel
+19:2-2 blue on panel
+19:3-3 on panel
+19:4-5 red on panel bold
+19:6-6 on panel
+19:7-10 red on panel bold
+19:11-11 on panel
+19:12-13 red on panel bold
+19:14-14 on panel
+19:15-17 red on panel bold
+19:18-18 on panel
+19:19-22 red on panel bold
+19:23-23 on panel
+19:24-28 red on panel bold
+19:29-29 on panel
+19:30-31 red on panel bold
+19:32-32 on panel
+19:33-35 red on panel bold
+19:36-36 on panel
+19:37-44 red on panel bold
+19:45-45 on panel
+19:46-48 red on panel bold
+19:49-49 on panel
+19:50-53 red on panel bold
+19:54-54 on panel
+19:55-55 red on panel bold
+19:56-56 on panel
+19:57-57 blue on panel
+20:2-2 blue on panel
+20:3-3 on panel
+20:4-8 red on panel bold
+20:9-9 on panel
+20:10-16 red on panel bold
+20:17-17 on panel
+20:18-20 red on panel bold
+20:21-21 on panel
+20:22-26 red on panel bold
+20:27-27 on panel
+20:28-31 red on panel bold
+20:32-32 on panel
+20:33-34 red on panel bold
+20:35-35 on panel
+20:36-37 red on panel bold
+20:38-38 on panel
+20:39-43 red on panel bold
+20:44-44 on panel
+20:45-51 red on panel bold
+20:52-52 on panel
+20:53-55 red on panel bold
+20:56-56 on panel
+20:57-57 blue on panel
+21:2-2 blue on panel
+21:3-4 on panel
+21:5-10 red on panel bold
+21:11-11 on panel
+21:12-14 red on panel bold
+21:15-15 on panel
+21:16-17 red on panel bold
+21:18-18 on panel
+21:19-25 red on panel bold
+21:26-26 on panel
+21:27-29 red on panel bold
+21:30-56 on panel
+21:57-57 blue on panel
+22:2-2 blue on panel
+22:3-3 on panel
+22:4-4 on blue
+22:5-9 ink on blue bold
+22:10-10 on blue
+22:11-15 ink on blue bold
+22:16-16 on blue
+22:17-17 on panel
+22:18-18 on surface
+22:19-21 yellow on surface bold
+22:22-29 on surface
+22:30-31 on panel
+22:32-37 dim on panel
+22:38-38 on panel
+22:39-41 dim on panel
+22:42-42 on panel
+22:43-46 dim on panel
+22:47-48 on panel
+22:49-51 dim on panel
+22:52-52 on panel
+22:53-55 dim on panel
+22:56-56 on panel
+22:57-57 blue on panel
+23:0-0 on panel
+23:1-1 on surface
+23:2-57 blue on panel
+23:58-59 on panel

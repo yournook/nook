@@ -21,16 +21,17 @@ use nook_core::turn::Turn;
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
-use ratatui::layout::{Position, Rect};
+use ratatui::layout::Rect;
 use vt100::{MouseProtocolMode, Parser};
 
 use crate::action::{Action, allows};
 use crate::app::{App, Bottom, Layout, waits_for_you};
-use crate::asker::Ask;
+use crate::asker::{Ask, Then};
 use crate::clipboard::FromAgent;
 use crate::encode;
 use crate::input::LETTER_HINT;
 use crate::parts::{Button, control};
+use crate::select::Place;
 use crate::session::{Command, Update, What};
 use crate::talk_changes::{Answered, TalkChanges};
 
@@ -101,20 +102,6 @@ impl std::fmt::Debug for Talk {
             .field("phase", &self.phase)
             .finish_non_exhaustive()
     }
-}
-
-/// Where the parts of the conversation were drawn the last time, for the mouse.
-#[derive(Debug, Default)]
-pub(crate) struct TalkHits {
-    pub(crate) frame: Rect,
-    pub(crate) cross: Rect,
-    /// The place of the screen of the agent, without its border. It is also there
-    /// while the changes are shown in its place.
-    pub(crate) screen: Rect,
-    /// The changes with their border, if they are shown.
-    pub(crate) changes: Option<Rect>,
-    /// The text of the changes, if there is one.
-    pub(crate) changes_text: Option<Rect>,
 }
 
 /// Whether the user can talk to the agent of the task now.
@@ -350,11 +337,12 @@ impl App {
         }
         let project = space.project.clone();
         self.bottom = Bottom::Message(format!("Starting a conversation about task {id}."));
-        self.asks.push(Ask::Talk {
+        let then = Then::Started {
             project: project.clone(),
             task: id,
-            request: Request::StartConversation { project, task: id },
-        });
+        };
+        let request = Request::StartConversation { project, task: id };
+        self.asks.push(Ask::daemon(request, then));
     }
 
     /// Takes in whether the daemon started a conversation about task `id` of
@@ -527,11 +515,10 @@ impl App {
         }
     }
 
-    /// Does what the key `code` does in the conversation. Returns whether that was
-    /// all.
-    pub(crate) fn talk_key(&mut self, code: KeyCode) -> bool {
+    /// Does what the key `code` does in the conversation.
+    pub(crate) fn talk_key(&mut self, code: KeyCode) {
         let Some(talk) = &mut self.talk else {
-            return false;
+            return;
         };
         let runs = talk.is_open();
         let part = talk.part(self.layout);
@@ -557,10 +544,8 @@ impl App {
             KeyCode::Char('f') if runs => self.finish_talk(),
             // There is no text to look through.
             KeyCode::Char('/') => {}
-            KeyCode::Char(_) => return false,
-            _ => {}
+            code => self.common_key(code),
         }
-        true
     }
 
     /// Asks the daemon to end the session and to run the gates.
@@ -569,13 +554,13 @@ impl App {
             return;
         };
         talk.phase = Phase::Finishing;
-        self.asks.push(Ask::Finish {
-            talk: talk.number,
-            request: Request::FinishSession {
+        self.asks.push(Ask::daemon(
+            Request::FinishSession {
                 project: self.spaces.shown().project.clone(),
                 task: talk.task,
             },
-        });
+            Then::Finished { talk: talk.number },
+        ));
     }
 
     /// Takes in that the daemon was asked to end the session `number`.
@@ -638,13 +623,13 @@ impl App {
     /// changes from time to time, until the gates have run.
     pub(crate) fn settle_talk(&mut self) {
         let now = self.clock;
-        let Some(hits) = &self.hits.talk else {
+        let Some(screen) = self.hits.text(Place::Agent) else {
             return;
         };
         let Some(talk) = &mut self.talk else {
             return;
         };
-        let size = size_of(hits.screen).or(talk.size);
+        let size = size_of(screen).or(talk.size);
         if let Some(size) = size.filter(|_| talk.size != size) {
             match talk.size {
                 None => self.to_session.push(Command::Open {
@@ -669,45 +654,41 @@ impl App {
             matches!(state, TaskState::Running | TaskState::Verifying)
         });
         if talk.phase != Phase::Waiting && is_active && talk.changes.begin_to_ask(now) {
-            self.asks.push(Ask::Changes {
-                talk: talk.number,
-                request: Request::ShowChanges {
+            self.asks.push(Ask::daemon(
+                Request::ShowChanges {
                     project: space.project.clone(),
                     task: talk.task,
                     known: talk.changes.known(),
                 },
-            });
+                Then::Changes { talk: talk.number },
+            ));
         }
     }
 
-    pub(crate) fn talk_mouse(&mut self, mouse: MouseEvent) {
+    /// The wheel over the changes moves them, also while the user types.
+    pub(crate) fn scroll_changes(&mut self, rows: isize) {
+        if let Some(talk) = &mut self.talk {
+            talk.scroll(Part::Changes, rows);
+        }
+    }
+
+    /// Gives the changes the keys, also while the user types.
+    pub(crate) fn choose_changes(&mut self) {
+        if let Some(talk) = &mut self.talk {
+            talk.chosen = Some(Part::Changes);
+            if talk.phase == Phase::Typing {
+                talk.phase = Phase::Beside;
+            }
+        }
+    }
+
+    /// Does what `mouse` does over the terminal of the agent, which is drawn in `area`.
+    pub(crate) fn terminal_mouse(&mut self, mouse: MouseEvent, area: Rect) {
         let typing = self.types_to_the_agent();
-        let (Some(talk), Some(hits)) = (&mut self.talk, &self.hits.talk) else {
+        let Some(talk) = &mut self.talk else {
             return;
         };
-        let position = Position::new(mouse.column, mouse.row);
         let is_click = mouse.kind == MouseEventKind::Down(MouseButton::Left);
-        if hits.changes.is_some_and(|area| area.contains(position)) {
-            let rows = isize::try_from(WHEEL_ROWS).unwrap_or(1);
-            match mouse.kind {
-                MouseEventKind::ScrollUp => talk.scroll(Part::Changes, -rows),
-                MouseEventKind::ScrollDown => talk.scroll(Part::Changes, rows),
-                _ if is_click => {
-                    talk.chosen = Some(Part::Changes);
-                    if talk.phase == Phase::Typing {
-                        talk.phase = Phase::Beside;
-                    }
-                }
-                _ => {}
-            }
-            return;
-        }
-        if !hits.screen.contains(position) {
-            if is_click && (hits.cross.contains(position) || !hits.frame.contains(position)) {
-                self.leave_talk();
-            }
-            return;
-        }
         if is_click && talk.is_open() {
             talk.type_to_agent();
         }
@@ -715,7 +696,7 @@ impl App {
         if is_release && typing && talk.agent_has_the_mouse() {
             talk.released_at = Some(self.clock);
         }
-        let at = (position.x - hits.screen.x, position.y - hits.screen.y);
+        let at = (mouse.column - area.x, mouse.row - area.y);
         let bytes = if typing {
             encode::mouse(mouse.kind, mouse.modifiers, at, talk.parser.screen())
         } else {
@@ -741,6 +722,7 @@ fn size_of(area: Rect) -> Option<TerminalSize> {
 
 #[cfg(test)]
 mod tests {
+    use crate::asker::{Then, Want};
     use std::time::{Duration, SystemTime};
 
     use nook_core::protocol::{Request, Response, SessionOutput};
@@ -754,10 +736,12 @@ mod tests {
 
     use super::{Answered, Phase, control};
     use crate::app::{App, Bottom};
-    use crate::asker::{Answer, Ask};
+    use crate::asker::Ask;
     use crate::fixtures::*;
+    use crate::select::Place;
     use crate::session::{Command, Update, What};
     use crate::theme::Scheme;
+    use crate::ui::Does;
     use nook_core::changes::{Change, ChangesSoFar};
 
     const SIZE: (u16, u16) = (120, 34);
@@ -987,7 +971,10 @@ mod tests {
     fn questions(app: &mut App) -> Vec<Option<u64>> {
         let asks = app.asks.drain(..);
         asks.filter_map(|ask| match ask {
-            Ask::Changes { request, .. } => {
+            Ask {
+                want: Want::Daemon(request),
+                then: Then::Changes { .. },
+            } => {
                 let Request::ShowChanges {
                     project,
                     task,
@@ -1182,7 +1169,7 @@ mod tests {
 
         // The wheel also works while the user types, and a click on the changes stops it.
         press(&mut app, KeyCode::Char('i'));
-        let area = app.hits.talk.as_ref().unwrap().changes.unwrap();
+        let area = app.hits.place(&Does::Changes).unwrap();
         let at = (area.x + 2, area.y + 2);
         for _ in 0..9 {
             mouse(&mut app, MouseEventKind::ScrollDown, at);
@@ -1228,7 +1215,7 @@ mod tests {
         let mut app = talk("ready");
         for size in [(80, 24), (200, 60), (200, 60)] {
             render(&mut app, size.0, size.1);
-            let area = app.hits.talk.as_ref().unwrap().screen;
+            let area = app.hits.text(Place::Agent).unwrap();
             let expected = TerminalSize {
                 rows: area.height.try_into().unwrap(),
                 cols: area.width.try_into().unwrap(),
@@ -1255,7 +1242,13 @@ mod tests {
 
         let number = app.talk.as_ref().unwrap().number;
         let asks = std::mem::take(&mut app.asks);
-        let [Ask::Finish { talk, request }] = &asks[..] else {
+        let [
+            Ask {
+                want: Want::Daemon(request),
+                then: Then::Finished { talk },
+            },
+        ] = &asks[..]
+        else {
             panic!("{asks:?}");
         };
         assert_eq!(*talk, number);
@@ -1269,7 +1262,13 @@ mod tests {
         app.finish_answered(number, Err("the daemon does not run".to_owned()));
         assert!(matches!(&app.bottom, Bottom::Wrong(why) if why.contains("does not run")));
         press(&mut app, KeyCode::Char('f'));
-        assert!(app.asks.iter().any(|ask| matches!(ask, Ask::Finish { .. })));
+        assert!(app.asks.iter().any(|ask| matches!(
+            ask,
+            Ask {
+                then: Then::Finished { .. },
+                ..
+            }
+        )));
     }
 
     #[test]
@@ -1317,7 +1316,10 @@ mod tests {
     fn started(app: &mut App) -> Vec<TaskId> {
         let asks = app.asks.drain(..);
         let tasks = asks.filter_map(|ask| match ask {
-            Ask::Talk { task, request, .. } => {
+            Ask {
+                want: Want::Daemon(request),
+                then: Then::Started { task, .. },
+            } => {
                 let project = "app".parse().unwrap();
                 assert_eq!(request, Request::StartConversation { project, task });
                 Some(task)
@@ -1338,11 +1340,7 @@ mod tests {
                 app.open_details();
                 put(&mut app, task(6, state, "why", 60));
                 render(&mut app, size.0, size.1);
-                let has_button = app
-                    .hits
-                    .buttons
-                    .iter()
-                    .any(|(_, key)| *key == KeyCode::Char('i').into());
+                let has_button = app.hits.button(KeyCode::Char('i')).is_some();
                 assert_eq!(has_button, stopped, "{state} at {size:?}");
             }
 
@@ -1363,11 +1361,11 @@ mod tests {
         press(&mut app, KeyCode::Char('i'));
         assert_eq!(started(&mut app), [id(6)], "once is enough");
 
-        app.answered(Answer::Started {
-            project: app.spaces.shown().project.clone(),
-            task: id(6),
-            result: Ok(()),
-        });
+        app.answered(answers::started(
+            app.spaces.shown().project.clone(),
+            id(6),
+            Ok(()),
+        ));
 
         assert_eq!(app.talk.as_ref().map(|talk| talk.task), Some(id(6)));
         put(&mut app, interactive(task(6, TaskState::Running, "", 0)));
@@ -1385,11 +1383,11 @@ mod tests {
         app.spaces.shown_mut().select(id(6));
         press(&mut app, KeyCode::Char('i'));
 
-        app.answered(Answer::Started {
-            project: app.spaces.shown().project.clone(),
-            task: id(6),
-            result: Err("add `interactive_args`".to_owned()),
-        });
+        app.answered(answers::started(
+            app.spaces.shown().project.clone(),
+            id(6),
+            Err("add `interactive_args`".to_owned()),
+        ));
 
         assert!(app.talk.is_none());
         let said = "No conversation about task 6: add `interactive_args`";
@@ -1406,11 +1404,11 @@ mod tests {
             press(app, KeyCode::Char('i'));
         };
         let accept = |app: &mut App| {
-            app.answered(Answer::Started {
-                project: app.spaces.shown().project.clone(),
-                task: id(6),
-                result: Ok(()),
-            });
+            app.answered(answers::started(
+                app.spaces.shown().project.clone(),
+                id(6),
+                Ok(()),
+            ));
         };
         let said = "The agent of task 6 waits for you. i opens the conversation.";
         let said = Bottom::Message(said.to_owned());
@@ -1476,7 +1474,7 @@ mod tests {
     fn the_mouse_goes_to_an_agent_that_asked_for_it_and_else_scrolls() {
         let mut app = talk("");
         render(&mut app, SIZE.0, SIZE.1);
-        let area = app.hits.talk.as_ref().unwrap().screen;
+        let area = app.hits.text(Place::Agent).unwrap();
         let at = (area.x + 2, area.y + 3);
         let click = MouseEventKind::Down(MouseButton::Left);
 
@@ -1512,8 +1510,7 @@ mod tests {
         let mut app = talk("ready");
         let click = |app: &mut App, key: KeyEvent| {
             render(app, SIZE.0, SIZE.1);
-            let mut buttons = app.hits.buttons.iter();
-            let (area, _) = buttons.find(|(_, other)| *other == key).unwrap();
+            let area = app.hits.button(key).unwrap();
             let at = (area.x, area.y);
             mouse(app, MouseEventKind::Down(MouseButton::Left), at);
         };
@@ -1579,7 +1576,16 @@ mod tests {
             mouse(&mut app, click, (column, row));
 
             let asks = &app.asks;
-            assert!(matches!(asks[..], [Ask::Finish { .. }]), "{asks:?}");
+            assert!(
+                matches!(
+                    asks[..],
+                    [Ask {
+                        then: Then::Finished { .. },
+                        ..
+                    }]
+                ),
+                "{asks:?}"
+            );
             assert_eq!(typed(&mut app), b"");
         }
     }

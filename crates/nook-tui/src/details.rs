@@ -23,12 +23,13 @@ use nook_core::status::{CheckReport, StepLog, TaskDetails, UnfinishedCheck, Unfi
 use nook_core::task::{Task, TaskId, TaskState};
 
 use crate::asked;
-use crate::card::{has_other_commits, mark, reason, waits_on_pull_request};
+use crate::card::{Standing, has_other_commits, reason, waits_on_pull_request};
+use crate::dialog::silence;
 use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
 use crate::motion::Mark;
 use crate::number::Numbered;
 use crate::patch::counts_of;
-use crate::reader::{Piece, Results, Source, Wanted};
+use crate::reader::{Piece, Reading, Results, Source, Wanted};
 use crate::talk::can_start;
 use crate::text::{fit, fit_end, fold};
 use crate::theme::Hue;
@@ -263,12 +264,7 @@ struct Text {
 #[derive(Debug)]
 pub(crate) struct Details {
     pub(crate) task: TaskId,
-    pub(crate) revision: u64,
-    /// Whether the last event of the task is in what was read last.
-    is_current: bool,
-    results: Option<Results>,
-    /// Why the results could not be read the last time.
-    pub(crate) failure: Option<String>,
+    pub(crate) reading: Reading,
     pub(crate) sections: Vec<Section>,
     /// What the user chose. Until then, the first thing to look at is chosen,
     /// which can be another one when the task goes on.
@@ -282,16 +278,11 @@ pub(crate) struct Details {
 }
 
 impl Details {
-    /// The details of `task`, which have to be read. `number` is used for nothing
-    /// else.
-    pub(crate) fn new(task: TaskId, number: u64) -> Self {
+    pub(crate) fn new(reading: Reading) -> Self {
         Self {
-            task,
-            revision: number,
-            is_current: false,
-            results: None,
-            failure: None,
-            sections: Vec::new(),
+            task: reading.task,
+            sections: reading.results.as_ref().map_or_else(Vec::new, sections),
+            reading,
             chosen: None,
             pane: Pane::List,
             text: None,
@@ -300,25 +291,21 @@ impl Details {
         }
     }
 
-    /// Something happened to the task, so its results have to be read again.
-    pub(crate) fn outdated(&mut self, number: u64) {
-        self.revision = number;
-        self.is_current = false;
-    }
-
-    /// The results, or why there are none, if they were read since the last event
-    /// of the task.
-    pub(crate) fn known(&self) -> Option<Result<&Results, &str>> {
-        match (&self.failure, &self.results) {
-            _ if !self.is_current => None,
-            (Some(failure), _) => Some(Err(failure)),
-            (None, results) => results.as_ref().map(Ok),
-        }
+    /// What is said above the text of the chosen item: what it says itself, or that GitHub
+    /// does not answer.
+    pub(crate) fn note(&self, now: SystemTime) -> String {
+        let item = self.current();
+        let note = item.and_then(|item| {
+            let silent = item.unreachable.as_ref();
+            let silent = silent.map(|unreachable| silence(unreachable, now));
+            item.note.clone().or(silent)
+        });
+        note.unwrap_or_default()
     }
 
     /// The issue that the task is from, once the results were read.
     pub(crate) fn issue(&self) -> Option<Numbered> {
-        let issue = self.results.as_ref()?.details.issue.as_ref()?;
+        let issue = self.reading.results.as_ref()?.details.issue.as_ref()?;
         Some(Numbered::Asked(self.task, issue.number))
     }
 
@@ -330,7 +317,7 @@ impl Details {
         Wanted {
             project,
             task: self.task,
-            revision: self.revision,
+            revision: self.reading.revision,
             reading: self.text.as_ref().map_or(0, |text| text.id),
             grows: source.is_some() && self.current().is_some_and(Item::grows),
             source,
@@ -338,15 +325,10 @@ impl Details {
     }
 
     pub(crate) fn take_results(&mut self, revision: u64, results: Result<Box<Results>, String>) {
-        self.is_current = revision == self.revision;
-        match results {
-            Ok(results) => {
-                self.failure = None;
-                self.sections = sections(&results);
-                self.results = Some(*results);
-            }
-            Err(error) => self.failure = Some(error),
+        if let Ok(results) = &results {
+            self.sections = sections(results);
         }
+        self.reading.take(revision, results);
     }
 
     pub(crate) fn take_text(&mut self, reading: u64, pieces: Result<[Piece; 2], String>) {
@@ -451,7 +433,7 @@ impl Details {
 
     /// What to look at first.
     fn first(&self) -> Option<usize> {
-        let details = &self.results.as_ref()?.details;
+        let details = &self.reading.results.as_ref()?.details;
         let failed_the_task = |step: &str| {
             let mut checks = details.checks.iter();
             checks.any(|check| {
@@ -462,7 +444,7 @@ impl Details {
             })
         };
         let needs_nothing = details.pull_request_problems().is_empty();
-        let fixed = fixed(self.results.as_ref()?);
+        let fixed = fixed(self.reading.results.as_ref()?);
         let is_of_fix = |hash: &str| fixed.iter().any(|commit| commit.hash == hash);
         let is_first = |item: &Item| match (details.task.state, &item.id) {
             (TaskState::Passed, ItemId::Commit(hash)) => needs_nothing && is_of_fix(hash),
@@ -607,7 +589,8 @@ impl Details {
             && let Some(signal) = self.current().and_then(Item::signal)
         {
             looked.extend(
-                self.results
+                self.reading
+                    .results
                     .as_ref()
                     .map(|results| looked_key(&results.details, signal)),
             );
@@ -615,7 +598,8 @@ impl Details {
     }
 
     pub(crate) fn was_looked_at(&self, signal: &Signal, looked: &Looked) -> bool {
-        self.results
+        self.reading
+            .results
             .as_ref()
             .is_some_and(|results| was_looked_at(&results.details, signal, looked))
     }
@@ -629,7 +613,7 @@ impl Details {
 
     /// What the user decided, if it is known and still counts.
     fn verdict(&self) -> Option<&Verdict> {
-        let results = self.results.as_ref()?;
+        let results = self.reading.results.as_ref()?;
         let decision = results.details.decision.as_ref()?;
         Some(&decision.verdict)
     }
@@ -657,74 +641,73 @@ pub(crate) struct Status {
 
 impl Status {
     pub(crate) fn of(overview: &Task, details: &Details, looked: &Looked, now: SystemTime) -> Self {
-        let state = overview.state;
-        let reviewed = overview.previous_state == Some(TaskState::NeedsReview);
-        let (total, left) = details.signals(looked);
-        let is_quiet = || quiet(overview.activity, now).unwrap_or_default();
-        let (name, more) = match state {
-            TaskState::Queued => ("queued", reason(overview, now)),
-            TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, is_quiet()),
-            TaskState::Running if overview.interactive => ("talking with you", is_quiet()),
-            TaskState::Preparing | TaskState::Running => ("working", reason(overview, now)),
-            TaskState::Verifying if overview.waiting_check.is_some() => {
-                ("the gates wait", reason(overview, now))
+        let approved = || {
+            overview.previous_state == Some(TaskState::NeedsReview)
+                // A conversation that changed nothing leaves the approval as it was.
+                || matches!(details.verdict(), Some(Verdict::Approved { .. }))
+        };
+        let more = match overview.state {
+            TaskState::Running if overview.interactive || overview.waits_for_user() => {
+                quiet(overview.activity, now).unwrap_or_default()
             }
-            TaskState::Verifying => ("the gates run", reason(overview, now)),
             TaskState::NeedsReview => {
+                let (total, left) = details.signals(looked);
                 let plural = if total == 1 { "" } else { "s" };
-                let more = match (total, left) {
+                match (total, left) {
                     // The results were not read yet.
                     (0, _) => String::new(),
                     (_, 0) => format!("{total} reason{plural}, all looked at"),
                     _ => format!("{total} reason{plural}, {left} not looked at"),
-                };
-                ("undecided", more)
+                }
             }
-            // A conversation that changed nothing leaves the approval as it was.
             TaskState::Passed
                 if overview.pull_request.is_none()
                     && overview.push_failed.is_none()
-                    && (reviewed
-                        || matches!(details.verdict(), Some(Verdict::Approved { .. }))) =>
+                    && approved() =>
             {
-                ("ready", details.approval())
+                details.approval()
             }
-            TaskState::Passed if waits_on_pull_request(overview) => {
-                ("undecided", reason(overview, now))
-            }
-            TaskState::Passed => ("ready", reason(overview, now)),
-            TaskState::Failed if reviewed => ("rejected by you", reason(overview, now)),
-            TaskState::Failed => ("failed", reason(overview, now)),
-            TaskState::Error => ("stopped", reason(overview, now)),
-            TaskState::Cleaned => ("cleaned", reason(overview, now)),
-            TaskState::Dropped => ("dropped", reason(overview, now)),
-            TaskState::Merged => ("merged", reason(overview, now)),
+            _ => reason(overview, now),
         };
+        let (name, next) = name_and_next(overview);
         Self {
-            mark: mark(overview),
+            mark: Standing::of(overview).mark,
             name,
             more,
-            next: next_of(overview),
+            next,
         }
     }
 }
 
-/// What comes next for a task, in a few words.
-fn next_of(overview: &Task) -> String {
-    let next = match overview.state {
-        TaskState::Queued => "next: the agent",
-        TaskState::Running if overview.waits_for_user() => "i goes on talking",
-        TaskState::Preparing | TaskState::Running => "next: the gates",
-        TaskState::Verifying => "next: you, if anything is found",
-        TaskState::NeedsReview => "approve goes on, talk goes back",
-        TaskState::Failed if overview.can_be_fixed() => "fix and talk go back",
-        TaskState::Failed | TaskState::Error if can_start(overview) => "run again and talk go back",
-        TaskState::Failed | TaskState::Error => "retry runs the agent",
-        TaskState::Passed => return next_for_pull_request(overview),
-        TaskState::Cleaned | TaskState::Merged => "",
-        TaskState::Dropped => "retry goes on from its branch",
+/// How it is called where a task stands, and what comes next, in a few words.
+fn name_and_next(overview: &Task) -> (&'static str, String) {
+    let again = if can_start(overview) {
+        "run again and talk go back"
+    } else {
+        "retry runs the agent"
     };
-    next.to_owned()
+    let (name, next) = match overview.state {
+        TaskState::Queued => ("queued", "next: the agent"),
+        TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, "i goes on talking"),
+        TaskState::Running if overview.interactive => ("talking with you", "next: the gates"),
+        TaskState::Preparing | TaskState::Running => ("working", "next: the gates"),
+        TaskState::Verifying if overview.waiting_check.is_some() => {
+            ("the gates wait", "next: you, if anything is found")
+        }
+        TaskState::Verifying => ("the gates run", "next: you, if anything is found"),
+        TaskState::NeedsReview => ("undecided", "approve goes on, talk goes back"),
+        TaskState::Passed if waits_on_pull_request(overview) => {
+            return ("undecided", next_for_pull_request(overview));
+        }
+        TaskState::Passed => return ("ready", next_for_pull_request(overview)),
+        TaskState::Failed if overview.can_be_fixed() => ("failed", "fix and talk go back"),
+        TaskState::Failed => ("rejected by you", again),
+        TaskState::Error => ("stopped", again),
+        TaskState::Cleaned => ("cleaned", ""),
+        TaskState::Dropped => ("dropped", "retry goes on from its branch"),
+        TaskState::Merged => ("merged", ""),
+    };
+    (name, next.to_owned())
 }
 
 fn next_for_pull_request(overview: &Task) -> String {
@@ -1516,6 +1499,7 @@ mod tests {
     use crate::app::App;
     use crate::fixtures::*;
     use crate::reader::{Piece, Read, Results, Source};
+    use crate::select::Place;
     use crate::theme::Scheme;
 
     const SIZE: (u16, u16) = (132, 40);
@@ -1838,7 +1822,7 @@ mod tests {
                     continue;
                 }
                 let id = item.id.clone();
-                let body = app.hits.dialog.as_ref().unwrap().body.unwrap();
+                let body = app.hits.text(Place::Text).unwrap();
                 let width = usize::from(body.width);
                 let pager = app.details.as_mut().unwrap().pager().unwrap();
                 pager.go_to_start();
@@ -2569,7 +2553,7 @@ mod tests {
     /// The row with the steps and the one with the state, without the frame.
     fn header(app: &mut App) -> [String; 2] {
         let screen = screen(app);
-        let top = usize::from(app.hits.dialog.as_ref().unwrap().frame.y);
+        let top = usize::from(app.hits.window().0.y);
         let row = |at: usize| {
             let line = screen.lines().nth(top + at).unwrap();
             line.split('┃').nth(1).unwrap().trim().to_owned()

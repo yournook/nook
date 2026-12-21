@@ -2,6 +2,7 @@
 //! describes them: rows, buttons, boxes, and chosen rows.
 
 use std::borrow::Cow;
+use std::ops::RangeInclusive;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Position, Rect};
@@ -9,8 +10,9 @@ use ratatui::style::{Modifier, Style};
 
 use crate::canvas::{Border, Canvas};
 use crate::motion::Motion;
-use crate::text::{fit, fit_end, width};
+use crate::text::{fit, fit_end, width, wrap};
 use crate::theme::{Hue, Theme};
+use crate::ui::Does;
 
 /// What decides how a part looks, apart from the part itself.
 #[derive(Debug, Clone, Copy)]
@@ -74,7 +76,7 @@ impl Button {
         }
     }
 
-    fn width(&self) -> u16 {
+    pub(crate) fn width(&self) -> u16 {
         columns(self.label) + columns(&self.name) + 3
     }
 }
@@ -83,9 +85,6 @@ impl Button {
 pub(crate) fn control(letter: char) -> KeyEvent {
     KeyEvent::new(KeyCode::Char(letter), KeyModifiers::CONTROL)
 }
-
-/// Where the buttons were drawn, with their keys.
-pub(crate) type ButtonHits = Vec<(Rect, KeyEvent)>;
 
 /// The width of a text as the buffer counts it.
 pub(crate) fn columns(text: &str) -> u16 {
@@ -99,7 +98,7 @@ pub(crate) fn buttons(
     look: Look,
     row: Rect,
     buttons: &[Button],
-    hits: &mut ButtonHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) -> u16 {
     let theme = look.theme;
     let mut used = 0;
@@ -138,30 +137,10 @@ pub(crate) fn buttons(
         canvas.fill(area, ground);
         let label = canvas.put(area.x + 1, area.y, button.label, key);
         canvas.put(area.x + 2 + label, area.y, &button.name, name);
-        hits.push((area, button.key));
+        hits.push((area, Does::Key(button.key)));
         used += width + 1;
     }
     used
-}
-
-/// The same at the right end of `row`, with one empty cell after the last.
-/// Returns the columns that are left for something else.
-pub(crate) fn buttons_at_the_right(
-    canvas: &mut Canvas<'_>,
-    look: Look,
-    row: Rect,
-    all: &[Button],
-    hits: &mut ButtonHits,
-) -> u16 {
-    let wanted: u16 = all.iter().map(|button| button.width() + 1).sum();
-    let left = row.width.saturating_sub(wanted);
-    let area = Rect {
-        x: row.x + left,
-        width: row.width - left,
-        ..row
-    };
-    buttons(canvas, look, area, all, hits);
-    left
 }
 
 /// The row at the end of a screen: what can be done now, and at the right the keys
@@ -173,7 +152,7 @@ pub(crate) fn foot(
     row: Rect,
     all: &[Button],
     moves: &str,
-    hits: &mut ButtonHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) {
     canvas.fill(row, look.theme.ground(Hue::Panel));
     let inner = Rect {
@@ -208,10 +187,25 @@ pub(crate) fn titled(
     }
 }
 
+/// The first row to show of a list with `total` rows and `room` for some of them, so that
+/// the rows `kept` are in view. It moves as little as it can from `first`.
+pub(crate) fn scrolled(
+    first: usize,
+    kept: Option<RangeInclusive<usize>>,
+    room: usize,
+    total: usize,
+) -> usize {
+    let first = first.min(total.saturating_sub(room));
+    kept.map_or(first, |kept| {
+        let least = (kept.end() + 1).saturating_sub(room);
+        first.max(least).min(*kept.start())
+    })
+}
+
 /// What is said at the right end of the lower edge of a frame.
 pub(crate) fn edge_hint(canvas: &mut Canvas<'_>, area: Rect, hint: &str, theme: Theme) {
     let wanted = columns(hint);
-    if wanted > 0 && wanted.saturating_add(6) <= area.width {
+    if wanted > 0 && wanted.saturating_add(6) <= area.width && area.height > 0 {
         let x = area.right() - 4 - wanted;
         let style = theme.fg(Hue::Dim);
         canvas.put(x, area.bottom() - 1, &format!(" {hint} "), style);
@@ -266,26 +260,14 @@ pub(crate) fn cross(canvas: &mut Canvas<'_>, look: Look, frame: Rect) -> Rect {
     area
 }
 
-/// Draws the cross as [`cross`] does, and before it the button of the help, for a frame
-/// that covers the first row of the screen.
-pub(crate) fn help_and_cross(
-    canvas: &mut Canvas<'_>,
-    look: Look,
-    frame: Rect,
-    hits: &mut ButtonHits,
-) -> Rect {
-    let cross = cross(canvas, look, frame);
-    let Some(x) = cross.x.checked_sub(4).filter(|&x| x > frame.x) else {
-        return cross;
+/// The rows of `error`, and how many of the `rows` of a list are left for it. The
+/// error has the row below the list, and as many of the list as it needs, as long as
+/// one of them is left.
+pub(crate) fn error_below_list(error: Option<&str>, width: u16, rows: u16) -> (Vec<String>, u16) {
+    let Some(error) = error else {
+        return (Vec::new(), rows);
     };
-    let area = Rect { x, ..cross };
-    let ground = if look.is_over(area) {
-        Hue::Hover
-    } else {
-        Hue::Surface
-    };
-    canvas.fill(area, look.theme.ground(ground));
-    canvas.put(area.x, area.y, " ? ", look.theme.bold(Hue::Yellow));
-    hits.push((area, KeyCode::Char('?').into()));
-    cross
+    let error = wrap(error, usize::from(width), usize::from(rows.max(1)));
+    let taken = u16::try_from(error.len()).unwrap_or(1) - 1;
+    (error, rows - taken)
 }

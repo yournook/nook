@@ -1,0 +1,253 @@
+ nook app       6 need you  4/4 running  1 queued  3 closed
+ N╭─ Open a pull request for task 11? ─────────────── ✕ ─╮
+  │ push      nook/11 to yournook/app, 2 commits         │m
+  │ into      main                                       │m
+  │                                                      │h
+  │ Nook writes into it:                                 │h
+  │   Use the new logger in the mailer.                  │m
+  │                                                      │h
+ W│   Keep the messages as they are.                     │
+  │                                                      │s
+  │   Checked by Nook:                                   │m
+  │                                                      │m
+  │   - gates: ✓ format ✓ lint ✓ test ✓ mutation         │m
+ Q│   - approved: nothing needed a person                │
+  │                                                      │m
+ R│ Title                                                │
+ ▌│  Use the new logger in the mailer                    │h
+  │                                                      │d
+  │ [ ] Open it as a draft                               │
+  │                                                      │
+  │                                                      │
+  │  enter push and open   esc cancel   tab next         │
+  ╰──────────────────────────────────────────────────────╯
+  space keys   enter open   p pull request   i talk
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-14 on panel
+0:15-15 on yellow
+0:16-16 ink on yellow bold
+0:17-17 on yellow
+0:18-21 ink on yellow bold
+0:22-22 on yellow
+0:23-25 ink on yellow bold
+0:26-26 on yellow
+0:27-27 on panel
+0:28-30 dim on panel
+0:31-31 on panel
+0:32-38 dim on panel
+0:39-40 on panel
+0:41-41 dim on panel
+0:42-42 on panel
+0:43-48 dim on panel
+0:49-50 on panel
+0:51-51 dim on panel
+0:52-52 on panel
+0:53-58 dim on panel
+0:59-59 on panel
+1:1-1 yellow bold
+1:2-3 green on panel
+1:4-4 on panel
+1:5-8 green on panel bold
+1:9-9 on panel
+1:10-10 green on panel bold
+1:11-11 on panel
+1:12-15 green on panel bold
+1:16-16 on panel
+1:17-23 green on panel bold
+1:24-24 on panel
+1:25-27 green on panel bold
+1:28-28 on panel
+1:29-32 green on panel bold
+1:33-33 on panel
+1:34-36 green on panel bold
+1:37-37 on panel
+1:38-52 green on panel
+1:53-53 on surface
+1:54-54 on surface bold
+1:55-55 on surface
+1:56-57 green on panel
+2:2-2 green on panel
+2:3-56 on panel
+2:57-57 green on panel
+2:58-58 dim
+3:2-2 green on panel
+3:3-56 on panel
+3:57-57 green on panel
+3:58-58 dim
+4:2-2 green on panel
+4:3-56 on panel
+4:57-57 green on panel
+4:58-58 dim
+5:2-2 green on panel
+5:3-56 on panel
+5:57-57 green on panel
+5:58-58 dim
+6:2-2 green on panel
+6:3-5 on panel
+6:6-8 dim on panel
+6:9-9 on panel
+6:10-12 dim on panel
+6:13-13 on panel
+6:14-16 dim on panel
+6:17-17 on panel
+6:18-23 dim on panel
+6:24-24 on panel
+6:25-26 dim on panel
+6:27-27 on panel
+6:28-30 dim on panel
+6:31-31 on panel
+6:32-38 dim on panel
+6:39-56 on panel
+6:57-57 green on panel
+6:58-58 dim
+7:2-2 green on panel
+7:3-56 on panel
+7:57-57 green on panel
+7:58-58 dim
+8:1-1 blue bold
+8:2-2 green on panel
+8:3-5 on panel
+8:6-9 dim on panel
+8:10-10 on panel
+8:11-13 dim on panel
+8:14-14 on panel
+8:15-22 dim on panel
+8:23-23 on panel
+8:24-25 dim on panel
+8:26-26 on panel
+8:27-30 dim on panel
+8:31-31 on panel
+8:32-35 dim on panel
+8:36-56 on panel
+8:57-57 green on panel
+9:2-2 green on panel
+9:3-56 on panel
+9:57-57 green on panel
+9:58-58 dim
+10:2-2 green on panel
+10:3-5 on panel
+10:6-12 dim on panel
+10:13-13 on panel
+10:14-15 dim on panel
+10:16-16 on panel
+10:17-21 dim on panel
+10:22-56 on panel
+10:57-57 green on panel
+10:58-58 dim
+11:2-2 green on panel
+11:3-56 on panel
+11:57-57 green on panel
+11:58-58 dim
+12:2-2 green on panel
+12:3-5 on panel
+12:6-6 dim on panel
+12:7-7 on panel
+12:8-13 dim on panel
+12:14-14 on panel
+12:15-15 dim on panel
+12:16-16 on panel
+12:17-22 dim on panel
+12:23-23 on panel
+12:24-24 dim on panel
+12:25-25 on panel
+12:26-29 dim on panel
+12:30-30 on panel
+12:31-31 dim on panel
+12:32-32 on panel
+12:33-36 dim on panel
+12:37-37 on panel
+12:38-38 dim on panel
+12:39-39 on panel
+12:40-47 dim on panel
+12:48-56 on panel
+12:57-57 green on panel
+12:58-58 dim
+13:1-1 dim bold
+13:2-2 green on panel
+13:3-5 on panel
+13:6-6 dim on panel
+13:7-7 on panel
+13:8-16 dim on panel
+13:17-17 on panel
+13:18-24 dim on panel
+13:25-25 on panel
+13:26-31 dim on panel
+13:32-32 on panel
+13:33-33 dim on panel
+13:34-34 on panel
+13:35-40 dim on panel
+13:41-56 on panel
+13:57-57 green on panel
+14:2-2 green on panel
+14:3-56 on panel
+14:57-57 green on panel
+14:58-58 dim
+15:1-1 green bold
+15:2-2 green on panel
+15:3-56 on panel
+15:57-57 green on panel
+16:0-0 on surface
+16:1-1 green on surface
+16:2-2 green on panel
+16:3-3 on panel
+16:4-55 on surface
+16:56-56 on panel
+16:57-57 green on panel
+16:58-58 dim on surface
+16:59-59 on surface
+17:2-2 green on panel
+17:3-56 on panel
+17:57-57 green on panel
+17:58-58 dim
+18:2-2 green on panel
+18:3-56 on panel
+18:57-57 green on panel
+19:2-2 green on panel
+19:3-56 on panel
+19:57-57 green on panel
+20:2-2 green on panel
+20:3-56 on panel
+20:57-57 green on panel
+21:2-2 green on panel
+21:3-3 on panel
+21:4-4 on green
+21:5-9 ink on green bold
+21:10-10 on green
+21:11-14 ink on green bold
+21:15-15 on green
+21:16-18 ink on green bold
+21:19-19 on green
+21:20-23 ink on green bold
+21:24-24 on green
+21:25-25 on panel
+21:26-26 on surface
+21:27-29 yellow on surface bold
+21:30-37 on surface
+21:38-39 on panel
+21:40-42 dim on panel
+21:43-43 on panel
+21:44-47 dim on panel
+21:48-56 on panel
+21:57-57 green on panel
+22:2-57 green on panel
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-42 on surface
+23:43-43 on panel
+23:44-44 on surface
+23:45-45 yellow on surface bold
+23:46-51 on surface
+23:52-59 on panel

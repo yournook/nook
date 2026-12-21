@@ -1,0 +1,33 @@
+aa...................................................aaa..aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..aa
+aa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..aa
+aa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..aa
+aa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..aa
+aa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..aa
+aa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..aa
+aa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..aa
+aa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..aa
+aa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..aa
+aa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..aa
+aa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..aa
+aa........................................................aa
+aa........................................................aa
+aa..cccccccccccccccccc.dddddddddddd.......................aa
+aa........................................................aa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: form None
+  wheel: 
+b click: cursor (5, 18); row 5 ┃│ title    A retry can hang in the mailer              │┃ [┃││┃]; row 21 ┃│  enter open issue   esc cancel   ctrl+j new line  t… │┃ [┃│ enter open issue esc│┃]
+  wheel: 
+c click: asks for ["Do"]; cursor (0, 0); row 21 ┃│ Opening the issue…                                   │┃ [┃│Opening the issue…│┃]
+  wheel: 
+d click: form None
+  wheel: row 21 ┃│  enter open issue   esc cancel   tab next            │┃ [┃│ enter open issue esccancel│┃]

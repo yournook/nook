@@ -1,0 +1,45 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa........a
+bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+dddddddddddddddddddddbcccccccccccccccccccccccccccccccccccccc
+dddddddddddddddddddddbcccccccccccccccccccccccccccccccccccccc
+bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+eeeeeeeeeeeeeeeeeeeeebcccccccccccccccccccccccccccccccccccccc
+eeeeeeeeeeeeeeeeeeeeebcccccccccccccccccccccccccccccccccccccc
+bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+fffffffffffffffffffffbcccccccccccccccccccccccccccccccccccccc
+fffffffffffffffffffffbcccccccccccccccccccccccccccccccccccccc
+bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+gggggggggggggggggggggbcccccccccccccccccccccccccccccccccccccc
+gggggggggggggggggggggbcccccccccccccccccccccccccccccccccccccc
+bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
+hhhhhhhhhhhhhhhhhhhhhbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaiiiiiiiajjjjjjjjajjjjjjjjjjaaaaaaaa
+
+a click: projects have keys: false
+  wheel: 
+b click: 
+  wheel: board api; chosen Some(TaskId(1))
+c click: projects have keys: false
+  wheel: chosen Some(TaskId(16))
+d click: projects have keys: false
+  wheel: board api; chosen Some(TaskId(1))
+e click: board api; chosen Some(TaskId(1)); projects have keys: false
+  wheel: board api; chosen Some(TaskId(1))
+f click: board website; chosen Some(TaskId(1)); projects have keys: false
+  wheel: board api; chosen Some(TaskId(1))
+g click: board docs; chosen None; projects have keys: false
+  wheel: board api; chosen Some(TaskId(1))
+h click: project form true; asks for ["Repositories"]
+  wheel: board api; chosen Some(TaskId(1))
+i click: project form true; asks for ["Repositories"]
+  wheel: 
+j click: project form true
+  wheel: 

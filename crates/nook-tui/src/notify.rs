@@ -11,8 +11,7 @@ use std::time::{Duration, Instant, SystemTime};
 use nook_core::config::Notify;
 use nook_core::task::{Task, TaskId, TaskState};
 
-use crate::app::Group;
-use crate::card::{reason, title};
+use crate::card::{needs_you, reason, title};
 use crate::clipboard::osc;
 use crate::space::{Space, Spaces};
 use crate::text::fit;
@@ -86,7 +85,7 @@ impl Notifier {
             .filter_map(|(number, id)| {
                 let space = spaces.iter().find(|space| space.number == number)?;
                 let overview = space.live.task(id)?;
-                (Group::of(overview) == Some(Group::NeedsYou)).then_some((space, overview))
+                (needs_you(overview)).then_some((space, overview))
             })
             .collect();
         let text = match waiting.as_slice() {

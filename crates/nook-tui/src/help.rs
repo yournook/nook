@@ -1,10 +1,9 @@
 //! The help: what the words, the marks, and the keys of the UI mean, in topics.
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
-use ratatui::layout::{Position, Rect};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::app::{App, Bottom};
-use crate::asker::Ask;
+use crate::asker::{Ask, Then, Want};
 use crate::input::LETTER_HINT;
 use crate::theme::Hue;
 
@@ -326,21 +325,12 @@ impl Topic {
     }
 
     /// The topic `steps` places on in the list, which has no end.
-    fn step(self, steps: isize) -> Self {
+    pub(crate) fn step(self, steps: isize) -> Self {
         let last = Self::ALL.len().cast_signed();
         let at = Self::ALL.iter().position(|&topic| topic == self);
         let at = at.unwrap_or(0).cast_signed() + steps;
         Self::ALL[at.rem_euclid(last).cast_unsigned()]
     }
-}
-
-/// Where things were drawn the last time, for the mouse.
-#[derive(Debug, Default)]
-pub(crate) struct HelpHits {
-    pub(crate) frame: Rect,
-    pub(crate) cross: Rect,
-    pub(crate) topics: Vec<(Rect, Topic)>,
-    pub(crate) link: Rect,
 }
 
 impl App {
@@ -381,36 +371,19 @@ impl App {
         }
     }
 
-    pub(crate) fn help_mouse(&mut self, topic: Topic, kind: MouseEventKind, position: Position) {
-        let Some(hits) = &self.hits.help else {
-            return;
-        };
-        match kind {
-            MouseEventKind::Down(MouseButton::Left) => {
-                let mut topics = hits.topics.iter();
-                if let Some(&(_, other)) = topics.find(|(area, _)| area.contains(position)) {
-                    self.help = Some(other);
-                } else if hits.link.contains(position) {
-                    self.read_more(topic);
-                } else if hits.cross.contains(position) || !hits.frame.contains(position) {
-                    self.help = None;
-                }
-            }
-            MouseEventKind::ScrollUp => self.help = Some(topic.step(-1)),
-            MouseEventKind::ScrollDown => self.help = Some(topic.step(1)),
-            _ => {}
-        }
-    }
-
     /// Opens the page about `topic` in the browser.
-    fn read_more(&mut self, topic: Topic) {
+    pub(crate) fn read_more(&mut self, topic: Topic) {
         self.bottom = Bottom::done("Opening the page in the browser.");
-        self.asks.push(Ask::Open { url: topic.url() });
+        self.asks.push(Ask {
+            want: Want::Open(topic.url()),
+            then: Then::Tried,
+        });
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::fixtures::answers::Asked;
     use std::collections::BTreeSet;
 
     use nook_core::task::{TaskId, TaskState};
@@ -421,13 +394,14 @@ mod tests {
 
     use super::{Meaning, Topic};
     use crate::app::{App, Bottom};
-    use crate::asker::{Answer, Ask};
+
     use crate::canvas::{THICK, THIN};
     use crate::fixtures::*;
     use crate::menu::tests::{Made, screens};
     use crate::motion::TURN;
     use crate::parts::control;
     use crate::theme::Scheme;
+    use crate::ui::Does;
 
     const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];
 
@@ -520,8 +494,7 @@ mod tests {
                     let shown = text(&render(&mut app, size.0, size.1));
                     assert_eq!(app.help, Some(topic), "{name}");
                     assert!(shown.contains("─ help ─"), "{name}: {shown}");
-                    let hits = app.hits.help.as_ref().unwrap();
-                    let (cross, frame) = (hits.cross, hits.frame);
+                    let (frame, cross) = app.hits.window();
                     match way {
                         "esc" => press(&mut app, KeyCode::Esc),
                         "cross" => click(&mut app, middle(cross)),
@@ -548,9 +521,8 @@ mod tests {
             for (name, topic, make) in all {
                 let mut app = make();
                 let before = render(&mut app, size.0, size.1);
-                let mut buttons = app.hits.buttons.iter();
-                let button = buttons.find(|(_, key)| key.code == KeyCode::Char('?'));
-                let &(button, _) = button.unwrap_or_else(|| panic!("{name} {size:?}"));
+                let button = app.hits.button(KeyCode::Char('?'));
+                let button = button.unwrap_or_else(|| panic!("{name} {size:?}"));
                 click(&mut app, middle(button));
                 assert_eq!(app.help, Some(topic), "{name}");
 
@@ -573,8 +545,7 @@ mod tests {
 
         assert_eq!(app.help, None);
         assert!(matches!(&app.bottom, Bottom::Find(field) if field.text() == "what?"));
-        let keys = app.hits.buttons.iter().map(|(_, key)| key.code);
-        assert!(!keys.collect::<Vec<_>>().contains(&KeyCode::Char('?')));
+        assert_eq!(app.hits.button(KeyCode::Char('?')), None);
         press(&mut app, KeyCode::Esc);
         press_keys(&mut app, ":help\n");
         assert_eq!(app.help, Some(Topic::Columns));
@@ -606,7 +577,8 @@ mod tests {
         assert_eq!(app.help, Some(Topic::Projects));
         mouse(&mut app, MouseEventKind::ScrollUp, (40, 12));
         assert_eq!(app.help, Some(Topic::Columns));
-        for (row, topic) in app.hits.help.as_ref().unwrap().topics.clone() {
+        for topic in Topic::ALL {
+            let row = app.hits.place(&Does::Topic(topic)).unwrap();
             click(&mut app, (row.x, row.y));
             assert_eq!(app.help, Some(topic));
         }
@@ -806,13 +778,16 @@ mod tests {
                 let mut app = app(Scheme::Plain, vec![]);
                 app.help = Some(topic);
                 render(&mut app, size.0, size.1);
-                let (link, button) = (app.hits.help.as_ref().unwrap().link, app.hits.buttons[0].0);
+                let (link, button) = (
+                    app.hits.place(&Does::Page).unwrap(),
+                    app.hits.buttons()[0].0,
+                );
                 match way {
                     "enter" => press(&mut app, KeyCode::Enter),
                     "link" => click(&mut app, (link.x, link.bottom() - 1)),
                     _ => click(&mut app, middle(button)),
                 }
-                let Some(Ask::Open { url: asked }) = app.asks.pop() else {
+                let Some((_, Asked::Open(asked))) = app.asks.pop().map(answers::asked) else {
                     panic!("{way} opens nothing");
                 };
                 assert_eq!(asked, url, "{way}");
@@ -826,7 +801,7 @@ mod tests {
         let size = (80, 24);
         let mut app = with_keys(app(Scheme::Plain, vec![]), size, "?\n");
         let result = Err("No browser could be opened.".to_owned());
-        app.answered(Answer::Tried(result));
+        app.answered(answers::tried(result));
 
         let screen = text(&render(&mut app, size.0, size.1));
         assert!(screen.contains("No browser could be opened."), "{screen}");

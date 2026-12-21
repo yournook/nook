@@ -1,0 +1,282 @@
+//! Every dialog in every way it can be: with and without what it asked for, refused,
+//! and with a text of the user.
+
+use nook_core::issue::OpenIssues;
+use nook_core::pull_request::ReviewVerdict;
+use nook_core::task::TaskId;
+use ratatui::crossterm::event::{Event, KeyCode};
+
+use super::*;
+use crate::app::App;
+use crate::theme::Scheme;
+
+/// The size of a screen, and the app on it.
+type Size = (u16, u16);
+type Make = Box<dyn Fn(Size) -> App>;
+
+/// Why the daemon refused, with what to do at the end.
+pub(crate) const REFUSED: &str = "the task was changed by another client while this dialog was open, so nothing \
+     was done; close it with esc, look at the task again in its details, and then \
+     decide whether you still want to do this, because the answer may be another one";
+
+/// Why there is no plan, with what to do at the end.
+pub(crate) const NO_PLAN: &str = "the branch nook/11 cannot be pushed, because the repository has no remote that \
+     git may push to; add one with `git remote add origin <url>`, or choose one with \
+     `git config remote.pushDefault <name>`, log in with `gh auth login` if it is on \
+     GitHub, and then open this dialog again";
+
+/// The board with task `id` chosen.
+fn chosen(id: u64) -> impl Fn(Size) -> App + Copy {
+    move |size| {
+        let (tasks, _) = like_the_design();
+        let mut app = app(Scheme::Dark, tasks);
+        render(&mut app, size.0, size.1);
+        app.spaces.shown_mut().select(TaskId::new(id).unwrap());
+        app.settle_details();
+        app
+    }
+}
+
+/// The details of a task that waits for a review.
+fn review(size: Size) -> App {
+    let mut app = chosen(12)(size);
+    let (_, results) = like_the_design();
+    app.spaces.shown_mut().select(results.details.task.id);
+    app.settle_details();
+    open(&mut app, results, &named);
+    app
+}
+
+/// The details of a task with a gate that did not finish.
+fn failed(size: Size) -> App {
+    let (overview, results) = did_not_finish();
+    let mut app = app(Scheme::Dark, vec![overview]);
+    render(&mut app, size.0, size.1);
+    app.spaces.shown_mut().select(results.details.task.id);
+    open(&mut app, results, &named);
+    app
+}
+
+/// The details of a task whose pull request can be merged.
+fn ready(size: Size) -> App {
+    let status = with_review(github(), "mika", ReviewVerdict::Approved, false);
+    review_details(Scheme::Dark, size, status)
+}
+
+/// The details of a task that has a note.
+fn noted(size: Size) -> App {
+    let (overview, results) = with_a_note();
+    let mut app = app(Scheme::Dark, vec![overview]);
+    render(&mut app, size.0, size.1);
+    app.spaces.shown_mut().select(results.details.task.id);
+    open(&mut app, results, &named);
+    app
+}
+
+/// The projects, with the keys in their list.
+fn projects(size: Size) -> App {
+    let mut app = managing(Scheme::Dark);
+    render(&mut app, size.0, size.1);
+    press_keys(&mut app, "w");
+    app
+}
+
+/// Only presses `keys`, so that what was asked for is not answered.
+fn press_only(app: &mut App, keys: &str) {
+    for key in keys.chars() {
+        let key = if key == '\n' {
+            KeyCode::Enter
+        } else {
+            KeyCode::Char(key)
+        };
+        app.event(Event::Key(key.into()));
+    }
+}
+
+/// The dialog after each of the `steps`, each of which is drawn before the next.
+fn after(make: impl Fn(Size) -> App + 'static, steps: &'static [&'static str]) -> Make {
+    Box::new(move |size| {
+        let mut app = make(size);
+        app.asks.clear();
+        for keys in steps {
+            press_keys(&mut app, keys);
+            // What was not shown cannot be confirmed.
+            render(&mut app, size.0, size.1);
+        }
+        app
+    })
+}
+
+/// The dialog that `key` opens, before what it asked for is there.
+fn asking(make: impl Fn(Size) -> App + 'static, key: &'static str) -> Make {
+    Box::new(move |size| {
+        let mut app = make(size);
+        app.asks.clear();
+        press_only(&mut app, key);
+        app
+    })
+}
+
+/// The same when it cannot be had.
+fn without(make: impl Fn(Size) -> App + 'static, key: &'static str) -> Make {
+    let open = asking(make, key);
+    Box::new(move |size| {
+        let mut app = open(size);
+        answers::refuse_last(&mut app, NO_PLAN);
+        app
+    })
+}
+
+/// The dialog of `make` after the daemon refused what it was asked for.
+fn refused(make: Make) -> Make {
+    Box::new(move |size| {
+        let mut app = make(size);
+        press_only(&mut app, "\n");
+        answers::refuse_last(&mut app, REFUSED);
+        // A dialog with a plan asks for it again.
+        press_keys(&mut app, "");
+        app
+    })
+}
+
+fn issue_of_a_note(size: Size) -> App {
+    let mut app = noted(size);
+    press_only(&mut app, "I");
+    give_draft(&mut app, Ok(note_draft(&with_a_note().1)));
+    render(&mut app, size.0, size.1);
+    app
+}
+
+fn no_issues(size: Size) -> App {
+    let mut app = chosen(12)(size);
+    app.asks.clear();
+    press_keys(&mut app, "n");
+    app.asks.clear();
+    app.event(Event::Key(crate::parts::control('t')));
+    let form = app.form.as_ref().expect("a dialog is open").number;
+    let none = OpenIssues {
+        issues: Vec::new(),
+        has_more: false,
+    };
+    app.answered(answers::issues(form, Ok(none)));
+    app
+}
+
+/// A merge of which the repository allows one way only.
+fn one_method(size: Size) -> App {
+    let mut app = ready(size);
+    press_only(&mut app, "m");
+    let form = app.form.as_ref().expect("a dialog is open").number;
+    let mut plan = merge_plan();
+    plan.methods.truncate(1);
+    app.answered(answers::merge_plan(form, Ok(plan)));
+    app
+}
+
+/// A push of commits into the pull request that is open.
+fn push(size: Size) -> App {
+    let mut app = chosen(11)(size);
+    press_only(&mut app, "p");
+    let form = app.form.as_ref().expect("a dialog is open").number;
+    app.answered(answers::plan(form, Ok(plan(11, Some(40)))));
+    app
+}
+
+/// Every dialog by its name.
+pub(crate) fn dialogs() -> Vec<(&'static str, Make)> {
+    vec![
+        ("approve", after(review, &["a"])),
+        ("approve-unread", asking(chosen(18), "a")),
+        ("reject", after(review, &["r"])),
+        ("reject-text", after(review, &["rToo slow"])),
+        ("recheck", after(review, &["c"])),
+        ("recheck-reading", asking(chosen(17), "c")),
+        ("more-time", after(failed, &["c"])),
+        ("stop", after(chosen(20), &["s"])),
+        ("drop", after(review, &["D"])),
+        ("cancel", after(chosen(23), &["D"])),
+        ("retry", after(failed, &["t", "tTry again"])),
+        ("fix", after(failed, &["t"])),
+        ("fix-asking", asking(failed, "t")),
+        ("fix-no-plan", without(failed, "t")),
+        ("fix-text", after(failed, &["t", "eMore"])),
+        ("new-task", after(chosen(12), &["n"])),
+        ("new-task-text", after(chosen(12), &["nFix it"])),
+        ("new-task-asking", asking(chosen(12), "n")),
+        ("new-task-no-agents", without(chosen(12), "n")),
+        ("new-task-issues", after(chosen(12), &["n", "\u{14}"])),
+        ("new-task-find", after(chosen(12), &["n", "\u{14}", "log"])),
+        (
+            "new-task-none-found",
+            after(chosen(12), &["n", "\u{14}", "zzz"]),
+        ),
+        ("new-task-no-issue", Box::new(no_issues)),
+        (
+            "new-task-no-github",
+            Box::new(|size| {
+                let mut app = after(chosen(12), &["n"])(size);
+                app.asks.clear();
+                app.event(Event::Key(crate::parts::control('t')));
+                answers::refuse_last(&mut app, NO_PLAN);
+                app
+            }),
+        ),
+        (
+            "new-task-from-issue",
+            after(chosen(12), &["n", "\u{14}", "\n"]),
+        ),
+        ("pull-request", after(chosen(11), &["p"])),
+        ("pull-request-asking", asking(chosen(11), "p")),
+        ("pull-request-no-plan", without(chosen(11), "p")),
+        ("pull-request-push", Box::new(push)),
+        ("merge", after(ready, &["m"])),
+        ("merge-one-method", Box::new(one_method)),
+        ("merge-asking", asking(ready, "m")),
+        ("merge-no-plan", without(ready, "m")),
+        ("close", after(ready, &["X"])),
+        ("issue", Box::new(issue_of_a_note)),
+        ("issue-asking", asking(noted, "I")),
+        ("issue-no-plan", without(noted, "I")),
+        ("add-project", after(projects, &["n"])),
+        ("add-project-find", after(projects, &["n", "api"])),
+        ("add-project-path", after(projects, &["n", "~/work/x"])),
+        ("add-project-asking", asking(projects, "n")),
+        ("add-project-no-list", without(projects, "n")),
+        ("rename-project", after(projects, &["e"])),
+        ("remove-project", after(projects, &["D"])),
+    ]
+}
+
+/// Every dialog that sends something, after the daemon refused it.
+pub(crate) fn refused_dialogs() -> Vec<(&'static str, Make)> {
+    let sends = [
+        "approve",
+        "reject-text",
+        "recheck",
+        "more-time",
+        "stop",
+        "drop",
+        "cancel",
+        "retry",
+        "fix",
+        "fix-text",
+        "new-task-text",
+        "new-task-from-issue",
+        "pull-request",
+        "pull-request-push",
+        "merge",
+        "merge-one-method",
+        "close",
+        "issue",
+        "add-project",
+        "add-project-path",
+        "remove-project",
+    ];
+    let mut all = dialogs();
+    all.retain(|(name, _)| sends.contains(name));
+    // A name that did not change is not sent.
+    all.push(("rename-project", after(projects, &["e", " 2"])));
+    all.into_iter()
+        .map(|(name, make)| (name, refused(make)))
+        .collect()
+}

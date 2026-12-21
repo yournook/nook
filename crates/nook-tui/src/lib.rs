@@ -15,6 +15,8 @@ mod asked;
 mod asker;
 mod canvas;
 mod card;
+#[cfg(test)]
+mod clicks;
 mod clipboard;
 mod closed;
 mod daemon;
@@ -53,6 +55,7 @@ mod talk_view;
 mod terminal;
 mod text;
 mod theme;
+mod ui;
 mod usage;
 mod view;
 

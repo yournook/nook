@@ -1,0 +1,87 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaa.......................................................................................................bbb.aaa..aaaa
+aaaa................................................................................................................aaaa
+aaaa................................................................................................................aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed.aaaa
+aaaa.cfffgggffffffffffffffffffffffffffffffffffffffc.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.ciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiic.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.ciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiic.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.cjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjc.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.cjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjc.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.ckkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkc.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.ckkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkc.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.cllllllllllllllllllllllllllllllllllllllllllllc.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.cllllllllllllllllllllllllllllllllllllllllllllc.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.cmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmc.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.cnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnc.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.cooooooooooooooooooooooooooooooooooooooooooooc.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.cppppppppppppppppppppppppppppppppppppppppppppc.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.cqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqc.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.crrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrc.dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.aaaa
+aaaa..sssssssssssssssss.tttttttttt.uuuuuuuuuuuuuuuuuuuuu............................................................aaaa
+aaaa................................................................................................................aaaa
+aaaa..vvvvvvvvvvvv.aaaaaaaaa.wwwwwwwwwww.xxxxxxxx.yyyyyyyyyy.zzzzzzzzzz.............................................aaaa
+aaaa................................................................................................................aaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: no details
+  wheel: 
+b click: help Some(Decisions)
+  wheel: 
+c click: 
+  wheel: item Some(2); text from None
+d click: pane Text
+  wheel: text from Some((3, 0))
+e click: pane Text; selects Some(Note)
+  wheel: text from Some((3, 0))
+f click: item Some(0)
+  wheel: item Some(2); text from None
+g click: number Some(Asked(TaskId(18), 52))
+  wheel: item Some(2); text from None
+h click: pane Text; selects Some(Text)
+  wheel: text from Some((3, 0))
+i click: item Some(2); text from None
+  wheel: item Some(2); text from None
+j click: item Some(3); text from None
+  wheel: item Some(2); text from None
+k click: item Some(4); text from None
+  wheel: item Some(2); text from None
+l click: item Some(5); text from None
+  wheel: item Some(2); text from None
+m click: item Some(6); text from None
+  wheel: item Some(2); text from None
+n click: item Some(7); text from None
+  wheel: item Some(2); text from None
+o click: item Some(8); text from None
+  wheel: item Some(2); text from None
+p click: item Some(9); text from None
+  wheel: item Some(2); text from None
+q click: item Some(10); text from None
+  wheel: item Some(2); text from None
+r click: item Some(11); text from None
+  wheel: item Some(2); text from None
+s click: form Some(Act(Approve, TaskId(18)))
+  wheel: 
+t click: form Some(Act(Reject, TaskId(18)))
+  wheel: 
+u click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+  wheel: 
+v click: menu Some(0)
+  wheel: 
+w click: form Some(Act(Recheck, TaskId(18)))
+  wheel: 
+x click: form Some(Act(Drop, TaskId(18)))
+  wheel: 
+y click: chosen Some(TaskId(16)); details of 16; item None; text from None
+  wheel: 
+z click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
+  wheel: 

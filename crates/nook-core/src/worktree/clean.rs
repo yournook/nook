@@ -14,7 +14,7 @@ use crate::branch::resolve_branch;
 use crate::event::{Event, StateChanged, WorktreePrepared, current_run};
 use crate::git::{STATUS, git, listed, untracked_path};
 use crate::lock::ProjectLock;
-use crate::prepared::{self, SetAside};
+use crate::prepared;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
@@ -173,7 +173,7 @@ fn remove_worktree_and_branch(
     })?;
     let merged = is_ancestor(repo, &branch_commit, &base_commit)?;
 
-    remove_worktree(repo, &task.worktree, untracked_prepared)?;
+    remove_worktree(repo, &task.worktree, &untracked_prepared)?;
     if !merged {
         return Ok(Outcome::BranchKept(KeptBecause::Unmerged {
             base: base.to_owned(),
@@ -199,18 +199,14 @@ pub(super) fn delete_branch(repo: &Path, branch: &str, commit: &str) -> Result<(
 pub(super) fn remove_worktree(
     repo: &Path,
     worktree: &Path,
-    untracked_prepared: Vec<PathBuf>,
+    untracked_prepared: &[PathBuf],
 ) -> Result<(), Error> {
     let name = worktree
         .to_str()
         .ok_or_else(|| Error::non_utf8_path(worktree))?;
-    let aside = SetAside::new(worktree, untracked_prepared)?;
-    if let Err(error) = git(repo, ["worktree", "remove", name]).bytes() {
-        aside.restore();
-        return Err(error);
-    }
-    aside.delete();
-    Ok(())
+    prepared::set_aside(worktree, untracked_prepared, || {
+        git(repo, ["worktree", "remove", name]).bytes().map(drop)
+    })
 }
 
 /// Fails if `worktree` has uncommitted changes other than untracked paths of

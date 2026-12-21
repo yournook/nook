@@ -228,7 +228,7 @@ fn close_worktree(
         if !is_listed {
             return Ok(DropOutcome::NoWorktree);
         }
-        remove_worktree(place.repo, &task.worktree, Vec::new())?;
+        remove_worktree(place.repo, &task.worktree, &[])?;
         return Ok(DropOutcome::WorktreeRemoved { saved: None });
     }
     if history.readiness == Readiness::Removed && !is_listed {
@@ -246,7 +246,7 @@ fn close_worktree(
     let unchanged = untouched_copies(&git, task, history, &prepared)?;
     let merged = history.bases.merged(&git, &base_commit)?;
     let recorded = commit(&git, task, history.run, &merged, &prepared)?;
-    remove_worktree(place.repo, &task.worktree, unchanged)?;
+    remove_worktree(place.repo, &task.worktree, &unchanged)?;
     if history.base_commit.is_none() {
         // A task from before this was recorded. A later run needs it.
         store.record_worktree_created(task.id, WorktreeCreated { base_commit })?;

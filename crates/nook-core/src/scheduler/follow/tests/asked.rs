@@ -51,6 +51,18 @@ async fn a_task_that_ran_once_has_its_prompt() {
 }
 
 #[tokio::test]
+async fn a_conversation_that_changed_nothing_leaves_the_gates_of_the_run_before() {
+    let fixture = Fixture::new();
+    fixture.run("echo mine > code").await;
+    fixture.talk().await;
+    let task = fixture.say("true").await;
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+
+    let text = fixture.opened().await;
+    assert!(text.contains("- gates: ✓ test\n"), "{text}");
+}
+
+#[tokio::test]
 async fn a_retry_with_the_same_prompt_has_it_once() {
     let fixture = Fixture::new();
     let tried = fixture.home.path().join("tried");

@@ -446,13 +446,9 @@ impl Opinion {
 impl Said {
     /// This as a comment, unless it has no text, as most approvals.
     fn comment(self, path: Option<&str>, line: Option<u64>) -> Option<Comment> {
-        let text = clean(self.body.trim());
-        if text.is_empty() {
+        let body = kept_of_comment(&self.body);
+        if body.is_empty() {
             return None;
-        }
-        let mut body: String = text.chars().take(LONGEST_COMMENT).collect();
-        if body.len() < text.len() {
-            body.push('…');
         }
         Some(Comment {
             author: login(self.author),
@@ -469,6 +465,17 @@ impl Said {
 
 fn login(author: Option<Author>) -> String {
     author.map_or_else(|| "ghost".to_owned(), |author| author.login)
+}
+
+/// What is kept of a comment with this `text`: at most [`LONGEST_COMMENT`] characters, and
+/// `…` if there were more.
+pub(crate) fn kept_of_comment(text: &str) -> String {
+    let text = clean(text.trim());
+    let mut kept: String = text.chars().take(LONGEST_COMMENT).collect();
+    if kept.len() < text.len() {
+        kept.push('…');
+    }
+    kept
 }
 
 /// `text` without the control characters that could change a terminal.

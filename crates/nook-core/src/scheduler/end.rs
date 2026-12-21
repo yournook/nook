@@ -15,8 +15,8 @@ use crate::event::current_run;
 use crate::project::ProjectError;
 use crate::project::ProjectName;
 use crate::pull_request::{
-    GitHub, MergeMethod, MergePlan, MergeTarget, PullRequestError, PullRequestState, merge_target,
-    repository_with,
+    GitHub, MergeMethod, MergePlan, MergeTarget, PullRequestError, PullRequestState,
+    kept_of_comment, merge_target, repository_with,
 };
 use crate::subscription::TaskOverview;
 #[cfg(doc)]
@@ -136,10 +136,11 @@ impl Scheduler {
                 // An earlier try may have written it before it failed.
                 let status = task.pull_request_status.iter();
                 let mut comments = status.flat_map(|status| &status.comments);
-                if let Some(reason) = reason
-                    && !comments.any(|known| known.path.is_none() && known.body == reason)
-                {
-                    github.comment(number, &reason)?;
+                if let Some(reason) = reason {
+                    let kept = kept_of_comment(&reason);
+                    if !comments.any(|known| known.path.is_none() && known.body == kept) {
+                        github.comment(number, &reason)?;
+                    }
                 }
                 github.close(number)?;
                 tracing::info!(task = %id, number, "closed the pull request without a merge");

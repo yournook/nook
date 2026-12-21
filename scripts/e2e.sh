@@ -79,7 +79,7 @@ cp "$CARGO_TARGET_DIR/debug/nook" "$nook"
 "$nook" init nook
 
 prompt='In crates/nook-cli/src/run.rs, add a one-line doc comment to the function
-`exit_code`, or reword the one it has. Change nothing else.'
+`exit_code`, or reword the one it has. Change nothing else, and leave no note.'
 failures=0
 
 # expect <description> <command...>: counts a failure if the command fails.

@@ -65,7 +65,7 @@ The task stays Passed whatever GitHub says, but it moves to Needs you if somethi
 | `PR #40 conflicts with main` | `t`: the agent merges the base branch into the branch of the task and solves the conflict |
 | `PR #40 changes requested` | `t`: the agent does what the comments that are not resolved ask for |
 | `PR #40 CI failed: test` | `t`: the agent gets the log of the failed check and fixes it. Or run the check again on GitHub |
-| `PR #40 was closed without a merge` | `t`: the agent does the task again in another way. `p` opens another pull request if there are new commits, and `D` drops the task |
+| `PR #40 was closed without a merge` | `t`: the agent does the task again in another way. `p` opens another pull request, and `D` drops the task |
 | `PR #40 was merged, but the task is open` | The task has commits that the pull request lacked. `p` opens another one for them, and `D` drops the task |
 
 - **`t` is [a fix](fix.md)** that the agent does alone. With `i`, you talk with the agent about the same things.

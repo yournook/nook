@@ -45,7 +45,7 @@ on_fail = "review"
 exclusive = true
 
 [[protect]]
-paths = [".github/**", "scripts/**", "rustfmt.toml", "crates/nook-tui/clippy.toml"]
+paths = [".github/**", "scripts/**", "rustfmt.toml", "crates/*/clippy.toml"]
 reason = "Decides whether a change is accepted"
 
 [[risk.rule]]
@@ -69,6 +69,6 @@ level = "high"
 reason = "Stops processes"
 
 [[risk.rule]]
-paths = ["crates/nook-core/src/worktree/clean.rs", "crates/nook-core/src/prepared.rs"]
+paths = ["crates/nook-core/src/worktree/clean.rs", "crates/nook-core/src/worktree/drop_task.rs", "crates/nook-core/src/prepared.rs"]
 level = "high"
 reason = "Deletes worktrees"

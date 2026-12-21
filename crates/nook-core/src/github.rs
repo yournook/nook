@@ -259,7 +259,50 @@ pub(crate) fn parse_url(url: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_url, query_value};
+    use nook_test_support::{TempHome, write_executable};
+    use serde_json::{Value, json};
+    use tokio::runtime::Builder;
+    use tokio::task::spawn_blocking;
+
+    use super::{GitHub, parse_url, query_value};
+    use crate::Error;
+    use crate::environment::Environment;
+
+    /// What `ask` gets from a `gh` that prints `answer` and then fails.
+    fn from_failing(
+        answer: &str,
+        ask: impl FnOnce(&GitHub<'_>) -> Result<Value, Error> + Send + 'static,
+    ) -> Result<Value, String> {
+        let home = TempHome::new();
+        let script = format!("#!/bin/sh\necho '{answer}'\necho 'gh: No (HTTP 422)' >&2\nexit 1\n");
+        write_executable(&home.path().join("gh"), &script);
+        let environment = Environment::from_iter([("PATH", home.path())]);
+        let work = move || {
+            ask(&GitHub {
+                environment: &environment,
+                repository: "yournook/app",
+            })
+        };
+        let runtime = Builder::new_current_thread().enable_all().build().unwrap();
+        let found = runtime.block_on(async { spawn_blocking(work).await });
+        found.unwrap().map_err(|error| error.to_string())
+    }
+
+    #[test]
+    fn a_failure_counts_unless_a_query_got_a_part_of_what_it_asked_for() {
+        let refused = Err("GitHub did not answer as expected: No (HTTP 422)".to_owned());
+        let part = r#"{"data":{"repository":{"p1":{},"p2":null}},"errors":[]}"#;
+        let query = |github: &GitHub<'_>| github.query("", "").map(Option::unwrap_or_default);
+        assert_eq!(
+            from_failing(part, query),
+            Ok(json!({ "p1": {}, "p2": null }))
+        );
+        assert_eq!(from_failing("{}", query), refused);
+        // Here GitHub prints why it refuses, which is JSON too.
+        assert_eq!(from_failing("{}", |github| github.get("pulls/1")), refused);
+        let send = |github: &GitHub<'_>| github.send("POST", "pulls", &json!({}));
+        assert_eq!(from_failing("{}", send), refused);
+    }
 
     #[test]
     fn the_repository_is_found_in_every_form_of_a_github_url() {

@@ -483,6 +483,12 @@ mod tests {
         pull
     }
 
+    fn context(name: &str, state: &str) -> Value {
+        json!({
+            "__typename": "StatusContext", "context": name, "state": state, "targetUrl": null,
+        })
+    }
+
     fn read(pull: Value) -> PullRequestStatus {
         serde_json::from_value::<Pull>(pull).unwrap().into()
     }
@@ -505,7 +511,6 @@ mod tests {
                 "checkSuite": { "app": { "slug": app } },
             })
         };
-        let context = |name: &str, state: &str| json!({ "__typename": "StatusContext", "context": name, "state": state, "targetUrl": null });
         let nodes = json!([
             run("action", "COMPLETED", Some("FAILURE"), "github-actions"),
             run("app", "COMPLETED", Some("NEUTRAL"), "other"),
@@ -535,9 +540,7 @@ mod tests {
 
     #[test]
     fn a_failed_check_that_is_not_in_the_list_is_noticed() {
-        let nodes = json!([{
-            "__typename": "StatusContext", "context": "ok", "state": "SUCCESS", "targetUrl": null,
-        }]);
+        let nodes = json!([context("ok", "SUCCESS")]);
 
         let cut = read(with_checks(pull(), "FAILURE", true, &nodes));
         assert!(cut.has_more);
@@ -562,11 +565,37 @@ mod tests {
             ("PENDING", "PENDING", Running),
             ("EXPECTED", "EXPECTED", Running),
         ] {
-            let nodes = json!([{
-                "__typename": "StatusContext", "context": "shown", "state": listed, "targetUrl": null,
-            }]);
+            let nodes = json!([context("shown", listed)]);
             let cut = read(with_checks(pull(), state, true, &nodes));
             assert_eq!(checks(&cut), [("shown", outcome, None)], "{state}");
+        }
+    }
+
+    #[test]
+    fn a_list_that_github_cuts_at_either_end_is_noticed() {
+        let mut whole = with_checks(pull(), "SUCCESS", false, &json!([]));
+        let thread = |is_resolved: bool| {
+            json!({
+                "isResolved": is_resolved, "path": "a", "line": null, "comments": list(&json!([])),
+            })
+        };
+        whole["reviewThreads"] = list(&json!([thread(false), thread(true)]));
+        assert!(!read(whole.clone()).has_more);
+        for (at, is_noticed) in [
+            ("/latestOpinionatedReviews", true),
+            ("/reviews", true),
+            ("/reviewThreads", true),
+            ("/reviewThreads/nodes/0/comments", true),
+            // Nobody has to know the rest of what is resolved.
+            ("/reviewThreads/nodes/1/comments", false),
+            ("/comments", true),
+            ("/commits/nodes/0/commit/statusCheckRollup/contexts", true),
+        ] {
+            for end in ["hasNextPage", "hasPreviousPage"] {
+                let mut cut = whole.clone();
+                cut.pointer_mut(at).unwrap()["pageInfo"][end] = json!(true);
+                assert_eq!(read(cut).has_more, is_noticed, "{at} {end}");
+            }
         }
     }
 
@@ -610,18 +639,14 @@ mod tests {
 
     #[test]
     fn the_checks_count_as_registered_once_github_lists_one() {
-        let nodes = json!([{
-            "__typename": "StatusContext", "context": "ok", "state": "SUCCESS", "targetUrl": null,
-        }]);
+        let nodes = json!([context("ok", "SUCCESS")]);
         assert!(read(with_checks(pull(), "SUCCESS", false, &nodes)).checks_registered);
         assert!(!read(pull()).checks_registered);
     }
 
     #[test]
     fn checks_of_another_commit_than_the_last_do_not_count() {
-        let nodes = json!([{
-            "__typename": "StatusContext", "context": "old", "state": "ERROR", "targetUrl": null,
-        }]);
+        let nodes = json!([context("old", "ERROR")]);
         let mut behind = with_checks(pull(), "ERROR", false, &nodes);
         behind["headRefOid"] = json!("c2");
 

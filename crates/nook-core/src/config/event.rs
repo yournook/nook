@@ -8,10 +8,6 @@ use crate::Error;
 use crate::config::{Agent, Gate, LoadedConfig, Protect, RiskRule, Worktree};
 use crate::event::Event;
 use crate::store::EventStore;
-#[cfg(doc)]
-use crate::store::StoreError;
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::TaskId;
 
 /// The data of [`Event::ConfigRecorded`]: the settings of both files, merged, as
@@ -71,8 +67,7 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
+    /// Fails if there is no such task or SQLite fails.
     pub(crate) fn record_config(
         &mut self,
         id: TaskId,

@@ -38,7 +38,7 @@ use crate::refs;
 use crate::retry::{Found, History};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
-use crate::task::{Task, TaskError, TaskState};
+use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
 use crate::task_log;
 use crate::terminal::Host;
@@ -143,7 +143,10 @@ impl<'a> TaskRun<'a> {
         with_given_limits(&mut loaded, &events);
         store.record_config(task.id, (&loaded).into())?;
         if history.prompt.is_none() && !history.interactive {
-            return Err(TaskError::PromptMissing { id: task.id }.into());
+            return Err(Error::other(format!(
+                "task {} has no recorded prompt",
+                task.id
+            )));
         }
         let agent = loaded.config.agent(history.agent.as_deref())?;
         let base_commit = self.open_worktree(store, task, &history).await?;

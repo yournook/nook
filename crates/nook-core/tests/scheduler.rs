@@ -15,12 +15,11 @@ use nook_core::event::{
     StateChanged, TaskCreated,
 };
 use nook_core::paths::NookDir;
-use nook_core::project::{ProjectError, ProjectName};
-use nook_core::scheduler::{Scheduler, SchedulerError};
+use nook_core::project::ProjectName;
+use nook_core::scheduler::Scheduler;
 use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
-use nook_core::task_git::TaskGitError;
 use nook_core::terminal::TerminalSize;
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Outcome};
@@ -494,10 +493,7 @@ async fn a_request_for_an_unknown_project_is_refused() {
         .await
         .unwrap_err();
 
-    assert!(
-        matches!(error, Error::Project(ProjectError::ProjectNotFound { .. })),
-        "{error:?}"
-    );
+    assert!(matches!(error, Error::ProjectNotFound { .. }), "{error:?}");
 }
 
 #[tokio::test]
@@ -542,12 +538,12 @@ async fn a_project_is_only_removed_once_every_task_has_ended() {
 
     let error = remove().await.unwrap_err();
 
-    let Error::Project(ProjectError::ProjectBusy { tasks, pushing }) = &error else {
-        panic!("{error:?}");
-    };
-    let ids = tasks.iter().map(|(id, state)| (id.get(), *state));
-    assert_eq!(ids.collect::<Vec<_>>(), [(1, Running), (2, Queued)]);
-    assert_eq!(*pushing, []);
+    assert_eq!(
+        error.to_string(),
+        "the project was not removed, because task 1 is running, task 2 is queued; wait until \
+         every task has ended and every push is done, stop an active task with `nook task stop \
+         <task-id>`, or cancel a queued one with `nook task drop <task-id>`"
+    );
     assert_eq!(std::fs::read(&registry).unwrap(), before);
     assert_eq!(fixture.states(), [Running, Queued]);
 
@@ -556,15 +552,9 @@ async fn a_project_is_only_removed_once_every_task_has_ended() {
     remove().await.unwrap();
 
     let error = fixture.scheduler.tasks(&fixture.project).await.unwrap_err();
-    assert!(
-        matches!(error, Error::Project(ProjectError::ProjectNotFound { .. })),
-        "{error:?}"
-    );
+    assert!(matches!(error, Error::ProjectNotFound { .. }), "{error:?}");
     let error = remove().await.unwrap_err();
-    assert!(
-        matches!(error, Error::Project(ProjectError::ProjectNotFound { .. })),
-        "{error:?}"
-    );
+    assert!(matches!(error, Error::ProjectNotFound { .. }), "{error:?}");
     assert_eq!(fixture.states(), [Failed; 2]);
 }
 
@@ -592,11 +582,41 @@ async fn a_project_is_not_removed_while_a_task_is_being_created() {
         let (requested, removed) = tokio::join!(request, remove);
 
         match (requested, removed) {
-            (Ok(_), Err(Error::Project(ProjectError::ProjectBusy { .. })))
-            | (Err(Error::Project(ProjectError::ProjectNotFound { .. })), Ok(())) => {}
+            (Ok(_), Err(error)) if error.to_string().contains("because task 1 is ") => {}
+            (Err(Error::ProjectNotFound { .. }), Ok(())) => {}
             both => panic!("{both:?}"),
         }
     }
+}
+
+/// The agent chooses the name, and the error is printed on a terminal.
+#[tokio::test]
+async fn a_refused_drop_does_not_print_control_characters_in_the_name_of_a_file() {
+    let fixture = Fixture::new(1);
+    std::fs::create_dir(fixture.repo.path().join("target")).unwrap();
+    let config = std::fs::read_to_string(fixture.repo.path().join("nook.toml")).unwrap();
+    fixture
+        .repo
+        .write_nook_toml(&format!("{config}[worktree]\nshared = [\"target\"]\n"))
+        .commit("share a directory");
+    fixture.let_agent_succeed();
+    let task = fixture.request().await;
+    let id = task.id;
+    fixture.scheduler.wait(&fixture.project, id).await.unwrap();
+    let target = task.worktree.join("target");
+    std::fs::remove_file(&target).unwrap();
+    std::fs::create_dir(&target).unwrap();
+    std::fs::write(target.join("a\nb\u{1b}[2J"), "x").unwrap();
+
+    let dropped = fixture
+        .scheduler
+        .drop_task(fixture.project.clone(), id, None);
+
+    let message = dropped.await.unwrap_err().to_string();
+    assert!(
+        message.ends_with("copy what you need and delete them:\ntarget/a?b?[2J"),
+        "{message:?}"
+    );
 }
 
 /// Interrupting it would end it as Cleaned and leave its worktree behind.
@@ -617,9 +637,9 @@ async fn a_task_that_is_queued_for_a_retry_is_not_cancelled_by_an_interruption()
     let interrupted = fixture.scheduler.interrupt(project.clone(), id).await;
 
     let error = interrupted.unwrap_err();
-    assert!(
-        matches!(error, Error::Scheduler(SchedulerError::NotStoppable { .. })),
-        "{error:?}"
+    assert_eq!(
+        error.to_string(),
+        format!("task {id} is queued; it has not started, so cancel it with `nook task drop {id}`")
     );
     assert_eq!(fixture.states(), [Queued, Running]);
     let cleaned = fixture.scheduler.clean(project.clone(), id).await.unwrap();
@@ -780,9 +800,13 @@ async fn a_retry_is_refused_if_a_worktree_that_was_never_ready_is_gone() {
         .retry(fixture.project.clone(), id, None, None);
     let error = retried.await.unwrap_err();
 
-    assert!(
-        matches!(&error, Error::TaskGit(TaskGitError::WorktreeGone { id: gone, path }) if *gone == id && *path == task.worktree),
-        "{error:?}"
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "the worktree {} of task {id} is gone, or is no longer a worktree of this repository, so \
+             the task cannot run again",
+            task.worktree.display()
+        )
     );
     assert_eq!(fixture.store.events(id).unwrap(), events);
 }
@@ -843,9 +867,14 @@ async fn a_recheck_is_refused_if_the_worktree_is_only_partly_there() {
         let rechecked = fixture.scheduler.recheck(project, id, Vec::new()).await;
 
         let error = rechecked.unwrap_err();
-        assert!(
-            matches!(&error, Error::TaskGit(TaskGitError::WorktreeGone { id: gone, path }) if *gone == id && *path == task.worktree),
-            "listed: {is_listed}, {error:?}"
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "the worktree {} of task {id} is gone, or is no longer a worktree of this repository, so \
+                 the task cannot run again",
+                task.worktree.display()
+            ),
+            "listed: {is_listed}"
         );
         assert_eq!(fixture.states(), [TaskState::Failed]);
     }

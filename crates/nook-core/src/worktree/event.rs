@@ -5,10 +5,6 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::event::Event;
 use crate::store::EventStore;
-#[cfg(doc)]
-use crate::store::StoreError;
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::TaskId;
 
 /// The data of [`Event::WorktreeCreated`]. The branch and the worktree of the task were
@@ -25,8 +21,7 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
+    /// Fails if there is no such task or SQLite fails.
     pub(crate) fn record_worktree_created(
         &mut self,
         id: TaskId,

@@ -88,8 +88,8 @@ impl RustTest {
 ///
 /// # Errors
 ///
-/// Returns [`Error::Git`] if git cannot list the changed files. A file that
-/// cannot be read is not an error here: its [`RustFile`] says so.
+/// Fails if git cannot list the changed files. A file that cannot be read is not an error
+/// here: its [`RustFile`] says so.
 pub(crate) fn read(
     git: &TaskGit,
     changes: &DiffSummary,
@@ -116,10 +116,7 @@ pub(crate) fn read(
         }
         let entry: Vec<&str> = entry.trim_start_matches(':').split(' ').collect();
         let &[old_mode, new_mode, old_id, new_id, _] = entry.as_slice() else {
-            return Err(Error::Git {
-                command: "diff-tree".to_owned(),
-                detail: "unexpected output".to_owned(),
-            });
+            return Err(Error::git("diff-tree", "unexpected output"));
         };
         files.push(RustFile {
             path: path.to_owned(),

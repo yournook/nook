@@ -5,14 +5,12 @@
 //! and confirms. Exactly that is sent, and only then. One note gets one issue, whose
 //! number is recorded with the task.
 
-mod error;
 pub(crate) mod event;
 pub(crate) mod protocol;
 
 use std::path::Path;
 use std::sync::Mutex;
 
-pub use error::NoteIssueError;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -22,6 +20,7 @@ use crate::event::{IssueOpened, NoteIssue};
 use crate::pull_request::{GitHub, repository_of, repository_with};
 use crate::status::{AgentReport, TaskDetails};
 use crate::store::EventStore;
+use crate::task::TaskId;
 
 /// Held while an issue is opened, so that a note never gets two.
 pub(crate) static OPENING: Mutex<()> = Mutex::new(());
@@ -55,10 +54,10 @@ pub(crate) fn draft(
     run: Option<u32>,
 ) -> Result<IssueDraft, Error> {
     let report = note_of(details, run)?;
-    let note = report.note.as_ref().ok_or(NoteIssueError::NoNote {
-        id: details.task.id,
-        run,
-    })?;
+    let note = report
+        .note
+        .as_ref()
+        .ok_or_else(|| no_note(details.task.id, run))?;
     let repository = repository_of(repo)?;
     let (id, branch) = (details.task.id, &details.task.branch);
     let pull_request = details.pull_request.as_ref();
@@ -97,28 +96,24 @@ pub(crate) fn open(
     note_of(details, Some(confirmed.run))?;
     let title = confirmed.title.trim();
     if title.is_empty() {
-        return Err(NoteIssueError::MissingIssueTitle.into());
+        return Err(Error::other("an issue needs a title"));
     }
     let repository = repository_of(repo)?;
     if repository != confirmed.repository {
-        return Err(NoteIssueError::IssueRepositoryChanged {
-            shown: confirmed.repository.clone(),
-            now: repository,
-        }
-        .into());
+        return Err(Error::other(format!(
+            "the issue would go to {repository}, not to {} as shown, so nothing was sent; look at \
+             it again",
+            confirmed.repository
+        )));
     }
     let github = GitHub {
         environment,
         repository: &repository,
     };
     let request = json!({ "title": title, "body": confirmed.body });
-    let opened: Opened =
-        github
-            .api("issues", Some(&request))
-            .map_err(|source| NoteIssueError::IssueNotOpened {
-                repository: repository.clone(),
-                source: Box::new(source),
-            })?;
+    let opened: Opened = github
+        .api("issues", Some(&request))
+        .map_err(|source| Error::failed(format!("no issue was opened in {repository}"), source))?;
     let opened = IssueOpened {
         run: confirmed.run,
         issue: NoteIssue {
@@ -129,6 +124,11 @@ pub(crate) fn open(
     store.record_issue(id, opened.clone())?;
     tracing::info!(task = %id, url = opened.issue.url, "opened an issue from a note");
     Ok(opened)
+}
+
+fn no_note(id: TaskId, run: Option<u32>) -> Error {
+    let run = run.map_or_default(|run| format!(" in run {run}"));
+    Error::other(format!("the agent of task {id} left no note{run}"))
 }
 
 /// The run with the note of `run`, or the last one with a note that has no issue yet. A
@@ -146,13 +146,12 @@ fn note_of(details: &TaskDetails, run: Option<u32>) -> Result<&AgentReport, Erro
         let without = all.iter().rfind(|report| report.issue.is_none());
         without.or(all.last()).copied()
     };
-    let report = report.ok_or(NoteIssueError::NoNote { id, run })?;
+    let report = report.ok_or_else(|| no_note(id, run))?;
     if let Some(issue) = &report.issue {
-        return Err(NoteIssueError::IssueOpenedAlready {
-            id,
-            number: issue.number,
-        }
-        .into());
+        return Err(Error::other(format!(
+            "issue #{} was opened from this note of task {id} already",
+            issue.number
+        )));
     }
     Ok(report)
 }
@@ -186,7 +185,9 @@ pub fn home_paths(text: &str, home: &Path) -> Vec<String> {
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use nook_test_support::{FakeGitHub, TempHome, TestRepo};
+    use nook_test_support::{
+        FakeGitHub, FixedGh, TempHome, TestRepo, assert_malformed_answers_refused,
+    };
     use serde_json::json;
     use tokio::runtime::{Builder, Runtime};
     use tokio::task::spawn_blocking;
@@ -327,6 +328,23 @@ mod tests {
         assert_eq!(fixture.draft().unwrap_err().to_string(), twice);
         assert_eq!(fixture.open(&confirmed).unwrap_err().to_string(), twice);
         assert_eq!(fixture.github.opened_issues().len(), 1);
+    }
+
+    #[test]
+    fn an_answer_of_github_that_cannot_be_read_records_no_issue() {
+        let valid =
+            json!({ "number": 61, "html_url": "https://github.com/yournook/app/issues/61" });
+        assert_malformed_answers_refused(&valid, &[], |bytes| {
+            // Each try needs a note without an issue.
+            let mut fixture = Fixture::new();
+            let gh = FixedGh::new(fixture.home.path());
+            fixture.environment = Environment::from_iter([("PATH", gh.path())]);
+            gh.print(bytes);
+            let drafted = fixture.draft().unwrap();
+            let opened = fixture.open(&drafted).is_ok();
+            assert_eq!(fixture.issue().is_some(), opened);
+            opened
+        });
     }
 
     #[test]

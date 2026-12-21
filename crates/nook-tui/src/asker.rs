@@ -18,9 +18,7 @@ use nook_core::init::{self, Initialized};
 use nook_core::issue::OpenIssues;
 use nook_core::note_issue::IssueDraft;
 use nook_core::paths::NookDir;
-use nook_core::project::{
-    self, DisplayName, Project, ProjectError, ProjectName, Registration, Registry,
-};
+use nook_core::project::{self, DisplayName, Project, ProjectName, Registration, Registry};
 use nook_core::protocol::{
     DraftIssue, ListIssues, PlanFix, PlanMerge, PlanPullRequest, RemoveProject, Request, Response,
     ShownChanges,
@@ -374,8 +372,7 @@ pub(crate) fn find_repositories(
     let registered: Vec<PathBuf> = registry.projects().map(|project| project.git_dir).collect();
     let mut found = repositories::find(home, &registered);
     if let Some(first) = first
-        && let Err(Error::Project(ProjectError::ProjectNotRegistered { repository })) =
-            registry.resolve(&first)
+        && let Err(Error::ProjectNotRegistered { repository }) = registry.resolve(&first)
     {
         // The folder may be another worktree of a repository that was found.
         found.retain(|folder| {

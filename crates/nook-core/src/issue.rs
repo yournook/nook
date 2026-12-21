@@ -10,18 +10,17 @@
 //! prompt, and [`BranchName::for_issue`](crate::branch::BranchName::for_issue), which the
 //! daemon uses if the client names no branch.
 
-mod error;
 pub(crate) mod protocol;
 
 use std::collections::HashSet;
 use std::path::Path;
 
-pub use error::IssueError;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::{Map, Value};
 
 use crate::Error;
 use crate::environment::Environment;
-use crate::pull_request::{GitHub, repository_of};
+use crate::pull_request::{GitHub, nullable, repository_of};
 use crate::text::{plain, plain_line};
 
 /// How many entries GitHub gives at once, which is the most it allows.
@@ -122,12 +121,14 @@ struct Entry {
     number: u64,
     html_url: String,
     title: String,
+    #[serde(deserialize_with = "nullable")]
     body: Option<String>,
     labels: Vec<Label>,
     /// `open` or `closed`.
     state: String,
     /// Only a pull request has this. To GitHub, they are issues too.
-    pull_request: Option<serde::de::IgnoredAny>,
+    #[serde(default, deserialize_with = "only_if_there")]
+    pull_request: Option<Map<String, Value>>,
 }
 
 impl From<Entry> for OpenIssue {
@@ -142,6 +143,16 @@ impl From<Entry> for OpenIssue {
             labels: entry.labels.into_iter().map(|label| label.name).collect(),
         }
     }
+}
+
+/// A field that only some answers have. One that is missing is `None`, and `null` is
+/// refused, which `Option` would read as missing.
+fn only_if_there<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(deserializer).map(Some)
 }
 
 #[derive(Debug, Deserialize)]
@@ -192,17 +203,22 @@ pub(crate) fn named_issue(
     let entry: Entry = match github.api(&format!("issues/{number}"), None) {
         // GitHub says the same for an issue that is missing.
         Err(Error::NoAccessToRepository { repository }) => {
-            return Err(IssueError::IssueNotFound { number, repository }.into());
+            return Err(Error::other(format!(
+                "GitHub has no issue #{number} in {repository} that your login can see; `gh auth \
+                 status` shows the login"
+            )));
         }
         found => found?,
     };
     if entry.pull_request.is_some() {
-        return Err(IssueError::NotAnIssue { number }.into());
+        return Err(Error::other(format!(
+            "#{number} is a pull request and not an issue"
+        )));
     }
     // GitHub answers for an issue that was moved with the one in the other repository.
     if entry.number != number {
         let url = entry.html_url;
-        return Err(IssueError::IssueMoved { number, url }.into());
+        return Err(Error::other(format!("issue #{number} was moved to {url}")));
     }
     Ok(NamedIssue {
         is_closed: entry.state == "closed",

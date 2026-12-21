@@ -1,0 +1,296 @@
+//! What Nook does with an answer of GitHub that it cannot read: it refuses it.
+//!
+//! Each test holds one complete, valid answer of a reader, and the few places where GitHub
+//! may leave something out. `assert_malformed_answers_refused` changes every other value of
+//! the answer to `null`, to a value of another JSON type, and away, and the reader has to
+//! refuse each of them. So a default for something that GitHub did not say, such as a
+//! `pageInfo` read as "there are no more pages", fails here.
+//!
+//! The tests call what the rest of Nook calls, with a `gh` that prints the answer, and
+//! name no type that only the reader uses. The nullability is that of
+//! <https://docs.github.com/public/fpt/schema.docs.graphql> for GraphQL, and that of the
+//! REST documentation for the rest.
+
+use std::path::Path;
+
+use nook_test_support::{Allow, FixedGh, TempHome, TestRepo, assert_malformed_answers_refused};
+use serde_json::{Value, json};
+use tokio::runtime::Builder;
+use tokio::task::spawn_blocking;
+
+use super::{GitHub, MergeMethod, MergeTarget};
+use crate::Error;
+use crate::environment::Environment;
+use crate::issue::{named_issue, open_issues};
+
+/// Runs `work` on a thread that may wait for `gh`, as the daemon does.
+fn blocking<R: Send + 'static>(work: impl FnOnce() -> R + Send + 'static) -> R {
+    let runtime = Builder::new_current_thread().enable_all().build().unwrap();
+    runtime
+        .block_on(async { spawn_blocking(work).await })
+        .unwrap()
+}
+
+/// Whether `read` goes on with each answer, for `assert_malformed_answers_refused`.
+fn check_github(
+    valid: &Value,
+    allowed: &'static [Allow],
+    read: impl Fn(&GitHub<'_>) -> Result<(), Error> + Send + 'static,
+) {
+    let valid = valid.clone();
+    blocking(move || {
+        let home = TempHome::new();
+        let gh = FixedGh::new(home.path());
+        let environment = Environment::from_iter([("PATH", gh.path())]);
+        let github = GitHub {
+            environment: &environment,
+            repository: "yournook/app",
+        };
+        assert_malformed_answers_refused(&valid, allowed, |bytes| {
+            gh.print(bytes);
+            read(&github).is_ok()
+        });
+    });
+}
+
+/// Like `check_github`, for what is asked of the repository that `repo` pushes to.
+fn check_issues(
+    valid: &Value,
+    allowed: &'static [Allow],
+    read: impl Fn(&Path, &Environment) -> Result<(), Error> + Send + 'static,
+) {
+    let valid = valid.clone();
+    blocking(move || {
+        let home = TempHome::new();
+        let gh = FixedGh::new(home.path());
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.git(&["remote", "add", "origin", "git@github.com:yournook/app.git"]);
+        let environment = Environment::from_iter([("PATH", gh.path())]);
+        assert_malformed_answers_refused(&valid, allowed, |bytes| {
+            gh.print(bytes);
+            read(repo.path(), &environment).is_ok()
+        });
+    });
+}
+
+fn page(has_next: bool, has_previous: bool, nodes: &Value) -> Value {
+    let info = json!({ "hasNextPage": has_next, "hasPreviousPage": has_previous });
+    json!({ "pageInfo": info, "nodes": nodes })
+}
+
+fn said(body: &str) -> Value {
+    json!({ "body": body, "authorAssociation": "MEMBER", "author": { "login": "mika" } })
+}
+
+/// What GitHub says about pull request 7, with a value for every field that is asked.
+fn pull_request() -> Value {
+    let run = json!({
+        "__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "FAILURE",
+        "databaseId": 70, "detailsUrl": "https://github.com/yournook/app/actions/runs/1/job/70",
+        "checkSuite": { "app": { "slug": "github-actions" } },
+    });
+    let context = json!({
+        "__typename": "StatusContext", "context": "ci/lint", "state": "SUCCESS",
+        "targetUrl": "https://ci.example.com/lint",
+    });
+    let opinion = json!({ "id": "r1", "state": "APPROVED", "author": { "login": "mika" } });
+    let thread = json!({
+        "isResolved": false, "path": "src/lib.rs", "line": 3,
+        "comments": page(false, false, &json!([said("Why?")])),
+    });
+    let rollup = json!({
+        "state": "FAILURE", "contexts": page(false, false, &json!([run, context])),
+    });
+    let commits = json!({ "nodes": [{ "commit": { "oid": "c1", "statusCheckRollup": rollup } }] });
+    json!({
+        "state": "OPEN", "isDraft": false, "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN",
+        "reviewDecision": "REVIEW_REQUIRED", "headRefOid": "c1", "baseRefName": "main",
+        "baseRef": { "target": { "oid": "b1" } },
+        "latestOpinionatedReviews": page(false, false, &json!([opinion])),
+        "reviews": page(false, false, &json!([said("Looks good")])),
+        "reviewThreads": page(false, false, &json!([thread])),
+        "comments": page(false, false, &json!([said("Thanks")])),
+        "commits": commits,
+    })
+}
+
+#[test]
+fn the_status_of_a_pull_request_is_refused_if_it_cannot_be_read() {
+    const DELETED: &str = "the account was deleted";
+    const ALLOWED: &[Allow] = &[
+        Allow::null(
+            "data.repository",
+            "`repository` is nullable. Nook then has no answer about any pull request and \
+             records each as unreachable, as it does if `gh` fails",
+        ),
+        Allow::null_or_missing(
+            "data.repository.p7",
+            "a pull request that GitHub does not show is recorded as unreachable",
+        ),
+        Allow::null(
+            "data.repository.p7.reviewDecision",
+            "`reviewDecision` is null if no rule of the repository asks for a review",
+        ),
+        Allow::null(
+            "data.repository.p7.baseRef",
+            "`baseRef` is nullable: the base branch can be deleted",
+        ),
+        Allow::null(
+            "data.repository.p7.baseRef.target",
+            "`Ref.target` is nullable",
+        ),
+        Allow::null(
+            "data.repository.p7.latestOpinionatedReviews",
+            "`latestOpinionatedReviews` is nullable. Nook then sees no review",
+        ),
+        Allow::null(
+            "data.repository.p7.reviews",
+            "`reviews` is nullable. Nook then sees no review",
+        ),
+        Allow::null(
+            "data.repository.p7.latestOpinionatedReviews.nodes[].author",
+            DELETED,
+        ),
+        Allow::null("data.repository.p7.reviews.nodes[].author", DELETED),
+        Allow::null("data.repository.p7.comments.nodes[].author", DELETED),
+        Allow::null(
+            "data.repository.p7.reviewThreads.nodes[].comments.nodes[].author",
+            DELETED,
+        ),
+        Allow::null(
+            "data.repository.p7.reviewThreads.nodes[].line",
+            "`line` is null for a comment on a file, or on a line that is gone",
+        ),
+        Allow::null(
+            "data.repository.p7.commits.nodes[].commit.statusCheckRollup",
+            "`statusCheckRollup` is null while no check is registered",
+        ),
+        Allow::null(
+            "data.repository.p7.commits.nodes[].commit.statusCheckRollup.contexts.nodes[].conclusion",
+            "`conclusion` is null while the check has not completed",
+        ),
+        Allow::null(
+            "data.repository.p7.commits.nodes[].commit.statusCheckRollup.contexts.nodes[].databaseId",
+            "`databaseId` is nullable",
+        ),
+        Allow::null(
+            "data.repository.p7.commits.nodes[].commit.statusCheckRollup.contexts.nodes[].detailsUrl",
+            "`detailsUrl` is nullable",
+        ),
+        Allow::null(
+            "data.repository.p7.commits.nodes[].commit.statusCheckRollup.contexts.nodes[].checkSuite.app",
+            "`app` is null for a check that no app made",
+        ),
+        Allow::null(
+            "data.repository.p7.commits.nodes[].commit.statusCheckRollup.contexts.nodes[].targetUrl",
+            "`targetUrl` is nullable",
+        ),
+    ];
+    let valid = json!({ "data": { "repository": { "p7": pull_request() } } });
+    check_github(&valid, ALLOWED, |github| github.status_of(&[7]).map(drop));
+}
+
+#[test]
+fn the_ways_to_merge_are_refused_if_they_cannot_be_read() {
+    let repository = json!({
+        "mergeCommitAllowed": true, "squashMergeAllowed": true, "rebaseMergeAllowed": false,
+        "viewerDefaultMergeMethod": "SQUASH",
+    });
+    let valid = json!({ "data": { "repository": repository } });
+    check_github(&valid, &[], |github| github.merge_methods().map(drop));
+}
+
+#[test]
+fn a_merge_that_github_does_not_confirm_is_refused() {
+    const ALLOWED: &[Allow] = &[
+        Allow::unread(
+            "sha",
+            "the commit of the merge is not used, the status is asked again",
+        ),
+        Allow::unread("message", "the text is not used"),
+    ];
+    let valid =
+        json!({ "sha": "c0de", "merged": true, "message": "Pull Request successfully merged" });
+    let target = MergeTarget {
+        repository: "yournook/app".to_owned(),
+        number: 7,
+        base: "main".to_owned(),
+        commit: "c1".to_owned(),
+    };
+    check_github(&valid, ALLOWED, move |github| {
+        github.merge(&target, MergeMethod::Squash)
+    });
+}
+
+#[test]
+fn a_close_that_github_does_not_confirm_is_refused() {
+    const ALLOWED: &[Allow] = &[
+        Allow::unread("number", "the number is that of the request"),
+        Allow::unread("html_url", "the page is already known"),
+        Allow::unread("title", "the title is already known"),
+    ];
+    let valid = json!({
+        "number": 7, "html_url": "https://github.com/yournook/app/pull/7", "title": "Fix it",
+        "state": "closed",
+    });
+    check_github(&valid, ALLOWED, |github| github.close(7));
+}
+
+#[test]
+fn what_github_says_to_a_comment_is_not_read() {
+    const ALLOWED: &[Allow] = &[
+        Allow::unread("", "a comment that GitHub took is there, whatever it says"),
+        Allow::unread("id", "the comment is not used again"),
+    ];
+    check_github(&json!({ "id": 1 }), ALLOWED, |github| {
+        github.comment(7, "Not needed").map(drop)
+    });
+}
+
+fn opened() -> Value {
+    json!({ "number": 7, "html_url": "https://github.com/yournook/app/pull/7", "title": "Fix it" })
+}
+
+#[test]
+fn the_open_pull_request_of_a_branch_is_refused_if_it_cannot_be_read() {
+    check_github(&json!([opened()]), &[], |github| {
+        github.find("nook/1").map(drop)
+    });
+}
+
+#[test]
+fn an_opened_pull_request_is_refused_if_it_cannot_be_read() {
+    check_github(&opened(), &[], |github| github.open(&json!({})).map(drop));
+}
+
+fn issue(number: u64) -> Value {
+    json!({
+        "number": number, "html_url": format!("https://github.com/yournook/app/issues/{number}"),
+        "title": "Fix it", "body": "Now.", "labels": [{ "name": "bug" }], "state": "open",
+    })
+}
+
+#[test]
+fn the_issues_are_refused_if_the_list_cannot_be_read() {
+    const ALLOWED: &[Allow] = &[
+        Allow::null("[].body", "`body` is null if nobody wrote a text"),
+        Allow::missing(
+            "[].pull_request",
+            "only a pull request has it, and GitHub lists those too",
+        ),
+    ];
+    let mut pull_request = issue(9);
+    pull_request["pull_request"] = json!({});
+    let valid = json!([issue(8), pull_request]);
+    check_issues(&valid, ALLOWED, |repo, environment| {
+        open_issues(repo, environment).map(drop)
+    });
+}
+
+#[test]
+fn an_issue_is_refused_if_it_cannot_be_read() {
+    const ALLOWED: &[Allow] = &[Allow::null("body", "`body` is null if nobody wrote a text")];
+    check_issues(&issue(8), ALLOWED, |repo, environment| {
+        named_issue(repo, environment, 8).map(drop)
+    });
+}

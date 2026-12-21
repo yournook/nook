@@ -29,7 +29,6 @@ mod clean;
 mod conversation;
 mod decision;
 mod end;
-mod error;
 mod fix;
 mod follow;
 mod interrupt;
@@ -51,7 +50,6 @@ use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-pub use error::SchedulerError;
 use tokio::sync::{Notify, watch};
 use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::sleep;
@@ -65,13 +63,9 @@ use crate::event::StateChanged;
 use crate::exclusive::Line;
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
-use crate::store::{EventStore, StoreError};
+use crate::store::EventStore;
 use crate::supervisor::Supervisor;
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_run::{TaskRun, with_store};
 use crate::terminal::{self, Host, Terminal};
@@ -234,9 +228,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there
-    /// is no such project or task, and [`StoreError::DatabaseTooNew`] if a newer
-    /// nook has migrated the event store.
+    /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there
+    /// is no such project or task. Also fails if a newer nook has migrated the event
+    /// store.
     ///
     /// # Panics
     ///
@@ -324,7 +318,7 @@ impl Scheduler {
     /// Whether no run of task `id` is on, not even one whose end is recorded.
     fn is_over(&self, project: &ProjectName, id: TaskId) -> Result<bool, Error> {
         let running = self.running();
-        let running = running.as_ref().ok_or(Error::DaemonStopping)?;
+        let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
         Ok(!running.controls.contains_key(&(project.clone(), id)))
     }
 
@@ -522,11 +516,7 @@ impl Scheduler {
                 .await
                 .expect("using the event store does not panic");
             let error = match result {
-                Err(
-                    error @ Error::Store(
-                        StoreError::CreateDatabase { .. } | StoreError::Database { .. },
-                    ),
-                ) => error,
+                Err(error @ Error::EventStore { .. }) => error,
                 result => return result,
             };
             // Once only, because the log may be on the same full disk.

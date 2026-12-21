@@ -18,8 +18,7 @@ use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
-use nook_core::task_git::{TaskGit, TaskGitError};
-use nook_core::task_log::TaskLogError;
+use nook_core::task_git::TaskGit;
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Preparation};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git, write_executable};
@@ -457,9 +456,9 @@ async fn an_agent_that_leaves_the_task_branch_moves_the_task_to_error() {
 
         let error = fixture.run(agent).await.unwrap_err();
 
-        assert!(
-            matches!(error, Error::TaskGit(TaskGitError::NotOnTaskBranch { .. })),
-            "{error:?}"
+        assert_eq!(
+            error.to_string(),
+            format!("the worktree is on {head}, not on the task's branch \"nook/1\"")
         );
         let task = fixture.store.task(fixture.task.id).unwrap();
         assert_eq!(task.state, TaskState::Error);
@@ -592,9 +591,9 @@ async fn a_diff_file_that_cannot_be_written_moves_the_task_to_error() {
 
     let error = fixture.run(FakeAgent::new()).await.unwrap_err();
 
-    assert!(
-        matches!(error, Error::TaskLog(TaskLogError::WriteTaskDiff { .. })),
-        "{error:?}"
+    assert_eq!(
+        error.to_string(),
+        format!("could not write the diff {}", fixture.diff_path().display())
     );
     let task = fixture.store.task(fixture.task.id).unwrap();
     assert_eq!(task.state, TaskState::Error);

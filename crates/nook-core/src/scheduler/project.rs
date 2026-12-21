@@ -4,7 +4,7 @@ use tokio::task::spawn_blocking;
 
 use super::Scheduler;
 use crate::Error;
-use crate::project::{self, ProjectError, ProjectName, Registry};
+use crate::project::{self, ProjectName, Registry};
 
 impl Scheduler {
     /// Removes `project` from nook, as [`project::unregister`] does, unless one
@@ -12,10 +12,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
-    /// [`ProjectError::ProjectNotFound`] if there is no such project,
-    /// [`ProjectError::ProjectBusy`] if a task has not ended or is being pushed, and the
-    /// errors of reading the event store and of writing the registry.
+    /// Fails once the scheduler is closed, if there is no such project, if a task has not
+    /// ended or is being pushed, and if the event store cannot be read or the registry
+    /// not be written.
     ///
     /// # Panics
     ///
@@ -31,7 +30,7 @@ impl Scheduler {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         // Held to the end, so that no task is created meanwhile.
         let running = self.running();
-        running.as_ref().ok_or(Error::DaemonStopping)?;
+        running.as_ref().ok_or_else(Error::daemon_stopping)?;
         let tasks: Vec<_> = if self.0.nook.database(project).exists() {
             self.open_store(project)?
                 .tasks()?
@@ -52,7 +51,21 @@ impl Scheduler {
             .collect();
         pushing.sort_unstable();
         if !tasks.is_empty() || !pushing.is_empty() {
-            return Err(ProjectError::ProjectBusy { tasks, pushing }.into());
+            let busy: Vec<_> = tasks
+                .iter()
+                .map(|(id, state)| format!("task {id} is {state}"))
+                .chain(
+                    pushing
+                        .iter()
+                        .map(|id| format!("task {id} is being pushed")),
+                )
+                .collect();
+            return Err(Error::other(format!(
+                "the project was not removed, because {}; wait until every task has ended and \
+                 every push is done, stop an active task with `nook task stop <task-id>`, or \
+                 cancel a queued one with `nook task drop <task-id>`",
+                busy.join(", ")
+            )));
         }
         project::unregister(&self.0.nook, project)?;
         Ok(())

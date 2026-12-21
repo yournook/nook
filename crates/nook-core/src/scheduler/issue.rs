@@ -4,11 +4,7 @@ use tokio::task::spawn_blocking;
 
 use super::Scheduler;
 use crate::Error;
-#[cfg(doc)]
-use crate::issue::IssueError;
 use crate::issue::{self, NamedIssue, OpenIssues};
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
 
 impl Scheduler {
@@ -16,11 +12,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] if there is no such project,
-    /// [`Error::NoRemote`], [`Error::SeveralPushUrls`], and [`Error::NotOnGitHub`] if it
-    /// has no repository on GitHub, and [`Error::GitHubCliMissing`],
-    /// [`Error::GitHubLoginMissing`], [`Error::NoAccessToRepository`], and
-    /// [`Error::GitHub`] if GitHub cannot be asked.
+    /// Fails if there is no such project, if it has no repository on GitHub, and if
+    /// GitHub cannot be asked.
     ///
     /// # Panics
     ///
@@ -41,8 +34,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`IssueError::IssueNotFound`], [`IssueError::NotAnIssue`] if `number` is one of a
-    /// pull request, [`IssueError::IssueMoved`], and the errors of [`Scheduler::open_issues`].
+    /// Fails if there is no such issue, if `number` is one of a pull request, if the
+    /// issue was moved to another repository, and as [`Scheduler::open_issues`] does.
     ///
     /// # Panics
     ///

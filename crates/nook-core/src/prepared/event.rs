@@ -7,10 +7,6 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::event::Event;
 use crate::store::EventStore;
-#[cfg(doc)]
-use crate::store::StoreError;
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::TaskId;
 
 /// The data of [`Event::WorktreePrepared`]: what nook put in the worktree, so
@@ -46,8 +42,7 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
+    /// Fails if there is no such task or SQLite fails.
     pub(crate) fn record_prepared(
         &mut self,
         id: TaskId,

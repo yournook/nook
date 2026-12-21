@@ -9,13 +9,10 @@
 //! The agent gets that text as its prompt. It is written from the events of the task
 //! alone, and recorded like every other prompt.
 
-mod error;
 pub(crate) mod protocol;
 
 use std::fmt::Write as _;
 use std::path::Path;
-
-pub use error::ConversationError;
 
 use crate::Error;
 use crate::error::describe_exit_code;
@@ -33,12 +30,21 @@ const MAX_SIGNALS: usize = 50;
 ///
 /// # Errors
 ///
-/// Returns [`ConversationError::NoConversation`].
+/// Fails if the task has not stopped or is closed.
 pub(crate) fn ensure_stopped(task: &Task) -> Result<(), Error> {
-    match task.state {
-        TaskState::NeedsReview | TaskState::Passed | TaskState::Failed | TaskState::Error => Ok(()),
-        state => Err(ConversationError::NoConversation { id: task.id, state }.into()),
-    }
+    let why = match task.state {
+        TaskState::NeedsReview | TaskState::Passed | TaskState::Failed | TaskState::Error => {
+            return Ok(());
+        }
+        TaskState::Queued => "its agent has not started yet",
+        TaskState::Cleaned | TaskState::Merged => "its worktree is gone",
+        TaskState::Dropped => "its worktree is gone, so retry the task instead",
+        TaskState::Preparing | TaskState::Running | TaskState::Verifying => {
+            "a conversation starts only about a task that has stopped"
+        }
+    };
+    let (id, state) = (task.id, task.state);
+    Err(Error::other(format!("task {id} is {state}; {why}")))
 }
 
 /// What the agent is told at the start of the conversation that `events` end in, or

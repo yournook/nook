@@ -47,7 +47,7 @@ pub struct TaskCommit {
 ///
 /// # Errors
 ///
-/// Returns [`Error::Git`] if git cannot be run or does not know a commit.
+/// Fails if git cannot be run or does not know a commit.
 pub fn list(repo: &Path, base_commit: &str, commit: &str) -> Result<Vec<TaskCommit>, Error> {
     let output = git::run_git(
         repo,
@@ -80,7 +80,7 @@ pub fn list(repo: &Path, base_commit: &str, commit: &str) -> Result<Vec<TaskComm
 ///
 /// # Errors
 ///
-/// Returns [`Error::Git`] if git cannot be run or does not know a commit.
+/// Fails if git cannot be run or does not know a commit.
 pub fn commit_patch(repo: &Path, base_commit: &str, commit: &str) -> Result<Vec<u8>, Error> {
     let options = [
         "--root",
@@ -97,7 +97,7 @@ pub fn commit_patch(repo: &Path, base_commit: &str, commit: &str) -> Result<Vec<
 ///
 /// # Errors
 ///
-/// Returns [`Error::Git`] if git cannot be run or does not know a commit.
+/// Fails if git cannot be run or does not know a commit.
 pub fn file_patch(
     repo: &Path,
     base_commit: &str,

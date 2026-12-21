@@ -6,23 +6,13 @@ use tokio::task::spawn_blocking;
 
 use super::Scheduler;
 use crate::Error;
-#[cfg(doc)]
-use crate::branch::BranchError;
 use crate::branch::base_branch;
-#[cfg(doc)]
-use crate::config::ConfigError;
 use crate::config::{Config, load_project};
 use crate::event::{Retry, StateChanged};
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
-#[cfg(doc)]
-use crate::retry::RetryError;
 use crate::retry::{self, History};
 use crate::store::EventStore;
-use crate::task::{Task, TaskError, TaskId};
-#[cfg(doc)]
-use crate::task_git::TaskGitError;
+use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
 
 /// Another run of the agent of a task that has ended.
@@ -52,18 +42,13 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
-    /// [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no such
-    /// project or task, [`RetryError::NotRetryable`] if the task is not Failed, Error,
-    /// or Dropped, [`TaskError::PromptEmpty`] if `prompt` is blank and the task is not
-    /// interactive, [`TaskError::PromptMissing`] if there is no prompt to use,
-    /// [`ConfigError::NoInteractiveArgs`] or [`ConfigError::PromptNotPassed`] if the task is
-    /// interactive and the agent cannot run so, [`TaskGitError::WorktreeGone`]
-    /// if its worktree was removed or is not one of the repository,
-    /// [`TaskGitError::NotOnTaskBranch`] if the worktree is on another branch,
-    /// [`BranchError::BranchNotFound`] or [`RetryError::DroppedBranchGone`] if the branch is
-    /// gone, and the errors of [`config::load`](crate::config::load),
-    /// [`Config::agent`](crate::config::Config::agent) and of the event store.
+    /// Fails once the scheduler is closed, if there is no such project or task, if the
+    /// task is not Failed, Error, or Dropped, if `prompt` is blank and the task is not
+    /// interactive, if there is no prompt to use, if the task is interactive and the
+    /// agent cannot run so, if its worktree was removed, is not one of the repository, or
+    /// is on another branch, if the branch is gone, and as
+    /// [`config::load`](crate::config::load),
+    /// [`Config::agent`](crate::config::Config::agent), and the event store do.
     ///
     /// # Panics
     ///
@@ -92,14 +77,14 @@ impl Scheduler {
             retry::ensure_retryable(&store.task(id)?)?;
             let is_blank = prompt.is_some_and(|prompt| prompt.trim().is_empty());
             if is_blank && !history.created_interactive {
-                return Err(TaskError::PromptEmpty.into());
+                return Err(Error::other("the prompt is empty"));
             }
             let prompt = prompt.or(history.requests.first()).map(str::to_owned);
             let agent = config.agent(agent.or(history.agent.as_deref()))?;
             if history.created_interactive {
                 agent.check_interactive(prompt.is_some())?;
             } else if prompt.is_none() {
-                return Err(TaskError::PromptMissing { id }.into());
+                return Err(Error::other(format!("task {id} has no recorded prompt")));
             }
             Ok(Again {
                 triggers: (Trigger::Retry, Trigger::RetryAtLimit),
@@ -140,7 +125,7 @@ impl Scheduler {
         history.find_worktree(repo, &task, index, &base)?;
 
         let mut running = self.running();
-        let running = running.as_mut().ok_or(Error::DaemonStopping)?;
+        let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
         // The project may have been removed while the configuration was read.
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         let task = store.request_retry(id, limit, |may_start| {

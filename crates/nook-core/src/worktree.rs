@@ -41,8 +41,6 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::Error;
-#[cfg(doc)]
-use crate::branch::BranchError;
 use crate::branch::resolve_branch;
 use crate::git::{git_line, output_of, run_git, set_up_with_hooks};
 use crate::lock::ProjectLock;
@@ -50,7 +48,6 @@ use crate::task::Task;
 
 mod clean;
 mod drop_task;
-mod error;
 pub(crate) mod event;
 mod prepare;
 pub(crate) mod protocol;
@@ -59,8 +56,7 @@ pub(crate) use clean::has_worktree;
 pub use clean::{Cleaned, KeptBecause, Outcome, clean};
 pub use drop_task::{DropOutcome, Dropped};
 pub(crate) use drop_task::{Place, close_merged, drop_task, was_branch_deleted};
-pub use error::WorktreeError;
-pub use prepare::{Preparation, PrepareError, prepare};
+pub use prepare::{Preparation, prepare};
 
 /// Creates the branch and the worktree of `task`, starting at the local
 /// branch `base`, and returns the full hash of the commit the branch starts at.
@@ -74,23 +70,20 @@ pub use prepare::{Preparation, PrepareError, prepare};
 ///
 /// # Errors
 ///
-/// Returns [`Error::ProjectLock`] if the project lock cannot be taken,
-/// [`BranchError::BranchNotFound`] if `base` is not a local branch,
-/// [`WorktreeError::WorktreeExists`] if anything exists at the worktree path,
-/// [`WorktreeError::BranchExists`] if the task's branch exists,
-/// [`Error::NonUtf8Path`] if the worktree path is not UTF-8,
-/// [`WorktreeError::CreateWorktreeDir`] if the parent directory cannot be created,
-/// and [`Error::Git`] if git cannot be run or `git worktree add` fails.
+/// Fails if the project lock cannot be taken, if `base` is not a local branch, if
+/// anything exists at the worktree path, if the task's branch exists, if the worktree
+/// path is not UTF-8, if the parent directory cannot be created, and if git cannot be run
+/// or `git worktree add` fails.
 pub fn create(lock: &Path, repo: &Path, task: &Task, base: &str) -> Result<String, Error> {
     let _lock = ProjectLock::acquire(lock)?;
     let base_commit = resolve_branch(repo, base)?;
     ensure_free(&task.worktree)?;
     let branch_ref = format!("refs/heads/{}", task.branch);
     if git_line(repo, &["rev-parse", "--verify", "--quiet", &branch_ref])?.is_some() {
-        return Err(WorktreeError::BranchExists {
-            branch: task.branch.clone(),
-        }
-        .into());
+        return Err(Error::other(format!(
+            "the branch {:?} already exists, so the task was not started",
+            task.branch
+        )));
     }
     // The commit hash, not the branch name, so the start point cannot move
     // or be ambiguous.
@@ -107,9 +100,8 @@ pub fn create(lock: &Path, repo: &Path, task: &Task, base: &str) -> Result<Strin
 ///
 /// # Errors
 ///
-/// Returns the errors of [`create`] except for those about the base and about an
-/// existing branch. [`Error::Git`] is also the one if the branch is gone or checked
-/// out somewhere else.
+/// Fails as [`create`] does, except for the base and an existing branch. It also fails if
+/// the branch is gone or checked out somewhere else.
 pub(crate) fn restore(lock: &Path, repo: &Path, task: &Task) -> Result<(), Error> {
     let _lock = ProjectLock::acquire(lock)?;
     ensure_free(&task.worktree)?;
@@ -124,10 +116,10 @@ pub(crate) fn restore(lock: &Path, repo: &Path, task: &Task) -> Result<(), Error
 fn ensure_free(worktree: &Path) -> Result<(), Error> {
     // `symlink_metadata` so that a dangling symlink counts as taken.
     if std::fs::symlink_metadata(worktree).is_ok() {
-        return Err(WorktreeError::WorktreeExists {
-            path: worktree.to_path_buf(),
-        }
-        .into());
+        return Err(Error::other(format!(
+            "{} already exists, so the task was not started",
+            worktree.display()
+        )));
     }
     Ok(())
 }
@@ -143,14 +135,13 @@ fn add<'a>(
             .recursive(true)
             .mode(0o700)
             .create(parent)
-            .map_err(|source| WorktreeError::CreateWorktreeDir {
-                path: parent.to_path_buf(),
-                source,
+            .map_err(|source| {
+                Error::failed(format!("could not create {}", parent.display()), source)
             })?;
     }
-    let worktree = worktree.to_str().ok_or_else(|| Error::NonUtf8Path {
-        path: worktree.to_path_buf(),
-    })?;
+    let worktree = worktree
+        .to_str()
+        .ok_or_else(|| Error::non_utf8_path(worktree))?;
     let mut all = vec!["worktree", "add", "--quiet"];
     all.extend(args(worktree));
     let mut git = Command::new("git");
@@ -167,8 +158,5 @@ pub(crate) fn main_worktree(git_dir: &Path) -> Result<PathBuf, Error> {
         .next()
         .and_then(|field| field.strip_prefix("worktree "))
         .map(PathBuf::from)
-        .ok_or_else(|| Error::Git {
-            command: "worktree list".to_owned(),
-            detail: "unexpected output".to_owned(),
-        })
+        .ok_or_else(|| Error::git("worktree list", "unexpected output"))
 }

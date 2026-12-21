@@ -4,26 +4,19 @@
 //! decided, why, and about which commit, so that the commit that was checked is
 //! the one that was decided about.
 
-mod error;
 pub(crate) mod event;
 pub(crate) mod protocol;
 
 use std::path::Path;
 
-pub use error::DecisionError;
-
 use crate::Error;
-#[cfg(doc)]
-use crate::branch::BranchError;
 use crate::branch::ensure_at;
 use crate::event::{Decider, Decision, Event, RecordedEvent, StateChanged, Verdict, current_run};
 use crate::lock::ProjectLock;
 use crate::store::EventStore;
 #[cfg(doc)]
 use crate::subscription::TaskOverview;
-use crate::task::{Task, TaskError, TaskId, TaskState};
-#[cfg(doc)]
-use crate::transition::TransitionError;
+use crate::task::{Task, TaskId, TaskState};
 
 /// Records that a person decided `verdict` about task `id`, which moves it to
 /// Passed or Failed.
@@ -44,14 +37,10 @@ use crate::transition::TransitionError;
 ///
 /// # Errors
 ///
-/// Returns [`Error::ProjectLock`] if the project lock cannot be taken,
-/// [`TaskError::TaskNotFound`] if there is no such task, [`DecisionError::NotInReview`] if
-/// the task does not need review, [`DecisionError::RanAgain`] if `shown` is not its last
-/// run, [`TaskError::CommitMissing`] if it has no
-/// recorded commit, [`BranchError::BranchNotFound`] and [`BranchError::BranchMoved`] if an
-/// approval finds the branch gone or moved, [`TransitionError::MissingReason`] if the
-/// reason of a rejection is blank, and [`Error::Git`] if git cannot be run. It
-/// also returns the errors of [`EventStore::change_state`].
+/// Fails if the project lock cannot be taken, if there is no such task, if it does not
+/// need review, if `shown` is not its last run, if it has no recorded commit, if an
+/// approval finds the branch gone or moved, if the reason of a rejection is blank, and if
+/// git cannot be run. Also fails as [`EventStore::change_state`] does.
 pub fn decide(
     store: &mut EventStore,
     lock: &Path,
@@ -63,18 +52,21 @@ pub fn decide(
     let _lock = ProjectLock::acquire(lock)?;
     let task = store.task(id)?;
     if task.state != TaskState::NeedsReview {
-        return Err(DecisionError::NotInReview {
-            id,
-            state: task.state,
-        }
-        .into());
+        return Err(Error::other(format!(
+            "task {id} is {}; only a task that needs review can be approved or rejected",
+            task.state
+        )));
     }
     let events = store.events(id)?;
     let last = current_run(&events);
     if let Some(shown) = shown.filter(|&shown| shown != last) {
-        return Err(DecisionError::RanAgain { id, shown, last }.into());
+        return Err(Error::other(format!(
+            "task {id} ran again since you looked at it, so nothing was decided about run {shown}; \
+             look at the results of run {last} and decide again"
+        )));
     }
-    let commit = last_commit(&events).ok_or(TaskError::CommitMissing { id })?;
+    let commit = last_commit(&events)
+        .ok_or_else(|| Error::other(format!("task {id} has no recorded commit")))?;
     if matches!(verdict, Verdict::Approved { .. }) {
         ensure_at(repo, id, &task.branch, &commit, "approved")?;
     }

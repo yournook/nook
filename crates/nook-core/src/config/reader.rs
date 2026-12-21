@@ -2,6 +2,7 @@
 //! problem in it.
 
 use std::collections::{BTreeMap, HashMap};
+use std::fmt;
 use std::num::NonZeroUsize;
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
@@ -10,8 +11,8 @@ use toml::{Table, Value};
 
 use super::settings::{Settings, WorktreeSettings};
 use super::{
-    Agent, Clipboard, ConfigFile, ConfigIssue, Gate, Notify, OnFail, PROMPT, Protect, RiskLevel,
-    RiskRule, Screen, TASK,
+    Agent, Clipboard, ConfigFile, Gate, Notify, OnFail, PROMPT, Protect, RiskLevel, RiskRule,
+    Screen, TASK,
 };
 use crate::limit;
 use crate::pattern::{InvalidPattern, PathPattern};
@@ -40,7 +41,7 @@ fn join(parent: &str, key: &str) -> String {
 /// an issue, and the caller discards the result if any issue was recorded.
 pub(super) struct Reader {
     file: ConfigFile,
-    pub(super) issues: Vec<ConfigIssue>,
+    pub(super) issues: Vec<String>,
 }
 
 /// One entry of a list whose entries have a `name`.
@@ -59,11 +60,8 @@ impl Reader {
         }
     }
 
-    fn issue(&mut self, path: impl Into<String>, message: impl Into<String>) {
-        self.issues.push(ConfigIssue {
-            path: path.into(),
-            message: message.into(),
-        });
+    fn issue(&mut self, path: impl fmt::Display, message: impl fmt::Display) {
+        self.issues.push(format!("{path}: {message}"));
     }
 
     pub(super) fn settings(&mut self, root: &Table) -> Settings {

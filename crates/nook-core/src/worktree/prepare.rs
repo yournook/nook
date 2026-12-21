@@ -1,20 +1,17 @@
 //! Preparing a worktree: copying files, linking directories, and running
 //! `worktree.setup`.
 
-mod error;
-
 use std::fs::{self, DirBuilder};
 use std::io;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
-pub use error::PrepareError;
 use tokio::process::Command;
 
 use crate::Error;
 use crate::config;
 use crate::environment::Environment;
-use crate::error::describe;
+use crate::error::{describe, describe_exit};
 use crate::event::{StateChanged, WorktreePrepared};
 use crate::prepared;
 use crate::project::ProjectName;
@@ -22,8 +19,6 @@ use crate::step::{self, End, Surroundings};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
-#[cfg(doc)]
-use crate::task_log::TaskLogError;
 use crate::transition::Trigger;
 
 /// One preparation of a worktree.
@@ -71,14 +66,11 @@ pub struct Preparation<'a> {
 ///
 /// # Errors
 ///
-/// Returns [`PrepareError::CopyFileMissing`] and [`PrepareError::SharedDirMissing`] for an
-/// entry that is not in the repository, [`PrepareError::PrepareWorktree`] if a file
-/// cannot be copied or a link cannot be made, [`TaskLogError::OpenTaskLog`] if a log
-/// cannot be opened, [`PrepareError::SetupFailed`] if setup does not exit with
-/// success, [`PrepareError::SetupTimedOut`] if it takes too long,
-/// [`Error::Interrupted`] if `cancel` stopped it, and the errors of starting,
-/// recording, and stopping the process. It also returns the errors of
-/// [`EventStore::change_state`].
+/// Returns [`Error::Interrupted`] if `cancel` stopped it. Also fails if an entry is not
+/// in the repository, if a file cannot be copied or a link cannot be made, if a log
+/// cannot be opened, if setup does not exit with success or takes too long, and if the
+/// process cannot be started, recorded, or stopped. Also fails as
+/// [`EventStore::change_state`] does.
 pub async fn prepare(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -154,10 +146,11 @@ fn copy_file(repo: &Path, worktree: &Path, entry: &Path) -> Result<(), Error> {
     match fs::metadata(&source) {
         Ok(_) => {}
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Err(PrepareError::CopyFileMissing {
-                path: entry.to_path_buf(),
-            }
-            .into());
+            return Err(Error::other(format!(
+                "{} is listed in worktree.copy of nook.toml or ~/.nook/nook.toml but is missing \
+                 from the repository",
+                entry.display()
+            )));
         }
         Err(error) => return Err(prepare_error(entry, error)),
     }
@@ -175,10 +168,11 @@ fn link_directory(repo: &Path, worktree: &Path, entry: &Path) -> Result<(), Erro
         Err(error) => return Err(prepare_error(entry, error)),
     };
     if !is_dir {
-        return Err(PrepareError::SharedDirMissing {
-            path: entry.to_path_buf(),
-        }
-        .into());
+        return Err(Error::other(format!(
+            "{} is listed in worktree.shared of nook.toml or ~/.nook/nook.toml but is not a \
+             directory in the repository",
+            entry.display()
+        )));
     }
     let link = worktree.join(entry);
     if prepared::is_link_to(&link, &target) {
@@ -190,11 +184,10 @@ fn link_directory(repo: &Path, worktree: &Path, entry: &Path) -> Result<(), Erro
 }
 
 fn prepare_error(entry: &Path, source: io::Error) -> Error {
-    PrepareError::PrepareWorktree {
-        path: entry.to_path_buf(),
+    Error::failed(
+        format!("could not prepare {} in the worktree", entry.display()),
         source,
-    }
-    .into()
+    )
 }
 
 fn create_parent(path: &Path) -> io::Result<()> {
@@ -226,10 +219,10 @@ async fn run_setup(
     ended.stopped?;
     match ended.end? {
         End::Exited(status) if status.success() => Ok(()),
-        End::Exited(status) => Err(PrepareError::SetupFailed { status }.into()),
+        End::Exited(status) => Err(Error::other(format!("setup {}", describe_exit(status)))),
         End::Interrupted | End::Finished => Err(Error::Interrupted {
             step: "setup".to_owned(),
         }),
-        End::TimedOut => Err(PrepareError::SetupTimedOut { timeout }.into()),
+        End::TimedOut => Err(Error::other(format!("setup timed out after {timeout:?}"))),
     }
 }

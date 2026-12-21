@@ -10,7 +10,6 @@
 //! one has left.
 
 mod claude;
-pub(crate) mod protocol;
 
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};

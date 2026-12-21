@@ -4,8 +4,6 @@
 //! `nook status --json` prints them as they are. `docs/status-json.md`
 //! describes that output, so a change here has to update it.
 
-pub(crate) mod protocol;
-
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 

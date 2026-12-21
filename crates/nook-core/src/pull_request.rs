@@ -21,7 +21,6 @@ mod end;
 pub(crate) mod event;
 #[cfg(test)]
 mod malformed;
-pub(crate) mod protocol;
 mod readiness;
 mod status;
 

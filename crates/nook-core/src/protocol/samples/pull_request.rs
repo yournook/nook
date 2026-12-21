@@ -4,10 +4,6 @@ use crate::protocol::samples::Samples;
 use crate::protocol::samples::status::sample_task;
 use crate::protocol::{Request, Response};
 use crate::pull_request::event::samples::sample_pull_request;
-use crate::pull_request::protocol::{
-    ClosePullRequest, MergePullRequest, OpenPullRequest, OpenedPullRequest, PlanMerge,
-    PlanPullRequest,
-};
 use crate::pull_request::{
     MergeMethod, MergePlan, MergeTarget, Plan, Review, ReviewVerdict, Target, event,
 };
@@ -33,33 +29,33 @@ fn sample_merge_target() -> MergeTarget {
 
 fn sample_requests() -> Vec<Request> {
     vec![
-        Request::PlanPullRequest(PlanPullRequest {
+        Request::PlanPullRequest {
             project: "app".parse().unwrap(),
             task: TaskId::new(7).unwrap(),
-        }),
-        Request::OpenPullRequest(OpenPullRequest {
+        },
+        Request::OpenPullRequest {
             project: "app".parse().unwrap(),
             task: TaskId::new(7).unwrap(),
             target: sample_target(None),
             title: "Fix it".to_owned(),
             draft: true,
-        }),
-        Request::PlanMerge(PlanMerge {
+        },
+        Request::PlanMerge {
             project: "app".parse().unwrap(),
             task: TaskId::new(7).unwrap(),
-        }),
-        Request::MergePullRequest(MergePullRequest {
+        },
+        Request::MergePullRequest {
             project: "app".parse().unwrap(),
             task: TaskId::new(7).unwrap(),
             target: sample_merge_target(),
             method: MergeMethod::Squash,
-        }),
-        Request::ClosePullRequest(ClosePullRequest {
+        },
+        Request::ClosePullRequest {
             project: "app".parse().unwrap(),
             task: TaskId::new(7).unwrap(),
             number: 40,
             reason: Some("Another way is better".to_owned()),
-        }),
+        },
     ]
 }
 
@@ -73,10 +69,10 @@ pub(crate) fn all() -> Samples {
             title: "Fix it".to_owned(),
             body: "fix it\n".to_owned(),
         })),
-        Response::PullRequest(OpenedPullRequest {
+        Response::PullRequest {
             task: sample_task(),
             pull_request: Box::new(sample_pull_request()),
-        }),
+        },
         Response::MergePlan(Box::new(MergePlan {
             target: sample_merge_target(),
             title: "Fix it".to_owned(),

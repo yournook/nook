@@ -314,7 +314,7 @@ fn closed_row(
 
 #[cfg(test)]
 mod tests {
-    use nook_core::protocol::{DropTask, Request, Response};
+    use nook_core::protocol::{Request, Response};
     use nook_core::task::{Task, TaskId, TaskState};
     use nook_core::worktree::{DropOutcome, Ended};
     use ratatui::crossterm::event::{
@@ -495,7 +495,7 @@ mod tests {
         press_keys(&mut app, "vt");
         render(&mut app, 120, 34);
         let (form, purpose, request) = confirm(&mut app);
-        assert!(matches!(request, Request::RetryTask(retry) if retry.task == id(3)));
+        assert!(matches!(request, Request::RetryTask { task, .. } if task == id(3)));
         let running = task(3, TaskState::Preparing, "a slot became free", 0);
         let report = running.clone();
         let result = Ok(Box::new(Response::Task(report.into())));
@@ -529,9 +529,9 @@ mod tests {
             press_keys(&mut app, &format!("D{typed}"));
             render(&mut app, 120, 34);
             let (form, purpose, request) = confirm(&mut app);
-            let Request::DropTask(DropTask {
+            let Request::DropTask {
                 task, note: sent, ..
-            }) = request
+            } = request
             else {
                 panic!("{request:?}");
             };

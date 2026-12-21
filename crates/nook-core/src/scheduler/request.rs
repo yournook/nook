@@ -1,5 +1,7 @@
 //! Creating a task, and the name of its branch.
 
+use serde::{Deserialize, Serialize};
+
 use super::Scheduler;
 use crate::Error;
 use crate::branch::{BranchName, known_names};
@@ -8,36 +10,49 @@ use crate::event::TaskCreated;
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::project::{ProjectName, Registry};
+#[cfg(doc)]
+use crate::protocol::Request;
 use crate::store::EventStore;
 use crate::task::{Task, TaskTitle};
 use crate::transition::Trigger;
 
-/// What the agent of a new task is started for.
-#[derive(Debug)]
+/// What the agent of a new task is started for. In [`Request::Run`] it is the field
+/// `prompt` or the field `conversation`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Work {
-    /// To do this on its own.
+    /// To do what the user wrote on its own.
     Prompt(String),
-    /// To talk to the user on a terminal, which [`Scheduler::attach`] gives access to,
-    /// perhaps about this first.
+    /// To talk to the user on a terminal, which [`Request::Attach`] gives access to,
+    /// perhaps about what the user wrote first.
     Conversation(Option<String>),
 }
 
-/// What a client asks for when it creates a task.
-#[derive(Debug)]
+/// What a client asks for when it creates a task, with [`Request::Run`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NewTask {
     /// The project to run the task in.
     pub project: ProjectName,
     /// The name of the branch to create. If it is missing, the branch is named after
-    /// the issue, or after the ID of the task if there is none, with a number after it if
-    /// that name is taken.
+    /// the title of the issue, or after the ID of the task if there is no issue, with a
+    /// number after it if that name is taken.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
     /// The name of a configured agent, or the first one if missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
-    /// The files that the task is expected to change. Not judged if empty.
+    /// The files that the task is expected to change. A change of another one makes its
+    /// risk high. Nothing is judged if it is empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scope: Vec<PathPattern>,
+    #[serde(flatten)]
     pub work: Work,
-    /// The issue that the user started the task from.
+    /// The issue that the user started the task from, as they read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub issue: Option<Issue>,
+    /// The title of the pull request and the commits, or the first line of the prompt if
+    /// missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<TaskTitle>,
 }
 

@@ -14,8 +14,6 @@
 //! people who belong to the repository. Anyone can comment in a public one, and nobody
 //! watches this agent.
 
-pub(crate) mod protocol;
-
 use std::fmt::{self, Write as _};
 use std::fs::File;
 use std::io::{self, Read as _, Seek as _, SeekFrom};

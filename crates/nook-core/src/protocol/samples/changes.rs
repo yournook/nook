@@ -1,6 +1,5 @@
 //! The examples of the messages of `changes`.
 
-use crate::changes::protocol::{ShowChanges, ShownChanges};
 use crate::changes::{Change, ChangesSoFar, Content, FileSoFar};
 use crate::protocol::samples::Samples;
 use crate::protocol::{Request, Response};
@@ -36,20 +35,20 @@ fn sample_changes() -> ChangesSoFar {
 
 pub(crate) fn all() -> Samples {
     Samples {
-        requests: vec![Request::ShowChanges(ShowChanges {
+        requests: vec![Request::ShowChanges {
             project: "app".parse().unwrap(),
             task: TaskId::new(7).unwrap(),
             known: Some(4),
-        })],
+        }],
         responses: vec![
-            Response::Changes(ShownChanges {
+            Response::Changes {
                 computation: 4,
                 changes: None,
-            }),
-            Response::Changes(ShownChanges {
+            },
+            Response::Changes {
                 computation: 5,
                 changes: Some(sample_changes()),
-            }),
+            },
         ],
         ..Samples::default()
     }

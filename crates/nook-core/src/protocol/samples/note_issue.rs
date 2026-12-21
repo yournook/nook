@@ -1,7 +1,6 @@
 //! The examples of the messages of `note_issue`.
 
 use crate::note_issue::event::samples::sample_issue_opened;
-use crate::note_issue::protocol::{DraftIssue, OpenIssue};
 use crate::note_issue::{IssueDraft, event};
 use crate::protocol::samples::Samples;
 use crate::protocol::{Request, Response};
@@ -24,21 +23,21 @@ pub(crate) fn all() -> Samples {
     responses.extend(event::samples::all());
     Samples {
         requests: vec![
-            Request::DraftIssue(DraftIssue {
+            Request::DraftIssue {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
                 run: None,
-            }),
-            Request::DraftIssue(DraftIssue {
+            },
+            Request::DraftIssue {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
                 run: Some(2),
-            }),
-            Request::OpenIssue(OpenIssue {
+            },
+            Request::OpenIssue {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
                 confirmed: sample_draft(),
-            }),
+            },
         ],
         responses,
         ..Samples::default()

@@ -9,8 +9,6 @@
 //! The agent gets that text as its prompt. It is written from the events of the task
 //! alone, and recorded like every other prompt.
 
-pub(crate) mod protocol;
-
 use std::fmt::Write as _;
 use std::path::Path;
 

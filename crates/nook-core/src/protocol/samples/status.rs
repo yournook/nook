@@ -18,7 +18,6 @@ use crate::protocol::{Request, Response};
 use crate::pull_request::event::samples::{
     sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
 };
-use crate::status::protocol::{ListTasks, ShowTask, Tasks};
 use crate::status::{
     AgentReport, CheckReport, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
 };
@@ -139,18 +138,18 @@ fn sample_unfinished() -> Vec<UnfinishedCheck> {
 pub(crate) fn all() -> Samples {
     Samples {
         requests: vec![
-            Request::ListTasks(ListTasks {
+            Request::ListTasks {
                 project: "app".parse().unwrap(),
-            }),
-            Request::ShowTask(ShowTask {
+            },
+            Request::ShowTask {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
-            }),
+            },
         ],
         responses: vec![
-            Response::Tasks(Tasks {
+            Response::Tasks {
                 tasks: vec![sample_task()],
-            }),
+            },
             Response::TaskDetails(Box::new(sample_details())),
         ],
         ..Samples::default()

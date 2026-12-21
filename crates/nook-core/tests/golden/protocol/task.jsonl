@@ -1,6 +1,6 @@
 {"type":"run","project":"app","branch":"feature/x","agent":"plain","scope":["src/**"],"prompt":"fix \"it\"\nnow","issue":{"number":52,"url":"https://github.com/yournook/app/issues/52","title":"Fix it","body":"Now."},"title":"Fix \"it\""}
-{"type":"run_interactive","project":"app","branch":"feature/x","agent":"plain","scope":["src/**"],"prompt":"fix it","issue":{"number":52,"url":"https://github.com/yournook/app/issues/52","title":"Fix it","body":"Now."},"title":"Fix \"it\""}
-{"type":"run_interactive","project":"app"}
+{"type":"run","project":"app","branch":"feature/x","agent":"plain","scope":["src/**"],"conversation":"fix it","issue":{"number":52,"url":"https://github.com/yournook/app/issues/52","title":"Fix it","body":"Now."},"title":"Fix \"it\""}
+{"type":"run","project":"app","conversation":null}
 {"type":"wait","project":"app","task":7}
 {"type":"interrupt","project":"app","task":7}
 {"type":"stop_task","project":"app","task":7}

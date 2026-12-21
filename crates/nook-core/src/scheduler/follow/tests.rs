@@ -386,7 +386,7 @@ async fn an_approval_says_whether_nook_pushes_the_task() {
             .scheduler
             .decide(project(), task.id, None, verdict)
             .await;
-        decided.unwrap().is_pushed
+        decided.unwrap().1
     };
 
     assert!(approve("echo mine > guarded").await);

@@ -1,6 +1,5 @@
 //! The examples of the messages of `issue`.
 
-use crate::issue::protocol::{ListIssues, ReadIssue};
 use crate::issue::{Issue, NamedIssue, OpenIssue, OpenIssues};
 use crate::protocol::samples::Samples;
 use crate::protocol::{Request, Response};
@@ -27,13 +26,13 @@ fn sample_open_issues() -> OpenIssues {
 pub(crate) fn all() -> Samples {
     Samples {
         requests: vec![
-            Request::ListIssues(ListIssues {
+            Request::ListIssues {
                 project: "app".parse().unwrap(),
-            }),
-            Request::ReadIssue(ReadIssue {
+            },
+            Request::ReadIssue {
                 project: "app".parse().unwrap(),
                 number: 52,
-            }),
+            },
         ],
         responses: vec![
             Response::OpenIssues(sample_open_issues()),

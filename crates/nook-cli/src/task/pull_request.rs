@@ -7,10 +7,7 @@ use nook_client as client;
 use nook_client::text::one_line;
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
-use nook_core::protocol::{
-    ClosePullRequest, MergePullRequest, OpenPullRequest, OpenedPullRequest, PlanMerge,
-    PlanPullRequest, Request, Response,
-};
+use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{MergeMethod, MergePlan, Plan, reviews_said};
 use nook_core::task::{TaskId, TaskState};
 
@@ -131,10 +128,10 @@ pub fn open_pull_request(args: PrArgs) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?;
     let mut connection = client::connect(&nook)?;
-    let request = Request::PlanPullRequest(PlanPullRequest {
+    let request = Request::PlanPullRequest {
         project: project.name.clone(),
         task: id,
-    });
+    };
     let mut plan = match connection.request(&request)? {
         Response::PullRequestPlan(plan) => *plan,
         other => return Err(client::unexpected(other)),
@@ -147,15 +144,15 @@ pub fn open_pull_request(args: PrArgs) -> anyhow::Result<()> {
     if !json {
         terminal::print(&plan_summary(&plan, draft))?;
     }
-    let request = Request::OpenPullRequest(OpenPullRequest {
+    let request = Request::OpenPullRequest {
         project: project.name.clone(),
         task: id,
         target: plan.target,
         title: plan.title,
         draft,
-    });
+    };
     let (task, pull_request) = match connection.request(&request)? {
-        Response::PullRequest(OpenedPullRequest { task, pull_request }) => (task, *pull_request),
+        Response::PullRequest { task, pull_request } => (task, *pull_request),
         other => return Err(client::unexpected(other)),
     };
     if json {
@@ -209,10 +206,10 @@ pub fn merge(
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?.name;
     let mut connection = client::connect(&nook)?;
-    let request = Request::PlanMerge(PlanMerge {
+    let request = Request::PlanMerge {
         project: project.clone(),
         task: id,
-    });
+    };
     let plan = match connection.request(&request)? {
         Response::MergePlan(plan) => *plan,
         other => return Err(client::unexpected(other)),
@@ -240,12 +237,12 @@ pub fn merge(
         );
     }
     terminal::print(&merge_summary(&plan, method))?;
-    let task = connection.request_task(&Request::MergePullRequest(MergePullRequest {
+    let task = connection.request_task(&Request::MergePullRequest {
         project,
         task: id,
         target: plan.target,
         method,
-    }))?;
+    })?;
     terminal::print(&if task.state == TaskState::Merged {
         format!("\nmerged pull request #{open} and closed task {id}\n")
     } else {
@@ -285,12 +282,12 @@ pub fn close_pull_request(args: ClosePrArgs) -> anyhow::Result<()> {
     let Some(open) = details.pull_request else {
         bail!("task {id} has no open pull request");
     };
-    connection.request_task(&Request::ClosePullRequest(ClosePullRequest {
+    connection.request_task(&Request::ClosePullRequest {
         project,
         task: id,
         number: open.number,
         reason,
-    }))?;
+    })?;
     println!("closed pull request #{} of task {id}", open.number);
     Ok(())
 }

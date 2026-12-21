@@ -6,7 +6,6 @@
 //! number is recorded with the task.
 
 pub(crate) mod event;
-pub(crate) mod protocol;
 
 use std::path::Path;
 use std::sync::Mutex;

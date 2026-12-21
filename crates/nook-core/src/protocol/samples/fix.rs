@@ -1,6 +1,5 @@
 //! The examples of the messages of `fix`.
 
-use crate::fix::protocol::{FixTask, PlanFix};
 use crate::fix::{Fault, FaultReport, FixPlan};
 use crate::protocol::samples::Samples;
 use crate::protocol::{Request, Response};
@@ -28,17 +27,17 @@ pub(crate) fn sample_faults() -> Vec<Fault> {
 pub(crate) fn all() -> Samples {
     Samples {
         requests: vec![
-            Request::PlanFix(PlanFix {
+            Request::PlanFix {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
-            }),
-            Request::FixTask(FixTask {
+            },
+            Request::FixTask {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
                 faults: sample_faults(),
                 prompt: "Fix it.".to_owned(),
                 agent: None,
-            }),
+            },
         ],
         responses: vec![Response::FixPlan(Box::new(FixPlan {
             faults: vec![FaultReport {

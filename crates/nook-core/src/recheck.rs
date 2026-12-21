@@ -9,8 +9,6 @@
 //! then, because the others have a result for the commit. The new limits apply to the
 //! later runs of the task too, and never to another task.
 
-pub(crate) mod protocol;
-
 use crate::Error;
 use crate::event::{CheckOutcome, DiffSummary, Verdict};
 use crate::limit::GateLimit;

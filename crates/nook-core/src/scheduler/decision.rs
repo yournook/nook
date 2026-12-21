@@ -5,12 +5,12 @@ use crate::Error;
 use crate::decision;
 use crate::event::Verdict;
 use crate::project::{ProjectName, Registry};
-use crate::protocol::TaskDecided;
-use crate::task::TaskId;
+use crate::task::{Task, TaskId};
 
 impl Scheduler {
     /// Records the decision of a person about a task that needs review, as
-    /// [`decision::decide`] does, and returns the task after it.
+    /// [`decision::decide`] does, and returns the task after it, and whether Nook now
+    /// pushes it to a pull request without being asked.
     ///
     /// A `nook.toml` that cannot be read does not stop a decision.
     ///
@@ -27,7 +27,7 @@ impl Scheduler {
         id: TaskId,
         shown: Option<u32>,
         verdict: Verdict,
-    ) -> Result<TaskDecided, Error> {
+    ) -> Result<(Task, bool), Error> {
         self.blocking(move |this| this.decide_now(&project, id, shown, verdict))
             .await
     }
@@ -38,7 +38,7 @@ impl Scheduler {
         id: TaskId,
         shown: Option<u32>,
         verdict: Verdict,
-    ) -> Result<TaskDecided, Error> {
+    ) -> Result<(Task, bool), Error> {
         let registered = Registry::load(&self.0.nook)?.find_by_name(project)?;
         let mut store = self.open_store(project)?;
         let lock = self.0.nook.project_lock(project);
@@ -46,9 +46,6 @@ impl Scheduler {
         // The decision is recorded, so it is no error if this cannot be found out.
         let is_pushed = { self.tasks_to_push_of(project) }.is_ok_and(|tasks| tasks.contains(&id));
         self.0.to_push.notify_one();
-        Ok(TaskDecided {
-            task: task.into(),
-            is_pushed,
-        })
+        Ok((task, is_pushed))
     }
 }

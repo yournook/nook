@@ -4,7 +4,7 @@ use crate::protocol::samples::Samples;
 use crate::protocol::samples::issue::sample_issue;
 use crate::protocol::samples::status::sample_task;
 use crate::protocol::{Request, Response};
-use crate::task::protocol::{Interrupt, Run, RunInteractive, StopTask, Wait};
+use crate::scheduler::{NewTask, Work};
 use crate::task::{TaskId, event};
 
 pub(crate) fn all() -> Samples {
@@ -12,45 +12,45 @@ pub(crate) fn all() -> Samples {
     responses.extend(event::samples::all());
     Samples {
         requests: vec![
-            Request::Run(Run {
+            Request::Run(NewTask {
                 project: "app".parse().unwrap(),
                 branch: Some("feature/x".to_owned()),
                 agent: Some("plain".to_owned()),
                 scope: vec!["src/**".parse().unwrap()],
-                prompt: "fix \"it\"\nnow".to_owned(),
+                work: Work::Prompt("fix \"it\"\nnow".to_owned()),
                 issue: Some(sample_issue()),
                 title: Some("Fix \"it\"".parse().unwrap()),
             }),
-            Request::RunInteractive(RunInteractive {
+            Request::Run(NewTask {
                 project: "app".parse().unwrap(),
                 branch: Some("feature/x".to_owned()),
                 agent: Some("plain".to_owned()),
                 scope: vec!["src/**".parse().unwrap()],
-                prompt: Some("fix it".to_owned()),
+                work: Work::Conversation(Some("fix it".to_owned())),
                 issue: Some(sample_issue()),
                 title: Some("Fix \"it\"".parse().unwrap()),
             }),
-            Request::RunInteractive(RunInteractive {
+            Request::Run(NewTask {
                 project: "app".parse().unwrap(),
                 branch: None,
                 agent: None,
                 scope: Vec::new(),
-                prompt: None,
+                work: Work::Conversation(None),
                 issue: None,
                 title: None,
             }),
-            Request::Wait(Wait {
+            Request::Wait {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
-            }),
-            Request::Interrupt(Interrupt {
+            },
+            Request::Interrupt {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
-            }),
-            Request::StopTask(StopTask {
+            },
+            Request::StopTask {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
-            }),
+            },
         ],
         responses,
         ..Samples::default()

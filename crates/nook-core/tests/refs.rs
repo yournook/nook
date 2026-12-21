@@ -92,7 +92,7 @@ impl Fixture {
         let prompt = agent.write_to(&dir).path().to_str().unwrap().to_owned();
         self.scheduler
             .request(NewTask {
-                branch: branch,
+                branch,
                 ..NewTask::new(self.project.clone(), Work::Prompt(prompt))
             })
             .await
@@ -494,7 +494,7 @@ async fn a_decision_about_a_task_does_not_hide_that_an_agent_moved_its_branch() 
     };
     let project = fixture.project.clone();
     let decision = fixture.scheduler.decide(project, decided.id, None, verdict);
-    assert_eq!(decision.await.unwrap().task.state, TaskState::Failed);
+    assert_eq!(decision.await.unwrap().0.state, TaskState::Failed);
     gate.open();
 
     let task = fixture.wait_for_end(&task).await;

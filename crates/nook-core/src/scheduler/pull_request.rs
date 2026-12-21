@@ -92,7 +92,7 @@ impl Scheduler {
     ) -> Result<(Task, PullRequest), Error> {
         self.blocking(move |this| {
             let opened = {
-                let _pushing = Pushing::new(&this, &project, id)?;
+                let _pushing = Pushing::new(this, &project, id)?;
                 this.with_push(&project, id, |push, store, details| {
                     push.open(store, details, &target, &title, draft)
                 })?

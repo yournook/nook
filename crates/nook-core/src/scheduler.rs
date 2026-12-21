@@ -757,7 +757,7 @@ mod tests {
             "the daemon is stopping and accepts no new processes"
         );
         let store = EventStore::open(&nook, &project).unwrap();
-        assert!(store.tasks().unwrap().is_empty());
+        assert_eq!(store.tasks().unwrap(), []);
     }
 
     /// Blocks until `is_so`, and panics if that takes too long.

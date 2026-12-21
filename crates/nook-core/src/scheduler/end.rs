@@ -72,7 +72,7 @@ impl Scheduler {
         self.blocking(move |this| {
             this.ask_about(&project, id)?;
             if !this.has_ended_as(&project, id, target.number, PullRequestState::Merged)? {
-                let _pushing = Pushing::new(&this, &project, id)?;
+                let _pushing = Pushing::new(this, &project, id)?;
                 if merge_target(&this.open_store(&project)?.task(id)?)? != target {
                     return Err(Error::other(format!(
                         "the pull request of task {id} is not as you confirmed it, so nothing was \
@@ -109,7 +109,7 @@ impl Scheduler {
         self.blocking(move |this| {
             this.ask_about(&project, id)?;
             if !this.has_ended_as(&project, id, number, PullRequestState::Closed)? {
-                let _pushing = Pushing::new(&this, &project, id)?;
+                let _pushing = Pushing::new(this, &project, id)?;
                 let task = this.open_store(&project)?.task(id)?;
                 let pull_request = task.pull_request_to_close()?;
                 let repository = repository_with(pull_request)

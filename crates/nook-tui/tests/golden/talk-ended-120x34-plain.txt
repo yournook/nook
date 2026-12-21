@@ -4,12 +4,12 @@
     ┃ ✓ agent ─ ⠋ gates ─ · you ─ · PR                                             next: you, if anything is found ┃──
 ▌ 1 ┃ ⠋ the gates run  gate 2 of 4: lint                                                                           ┃ ─╮
 ▌   ┃╭─ the conversation has ended ──────────────────────────╮ ╭─ changes  3 files ───────────────────────────────╮┃… │
-    ┃│> Keep the limit at 5 attempts, as the spec says.      │ │ M docs/spec/auth.md  +2 -0                       │┃d │
+    ┃│> Keep the limit at 5 attempts, as the spec says.      │ │ M docs/spec/auth.md  +2 -0                       │┃  │
     ┃│                                                       │ │ @@ -41,3 +41,5 @@                                │┃──╯
     ┃│● Done. The limit is 5, as the spec says. I restored   │ │  ## Failed logins                                │┃
     ┃│  docs/spec/auth.md and both tests, and they pass.     │ │                                                  │┃ ─╮
     ┃│    Edit src/rate_limit.rs (+1 -1)                     │ │ +After 5 failed attempts within a minute, the ad │┃… │
-    ┃│    Restore docs/spec/auth.md, tests/legacy_login.rs   │ │ dress is refused                                 │┃d │
+    ┃│    Restore docs/spec/auth.md, tests/legacy_login.rs   │ │ dress is refused                                 │┃  │
     ┃│  The new dependency in Cargo.lock is still there. Is t│ │ +for 15 minutes.                                 │┃──╯
     ┃│hat fine?                                              │ │  The answer does not say whether the account exi │┃
     ┃│                                                       │ │ sts.                                             │┃
@@ -125,7 +125,6 @@
 6:86-87 bold
 6:89-90 bold
 6:114-115 bold
-6:116-116 dim
 6:118-118 dim
 7:4-4 bold
 7:5-5 dim
@@ -156,7 +155,6 @@
 11:61-61 dim
 11:63-63 bold
 11:114-115 bold
-11:116-116 dim
 11:118-118 dim
 12:4-4 bold
 12:5-5 dim

@@ -4,7 +4,7 @@
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                                                      merging stays with you ┃──
 ▌ 1 ┃ ✓ ready  PR #40 ▸ waits for GitHub                                                            tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃  ┃
-    ┃│ asked                                      │ │ Task number 11                                              │┃… ┃
+    ┃│ asked                                      │ │ Task number 11                                              │┃  ┃
     ┃│   Task number 11                    claude │ │                                                             │┃━━┛
     ┃│ pull request                               │ │ GitHub was not asked yet                                    │┃
     ┃│ ▸ #40 Task number 11                       │ │                                                             │┃ ─╮
@@ -141,8 +141,7 @@
 6:52-52 line
 6:114-114 line
 6:115-115 green
-6:116-116 hover on #252536
-6:117-117 on #252536
+6:116-117 on #252536
 6:118-118 #4e6356 on #252536
 7:4-5 green
 7:43-48 dim

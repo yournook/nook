@@ -4,12 +4,12 @@
     ┃ Their worktrees are gone. A dropped task can run again from its branch.                                      ┃──
 ▌ 1 ┃                                                                                                              ┃ ─╮
 ▌   ┃ ▌- 9  Try another HTML sanitizer                       dropped  superseded by task 18                     1d ┃… │
-    ┃  - 8  Cache the rendered Markdown                      dropped  measured it, not worth the extra state    2d ┃d │
+    ┃  - 8  Cache the rendered Markdown                      dropped  measured it, not worth the extra state    2d ┃  │
     ┃  - 7  Add a health check for the worker                cleaned  removed the worktree and deleted the mer… 3d ┃──╯
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃ ─╮
     ┃                                                                                                              ┃… │
-    ┃                                                                                                              ┃d │
+    ┃                                                                                                              ┃  │
     ┃                                                                                                              ┃──╯
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
@@ -109,7 +109,6 @@
 6:103-107 dim
 6:112-113 dim
 6:115-115 bold
-6:116-116 dim
 6:118-118 dim
 7:4-4 bold
 7:7-7 dim
@@ -136,7 +135,6 @@
 10:118-118 dim
 11:4-4 bold
 11:115-115 bold
-11:116-116 dim
 11:118-118 dim
 12:4-4 bold
 12:115-115 bold

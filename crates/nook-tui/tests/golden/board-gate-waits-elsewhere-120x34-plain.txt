@@ -1,7 +1,7 @@
  nook app  ? help                                                                        nothing needs you  1/4 running
                      │
-  Projects           │ Queued 0   Working              1   Needs you                          0   Ready              0
-                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
+  Projects           │ Queued 0   Working              1   Needs you                0   Ready                        0
+                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
 ▌ 1 app              │           ┏━ · 21 ━━━━━━━━━━ 2m ━┓
 ▌   ▸1               │           ┃ Sort the results by… ┃
                      │           ┃ waits for task 19 o… ┃
@@ -50,8 +50,8 @@
 2:55-55 bold
 2:59-63 bold
 2:65-67 bold
-2:94-94 bold
-2:98-102 bold
+2:84-84 bold
+2:88-92 bold
 2:117-117 bold
 3:21-21 dim
 3:23-30 dim

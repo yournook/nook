@@ -1,7 +1,7 @@
  nook app  ? help                                                                        nothing needs you  1/4 running
                      │
-  Projects           │ Queued 0   Working              1   Needs you                          0   Ready              0
-                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
+  Projects           │ Queued 0   Working              1   Needs you                0   Ready                        0
+                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
 ▌ 1 app              │           ┏━ · 21 ━━━━━━━━━━ 2m ━┓
 ▌   ▸1               │           ┃ Sort the results by… ┃
                      │           ┃ waits for task 19 o… ┃
@@ -61,14 +61,14 @@
 2:55-55 blue bold
 2:59-63 yellow bold
 2:65-67 yellow bold
-2:94-94 yellow bold
-2:98-102 green bold
+2:84-84 yellow bold
+2:88-92 green bold
 2:117-117 green bold
 3:21-21 line
 3:23-30 dim
 3:34-55 blue
-3:59-94 yellow
-3:98-117 green
+3:59-84 yellow
+3:88-117 green
 4:0-0 dim on surface
 4:1-1 on surface
 4:2-2 dim on surface

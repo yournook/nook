@@ -422,6 +422,7 @@ mod tests {
                 }),
                 retry: None,
                 interrupted: false,
+                more_time: Vec::new(),
             })
         };
         let left = |text: &str| Event::NoteLeft(note(text));

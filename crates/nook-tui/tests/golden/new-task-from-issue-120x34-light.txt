@@ -1,16 +1,16 @@
  nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │ Queued         1   Working              4   Needs you                  6   Ready              2
-                     │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ────────── 0s ─╮ ┏━ ? 18 ━ issue #52 ━━━ 12m ━┓ ╭─ ✓ 11 ──────── 5h ─╮
-▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread message… │ ┃ Add rate limiting to the … ┃ │ Use the new logge… │
-                     ││ waits for a s… │ │ setup                │ ┃ every check passed, but S… ┃ │ every check passed │
-                     │╭─ New task for issue #63 ───────────────────────────────────────────── ✕ ─╮────────────────────╯
+  Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
+▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
+                     ││ waits for a s… │ │ setup           │ ┃ every check passed, bu… ┃ │ every check passed         │
+                     │╭─ New task for issue #63 ───────────────────────────────────────────── ✕ ─╮✓gates -you ·PR ────╯
                      ││  Write it   From a GitHub issue                                   ctrl+t │
-                     ││                                                                          │─ ✓ 10 ──────── 1d ─╮
-                     ││ From issue #63. Change the text as you like.                             │ Remove the unused… │
-                     ││  CSV files show broken characters in Excel                               │ every check passed │
-                     ││                                                                          │────────────────────╯
+                     ││                                                                          │─────────────── 1d ─╮
+                     ││ From issue #63. Change the text as you like.                             │the unused feature… │
+                     ││  CSV files show broken characters in Excel                               │heck passed         │
+                     ││                                                                          │✓gates -you ·PR ────╯
                      ││  Accented letters are unreadable when an exported CSV is opened in       │
                      ││  Excel.                                                                  │
                      ││  Add a BOM, or let the user choose the encoding.                         │
@@ -68,17 +68,17 @@
 2:23-28 dim bold
 2:38-38 dim bold
 2:42-48 blue bold
-2:63-63 blue bold
-2:67-71 yellow bold
-2:73-75 yellow bold
-2:94-94 yellow bold
-2:98-102 green bold
+2:58-58 blue bold
+2:62-66 yellow bold
+2:68-70 yellow bold
+2:86-86 yellow bold
+2:90-94 green bold
 2:117-117 green bold
 3:21-21 line
 3:23-38 dim
-3:42-63 blue
-3:67-94 yellow
-3:98-117 green
+3:42-58 blue
+3:62-86 yellow
+3:90-117 green
 4:0-0 dim on surface
 4:1-1 on surface
 4:2-2 dim on surface
@@ -94,30 +94,28 @@
 4:41-42 line
 4:44-44 blue bold
 4:46-47 dim
-4:49-58 line
-4:60-61 dim
-4:63-64 line
-4:66-67 yellow on surface
+4:49-53 line
+4:55-56 dim
+4:58-59 line
+4:61-62 yellow on surface
+4:63-63 on surface
+4:64-64 yellow on surface bold
+4:65-65 on surface
+4:66-67 dim on surface
 4:68-68 on surface
-4:69-69 yellow on surface bold
+4:69-69 yellow on surface
 4:70-70 on surface
-4:71-72 dim on surface
-4:73-73 on surface
-4:74-74 yellow on surface
-4:75-75 on surface
-4:76-80 dim on surface
+4:71-73 dim on surface
+4:74-74 on surface
+4:75-80 yellow on surface
 4:81-81 on surface
 4:82-84 dim on surface
 4:85-85 on surface
-4:86-88 yellow on surface
-4:89-89 on surface
-4:90-92 dim on surface
-4:93-93 on surface
-4:94-95 yellow on surface
-4:97-98 line
-4:100-100 green bold
-4:102-103 dim
-4:105-112 line
+4:86-87 yellow on surface
+4:89-90 line
+4:92-92 green bold
+4:94-95 dim
+4:97-112 line
 4:114-115 dim
 4:117-118 line
 5:0-0 dim on surface
@@ -135,23 +133,21 @@
 5:21-22 line
 5:39-39 line
 5:41-41 line
-5:64-64 line
-5:66-66 yellow on surface
-5:67-67 on surface
-5:68-70 on surface bold
+5:59-59 line
+5:61-61 yellow on surface
+5:62-62 on surface
+5:63-65 on surface bold
+5:66-66 on surface
+5:67-70 on surface bold
 5:71-71 on surface
-5:72-75 on surface bold
-5:76-76 on surface
-5:77-84 on surface bold
-5:85-85 on surface
-5:86-87 on surface bold
-5:88-88 on surface
-5:89-91 on surface bold
-5:92-92 on surface
-5:93-93 on surface bold
-5:94-94 on surface
-5:95-95 yellow on surface
-5:97-97 line
+5:72-79 on surface bold
+5:80-80 on surface
+5:81-82 on surface bold
+5:83-83 on surface
+5:84-85 on surface bold
+5:86-86 on surface
+5:87-87 yellow on surface
+5:89-89 line
 5:118-118 line
 6:21-22 line
 6:24-28 dim
@@ -161,24 +157,22 @@
 6:39-39 line
 6:41-41 line
 6:43-47 dim
-6:64-64 line
-6:66-66 yellow on surface
-6:67-67 on surface
-6:68-72 yellow on surface
-6:73-73 on surface
-6:74-78 yellow on surface
-6:79-79 on surface
-6:80-86 yellow on surface
-6:87-87 on surface
-6:88-90 yellow on surface
-6:91-91 on surface
-6:92-93 yellow on surface
-6:94-94 on surface
-6:95-95 yellow on surface
-6:97-97 line
-6:99-103 dim
-6:105-109 dim
-6:111-116 dim
+6:59-59 line
+6:61-61 yellow on surface
+6:62-62 on surface
+6:63-67 yellow on surface
+6:68-68 on surface
+6:69-73 yellow on surface
+6:74-74 on surface
+6:75-81 yellow on surface
+6:82-82 on surface
+6:83-85 yellow on surface
+6:86-86 on surface
+6:87-87 yellow on surface
+6:89-89 line
+6:91-95 dim
+6:97-101 dim
+6:103-108 dim
 6:118-118 line
 7:21-21 line
 7:22-23 blue on panel
@@ -198,7 +192,10 @@
 7:94-94 on surface bold
 7:95-95 on surface
 7:96-97 blue on panel
-7:98-118 line
+7:98-103 green
+7:105-108 dim
+7:110-112 dim
+7:114-118 line
 8:21-21 line
 8:22-22 blue on panel
 8:23-23 on panel
@@ -221,10 +218,7 @@
 9:22-22 blue on panel
 9:23-96 on panel
 9:97-97 blue on panel
-9:98-98 line
-9:100-100 green bold
-9:102-103 dim
-9:105-112 line
+9:98-112 line
 9:114-115 dim
 9:117-118 line
 10:21-21 line
@@ -238,9 +232,8 @@
 11:24-95 on surface
 11:96-96 on panel
 11:97-97 blue on panel
-11:99-103 dim
-11:105-109 dim
-11:111-116 dim
+11:98-101 dim
+11:103-108 dim
 11:118-118 line
 12:21-21 line
 12:22-22 blue on panel
@@ -248,7 +241,10 @@
 12:24-95 on surface
 12:96-96 on panel
 12:97-97 blue on panel
-12:98-118 line
+12:98-103 green
+12:105-108 dim
+12:110-112 dim
+12:114-118 line
 13:21-21 line
 13:22-22 blue on panel
 13:23-23 on panel

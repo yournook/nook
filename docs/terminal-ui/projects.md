@@ -29,4 +29,6 @@ A click on a project opens its board. A click on the name of the project in the 
 
 **Removing.** Nook no longer shows the project and runs no tasks in it. Nothing is deleted, and when you add the repository again, its tasks are back. A project with a task that is queued, runs, or is being pushed is not removed, and the dialog says which task it is.
 
+**A database that cannot be read.** Nook refuses a `nook.db` that is damaged or from another program, and never changes or deletes it. The error names the directory of the project in `~/.nook/projects` to move away, after `nook daemon stop`. Nook then starts again with task 1: it knows none of the old tasks and does not follow their pull requests, but their branches and worktrees stay. A new task ends in an error while an old branch such as `nook/1` has its name, so rename or delete the old ones, or name another one with `nook run --branch`. Other projects are not affected.
+
 A project that you add, rename, or remove on the command line meanwhile is shown the next time that you start `nook`.

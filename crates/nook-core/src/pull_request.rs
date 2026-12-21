@@ -21,6 +21,8 @@ mod answer;
 mod end;
 mod error;
 pub(crate) mod event;
+#[cfg(test)]
+mod malformed;
 pub(crate) mod protocol;
 mod readiness;
 mod status;
@@ -31,7 +33,7 @@ use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt as _;
 use tokio::runtime::Handle;
@@ -52,7 +54,7 @@ use crate::status::TaskDetails;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 
-pub(crate) use answer::BATCH;
+pub(crate) use answer::{BATCH, kept_of_comment};
 pub use end::{MergeMethod, MergePlan, MergeTarget};
 pub(crate) use end::{merge_target, to_close, to_merge};
 pub use error::PullRequestError;
@@ -453,12 +455,14 @@ fn parse_url(url: &str) -> Option<String> {
     (is_name(owner) && is_name(name)).then(|| format!("{owner}/{name}"))
 }
 
-/// What was asked, how the gates of the last run ended, and who approved it. If that is
-/// longer than GitHub takes, what was asked is cut, and the text says so.
+/// What was asked, how the gates of the run ended that the state is from, and who approved
+/// it. If that is longer than GitHub takes, what was asked is cut, and the text says so.
 fn body_for(details: &TaskDetails) -> String {
     let checks = details.checks.iter();
     let gates: Vec<String> = checks
-        .filter(|check| check.run == details.back_in_run.unwrap_or(details.runs))
+        .filter(|check| check.run == details.checked_run())
+        // The last run may have had no gate, and an earlier one checked something else.
+        .filter(|check| Some(&check.result.commit) == details.commit.as_ref())
         .map(|check| {
             let mark = match check.result.outcome {
                 CheckOutcome::Passed => "✓",
@@ -725,6 +729,17 @@ impl GitHub<'_> {
     }
 }
 
+/// A field that GitHub always sends, and sends as `null` if there is nothing. Without this,
+/// serde reads a field that is missing as `null`, and Nook would go on with an answer that
+/// lost it.
+pub(crate) fn nullable<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::deserialize(deserializer)
+}
+
 /// The JSON that GitHub answered.
 fn parsed<T: for<'de> Deserialize<'de>>(answer: &[u8]) -> Result<T, Error> {
     serde_json::from_slice(answer).map_err(|error| Error::GitHub {
@@ -752,24 +767,27 @@ fn run(command: Command, input: &[u8], limit: Duration) -> io::Result<Output> {
             .stderr(Stdio::piped())
             .kill_on_drop(true);
         let mut child = spawn(&mut command)?;
-        if let Some(mut stdin) = child.stdin.take() {
-            // A program that has ended already says itself why.
-            let _ = stdin.write_all(input).await;
-        }
-        timeout(limit, child.wait_with_output())
-            .await
-            .unwrap_or_else(|_| {
-                let seconds = limit.as_secs();
-                let message = format!("no answer after {seconds} seconds");
-                Err(io::Error::new(io::ErrorKind::TimedOut, message))
-            })
+        let answer = async {
+            if let Some(mut stdin) = child.stdin.take() {
+                // A program that has ended already says itself why.
+                let _ = stdin.write_all(input).await;
+            }
+            child.wait_with_output().await
+        };
+        timeout(limit, answer).await.unwrap_or_else(|_| {
+            let seconds = limit.as_secs();
+            let message = format!("no answer after {seconds} seconds");
+            Err(io::Error::new(io::ErrorKind::TimedOut, message))
+        })
     })
 }
 
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
+    use std::io::ErrorKind;
     use std::path::PathBuf;
+    use std::process::Command;
     use std::time::Duration;
 
     use nook_test_support::{TempHome, TestRepo};
@@ -778,7 +796,7 @@ mod tests {
 
     use super::{
         PullRequestError, added_to, body_for, commit_to_push, fetch, parse_url, push_failure,
-        query_value,
+        query_value, run,
     };
     use crate::Error;
     use crate::config::OnFail;
@@ -790,6 +808,20 @@ mod tests {
     use crate::status::{AgentReport, CheckReport, TaskDetails, TaskReport};
     use crate::task::{TaskId, TaskState};
     use crate::transition::transitions;
+
+    #[test]
+    fn a_program_that_does_not_read_its_input_is_stopped_after_the_limit() {
+        let runtime = Builder::new_current_thread().enable_all().build().unwrap();
+        // More than fits into the pipe.
+        let input = vec![b'x'; 1 << 20];
+        let work = move || {
+            let mut sleep = Command::new("sleep");
+            sleep.arg("30");
+            run(sleep, &input, Duration::from_millis(100))
+        };
+        let result = runtime.block_on(async { spawn_blocking(work).await });
+        assert_eq!(result.unwrap().unwrap_err().kind(), ErrorKind::TimedOut);
+    }
 
     #[test]
     fn only_a_passed_task_with_changes_that_were_not_pushed_has_something_to_push() {
@@ -1050,6 +1082,7 @@ mod tests {
         };
         let mut details = TaskDetails {
             checks: vec![check(1, "first"), check(2, "second")],
+            commit: Some("c0ffee".to_owned()),
             ..described(2, Vec::new(), None)
         };
         assert!(body_for(&details).contains("- gates: ✓ second\n"));
@@ -1058,6 +1091,14 @@ mod tests {
         details.runs = 3;
         details.back_in_run = Some(2);
         assert!(body_for(&details).contains("- gates: ✓ second\n"));
+
+        // Something was written in it, but nothing changed.
+        details.back_in_run = None;
+        assert!(body_for(&details).contains("- gates: ✓ second\n"));
+
+        // Run 3 changed something, and there was no gate anymore.
+        details.commit = Some("f00d".to_owned());
+        assert!(body_for(&details).contains("- gates: none\n"));
     }
 
     fn block(heading: &str, text: &str) -> String {

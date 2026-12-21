@@ -24,6 +24,9 @@ const TITLE: &str = "Open a pull request for task 1?";
 /// A line of the dialog that is there once GitHub has answered.
 const INTO: &str = "into      main";
 
+/// Why something cannot be done during a push.
+const PUSHED_NOW: &str = "task 1 is being pushed; try again when that is over";
+
 /// The registered project `app`, whose `origin` is on the fake GitHub, with an agent
 /// that changes one file.
 struct Fixture {
@@ -716,6 +719,32 @@ fn a_project_is_not_removed_from_the_list_while_a_task_is_being_pushed() {
 }
 
 #[test]
+fn a_task_is_neither_dropped_nor_cleaned_while_it_is_being_pushed() {
+    let fixture = Fixture::automatic();
+    fixture.github.hold_pushes(true);
+    let _stop = fixture.started();
+    fixture.wait_for_push();
+
+    for command in ["drop", "clean"] {
+        let why = fixture.refused(&["task", command, "1"]);
+        assert!(why.contains(PUSHED_NOW), "{why}");
+    }
+    let terminal = fixture.terminal();
+    terminal.send(b"D");
+    terminal.wait_for_text(LONG, "Drop task 1?");
+    confirm(&terminal, PUSHED_NOW);
+    let screen = terminal.screen_text();
+    assert!(screen.contains("Drop task 1?"), "{screen}");
+    assert_eq!(fixture.recorded(), []);
+
+    fixture.github.hold_pushes(false);
+    fixture.wait_for_pull_request();
+    assert!(fixture.store().task(id()).unwrap().worktree.exists());
+    // The user sees the pull request now, and may still give the task up.
+    confirm(&terminal, "Dropped task 1.");
+}
+
+#[test]
 fn later_commits_go_to_the_same_pull_request() {
     let fixture = Fixture::new();
     let _stop = fixture.passed();
@@ -1006,6 +1035,7 @@ fn a_task_with_a_note_gets_a_pull_request_once_the_user_has_read_the_note() {
     assert!(!fixture.github.a_push_arrived());
     assert_eq!(fixture.github.pull_requests(), Vec::<String>::new());
     terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "Nook pushes it to a pull request.");
 
     let open = fixture.wait_for_pull_request();
     assert_eq!(fixture.github.branch("nook/1"), Some(open.commit));

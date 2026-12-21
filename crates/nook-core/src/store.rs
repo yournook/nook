@@ -37,11 +37,13 @@ use tokio::sync::watch;
 
 use crate::Error;
 use crate::event::{
-    Event, RecordedEvent, StateChanged, TaskCreated, current_run, from_millis, set_check, to_millis,
+    Event, RecordedEvent, StateChanged, TaskCreated, from_millis, set_check, to_millis,
 };
 use crate::paths::NookDir;
 use crate::project::ProjectName;
+use crate::protocol::Snapshot;
 use crate::recheck::RecheckError;
+use crate::subscription::TaskOverview;
 use crate::task::{Task, TaskError, TaskId, TaskState, TaskTitle};
 use crate::transition::Trigger;
 use crate::worktree::WorktreeError;
@@ -62,9 +64,9 @@ const EVENTS_OF_TASK: &str = "SELECT seq, task_id, kind, data, recorded_at FROM 
 const ALL_EVENTS: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events ORDER BY seq";
 const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
                             WHERE seq > ?1 ORDER BY seq LIMIT ?2";
-/// The events that [`current_run`] counts, of every task.
-const STATE_CHANGES: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
-                             WHERE kind = 'state_changed' ORDER BY seq";
+/// The events of every task that [`TaskOverview::new`] needs.
+const EVENTS_FOR_OVERVIEW: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
+                                   WHERE kind IN ('state_changed', 'check_result') ORDER BY seq";
 
 /// The columns of the tasks table, which `task_from_row` reads by their names. Each has a
 /// line of its own that begins with the comma, so that a new one changes no other line.
@@ -90,15 +92,6 @@ const TASK_COLUMNS: &str = "id\
     , waiting_check\
     ";
 
-/// The tasks of a project and the last event they are derived from.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Snapshot {
-    /// The sequence number of the last event, or 0 if there is none.
-    pub seq: u64,
-    /// The current state of every task and its [`current_run`], ordered by ID.
-    pub tasks: Vec<(Task, u32)>,
-}
-
 /// The event store of one project.
 #[derive(Debug)]
 pub struct EventStore {
@@ -118,7 +111,8 @@ impl EventStore {
     ///
     /// Returns [`StoreError::CreateDatabase`] if the directory or file cannot be
     /// created, [`StoreError::DatabaseTooNew`] if a newer nook has migrated the
-    /// database, and [`StoreError::Database`] if SQLite fails.
+    /// database, [`StoreError::ForeignDatabase`] if another program made it, and
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn open(nook: &NookDir, project: &ProjectName) -> Result<Self, Error> {
         Self::open_signaling(nook, project, watch::Sender::new(()))
     }
@@ -228,6 +222,15 @@ impl EventStore {
         let version = user_version(&tx).in_db(path)?;
         if !needs_migration(version)? {
             return Ok(());
+        }
+        let count = "SELECT count(*) FROM sqlite_schema";
+        if version == 0
+            && tx
+                .query_row(count, [], |row| row.get::<_, u32>(0))
+                .in_db(path)?
+                > 0
+        {
+            return Err(StoreError::ForeignDatabase { path: path.clone() }.into());
         }
         for migration in &MIGRATIONS[version as usize..] {
             tx.execute_batch(migration).in_db(path)?;
@@ -561,16 +564,16 @@ impl EventStore {
         let path = &self.path;
         let tx = self.conn.unchecked_transaction().in_db(path)?;
         let seq = last_seq(&tx).in_db(path)?;
-        let mut changes: BTreeMap<TaskId, Vec<RecordedEvent>> = BTreeMap::new();
-        for change in read_events(&tx, path, STATE_CHANGES, [])? {
-            changes.entry(change.task).or_default().push(change);
+        let mut events: BTreeMap<TaskId, Vec<RecordedEvent>> = BTreeMap::new();
+        for event in read_events(&tx, path, EVENTS_FOR_OVERVIEW, [])? {
+            events.entry(event.task).or_default().push(event);
         }
-        let with_run = |task: Task| {
-            let run = current_run(changes.get(&task.id).map_or(&[], Vec::as_slice));
-            (task, run)
+        let overview = |task: Task| {
+            let events = events.get(&task.id).map_or(&[][..], Vec::as_slice);
+            TaskOverview::new(task, events)
         };
         let tasks = all_tasks(&tx).in_db(path)?;
-        let tasks = tasks.into_iter().map(with_run).collect();
+        let tasks = tasks.into_iter().map(overview).collect();
         Ok(Snapshot { seq, tasks })
     }
 
@@ -1167,6 +1170,7 @@ mod tests {
                 matches!(error, Error::Store(StoreError::InvalidEvent { seq: 2, .. })),
                 "{error:?}"
             );
+            assert!(error.to_string().contains("to start again"), "{error}");
         }
     }
 
@@ -1500,8 +1504,10 @@ mod tests {
         let snapshot = store.snapshot().unwrap();
 
         assert_eq!(snapshot.seq, 3);
-        let tasks: Vec<_> = snapshot.tasks.into_iter().map(|(task, _)| task).collect();
-        assert_eq!(tasks, store.tasks().unwrap());
+        let states: Vec<_> = { snapshot.tasks.iter() }
+            .map(|overview| (overview.task.id.get(), overview.task.state))
+            .collect();
+        assert_eq!(states, [(1, TaskState::Running), (2, TaskState::Preparing)]);
         assert_eq!(store.active_tasks().unwrap(), 2);
     }
 
@@ -1584,5 +1590,21 @@ mod tests {
             "{error:?}"
         );
         assert!(error.to_string().contains("upgrade nook"), "{error}");
+    }
+
+    #[test]
+    fn a_database_of_another_program_gets_no_tables_of_nook() {
+        let fixture = Fixture::new();
+        let path = fixture.nook.database(&fixture.project);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let other = rusqlite::Connection::open(&path).unwrap();
+        other.execute_batch("CREATE TABLE songs (name)").unwrap();
+
+        let error = EventStore::open(&fixture.nook, &fixture.project).unwrap_err();
+
+        assert!(error.to_string().contains("to start again"), "{error}");
+        let count = "SELECT count(*) FROM sqlite_schema";
+        let tables: u32 = other.query_row(count, [], |row| row.get(0)).unwrap();
+        assert_eq!(tables, 1);
     }
 }

@@ -376,7 +376,11 @@ fn write_pictures() {
                     open(&mut app, checked(results, "test", 101, OnFail::Fail), &read);
                     app
                 }),
-                ("recheck", after(board(scheme, size), "c")),
+                ("recheck", {
+                    let mut app = after(board(scheme, size), "c");
+                    give_results(&mut app, like_the_design().1);
+                    app
+                }),
                 (
                     "details-did-not-finish",
                     did_not_finish_details(scheme, size),

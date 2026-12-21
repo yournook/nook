@@ -274,7 +274,28 @@ fn each_bad_line_gets_its_error_code_and_a_new_connection_still_shakes_hands() {
 }
 
 #[test]
-fn an_idle_daemon_reports_both_versions_to_another_protocol_version_and_stops() {
+fn an_idle_daemon_goes_on_after_a_client_of_an_older_protocol_version() {
+    let home = TempHome::new();
+    let mut daemon = Daemon::start(&home);
+    let mut old = daemon.connect(&home);
+
+    let response = old.hello(PROTOCOL_VERSION - 1);
+
+    assert_eq!(
+        error_code(response),
+        ErrorCode::VersionMismatch {
+            daemon_protocol: PROTOCOL_VERSION,
+            client_protocol: PROTOCOL_VERSION - 1,
+            active_tasks: 0,
+        }
+    );
+    // The connection of a daemon that stops would end.
+    old.shake_hands();
+    assert_eq!(old.request(&Request::Ping), Response::Pong);
+}
+
+#[test]
+fn an_idle_daemon_reports_both_versions_to_a_newer_protocol_version_and_stops() {
     let home = TempHome::new();
     let mut daemon = Daemon::start(&home);
     let mut client = daemon.connect(&home);

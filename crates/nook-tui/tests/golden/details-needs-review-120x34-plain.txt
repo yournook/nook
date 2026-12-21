@@ -1,7 +1,7 @@
  nook app  ? help                                                           4 need you  3/4 running  1 queued  1 closed
                      │
   Pr┏━ 1 of 4  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 1
-    ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
+    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
 ▌ 1 ┃ ? undecided  4 reasons, 3 not looked at                                                                      ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ tests/login.rs ────────────────────────────────────────────╮┃  │
     ┃│ asked                                      │ │ protected file changed: The tests are protected             │┃  │
@@ -68,6 +68,8 @@
 2:117-117 dim
 3:4-4 bold
 3:14-14 dim
+3:16-16 bold
+3:18-22 bold
 3:24-24 dim
 3:26-26 bold
 3:28-30 bold

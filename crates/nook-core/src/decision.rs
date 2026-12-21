@@ -16,15 +16,21 @@ use crate::Error;
 #[cfg(doc)]
 use crate::branch::BranchError;
 use crate::branch::ensure_at;
-use crate::event::{Decider, Decision, Event, RecordedEvent, StateChanged, Verdict};
+use crate::event::{Decider, Decision, Event, RecordedEvent, StateChanged, Verdict, current_run};
 use crate::lock::ProjectLock;
 use crate::store::EventStore;
+#[cfg(doc)]
+use crate::subscription::TaskOverview;
 use crate::task::{Task, TaskError, TaskId, TaskState};
 #[cfg(doc)]
 use crate::transition::TransitionError;
 
 /// Records that a person decided `verdict` about task `id`, which moves it to
 /// Passed or Failed.
+///
+/// `shown` is the run whose results the person saw, as in [`TaskOverview::runs`], and the
+/// decision is refused if it is not the last one. The commit would not tell, because a
+/// recheck judges the same one again.
 ///
 /// The decision is about the last commit recorded for the task. An approval
 /// also needs the task branch to still point to that commit, so that nothing
@@ -40,7 +46,8 @@ use crate::transition::TransitionError;
 ///
 /// Returns [`Error::ProjectLock`] if the project lock cannot be taken,
 /// [`TaskError::TaskNotFound`] if there is no such task, [`DecisionError::NotInReview`] if
-/// the task does not need review, [`TaskError::CommitMissing`] if it has no
+/// the task does not need review, [`DecisionError::RanAgain`] if `shown` is not its last
+/// run, [`TaskError::CommitMissing`] if it has no
 /// recorded commit, [`BranchError::BranchNotFound`] and [`BranchError::BranchMoved`] if an
 /// approval finds the branch gone or moved, [`TransitionError::MissingReason`] if the
 /// reason of a rejection is blank, and [`Error::Git`] if git cannot be run. It
@@ -50,6 +57,7 @@ pub fn decide(
     lock: &Path,
     repo: &Path,
     id: TaskId,
+    shown: Option<u32>,
     verdict: Verdict,
 ) -> Result<Task, Error> {
     let _lock = ProjectLock::acquire(lock)?;
@@ -61,7 +69,12 @@ pub fn decide(
         }
         .into());
     }
-    let commit = last_commit(&store.events(id)?).ok_or(TaskError::CommitMissing { id })?;
+    let events = store.events(id)?;
+    let last = current_run(&events);
+    if let Some(shown) = shown.filter(|&shown| shown != last) {
+        return Err(DecisionError::RanAgain { id, shown, last }.into());
+    }
+    let commit = last_commit(&events).ok_or(TaskError::CommitMissing { id })?;
     if matches!(verdict, Verdict::Approved { .. }) {
         ensure_at(repo, id, &task.branch, &commit, "approved")?;
     }

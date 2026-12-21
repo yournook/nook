@@ -15,6 +15,7 @@ use nook_core::task::TaskId;
 use nook_core::terminal::TerminalSize;
 
 use crate::Message;
+use crate::daemon::RUNS_OTHER_VERSION;
 
 /// How many messages of a session may wait to be drawn. Then the thread stops
 /// reading, so that an agent that prints without an end does not fill the memory or
@@ -161,7 +162,7 @@ fn follow(
     let connection = match attempt(nook)? {
         Attempt::Ready(connection) => connection,
         Attempt::NotRunning | Attempt::Stopping => bail!("the daemon does not run"),
-        Attempt::OtherVersion { .. } => bail!("the daemon runs another version of nook"),
+        Attempt::OtherVersion { .. } => bail!(RUNS_OTHER_VERSION),
     };
     let (mut reader, writer) = connection.attach(project, task, size)?;
     let (note, waiting): (SyncSender<()>, _) = mpsc::sync_channel(WAITING);

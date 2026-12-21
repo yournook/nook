@@ -13,11 +13,11 @@
 │  D         drop                      ?         what it all means         │ 1m
 │  o         what was asked            v         closed tasks              │
 │  O         issue #52 on GitHub       w         projects                  │ 1m
-│  P         show issue #52            b         hide or show the list     │
-│ move                                 1-9       go to a project           │ 5h
-│  j k       card                      u         usage of your plan        │ 1d
-│  gg G      first, last card          q q       leave nook                │
-│  ctrl+d/u  3 cards down, up                                              │
+│  P         show issue #52            h         projects too              │
+│ move                                 b         hide or show the list     │ 5h
+│  j k       card                      1-9       go to a project           │ 1d
+│  gg G      first, last card          u         usage of your plan        │
+│  ctrl+d/u  3 cards down, up          q q       leave nook                │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
@@ -132,18 +132,18 @@
 15:75-75 bold
 16:0-0 bold
 16:2-5 bold
-16:39-41 bold
-16:49-50 dim
-16:52-53 dim
-16:55-55 dim
-16:57-63 dim
+16:39-39 bold
 16:75-75 bold
 16:77-78 dim
 17:0-0 bold
 17:3-3 bold
 17:5-5 bold
 17:13-16 dim
-17:39-39 bold
+17:39-41 bold
+17:49-50 dim
+17:52-53 dim
+17:55-55 dim
+17:57-63 dim
 17:75-75 bold
 17:77-78 dim
 18:0-0 bold
@@ -153,7 +153,6 @@
 18:20-23 dim
 18:25-28 dim
 18:39-39 bold
-18:41-41 bold
 18:75-75 bold
 19:0-0 bold
 19:3-10 bold
@@ -161,6 +160,8 @@
 19:15-19 dim
 19:21-25 dim
 19:27-28 dim
+19:39-39 bold
+19:41-41 bold
 19:75-75 bold
 20:0-0 bold
 20:75-75 bold

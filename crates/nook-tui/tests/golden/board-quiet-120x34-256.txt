@@ -10,7 +10,7 @@
                      │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
                      │                   │ Sort the searc… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
                      │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
                      │
                      │                   ╭─ ⠋ 19 ───── 1m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
                      │                   │ Replace the ha… │ │ Fix the crash when the… │
@@ -244,7 +244,7 @@
 12:41-59 241
 12:61-61 241
 12:63-68 151
-12:70-75 151
+12:70-75 211 bold
 12:77-80 223 bold
 12:82-84 103
 12:86-87 241

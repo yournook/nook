@@ -86,9 +86,9 @@ pub struct RunArgs {
     ///
     /// A task that changes a file that no pattern matches has a high risk and
     /// needs review. This does not stop the agent from changing the file, and
-    /// the agent is not told about it. Patterns are written as in [[protect]]
-    /// of nook.toml. Put them in quotes, so that the shell does not expand
-    /// them.
+    /// the agent is not told about it before it did so. Patterns are written as in
+    /// [[protect]] of nook.toml. Put them in quotes, so that the shell does not
+    /// expand them.
     #[arg(long, value_name = "PATTERN")]
     scope: Vec<PathPattern>,
     /// The title of the pull request and of the commits that Nook makes, for the

@@ -5,6 +5,9 @@
 # both files say something, this one is used. An [[agent]] here replaces the one
 # with the same name there, and with any [[gate]] here, only the gates here run.
 
+# How many tasks of this project run at the same time. The others wait.
+# max_parallel = 3
+
 # The first agent here is the default. `nook run --agent <name>` chooses another one.
 [[agent]]
 name = "claude"
@@ -98,3 +101,25 @@ timeout = "10m"
 # off if this file or ~/.nook/nook.toml says so.
 # [pull_request]
 # auto = false
+
+# Each task runs in a worktree of its own, on a new branch.
+# [worktree]
+# # The branch that a new task starts from. Without this key, the default branch.
+# base = "develop"
+# # A shell command that prepares each new worktree before the agent starts, and how
+# # long it may take.
+# setup = "npm ci"
+# setup_timeout = "10m"
+# # Files that Git does not track and that a task needs. Each worktree gets a copy.
+# copy = [".env"]
+# # Directories that all worktrees share through a link. A task can change what is in
+# # them, for the other tasks and for you.
+# shared = ["node_modules"]
+
+# Variables for the setup command, the agents, and the gates, in addition to those of
+# your login shell. Do not put secrets here, because this file is in the repository.
+# [env]
+# RUST_BACKTRACE = "1"
+
+# [notify], [clipboard], and [screen] are about your own screen, so only
+# ~/.nook/nook.toml can have them.

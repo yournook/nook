@@ -10,13 +10,12 @@ use tokio::task::spawn_blocking;
 use super::{Pushing, Scheduler};
 use crate::Error;
 use crate::error::describe;
-use crate::event::current_run;
 #[cfg(doc)]
 use crate::project::ProjectError;
 use crate::project::ProjectName;
 use crate::pull_request::{
-    GitHub, MergeMethod, MergePlan, MergeTarget, PullRequestError, PullRequestState, merge_target,
-    repository_with,
+    GitHub, MergeMethod, MergePlan, MergeTarget, PullRequestError, PullRequestState,
+    kept_of_comment, merge_target, repository_with,
 };
 use crate::subscription::TaskOverview;
 #[cfg(doc)]
@@ -136,10 +135,11 @@ impl Scheduler {
                 // An earlier try may have written it before it failed.
                 let status = task.pull_request_status.iter();
                 let mut comments = status.flat_map(|status| &status.comments);
-                if let Some(reason) = reason
-                    && !comments.any(|known| known.path.is_none() && known.body == reason)
-                {
-                    github.comment(number, &reason)?;
+                if let Some(reason) = reason {
+                    let kept = kept_of_comment(&reason);
+                    if !comments.any(|known| known.path.is_none() && known.body == kept) {
+                        github.comment(number, &reason)?;
+                    }
                 }
                 github.close(number)?;
                 tracing::info!(task = %id, number, "closed the pull request without a merge");
@@ -181,7 +181,7 @@ impl Scheduler {
     fn overview(&self, project: &ProjectName, id: TaskId) -> Result<TaskOverview, Error> {
         let store = self.open_store(project)?;
         let task = store.task(id)?;
-        Ok(TaskOverview::new(task, current_run(&store.events(id)?)))
+        Ok(TaskOverview::new(task, &store.events(id)?))
     }
 
     fn github<'a>(&'a self, repository: &'a str) -> GitHub<'a> {

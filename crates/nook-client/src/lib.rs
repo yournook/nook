@@ -60,7 +60,15 @@ impl Connection {
     /// Returns an error if the connection fails or the daemon answers with
     /// something that is not a response.
     pub fn request(&mut self, request: &Request) -> anyhow::Result<Response> {
-        exchange(&mut self.reader, request).context("could not talk to the daemon")
+        exchange(&mut self.reader, request).map_err(|error| {
+            // It is not sent again, because the daemon may have done it.
+            let what = if has_hung_up(&error) {
+                "the daemon stopped before it answered; check what was done, and try again"
+            } else {
+                "could not talk to the daemon"
+            };
+            anyhow::Error::new(error).context(what)
+        })
     }
 
     /// Sends a request that is answered with a task, and returns that task.
@@ -341,13 +349,12 @@ pub enum Attempt {
     NotRunning,
     /// The daemon went away during the handshake.
     Stopping,
-    /// A daemon of another protocol version answered. With no active task it
-    /// stops after it answers.
+    /// A daemon of another protocol version answered. An older one with no active
+    /// task stops after it answers.
     OtherVersion {
         /// The protocol version the daemon speaks.
         daemon_protocol: u32,
-        /// How many tasks of the daemon are active. With none, the daemon
-        /// stops, and with some it keeps running.
+        /// How many tasks of the daemon are active.
         active_tasks: u32,
     },
 }
@@ -370,6 +377,14 @@ fn receive(reader: &mut BufReader<UnixStream>) -> io::Result<Response> {
         return Err(io::ErrorKind::UnexpectedEof.into());
     }
     serde_json::from_slice(&line).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+}
+
+/// Whether `error` says that the daemon has closed the connection.
+fn has_hung_up(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::UnexpectedEof | io::ErrorKind::ConnectionReset | io::ErrorKind::BrokenPipe
+    )
 }
 
 /// Connects to the socket and does the handshake once. It never starts a
@@ -405,16 +420,7 @@ pub fn attempt(nook: &NookDir) -> anyhow::Result<Attempt> {
         Ok(response) => response,
         // A daemon that stops while it accepts us closes the connection
         // without an answer.
-        Err(error)
-            if matches!(
-                error.kind(),
-                io::ErrorKind::UnexpectedEof
-                    | io::ErrorKind::ConnectionReset
-                    | io::ErrorKind::BrokenPipe
-            ) =>
-        {
-            return Ok(Attempt::Stopping);
-        }
+        Err(error) if has_hung_up(&error) => return Ok(Attempt::Stopping),
         Err(error) => return Err(error).context("the handshake with the daemon failed"),
     };
     match response {
@@ -475,15 +481,17 @@ fn stderr_of(child: &mut Child) -> String {
 /// counts as no daemon. This function never removes the file: the daemon
 /// removes a stale socket while it holds the lock, which is race-free. When
 /// two commands start a daemon at once, the lock lets one win, and the other
-/// starter exits with code 3. The loop then finds the winner's socket.
+/// starter exits with code 3. The loop then finds the winner's socket. A daemon
+/// that somebody stops before it answers exits with code 0, and is started again.
 ///
-/// A daemon of another protocol version with no active task stops on its own
+/// A daemon of an older protocol version with no active task stops on its own
 /// after it answers, and this function starts a new one. One with active tasks
-/// is left alone.
+/// is left alone, and so is one of a newer version.
 ///
 /// # Errors
 ///
-/// Returns an error if a daemon of another protocol version has active tasks,
+/// Returns an error if a daemon of a newer protocol version runs, if one of an
+/// older version has active tasks,
 /// if the daemon cannot be started, or if none answers within ten seconds.
 pub fn connect(nook: &NookDir) -> anyhow::Result<Connection> {
     let deadline = Instant::now() + START_TIMEOUT;
@@ -491,6 +499,14 @@ pub fn connect(nook: &NookDir) -> anyhow::Result<Connection> {
     loop {
         match attempt(nook)? {
             Attempt::Ready(connection) => return Ok(connection),
+            Attempt::OtherVersion {
+                daemon_protocol, ..
+            } if daemon_protocol > PROTOCOL_VERSION => bail!(
+                "the daemon of a newer nook is running: it speaks protocol {daemon_protocol}, \
+                 and this nook speaks protocol {PROTOCOL_VERSION}. Use the newer nook. To go \
+                 back to this one, run `nook daemon stop`, which stops active tasks, then try \
+                 again."
+            ),
             Attempt::OtherVersion {
                 daemon_protocol,
                 active_tasks,
@@ -504,7 +520,10 @@ pub fn connect(nook: &NookDir) -> anyhow::Result<Connection> {
                 None => starter = Some(spawn_daemon()?),
                 Some(child) => match child.try_wait()? {
                     None => {}
-                    Some(status) if status.code() == Some(i32::from(EXIT_ALREADY_RUNNING)) => {
+                    Some(status)
+                        if status.success()
+                            || status.code() == Some(i32::from(EXIT_ALREADY_RUNNING)) =>
+                    {
                         starter = None;
                     }
                     Some(status) => bail!(

@@ -76,6 +76,7 @@ impl TaskCreated {
             runs: 1,
             previous_state: None,
             running_check: None,
+            checks_passed: None,
             commit: None,
             pull_request: None,
             pull_request_status: None,
@@ -189,6 +190,16 @@ impl StateChanged {
     pub fn is_by_user(&self, talked: bool) -> bool {
         let goes_back = talked && (self.from, self.to) == (TaskState::Running, TaskState::Passed);
         self.decision.is_some() || self.interrupted || self.back_from.is_some() || goes_back
+    }
+
+    /// Whether this change brings the task back to where it was before its last run,
+    /// because the agent changed nothing. Only such an agent leads from Running to a
+    /// verdict.
+    #[must_use]
+    pub fn goes_back(&self) -> bool {
+        self.back_from.is_some()
+            || (self.from == TaskState::Running
+                && matches!(self.to, TaskState::Passed | TaskState::Failed))
     }
 
     /// The state that tells how the task came to `to`: the one before this change, or

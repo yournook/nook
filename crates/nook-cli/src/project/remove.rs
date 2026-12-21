@@ -15,7 +15,8 @@ use crate::current_project;
 /// stay. Run `nook init` in the repository to get the project back with its
 /// tasks.
 ///
-/// It is refused while a task of the project is queued or active.
+/// It is refused while a task of the project is queued, active, or being
+/// pushed.
 #[derive(Debug, Args)]
 pub struct RemoveArgs {
     /// The name that is shown for the project, or its internal name if

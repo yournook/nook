@@ -5,12 +5,12 @@
 ▌ 1 app              │╭─ · 23 ──────────── 1m ─╮ ╭─ ⠋ 22 ──────────────────── 0s ─╮ ┏━ ? 18 ━ issue #52 ━━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ────────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the changelog … │ │ Show unread messages in the s… │ ┃ Add rate limiting to the login endpoi… ┃ │ Use the new logger in the m… │
                      ││ waits for a slot       │ │ setup                          │ ┃ every check passed, but Specs are app… ┃ │ every check passed           │
- ●2 api              │╰────────────────────────╯ ╰ ⠋agent ·gates ·you ·PR ────────╯ ┗ ✓agent ✓gates ?you ·PR ━━━━━━━━━━━━━━━━┛ ╰ ✓agent ✓gates -you ·PR ──────╯
+ ●2 api              │╰────────────────────────╯ ╰ ⠋agent ·gates ·you ·PR ────────╯ ┗ ✓agent ✗gates ?you ·PR ━━━━━━━━━━━━━━━━┛ ╰ ✓agent ✓gates -you ·PR ──────╯
     ?2  ▸1  ✓1       │
                      │                           ╭─ ⠋ 21 ─────────────────── 21m ─╮ ╭─ ? 16 ─────────────────────────── 50m ─╮ ╭─ ✓ 10 ────────────────── 1d ─╮
   3 website          │                           │ Rework the settings page       │ │ Regenerate the API client from the sc… │ │ Remove the unused feature f… │
     ✓1               │                           │ the agent works                │ │ every check passed, but lint: passed … │ │ every check passed           │
-                     │                           ╰ ⠋agent ·gates ·you ·PR ────────╯ ╰ ✓agent ✓gates ?you ·PR ────────────────╯ ╰ ✓agent ✓gates -you ·PR ──────╯
+                     │                           ╰ ⠋agent ·gates ·you ·PR ────────╯ ╰ ✓agent ✗gates ?you ·PR ────────────────╯ ╰ ✓agent ✓gates -you ·PR ──────╯
   4 docs             │
     no open tasks    │                           ╭─ ⠋ 20 ──────────────────── 8m ─╮ ╭─ ? 14 ─ issue #55 ──────────────── 1h ─╮
                      │                           │ Sort the search results by ne… │ │ Fix the crash when the config file is… │
@@ -205,7 +205,7 @@
 7:85-85 on surface
 7:86-91 green on surface
 7:92-92 on surface
-7:93-98 green on surface
+7:93-98 red on surface bold
 7:99-99 on surface
 7:100-103 yellow on surface bold
 7:104-104 on surface
@@ -288,7 +288,7 @@
 12:74-82 line
 12:84-84 line
 12:86-91 green
-12:93-98 green
+12:93-98 red bold
 12:100-103 yellow bold
 12:105-107 dim
 12:109-125 line

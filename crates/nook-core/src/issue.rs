@@ -17,11 +17,12 @@ use std::collections::HashSet;
 use std::path::Path;
 
 pub use error::IssueError;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::{Map, Value};
 
 use crate::Error;
 use crate::environment::Environment;
-use crate::pull_request::{GitHub, repository_of};
+use crate::pull_request::{GitHub, nullable, repository_of};
 use crate::text::{plain, plain_line};
 
 /// How many entries GitHub gives at once, which is the most it allows.
@@ -122,12 +123,14 @@ struct Entry {
     number: u64,
     html_url: String,
     title: String,
+    #[serde(deserialize_with = "nullable")]
     body: Option<String>,
     labels: Vec<Label>,
     /// `open` or `closed`.
     state: String,
     /// Only a pull request has this. To GitHub, they are issues too.
-    pull_request: Option<serde::de::IgnoredAny>,
+    #[serde(default, deserialize_with = "only_if_there")]
+    pull_request: Option<Map<String, Value>>,
 }
 
 impl From<Entry> for OpenIssue {
@@ -142,6 +145,16 @@ impl From<Entry> for OpenIssue {
             labels: entry.labels.into_iter().map(|label| label.name).collect(),
         }
     }
+}
+
+/// A field that only some answers have. One that is missing is `None`, and `null` is
+/// refused, which `Option` would read as missing.
+fn only_if_there<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(deserializer).map(Some)
 }
 
 #[derive(Debug, Deserialize)]
@@ -261,7 +274,9 @@ mod tests {
         let fakes = home.path().join("github/bin");
         let with_gh = format!("{}:{}", fakes.display(), std::env::var("PATH").unwrap());
         let path = path.map_or(with_gh, str::to_owned);
-        let environment = Environment::from_iter([("PATH", path)]);
+        // Without a HOME, a real `gh` would write its files into this repository.
+        let own_home = home.path().display().to_string();
+        let environment = Environment::from_iter([("PATH", path), ("HOME", own_home)]);
         let repo = repo.path().to_owned();
         let work = move || named_issue(&repo, &environment, number);
         let runtime = Builder::new_current_thread().enable_all().build().unwrap();

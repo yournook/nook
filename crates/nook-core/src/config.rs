@@ -893,6 +893,25 @@ mod tests {
     }
 
     #[test]
+    fn the_worktree_and_the_variables_in_the_template_are_valid() {
+        let example = |section: &str| {
+            let start = super::TEMPLATE.find(section).unwrap();
+            let lines = super::TEMPLATE[start..].lines();
+            let lines = lines.map_while(|line| line.strip_prefix("# "));
+            lines.collect::<Vec<_>>().join("\n")
+        };
+        let examples = ["# max_parallel", "# [worktree]", "# [env]"].map(example);
+        let config = parse(&examples.join("\n")).unwrap();
+        assert_eq!(config.max_parallel.get(), 3);
+        assert_eq!(config.worktree.base.as_deref(), Some("develop"));
+        assert_eq!(config.worktree.setup.as_deref(), Some("npm ci"));
+        assert_eq!(config.worktree.setup_timeout, Duration::from_mins(10));
+        assert_eq!(config.worktree.copy, [Path::new(".env")]);
+        assert_eq!(config.worktree.shared, [Path::new("node_modules")]);
+        assert_eq!(config.env["RUST_BACKTRACE"], "1");
+    }
+
+    #[test]
     fn the_rule_for_protected_files_in_the_template_is_valid() {
         let start = super::TEMPLATE.find("# [[protect]]").unwrap();
         let lines = super::TEMPLATE[start..].lines();

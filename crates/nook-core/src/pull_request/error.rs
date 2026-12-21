@@ -14,7 +14,7 @@ pub enum PullRequestError {
     #[error("pull request #{number} already has every commit of task {id}")]
     PullRequestUpToDate { id: TaskId, number: u64 },
     /// The same task is being pushed for another request.
-    #[error("task {id} is being pushed")]
+    #[error("task {id} is being pushed; try again when that is over")]
     PushInProgress { id: TaskId },
     /// The repository, the base branch, the commit, or the pull request is not the
     /// one that the user confirmed.

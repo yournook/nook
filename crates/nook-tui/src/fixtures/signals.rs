@@ -27,6 +27,7 @@ pub(crate) fn file(path: &str) -> Subject {
 pub(crate) fn several_signals() -> (TaskOverview, Results) {
     let overview = TaskOverview {
         previous_state: Some(TaskState::Verifying),
+        checks_passed: Some(false),
         ..task(
             18,
             TaskState::NeedsReview,

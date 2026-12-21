@@ -172,6 +172,9 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
     open_first(&terminal);
 
     open(&terminal, "c", "Check task 1 again?");
+    terminal.wait_for(LONG, |screen| {
+        (!screen.contents().contains("Reading which gates")).then_some(())
+    });
     confirm(&terminal, "The gates of task 1 run again.");
     fixture.wait_for(1, review, 2);
     open(&terminal, "r", "Reject task 1");

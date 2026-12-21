@@ -11,7 +11,7 @@ use ratatui::layout::Rect;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::canvas::Canvas;
-use crate::text::{plain, width};
+use crate::text::{break_between_words, plain, width};
 use crate::theme::{Hue, Theme};
 
 /// What a tab looks like in a field.
@@ -216,13 +216,11 @@ impl Field {
         if self.kind == Kind::Line {
             return;
         }
-        let rows = self.rows();
-        let from = self.row_of_cursor(&rows);
+        let (rows, (from, column)) = self.layout(self.columns);
         let target = if down { from + 1 } else { from.wrapping_sub(1) };
         let Some(row) = rows.get(target).cloned() else {
             return;
         };
-        let column = width(&shown(&self.text[rows[from].start..self.cursor()]));
         // The end of a row that goes on is the start of the next one.
         let goes_on = rows
             .get(target + 1)
@@ -240,35 +238,54 @@ impl Field {
         self.at = at;
     }
 
-    /// The parts of the text that are each on one row.
-    fn rows(&self) -> Vec<Range<usize>> {
+    /// The parts of the text that are each on one row of `columns` columns. They are
+    /// broken between words, and the spaces at a break hang after their row.
+    fn rows(&self, columns: usize) -> Vec<Range<usize>> {
         let mut rows = Vec::new();
         let mut start = 0;
-        let mut used = 0;
-        for (index, cluster) in self.text.grapheme_indices(true) {
-            if cluster == "\n" {
-                rows.push(start..index);
-                start = index + cluster.len();
-                used = 0;
-                continue;
+        for line in self.text.split('\n') {
+            let clusters = line.graphemes(true);
+            let cells: Vec<(&str, usize)> = clusters
+                .map(|cluster| (cluster, width(&shown(cluster))))
+                .collect();
+            if cells.is_empty() {
+                rows.push(start..start);
             }
-            let width = width(&shown(cluster));
-            if used > 0 && used + width > self.columns {
-                rows.push(start..index);
-                start = index;
-                used = 0;
+            for row in break_between_words(&cells, columns) {
+                let len: usize = cells[row].iter().map(|(cluster, _)| cluster.len()).sum();
+                rows.push(start..start + len);
+                start += len;
             }
-            used += width;
+            start += "\n".len();
         }
-        rows.push(start..self.text.len());
         rows
     }
 
-    fn row_of_cursor(&self, rows: &[Range<usize>]) -> usize {
+    /// The rows, and the row and the column of the cursor. After a full row it is where
+    /// the next one begins, because the next character goes there. If the line ends with
+    /// the full row, an empty one follows for the cursor. A field of one line has no row
+    /// below, so its cursor stays at the end.
+    fn layout(&self, columns: usize) -> (Vec<Range<usize>>, (usize, usize)) {
+        let mut rows = self.rows(columns);
         let cursor = self.cursor();
-        rows.iter()
+        let row = rows
+            .iter()
             .rposition(|row| row.start <= cursor)
-            .unwrap_or(0)
+            .unwrap_or(0);
+        let column = width(&shown(&self.text[rows[row].start..cursor]));
+        if column < columns || self.kind == Kind::Line {
+            return (rows, (row, column));
+        }
+        let end = rows[row].end;
+        if rows.get(row + 1).is_none_or(|next| next.start > end) {
+            rows.insert(row + 1, end..end);
+        }
+        (rows, (row + 1, 0))
+    }
+
+    /// How many rows [`Field::draw`] needs to show everything in an area of this width.
+    pub(crate) fn height(&self, width: u16) -> usize {
+        self.layout(columns_in(width)).0.len()
     }
 
     /// Draws the field into `area`, scrolled to the cursor, and returns where
@@ -284,10 +301,8 @@ impl Field {
             return None;
         }
         let mut canvas = canvas.within(area);
-        // The last column is for the cursor after a full row.
-        self.columns = usize::from(area.width - 1);
-        let rows = self.rows();
-        let at = self.row_of_cursor(&rows);
+        self.columns = columns_in(area.width);
+        let (rows, (at, column)) = self.layout(self.columns);
         let visible = usize::from(area.height);
         self.first = self
             .first
@@ -301,13 +316,18 @@ impl Field {
                 theme.fg(Hue::Text),
             );
         }
-        let column = width(&shown(&self.text[rows[at].start..self.cursor()]));
         let x = u16::try_from(column)
             .unwrap_or(u16::MAX)
             .min(area.width - 1);
         let y = u16::try_from(at - self.first).unwrap_or(0);
         Some((area.x + x, area.y + y))
     }
+}
+
+/// How many columns of an area of this width have text. The last one is for the cursor
+/// after a full row in a field of one line.
+fn columns_in(width: u16) -> usize {
+    usize::from(width.saturating_sub(1)).max(1)
 }
 
 /// How a part of the text is drawn. A character that changes the direction of
@@ -532,6 +552,140 @@ mod tests {
     }
 
     #[test]
+    fn the_arrows_and_the_deletions_go_over_a_break_between_words() {
+        let shown = "fix the\nlogin\nnow";
+        let mut field = lines("fix the login now");
+        // Rows of 8 columns.
+        assert_eq!(draw(&mut field, 9, 3), (shown.to_owned(), Some((3, 2))));
+        for expected in [(2, 2), (1, 2), (0, 2), (5, 1), (4, 1)] {
+            plain(&mut field, KeyCode::Left);
+            assert_eq!(draw(&mut field, 9, 3).1, Some(expected));
+        }
+        for expected in [(5, 1), (0, 2)] {
+            plain(&mut field, KeyCode::Right);
+            assert_eq!(draw(&mut field, 9, 3).1, Some(expected));
+        }
+        assert_eq!(around(&field).1, "now");
+        assert_eq!(field.text(), "fix the login now", "it has no breaks");
+
+        // Without the space, it is one word, which fills a row.
+        let mut joined = field.clone();
+        plain(&mut joined, KeyCode::Backspace);
+        assert_eq!(joined.text(), "fix the loginnow");
+        let expected = ("fix the\nloginnow\n".to_owned(), Some((5, 1)));
+        assert_eq!(draw(&mut joined, 9, 3), expected);
+
+        plain(&mut field, KeyCode::Left);
+        plain(&mut field, KeyCode::Delete);
+        assert_eq!(field, joined);
+        plain(&mut field, KeyCode::Delete);
+        assert_eq!(field.text(), "fix the loginow");
+    }
+
+    #[test]
+    fn the_next_character_goes_into_the_cell_of_the_cursor() {
+        // Rows of 4 columns. The cursor is at the mark.
+        for (text, next, cell) in [
+            ("abc|", 'x', (3, 0)),
+            ("abcd|", 'x', (0, 1)),
+            ("abcd|", '検', (0, 1)),
+            ("検索|", '結', (0, 1)),
+            ("abcdef|", 'x', (2, 1)),
+            ("ab |", 'x', (3, 0)),
+            ("abc |", 'x', (0, 1)),
+            ("abcd |", 'x', (0, 1)),
+            ("abcd  |", 'x', (0, 1)),
+            ("a\t|", 'x', (0, 1)),
+            // Before what is on the next row already, and before a space that hangs.
+            ("abcd |ef", 'x', (0, 1)),
+            ("abcd | ef", 'x', (0, 1)),
+            ("abcd| ef", 'x', (0, 1)),
+            ("検索|結果", '順', (0, 1)),
+            // At the end of a full row, with another line below.
+            ("abcd|\nef", 'x', (0, 1)),
+            ("abcd |\nef", 'x', (0, 1)),
+            ("ab\nabcd|", 'x', (0, 2)),
+            ("\n|\nab", 'x', (0, 1)),
+        ] {
+            let (before, after) = text.split_once('|').unwrap();
+            let mut field = lines(&[before, after].concat());
+            for _ in after.graphemes(true) {
+                plain(&mut field, KeyCode::Left);
+            }
+            assert_eq!(draw(&mut field, 5, 9).1, Some(cell), "{text:?}");
+
+            plain(&mut field, KeyCode::Char(next));
+            let (screen, _) = draw(&mut field, 5, 9);
+            let row = screen.lines().nth(usize::from(cell.1)).unwrap();
+            // No character before the cell is wide.
+            let there = row.chars().nth(usize::from(cell.0));
+            assert_eq!(there, Some(next), "{text:?}: {screen}");
+        }
+    }
+
+    #[test]
+    fn the_empty_row_after_a_full_one_is_there_only_for_the_cursor() {
+        let mut field = lines("abcd\nef");
+        assert_eq!(draw(&mut field, 5, 3).0, "abcd\nef\n");
+        assert_eq!(field.height(5), 2);
+        plain(&mut field, KeyCode::Home);
+        plain(&mut field, KeyCode::Left);
+        let expected = ("abcd\n\nef".to_owned(), Some((0, 1)));
+        assert_eq!(draw(&mut field, 5, 3), expected);
+        assert_eq!(field.height(5), 3);
+        assert_eq!(field.height(6), 2);
+
+        let mut up = field.clone();
+        plain(&mut up, KeyCode::Up);
+        let expected = ("abcd\nef\n".to_owned(), Some((0, 0)));
+        assert_eq!(draw(&mut up, 5, 3), expected);
+        plain(&mut field, KeyCode::Down);
+        let expected = ("abcd\nef\n".to_owned(), Some((0, 1)));
+        assert_eq!(draw(&mut field, 5, 3), expected);
+        assert_eq!(around(&field).1, "ef");
+
+        // The narrowest area has a column for the text.
+        let mut field = lines("ab");
+        assert_eq!(draw(&mut field, 1, 3), ("a\nb\n".to_owned(), Some((0, 2))));
+        assert_eq!(field.height(0), 3);
+    }
+
+    #[test]
+    fn up_and_down_go_over_a_break_between_words() {
+        // Rows of 6 columns: `ab`, `cdefg`, and `h`.
+        let mut field = lines("ab cdefg h");
+        plain(&mut field, KeyCode::Left);
+        plain(&mut field, KeyCode::Left);
+        assert_eq!(draw(&mut field, 7, 3).1, Some((5, 1)));
+        plain(&mut field, KeyCode::Up);
+        // Behind the space, it would be in the row that it came from.
+        assert_eq!(draw(&mut field, 7, 3).1, Some((2, 0)));
+        plain(&mut field, KeyCode::Down);
+        assert_eq!(draw(&mut field, 7, 3).1, Some((2, 1)));
+        plain(&mut field, KeyCode::Down);
+        assert_eq!(draw(&mut field, 7, 3).1, Some((1, 2)));
+
+        // Between two spaces that hang, it is in the row below them.
+        let mut field = lines("abcd  ef");
+        for _ in 0..3 {
+            plain(&mut field, KeyCode::Left);
+        }
+        assert_eq!(draw(&mut field, 5, 3).1, Some((0, 1)));
+        plain(&mut field, KeyCode::Down);
+        assert_eq!(draw(&mut field, 5, 3).1, Some((0, 1)));
+        plain(&mut field, KeyCode::Up);
+        assert_eq!(draw(&mut field, 5, 3).1, Some((0, 0)));
+    }
+
+    #[test]
+    fn a_tab_that_does_not_fit_hangs_after_its_row() {
+        let mut field = lines("abc\tde");
+        // Rows of 5 columns, and then the 9 that it takes.
+        assert_eq!(draw(&mut field, 6, 2), ("abc\nde".to_owned(), Some((2, 1))));
+        assert_eq!(draw(&mut field, 10, 2).0, "abc    de\n");
+    }
+
+    #[test]
     fn a_text_that_is_higher_than_the_field_scrolls_with_the_cursor() {
         let mut field = lines("1\n2\n3\n4\n5");
         assert!(draw(&mut field, 40, 3).0.starts_with("3\n4\n5"));
@@ -550,9 +704,12 @@ mod tests {
         assert_eq!(draw(&mut field, 7, 1), ("ab".to_owned(), Some((3, 0))));
 
         field.insert("cdefgh");
-        assert_eq!(draw(&mut field, 7, 1), ("fgh".to_owned(), Some((3, 0))));
+        // It has no row below, so the last column is for the cursor.
+        assert_eq!(draw(&mut field, 7, 1), ("cdefgh".to_owned(), Some((6, 0))));
+        plain(&mut field, KeyCode::Char('i'));
+        assert_eq!(draw(&mut field, 7, 1), ("i".to_owned(), Some((1, 0))));
         plain(&mut field, KeyCode::Home);
-        assert_eq!(draw(&mut field, 7, 1), ("ab cde".to_owned(), Some((0, 0))));
+        assert_eq!(draw(&mut field, 7, 1), ("ab".to_owned(), Some((0, 0))));
     }
 
     #[test]

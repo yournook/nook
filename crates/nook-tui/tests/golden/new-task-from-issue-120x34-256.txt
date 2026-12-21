@@ -11,8 +11,8 @@
                      ││ From issue #63. Change the text as you like.                             │the unused feature… │
                      ││  CSV files show broken characters in Excel                               │heck passed         │
                      ││                                                                          │✓gates -you ·PR ────╯
-                     ││  Accented letters are unreadable when an exported CSV is opened in Exc   │
-                     ││  el.                                                                     │
+                     ││  Accented letters are unreadable when an exported CSV is opened in       │
+                     ││  Excel.                                                                  │
                      ││  Add a BOM, or let the user choose the encoding.                         │
                      ││                                                                          │
                      ││                                                                          │

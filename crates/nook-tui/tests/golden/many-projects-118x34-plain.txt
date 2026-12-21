@@ -1,11 +1,11 @@
  nook project-9  ? help                                                                       0 need you  1/4 running
                      │
-  Projects           │ Queued 0   Working             1   Needs you                         0   Ready              1
-                     │ ────────   ─────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-  1 project-1        │           ┏━ ⠋ 1 ━━━━━━━━━━ 1m ━┓                                       ╭─ ✓ 2 ───────── 1h ─╮
-    ?1  ✓1           │           ┃ Task number 1       ┃                                       │ Task number 2      │
-                     │           ┃ the agent works     ┃                                       │ all checks passed  │
-  2 project-2        │           ┗━━━━━━━━━━━━━━━━━━━━━┛                                       ╰────────────────────╯
+  Projects           │ Queued 0   Working             1   Needs you               0   Ready                        1
+                     │ ────────   ─────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
+  1 project-1        │           ┏━ ⠋ 1 ━━━━━━━━━━ 1m ━┓                             ╭─ ✓ 2 ─────────────────── 1h ─╮
+    ?1  ✓1           │           ┃ Task number 1       ┃                             │ Task number 2                │
+                     │           ┃ the agent works     ┃                             │ all checks passed            │
+  2 project-2        │           ┗━━━━━━━━━━━━━━━━━━━━━┛                             ╰ ✓agent ✓gates -you ·PR ──────╯
     ▸1  ✓1           │
                      │
   3 検索結果の並べ替…│
@@ -50,8 +50,8 @@
 2:54-54 bold
 2:58-62 bold
 2:64-66 bold
-2:92-92 bold
-2:96-100 bold
+2:82-82 bold
+2:86-90 bold
 2:115-115 bold
 3:21-21 dim
 3:23-30 dim
@@ -63,10 +63,10 @@
 4:40-49 bold
 4:51-52 dim
 4:54-55 bold
-4:95-96 dim
-4:98-98 bold
-4:100-100 dim
-4:102-110 dim
+4:85-86 dim
+4:88-88 bold
+4:90-90 dim
+4:92-110 dim
 4:112-113 dim
 4:115-116 dim
 5:3-3 reversed
@@ -78,7 +78,7 @@
 5:40-45 bold
 5:47-47 bold
 5:55-55 bold
-5:95-95 dim
+5:85-85 dim
 5:116-116 dim
 6:21-21 dim
 6:33-33 bold
@@ -86,15 +86,18 @@
 6:39-43 dim
 6:45-49 dim
 6:55-55 bold
-6:95-95 dim
-6:97-99 dim
-6:101-106 dim
-6:108-113 dim
+6:85-85 dim
+6:87-89 dim
+6:91-96 dim
+6:98-103 dim
 6:116-116 dim
 7:2-2 dim
 7:21-21 dim
 7:33-55 bold
-7:95-116 dim
+7:85-85 dim
+7:101-104 dim
+7:106-108 dim
+7:110-116 dim
 8:21-21 dim
 9:21-21 dim
 10:2-2 dim

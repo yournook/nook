@@ -6,8 +6,8 @@
   │ From issue #63. Change the text as you like.                             │h
   │  CSV files show broken characters in Excel                               │m
   │                                                                          │h
- W│  Accented letters are unreadable when an exported CSV is opened in Exc   │
-  │  el.                                                                     │s
+ W│  Accented letters are unreadable when an exported CSV is opened in       │
+  │  Excel.                                                                  │s
   │  Add a BOM, or let the user choose the encoding.                         │m
   │                                                                          │m
   │                                                                          │m

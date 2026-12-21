@@ -11,6 +11,7 @@ use crate::error::describe;
 use crate::event::Verdict;
 use crate::fix::Fault;
 use crate::issue::Issue;
+use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
@@ -84,7 +85,11 @@ pub enum Command {
     },
     /// Runs the checks of a task that has ended again, as [`Scheduler::recheck`]
     /// does.
-    RecheckTask { project: ProjectName, task: TaskId },
+    RecheckTask {
+        project: ProjectName,
+        task: TaskId,
+        more_time: Vec<GateLimit>,
+    },
     /// Runs the agent of a task that has ended again, as [`Scheduler::retry`] does.
     RetryTask {
         project: ProjectName,
@@ -104,6 +109,8 @@ pub enum Command {
     },
     /// Lists the open issues of the repository, as [`Scheduler::open_issues`] does.
     ListIssues { project: ProjectName },
+    /// Reads one issue of the repository, as [`Scheduler::named_issue`] does.
+    ReadIssue { project: ProjectName, number: u64 },
     /// Finds out what opening a pull request would do, as
     /// [`Scheduler::plan_pull_request`] does.
     PlanPullRequest { project: ProjectName, task: TaskId },
@@ -328,9 +335,14 @@ impl Engine {
                 .decide(project, task, verdict)
                 .await
                 .map(Response::from),
-            Command::RecheckTask { project, task } => {
-                scheduler.recheck(project, task).await.map(Response::from)
-            }
+            Command::RecheckTask {
+                project,
+                task,
+                more_time,
+            } => scheduler
+                .recheck(project, task, more_time)
+                .await
+                .map(Response::from),
             Command::RetryTask {
                 project,
                 task,
@@ -358,6 +370,10 @@ impl Engine {
                 .open_issues(project)
                 .await
                 .map(Response::OpenIssues),
+            Command::ReadIssue { project, number } => scheduler
+                .named_issue(project, number)
+                .await
+                .map(Response::Issue),
             Command::PlanPullRequest { project, task } => scheduler
                 .plan_pull_request(project, task)
                 .await

@@ -1,5 +1,5 @@
-//! Measuring, cutting and wrapping the text of tasks, and cleaning and comparing
-//! what the user types.
+//! Measuring, cutting and wrapping the text of tasks, and comparing what the user
+//! types.
 //!
 //! Everything a task brings (its prompt, its reason, its branch) goes through
 //! here before it is drawn. It is escaped, so that it cannot change the
@@ -7,6 +7,8 @@
 //! Thai or an emoji family is several code points but one thing on the screen.
 //! Only as much of a text as can be shown is looked at, so that a prompt of a
 //! megabyte costs no more than a short one.
+
+use std::ops::Range;
 
 use nook_client::text::one_line;
 use unicode_normalization::UnicodeNormalization;
@@ -170,6 +172,14 @@ pub(crate) fn word_rows(raw: &str, columns: usize) -> Vec<String> {
     }
     let text = one_line(raw);
     let cells: Vec<(&str, usize)> = text.graphemes(true).map(|it| (it, width(it))).collect();
+    { break_between_words(&cells, columns).into_iter() }
+        .map(|row| cells[row].iter().map(|(it, _)| *it).collect())
+        .collect()
+}
+
+/// The rows of [`word_rows`], as ranges of `cells`: the graphemes of one line, each with
+/// the columns that it takes.
+pub(crate) fn break_between_words(cells: &[(&str, usize)], columns: usize) -> Vec<Range<usize>> {
     let is_space = |at: usize| cells[at].0.trim().is_empty();
     let can_break_before = |at: usize| {
         let (before, after) = (cells[at - 1], cells[at]);
@@ -188,14 +198,13 @@ pub(crate) fn word_rows(raw: &str, columns: usize) -> Vec<String> {
         }
         let grapheme_width = cells[at].1;
         if is_space(at) {
-            if used + grapheme_width <= columns {
-                used += grapheme_width;
-            }
+            // A wide space that hangs fills the row, too.
+            used = columns.min(used + grapheme_width);
             continue;
         }
         if used + grapheme_width > columns && at > start {
             let end = next.unwrap_or(at);
-            rows.push(cells[start..end].iter().map(|(it, _)| *it).collect());
+            rows.push(start..end);
             used = cells[end..at].iter().map(|(_, width)| width).sum();
             (start, next) = (end, None);
         }
@@ -203,7 +212,7 @@ pub(crate) fn word_rows(raw: &str, columns: usize) -> Vec<String> {
         has_word = true;
     }
     if start < cells.len() {
-        rows.push(cells[start..].iter().map(|(it, _)| *it).collect());
+        rows.push(start..cells.len());
     }
     rows
 }
@@ -268,67 +277,6 @@ fn cells(raw: &str, columns: usize) -> (Vec<(String, usize)>, bool) {
     (cells, more)
 }
 
-/// `raw` without what could control a terminal, for text that is pasted. Whole
-/// escape sequences go, such as the colors of a copied log, and so do the other
-/// control characters. Line breaks of every kind become `\n`, because many
-/// terminals paste them as `\r`. Tabs stay.
-pub(crate) fn plain(raw: &str) -> String {
-    let mut plain = String::with_capacity(raw.len());
-    let mut rest = raw.chars();
-    while let Some(char) = rest.next() {
-        match char {
-            '\r' => {
-                let after = rest.as_str();
-                rest = after.strip_prefix('\n').unwrap_or(after).chars();
-                plain.push('\n');
-            }
-            '\u{2028}' | '\u{2029}' => plain.push('\n'),
-            '\n' | '\t' => plain.push(char),
-            '\u{1b}' => rest = after_escape(rest.as_str()).chars(),
-            '\u{9b}' => rest = after_control_sequence(rest.as_str()).chars(),
-            '\u{90}' | '\u{98}' | '\u{9d}'..='\u{9f}' => {
-                rest = after_control_string(rest.as_str()).chars();
-            }
-            char if char.is_control() => {}
-            char => plain.push(char),
-        }
-    }
-    plain
-}
-
-/// What follows the escape sequence whose escape character came before `rest`.
-fn after_escape(rest: &str) -> &str {
-    if let Some(rest) = rest.strip_prefix('[') {
-        return after_control_sequence(rest);
-    }
-    if let Some(rest) = rest.strip_prefix([']', 'P', 'X', '^', '_']) {
-        return after_control_string(rest);
-    }
-    let end = rest.trim_start_matches(|char| matches!(char, ' '..='/'));
-    end.strip_prefix(|char| matches!(char, '0'..='~'))
-        .unwrap_or(rest)
-}
-
-/// What follows the parameters and the final character of a control sequence.
-/// If it has no end, only its start was dropped.
-fn after_control_sequence(rest: &str) -> &str {
-    rest.trim_start_matches(|char| matches!(char, ' '..='?'))
-        .strip_prefix(|char| matches!(char, '@'..='~'))
-        .unwrap_or(rest)
-}
-
-/// What follows a string for the terminal, such as a title. If it has no end
-/// on its line, only its start was dropped, so that no text is lost.
-fn after_control_string(rest: &str) -> &str {
-    let Some(at) = rest.find(['\u{7}', '\u{1b}', '\u{9c}', '\r', '\n']) else {
-        return rest;
-    };
-    let end = &rest[at..];
-    end.strip_prefix(['\u{7}', '\u{9c}'])
-        .or_else(|| end.strip_prefix("\u{1b}\\"))
-        .unwrap_or(rest)
-}
-
 /// `text` in the form that is compared when the user looks for something: the
 /// same for both cases, for full and half width, and for a letter and its
 /// accent in one code point or in two.
@@ -347,7 +295,7 @@ mod tests {
     use unicode_segmentation::UnicodeSegmentation;
 
     use super::{
-        fit, fit_end, fit_row, fold, plain, width, word_rows, wrap, wrap_between_words, wrap_words,
+        fit, fit_end, fit_row, fold, width, word_rows, wrap, wrap_between_words, wrap_words,
     };
     use crate::fixtures::LANGUAGES;
 
@@ -477,6 +425,9 @@ mod tests {
         assert_eq!(word_rows("abc", 0), Vec::<String>::new());
         assert_eq!(word_rows("検", 1), ["検"]);
         assert_eq!(drawn("検 a", 1), ["", "a"]);
+        // A wide space that does not fit hangs as well, and no word follows it there.
+        assert_eq!(word_rows("abcd\u{3000}e", 5), ["abcd\u{3000}", "e"]);
+        assert_eq!(word_rows("abcd\u{3000}e", 7), ["abcd\u{3000}e"]);
     }
 
     #[test]
@@ -552,34 +503,6 @@ mod tests {
                 assert_eq!(wrapped, clusters, "{language} in {columns}");
                 assert!(lines.iter().all(|line| width(line) <= columns));
             }
-        }
-    }
-
-    #[test]
-    fn escape_sequences_and_control_characters_are_removed_and_line_breaks_kept() {
-        for (raw, expected) in [
-            ("\u{1b}[1;31merror\u{1b}[0m: no", "error: no"),
-            ("\u{9b}31mred", "red"),
-            ("\u{1b}]0;title\u{7}text", "text"),
-            ("\u{1b}]8;;https://a.example\u{1b}\\link", "link"),
-            ("\u{1b}Pdevice\u{9c}text", "text"),
-            ("\u{1b}(Btext\u{1b}", "text"),
-            ("a\u{0}b\u{7}c\u{7f}d\u{85}e", "abcde"),
-            (
-                "one\rtwo\r\nthree\nfour\u{2028}five",
-                "one\ntwo\nthree\nfour\nfive",
-            ),
-            ("\tindented", "\tindented"),
-            // What has no end takes no text with it.
-            ("\u{1b}]no end", "no end"),
-            ("\u{1b}]no end\nkept \u{7}too", "no end\nkept too"),
-            ("\u{1b}[検索", "検索"),
-            (
-                "👨\u{200d}👩\u{200d}👧 e\u{301}",
-                "👨\u{200d}👩\u{200d}👧 e\u{301}",
-            ),
-        ] {
-            assert_eq!(plain(raw), expected, "{raw:?}");
         }
     }
 

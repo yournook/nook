@@ -4,7 +4,7 @@
     ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
 ▌ 1 ┃ ? undecided  1 reason, all looked at                                                                         ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ note of the agent ─────────────────────────────────────────╮┃… │
-    ┃│ asked          ╭─ Open an issue from the note of task 11? ──────────────────────────── ✕ ─╮                │┃d │
+    ┃│ asked          ╭─ Open an issue from the note of task 11? ──────────────────────────── ✕ ─╮                │┃  │
     ┃│   Use the new l│ in        yournook/app                                                   │                │┃──╯
     ┃│ why it needs yo│ Anyone who can read yournook/app can read it. Enter sends it.            │                │┃
     ┃│ ▸ note left    │                                                                          │nd() waits, the │┃
@@ -13,13 +13,13 @@
     ┃│   ✓ test       │ The text, as it is sent. ↑ ↓ go through all of it.                       │                │┃
     ┃│ what the agent │  A retry can hang in the mailer                                          │                │┃
     ┃│   last message │                                                                          │                │┃
-    ┃│ commits  1     │  If the server closes the connection while send() waits, the loop in s   │                │┃
-    ┃│   ccccccc Use t│  rc/mailer.rs never ends. I did not change it, because the task is abo   │                │┃
-    ┃│ changes  1 file│  ut the logger. It needs an issue of its own.                            │                │┃
+    ┃│ commits  1     │  If the server closes the connection while send() waits, the loop in     │                │┃
+    ┃│   ccccccc Use t│  src/mailer.rs never ends. I did not change it, because the task is      │                │┃
+    ┃│ changes  1 file│  about the logger. It needs an issue of its own.                         │                │┃
     ┃│   src/mailer.rs│                                                                          │                │┃
     ┃│ logs           │  ---                                                                     │                │┃
-    ┃│   setup        │  From a note that the agent of Nook task 11 left in run 1, on the bran   │                │┃
-    ┃│   agent        │  ch `nook/11`.                                                           │                │┃
+    ┃│   setup        │  From a note that the agent of Nook task 11 left in run 1, on the        │                │┃
+    ┃│   agent        │  branch `nook/11`.                                                       │                │┃
     ┃│                │                                                                          │                │┃
     ┃│                │                                                                          │                │┃
     ┃│                │                                                                          │                │┃
@@ -163,7 +163,6 @@
 6:98-113 on 236
 6:114-114 241
 6:115-115 223
-6:116-116 239
 6:118-118 237
 7:4-5 223
 7:22-22 151 on 234

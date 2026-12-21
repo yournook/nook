@@ -1,16 +1,16 @@
  nook app  ? help     ╭─ Open a pull request for task 11? ─────────────────────────────────── ✕ ─╮g  1 queued  3 closed
                      ││ push      nook/11 to yournook/app, 2 commits                             │
-  Projects           ││ into      main                                                           │Ready              2
+  Projects           ││ into      main                                                           │                   2
                      ││                                                                          │────────────────────
-▌ 1 app              ││ Nook writes into it:                                                     │━ ✓ 11 ━━━━━━━━ 5h ━┓
-▌   ?6  ▸4  ·1  ✓2   ││   Checked by Nook:                                                       │ Use the new logge… ┃
-                     ││                                                                          │ every check passed ┃
-                     ││   - gates: ✓ format ✓ lint ✓ test ✓ mutation                             │━━━━━━━━━━━━━━━━━━━━┛
+▌ 1 app              ││ Nook writes into it:                                                     │━━━━━━━━━━━━━━━ 5h ━┓
+▌   ?6  ▸4  ·1  ✓2   ││   Checked by Nook:                                                       │ new logger in the… ┃
+                     ││                                                                          │heck passed         ┃
+                     ││   - gates: ✓ format ✓ lint ✓ test ✓ mutation                             │✓gates -you ·PR ━━━━┛
                      ││   - approved: nothing needed a person                                    │
-                     ││   - runs: 2                                                              │─ ✓ 10 ──────── 1d ─╮
-                     ││                                                                          │ Remove the unused… │
-                     ││   <details>                                                              │ every check passed │
-                     ││   <summary>Prompt of run 2</summary>                                     │────────────────────╯
+                     ││   - runs: 2                                                              │─────────────── 1d ─╮
+                     ││                                                                          │the unused feature… │
+                     ││   <details>                                                              │heck passed         │
+                     ││   <summary>Prompt of run 2</summary>                                     │✓gates -you ·PR ────╯
                      ││                                                                          │
                      ││   > Log the address of the receiver too                                  │
                      ││                                                                          │
@@ -82,7 +82,6 @@
 2:22-22 green on panel
 2:23-96 on panel
 2:97-97 green on panel
-2:98-102 green bold
 2:117-117 green bold
 3:21-21 line
 3:22-22 green on panel
@@ -99,13 +98,7 @@
 4:22-22 green on panel
 4:23-96 on panel
 4:97-97 green on panel
-4:98-98 green on surface
-4:99-99 on surface
-4:100-100 green on surface bold
-4:101-101 on surface
-4:102-103 dim on surface
-4:104-104 on surface
-4:105-112 green on surface
+4:98-112 green on surface
 4:113-113 on surface
 4:114-115 dim on surface
 4:116-116 on surface
@@ -135,24 +128,21 @@
 5:98-98 on surface
 5:99-101 on surface bold
 5:102-102 on surface
-5:103-105 on surface bold
-5:106-106 on surface
-5:107-109 on surface bold
-5:110-110 on surface
-5:111-116 on surface bold
+5:103-108 on surface bold
+5:109-109 on surface
+5:110-111 on surface bold
+5:112-112 on surface
+5:113-116 on surface bold
 5:117-117 on surface
 5:118-118 green on surface
 6:21-21 line
 6:22-22 green on panel
 6:23-96 on panel
 6:97-97 green on panel
-6:98-98 on surface
-6:99-103 dim on surface
-6:104-104 on surface
-6:105-109 dim on surface
-6:110-110 on surface
-6:111-116 dim on surface
-6:117-117 on surface
+6:98-101 dim on surface
+6:102-102 on surface
+6:103-108 dim on surface
+6:109-117 on surface
 6:118-118 green on surface
 7:21-21 line
 7:22-22 green on panel
@@ -178,7 +168,13 @@
 7:60-67 dim on panel
 7:68-96 on panel
 7:97-97 green on panel
-7:98-118 green on surface
+7:98-103 green on surface
+7:104-104 on surface
+7:105-108 dim on surface
+7:109-109 on surface
+7:110-112 dim on surface
+7:113-113 on surface
+7:114-118 green on surface
 8:21-21 line
 8:22-22 green on panel
 8:23-25 on panel
@@ -205,10 +201,7 @@
 9:34-34 dim on panel
 9:35-96 on panel
 9:97-97 green on panel
-9:98-98 line
-9:100-100 green bold
-9:102-103 dim
-9:105-112 line
+9:98-112 line
 9:114-115 dim
 9:117-118 line
 10:21-21 line
@@ -222,9 +215,8 @@
 11:26-34 dim on panel
 11:35-96 on panel
 11:97-97 green on panel
-11:99-103 dim
-11:105-109 dim
-11:111-116 dim
+11:98-101 dim
+11:103-108 dim
 11:118-118 line
 12:21-21 line
 12:22-22 green on panel
@@ -238,7 +230,10 @@
 12:49-59 dim on panel
 12:60-96 on panel
 12:97-97 green on panel
-12:98-118 line
+12:98-103 green
+12:105-108 dim
+12:110-112 dim
+12:114-118 line
 13:21-21 line
 13:22-22 green on panel
 13:23-96 on panel

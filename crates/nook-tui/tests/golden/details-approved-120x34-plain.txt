@@ -4,7 +4,7 @@
     ┃ ✓ agent ─ ✓ gates ─ ✓ you ─ · PR                                                        next: a pull request ┃──
 ▌ 1 ┃ ✓ ready  approved by you: The tests were wrong                                                tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃  ┃
-    ┃│ asked                                      │ │ Task number 18                                              │┃… ┃
+    ┃│ asked                                      │ │ Task number 18                                              │┃  ┃
     ┃│ ▸ Task number 18                    claude │ │ with a second line                                          │┃━━┛
     ┃│ why it needed you                          │ │                                                             │┃
     ┃│ ● protected file changed  The tests are p… │ │                                                             │┃ ─╮
@@ -101,7 +101,6 @@
 6:52-52 dim
 6:114-114 dim
 6:115-115 bold
-6:116-116 dim
 6:118-118 dim
 7:4-5 bold
 7:9-12 bold

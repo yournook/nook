@@ -830,3 +830,144 @@ fn a_recheck_does_not_hide_a_ref_that_changed_in_an_earlier_run() {
         }])
     );
 }
+
+/// A gate that counts its runs in `{counter}`, and one with a limit of 1 s that goes on
+/// from where it stopped: it waits to be stopped, unless the stopped run left its mark.
+/// Then it writes the directory of that run into `{go}` and passes.
+fn slow_and_fast() -> String {
+    let runs = run_until_stopped();
+    let slow = format!(
+        "if [ -e \"${{NOOK_STOPPED_CHECK_DIR:-/none}}/stopped-here\" ]; then \
+         echo \"$NOOK_STOPPED_CHECK_DIR\" > '{{go}}'; \
+         else touch \"$NOOK_CHECK_DIR/stopped-here\"; exec {runs}; fi"
+    );
+    format!(
+        "[[gate]]\nname = \"fast\"\ncommand = \"echo ran >> '{{counter}}'\"\n\
+         [[gate]]\nname = \"slow\"\ntimeout = \"1s\"\ncommand = '''{slow}'''\n"
+    )
+}
+
+/// The name of each check of `run`, with its `field`.
+fn of_checks(details: &Value, run: u64, field: &str) -> Vec<(String, Value)> {
+    let checks = details["checks"].as_array().expect("checks is an array");
+    checks
+        .iter()
+        .filter(|check| check["run"] == run)
+        .map(|check| {
+            let name = check["name"].as_str().expect("a string").to_owned();
+            (name, check[field].clone())
+        })
+        .collect()
+}
+
+#[test]
+fn a_gate_that_did_not_finish_goes_on_with_more_time_and_the_others_keep_their_results() {
+    let fixture = Fixture::new(&adds_a_file(), &slow_and_fast());
+    let _stop = StopDaemon(&fixture.home);
+    fixture.run(4);
+    let details = fixture.details(1);
+    assert_eq!(details["state"], "failed");
+    assert_eq!(
+        details["reason"],
+        "checks failed: \"slow\" did not finish in 1s"
+    );
+
+    let more_time = ["task", "recheck", "1", "--more-time", "--limit", "slow=30s"];
+    let output = fixture.nook(&more_time, 0);
+
+    assert_eq!(
+        stdout_of(&output),
+        "rechecking task 1 with more time: slow 30s\n"
+    );
+    fixture.wait_until_ended(1);
+    let details = fixture.details(1);
+    assert_eq!(details["state"], "passed", "{details}");
+    // Timed out and then passed with more time is no changed result.
+    assert_eq!(details["signals"], json!([]));
+    let (fast, slow) = ("fast".to_owned(), "slow".to_owned());
+    assert_eq!(
+        outcomes(&details, 2),
+        [
+            (fast.clone(), "passed".to_owned()),
+            (slow.clone(), "passed".to_owned())
+        ]
+    );
+    assert_eq!(
+        of_checks(&details, 2, "taken_from"),
+        [(fast.clone(), json!(1)), (slow.clone(), Value::Null)]
+    );
+    assert_eq!(
+        of_checks(&details, 2, "timeout_ms"),
+        [(fast, json!(600_000)), (slow, json!(30_000))]
+    );
+    assert_eq!(
+        details["limits"],
+        json!([{ "name": "slow", "timeout_ms": 30_000 }])
+    );
+    // Only the gate that did not finish ran again, with the files of its stopped run.
+    let counter = fs::read_to_string(fixture.home.path().join("counter"));
+    assert_eq!(counter.expect("fast should have run"), "ran\n");
+    let stopped = fs::read_to_string(fixture.go()).expect("slow should have gone on");
+    let expected = fixture
+        .home
+        .nook_dir()
+        .join("projects/app/logs/1/check-2.files");
+    assert_eq!(PathBuf::from(stopped.trim()), expected);
+
+    let text = stdout_of(&fixture.nook(&["status", "1"], 0));
+    for part in [" with the limit 30s that you gave\n", ", kept from run 1\n"] {
+        assert!(text.contains(part), "{part}: {text}");
+    }
+}
+
+#[test]
+fn a_gate_that_runs_out_of_time_again_can_get_more_time_again() {
+    let runs = run_until_stopped();
+    let gate =
+        format!("[[gate]]\nname = \"slow\"\ntimeout = \"1s\"\ncommand = '''exec {runs}'''\n");
+    let fixture = Fixture::new(&adds_a_file(), &gate);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.run(4);
+
+    let output = fixture.nook(&["task", "recheck", "1", "--limit", "slow=2s"], 0);
+    assert_eq!(
+        stdout_of(&output),
+        "rechecking task 1 with more time: slow 2s\n"
+    );
+    fixture.wait_until_ended(1);
+
+    let details = fixture.details(1);
+    assert_eq!(details["state"], "failed");
+    assert_eq!(
+        details["reason"],
+        "checks failed: \"slow\" did not finish in 2s"
+    );
+    let text = stdout_of(&fixture.nook(&["status", "1"], 0));
+    assert!(
+        text.contains("slow  did not finish in 2s, the limit that you gave\n"),
+        "{text}"
+    );
+    // It can go on again, and only the gate that did not finish gets more time.
+    let refused = fixture.nook(&["task", "recheck", "1", "--limit", "fast=1m"], 1);
+    let message = stderr_of(&refused);
+    assert!(
+        message.contains("the gate \"fast\" of task 1 did not run out of time; these did: slow"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_task_whose_gates_all_finished_gets_no_more_time() {
+    let fixture = Fixture::new(&adds_a_file(), failing());
+    let _stop = StopDaemon(&fixture.home);
+    fixture.run(4);
+
+    let refused = fixture.nook(&["task", "recheck", "1", "--more-time"], 1);
+
+    let message = stderr_of(&refused);
+    assert!(
+        message.contains("every gate of task 1 finished in the last run, so none gets more time"),
+        "{message}"
+    );
+    assert_eq!(fixture.details(1)["runs"], 1);
+}

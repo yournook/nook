@@ -6,6 +6,7 @@
 use nook_client::text::one_line;
 use nook_core::event::Verdict;
 use nook_core::fix::{Fault, FixPlan};
+use nook_core::limit::{self, GateLimit};
 use nook_core::note_issue::IssueDraft;
 use nook_core::pattern::PathPattern;
 use nook_core::project::ProjectName;
@@ -101,6 +102,9 @@ pub(crate) struct Form {
     pub(crate) picker: Picker,
     /// Whether a new task begins a conversation with its agent.
     pub(crate) talks: bool,
+    /// Whether the dialog of a recheck asks how much more time the gates get that did
+    /// not finish. Its field then has one gate in each line.
+    pub(crate) more_time: bool,
     /// The first reason that is shown.
     pub(crate) scroll: usize,
     /// Which results the reasons that were drawn last are from.
@@ -199,6 +203,7 @@ impl Form {
             way: Way::Write,
             picker: Picker::new(),
             talks: false,
+            more_time: false,
             scroll: 0,
             shown: None,
             error: None,
@@ -221,6 +226,7 @@ impl Form {
             Purpose::Act(Action::Fix, _) if self.fix.edits => &[Row::Text, Row::Agent],
             Purpose::Act(Action::Approve | Action::Reject | Action::Drop, _) => &[Row::Text],
             Purpose::Act(Action::PullRequest, _) if self.opens_one() => &[Row::Text, Row::Draft],
+            Purpose::Act(Action::Recheck, _) if self.more_time => &[Row::Text],
             Purpose::Act(Action::Stop | Action::Fix | Action::Recheck | Action::PullRequest, _) => {
                 &[]
             }
@@ -443,13 +449,31 @@ impl App {
                 format!("{prompt}\n\nThe last attempt was rejected: {reason}")
             }
             Some(prompt) if action == Action::Retry => prompt.clone(),
+            _ if action == Action::Recheck => self.more_time_for(id),
             _ => String::new(),
         };
         self.open_form(Purpose::Act(action, id), &first, text);
     }
 
+    /// The gates of `task` that did not finish, each in a line with the limit that Nook
+    /// suggests, or nothing if every gate finished or the results are not read yet.
+    fn more_time_for(&self, task: TaskId) -> String {
+        let Known::Results(results) = self.known(task) else {
+            return String::new();
+        };
+        let gates = results.details.did_not_finish().into_iter();
+        let lines: Vec<String> = gates
+            .map(|gate| format!("{} {}", gate.name, limit::show(gate.timeout)))
+            .collect();
+        lines.join("\n")
+    }
+
     pub(crate) fn open_form(&mut self, purpose: Purpose, first: &str, typed: &str) {
         let mut form = Form::new(self.next_number(), purpose, first, typed);
+        if matches!(purpose, Purpose::Act(Action::Recheck, _)) && !first.is_empty() {
+            form.more_time = true;
+            form.row = Some(Row::Text);
+        }
         self.ask_for_agents(&form);
         self.ask_for_plan(&mut form);
         self.form = Some(form);
@@ -791,7 +815,15 @@ impl App {
                 },
             },
             Action::Stop => Request::StopTask { project, task },
-            Action::Recheck => Request::RecheckTask { project, task },
+            Action::Recheck => Request::RecheckTask {
+                project,
+                task,
+                more_time: if form.more_time {
+                    more_time(text)?
+                } else {
+                    Vec::new()
+                },
+            },
             Action::Retry => {
                 let overview = self.spaces.shown().live.task(task);
                 let recorded = overview.and_then(|overview| overview.prompt.as_deref());
@@ -1207,6 +1239,29 @@ pub(crate) fn sentence(text: &str) -> String {
     first.into_iter().chain(chars).collect()
 }
 
+/// The limits in the field of a recheck: a gate in each line, its name and then its
+/// limit. An empty field asks for a recheck of every gate.
+fn more_time(text: &str) -> Result<Vec<GateLimit>, String> {
+    let lines = text.lines().filter(|line| !line.trim().is_empty());
+    lines
+        .map(|line| {
+            let mut words = line.split_whitespace();
+            let (Some(name), Some(given), None) = (words.next(), words.next(), words.next()) else {
+                return Err(format!(
+                    "Write a gate and its limit in each line, such as \"mutants 90m\", not {:?}.",
+                    line.trim()
+                ));
+            };
+            let timeout = limit::parse(given)
+                .map_err(|error| sentence(&format!("{error}, in the line of {name}.")))?;
+            Ok(GateLimit {
+                name: name.to_owned(),
+                timeout,
+            })
+        })
+        .collect()
+}
+
 /// What is said after the daemon did something. `goes_on` is whether an approved task
 /// can get a pull request.
 fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
@@ -1307,9 +1362,9 @@ mod tests {
     use crate::app::{App, Bottom};
     use crate::asker::{Answer, Ask};
     use crate::fixtures::{
-        LANGUAGES, app, conflicting, fix_plan, github, give_draft, give_results, in_state, named,
-        note_draft, open, plan, pull_request, put, render, results, several_signals, task, text,
-        with_a_note, with_check, with_status,
+        LANGUAGES, LONG_PROMPT, app, conflicting, did_not_finish, fix_plan, github, give_draft,
+        give_results, in_state, named, note_draft, open, plan, pull_request, put, render, results,
+        several_signals, task, text, with_a_note, with_check, with_status,
     };
     use crate::parts::control;
     use crate::reader::Results;
@@ -2182,9 +2237,23 @@ mod tests {
 
     #[test]
     fn the_text_of_an_issue_has_as_many_rows_as_it_needs() {
-        let (x69, x70) = ("x".repeat(69), "x".repeat(70));
-        for (body, rows) in [("a\nb", 2), ("a\nb\n", 3), (x69.as_str(), 1), (&x70, 2)] {
-            for size in SIZES {
+        // After 69 columns, the cursor is in a row of its own.
+        let (x68, x69) = ("x".repeat(68), "x".repeat(69));
+        let words = format!("{} yy zz", "x".repeat(67));
+        let wide = [
+            ("a\nb", 2),
+            ("a\nb\n", 3),
+            (&x68, 1),
+            (&x69, 2),
+            (&words, 2),
+        ];
+        let wide = wide.map(|(body, rows)| (body, rows, SIZES));
+        // A dialog on a narrow screen has fewer columns: 49 of 60.
+        let (x48, x49) = ("x".repeat(48), "x".repeat(49));
+        let narrow = [(&x48, 1), (&x49, 2)];
+        let narrow = narrow.map(|(body, rows)| (body.as_str(), rows, [(60, 24); 2]));
+        for (body, rows, sizes) in wide.into_iter().chain(narrow) {
+            for size in sizes {
                 let (mut app, results) = noting(size);
                 type_keys(&mut app, "I");
                 let draft = IssueDraft {
@@ -2497,6 +2566,28 @@ mod tests {
     }
 
     #[test]
+    fn a_long_prompt_is_shown_between_words_and_sent_without_the_breaks() {
+        for size in SIZES {
+            let mut app = board(TaskState::Passed, size);
+            press(&mut app, KeyCode::Char('n'));
+            give_agents(&mut app, &["claude"]);
+            type_keys(&mut app, LONG_PROMPT);
+            let shown = screen(&mut app, size);
+            for row in [
+                "│  Show a warning on the billing page when the trial of a customer ends  ",
+                "│  in 3 days. Link to docs/billing.md from it.  ",
+            ] {
+                assert!(shown.contains(row), "{row}: {shown}");
+            }
+            press(&mut app, KeyCode::Enter);
+            let Request::Run { prompt, .. } = only_request(&mut app).2 else {
+                panic!("no task was started");
+            };
+            assert_eq!(prompt, LONG_PROMPT);
+        }
+    }
+
+    #[test]
     fn a_new_task_can_begin_a_conversation_and_then_needs_no_prompt() {
         for by_mouse in [false, true] {
             let mut app = board(TaskState::Passed, (120, 34));
@@ -2610,6 +2701,133 @@ mod tests {
         assert_eq!(retry(""), (None, codex.clone()));
         let changed = "Task number 1\nwith a second line!".to_owned();
         assert_eq!(retry("!"), (Some(changed), codex));
+    }
+
+    /// The details of [`did_not_finish`] after `keys`.
+    fn more_time_after(keys: &str) -> App {
+        let (overview, results) = did_not_finish();
+        let mut app = app(Scheme::Plain, vec![overview]);
+        render(&mut app, 120, 34);
+        open(&mut app, results, &named);
+        type_keys(&mut app, keys);
+        app
+    }
+
+    fn more_time_of(app: &mut App) -> Vec<(String, u64)> {
+        match only_request(app).2 {
+            Request::RecheckTask { more_time, .. } => more_time
+                .into_iter()
+                .map(|gate| (gate.name, gate.timeout.as_secs()))
+                .collect(),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_gate_that_did_not_finish_gets_twice_its_limit_or_the_one_that_the_user_writes() {
+        let mut app = more_time_after("c");
+        let form = app.form.as_ref().unwrap();
+        assert!(form.more_time);
+        assert_eq!(form.text.text(), "mutants 90m");
+        let shown = screen(&mut app, (120, 34));
+        for line in [
+            "Give task 21 more time?",
+            "mutants did not finish in 45m.",
+            "An empty field runs every gate again instead.",
+        ] {
+            assert!(shown.contains(line), "{line}: {shown}");
+        }
+        app.asks.clear();
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(more_time_of(&mut app), [("mutants".to_owned(), 90 * 60)]);
+
+        let mut app = more_time_after("c");
+        for _ in 0.."90m".len() {
+            press(&mut app, KeyCode::Backspace);
+        }
+        type_keys(&mut app, "2h");
+        app.asks.clear();
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(more_time_of(&mut app), [("mutants".to_owned(), 2 * 3600)]);
+    }
+
+    #[test]
+    fn an_empty_field_rechecks_every_gate_and_a_wrong_limit_is_refused() {
+        let mut app = more_time_after("c");
+        for _ in 0.."mutants 90m".len() {
+            press(&mut app, KeyCode::Backspace);
+        }
+        app.asks.clear();
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(more_time_of(&mut app), []);
+
+        for (typed, error) in [
+            ("soon", "Invalid duration \"soon\""),
+            ("90m more", "Write a gate and its limit in each line"),
+        ] {
+            let mut app = more_time_after("c");
+            for _ in 0.."90m".len() {
+                press(&mut app, KeyCode::Backspace);
+            }
+            type_keys(&mut app, typed);
+            app.asks.clear();
+            press(&mut app, KeyCode::Enter);
+            let form = app.form.as_ref().unwrap();
+            let shown = form.error.as_deref().unwrap_or_default();
+            assert!(shown.starts_with(error), "{shown}");
+            nothing_sent(&mut app);
+        }
+    }
+
+    #[test]
+    fn the_question_of_an_approval_says_which_gate_did_not_finish() {
+        let (overview, mut results) = did_not_finish();
+        let overview = TaskOverview {
+            task: task(21, TaskState::NeedsReview, "why", 1).task,
+            ..overview
+        };
+        for check in &mut results.details.checks {
+            check.result.on_fail = nook_core::config::OnFail::Review;
+        }
+        let mut app = app(Scheme::Plain, vec![overview]);
+        render(&mut app, 120, 34);
+        open(&mut app, results, &named);
+
+        type_keys(&mut app, "a");
+
+        let shown = screen(&mut app, (120, 34));
+        for line in [
+            "mutants did not finish in 45m.",
+            "It was not checked to its end. c gives it more time.",
+        ] {
+            assert!(shown.contains(line), "{line}: {shown}");
+        }
+    }
+
+    #[test]
+    fn a_task_whose_gates_finished_is_checked_again_without_a_question_about_time() {
+        let mut app = board(TaskState::Failed, (120, 34));
+        type_keys(&mut app, "c");
+        let form = app.form.as_ref().unwrap();
+        assert!(!form.more_time);
+        assert_eq!(form.rows(), []);
+        app.asks.clear();
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(more_time_of(&mut app), []);
+    }
+
+    #[test]
+    fn only_the_question_of_a_recheck_offers_the_gates_that_did_not_finish() {
+        let mut app = more_time_after("D");
+        let shown = screen(&mut app, (120, 34));
+        assert!(shown.contains("Drop task 21?"), "{shown}");
+        assert!(!shown.contains("mutants 90m"), "{shown}");
+        app.asks.clear();
+        press(&mut app, KeyCode::Enter);
+        match only_request(&mut app).2 {
+            Request::DropTask { note, .. } => assert_eq!(note, None),
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]

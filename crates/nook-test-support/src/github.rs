@@ -107,6 +107,14 @@ graphql)
     page="${4##*=}"
     if [ -e "$dir/issues/$page.json" ]; then cat "$dir/issues/$page.json"; else echo '[]'; fi
     ;;
+'repos/yournook/app/issues/'*)
+    issue="$dir/issues/issue-${4##*/}.json"
+    if [ ! -e "$issue" ]; then
+        echo 'gh: Not Found (HTTP 404)' >&2
+        exit 1
+    fi
+    cat "$issue"
+    ;;
 'repos/yournook/app/issues')
     [ "$5 $6 $7 $8" = '--method POST --input -' ]
     request=$(cat)
@@ -284,7 +292,7 @@ impl FakeGitHub {
     }
 
     /// Replaces the open issues, each as its number, title, text, and labels, from the
-    /// newest on. As on GitHub, there are 100 on a page.
+    /// newest on. As on GitHub, there are 100 on a page. #9999 is a pull request.
     ///
     /// # Panics
     ///
@@ -298,6 +306,7 @@ impl FakeGitHub {
                 "title": title,
                 "body": if body.is_empty() { Value::Null } else { body.into() },
                 "labels": labels,
+                "state": "open",
             })
         };
         // GitHub lists a pull request as an issue too.
@@ -307,6 +316,7 @@ impl FakeGitHub {
             "title": "A pull request is no issue",
             "body": null,
             "labels": [],
+            "state": "open",
             "pull_request": {},
         });
         let entries: Vec<Value> = [pull_request]
@@ -321,6 +331,31 @@ impl FakeGitHub {
             let text = Value::from(entries).to_string();
             fs::write(file, text).expect("the page should be written");
         }
+        for entry in &entries {
+            let file = pages.join(format!("issue-{}.json", entry["number"]));
+            fs::write(file, entry.to_string()).expect("the issue should be written");
+        }
+    }
+
+    /// Closes issue `number`, for those who ask for it by its number.
+    pub fn close_issue(&self, number: u64) {
+        self.change_issue(number, &[("state", json!("closed"))]);
+    }
+
+    /// Moves issue `number` to another repository, where it has the page `url` and the
+    /// number `now`. `gh` follows GitHub there and shows that one.
+    pub fn move_issue(&self, number: u64, url: &str, now: u64) {
+        self.change_issue(number, &[("html_url", json!(url)), ("number", json!(now))]);
+    }
+
+    fn change_issue(&self, number: u64, changes: &[(&str, Value)]) {
+        let file = self.dir.join(format!("issues/issue-{number}.json"));
+        let text = fs::read_to_string(&file).expect("the issue should be there");
+        let mut issue: Value = serde_json::from_str(&text).expect("the issue should be JSON");
+        for (field, value) in changes {
+            issue[*field] = value.clone();
+        }
+        fs::write(file, issue.to_string()).expect("the issue should be written");
     }
 
     /// Opens a pull request for `branch`, which GitHub has, and returns its number.

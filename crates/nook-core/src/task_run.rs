@@ -33,7 +33,7 @@ use crate::lock::ProjectLock;
 use crate::paths::NookDir;
 use crate::prepared;
 use crate::project::{Project, ProjectName};
-use crate::recheck::Recheck;
+use crate::recheck::{self, Recheck};
 use crate::refs;
 use crate::retry::{Found, History};
 use crate::store::EventStore;
@@ -76,6 +76,8 @@ struct Checked<'a> {
     run: u32,
     /// The checks of earlier runs.
     earlier: &'a [EarlierCheck],
+    /// The run before, if the checks that finished there keep their results.
+    goes_on_from: Option<u32>,
 }
 
 /// The repository as it was before the agent of a run started, or before the
@@ -137,7 +139,8 @@ impl<'a> TaskRun<'a> {
             return self.recheck(store, task, &events).await;
         }
         let history = Arc::new(History::read(&events));
-        let loaded = history.settings(&self.loaded);
+        let mut loaded = history.settings(&self.loaded);
+        with_given_limits(&mut loaded, &events);
         store.record_config(task.id, (&loaded).into())?;
         if history.prompt.is_none() && !history.interactive {
             return Err(Error::PromptMissing { id: task.id });
@@ -196,15 +199,17 @@ impl<'a> TaskRun<'a> {
                 loaded: &loaded,
                 run: history.run,
                 earlier: &history.earlier,
+                goes_on_from: None,
             };
             self.run_checks(store, &task, checked, &before).await?;
         }
         Ok(())
     }
 
-    /// Runs every check again on the commit that the last run verified, as the
+    /// Runs the checks again on the commit that the last run verified, as the
     /// next run of the Verifying `task`. The worktree was prepared with the
     /// settings of the first run, so they are kept and the rest is read again.
+    /// If the user gave the checks that did not finish more time, only those run.
     /// `events` are those of the task.
     async fn recheck(
         &self,
@@ -217,6 +222,7 @@ impl<'a> TaskRun<'a> {
         if let Some(worktree) = recheck.worktree {
             loaded.config.worktree = worktree;
         }
+        with_given_limits(&mut loaded, events);
         store.record_config(task.id, (&loaded).into())?;
         let before = self.look_before(task).await?;
         let checked = Checked {
@@ -225,6 +231,7 @@ impl<'a> TaskRun<'a> {
             loaded: &loaded,
             run: recheck.run,
             earlier: &recheck.earlier,
+            goes_on_from: recheck.goes_on_from,
         };
         self.run_checks(store, task, checked, &before).await
     }
@@ -420,6 +427,8 @@ impl<'a> TaskRun<'a> {
             diff: &self.diff(task),
             changes: checked.changes,
             earlier: checked.earlier,
+            task_logs: &self.nook.task_logs(self.project, task.id),
+            goes_on_from: checked.goes_on_from,
             line: self.line,
         };
         let changed_refs = self.changed_refs(task, before);
@@ -461,6 +470,17 @@ impl<'a> TaskRun<'a> {
 
     fn interruption(&self) -> impl Future<Output = ()> + use<> {
         interruption(self.interrupted.clone())
+    }
+}
+
+/// Gives each gate of `loaded` the limit that the user gave it last for the task whose
+/// `events` these are, if they gave it one.
+fn with_given_limits(loaded: &mut LoadedConfig, events: &[RecordedEvent]) {
+    for limit in recheck::limits(events) {
+        let gates = loaded.config.gates.iter_mut();
+        for gate in gates.filter(|gate| gate.name == limit.name) {
+            gate.timeout = limit.timeout;
+        }
     }
 }
 

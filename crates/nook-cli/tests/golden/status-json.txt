@@ -219,6 +219,7 @@ $ nook status 1 --json
     "back_in_run": null,
     "checks": [],
     "unfinished_checks": [],
+    "limits": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -267,6 +268,7 @@ $ nook status 2 --json
     "back_in_run": null,
     "checks": [],
     "unfinished_checks": [],
+    "limits": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -324,6 +326,7 @@ $ nook status 3 --json
     "back_in_run": null,
     "checks": [],
     "unfinished_checks": [],
+    "limits": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -398,10 +401,12 @@ $ nook status 4 --json
         "duration_ms": 340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       }
     ],
     "unfinished_checks": [],
+    "limits": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -498,10 +503,12 @@ $ nook status 5 --json
         "duration_ms": 340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       }
     ],
     "unfinished_checks": [],
+    "limits": [],
     "risk": {
       "level": "low",
       "rules": []
@@ -582,7 +589,8 @@ $ nook status 6 --json
         "duration_ms": 340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       },
       {
         "step": "check-2",
@@ -594,7 +602,8 @@ $ nook status 6 --json
         "duration_ms": 12340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       },
       {
         "step": "check-3",
@@ -606,7 +615,8 @@ $ nook status 6 --json
         "duration_ms": 50,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       },
       {
         "step": "check-4",
@@ -618,10 +628,12 @@ $ nook status 6 --json
         "duration_ms": 600000,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       }
     ],
     "unfinished_checks": [],
+    "limits": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -733,6 +745,7 @@ $ nook status 7 --json
     "back_in_run": null,
     "checks": [],
     "unfinished_checks": [],
+    "limits": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -790,6 +803,7 @@ $ nook status 8 --json
     "back_in_run": null,
     "checks": [],
     "unfinished_checks": [],
+    "limits": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -870,10 +884,12 @@ $ nook status 9 --json
         "duration_ms": 340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       }
     ],
     "unfinished_checks": [],
+    "limits": [],
     "risk": null,
     "signals": [
       {
@@ -991,10 +1007,12 @@ $ nook status 10 --json
         "duration_ms": 340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       }
     ],
     "unfinished_checks": [],
+    "limits": [],
     "risk": null,
     "signals": [
       {
@@ -1117,10 +1135,12 @@ $ nook status 11 --json
         "duration_ms": 340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       }
     ],
     "unfinished_checks": [],
+    "limits": [],
     "risk": null,
     "signals": [
       {
@@ -1243,7 +1263,8 @@ $ nook status 12 --json
         "duration_ms": 340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       },
       {
         "step": "check-2",
@@ -1255,10 +1276,12 @@ $ nook status 12 --json
         "duration_ms": 61000,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       }
     ],
     "unfinished_checks": [],
+    "limits": [],
     "risk": null,
     "signals": [
       {
@@ -1364,10 +1387,12 @@ $ nook status 13 --json
         "duration_ms": 340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       }
     ],
     "unfinished_checks": [],
+    "limits": [],
     "risk": {
       "level": "high",
       "rules": [
@@ -1475,6 +1500,7 @@ $ nook status 14 --json
     "back_in_run": null,
     "checks": [],
     "unfinished_checks": [],
+    "limits": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -1594,6 +1620,7 @@ $ nook status 15 --json
     "back_in_run": null,
     "checks": [],
     "unfinished_checks": [],
+    "limits": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -1727,7 +1754,8 @@ $ nook status 16 --json
         "duration_ms": 340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       }
     ],
     "unfinished_checks": [
@@ -1744,6 +1772,7 @@ $ nook status 16 --json
         "state": "to_come"
       }
     ],
+    "limits": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -1840,7 +1869,8 @@ $ nook status 17 --json
         "duration_ms": 340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       }
     ],
     "unfinished_checks": [
@@ -1857,6 +1887,7 @@ $ nook status 17 --json
         "state": "to_come"
       }
     ],
+    "limits": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -1945,7 +1976,8 @@ $ nook status 18 --json
         "duration_ms": 340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       },
       {
         "step": "check-2",
@@ -1957,7 +1989,8 @@ $ nook status 18 --json
         "duration_ms": 12340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       }
     ],
     "unfinished_checks": [
@@ -1974,6 +2007,7 @@ $ nook status 18 --json
         "state": "to_come"
       }
     ],
+    "limits": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -2078,7 +2112,8 @@ $ nook status 19 --json
         "duration_ms": 340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       },
       {
         "step": "check-2",
@@ -2090,7 +2125,8 @@ $ nook status 19 --json
         "duration_ms": 12340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       }
     ],
     "unfinished_checks": [
@@ -2107,6 +2143,7 @@ $ nook status 19 --json
         "state": "did_not_run"
       }
     ],
+    "limits": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -2211,7 +2248,8 @@ $ nook status 20 --json
         "duration_ms": 340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       },
       {
         "step": "check-2",
@@ -2223,7 +2261,8 @@ $ nook status 20 --json
         "duration_ms": 12340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       },
       {
         "step": "check-3",
@@ -2235,7 +2274,8 @@ $ nook status 20 --json
         "duration_ms": 12340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       }
     ],
     "unfinished_checks": [
@@ -2246,6 +2286,7 @@ $ nook status 20 --json
         "state": "did_not_run"
       }
     ],
+    "limits": [],
     "risk": null,
     "signals": [],
     "decision": null,

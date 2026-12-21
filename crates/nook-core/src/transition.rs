@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use crate::Error;
 use crate::event::{Decision, Retry, StateChanged, TaskCreated, Verdict};
 use crate::issue::Issue;
+use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
 use crate::task::{TaskState, TaskTitle};
 
@@ -364,6 +365,7 @@ impl StateChanged {
             retry: None,
             interrupted: trigger == Trigger::Interrupted,
             back_from: None,
+            more_time: Vec::new(),
         })
     }
 
@@ -379,7 +381,14 @@ impl StateChanged {
             decision: stop.decision,
             retry: None,
             interrupted: false,
+            more_time: Vec::new(),
         }
+    }
+
+    /// This change with `more_time` as the new limits of the gates that did not finish.
+    #[must_use]
+    pub fn with_more_time(self, more_time: Vec<GateLimit>) -> Self {
+        Self { more_time, ..self }
     }
 
     /// This change with `retry` as what the agent runs with again.

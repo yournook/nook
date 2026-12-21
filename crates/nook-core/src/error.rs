@@ -389,6 +389,17 @@ pub enum Error {
         "GitHub has no repository {repository} that your login can see; `gh auth status` shows the login"
     )]
     NoAccessToRepository { repository: String },
+    /// GitHub does not tell whether the issue or the whole repository is missing or hidden.
+    #[error(
+        "GitHub has no issue #{number} in {repository} that your login can see; `gh auth status` shows the login"
+    )]
+    IssueNotFound { number: u64, repository: String },
+    /// The number is one of a pull request.
+    #[error("#{number} is a pull request and not an issue")]
+    NotAnIssue { number: u64 },
+    /// The issue is in another repository by now.
+    #[error("issue #{number} was moved to {url}")]
+    IssueMoved { number: u64, url: String },
     /// GitHub did not do what it was asked for.
     #[error("GitHub did not answer as expected: {detail}")]
     GitHub { detail: String },
@@ -443,6 +454,14 @@ pub enum Error {
     /// A person rejected the task, so it is not checked again.
     #[error("task {id} was rejected by the user, so it is not rechecked")]
     RejectedTask { id: TaskId },
+    /// A recheck was to give a gate more time that it cannot have.
+    #[error("the gate {gate:?} of task {id} gets no more time: {why}")]
+    NoMoreTime {
+        id: TaskId,
+        gate: String,
+        /// Why not, such as `it did not run out of time in the last run`.
+        why: String,
+    },
     /// A task whose agent cannot run again was to be retried.
     #[error(
         "task {id} is {state}; only a task that failed, ended in an error, or was dropped can be \

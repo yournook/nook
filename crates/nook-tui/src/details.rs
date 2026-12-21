@@ -11,6 +11,7 @@ use nook_core::event::NoteIssue;
 use nook_core::event::{
     AgentNote, CheckOutcome, DiffSummary, PullRequest, Risk, Signal, Subject, Verdict,
 };
+use nook_core::limit;
 use nook_core::note::NOTE_LEFT;
 use nook_core::project::ProjectName;
 use nook_core::pull_request::{
@@ -1345,16 +1346,39 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
 
 fn gate(details: &TaskDetails, check: &CheckReport) -> Item {
     let result = &check.result;
-    let (mark, how) = match (result.outcome, result.exit_code) {
+    let (mark, mut how) = match (result.outcome, result.exit_code) {
         (CheckOutcome::Passed, _) => (("✓", Tone::Good), String::new()),
         (CheckOutcome::Failed, Some(code)) => (("✗", Tone::Bad), format!("  exit code {code}")),
         (CheckOutcome::Failed, None) => (("✗", Tone::Bad), "  killed".to_owned()),
-        (CheckOutcome::TimedOut, _) => (("✗", Tone::Bad), "  timed out".to_owned()),
+        (CheckOutcome::TimedOut, _) => {
+            let why = result.did_not_finish();
+            (
+                ("✗", Tone::Bad),
+                format!("  {}", why.as_deref().unwrap_or("timed out")),
+            )
+        }
+    };
+    match details.given_limit(result) {
+        Some(_) if result.outcome == CheckOutcome::TimedOut => how.push_str(", your limit"),
+        Some(given) => {
+            how.push_str("  with your limit ");
+            how.push_str(&limit::show(given));
+        }
+        None => {}
+    }
+    if let Some(run) = result.taken_from {
+        how.push_str("  from run ");
+        how.push_str(&run.to_string());
+    }
+    // A gate that did not finish took as long as its limit, which the row says already.
+    let right = match result.did_not_finish() {
+        Some(_) => String::new(),
+        None => format!("{:.1}s", result.duration.as_secs_f64()),
     };
     let (mark, tone) = mark;
     Item {
         mark: Some((Mark::Still(mark), tone)),
-        right: format!("{:.1}s", result.duration.as_secs_f64()),
+        right,
         title: format!("log of {}", result.name),
         ..Item::new(
             ItemId::Step(check.step.clone()),
@@ -1454,11 +1478,14 @@ fn log_of(details: &TaskDetails, step: &str) -> Show {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use nook_core::config::OnFail;
     use nook_core::event::{
         AgentNote, Decider, Decision, PushFailed, SignalKind, Subject, Verdict,
     };
     use nook_core::issue::Issue;
+    use nook_core::limit::GateLimit;
     use nook_core::note::{LastMessage, NOTE_LEFT};
     use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
     use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails, UnfinishedState};
@@ -1472,10 +1499,11 @@ mod tests {
     use crate::app::App;
     use crate::fixtures::{
         LANGUAGES, agent_run, answer, app, asked_in, changed, checked, conflicting, controls,
-        github, give_results, in_state, log, lose_github, mika_asks_for_changes, named, note,
-        observe, open, press_keys, put, render, results, second_gate_failed, several_signals,
-        signal, task, test_fails_on_github, text, third_gate_runs, unfinished, verifying,
-        with_a_note, with_check, with_comment, with_log, with_review, with_status, without_names,
+        did_not_finish, github, give_results, in_state, log, lose_github, mika_asks_for_changes,
+        named, note, observe, open, press_keys, put, render, results, second_gate_failed,
+        several_signals, signal, task, test_fails_on_github, text, third_gate_runs, timed_out,
+        unfinished, verifying, with_a_note, with_check, with_comment, with_log, with_review,
+        with_status, without_names,
     };
     use crate::reader::{Piece, Read, Results, Source};
     use crate::theme::Scheme;
@@ -1658,6 +1686,28 @@ mod tests {
         click(&mut app, place(&shown, "last message"));
         let shown = screen(&mut app);
         assert!(shown.contains("The agent printed more before"), "{shown}");
+    }
+
+    #[test]
+    fn a_gate_with_a_limit_of_the_user_says_so_whether_it_finished_or_not() {
+        let limit = Duration::from_mins(90);
+        let (overview, _) = did_not_finish();
+        let mut finished = checked(results(&overview), "mutants", 0, OnFail::Fail);
+        finished.details.checks[0].result.timeout = Some(limit);
+        let stopped = timed_out(results(&overview), "slow", limit);
+        for (name, mut results, row) in [
+            ("mutants", finished, "mutants  with your limit 90m"),
+            ("slow", stopped, "slow  did not finish in 90m, your limit"),
+        ] {
+            results.details.limits = vec![GateLimit {
+                name: name.to_owned(),
+                timeout: limit,
+            }];
+            let mut app = opened(overview.clone(), results, &named);
+            // The list has the whole width here, and so room for the whole row.
+            let shown = text(&render(&mut app, 80, 40));
+            assert!(shown.contains(row), "no {row:?} on:\n{shown}");
+        }
     }
 
     #[test]

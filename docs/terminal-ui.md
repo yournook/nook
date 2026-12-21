@@ -328,7 +328,7 @@ Each key but `i` opens a dialog, and nothing happens before you confirm it with 
 | `i` | Starts [a conversation](#a-conversation-about-a-task-that-has-stopped) with the agent about the task, at once | Needs review, Failed, Error, or Passed | |
 | `t` | Lets the agent [fix what is wrong](#fix-what-is-wrong) | Failed, or Passed with a pull request that needs you | |
 | `t` | Runs the agent again in the same worktree, with a prompt that you can change. A dropped task gets a new worktree from its branch | Failed after you rejected the task, Error, or Dropped. For another Failed task, press `t` again in the dialog for a fix | `nook task retry` |
-| `c` | Runs the gates again on the same commit | Needs review, Failed, or Error, if there is a commit and you did not reject the task | `nook task recheck` |
+| `c` | Runs the gates again on the same commit, or gives those that [did not finish](#gates-that-did-not-finish) more time | Needs review, Failed, or Error, if there is a commit and you did not reject the task | `nook task recheck` |
 | `p` | Pushes the task and opens a [pull request](#pull-requests) | Passed, if it has commits that its pull request lacks | `nook task pr`, which does not ask |
 | `D` | Drops the task, with a note if you write one: removes the worktree and keeps the branch and the logs. Cancels a task that has never run | Every open state but Working | `nook task drop` |
 | `I` | Opens [an issue from a note](#an-issue-from-a-note) of the agent | If the agent left a note | |
@@ -398,6 +398,14 @@ In the dialog for a new task, `ctrl+t` or a click on `From a GitHub issue` lists
 - The comments of an issue are not read.
 - The newest 1,000 entries are listed, and GitHub counts pull requests among them.
 - It needs the same as [a pull request](#pull-requests). If something is missing, the tab says what, `enter` tries again, and you can still write a task in the other tab.
+
+`nook run --issue 52` starts the same task without the dialog. The prompt, the name of the branch, and what Nook records are the same, and the board, the details, and the pull request show the issue in the same way. These are the differences:
+
+- You do not see the text before the agent gets it, so read the issue on GitHub first.
+- A prompt after the number, as in `nook run --issue 52 "Keep it short."`, is added to the text of the issue as a paragraph of its own. `--branch` names the branch, and `--interactive` starts a conversation about the issue.
+- Any issue of the repository works, also one that is too old for the list. A closed one gives a warning, and the task starts.
+- An issue that has a task already gets another one.
+- If the issue does not exist, was moved to another repository, or is a pull request, or if `gh` is missing or not logged in, the command says so and creates no task.
 
 ## Talking with the agent
 
@@ -550,6 +558,17 @@ A gate is a command that judges a change, such as the tests of your project. You
 - `~/.nook/nook.toml` has settings for every project. If the `nook.toml` of a project has any `[[gate]]`, only those run.
 - `c` runs the gates again on the same commit, and `t` lets the agent [fix what did not pass](#fix-what-is-wrong).
 
+### Gates that did not finish
+
+A gate that reaches its `timeout` is stopped, and what it found by then does not count. The card, the details, and `nook status` say so, such as `mutants did not finish in 45m`, and the question of an approval says it too.
+
+`c` then asks whether the gates that did not finish get more time. The field has one line for each, with its name and twice its last limit, such as `mutants 90m`. Change a limit there with `s`, `m`, or `h`, up to `168h`. `enter` runs only those gates again, on the same commit with these limits, and the other gates keep their results. An empty field runs every gate again instead.
+
+- The limit is for this task only, and `nook.toml` stays as it is. The details show it with the result, such as `with your limit 90m`. A gate that kept its result says `from run 1`.
+- The next run gets the files of the stopped run in `NOOK_STOPPED_CHECK_DIR`, next to `NOOK_CHECK_DIR`, if the commit, the command, and the environment are the same. A gate that can goes on from where it stopped. One that ignores it starts from the beginning.
+- A gate that timed out and then passes with more time gets no signal for a changed result, as a flaky check would.
+- A gate that runs out of time again asks again. `nook task recheck --more-time` does the same as `c`, and `--limit mutants=2h` gives a limit.
+
 ### Gates that have not run
 
 From the moment when the gates begin, the box below the board, the details, and `nook status <id>` name all of them in the order in which they run:
@@ -636,6 +655,7 @@ The fields for finding and for a command have one line, and so have the note of 
 | `ctrl+w`, `alt+backspace`, `ctrl+backspace` | Deletes the word before the cursor |
 | `ctrl+u` | Deletes to the start of the line |
 
+- A long line is shown on several rows, broken between words. Text without spaces is broken at any wide character, and a word that is wider than a row is cut. What is sent has none of these breaks.
 - A character is what a person takes for one. A Thai letter with its vowel signs, a letter with its accent, a flag, and a family emoji are each one step.
 - Words follow the Unicode rules, which use no dictionary. In Chinese, in Thai, and in the kanji and hiragana of Japanese, a step can be a single character.
 - Pasted text never sends, if the terminal marks it as pasted (bracketed paste), as current terminals do. Its line breaks and tabs reach the agent unchanged. Escape sequences and other control characters are removed from it. A field of one line turns line breaks and tabs into spaces.

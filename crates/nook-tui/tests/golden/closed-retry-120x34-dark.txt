@@ -4,12 +4,12 @@
     ┃ Their worktrees are gone. A dropped task can run again from its branch.                                      ┃──
 ▌ 1 ┃                                                                                                              ┃ ─╮
 ▌   ┃ ▌- 9  Try another HTML sanitizer                       dropped  superseded by task 18                     1d ┃… │
-    ┃  - 8  Cache the rendered Markdown                      dropped  measured it, not worth the extra state    2d ┃d │
+    ┃  - 8  Cache the rendered Markdown                      dropped  measured it, not worth the extra state    2d ┃  │
     ┃  - 7  Add a health check for the worker                cleaned  removed the worktree and deleted the mer… 3d ┃──╯
     ┃                 ╭─ Run task 9 again ─────────────────────────────────────────────────── ✕ ─╮                 ┃
     ┃                 │ Try another HTML sanitizer                                               │                 ┃ ─╮
     ┃                 │                                                                          │                 ┃… │
-    ┃                 │ The prompt. The agent goes on from the branch nook/9.                    │                 ┃d │
+    ┃                 │ The prompt. The agent goes on from the branch nook/9.                    │                 ┃  │
     ┃                 │  Try another HTML sanitizer                                              │                 ┃──╯
     ┃                 │                                                                          │                 ┃
     ┃                 │                                                                          │                 ┃
@@ -148,7 +148,6 @@
 6:103-107 dim
 6:112-113 dim
 6:115-115 blue
-6:116-116 hover
 6:118-118 #323345
 7:4-4 blue
 7:7-7 dim
@@ -207,7 +206,6 @@
 11:23-96 on panel
 11:97-97 blue on panel
 11:115-115 blue
-11:116-116 hover
 11:118-118 #323345
 12:4-4 blue
 12:22-22 blue on panel

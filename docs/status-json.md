@@ -118,7 +118,8 @@ If the command fails, for example because the task does not exist, it prints not
         "duration_ms": 12340,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       },
       {
         "step": "check-2",
@@ -130,7 +131,8 @@ If the command fails, for example because the task does not exist, it prints not
         "duration_ms": 600000,
         "commit": "c0ffee",
         "config_commit": "c0f1",
-        "env_hash": "e1"
+        "env_hash": "e1",
+        "timeout_ms": 600000
       }
     ],
     "unfinished_checks": [
@@ -141,6 +143,7 @@ If the command fails, for example because the task does not exist, it prints not
         "state": "did_not_run"
       }
     ],
+    "limits": [],
     "risk": null,
     "signals": [],
     "decision": null,
@@ -264,6 +267,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `back_in_run` | number or null | The run that `state`, `reason`, and the results of the task are from, if the last run was a conversation in which the user wrote nothing and nothing changed. Null if they are from the last run. |
 | `checks` | array | The checks that have ended in every run, ordered by run and then in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |
 | `unfinished_checks` | array | The checks that have no result in every run, ordered by run and then in the order they run, which is after the `checks` of the same run. A run has all of its checks from the moment when the first one is about to start, as they are in the configuration of that run. A run from before Nook recorded them has none. |
+| `limits` | array | The limits that the user gave gates of this task that did not finish, with `nook task recheck --more-time` or in the terminal UI. Each item has the `name` of the gate and its `timeout_ms`, the last one that the user gave it. They apply to the later runs of this task in place of `timeout` in `nook.toml`. Empty if the user gave none. |
 | `risk` | object or null | How much harm the changes do if they are wrong. As judged in the last run. Null if a check with `on_fail` `fail` did not pass, if the checks have not ended, or if the task was checked before Nook recorded it. |
 | `signals` | array | Why a person has to look at the task although no check failed it, as found in the last run. A new run starts with none. Empty if nothing was found, if a check with `on_fail` `fail` did not pass, or if the checks have not ended. |
 | `decision` | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is merged, cleaned, or dropped. Null again after a retry or a fix and while a conversation goes on, because it was about the earlier commit. |
@@ -307,6 +311,8 @@ Each item of `checks`:
 | `commit` | string | The commit that the check ran against. |
 | `config_commit` | string | The commit that the `nook.toml` of the repository was read from, or that has none. `~/.nook/nook.toml` is in no commit. It can differ from `base_commit` of `diff`, for example when `worktree.base` is set. |
 | `env_hash` | string | A hash of the environment that the check ran with. |
+| `timeout_ms` | number | Only if it is known: the limit that the check ran with, in milliseconds. A check that reached it has the `outcome` `timed_out`. Missing for a check from before Nook recorded it. |
+| `taken_from` | number | Only if the check did not run in this run: the run whose result it keeps. When the user gives gates more time, the others keep the results that they had on the same commit, command, and environment. |
 
 Each item of `unfinished_checks`:
 
@@ -411,7 +417,7 @@ The pull request can be merged now if it is open, has `commit` of the task, has 
 | `commit` | string | The commit of the task that its pull request lacks. |
 | `detail` | string | The reason. It says so if the push is done and only the pull request is missing. |
 
-`issue`, as the user read it when they started the task. Later changes on GitHub are not in it:
+`issue`, as it was when the user started the task, in the terminal UI or with `nook run --issue`. Later changes on GitHub are not in it:
 
 | Field | Type | Meaning |
 | --- | --- | --- |

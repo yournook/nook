@@ -358,6 +358,22 @@ mod tests {
     }
 
     #[test]
+    fn what_an_agent_draws_for_another_size_is_no_work() {
+        for (is_resized, waits) in [(true, true), (false, false)] {
+            let mut session = Session::new(at(0), false);
+            if is_resized {
+                session.resized(at(20_000));
+            }
+            // For 2.1 seconds, of which 1.7 are longer after the size than an answer to it.
+            for now in (20_100..=22_200).step_by(100) {
+                session.printed(at(now));
+            }
+            let waits_now = session.activity(at(22_200)).waits_for_user;
+            assert_eq!(waits_now, waits, "{is_resized}");
+        }
+    }
+
+    #[test]
     fn an_answer_to_a_dialog_gives_no_work() {
         let mut session = Session::new(at(0), false);
         session.typed(b"\r", at(1_000));

@@ -9,13 +9,14 @@ use nook_core::branch::BranchName;
 use nook_core::issue::{Issue, OpenIssue, OpenIssues};
 use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskId;
+use nook_core::text::plain_line;
 
 use crate::app::{App, Bottom};
 use crate::asker::Ask;
 use crate::details::Details;
 use crate::field::Field;
 use crate::form::Form;
-use crate::text::{fold, plain};
+use crate::text::fold;
 
 /// What every page that Nook opens begins with.
 const GITHUB: &str = "https://github.com/";
@@ -113,14 +114,10 @@ impl Picker {
 
 /// `open` without what could control a terminal, and what is searched of it.
 fn cleaned(open: OpenIssue) -> (OpenIssue, String) {
-    let line = |text: &str| plain(text).replace(['\n', '\t'], " ");
+    let labels = open.labels.iter().map(|label| plain_line(label));
     let open = OpenIssue {
-        issue: Issue {
-            title: line(&open.issue.title),
-            body: plain(&open.issue.body),
-            ..open.issue
-        },
-        labels: open.labels.iter().map(|label| line(label)).collect(),
+        labels: labels.collect(),
+        issue: open.issue.cleaned(),
     };
     let Issue { number, title, .. } = &open.issue;
     let text = fold(&format!("#{number} {title} {}", open.labels.join(" ")));

@@ -1,16 +1,16 @@
  nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │ Queued         1   Working              4   Needs you                  6   Ready              2
-                     │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ────────── 0s ─╮ ╭─ ? 18 ─ issue #52 ─── 12m ─╮ ╭─ ✓ 11 ──────── 5h ─╮
-▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread message… │ │ Add rate limiting to the … │ │ Use the new logge… │
-                     ││ waits for a s… │ │ setup                │ │ every check passed, but S… │ │ every check passed │
- ●2 api              │╰────────────────╯ ╰──────────────────────╯ ╰ ✓agent ✓gates ?you ·PR ────╯ ╰────────────────────╯
+  Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ╭─ ? 18 ─ #52 ────── 12m ─╮ ╭─ ✓ 11 ──────────────── 5h ─╮
+▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ │ Add rate limiting to t… │ │ Use the new logger in the… │
+                     ││ waits for a s… │ │ setup           │ │ every check passed, bu… │ │ every check passed         │
+ ●2 api              │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
     ?2  ▸1  ✓1       │╭─ Add a project ────────────────────────────────────────────────────── ✕ ─╮
-                     ││ A Git repository on this computer. Find it, or write its path.           │─ ✓ 10 ──────── 1d ─╮
-  3 website          ││                                                                          │ Remove the unused… │
-    ✓1               ││ find                                                                     │ every check passed │
-                     ││                                                                          │────────────────────╯
+                     ││ A Git repository on this computer. Find it, or write its path.           │─────────────── 1d ─╮
+  3 website          ││                                                                          │the unused feature… │
+    ✓1               ││ find                                                                     │heck passed         │
+                     ││                                                                          │✓gates -you ·PR ────╯
   4 docs             ││ api                      ~/shop/api                                      │
     no open tasks    ││ api                      ~/blog/api                                      │
                      ││ billing                  ~/src/billing                                   │
@@ -68,17 +68,17 @@
 2:23-28 #aeb0bd bold
 2:38-38 #aeb0bd bold
 2:42-48 #87a7eb bold
-2:63-63 #87a7eb bold
-2:67-71 #bfa67b bold
-2:73-75 #bfa67b bold
-2:94-94 #bfa67b bold
-2:98-102 #8db688 bold
+2:58-58 #87a7eb bold
+2:62-66 #bfa67b bold
+2:68-70 #bfa67b bold
+2:86-86 #bfa67b bold
+2:90-94 #8db688 bold
 2:117-117 #8db688 bold
 3:21-21 yellow bold
 3:23-38 #aeb0bd
-3:42-63 #87a7eb
-3:67-94 #bfa67b
-3:98-117 #8db688
+3:42-58 #87a7eb
+3:62-86 #bfa67b
+3:90-117 #8db688
 4:0-0 yellow on surface bold
 4:1-1 on surface
 4:2-2 dim on surface
@@ -95,22 +95,21 @@
 4:41-42 #c6c9d3
 4:44-44 #87a7eb bold
 4:46-47 #aeb0bd
-4:49-58 #c6c9d3
-4:60-61 #aeb0bd
-4:63-64 #c6c9d3
-4:66-67 #c6c9d3
-4:69-69 #bfa67b bold
-4:71-72 #aeb0bd
-4:74-74 #c6c9d3
-4:76-80 #aeb0bd
+4:49-53 #c6c9d3
+4:55-56 #aeb0bd
+4:58-59 #c6c9d3
+4:61-62 #c6c9d3
+4:64-64 #bfa67b bold
+4:66-67 #aeb0bd
+4:69-69 #c6c9d3
+4:71-73 #aeb0bd
+4:75-80 #c6c9d3
 4:82-84 #aeb0bd
-4:86-88 #c6c9d3
-4:90-92 #aeb0bd
-4:94-95 #c6c9d3
-4:97-98 #c6c9d3
-4:100-100 #8db688 bold
-4:102-103 #aeb0bd
-4:105-112 #c6c9d3
+4:86-87 #c6c9d3
+4:89-90 #c6c9d3
+4:92-92 #8db688 bold
+4:94-95 #aeb0bd
+4:97-112 #c6c9d3
 4:114-115 #aeb0bd
 4:117-118 #c6c9d3
 5:0-0 yellow on surface bold
@@ -134,21 +133,22 @@
 5:41-41 #c6c9d3
 5:43-46 #9698a7
 5:48-53 #9698a7
-5:55-62 #9698a7
-5:64-64 #c6c9d3
-5:66-66 #c6c9d3
-5:68-70 #9698a7 bold
-5:72-75 #9698a7 bold
-5:77-84 #9698a7 bold
-5:86-87 #9698a7 bold
-5:89-91 #9698a7 bold
-5:93-93 #9698a7 bold
-5:95-95 #c6c9d3
-5:97-97 #c6c9d3
+5:55-57 #9698a7
+5:59-59 #c6c9d3
+5:61-61 #c6c9d3
+5:63-65 #9698a7 bold
+5:67-70 #9698a7 bold
+5:72-79 #9698a7 bold
+5:81-82 #9698a7 bold
+5:84-85 #9698a7 bold
+5:87-87 #c6c9d3
+5:89-89 #c6c9d3
+5:91-93 #9698a7
+5:95-97 #9698a7
 5:99-101 #9698a7
-5:103-105 #9698a7
-5:107-109 #9698a7
-5:111-116 #9698a7
+5:103-108 #9698a7
+5:110-111 #9698a7
+5:113-116 #9698a7
 5:118-118 #c6c9d3
 6:21-21 yellow bold
 6:22-22 #c6c9d3
@@ -159,31 +159,35 @@
 6:39-39 #c6c9d3
 6:41-41 #c6c9d3
 6:43-47 #aeb0bd
-6:64-64 #c6c9d3
-6:66-66 #c6c9d3
-6:68-72 #bfa67b
-6:74-78 #bfa67b
-6:80-86 #bfa67b
-6:88-90 #bfa67b
-6:92-93 #bfa67b
-6:95-95 #c6c9d3
-6:97-97 #c6c9d3
-6:99-103 #aeb0bd
-6:105-109 #aeb0bd
-6:111-116 #aeb0bd
+6:59-59 #c6c9d3
+6:61-61 #c6c9d3
+6:63-67 #bfa67b
+6:69-73 #bfa67b
+6:75-81 #bfa67b
+6:83-85 #bfa67b
+6:87-87 #c6c9d3
+6:89-89 #c6c9d3
+6:91-95 #aeb0bd
+6:97-101 #aeb0bd
+6:103-108 #aeb0bd
 6:118-118 #c6c9d3
 7:1-1 yellow bold
 7:2-2 dim
 7:21-21 yellow bold
 7:22-39 #c6c9d3
-7:41-64 #c6c9d3
-7:66-66 #c6c9d3
-7:68-73 #8db688
-7:75-80 #8db688
-7:82-85 #bfa67b bold
-7:87-89 #aeb0bd
-7:91-95 #c6c9d3
-7:97-118 #c6c9d3
+7:41-59 #c6c9d3
+7:61-61 #c6c9d3
+7:63-68 #8db688
+7:70-75 #8db688
+7:77-80 #bfa67b bold
+7:82-84 #aeb0bd
+7:86-87 #c6c9d3
+7:89-89 #c6c9d3
+7:91-96 #8db688
+7:98-103 #8db688
+7:105-108 #aeb0bd
+7:110-112 #aeb0bd
+7:114-118 #c6c9d3
 8:3-3 on yellow
 8:4-5 ink on yellow bold
 8:6-6 on yellow
@@ -207,10 +211,7 @@
 9:22-22 blue on panel
 9:23-96 on panel
 9:97-97 blue on panel
-9:98-98 #c6c9d3
-9:100-100 #8db688 bold
-9:102-103 #aeb0bd
-9:105-112 #c6c9d3
+9:98-112 #c6c9d3
 9:114-115 #aeb0bd
 9:117-118 #c6c9d3
 10:2-2 dim
@@ -218,9 +219,9 @@
 10:22-22 blue on panel
 10:23-96 on panel
 10:97-97 blue on panel
-10:99-104 #9698a7
-10:106-108 #9698a7
-10:110-116 #9698a7
+10:98-100 #9698a7
+10:102-107 #9698a7
+10:109-116 #9698a7
 10:118-118 #c6c9d3
 11:4-5 green
 11:21-21 yellow bold
@@ -229,15 +230,17 @@
 11:29-95 on surface
 11:96-96 on panel
 11:97-97 blue on panel
-11:99-103 #aeb0bd
-11:105-109 #aeb0bd
-11:111-116 #aeb0bd
+11:98-101 #aeb0bd
+11:103-108 #aeb0bd
 11:118-118 #c6c9d3
 12:21-21 yellow bold
 12:22-22 blue on panel
 12:23-96 on panel
 12:97-97 blue on panel
-12:98-118 #c6c9d3
+12:98-103 #8db688
+12:105-108 #aeb0bd
+12:110-112 #aeb0bd
+12:114-118 #c6c9d3
 13:2-2 dim
 13:21-21 yellow bold
 13:22-22 blue on panel

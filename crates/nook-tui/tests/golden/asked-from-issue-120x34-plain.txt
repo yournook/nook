@@ -4,12 +4,12 @@
     ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
 ▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ issue #52 ─────────────────────────────────────────────────╮┃… │
-    ┃│ asked  from GitHub                         │ │ #52 Login has no rate limit                                 │┃d │
+    ┃│ asked  from GitHub                         │ │ #52 Login has no rate limit                                 │┃  │
     ┃│ ▸ #52 Login has no rate limit       claude │ │ https://github.com/yournook/app/issues/52                   │┃──╯
     ┃│ why it needs you                           │ │                                                             │┃
     ┃│ ○ protected file changed  Specs are appro… │ │ An attacker can try passwords as fast as the server         │┃ ─╮
     ┃│   docs/spec/auth.md:20                     │ │ answers.                                                    │┃… │
-    ┃│ ● protected file changed  Tests are not d… │ │                                                             │┃d │
+    ┃│ ● protected file changed  Tests are not d… │ │                                                             │┃  │
     ┃│   tests/legacy_login.rs                    │ │ Limit the attempts per email address. The spec in           │┃──╯
     ┃│ ● high risk  A dependency changed          │ │ docs/spec/auth.md says 5 attempts.                          │┃
     ┃│   Cargo.lock                               │ │                                                             │┃
@@ -112,7 +112,6 @@
 6:52-52 dim
 6:114-114 dim
 6:115-115 bold
-6:116-116 dim
 6:118-118 dim
 7:4-5 bold
 7:9-11 bold
@@ -168,7 +167,6 @@
 11:52-52 dim
 11:114-114 dim
 11:115-115 bold
-11:116-116 dim
 11:118-118 dim
 12:4-5 bold
 12:50-50 bold

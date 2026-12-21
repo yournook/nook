@@ -4,12 +4,12 @@
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                               fix lets the agent merge main ┃──
 ▌ 1 ┃ ? undecided  PR #40 conflicts with main                                                       tab next task  ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… │
-    ┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃d │
+    ┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃  │
     ┃│   #47 Delete accounts that were n…  claude │ │ conflict, nook/12 into main, 1 commit                       │┃──╯
     ┃│ pull request  c╭─ Fix PR #40? ──────────────────────────────────────────────────────── ✕ ─╮                │┃
     ┃│ ▸ #40 Delete ac│ Conflict with main                                                       │                │┃ ─╮
     ┃│ gates          │ CI failed: test                                                          │                │┃… │
-    ┃│   ✓ test       │                                                                          │                │┃d │
+    ┃│   ✓ test       │                                                                          │                │┃  │
     ┃│   ✓ mutation   │ What the agent is told                                                   │                │┃──╯
     ┃│ commits  1     │  Fix what is wrong with task 12.                                         │                │┃
     ┃│   ccccccc Delet│                                                                          │                │┃
@@ -111,7 +111,6 @@
 6:52-52 dim
 6:114-114 dim
 6:115-115 bold
-6:116-116 dim
 6:118-118 dim
 7:4-5 bold
 7:43-48 dim
@@ -160,7 +159,6 @@
 11:97-97 bold
 11:114-114 dim
 11:115-115 bold
-11:116-116 dim
 11:118-118 dim
 12:4-5 bold
 12:9-9 bold

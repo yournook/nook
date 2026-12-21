@@ -24,6 +24,7 @@ use nook_core::Error;
 use nook_core::daemon::Daemon;
 use nook_core::event::Verdict;
 use nook_core::init::{self, Initialized, NookToml};
+use nook_core::limit::{self, GateLimit};
 use nook_core::logging::{self, LogSink};
 use nook_core::paths::NookDir;
 use nook_core::pattern::PathPattern;
@@ -98,12 +99,25 @@ enum Command {
     /// and in a worktree of their own.
     #[command(after_help = RUN_EXIT_CODES)]
     Run {
-        /// What the agent is asked to do. Optional with --interactive.
+        /// What the agent is asked to do. Optional with --interactive and with
+        /// --issue, where it comes after the text of the issue.
         #[arg(
             value_parser = NonEmptyStringValueParser::new(),
-            required_unless_present = "interactive"
+            required_unless_present_any = ["interactive", "issue"]
         )]
         prompt: Option<String>,
+        /// Start the task from the issue with this number on GitHub.
+        ///
+        /// Its title and its text become the prompt, as in the terminal UI. Its
+        /// comments are not read. Nook records the issue with the task and shows it, and
+        /// the pull request closes it. A closed issue gives a warning. If the issue cannot
+        /// be read, no task is created.
+        ///
+        /// Anyone can write an issue in a public repository, and the agent does what
+        /// it says. So read it on GitHub first. This needs the GitHub CLI, `gh`, with
+        /// a login.
+        #[arg(long, value_name = "NUMBER")]
+        issue: Option<u64>,
         /// Talk to the agent in this terminal.
         ///
         /// Needs `interactive_args` in the [[agent]]. Every key goes to the agent,
@@ -114,7 +128,8 @@ enum Command {
         /// as for any other task. Any other exit code ends the task in an error.
         #[arg(long, conflicts_with = "wait")]
         interactive: bool,
-        /// The name of the branch to create for the task [default: nook/<task-id>].
+        /// The name of the branch to create for the task [default: nook/<task-id>,
+        /// or with --issue a free name after the title of the issue].
         #[arg(long, value_name = "NAME")]
         branch: Option<String>,
         /// The name of an agent in nook.toml or ~/.nook/nook.toml [default: the
@@ -361,11 +376,26 @@ enum TaskCommand {
     /// if its worktree is gone or has changes, or if no slot is free. A recheck
     /// never waits in the queue.
     ///
+    /// A gate that reached its limit in the last run can get more time with
+    /// `--more-time`. Then only the gates that did not finish run again, each with
+    /// twice its last limit or the one given with `--limit`, and the others keep
+    /// their results. The limits are for this task only, and `nook.toml` stays as it
+    /// is. A gate that goes on gets the files of its stopped run in
+    /// `NOOK_STOPPED_CHECK_DIR`, if the commit, the command and the environment are
+    /// the same.
+    ///
     /// Returns at once. Follow the task with `nook status`.
     Recheck {
         /// The ID of the task to check again.
         #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
         task_id: TaskId,
+        /// Run again only the gates that did not finish, with twice their last limit.
+        #[arg(long)]
+        more_time: bool,
+        /// The limit of a gate that did not finish, such as `mutants=90m`, instead of
+        /// twice its last one. Implies `--more-time`. Can be given more than once.
+        #[arg(long = "limit", value_name = "GATE=LIMIT", value_parser = gate_limit)]
+        limits: Vec<GateLimit>,
     },
     /// Run the agent of a task again, on top of what it already did.
     ///
@@ -510,6 +540,22 @@ enum DaemonCommand {
     Stop,
 }
 
+/// Reads `--limit`: the name of a gate, `=`, and a limit such as `90m`.
+fn gate_limit(text: &str) -> Result<GateLimit, String> {
+    let Some((name, given)) = text.split_once('=') else {
+        return Err(format!(
+            "expected GATE=LIMIT, such as mutants=90m, not {text:?}"
+        ));
+    };
+    if name.is_empty() {
+        return Err(format!("the name of the gate is missing in {text:?}"));
+    }
+    Ok(GateLimit {
+        name: name.to_owned(),
+        timeout: limit::parse(given)?,
+    })
+}
+
 fn main() -> ExitCode {
     let error = match run() {
         Ok(code) => return code,
@@ -530,25 +576,24 @@ fn run() -> anyhow::Result<ExitCode> {
         Some(Command::Init { name }) => init(name)?,
         Some(Command::Run {
             prompt,
+            issue,
             interactive: true,
             branch,
             agent,
             scope,
             title,
             wait: _,
-        }) => run::run_interactive(prompt, branch, agent, scope, title)?,
+        }) => run::run_interactive(prompt, issue, branch, agent, scope, title)?,
         Some(Command::Run {
             prompt,
+            issue,
             interactive: false,
             branch,
             agent,
             scope,
             title,
             wait,
-        }) => {
-            let prompt = prompt.context("the parser requires a prompt")?;
-            return run::run(prompt, branch, agent, scope, title, wait);
-        }
+        }) => return run::run(prompt, issue, branch, agent, scope, title, wait),
         Some(Command::Status {
             task_id,
             closed,
@@ -604,7 +649,11 @@ fn run_task_command(action: TaskCommand) -> anyhow::Result<()> {
             task::decide(task_id, Verdict::Rejected { reason })
         }
         TaskCommand::Stop { task_id } => task::stop(task_id),
-        TaskCommand::Recheck { task_id } => task::recheck(task_id),
+        TaskCommand::Recheck {
+            task_id,
+            more_time,
+            limits,
+        } => task::recheck(task_id, more_time, limits),
         TaskCommand::Retry {
             task_id,
             prompt,

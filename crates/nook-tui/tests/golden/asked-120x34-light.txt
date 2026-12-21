@@ -4,12 +4,12 @@
     ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
 ▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ Nook added text after the prompt. See below.                │┃d ┃
+    ┃│ asked                                      │ │ Nook added text after the prompt. See below.                │┃  ┃
     ┃│ ▸ Use the new logger in th…  claude-poteto │ │ Nook added before the prompt: /pstack:poteto-mode           │┃━━┛
     ┃│   the whole text for the agent             │ │                                                             │┃
     ┃│ gates                                      │ │ Use the new logger in the mailer                            │┃ ─╮
     ┃│   ✓ test                              2.3s │ │                                                             │┃… │
-    ┃│ commits  1                                 │ │ The old one writes to a file that nobody reads.             │┃d │
+    ┃│ commits  1                                 │ │ The old one writes to a file that nobody reads.             │┃  │
     ┃│   ccccccc Use the new logger               │ │                                                             │┃──╯
     ┃│ changes  1 file                            │ │ Nook added after the prompt:                                │┃
     ┃│   src/mailer.rs                     +12 -5 │ │ Nook, which started you, adds this: nobody can answer you   │┃
@@ -154,8 +154,7 @@
 6:92-97 dim
 6:114-114 line
 6:115-115 green
-6:116-116 #c1c4ce on #e3e5ec
-6:117-117 on #e3e5ec
+6:116-117 on #e3e5ec
 6:118-118 #aac7a9 on #e3e5ec
 7:4-5 green
 7:6-6 on surface
@@ -214,7 +213,6 @@
 11:52-52 line
 11:114-114 line
 11:115-115 green
-11:116-116 #c1c4ce
 11:118-118 #d2d5dd
 12:4-5 green
 12:50-50 green

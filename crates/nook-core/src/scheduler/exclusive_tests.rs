@@ -381,7 +381,11 @@ async fn after_a_restart_nothing_waits_and_a_recheck_waits_like_any_other_run() 
     (fixture.supervisor, fixture.scheduler) = daemon(&fixture.nook);
     let place = fixture.join(("web", 9));
     let (project, id) = named(second);
-    fixture.scheduler.recheck(project, id).await.unwrap();
+    fixture
+        .scheduler
+        .recheck(project, id, Vec::new())
+        .await
+        .unwrap();
     fixture.until(second, "heavy waits for task 9").await;
     drop(place);
     fixture.until(second, "heavy starts").await;

@@ -41,6 +41,16 @@ const SHARES: [u16; 3] = [20, 26, 32];
 /// The same for the columns beside the folded one.
 const SHARES_BESIDE_FOLDED: [u16; 2] = [29, 45];
 
+/// How wide Ready is at least, if the others can give it the room: then its cards show
+/// the steps with a pull request of three digits, and above them whether it can be merged.
+const READY_WIDTH: u16 = 33;
+
+/// What Needs you keeps when it gives room to Ready: its cards still show their steps.
+const NEEDS_YOU_KEEPS: u16 = 28;
+
+/// What Working keeps, which gives room only after Needs you: `the agent works` still fits.
+const WORKING_KEEPS: u16 = 20;
+
 /// The rows above the cards: the first row, an empty one, and the heading with its
 /// rule.
 const ABOVE_CARDS: u16 = 4;
@@ -388,21 +398,31 @@ fn empty(app: &mut App, canvas: &mut Canvas<'_>, area: Rect, look: Look) {
     }
 }
 
-/// The widths of the four columns. An empty column of queued tasks folds.
+/// The widths of the four columns. An empty column of queued tasks folds. Nothing else
+/// that is in the columns counts, so that they do not jump when a task moves.
 fn column_widths(total: u16, folded: bool) -> [u16; 4] {
     let share = |of: u16, percent: u16| {
         let share = u32::from(of) * u32::from(percent) / 100;
         u16::try_from(share).unwrap_or(of)
     };
-    let widths = if folded {
+    let [queued, mut working, mut needs_you] = if folded {
         let rest = total.saturating_sub(FOLDED_WIDTH);
         let [working, needs_you] = SHARES_BESIDE_FOLDED.map(|percent| share(rest, percent));
         [FOLDED_WIDTH, working, needs_you]
     } else {
         SHARES.map(|percent| share(total, percent))
     };
-    let last = total.saturating_sub(widths.iter().sum());
-    [widths[0], widths[1], widths[2], last]
+    let mut ready = total.saturating_sub(queued + working + needs_you);
+    for (column, keeps) in [
+        (&mut needs_you, NEEDS_YOU_KEEPS),
+        (&mut working, WORKING_KEEPS),
+    ] {
+        let missing = READY_WIDTH.saturating_sub(ready);
+        let given = missing.min(column.saturating_sub(keeps));
+        *column -= given;
+        ready += given;
+    }
+    [queued, working, needs_you, ready]
 }
 
 fn board_of(
@@ -1027,9 +1047,9 @@ mod tests {
     use crate::details::Pane;
     use crate::fixtures::{
         app, blank_app, checked, conflicting, controls, from_daemon, github, give_results, issue,
-        last_gate_waits, named, now, open, render, results, second_gate_failed, several_signals,
-        task, text, third_gate_runs, unfinished, verifying, with_check, with_review, with_status,
-        without_names,
+        last_gate_waits, named, now, open, ready_pull_requests, render, results,
+        second_gate_failed, several_signals, task, text, third_gate_runs, unfinished, verifying,
+        with_check, with_review, with_status, without_names,
     };
     use crate::reader::Results;
     use crate::theme::Scheme;
@@ -1423,9 +1443,109 @@ mod tests {
     }
 
     #[test]
-    fn the_columns_take_the_shares_of_the_design() {
-        assert_eq!(column_widths(120, false), [24, 31, 38, 27]);
-        assert_eq!(column_widths(120, true), [11, 31, 49, 29]);
+    fn the_columns_take_the_shares_of_the_design_and_ready_33_cells_where_there_is_room() {
+        for (total, with_a_queue, folded) in [
+            // Beside the list of projects in 118, 120, and 160 columns.
+            (96, [19, 20, 28, 29], [11, 24, 28, 33]),
+            (98, [19, 20, 28, 31], [11, 25, 29, 33]),
+            (138, [27, 35, 43, 33], [11, 36, 57, 34]),
+            // Without the list.
+            (100, [20, 20, 28, 32], [11, 25, 31, 33]),
+            (101, [20, 20, 28, 33], [11, 26, 31, 33]),
+            (103, [20, 22, 28, 33], [11, 26, 33, 33]),
+            (117, [23, 30, 31, 33], [11, 30, 43, 33]),
+            // The shares alone are enough.
+            (178, [35, 46, 56, 41], [11, 48, 75, 44]),
+        ] {
+            assert_eq!(column_widths(total, false), with_a_queue, "{total}");
+            assert_eq!(column_widths(total, true), folded, "{total}");
+        }
+    }
+
+    #[test]
+    fn in_120_columns_a_ready_card_says_whether_its_pull_request_can_be_merged() {
+        let queued = task(40, TaskState::Queued, "waits for a slot", 1);
+        let needs_you = task(41, TaskState::Failed, "test: exit code 1", 1);
+        for (more, expected) in [
+            (
+                vec![],
+                [
+                    "│ ✓ checks passed, needs an a… │",
+                    "│ ✓ checks passed, draft       │",
+                    "│ ▸ waits for GitHub           │",
+                    "╰ ✓agent ✓gates -you ▸PR #214 ─╯",
+                    "│ ▸ checks run                 │",
+                    "│ ✓ ready to merge             │",
+                ],
+            ),
+            (
+                vec![queued, needs_you],
+                [
+                    "│ PR #216 ✓ checks passed, … │",
+                    "│ PR #215 ✓ checks passed, … │",
+                    "│ PR #214 ▸ waits for GitHub │",
+                    "╰ ✓agent ✓gates -you ▸PR ────╯",
+                    "│ PR #213 ▸ checks run       │",
+                    "│ PR #212 ✓ ready to merge   │",
+                ],
+            ),
+        ] {
+            let mut app = app(Scheme::Plain, [ready_pull_requests(), more].concat());
+            let screen = lines(&mut app, 120, 60).join("\n");
+            for row in expected {
+                assert!(screen.contains(row), "{row}\n{screen}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_card_of_every_column_has_room_for_14_cells_of_its_title_in_every_width() {
+        let states = [
+            TaskState::Queued,
+            TaskState::Running,
+            TaskState::Failed,
+            TaskState::Passed,
+        ];
+        let titled = |(id, state)| TaskOverview {
+            prompt: Some("Fix the crash!".to_owned()),
+            ..task(id, state, "recorded", 1)
+        };
+        let all: Vec<TaskOverview> = (1..).zip(states).map(titled).collect();
+        for width in 100..=160 {
+            // With a queue, and with that column folded.
+            for tasks in [&all[..], &all[1..]] {
+                let mut app = app(Scheme::Plain, tasks.to_vec());
+                let screen = lines(&mut app, width, 14).join("\n");
+                let whole = screen.matches(" Fix the crash! ").count();
+                assert_eq!(whole, tasks.len(), "{width}\n{screen}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_columns_keep_their_widths_when_a_task_moves_to_a_column_that_was_empty() {
+        let columns_with = |states: [TaskState; 2]| {
+            let tasks = (1..)
+                .zip(states)
+                .map(|(id, state)| task(id, state, "", 1))
+                .collect();
+            let mut app = app(Scheme::Plain, tasks);
+            render(&mut app, 120, 34);
+            app.hits.columns.clone()
+        };
+        let (runs, failed, passed) = (TaskState::Running, TaskState::Failed, TaskState::Passed);
+
+        let before = columns_with([runs, runs]);
+
+        assert_eq!(before.len(), 4);
+        for states in [
+            [runs, failed],
+            [runs, passed],
+            [failed, passed],
+            [passed, passed],
+        ] {
+            assert_eq!(columns_with(states), before, "{states:?}");
+        }
     }
 
     #[test]

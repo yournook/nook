@@ -20,6 +20,7 @@
 mod answer;
 mod end;
 mod error;
+pub(crate) mod event;
 mod readiness;
 mod status;
 

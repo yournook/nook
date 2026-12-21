@@ -40,6 +40,8 @@
 //! the commit, the commit that the configuration was read from, and the hash of
 //! the environment.
 
+pub(crate) mod event;
+
 use std::path::{Path, PathBuf};
 use std::pin::{Pin, pin};
 use std::sync::Arc;

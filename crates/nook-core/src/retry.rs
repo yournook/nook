@@ -7,6 +7,7 @@
 //! The first run of a task is read in the same way, and finds nothing.
 
 mod error;
+pub(crate) mod event;
 
 use std::path::{Path, PathBuf};
 

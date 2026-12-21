@@ -17,6 +17,8 @@
 //! No hook runs and the commit is not signed: a hook could change or refuse the
 //! commit, and a signing program could wait for a passphrase that nobody types.
 
+pub(crate) mod event;
+
 use std::fs::{DirBuilder, OpenOptions};
 use std::io::{self, Write as _};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};

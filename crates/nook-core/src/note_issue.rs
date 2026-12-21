@@ -6,6 +6,7 @@
 //! number is recorded with the task.
 
 mod error;
+pub(crate) mod event;
 
 use std::path::Path;
 use std::sync::Mutex;

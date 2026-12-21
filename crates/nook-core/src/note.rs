@@ -13,6 +13,8 @@
 //! An agent that gets the form wrong still has something to say. What is doubtful
 //! therefore counts as a note that is not complete, and never as none.
 
+pub(crate) mod event;
+
 use std::fs::File;
 use std::io::{self, Read as _, Seek as _, SeekFrom};
 use std::path::Path;

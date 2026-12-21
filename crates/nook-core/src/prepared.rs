@@ -5,6 +5,8 @@
 //! [`unchanged`] later finds the ones that are still exactly that. Only those
 //! can be removed without losing anything.
 
+pub(crate) mod event;
+
 use std::collections::HashSet;
 use std::fs::{self, DirBuilder, File};
 use std::io;

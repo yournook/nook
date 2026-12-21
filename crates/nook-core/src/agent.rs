@@ -9,6 +9,8 @@
 //! leaves Running. A process that the agent left in the background could
 //! otherwise change the worktree while it is committed and checked.
 
+pub(crate) mod event;
+
 use std::path::Path;
 
 use tokio::process::Command;

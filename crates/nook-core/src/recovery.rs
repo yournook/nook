@@ -8,6 +8,8 @@
 //! stops the group first and then marks the task Error. Queued tasks are left
 //! as they are, for the [`Scheduler`](crate::scheduler::Scheduler) to start.
 
+pub(crate) mod event;
+
 use std::io;
 
 use crate::Error;

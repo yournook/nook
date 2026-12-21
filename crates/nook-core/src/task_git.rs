@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use rustix::fs::OFlags;
 
 use crate::Error;
-use crate::git::{Git, Hooks, PATCH_OPTIONS, git, untracked_path};
+use crate::git::{Git, Hooks, PATCH_OPTIONS, PATCH_SETTINGS, git, listed, untracked_path};
 use crate::task::TaskId;
 
 /// How many changed files an error names.
@@ -181,16 +181,9 @@ impl TaskGit {
     /// from `base_commit`, so that the agent cannot hide the lines of a file.
     /// Git before 2.41 reads them from the worktree instead.
     pub(crate) fn diff(&self, base_commit: &str, commit: &str) -> Result<Vec<u8>, Error> {
-        let args = [
-            "-c",
-            "core.quotePath=true",
-            "-c",
-            "core.attributesFile=/dev/null",
-            "-c",
-            "diff.suppressBlankEmpty=false",
-            "diff-tree",
-        ];
-        self.git(args)
+        self.git(["-c", "core.quotePath=true"])
+            .args(PATCH_SETTINGS)
+            .args(["diff-tree"])
             .args(PATCH_OPTIONS)
             .args(["--binary", "--full-index", base_commit, commit])
             .attributes_from(base_commit)
@@ -311,19 +304,9 @@ impl TaskGit {
             return Ok(Vec::new());
         }
         let threshold = format!("core.bigFileThreshold={max_file}");
-        let args = [
-            "--literal-pathspecs",
-            "-c",
-            "core.quotePath=false",
-            "-c",
-            "core.attributesFile=/dev/null",
-            "-c",
-            "diff.suppressBlankEmpty=false",
-            "-c",
-            &threshold,
-            "diff-files",
-        ];
-        self.git(args)
+        self.git(["--literal-pathspecs", "-c", "core.quotePath=false"])
+            .args(PATCH_SETTINGS)
+            .args(["-c", &threshold, "diff-files"])
             .args(PATCH_OPTIONS)
             // The last one counts. Git would run in a submodule with its settings.
             .args(["--ignore-submodules=dirty", "--"])
@@ -428,15 +411,10 @@ impl TaskGit {
         if hidden > 0 {
             changes.push(format!("and {hidden} more"));
         }
-        // A path may contain control characters, even a newline.
-        let changes: Vec<String> = changes
-            .iter()
-            .map(|change| change.replace(char::is_control, "?"))
-            .collect();
         Err(Error::other(format!(
             "the worktree does not match the commit {commit}, so a result would not belong to it \
              (ignore the files that a check writes):\n{}",
-            changes.join("\n")
+            listed(&changes)
         )))
     }
 

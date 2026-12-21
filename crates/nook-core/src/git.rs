@@ -10,6 +10,14 @@ use crate::Error;
 use crate::environment::Environment;
 use crate::spawn;
 
+/// Settings for a patch that do not depend on those of the user or the repository.
+pub(crate) const PATCH_SETTINGS: [&str; 4] = [
+    "-c",
+    "core.attributesFile=/dev/null",
+    "-c",
+    "diff.suppressBlankEmpty=false",
+];
+
 /// Variables that would make git use a repository other than the one `-C`
 /// points to, when inherited from the environment.
 const GIT_LOCATION_VARS: [&str; 7] = [
@@ -238,9 +246,27 @@ impl Git {
     }
 }
 
-/// The path in a record of `git status --porcelain -z`, if it is untracked.
+/// Lists what is not committed, and every untracked file by itself, not only the directory
+/// that it is in. Each entry is a status and one path.
+pub(crate) const STATUS: [&str; 5] = [
+    "status",
+    "--porcelain",
+    "-z",
+    "--untracked-files=all",
+    "--no-renames",
+];
+
+/// The path in an entry of [`STATUS`], if it is untracked.
 pub(crate) fn untracked_path(record: &str) -> Option<&Path> {
     record.strip_prefix("?? ").map(Path::new)
+}
+
+/// `entries` for an error, one on each line. A path in one may contain control characters,
+/// even a newline.
+pub(crate) fn listed(entries: &[impl AsRef<str>]) -> String {
+    let lines = entries.iter();
+    let lines = lines.map(|entry| entry.as_ref().replace(char::is_control, "?"));
+    lines.collect::<Vec<_>>().join("\n")
 }
 
 /// `text` in which no URL has a user and a password, which must not be shown.

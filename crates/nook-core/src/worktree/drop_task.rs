@@ -11,7 +11,7 @@ use crate::Error;
 use crate::commit::commit;
 use crate::config::LoadedConfig;
 use crate::event::{PullRequest, StateChanged, WorktreeCreated};
-use crate::git::untracked_path;
+use crate::git::{STATUS, listed, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared;
 use crate::retry::{Found, History, Readiness};
@@ -212,8 +212,7 @@ fn delete_merged_branch(repo: &Path, branch: &str, merged: &str) -> Result<Optio
             short(merged)
         )
     } else if let Some(worktree) = worktrees_on(repo, branch)?.first() {
-        // A path may contain control characters, even a newline.
-        let worktree = worktree.to_string_lossy().replace(char::is_control, "?");
+        let worktree = listed(&[worktree.to_string_lossy()]);
         format!("it is checked out in {worktree}")
     } else if let Err(error) = delete_branch(repo, branch, merged) {
         // For example because it moved just now. Git explains some failures in a paragraph.
@@ -279,32 +278,21 @@ fn untouched_copies(
         .map_or_default(|placed| prepared::unchanged(placed, &task.worktree));
     // Compared with the commit, not with what the agent left in the index.
     git.read("HEAD")?;
-    let status = git.git([
-        "status",
-        "--porcelain",
-        "-z",
-        "--untracked-files=all",
-        "--no-renames",
-    ]);
-    let status = status.text()?;
+    let status = git.git(STATUS).entries()?;
     let (ours, edited): (Vec<PathBuf>, Vec<PathBuf>) = status
-        .split_terminator('\0')
-        .filter_map(untracked_path)
+        .iter()
+        .filter_map(|entry| untracked_path(entry))
         .filter(|path| prepared.iter().any(|entry| path.starts_with(entry)))
         .map(Path::to_path_buf)
         .partition(|path| unchanged.contains(path));
     if edited.is_empty() {
         return Ok(ours);
     }
-    // A path may contain control characters, even a newline.
-    let changes = edited
-        .iter()
-        .map(|path| path.to_string_lossy().replace(char::is_control, "?"))
-        .collect::<Vec<_>>()
-        .join("\n");
+    let edited: Vec<_> = edited.iter().map(|path| path.to_string_lossy()).collect();
     Err(Error::other(format!(
         "the worktree {} was not removed, because files that Nook copied into it were edited, and \
-         Nook does not commit those; copy what you need and delete them:\n{changes}",
-        task.worktree.display()
+         Nook does not commit those; copy what you need and delete them:\n{}",
+        task.worktree.display(),
+        listed(&edited)
     )))
 }

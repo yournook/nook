@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use crate::Error;
-use crate::git::{PATCH_OPTIONS, git};
+use crate::git::{PATCH_OPTIONS, PATCH_SETTINGS, git};
 
 /// The most bytes that are read of a patch. A longer one ends with [`CUT`].
 pub const LIMIT: usize = 64 * 1024 * 1024;
@@ -109,17 +109,9 @@ pub fn file_patch(
 }
 
 fn patch(repo: &Path, base_commit: &str, options: &[&str]) -> Result<Vec<u8>, Error> {
-    let args = [
-        "--literal-pathspecs",
-        "-c",
-        "core.quotePath=false",
-        "-c",
-        "core.attributesFile=/dev/null",
-        "-c",
-        "diff.suppressBlankEmpty=false",
-        "diff-tree",
-    ];
-    let mut patch = git(repo, args)
+    let mut patch = git(repo, ["--literal-pathspecs", "-c", "core.quotePath=false"])
+        .args(PATCH_SETTINGS)
+        .args(["diff-tree"])
         .args(PATCH_OPTIONS)
         .args(options)
         .attributes_from(base_commit)

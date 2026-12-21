@@ -1,6 +1,5 @@
 //! Ending a task: removing its worktree, and its branch if that is merged.
 
-use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fmt;
 use std::os::unix::ffi::OsStrExt;
@@ -12,7 +11,7 @@ use crate::Error;
 use crate::bases::is_ancestor;
 use crate::branch::resolve_branch;
 use crate::event::{Event, StateChanged, WorktreePrepared, current_run};
-use crate::git::{git, untracked_path};
+use crate::git::{STATUS, git, listed, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, SetAside};
 use crate::store::EventStore;
@@ -228,41 +227,23 @@ fn check_no_changes(
     worktree: &Path,
     prepared: Option<&WorktreePrepared>,
 ) -> Result<Vec<PathBuf>, Error> {
-    let unchanged: HashSet<PathBuf> = prepared
-        .into_iter()
-        .flat_map(|prepared| prepared::unchanged(prepared, worktree))
-        .collect();
-    // Every untracked file by itself, not only the directory it is in. With
-    // `--no-renames`, every record is a status and one path.
-    let args = [
-        "status",
-        "--porcelain",
-        "-z",
-        "--untracked-files=all",
-        "--no-renames",
-    ];
-    let status = git(worktree, args).text()?;
-    let (ours, changes): (Vec<&str>, Vec<&str>) = status
-        .split_terminator('\0')
-        .partition(|record| untracked_path(record).is_some_and(|path| unchanged.contains(path)));
-    if changes.is_empty() {
-        Ok(ours
-            .into_iter()
-            .filter_map(untracked_path)
-            .map(Path::to_path_buf)
-            .collect())
-    } else {
-        // A path may contain control characters, even a newline.
-        let changes = changes
-            .iter()
-            .map(|record| record.replace(char::is_control, "?"))
-            .collect::<Vec<_>>()
-            .join("\n");
-        Err(Error::other(format!(
-            "the worktree {} has uncommitted changes and was not removed:\n{changes}",
-            worktree.display()
-        )))
+    let unchanged = prepared.map_or_default(|prepared| prepared::unchanged(prepared, worktree));
+    let mut ours = Vec::new();
+    let mut changes = Vec::new();
+    for entry in git(worktree, STATUS).entries()? {
+        match untracked_path(&entry) {
+            Some(path) if unchanged.contains(path) => ours.push(path.to_path_buf()),
+            _ => changes.push(entry),
+        }
     }
+    if changes.is_empty() {
+        return Ok(ours);
+    }
+    Err(Error::other(format!(
+        "the worktree {} has uncommitted changes and was not removed:\n{}",
+        worktree.display(),
+        listed(&changes)
+    )))
 }
 
 /// The last record of what [`prepare`](super::prepare()) put in the worktree of the task.

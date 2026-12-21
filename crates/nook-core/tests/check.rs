@@ -581,6 +581,28 @@ async fn going_on_runs_only_the_check_that_did_not_finish_with_the_files_of_its_
 }
 
 #[tokio::test]
+async fn a_kept_result_has_the_name_and_the_on_fail_that_its_gate_has_now() {
+    let mut fixture = Fixture::new();
+    let mut renamed = check("unit", "exit 1");
+    renamed.on_fail = OnFail::Review;
+    let earlier = [
+        fixture.earlier(1, "exit 1", CheckOutcome::Failed),
+        fixture.earlier(2, "true", CheckOutcome::TimedOut),
+    ];
+
+    let checks = [renamed, check("second", "true")];
+    let task = fixture.run_after(&checks, &earlier, true).await;
+
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    let results = fixture.results();
+    let kept = &results[1];
+    assert_eq!(
+        (&*kept.name, kept.on_fail, kept.taken_from),
+        ("unit", OnFail::Review, Some(1))
+    );
+}
+
+#[tokio::test]
 async fn only_the_same_check_on_the_same_code_gets_the_files_of_its_stopped_run() {
     type Change = fn(&mut EarlierCheck);
     let checks = [

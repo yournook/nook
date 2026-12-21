@@ -277,8 +277,8 @@ impl AgentReport {
 /// A check that has ended.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckReport {
-    /// The step of the check, which its [`StepLog`] has too. Unique among the
-    /// steps of the task.
+    /// The step that ran the check, which its [`StepLog`] has too. A check that kept
+    /// its result has the step of the run in which it ran.
     pub step: String,
     /// The run that the check belongs to, counted from 1.
     pub run: u32,
@@ -394,6 +394,7 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
     let mut before_run = Found::default();
     let mut stopped_in = 1;
     let mut back_in_run = None;
+    let steps = recheck::steps(&events);
     for recorded in events {
         let number = u32::try_from(runs.len()).unwrap_or(u32::MAX);
         let run = runs.last_mut().expect("there is a run");
@@ -419,16 +420,13 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
                     found.signals.clear();
                     back_in_run = None;
                 }
-                // Only an agent that changed nothing leads from here to there.
-                let is_unchanged = change.from == TaskState::Running
-                    && matches!(change.to, TaskState::Passed | TaskState::Failed);
                 if change.back_from.is_some() {
                     back_in_run = Some(stopped_in);
-                } else if !change.from.is_finished() && change.to.is_finished() && !is_unchanged {
-                    stopped_in = number;
                 }
-                if change.back_from.is_some() || is_unchanged {
+                if change.goes_back() {
                     found = std::mem::take(&mut before_run);
+                } else if !change.from.is_finished() && change.to.is_finished() {
+                    stopped_in = number;
                 }
                 found.decision = change.decision.or(found.decision);
                 if change.retry.is_some() {
@@ -454,7 +452,7 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
         checks,
         unfinished_checks,
         logs,
-    } = reports(&runs, logs, &task);
+    } = reports(&runs, steps, logs, &task);
     let agent_runs = with_last_messages(agent_runs, &logs);
     let last = agent_runs.last().cloned();
     let (agent, prompt, agent_prompt) = last.map_or((None, None, None), |last| {
@@ -571,16 +569,18 @@ struct Reports {
     logs: Vec<StepLog>,
 }
 
-/// Describes the `runs` of `task`, whose log directory is `logs`.
-fn reports(runs: &[RunChecks], logs: &Path, task: &Task) -> Reports {
+/// Describes the `runs` of `task`, whose log directory is `logs`. `steps` are those that
+/// ran the ended checks of all runs, in their order.
+fn reports(runs: &[RunChecks], steps: Vec<String>, logs: &Path, task: &Task) -> Reports {
     let mut reports = Reports::default();
+    let mut steps = steps.into_iter();
     for (index, run_checks) in runs.iter().enumerate() {
         let run = u32::try_from(index + 1).unwrap_or(u32::MAX);
-        let ended = run_checks.ended.iter().zip(1..);
+        let ended = run_checks.ended.iter().zip(steps.by_ref());
         reports
             .checks
-            .extend(ended.map(|(result, number)| CheckReport {
-                step: task_log::step_id(run, &task_log::check_step(number)),
+            .extend(ended.map(|(result, step)| CheckReport {
+                step,
                 run,
                 result: result.clone(),
             }));

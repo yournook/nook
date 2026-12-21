@@ -89,8 +89,8 @@ impl Recheck {
     }
 }
 
-/// Where in `events` the agent last started, without a conversation in which nothing
-/// happened. The commit of the run before it still holds after such a one.
+/// Where in `events` the agent last started, without a run in which it changed nothing.
+/// The commit of the run before it still holds after such a one.
 fn last_agent_run(events: &[RecordedEvent]) -> usize {
     let (mut start, mut before) = (0, 0);
     for (at, recorded) in events.iter().enumerate() {
@@ -98,7 +98,7 @@ fn last_agent_run(events: &[RecordedEvent]) -> usize {
             if change.retry.is_some() {
                 (before, start) = (start, at);
             }
-            if change.back_from.is_some() {
+            if change.goes_back() {
                 start = before;
             }
         }
@@ -107,7 +107,7 @@ fn last_agent_run(events: &[RecordedEvent]) -> usize {
 }
 
 /// The run that the task has its state from at the end of `events`: the last one, but not
-/// a conversation in which nothing happened.
+/// one in which the agent changed nothing.
 fn settled_run(events: &[RecordedEvent]) -> u32 {
     let (mut last, mut settled, mut before) = (1, 1, 1);
     for recorded in events {
@@ -116,7 +116,7 @@ fn settled_run(events: &[RecordedEvent]) -> u32 {
                 last += 1;
                 (before, settled) = (settled, last);
             }
-            if change.back_from.is_some() {
+            if change.goes_back() {
                 settled = before;
             }
         }
@@ -154,6 +154,20 @@ pub(crate) fn earlier_checks(events: &[RecordedEvent]) -> Vec<EarlierCheck> {
         }
     }
     earlier
+}
+
+/// The step that ran each check that ended in `events`, in their order. A check that kept
+/// its result has the step of the run in which it ran, because its log is there.
+pub(crate) fn steps(events: &[RecordedEvent]) -> Vec<String> {
+    let checks = earlier_checks(events);
+    let step = |check: &EarlierCheck| {
+        let ran = check.result.taken_from.and_then(|run| {
+            let mut of_the_run = checks.iter().filter(|other| other.run == run);
+            of_the_run.rfind(|other| other.command == check.command)
+        });
+        ran.unwrap_or(check).step()
+    };
+    checks.iter().map(step).collect()
 }
 
 /// The limits that the user gave the gates of a task, whose `events` these are: the
@@ -254,7 +268,7 @@ pub(crate) fn ensure_recheckable(task: &Task, events: &[RecordedEvent]) -> Resul
 #[cfg(test)]
 mod tests {
     use std::num::NonZeroUsize;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
     use std::time::{Duration, UNIX_EPOCH};
 
     use super::{Recheck, RecheckError, ensure_more_time_fits, ensure_recheckable, limits};
@@ -265,6 +279,7 @@ mod tests {
         Event, RecordedEvent, Retry, StateChanged, TaskCreated, Verdict,
     };
     use crate::limit::GateLimit;
+    use crate::status;
     use crate::task::{Task, TaskError, TaskId, TaskState};
     use crate::transition::Trigger;
 
@@ -564,6 +579,34 @@ mod tests {
             let recheck = Recheck::read(&task, &events(goes_on)).unwrap();
             assert_eq!((recheck.run, recheck.goes_on_from), (run + 1, Some(1)));
         }
+    }
+
+    #[test]
+    fn after_a_fix_that_changed_nothing_a_check_can_go_on_as_the_details_offer_it() {
+        let mut all = vec![config("make test", ".env")];
+        all.extend(verified());
+        let Event::CheckResult(mut timed_out) = result("test", CheckOutcome::TimedOut) else {
+            unreachable!("it is a result");
+        };
+        timed_out.timeout = Some(Duration::from_mins(1));
+        all.push(Event::CheckResult(timed_out));
+        all.push(changed(TaskState::Verifying, Trigger::CheckFailed));
+        all.push(talk());
+        all.push(changed(TaskState::Preparing, Trigger::PreparationSucceeded));
+        all.push(changed(TaskState::Running, Trigger::NothingFixed));
+        let task = task(TaskState::Failed);
+
+        let offered = status::describe(task.clone(), Path::new("/nowhere"), events(all.clone()))
+            .did_not_finish();
+
+        assert_eq!(offered.len(), 1);
+        ensure_more_time_fits(&task, &events(all.clone()), &offered).unwrap();
+        all.push(more_time(TaskState::Failed, &[("test", 120)]));
+        let recheck = Recheck::read(&task, &events(all)).unwrap();
+        assert_eq!(
+            (&*recheck.commit, recheck.goes_on_from),
+            ("c0ffee", Some(1))
+        );
     }
 
     #[test]

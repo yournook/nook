@@ -60,8 +60,8 @@ pub(crate) mod samples {
     use crate::activity::Activity;
     use crate::check::event::samples::sample_waiting;
     use crate::event::CheckStarted;
-    use crate::issue::protocol::samples::sample_issue;
     use crate::protocol::samples::Samples;
+    use crate::protocol::samples::issue::sample_issue;
     use crate::protocol::{Request, Response};
     use crate::pull_request::event::samples::{
         sample_pull_request, sample_push_failed, sample_status, sample_unreachable,

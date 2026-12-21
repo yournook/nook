@@ -32,21 +32,3 @@ impl StartConversation {
             .map(Response::from)
     }
 }
-
-#[cfg(test)]
-pub(crate) mod samples {
-    use super::StartConversation;
-    use crate::protocol::Request;
-    use crate::protocol::samples::Samples;
-    use crate::task::TaskId;
-
-    pub(crate) fn all() -> Samples {
-        Samples {
-            requests: vec![Request::StartConversation(StartConversation {
-                project: "app".parse().unwrap(),
-                task: TaskId::new(7).unwrap(),
-            })],
-            ..Samples::default()
-        }
-    }
-}

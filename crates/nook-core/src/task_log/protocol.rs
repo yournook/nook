@@ -37,30 +37,3 @@ pub struct LogsDeleted {
     /// logs is not among them.
     pub tasks: Vec<TaskId>,
 }
-
-#[cfg(test)]
-pub(crate) mod samples {
-    use super::{DeleteLogs, LogsDeleted};
-    use crate::protocol::samples::Samples;
-    use crate::protocol::{Request, Response};
-    use crate::task::TaskId;
-
-    pub(crate) fn all() -> Samples {
-        Samples {
-            requests: vec![
-                Request::DeleteLogs(DeleteLogs {
-                    project: "app".parse().unwrap(),
-                    task: Some(TaskId::new(7).unwrap()),
-                }),
-                Request::DeleteLogs(DeleteLogs {
-                    project: "app".parse().unwrap(),
-                    task: None,
-                }),
-            ],
-            responses: vec![Response::LogsDeleted(LogsDeleted {
-                tasks: vec![TaskId::new(7).unwrap()],
-            })],
-            ..Samples::default()
-        }
-    }
-}

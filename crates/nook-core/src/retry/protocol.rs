@@ -35,30 +35,3 @@ impl RetryTask {
             .map(Response::from)
     }
 }
-
-#[cfg(test)]
-pub(crate) mod samples {
-    use super::RetryTask;
-    use crate::protocol::Request;
-    use crate::protocol::samples::Samples;
-    use crate::task::TaskId;
-
-    fn sample_retry(prompt: Option<&str>, agent: Option<&str>) -> Request {
-        Request::RetryTask(RetryTask {
-            project: "app".parse().unwrap(),
-            task: TaskId::new(7).unwrap(),
-            prompt: prompt.map(str::to_owned),
-            agent: agent.map(str::to_owned),
-        })
-    }
-
-    pub(crate) fn all() -> Samples {
-        Samples {
-            requests: vec![
-                sample_retry(None, None),
-                sample_retry(Some("fix the lint"), Some("plain")),
-            ],
-            ..Samples::default()
-        }
-    }
-}

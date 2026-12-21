@@ -24,20 +24,3 @@ impl RemoveProject {
             .map(|()| Response::ProjectRemoved)
     }
 }
-
-#[cfg(test)]
-pub(crate) mod samples {
-    use super::RemoveProject;
-    use crate::protocol::samples::Samples;
-    use crate::protocol::{Request, Response};
-
-    pub(crate) fn all() -> Samples {
-        Samples {
-            requests: vec![Request::RemoveProject(RemoveProject {
-                project: "app".parse().unwrap(),
-            })],
-            responses: vec![Response::ProjectRemoved],
-            ..Samples::default()
-        }
-    }
-}

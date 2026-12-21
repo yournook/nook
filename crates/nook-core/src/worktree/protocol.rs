@@ -83,9 +83,9 @@ impl DropTask {
 pub(crate) mod samples {
     use super::{CleanTask, DropTask, Ended};
     use crate::protocol::samples::Samples;
+    use crate::protocol::samples::status::sample_task;
     use crate::protocol::{Request, Response};
     use crate::status::TaskReport;
-    use crate::status::protocol::samples::sample_task;
     use crate::task::{TaskId, TaskState};
     use crate::worktree::{DropOutcome, KeptBecause, Outcome, event};
 

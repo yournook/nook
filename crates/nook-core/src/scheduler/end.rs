@@ -10,7 +10,6 @@ use tokio::task::spawn_blocking;
 use super::{Pushing, Scheduler};
 use crate::Error;
 use crate::error::describe;
-use crate::event::current_run;
 #[cfg(doc)]
 use crate::project::ProjectError;
 use crate::project::ProjectName;
@@ -182,7 +181,7 @@ impl Scheduler {
     fn overview(&self, project: &ProjectName, id: TaskId) -> Result<TaskOverview, Error> {
         let store = self.open_store(project)?;
         let task = store.task(id)?;
-        Ok(TaskOverview::new(task, current_run(&store.events(id)?)))
+        Ok(TaskOverview::new(task, &store.events(id)?))
     }
 
     fn github<'a>(&'a self, repository: &'a str) -> GitHub<'a> {

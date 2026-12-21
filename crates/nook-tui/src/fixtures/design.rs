@@ -51,6 +51,7 @@ fn closed_like_the_design() -> Vec<TaskOverview> {
         .collect()
 }
 
+#[expect(clippy::too_many_lines, reason = "it is a list of tasks")]
 fn tasks_like_the_design() -> Vec<TaskOverview> {
     use TaskState::{Error, Failed, NeedsReview, Passed, Preparing, Queued, Running};
     let (spec, risk, lint) = (
@@ -143,6 +144,8 @@ fn tasks_like_the_design() -> Vec<TaskOverview> {
                 NeedsReview | Failed | Passed => Some(TaskState::Verifying),
                 _ => None,
             },
+            // The gate `mutation` of task 18 did not pass, nor did `lint` of task 16.
+            checks_passed: Some(!matches!(id, 16..=18)),
             ..task(id, state, reason, minutes * 60)
         })
         .collect();

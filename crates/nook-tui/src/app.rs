@@ -608,6 +608,7 @@ impl App {
                 Read::Text { reading, text } => details.take_text(reading, text),
             }
         }
+        self.offer_more_time();
         self.settle_details();
     }
 

@@ -10,12 +10,12 @@
                      │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 18 ─ #52 ────── 12m ─╮
                      │                   │ Rework the set… │ │ Add rate limiting to t… │
                      │                   │ the agent works │ │ every check passed, bu… │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
+                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯
                      │
                      │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 16 ──────────── 50m ─╮
                      │                   │ Sort the searc… │ │ Regenerate the API cli… │
                      │                   │ the agent works │ │ every check passed, bu… │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
+                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯
                      │
                      │                   ╭─ ⠋ 19 ───── 1m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
                      │                   │ Replace the ha… │ │ Fix the crash when the… │
@@ -237,7 +237,7 @@
 12:41-59 line
 12:61-61 line
 12:63-68 green
-12:70-75 green
+12:70-75 red bold
 12:77-80 yellow bold
 12:82-84 dim
 12:86-87 line
@@ -280,7 +280,7 @@
 17:41-59 line
 17:61-61 line
 17:63-68 green
-17:70-75 green
+17:70-75 red bold
 17:77-80 yellow bold
 17:82-84 dim
 17:86-87 line

@@ -12,6 +12,9 @@ pub enum TaskError {
     /// The task was recorded without a prompt, so its agent cannot run.
     #[error("task {id} has no recorded prompt")]
     PromptMissing { id: TaskId },
+    /// An agent that works alone was to get a prompt with nothing in it.
+    #[error("the prompt is empty")]
+    PromptEmpty,
     /// The task is not in the state the change was made from.
     #[error("task {id} is {actual}, not {expected}")]
     TaskStateMismatch {

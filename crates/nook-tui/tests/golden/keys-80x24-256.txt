@@ -13,11 +13,11 @@
 │  D         drop                      ?         what it all means         │ 1m
 │  o         what was asked            v         closed tasks              │
 │  O         issue #52 on GitHub       w         projects                  │ 1m
-│  P         show issue #52            b         hide or show the list     │
-│ move                                 1-9       go to a project           │ 5h
-│  j k       card                      u         usage of your plan        │ 1d
-│  gg G      first, last card          q q       leave nook                │
-│  ctrl+d/u  3 cards down, up                                              │
+│  P         show issue #52            h         projects too              │
+│ move                                 b         hide or show the list     │ 5h
+│  j k       card                      1-9       go to a project           │ 1d
+│  gg G      first, last card          u         usage of your plan        │
+│  ctrl+d/u  3 cards down, up          q q       leave nook                │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
@@ -222,16 +222,8 @@
 16:1-1 on 234
 16:2-5 111 on 234 bold
 16:6-38 on 234
-16:39-41 223 on 234 bold
-16:42-48 on 234
-16:49-50 103 on 234
-16:51-51 on 234
-16:52-53 103 on 234
-16:54-54 on 234
-16:55-55 103 on 234
-16:56-56 on 234
-16:57-63 103 on 234
-16:64-74 on 234
+16:39-39 223 on 234 bold
+16:40-74 on 234
 16:75-75 223 on 234
 16:77-78 103
 17:0-0 223 on 234
@@ -242,8 +234,16 @@
 17:6-12 on 234
 17:13-16 103 on 234
 17:17-38 on 234
-17:39-39 223 on 234 bold
-17:40-74 on 234
+17:39-41 223 on 234 bold
+17:42-48 on 234
+17:49-50 103 on 234
+17:51-51 on 234
+17:52-53 103 on 234
+17:54-54 on 234
+17:55-55 103 on 234
+17:56-56 on 234
+17:57-63 103 on 234
+17:64-74 on 234
 17:75-75 223 on 234
 17:77-78 103
 18:0-0 223 on 234
@@ -259,9 +259,7 @@
 18:25-28 103 on 234
 18:29-38 on 234
 18:39-39 223 on 234 bold
-18:40-40 on 234
-18:41-41 223 on 234 bold
-18:42-74 on 234
+18:40-74 on 234
 18:75-75 223 on 234
 19:0-0 223 on 234
 19:1-2 on 234
@@ -274,7 +272,11 @@
 19:21-25 103 on 234
 19:26-26 on 234
 19:27-28 103 on 234
-19:29-74 on 234
+19:29-38 on 234
+19:39-39 223 on 234 bold
+19:40-40 on 234
+19:41-41 223 on 234 bold
+19:42-74 on 234
 19:75-75 223 on 234
 20:0-0 223 on 234
 20:1-74 on 234

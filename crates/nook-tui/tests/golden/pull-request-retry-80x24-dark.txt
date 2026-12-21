@@ -21,7 +21,7 @@
   │                                                                          │
   │                                                                          │
   │  enter push and open   esc cancel   tab next                             │
-  ╰──────────────────────────────────────────────────────────────────────────╯
+  ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 9 more ─╯
 --- styles
 0:0-0 on panel
 0:1-1 mauve on panel bold
@@ -226,5 +226,17 @@
 22:77-77 green on panel
 23:0-0 on panel
 23:1-1 on surface
-23:2-77 green on panel
+23:2-60 green on panel
+23:61-61 on panel
+23:62-62 dim on panel
+23:63-63 on panel
+23:64-64 dim on panel
+23:65-66 on panel
+23:67-67 dim on panel
+23:68-68 on panel
+23:69-69 dim on panel
+23:70-70 on panel
+23:71-74 dim on panel
+23:75-75 on panel
+23:76-77 green on panel
 23:78-79 on panel

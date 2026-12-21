@@ -314,6 +314,9 @@ impl App {
         if self.details.is_none() && self.closed.is_none() {
             all.push(does("v", KeyCode::Char('v'), "closed tasks"));
             all.push(does("w", KeyCode::Char('w'), "projects"));
+            if self.layout == Layout::List || self.chosen().is_none() {
+                all.push(does("h", KeyCode::Char('h'), "projects too"));
+            }
             all.push(does("b", KeyCode::Char('b'), "hide or show the list"));
             all.push(moves("1-9", "go to a project"));
             all.push(shows_usage());
@@ -746,7 +749,9 @@ pub(crate) mod tests {
             }
             seen(&mut app, size) != seen(&mut make(), size)
         };
-        if works(&keys) {
+        // A later key can undo what a movement did, so each is also pressed alone.
+        let moves = |key: &KeyEvent| SAME.iter().any(|(code, _)| *code == key.code);
+        if works(&keys) || keys.iter().any(|key| moves(key) && works(&[*key])) {
             keys.retain(|&key| works(&[key]));
             panic!("{name}: {keys:?} are missing in {shown:?}");
         }

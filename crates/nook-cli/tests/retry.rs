@@ -313,6 +313,7 @@ fn a_rejected_task_is_retried_with_a_text_after_the_first_prompt() {
     fixture.run(6);
     fixture.assert_refused(1, &[], "task 1 is needs_review");
     fixture.nook(&["task", "reject", "1", "--reason", "nothing changed"], 0);
+    fixture.assert_refused(1, &["--prompt", " "], "the prompt is empty");
 
     let details = fixture.retry(&["--prompt", "change something"]);
 

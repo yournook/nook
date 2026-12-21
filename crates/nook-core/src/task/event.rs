@@ -76,6 +76,7 @@ impl TaskCreated {
             runs: 1,
             previous_state: None,
             running_check: None,
+            checks_passed: None,
             commit: None,
             pull_request: None,
             pull_request_status: None,

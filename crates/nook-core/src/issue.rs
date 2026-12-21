@@ -261,7 +261,9 @@ mod tests {
         let fakes = home.path().join("github/bin");
         let with_gh = format!("{}:{}", fakes.display(), std::env::var("PATH").unwrap());
         let path = path.map_or(with_gh, str::to_owned);
-        let environment = Environment::from_iter([("PATH", path)]);
+        // Without a HOME, a real `gh` would write its files into this repository.
+        let own_home = home.path().display().to_string();
+        let environment = Environment::from_iter([("PATH", path), ("HOME", own_home)]);
         let repo = repo.path().to_owned();
         let work = move || named_issue(&repo, &environment, number);
         let runtime = Builder::new_current_thread().enable_all().build().unwrap();

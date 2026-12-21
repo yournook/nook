@@ -146,6 +146,8 @@ const LAUNCHER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/launcher.sh");
 /// Panics if the files cannot be written, or if `text` is for another shell.
 pub fn write_executable(path: &Path, text: &str) {
     assert!(text.starts_with("#!/bin/sh\n"), "not a sh script: {text}");
+    // A link that leads nowhere would let the real program further on in PATH run.
+    assert!(Path::new(LAUNCHER).exists(), "there is no {LAUNCHER}");
     let mut body = path.as_os_str().to_owned();
     body.push(".body");
     std::fs::write(body, text).expect("script should be written");

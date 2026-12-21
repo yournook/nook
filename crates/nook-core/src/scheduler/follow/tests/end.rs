@@ -193,6 +193,103 @@ async fn a_push_at_the_moment_of_the_merge_is_not_merged() {
 }
 
 #[tokio::test]
+async fn a_commit_from_elsewhere_is_named_and_not_merged() {
+    let fixture = Fixture::ready_to_merge().await;
+    let target = fixture.plan_merge().await.unwrap().target;
+    let other = fixture.commit_to_the_pull_request();
+    fixture.github.set_checks(1, &[("test", Some("SUCCESS"))]);
+    fixture.github.set_reviews(1, &[("r1", "mika", "APPROVED")]);
+
+    let refused = fixture.confirm(target.clone(), MergeMethod::Merge).await;
+
+    let expected = "pull request #1 has commits that no gate checked, \
+                    so merge it at https://github.com/yournook/app/pull/1";
+    assert_eq!(refused.unwrap_err().to_string(), expected);
+    let error = fixture.plan_merge().await.unwrap_err();
+    assert_eq!(error.to_string(), expected);
+    let said = "has other commits, ✓ checks passed";
+    assert_eq!(fixture.readiness(), said);
+    assert_eq!(fixture.problems(), Vec::<String>::new());
+    let status = fixture.status();
+    assert_eq!(status.commit, other);
+    assert_eq!(reviews_said(&status.reviews), "approved by mika");
+    assert_eq!(
+        fixture.details().await.about_other_commits(),
+        Some("no gate checked them, so merge it on GitHub")
+    );
+
+    // What is wrong with it still needs the user.
+    fixture.github.set_checks(1, &[("test", Some("FAILURE"))]);
+    let error = fixture.plan_merge().await.unwrap_err();
+    let failed = "pull request #1 cannot be merged now: CI failed: test";
+    assert_eq!(error.to_string(), failed);
+    assert_eq!(fixture.problems(), ["CI failed: test"]);
+    fixture.github.set_checks(1, &[("test", Some("SUCCESS"))]);
+    fixture.commit_on_github(|clone| {
+        clone.write("code", "theirs\n");
+    });
+    fixture.plan_merge().await.unwrap_err();
+    assert_eq!(fixture.problems(), ["conflicts with main"]);
+
+    assert_eq!(fixture.code_on_main(), "theirs");
+    assert_eq!(fixture.github.merges(), Vec::<serde_json::Value>::new());
+}
+
+/// GitHub answers about each commit that was on the branch before the last push of Nook.
+#[tokio::test]
+async fn right_after_a_push_nook_waits_until_github_names_the_new_commit() {
+    let mut fixture = Fixture::ready_to_merge().await;
+    fixture.round().await;
+    assert_eq!(fixture.readiness(), "✓ ready to merge");
+    let pushed_before = fixture.github.branch("nook/1").unwrap();
+    // Somebody else forces a push, and takes it back.
+    let tree = format!("{pushed_before}^{{tree}}");
+    let author = ["-c", "user.name=Mika", "-c", "user.email=mika@example.com"];
+    let commit = ["commit-tree", &tree, "-m", "Without a parent"];
+    let remote = fixture.github.repository();
+    let forced = nook_test_support::git(&remote, &[&author[..], &commit[..]].concat());
+    fixture.github_names(&forced);
+    fixture.round().await;
+    assert_eq!(fixture.status().commit, forced);
+    fixture.github_names(&pushed_before);
+
+    fixture.talk().await;
+    let task = fixture.say("echo ours > code").await;
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    fixture.push(id(1)).await;
+    let pushed = fixture.github.branch("nook/1").unwrap();
+    assert_ne!(pushed, pushed_before);
+    let target = MergeTarget {
+        repository: "yournook/app".to_owned(),
+        number: 1,
+        base: "main".to_owned(),
+        commit: pushed.clone(),
+    };
+    // GitHub never named this one to Nook, but what Nook pushed has it in it.
+    let never_named = fixture.repo.head();
+
+    for behind in [pushed_before, forced, never_named] {
+        fixture.github_names(&behind);
+        // They do not count for the new commit.
+        fixture.github.set_checks(1, &[("test", Some("SUCCESS"))]);
+        let refused = fixture.confirm(target.clone(), MergeMethod::Merge).await;
+
+        let expected = "pull request #1 cannot be merged now: \
+                        GitHub has not decided about its last commit yet";
+        assert_eq!(refused.unwrap_err().to_string(), expected, "{behind}");
+        assert_eq!(fixture.readiness(), "▸ waits for GitHub", "{behind}");
+        assert_eq!(fixture.status().commit, pushed, "{behind}");
+        assert_eq!(fixture.details().await.about_other_commits(), None);
+    }
+    assert_eq!(fixture.github.merges(), Vec::<serde_json::Value>::new());
+
+    fixture.github_names(&pushed);
+    fixture.github.set_checks(1, &[("test", Some("SUCCESS"))]);
+    fixture.round().await;
+    assert_eq!(fixture.readiness(), "✓ ready to merge");
+}
+
+#[tokio::test]
 async fn the_plan_has_what_the_reviews_say() {
     let fixture = Fixture::ready_to_merge().await;
     fixture.github.set_reviews(1, &[("r1", "mika", "APPROVED")]);

@@ -35,6 +35,10 @@ mod fix;
 
 const LONG: Duration = Duration::from_secs(60);
 
+/// The kinds of the events that Nook pushed, and that GitHub told something new.
+const PUSHED: &str = "pull_request_recorded";
+const NAMED: &str = "pull_request_observed";
+
 /// What the agent runs. Alone, it runs its prompt as a shell script, without what Nook
 /// adds to it and without what was asked before. In a conversation, it records what it was
 /// told and runs the line that the user types.
@@ -239,8 +243,27 @@ impl Fixture {
         commit
     }
 
-    /// Makes the pushes of task 1 look `ago` older, as if that time had passed.
-    fn push_earlier(&self, ago: Duration) {
+    /// Commits to the pull request of task 1 from elsewhere. Returns the commit.
+    fn commit_to_the_pull_request(&self) -> String {
+        let remote = self.github.repository();
+        let remote = remote.to_str().unwrap();
+        let clone = TestRepo::init(self.home.path().join("colleague"));
+        clone.git(&["pull", "-q", remote, "nook/1"]);
+        clone.write("more", "by a person\n");
+        let commit = clone.commit("pushed to the pull request");
+        clone.git(&["push", "-q", remote, "HEAD:nook/1"]);
+        commit
+    }
+
+    /// Lets GitHub name `commit` as the last one of the pull request of task 1.
+    fn github_names(&self, commit: &str) {
+        let remote = self.github.repository();
+        let branch = ["update-ref", "refs/heads/nook/1", commit];
+        nook_test_support::git(&remote, &branch);
+    }
+
+    /// Makes the events of `kind` of task 1 look `ago` older, as if that time had passed.
+    fn make_earlier(&self, kind: &str, ago: Duration) {
         let database = NookDir::new(self.home.nook_dir()).database(&project());
         let database = rusqlite::Connection::open(database).unwrap();
         let ago = ago.as_millis();
@@ -250,7 +273,7 @@ impl Fixture {
                 "BEGIN;
                  DROP TRIGGER events_are_not_updated;
                  UPDATE events SET recorded_at = recorded_at - {ago}
-                     WHERE task_id = 1 AND kind = 'pull_request_recorded';
+                     WHERE task_id = 1 AND kind = '{kind}';
                  CREATE TRIGGER events_are_not_updated BEFORE UPDATE ON events
                  BEGIN
                      SELECT RAISE(ABORT, 'events are append-only');
@@ -357,13 +380,38 @@ async fn a_pull_request_without_checks_is_ready_two_minutes_after_the_push() {
     fixture.round().await;
     assert_eq!(fixture.readiness(), "▸ waits for GitHub");
 
-    fixture.push_earlier(Duration::from_secs(100));
+    fixture.make_earlier(PUSHED, Duration::from_secs(100));
     fixture.round().await;
     assert_eq!(fixture.readiness(), "▸ waits for GitHub");
 
-    fixture.push_earlier(Duration::from_secs(20));
+    fixture.make_earlier(PUSHED, Duration::from_secs(20));
     fixture.round().await;
     assert_eq!(fixture.readiness(), "✓ ready to merge");
+}
+
+/// Nook does not know when it was pushed, only when GitHub first told about it.
+#[tokio::test]
+async fn a_commit_from_elsewhere_without_checks_has_none_two_minutes_after_github_named_it() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.commit_to_the_pull_request();
+    fixture.make_earlier(PUSHED, Duration::from_secs(600));
+    let waits = "has other commits, ▸ waits for GitHub";
+    fixture.round().await;
+    assert_eq!(fixture.readiness(), waits);
+
+    fixture.make_earlier(NAMED, Duration::from_secs(100));
+    fixture.round().await;
+    assert_eq!(fixture.readiness(), waits);
+
+    // What GitHub says meanwhile does not start the time again.
+    fixture.github.set_draft(1, true);
+    fixture.round().await;
+    assert_eq!(fixture.readiness(), format!("{waits}, draft"));
+    fixture.github.set_draft(1, false);
+
+    fixture.make_earlier(NAMED, Duration::from_secs(20));
+    fixture.round().await;
+    assert_eq!(fixture.readiness(), "has other commits");
 }
 
 #[tokio::test]

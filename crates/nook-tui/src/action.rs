@@ -10,6 +10,7 @@ use nook_core::task::TaskState;
 use nook_core::transition::{Trigger, transitions};
 use ratatui::crossterm::event::KeyCode;
 
+use crate::card::has_other_commits;
 use crate::parts::Button;
 use crate::theme::Hue;
 
@@ -152,6 +153,9 @@ impl Action {
         let waits = Self::Close.is_possible(overview) && !Self::Merge.is_possible(overview);
         let name = if is_small {
             "no merge"
+        } else if has_other_commits(overview) {
+            // Nook does not merge them later either.
+            "Merge, not here"
         } else {
             "Merge, not yet"
         };

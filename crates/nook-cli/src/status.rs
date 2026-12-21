@@ -243,6 +243,9 @@ fn pull_request_facts(details: &TaskDetails) -> Vec<(&'static str, String)> {
     let facts = [
         open.map(|open| ("pull request", open.url.clone())),
         status.map(|status| ("on GitHub", line(status))),
+        details
+            .about_other_commits()
+            .map(|said| ("other commits", said.to_owned())),
         unreachable.map(|unreachable| ("no answer", unreachable.detail.clone())),
         details.push_failed.as_ref().map(|failed| {
             let name = if open.is_some() {

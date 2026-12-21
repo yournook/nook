@@ -117,7 +117,7 @@ const CARD: Page = Page {
             colored("✓", "done", Hue::Green),
             colored("✗ !", "did not pass, or had an error", Hue::Red),
             colored("· -", "not yet, or not needed", Hue::Dim),
-            colored("·", "a rule of GitHub stops the merge", Hue::Yellow),
+            colored("·", "no merge: a rule, or other commits", Hue::Yellow),
         ],
         &[
             says("▌ ▸", "In front of a row: it is chosen."),

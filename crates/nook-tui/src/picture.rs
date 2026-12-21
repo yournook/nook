@@ -25,10 +25,10 @@ use crate::fixtures::{
     failed_and_in_conflict, first_try, github, give_results, in_state, last_gate_waits,
     like_the_design, like_the_design_and_quiet, like_the_design_and_run_again,
     like_the_design_with_pull_requests, main_moved_on, managing, mika_asks_for_changes, no_plan,
-    no_project, note_screens, open, press_keys, pull_request, pull_request_of_a_retry, put,
-    ready_pull_requests, render, results, review_details, second_gate_failed,
-    talking_like_the_design, tell, test_fails_on_github, text_like_the_design, third_gate_runs,
-    usage, verifying, waits_for_the_user, with_check, with_review,
+    no_project, note_screens, open, other_commits, press_keys, pull_request,
+    pull_request_of_a_retry, put, ready_pull_requests, render, results, review_details,
+    second_gate_failed, talking_like_the_design, tell, test_fails_on_github, text_like_the_design,
+    third_gate_runs, usage, verifying, waits_for_the_user, with_check, with_review,
 };
 use crate::parts::control;
 use crate::reader::{Results, Source};
@@ -206,6 +206,11 @@ fn pull_request_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str,
             let running = PullRequestCheckOutcome::Running;
             with_check(github(), "test", running)
         }),
+        details("details-pull-request-other-commits", other_commits()),
+        (
+            "details-pull-request-other-commits-merge",
+            fix(other_commits(), "m"),
+        ),
         ("merge", fix(approved(), "m")),
         ("close", fix(approved(), "XAnother way is better.")),
         ("show-pull-request", fix(approved(), "P")),

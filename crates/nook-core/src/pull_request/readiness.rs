@@ -2,13 +2,19 @@
 //!
 //! [`readiness`] is the only place that decides it. The card, the details, and
 //! `nook status` all say it in the words of [`Open`].
+//!
+//! GitHub can name another commit than the one that Nook pushed last. Either it has not
+//! noticed that push yet, or somebody else pushed. The two are told apart when the answer
+//! arrives, with the help of [`was_there_before_the_last_push`]. A status that is recorded
+//! with another commit is therefore always about commits that Nook did not push.
 
 use std::fmt;
 
 use super::status::{
-    Mergeability, Problem, PullRequestCheckOutcome, PullRequestStatus, Rules, problems,
+    Mergeability, Problem, PullRequestCheckOutcome, PullRequestState, PullRequestStatus, Rules,
+    problems,
 };
-use crate::event::PullRequest;
+use crate::event::{Event, PullRequest, RecordedEvent};
 use crate::task::TaskState;
 
 /// How far the pull request of a task is.
@@ -39,7 +45,7 @@ pub struct Open<'a> {
 pub enum Checks {
     /// One of them runs.
     Run,
-    /// GitHub has not decided yet about the last commit that Nook pushed.
+    /// GitHub has not decided yet about the last commit.
     Undecided,
     /// Every one passed or was skipped.
     Passed,
@@ -47,9 +53,12 @@ pub enum Checks {
     None,
 }
 
-/// What stops GitHub from merging a pull request, though nothing is wrong with it.
+/// What stops the merge of a pull request, though nothing is wrong with it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Stop<'a> {
+    /// Its branch on GitHub has commits that Nook did not push, so no gate checked them.
+    /// GitHub may merge it, but Nook does not. It is always the first of the stops.
+    OtherCommits,
     /// It is a draft.
     Draft,
     /// The repository requires an approval that it does not have.
@@ -61,7 +70,7 @@ pub enum Stop<'a> {
 }
 
 impl Open<'_> {
-    /// Whether GitHub merges it now.
+    /// Whether Nook can let GitHub merge it now.
     #[must_use]
     pub fn can_be_merged(&self) -> bool {
         self.stops.is_empty() && matches!(self.checks, Checks::Passed | Checks::None)
@@ -71,6 +80,12 @@ impl Open<'_> {
     #[must_use]
     pub fn waits(&self) -> bool {
         matches!(self.checks, Checks::Run | Checks::Undecided)
+    }
+
+    /// Whether it has commits that Nook did not push.
+    #[must_use]
+    pub fn has_other_commits(&self) -> bool {
+        self.stops.first() == Some(&Stop::OtherCommits)
     }
 }
 
@@ -85,8 +100,10 @@ impl fmt::Display for Open<'_> {
             // It has no checks that could have passed.
             Checks::None => None,
         };
-        let stops = self.stops.iter().map(ToString::to_string);
-        let words: Vec<String> = checks.map(str::to_owned).into_iter().chain(stops).collect();
+        let mut words: Vec<String> = self.stops.iter().map(ToString::to_string).collect();
+        // The checks are those of the other commits, and a narrow card cuts the end.
+        let at = usize::from(self.has_other_commits());
+        words.splice(at..at, checks.map(str::to_owned));
         f.write_str(&words.join(", "))
     }
 }
@@ -94,6 +111,7 @@ impl fmt::Display for Open<'_> {
 impl fmt::Display for Stop<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::OtherCommits => f.write_str("has other commits"),
             Self::Draft => f.write_str("draft"),
             Self::NeedsApproval => f.write_str("needs an approval"),
             Self::Behind(base) => write!(f, "behind {base}"),
@@ -103,7 +121,6 @@ impl fmt::Display for Stop<'_> {
 }
 
 /// How far `pull_request` is, from what GitHub said last. `commit` is that of the task.
-/// What GitHub says counts only for the last commit that Nook pushed.
 pub(crate) fn readiness<'a>(
     state: TaskState,
     commit: Option<&str>,
@@ -132,13 +149,11 @@ pub(crate) fn readiness<'a>(
             stops: Vec::new(),
         });
     };
-    let is_last = status.commit == pull_request.commit;
     let runs = status
         .checks
         .iter()
         .any(|check| check.outcome == PullRequestCheckOutcome::Running);
-    let is_decided = is_last
-        && status.checks_registered
+    let is_decided = status.checks_registered
         && status.mergeability != Mergeability::Unknown
         && status.rules != Rules::Unknown;
     let checks = if runs {
@@ -151,11 +166,13 @@ pub(crate) fn readiness<'a>(
         Checks::Passed
     };
     let mut stops = Vec::new();
+    if has_other_commits(pull_request, status) {
+        stops.push(Stop::OtherCommits);
+    }
     if status.is_draft {
         stops.push(Stop::Draft);
     }
     match status.rules {
-        _ if !is_last => {}
         Rules::NeedsApproval => stops.push(Stop::NeedsApproval),
         Rules::Behind => stops.push(Stop::Behind(&status.base)),
         // A check that is required and runs blocks it too, and is shown as running.
@@ -165,14 +182,51 @@ pub(crate) fn readiness<'a>(
     Readiness::Open(Open { checks, stops })
 }
 
+/// Whether `pull_request` is open and its branch has commits that Nook did not push.
+fn has_other_commits(pull_request: &PullRequest, status: &PullRequestStatus) -> bool {
+    status.state == PullRequestState::Open && status.commit != pull_request.commit
+}
+
+/// What the user has to know about the commits of `pull_request` that Nook did not push, if
+/// it has some, and what they can do unless something is wrong with it.
+pub(crate) fn about_other_commits(
+    readiness: &Readiness<'_>,
+    pull_request: Option<&PullRequest>,
+    status: Option<&PullRequestStatus>,
+) -> Option<&'static str> {
+    if !has_other_commits(pull_request?, status?) {
+        return None;
+    }
+    match readiness {
+        Readiness::Open(_) => Some("no gate checked them, so merge it on GitHub"),
+        Readiness::NeedsYou(_) => Some("no gate checked them"),
+        Readiness::NotPushed | Readiness::Merged => None,
+    }
+}
+
+/// Whether `commit` was on the branch on GitHub before the last push of Nook, as far as the
+/// `events` of the task say: Nook pushed it, or GitHub named it last before that push.
+pub(crate) fn was_there_before_the_last_push(events: &[RecordedEvent], commit: &str) -> bool {
+    let mut named = None;
+    let mut named_before_push = None;
+    for recorded in events {
+        match &recorded.event {
+            Event::PullRequestRecorded(pushed) if pushed.commit == commit => return true,
+            Event::PullRequestRecorded(_) => named_before_push = named,
+            Event::PullRequestObserved(status) => named = Some(status.commit.as_str()),
+            _ => {}
+        }
+    }
+    named_before_push == Some(commit)
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::{Duration, UNIX_EPOCH};
 
     use super::*;
-    use crate::pull_request::{
-        Conflict, PullRequestCheck, PullRequestState, Review, ReviewVerdict,
-    };
+    use crate::pull_request::{Conflict, PullRequestCheck, Review, ReviewVerdict};
+    use crate::task::TaskId;
 
     fn pull_request() -> PullRequest {
         PullRequest {
@@ -313,13 +367,14 @@ mod tests {
             ..decided()
         };
         assert_eq!(said(&rules), waits);
-        // What GitHub says about another commit does not count, not even its rules.
+        // What GitHub says about an earlier commit does not count, not even its rules.
         let older = PullRequestStatus {
             commit: "01d".to_owned(),
             rules: Rules::Behind,
             ..decided()
         };
         let older = with_check(older, PullRequestCheckOutcome::Passed);
+        let older = older.before_checks("c0de".to_owned());
         assert_eq!(said(&older), waits);
         // A draft is one whatever the commit is.
         let draft = PullRequestStatus {
@@ -458,19 +513,147 @@ mod tests {
     #[test]
     fn a_commit_without_checks_has_none_two_minutes_after_the_push() {
         let pushed = UNIX_EPOCH + Duration::from_secs(1000);
-        let settled = |commit: &str, waited: u64| {
+        let settled = |now| {
             let mut status = decided().before_checks("c0de".to_owned());
-            status.settle_checks(commit, pushed, pushed + Duration::from_secs(waited));
+            status.settle_checks(pushed, now);
             status.checks_registered
         };
-        assert!(!settled("c0de", 0));
-        assert!(!settled("c0de", 119));
-        assert!(settled("c0de", 120));
-        // GitHub has not told about the commit that Nook pushed yet.
-        assert!(!settled("f00d", 600));
+        assert!(!settled(pushed));
+        assert!(!settled(pushed + Duration::from_secs(119)));
+        assert!(settled(pushed + Duration::from_secs(120)));
         // A clock that went back.
-        let mut status = decided().before_checks("c0de".to_owned());
-        status.settle_checks("c0de", pushed, pushed - Duration::from_secs(600));
-        assert!(!status.checks_registered);
+        assert!(!settled(pushed - Duration::from_secs(600)));
+    }
+
+    /// `status`, but about a commit that Nook did not push.
+    fn elsewhere(status: PullRequestStatus) -> PullRequestStatus {
+        PullRequestStatus {
+            commit: "f00d".to_owned(),
+            ..status
+        }
+    }
+
+    #[test]
+    fn commits_from_elsewhere_are_named_first_and_stop_the_merge() {
+        use PullRequestCheckOutcome::{Passed, Running};
+        let rules = |rules| PullRequestStatus { rules, ..decided() };
+        let draft = PullRequestStatus {
+            is_draft: true,
+            ..rules(Rules::NeedsApproval)
+        };
+        let unregistered = PullRequestStatus {
+            checks_registered: false,
+            ..decided()
+        };
+        let cases = [
+            (
+                with_check(decided(), Passed),
+                "has other commits, ✓ checks passed",
+                false,
+            ),
+            (decided(), "has other commits", false),
+            (
+                with_check(decided(), Running),
+                "has other commits, ▸ checks run",
+                true,
+            ),
+            (unregistered, "has other commits, ▸ waits for GitHub", true),
+            (
+                with_check(rules(Rules::Behind), Passed),
+                "has other commits, ✓ checks passed, behind main",
+                false,
+            ),
+            (draft, "has other commits, draft, needs an approval", false),
+        ];
+        for (status, words, waits) in cases {
+            let status = elsewhere(status);
+            assert_eq!(said(&status), words);
+            let open = open(&status);
+            assert!(open.has_other_commits(), "{words}");
+            assert!(!open.can_be_merged(), "{words}");
+            assert_eq!(open.waits(), waits, "{words}");
+        }
+        // Another stop is no such commit.
+        assert!(!open(&rules(Rules::Behind)).has_other_commits());
+        assert!(!open(&decided()).has_other_commits());
+    }
+
+    #[test]
+    fn something_wrong_with_commits_from_elsewhere_needs_the_user() {
+        let failed = with_check(decided(), PullRequestCheckOutcome::Failed);
+        let failed = elsewhere(failed);
+        let Readiness::NeedsYou(problems) = of(&failed) else {
+            panic!("{:?}", of(&failed))
+        };
+        let words: Vec<String> = problems.iter().map(ToString::to_string).collect();
+        assert_eq!(words, ["CI failed: test"]);
+    }
+
+    #[test]
+    fn the_user_learns_what_to_do_about_commits_from_elsewhere() {
+        let pull_request = pull_request();
+        let about = |state, status: Option<&PullRequestStatus>| {
+            let readiness = readiness(state, Some("c0de"), Some(&pull_request), status);
+            about_other_commits(&readiness, Some(&pull_request), status)
+        };
+        let other = elsewhere(decided());
+        assert_eq!(
+            about(TaskState::Passed, Some(&other)),
+            Some("no gate checked them, so merge it on GitHub")
+        );
+        // It cannot be merged there either.
+        let failed = with_check(other.clone(), PullRequestCheckOutcome::Failed);
+        assert_eq!(
+            about(TaskState::Passed, Some(&failed)),
+            Some("no gate checked them")
+        );
+        assert_eq!(about(TaskState::Passed, Some(&decided())), None);
+        assert_eq!(about(TaskState::Passed, None), None);
+        assert_eq!(about(TaskState::Running, Some(&other)), None);
+        assert_eq!(about(TaskState::Merged, Some(&other)), None);
+        let closed = PullRequestStatus {
+            state: PullRequestState::Closed,
+            ..other
+        };
+        assert_eq!(about(TaskState::Passed, Some(&closed)), None);
+    }
+
+    #[test]
+    fn github_is_behind_if_it_names_what_was_there_before_the_last_push() {
+        let pushed = |commit: &str| {
+            Event::PullRequestRecorded(PullRequest {
+                commit: commit.to_owned(),
+                ..pull_request()
+            })
+        };
+        let named = |commit: &str| {
+            Event::PullRequestObserved(Box::new(PullRequestStatus {
+                commit: commit.to_owned(),
+                ..decided()
+            }))
+        };
+        let history = [
+            pushed("1"),
+            named("early"),
+            named("before"),
+            pushed("2"),
+            named("after"),
+        ];
+        let history: Vec<RecordedEvent> = (1..)
+            .zip(history)
+            .map(|(seq, event)| RecordedEvent {
+                seq,
+                task: TaskId::new(1).expect("the ID is valid"),
+                recorded_at: UNIX_EPOCH,
+                event,
+            })
+            .collect();
+        let was_there = |commit| was_there_before_the_last_push(&history, commit);
+        assert!(was_there("1"));
+        assert!(was_there("2"));
+        assert!(was_there("before"));
+        assert!(!was_there("early"));
+        assert!(!was_there("after"));
+        assert!(!was_there("unknown"));
     }
 }

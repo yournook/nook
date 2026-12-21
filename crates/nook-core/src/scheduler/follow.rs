@@ -338,16 +338,20 @@ impl Round<'_> {
         mut status: PullRequestStatus,
     ) -> Result<(), Error> {
         let known = task.pull_request_status.as_ref();
-        if status.state == PullRequestState::Open && self.is_behind(&status, pull_request)? {
+        if status.state == PullRequestState::Open && self.is_behind(task, &status, pull_request)? {
             status = status.before_checks(pull_request.commit.clone());
         }
         if let Some(known) = known {
             status = status.after(known);
         }
         if !status.checks_registered {
-            let pushed =
-                self.last_recorded(task, |event| matches!(event, Event::PullRequestRecorded(_)))?;
-            status.settle_checks(&pull_request.commit, pushed, SystemTime::now());
+            let now = SystemTime::now();
+            let since = if status.commit == pull_request.commit {
+                self.last_recorded(task, |event| matches!(event, Event::PullRequestRecorded(_)))?
+            } else {
+                self.first_named(task, &status.commit)?.unwrap_or(now)
+            };
+            status.settle_checks(since, now);
         }
         self.find_conflict(&mut status, known);
         self.keep_logs(github, task.id, &mut status, known);
@@ -364,11 +368,36 @@ impl Round<'_> {
             .record_about_pull_request(task.id, pull_request, event)
     }
 
-    /// Whether GitHub has not noticed the last push yet.
-    fn is_behind(&self, status: &PullRequestStatus, open: &PullRequest) -> Result<bool, Error> {
-        Ok(status.commit != open.commit
-            && has_commit(self.repo, &status.commit)?
-            && is_ancestor(self.repo, &status.commit, &open.commit)?)
+    /// When GitHub first named `commit` as the last one of the pull request of `task`.
+    fn first_named(&self, task: &Task, commit: &str) -> Result<Option<SystemTime>, Error> {
+        let events = self.store.events(task.id)?;
+        let first = events.iter().find(|recorded| {
+            matches!(&recorded.event, Event::PullRequestObserved(status) if status.commit == commit)
+        });
+        Ok(first.map(|recorded| recorded.recorded_at))
+    }
+
+    /// Whether GitHub has not noticed the last push yet, and names a commit that was there
+    /// before it. Any other commit is one that Nook did not push.
+    ///
+    /// Nook never forces a push, so what it pushed has that commit in it, also if GitHub
+    /// never named it. Only if somebody else has forced a push, the events have to tell.
+    fn is_behind(
+        &self,
+        task: &Task,
+        status: &PullRequestStatus,
+        open: &PullRequest,
+    ) -> Result<bool, Error> {
+        let commit = &status.commit;
+        if *commit == open.commit {
+            return Ok(false);
+        }
+        if has_commit(self.repo, commit)? && is_ancestor(self.repo, commit, &open.commit)? {
+            return Ok(true);
+        }
+        let events = self.store.events(task.id)?;
+        let was_there = pull_request::was_there_before_the_last_push(&events, commit);
+        Ok(was_there)
     }
 
     /// Finds the files in conflict, and gets the commit that has to be merged, so that the

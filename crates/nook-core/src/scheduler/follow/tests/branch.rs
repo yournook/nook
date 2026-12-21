@@ -126,13 +126,7 @@ async fn changes_that_were_not_committed_are_kept_on_the_branch() {
 async fn the_branch_is_kept_if_the_pull_request_was_merged_with_another_commit() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
     let local = fixture.local_branch().unwrap();
-    let remote = fixture.github.repository();
-    let remote = remote.to_str().unwrap();
-    let clone = TestRepo::init(fixture.home.path().join("clone"));
-    clone.git(&["pull", "-q", remote, "nook/1"]);
-    clone.write("more", "by a person\n");
-    let merged = clone.commit("pushed to the pull request");
-    clone.git(&["push", "-q", remote, "HEAD:nook/1"]);
+    let merged = fixture.commit_to_the_pull_request();
 
     let reason = fixture.merge().await;
 

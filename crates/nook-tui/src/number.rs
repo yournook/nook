@@ -228,6 +228,7 @@ impl App {
                     status: overview.pull_request_status.as_ref(),
                     problems: overview.pull_request_problems(),
                     readiness: overview.pull_request_readiness(),
+                    other_commits: overview.about_other_commits(),
                     issue: overview.issue.as_ref(),
                     branch: &overview.task.branch,
                     commits: 0,
@@ -467,10 +468,10 @@ mod tests {
     use crate::card;
     use crate::fixtures::{
         LANGUAGES, app, controls, github, issue, like_the_design,
-        like_the_design_with_pull_requests, mika_asks_for_changes, note, now, observe, open, plan,
-        press_keys, pull_request, put, render, review_details, talk_to, talking_like_the_design,
-        task, tell, text, text_like_the_design, unreachable_for, with_a_note, with_check,
-        with_comment, with_status,
+        like_the_design_with_pull_requests, mika_asks_for_changes, note, now, observe, open,
+        other_commits, plan, press_keys, pull_request, put, render, review_details, talk_to,
+        talking_like_the_design, task, tell, text, text_like_the_design, unreachable_for,
+        with_a_note, with_check, with_comment, with_status,
     };
     use crate::parts::control;
     use crate::session::What;
@@ -1337,6 +1338,19 @@ mod tests {
         ] {
             let mut app = with_text(body, WIDE);
             assert_eq!(row(&mut app, WIDE, 4), says);
+        }
+    }
+
+    #[test]
+    fn it_says_that_the_pull_request_has_commits_that_nook_did_not_push() {
+        let mut app = board_of(with_status(1, other_commits(), 60), WIDE);
+        press(&mut app, KeyCode::Char('P'));
+        let shown = screen(&mut app, WIDE);
+        for says in [
+            "has other commits, ✓ checks passed, nook/1 into main",
+            "other commits     no gate checked them, so merge it on GitHub",
+        ] {
+            assert!(shown.contains(says), "no {says:?} on:\n{shown}");
         }
     }
 

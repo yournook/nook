@@ -46,8 +46,9 @@ pub struct PullRequestStatus {
     #[serde(default)]
     pub rules: Rules,
     /// Whether GitHub has registered the checks of `commit`: it lists one, or it had
-    /// [`CHECKS_REGISTERED_WITHIN`] after the push to do so. Until then, a commit without
-    /// checks may only not have them yet.
+    /// [`CHECKS_REGISTERED_WITHIN`] to do so after the push, or after it first named a commit
+    /// that Nook did not push. Until then, a commit without checks may only not have them
+    /// yet.
     #[serde(default)]
     pub checks_registered: bool,
 }
@@ -279,11 +280,11 @@ impl PullRequestStatus {
         }
     }
 
-    /// Counts the checks of `commit` as registered if GitHub had long enough for it
-    /// between `pushed`, when Nook pushed the commit, and `now`.
-    pub(crate) fn settle_checks(&mut self, commit: &str, pushed: SystemTime, now: SystemTime) {
-        let waited = now.duration_since(pushed).unwrap_or_default();
-        if self.commit == commit && waited >= CHECKS_REGISTERED_WITHIN {
+    /// Counts the checks of the commit as registered if GitHub had long enough for it
+    /// between `since`, when it got the commit as far as Nook knows, and `now`.
+    pub(crate) fn settle_checks(&mut self, since: SystemTime, now: SystemTime) {
+        let waited = now.duration_since(since).unwrap_or_default();
+        if waited >= CHECKS_REGISTERED_WITHIN {
             self.checks_registered = true;
         }
     }

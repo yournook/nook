@@ -460,6 +460,17 @@ pub(crate) fn github() -> PullRequestStatus {
     }
 }
 
+/// What GitHub says of pull request 40 after somebody else pushed a commit to it, whose
+/// check passed and which was approved.
+pub(crate) fn other_commits() -> PullRequestStatus {
+    let theirs = PullRequestStatus {
+        commit: "f00d".to_owned(),
+        ..github()
+    };
+    let passed = with_check(theirs, "test", PullRequestCheckOutcome::Passed);
+    with_review(passed, "mika", ReviewVerdict::Approved, false)
+}
+
 /// `status` with a check of this `outcome`.
 pub(crate) fn with_check(
     mut status: PullRequestStatus,
@@ -1883,6 +1894,7 @@ pub(crate) fn ready_pull_requests() -> Vec<TaskOverview> {
         ready(33, "Update the changelog", 214, pushed),
         ready(34, "Remove the unused flags", 215, draft),
         ready(35, "Add rate limiting", 216, approval),
+        ready(37, "Export the audit log", 217, other_commits()),
         again,
     ]
 }

@@ -24,7 +24,7 @@ use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 
 use crate::asked;
-use crate::card::{mark, reason, waits_on_pull_request};
+use crate::card::{has_other_commits, mark, reason, waits_on_pull_request};
 use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
 use crate::motion::Mark;
 use crate::number::Numbered;
@@ -749,6 +749,9 @@ fn next_for_pull_request(overview: &TaskOverview) -> String {
             Some(_) if can_push => "next: a push to the pull request".to_owned(),
             None if can_push => "next: a pull request".to_owned(),
             Some(_) if overview.pull_request_to_merge().is_ok() => "m merges it".to_owned(),
+            Some(_) if has_other_commits(overview) => {
+                "O opens GitHub, to merge it there".to_owned()
+            }
             Some(_) => "it cannot be merged yet".to_owned(),
             None => String::new(),
         },
@@ -997,6 +1000,7 @@ fn pull_request(results: &Results, open: &PullRequest) -> Section {
         status: details.pull_request_status.as_ref(),
         problems,
         readiness: details.pull_request_readiness(),
+        other_commits: details.about_other_commits(),
         issue: details.issue.as_ref(),
         branch: &details.task.branch,
         commits: results.commits.as_ref().map_or(0, Vec::len),
@@ -1021,6 +1025,8 @@ pub(crate) struct KnownPullRequest<'a> {
     pub(crate) status: Option<&'a PullRequestStatus>,
     pub(crate) problems: Vec<Problem<'a>>,
     pub(crate) readiness: Readiness<'a>,
+    /// What the user has to know about commits that Nook did not push.
+    pub(crate) other_commits: Option<&'static str>,
     /// The issue that it closes.
     pub(crate) issue: Option<&'a Issue>,
     pub(crate) branch: &'a str,
@@ -1043,7 +1049,7 @@ pub(crate) fn pull_request_text(known: &KnownPullRequest<'_>) -> Vec<(LineKind, 
         lines.push(state_line(known, status));
         lines.extend(closes);
         lines.push(blank());
-        lines.extend(review_lines(status));
+        lines.extend(review_lines(status, known.other_commits));
         for comment in &status.comments {
             lines.push(blank());
             lines.extend(comment_lines(comment));
@@ -1084,8 +1090,12 @@ fn state_line(known: &KnownPullRequest<'_>, status: &PullRequestStatus) -> (Line
     (kind, one_line(&text))
 }
 
-/// The checks, the review, and the conflict of a pull request.
-fn review_lines(status: &PullRequestStatus) -> Vec<(LineKind, String)> {
+/// What is said about `other_commits`, then the checks, the review, and the conflict of a
+/// pull request.
+fn review_lines(
+    status: &PullRequestStatus,
+    other_commits: Option<&str>,
+) -> Vec<(LineKind, String)> {
     use LineKind::{Failure, Plain, Quiet, Waits};
     // The names are in a column of their own.
     let row = |name: &str, text: &str| format!("{name:<18}{text}");
@@ -1099,10 +1109,12 @@ fn review_lines(status: &PullRequestStatus) -> Vec<(LineKind, String)> {
         .checks
         .iter()
         .any(|check| check.outcome.counts_as_failed());
-    let mut lines = vec![(
+    let other = other_commits.map(|said| (Plain, row("other commits", said)));
+    let mut lines: Vec<_> = other.into_iter().collect();
+    lines.push((
         if has_failed { Failure } else { Plain },
         row("checks on GitHub", &checks),
-    )];
+    ));
     for check in status
         .checks
         .iter()
@@ -1507,10 +1519,10 @@ mod tests {
     use crate::fixtures::{
         LANGUAGES, act, agent_run, answer, app, asked_in, changed, checked, conflicting, controls,
         did_not_finish, github, give_results, in_state, log, lose_github, mika_asks_for_changes,
-        named, note, observe, open, press_keys, put, render, results, second_gate_failed,
-        several_signals, signal, task, test_fails_on_github, text, third_gate_runs, timed_out,
-        unfinished, verifying, waits_for_the_user, with_a_note, with_check, with_comment, with_log,
-        with_review, with_status, without_names,
+        named, note, observe, open, other_commits, press_keys, put, render, results,
+        second_gate_failed, several_signals, signal, task, test_fails_on_github, text,
+        third_gate_runs, timed_out, unfinished, verifying, waits_for_the_user, with_a_note,
+        with_check, with_comment, with_log, with_review, with_status, without_names,
     };
     use crate::reader::{Piece, Read, Results, Source};
     use crate::theme::Scheme;
@@ -2658,6 +2670,33 @@ mod tests {
             "{status}"
         );
         assert!(steps.ends_with("  m merges it"), "{steps}");
+
+        let mut app = of_pull_request(with_status(1, other_commits(), 60));
+        let [steps, status] = header(&mut app);
+        let state = "✓ ready  PR #40 has other commits, ✓ checks passed";
+        assert!(status.starts_with(state), "{status}");
+        let next = "  O opens GitHub, to merge it there";
+        assert!(steps.ends_with(next), "{steps}");
+    }
+
+    #[test]
+    fn the_text_of_a_pull_request_with_other_commits_says_what_to_do_and_what_github_says() {
+        let mut app = of_pull_request(with_status(1, other_commits(), 60));
+        let shown = screen(&mut app);
+        for text in [
+            "other commits     no gate checked them, so merge it on GitHub",
+            "checks on GitHub  ✓ test",
+            "review            approved by mika",
+        ] {
+            assert!(shown.contains(text), "{text:?} is not on\n{shown}");
+        }
+
+        let failed = with_check(other_commits(), "lint", PullRequestCheckOutcome::Failed);
+        let mut app = of_pull_request(with_status(1, failed, 60));
+        let shown = screen(&mut app);
+        let row = |line: &&str| line.contains("other commits     no gate checked them");
+        let row = shown.lines().find(row).expect(&shown);
+        assert!(!row.contains("merge it"), "{row}");
     }
 
     #[test]

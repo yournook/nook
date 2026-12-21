@@ -233,6 +233,15 @@ fn passed_reason(overview: &TaskOverview, now: SystemTime, names_pull_request: b
     text
 }
 
+/// Whether nothing is wrong with the pull request of the task, but it has commits that Nook
+/// did not push and does not merge.
+pub(crate) fn has_other_commits(overview: &TaskOverview) -> bool {
+    matches!(
+        overview.pull_request_readiness(),
+        Readiness::Open(open) if open.has_other_commits()
+    )
+}
+
 /// Whether the agent was to fix the Passed task and changed nothing.
 fn changed_nothing(overview: &TaskOverview) -> bool {
     overview.previous_state == Some(TaskState::Running) && !overview.interactive
@@ -242,7 +251,8 @@ fn changed_nothing(overview: &TaskOverview) -> bool {
 /// Each step has a mark.
 pub(crate) struct Progress {
     steps: [(Mark, &'static str); 4],
-    /// Whether a rule of GitHub stops the merge of the pull request.
+    /// Whether a rule of GitHub or a commit that Nook did not push stops the merge of the
+    /// pull request.
     is_stopped: bool,
     /// The number of the pull request of the task, if it has one.
     number: Option<u64>,
@@ -456,8 +466,8 @@ mod tests {
     use crate::app::Group;
     use crate::canvas::Canvas;
     use crate::fixtures::{
-        LANGUAGES, conflicting, github, in_state, now, pull_request, quiet_for, task,
-        unreachable_for, verifying, waiting, waits_for_the_user, with_check, with_review,
+        LANGUAGES, conflicting, github, in_state, now, other_commits, pull_request, quiet_for,
+        task, unreachable_for, verifying, waiting, waits_for_the_user, with_check, with_review,
         with_status,
     };
     use crate::motion::{Mark, Motion};
@@ -1031,6 +1041,19 @@ mod tests {
                 "✓PR",
                 Hue::Green,
             ),
+            // Somebody else pushed to it, so GitHub may merge it but Nook does not.
+            (
+                other_commits(),
+                "PR #40 has other commits, ✓ checks passed",
+                "·PR",
+                Hue::Yellow,
+            ),
+            (
+                with_check(other_commits(), "lint", Running),
+                "PR #40 has other commits, ▸ checks run",
+                "▸PR",
+                Hue::Blue,
+            ),
         ];
         for (status, says, step, hue) in cases {
             let overview = with_status(1, status, 60);
@@ -1080,16 +1103,15 @@ mod tests {
     #[test]
     fn the_checks_have_not_passed_while_github_has_not_answered_for_the_last_commit() {
         let passed = with_check(github(), "test", PullRequestCheckOutcome::Passed);
-        // What GitHub says is about the commit before the one that Nook pushed last.
-        let older = PullRequestStatus {
-            commit: "01d".to_owned(),
-            ..passed.clone()
-        };
         let unregistered = PullRequestStatus {
             checks_registered: false,
             ..github()
         };
-        for status in [older, unregistered] {
+        let undecided = PullRequestStatus {
+            mergeability: Mergeability::Unknown,
+            ..passed
+        };
+        for status in [unregistered, undecided] {
             let overview = with_status(1, status, 60);
             let said = reason(&overview, now());
             assert_eq!(said, "PR #40 ▸ waits for GitHub");
@@ -1258,6 +1280,14 @@ mod tests {
             (14, "│ PR #40 ✓ … │"),
         ] {
             assert_eq!(card(&overview, w)[2], expected, "{w}");
+        }
+        // That it has other commits comes first, so the checks are cut.
+        let other = with_status(1, other_commits(), 60);
+        for (w, expected) in [
+            (29, "│ PR #40 has other commits… │"),
+            (28, "│ PR #40 has other commit… │"),
+        ] {
+            assert_eq!(card(&other, w)[2], expected, "{w}");
         }
         // Without the number, they fit in 16 columns.
         for room in 0..40 {

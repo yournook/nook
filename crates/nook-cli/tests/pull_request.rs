@@ -368,6 +368,36 @@ fn a_failed_check_stops_the_merge_command_and_the_key() {
 }
 
 #[test]
+fn a_commit_from_elsewhere_is_said_everywhere_and_not_merged() {
+    let fixture = Fixture::new();
+    let _stop = fixture.with_checked_pull_request("SUCCESS");
+    let remote = fixture.github.repository();
+    let tree = git(&remote, &["rev-parse", "nook/1^{tree}"]);
+    let commit = ["commit-tree", &tree, "-p", "nook/1", "-m", "Theirs"];
+    let theirs = git(&remote, &commit);
+    git(&remote, &["update-ref", "refs/heads/nook/1", &theirs]);
+    fixture.github.set_checks(1, &[("test", Some("SUCCESS"))]);
+
+    let says = "ull request #1 has commits that no gate checked, \
+                so merge it at https://github.com/yournook/app/pull/1";
+    let why = fixture.refused(&["task", "merge", "1", "--pr", "1"]);
+    assert!(why.contains(says), "{why}");
+
+    let status = fixture.nook(&["status", "1"]);
+    let facts = "
+  on GitHub      has other commits, ✓ checks passed
+  other commits  no gate checked them, so merge it on GitHub
+";
+    assert!(status.contains(facts), "{status}");
+
+    let terminal = fixture.terminal();
+    terminal.wait_for_text(LONG, "PR #1 has other commits");
+    terminal.send(b"m");
+    terminal.wait_for_text(LONG, says);
+    fixture.assert_nothing_merged();
+}
+
+#[test]
 fn the_command_closes_the_pull_request_with_the_reason_as_a_comment() {
     let fixture = Fixture::new();
     let _stop = fixture.passed();

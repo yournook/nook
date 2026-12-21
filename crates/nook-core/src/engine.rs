@@ -105,6 +105,8 @@ pub enum Command {
     },
     /// Lists the open issues of the repository, as [`Scheduler::open_issues`] does.
     ListIssues { project: ProjectName },
+    /// Reads one issue of the repository, as [`Scheduler::named_issue`] does.
+    ReadIssue { project: ProjectName, number: u64 },
     /// Finds out what opening a pull request would do, as
     /// [`Scheduler::plan_pull_request`] does.
     PlanPullRequest { project: ProjectName, task: TaskId },
@@ -363,6 +365,10 @@ impl Engine {
                 .open_issues(project)
                 .await
                 .map(Response::OpenIssues),
+            Command::ReadIssue { project, number } => scheduler
+                .named_issue(project, number)
+                .await
+                .map(Response::Issue),
             Command::PlanPullRequest { project, task } => scheduler
                 .plan_pull_request(project, task)
                 .await

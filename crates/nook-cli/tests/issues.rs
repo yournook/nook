@@ -1,9 +1,11 @@
-//! Tests of starting a task from an issue on GitHub in the terminal UI, against a real
-//! daemon, a fake agent, and a GitHub that is a directory.
+//! Tests of starting a task from an issue on GitHub, in the terminal UI and with
+//! `nook run --issue`, against a real daemon, a fake agent, and a GitHub that is a
+//! directory.
 
 mod common;
 
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::process::Command;
 
 use common::{LONG, StopDaemon};
@@ -14,7 +16,7 @@ use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{
     AgentScript, FakeAgent, FakeGitHub, Step, TempHome, Terminal, TerminalOptions, TestRepo,
-    wait_until, write_executable,
+    stderr_of, stdout_of, wait_until, write_executable,
 };
 use serde_json::Value;
 
@@ -43,6 +45,7 @@ impl Fixture {
         repo.git(&["config", "user.email", "dev@example.com"]);
         repo.write_nook_toml(&format!(
             "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
+             interactive_args = [\"{{prompt}}\"]\n\
              [[gate]]\nname = \"test\"\ncommand = \"true\"\n\
              [pull_request]\nauto = false\n",
             agent.path().display()
@@ -103,6 +106,14 @@ impl Fixture {
     /// what nook adds to every prompt.
     #[track_caller]
     fn passed(&self) -> String {
+        let whole = self.passed_with();
+        let prompt = whole.strip_suffix(&format!("\n\n{FORM}"));
+        prompt.expect("nook adds how to leave a note").to_owned()
+    }
+
+    /// Waits until task 1 has passed, and returns the only argument of the agent.
+    #[track_caller]
+    fn passed_with(&self) -> String {
         wait_until(LONG, || match self.store().task(id()) {
             Ok(task) if task.state == TaskState::Passed => Ok(()),
             Ok(task) => Err(task.reason),
@@ -110,9 +121,18 @@ impl Fixture {
         });
         let mut args = self.agent.args();
         assert_eq!(args.len(), 1, "{args:?}");
-        let whole = args.remove(0);
-        let prompt = whole.strip_suffix(&format!("\n\n{FORM}"));
-        prompt.expect("nook adds how to leave a note").to_owned()
+        args.remove(0)
+    }
+
+    /// `nook run --issue` with `args` is refused with `says`, and there is no task.
+    #[track_caller]
+    fn refuses(&self, args: &[&str], says: &str) {
+        let output = self.command(&["run", "--issue"]).args(args).output();
+        let output = output.expect("nook should run");
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        assert_eq!(stderr_of(&output), format!("Error: {says}\n"));
+        assert_eq!(stdout_of(&output), "");
+        assert_eq!(self.store().tasks().unwrap(), []);
     }
 }
 
@@ -213,6 +233,135 @@ fn a_task_keeps_the_issue_that_it_was_started_from_and_its_pull_request_closes_i
                 - gates: ✓ test\n- approved: nothing needed a person\n";
     assert_eq!(request["body"], body);
     assert_eq!(request["title"], "Limit the login");
+}
+
+/// The issue 52 as GitHub has it, with a text that has to be cleaned.
+const RAW: (u64, &str, &str, &[&str]) = (
+    52,
+    "Limit the\u{1b}[31m login",
+    "It has no limit.\r\n\r\nSee \u{7}#7.",
+    &["security"],
+);
+
+/// What the agent is asked for [`RAW`], in the terminal UI and by `nook run`.
+const CLEAN: &str = "Limit the login\n\nIt has no limit.\n\nSee #7.";
+
+/// What is recorded of [`RAW`].
+fn issue_52() -> Issue {
+    Issue {
+        number: 52,
+        url: "https://github.com/yournook/app/issues/52".to_owned(),
+        title: "Limit the login".to_owned(),
+        body: "It has no limit.\n\nSee #7.".to_owned(),
+    }
+}
+
+#[test]
+fn nook_run_makes_the_same_task_of_an_issue_as_the_dialog() {
+    let in_the_dialog = |fixture: &Fixture| {
+        fixture.nook(&["daemon", "start"]);
+        let terminal = fixture.new_task();
+        terminal.send(OTHER_TAB);
+        terminal.wait_for_text(LONG, "#52   Limit the login");
+        terminal.send(b"\r");
+        terminal.wait_for_text(LONG, "New task for issue #52");
+        terminal.send(b"\r");
+        terminal.wait_for_text(LONG, "Created task 1 on limit-the-login.");
+    };
+    let with_nook_run = |fixture: &Fixture| {
+        let output = fixture.command(&["run", "--issue", "52"]).output().unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let said = "started task 1 on the branch limit-the-login\n";
+        assert_eq!(stdout_of(&output), said);
+        // An issue that is open gives no warning.
+        assert_eq!(stderr_of(&output), "");
+    };
+    for start in [&in_the_dialog as &dyn Fn(&Fixture), &with_nook_run] {
+        let fixture = Fixture::new();
+        fixture.github.set_issues(&[RAW]);
+        let _stop = StopDaemon(&fixture.home);
+        start(&fixture);
+
+        assert_eq!(fixture.passed(), CLEAN);
+        let task = fixture.store().task(id()).unwrap();
+        assert_eq!(task.issue, Some(issue_52()));
+        assert_eq!(task.prompt.as_deref(), Some(CLEAN));
+        assert_eq!(task.title(), "Limit the login");
+        assert_eq!(task.branch, "limit-the-login");
+        assert!(task.worktree.ends_with("limit-the-login"), "{task:?}");
+        let status = fixture.nook(&["status", "1"]);
+        assert!(status.contains("#52 Limit the login"), "{status}");
+    }
+}
+
+#[test]
+fn nook_run_adds_the_prompt_to_a_closed_issue_and_takes_the_branch_of_the_user() {
+    let fixture = Fixture::new();
+    fixture.github.set_issues(&[RAW]);
+    fixture.github.close_issue(52);
+    let _stop = StopDaemon(&fixture.home);
+
+    let args = ["run", "--issue", "52", "--branch", "mine", "Keep it short."];
+    let output = fixture.command(&args).output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(stderr_of(&output), "warning: issue #52 is closed\n");
+    assert_eq!(stdout_of(&output), "started task 1 on the branch mine\n");
+
+    assert_eq!(fixture.passed(), format!("{CLEAN}\n\nKeep it short."));
+    let task = fixture.store().task(id()).unwrap();
+    assert_eq!(task.issue, Some(issue_52()));
+    assert_eq!(task.branch, "mine");
+}
+
+#[test]
+fn nook_run_talks_with_the_agent_about_an_issue() {
+    let fixture = Fixture::new();
+    fixture.github.set_issues(&[RAW]);
+    let _stop = StopDaemon(&fixture.home);
+
+    let run = fixture.command(&["run", "--interactive", "--issue", "52"]);
+    let mut terminal = Terminal::spawn(run, &TerminalOptions::default());
+    // The agent ends by itself, maybe before the terminal is attached, which is an error.
+    let _ = terminal.wait_for_exit(LONG);
+
+    let told = fixture.passed_with();
+    assert!(told.contains(CLEAN), "{told}");
+    let task = fixture.store().task(id()).unwrap();
+    assert!(task.interactive);
+    assert_eq!(task.prompt.as_deref(), Some(CLEAN));
+    assert_eq!(task.issue, Some(issue_52()));
+    assert_eq!(task.branch, "limit-the-login");
+}
+
+#[test]
+fn nook_run_creates_no_task_without_the_issue() {
+    let fixture = Fixture::new();
+    fixture.github.set_issues(&[RAW]);
+    let _stop = StopDaemon(&fixture.home);
+
+    let missing = "GitHub has no issue #53 in yournook/app that your login can see; \
+                   `gh auth status` shows the login";
+    fixture.refuses(&["53", "Keep it short."], missing);
+    fixture.refuses(&["9999"], "#9999 is a pull request and not an issue");
+    fixture.github.log_out(true);
+    let logged_out = "you are not logged in to GitHub; run `gh auth login`";
+    fixture.refuses(&["52"], logged_out);
+}
+
+#[test]
+fn nook_run_creates_no_task_from_an_issue_without_gh() {
+    let fixture = Fixture::new();
+    // The login shell has only `env`, which the daemon needs, and no `gh` of the machine.
+    let bin = fixture.home.path().join("only-env");
+    fs::create_dir(&bin).unwrap();
+    symlink("/usr/bin/env", bin.join("env")).unwrap();
+    let profile = format!("PATH='{}'\nexport PATH\n", bin.display());
+    fs::write(fixture.home.path().join(".profile"), profile).unwrap();
+    let _stop = StopDaemon(&fixture.home);
+
+    let missing = "the GitHub CLI `gh` was not found; install it from https://cli.github.com \
+                   and run `gh auth login`";
+    fixture.refuses(&["52"], missing);
 }
 
 #[test]

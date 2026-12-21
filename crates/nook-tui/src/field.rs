@@ -6,12 +6,13 @@
 
 use std::ops::Range;
 
+use nook_core::text::plain;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::canvas::Canvas;
-use crate::text::{plain, width};
+use crate::text::width;
 use crate::theme::{Hue, Theme};
 
 /// What a tab looks like in a field.

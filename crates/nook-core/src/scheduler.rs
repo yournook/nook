@@ -590,6 +590,7 @@ mod tests {
     use crate::Error;
     use crate::branch::BranchName;
     use crate::event::{Event, TaskCreated};
+    use crate::lock::ProjectLock;
     use crate::paths::NookDir;
     use crate::project::ProjectName;
     use crate::store::EventStore;
@@ -648,6 +649,61 @@ mod tests {
         assert!(first.reason.contains("could not create"), "{first:?}");
         let second = scheduler.wait(&project, second.id).await.unwrap();
         assert_eq!(second.state, TaskState::NeedsReview, "{second:?}");
+    }
+
+    /// Another run of a task reads the configuration, and then waits for `running` while a
+    /// client removes the project. It must not start in the project that is gone.
+    #[tokio::test]
+    async fn another_run_does_not_start_in_a_project_that_was_removed_meanwhile() {
+        for kind in ["recheck", "retry", "conversation"] {
+            let home = TempHome::new();
+            let repo = TestRepo::init(home.path().join("repo"));
+            repo.write_nook_toml(
+                "[[agent]]\nname = \"fake\"\ncommand = \"true\"\nargs = [\"{prompt}\"]\n\
+                 interactive_args = [\"{prompt}\"]\n\
+                 [[gate]]\nname = \"test\"\ncommand = \"false\"\n",
+            );
+            repo.commit("initial commit");
+            let nook = NookDir::new(home.nook_dir());
+            let project: ProjectName = "app".parse().unwrap();
+            home.register_project("app", repo.path());
+            let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+            let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
+            let prompt = "a prompt".to_owned();
+            let request = scheduler.request(project.clone(), None, None, Vec::new(), prompt);
+            let id = request.await.unwrap().id;
+            let task = scheduler.wait(&project, id).await.unwrap();
+            assert_eq!(task.state, TaskState::Failed, "{task:?}");
+            block_until("the run is over", || {
+                scheduler.is_over(&project, id).unwrap()
+            });
+
+            let held = scheduler.running();
+            let asked = thread::spawn({
+                let (scheduler, project) = (scheduler.clone(), project.clone());
+                let runtime = tokio::runtime::Handle::current();
+                move || match kind {
+                    "recheck" => runtime.block_on(scheduler.recheck(project, id, Vec::new())),
+                    "retry" => runtime.block_on(scheduler.retry(project, id, None, None)),
+                    _ => runtime.block_on(scheduler.start_conversation(project, id)),
+                }
+            });
+            // It takes the project lock after it has read the configuration.
+            let lock = nook.project_lock(&project);
+            block_until("the run holds the project lock", || {
+                ProjectLock::try_acquire(&lock).unwrap().is_none()
+            });
+            crate::project::unregister(&nook, &project).unwrap();
+            drop(held);
+
+            let error = asked.join().unwrap().unwrap_err();
+            assert!(
+                matches!(error, Error::ProjectNotFound { .. }),
+                "{kind}: {error:?}"
+            );
+            let store = EventStore::open(&nook, &project).unwrap();
+            assert_eq!(store.task(id).unwrap().state, TaskState::Failed, "{kind}");
+        }
     }
 
     /// Blocks until `is_so`, and panics if that takes too long.

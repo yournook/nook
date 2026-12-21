@@ -250,8 +250,60 @@ pub(crate) mod samples {
 
 #[cfg(test)]
 mod tests {
-    use super::PullRequest;
-    use crate::store::fixture::{Fixture, created};
+    use super::{PullRequest, PushFailed};
+    use crate::event::CommitRecorded;
+    use crate::protocol::Response;
+    use crate::store::fixture::{Fixture, change, created};
+    use crate::subscription::{LiveTasks, TaskOverview};
+    use crate::task::TaskState;
+
+    /// The task moves on while Nook tries to push it, so the failure can come too late.
+    #[test]
+    fn a_failed_push_is_kept_and_told_only_for_the_commit_of_a_passed_task() {
+        use TaskState::{NeedsReview, Passed};
+        let failed = PushFailed {
+            commit: "c1".to_owned(),
+            detail: "no remote".to_owned(),
+        };
+        let cases = [
+            (Passed, "c1", Some(&failed)),
+            (Passed, "c2", None),
+            (NeedsReview, "c1", None),
+            (NeedsReview, "c2", None),
+        ];
+        for (state, commit, expected) in cases {
+            let fixture = Fixture::new();
+            let mut store = fixture.open();
+            let id = store.create_task(|_| created("nook/1")).unwrap().id;
+            let commit = CommitRecorded {
+                commit: commit.to_owned(),
+                created: true,
+            };
+            store.record_commit(id, commit).unwrap();
+            for step in [
+                change(TaskState::Preparing, TaskState::Running, "ready"),
+                change(TaskState::Running, TaskState::Verifying, "exited"),
+                change(TaskState::Verifying, state, "checked"),
+            ] {
+                store.change_state(id, step).unwrap();
+            }
+
+            store.record_push_failed(id, failed.clone()).unwrap();
+
+            let task = store.task(id).unwrap();
+            assert_eq!(task.push_failed.as_ref(), expected, "{state:?}");
+            // An open screen has it from the event alone.
+            let mut live = LiveTasks::default();
+            for event in store.events(id).unwrap() {
+                live.apply(Response::Event(Box::new(event)));
+            }
+            assert_eq!(
+                live.task(id),
+                Some(&TaskOverview::new(task, 1)),
+                "{state:?}"
+            );
+        }
+    }
 
     #[test]
     fn the_last_pull_request_of_a_task_is_kept_and_rebuilt() {

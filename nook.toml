@@ -59,7 +59,7 @@ level = "high"
 reason = "The transition table decides which states a task can reach"
 
 [[risk.rule]]
-paths = ["crates/nook-core/src/store.rs"]
+paths = ["crates/nook-core/src/store.rs", "crates/nook-core/src/store/migrations.rs", "crates/nook-core/src/store/migrations/**"]
 level = "high"
 reason = "The migrations change the databases that people already have"
 

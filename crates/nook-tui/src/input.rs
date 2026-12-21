@@ -427,11 +427,8 @@ impl App {
     /// The mouse over the dialog on top, which has its places in its own hits.
     fn dialog_mouse(&mut self, kind: MouseEventKind, position: Position) {
         match self.top() {
-            Top::Help(topic) => self.help_mouse(topic, kind, position),
-            Top::Number => self.number_mouse(kind, position),
             Top::Form => self.form_mouse(kind, position),
             Top::ProjectForm => self.project_form_mouse(kind, position),
-            Top::Menu => self.menu_mouse(kind, position),
             _ => {}
         }
     }
@@ -474,6 +471,9 @@ impl App {
             Does::Pane(pane) => self.choose_pane(pane),
             Does::Text(Place::Note | Place::Text) => self.choose_pane(Pane::Text),
             Does::Changes | Does::Text(Place::Changes) => self.choose_changes(),
+            Does::Page => self.open_page_of_window(),
+            Does::Topic(topic) => self.help = Some(topic),
+            Does::Entry(at) => self.choose_entry(at),
             Does::Nothing
             | Does::Projects
             | Does::Column(_)
@@ -486,10 +486,22 @@ impl App {
     /// Closes what is open over the board, or only what is on top of that.
     fn close_window(&mut self) {
         match self.top() {
+            Top::Help(_) => self.help = None,
             Top::Usage => self.shows_usage = false,
+            Top::Number => self.number = None,
+            Top::Menu => self.menu = None,
             _ if self.talk.is_some() => self.leave_talk(),
             _ if self.details.is_some() => self.details = None,
             _ => self.closed = None,
+        }
+    }
+
+    /// Opens the page that the window on top is about.
+    fn open_page_of_window(&mut self) {
+        match self.top() {
+            Top::Help(topic) => self.read_more(topic),
+            Top::Number => self.open_page_of_number(),
+            _ => {}
         }
     }
 
@@ -502,6 +514,11 @@ impl App {
     /// Moves what is at a place by `steps` of the wheel.
     fn wheel(&mut self, does: &Does, steps: isize) {
         let rows = steps * WHEEL_ROWS;
+        match self.top() {
+            Top::Help(topic) => return self.help = Some(topic.step(steps)),
+            Top::Number => return self.scroll_number(rows),
+            _ => {}
+        }
         match does {
             Does::Projects => {
                 self.give_the_list_the_keys();

@@ -189,7 +189,7 @@ fn draw_changes(
         (None, None) => return,
     };
     ui.hits.push((inside.inset(), Does::Text(Place::Changes)));
-    let hint = pager_rows(&mut ui.canvas, inside, pager, (None, span), theme);
+    let hint = pager_rows(ui, inside, pager, (None, span));
     ui.hint(area, &hint);
 }
 

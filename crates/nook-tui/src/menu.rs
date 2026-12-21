@@ -1,16 +1,17 @@
 //! The list of everything that can be done on the screen, with its keys.
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEventKind};
-use ratatui::layout::{Position, Rect};
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::layout::Rect;
 
 use crate::action::{Action, is_cancelled_by_dropping};
 use crate::app::{App, Group, Layout};
-use crate::canvas::{Canvas, THIN};
+use crate::canvas::THIN;
 use crate::details::{Details, Pane};
-use crate::parts::{control, row_ground, titled};
+use crate::parts::control;
 use crate::talk::{END, can_start, is_open, place_among};
 use crate::text::fit;
 use crate::theme::Hue;
+use crate::ui::{Area, Does, Ui};
 
 /// How wide a column of the list is, with its share of the frame.
 const COLUMN_WIDTH: u16 = 38;
@@ -347,7 +348,7 @@ impl App {
         match key.code {
             KeyCode::Down => self.menu = Some(if at == last { 0 } else { at + 1 }),
             KeyCode::Up => self.menu = Some(at.checked_sub(1).unwrap_or(last)),
-            KeyCode::Enter => self.choose(at),
+            KeyCode::Enter => self.choose_entry(at),
             KeyCode::Esc | KeyCode::Char(' ') => {}
             _ => return false,
         }
@@ -355,25 +356,10 @@ impl App {
     }
 
     /// Closes the list and presses the key of the entry at `at`.
-    fn choose(&mut self, at: usize) {
+    pub(crate) fn choose_entry(&mut self, at: usize) {
         self.menu = None;
         if let Some(&key) = self.choices().get(at) {
             self.key(key);
-        }
-    }
-
-    pub(crate) fn menu_mouse(&mut self, kind: MouseEventKind, position: Position) {
-        let Some((frame, rows)) = &self.hits.menu else {
-            return;
-        };
-        if kind != MouseEventKind::Down(MouseButton::Left) {
-            return;
-        }
-        let hit = rows.iter().find(|(area, _)| area.contains(position));
-        if let Some(&(_, at)) = hit {
-            self.choose(at);
-        } else if !frame.contains(position) {
-            self.menu = None;
         }
     }
 }
@@ -403,12 +389,11 @@ fn moves_of(details: &Details) -> Vec<Entry> {
 }
 
 /// Draws the list over the last rows of `screen` but one, if it is open.
-pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) {
+pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
     let Some(at) = app.menu else {
         return;
     };
-    let look = app.look_on_top();
-    let theme = look.theme;
+    let theme = ui.theme();
     let sections = app.sections();
     let at = at.min(app.choices().len().saturating_sub(1));
     app.menu = Some(at);
@@ -432,22 +417,24 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) {
         width,
         height,
     };
-    let mut canvas = canvas.within(frame);
-    canvas.fill(frame, theme.ground(Hue::Panel));
-    let title = ("what you can do here", theme.bold(Hue::Yellow));
-    titled(&mut canvas, frame, &THIN, theme.edge(Hue::Yellow), title);
-    let mut hits = Vec::new();
+    let mut ui = ui.within(frame);
+    ui.fill(frame, Hue::Panel);
+    let edge = (&THIN, theme.edge(Hue::Yellow));
+    let mut inside = ui.titled(frame, edge, ("what you can do here", Hue::Yellow));
+    ui.hits
+        .extend([(screen, Does::Close), (frame, Does::Nothing)]);
+    let last = inside.take_bottom(1);
+    let hint = "press a key, or ↑ ↓ and enter    esc  close";
+    ui.canvas.put(last.x + 2, last.y, hint, theme.fg(Hue::Dim));
+    inside.take_bottom(1);
     let mut seen = 0;
     let column_width = width.saturating_sub(4) / count;
-    let mut inside = canvas.within(Rect {
-        height: height.saturating_sub(3),
-        ..frame
-    });
+    let mut ui = ui.within(inside);
     let mut x = frame.x + 2;
     for column in columns {
         let mut y = frame.y + 1;
         for section in column {
-            inside.put(x, y, &section.title, theme.bold(Hue::Blue));
+            ui.canvas.put(x, y, &section.title, theme.bold(Hue::Blue));
             y += 1;
             for entry in &section.entries {
                 let row = Rect {
@@ -459,29 +446,26 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) {
                 let mut name = theme.fg(Hue::Dim);
                 if entry.key.is_some() {
                     let is_chosen = seen == at;
-                    row_ground(&mut inside, look, row, is_chosen);
-                    name = if is_chosen || look.is_over(row) {
+                    ui.row_ground(row, is_chosen);
+                    name = if is_chosen || ui.look.is_over(row) {
                         theme.bold(Hue::Text)
                     } else {
                         theme.fg(Hue::Text)
                     };
-                    if y < frame.bottom().saturating_sub(2) {
-                        hits.push((row, seen));
+                    if y < inside.bottom() {
+                        ui.hits.push((row, Does::Entry(seen)));
                     }
                     seen += 1;
                 }
-                inside.put(x + 1, y, entry.label, theme.bold(Hue::Yellow));
+                ui.canvas
+                    .put(x + 1, y, entry.label, theme.bold(Hue::Yellow));
                 let room = usize::from(row.width.saturating_sub(NAME_AT));
-                inside.put(x + NAME_AT, y, &fit(&entry.name, room), name);
+                ui.canvas.put(x + NAME_AT, y, &fit(&entry.name, room), name);
                 y += 1;
             }
         }
         x += column_width;
     }
-    let hint = "press a key, or ↑ ↓ and enter    esc  close";
-    let y = frame.bottom().saturating_sub(2);
-    canvas.put(frame.x + 3, y, hint, theme.fg(Hue::Dim));
-    app.hits.menu = Some((frame, hits));
 }
 
 #[cfg(test)]
@@ -492,15 +476,15 @@ pub(crate) mod tests {
     use nook_core::subscription::TaskOverview;
     use nook_core::task::{TaskId, TaskState};
     use ratatui::crossterm::event::{
-        Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind,
+        Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
     };
-    use ratatui::layout::Position;
 
     use crate::app::{App, Bottom};
     use crate::fixtures::*;
     use crate::parts::control;
     use crate::reader::Source;
     use crate::theme::Scheme;
+    use crate::ui::Does;
 
     /// Keys that are another way to do what an entry of the list does.
     const SAME: [(KeyCode, &str); 10] = [
@@ -518,6 +502,15 @@ pub(crate) mod tests {
 
     fn press(app: &mut App, key: KeyEvent) {
         app.event(Event::Key(key));
+    }
+
+    fn click(app: &mut App, column: u16, row: u16) {
+        app.event(Event::Mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        }));
     }
 
     fn type_keys(app: &mut App, keys: &str) {
@@ -768,12 +761,8 @@ pub(crate) mod tests {
                 let mut by_mouse = board(TaskState::NeedsReview, size);
                 type_keys(&mut by_mouse, " ");
                 render(&mut by_mouse, size.0, size.1);
-                let (_, rows) = by_mouse.hits.menu.as_ref().unwrap();
-                let (row, _) = rows.iter().find(|(_, entry)| *entry == at).unwrap();
-                let position = Position::new(row.x, row.y);
-                let down = MouseEventKind::Down(MouseButton::Left);
-                by_mouse.menu_mouse(down, position);
-                by_mouse.settle_details();
+                let row = by_mouse.hits.place(&Does::Entry(at)).unwrap();
+                click(&mut by_mouse, row.x, row.y);
 
                 assert_eq!(
                     seen(&mut by_mouse, size),
@@ -795,11 +784,7 @@ pub(crate) mod tests {
             match way_out {
                 "esc" => press(&mut app, KeyCode::Esc.into()),
                 "space" => type_keys(&mut app, " "),
-                _ => {
-                    let button = MouseButton::Left;
-                    let down = MouseEventKind::Down(button);
-                    app.menu_mouse(down, Position::new(0, 0));
-                }
+                _ => click(&mut app, 0, 0),
             }
             assert_eq!(seen(&mut app, size), before, "{way_out}");
         }

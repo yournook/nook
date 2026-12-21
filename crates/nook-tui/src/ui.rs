@@ -5,14 +5,14 @@ use nook_core::project::ProjectName;
 use nook_core::task::TaskId;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::{Margin, Position, Rect};
-use ratatui::style::Style;
+use ratatui::style::{Modifier, Style};
 
 use crate::app::Group;
 use crate::canvas::{Border, Canvas, THICK, THIN};
 use crate::details::Pane;
 use crate::form_view::FormHits;
-use crate::help::HelpHits;
-use crate::number::{NumberDialogHits, Numbered, link};
+use crate::help::Topic;
+use crate::number::{Numbered, link};
 use crate::parts::{self, Button, Look, columns, cross};
 use crate::project_form_view::ProjectFormHits;
 use crate::select::Place;
@@ -52,6 +52,12 @@ pub(crate) enum Does {
     Changes,
     /// A text that can be selected, or the terminal of an agent.
     Text(Place),
+    /// Opens the page on the web that the window is about.
+    Page,
+    /// Shows a topic of the help.
+    Topic(Topic),
+    /// Chooses the entry at this place in the list of what can be done.
+    Entry(usize),
     /// A dialog, which knows itself where its parts are. It has the whole screen.
     Dialog,
 }
@@ -81,13 +87,6 @@ pub(crate) struct Hits {
     pub(crate) form: Option<FormHits>,
     /// The dialog about a project, if one is open.
     pub(crate) project_form: Option<ProjectFormHits>,
-    /// The list of what can be done, if it is open: its frame, and the rows that
-    /// can be chosen, with their places among all of them.
-    pub(crate) menu: Option<(Rect, Vec<(Rect, usize)>)>,
-    /// The help, if it is open.
-    pub(crate) help: Option<HelpHits>,
-    /// The dialog about a pull request or an issue, if it is open.
-    pub(crate) number: Option<NumberDialogHits>,
 }
 
 impl Hits {
@@ -260,9 +259,10 @@ impl Ui<'_> {
         }
     }
 
-    /// Draws `all` from the left end of `row` on, as far as there is room.
-    pub(crate) fn buttons(&mut self, row: Rect, all: &[Button]) {
-        parts::buttons(&mut self.canvas, self.look, row, all, self.hits);
+    /// Draws `all` from the left end of `row` on, as far as there is room. Returns the
+    /// columns that they took, with one empty cell after each.
+    pub(crate) fn buttons(&mut self, row: Rect, all: &[Button]) -> u16 {
+        parts::buttons(&mut self.canvas, self.look, row, all, self.hits)
     }
 
     pub(crate) fn foot(&mut self, row: Rect, all: &[Button], moves: &str) {
@@ -334,6 +334,22 @@ impl Ui<'_> {
             (cross, Does::Close),
         ]);
         (inside, cross)
+    }
+
+    /// Writes the address of the page that the window is about in the `rows` of `area`. A
+    /// click on it opens the page.
+    pub(crate) fn page_link(&mut self, area: Rect, rows: &[&str]) {
+        let mut style = self
+            .theme()
+            .fg(Hue::Blue)
+            .add_modifier(Modifier::UNDERLINED);
+        if self.look.is_over(area) {
+            style = style.add_modifier(Modifier::BOLD);
+        }
+        for (text, row) in rows.iter().zip(area.rows()) {
+            self.put(row, text, style);
+        }
+        self.hits.push((area, Does::Page));
     }
 
     /// Draws the background of a row that is chosen or under the pointer.

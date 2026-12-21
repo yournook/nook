@@ -3,7 +3,7 @@
 //! Nook does neither on its own. The user confirms a [`MergeTarget`], and GitHub gets the
 //! commit in it, so that it refuses to merge a branch that has moved meanwhile.
 
-use std::fmt;
+use strum::VariantArray as _;
 
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
@@ -28,9 +28,22 @@ pub struct MergeTarget {
     pub commit: String,
 }
 
-/// How GitHub merges a pull request.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// How GitHub merges a pull request. The variants are in the order in which GitHub
+/// lists them.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    strum::Display,
+    strum::IntoStaticStr,
+    strum::VariantArray,
+)]
 #[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
 pub enum MergeMethod {
     /// With a merge commit.
     Merge,
@@ -41,23 +54,10 @@ pub enum MergeMethod {
 }
 
 impl MergeMethod {
-    /// Every method, in the order in which GitHub lists them.
-    pub const ALL: [Self; 3] = [Self::Merge, Self::Squash, Self::Rebase];
-
     /// Its name on GitHub.
     #[must_use]
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Merge => "merge",
-            Self::Squash => "squash",
-            Self::Rebase => "rebase",
-        }
-    }
-}
-
-impl fmt::Display for MergeMethod {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
+        self.into()
     }
 }
 
@@ -267,7 +267,7 @@ struct Allowed {
 
 impl Allowed {
     fn methods(self) -> Vec<MergeMethod> {
-        let mut methods = MergeMethod::ALL.to_vec();
+        let mut methods = MergeMethod::VARIANTS.to_vec();
         methods.retain(|method| match method {
             MergeMethod::Merge => self.merge,
             MergeMethod::Squash => self.squash,

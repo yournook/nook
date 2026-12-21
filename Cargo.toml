@@ -35,6 +35,7 @@ proptest = "1"
 pty-process = { version = "0.5", features = ["async"] }
 rustix = { version = "1", features = ["process"] }
 sha2 = "0.10"
+strum = { version = "0.28", features = ["derive"] }
 tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }
 vt100 = "0.18"
 ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }

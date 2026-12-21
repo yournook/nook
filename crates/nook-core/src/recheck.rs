@@ -109,6 +109,7 @@ mod tests {
     use std::num::NonZeroUsize;
     use std::path::{Path, PathBuf};
     use std::time::{Duration, UNIX_EPOCH};
+    use strum::VariantArray as _;
 
     use super::{ensure_more_time_fits, ensure_recheckable, verified};
     use crate::config::{ConfigFile, Gate, OnFail, Worktree};
@@ -459,7 +460,7 @@ mod tests {
         };
         let approved = Verdict::Approved { reason: None };
 
-        for state in TaskState::ALL {
+        for &state in TaskState::VARIANTS {
             let allowed = matches!(
                 state,
                 TaskState::NeedsReview | TaskState::Failed | TaskState::Error

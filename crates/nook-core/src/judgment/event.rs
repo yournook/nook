@@ -86,8 +86,21 @@ impl fmt::Display for Subject {
 }
 
 /// What a [`Signal`] says.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    strum::IntoStaticStr,
+)]
 #[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
 pub enum SignalKind {
     /// The task has the same files as its base commit.
     NothingChanged,
@@ -120,18 +133,7 @@ impl SignalKind {
     /// The stored name of the kind, which is also its serde name.
     #[must_use]
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::NothingChanged => "nothing_changed",
-            Self::NoGate => "no_gate",
-            Self::GateNotPassed => "gate_not_passed",
-            Self::ProtectedFileChanged => "protected_file_changed",
-            Self::HighRisk => "high_risk",
-            Self::ResultChanged => "result_changed",
-            Self::TestWeakened => "test_weakened",
-            Self::TestsNotCompared => "tests_not_compared",
-            Self::RefChanged => "ref_changed",
-            Self::NoteLeft => "note_left",
-        }
+        self.into()
     }
 }
 

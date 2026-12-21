@@ -1,6 +1,7 @@
 //! Tests of merging and closing the pull request of a task once the user has confirmed it.
 
 use serde_json::json;
+use strum::VariantArray as _;
 
 use super::*;
 use crate::Error;
@@ -61,7 +62,7 @@ async fn merges(method: MergeMethod, name: &str, parents: usize) {
     };
     assert_eq!(plan.target, expected);
     assert_eq!(plan.title, fixture.task().pull_request.unwrap().title);
-    assert_eq!(plan.methods, MergeMethod::ALL);
+    assert_eq!(plan.methods, MergeMethod::VARIANTS);
     assert_eq!((plan.checks, plan.reviews.len()), (1, 0));
     assert_eq!(fixture.code_on_main(), "base");
 

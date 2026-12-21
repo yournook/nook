@@ -76,8 +76,21 @@ impl FromSql for TaskId {
 ///
 /// The names returned by [`TaskState::as_str`], which are also its serde names,
 /// are stored in the database, so they must never change.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Serialize,
+    Deserialize,
+    strum::Display,
+    strum::IntoStaticStr,
+    strum::VariantArray,
+)]
 #[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
 pub enum TaskState {
     /// Waiting because the concurrency limit is reached.
     Queued,
@@ -106,20 +119,6 @@ pub enum TaskState {
 }
 
 impl TaskState {
-    pub(crate) const ALL: [Self; 11] = [
-        Self::Queued,
-        Self::Preparing,
-        Self::Running,
-        Self::Verifying,
-        Self::NeedsReview,
-        Self::Passed,
-        Self::Failed,
-        Self::Error,
-        Self::Cleaned,
-        Self::Dropped,
-        Self::Merged,
-    ];
-
     /// Whether the task has ended, so that nothing more happens to it unless
     /// the user decides about it, runs it or its checks again, or closes it.
     #[must_use]
@@ -152,25 +151,7 @@ impl TaskState {
     /// The stored name of the state.
     #[must_use]
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Queued => "queued",
-            Self::Preparing => "preparing",
-            Self::Running => "running",
-            Self::Verifying => "verifying",
-            Self::NeedsReview => "needs_review",
-            Self::Passed => "passed",
-            Self::Failed => "failed",
-            Self::Error => "error",
-            Self::Cleaned => "cleaned",
-            Self::Dropped => "dropped",
-            Self::Merged => "merged",
-        }
-    }
-}
-
-impl fmt::Display for TaskState {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
+        self.into()
     }
 }
 
@@ -412,10 +393,11 @@ pub(crate) mod samples {
 #[cfg(test)]
 mod tests {
     use super::{LONGEST_TITLE, TaskState, TaskTitle};
+    use strum::VariantArray as _;
 
     #[test]
     fn state_names_round_trip() {
-        for state in TaskState::ALL {
+        for &state in TaskState::VARIANTS {
             let name = serde_json::Value::from(state.as_str());
             assert_eq!(serde_json::to_value(state).unwrap(), name);
             assert_eq!(serde_json::from_value::<TaskState>(name).unwrap(), state);

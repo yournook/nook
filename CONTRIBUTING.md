@@ -40,6 +40,12 @@ What belongs to one feature is in files of its own, and a shared file has one li
 - **A response:** put its struct and a sample into the same `protocol.rs`. Then add one line to `Response` in `crates/nook-core/src/protocol.rs` and one to the last arm of `LiveTasks::apply` in `crates/nook-core/src/subscription.rs`. A request that changes a task needs none, because it answers with `Response::Task`.
 
 - **Something that the scheduler does:** add the file `crates/nook-core/src/scheduler/<feature>.rs` with an `impl Scheduler` that has the methods of the feature, the types that only it uses, and its tests. Then add one line to the `mod` lines in `crates/nook-core/src/scheduler.rs`, sorted by name. The new file can use everything private in `scheduler.rs`. What another module of `scheduler/` calls gets `pub(super)`. Take the project lock before `running`, and never the other way round, see `lock_when_over`. `scheduler.rs` itself has only what several features need: the queue and its slots, the run of a task to its end, and access to the store.
+- **A command of the command line:** add a file with a clap type such as `StopArgs`, which has the options and the help, and with the function that carries it out. A command of `nook task` goes into `crates/nook-cli/src/task/<feature>.rs`, and one of `nook project` or `nook daemon` into `project/` or `daemon/` there. Commands of one feature share a file, such as `task/pull_request.rs`. Then add one line to each of these:
+  - The enum in `crates/nook-cli/src/cli.rs`, at its place in the help, such as `Stop(crate::task::stop::StopArgs)`. Write no documentation there, because it would replace the help of the type.
+  - The match in `crates/nook-cli/src/main.rs`, such as `TaskCommand::Stop(args) => task::stop::stop(args)`.
+  - The `mod` lines in `crates/nook-cli/src/task.rs`, `project.rs`, or `daemon.rs`, sorted by name. The file of a command such as `nook status` is in `crates/nook-cli/src/`, and its `mod` line is in `main.rs` too.
+
+  A new option of a command changes only the file of the command.
 
 The first request or response of a feature needs its `protocol.rs`, `pub(crate) mod protocol;` and `pub use protocol::…;` in the module of the feature, and the path of the struct in the line of `Request` or `Response`, such as `SetReminder(crate::reminder::SetReminder)`. The first sample of a feature, also that of an event, needs one line in `features` in `crates/nook-core/src/protocol/samples.rs`.
 

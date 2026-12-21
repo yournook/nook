@@ -4,6 +4,8 @@ use std::fmt::Write as _;
 use std::time::{Duration, SystemTime};
 
 use anyhow::Context;
+use clap::builder::TypedValueParser;
+use clap::{Args, value_parser};
 use nook_core::config::OnFail;
 use nook_core::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, PullRequest, Risk,
@@ -28,6 +30,30 @@ use crate::{current_project, terminal};
 /// The `version` of the JSON output. Raise it when a field is removed, renamed,
 /// or changes its meaning, and describe the new shape in `docs/status-json.md`.
 const JSON_VERSION: u32 = 2;
+
+/// Show the tasks of the current project.
+///
+/// Lists every open task with its state, its branch, and the reason for the
+/// state, and says how many are closed: merged, cleaned, or dropped. With a task ID,
+/// open or closed, shows the agent, the scope, what you wrote, the
+/// whole text that the agent got if it differs, the notes that it left for you,
+/// the check results, why the task needs review, the changed files, and the log
+/// files of that task. `nook task message` prints the last message of the agent.
+///
+/// The exit code does not depend on the state of a task.
+#[derive(Debug, Args)]
+pub struct StatusArgs {
+    /// The ID of the task to show.
+    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
+    task_id: Option<TaskId>,
+    /// List the closed tasks instead. The reason of a dropped one is your note.
+    #[arg(long, conflicts_with = "task_id")]
+    closed: bool,
+    /// Print JSON, in the shape that docs/status-json.md describes. The list
+    /// has every task, unless you give --closed.
+    #[arg(long)]
+    json: bool,
+}
 
 /// What `--json` prints.
 #[derive(Debug, Serialize)]
@@ -60,7 +86,13 @@ pub struct Pushed {
 
 /// Prints the tasks of the project of the current directory, or only the `closed`
 /// ones, or the details of the task `id`.
-pub fn status(id: Option<TaskId>, closed: bool, json: bool) -> anyhow::Result<()> {
+pub fn status(
+    StatusArgs {
+        task_id: id,
+        closed,
+        json,
+    }: StatusArgs,
+) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
     let registry = Registry::load(&nook)?;
     let project = current_project(&registry)?;

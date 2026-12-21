@@ -114,7 +114,7 @@ checks
   fmt   passed in 0.3s
   test  failed with exit code 101 after 12.3s
   lint  killed by a signal after 0.1s
-  e2e   timed out after 600.0s
+  e2e   did not finish in 10m
 
 changed files (2)
   +10 -2  src/lib.rs

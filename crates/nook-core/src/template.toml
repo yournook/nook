@@ -75,6 +75,12 @@ timeout = "10m"
 # test notices. It needs https://mutants.rs. $NOOK_DIFF is the diff of the task, and
 # $NOOK_CHECK_DIR is a directory outside the worktree for files that a gate writes.
 #
+# A gate that reached its `timeout` can go on with more time if you give it some, with
+# `c` in the terminal UI or `nook task recheck --more-time`. Then the next run gets the
+# $NOOK_CHECK_DIR of the stopped one in $NOOK_STOPPED_CHECK_DIR, if the commit, the
+# command, and the environment are the same. A gate that ignores it starts from the
+# beginning.
+#
 # With exclusive = true, a gate runs only while no other gate with it does, over all
 # projects. Until then it waits, and that time does not count toward its `timeout`.
 # This is for a gate that needs the machine for itself. Other programs, the agents,

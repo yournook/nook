@@ -940,6 +940,7 @@ mod tests {
             runs,
             checks: Vec::new(),
             unfinished_checks: Vec::new(),
+            limits: Vec::new(),
             risk: None,
             signals: Vec::new(),
             decision: None,

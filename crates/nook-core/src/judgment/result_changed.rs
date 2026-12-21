@@ -8,6 +8,11 @@
 //! does not count either: a moving base branch does not make a flaky check
 //! reliable. A task from before the commands were recorded is compared by the
 //! name instead.
+//!
+//! A check that did not finish within its limit and one that ran with another limit
+//! are not the same check: giving a slow check more time does not make it flaky. A
+//! result that a run took over from the run before is compared like one that ran, so
+//! that going on does not hide a change that the run before found.
 
 use super::{EarlierCheck, EndedCheck, Facts};
 use crate::event::{CheckOutcome, Signal, SignalKind, Subject};
@@ -34,9 +39,17 @@ fn signal(facts: &Facts<'_>, check: &EndedCheck) -> Option<Signal> {
             Some(earlier) => Some(earlier.as_str()) == command,
             None => earlier.result.name == result.name,
         };
+        // A check that ran out of time says nothing about one with another limit.
+        let timed_out = [earlier.result.outcome, result.outcome].contains(&CheckOutcome::TimedOut);
+        let other_limit = earlier
+            .result
+            .timeout
+            .zip(result.timeout)
+            .is_some_and(|(a, b)| a != b);
         same_check
             && earlier.result.commit == result.commit
             && earlier.result.env_hash == result.env_hash
+            && !(timed_out && other_limit)
     };
     let changed = facts
         .earlier
@@ -86,6 +99,8 @@ mod tests {
             commit: commit.to_owned(),
             config_commit: "c0f1".to_owned(),
             env_hash: env_hash.to_owned(),
+            timeout: None,
+            taken_from: None,
         }
     }
 
@@ -98,6 +113,7 @@ mod tests {
     ) -> EarlierCheck {
         EarlierCheck {
             run,
+            number: 1,
             result: result("test", outcome, commit, env_hash),
             command: command.map(str::to_owned),
         }
@@ -106,6 +122,11 @@ mod tests {
     /// The details found for a check "test" that `now` ended, with a gate that
     /// runs `cargo test`, after the `earlier` ones.
     fn found(now: CheckOutcome, earlier: &[EarlierCheck]) -> Vec<String> {
+        found_with(result("test", now, "c0ffee", "e1"), earlier)
+    }
+
+    /// The same for the result `now`.
+    fn found_with(now: CheckResult, earlier: &[EarlierCheck]) -> Vec<String> {
         let changes = DiffSummary {
             base_commit: "ba5e".to_owned(),
             files: Vec::new(),
@@ -121,7 +142,7 @@ mod tests {
                 file: ConfigFile::Project,
             }];
             let checks = [EndedCheck {
-                result: result("test", now, "c0ffee", "e1"),
+                result: now,
                 failure: None,
             }];
             detect(&Facts {
@@ -188,6 +209,41 @@ mod tests {
         // Failing and timing out are both not passing, but they differ.
         let earlier = [same(1, CheckOutcome::Failed)];
         assert_eq!(found(CheckOutcome::TimedOut, &earlier).len(), 1);
+    }
+
+    #[test]
+    fn a_check_that_ran_out_of_time_differs_only_from_one_with_the_same_limit() {
+        let limited = |outcome, secs| CheckResult {
+            timeout: Some(Duration::from_secs(secs)),
+            ..result("test", outcome, "c0ffee", "e1")
+        };
+        let before = |outcome, secs| EarlierCheck {
+            result: limited(outcome, secs),
+            ..same(1, outcome)
+        };
+        let (timed_out, passed) = (CheckOutcome::TimedOut, CheckOutcome::Passed);
+
+        // More time is no second result of the same check, in either order.
+        let more_time = found_with(limited(passed, 5400), &[before(timed_out, 2700)]);
+        assert_eq!(more_time, Vec::<String>::new());
+        let less_time = found_with(limited(timed_out, 2700), &[before(passed, 5400)]);
+        assert_eq!(less_time, Vec::<String>::new());
+        // With the same limit, or with one that was not recorded, it is.
+        assert_eq!(
+            found_with(limited(passed, 2700), &[before(timed_out, 2700)]).len(),
+            1
+        );
+        let unknown = EarlierCheck {
+            result: CheckResult {
+                timeout: None,
+                ..limited(timed_out, 2700)
+            },
+            ..same(1, timed_out)
+        };
+        assert_eq!(found_with(limited(passed, 5400), &[unknown]).len(), 1);
+        // A limit does not matter if neither ran out of time.
+        let failed = before(CheckOutcome::Failed, 2700);
+        assert_eq!(found_with(limited(passed, 5400), &[failed]).len(), 1);
     }
 
     #[test]

@@ -14,6 +14,7 @@ use nook_core::event::{
     Subject, TaskCreated,
 };
 use nook_core::exclusive::Line;
+use nook_core::judgment::EarlierCheck;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
@@ -113,7 +114,46 @@ impl Fixture {
     }
 
     async fn run(&mut self, checks: &[config::Gate]) -> Task {
+        self.run_after(checks, &[], false).await
+    }
+
+    /// The `number`th check of run 1, which ran `command` on the commit to verify in
+    /// the environment of the fixture, with a limit of 1s.
+    fn earlier(&self, number: usize, command: &str, outcome: CheckOutcome) -> EarlierCheck {
+        let name = ["first", "second"][number - 1];
+        EarlierCheck {
+            run: 1,
+            number,
+            command: Some(command.to_owned()),
+            result: CheckResult {
+                name: name.to_owned(),
+                on_fail: OnFail::Fail,
+                outcome,
+                exit_code: (outcome == CheckOutcome::Passed).then_some(0),
+                duration: Duration::from_secs(1),
+                commit: self.commit.clone(),
+                config_commit: "the base commit".to_owned(),
+                env_hash: self.environment.hash().to_string(),
+                timeout: Some(Duration::from_secs(1)),
+                taken_from: None,
+            },
+        }
+    }
+
+    /// Runs `checks` as run 2, whose log directory is `run-2` in that of the first one,
+    /// after the `earlier` checks of run 1. It goes on from run 1 if `goes_on` is true.
+    async fn run_after(
+        &mut self,
+        checks: &[config::Gate],
+        earlier: &[EarlierCheck],
+        goes_on: bool,
+    ) -> Task {
         self.config.config.gates = checks.to_vec();
+        let (logs, goes_on_from) = if earlier.is_empty() {
+            (self.logs.clone(), None)
+        } else {
+            (self.logs.join("run-2"), goes_on.then_some(1))
+        };
         let run = CheckRun {
             task: &self.task,
             project: &self.project,
@@ -121,10 +161,12 @@ impl Fixture {
             commit: &self.commit,
             git: &self.git,
             environment: &self.environment,
-            logs: &self.logs,
+            logs: &logs,
             diff: &self.diff,
             changes: &self.changes,
-            earlier: &[],
+            earlier,
+            task_logs: &self.logs,
+            goes_on_from,
             line: &Line::default(),
         };
         let returned = check::run(
@@ -379,7 +421,7 @@ async fn a_gate_for_review_that_does_not_pass_needs_review() {
             &endless,
             TaskState::NeedsReview,
             CheckOutcome::TimedOut,
-            Some("the gate \"mutants\" timed out after 1s"),
+            Some("the gate \"mutants\" did not finish in 1s"),
         ),
     ] {
         let mut fixture = Fixture::new();
@@ -494,8 +536,125 @@ async fn a_result_records_what_it_ran_against_and_how_long_it_took() {
             commit: fixture.commit.clone(),
             config_commit: "the base commit".to_owned(),
             env_hash: fixture.environment.hash().to_string(),
+            timeout: Some(LONG),
+            taken_from: None,
         }]
     );
+}
+
+/// What `second` printed about `NOOK_STOPPED_CHECK_DIR`.
+const SAYS_WHERE_IT_STOPPED: &str = "echo \"stopped: ${NOOK_STOPPED_CHECK_DIR-unset}\" >> log";
+
+#[tokio::test]
+async fn going_on_runs_only_the_check_that_did_not_finish_with_the_files_of_its_run() {
+    let mut fixture = Fixture::new();
+    let stopped = fixture.logs.join("check-2.files");
+    std::fs::create_dir_all(stopped.join("mutants.out")).unwrap();
+    let checks = [
+        check("first", "echo first >> log"),
+        check("second", SAYS_WHERE_IT_STOPPED),
+    ];
+    let earlier = [
+        fixture.earlier(1, "echo first >> log", CheckOutcome::Passed),
+        fixture.earlier(2, SAYS_WHERE_IT_STOPPED, CheckOutcome::TimedOut),
+    ];
+
+    let task = fixture.run_after(&checks, &earlier, true).await;
+
+    // Passing with more time is no other result of the same check.
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    assert_eq!(fixture.signals(), []);
+    assert_eq!(fixture.log(), format!("stopped: {}\n", stopped.display()));
+    let results = fixture.results();
+    assert_eq!(results[0], {
+        let mut kept = earlier[0].result.clone();
+        kept.taken_from = Some(1);
+        kept
+    });
+    assert_eq!(
+        (&*results[1].name, results[1].outcome, results[1].timeout),
+        ("second", CheckOutcome::Passed, Some(LONG))
+    );
+    assert_eq!(results[1].taken_from, None);
+    // The new run writes its files to a directory of its own.
+    assert!(fixture.logs.join("run-2/check-2.files").is_dir());
+}
+
+#[tokio::test]
+async fn only_the_same_check_on_the_same_code_gets_the_files_of_its_stopped_run() {
+    type Change = fn(&mut EarlierCheck);
+    let checks = [
+        check("first", "true"),
+        check("second", SAYS_WHERE_IT_STOPPED),
+    ];
+    let cases: [(&str, Change, bool); 6] = [
+        ("the same", |_| {}, true),
+        (
+            "another commit",
+            |earlier| earlier.result.commit = "c0ffee".to_owned(),
+            false,
+        ),
+        (
+            "another environment",
+            |earlier| earlier.result.env_hash = "e1".to_owned(),
+            false,
+        ),
+        (
+            "another command",
+            |earlier| earlier.command = Some("true".to_owned()),
+            false,
+        ),
+        (
+            "an unknown command",
+            |earlier| earlier.command = None,
+            false,
+        ),
+        ("a missing directory", |earlier| earlier.number = 3, false),
+    ];
+
+    for (case, change, gets_files) in cases {
+        let mut fixture = Fixture::new();
+        let stopped = fixture.logs.join("check-2.files");
+        std::fs::create_dir_all(&stopped).unwrap();
+        let mut earlier = fixture.earlier(2, SAYS_WHERE_IT_STOPPED, CheckOutcome::TimedOut);
+        change(&mut earlier);
+
+        // A recheck without more time gets the files as well.
+        fixture.run_after(&checks, &[earlier], false).await;
+
+        let shown = if gets_files {
+            stopped.display().to_string()
+        } else {
+            "unset".to_owned()
+        };
+        assert_eq!(fixture.log(), format!("stopped: {shown}\n"), "{case}");
+    }
+}
+
+#[tokio::test]
+async fn a_check_that_finished_after_it_was_stopped_does_not_get_the_files() {
+    let mut fixture = Fixture::new();
+    std::fs::create_dir_all(fixture.logs.join("check-2.files")).unwrap();
+    let checks = [
+        check("first", "true"),
+        check("second", SAYS_WHERE_IT_STOPPED),
+    ];
+    let timed_out = fixture.earlier(2, SAYS_WHERE_IT_STOPPED, CheckOutcome::TimedOut);
+    let passed = EarlierCheck {
+        run: 2,
+        ..fixture.earlier(2, SAYS_WHERE_IT_STOPPED, CheckOutcome::Passed)
+    };
+
+    // Without more time, a check that finished runs again.
+    fixture
+        .run_after(&checks, &[timed_out, passed], false)
+        .await;
+
+    assert_eq!(fixture.log(), "stopped: unset\n");
+    let ran: Vec<_> = { fixture.results().into_iter() }
+        .map(|result| result.taken_from)
+        .collect();
+    assert_eq!(ran, [None, None]);
 }
 
 #[tokio::test]
@@ -508,7 +667,7 @@ async fn a_check_past_its_timeout_is_stopped_and_the_next_one_runs() {
 
     assert_eq!(task.state, TaskState::Failed);
     assert!(
-        task.reason.contains("\"slow\" timed out after 1s"),
+        task.reason.contains("\"slow\" did not finish in 1s"),
         "{}",
         task.reason
     );
@@ -646,6 +805,8 @@ async fn a_shutdown_during_a_check_moves_the_task_to_error() {
             diff: &fixture.diff,
             changes: &fixture.changes,
             earlier: &[],
+            task_logs: &fixture.logs,
+            goes_on_from: None,
             line: &Line::default(),
         };
         let shutdown = async {

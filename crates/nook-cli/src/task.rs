@@ -9,6 +9,7 @@ use std::time::Duration;
 use anyhow::{Context, bail};
 
 use nook_core::event::Verdict;
+use nook_core::limit::{self, GateLimit};
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
 use nook_core::protocol::{Request, Response};
@@ -293,12 +294,61 @@ pub fn stop(id: TaskId) -> anyhow::Result<()> {
 
 /// Runs the checks of the task `id` of the project of the current directory
 /// again and says so, without waiting for them.
-pub fn recheck(id: TaskId) -> anyhow::Result<()> {
+///
+/// With `more_time`, only the gates that did not finish run again, each with the
+/// limit in `limits` or else with twice its last one.
+pub fn recheck(id: TaskId, more_time: bool, limits: Vec<GateLimit>) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?.name;
-    client::connect(&nook)?.request_task(&Request::RecheckTask { project, task: id })?;
-    println!("rechecking task {id}");
+    let mut connection = client::connect(&nook)?;
+    let more_time = if more_time || !limits.is_empty() {
+        let details = connection.task_details(project.clone(), id)?;
+        let given = with_more_time(id, details.did_not_finish(), limits)?;
+        Some(given)
+    } else {
+        None
+    };
+    connection.request_task(&Request::RecheckTask {
+        project,
+        task: id,
+        more_time: more_time.clone().unwrap_or_default(),
+    })?;
+    match more_time {
+        Some(given) => {
+            let given: Vec<String> = given
+                .iter()
+                .map(|gate| format!("{} {}", gate.name, limit::show(gate.timeout)))
+                .collect();
+            println!("rechecking task {id} with more time: {}", given.join(", "));
+        }
+        None => println!("rechecking task {id}"),
+    }
     Ok(())
+}
+
+/// The limits that the gates of task `id` get that did not finish: `suggested`, with
+/// the ones that the user gave instead.
+fn with_more_time(
+    id: TaskId,
+    suggested: Vec<GateLimit>,
+    given: Vec<GateLimit>,
+) -> anyhow::Result<Vec<GateLimit>> {
+    if suggested.is_empty() {
+        bail!("every gate of task {id} finished in the last run, so none gets more time");
+    }
+    let mut limits = suggested;
+    for gate in given {
+        let Some(known) = limits.iter_mut().find(|known| known.name == gate.name) else {
+            let names: Vec<&str> = limits.iter().map(|known| known.name.as_str()).collect();
+            bail!(
+                "the gate {:?} of task {id} did not run out of time; these did: {}",
+                gate.name,
+                names.join(", ")
+            );
+        };
+        known.timeout = gate.timeout;
+    }
+    Ok(limits)
 }
 
 /// Runs the agent of the task `id` of the project of the current directory again

@@ -23,14 +23,14 @@ use crate::asker::Answer;
 use crate::canvas::Canvas;
 use crate::field::Field;
 use crate::fixtures::{
-    LANGUAGES, app, asked_screens, changed, checked, failed_after, failed_and_in_conflict,
-    first_try, four_projects, github, give_results, in_state, last_gate_waits, like_the_design,
-    like_the_design_with_pull_requests, main_moved_on, managing, many_projects,
-    mika_asks_for_changes, named, no_plan, no_project, note_screens, now, open, press_keys,
-    pull_request, pull_request_of_a_retry, put, ready_pull_requests, render, render_at, results,
-    review_details, second_gate_failed, several_signals, talk_to, talking_like_the_design, task,
-    tell, test_fails_on_github, text, text_like_the_design, third_gate_runs, usage, verifying,
-    with_check, with_review,
+    LANGUAGES, app, asked_screens, changed, checked, did_not_finish, failed_after,
+    failed_and_in_conflict, first_try, four_projects, github, give_results, in_state,
+    last_gate_waits, like_the_design, like_the_design_with_pull_requests, main_moved_on, managing,
+    many_projects, mika_asks_for_changes, named, no_plan, no_project, note_screens, now, open,
+    press_keys, pull_request, pull_request_of_a_retry, put, ready_pull_requests, render, render_at,
+    results, review_details, second_gate_failed, several_signals, talk_to, talking_like_the_design,
+    task, tell, test_fails_on_github, text, text_like_the_design, third_gate_runs, usage,
+    verifying, with_check, with_review,
 };
 use crate::help::Topic;
 use crate::parts::control;
@@ -634,6 +634,22 @@ fn the_details_of_a_failed_task_begin_with_the_log_of_the_gate() {
     let results = checked(results, "lint", 1, OnFail::Review);
     let results = checked(results, "test", 101, OnFail::Fail);
     details_golden("details-failed", &ALL, &overview, &results);
+}
+
+#[test]
+fn a_gate_that_did_not_finish_says_so_and_the_question_offers_more_time() {
+    let (overview, results) = did_not_finish();
+    details_golden("details-did-not-finish", &ALL, &overview, &results);
+    for size in SIZES {
+        golden_of("more-time", &ALL, size, || {
+            let mut app = app(Scheme::Dark, vec![overview.clone()]);
+            render(&mut app, size.0, size.1);
+            app.spaces.shown_mut().select(overview.task.id);
+            open(&mut app, results.clone(), &named);
+            press_keys(&mut app, "c");
+            app
+        });
+    }
 }
 
 #[test]

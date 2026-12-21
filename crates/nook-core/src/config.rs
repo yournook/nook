@@ -467,7 +467,6 @@ mod tests {
 
     use nook_test_support::{TempHome, TestRepo, git};
 
-    use super::reader::parse_duration;
     use super::{
         Config, ConfigFile, ConfigIssue, LoadedConfig, Notify, OnFail, RiskLevel, Settings,
     };
@@ -1043,9 +1042,9 @@ mod tests {
 
     #[test]
     fn durations_need_a_positive_count_and_a_known_unit() {
-        assert_eq!(parse_duration("90s"), Ok(Duration::from_secs(90)));
-        assert_eq!(parse_duration("60m"), Ok(Duration::from_secs(3600)));
-        assert_eq!(parse_duration("2h"), Ok(Duration::from_secs(7200)));
+        assert_eq!(crate::limit::parse("90s"), Ok(Duration::from_secs(90)));
+        assert_eq!(crate::limit::parse("60m"), Ok(Duration::from_secs(3600)));
+        assert_eq!(crate::limit::parse("2h"), Ok(Duration::from_secs(7200)));
         for bad in [
             "",
             "m",
@@ -1060,7 +1059,10 @@ mod tests {
             "5分",
             "99999999999999999999h",
         ] {
-            assert!(parse_duration(bad).is_err(), "{bad:?} should be rejected");
+            assert!(
+                crate::limit::parse(bad).is_err(),
+                "{bad:?} should be rejected"
+            );
         }
     }
 
@@ -1162,8 +1164,8 @@ mod tests {
 
     #[test]
     fn durations_longer_than_a_week_are_rejected() {
-        assert_eq!(parse_duration("168h"), Ok(Duration::from_hours(168)));
-        assert_eq!(parse_duration("10080m"), Ok(Duration::from_hours(168)));
+        assert_eq!(crate::limit::parse("168h"), Ok(Duration::from_hours(168)));
+        assert_eq!(crate::limit::parse("10080m"), Ok(Duration::from_hours(168)));
         for bad in [
             "169h",
             "10081m",
@@ -1171,7 +1173,7 @@ mod tests {
             "18446744073709551615s",
             "99999999999999999999h",
         ] {
-            let message = parse_duration(bad).unwrap_err();
+            let message = crate::limit::parse(bad).unwrap_err();
             assert!(
                 message.contains("must not exceed 168h"),
                 "{bad:?}: {message}"

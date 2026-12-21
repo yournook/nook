@@ -32,10 +32,11 @@ use crate::config::load_project;
 use crate::error::describe;
 use crate::event::{Event, PullRequest};
 use crate::git;
+use crate::github::GitHub;
 use crate::project::{ProjectName, Registry};
 use crate::pull_request::{
-    self, BATCH, GitHub, Mergeability, PullRequestCheckOutcome, PullRequestState,
-    PullRequestStatus, PullRequestUnreachable,
+    self, BATCH, Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
+    PullRequestUnreachable,
 };
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};

@@ -4,14 +4,14 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::status::{
     Comment, Conflict, Mergeability, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
     PullRequestStatus, Review, ReviewVerdict, Rules,
 };
-use super::{GitHub, nullable};
 use crate::Error;
+use crate::github::{GitHub, nullable};
 
 /// How many pull requests one request asks for. GitHub limits how much one may ask for.
 pub(crate) const BATCH: usize = 20;
@@ -88,20 +88,6 @@ impl GitHub<'_> {
     /// The log of the job `job` on GitHub Actions.
     pub(crate) fn job_log(&self, job: u64) -> Result<Vec<u8>, Error> {
         self.read(&format!("actions/jobs/{job}/logs"))
-    }
-
-    pub(super) fn graphql<T: for<'de> Deserialize<'de>>(
-        &self,
-        request: &Value,
-    ) -> Result<T, Error> {
-        let args = ["graphql", "--input", "-"];
-        let output = self.call(&args, request.to_string().as_bytes())?;
-        // `gh` fails also if only one of the pull requests cannot be read.
-        serde_json::from_slice(&output.stdout).map_err(|error| {
-            self.failure(&output).unwrap_or_else(|| Error::GitHub {
-                detail: format!("the answer cannot be read: {error}"),
-            })
-        })
     }
 }
 
@@ -496,6 +482,8 @@ fn clean(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::Value;
+
     use super::*;
 
     fn list(nodes: &Value) -> Value {

@@ -10,10 +10,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::{
-    Checks, GitHub, Open, PullRequestState, PullRequestStatus, Readiness, Review, repository_with,
+    Checks, Open, PullRequestState, PullRequestStatus, Readiness, Review, repository_with,
 };
 use crate::Error;
 use crate::event::PullRequest;
+use crate::github::GitHub;
 use crate::subscription::TaskOverview;
 use crate::task::{TaskId, TaskState};
 

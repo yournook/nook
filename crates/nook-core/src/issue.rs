@@ -20,7 +20,7 @@ use serde_json::{Map, Value};
 
 use crate::Error;
 use crate::environment::Environment;
-use crate::pull_request::{GitHub, nullable, repository_of};
+use crate::github::{GitHub, nullable, repository_of};
 use crate::text::{plain, plain_line};
 
 /// How many entries GitHub gives at once, which is the most it allows.

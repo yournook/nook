@@ -1,0 +1,282 @@
+//! Asking GitHub through `gh`, the GitHub CLI, which brings the login.
+//!
+//! What GitHub answers is read strictly. Nook goes on only with an answer that has every
+//! value it asks for, and [`nullable`] marks what GitHub may leave out.
+
+use std::io;
+use std::path::Path;
+use std::process::{Command, Output, Stdio};
+use std::time::Duration;
+
+use serde::{Deserialize, Deserializer};
+use serde_json::Value;
+use tokio::io::AsyncWriteExt as _;
+use tokio::runtime::Handle;
+use tokio::time::timeout;
+
+use crate::Error;
+use crate::environment::Environment;
+use crate::git::{git_line, run_git, without_logins};
+use crate::spawn::spawn;
+
+/// The remote that Nook pushes to.
+pub(crate) const REMOTE: &str = "origin";
+
+/// How long GitHub may take to answer.
+const ANSWER_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// One repository on GitHub, through `gh`.
+pub(crate) struct GitHub<'a> {
+    pub(crate) environment: &'a Environment,
+    pub(crate) repository: &'a str,
+}
+
+impl GitHub<'_> {
+    /// Asks for `path` of the repository, or sends `input` to it.
+    pub(crate) fn api<T: for<'de> Deserialize<'de>>(
+        &self,
+        path: &str,
+        input: Option<&Value>,
+    ) -> Result<T, Error> {
+        match input {
+            Some(input) => self.send("POST", path, input),
+            None => parsed(&self.read(path)?),
+        }
+    }
+
+    /// Sends `input` to `path` of the repository with the HTTP method `method`.
+    pub(crate) fn send<T: for<'de> Deserialize<'de>>(
+        &self,
+        method: &str,
+        path: &str,
+        input: &Value,
+    ) -> Result<T, Error> {
+        let path = format!("repos/{}/{path}", self.repository);
+        let args = [&path, "--method", method, "--input", "-"];
+        let output = self.call(&args, input.to_string().as_bytes())?;
+        self.failure(&output)
+            .map_or_else(|| parsed(&output.stdout), Err)
+    }
+
+    /// Asks for `path` of the repository, which is not JSON.
+    pub(crate) fn read(&self, path: &str) -> Result<Vec<u8>, Error> {
+        let path = format!("repos/{}/{path}", self.repository);
+        let output = self.call(&[&path], &[])?;
+        self.failure(&output).map_or(Ok(output.stdout), Err)
+    }
+
+    pub(crate) fn graphql<T: for<'de> Deserialize<'de>>(
+        &self,
+        request: &Value,
+    ) -> Result<T, Error> {
+        let args = ["graphql", "--input", "-"];
+        let output = self.call(&args, request.to_string().as_bytes())?;
+        // `gh` fails also if only one of the pull requests cannot be read.
+        serde_json::from_slice(&output.stdout).map_err(|error| {
+            self.failure(&output).unwrap_or_else(|| Error::GitHub {
+                detail: format!("the answer cannot be read: {error}"),
+            })
+        })
+    }
+
+    /// Runs `gh api` with `args`.
+    fn call(&self, args: &[&str], input: &[u8]) -> Result<Output, Error> {
+        let mut gh = Command::new("gh");
+        self.environment
+            .apply_alone(&mut gh)
+            .env("GH_PROMPT_DISABLED", "1")
+            .args(["api", "--hostname", "github.com"])
+            .args(args);
+        run(gh, input, ANSWER_TIMEOUT).map_err(|error| {
+            if error.kind() == io::ErrorKind::NotFound {
+                Error::other(
+                    "the GitHub CLI `gh` was not found; install it from https://cli.github.com and \
+                     run `gh auth login`",
+                )
+            } else {
+                Error::GitHub {
+                    detail: error.to_string(),
+                }
+            }
+        })
+    }
+
+    /// Why `gh` failed, if it did.
+    fn failure(&self, output: &Output) -> Option<Error> {
+        if output.status.success() {
+            return None;
+        }
+        let said = String::from_utf8_lossy(&output.stderr);
+        // `gh` ends with 4 if it has no login.
+        if output.status.code() == Some(4) {
+            return Some(Error::other(
+                "you are not logged in to GitHub; run `gh auth login`",
+            ));
+        }
+        if said.contains("(HTTP 404)") {
+            return Some(Error::NoAccessToRepository {
+                repository: self.repository.to_owned(),
+            });
+        }
+        let lines = said
+            .lines()
+            .map(|line| line.trim().trim_start_matches("gh: "));
+        let lines: Vec<&str> = lines.filter(|line| !line.is_empty()).collect();
+        Some(Error::GitHub {
+            detail: if lines.is_empty() {
+                format!("gh {}", crate::error::describe_exit(output.status))
+            } else {
+                lines.join(" ")
+            },
+        })
+    }
+}
+
+/// A field that GitHub always sends, and sends as `null` if there is nothing. Without this,
+/// serde reads a field that is missing as `null`, and Nook would go on with an answer that
+/// lost it.
+pub(crate) fn nullable<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::deserialize(deserializer)
+}
+
+/// The JSON that GitHub answered.
+fn parsed<T: for<'de> Deserialize<'de>>(answer: &[u8]) -> Result<T, Error> {
+    serde_json::from_slice(answer).map_err(|error| Error::GitHub {
+        detail: format!("the answer cannot be read: {error}"),
+    })
+}
+
+/// `text` as a value in the query of a URL.
+pub(crate) fn query_value(text: &str) -> String {
+    let encode = |byte: u8| match byte {
+        b'-' | b'.' | b'_' | b'~' | b'/' => char::from(byte).to_string(),
+        _ if byte.is_ascii_alphanumeric() => char::from(byte).to_string(),
+        _ => format!("%{byte:02X}"),
+    };
+    text.bytes().map(encode).collect()
+}
+
+/// Runs `command` with `input` for at most `limit`. It is killed after that.
+pub(crate) fn run(command: Command, input: &[u8], limit: Duration) -> io::Result<Output> {
+    Handle::current().block_on(async {
+        let mut command = tokio::process::Command::from(command);
+        command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true);
+        let mut child = spawn(&mut command)?;
+        if let Some(mut stdin) = child.stdin.take() {
+            // A program that has ended already says itself why.
+            let _ = stdin.write_all(input).await;
+        }
+        timeout(limit, child.wait_with_output())
+            .await
+            .unwrap_or_else(|_| {
+                let seconds = limit.as_secs();
+                let message = format!("no answer after {seconds} seconds");
+                Err(io::Error::new(io::ErrorKind::TimedOut, message))
+            })
+    })
+}
+
+/// The repository on GitHub that a push to [`REMOTE`] goes to.
+pub(crate) fn repository_of(repo: &Path) -> Result<String, Error> {
+    let no_remote = || {
+        Error::other(
+            "the repository has no remote \"origin\" to push to; add one with `git remote add \
+             origin <url>`",
+        )
+    };
+    if git_line(repo, &["config", "--get-regexp", r"^remote\.origin\."])?.is_none() {
+        return Err(no_remote());
+    }
+    let urls = run_git(repo, &["remote", "get-url", "--push", "--all", REMOTE])?;
+    let mut repositories = urls.lines().map(|url| {
+        parse_url(url).ok_or_else(|| {
+            Error::other(format!(
+                "the remote \"origin\" is not on github.com, so there is no pull request: {}",
+                without_logins(url)
+            ))
+        })
+    });
+    let first = repositories.next().ok_or_else(no_remote)??;
+    // Git pushes to every one of them.
+    if repositories.next().is_some() {
+        return Err(Error::other(
+            "the remote \"origin\" has several push URLs, and Nook pushes to one repository only",
+        ));
+    }
+    Ok(first)
+}
+
+/// `owner/name` in the URL of a repository on GitHub.
+pub(crate) fn parse_url(url: &str) -> Option<String> {
+    let (host, path) = match url.split_once("://") {
+        Some((scheme, rest)) => {
+            ["https", "http", "ssh", "git"]
+                .iter()
+                .find(|known| scheme.eq_ignore_ascii_case(known))?;
+            rest.split_once('/')?
+        }
+        None => url.split_once(':')?,
+    };
+    let host = host.rsplit_once('@').map_or(host, |(_, host)| host);
+    let host = host.split_once(':').map_or(host, |(host, _)| host);
+    ["github.com", "www.github.com", "ssh.github.com"]
+        .iter()
+        .find(|known| host.eq_ignore_ascii_case(known))?;
+    let path = path.trim_matches('/');
+    let (owner, name) = path.strip_suffix(".git").unwrap_or(path).split_once('/')?;
+    let is_name = |name: &str| {
+        let mut chars = name.chars();
+        !matches!(name, "" | "." | "..")
+            && chars.all(|char| char.is_ascii_alphanumeric() || "-_.".contains(char))
+    };
+    (is_name(owner) && is_name(name)).then(|| format!("{owner}/{name}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_url, query_value};
+
+    #[test]
+    fn the_repository_is_found_in_every_form_of_a_github_url() {
+        for url in [
+            "https://github.com/yournook/nook",
+            "https://github.com/yournook/nook.git",
+            "https://github.com/yournook/nook/",
+            "https://me:secret@GitHub.com/yournook/nook.git",
+            "git@github.com:yournook/nook.git",
+            "github.com:yournook/nook",
+            "ssh://git@github.com/yournook/nook.git",
+            "ssh://git@ssh.github.com:443/yournook/nook.git",
+        ] {
+            assert_eq!(parse_url(url).as_deref(), Some("yournook/nook"), "{url}");
+        }
+        for url in [
+            "https://gitlab.com/yournook/nook",
+            "https://github.com.example.com/yournook/nook",
+            "https://example.com/github.com/nook",
+            "https://github.com@example.com/yournook/nook",
+            "https://github.com/yournook",
+            "https://github.com/yournook/nook/pulls",
+            "https://github.com/yournook/..",
+            "https://github.com/yournook/nook?a=b",
+            "/srv/git/github.com:yournook/nook",
+            "../nook.git",
+            "file:///srv/nook.git",
+        ] {
+            assert_eq!(parse_url(url), None, "{url}");
+        }
+    }
+
+    #[test]
+    fn a_branch_is_one_value_of_a_query() {
+        assert_eq!(query_value("me:fix/a&b#1é"), "me%3Afix/a%26b%231%C3%A9");
+    }
+}

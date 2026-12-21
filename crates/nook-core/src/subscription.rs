@@ -12,6 +12,10 @@
 //! event after that number, in order; and the slots after each of these steps
 //! that changed them. They are handed out in batches, so that a client that is
 //! far behind catches up without the daemon reading everything at once.
+//!
+//! What the agents and the gates do is not in the store ([`crate::activity`]). While a
+//! task of the project is active, the subscription looks at it every [`INTERVAL`], and
+//! hands out what is new after everything else.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
@@ -19,8 +23,10 @@ use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
+use tokio::time::timeout;
 
 use crate::Error;
+use crate::activity::{Activity, INTERVAL};
 use crate::event::{
     CheckStarted, CheckWaiting, Event, PullRequest, PushFailed, RecordedEvent, StateChanged,
     unix_millis,
@@ -128,14 +134,20 @@ impl TaskOverview {
         )
     }
 
+    fn tell(&mut self, activity: Option<Activity>) {
+        self.task.tell(activity, self.running_check.is_some());
+    }
+
     fn change_state(&mut self, change: StateChanged, at: SystemTime) {
+        let previous = change.previous_state();
         self.interactive = change.interactive().unwrap_or(self.interactive);
         self.task.state = change.to;
         self.task.reason = change.reason;
         self.state_since = at;
-        self.previous_state = Some(change.from);
+        self.previous_state = Some(previous);
         self.running_check = None;
         self.task.waiting_check = None;
+        self.task.activity = None;
         self.push_failed = None;
         if change.decision.is_some() {
             self.note = None;
@@ -191,8 +203,8 @@ pub struct LiveTasks {
 
 impl LiveTasks {
     /// Takes in the next message of a subscription. A snapshot replaces the
-    /// tasks, an event changes one, and `slots` replaces the slots. Any other
-    /// message is ignored.
+    /// tasks, an event or an activity changes one, and `slots` replaces the slots. Any
+    /// other message is ignored.
     pub fn apply(&mut self, message: Response) {
         match message {
             Response::Snapshot { tasks, .. } => {
@@ -203,6 +215,11 @@ impl LiveTasks {
             }
             Response::Event(recorded) => self.fold(*recorded),
             Response::Slots(slots) => self.slots = Some(slots),
+            Response::Activity { task, activity } => {
+                if let Some(overview) = self.tasks.get_mut(&task) {
+                    overview.tell(Some(activity));
+                }
+            }
             Response::Welcome { .. }
             | Response::Pong
             | Response::Task(_)
@@ -257,6 +274,8 @@ impl LiveTasks {
         if let Some(overview) = self.tasks.get_mut(&id) {
             overview.running_check = running;
             overview.task.waiting_check = waiting.map(Box::new);
+            // It was that of the check before.
+            overview.task.activity = None;
         }
     }
 
@@ -276,6 +295,7 @@ impl LiveTasks {
                         state: created.state,
                         reason: created.reason,
                         waiting_check: None,
+                        activity: None,
                     },
                     prompt: created.prompt,
                     interactive: created.interactive,
@@ -366,6 +386,8 @@ pub struct Subscription {
     after: Option<u64>,
     /// The slots that were handed out last, or `None` while none were.
     slots: Option<Slots>,
+    /// The activities that the client knows.
+    activities: BTreeMap<TaskId, Activity>,
 }
 
 impl Subscription {
@@ -381,6 +403,7 @@ impl Subscription {
             recorded,
             after,
             slots: None,
+            activities: BTreeMap::new(),
         }
     }
 
@@ -406,10 +429,15 @@ impl Subscription {
                         .with_store(&self.project, EventStore::snapshot)
                         .await?;
                     self.after = Some(snapshot.seq);
-                    let tasks = snapshot.tasks.into_iter().map(TaskOverview::from).collect();
+                    self.activities = self.scheduler.activities(&self.project).await;
+                    let overview = |task: Task| {
+                        let mut overview = TaskOverview::from(task);
+                        overview.tell(self.activities.get(&overview.task.id).copied());
+                        overview
+                    };
                     vec![Response::Snapshot {
                         seq: snapshot.seq,
-                        tasks,
+                        tasks: snapshot.tasks.into_iter().map(overview).collect(),
                     }]
                 }
                 Some(after) => {
@@ -419,6 +447,10 @@ impl Subscription {
                         .await?;
                     if let Some(last) = events.last() {
                         self.after = Some(last.seq);
+                    }
+                    // The client may have dropped what it knew.
+                    for recorded in &events {
+                        self.activities.remove(&recorded.task);
                     }
                     events
                         .into_iter()
@@ -433,13 +465,23 @@ impl Subscription {
                     messages.push(Response::Slots(slots));
                 }
             }
+            let activities = self.scheduler.activities(&self.project).await;
+            for (&task, &activity) in &activities {
+                if self.activities.get(&task) != Some(&activity) {
+                    messages.push(Response::Activity { task, activity });
+                }
+            }
+            self.activities = activities;
             if !messages.is_empty() {
                 return Ok(messages);
             }
-            self.recorded
-                .changed()
-                .await
-                .expect("the scheduler keeps the sender");
+            let recorded = self.recorded.changed();
+            if self.scheduler.runs_a_task(&self.project) {
+                // Looks again then, also if nothing was recorded.
+                let _ = timeout(INTERVAL, recorded).await;
+            } else {
+                recorded.await.expect("the scheduler keeps the sender");
+            }
         }
     }
 
@@ -463,6 +505,7 @@ mod tests {
     use proptest::sample::select;
 
     use super::{LiveTasks, Slots, TaskOverview};
+    use crate::activity::Activity;
     use crate::event::{
         AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, CommitRecorded, Decider,
         Decision, DiffSummary, Event, FileChange, OtherTask, PullRequest, PushFailed, Retry,
@@ -489,6 +532,10 @@ mod tests {
         },
         /// Moves the task as a person does who decides about it.
         Decide {
+            task: usize,
+        },
+        /// Moves the task as the end of a conversation in which nothing happened does.
+        GoBack {
             task: usize,
         },
         LeaveNote {
@@ -532,6 +579,7 @@ mod tests {
             4 => (any::<usize>(), select(TaskState::ALL.to_vec()), any::<Option<bool>>())
                 .prop_map(|(task, to, interactive)| Operation::Move { task, to, interactive }),
             1 => any::<usize>().prop_map(|task| Operation::Decide { task }),
+            1 => any::<usize>().prop_map(|task| Operation::GoBack { task }),
             2 => any::<usize>().prop_map(|task| Operation::LeaveNote { task }),
             2 => (any::<usize>(), 1..4u32)
                 .prop_map(|(task, number)| Operation::StartCheck { task, number }),
@@ -603,8 +651,24 @@ mod tests {
                 fix: Vec::new(),
             }),
             interrupted: false,
+            back_from: None,
         };
         // Moving a closed task back may find its branch taken.
+        let _ = store.change_state(id, change);
+    }
+
+    /// Brings the task back to Failed, where it came to from Verifying.
+    fn go_back(store: &mut EventStore, id: TaskId) {
+        let change = StateChanged {
+            from: store.task(id).unwrap().state,
+            to: TaskState::Failed,
+            reason: "a gate failed".to_owned(),
+            decision: None,
+            retry: None,
+            interrupted: false,
+            back_from: Some(TaskState::Verifying),
+        };
+        // As for any other move.
         let _ = store.change_state(id, change);
     }
 
@@ -629,6 +693,7 @@ mod tests {
             }),
             retry: None,
             interrupted: false,
+            back_from: None,
         };
         // As for any other move.
         let _ = store.change_state(id, change);
@@ -668,26 +733,27 @@ mod tests {
         store.record_check(id, result).unwrap();
     }
 
+    fn create(store: &mut EventStore, prompt: Option<String>) {
+        let created = store.create_task(|id| TaskCreated {
+            branch: format!("nook/{id}"),
+            worktree: PathBuf::from(format!("/w/{id}")),
+            state: TaskState::Queued,
+            reason: "waits".to_owned(),
+            prompt,
+            agent: None,
+            scope: Vec::new(),
+            interactive: false,
+            issue: None,
+            title: None,
+        });
+        created.unwrap();
+    }
+
     fn run(store: &mut EventStore, operation: &Operation) {
         let tasks = store.tasks().unwrap();
         let pick = |task: usize| tasks.get(task % tasks.len().max(1)).map(|task| task.id);
         match operation {
-            Operation::Create(prompt) => {
-                store
-                    .create_task(|id| TaskCreated {
-                        branch: format!("nook/{id}"),
-                        worktree: PathBuf::from(format!("/w/{id}")),
-                        state: TaskState::Queued,
-                        reason: "waits".to_owned(),
-                        prompt: prompt.clone(),
-                        agent: None,
-                        scope: Vec::new(),
-                        interactive: false,
-                        issue: None,
-                        title: None,
-                    })
-                    .unwrap();
-            }
+            Operation::Create(prompt) => create(store, prompt.clone()),
             Operation::Move {
                 task,
                 to,
@@ -700,6 +766,11 @@ mod tests {
             Operation::Decide { task } => {
                 if let Some(id) = pick(*task) {
                     decide(store, id);
+                }
+            }
+            Operation::GoBack { task } => {
+                if let Some(id) = pick(*task) {
+                    go_back(store, id);
                 }
             }
             Operation::LeaveNote { task } => {
@@ -872,6 +943,54 @@ mod tests {
             waiting(1, Some("web")).to_string(),
             "check 1 waits for task 19 of web"
         );
+    }
+
+    #[test]
+    fn an_activity_holds_until_the_task_or_its_check_goes_on() {
+        let home = TempHome::new();
+        let nook = NookDir::new(home.nook_dir());
+        let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+        let mut live = LiveTasks::default();
+        let id = TaskId::new(1).unwrap();
+        let mut seq = 0;
+        // Whether there is an activity before and after the client is told one.
+        let mut after = |operation| {
+            run(&mut store, &operation);
+            for recorded in store.events_after(seq, usize::MAX >> 1).unwrap() {
+                seq = recorded.seq;
+                live.apply(Response::Event(Box::new(recorded)));
+            }
+            let is_told = |live: &LiveTasks| {
+                let task = &live.task(id).unwrap().task;
+                assert_eq!(task.waits_for_user(), task.activity.is_some());
+                task.activity.is_some()
+            };
+            let before = is_told(&live);
+            live.apply(Response::Activity {
+                task: id,
+                activity: Activity {
+                    last_output: None,
+                    waits_for_user: true,
+                },
+            });
+            (before, is_told(&live))
+        };
+        let to = |to| Operation::Move {
+            task: 0,
+            to,
+            interactive: None,
+        };
+        let start = |number| Operation::StartCheck { task: 0, number };
+
+        assert_eq!(after(Operation::Create(None)), (false, false));
+        assert_eq!(after(to(TaskState::Preparing)), (false, false));
+        assert_eq!(after(to(TaskState::Running)), (false, true));
+        assert_eq!(after(Operation::Commit { task: 0 }), (true, true));
+        assert_eq!(after(to(TaskState::Verifying)), (false, false));
+        assert_eq!(after(start(1)), (false, true));
+        assert_eq!(after(start(2)), (false, true));
+        assert_eq!(after(Operation::EndCheck { task: 0 }), (false, false));
+        assert_eq!(after(to(TaskState::Failed)), (false, false));
     }
 
     #[test]

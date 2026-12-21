@@ -11,6 +11,7 @@
 mod common;
 
 use std::fs;
+use std::num::NonZeroU16;
 use std::path::PathBuf;
 use std::process::{Child, Command, Output, Stdio};
 
@@ -26,6 +27,7 @@ use nook_core::task::TaskState::{
     self, Cleaned, Dropped, Error, Failed, Merged, NeedsReview, Passed, Preparing, Queued, Running,
     Verifying,
 };
+use nook_core::terminal::TerminalSize;
 use nook_core::transition::{Trigger, transitions};
 use nook_test_support::{
     FakeAgent, FakeGitHub, Merge, Step, TempHome, TestRepo, live_processes_in_group,
@@ -775,6 +777,9 @@ fn every_stopped_task_is_talked_about() {
     let config = "interactive_args = [\"{prompt}\"]\n\
                   [[agent]]\nname = \"broken\"\ncommand = \"false\"\n\
                   args = [\"{prompt}\"]\ninteractive_args = [\"{prompt}\"]\n\
+                  [[agent]]\nname = \"asks\"\ncommand = \"sh\"\n\
+                  args = [\"-c\", \"echo x > added\", \"{prompt}\"]\n\
+                  interactive_args = [\"-c\", 'touch \"$HOME/asks\"; read -r line', \"{prompt}\"]\n\
                   [[gate]]\nname = \"test\"\ncommand = \"test $NOOK_TASK_ID != 2\"\n";
     let fixture = Fixture::new(&FakeAgent::new().write("added", "x\n"), config);
     let _stop = StopDaemon(&fixture.home);
@@ -782,19 +787,41 @@ fn every_stopped_task_is_talked_about() {
     fixture.nook(&["run", "a prompt", "--wait"], 4);
     fixture.nook(&["run", "a prompt", "--wait", "--scope", "src/**"], 6);
     fixture.nook(&["run", "a prompt", "--wait", "--agent", "broken"], 5);
-
-    // The agent does the same again, which changes nothing.
-    for (id, state) in [(1, Passed), (2, Failed), (3, NeedsReview), (4, Error)] {
+    fixture.nook(&["run", "a prompt", "--wait", "--agent", "asks"], 0);
+    let connection = || {
         let nook = NookDir::new(fixture.home.nook_dir());
-        let Ok(Attempt::Ready(mut connection)) = nook_client::attempt(&nook) else {
+        let Ok(Attempt::Ready(connection)) = nook_client::attempt(&nook) else {
             panic!("the daemon should answer");
         };
+        connection
+    };
+    let start = |id| {
         let (project, task) = (project(), TaskId::new(id).expect("the ID is valid"));
         let request = Request::StartConversation { project, task };
-        let started = connection.request_task(&request);
+        let started = connection().request_task(&request);
         assert_eq!(started.expect("it starts").state, Running);
+        task
+    };
+
+    // The agent does the same again, which changes nothing, so the task is as before.
+    for (id, state) in [(1, Passed), (2, Failed), (3, NeedsReview), (4, Error)] {
+        start(id);
         fixture.wait_for_state(id, state);
     }
+
+    // The user writes something, and the agent changes nothing.
+    let task = start(5);
+    let asks = fixture.home.path().join("asks");
+    wait_until(LONG, || asks.exists().then_some(()).ok_or("no agent yet"));
+    let size = |length| NonZeroU16::new(length).expect("a size is not 0");
+    let size = TerminalSize {
+        rows: size(24),
+        cols: size(80),
+    };
+    let attached = connection().attach(project(), task, size);
+    let (_reader, writer) = attached.expect("the request is sent");
+    writer.input(b"thanks\r").expect("the line is sent");
+    fixture.wait_for_state(5, Passed);
 
     fixture.assert_caused("every_stopped_task_is_talked_about");
 }

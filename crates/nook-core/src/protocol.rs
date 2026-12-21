@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":37}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":39}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
@@ -31,6 +31,11 @@
 //!    changed the slots. With `after` and no event to catch up on, it comes
 //!    first. The `used` of a `slots` message can be ahead of the events that
 //!    came before it, and a new `max_parallel` shows with the next event.
+//! 4. An `activity` message after these for each task whose agent or check does
+//!    something else than the client knows, at most once a second. The snapshot has
+//!    the activity too. An event that changes the state of a task or its check ends
+//!    what was known. Activities are no events, so they have no sequence number and
+//!    are not repeated: a client that resumes gets those of now.
 //!
 //! The daemon keeps nothing for a client, so a client that reads slowly delays
 //! only its own connection. One that lost the connection subscribes again with
@@ -84,6 +89,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::VERSION;
+use crate::activity::Activity;
 use crate::changes::ChangesSoFar;
 use crate::engine::{Command, Engine};
 use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
@@ -101,7 +107,7 @@ use crate::usage::{Usage, Watcher};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 37;
+pub const PROTOCOL_VERSION: u32 = 39;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -542,7 +548,7 @@ pub enum Response {
     /// The answer to [`Request::CleanTask`].
     TaskCleaned {
         /// The task after it became Cleaned.
-        task: TaskReport,
+        task: Box<TaskReport>,
         /// The worktree directory that was recorded for the task.
         worktree: PathBuf,
         /// What happened to the worktree and the branch.
@@ -553,7 +559,7 @@ pub enum Response {
     /// The answer to [`Request::DropTask`].
     TaskDropped {
         /// The task after it became Dropped.
-        task: TaskReport,
+        task: Box<TaskReport>,
         /// The worktree directory that was recorded for the task.
         worktree: PathBuf,
         /// What happened to the worktree.
@@ -595,6 +601,13 @@ pub enum Response {
     Event(Box<RecordedEvent>),
     /// The slots of the project, in a subscription.
     Slots(Slots),
+    /// What the agent or the check of a task does now, in a subscription.
+    Activity {
+        /// The task.
+        task: TaskId,
+        /// What it does.
+        activity: Activity,
+    },
     /// The usage, for a client that sent [`Request::WatchUsage`].
     Usage(Usage),
     /// The answer to [`Request::RefreshUsage`].
@@ -631,7 +644,7 @@ impl From<Cleaned> for Response {
     fn from(cleaned: Cleaned) -> Self {
         Self::TaskCleaned {
             worktree: cleaned.task.worktree.clone(),
-            task: cleaned.task.into(),
+            task: Box::new(cleaned.task.into()),
             outcome: cleaned.outcome,
         }
     }
@@ -641,7 +654,7 @@ impl From<Dropped> for Response {
     fn from(dropped: Dropped) -> Self {
         Self::TaskDropped {
             worktree: dropped.task.worktree.clone(),
-            task: dropped.task.into(),
+            task: Box::new(dropped.task.into()),
             outcome: dropped.outcome,
         }
     }
@@ -1031,6 +1044,7 @@ mod tests {
         ErrorCode, PROTOCOL_VERSION, Reply, Request, Response, Session, SessionInput, TaskDetails,
         TaskId, TaskReport, TerminalSize, VERSION, parse_request,
     };
+    use crate::activity::Activity;
     use crate::changes::{Change, ChangesSoFar, Content, FileSoFar};
     use crate::config::{Agent, ConfigFile, Gate, OnFail, Protect, RiskLevel, RiskRule, Worktree};
     use crate::engine::Engine;
@@ -1274,6 +1288,14 @@ mod tests {
             state: TaskState::Failed,
             reason: "checks failed: \"test\" exited with code 1".to_owned(),
             waiting_check: None,
+            activity: None,
+        }
+    }
+
+    fn sample_activity() -> Activity {
+        Activity {
+            last_output: Some(UNIX_EPOCH + Duration::from_millis(1_700_000_000_789)),
+            waits_for_user: true,
         }
     }
 
@@ -1291,11 +1313,11 @@ mod tests {
 
     fn sample_cleaned(outcome: Outcome) -> Response {
         Response::TaskCleaned {
-            task: TaskReport {
+            task: Box::new(TaskReport {
                 state: TaskState::Cleaned,
                 reason: outcome.to_string(),
                 ..sample_task()
-            },
+            }),
             worktree: "/n/worktrees/app/nook-7".into(),
             outcome,
         }
@@ -1303,11 +1325,11 @@ mod tests {
 
     fn sample_dropped(outcome: DropOutcome) -> Response {
         Response::TaskDropped {
-            task: TaskReport {
+            task: Box::new(TaskReport {
                 state: TaskState::Dropped,
                 reason: "superseded by task 9".to_owned(),
                 ..sample_task()
-            },
+            }),
             worktree: "/n/worktrees/app/nook-7".into(),
             outcome,
         }
@@ -1425,6 +1447,7 @@ mod tests {
             }],
             commit: Some("c0ffee".to_owned()),
             runs: 2,
+            back_in_run: Some(1),
             checks: vec![
                 CheckReport {
                     step: "check-1".to_owned(),
@@ -1589,6 +1612,7 @@ mod tests {
                 decision: None,
                 retry: None,
                 interrupted: false,
+                back_from: None,
             }),
             Event::CheckStarted(CheckStarted {
                 name: "test".to_owned(),
@@ -1657,6 +1681,7 @@ mod tests {
                 }),
                 retry: None,
                 interrupted: false,
+                back_from: None,
             }),
             Event::ConfigRecorded(sample_config()),
             Event::RiskJudged(sample_risk()),
@@ -1675,6 +1700,7 @@ mod tests {
                     fix: Vec::new(),
                 }),
                 interrupted: false,
+                back_from: None,
             }),
             Event::StateChanged(StateChanged {
                 from: TaskState::Passed,
@@ -1688,6 +1714,7 @@ mod tests {
                     fix: sample_faults(),
                 }),
                 interrupted: false,
+                back_from: None,
             }),
             Event::PullRequestRecorded(sample_pull_request()),
             Event::PullRequestObserved(Box::new(sample_status())),
@@ -1700,6 +1727,7 @@ mod tests {
                 decision: None,
                 retry: None,
                 interrupted: false,
+                back_from: None,
             }),
             Event::StateChanged(StateChanged {
                 from: TaskState::Running,
@@ -1708,6 +1736,16 @@ mod tests {
                 decision: None,
                 retry: None,
                 interrupted: true,
+                back_from: None,
+            }),
+            Event::StateChanged(StateChanged {
+                from: TaskState::Running,
+                to: TaskState::Failed,
+                reason: "\"test\" exited with code 1".to_owned(),
+                decision: None,
+                retry: None,
+                interrupted: false,
+                back_from: Some(TaskState::Verifying),
             }),
             Event::IssueOpened(sample_issue_opened()),
         ];
@@ -1932,6 +1970,10 @@ mod tests {
                             state: TaskState::Verifying,
                             reason: "the agent exited".to_owned(),
                             waiting_check: Some(Box::new(sample_waiting(Some("web")))),
+                            activity: Some(Activity {
+                                last_output: None,
+                                waits_for_user: false,
+                            }),
                             ..sample_task()
                         },
                         prompt: None,
@@ -1951,6 +1993,10 @@ mod tests {
                 max_parallel: None,
                 used: 0,
             }),
+            Response::Activity {
+                task: TaskId::new(7).unwrap(),
+                activity: sample_activity(),
+            },
             Response::LogsDeleted {
                 tasks: vec![TaskId::new(7).unwrap()],
             },

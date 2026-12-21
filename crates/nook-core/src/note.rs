@@ -422,6 +422,7 @@ mod tests {
                 }),
                 retry: None,
                 interrupted: false,
+                back_from: None,
             })
         };
         let left = |text: &str| Event::NoteLeft(note(text));

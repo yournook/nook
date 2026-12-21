@@ -39,10 +39,7 @@ impl Recheck {
     /// have changed the worktree since.
     pub(crate) fn read(task: &Task, events: &[RecordedEvent]) -> Result<Self, Error> {
         let missing = || Error::CommitMissing { id: task.id };
-        let last_start = events.iter().rposition(
-            |recorded| matches!(&recorded.event, Event::StateChanged(change) if change.retry.is_some()),
-        );
-        let agent_run = &events[last_start.unwrap_or(0)..];
+        let agent_run = &events[last_agent_run(events)..];
         let changes = agent_run
             .iter()
             .rev()
@@ -66,6 +63,23 @@ impl Recheck {
             run: current_run(events),
         })
     }
+}
+
+/// Where in `events` the agent last started, without a conversation in which nothing
+/// happened. The commit of the run before it still holds after such a one.
+fn last_agent_run(events: &[RecordedEvent]) -> usize {
+    let (mut start, mut before) = (0, 0);
+    for (at, recorded) in events.iter().enumerate() {
+        if let Event::StateChanged(change) = &recorded.event {
+            if change.retry.is_some() {
+                (before, start) = (start, at);
+            }
+            if change.back_from.is_some() {
+                start = before;
+            }
+        }
+    }
+    start
 }
 
 /// Every check that ended in `events`, which are those of one task, with its run
@@ -136,7 +150,7 @@ mod tests {
     use crate::config::{ConfigFile, Gate, OnFail, Worktree};
     use crate::event::{
         CheckOutcome, CheckResult, CommitRecorded, ConfigRecorded, Decider, Decision, DiffSummary,
-        Event, RecordedEvent, StateChanged, TaskCreated, Verdict,
+        Event, RecordedEvent, Retry, StateChanged, TaskCreated, Verdict,
     };
     use crate::task::{Task, TaskId, TaskState};
     use crate::transition::Trigger;
@@ -291,6 +305,35 @@ mod tests {
         ] {
             let error = Recheck::read(&task(TaskState::Failed), &events(all)).unwrap_err();
             assert!(matches!(error, Error::CommitMissing { .. }), "{error:?}");
+        }
+    }
+
+    #[test]
+    fn a_conversation_in_which_nothing_happened_leaves_the_commit_of_the_run_before() {
+        let talk = || {
+            let change = StateChanged::new(TaskState::Failed, Trigger::Talk, "test".to_owned());
+            Event::StateChanged(change.unwrap().with_retry(Retry {
+                prompt: None,
+                agent: "plain".to_owned(),
+                interactive: Some(true),
+                fix: Vec::new(),
+            }))
+        };
+        let failed = changed(TaskState::Verifying, Trigger::CheckFailed);
+        let Event::StateChanged(stop) = failed.clone() else {
+            unreachable!("it is a change");
+        };
+        let back = || Event::StateChanged(StateChanged::back_to(stop.clone()));
+        let mut all = verified();
+        all.push(failed);
+        let read = |all: &[Event]| Recheck::read(&task(TaskState::Failed), &events(all.to_vec()));
+
+        for run in [2, 3] {
+            all.push(talk());
+            assert!(matches!(read(&all), Err(Error::CommitMissing { .. })));
+            all.push(back());
+            let recheck = read(&all).unwrap();
+            assert_eq!((&*recheck.commit, recheck.run), ("c0ffee", run));
         }
     }
 

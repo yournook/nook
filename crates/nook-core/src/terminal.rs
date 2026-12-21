@@ -32,6 +32,7 @@ use tokio::sync::{mpsc, watch};
 use tokio::time::timeout;
 
 use crate::Error;
+use crate::activity::{Session, Watch};
 use crate::protocol::Response;
 
 /// The most bytes that are read from a terminal or a recording at once.
@@ -88,11 +89,15 @@ pub(crate) struct Host {
     /// Set to true once the user is done.
     finished: watch::Receiver<bool>,
     recorded: watch::Sender<Recorded>,
+    /// Learns what the agent and the user do.
+    pub(crate) watch: Watch,
 }
 
 /// The side of the clients.
 #[derive(Debug, Clone)]
 pub(crate) struct Terminal {
+    /// Tells what the task does.
+    pub(crate) watch: Watch,
     keyboard: Keyboard,
     finished: watch::Sender<bool>,
     recorded: watch::Receiver<Recorded>,
@@ -111,13 +116,16 @@ pub(crate) fn channel() -> (Host, Terminal) {
     let (input, typed) = mpsc::channel(WAITING_INPUT);
     let (finish, finished) = watch::channel(false);
     let (recorded, recording) = watch::channel(Recorded::default());
+    let watch = Watch::default();
     let host = Host {
         size: wanted_size,
         input: typed,
         finished,
         recorded,
+        watch: watch.clone(),
     };
     let terminal = Terminal {
+        watch,
         keyboard: Keyboard { size, input },
         finished: finish,
         recorded: recording,
@@ -389,9 +397,14 @@ impl Screen<'_> {
                 tracing::debug!(%error, "the agent does not take input");
                 self.input.clear();
             }
-            Activity::Input(bytes) => self.input = bytes,
+            Activity::Input(bytes) => {
+                let watch = &self.host.watch;
+                watch.in_session(|session, now| session.typed(&bytes, now));
+                self.input = bytes;
+            }
             Activity::Resized => {
                 let size = *self.host.size.borrow_and_update();
+                self.host.watch.in_session(Session::resized);
                 // It belongs to the old size.
                 self.drain()?;
                 match self.pty.resize(size.into()) {
@@ -417,6 +430,7 @@ impl Screen<'_> {
 
     /// Records the first `len` bytes of the buffer, which the agent printed.
     fn record_output(&mut self, len: usize) -> Result<(), Error> {
+        self.host.watch.in_session(Session::printed);
         let bytes = self.buffer[..len].to_vec();
         let logged = match self.recording {
             Some(_) => self.log.write_all(&bytes).map_err(Error::RecordSession),

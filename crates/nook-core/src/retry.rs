@@ -36,6 +36,8 @@ pub(crate) struct History {
     /// What happens to the task if the run that the events end in changes nothing, if
     /// that is not for the gates to say: it is as it was before the run.
     pub(crate) if_unchanged: Option<Trigger>,
+    /// The change that ended the task last, without the runs in which nothing happened.
+    pub(crate) stopped: Option<StateChanged>,
     /// What the user wrote when they created the task.
     pub(crate) first_prompt: Option<String>,
     /// What the user wrote or confirmed for the last run of the agent.
@@ -112,6 +114,9 @@ impl History {
                     history.interactive = change.interactive().unwrap_or(history.interactive);
                     if change.starts_run() {
                         history.if_unchanged = if_unchanged(change);
+                    }
+                    if change.to.is_finished() && change.back_from.is_none() {
+                        history.stopped = Some(change.clone());
                     }
                     if let Some(retry) = &change.retry {
                         history.prompt.clone_from(&retry.prompt);

@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use nook_core::activity::Activity;
 use nook_core::changes::{Change, ChangesSoFar, Content, FileSoFar};
 use nook_core::commits::TaskCommit;
 use nook_core::config::{OnFail, RiskLevel};
@@ -86,6 +87,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
             state,
             reason: reason.to_owned(),
             waiting_check: None,
+            activity: None,
         },
         prompt: Some(format!("Task number {id}\nwith a second line")),
         interactive: false,
@@ -105,6 +107,54 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         issue: None,
         note: None,
     }
+}
+
+/// What runs, which has printed nothing for `seconds`.
+fn activity(seconds: u64, waits_for_user: bool) -> Activity {
+    Activity {
+        last_output: Some(now() - Duration::from_secs(seconds)),
+        waits_for_user,
+    }
+}
+
+/// `overview`, in which what runs has printed nothing for `seconds`.
+pub(crate) fn quiet_for(mut overview: TaskOverview, seconds: u64) -> TaskOverview {
+    overview.task.activity = Some(activity(seconds, false));
+    overview
+}
+
+/// Task `id` with a conversation of ten minutes, in which it is the user's turn.
+pub(crate) fn waits_for_the_user(id: u64) -> TaskOverview {
+    let mut overview = task(id, TaskState::Running, "the worktree is ready", 600);
+    overview.interactive = true;
+    overview.task.activity = Some(activity(240, true));
+    overview
+}
+
+/// Tells the app that the agent of task `id` printed something `seconds` ago, and
+/// whether it waits for the user.
+pub(crate) fn act(app: &mut App, id: u64, seconds: u64, waits_for_user: bool) {
+    let message = Response::Activity {
+        task: TaskId::new(id).unwrap(),
+        activity: activity(seconds, waits_for_user),
+    };
+    from_daemon(app, Update::Message(message));
+}
+
+/// The board of [`like_the_design`] with a conversation about task 18 that waits for the
+/// user, an agent that is quiet beside one that is not, and a gate that is quiet.
+pub(crate) fn like_the_design_and_quiet() -> Vec<TaskOverview> {
+    let (mut tasks, _) = like_the_design();
+    // Task 18 has its slot.
+    tasks.retain(|overview| overview.task.state != TaskState::Preparing);
+    for (id, seconds) in [(19, 60), (20, 5), (21, 240)] {
+        by_id(&mut tasks, id).task.activity = Some(activity(seconds, false));
+    }
+    let talk = by_id(&mut tasks, 18);
+    let waits = waits_for_the_user(18);
+    (talk.task, talk.interactive) = (waits.task, true);
+    (talk.state_since, talk.previous_state) = (waits.state_since, Some(TaskState::NeedsReview));
+    tasks
 }
 
 /// A note of an agent, complete and not cut.
@@ -992,6 +1042,7 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         agent_runs: vec![run],
         commit: None,
         runs: 1,
+        back_in_run: None,
         checks: Vec::new(),
         unfinished_checks: Vec::new(),
         risk: None,

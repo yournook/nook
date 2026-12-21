@@ -8,6 +8,7 @@
     )
 )]
 
+pub mod activity;
 pub mod agent;
 mod bases;
 pub mod branch;
@@ -59,6 +60,7 @@ pub mod task_log;
 mod task_run;
 pub mod terminal;
 pub mod transition;
+pub mod turn;
 pub mod usage;
 pub mod worktree;
 

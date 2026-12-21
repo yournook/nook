@@ -24,7 +24,9 @@ use crate::conversation;
 use crate::decision::last_commit;
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{CommitRecorded, DiffSummary, RefChange, WorktreeCreated};
+use crate::event::{
+    CommitRecorded, DiffSummary, RecordedEvent, RefChange, WorktreeCreated, current_run,
+};
 use crate::exclusive::Line;
 use crate::judgment::EarlierCheck;
 use crate::lock::ProjectLock;
@@ -40,7 +42,6 @@ use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
 use crate::task_log;
 use crate::terminal::Host;
-use crate::transition::Trigger;
 use crate::worktree::{self, Preparation};
 
 /// One run of a task, with the configuration as it was when the run started. A
@@ -126,12 +127,15 @@ impl<'a> TaskRun<'a> {
         host: &mut Option<Host>,
         changes: &changes::Shared,
     ) -> Result<(), Error> {
+        let events = store.events(task.id)?;
+        if let Some(host) = host {
+            host.watch.follow(self.logs(task, current_run(&events)));
+        }
         if task.state == TaskState::Verifying {
             // No agent runs, so a client that attaches must not wait for one.
             *host = None;
-            return self.recheck(store, task).await;
+            return self.recheck(store, task, &events).await;
         }
-        let events = store.events(task.id)?;
         let history = Arc::new(History::read(&events));
         let loaded = history.settings(&self.loaded);
         store.record_config(task.id, (&loaded).into())?;
@@ -167,7 +171,21 @@ impl<'a> TaskRun<'a> {
             environment: &self.environment,
             logs: &self.logs(task, history.run),
         };
-        let task = self.run_agent(store, run, host, &before, unchanged).await?;
+        let cancel = self.interruption();
+        let ended = match host {
+            Some(host) => {
+                let untouched = async {
+                    let stop = history.stopped.clone()?;
+                    let is_untouched = self.is_untouched(task, changes, &before).await;
+                    is_untouched.then_some(stop)
+                };
+                let supervisor = self.supervisor;
+                agent::converse(supervisor, store, run, host, cancel, untouched, unchanged).await?
+            }
+            None => agent::run(self.supervisor, store, run, cancel, unchanged).await?,
+        };
+        let refs = self.changed_refs(&ended, &before).await?;
+        let task = refs::record(store, ended, refs)?;
         if task.state == TaskState::Verifying {
             let (recorded, changes) = self
                 .commit(store, &task, &base_commit, &loaded.config.worktree, &before)
@@ -187,9 +205,14 @@ impl<'a> TaskRun<'a> {
     /// Runs every check again on the commit that the last run verified, as the
     /// next run of the Verifying `task`. The worktree was prepared with the
     /// settings of the first run, so they are kept and the rest is read again.
-    async fn recheck(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
-        let events = store.events(task.id)?;
-        let recheck = Recheck::read(task, &events)?;
+    /// `events` are those of the task.
+    async fn recheck(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        events: &[RecordedEvent],
+    ) -> Result<(), Error> {
+        let recheck = Recheck::read(task, events)?;
         let mut loaded = self.loaded.clone();
         if let Some(worktree) = recheck.worktree {
             loaded.config.worktree = worktree;
@@ -309,25 +332,32 @@ impl<'a> TaskRun<'a> {
         .expect("keeping the files does not panic")
     }
 
-    /// Runs the agent in the prepared worktree. The returned task is Verifying
-    /// or Error, or where the trigger leads that `unchanged` gave.
-    async fn run_agent(
-        &self,
-        store: &mut EventStore,
-        run: AgentRun<'_>,
-        host: Option<Host>,
-        before: &Before,
-        unchanged: impl Future<Output = Option<Trigger>>,
-    ) -> Result<Task, Error> {
-        let cancel = self.interruption();
-        let task = match host {
-            Some(host) => {
-                agent::converse(self.supervisor, store, run, host, cancel, unchanged).await?
-            }
-            None => agent::run(self.supervisor, store, run, cancel, unchanged).await?,
-        };
-        let changes = self.changed_refs(&task, before).await?;
-        refs::record(store, task, changes)
+    /// Whether a conversation about `task` left everything as it was: the worktree is as
+    /// `changes` kept it, and no ref or setting of the repository changed since `before`.
+    /// What cannot be found out counts as a change.
+    async fn is_untouched(&self, task: &Task, changes: &changes::Shared, before: &Before) -> bool {
+        if !self.has_same_refs(task, before).await {
+            return false;
+        }
+        let (branch, changes) = (task.branch.clone(), changes.clone());
+        let untouched = spawn_blocking(move || {
+            let changes = changes.lock().expect("comparing files does not panic");
+            changes
+                .as_ref()
+                .map_or(Ok(false), |changes| changes.is_untouched(&branch))
+        })
+        .await
+        .expect("comparing the worktree does not panic");
+        untouched.unwrap_or_else(|error| {
+            tracing::info!(task = %task.id, error = describe(&error), "the task changed");
+            false
+        })
+    }
+
+    async fn has_same_refs(&self, task: &Task, before: &Before) -> bool {
+        // Logged there if it fails.
+        let changes = self.changed_refs(task, before).await;
+        changes.is_ok_and(|changes| changes.is_empty())
     }
 
     /// Whether the worktree of `task` is on its branch and holds exactly `commit`, and
@@ -340,12 +370,7 @@ impl<'a> TaskRun<'a> {
         prepared: Vec<PathBuf>,
         before: &Before,
     ) -> bool {
-        // Logged there if it fails.
-        if !self
-            .changed_refs(task, before)
-            .await
-            .is_ok_and(|changes| changes.is_empty())
-        {
+        if !self.has_same_refs(task, before).await {
             return false;
         }
         let (git, branch) = (before.git.clone(), task.branch.clone());

@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::time::SystemTime;
 
-use nook_client::text::one_line;
+use nook_client::text::{WAITS_FOR_YOU, one_line, quiet};
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
 use nook_core::event::NoteIssue;
@@ -653,9 +653,11 @@ impl Status {
         let state = overview.task.state;
         let reviewed = overview.previous_state == Some(TaskState::NeedsReview);
         let (total, left) = details.signals(looked);
+        let is_quiet = || quiet(&overview.task, now).unwrap_or_default();
         let (name, more) = match state {
             TaskState::Queued => ("queued", reason(overview, now)),
-            TaskState::Running if overview.interactive => ("talking with you", String::new()),
+            TaskState::Running if overview.task.waits_for_user() => (WAITS_FOR_YOU, is_quiet()),
+            TaskState::Running if overview.interactive => ("talking with you", is_quiet()),
             TaskState::Preparing | TaskState::Running => ("working", reason(overview, now)),
             TaskState::Verifying if overview.task.waiting_check.is_some() => {
                 ("the gates wait", reason(overview, now))
@@ -704,6 +706,7 @@ impl Status {
 fn next_of(overview: &TaskOverview) -> String {
     let next = match overview.task.state {
         TaskState::Queued => "next: the agent",
+        TaskState::Running if overview.task.waits_for_user() => "i goes on talking",
         TaskState::Preparing | TaskState::Running => "next: the gates",
         TaskState::Verifying => "next: you, if anything is found",
         TaskState::NeedsReview => "approve goes on, talk goes back",

@@ -49,6 +49,7 @@ Nook paints every cell, also the background, so the theme or the transparency of
 | Queued | `·` | `dim` |
 | Preparing, Running | `⠹`, which turns | `blue` |
 | In a conversation with the user | `⠹`, which turns | `mauve` |
+| In a conversation, while the agent waits for the user | `?` | `yellow` |
 | Verifying | `⠹`, which turns | `cyan` |
 | Verifying, while its gate waits for another task | `·` | `cyan` |
 | Needs review, or its pull request needs the user | `?` | `yellow` |
@@ -121,6 +122,8 @@ A chosen row of a list has the background `surface` over its whole width. In the
 - **Columns.** From 100 columns on, there are four. They take 20%, 26%, 32%, and 22% of the width. If nothing is queued, that column folds to 11 cells, and the others take 29%, 45%, and 26% of the rest.
 - **Headings.** Name and number are in bold in the color of the column: Queued `dim`, Working `blue`, Needs you `yellow`, Ready `green`. The rule below has the same color, and is `━` for Needs you and `─` for the others. One empty row is above the headings.
 - **Cards.** A card has four rows, and one empty row follows it. Top line: the mark in its color, the number, the issue, `run 2` if it ran more than once, and at the right the age, all in `dim`. The line of the border separates them. Then the title, bold if the task needs you or is chosen. Then the reason: `yellow` or `red` if the task needs you, and `dim` otherwise. Bottom line: the steps, if the card is at least 27 cells wide.
+- **Quiet.** After a minute without output, ` · quiet 4m` follows the reason of a card in Working, in the same `dim`, because it is no warning. If there is no room, the text before it is cut: `the agen… · quiet 4m`.
+- **Waits for you.** A conversation in which the agent waits is a card of Needs you: the mark `?`, the step `?agent`, and the reason `waits for you`, all in `yellow`.
 - **The issue on a card.** It is `issue #176`, or `#176` where there is no room for the word. If there is still not enough room, the age goes first, and the number of the issue last. `#176` alone is always an issue, because a pull request is always written `PR #191`. The numbers are not separated by `·`, which is the mark of a step that has not run yet:
 
   ```

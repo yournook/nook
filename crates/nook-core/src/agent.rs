@@ -127,8 +127,11 @@ pub async fn run(
 /// is none. A client can also finish it, which is a success whatever the agent exits
 /// with.
 ///
-/// `unchanged` is awaited once the agent has ended and no process of it is left. If it
-/// gives a trigger, that is what happens to the task, however the agent ended.
+/// `untouched` and `unchanged` are awaited once the agent has ended and no process of it
+/// is left. If the user sent the agent no message, `untouched` gives the change that had
+/// ended the task, if everything is as it was before the conversation, and the task goes
+/// back to that. Otherwise `unchanged` gives a trigger, if there is nothing to check.
+/// Either is what happens to the task, however the agent ended.
 ///
 /// The `timeout` of the agent counts only the time without input and output. All
 /// that the terminal shows goes to `agent.stdout`. The session ends for the
@@ -145,6 +148,7 @@ pub(crate) async fn converse(
     run: AgentRun<'_>,
     mut host: Host,
     cancel: impl Future<Output = ()>,
+    untouched: impl Future<Output = Option<StateChanged>>,
     unchanged: impl Future<Output = Option<Trigger>>,
 ) -> Result<Task, Error> {
     let prompt = begin(store, &run, str::to_owned)?;
@@ -153,14 +157,23 @@ pub(crate) async fn converse(
         let command = command(&run, args, prompt.as_deref());
         run.surroundings().apply_on_terminal(command, "agent")
     });
+    host.watch.begin_session(prompt.is_some());
     let ended = match command {
         Ok(command) => {
             step::run_on_terminal(supervisor, store, id, command, &mut host, timeout, cancel).await
         }
         Err(error) => Err(error),
     };
+    let has_message = host.watch.end_session();
     let is_over = ended.as_ref().map_or(true, |ended| ended.stopped.is_ok());
     let (mut trigger, mut reason) = outcome(ended, &format!("{timeout:?} without input or output"));
+    if is_over
+        && !has_message
+        && let Some(stop) = untouched.await
+    {
+        tracing::info!(task = %id, reason, "nothing happened in the conversation");
+        return store.change_state(id, StateChanged::back_to(stop));
+    }
     if is_over && let Some(instead) = unchanged.await {
         reason = format!("nothing changed in the conversation: {reason}");
         trigger = instead;

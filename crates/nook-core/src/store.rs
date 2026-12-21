@@ -1048,7 +1048,7 @@ fn apply_to_tasks(
                     change.to,
                     change.reason,
                     recorded_at,
-                    change.from,
+                    change.previous_state(),
                     change.interactive(),
                     change.decision.is_some(),
                 ],
@@ -1435,6 +1435,7 @@ mod tests {
             decision: None,
             retry: None,
             interrupted: false,
+            back_from: None,
         }
     }
 

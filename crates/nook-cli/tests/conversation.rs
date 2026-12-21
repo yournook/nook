@@ -7,6 +7,8 @@ use std::fs;
 use std::num::NonZeroU16;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::mpsc::{Receiver, channel};
+use std::thread;
 
 use common::{LONG, StopDaemon};
 use nook_client::{Attempt, Connection};
@@ -17,18 +19,26 @@ use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
 use nook_core::status::TaskDetails;
 use nook_core::store::EventStore;
+use nook_core::subscription::LiveTasks;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
-use nook_test_support::{TempHome, TestRepo, wait_until, wait_while, write_executable};
+use nook_test_support::{TempHome, TestRepo, git, wait_until, wait_while, write_executable};
 
 /// What the agent runs. Alone, it runs the first line of its prompt as a shell script,
 /// because nook adds more lines. In a conversation, it records what it was told and
-/// which commits it found, and runs the line that the user types.
+/// which commits it found, and runs the line that the user types. If there is a record
+/// `works`, it first moves its screen for a few seconds.
 const AGENT: &str = r#"
 if [ "$1" = work ]; then eval "$(printf '%s\n' "$2" | head -n 1)"; exit; fi
 git log --format=%s > "$records/commits-$NOOK_TASK_ID"
 printf '%s' "$2" > "$records/part-$NOOK_TASK_ID"
 mv "$records/part-$NOOK_TASK_ID" "$records/told-$NOOK_TASK_ID"
+if [ -e "$records/works" ]; then
+    for step in 1 2 3 4 5; do
+        for part in 1 2 3 4 5 6 7 8 9 10; do printf .; sleep 0.1; done
+    done
+    printf 'May I?'
+fi
 read -r line
 eval "$line"
 "#;
@@ -112,9 +122,29 @@ impl Fixture {
         wait_until(LONG, || fs::read_to_string(&told))
     }
 
+    /// Follows the project, and gives what the daemon sends.
+    fn follow(&self) -> Receiver<Response> {
+        let subscription = self.connection().subscribe(project());
+        let mut subscription = subscription.expect("the request is sent");
+        let (sender, messages) = channel();
+        thread::spawn(move || {
+            while let Ok(message) = subscription.next()
+                && sender.send(message).is_ok()
+            {}
+        });
+        messages
+    }
+
     /// Types `line` for the agent of task `id`, and waits until the task has stopped.
     #[track_caller]
     fn say(&self, id: u64, line: &str) -> Task {
+        self.send(id, line);
+        self.wait_until_stopped(id)
+    }
+
+    /// Types `line` for the agent of task `id`, and leaves the conversation.
+    #[track_caller]
+    fn send(&self, id: u64, line: &str) {
         let size = |length| NonZeroU16::new(length).expect("a size is not 0");
         let size = TerminalSize {
             rows: size(24),
@@ -124,7 +154,6 @@ impl Fixture {
         let (_reader, writer) = attached.expect("the request is sent");
         let line = format!("{line}\r");
         writer.input(line.as_bytes()).expect("the line is sent");
-        self.wait_until_stopped(id)
     }
 
     fn wait_until_stopped(&self, id: u64) -> Task {
@@ -311,6 +340,169 @@ fn a_task_that_needs_review_still_does_if_nothing_changed() {
         outcomes,
         [(1, CheckOutcome::Passed), (2, CheckOutcome::Passed)]
     );
+}
+
+/// Starts the tasks 1 to 4, each of which has stopped in another way that needs the
+/// user: a gate failed, it needs review, the agent failed, and the user rejected it.
+fn stop_in_every_way(fixture: &Fixture) {
+    let outside = ["run", "--wait", "--scope", "src/**", WORKS];
+    let bad = "echo bad > code; git add code; git commit -qm 'the first work'";
+    let fails = format!("{WORKS}; echo left > file; exit 7");
+    fixture.nook(&["run", "--wait", bad], 4);
+    fixture.nook(&outside, 6);
+    fixture.nook(&["run", "--wait", &fails], 5);
+    fixture.nook(&outside, 6);
+    fixture.nook(&["task", "reject", "4", "--reason", "Use a table"], 0);
+}
+
+/// Checks that the task of `after` is as it was in `before`, and that no gate ran for
+/// the conversation in between.
+#[track_caller]
+fn assert_as_before(before: &TaskDetails, after: &TaskDetails) {
+    assert_eq!(after.task, before.task);
+    assert_eq!(
+        (&after.commit, &after.risk, &after.diff, &after.decision),
+        (&before.commit, &before.risk, &before.diff, &before.decision)
+    );
+    assert_eq!(after.signals, before.signals);
+    assert_eq!(after.checks, before.checks);
+    assert_eq!(after.unfinished_checks, before.unfinished_checks);
+    assert_eq!((after.runs, after.back_in_run), (before.runs + 1, Some(1)));
+}
+
+#[test]
+fn a_task_is_as_it_was_after_a_conversation_in_which_nothing_happened() {
+    let fixture = Fixture::new(5, GOOD);
+    let _stop = StopDaemon(&fixture.home);
+    stop_in_every_way(&fixture);
+    let states = [1, 2, 3, 4].map(|id| fixture.task(id).state);
+    let failed = TaskState::Failed;
+    assert_eq!(
+        states,
+        [failed, TaskState::NeedsReview, TaskState::Error, failed]
+    );
+
+    let before = [1, 2, 3, 4].map(|id| fixture.details(id));
+    for id in 1..=4 {
+        fixture.talk(id);
+        assert_eq!(fixture.details(id).back_in_run, None);
+    }
+    // Enter alone, the command to leave an agent, `f` in the UI, and a stop.
+    fixture.say(1, "");
+    fixture.say(2, "/exit");
+    let finish = Request::FinishSession {
+        project: project(),
+        task: task_id(3),
+    };
+    let finished = fixture.connection().request(&finish);
+    assert!(
+        matches!(finished, Ok(Response::FinishRequested)),
+        "{finished:?}"
+    );
+    let stopped = fixture.nook(&["task", "stop", "4"], 0);
+    assert_eq!(
+        stopped,
+        "stopped the conversation about task 4, in which nothing happened. \
+         It is failed as before: Use a table\n"
+    );
+    let shown = fixture.nook(&["status", "4"], 0);
+    assert!(shown.contains("2, nothing happened after run 1"), "{shown}");
+
+    for before in &before {
+        let id = before.task.id.get();
+        fixture.wait_until_stopped(id);
+        assert_as_before(before, &fixture.details(id));
+    }
+
+    // It can be checked again as before, with the changes that are not committed.
+    fixture.nook(&["task", "recheck", "2"], 0);
+    assert_eq!(fixture.wait_until_stopped(2).state, TaskState::NeedsReview);
+    let checks = fixture.details(2).checks;
+    let runs: Vec<_> = checks.iter().map(|check| check.run).collect();
+    assert_eq!(runs, [1, 3]);
+}
+
+#[test]
+fn a_task_is_as_it_was_also_if_the_daemon_stops_before_or_during_the_conversation() {
+    let fixture = Fixture::new(5, GOOD);
+    let _stop = StopDaemon(&fixture.home);
+    stop_in_every_way(&fixture);
+    let before = [1, 2].map(|id| fixture.details(id));
+    let restart = || {
+        fixture.nook(&["daemon", "stop"], 0);
+        fixture.nook(&["daemon", "start"], 0);
+    };
+
+    restart();
+    fixture.talk(1);
+    fixture.talk(2);
+    fixture.say(1, "");
+    restart();
+
+    for before in &before {
+        assert_as_before(before, &fixture.details(before.task.id.get()));
+    }
+}
+
+#[test]
+fn what_an_agent_did_without_a_message_goes_through_the_gates() {
+    let fixture = Fixture::new(5, GOOD);
+    let _stop = StopDaemon(&fixture.home);
+    stop_in_every_way(&fixture);
+    let before = [1, 2].map(|id| fixture.details(id));
+    fixture.talk(1);
+    fixture.talk(2);
+
+    // It wrote a file, and it made a commit without a change.
+    let [one, two] = [1, 2].map(|id| fixture.task(id).worktree);
+    fs::write(one.join("other"), "more").expect("the file is written");
+    let commit = ["commit", "-q", "--allow-empty", "-m", "by the agent"];
+    git(&two, &commit);
+
+    assert_eq!(fixture.say(1, "").state, TaskState::Failed);
+    assert_eq!(fixture.say(2, "").state, TaskState::NeedsReview);
+    assert_eq!(fixture.repo.git(&["show", "nook/1:other"]), "more");
+    for before in &before {
+        let after = fixture.details(before.task.id.get());
+        assert_eq!(after.back_in_run, None);
+        assert_ne!(after.commit, before.commit);
+        assert_eq!(after.checks.last().map(|check| check.run), Some(2));
+    }
+}
+
+#[test]
+fn an_agent_that_asks_waits_for_the_user_until_it_gets_an_answer() {
+    let fixture = Fixture::new(3, GOOD);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "--wait", "--scope", "src/**", WORKS], 6);
+    // Works for a while, which shows on its screen, and then asks.
+    fs::write(fixture.record("works"), "").expect("the file is written");
+    fixture.talk(1);
+    let mut live = LiveTasks::default();
+    let messages = fixture.follow();
+    let mut read_until = |waits: bool| {
+        wait_until(LONG * 2, || {
+            live.apply(messages.recv_timeout(LONG).expect("a message should come"));
+            let task = &live.task(task_id(1)).expect("it is in the snapshot").task;
+            assert_eq!(task.state, TaskState::Running);
+            let is_so = task.waits_for_user() == waits;
+            is_so.then_some(()).ok_or(task.activity)
+        });
+    };
+
+    read_until(true);
+    let listed = fixture.nook(&["status"], 0);
+    assert!(listed.contains("waits for you"), "{listed}");
+
+    let end = fixture.record("end");
+    let waits = wait_while(&format!("[ ! -e '{}' ]", end.display()));
+    fixture.send(1, &waits);
+    read_until(false);
+    let listed = fixture.nook(&["status"], 0);
+    assert!(!listed.contains("waits for you"), "{listed}");
+
+    fs::write(&end, "").expect("the file is written");
+    assert_eq!(fixture.wait_until_stopped(1).state, TaskState::NeedsReview);
 }
 
 #[test]

@@ -115,6 +115,8 @@ fn assert_signals(cases: Vec<(FakeAgent, Vec<Value>)>) {
 fn a_removed_ignored_or_weakened_test_needs_review_and_is_named() {
     let one_assertion = UNIT.replace("        assert_eq!(super::add(2, 2), 4);\n", "");
     let ignored = INTEGRATION.replace("#[tokio::test]", "#[tokio::test]\n#[ignore]");
+    let without_module = UNIT.replace("#[cfg(test)]\n", "#[cfg(test)]\n#[cfg(any())]\n");
+    let without_file = format!("#![cfg(any())]\n{INTEGRATION}");
     let without_starts = INTEGRATION.split_once("\n\n").expect("two tests").1;
     assert_signals(vec![
         (
@@ -157,6 +159,29 @@ fn a_removed_ignored_or_weakened_test_needs_review_and_is_named() {
                 6,
                 "the test tests::adds at src/lib.rs:6 has 1 assertion instead of 2",
             )],
+        ),
+        (
+            FakeAgent::new().write("src/lib.rs", &without_module),
+            vec![weakened(
+                "src/lib.rs",
+                7,
+                "the test tests::adds at src/lib.rs:7 now runs only under a condition",
+            )],
+        ),
+        (
+            FakeAgent::new().write("tests/cli.rs", &without_file),
+            vec![
+                weakened(
+                    "tests/cli.rs",
+                    3,
+                    "the test starts at tests/cli.rs:3 now runs only under a condition",
+                ),
+                weakened(
+                    "tests/cli.rs",
+                    8,
+                    "the test waits at tests/cli.rs:8 now runs only under a condition",
+                ),
+            ],
         ),
     ]);
 }

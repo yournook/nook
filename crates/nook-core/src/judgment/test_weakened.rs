@@ -5,10 +5,13 @@
 //! is then the same test with another name or in another module. A test that
 //! moved to another file is a signal, because nothing here shows that the other
 //! file is compiled. The signal names the place it moved to.
+//!
+//! Tests under different conditions can have the same name, so those with the same
+//! conditions are compared first.
 
 use super::Facts;
 use crate::event::{Signal, SignalKind, Subject};
-use crate::rust_tests::{Runs, RustTest};
+use crate::rust_tests::RustTest;
 
 /// A test and the path of its file.
 type Located<'a> = (&'a str, &'a RustTest);
@@ -23,18 +26,23 @@ pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
         };
         let path = file.path.as_str();
         let mut unmatched: Vec<&RustTest> = after.iter().collect();
-        let mut missing = Vec::new();
-        for old in before {
-            let Some(index) = unmatched.iter().position(|new| new.name == old.name) else {
-                missing.push(old);
-                continue;
-            };
-            let new = unmatched.remove(index);
-            if let Some(weaker) = weaker(old, new) {
-                let (name, line) = (&new.name, new.line);
-                let detail = format!("the test {name} at {path}:{line} {weaker}");
-                signals.push(signal((path, new), detail));
-            }
+        let mut missing: Vec<&RustTest> = before.iter().collect();
+        for same_conditions in [true, false] {
+            missing.retain(|old| {
+                let is_it = |new: &&RustTest| {
+                    new.name == old.name && (!same_conditions || new.conditions == old.conditions)
+                };
+                let Some(index) = unmatched.iter().position(is_it) else {
+                    return true;
+                };
+                let new = unmatched.remove(index);
+                if let Some(weaker) = weaker(old, new) {
+                    let (name, line) = (&new.name, new.line);
+                    let detail = format!("the test {name} at {path}:{line} {weaker}");
+                    signals.push(signal((path, new), detail));
+                }
+                false
+            });
         }
         for old in missing {
             let same = |new: &&RustTest| new.code == old.code && weaker(old, new).is_none();
@@ -74,11 +82,18 @@ fn signal((path, test): Located<'_>, detail: String) -> Signal {
 /// How `new` shows less than `old`, as what follows the name of the test.
 fn weaker(old: &RustTest, new: &RustTest) -> Option<String> {
     let mut changes = Vec::new();
-    if new.runs < old.runs {
-        changes.push(match new.runs {
-            Runs::Never => "is now ignored".to_owned(),
-            Runs::Conditionally | Runs::Always => "now runs only under a condition".to_owned(),
-        });
+    let is_new = |condition: &String| !old.conditions.contains(condition);
+    if !old.is_ignored {
+        if new.is_ignored {
+            changes.push("is now ignored".to_owned());
+        } else if new.conditions.iter().any(is_new) {
+            let which = if old.conditions.is_empty() {
+                "a"
+            } else {
+                "another"
+            };
+            changes.push(format!("now runs only under {which} condition"));
+        }
     }
     // Both directions: with the attribute, a test that fails passes. Without it,
     // a test that checks nothing else passes when the code no longer panics.
@@ -188,6 +203,138 @@ mod tests {
             "#[test] #[ignore] fn slow() {}",
             &[(1, "the test slow at a.rs:1 is now ignored")],
         );
+    }
+
+    #[test]
+    fn a_new_condition_of_a_test_its_modules_or_its_file_is_named() {
+        let condition = "now runs only under a condition";
+        let another = "now runs only under another condition";
+        for (before, after, how) in [
+            (
+                "#[test] fn a() {}",
+                "#![cfg(any())] #[test] fn a() {}",
+                condition,
+            ),
+            (
+                "#[test] fn a() {}",
+                "#![cfg_attr(all(), cfg(any()))] #[test] fn a() {}",
+                condition,
+            ),
+            (
+                "#[test] fn a() {}",
+                "#[test] fn a() { #![cfg(any())] }",
+                condition,
+            ),
+            (
+                "#[test] fn a() {}",
+                "#[test] #[r#cfg(any())] fn a() {}",
+                condition,
+            ),
+            (
+                "#[test] fn a() {}",
+                "#[test] fn a() { #![ignore] }",
+                "is now ignored",
+            ),
+            (
+                "#[test] fn a() {}",
+                "#[cfg_attr(any(), test)] fn a() {}",
+                condition,
+            ),
+            (
+                "proptest! { #[test] fn a() {} }",
+                "#[cfg(any())] proptest! { #[test] fn a() {} }",
+                condition,
+            ),
+            (
+                "#[cfg(test)] mod t { #[test] fn a() {} }",
+                "#[cfg(test)] #[cfg(any())] mod t { #[test] fn a() {} }",
+                condition,
+            ),
+            (
+                "#[cfg(test)] mod t { #[test] fn a() {} }",
+                "#[cfg(all(test, any()))] mod t { #[test] fn a() {} }",
+                condition,
+            ),
+            (
+                "#[cfg(test)] mod t { #[test] fn a() {} }",
+                "#[cfg(not(test))] mod t { #[test] fn a() {} }",
+                condition,
+            ),
+            (
+                "mod t { mod u { #[test] fn a() {} } }",
+                "mod t { #![cfg(any())] mod u { #[test] fn a() {} } }",
+                condition,
+            ),
+            (
+                "#[test] #[cfg(unix)] fn a() {}",
+                "#[test] #[cfg(any())] fn a() {}",
+                another,
+            ),
+            (
+                "#[cfg(all(test, unix))] mod t { #[test] fn a() {} }",
+                "#[cfg(all(test, any()))] mod t { #[test] fn a() {} }",
+                another,
+            ),
+            (
+                "#[test] #[cfg_attr(miri, ignore)] fn a() {}",
+                "#[test] #[cfg_attr(all(), ignore)] fn a() {}",
+                another,
+            ),
+            (
+                "#[test] #[cfg_attr(miri, ignore)] fn a() {}",
+                "#[test] #[cfg_attr(miri, cfg(any()))] fn a() {}",
+                another,
+            ),
+        ] {
+            let found = found(&[("a.rs", before, after)]);
+            assert_eq!(found.len(), 1, "{after}: {found:?}");
+            assert!(found[0].1.ends_with(how), "{after}: {found:?}");
+        }
+    }
+
+    #[test]
+    fn a_condition_that_stays_or_goes_is_no_signal() {
+        for (before, after) in [
+            (
+                "#[cfg(test)] mod t { #[test] fn a() { f() } }",
+                "#[cfg(test)]\nmod t {\n #[test]\n fn a() { g() }\n}",
+            ),
+            (
+                "#[cfg(all(test, any(unix, feature = \"x\")))] mod t { #[test] fn a() {} }",
+                "#[cfg(all(\n    test,\n    any(\n        feature=\"x\", // Why.\n        unix,\n    ),\n))]\n\
+                 mod t { #[test] fn a() { f() } }",
+            ),
+            (
+                "#[cfg(all(test, unix))] mod t { #[test] fn a() {} }",
+                "#[cfg(test)] mod t { #[cfg(unix)] mod u { #[test] fn a() {} } }",
+            ),
+            (
+                "#![cfg(unix)] #[test] fn a() {}",
+                "#[cfg(unix)] mod t { #[test] fn a() {} }",
+            ),
+            (
+                "#[cfg(all(test, unix))] mod t { #[test] fn a() {} }",
+                "#[cfg(test)] mod t { #[test] fn a() {} }",
+            ),
+            (
+                "#[test] fn a() {}",
+                "#[cfg(test)] mod t { #[test] fn a() {} }",
+            ),
+            (
+                "#[cfg_attr(miri, ignore = \"slow\")] #[test] fn a() {}",
+                "#[cfg_attr(miri, ignore = \"very slow\")] #[test] fn a() {}",
+            ),
+            (
+                "#[cfg(unix)] mod t { #[test] fn a() {} } #[cfg(windows)] mod t { #[test] fn a() {} }",
+                "#[cfg(windows)] mod t { #[test] fn a() {} } #[cfg(unix)] mod t { #[test] fn a() {} }",
+            ),
+            (
+                "#[cfg(unix)] use a::b; #[cfg(unix)] fn c() {} #[test] fn a() {}",
+                "#[cfg(any())] use a::b; #[cfg(any())] fn c() {} #[test] fn a() {}",
+            ),
+        ] {
+            assert_found(before, after, &[]);
+        }
     }
 
     #[test]

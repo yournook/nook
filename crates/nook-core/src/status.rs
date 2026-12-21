@@ -123,6 +123,10 @@ pub struct TaskDetails {
     /// The run that the state is from, if every later one was a conversation in which
     /// nothing happened. The task is then as it was after this run.
     pub back_in_run: Option<u32>,
+    /// The run that the state is from, if the agent of every later one changed nothing: it
+    /// had a conversation or was to fix something. `nook status --json` does not have it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settled_in_run: Option<u32>,
     /// The checks that have ended in every run, in the order they ran.
     pub checks: Vec<CheckReport>,
     /// The checks without a result in every run, in the order they run, which is after
@@ -196,14 +200,7 @@ impl TaskDetails {
     /// one if the task is as it was because a conversation or a fix changed nothing.
     #[must_use]
     pub fn checked_run(&self) -> u32 {
-        if let Some(run) = self.back_in_run {
-            return run;
-        }
-        let last = self.checks.last().map(|check| check.run);
-        match (self.task.state, last) {
-            (TaskState::Passed | TaskState::Failed, Some(run)) => run,
-            _ => self.runs,
-        }
+        self.settled_in_run.unwrap_or(self.runs)
     }
 
     /// The limit that the user gave the check of `result`, if it ran with one.
@@ -367,6 +364,8 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
 /// conversation start without any of it, because the agent may change them.
 #[derive(Debug, Default)]
 struct Found {
+    /// The run that found it.
+    run: u32,
     commit: Option<String>,
     diff: Option<DiffSummary>,
     risk: Option<Risk>,
@@ -387,7 +386,10 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
     let last_run = current_run(&events);
     let mut scope = Vec::new();
     let mut runs = vec![RunChecks::default()];
-    let mut found = Found::default();
+    let mut found = Found {
+        run: 1,
+        ..Found::default()
+    };
     // What holds again if an agent changed nothing.
     let mut before_run = Found::default();
     let mut stopped_in = 1;
@@ -414,6 +416,7 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
                     if change.retry.is_some() {
                         before_run = std::mem::take(&mut found);
                     }
+                    found.run = number + 1;
                     found.risk = None;
                     found.signals.clear();
                     back_in_run = None;
@@ -457,6 +460,7 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
         (last.agent, last.prompt, last.agent_prompt)
     });
     let Found {
+        run: settled_in,
         commit,
         diff,
         risk,
@@ -480,6 +484,7 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
         commit,
         runs: last_run,
         back_in_run,
+        settled_in_run: (settled_in != last_run).then_some(settled_in),
         checks,
         unfinished_checks,
         limits,
@@ -1054,6 +1059,7 @@ mod tests {
                 agent_runs: after.agent_runs.clone(),
                 runs,
                 back_in_run: Some(1),
+                settled_in_run: Some(1),
                 ..before.clone()
             };
             assert_eq!(after, expected);
@@ -1062,6 +1068,29 @@ mod tests {
         fixture.change(Trigger::Recheck);
         let again = fixture.details();
         assert_eq!((again.back_in_run, again.checked_run()), (None, 4));
+    }
+
+    #[test]
+    fn the_gates_of_an_earlier_run_do_not_speak_for_a_run_without_one() {
+        // The person approved what the retry did, which no gate has seen.
+        let mut fixture = verifying(&[("test", Fail)]);
+        fixture.check(1, 1, "test", Some(CheckOutcome::Failed));
+        fixture.change(Trigger::CheckFailed);
+        fixture.retry(Trigger::Retry, TaskState::Preparing, false);
+        fixture.change(Trigger::PreparationSucceeded);
+        fixture.change(Trigger::AgentSucceeded);
+        fixture.change(Trigger::SignalsFound);
+        fixture.decide(Verdict::Approved { reason: None });
+
+        let details = fixture.details();
+        assert_eq!((details.runs, details.checked_run()), (2, 2));
+
+        // A fix that changed nothing leaves the task as that run did.
+        fixture.retry(Trigger::Fix, TaskState::Preparing, false);
+        fixture.change(Trigger::PreparationSucceeded);
+        fixture.change(Trigger::NothingChanged);
+        let details = fixture.details();
+        assert_eq!((details.runs, details.checked_run()), (3, 2));
     }
 
     #[test]

@@ -481,8 +481,6 @@ fn body_for(details: &TaskDetails) -> String {
     let checks = details.checks.iter();
     let gates: Vec<String> = checks
         .filter(|check| check.run == details.checked_run())
-        // The last run may have had no gate, and an earlier one checked something else.
-        .filter(|check| Some(&check.result.commit) == details.commit.as_ref())
         .map(|check| {
             let mark = match check.result.outcome {
                 CheckOutcome::Passed => "✓",
@@ -1045,6 +1043,7 @@ mod tests {
             commit: None,
             runs,
             back_in_run: None,
+            settled_in_run: None,
             checks: Vec::new(),
             unfinished_checks: Vec::new(),
             limits: Vec::new(),
@@ -1080,22 +1079,17 @@ mod tests {
         };
         let mut details = TaskDetails {
             checks: vec![check(1, "first"), check(2, "second")],
-            commit: Some("c0ffee".to_owned()),
             ..described(2, Vec::new(), None)
         };
         assert!(body_for(&details).contains("- gates: ✓ second\n"));
 
-        // Nothing happened in the conversation that was run 3.
+        // The agent of run 3 changed nothing.
         details.runs = 3;
-        details.back_in_run = Some(2);
-        assert!(body_for(&details).contains("- gates: ✓ second\n"));
-
-        // Something was written in it, but nothing changed.
-        details.back_in_run = None;
+        details.settled_in_run = Some(2);
         assert!(body_for(&details).contains("- gates: ✓ second\n"));
 
         // Run 3 changed something, and there was no gate anymore.
-        details.commit = Some("f00d".to_owned());
+        details.settled_in_run = None;
         assert!(body_for(&details).contains("- gates: none\n"));
     }
 

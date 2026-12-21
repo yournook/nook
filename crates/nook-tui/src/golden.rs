@@ -860,6 +860,7 @@ fn after_a_conversation_that_changed_nothing_the_approval_and_the_gates_are_stil
     overview.interactive = true;
     results.details.task = overview.task.clone();
     (results.details.runs, results.details.interactive) = (2, true);
+    results.details.settled_in_run = Some(1);
     results.details.decision = Some(Decision {
         by: Decider::User,
         commit: "c0de".to_owned(),

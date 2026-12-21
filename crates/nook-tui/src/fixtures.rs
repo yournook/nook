@@ -303,6 +303,7 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         commit: None,
         runs: 1,
         back_in_run: None,
+        settled_in_run: None,
         checks: Vec::new(),
         unfinished_checks: Vec::new(),
         limits: Vec::new(),

@@ -41,6 +41,8 @@ pub(crate) fn asked_in(mut results: Results, runs: Vec<AgentReport>) -> Results 
     let details = &mut results.details;
     if let Some(last) = runs.last().cloned() {
         details.runs = last.run;
+        // The gates of `results` are those of the first run.
+        details.settled_in_run = (last.run > 1).then_some(1);
         (details.agent, details.prompt) = (last.agent, last.prompt);
         details.agent_prompt = last.agent_prompt;
     }

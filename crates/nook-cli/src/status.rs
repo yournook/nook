@@ -100,6 +100,10 @@ pub fn status(
     let text = if let Some(id) = id {
         let task = connection.task_details(project.name.clone(), id)?;
         if json {
+            let task = TaskDetails {
+                settled_in_run: None,
+                ..task
+            };
             to_json(&project, One { task })?
         } else {
             details(&task, SystemTime::now())
@@ -305,6 +309,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         commit,
         runs: _,
         back_in_run: _,
+        settled_in_run: _,
         checks: _,
         unfinished_checks: _,
         limits: _,

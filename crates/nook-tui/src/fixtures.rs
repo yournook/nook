@@ -14,6 +14,7 @@ use nook_core::event::{
 use nook_core::fix::{Fault, FaultReport, FixPlan};
 use nook_core::issue::{Issue, OpenIssue, OpenIssues};
 use nook_core::note::{FORM, LastMessage, NOTE_LEFT};
+use nook_core::note_issue::IssueDraft;
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::Response;
 use nook_core::pull_request::{
@@ -145,9 +146,40 @@ pub(crate) fn with_a_note() -> (TaskOverview, Results) {
     (overview, results)
 }
 
+/// What Nook drafts from the note of the first run of `results`, as the daemon does.
+pub(crate) fn note_draft(results: &Results) -> IssueDraft {
+    let details = &results.details;
+    let note = details.agent_runs[0].note.as_ref().expect("a note");
+    let (id, branch) = (details.task.id, &details.task.branch);
+    IssueDraft {
+        run: 1,
+        repository: "yournook/app".to_owned(),
+        title: note.first_line(),
+        body: format!(
+            "{}\n\n---\nFrom a note that the agent of Nook task {id} left in run 1, on the \
+             branch `{branch}`.\n",
+            note.text
+        ),
+    }
+}
+
+/// Gives the open dialog for an issue what Nook drafted, or why it drafted nothing.
+#[track_caller]
+pub(crate) fn give_draft(app: &mut App, draft: Result<IssueDraft, &str>) {
+    let at = app
+        .asks
+        .iter()
+        .position(|ask| matches!(ask, Ask::IssueDraft { .. }));
+    let Some(Ask::IssueDraft { form, .. }) = at.map(|at| app.asks.remove(at)) else {
+        panic!("no draft was asked for");
+    };
+    let draft = draft.map(Box::new).map_err(str::to_owned);
+    app.answered(Answer::IssueDraft { form, draft });
+}
+
 /// The screens of [`with_a_note`], by the name of the picture: the board with its card,
-/// its details, the last message of the agent in them, and the question before it is
-/// approved.
+/// its details, the last message of the agent in them, the question before it is
+/// approved, and the dialog for an issue from the note.
 pub(crate) fn note_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let board = || {
         let (overview, results) = with_a_note();
@@ -165,6 +197,10 @@ pub(crate) fn note_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
         press_keys(&mut app, keys);
         app
     };
+    let (mut issue, results) = board();
+    open(&mut issue, results.clone(), &text_like_the_design);
+    issue.event(Event::Key(KeyCode::Char('I').into()));
+    give_draft(&mut issue, Ok(note_draft(&results)));
     let (mut card, results) = board();
     give_results(&mut card, results);
     vec![
@@ -173,6 +209,7 @@ pub(crate) fn note_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
         // Below the note is the gate.
         ("details-last-message", details("jj")),
         ("approve-note", details("a")),
+        ("issue-note", issue),
     ]
 }
 
@@ -942,6 +979,7 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         fix: Vec::new(),
         last_message: None,
         note: None,
+        issue: None,
     };
     let details = TaskDetails {
         task: overview.task.clone(),
@@ -984,6 +1022,7 @@ pub(crate) fn agent_run(run: u32, agent: &str, prompt: &str, whole: &str) -> Age
         fix: Vec::new(),
         last_message: None,
         note: None,
+        issue: None,
     }
 }
 

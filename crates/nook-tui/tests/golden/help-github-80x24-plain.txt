@@ -3,10 +3,10 @@
  ▌│ The columns            │ PR          Nook pushes a task that passed, and │m
   │ The projects           │             opens one.                          │m
   │ The line on a card     │ p           Does so by hand, once you confirm.  │h
-  │ Gates                  │ O           Opens the pull request or the issue │h
-  │ Approve, reject, drop  │             on GitHub.                          │m
-  │ Talking to the agent   │ issue       n and then ctrl+t lists the open    │h
- W│ GitHub                 │             issues.                             │
+  │ Gates                  │ O           Opens the PR or issue on GitHub.    │h
+  │ Approve, reject, drop  │ issue       n and then ctrl+t lists the open    │m
+  │ Talking to the agent   │             issues.                             │h
+ W│ GitHub                 │ I           Opens an issue from a note.         │
   │ Agents                 │ review      If it asks for changes, or a check  │s
   │ Keys                   │             fails, the task needs you. t lets   │m
   │                        │             the agent fix it, i talks to it.    │m
@@ -65,16 +65,17 @@
 5:78-78 dim
 6:2-2 bold
 6:27-27 dim
+6:29-33 bold
 6:77-77 bold
 6:78-78 dim
 7:2-2 bold
 7:27-27 dim
-7:29-33 bold
 7:77-77 bold
 7:78-78 dim
 8:1-2 bold
 8:4-9 bold
 8:27-27 dim
+8:29-29 bold
 8:77-77 bold
 9:2-2 bold
 9:27-27 dim

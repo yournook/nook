@@ -176,6 +176,9 @@ impl App {
                 let name = format!("{name} on GitHub");
                 entries.push(does("O", KeyCode::Char('O'), name));
             }
+            if overview.note.is_some() {
+                entries.push(does("I", KeyCode::Char('I'), "open an issue from the note"));
+            }
             if !entries.is_empty() {
                 all.push(Section {
                     title: format!("task {}", overview.task.id),

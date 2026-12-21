@@ -388,7 +388,13 @@ fn agent_sections(runs: &[AgentReport]) -> String {
             .caveat()
             .map_or_else(String::new, |caveat| format!("  ({caveat})\n"));
         let text_of_note = indented(&note.text);
-        let _ = write!(text, "\nnote of the agent{of_run}\n{text_of_note}{caveat}");
+        let issue = run.issue.as_ref().map_or_else(String::new, |issue| {
+            format!("  issue #{} {}", issue.number, one_line(&issue.url))
+        });
+        let _ = write!(
+            text,
+            "\nnote of the agent{of_run}{issue}\n{text_of_note}{caveat}"
+        );
     }
     text
 }
@@ -524,7 +530,7 @@ fn log_files(log: &StepLog) -> String {
 
 #[cfg(test)]
 mod tests {
-    use nook_core::event::AgentNote;
+    use nook_core::event::{AgentNote, NoteIssue};
     use nook_core::pull_request::{
         Checks, Mergeability, Open, Problem, PullRequestState, PullRequestStatus, Readiness, Rules,
         Stop,
@@ -547,6 +553,7 @@ mod tests {
                 is_cut,
                 is_complete: true,
             }),
+            issue: None,
         };
 
         let only = agent_sections(&[left(1, false)]);
@@ -556,6 +563,18 @@ mod tests {
         let notes = "\nnote of the agent of run 1\n  look\n\
              \nnote of the agent of run 2\n  look\n  (cut here, the last message has more)\n";
         assert!(both.ends_with(notes), "{both}");
+
+        let opened = AgentReport {
+            issue: Some(NoteIssue {
+                number: 61,
+                url: "https://github.com/yournook/app/issues/61".to_owned(),
+            }),
+            ..left(1, false)
+        };
+        assert_eq!(
+            agent_sections(&[opened]),
+            "\nnote of the agent  issue #61 https://github.com/yournook/app/issues/61\n  look\n"
+        );
     }
 
     #[test]

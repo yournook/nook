@@ -7,6 +7,7 @@ use std::time::SystemTime;
 use nook_client::text::one_line;
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
+use nook_core::event::NoteIssue;
 use nook_core::event::{
     AgentNote, CheckOutcome, DiffSummary, PullRequest, Risk, Signal, Subject, Verdict,
 };
@@ -422,6 +423,18 @@ impl Details {
 
     pub(crate) fn current(&self) -> Option<&Item> {
         self.items().nth(self.at()?)
+    }
+
+    /// The run whose note is chosen, if one is.
+    pub(crate) fn chosen_note(&self) -> Option<u32> {
+        match &self.current()?.id {
+            ItemId::Note(run) => Some(*run),
+            ItemId::Signal(signal) => match signal.subject {
+                Some(Subject::Note { run }) => Some(run),
+                _ => None,
+            },
+            _ => None,
+        }
     }
 
     /// What to look at first.
@@ -840,11 +853,24 @@ fn of_run(details: &TaskDetails, name: &str, run: u32) -> String {
     }
 }
 
-/// What is said above a note.
-fn above_note(note: &AgentNote) -> String {
+/// What is said above a note, and the issue that was opened from it.
+fn above_note(note: &AgentNote, issue: Option<&NoteIssue>) -> String {
     let caveat = note.caveat();
     let caveat = caveat.map_or_else(String::new, |caveat| format!(" ({caveat})"));
-    format!("The agent wrote this, and it can be wrong.{caveat}")
+    let issue = issue.map_or_else(String::new, |issue| {
+        format!(
+            " Issue #{} was opened from it: {}",
+            issue.number,
+            one_line(&issue.url)
+        )
+    });
+    format!("The agent wrote this, and it can be wrong.{caveat}{issue}")
+}
+
+/// What is at the right end of the line of a note.
+fn beside_note(issue: Option<&NoteIssue>, run: &str) -> String {
+    let issue = issue.map_or_else(String::new, |issue| format!("issue #{}", issue.number));
+    format!("{issue}  {run}").trim().to_owned()
 }
 
 /// The notes that are not among the signals, because the task did not get that far or is
@@ -860,8 +886,8 @@ fn other_notes(details: &TaskDetails) -> Vec<Item> {
             let note = report.note.as_ref()?;
             Some(Item {
                 title: of_run(details, "note of the agent", report.run),
-                note: Some(above_note(note)),
-                right: of_run(details, "", report.run).trim().to_owned(),
+                note: Some(above_note(note, report.issue.as_ref())),
+                right: beside_note(report.issue.as_ref(), &of_run(details, "", report.run)),
                 ..Item::new(
                     ItemId::Note(report.run),
                     note.first_line(),
@@ -1258,15 +1284,17 @@ fn asked_items(details: &TaskDetails) -> Vec<Item> {
 fn signal(details: &TaskDetails, signal: &Signal) -> Item {
     let left = |run: u32| {
         let mut runs = details.agent_runs.iter();
-        runs.find(|report| report.run == run)?.note.as_ref()
+        let report = runs.find(|report| report.run == run)?;
+        Some((report.note.as_ref()?, report.issue.as_ref()))
     };
     if let Some(Subject::Note { run }) = signal.subject
-        && let Some(note) = left(run)
+        && let Some((note, issue)) = left(run)
     {
         return Item {
             title: of_run(details, "note of the agent", run),
             about: about_of(signal),
-            note: Some(above_note(note)),
+            note: Some(above_note(note, issue)),
+            right: beside_note(issue, ""),
             ..Item::new(
                 ItemId::Signal(signal.clone()),
                 kind_of(signal),
@@ -1627,6 +1655,19 @@ mod tests {
         click(&mut app, place(&shown, "last message"));
         let shown = screen(&mut app);
         assert!(shown.contains("The agent printed more before"), "{shown}");
+    }
+
+    #[test]
+    fn the_issue_from_a_note_that_is_a_signal_is_beside_it() {
+        let (overview, mut results) = with_a_note();
+        results.details.agent_runs[0].issue = Some(nook_core::event::NoteIssue {
+            number: 61,
+            url: "https://github.com/yournook/app/issues/61".to_owned(),
+        });
+        let mut app = opened(overview, results, &named);
+        let shown = screen(&mut app);
+        let row = shown.lines().find(|row| row.contains("note left")).unwrap();
+        assert!(row.contains("issue #61"), "{shown}");
     }
 
     #[test]

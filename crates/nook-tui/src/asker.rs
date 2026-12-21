@@ -16,6 +16,7 @@ use nook_core::config::load_project;
 use nook_core::fix::FixPlan;
 use nook_core::init::{self, Initialized};
 use nook_core::issue::OpenIssues;
+use nook_core::note_issue::IssueDraft;
 use nook_core::paths::NookDir;
 use nook_core::project::{self, DisplayName, Project, ProjectName, Registration, Registry};
 use nook_core::protocol::{Request, Response};
@@ -51,6 +52,13 @@ pub(crate) enum Ask {
         form: u64,
         project: ProjectName,
         task: TaskId,
+    },
+    /// Ask the daemon what an issue from the note of `task` in `run` would be.
+    IssueDraft {
+        form: u64,
+        project: ProjectName,
+        task: TaskId,
+        run: Option<u32>,
     },
     /// Ask the daemon for the open issues of the repository of `project`.
     Issues { form: u64, project: ProjectName },
@@ -126,6 +134,11 @@ pub(crate) enum Answer {
         /// What would be fixed, or why nothing can be.
         plan: Result<Box<FixPlan>, String>,
     },
+    IssueDraft {
+        form: u64,
+        /// What would be sent, or why there is nothing to send.
+        draft: Result<Box<IssueDraft>, String>,
+    },
     Issues {
         form: u64,
         /// The issues, or what is missing.
@@ -169,6 +182,10 @@ fn refresh_usage(nook: &NookDir) -> Result<(), String> {
 }
 
 /// Does what `asks` asks for until the UI is gone.
+#[expect(
+    clippy::too_many_lines,
+    reason = "it has one arm for each kind of request"
+)]
 pub(crate) fn serve(nook: &NookDir, asks: &Receiver<Ask>, updates: &Sender<Message>) {
     for ask in asks {
         let (nook, updates) = (nook.clone(), updates.clone());
@@ -212,6 +229,15 @@ pub(crate) fn serve(nook: &NookDir, asks: &Receiver<Ask>, updates: &Sender<Messa
                 } => Answer::FixPlan {
                     form,
                     plan: plan_fix(&nook, project, task),
+                },
+                Ask::IssueDraft {
+                    form,
+                    project,
+                    task,
+                    run,
+                } => Answer::IssueDraft {
+                    form,
+                    draft: draft_issue(&nook, project, task, run),
                 },
                 Ask::Issues { form, project } => Answer::Issues {
                     form,
@@ -269,6 +295,19 @@ pub(crate) fn serve(nook: &NookDir, asks: &Receiver<Ask>, updates: &Sender<Messa
             // The UI may be gone.
             let _ = updates.send(Message::Answer(answer));
         });
+    }
+}
+
+fn draft_issue(
+    nook: &NookDir,
+    project: ProjectName,
+    task: TaskId,
+    run: Option<u32>,
+) -> Result<Box<IssueDraft>, String> {
+    let request = Request::DraftIssue { project, task, run };
+    match send(nook, &request).map_err(said)? {
+        Response::IssueDraft(draft) => Ok(draft),
+        other => Err(unexpected(other).to_string()),
     }
 }
 

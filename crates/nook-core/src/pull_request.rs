@@ -907,6 +907,7 @@ mod tests {
             fix: Vec::new(),
             last_message: None,
             note: None,
+            issue: None,
         }
     }
 

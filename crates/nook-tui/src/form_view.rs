@@ -84,6 +84,7 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) -> Opti
     let task = form.task().filter(|_| app.hits.form.is_some());
     form.pull_request.is_shown = task.is_some() && form.pull_request.plan.is_some();
     form.fix.is_shown = task.is_some() && form.fix.plan.is_some();
+    form.issue.is_shown = task.is_some() && form.issue.draft.is_some();
     form.shown = task
         .filter(|&task| matches!(app.known(task), Known::Results(_)))
         .and_then(|task| app.known_revision(task));
@@ -91,6 +92,7 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) -> Opti
     cursor
 }
 
+#[expect(clippy::too_many_lines, reason = "it lays out every part of a dialog")]
 fn draw_form(
     app: &mut App,
     form: &mut Form,
@@ -165,6 +167,10 @@ fn draw_form(
             let tabs = row(frame.y + 1, 1);
             issues_view::tabs(&mut canvas, look, tabs, form.way != Way::Write, &mut hits);
         }
+        if form.rows().contains(&Row::Title) {
+            cursor = title_row(form, &mut canvas, theme, row(y, 1), &mut hits);
+            y += 2;
+        }
         let hidden = says.reasons.len().saturating_sub(usize::from(shown));
         form.scroll = form.scroll.min(hidden);
         let visible = says.reasons.iter().skip(form.scroll);
@@ -177,7 +183,8 @@ fn draw_form(
             let area = row(y, field_rows);
             hits.rows.push((area, Row::Text));
             let has_the_keys = form.row == Some(Row::Text);
-            cursor = field(&mut canvas, theme, area, &mut form.text, "").filter(|_| has_the_keys);
+            let at = field(&mut canvas, theme, area, &mut form.text, "");
+            cursor = at.filter(|_| has_the_keys).or(cursor);
             y += field_rows + 1;
         }
         let below = Rect {
@@ -200,6 +207,32 @@ fn draw_form(
     cursor
 }
 
+/// The title of an issue, above its text, in `area`. Returns where the cursor belongs,
+/// if the title has the keys.
+fn title_row(
+    form: &mut Form,
+    canvas: &mut Canvas<'_>,
+    theme: Theme,
+    area: Rect,
+    hits: &mut FormHits,
+) -> Option<(u16, u16)> {
+    hits.rows.push((area, Row::Title));
+    let has_the_keys = form.row == Some(Row::Title);
+    let style = if has_the_keys {
+        theme.bold(Hue::Yellow)
+    } else {
+        theme.fg(Hue::Text)
+    };
+    canvas.put(area.x, area.y, "title", style);
+    let value = Rect {
+        x: area.x + VALUE_AT,
+        width: area.width.saturating_sub(VALUE_AT),
+        ..area
+    };
+    let at = field(canvas, theme, value, &mut form.issue.title, "");
+    at.filter(|_| has_the_keys)
+}
+
 /// Says in the lower edge how many of the `hidden` rows are above and below.
 fn scroll_hint(canvas: &mut Canvas<'_>, frame: Rect, above: usize, hidden: usize, theme: Theme) {
     let hint = format!("↑ {above}  ↓ {} more", hidden - above);
@@ -217,7 +250,16 @@ fn field_rows(form: &Form) -> u16 {
         Purpose::Act(Action::Reject, _) => 3,
         Purpose::Act(Action::Approve | Action::Drop, _) => 1,
         Purpose::Act(Action::PullRequest, _) => u16::from(!form.rows().is_empty()),
-        Purpose::Act(Action::Stop | Action::Fix | Action::Recheck, _) => 0,
+        // All of the text, as far as the screen has room.
+        Purpose::Issue(_) if !form.rows().is_empty() => {
+            let room = usize::from(WIDTH.saturating_sub(7));
+            let lines = form.text.text().split('\n');
+            let rows: usize = lines
+                .map(|line| wrap(line, room, usize::MAX).len().max(1))
+                .sum();
+            u16::try_from(rows).unwrap_or(u16::MAX)
+        }
+        Purpose::Act(Action::Stop | Action::Fix | Action::Recheck, _) | Purpose::Issue(_) => 0,
     }
 }
 
@@ -233,7 +275,9 @@ fn named_rows(
 ) -> Option<(u16, u16)> {
     let theme = look.theme;
     let mut cursor = None;
-    for (y, &which) in (rows.y..).zip(form.rows().iter().skip(1)) {
+    // The title of an issue is above its text.
+    let named = form.rows().iter().skip(1).filter(|&&row| row != Row::Text);
+    for (y, &which) in (rows.y..).zip(named) {
         let area = Rect {
             y,
             height: 1,
@@ -241,7 +285,7 @@ fn named_rows(
         };
         hits.rows.push((area, which));
         let name = match which {
-            Row::Text | Row::Talk | Row::Find => "",
+            Row::Text | Row::Talk | Row::Find | Row::Title => "",
             Row::Draft if form.pull_request.draft => "[x] Open it as a draft",
             Row::Draft => "[ ] Open it as a draft",
             Row::Agent => "agent",
@@ -273,7 +317,8 @@ fn named_rows(
                 let hint = "any file, or patterns: src/** docs/*.md";
                 field(canvas, theme, value, &mut form.scope, hint)
             }
-            Row::Draft => None,
+            // The title of an issue is drawn above its text.
+            Row::Draft | Row::Title => None,
             Row::Talk => {
                 let mark = if form.talks { "[x]" } else { "[ ]" };
                 let text = format!("{mark} Talk with the agent instead of letting it work alone");
@@ -301,6 +346,7 @@ fn last_row(app: &mut App, form: &Form, canvas: &mut Canvas<'_>, look: Look, las
         let waits = match form.purpose {
             Purpose::Act(Action::Stop, _) => "Waiting until it has ended…",
             Purpose::Act(Action::PullRequest, _) => "Pushing…",
+            Purpose::Issue(_) => "Opening the issue…",
             _ => "Asking the daemon…",
         };
         canvas.put(last.x, last.y, waits, theme.bold(hue));
@@ -353,6 +399,8 @@ fn main_button(app: &App, form: &Form) -> (Hue, &'static str) {
             };
             (action.hue(), verb)
         }
+        Purpose::Issue(_) if form.lacks_something() => (Hue::Green, "try again"),
+        Purpose::Issue(_) => (Hue::Green, "open issue"),
     }
 }
 
@@ -490,6 +538,7 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
             return pull_request(form, task, theme, room);
         }
         Purpose::Act(Action::Fix, task) => return fix(form, task, theme, room),
+        Purpose::Issue(task) => return issue(app, form, task, theme, room),
         Purpose::Act(action, task) => (action, task),
     };
     let overview = app.spaces.shown().live.task(task);
@@ -729,6 +778,59 @@ fn pull_request(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
     }
     says.after.push((String::new(), text));
     says.after.push(("Title".to_owned(), text));
+    says
+}
+
+/// Where the issue goes and who can read it, or why there is none. The title and the
+/// text are in their fields, as they are sent.
+fn issue(app: &App, form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
+    let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
+    let mut says = Says {
+        title: format!("Open an issue from the note of task {task}?"),
+        ..Says::default()
+    };
+    let draft = match &form.issue.draft {
+        None => {
+            says.before
+                .push(("Drafting the issue from the note…".to_owned(), dim));
+            return says;
+        }
+        Some(Err(why)) => {
+            let lines = wrap_words(why, room, MISSING_ROWS).into_iter();
+            says.before
+                .extend(lines.map(|line| (line, theme.bold(Hue::Red))));
+            let rest = "Nothing was sent to GitHub.";
+            says.before.push((rest.to_owned(), dim));
+            return says;
+        }
+        Some(Ok(draft)) => draft,
+    };
+    let repository = &draft.repository;
+    says.before
+        .push((fit(&format!("in        {repository}"), room), text));
+    let public = format!("Anyone who can read {repository} can read it. Enter sends it.");
+    let lines = wrap_words(&public, room, 2).into_iter();
+    says.before.extend(lines.map(|line| (line, dim)));
+    let sent = format!("{}\n{}", form.issue.title.text(), form.text.text());
+    let paths = match app.home.as_deref() {
+        Some(home) => nook_core::note_issue::home_paths(&sent, home),
+        None => Vec::new(),
+    };
+    if let Some(first) = paths.first() {
+        let more = match paths.len() {
+            1 => String::new(),
+            count => format!(" and {} more", count - 1),
+        };
+        let warning = format!(
+            "! It names a path in your home folder: {first}{more}. Change it if it is private."
+        );
+        let lines = wrap_words(&warning, room, 2).into_iter();
+        says.before
+            .extend(lines.map(|line| (line, theme.bold(Hue::Yellow))));
+    }
+    says.before.push((String::new(), text));
+    let line = "The text, as it is sent. ↑ ↓ go through all of it.";
+    says.after.push((fit(line, room), text));
     says
 }
 

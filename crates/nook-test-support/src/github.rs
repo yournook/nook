@@ -107,6 +107,18 @@ graphql)
     page="${4##*=}"
     if [ -e "$dir/issues/$page.json" ]; then cat "$dir/issues/$page.json"; else echo '[]'; fi
     ;;
+'repos/yournook/app/issues')
+    [ "$5 $6 $7 $8" = '--method POST --input -' ]
+    request=$(cat)
+    if [ -e "$dir/no-issues" ]; then
+        echo 'gh: Issues are disabled for this repo (HTTP 410)' >&2
+        exit 1
+    fi
+    number=$(($(ls "$dir/opened" | grep -c 'json$' || true) + 61))
+    printf '%s' "$request" > "$dir/opened/$number.json"
+    printf '{"number":%s,"html_url":"https://github.com/yournook/app/issues/%s"}' \
+        "$number" "$number"
+    ;;
 'repos/yournook/app/pulls')
     [ "$5 $6 $7 $8" = '--method POST --input -' ]
     request=$(cat)
@@ -182,7 +194,7 @@ impl FakeGitHub {
     #[must_use]
     pub fn new(home: &Path) -> Self {
         let dir = home.join("github");
-        for part in ["bin", "pulls", "issues", "logs"] {
+        for part in ["bin", "pulls", "issues", "opened", "logs"] {
             fs::create_dir_all(dir.join(part)).expect("the directory should be created");
         }
         git(&dir, &["init", "-q", "--bare", "-b", "main", "app.git"]);
@@ -245,6 +257,30 @@ impl FakeGitHub {
             }
             all.push(fs::read_to_string(file).expect("the request should be read"));
         }
+    }
+
+    /// The JSON that each issue was opened with, in order. The first one is #61.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a request cannot be read.
+    #[must_use]
+    pub fn opened_issues(&self) -> Vec<Value> {
+        let mut all = Vec::new();
+        loop {
+            let file = self.dir.join(format!("opened/{}.json", all.len() + 61));
+            if !file.exists() {
+                return all;
+            }
+            let text = fs::read_to_string(file).expect("the request should be read");
+            all.push(serde_json::from_str(&text).expect("the request should be JSON"));
+        }
+    }
+
+    /// Makes GitHub refuse every new issue as it does where issues are turned off, until
+    /// it is called with `false`.
+    pub fn refuse_issues(&self, refuses: bool) {
+        self.set("no-issues", refuses.then_some(""));
     }
 
     /// Replaces the open issues, each as its number, title, text, and labels, from the

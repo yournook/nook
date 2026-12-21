@@ -266,6 +266,18 @@ If the agent has something that needs a person, it can leave a **note** in that 
 
 The text cannot be turned off or changed, because Nook reads exactly this form.
 
+### An issue from a note
+
+A note is often about something that needs an issue of its own. `I` opens one on GitHub from the note that is chosen in the details, or else from the last note of the task that has no issue yet. `:issue` does the same.
+
+- **Nook fills in the title and the text.** The title is the first line of the note. The text is the whole note, then a line that says which task and which run it comes from, its branch, and its pull request if it has one in the same repository. If the note was cut, the text says so. You can change both, and `tab` goes from one to the other.
+- **You see what is sent.** The dialog shows the repository, and that anyone who can read it can read the issue. The title and the text are sent as the dialog shows them. Only the spaces around the title go. `up` and `down` in the text go through all of it.
+- **Paths of your machine.** If the title or the text names a path in your home folder, such as `/Users/mika/app/log.txt`, the dialog says so in a line that begins with `!`, while you type. It does not stop you from sending it.
+- **Nothing is sent before `enter`.** Nook never opens an issue on its own. `esc` closes the dialog, and nothing is sent.
+- **Once for each note.** The details show `issue #61` beside the note, and the number and the address above its text. `I` then says that it was opened already, and so does the daemon, also for a request from another window.
+- **If it does not work,** the dialog stays open with what you wrote, and says why: `gh` is missing or not logged in, the repository does not allow issues, or it has no remote on GitHub. `enter` tries again.
+- **No labels and no milestone.** Give them on GitHub. Who may not triage the repository cannot set them, and GitHub leaves them out without saying so.
+
 ## The closed tasks
 
 `v` lists the tasks that were merged, cleaned, or dropped, with the last one first: how each ended, and why. Of a dropped task, the reason is your note. Their worktrees are gone, but everything that Nook recorded is still there.
@@ -296,6 +308,7 @@ Each key but `i` opens a dialog, and nothing happens before you confirm it with 
 | `c` | Runs the gates again on the same commit | Needs review, Failed, or Error, if there is a commit and you did not reject the task | `nook task recheck` |
 | `p` | Pushes the task and opens a [pull request](#pull-requests) | Passed, if it has commits that its pull request lacks | `nook task pr`, which does not ask |
 | `D` | Drops the task, with a note if you write one: removes the worktree and keeps the branch and the logs. Cancels a task that has never run | Every open state but Working | `nook task drop` |
+| `I` | Opens [an issue from a note](#an-issue-from-a-note) of the agent | If the agent left a note | |
 
 - **The daemon decides.** A dialog stays open until the daemon has answered. If the task has changed in the meantime and the daemon refuses, the dialog says why, and nothing else happens.
 - **Approve** lists every reason why the task needs you and says how many you have not looked at, also from the board. It can be confirmed once the reasons of the last run have been shown.
@@ -572,7 +585,7 @@ A click on `✕` or outside closes it too. The screen behind it is as it was. In
 
 ## Commands
 
-`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `fix`, `retry`, `recheck`, `pr`, or `drop`. `:talk` does the same as `i`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
+`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `fix`, `retry`, `recheck`, `pr`, or `drop`. `:talk` does the same as `i`, `:issue` the same as `I`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
 
 - Text after `new`, `approve`, `retry`, and `drop` is put into the dialog: `:new Fix the login`.
 - `:reject <reason>` rejects the task at once. If another task was chosen while you typed, nothing happens.

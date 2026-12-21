@@ -1953,6 +1953,60 @@ mod tests {
     }
 
     #[test]
+    fn a_change_of_the_registry_waits_for_the_lock() {
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        let repo = temp.path().join("repo");
+        init_repo(&repo);
+        let project = added(&nook, &repo, None);
+        let lock = super::lock_registry(&nook).unwrap();
+        let (done, finished) = std::sync::mpsc::channel();
+
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                rename(&nook, &project.name, display("Shop")).unwrap();
+                done.send(()).unwrap();
+            });
+            let waited = finished.recv_timeout(std::time::Duration::from_millis(300));
+            assert!(waited.is_err(), "the change did not wait for the lock");
+            drop(lock);
+            finished
+                .recv_timeout(std::time::Duration::from_secs(30))
+                .expect("the change went on when the lock was released");
+        });
+
+        let registry = Registry::load(&nook).unwrap();
+        assert_eq!(
+            registry.find_by_name(&project.name).unwrap().display_name,
+            display("Shop")
+        );
+    }
+
+    #[test]
+    fn the_registry_is_replaced_in_one_rename() {
+        use std::io::Read;
+
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        let repo = temp.path().join("repo");
+        init_repo(&repo);
+        let project = added(&nook, &repo, None);
+        let before = std::fs::read_to_string(nook.projects_file()).unwrap();
+        let mut reader = std::fs::File::open(nook.projects_file()).unwrap();
+
+        rename(&nook, &project.name, display("Shop")).unwrap();
+
+        // A reader that opened the file earlier sees all of the old one, and no
+        // file is left beside the new one.
+        let mut seen = String::new();
+        reader.read_to_string(&mut seen).unwrap();
+        assert_eq!(seen, before);
+        let after = std::fs::read_to_string(nook.projects_file()).unwrap();
+        assert!(after.contains("Shop"), "{after}");
+        assert!(!nook.projects_file().with_extension("toml.tmp").exists());
+    }
+
+    #[test]
     fn missing_registry_is_empty() {
         let temp = TempHome::new();
         let nook = NookDir::new(temp.nook_dir());

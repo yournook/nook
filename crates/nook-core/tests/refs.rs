@@ -519,6 +519,37 @@ async fn an_agent_that_moves_the_branch_of_a_new_queued_task_sends_its_task_to_r
     fixture.wait_for(&queued, TaskState::Error).await;
 }
 
+#[tokio::test]
+async fn the_branch_of_a_task_that_ran_again_and_ended_meanwhile_is_not_reported() {
+    let fixture = Fixture::new();
+    let old = fixture.repo.head();
+    let retried = fixture.start("retried", FakeAgent::new().exit(1)).await;
+    fixture.wait_for(&retried, TaskState::Error).await;
+    // The next run gets a new worktree, which the waiting task does not know.
+    let project = fixture.project.clone();
+    let dropped = fixture
+        .scheduler
+        .drop_task(project.clone(), retried.id, None);
+    assert_eq!(dropped.await.unwrap().task.state, TaskState::Dropped);
+    let _ = committing().write_to(&fixture.home.path().join("retried"));
+    let gate = fixture.gate();
+    let waiting = fixture
+        .start("waiting", committing().step(gate.step()))
+        .await;
+    fixture.wait_for(&waiting, TaskState::Running).await;
+
+    let retry = fixture.scheduler.retry(project, retried.id, None, None);
+    retry.await.unwrap();
+    fixture.wait_for(&retried, TaskState::Passed).await;
+    let moved = fixture.repo.git(&["rev-parse", "refs/heads/nook/1"]);
+    assert_ne!(moved, old);
+    gate.open();
+
+    let waiting = fixture.wait_for_end(&waiting).await;
+    assert_eq!(waiting.state, TaskState::Passed, "{}", waiting.reason);
+    assert_eq!(fixture.changes(&waiting), []);
+}
+
 /// It may have run since the other task started, so its branch may have moved.
 #[tokio::test]
 async fn the_branch_of_a_task_that_is_queued_for_a_retry_is_not_reported() {

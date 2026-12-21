@@ -52,7 +52,7 @@ use crate::status::TaskDetails;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 
-pub(crate) use answer::BATCH;
+pub(crate) use answer::{BATCH, kept_of_comment};
 pub use end::{MergeMethod, MergePlan, MergeTarget};
 pub(crate) use end::{merge_target, to_close, to_merge};
 pub use error::PullRequestError;

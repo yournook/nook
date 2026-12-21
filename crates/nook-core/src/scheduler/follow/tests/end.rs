@@ -406,6 +406,22 @@ async fn the_reason_is_on_the_pull_request_before_it_is_closed() {
 }
 
 #[tokio::test]
+async fn a_reason_that_nook_keeps_in_another_form_is_written_once() {
+    for reason in ["a".repeat(5000), " Another\r\nway \n".to_owned()] {
+        let fixture = Fixture::with_pull_request("echo mine > code").await;
+        let github = &fixture.github;
+        github.refuse_closes(Some("Try again"));
+        fixture.close_because(1, Some(&reason)).await.unwrap_err();
+        github.set_comments(1, &[("dev", "OWNER", &reason)]);
+        github.refuse_closes(None);
+
+        fixture.close_because(1, Some(&reason)).await.unwrap();
+
+        assert_eq!(github.comments(1), [reason]);
+    }
+}
+
+#[tokio::test]
 async fn another_comment_does_not_stand_for_the_reason() {
     let fixture = Fixture::with_pull_request("echo mine > code").await;
     let on_a_line = [("mika", "code", 1, "No", false)];

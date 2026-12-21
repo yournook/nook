@@ -98,7 +98,7 @@ The mark is then `▸`. The setting belongs to you, so the `nook.toml` of a repo
 
 | Key | What it does |
 |---|---|
-| `h`, `j`, `k`, `l`, the arrows | Moves between the cards. In the list, only up and down. `h` from the first column goes to [the projects](projects.md) |
+| `h`, `j`, `k`, `l`, the arrows | Moves between the cards. In the list, only up and down. `h` from the first column, or from the list, goes to [the projects](projects.md) |
 | `gg`, `G`, `home`, `end` | Goes to the first or the last card of the column, or of the list |
 | `ctrl+d`, `ctrl+u` | Moves down or up by three cards |
 | `tab`, `shift+tab` | Goes to the next or the previous task that needs you. If none in this project does, it goes on to the next project that has one |

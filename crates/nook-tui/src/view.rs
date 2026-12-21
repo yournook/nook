@@ -126,16 +126,12 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
         ui.look = look;
         if app.details.is_none() {
             last = closed::draw(app, &mut ui, area).unwrap_or(last);
-        } else {
-            std::mem::swap(&mut app.hits.places, ui.hits);
-            if app.talk.is_some() {
-                if let Some(drawn) = talk_view::draw(app, now, &mut ui.canvas, area) {
-                    (last, in_the_terminal) = (drawn.last, drawn.cursor);
-                }
-            } else {
-                last = dialog::draw(app, now, &mut ui.canvas, area).unwrap_or(last);
+        } else if app.talk.is_some() {
+            if let Some(drawn) = talk_view::draw(app, &mut ui, area) {
+                (last, in_the_terminal) = (drawn.last, drawn.cursor);
             }
-            std::mem::swap(&mut app.hits.places, ui.hits);
+        } else {
+            last = dialog::draw(app, &mut ui, area).unwrap_or(last);
         }
     }
     // What is said about the board does not cover the list that stands beside it.

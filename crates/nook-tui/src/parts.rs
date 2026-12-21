@@ -76,7 +76,7 @@ impl Button {
         }
     }
 
-    fn width(&self) -> u16 {
+    pub(crate) fn width(&self) -> u16 {
         columns(self.label) + columns(&self.name) + 3
     }
 }
@@ -141,26 +141,6 @@ pub(crate) fn buttons(
         used += width + 1;
     }
     used
-}
-
-/// The same at the right end of `row`, with one empty cell after the last.
-/// Returns the columns that are left for something else.
-pub(crate) fn buttons_at_the_right(
-    canvas: &mut Canvas<'_>,
-    look: Look,
-    row: Rect,
-    all: &[Button],
-    hits: &mut Vec<(Rect, Does)>,
-) -> u16 {
-    let wanted: u16 = all.iter().map(|button| button.width() + 1).sum();
-    let left = row.width.saturating_sub(wanted);
-    let area = Rect {
-        x: row.x + left,
-        width: row.width - left,
-        ..row
-    };
-    buttons(canvas, look, area, all, hits);
-    left
 }
 
 /// The row at the end of a screen: what can be done now, and at the right the keys

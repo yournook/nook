@@ -17,7 +17,7 @@ use crate::app::{App, Bottom};
 use crate::asked::all_lines;
 use crate::canvas::{Canvas, THIN};
 use crate::details::{Details, KnownPullRequest, pull_request_text};
-use crate::dialog::{pager_rows, silence, text_in};
+use crate::dialog::{pager_rows, silence};
 use crate::doc::{Breaks, Doc, LineKind, Pager};
 use crate::form_view::{WIDTH, centered};
 use crate::input::{LETTER_HINT, WHEEL_ROWS};
@@ -25,7 +25,7 @@ use crate::issues::GITHUB;
 use crate::parts::{Button, Look, columns, cross, edge_hint, foot, titled};
 use crate::text::{fit, fit_end};
 use crate::theme::Hue;
-use crate::ui::Does;
+use crate::ui::{Area, Does};
 
 /// The rows on the screen that the dialog leaves free: the first one, the one for a
 /// message, and the last one.
@@ -157,19 +157,6 @@ pub(crate) fn link_in_title(
 ) {
     let shown = fit_end(title, usize::from(frame.width).saturating_sub(6));
     link(canvas, look, (frame.x + 3, frame.y, &shown), of, hits);
-}
-
-/// Does what [`link`] does for the pull request in the `reason` of a task.
-pub(crate) fn link_in_reason(
-    canvas: &mut Canvas<'_>,
-    look: Look,
-    reason: (u16, u16, &str),
-    overview: &TaskOverview,
-    hits: &mut Vec<(Rect, Does)>,
-) {
-    if let Some(open) = Numbered::in_reason(overview) {
-        link(canvas, look, reason, &open, hits);
-    }
 }
 
 /// The same for `issue` in the lines of `pager` that name it, as they were drawn in `area`.
@@ -420,7 +407,7 @@ fn draw_dialog(
         && let Some(overview) = app.spaces.shown().live.task(id)
         && let Some(issue) = Numbered::issue_of(overview)
     {
-        let text = (text_in(inside), &mut open.pager);
+        let text = (inside.inset(), &mut open.pager);
         link_lines(&mut canvas, look, text, &issue, &mut app.hits.places);
     }
 

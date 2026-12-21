@@ -16,7 +16,7 @@ use crate::number::{NumberDialogHits, Numbered, link};
 use crate::parts::{self, Button, Look, columns, cross, help_and_cross};
 use crate::project_form_view::ProjectFormHits;
 use crate::select::Place;
-use crate::text::fit;
+use crate::text::{fit, wrap};
 use crate::theme::{Hue, Theme};
 
 /// What a place on the screen is there for. A click does it, and the wheel moves what is
@@ -249,6 +249,14 @@ impl Ui<'_> {
         if let Some(to) = to {
             let text = (at.x, at.y, text.as_str());
             link(&mut self.canvas, self.look, text, to, self.hits);
+        }
+    }
+
+    /// Writes `text` in the rows of `area`, wrapped.
+    pub(crate) fn put_lines(&mut self, area: Rect, text: &str, style: Style) {
+        let lines = wrap(text, area.width.into(), area.height.into());
+        for (line, row) in lines.iter().zip(area.rows()) {
+            self.put(row, line, style);
         }
     }
 

@@ -8,7 +8,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 
 use crate::action::Action;
-use crate::app::{App, Bottom, Layout};
+use crate::app::{App, Bottom};
 use crate::card::{Standing, age, reason, title};
 use crate::dialog::frame_in;
 use crate::number::Numbered;
@@ -119,10 +119,7 @@ impl App {
 /// not open.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect> {
     let (closed, space) = (app.closed.as_mut()?, app.spaces.shown());
-    let frame = frame_in(screen, app.layout == Layout::List, &space.link);
-    if frame.width < 4 || frame.height < 4 {
-        return None;
-    }
+    let frame = frame_in(screen, app.layout, &space.link)?;
     let theme = ui.theme();
     let tasks = closed_tasks(&space.live);
     let plural = if tasks.len() == 1 { "" } else { "s" };

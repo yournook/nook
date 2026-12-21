@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use crate::Error;
-use crate::git::{self, PATCH_OPTIONS};
+use crate::git::{PATCH_OPTIONS, git};
 
 /// The most bytes that are read of a patch. A longer one ends with [`CUT`].
 pub const LIMIT: usize = 64 * 1024 * 1024;
@@ -49,9 +49,9 @@ pub struct TaskCommit {
 ///
 /// Fails if git cannot be run or does not know a commit.
 pub fn list(repo: &Path, base_commit: &str, commit: &str) -> Result<Vec<TaskCommit>, Error> {
-    let output = git::run_git(
+    let commits = git(
         repo,
-        &[
+        [
             "-c",
             "log.showSignature=false",
             "log",
@@ -62,9 +62,10 @@ pub fn list(repo: &Path, base_commit: &str, commit: &str) -> Result<Vec<TaskComm
             "--format=%H%n%B",
             &format!("{base_commit}..{commit}"),
         ],
-    )?;
-    Ok(output
-        .split_terminator('\0')
+    );
+    Ok(commits
+        .entries()?
+        .iter()
         .filter_map(|entry| entry.split_once('\n'))
         .map(|(hash, message)| TaskCommit {
             hash: hash.to_owned(),
@@ -108,7 +109,7 @@ pub fn file_patch(
 }
 
 fn patch(repo: &Path, base_commit: &str, options: &[&str]) -> Result<Vec<u8>, Error> {
-    let mut args = vec![
+    let args = [
         "--literal-pathspecs",
         "-c",
         "core.quotePath=false",
@@ -118,11 +119,11 @@ fn patch(repo: &Path, base_commit: &str, options: &[&str]) -> Result<Vec<u8>, Er
         "diff.suppressBlankEmpty=false",
         "diff-tree",
     ];
-    args.extend(PATCH_OPTIONS);
-    args.extend(options);
-    let mut command = git::command(repo);
-    command.args(&args).env("GIT_ATTR_SOURCE", base_commit);
-    let mut patch = git::bytes_up_to(LIMIT + 1, &args, command)?;
+    let mut patch = git(repo, args)
+        .args(PATCH_OPTIONS)
+        .args(options)
+        .attributes_from(base_commit)
+        .bytes_up_to(LIMIT + 1)?;
     if patch.len() > LIMIT {
         patch.truncate(LIMIT);
         patch.extend_from_slice(CUT.as_bytes());

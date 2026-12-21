@@ -279,13 +279,14 @@ fn untouched_copies(
         .map_or_default(|placed| prepared::unchanged(placed, &task.worktree));
     // Compared with the commit, not with what the agent left in the index.
     git.read("HEAD")?;
-    let status = git.run(&[
+    let status = git.git([
         "status",
         "--porcelain",
         "-z",
         "--untracked-files=all",
         "--no-renames",
-    ])?;
+    ]);
+    let status = status.text()?;
     let (ours, edited): (Vec<PathBuf>, Vec<PathBuf>) = status
         .split_terminator('\0')
         .filter_map(untracked_path)

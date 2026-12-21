@@ -23,7 +23,7 @@ pub use settings::Settings;
 use crate::Error;
 use crate::branch::{default_branch, resolve_branch};
 use crate::event::millis;
-use crate::git::{git, git_line};
+use crate::git::git;
 use crate::paths::NookDir;
 use crate::pattern::PathPattern;
 use crate::project::{Project, ProjectName, Registry};
@@ -373,7 +373,7 @@ pub fn home_settings(nook: &NookDir) -> Result<Settings, Error> {
 
 /// Reads and validates the `nook.toml` at the root of `commit`, if it has one.
 fn project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
-    let Some(entry) = git_line(repo, &["ls-tree", "--full-tree", commit, "--", CONFIG_FILE])?
+    let Some(entry) = git(repo, ["ls-tree", "--full-tree", commit, "--", CONFIG_FILE]).line()?
     else {
         return Ok(Settings::default());
     };
@@ -389,7 +389,9 @@ fn project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
         return Err(file_issue(ConfigFile::Project, &message));
     }
     let spec = format!("{commit}:{CONFIG_FILE}");
-    let bytes = git(repo, &["cat-file", "blob", &spec])?.unwrap_or_default();
+    let bytes = git(repo, ["cat-file", "blob", &spec])
+        .find()?
+        .unwrap_or_default();
     parse_bytes(ConfigFile::Project, bytes)
 }
 

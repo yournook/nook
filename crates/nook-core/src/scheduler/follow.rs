@@ -31,7 +31,7 @@ use crate::branch::base_branch;
 use crate::config::load_project;
 use crate::error::describe;
 use crate::event::{Event, PullRequest};
-use crate::git;
+use crate::git::git;
 use crate::project::{ProjectName, Registry};
 use crate::pull_request::{
     self, BATCH, GitHub, Mergeability, PullRequestCheckOutcome, PullRequestState,
@@ -505,19 +505,22 @@ impl Round<'_> {
 /// The files that a merge of `base` into `head` leaves in conflict. Changes nothing but
 /// the objects of the repository.
 fn files_in_conflict(repo: &Path, head: &str, base: &str) -> Result<Vec<String>, Error> {
-    let args = [
-        "merge-tree",
-        "--write-tree",
-        "--name-only",
-        "--no-messages",
-        "-z",
-        head,
-        base,
-    ];
-    let output = git::run(repo, &args)?;
+    let mut merge = git(
+        repo,
+        [
+            "merge-tree",
+            "--write-tree",
+            "--name-only",
+            "--no-messages",
+            "-z",
+            head,
+            base,
+        ],
+    );
+    let output = merge.output()?;
     // It ends with 1 if there is a conflict.
     if !matches!(output.status.code(), Some(0 | 1)) {
-        return Err(git::failure(&args, &output.stderr));
+        return Err(merge.failure(&output));
     }
     let output = String::from_utf8_lossy(&output.stdout);
     let files = output.split('\0').skip(1).filter(|file| !file.is_empty());

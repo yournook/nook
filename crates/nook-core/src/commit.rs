@@ -138,15 +138,14 @@ pub(crate) fn commit(
 ) -> Result<CommitRecorded, Error> {
     git.ensure_on_branch(&task.branch)?;
     git.read("HEAD")?;
-    git.run(&["add", "--all"])?;
+    git.git(["add", "--all"]).bytes()?;
     git.leave_out(prepared)?;
     git.refuse_new_repositories(base_commit)?;
 
-    let created = git
-        .find(&["diff-index", "--cached", "--quiet", ALL_SUBMODULES, "HEAD"])?
-        .is_none();
+    let unchanged = ["diff-index", "--cached", "--quiet", ALL_SUBMODULES, "HEAD"];
+    let created = !git.git(unchanged).succeeds()?;
     if created {
-        git.run(&[
+        git.git([
             "commit",
             "--quiet",
             "--no-gpg-sign",
@@ -154,10 +153,11 @@ pub(crate) fn commit(
             "--cleanup=whitespace",
             "--message",
             &message(task, run),
-        ])?;
+        ])
+        .bytes()?;
     }
     git.publish_index()?;
-    let commit = git.run(&["rev-parse", "HEAD"])?.trim().to_owned();
+    let commit = git.head()?;
     Ok(CommitRecorded { commit, created })
 }
 
@@ -175,7 +175,7 @@ fn message(task: &Task, run: u32) -> String {
 /// What changed between `base_commit` and `commit`. A renamed file counts as a
 /// deleted and an added one.
 fn diff_summary(git: &TaskGit, base_commit: String, commit: &str) -> Result<DiffSummary, Error> {
-    let output = git.run(&[
+    let output = git.git([
         "diff-tree",
         "-r",
         "-z",
@@ -184,10 +184,11 @@ fn diff_summary(git: &TaskGit, base_commit: String, commit: &str) -> Result<Diff
         ALL_SUBMODULES,
         &base_commit,
         commit,
-    ])?;
+    ]);
     let files = output
-        .split_terminator('\0')
-        .map(parse_numstat)
+        .entries()?
+        .iter()
+        .map(|entry| parse_numstat(entry))
         .collect::<Option<_>>()
         .ok_or_else(|| Error::git("diff-tree", "unexpected output"))?;
     Ok(DiffSummary { base_commit, files })

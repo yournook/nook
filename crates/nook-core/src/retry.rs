@@ -16,7 +16,7 @@ use crate::bases::Bases;
 use crate::branch::resolve_branch;
 use crate::config::{LoadedConfig, Worktree};
 use crate::event::{Event, RecordedEvent, StateChanged, WorktreePrepared, current_run};
-use crate::git::git_line;
+use crate::git::git;
 use crate::judgment::EarlierCheck;
 use crate::prepared;
 use crate::recheck::earlier_checks;
@@ -241,7 +241,8 @@ impl History {
         // Not recorded, because the task is older or the daemon was killed right
         // after it had created the worktree.
         let base_head = resolve_branch(repo, base)?;
-        git_line(repo, &["merge-base", &head, &base_head])?
+        git(repo, ["merge-base", &head, &base_head])
+            .line()?
             .map(|base_commit| Found::Worktree { base_commit })
             .ok_or_else(|| {
                 Error::git(

@@ -44,7 +44,7 @@ use sha2::{Digest, Sha256};
 use crate::Error;
 use crate::branch::default_branch;
 use crate::event::{Event, RecordedEvent, RefChange, RefsChanged, StateChanged};
-use crate::git::{failure, run_git, without_logins};
+use crate::git::{git, without_logins};
 use crate::lock::ProjectLock;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -314,7 +314,8 @@ fn read_refs(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
         "refs/heads",
         "refs/tags",
     ];
-    let mut refs: BTreeMap<String, String> = run_git(repo, &args)?
+    let mut refs: BTreeMap<String, String> = git(repo, args)
+        .text()?
         .lines()
         .map(|line| {
             // A ref name contains no space.
@@ -330,7 +331,7 @@ fn read_refs(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
             Some((name.to_owned(), value))
         })
         .collect::<Option<_>>()
-        .ok_or_else(|| failure(&args, b"unexpected output"))?;
+        .ok_or_else(|| Error::git(&args.join(" "), "unexpected output"))?;
     // Depends on more than the settings of the repository, and decides which `nook.toml`
     // later tasks use.
     match default_branch(repo) {
@@ -358,13 +359,13 @@ fn read_settings(common: &Path, own: &Path) -> Result<BTreeMap<String, String>, 
         let name = path.to_str().ok_or_else(|| Error::non_utf8_path(&path))?;
         let args = ["config", "--file", name, "--includes", "--null", "--list"];
         let mut values: BTreeMap<String, String> = BTreeMap::new();
-        for entry in run_git(common, &args)?.split_terminator('\0') {
+        for entry in git(common, args).entries()? {
             let key = entry.lines().next().unwrap_or_default();
             // Git writes this section itself when it creates, pushes, or deletes
             // a branch, and nothing in it changes what is committed or run.
             if !key.starts_with("branch.") {
                 let value = values.entry(format!("{file} {key}")).or_default();
-                value.push_str(entry);
+                value.push_str(&entry);
                 value.push('\0');
             }
         }

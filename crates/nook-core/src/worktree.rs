@@ -38,11 +38,10 @@
 use std::fs::DirBuilder;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use crate::Error;
 use crate::branch::resolve_branch;
-use crate::git::{git_line, output_of, run_git, set_up_with_hooks};
+use crate::git::{Git, Hooks, git};
 use crate::lock::ProjectLock;
 use crate::task::Task;
 
@@ -79,7 +78,10 @@ pub fn create(lock: &Path, repo: &Path, task: &Task, base: &str) -> Result<Strin
     let base_commit = resolve_branch(repo, base)?;
     ensure_free(&task.worktree)?;
     let branch_ref = format!("refs/heads/{}", task.branch);
-    if git_line(repo, &["rev-parse", "--verify", "--quiet", &branch_ref])?.is_some() {
+    if git(repo, ["rev-parse", "--verify", "--quiet", &branch_ref])
+        .line()?
+        .is_some()
+    {
         return Err(Error::other(format!(
             "the branch {:?} already exists, so the task was not started",
             task.branch
@@ -87,9 +89,8 @@ pub fn create(lock: &Path, repo: &Path, task: &Task, base: &str) -> Result<Strin
     }
     // The commit hash, not the branch name, so the start point cannot move
     // or be ambiguous.
-    add(repo, &task.worktree, |worktree| {
-        vec!["-b", &task.branch, worktree, &base_commit]
-    })?;
+    let new = ["-b", &task.branch];
+    add(repo, &new, &task.worktree, &base_commit)?;
     tracing::debug!(branch = %task.branch, %base_commit, "created the worktree {}", task.worktree.display());
     Ok(base_commit)
 }
@@ -105,9 +106,7 @@ pub fn create(lock: &Path, repo: &Path, task: &Task, base: &str) -> Result<Strin
 pub(crate) fn restore(lock: &Path, repo: &Path, task: &Task) -> Result<(), Error> {
     let _lock = ProjectLock::acquire(lock)?;
     ensure_free(&task.worktree)?;
-    add(repo, &task.worktree, |worktree| {
-        vec![worktree, &task.branch]
-    })?;
+    add(repo, &[], &task.worktree, &task.branch)?;
     tracing::debug!(branch = %task.branch, "restored the worktree {}", task.worktree.display());
     Ok(())
 }
@@ -124,12 +123,8 @@ fn ensure_free(worktree: &Path) -> Result<(), Error> {
     Ok(())
 }
 
-/// Runs `git worktree add` with what `args` makes of the path of the worktree.
-fn add<'a>(
-    repo: &Path,
-    worktree: &'a Path,
-    args: impl FnOnce(&'a str) -> Vec<&'a str>,
-) -> Result<(), Error> {
+/// Runs `git worktree add` with `options`, so that `worktree` has `start` checked out.
+fn add(repo: &Path, options: &[&str], worktree: &Path, start: &str) -> Result<(), Error> {
     if let Some(parent) = worktree.parent() {
         DirBuilder::new()
             .recursive(true)
@@ -142,18 +137,18 @@ fn add<'a>(
     let worktree = worktree
         .to_str()
         .ok_or_else(|| Error::non_utf8_path(worktree))?;
-    let mut all = vec!["worktree", "add", "--quiet"];
-    all.extend(args(worktree));
-    let mut git = Command::new("git");
-    set_up_with_hooks(&mut git, repo);
-    git.args(&all);
-    output_of(&all, git).map(drop)
+    Git::new(Hooks::On, None, repo)
+        .args(["worktree", "add", "--quiet"])
+        .args(options)
+        .args([worktree, start])
+        .bytes()
+        .map(drop)
 }
 
 /// The working tree that the repository with the Git directory `git_dir` was
 /// created with, which git lists first.
 pub(crate) fn main_worktree(git_dir: &Path) -> Result<PathBuf, Error> {
-    let list = run_git(git_dir, &["worktree", "list", "--porcelain", "-z"])?;
+    let list = git(git_dir, ["worktree", "list", "--porcelain", "-z"]).text()?;
     list.split('\0')
         .next()
         .and_then(|field| field.strip_prefix("worktree "))

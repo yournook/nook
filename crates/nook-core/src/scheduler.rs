@@ -736,6 +736,30 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn no_task_is_created_once_the_scheduler_is_closed() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write_nook_toml("[[agent]]\nname = \"fake\"\ncommand = \"true\"\n");
+        repo.commit("initial commit");
+        let nook = NookDir::new(home.nook_dir());
+        let project: ProjectName = "app".parse().unwrap();
+        home.register_project("app", repo.path());
+        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
+        drop(scheduler.close());
+
+        let prompt = "a prompt".to_owned();
+        let request = scheduler.request(NewTask::new(project.clone(), Work::Prompt(prompt)));
+
+        assert_eq!(
+            request.await.unwrap_err().to_string(),
+            "the daemon is stopping and accepts no new processes"
+        );
+        let store = EventStore::open(&nook, &project).unwrap();
+        assert!(store.tasks().unwrap().is_empty());
+    }
+
     /// Blocks until `is_so`, and panics if that takes too long.
     #[track_caller]
     fn block_until(what: &str, is_so: impl Fn() -> bool) {

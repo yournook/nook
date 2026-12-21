@@ -4,10 +4,8 @@
 //! `nook status --json` prints them as they are. `docs/status-json.md`
 //! describes that output, so a change here has to update it.
 
-pub(crate) mod protocol;
-
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
@@ -15,8 +13,8 @@ use crate::Error;
 use crate::activity::Activity;
 use crate::config::OnFail;
 use crate::event::{
-    AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary, Event, NoteIssue,
-    PlannedCheck, PullRequest, PushFailed, RecordedEvent, Risk, Signal, current_run,
+    AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary, NoteIssue,
+    PullRequest, PushFailed, Risk, Signal,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -24,8 +22,8 @@ use crate::limit::{self, GateLimit};
 use crate::note::{self, LastMessage};
 use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
-use crate::recheck;
 use crate::store::EventStore;
+use crate::task::history::{History, Run};
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_log::{self, LogFiles, Step};
 
@@ -42,34 +40,8 @@ pub struct TaskReport {
     pub reason: String,
     /// The check of a Verifying task that waits for that of another task, if one does.
     pub waiting_check: Option<Box<CheckWaiting>>,
-    /// What the agent or the check that runs is doing, or `None` if none runs. Only the
-    /// daemon that runs it knows, so it is no part of a [`Task`].
+    /// What the agent or the check that runs is doing, or `None` if none runs.
     pub activity: Option<Activity>,
-}
-
-impl TaskReport {
-    /// Takes in what the agent or the check that runs is doing. `check_runs` is whether a
-    /// check of the task runs. A task in which nothing runs has no activity, also if it
-    /// ended after somebody looked.
-    pub(crate) fn tell(&mut self, activity: Option<Activity>, check_runs: bool) {
-        let runs = self.state == TaskState::Running || check_runs;
-        self.activity = activity.filter(|_| runs);
-    }
-
-    /// Whether the agent waits for the user, so that the task needs them although it
-    /// has not ended.
-    #[must_use]
-    pub fn waits_for_user(&self) -> bool {
-        self.activity
-            .is_some_and(|activity| activity.waits_for_user)
-    }
-
-    /// How long the agent or the check that runs has printed nothing, once that is long
-    /// enough to say so.
-    #[must_use]
-    pub fn quiet_for(&self, now: SystemTime) -> Option<Duration> {
-        self.activity?.quiet_for(now)
-    }
 }
 
 impl From<Task> for TaskReport {
@@ -80,7 +52,7 @@ impl From<Task> for TaskReport {
             state: task.state,
             reason: task.reason,
             waiting_check: task.waiting_check,
-            activity: None,
+            activity: task.activity,
         }
     }
 }
@@ -116,13 +88,15 @@ pub struct TaskDetails {
     pub agent_runs: Vec<AgentReport>,
     /// The commit to verify, once the agent has ended. A retry starts without one.
     pub commit: Option<String>,
-    /// How many runs the task has had, counting the one that runs or is queued: 1,
-    /// and one more for each recheck, each retry, and each conversation, also if nothing
-    /// happened in it. It is the [`current_run`], which the board shows too.
+    /// How many runs the task has had, as in [`Task::runs`].
     pub runs: u32,
     /// The run that the state is from, if every later one was a conversation in which
     /// nothing happened. The task is then as it was after this run.
     pub back_in_run: Option<u32>,
+    /// The run that the state is from, if the agent of every later one changed nothing: it
+    /// had a conversation or was to fix something. `nook status --json` does not have it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settled_in_run: Option<u32>,
     /// The checks that have ended in every run, in the order they ran.
     pub checks: Vec<CheckReport>,
     /// The checks without a result in every run, in the order they run, which is after
@@ -196,14 +170,7 @@ impl TaskDetails {
     /// one if the task is as it was because a conversation or a fix changed nothing.
     #[must_use]
     pub fn checked_run(&self) -> u32 {
-        if let Some(run) = self.back_in_run {
-            return run;
-        }
-        let last = self.checks.last().map(|check| check.run);
-        match (self.task.state, last) {
-            (TaskState::Passed | TaskState::Failed, Some(run)) => run,
-            _ => self.runs,
-        }
+        self.settled_in_run.unwrap_or(self.runs)
     }
 
     /// The limit that the user gave the check of `result`, if it ran with one.
@@ -258,7 +225,7 @@ pub struct AgentReport {
 
 impl AgentReport {
     /// A run whose agent has not started.
-    fn new(run: u32, agent: Option<String>, prompt: Option<String>) -> Self {
+    pub(crate) fn new(run: u32, agent: Option<String>, prompt: Option<String>) -> Self {
         Self {
             run,
             agent,
@@ -280,6 +247,10 @@ pub struct CheckReport {
     pub step: String,
     /// The run that the check belongs to, counted from 1.
     pub run: u32,
+    /// The command of the gate that ran, or `None` for a task from before the settings were
+    /// recorded. Only the daemon knows it.
+    #[serde(skip)]
+    pub command: Option<String>,
     /// The recorded result.
     #[serde(flatten)]
     pub result: CheckResult,
@@ -335,20 +306,6 @@ pub struct StepLog {
     pub stderr: PathBuf,
 }
 
-/// What the events say about the checks of one run.
-#[derive(Debug, Default)]
-struct RunChecks {
-    /// Every check that the run is to have. Empty for a run from before they were
-    /// recorded.
-    planned: Vec<PlannedCheck>,
-    /// The checks that have ended.
-    ended: Vec<CheckResult>,
-    /// The name of the check that was started and has no result, if there is
-    /// one. It stays when the run was cut short, so that the log still has its
-    /// name.
-    running: Option<String>,
-}
-
 /// Reads the details of task `id`, whose log directory is `logs`.
 ///
 /// # Errors
@@ -359,110 +316,27 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     // Read before the events, so that a task that ends meanwhile is never
     // reported as ended without its last results.
     let task = store.task(id)?;
-    let events = store.events(id)?;
-    Ok(describe(task, logs, events))
+    let history = store.history(id)?;
+    Ok(describe(task, logs, history))
 }
 
-/// What the checks and a person found about the changes of a task. A retry and a
-/// conversation start without any of it, because the agent may change them.
-#[derive(Debug, Default)]
-struct Found {
-    commit: Option<String>,
-    diff: Option<DiffSummary>,
-    risk: Option<Risk>,
-    signals: Vec<Signal>,
-    decision: Option<Decision>,
-}
-
-/// Describes `task`, whose log directory is `logs`, as of `events`, which are those
-/// of the task up to its state.
-#[expect(
-    clippy::too_many_lines,
-    reason = "it has one arm for each kind of event"
-)]
-pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> TaskDetails {
-    let agent_runs = agent_runs(&events);
-    let interactive = agent_runs.last().is_some_and(|(_, talks)| *talks);
-    let limits = recheck::limits(&events);
-    let last_run = current_run(&events);
-    let mut scope = Vec::new();
-    let mut runs = vec![RunChecks::default()];
-    let mut found = Found::default();
-    // What holds again if an agent changed nothing.
-    let mut before_run = Found::default();
-    let mut stopped_in = 1;
-    let mut back_in_run = None;
-    let steps = recheck::steps(&events);
-    for recorded in events {
-        let number = u32::try_from(runs.len()).unwrap_or(u32::MAX);
-        let run = runs.last_mut().expect("there is a run");
-        match recorded.event {
-            Event::CommitRecorded(recorded) => found.commit = Some(recorded.commit),
-            Event::DiffSummaryRecorded(summary) => found.diff = Some(summary),
-            Event::ChecksPlanned(planned) => run.planned = planned.checks,
-            Event::CheckStarted(started) => run.running = Some(started.name),
-            Event::CheckResult(result) => {
-                run.running = None;
-                run.ended.push(result);
-            }
-            Event::RiskJudged(judged) => found.risk = Some(judged),
-            Event::SignalsFound(signals) => found.signals = signals.signals,
-            Event::TaskCreated(created) => scope = created.scope,
-            Event::StateChanged(change) => {
-                if change.starts_run() {
-                    runs.push(RunChecks::default());
-                    if change.retry.is_some() {
-                        before_run = std::mem::take(&mut found);
-                    }
-                    found.risk = None;
-                    found.signals.clear();
-                    back_in_run = None;
-                }
-                if change.back_from.is_some() {
-                    back_in_run = Some(stopped_in);
-                }
-                if change.goes_back() {
-                    found = std::mem::take(&mut before_run);
-                } else if !change.from.is_finished() && change.to.is_finished() {
-                    stopped_in = number;
-                }
-                found.decision = change.decision.or(found.decision);
-                if change.retry.is_some() {
-                    (found.commit, found.diff, found.decision) = (None, None, None);
-                }
-            }
-            Event::AgentPrompted(_)
-            | Event::NoteLeft(_)
-            | Event::CheckWaiting(_)
-            | Event::ProcessGroupStarted(_)
-            | Event::WorktreeCreated(_)
-            | Event::WorktreePrepared(_)
-            | Event::RefsChanged(_)
-            | Event::PullRequestRecorded(_)
-            | Event::PullRequestObserved(_)
-            | Event::PullRequestUnreachable(_)
-            | Event::PushFailed(_)
-            | Event::IssueOpened(_)
-            | Event::ConfigRecorded(_) => {}
-        }
+/// Describes `task`, whose log directory is `logs`. `history` ends with its state.
+pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails {
+    let (runs, interactive) = (history.run(), history.talks());
+    let (unfinished_checks, logs) = by_run(&history, logs, &task);
+    let mut agent_runs = history.agent_runs;
+    // The log of a run in which the user talked to the agent holds what its terminal showed.
+    let talks: Vec<u32> = { (1..).zip(&history.runs) }
+        .filter_map(|(number, run)| run.talks.then_some(number))
+        .collect();
+    for report in { agent_runs.iter_mut() }.filter(|report| !talks.contains(&report.run)) {
+        report.last_message = last_message(report.run, &logs);
     }
-    let Reports {
-        checks,
-        unfinished_checks,
-        logs,
-    } = reports(&runs, steps, logs, &task);
-    let agent_runs = with_last_messages(agent_runs, &logs);
     let last = agent_runs.last().cloned();
     let (agent, prompt, agent_prompt) = last.map_or((None, None, None), |last| {
         (last.agent, last.prompt, last.agent_prompt)
     });
-    let Found {
-        commit,
-        diff,
-        risk,
-        signals,
-        decision,
-    } = found;
+    let found = history.found;
     TaskDetails {
         worktree: task.worktree.clone(),
         pull_request: task.pull_request.clone(),
@@ -470,83 +344,26 @@ pub(crate) fn describe(task: Task, logs: &Path, events: Vec<RecordedEvent>) -> T
         pull_request_unreachable: task.pull_request_unreachable.clone(),
         push_failed: task.push_failed.clone(),
         issue: task.issue.clone(),
+        runs,
+        back_in_run: history.back_in_run,
+        settled_in_run: (found.run != runs).then_some(found.run),
         task: task.into(),
         agent,
         interactive,
         prompt,
-        scope,
+        scope: history.scope,
         agent_prompt,
         agent_runs,
-        commit,
-        runs: last_run,
-        back_in_run,
-        checks,
+        commit: found.commit,
+        checks: history.checks,
         unfinished_checks,
-        limits,
-        risk,
-        signals,
-        decision,
-        diff,
+        limits: history.limits,
+        risk: found.risk,
+        signals: found.signals,
+        decision: found.decision,
+        diff: found.diff,
         logs,
     }
-}
-
-/// Every run of the agent, without its last message, and whether the user talks to the
-/// agent in it.
-fn agent_runs(events: &[RecordedEvent]) -> Vec<(AgentReport, bool)> {
-    let mut run = 1;
-    let mut interactive = false;
-    let mut reports: Vec<(AgentReport, bool)> = Vec::new();
-    for recorded in events {
-        match &recorded.event {
-            Event::TaskCreated(created) => {
-                interactive = created.interactive;
-                let report = AgentReport::new(run, created.agent.clone(), created.prompt.clone());
-                reports.push((report, interactive));
-            }
-            Event::AgentPrompted(prompted) => {
-                if let Some((last, _)) = reports.last_mut() {
-                    last.agent = Some(prompted.agent.clone());
-                    last.agent_prompt = Some(prompted.prompt.clone());
-                }
-            }
-            Event::NoteLeft(note) => {
-                if let Some((last, _)) = reports.last_mut() {
-                    last.note = Some(note.clone());
-                }
-            }
-            Event::IssueOpened(opened) => {
-                let mut all = reports.iter_mut();
-                if let Some((report, _)) = all.find(|(report, _)| report.run == opened.run) {
-                    report.issue = Some(opened.issue.clone());
-                }
-            }
-            Event::StateChanged(change) => {
-                run += u32::from(change.starts_run());
-                interactive = change.interactive().unwrap_or(interactive);
-                if let Some(retry) = &change.retry {
-                    let report = AgentReport {
-                        fix: retry.fix.clone(),
-                        ..AgentReport::new(run, Some(retry.agent.clone()), retry.prompt.clone())
-                    };
-                    reports.push((report, interactive));
-                }
-            }
-            _ => {}
-        }
-    }
-    reports
-}
-
-/// Each run of the agent with its last message from `logs`. A run in which the user
-/// talked to the agent has none, because its log holds what its terminal showed.
-fn with_last_messages(runs: Vec<(AgentReport, bool)>, logs: &[StepLog]) -> Vec<AgentReport> {
-    runs.into_iter()
-        .map(|(report, talks)| AgentReport {
-            last_message: last_message(report.run, logs).filter(|_| !talks),
-            ..report
-        })
-        .collect()
 }
 
 /// The last message of the agent of run `run`, if it has ended and its log is in `logs`.
@@ -559,88 +376,75 @@ fn last_message(run: u32, logs: &[StepLog]) -> Option<LastMessage> {
     })
 }
 
-/// The checks and the logs of every run.
-#[derive(Debug, Default)]
-struct Reports {
-    checks: Vec<CheckReport>,
-    unfinished_checks: Vec<UnfinishedCheck>,
-    logs: Vec<StepLog>,
-}
-
-/// Describes the `runs` of `task`, whose log directory is `logs`. `steps` are those that
-/// ran the ended checks of all runs, in their order.
-fn reports(runs: &[RunChecks], steps: Vec<String>, logs: &Path, task: &Task) -> Reports {
-    let mut reports = Reports::default();
-    let mut steps = steps.into_iter();
-    for (index, run_checks) in runs.iter().enumerate() {
-        let run = u32::try_from(index + 1).unwrap_or(u32::MAX);
-        let ended = run_checks.ended.iter().zip(steps.by_ref());
-        reports
-            .checks
-            .extend(ended.map(|(result, step)| CheckReport {
-                step,
-                run,
-                result: result.clone(),
-            }));
+/// The checks without a result and the logs of every run of `task`, whose log directory is
+/// `logs`.
+fn by_run(history: &History, logs: &Path, task: &Task) -> (Vec<UnfinishedCheck>, Vec<StepLog>) {
+    let (mut all_unfinished, mut all_logs) = (Vec::new(), Vec::new());
+    for (number, run) in (1..).zip(&history.runs) {
+        let ended = history.checks.iter().filter(|check| check.run == number);
+        let ended: Vec<_> = ended.map(|check| &check.result).collect();
         // Only the last run can still be going on.
-        let current = (index + 1 == runs.len()).then_some(task);
+        let current = (number == history.run()).then_some(task);
+        let files = task_log::existing(&task_log::run_dir(logs, number));
+        all_unfinished.extend(unfinished_checks(number, run, &ended, &files, current));
         let state = current.map(|task| task.state);
-        let files = task_log::existing(&task_log::run_dir(logs, run));
-        let unfinished = unfinished_checks(run, run_checks, &files, current);
-        reports.unfinished_checks.extend(unfinished);
-        reports.logs.extend(
-            files
-                .into_iter()
-                .map(|files| step_log(files, run, run_checks, state)),
-        );
+        let files = files.into_iter();
+        all_logs.extend(files.map(|files| step_log(files, number, run, &ended, state)));
     }
-    reports
+    (all_unfinished, all_logs)
 }
 
-/// The planned checks of run `run` that have no result. `files` are its logs, and
-/// `current` is the task if the run is the last one, and `None` if it is over.
+/// The planned checks of `run`, the `number`th, that have no result. `ended` are those of
+/// the others, `files` its logs, and `current` is the task if the run is the last one, and
+/// `None` if it is over.
 fn unfinished_checks(
-    run: u32,
-    checks: &RunChecks,
+    number: u32,
+    run: &Run,
+    ended: &[&CheckResult],
     files: &[LogFiles],
     current: Option<&Task>,
 ) -> Vec<UnfinishedCheck> {
     let is_over = current.is_none_or(|task| task.state.is_finished());
     let waiting = current.and_then(|task| task.waiting_check.as_ref());
     let waiting = waiting.and_then(|waiting| usize::try_from(waiting.number).ok());
-    let has_failed = checks
-        .ended
+    let has_failed = ended
         .iter()
         .any(|check| check.on_fail == OnFail::Fail && check.outcome != CheckOutcome::Passed);
-    let next = checks.ended.len() + 1;
-    let state_of = |number: usize, on_fail: OnFail| {
+    let next = ended.len() + 1;
+    let state_of = |position: usize, on_fail: OnFail| {
         // A log can be newer than the events.
-        let has_started = (number == next && checks.running.is_some())
-            || files.iter().any(|log| log.step == Step::Check(number));
+        let has_started = (position == next && run.running.is_some())
+            || files.iter().any(|log| log.step == Step::Check(position));
         match (has_started, is_over) {
             (true, true) => UnfinishedState::Stopped,
             (true, false) => UnfinishedState::Running,
             (false, true) => UnfinishedState::DidNotRun,
-            (false, false) if waiting == Some(number) => UnfinishedState::Waiting,
+            (false, false) if waiting == Some(position) => UnfinishedState::Waiting,
             (false, false) if has_failed && on_fail == OnFail::Review => UnfinishedState::DidNotRun,
             (false, false) => UnfinishedState::ToCome,
         }
     };
-    let planned = (1..).zip(&checks.planned).skip(checks.ended.len());
+    let planned = (1..).zip(&run.planned).skip(ended.len());
     planned
-        .map(|(number, check)| UnfinishedCheck {
-            step: task_log::step_id(run, &task_log::check_step(number)),
-            run,
+        .map(|(position, check)| UnfinishedCheck {
+            step: task_log::step_id(number, &task_log::check_step(position)),
+            run: number,
             name: check.name.clone(),
-            state: state_of(number, check.on_fail),
+            state: state_of(position, check.on_fail),
         })
         .collect()
 }
 
-/// Describes the log `files` of a step of run `run`. `checks` are what the
-/// events say about the checks of that run, and `state` is the state of the
-/// task if the run is the last one, and `None` if it is over.
-fn step_log(files: LogFiles, run: u32, checks: &RunChecks, state: Option<TaskState>) -> StepLog {
+/// Describes the log `files` of a step of `run`, the `number`th. `ended` are the results of
+/// its checks, and `state` is the state of the task if the run is the last one, and `None`
+/// if it is over.
+fn step_log(
+    files: LogFiles,
+    number: u32,
+    run: &Run,
+    ended: &[&CheckResult],
+    state: Option<TaskState>,
+) -> StepLog {
     use TaskState::{Preparing, Queued, Running, Verifying};
 
     let LogFiles {
@@ -654,19 +458,19 @@ fn step_log(files: LogFiles, run: u32, checks: &RunChecks, state: Option<TaskSta
     let (name, ended) = match step {
         Step::Setup => (Some("setup"), past(&[Queued, Preparing])),
         Step::Agent => (Some("agent"), past(&[Queued, Preparing, Running])),
-        Step::Check(number) => {
-            let ended = checks.ended.get(number - 1).map(|check| &*check.name);
-            let is_next = number == checks.ended.len() + 1;
+        Step::Check(position) => {
+            let is_next = position == ended.len() + 1;
+            let ended = ended.get(position - 1).map(|check| &*check.name);
             (
-                ended.or(checks.running.as_deref().filter(|_| is_next)),
+                ended.or(run.running.as_deref().filter(|_| is_next)),
                 ended.is_some() || past(&[Queued, Preparing, Running, Verifying]),
             )
         }
     };
-    let step = task_log::step_id(run, &step.id());
+    let step = task_log::step_id(number, &step.id());
     StepLog {
         name: name.map_or_else(|| step.clone(), str::to_owned),
-        run,
+        run: number,
         ended,
         step,
         stdout,
@@ -683,7 +487,7 @@ mod tests {
     use nook_test_support::TempHome;
 
     use super::UnfinishedState::{self, DidNotRun, Running, Stopped, ToCome, Waiting};
-    use super::{TaskDetails, TaskReport, details};
+    use super::{TaskDetails, details};
     use crate::activity::Activity;
     use crate::config::OnFail::{self, Fail, Review};
     use crate::config::RiskLevel;
@@ -694,7 +498,6 @@ mod tests {
         Verdict,
     };
     use crate::paths::NookDir;
-    use crate::retry::History;
     use crate::store::EventStore;
     use crate::task::{Task, TaskId, TaskState};
     use crate::task_log;
@@ -826,8 +629,7 @@ mod tests {
 
         /// Ends a conversation in which nothing happened.
         fn go_back(&mut self) {
-            let events = self.store.events(self.task.id).unwrap();
-            let stop = History::read(&events).stopped.unwrap();
+            let stop = self.store.history(self.task.id).unwrap().stopped.unwrap();
             let back = StateChanged::back_to(stop);
             self.task = self.store.change_state(self.task.id, back).unwrap();
         }
@@ -1054,6 +856,7 @@ mod tests {
                 agent_runs: after.agent_runs.clone(),
                 runs,
                 back_in_run: Some(1),
+                settled_in_run: Some(1),
                 ..before.clone()
             };
             assert_eq!(after, expected);
@@ -1062,6 +865,29 @@ mod tests {
         fixture.change(Trigger::Recheck);
         let again = fixture.details();
         assert_eq!((again.back_in_run, again.checked_run()), (None, 4));
+    }
+
+    #[test]
+    fn the_gates_of_an_earlier_run_do_not_speak_for_a_run_without_one() {
+        // The person approved what the retry did, which no gate has seen.
+        let mut fixture = verifying(&[("test", Fail)]);
+        fixture.check(1, 1, "test", Some(CheckOutcome::Failed));
+        fixture.change(Trigger::CheckFailed);
+        fixture.retry(Trigger::Retry, TaskState::Preparing, false);
+        fixture.change(Trigger::PreparationSucceeded);
+        fixture.change(Trigger::AgentSucceeded);
+        fixture.change(Trigger::SignalsFound);
+        fixture.decide(Verdict::Approved { reason: None });
+
+        let details = fixture.details();
+        assert_eq!((details.runs, details.checked_run()), (2, 2));
+
+        // A fix that changed nothing leaves the task as that run did.
+        fixture.retry(Trigger::Fix, TaskState::Preparing, false);
+        fixture.change(Trigger::PreparationSucceeded);
+        fixture.change(Trigger::NothingChanged);
+        let details = fixture.details();
+        assert_eq!((details.runs, details.checked_run()), (3, 2));
     }
 
     #[test]
@@ -1099,29 +925,28 @@ mod tests {
             waits_for_user,
         };
         let mut fixture = Fixture::new();
-        let told = |fixture: &Fixture, now, check_runs| {
-            let mut report = TaskReport::from(fixture.task.clone());
-            report.tell(now, check_runs);
-            report
+        let told = |fixture: &Fixture, now| {
+            let mut task = fixture.store.task(fixture.task.id).unwrap();
+            task.tell(now);
+            task
         };
-        let preparing = told(&fixture, Some(activity(true)), false);
+        let preparing = told(&fixture, Some(activity(true)));
         assert_eq!(preparing.activity, None);
         fixture.change(Trigger::PreparationSucceeded);
-        let running = told(&fixture, Some(activity(true)), false);
+        let running = told(&fixture, Some(activity(true)));
         assert!(running.waits_for_user());
-        let after = |seconds| running.quiet_for(printed + Duration::from_secs(seconds));
+        let after = |seconds| activity(true).quiet_for(printed + Duration::from_secs(seconds));
         assert_eq!(
             (after(59), after(60)),
             (None, Some(Duration::from_secs(60)))
         );
-        assert!(!told(&fixture, Some(activity(false)), false).waits_for_user());
-        let silent = told(&fixture, None, false);
-        assert!(!silent.waits_for_user());
-        assert_eq!(silent.quiet_for(printed), None);
+        assert!(!told(&fixture, Some(activity(false))).waits_for_user());
+        assert!(!told(&fixture, None).waits_for_user());
 
         fixture.change(Trigger::AgentSucceeded);
-        assert_eq!(told(&fixture, Some(activity(false)), false).activity, None);
-        let checking = told(&fixture, Some(activity(false)), true);
+        assert_eq!(told(&fixture, Some(activity(false))).activity, None);
+        fixture.starts(1, "test");
+        let checking = told(&fixture, Some(activity(false)));
         assert_eq!(checking.activity, Some(activity(false)));
     }
 

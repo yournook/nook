@@ -21,8 +21,8 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::event::{AgentNote, Event, RecordedEvent};
-use crate::fix::plain;
+use crate::event::AgentNote;
+use crate::text::plain;
 
 /// The most bytes of the end of the output that count as the last message.
 const MESSAGE_LIMIT: usize = 16 * 1024;
@@ -114,26 +114,6 @@ pub(crate) fn read(stdout: &Path, prompt: &str) -> io::Result<Option<AgentNote>>
     Ok(find(last_bytes(after_prompt, MESSAGE_LIMIT).0))
 }
 
-/// The notes that no person has decided about yet, each with its run, oldest first. A
-/// recheck or a retry does not read them.
-pub(crate) fn unread(events: &[RecordedEvent]) -> Vec<(u32, AgentNote)> {
-    let mut run = 1;
-    let mut notes = Vec::new();
-    for recorded in events {
-        match &recorded.event {
-            Event::StateChanged(change) => {
-                run += u32::from(change.starts_run());
-                if change.decision.is_some() {
-                    notes.clear();
-                }
-            }
-            Event::NoteLeft(note) => notes.push((run, note.clone())),
-            _ => {}
-        }
-    }
-    notes
-}
-
 /// The note in `message`, from its first line that opens one to the last that closes one,
 /// so that a form inside the form and a second note are part of it.
 fn find(message: &str) -> Option<AgentNote> {
@@ -202,8 +182,9 @@ mod tests {
 
     use nook_test_support::TempHome;
 
-    use super::{FORM, LastMessage, MESSAGE_LIMIT, find, last_message, read, unread, with_form};
+    use super::{FORM, LastMessage, MESSAGE_LIMIT, find, last_message, read, with_form};
     use crate::event::{AgentNote, Decider, Decision, Event, RecordedEvent, StateChanged, Verdict};
+    use crate::task::history::History;
     use crate::task::{TaskId, TaskState};
 
     fn note(text: &str) -> AgentNote {
@@ -455,9 +436,10 @@ mod tests {
         })
         .collect();
 
-        assert_eq!(unread(&events[..5]), [(1, note("a")), (2, note("b"))]);
-        assert_eq!(unread(&events[..6]), []);
-        assert_eq!(unread(&events[..9]), [(3, note("c"))]);
-        assert_eq!(unread(&events), []);
+        let unread = |end| History::read(events[..end].to_vec()).unread_notes;
+        assert_eq!(unread(5), [(1, note("a")), (2, note("b"))]);
+        assert_eq!(unread(6), []);
+        assert_eq!(unread(9), [(3, note("c"))]);
+        assert_eq!(unread(events.len()), []);
     }
 }

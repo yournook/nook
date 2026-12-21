@@ -16,7 +16,7 @@ use nook_core::event::{CheckOutcome, Event, SignalKind, Verdict};
 use nook_core::note::FORM;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{DecideTask, Request, Response};
+use nook_core::protocol::{Request, Response};
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{
@@ -840,12 +840,12 @@ fn a_decision_about_a_run_is_refused_once_the_task_ran_again() {
         let Ok(Attempt::Ready(mut connection)) = nook_client::attempt(&fixture.nook_dir()) else {
             panic!("the daemon should answer");
         };
-        let request = Request::DecideTask(DecideTask {
+        let request = Request::DecideTask {
             project: project(),
             task: task_id(1),
             run: Some(run),
             verdict,
-        });
+        };
         connection
             .request(&request)
             .expect("the daemon should answer")

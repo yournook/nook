@@ -15,13 +15,12 @@ use std::time::Duration;
 use nook_core::event::{CheckStarted, Event, RecordedEvent};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{
-    ErrorCode, Interrupt, PROTOCOL_VERSION, Request, Response, Run, Snapshot, Subscribe, Wait,
-};
+use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response, Snapshot};
+use nook_core::scheduler::{NewTask, Work};
 use nook_core::status::TaskReport;
 use nook_core::store::EventStore;
-use nook_core::subscription::{Slots, TaskOverview};
-use nook_core::task::{TaskId, TaskState};
+use nook_core::subscription::Slots;
+use nook_core::task::{Task, TaskId, TaskState};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, wait_until, wait_while};
 use rustix::process::{Pid, Signal, kill_process};
 
@@ -134,12 +133,12 @@ impl Client {
     }
 
     fn run(&mut self, project: &ProjectName, prompt: &str) -> TaskReport {
-        let response = self.request(&Request::Run(Run {
+        let response = self.request(&Request::Run(NewTask {
             project: project.clone(),
             branch: None,
             agent: None,
             scope: Vec::new(),
-            prompt: prompt.to_owned(),
+            work: Work::Prompt(prompt.to_owned()),
             issue: None,
             title: None,
         }));
@@ -150,19 +149,19 @@ impl Client {
     }
 
     fn interrupt(&mut self, project: &ProjectName, task: TaskId) {
-        let response = self.request(&Request::Interrupt(Interrupt {
+        let response = self.request(&Request::Interrupt {
             project: project.clone(),
             task,
-        }));
+        });
         assert_eq!(response, Response::InterruptRequested);
     }
 
     /// Waits until the task has ended.
     fn wait(&mut self, project: &ProjectName, task: TaskId) -> TaskReport {
-        let response = self.request(&Request::Wait(Wait {
+        let response = self.request(&Request::Wait {
             project: project.clone(),
             task,
-        }));
+        });
         let Response::Task(task) = response else {
             panic!("expected a task, got {response:?}");
         };
@@ -171,17 +170,17 @@ impl Client {
 
     /// Asks to follow `project`, and reads nothing.
     fn send_subscribe(&mut self, project: &ProjectName, after: Option<u64>) {
-        self.send(&Request::Subscribe(Subscribe {
+        self.send(&Request::Subscribe {
             project: project.clone(),
             after,
-        }));
+        });
     }
 }
 
 /// What a subscription has delivered, checked as it arrives: the snapshot
 /// comes first, and the events follow each other without a gap or a repeat.
 struct Received {
-    snapshot: Option<(u64, Vec<TaskOverview>)>,
+    snapshot: Option<(u64, Vec<Task>)>,
     events: Vec<RecordedEvent>,
     slots: Vec<Slots>,
     /// The sequence number that the last message ends at.
@@ -285,7 +284,7 @@ impl Received {
             .snapshot
             .iter()
             .flat_map(|(_, tasks)| tasks)
-            .filter(|task| task.task.state.is_finished())
+            .filter(|task| task.state.is_finished())
             .count();
         let since = self
             .events
@@ -532,7 +531,7 @@ fn a_client_that_subscribes_while_tasks_are_created_gets_every_event_once() {
         }
         let in_snapshot: BTreeMap<_, _> = tasks
             .iter()
-            .map(|task| (task.task.id, (task.task.state, task.state_since)))
+            .map(|task| (task.id, (task.state, task.state_since)))
             .collect();
         assert_eq!(in_snapshot, expected);
         assert!(
@@ -723,7 +722,7 @@ fn a_client_sees_the_name_and_position_of_the_check_that_runs() {
         let (_, tasks) = fresh.snapshot.expect("a snapshot came first");
         tasks
             .into_iter()
-            .find(|overview| overview.task.id == task)
+            .find(|overview| overview.id == task)
             .expect("the task is in the snapshot")
     };
     let running_check = |number, name: &str| {
@@ -738,7 +737,7 @@ fn a_client_sees_the_name_and_position_of_the_check_that_runs() {
     // The first check waits for its file, so it still runs.
     let mut fresh = world.subscriber(&project, None);
     let during_first = overview(&mut fresh);
-    assert_eq!(during_first.task.state, TaskState::Verifying);
+    assert_eq!(during_first.state, TaskState::Verifying);
     assert_eq!(during_first.running_check, running_check(1, "lint"));
     assert_eq!(during_first.prompt.as_deref(), Some("check it"));
     open(&first_gate);
@@ -751,7 +750,7 @@ fn a_client_sees_the_name_and_position_of_the_check_that_runs() {
 
     let mut fresh = world.subscriber(&project, None);
     let ended = overview(&mut fresh);
-    assert_eq!(ended.task.state, TaskState::NeedsReview);
+    assert_eq!(ended.state, TaskState::NeedsReview);
     assert_eq!(ended.running_check, None);
     received.read_to(&mut subscriber, project.last_seq());
     assert_eq!(
@@ -883,17 +882,17 @@ fn a_subscription_that_is_refused_is_an_error_and_the_connection_goes_on() {
     let project = world.project("app", &FakeAgent::new(), 1, &[]);
     let mut client = world.client();
 
-    let beyond = client.request(&Request::Subscribe(Subscribe {
+    let beyond = client.request(&Request::Subscribe {
         project: project.name.clone(),
         after: Some(1),
-    }));
+    });
     assert_eq!(error_code(beyond), ErrorCode::RequestFailed);
     assert_eq!(client.request(&Request::Ping), Response::Pong);
 
-    let unknown = client.request(&Request::Subscribe(Subscribe {
+    let unknown = client.request(&Request::Subscribe {
         project: "nobody".parse().expect("the name is valid"),
         after: None,
-    }));
+    });
     assert_eq!(error_code(unknown), ErrorCode::RequestFailed);
     assert_eq!(client.request(&Request::Ping), Response::Pong);
 }

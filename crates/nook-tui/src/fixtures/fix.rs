@@ -18,7 +18,7 @@ pub(crate) fn fix_plan(app: &App) -> FixPlan {
     };
     let said = ["mika: The limit has to stay configurable."];
     let mut faults = Vec::new();
-    if overview.task.state == TaskState::Failed {
+    if overview.state == TaskState::Failed {
         let gate = Fault::GateNotPassed {
             name: "test".to_owned(),
         };
@@ -43,7 +43,7 @@ pub(crate) fn fix_plan(app: &App) -> FixPlan {
             Problem::Merged => continue,
         });
     }
-    let task = overview.task.id;
+    let task = overview.id;
     FixPlan {
         pull_request: overview.pull_request.as_ref().map(|open| open.number),
         prompt: format!("Fix what is wrong with task {task}.\n\n## What the user asked for\n"),

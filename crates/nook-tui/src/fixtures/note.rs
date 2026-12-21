@@ -4,8 +4,7 @@ use nook_core::config::OnFail;
 use nook_core::event::{AgentNote, SignalKind, Subject};
 use nook_core::note::{LastMessage, NOTE_LEFT};
 use nook_core::note_issue::IssueDraft;
-use nook_core::subscription::TaskOverview;
-use nook_core::task::TaskState;
+use nook_core::task::{Task, TaskState};
 use ratatui::crossterm::event::{Event, KeyCode};
 
 use super::*;
@@ -25,7 +24,7 @@ pub(crate) fn note(text: &str) -> AgentNote {
 
 /// Task 11 of [`like_the_design`], whose agent left a note while every gate passed, and
 /// its results.
-pub(crate) fn with_a_note() -> (TaskOverview, Results) {
+pub(crate) fn with_a_note() -> (Task, Results) {
     const NOTE: &str = "A retry can hang in the mailer\n\n\
                         If the server closes the connection while send() waits, the loop in \
                         src/mailer.rs never ends. I did not change it, because the task is about \
@@ -33,8 +32,8 @@ pub(crate) fn with_a_note() -> (TaskOverview, Results) {
     let (mut tasks, _) = like_the_design();
     let mut overview = by_id(&mut tasks, 11).clone();
     let detail = format!("{NOTE_LEFT}A retry can hang in the mailer");
-    overview.task.state = TaskState::NeedsReview;
-    overview.task.reason = format!("every check passed, but {detail}");
+    overview.state = TaskState::NeedsReview;
+    overview.reason = format!("every check passed, but {detail}");
     overview.note = Some("A retry can hang in the mailer".to_owned());
     let files = [("src/mailer.rs", Some((12, 5)))];
     let results = changed(results(&overview), &["Use the new logger"], &files);

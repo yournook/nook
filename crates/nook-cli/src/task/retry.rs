@@ -5,7 +5,7 @@ use clap::{Args, value_parser};
 use nook_client as client;
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
-use nook_core::protocol::{Request, RetryTask};
+use nook_core::protocol::Request;
 use nook_core::task::{TaskId, TaskState};
 
 use crate::current_project;
@@ -58,12 +58,12 @@ pub fn retry(args: RetryArgs) -> anyhow::Result<()> {
     } = args;
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?.name;
-    let task = client::connect(&nook)?.request_task(&Request::RetryTask(RetryTask {
+    let task = client::connect(&nook)?.request_task(&Request::RetryTask {
         project,
         task: id,
         prompt,
         agent,
-    }))?;
+    })?;
     match task.state {
         TaskState::Queued => println!("queued task {id} for a retry"),
         _ => println!("retrying task {id}"),

@@ -7,9 +7,8 @@
 //! The data of an event is in an `event.rs` next to the code of its feature, and
 //! [`Event`] has one line for each kind.
 //!
-//! A new kind of event is a new variant of [`Event`], added together with a
-//! migration in [`crate::store`] that raises the schema version, even if it
-//! changes no table. An older nook then refuses the database as too new
+//! A new kind of event is a new variant of [`Event`], added together with a higher
+//! `VERSION` in [`crate::store`]. An older nook then refuses the database as too new
 //! instead of failing on an event it cannot read.
 //!
 //! Events are also part of the wire protocol, where a client that follows a

@@ -1,0 +1,109 @@
+//! Another run of a task that has ended: a retry, a fix, a conversation, or a recheck.
+//! Each says in [`Again`] what it asks for, and [`Scheduler::run_again`] does the rest.
+
+use super::Scheduler;
+use crate::Error;
+use crate::branch::{base_branch, ensure_at};
+use crate::config::{Config, load_project};
+use crate::event::{Retry, StateChanged};
+use crate::limit::GateLimit;
+use crate::prepared;
+use crate::project::{ProjectName, Registry};
+use crate::recheck;
+use crate::store::EventStore;
+use crate::task::history::History;
+use crate::task::{Task, TaskId};
+use crate::task_git::{TaskGit, worktree_gone};
+use crate::transition::Trigger;
+use crate::worktree::has_worktree;
+
+/// Another run of a task that has ended.
+pub(super) struct Again {
+    pub(super) reason: String,
+    pub(super) runs: Runs,
+}
+
+/// What runs again, and what happens if every slot is in use.
+pub(super) enum Runs {
+    /// The agent, in the worktree of the task. It starts with the first trigger, and
+    /// waits in Queued with the second if every slot is in use.
+    Agent(Retry, (Trigger, Trigger)),
+    /// The agent of a conversation, which starts also if every slot is in use, because
+    /// the user is waiting.
+    Conversation(Retry),
+    /// The checks, on the commit that was checked, with these limits of the gates that
+    /// did not finish. Refused if every slot is in use, because what was verified could
+    /// change while the task waited.
+    Checks(Vec<GateLimit>),
+}
+
+impl Scheduler {
+    /// Starts or queues another run of a task that has ended, as `ask` says, unless it
+    /// refuses. `ask` is called again if it had to wait for the earlier run.
+    pub(super) fn run_again(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        ask: impl Fn(&Task, &History, &EventStore, &Config) -> Result<Again, Error>,
+    ) -> Result<Task, Error> {
+        let (registered, loaded) = load_project(&self.0.nook, project)?;
+        let limit = loaded.config.max_parallel;
+        let mut store = self.open_store(project)?;
+        // The lock is held to the end. It is taken before `running`, and never the
+        // other way round.
+        let (_lock, (task, history, again)) = self.lock_when_over(project, id, || {
+            let task = store.task(id)?;
+            let history = store.history(id)?;
+            let again = ask(&task, &history, &store, &loaded.config)?;
+            Ok((task, history, again))
+        })?;
+        let repo = &registered.git_dir;
+        let index = self.0.nook.task_index(project, id);
+        // Found again when the run starts.
+        if let Runs::Checks(_) = again.runs {
+            let (commit, _) = recheck::verified(id, &history)?;
+            ensure_at(repo, id, &task.branch, commit, "rechecked")?;
+            if !has_worktree(repo, &task)? || !task.worktree.exists() {
+                return Err(worktree_gone(id, &task.worktree));
+            }
+            // What the agent may have changed in the worktree is compared here, and
+            // again when the run starts.
+            let worktree = history.worktree().unwrap_or(&loaded.config.worktree);
+            let prepared: Vec<_> = prepared::paths(worktree).collect();
+            TaskGit::reopen(id, repo, &task.worktree, index)?.ensure_matches(commit, &prepared)?;
+        } else {
+            let base = base_branch(repo, &loaded.config)?;
+            history.find_worktree(repo, &task, index, &base)?;
+        }
+
+        let mut running = self.running();
+        let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
+        // The project may have been removed while the configuration was read.
+        Registry::load(&self.0.nook)?.find_by_name(project)?;
+        let Again { reason, runs } = again;
+        let change = |trigger, reason| StateChanged::new(task.state, trigger, reason);
+        let task = match runs {
+            Runs::Agent(retry, (starts, waits)) => store.request_retry(id, limit, |may_start| {
+                let change = if may_start {
+                    change(starts, reason)
+                } else {
+                    change(
+                        waits,
+                        format!("{reason}, which waits for one of {limit} slots"),
+                    )
+                };
+                Ok(change?.with_retry(retry))
+            })?,
+            Runs::Conversation(retry) => {
+                store.change_state(id, change(Trigger::Talk, reason)?.with_retry(retry))?
+            }
+            Runs::Checks(more_time) => {
+                // Queued tasks have waited longer, so they take free slots first.
+                self.fill(running, &mut store, project, limit)?;
+                let change = change(Trigger::Recheck, reason)?.with_more_time(more_time);
+                store.change_state_in_slot(id, change, limit)?
+            }
+        };
+        Ok(self.start_requested(running, &mut store, project, limit, task))
+    }
+}

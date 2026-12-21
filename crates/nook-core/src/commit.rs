@@ -20,19 +20,17 @@
 
 pub(crate) mod event;
 
-use std::fs::{DirBuilder, OpenOptions};
 use std::io::{self, Write as _};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tokio::task::spawn_blocking;
 
 use crate::Error;
-use crate::bases::Bases;
 use crate::config;
 use crate::error::describe;
-use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged, current_run};
+use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged};
+use crate::private;
 use crate::store::EventStore;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
@@ -94,15 +92,14 @@ async fn commit_and_record(
     git: &Arc<TaskGit>,
     diff: &Path,
 ) -> Result<(CommitRecorded, DiffSummary), Error> {
-    let events = store.events(task.id)?;
-    let (bases, run) = (Bases::read(&events), current_run(&events));
+    let bases = store.history(task.id)?.bases;
     let (recorded, summary) = {
         let (git, task, base_commit) = (git.clone(), task.clone(), base_commit.to_owned());
         let diff = diff.to_path_buf();
         let prepared: Vec<PathBuf> = config.copy.iter().chain(&config.shared).cloned().collect();
         spawn_blocking(move || {
             let base_commit = bases.merged(&git, &base_commit)?;
-            let recorded = commit(&git, &task, run, &base_commit, &prepared)?;
+            let recorded = commit(&git, &task, &base_commit, &prepared)?;
             let patch = git.diff(&base_commit, &recorded.commit)?;
             write_private(&diff, &patch).map_err(|source| {
                 Error::failed(
@@ -128,44 +125,43 @@ async fn commit_and_record(
     Ok((recorded, summary))
 }
 
-/// Commits what is left in the worktree after the run `run`, except the `prepared` paths.
+/// Commits what is left in the worktree after the last run of `task`, except the `prepared` paths.
 pub(crate) fn commit(
     git: &TaskGit,
     task: &Task,
-    run: u32,
     base_commit: &str,
     prepared: &[PathBuf],
 ) -> Result<CommitRecorded, Error> {
     git.ensure_on_branch(&task.branch)?;
     git.read("HEAD")?;
-    git.run(&["add", "--all"])?;
+    git.git(["add", "--all"]).run()?;
     git.leave_out(prepared)?;
     git.refuse_new_repositories(base_commit)?;
 
-    let created = git
-        .find(&["diff-index", "--cached", "--quiet", ALL_SUBMODULES, "HEAD"])?
-        .is_none();
+    let unchanged = ["diff-index", "--cached", "--quiet", ALL_SUBMODULES, "HEAD"];
+    let created = !git.git(unchanged).succeeds()?;
     if created {
-        git.run(&[
+        git.git([
             "commit",
             "--quiet",
             "--no-gpg-sign",
             // With "strip" in the settings, a title such as "#52: ..." would be a comment.
             "--cleanup=whitespace",
             "--message",
-            &message(task, run),
-        ])?;
+            &message(task),
+        ])
+        .run()?;
     }
     git.publish_index()?;
-    let commit = git.run(&["rev-parse", "HEAD"])?.trim().to_owned();
+    let commit = git.head()?;
     Ok(CommitRecorded { commit, created })
 }
 
-/// The message of a commit with what the run `run` of `task` changed.
-fn message(task: &Task, run: u32) -> String {
+/// The message of a commit with what the last run of `task` changed.
+fn message(task: &Task) -> String {
     let (title, id) = (task.title(), task.id);
-    let later = if run > 1 {
-        format!(" (run {run})")
+    let later = if task.runs > 1 {
+        format!(" (run {})", task.runs)
     } else {
         String::new()
     };
@@ -175,7 +171,7 @@ fn message(task: &Task, run: u32) -> String {
 /// What changed between `base_commit` and `commit`. A renamed file counts as a
 /// deleted and an added one.
 fn diff_summary(git: &TaskGit, base_commit: String, commit: &str) -> Result<DiffSummary, Error> {
-    let output = git.run(&[
+    let output = git.git([
         "diff-tree",
         "-r",
         "-z",
@@ -184,10 +180,11 @@ fn diff_summary(git: &TaskGit, base_commit: String, commit: &str) -> Result<Diff
         ALL_SUBMODULES,
         &base_commit,
         commit,
-    ])?;
+    ]);
     let files = output
-        .split_terminator('\0')
-        .map(parse_numstat)
+        .entries()?
+        .iter()
+        .map(|entry| parse_numstat(entry))
         .collect::<Option<_>>()
         .ok_or_else(|| Error::git("diff-tree", "unexpected output"))?;
     Ok(DiffSummary { base_commit, files })
@@ -196,14 +193,10 @@ fn diff_summary(git: &TaskGit, base_commit: String, commit: &str) -> Result<Diff
 /// Writes a file that only its owner can access, and its directory if needed.
 /// What an earlier run wrote is replaced.
 fn write_private(path: &Path, contents: &[u8]) -> io::Result<()> {
-    if let Some(dir) = path.parent() {
-        DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
-    }
-    OpenOptions::new()
-        .create(true)
+    private::create_parent(path)?;
+    private::file()
         .write(true)
         .truncate(true)
-        .mode(0o600)
         .open(path)?
         .write_all(contents)
 }

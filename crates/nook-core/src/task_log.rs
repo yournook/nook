@@ -18,11 +18,9 @@
 //! that outlives the step would be killed by its next write, and on macOS Node.js
 //! loses what is still in its buffer when a script calls `process.exit()`.
 
-pub(crate) mod protocol;
-
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Write};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -32,6 +30,7 @@ use tokio::task::JoinHandle;
 use tokio::time::sleep;
 
 use crate::Error;
+use crate::private;
 
 /// The largest size of one log file, in bytes.
 pub(crate) const LIMIT: u64 = 64 * 1024 * 1024;
@@ -247,11 +246,7 @@ pub(crate) fn redirect(command: &mut Command, logs: &Path, name: &str) -> Result
 ///
 /// Returns the errors of [`redirect`].
 pub(crate) fn create(logs: &Path, name: &str) -> Result<([File; 2], Trimmer), Error> {
-    DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(logs)
-        .map_err(|source| not_opened(logs, source))?;
+    private::create_dir(logs).map_err(|source| not_opened(logs, source))?;
     let open = |kind: &str| {
         let path = stream(logs, name, kind);
         open(&path).map_err(|source| not_opened(&path, source))
@@ -301,20 +296,20 @@ pub(crate) fn create_check_dir(path: &Path) -> Result<(), Error> {
 /// `/dev/stdout` gets its own offset in the file. Without append mode, it and
 /// the other processes would overwrite each other's output.
 fn open(path: &Path) -> io::Result<File> {
-    let file = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .mode(0o600)
-        .open(path)?;
+    let file = private::file().append(true).open(path)?;
     file.set_len(0)?;
     Ok(file)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
     use std::path::Path;
 
-    use super::{check_step, run_dir, step_id};
+    use nook_test_support::TempHome;
+
+    use super::{check_step, create_check_dir, run_dir, step_id};
 
     #[test]
     fn the_first_run_keeps_the_log_directory_and_a_later_one_has_its_own() {
@@ -340,5 +335,18 @@ mod tests {
                 "run-3/check-1"
             ]
         );
+    }
+
+    #[test]
+    fn the_directory_of_a_check_is_private_and_has_nothing_of_an_earlier_start() {
+        let home = TempHome::new();
+        let dir = home.path().join("check-1.files");
+        for _ in 0..2 {
+            create_check_dir(&dir).unwrap();
+            assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+            let mode = fs::metadata(&dir).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o700);
+            fs::write(dir.join("left"), "").unwrap();
+        }
     }
 }

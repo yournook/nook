@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use crate::Error;
 use crate::event::RefChange;
-use crate::git::run_git;
+use crate::task_git::dir_of;
 
 /// The worktrees of a repository, without the one of a task.
 #[derive(Debug)]
@@ -29,8 +29,7 @@ impl OtherWorktrees {
     /// Finds the worktrees that `repo` has now. `own` is the Git directory of the
     /// worktree of the task.
     pub(super) fn find(repo: &Path, own: &Path) -> Result<Self, Error> {
-        let args = ["rev-parse", "--path-format=absolute", "--git-common-dir"];
-        let common_dir = PathBuf::from(run_git(repo, &args)?.trim_end_matches('\n'));
+        let common_dir = dir_of(repo, "--git-common-dir")?;
         let linked = fs::read_dir(common_dir.join("worktrees"))
             .into_iter()
             .flatten()

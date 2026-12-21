@@ -14,8 +14,9 @@
 //! result that a run took over from the run before is compared like one that ran, so
 //! that going on does not hide a change that the run before found.
 
-use super::{EarlierCheck, EndedCheck, Facts};
+use super::{EndedCheck, Facts};
 use crate::event::{CheckOutcome, Signal, SignalKind, Subject};
+use crate::status::CheckReport;
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
     facts
@@ -34,7 +35,7 @@ fn signal(facts: &Facts<'_>, check: &EndedCheck) -> Option<Signal> {
         .iter()
         .find(|gate| gate.name == result.name)
         .map(|gate| gate.command.as_str());
-    let same_code = |earlier: &&EarlierCheck| {
+    let same_code = |earlier: &&CheckReport| {
         let same_check = match &earlier.command {
             Some(earlier) => Some(earlier.as_str()) == command,
             None => earlier.result.name == result.name,
@@ -84,10 +85,11 @@ mod tests {
     use std::time::Duration;
 
     use super::super::tests::facts;
-    use super::super::{EarlierCheck, EndedCheck, Facts};
+    use super::super::{EndedCheck, Facts};
     use super::detect;
     use crate::config::{ConfigFile, Gate, OnFail};
     use crate::event::{CheckOutcome, CheckResult, DiffSummary, SignalKind, Subject};
+    use crate::status::CheckReport;
 
     fn result(name: &str, outcome: CheckOutcome, commit: &str, env_hash: &str) -> CheckResult {
         CheckResult {
@@ -110,10 +112,10 @@ mod tests {
         command: Option<&str>,
         commit: &str,
         env_hash: &str,
-    ) -> EarlierCheck {
-        EarlierCheck {
+    ) -> CheckReport {
+        CheckReport {
             run,
-            number: 1,
+            step: "check-1".to_owned(),
             result: result("test", outcome, commit, env_hash),
             command: command.map(str::to_owned),
         }
@@ -121,12 +123,12 @@ mod tests {
 
     /// The details found for a check "test" that `now` ended, with a gate that
     /// runs `cargo test`, after the `earlier` ones.
-    fn found(now: CheckOutcome, earlier: &[EarlierCheck]) -> Vec<String> {
+    fn found(now: CheckOutcome, earlier: &[CheckReport]) -> Vec<String> {
         found_with(result("test", now, "c0ffee", "e1"), earlier)
     }
 
     /// The same for the result `now`.
-    fn found_with(now: CheckResult, earlier: &[EarlierCheck]) -> Vec<String> {
+    fn found_with(now: CheckResult, earlier: &[CheckReport]) -> Vec<String> {
         let changes = DiffSummary {
             base_commit: "ba5e".to_owned(),
             files: Vec::new(),
@@ -164,7 +166,7 @@ mod tests {
         signals.into_iter().map(|signal| signal.detail).collect()
     }
 
-    fn same(run: u32, outcome: CheckOutcome) -> EarlierCheck {
+    fn same(run: u32, outcome: CheckOutcome) -> CheckReport {
         earlier(run, outcome, Some("cargo test"), "c0ffee", "e1")
     }
 
@@ -217,7 +219,7 @@ mod tests {
             timeout: Some(Duration::from_secs(secs)),
             ..result("test", outcome, "c0ffee", "e1")
         };
-        let before = |outcome, secs| EarlierCheck {
+        let before = |outcome, secs| CheckReport {
             result: limited(outcome, secs),
             ..same(1, outcome)
         };
@@ -233,7 +235,7 @@ mod tests {
             found_with(limited(passed, 2700), &[before(timed_out, 2700)]).len(),
             1
         );
-        let unknown = EarlierCheck {
+        let unknown = CheckReport {
             result: CheckResult {
                 timeout: None,
                 ..limited(timed_out, 2700)
@@ -274,7 +276,7 @@ mod tests {
 
     #[test]
     fn a_task_without_recorded_commands_is_compared_by_the_name() {
-        let before = |name: &str| EarlierCheck {
+        let before = |name: &str| CheckReport {
             result: result(name, CheckOutcome::Failed, "c0ffee", "e1"),
             ..earlier(1, CheckOutcome::Failed, None, "c0ffee", "e1")
         };

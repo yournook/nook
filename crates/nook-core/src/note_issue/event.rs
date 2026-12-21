@@ -34,7 +34,7 @@ impl EventStore {
     ///
     /// Fails if there is no such task or SQLite fails.
     pub(crate) fn record_issue(&mut self, id: TaskId, opened: IssueOpened) -> Result<(), Error> {
-        self.record(id, &Event::IssueOpened(opened))
+        self.record(id, Event::IssueOpened(opened))
     }
 }
 

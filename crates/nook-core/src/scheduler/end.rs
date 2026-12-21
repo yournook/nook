@@ -5,17 +5,15 @@
 //! pull request was closed, as if the user had done it on GitHub, see [`super::follow`].
 //! Something that was done already, for example before an answer got lost, is not done again.
 
-use tokio::task::spawn_blocking;
-
 use super::{Pushing, Scheduler};
 use crate::Error;
 use crate::error::describe;
+use crate::github::GitHub;
 use crate::project::ProjectName;
 use crate::pull_request::{
-    GitHub, MergeMethod, MergePlan, MergeTarget, PullRequestState, kept_of_comment, merge_target,
+    MergeMethod, MergePlan, MergeTarget, PullRequestState, kept_of_comment, merge_target,
     no_open_pull_request, repository_with,
 };
-use crate::subscription::TaskOverview;
 use crate::task::{Task, TaskId};
 
 impl Scheduler {
@@ -31,10 +29,9 @@ impl Scheduler {
     ///
     /// Panics if planning panics.
     pub async fn plan_merge(&self, project: ProjectName, id: TaskId) -> Result<MergePlan, Error> {
-        let this = self.clone();
-        spawn_blocking(move || {
+        self.blocking(move |this| {
             this.ask_about(&project, id)?;
-            let task = this.overview(&project, id)?;
+            let task = this.open_store(&project)?.task(id)?;
             let target = merge_target(&task)?;
             let methods = this.github(&target.repository).merge_methods()?;
             let title = task.pull_request.map(|pull_request| pull_request.title);
@@ -51,7 +48,6 @@ impl Scheduler {
             })
         })
         .await
-        .expect("planning a merge does not panic")
     }
 
     /// Merges the pull request of a Passed task on GitHub. The user has confirmed `target`.
@@ -73,12 +69,11 @@ impl Scheduler {
         target: MergeTarget,
         method: MergeMethod,
     ) -> Result<Task, Error> {
-        let this = self.clone();
-        spawn_blocking(move || {
+        self.blocking(move |this| {
             this.ask_about(&project, id)?;
             if !this.has_ended_as(&project, id, target.number, PullRequestState::Merged)? {
-                let _pushing = Pushing::new(&this, &project, id)?;
-                if merge_target(&this.overview(&project, id)?)? != target {
+                let _pushing = Pushing::new(this, &project, id)?;
+                if merge_target(&this.open_store(&project)?.task(id)?)? != target {
                     return Err(Error::other(format!(
                         "the pull request of task {id} is not as you confirmed it, so nothing was \
                          merged; look at it again"
@@ -90,7 +85,6 @@ impl Scheduler {
             this.after_the_end(&project, id)
         })
         .await
-        .expect("merging a pull request does not panic")
     }
 
     /// Closes the pull request `number` of a task on GitHub without a merge, after `reason`
@@ -112,12 +106,11 @@ impl Scheduler {
         number: u64,
         reason: Option<String>,
     ) -> Result<Task, Error> {
-        let this = self.clone();
-        spawn_blocking(move || {
+        self.blocking(move |this| {
             this.ask_about(&project, id)?;
             if !this.has_ended_as(&project, id, number, PullRequestState::Closed)? {
-                let _pushing = Pushing::new(&this, &project, id)?;
-                let task = this.overview(&project, id)?;
+                let _pushing = Pushing::new(this, &project, id)?;
+                let task = this.open_store(&project)?.task(id)?;
                 let pull_request = task.pull_request_to_close()?;
                 let repository = repository_with(pull_request)
                     .filter(|_| pull_request.number == number)
@@ -138,7 +131,6 @@ impl Scheduler {
             this.after_the_end(&project, id)
         })
         .await
-        .expect("closing a pull request does not panic")
     }
 
     /// Asks GitHub what became of the pull request, and returns the task as it is then.
@@ -163,16 +155,10 @@ impl Scheduler {
         number: u64,
         state: PullRequestState,
     ) -> Result<bool, Error> {
-        let task = self.overview(project, id)?;
+        let task = self.open_store(project)?.task(id)?;
         let is_the_one = task.pull_request.is_some_and(|open| open.number == number);
         let status = task.pull_request_status;
         Ok(is_the_one && status.is_some_and(|status| status.state == state))
-    }
-
-    fn overview(&self, project: &ProjectName, id: TaskId) -> Result<TaskOverview, Error> {
-        let store = self.open_store(project)?;
-        let task = store.task(id)?;
-        Ok(TaskOverview::new(task, &store.events(id)?))
     }
 
     fn github<'a>(&'a self, repository: &'a str) -> GitHub<'a> {

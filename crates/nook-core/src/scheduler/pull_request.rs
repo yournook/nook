@@ -1,7 +1,5 @@
 //! Opening the pull request of a task when the user asks for it.
 
-use tokio::task::spawn_blocking;
-
 use super::Scheduler;
 use crate::Error;
 use crate::branch::base_branch;
@@ -52,7 +50,7 @@ impl Scheduler {
     /// # Errors
     ///
     /// Fails if there is no such project or task, as
-    /// [`commit_to_push`](crate::pull_request::commit_to_push) does, if the branch is
+    /// [`Task::commit_to_push`] does, if the branch is
     /// gone or has another commit than the one that was checked, if there is no
     /// repository on GitHub to push to, if GitHub cannot be asked, and as
     /// [`config::load`](crate::config::load) and the event store do.
@@ -61,14 +59,12 @@ impl Scheduler {
     ///
     /// Panics if planning panics.
     pub async fn plan_pull_request(&self, project: ProjectName, id: TaskId) -> Result<Plan, Error> {
-        let this = self.clone();
-        spawn_blocking(move || {
+        self.blocking(move |this| {
             this.with_push(&project, id, |push, store, details| {
                 push.plan(store, details)
             })
         })
         .await
-        .expect("planning a pull request does not panic")
     }
 
     /// Pushes the commit of a Passed task that the gates ran on, and opens a pull
@@ -94,10 +90,9 @@ impl Scheduler {
         title: String,
         draft: bool,
     ) -> Result<(Task, PullRequest), Error> {
-        let this = self.clone();
-        spawn_blocking(move || {
+        self.blocking(move |this| {
             let opened = {
-                let _pushing = Pushing::new(&this, &project, id)?;
+                let _pushing = Pushing::new(this, &project, id)?;
                 this.with_push(&project, id, |push, store, details| {
                     push.open(store, details, &target, &title, draft)
                 })?
@@ -106,7 +101,6 @@ impl Scheduler {
             Ok(opened)
         })
         .await
-        .expect("opening a pull request does not panic")
     }
 
     pub(super) fn with_push<T>(

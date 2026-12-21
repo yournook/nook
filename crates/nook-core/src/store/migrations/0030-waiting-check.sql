@@ -1,1 +1,0 @@
-ALTER TABLE tasks ADD COLUMN waiting_check TEXT;

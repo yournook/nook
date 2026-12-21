@@ -381,14 +381,14 @@ fn a_task_whose_setup_failed_runs_to_its_end_once_setup_is_fixed() {
 fn a_task_whose_branch_could_not_be_created_starts_over() {
     let fixture = Fixture::new(&[good()], GOOD);
     let _stop = StopDaemon(&fixture.home);
-    fixture.repo.git(&["branch", "nook/1"]);
-    fixture.run(5);
+    fixture.repo.git(&["branch", "taken"]);
+    fixture.nook(&["run", "a prompt", "--branch", "taken", "--wait"], 5);
     assert!(
         fixture.task(1).reason.contains("already exists"),
         "{:?}",
         fixture.task(1)
     );
-    fixture.repo.git(&["branch", "-D", "nook/1"]);
+    fixture.repo.git(&["branch", "-D", "taken"]);
 
     let details = fixture.retry(&[]);
 

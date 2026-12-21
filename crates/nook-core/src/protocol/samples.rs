@@ -1,5 +1,20 @@
-//! The examples of every message, collected from the features, which have them next to their
-//! code. The golden files are made of them.
+//! The examples of every message. Those of the requests and responses of a feature are in a
+//! file here, and those of its events next to its code. The golden files are made of them.
+
+mod changes;
+mod conversation;
+mod decision;
+pub(crate) mod fix;
+pub(crate) mod issue;
+mod note_issue;
+mod project;
+mod pull_request;
+mod recheck;
+mod retry;
+pub(crate) mod status;
+mod task;
+mod task_log;
+mod usage;
 
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -33,32 +48,32 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
     vec![
         // One line for each feature, sorted by name.
         ("agent", Samples::of_events(crate::agent::event::samples::all())),
-        ("changes", crate::changes::protocol::samples::all()),
+        ("changes", changes::all()),
         ("check", Samples::of_events(crate::check::event::samples::all())),
         ("commit", Samples::of_events(crate::commit::event::samples::all())),
         ("config", Samples::of_events(crate::config::event::samples::all())),
-        ("conversation", crate::conversation::protocol::samples::all()),
-        ("decision", crate::decision::protocol::samples::all()),
-        ("fix", crate::fix::protocol::samples::all()),
-        ("issue", crate::issue::protocol::samples::all()),
+        ("conversation", conversation::all()),
+        ("decision", decision::all()),
+        ("fix", fix::all()),
+        ("issue", issue::all()),
         ("judgment", Samples::of_events(crate::judgment::event::samples::all())),
         ("note", Samples::of_events(crate::note::event::samples::all())),
-        ("note_issue", crate::note_issue::protocol::samples::all()),
+        ("note_issue", note_issue::all()),
         ("prepared", Samples::of_events(crate::prepared::event::samples::all())),
-        ("project", crate::project::protocol::samples::all()),
-        ("pull_request", crate::pull_request::protocol::samples::all()),
-        ("recheck", crate::recheck::protocol::samples::all()),
+        ("project", project::all()),
+        ("pull_request", pull_request::all()),
+        ("recheck", recheck::all()),
         ("recovery", Samples::of_events(crate::recovery::event::samples::all())),
         ("refs", Samples::of_events(crate::refs::event::samples::all())),
-        ("retry", crate::retry::protocol::samples::all()),
+        ("retry", retry::all()),
         ("risk", Samples::of_events(crate::judgment::risk::event::samples::all())),
         ("shared", shared()),
-        ("status", crate::status::protocol::samples::all()),
+        ("status", status::all()),
         ("subscription", crate::subscription::protocol::samples::all()),
-        ("task", crate::task::protocol::samples::all()),
-        ("task_log", crate::task_log::protocol::samples::all()),
+        ("task", task::all()),
+        ("task_log", task_log::all()),
         ("terminal", crate::terminal::protocol::samples::all()),
-        ("usage", crate::usage::protocol::samples::all()),
+        ("usage", usage::all()),
         ("worktree", crate::worktree::protocol::samples::all()),
     ]
 }

@@ -7,10 +7,11 @@
 
 use std::sync::Arc;
 
+use crate::Error;
 use crate::error::describe;
 use crate::protocol::{ErrorCode, Reply, Request, Response, hello};
 use crate::scheduler::Scheduler;
-use crate::usage::{self, Meter};
+use crate::usage::Meter;
 
 /// Runs requests and returns their replies.
 #[derive(Debug)]
@@ -51,53 +52,164 @@ impl Engine {
         &self.meter
     }
 
-    /// Does what `request` asks, and returns the reply for the client. What that is, is next
-    /// to the code of each feature.
+    /// Does what `request` asks, and returns the reply for the client.
     pub async fn handle(&self, request: Request) -> Reply {
-        let scheduler = &self.scheduler;
-        let result = match request {
-            // These take over the connection, or answer without the scheduler.
-            Request::Hello { protocol } => Ok(hello(self, protocol)),
-            Request::Ping => Ok(Response::Pong),
-            Request::Subscribe(request) => return request.handle(scheduler).await,
-            Request::Attach(request) => return request.handle(scheduler).await,
-            Request::WatchUsage => return usage::protocol::watch(&self.meter),
-            Request::RefreshUsage => Ok(usage::protocol::refresh(&self.meter)),
-            // One line for each other request.
-            Request::Run(request) => request.handle(scheduler).await,
-            Request::RunInteractive(request) => request.handle(scheduler).await,
-            Request::FinishSession(request) => request.handle(scheduler).await,
-            Request::ShowChanges(request) => request.handle(scheduler).await,
-            Request::Wait(request) => request.handle(scheduler).await,
-            Request::Interrupt(request) => request.handle(scheduler).await,
-            Request::StopTask(request) => request.handle(scheduler).await,
-            Request::ListTasks(request) => request.handle(scheduler).await,
-            Request::ShowTask(request) => request.handle(scheduler).await,
-            Request::CleanTask(request) => request.handle(scheduler).await,
-            Request::DropTask(request) => request.handle(scheduler).await,
-            Request::DecideTask(request) => request.handle(scheduler).await,
-            Request::RecheckTask(request) => request.handle(scheduler).await,
-            Request::RetryTask(request) => request.handle(scheduler).await,
-            Request::PlanFix(request) => request.handle(scheduler).await,
-            Request::FixTask(request) => request.handle(scheduler).await,
-            Request::ListIssues(request) => request.handle(scheduler).await,
-            Request::ReadIssue(request) => request.handle(scheduler).await,
-            Request::PlanPullRequest(request) => request.handle(scheduler).await,
-            Request::OpenPullRequest(request) => request.handle(scheduler).await,
-            Request::PlanMerge(request) => request.handle(scheduler).await,
-            Request::MergePullRequest(request) => request.handle(scheduler).await,
-            Request::ClosePullRequest(request) => request.handle(scheduler).await,
-            Request::DraftIssue(request) => request.handle(scheduler).await,
-            Request::OpenIssue(request) => request.handle(scheduler).await,
-            Request::StartConversation(request) => request.handle(scheduler).await,
-            Request::DeleteLogs(request) => request.handle(scheduler).await,
-            Request::RemoveProject(request) => request.handle(scheduler).await,
+        self.answer(request).await.unwrap_or_else(|error| {
+            Reply::One(Response::error(ErrorCode::RequestFailed, describe(&error)))
+        })
+    }
+
+    #[expect(clippy::too_many_lines, reason = "it has one arm for each request")]
+    async fn answer(&self, request: Request) -> Result<Reply, Error> {
+        let s = &self.scheduler;
+        let response = match request {
+            Request::Hello { protocol } => hello(self, protocol),
+            Request::Ping => Response::Pong,
+            // These take over the connection.
+            Request::Subscribe { project, after } => {
+                return Ok(Reply::Subscription(s.subscribe(project, after).await?));
+            }
+            Request::Attach {
+                project,
+                task,
+                size,
+            } => return Ok(Reply::Session(s.attach(project, task, size).await?)),
+            Request::WatchUsage => return Ok(Reply::Usage(self.meter.watch())),
+            Request::RefreshUsage => {
+                self.meter.refresh();
+                Response::RefreshRequested
+            }
+            Request::Run(new) => s.request(new).await?.into(),
+            Request::FinishSession { project, task } => {
+                s.finish_session(project, task).await?;
+                Response::FinishRequested
+            }
+            Request::ShowChanges {
+                project,
+                task,
+                known,
+            } => {
+                let (computation, changes) = s.changes_so_far(project, task, known).await?;
+                Response::Changes {
+                    computation,
+                    changes,
+                }
+            }
+            Request::Wait { project, task } => s.wait(&project, task).await?.into(),
+            Request::Interrupt { project, task } => {
+                s.interrupt(project, task).await?;
+                Response::InterruptRequested
+            }
+            Request::StopTask { project, task } => s.stop(&project, task).await?.into(),
+            Request::ListTasks { project } => Response::Tasks {
+                tasks: s.tasks(&project).await?,
+            },
+            Request::ShowTask { project, task } => {
+                Response::TaskDetails(Box::new(s.task_details(&project, task).await?))
+            }
+            Request::CleanTask { project, task } => {
+                Response::TaskCleaned(s.clean(project, task).await?)
+            }
+            Request::DropTask {
+                project,
+                task,
+                note,
+            } => Response::TaskDropped(s.drop_task(project, task, note).await?),
+            Request::DecideTask {
+                project,
+                task,
+                run,
+                verdict,
+            } => {
+                let (task, is_pushed) = s.decide(project, task, run, verdict).await?;
+                Response::TaskDecided {
+                    task: task.into(),
+                    is_pushed,
+                }
+            }
+            Request::RecheckTask {
+                project,
+                task,
+                more_time,
+            } => s.recheck(project, task, more_time).await?.into(),
+            Request::RetryTask {
+                project,
+                task,
+                prompt,
+                agent,
+            } => s.retry(project, task, prompt, agent).await?.into(),
+            Request::PlanFix { project, task } => {
+                Response::FixPlan(Box::new(s.plan_fix(project, task).await?))
+            }
+            Request::FixTask {
+                project,
+                task,
+                faults,
+                prompt,
+                agent,
+            } => s.fix(project, task, faults, prompt, agent).await?.into(),
+            Request::ListIssues { project } => Response::OpenIssues(s.open_issues(project).await?),
+            Request::ReadIssue { project, number } => {
+                Response::Issue(s.named_issue(project, number).await?)
+            }
+            Request::PlanPullRequest { project, task } => {
+                Response::PullRequestPlan(Box::new(s.plan_pull_request(project, task).await?))
+            }
+            Request::OpenPullRequest {
+                project,
+                task,
+                target,
+                title,
+                draft,
+            } => {
+                let opened = s.open_pull_request(project, task, target, title, draft);
+                let (task, pull_request) = opened.await?;
+                Response::PullRequest {
+                    task: task.into(),
+                    pull_request: Box::new(pull_request),
+                }
+            }
+            Request::PlanMerge { project, task } => {
+                Response::MergePlan(Box::new(s.plan_merge(project, task).await?))
+            }
+            Request::MergePullRequest {
+                project,
+                task,
+                target,
+                method,
+            } => s
+                .merge_pull_request(project, task, target, method)
+                .await?
+                .into(),
+            Request::ClosePullRequest {
+                project,
+                task,
+                number,
+                reason,
+            } => s
+                .close_pull_request(project, task, number, reason)
+                .await?
+                .into(),
+            Request::DraftIssue { project, task, run } => {
+                Response::IssueDraft(Box::new(s.draft_issue(project, task, run).await?))
+            }
+            Request::OpenIssue {
+                project,
+                task,
+                confirmed,
+            } => Response::IssueOpened(s.open_issue(project, task, confirmed).await?),
+            Request::StartConversation { project, task } => {
+                s.start_conversation(project, task).await?.into()
+            }
+            Request::DeleteLogs { project, task } => Response::LogsDeleted {
+                tasks: s.delete_logs(project, task).await?,
+            },
+            Request::RemoveProject { project } => {
+                s.remove_project(project).await?;
+                Response::ProjectRemoved
+            }
         };
-        Reply::One(
-            result.unwrap_or_else(|error| {
-                Response::error(ErrorCode::RequestFailed, describe(&error))
-            }),
-        )
+        Ok(Reply::One(response))
     }
 }
 

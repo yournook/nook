@@ -7,15 +7,12 @@ use std::fmt;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
-use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 
 #[cfg(doc)]
 use crate::event::Event;
 use crate::event::{PullRequest, unix_millis};
-use crate::store::{set_column, to_json};
-use crate::subscription::TaskOverview;
-use crate::task::{TaskId, TaskState};
+use crate::task::TaskState;
 
 /// A pull request as GitHub told it last.
 ///
@@ -237,40 +234,7 @@ pub struct PullRequestUnreachable {
     pub detail: String,
 }
 
-impl PullRequestUnreachable {
-    /// Changes the overview of the task, if there is one.
-    pub(crate) fn apply_to(self, overview: Option<&mut TaskOverview>) {
-        if let Some(overview) = overview {
-            overview.pull_request_unreachable = Some(self);
-        }
-    }
-
-    /// Changes the row of the task `id`.
-    pub(crate) fn apply_to_table(&self, conn: &Connection, id: TaskId) -> rusqlite::Result<()> {
-        set_column(conn, id, "pull_request_unreachable", self)
-    }
-}
-
 impl PullRequestStatus {
-    /// Changes the overview of the task, if there is one.
-    pub(crate) fn apply_to(self, overview: Option<&mut TaskOverview>) {
-        if let Some(overview) = overview {
-            overview.pull_request_status = Some(self);
-            overview.pull_request_unreachable = None;
-        }
-    }
-
-    /// Changes the row of the task `id`.
-    pub(crate) fn apply_to_table(&self, conn: &Connection, id: TaskId) -> rusqlite::Result<()> {
-        let status = to_json(self)?;
-        conn.execute(
-            "UPDATE tasks SET pull_request_status = ?2, pull_request_unreachable = NULL \
-             WHERE id = ?1",
-            params![id, status],
-        )?;
-        Ok(())
-    }
-
     /// This answer of GitHub with what is known from `before`, an earlier status. What
     /// GitHub decided about the same commit holds until it decides again, so that a task
     /// stays where it is meanwhile.

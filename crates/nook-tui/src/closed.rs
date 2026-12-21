@@ -2,8 +2,8 @@
 
 use std::time::SystemTime;
 
-use nook_core::subscription::{LiveTasks, TaskOverview};
-use nook_core::task::TaskId;
+use nook_core::subscription::LiveTasks;
+use nook_core::task::{Task, TaskId};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 
@@ -31,12 +31,12 @@ pub(crate) struct Closed {
 }
 
 /// The closed tasks, with the one that was closed last first.
-pub(crate) fn closed_tasks(live: &LiveTasks) -> Vec<&TaskOverview> {
+pub(crate) fn closed_tasks(live: &LiveTasks) -> Vec<&Task> {
     let mut all: Vec<_> = live
         .tasks()
-        .filter(|overview| overview.task.state.is_closed())
+        .filter(|overview| overview.state.is_closed())
         .collect();
-    all.sort_by_key(|overview| std::cmp::Reverse((overview.state_since, overview.task.id)));
+    all.sort_by_key(|overview| std::cmp::Reverse((overview.state_since, overview.id)));
     all
 }
 
@@ -65,9 +65,9 @@ impl App {
         let tasks = closed_tasks(&self.spaces.shown().live);
         let found = tasks
             .iter()
-            .position(|overview| Some(overview.task.id) == closed.selected);
+            .position(|overview| Some(overview.id) == closed.selected);
         closed.at = found.unwrap_or(closed.at.min(tasks.len().saturating_sub(1)));
-        closed.selected = tasks.get(closed.at).map(|overview| overview.task.id);
+        closed.selected = tasks.get(closed.at).map(|overview| overview.id);
     }
 
     pub(crate) fn select_closed(&mut self, id: TaskId) {
@@ -143,8 +143,8 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     closed.scroll = first;
     let widths = widths(tasks.iter().copied(), app.clock);
     for (overview, row) in tasks.iter().skip(first).zip(inner.rows()) {
-        ui.hits.push((row, Does::Task(overview.task.id)));
-        let is_chosen = closed.selected == Some(overview.task.id);
+        ui.hits.push((row, Does::Task(overview.id)));
+        let is_chosen = closed.selected == Some(overview.id);
         closed_row(ui, row, overview, is_chosen, widths, app.clock);
     }
     let below = tasks.len().saturating_sub(first + closed.room);
@@ -173,7 +173,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
 fn closed_row(
     ui: &mut Ui<'_>,
     row: Rect,
-    overview: &TaskOverview,
+    overview: &Task,
     is_chosen: bool,
     (id_width, age_width): (usize, usize),
     now: SystemTime,
@@ -192,7 +192,7 @@ fn closed_row(
     let mark = ui.look.motion.symbol(standing.mark);
     ui.put_next(&mut left, mark, hue);
     left.take_left(1);
-    let id = format!("{:>id_width$}", overview.task.id);
+    let id = format!("{:>id_width$}", overview.id);
     ui.put_next(&mut left, &id, dim);
     left.take_left(2);
     let name = if is_chosen {
@@ -207,7 +207,7 @@ fn closed_row(
     ui.put_last(&mut right, &age, dim);
     right.take_right(1);
     let state = right.take_left(9).take_left(7);
-    ui.put(state, overview.task.state.as_str(), hue);
+    ui.put(state, overview.state.as_str(), hue);
     let to = Numbered::in_reason(overview);
     ui.put_linked(&mut right, &reason(overview, now), dim, to.as_ref());
 }
@@ -215,10 +215,9 @@ fn closed_row(
 #[cfg(test)]
 mod tests {
     use crate::fixtures::answers::Asked;
-    use nook_core::protocol::{DropTask, Request, Response, TaskDropped};
-    use nook_core::subscription::TaskOverview;
-    use nook_core::task::{TaskId, TaskState};
-    use nook_core::worktree::DropOutcome;
+    use nook_core::protocol::{Request, Response};
+    use nook_core::task::{Task, TaskId, TaskState};
+    use nook_core::worktree::{DropOutcome, Ended};
     use ratatui::crossterm::event::{
         Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
     };
@@ -252,9 +251,9 @@ mod tests {
         text(&render(app, size.0, size.1))
     }
 
-    fn dropped(number: u64, seconds: u64) -> TaskOverview {
+    fn dropped(number: u64, seconds: u64) -> Task {
         let overview = task(number, TaskState::Dropped, "not needed", seconds);
-        TaskOverview {
+        Task {
             previous_state: Some(TaskState::Failed),
             ..overview
         }
@@ -401,9 +400,9 @@ mod tests {
         press_keys(&mut app, "vt");
         render(&mut app, 120, 34);
         let (form, purpose, request) = confirm(&mut app);
-        assert!(matches!(request, Request::RetryTask(retry) if retry.task == id(3)));
+        assert!(matches!(request, Request::RetryTask { task, .. } if task == id(3)));
         let running = task(3, TaskState::Preparing, "a slot became free", 0);
-        let report = running.task.clone();
+        let report = running.clone().into();
         let result = Ok(Box::new(Response::Task(report)));
         app.answered(answers::done(
             form,
@@ -435,16 +434,16 @@ mod tests {
             press_keys(&mut app, &format!("D{typed}"));
             render(&mut app, 120, 34);
             let (form, purpose, request) = confirm(&mut app);
-            let Request::DropTask(DropTask {
+            let Request::DropTask {
                 task, note: sent, ..
-            }) = request
+            } = request
             else {
                 panic!("{request:?}");
             };
             assert_eq!((task, sent), (id(1), note));
             let closed = dropped(1, 0);
-            let result = Ok(Box::new(Response::TaskDropped(TaskDropped {
-                task: Box::new(closed.task.clone()),
+            let result = Ok(Box::new(Response::TaskDropped(Ended {
+                task: Box::new(closed.clone().into()),
                 worktree: "/w".into(),
                 outcome: DropOutcome::WorktreeRemoved {
                     saved: Some("0123456789abcdef".to_owned()),
@@ -468,7 +467,7 @@ mod tests {
 
     #[test]
     fn a_merged_task_is_in_the_list_with_its_pull_request() {
-        let merged = TaskOverview {
+        let merged = Task {
             previous_state: Some(TaskState::Passed),
             pull_request: Some(crate::fixtures::pull_request(9)),
             prompt: Some("Add a dark mode".to_owned()),

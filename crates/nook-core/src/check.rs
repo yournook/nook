@@ -58,13 +58,13 @@ use crate::event::{
     PlannedCheck, RefChange, StateChanged,
 };
 use crate::exclusive::{Line, Place};
-use crate::judgment::{self, EarlierCheck, EndedCheck, Facts};
+use crate::judgment::{self, EndedCheck, Facts};
 use crate::limit;
-use crate::note;
 use crate::prepared;
 use crate::project::ProjectName;
 use crate::refs::{self, GitSettings};
 use crate::rust_tests::{self, RustFile};
+use crate::status::CheckReport;
 use crate::step::{self, End, StepCommand, Surroundings};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
@@ -104,7 +104,7 @@ pub struct CheckRun<'a> {
     /// What the task changed, in which the signals are looked for.
     pub changes: &'a DiffSummary,
     /// The checks of earlier runs, oldest first. Empty for the first run.
-    pub earlier: &'a [EarlierCheck],
+    pub earlier: &'a [CheckReport],
     /// The log directory of the task, which holds those of all runs.
     pub task_logs: &'a Path,
     /// The run before, if this one goes on with more time for the checks that did not
@@ -119,7 +119,7 @@ pub struct CheckRun<'a> {
 enum Plan<'a> {
     /// It takes over this result of the run before, because the check finished there on
     /// the same code.
-    Keep(&'a EarlierCheck),
+    Keep(&'a CheckReport),
     /// It runs the check. `stopped` is the directory of the files of the last run of
     /// the same check on the same code, if it was stopped at its limit.
     Run { stopped: Option<PathBuf> },
@@ -131,7 +131,7 @@ impl<'a> CheckRun<'a> {
     /// result counts.
     fn plan(&self, gate: &config::Gate) -> Plan<'a> {
         let env_hash = self.environment.hash().to_string();
-        let same = |earlier: &&EarlierCheck| {
+        let same = |earlier: &&CheckReport| {
             earlier.command.as_deref() == Some(gate.command.as_str())
                 && earlier.result.commit == self.commit
                 && earlier.result.env_hash == env_hash
@@ -141,7 +141,7 @@ impl<'a> CheckRun<'a> {
         };
         match last.result.outcome {
             CheckOutcome::TimedOut => {
-                let dir = task_log::check_dir(self.task_logs, &last.step());
+                let dir = task_log::check_dir(self.task_logs, &last.step);
                 Plan::Run {
                     stopped: dir.is_dir().then_some(dir),
                 }
@@ -229,14 +229,11 @@ pub async fn run(
                 return store.change_state(id, end(Trigger::CheckNotStarted, reason)?);
             }
         };
-        let risk = judgment::risk(
-            run.changes,
-            &run.config.config.risk,
-            &store.created(id)?.scope,
-        );
-        let events = store.events(id)?;
-        let notes = note::unread(&events);
-        let ref_changes = refs::recorded(events);
+        let history = store.history(id)?;
+        let risk = judgment::risk(run.changes, &run.config.config.risk, &history.scope);
+        // Those of earlier runs too, so that a recheck or a retry does not hide them.
+        let ref_changes = history.runs.into_iter().flat_map(|run| run.ref_changes);
+        let ref_changes: Vec<RefChange> = ref_changes.flatten().collect();
         let signals = judgment::signals(&Facts {
             changes: run.changes,
             checks: &checks,
@@ -245,7 +242,7 @@ pub async fn run(
             earlier: run.earlier,
             rust_files: &rust_files,
             ref_changes: &ref_changes,
-            notes: &notes,
+            notes: &history.unread_notes,
         });
         judgment::judge(store, id, risk, signals)?
     } else {
@@ -342,7 +339,7 @@ fn keep(
     store: &mut EventStore,
     run: &CheckRun<'_>,
     gate: &config::Gate,
-    earlier: &EarlierCheck,
+    earlier: &CheckReport,
 ) -> Result<EndedCheck, Error> {
     let result = CheckResult {
         name: gate.name.clone(),

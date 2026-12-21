@@ -11,8 +11,7 @@ use nook_core::pull_request::{
     PullRequestCheckOutcome, PullRequestState, PullRequestStatus, PullRequestUnreachable, Review,
     ReviewVerdict, Rules, Target,
 };
-use nook_core::subscription::TaskOverview;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::task::{Task, TaskId, TaskState};
 use ratatui::crossterm::event::{Event, KeyCode};
 
 use super::*;
@@ -141,8 +140,8 @@ pub(crate) fn in_state(
 }
 
 /// A Passed task with pull request 40, about which GitHub said `status` last.
-pub(crate) fn with_status(id: u64, status: PullRequestStatus, seconds: u64) -> TaskOverview {
-    TaskOverview {
+pub(crate) fn with_status(id: u64, status: PullRequestStatus, seconds: u64) -> Task {
+    Task {
         previous_state: Some(TaskState::Verifying),
         pull_request: Some(pull_request(id)),
         pull_request_status: Some(status),
@@ -180,7 +179,7 @@ fn happened(app: &mut App, id: u64, event: Recorded) {
 }
 
 /// `overview` after GitHub has not answered for `seconds`, the last time at `now`.
-pub(crate) fn unreachable_for(mut overview: TaskOverview, seconds: u64) -> TaskOverview {
+pub(crate) fn unreachable_for(mut overview: Task, seconds: u64) -> Task {
     overview.pull_request_unreachable = Some(PullRequestUnreachable {
         last_answer: now() - Duration::from_secs(seconds),
         detail: "gh: could not resolve host".to_owned(),
@@ -287,18 +286,18 @@ pub(crate) fn failed_and_in_conflict() -> PullRequestStatus {
 }
 
 /// Gives `overview`, which passed, the pull request 40 of the pictures with `status`.
-fn with_github(overview: &mut TaskOverview, status: PullRequestStatus) {
+fn with_github(overview: &mut Task, status: PullRequestStatus) {
     let title = title_of(overview);
-    overview.task.state = TaskState::Passed;
-    overview.task.reason = "every check passed".to_owned();
+    overview.state = TaskState::Passed;
+    overview.reason = "every check passed".to_owned();
     overview.pull_request = Some(PullRequest {
         title,
-        ..pull_request(overview.task.id.get())
+        ..pull_request(overview.id.get())
     });
     overview.pull_request_status = Some(status);
 }
 
-fn title_of(overview: &TaskOverview) -> String {
+fn title_of(overview: &Task) -> String {
     let prompt = overview.prompt.as_deref().unwrap_or_default();
     prompt.lines().next().unwrap_or_default().to_owned()
 }
@@ -306,9 +305,7 @@ fn title_of(overview: &TaskOverview) -> String {
 /// The tasks of [`like_the_design`], and the results of task 12, which passed, and
 /// whose pull request has the `status` of GitHub, as in the picture
 /// `pull-request-details`.
-pub(crate) fn like_the_design_with_a_review(
-    status: PullRequestStatus,
-) -> (Vec<TaskOverview>, Results) {
+pub(crate) fn like_the_design_with_a_review(status: PullRequestStatus) -> (Vec<Task>, Results) {
     let (mut tasks, _) = like_the_design();
     let chosen = by_id(&mut tasks, 12);
     with_github(chosen, status);
@@ -373,9 +370,9 @@ pub(crate) fn pull_request_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'s
 /// user and one that does not, and another was merged.
 /// Tasks whose pull requests need nothing of the user, one for each way that GitHub can
 /// be about them, and one that works again and has the pull request of an earlier run.
-pub(crate) fn ready_pull_requests() -> Vec<TaskOverview> {
+pub(crate) fn ready_pull_requests() -> Vec<Task> {
     use PullRequestCheckOutcome::{Passed, Running};
-    let ready = |id, prompt: &str, number, status| TaskOverview {
+    let ready = |id, prompt: &str, number, status| Task {
         prompt: Some(prompt.to_owned()),
         pull_request: Some(PullRequest {
             number,
@@ -398,7 +395,7 @@ pub(crate) fn ready_pull_requests() -> Vec<TaskOverview> {
         rules: Rules::NeedsApproval,
         ..passed()
     };
-    let again = TaskOverview {
+    let again = Task {
         prompt: Some("Rework the settings page".to_owned()),
         commit: None,
         pull_request: Some(PullRequest {
@@ -426,17 +423,17 @@ pub(crate) fn ready_pull_requests() -> Vec<TaskOverview> {
     ]
 }
 
-pub(crate) fn like_the_design_with_pull_requests() -> Vec<TaskOverview> {
+pub(crate) fn like_the_design_with_pull_requests() -> Vec<Task> {
     use PullRequestCheckOutcome::{Passed, Running};
     let (mut tasks, _) = like_the_design();
-    let new = |id, prompt: &str, state| TaskOverview {
+    let new = |id, prompt: &str, state| Task {
         prompt: Some(prompt.to_owned()),
         previous_state: Some(TaskState::Verifying),
         ..task(id, state, "every check passed", 40 * 60)
     };
     let mut failed = new(24, "Show the plan on the invoice", TaskState::Passed);
     with_github(&mut failed, test_fails_on_github());
-    let merged = TaskOverview {
+    let merged = Task {
         previous_state: Some(TaskState::Passed),
         pull_request: Some(PullRequest {
             number: 38,
@@ -450,11 +447,11 @@ pub(crate) fn like_the_design_with_pull_requests() -> Vec<TaskOverview> {
     with_github(by_id(&mut tasks, 12), mika_asks_for_changes());
     tasks.extend([
         failed,
-        TaskOverview {
+        Task {
             prompt: Some("Add a dark mode".to_owned()),
             ..merged
         },
     ]);
-    tasks.sort_by_key(|overview| overview.task.id);
+    tasks.sort_by_key(|overview| overview.id);
     tasks
 }

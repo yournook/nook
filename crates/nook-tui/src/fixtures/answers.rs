@@ -6,7 +6,7 @@ use nook_core::fix::FixPlan;
 use nook_core::issue::OpenIssues;
 use nook_core::note_issue::IssueDraft;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{DraftIssue, PlanFix, PlanMerge, PlanPullRequest, Request, Response};
+use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{MergePlan, Plan};
 use nook_core::task::{TaskId, TaskState};
 
@@ -85,7 +85,7 @@ pub(crate) fn project_changed(form: u64, change: Change, result: Answered<Change
 
 /// Whether a conversation about `task` began.
 pub(crate) fn started(project: ProjectName, task: TaskId, result: Answered<()>) -> Answer {
-    let report = super::task(task.get(), TaskState::Running, "why", 1).task;
+    let report = super::task(task.get(), TaskState::Running, "why", 1).into();
     let got = result.map(|()| Got::Response(Response::Task(report)));
     answer(Then::Started { project, task }, got)
 }
@@ -133,14 +133,10 @@ pub(crate) fn asked(Ask { want, then }: Ask) -> (u64, Asked) {
     match (then, want) {
         (Then::Agents { form }, _) => (form, Asked::Agents),
         (Then::Plan { form }, Want::Daemon(request)) => match request {
-            Request::PlanPullRequest(PlanPullRequest { project, task }) => {
-                (form, Asked::PullRequest(project, task))
-            }
-            Request::PlanMerge(PlanMerge { project, task }) => (form, Asked::Merge(project, task)),
-            Request::PlanFix(PlanFix { project, task }) => (form, Asked::Fix(project, task)),
-            Request::DraftIssue(DraftIssue { project, task, run }) => {
-                (form, Asked::Issue(project, task, run))
-            }
+            Request::PlanPullRequest { project, task } => (form, Asked::PullRequest(project, task)),
+            Request::PlanMerge { project, task } => (form, Asked::Merge(project, task)),
+            Request::PlanFix { project, task } => (form, Asked::Fix(project, task)),
+            Request::DraftIssue { project, task, run } => (form, Asked::Issue(project, task, run)),
             other => panic!("no plan is asked for with {other:?}"),
         },
         (Then::Issues { form }, _) => (form, Asked::Issues),
@@ -193,7 +189,7 @@ pub(crate) fn granted(app: &App, form: u64, asked: Asked) -> Answer {
         Asked::Repositories => repositories(form, Ok(super::repositories())),
         Asked::Do(project, purpose, _) => {
             let id = purpose.task().map_or(1, TaskId::get);
-            let task = super::task(id, TaskState::Running, "why", 1).task;
+            let task = super::task(id, TaskState::Running, "why", 1).into();
             done(form, project, purpose, Ok(Box::new(Response::Task(task))))
         }
         Asked::Project(work) => {

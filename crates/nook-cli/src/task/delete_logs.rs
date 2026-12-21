@@ -5,7 +5,7 @@ use clap::{ArgGroup, Args, value_parser};
 use nook_client as client;
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
-use nook_core::protocol::{DeleteLogs, LogsDeleted, Request, Response};
+use nook_core::protocol::{Request, Response};
 use nook_core::task::TaskId;
 
 use crate::current_project;
@@ -39,11 +39,10 @@ pub fn delete_logs(
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?.name;
     let mut connection = client::connect(&nook)?;
-    let deleted =
-        match connection.request(&Request::DeleteLogs(DeleteLogs { project, task: id }))? {
-            Response::LogsDeleted(LogsDeleted { tasks }) => tasks,
-            other => return Err(client::unexpected(other)),
-        };
+    let deleted = match connection.request(&Request::DeleteLogs { project, task: id })? {
+        Response::LogsDeleted { tasks } => tasks,
+        other => return Err(client::unexpected(other)),
+    };
     match id {
         Some(id) if deleted.is_empty() => println!("task {id} has no logs"),
         None if deleted.is_empty() => println!("no closed task has logs"),

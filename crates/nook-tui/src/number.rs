@@ -7,8 +7,7 @@
 use nook_client::text::one_line;
 use nook_core::event::NoteIssue;
 use nook_core::issue::Issue;
-use nook_core::subscription::TaskOverview;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::task::{Task, TaskId, TaskState};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 
@@ -66,20 +65,20 @@ pub(crate) struct NumberDialog {
 }
 
 impl Numbered {
-    pub(crate) fn pull_request_of(overview: &TaskOverview) -> Option<Self> {
+    pub(crate) fn pull_request_of(overview: &Task) -> Option<Self> {
         let open = overview.pull_request.as_ref()?;
-        Some(Self::PullRequest(overview.task.id, open.number))
+        Some(Self::PullRequest(overview.id, open.number))
     }
 
-    pub(crate) fn issue_of(overview: &TaskOverview) -> Option<Self> {
+    pub(crate) fn issue_of(overview: &Task) -> Option<Self> {
         let issue = overview.issue.as_ref()?;
-        Some(Self::Asked(overview.task.id, issue.number))
+        Some(Self::Asked(overview.id, issue.number))
     }
 
     /// The pull request, if the reason of the task can name it. Only a reason that Nook
     /// wrote names it, and before anything that is not from Nook.
-    pub(crate) fn in_reason(overview: &TaskOverview) -> Option<Self> {
-        let names_it = matches!(overview.task.state, TaskState::Passed | TaskState::Merged);
+    pub(crate) fn in_reason(overview: &Task) -> Option<Self> {
+        let names_it = matches!(overview.state, TaskState::Passed | TaskState::Merged);
         Self::pull_request_of(overview).filter(|_| names_it)
     }
 
@@ -205,7 +204,7 @@ impl App {
                     readiness: overview.pull_request_readiness(),
                     other_commits: overview.about_other_commits(),
                     issue: overview.issue.as_ref(),
-                    branch: &overview.task.branch,
+                    branch: &overview.branch,
                     commits: 0,
                 };
                 let silent = overview.pull_request_unreachable.as_ref();
@@ -493,7 +492,7 @@ mod tests {
     /// task 18 chosen. Every card is in view.
     fn board(size: (u16, u16)) -> App {
         let mut tasks = like_the_design_with_pull_requests();
-        tasks.retain(|overview| [10, 12, 18, 20, 25].contains(&overview.task.id.get()));
+        tasks.retain(|overview| [10, 12, 18, 20, 25].contains(&overview.id.get()));
         let mut app = app(Scheme::Dark, tasks);
         render(&mut app, size.0, size.1);
         choose(&mut app, 18);
@@ -514,7 +513,7 @@ mod tests {
     }
 
     /// The board of one task, which is chosen.
-    fn board_of(overview: TaskOverview, size: (u16, u16)) -> App {
+    fn board_of(overview: Task, size: (u16, u16)) -> App {
         let mut app = app(Scheme::Dark, vec![overview]);
         render(&mut app, size.0, size.1);
         app
@@ -522,7 +521,7 @@ mod tests {
 
     /// The dialog about an issue with this text, over the board.
     fn with_text(body: &str, size: (u16, u16)) -> App {
-        let overview = TaskOverview {
+        let overview = Task {
             issue: Some(Issue {
                 body: body.to_owned(),
                 ..issue(52)
@@ -759,7 +758,7 @@ mod tests {
 
     #[test]
     fn a_number_in_the_reason_that_an_agent_or_a_person_wrote_is_no_link() {
-        let overview = TaskOverview {
+        let overview = Task {
             pull_request: Some(pull_request(1)),
             ..task(1, TaskState::Dropped, "PR #40 broke it", 60)
         };
@@ -775,7 +774,7 @@ mod tests {
         let number = Numbered::PullRequest(id(18), 40);
         let mut app = talking_like_the_design(Scheme::Dark, WIDE);
         assert_eq!(places(&mut app, WIDE, &number), []);
-        let running = TaskOverview {
+        let running = Task {
             interactive: true,
             ..task(18, TaskState::Running, "", 4)
         };
@@ -820,7 +819,7 @@ mod tests {
 
     #[test]
     fn a_push_into_an_open_pull_request_names_it_with_a_link() {
-        let overview = TaskOverview {
+        let overview = Task {
             commit: Some("1a7e".to_owned()),
             ..with_status(11, github(), 60)
         };
@@ -1192,7 +1191,7 @@ mod tests {
     #[test]
     fn the_issue_on_a_card_is_a_link_also_if_the_task_ran_again() {
         let app = app(Scheme::Dark, vec![]);
-        let overview = TaskOverview {
+        let overview = Task {
             issue: Some(issue(52)),
             runs: 52,
             ..task(1, TaskState::Failed, "why", 60)

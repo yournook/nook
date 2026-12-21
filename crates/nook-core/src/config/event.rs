@@ -73,7 +73,7 @@ impl EventStore {
         id: TaskId,
         config: ConfigRecorded,
     ) -> Result<(), Error> {
-        self.record(id, &Event::ConfigRecorded(config))
+        self.record(id, Event::ConfigRecorded(config))
     }
 }
 

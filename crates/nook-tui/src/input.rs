@@ -576,8 +576,7 @@ fn half_width(code: KeyCode) -> KeyCode {
 
 #[cfg(test)]
 mod tests {
-    use nook_core::subscription::TaskOverview;
-    use nook_core::task::{TaskId, TaskState};
+    use nook_core::task::{Task, TaskId, TaskState};
     use ratatui::crossterm::event::{
         Event, KeyCode, KeyEvent, KeyEventKind, KeyEventState, KeyModifiers, MouseButton,
         MouseEvent, MouseEventKind,
@@ -641,7 +640,7 @@ mod tests {
     }
 
     /// Two tasks that need the user, one working, one queued, one ready.
-    fn board() -> Vec<TaskOverview> {
+    fn board() -> Vec<Task> {
         vec![
             task(1, TaskState::Queued, "waits for a slot", 40),
             verifying(2, (1, 2, "lint"), 70),
@@ -963,7 +962,7 @@ mod tests {
     fn find_looks_in_the_number_the_prompt_the_reason_and_the_branch_whatever_the_case() {
         let mut tasks = board();
         tasks[0].prompt = Some("Update the CHANGELOG".to_owned());
-        tasks[2].task.branch = "feature/Login".to_owned();
+        tasks[2].branch = "feature/Login".to_owned();
         let mut app = app(Scheme::Dark, tasks);
         render(&mut app, 132, 40);
 

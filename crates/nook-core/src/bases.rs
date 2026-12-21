@@ -15,7 +15,6 @@
 use std::path::Path;
 
 use crate::Error;
-use crate::event::{Event, RecordedEvent};
 use crate::git::git;
 use crate::task_git::TaskGit;
 
@@ -24,18 +23,10 @@ use crate::task_git::TaskGit;
 pub(crate) struct Bases(Vec<String>);
 
 impl Bases {
-    /// Reads `events`, which are those of one task.
-    pub(crate) fn read(events: &[RecordedEvent]) -> Self {
-        let mut named: Vec<String> = Vec::new();
-        for recorded in events {
-            if let Event::PullRequestObserved(status) = &recorded.event
-                && let Some(commit) = &status.base_commit
-                && !named.contains(commit)
-            {
-                named.push(commit.clone());
-            }
-        }
-        Self(named)
+    /// Adds the commit that GitHub named now, if it named one.
+    pub(crate) fn add(&mut self, named: Option<String>) {
+        self.0
+            .extend(named.filter(|commit| !self.0.contains(commit)));
     }
 
     /// Those that the repository `repo` has.
@@ -55,24 +46,21 @@ impl Bases {
     pub(crate) fn merged(&self, git: &TaskGit, start: &str) -> Result<String, Error> {
         let mut heads = vec!["HEAD"];
         let merging = ["rev-parse", "--verify", "--quiet", "MERGE_HEAD^{commit}"];
-        if git.find(&merging)?.is_some() {
+        if git.git(merging).succeeds()? {
             heads.push("MERGE_HEAD");
         }
         let mut newest = start.to_owned();
         for named in &self.0 {
-            if git.find(&["cat-file", "-e", named])?.is_none() {
+            if !git.git(["cat-file", "-e", named]).succeeds()? {
                 continue;
             }
             // The last commit that `named` and a merge of the heads have in common.
-            let mut args = vec!["merge-base", named];
-            args.extend(&heads);
-            let Some(common) = git.find(&args)? else {
+            let Some(common) = git.git(["merge-base", named]).args(&heads).line()? else {
                 continue;
             };
-            let common = common.trim();
-            let is_newer = ["merge-base", "--is-ancestor", &newest, common];
-            if git.find(&is_newer)?.is_some() {
-                common.clone_into(&mut newest);
+            let is_newer = ["merge-base", "--is-ancestor", &newest, &common];
+            if git.git(is_newer).succeeds()? {
+                newest = common;
             }
         }
         Ok(newest)
@@ -81,10 +69,10 @@ impl Bases {
 
 /// Whether the repository `repo` has `commit`.
 pub(crate) fn has_commit(repo: &Path, commit: &str) -> Result<bool, Error> {
-    git(repo, &["cat-file", "-e", commit]).map(|found| found.is_some())
+    git(repo, ["cat-file", "-e", commit]).succeeds()
 }
 
 /// Whether `commit` has `ancestor` in its history. The repository `repo` has both.
 pub(crate) fn is_ancestor(repo: &Path, ancestor: &str, commit: &str) -> Result<bool, Error> {
-    git(repo, &["merge-base", "--is-ancestor", ancestor, commit]).map(|found| found.is_some())
+    git(repo, ["merge-base", "--is-ancestor", ancestor, commit]).succeeds()
 }

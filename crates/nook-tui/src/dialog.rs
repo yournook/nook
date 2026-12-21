@@ -4,9 +4,8 @@ use std::time::SystemTime;
 
 use nook_core::event::{Signal, Subject};
 use nook_core::pull_request::{PullRequestState, PullRequestUnreachable};
-use nook_core::subscription::TaskOverview;
-use nook_core::task::TaskId;
 use nook_core::task::TaskState;
+use nook_core::task::{Task, TaskId};
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -57,15 +56,15 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let frame = frame_in(screen, app.layout, &space.link)?;
     let Standing { mark, hue, .. } = Standing::of(overview);
     let waiting = board.column(Group::NeedsYou);
-    let others_wait = waiting.iter().any(|&id| id != overview.task.id);
+    let others_wait = waiting.iter().any(|&id| id != overview.id);
     let head = Head {
         overview,
-        place: place_of(overview.task.id, mark, waiting, ui.look.motion),
+        place: place_of(overview.id, mark, waiting, ui.look.motion),
         run: None,
         hue,
         status: Status::of(overview, details, &space.looked, app.clock),
         status_hue: hue,
-        next: (others_wait && overview.task.state != TaskState::NeedsReview)
+        next: (others_wait && overview.state != TaskState::NeedsReview)
             .then(|| Button::new(KeyCode::Tab, "tab", "next task")),
     };
     let (mut body, last_row) = window(ui, screen, frame, &head, app.clock);
@@ -100,11 +99,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
 
 /// The buttons of `actions` for the last row, and of the conversation and of a merge that is
 /// not possible now if they are not large. The latter is where that of a possible one would be.
-fn small_buttons(
-    overview: &TaskOverview,
-    actions: &[Action],
-    others_are_large: bool,
-) -> Vec<Button> {
+fn small_buttons(overview: &Task, actions: &[Action], others_are_large: bool) -> Vec<Button> {
     let (talk, merge_waits) = if others_are_large {
         (None, None)
     } else {
@@ -120,7 +115,7 @@ fn small_buttons(
 
 /// Whether the pull request that Nook opened for the task is still open, or no
 /// answer of GitHub says it is not. A push goes to an open one only.
-fn pull_request_is_open(overview: &TaskOverview) -> bool {
+fn pull_request_is_open(overview: &Task) -> bool {
     let status = overview.pull_request_status.as_ref();
     status.is_none_or(|status| status.state == PullRequestState::Open)
 }
@@ -159,7 +154,7 @@ fn areas(body: Rect, layout: Layout) -> (Rect, Rect) {
 /// is not possible now, and for the page on GitHub if it `has_page`. The task has `reasons`
 /// things for the user.
 fn large_buttons(
-    overview: &TaskOverview,
+    overview: &Task,
     actions: &[Action],
     reasons: usize,
     has_page: bool,
@@ -239,7 +234,7 @@ fn keys_of(
 
 /// What the window of a task says above its parts.
 pub(crate) struct Head<'a> {
-    pub(crate) overview: &'a TaskOverview,
+    pub(crate) overview: &'a Task,
     /// What is before the title.
     pub(crate) place: String,
     /// Which run it is, if that is said.
@@ -283,7 +278,7 @@ fn top_line(ui: &mut Ui<'_>, frame: Rect, head: &Head<'_>, now: SystemTime) {
     let run = head
         .run
         .map_or(String::new(), |run| format!("run {run} · "));
-    let right = format!(" task {} · {run}{age} ", overview.task.id);
+    let right = format!(" task {} · {run}{age} ", overview.id);
     // The title keeps ten columns, and the line of the frame is seen around the rest.
     if row.width >= columns(&right) + 15 {
         row.take_right(1);

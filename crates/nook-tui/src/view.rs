@@ -5,8 +5,7 @@ use std::time::{Duration, SystemTime};
 
 use nook_core::event::CheckOutcome;
 use nook_core::status::UnfinishedState;
-use nook_core::subscription::TaskOverview;
-use nook_core::task::TaskId;
+use nook_core::task::{Task, TaskId};
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
@@ -465,12 +464,12 @@ fn draw_column(app: &mut App, ids: &[TaskId], group: Group, ui: &mut Ui<'_>, col
 }
 
 /// The box under the board with more of the chosen task.
-fn box_below(app: &App, overview: &TaskOverview, ui: &mut Ui<'_>, area: Rect) {
+fn box_below(app: &App, overview: &Task, ui: &mut Ui<'_>, area: Rect) {
     let theme = ui.theme();
     let hue = Standing::of(overview).hue;
     ui.fill(area, Hue::Panel);
     let room = usize::from(area.width).saturating_sub(6);
-    let heading = fit(&format!("{} {}", overview.task.id, title(overview)), room);
+    let heading = fit(&format!("{} {}", overview.id, title(overview)), room);
     let mut inner = ui.titled(area, (&THIN, theme.fg(hue)), (&heading, hue));
     inner.take_left(1);
     inner.take_right(2);
@@ -550,7 +549,7 @@ enum Place {
 
 /// The gates of the last run in the order they run. `results` can still be those from
 /// before the gate of `overview` began.
-fn gates_of<'a>(overview: &'a TaskOverview, results: &'a Results, motion: Motion) -> Vec<Gate<'a>> {
+fn gates_of<'a>(overview: &'a Task, results: &'a Results, motion: Motion) -> Vec<Gate<'a>> {
     let details = &results.details;
     let run = details.checked_run();
     let ended = { details.checks.iter() }
@@ -580,7 +579,7 @@ fn gates_of<'a>(overview: &'a TaskOverview, results: &'a Results, motion: Motion
             place: Place::Matters,
         }
     });
-    let waits = overview.task.waiting_check.as_ref().map(|check| Gate {
+    let waits = overview.waiting_check.as_ref().map(|check| Gate {
         mark: "·",
         name: &check.name,
         more: " waits".to_owned(),
@@ -619,7 +618,7 @@ fn gates_of<'a>(overview: &'a TaskOverview, results: &'a Results, motion: Motion
 /// The gates of the last run, and at the right how much the task changed. If there
 /// is no room for all gates, those that passed are counted, and then those that did not
 /// run.
-fn gates(overview: &TaskOverview, results: &Results, ui: &mut Ui<'_>, mut row: Rect) {
+fn gates(overview: &Task, results: &Results, ui: &mut Ui<'_>, mut row: Rect) {
     let theme = ui.theme();
     let details = &results.details;
     let dim = theme.fg(Hue::Dim);
@@ -751,12 +750,9 @@ fn list(app: &mut App, board: &Board, ui: &mut Ui<'_>, mut area: Rect) {
 }
 
 /// How wide the longest number and the longest age of `tasks` are.
-pub(crate) fn widths<'a>(
-    tasks: impl Iterator<Item = &'a TaskOverview>,
-    now: SystemTime,
-) -> (usize, usize) {
+pub(crate) fn widths<'a>(tasks: impl Iterator<Item = &'a Task>, now: SystemTime) -> (usize, usize) {
     tasks.fold((1, 2), |(id, longest), overview| {
-        let number = width(&overview.task.id.to_string());
+        let number = width(&overview.id.to_string());
         let age = width(&age(overview.state_since, now));
         (id.max(number), longest.max(age))
     })
@@ -778,7 +774,7 @@ pub(crate) fn more(above: usize, below: usize) -> String {
 fn task_row(
     ui: &mut Ui<'_>,
     area: Rect,
-    overview: &TaskOverview,
+    overview: &Task,
     chosen: bool,
     (id_width, age_width): (usize, usize),
     now: SystemTime,
@@ -811,7 +807,7 @@ fn task_row(
     let mark = ui.look.motion.symbol(mark);
     ui.put_next(&mut left, mark, theme.bold(hue));
     left.take_left(1);
-    let id = format!("{:>id_width$}", overview.task.id);
+    let id = format!("{:>id_width$}", overview.id);
     ui.put_next(&mut left, &id, dim);
     // The issue takes its room from the title of its row alone, so that the others
     // stay where they are. A line separates the two numbers, as on a card.
@@ -921,8 +917,7 @@ mod tests {
     use nook_core::protocol::{Response, Snapshot};
     use nook_core::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
     use nook_core::status::UnfinishedState;
-    use nook_core::subscription::TaskOverview;
-    use nook_core::task::TaskState;
+    use nook_core::task::{Task, TaskState};
 
     use ratatui::crossterm::event::{Event, KeyCode, KeyModifiers, MouseEvent, MouseEventKind};
     use ratatui::style::{Color, Modifier};
@@ -1186,7 +1181,7 @@ mod tests {
 
     /// The row of the gates in the box of the only task, on a screen without colors that
     /// is `width` columns wide.
-    fn gates_in_the_box((overview, results): (TaskOverview, Results), width: u16) -> String {
+    fn gates_in_the_box((overview, results): (Task, Results), width: u16) -> String {
         let mut app = app(Scheme::Plain, vec![overview]);
         render(&mut app, width, 34);
         app.settle_details();
@@ -1236,7 +1231,7 @@ mod tests {
         assert!(runs.starts_with(all), "{runs}");
 
         // Between two gates, all of them are still to come.
-        let between = TaskOverview {
+        let between = Task {
             running_check: None,
             ..third_gate_runs().0
         };
@@ -1253,7 +1248,7 @@ mod tests {
         results.details.runs = 2;
         let mut results = unfinished(results, &[("new", UnfinishedState::ToCome)]);
         results.details.unfinished_checks.extend(old);
-        let between = TaskOverview {
+        let between = Task {
             running_check: None,
             ..overview
         };
@@ -1389,11 +1384,11 @@ mod tests {
             TaskState::Failed,
             TaskState::Passed,
         ];
-        let titled = |(id, state)| TaskOverview {
+        let titled = |(id, state)| Task {
             prompt: Some("Fix the crash!".to_owned()),
             ..task(id, state, "recorded", 1)
         };
-        let all: Vec<TaskOverview> = (1..).zip(states).map(titled).collect();
+        let all: Vec<Task> = (1..).zip(states).map(titled).collect();
         for width in 100..=160 {
             // With a queue, and with that column folded.
             for tasks in [&all[..], &all[1..]] {
@@ -1513,7 +1508,7 @@ mod tests {
 
     #[test]
     fn a_column_that_does_not_fit_counts_the_cards_above_and_below() {
-        let tasks: Vec<TaskOverview> = (1..=12)
+        let tasks: Vec<Task> = (1..=12)
             .map(|id| task(id, TaskState::Failed, "a", 1))
             .collect();
         let mut app = app(Scheme::Plain, tasks);
@@ -1554,7 +1549,7 @@ mod tests {
     }
 
     /// Text that tries to change the screen, and text that is hard to measure.
-    fn hostile() -> Vec<TaskOverview> {
+    fn hostile() -> Vec<Task> {
         let escapes = "evil\u{1b}[2J\u{1b}]0;title\u{7}\u{202e}reversed\u{2066}\r\n\u{0}\u{7f}\u{85}\u{9b}31m";
         let wide = "検索結果を新しい順に並べ替える 👨\u{200d}👩\u{200d}👧 ที่นี่ हिन्दी e\u{301}";
         let huge = "x".repeat(1 << 20);
@@ -1572,7 +1567,7 @@ mod tests {
             TaskState::Merged,
         ];
         let prompts = [escapes, wide, &huge, "\n\n", escapes];
-        let mut all: Vec<TaskOverview> = states
+        let mut all: Vec<Task> = states
             .into_iter()
             .enumerate()
             .map(|(index, state)| {
@@ -1583,7 +1578,7 @@ mod tests {
                     index as u64 * 4000,
                 );
                 overview.prompt = Some(prompts[index % prompts.len()].to_owned());
-                overview.task.branch = escapes.to_owned();
+                overview.branch = escapes.to_owned();
                 if state == TaskState::Verifying {
                     overview.running_check = Some(CheckStarted {
                         name: escapes.to_owned(),

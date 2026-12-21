@@ -35,7 +35,7 @@ impl EventStore {
         id: TaskId,
         prompted: AgentPrompted,
     ) -> Result<(), Error> {
-        self.record(id, &Event::AgentPrompted(prompted))
+        self.record(id, Event::AgentPrompted(prompted))
     }
 }
 

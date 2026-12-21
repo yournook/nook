@@ -160,7 +160,7 @@ impl Fixture {
         task
     }
 
-    fn clean(&mut self, task: &Task) -> Result<worktree::Cleaned, Error> {
+    fn clean(&mut self, task: &Task) -> Result<worktree::Ended<Outcome>, Error> {
         let base = self.base();
         let lock = self.lock();
         worktree::clean(&mut self.store, &lock, self.repo.path(), task.id, &base)

@@ -5,6 +5,7 @@ use super::*;
 use crate::Error;
 use crate::event::Verdict;
 use crate::fix::{Fault, FixPlan};
+use crate::scheduler::{NewTask, Work};
 
 const NOTHING_TO_FIX: &str = "there is nothing left to fix about task 1, so no agent was started";
 
@@ -96,7 +97,7 @@ async fn one_plan_has_everything_that_is_wrong_and_what_belongs_to_it() {
     }
     assert!(!plan.prompt.contains("Delete"), "{}", plan.prompt);
     assert!(!plan.prompt.contains("was cut"), "{}", plan.prompt);
-    assert_eq!(fixture.task().task.state, TaskState::Passed);
+    assert_eq!(fixture.task().state, TaskState::Passed);
 
     // One fix is for all of it, and can merge what Nook fetched.
     let script = format!("git merge -q {theirs} || true; echo ours > code; git commit -qam Merge");
@@ -297,7 +298,7 @@ async fn a_task_that_the_user_rejected_has_nothing_to_fix() {
         .scheduler
         .decide(project(), id(1), None, rejected)
         .await;
-    assert_eq!(decided.unwrap().task.state, TaskState::Failed);
+    assert_eq!(decided.unwrap().0.state, TaskState::Failed);
 
     assert!(!fixture.task().can_be_fixed());
     let plan = fixture.plan().await;
@@ -313,7 +314,7 @@ async fn a_blank_prompt_is_refused() {
     let refused = fixture.fix(check_failed(), " \n").await;
 
     assert_eq!(refused.unwrap_err().to_string(), "the prompt is empty");
-    assert_eq!(fixture.task().task.state, TaskState::Passed);
+    assert_eq!(fixture.task().state, TaskState::Passed);
 }
 
 #[tokio::test]
@@ -325,7 +326,7 @@ async fn a_fix_waits_for_a_slot() {
     let waits = wait_while(&format!("[ ! -e '{}' ]", gate.display()));
     for _ in 0..10 {
         let scheduler = &fixture.scheduler;
-        let requested = scheduler.request(project(), None, None, Vec::new(), waits.clone());
+        let requested = scheduler.request(NewTask::new(project(), Work::Prompt(waits.clone())));
         requested.await.unwrap();
     }
 
@@ -351,7 +352,7 @@ async fn only_a_task_that_was_done_again_after_the_close_may_go_to_another_pull_
     let is_left = |fixture: &Fixture| {
         let store = fixture.store();
         let task = store.task(id(1)).unwrap();
-        crate::pull_request::is_left_to_nook(&task, &store.events(id(1)).unwrap())
+        crate::pull_request::is_left_to_nook(&task, &store.history(id(1)).unwrap())
     };
     fixture.github.close(1);
     fixture

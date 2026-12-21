@@ -13,12 +13,12 @@ pub(crate) mod event;
 use std::io;
 
 use crate::Error;
-use crate::event::{Event, ProcessGroupStarted, StateChanged, current_run};
+use crate::event::{ProcessGroupStarted, StateChanged};
 use crate::paths::NookDir;
 use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
 use crate::supervisor::{GRACE, ProcessGroup, terminate};
-use crate::task::{Task, TaskState};
+use crate::task::Task;
 use crate::task_log;
 use crate::transition::Trigger;
 
@@ -57,7 +57,7 @@ pub fn boot_id() -> io::Result<String> {
 struct Orphans {
     project: ProjectName,
     store: EventStore,
-    tasks: Vec<(Task, u32)>,
+    tasks: Vec<Task>,
 }
 
 /// Stops the process groups of the tasks that an earlier daemon left active
@@ -110,9 +110,9 @@ pub(crate) async fn recover(nook: &NookDir) -> Result<(), Error> {
         tasks,
     } in orphans
     {
-        for (task, run) in tasks {
+        for task in tasks {
             let logs = nook.task_logs(&project, task.id);
-            task_log::trim_existing(&task_log::run_dir(&logs, run));
+            task_log::trim_existing(&task_log::run_dir(&logs, task.runs));
             // Usually gone already. A task that had none is no failure either.
             let _ = std::fs::remove_file(nook.task_index(&project, task.id));
             let _ = std::fs::remove_file(nook.changes_index(&project, task.id));
@@ -147,34 +147,19 @@ fn find_orphans(
 ) -> Result<(Orphans, Vec<u32>), Error> {
     let store = EventStore::open(nook, project)?;
     let mut tasks = store.tasks()?;
-    tasks.retain(|task| {
-        matches!(
-            task.state,
-            TaskState::Preparing | TaskState::Running | TaskState::Verifying
-        )
-    });
+    tasks.retain(|task| task.state.is_active());
     let mut pgids = Vec::new();
-    let mut with_runs = Vec::new();
-    for task in tasks {
-        let events = store.events(task.id)?;
-        let last_group = events
-            .iter()
-            .rev()
-            .find_map(|recorded| match &recorded.event {
-                Event::ProcessGroupStarted(started) => Some(started),
-                _ => None,
-            });
-        if let Some(ProcessGroupStarted { pgid, boot_id }) = last_group
+    for task in &tasks {
+        if let Some(ProcessGroupStarted { pgid, boot_id }) = store.history(task.id)?.process_group
             && boot == Some(boot_id.as_str())
         {
-            pgids.push(*pgid);
+            pgids.push(pgid);
         }
-        with_runs.push((task, current_run(&events)));
     }
     let orphans = Orphans {
         project: project.clone(),
         store,
-        tasks: with_runs,
+        tasks,
     };
     Ok((orphans, pgids))
 }

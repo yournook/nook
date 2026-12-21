@@ -8,16 +8,16 @@
 //! The settings of the worktree and those that the repository shares with it are not
 //! covered here: [`refs`](crate::refs) compares them.
 
+use std::ffi::OsStr;
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::{ErrorKind, Read as _};
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use rustix::fs::OFlags;
 
 use crate::Error;
-use crate::git::{self, PATCH_OPTIONS, untracked_path};
+use crate::git::{Git, Hooks, PATCH_OPTIONS, PATCH_SETTINGS, git, listed, untracked_path};
 use crate::task::TaskId;
 
 /// How many changed files an error names.
@@ -72,14 +72,10 @@ impl TaskGit {
     ///
     /// Fails if `worktree` is in no repository or a file of it cannot be read.
     pub fn open(worktree: &Path, index: PathBuf) -> Result<Self, Error> {
-        let dir = |which| {
-            let args = ["rev-parse", "--path-format=absolute", which];
-            git::run_git(worktree, &args).map(|path| PathBuf::from(path.trim_end_matches('\n')))
-        };
         let git = Self {
             worktree: worktree.to_path_buf(),
-            git_dir: dir("--git-dir")?,
-            common_dir: dir("--git-common-dir")?,
+            git_dir: dir_of(worktree, "--git-dir")?,
+            common_dir: dir_of(worktree, "--git-common-dir")?,
             index,
             objects: None,
             filled_in: Vec::new(),
@@ -107,19 +103,13 @@ impl TaskGit {
     /// run, and if a file of the Git directory cannot be read.
     pub fn reopen(id: TaskId, repo: &Path, worktree: &Path, index: PathBuf) -> Result<Self, Error> {
         let gone = || worktree_gone(id, worktree);
-        let dir = |dir: &Path, which| {
-            let args = ["rev-parse", "--path-format=absolute", which];
-            git::run_git(dir, &args).map(|path| PathBuf::from(path.trim_end_matches('\n')))
-        };
         if !worktree.is_dir() {
             return Err(gone());
         }
-        let (git_dir, common_dir) = (
-            dir(worktree, "--git-dir")?,
-            dir(worktree, "--git-common-dir")?,
-        );
+        let git_dir = dir_of(worktree, "--git-dir")?;
+        let common_dir = dir_of(worktree, "--git-common-dir")?;
         let canonical = |path: &Path| path.canonicalize().map_err(|_| gone());
-        let repository = canonical(&dir(repo, "--git-common-dir")?)?;
+        let repository = canonical(&dir_of(repo, "--git-common-dir")?)?;
         let common = canonical(&common_dir)?;
         let own = canonical(&git_dir)?;
         if common != repository || own.parent() != Some(common.join("worktrees").as_path()) {
@@ -144,14 +134,14 @@ impl TaskGit {
     /// and cannot tell without this whether an empty one was ever filled in.
     pub(crate) fn remember_submodules(&mut self) -> Result<(), Error> {
         let args = ["ls-tree", "-r", "-z", "--full-tree", "HEAD"];
-        let mut entries = self.run(&args)?;
+        let mut entries = self.git(args).text()?;
         let mut found = vec![PathBuf::new()];
         let mut searched = 0;
         while let Some(repository) = found.get(searched).cloned() {
             if searched > 0 {
                 // One in which nothing is checked out has no submodules either.
                 let dir = self.worktree.join(&repository);
-                entries = git::run_git(&dir, &args).unwrap_or_default();
+                entries = git(&dir, args).text().unwrap_or_default();
             }
             searched += 1;
             let submodules = gitlinks(&entries).map(|(path, _)| repository.join(path));
@@ -166,9 +156,7 @@ impl TaskGit {
 
     /// Fails unless `branch` is checked out in the worktree.
     pub(crate) fn ensure_on_branch(&self, branch: &str) -> Result<(), Error> {
-        let head = self
-            .find(&["symbolic-ref", "--quiet", "HEAD"])?
-            .map(|head| head.trim().to_owned());
+        let head = self.git(["symbolic-ref", "--quiet", "HEAD"]).line()?;
         if head.as_deref() == Some(&format!("refs/heads/{branch}")) {
             return Ok(());
         }
@@ -178,15 +166,9 @@ impl TaskGit {
         )))
     }
 
-    /// Runs git and returns its standard output.
-    pub(crate) fn run(&self, args: &[&str]) -> Result<String, Error> {
-        git::output_of(args, self.command(&self.worktree, &self.index, args))
-    }
-
-    /// Like [`run`](Self::run), but returns `None` when git exits with status 1.
-    pub(crate) fn find(&self, args: &[&str]) -> Result<Option<String>, Error> {
-        git::found(args, self.command(&self.worktree, &self.index, args))
-            .map(|output| output.map(|bytes| String::from_utf8_lossy(&bytes).into_owned()))
+    /// Git in the worktree with `args`.
+    pub(crate) fn git(&self, args: impl IntoIterator<Item: AsRef<OsStr>>) -> Git {
+        self.git_in(&self.worktree, &self.index, args)
     }
 
     /// What changed between `base_commit` and `commit`, as a patch that
@@ -199,44 +181,35 @@ impl TaskGit {
     /// from `base_commit`, so that the agent cannot hide the lines of a file.
     /// Git before 2.41 reads them from the worktree instead.
     pub(crate) fn diff(&self, base_commit: &str, commit: &str) -> Result<Vec<u8>, Error> {
-        let mut args = vec![
-            "-c",
-            "core.quotePath=true",
-            "-c",
-            "core.attributesFile=/dev/null",
-            "-c",
-            "diff.suppressBlankEmpty=false",
-            "diff-tree",
-        ];
-        args.extend(PATCH_OPTIONS);
-        args.extend(["--binary", "--full-index", base_commit, commit]);
-        let mut command = self.command(&self.worktree, &self.index, &args);
-        command.env("GIT_ATTR_SOURCE", base_commit);
-        git::bytes_of(&args, command)
+        self.git(["-c", "core.quotePath=true"])
+            .args(PATCH_SETTINGS)
+            .args(["diff-tree"])
+            .args(PATCH_OPTIONS)
+            .args(["--binary", "--full-index", base_commit, commit])
+            .attributes_from(base_commit)
+            .bytes()
     }
 
     /// The content of the blob `id`, of which at most `limit` bytes are read.
     pub(crate) fn blob(&self, id: &str, limit: usize) -> Result<Vec<u8>, Error> {
-        let args = ["cat-file", "blob", id];
-        let command = self.command(&self.worktree, &self.index, &args);
-        git::bytes_up_to(limit, &args, command)
+        self.git(["cat-file", "blob", id]).bytes_up_to(limit)
     }
 
     /// Fills the index with `commit`. Entries that stay the same keep what is
     /// known about their files.
     pub(crate) fn read(&self, commit: &str) -> Result<(), Error> {
-        self.run(&["read-tree", "--reset", commit]).map(drop)
+        self.git(["read-tree", "--reset", commit]).run()
     }
 
     /// The commit that is checked out.
     pub(crate) fn head(&self) -> Result<String, Error> {
-        let head = self.run(&["rev-parse", "HEAD"])?;
+        let head = self.git(["rev-parse", "HEAD"]).text()?;
         Ok(head.trim().to_owned())
     }
 
     /// Whether the index has a submodule.
     pub(crate) fn has_submodules(&self) -> Result<bool, Error> {
-        let entries = self.run(&["ls-files", "--stage", "-z"])?;
+        let entries = self.git(["ls-files", "--stage", "-z"]).text()?;
         Ok(gitlinks(&entries).next().is_some())
     }
 
@@ -262,9 +235,9 @@ impl TaskGit {
     pub(crate) fn leave_out(&self, prepared: &[PathBuf]) -> Result<(), Error> {
         for path in prepared {
             let path = path.to_str().ok_or_else(|| Error::non_utf8_path(path))?;
-            let tracked = self.run(&["ls-tree", "HEAD", "--", path])?;
+            let tracked = self.git(["ls-tree", "HEAD", "--", path]).bytes()?;
             if tracked.is_empty() {
-                self.run(&[
+                self.git([
                     "--literal-pathspecs",
                     "rm",
                     "--cached",
@@ -274,7 +247,8 @@ impl TaskGit {
                     "--ignore-unmatch",
                     "--",
                     path,
-                ])?;
+                ])
+                .run()?;
             }
         }
         Ok(())
@@ -297,17 +271,16 @@ impl TaskGit {
             .map_err(|error| file_error(&objects, &error))?;
         let kept = (|| {
             self.read("HEAD")?;
-            let run = |args: &[&str]| {
-                let mut command = self.command(&self.worktree, &self.index, args);
-                let repository = alternate(&self.common_dir.join("objects"));
-                command
+            let repository = alternate(&self.common_dir.join("objects"));
+            let git = |args: &[&str]| {
+                self.git(args)
                     .env("GIT_OBJECT_DIRECTORY", &objects)
-                    .env(ALTERNATES, repository);
-                git::output_of(args, command)
+                    .env(ALTERNATES, &repository)
             };
-            run(&["add", "--all"])?;
+            git(&["add", "--all"]).run()?;
             self.leave_out(prepared)?;
-            run(&["write-tree"]).map(|tree| tree.trim().to_owned())
+            let tree = git(&["write-tree"]).text()?;
+            Ok(tree.trim().to_owned())
         })();
         if kept.is_ok() {
             self.objects = Some(objects);
@@ -331,39 +304,24 @@ impl TaskGit {
             return Ok(Vec::new());
         }
         let threshold = format!("core.bigFileThreshold={max_file}");
-        let mut args = vec![
-            "--literal-pathspecs",
-            "-c",
-            "core.quotePath=false",
-            "-c",
-            "core.attributesFile=/dev/null",
-            "-c",
-            "diff.suppressBlankEmpty=false",
-            "-c",
-            &threshold,
-            "diff-files",
-        ];
-        args.extend(PATCH_OPTIONS);
-        // The last one counts. Git would run in a submodule with its settings.
-        args.extend(["--ignore-submodules=dirty", "--"]);
-        args.extend(paths);
-        let mut command = self.command(&self.worktree, &self.index, &args);
-        command.env("GIT_ATTR_SOURCE", start);
-        git::bytes_up_to(limit, &args, command)
+        self.git(["--literal-pathspecs", "-c", "core.quotePath=false"])
+            .args(PATCH_SETTINGS)
+            .args(["-c", &threshold, "diff-files"])
+            .args(PATCH_OPTIONS)
+            // The last one counts. Git would run in a submodule with its settings.
+            .args(["--ignore-submodules=dirty", "--"])
+            .args(paths)
+            .attributes_from(start)
+            .bytes_up_to(limit)
     }
 
     /// The paths of the files that are not as in `commit`, which the index has to
     /// hold. It can also be a tree. As for [`diff`](Self::diff), the attributes come
     /// from `commit`.
     pub(crate) fn paths_that_differ(&self, commit: &str) -> Result<Differing, Error> {
-        let command = |args: &[&str]| {
-            let mut command = self.command(&self.worktree, &self.index, args);
-            command.env("GIT_ATTR_SOURCE", commit);
-            command
-        };
+        let git = |args: &[&str]| self.git(args).attributes_from(commit);
         // Reads the files. Exits with status 1 if one of them differs.
-        let refresh = ["update-index", "-q", "--refresh"];
-        git::found(&refresh, command(&refresh))?;
+        git(&["update-index", "-q", "--refresh"]).find()?;
         let differs = [
             "diff-files",
             "--name-only",
@@ -373,14 +331,9 @@ impl TaskGit {
             "--ignore-submodules=dirty",
         ];
         let new = ["ls-files", "--others", "--exclude-standard", "-z"];
-        let paths = |args: &[&str]| {
-            let output = git::output_of(args, command(args))?;
-            let paths = output.split_terminator('\0').map(str::to_owned);
-            Ok::<_, Error>(paths.collect())
-        };
         Ok(Differing {
-            tracked: paths(&differs)?,
-            new: paths(&new)?,
+            tracked: git(&differs).entries()?,
+            new: git(&new).entries()?,
         })
     }
 
@@ -398,9 +351,11 @@ impl TaskGit {
     /// Fails if a commit of another repository is in the index and not in
     /// `base_commit`. The task branch would name it, but nothing would have it.
     pub(crate) fn refuse_new_repositories(&self, base_commit: &str) -> Result<(), Error> {
-        let known = self.run(&["ls-tree", "-r", "-z", "--full-tree", base_commit])?;
+        let known = self
+            .git(["ls-tree", "-r", "-z", "--full-tree", base_commit])
+            .text()?;
         let known: Vec<&str> = gitlinks(&known).map(|(path, _)| path).collect();
-        let entries = self.run(&["ls-files", "--stage", "-z"])?;
+        let entries = self.git(["ls-files", "--stage", "-z"]).text()?;
         match gitlinks(&entries).find(|(path, _)| !known.contains(path)) {
             Some((path, _)) => Err(Error::other(format!(
                 "{path} is a git repository of its own, so its files would not be in the commit; \
@@ -434,17 +389,14 @@ impl TaskGit {
                 "--ignore-submodules=dirty",
                 "--no-renames",
             ];
-            let mut command = self.command(&self.worktree, &self.index, &args);
-            command.env("GIT_ATTR_SOURCE", commit);
-            let status = git::output_of(&args, command)?;
+            let status = self.git(args).attributes_from(commit).entries()?;
             let is_prepared = |path: &Path| prepared.iter().any(|entry| path.starts_with(entry));
             changes.extend(
                 status
-                    .split_terminator('\0')
-                    .filter(|record| !untracked_path(record).is_some_and(is_prepared))
-                    .map(str::to_owned),
+                    .into_iter()
+                    .filter(|record| !untracked_path(record).is_some_and(is_prepared)),
             );
-            let entries = self.run(&["ls-files", "--stage", "-z"])?;
+            let entries = self.git(["ls-files", "--stage", "-z"]).text()?;
             for (path, commit) in gitlinks(&entries) {
                 self.compare_submodule(Path::new(path), commit, &mut changes)?;
             }
@@ -459,15 +411,10 @@ impl TaskGit {
         if hidden > 0 {
             changes.push(format!("and {hidden} more"));
         }
-        // A path may contain control characters, even a newline.
-        let changes: Vec<String> = changes
-            .iter()
-            .map(|change| change.replace(char::is_control, "?"))
-            .collect();
         Err(Error::other(format!(
             "the worktree does not match the commit {commit}, so a result would not belong to it \
              (ignore the files that a check writes):\n{}",
-            changes.join("\n")
+            listed(&changes)
         )))
     }
 
@@ -503,31 +450,28 @@ impl TaskGit {
             "--git-path",
             "objects",
         ];
-        let objects = git::run_git(&dir, &args)?;
+        let objects = git(&dir, args).path()?;
         let index = self.index.with_extension("submodule");
-        let command = |args: &[&str]| {
-            let mut command = self.command(&dir, &index, args);
-            command
-                .env(ALTERNATES, objects.trim_end_matches('\n'))
-                .env("GIT_ATTR_SOURCE", commit);
-            command
+        let git = |args: &[&str]| {
+            self.git_in(&dir, &index, args)
+                .env(ALTERNATES, alternate(&objects))
+                .attributes_from(commit)
         };
-        let run = |args: &[&str]| git::output_of(args, command(args));
         remove(&index)?;
         let found = (|| {
-            run(&["read-tree", commit])?;
+            git(&["read-tree", commit]).run()?;
             // Reads the files. Exits with status 1 if one of them differs.
-            let refresh = ["update-index", "-q", "--refresh"];
-            git::found(&refresh, command(&refresh))?;
-            let modified = run(&["diff-files", "--name-only", "-z"])?;
-            let untracked = run(&["ls-files", "--others", "--exclude-standard", "-z"])?;
-            let entries = run(&["ls-files", "--stage", "-z"])?;
+            git(&["update-index", "-q", "--refresh"]).find()?;
+            let modified = git(&["diff-files", "--name-only", "-z"]).entries()?;
+            let new = ["ls-files", "--others", "--exclude-standard", "-z"];
+            let untracked = git(&new).entries()?;
+            let entries = git(&["ls-files", "--stage", "-z"]).text()?;
             Ok::<_, Error>((modified, untracked, entries))
         })();
         remove(&index)?;
         let (modified, untracked, entries) = found?;
         for (kind, paths) in [(" M", modified), ("??", untracked)] {
-            for changed in paths.split_terminator('\0') {
+            for changed in paths {
                 changes.push(format!("{kind} {}", path.join(changed).display()));
             }
         }
@@ -537,24 +481,32 @@ impl TaskGit {
         Ok(())
     }
 
-    fn command(&self, worktree: &Path, index: &Path, args: &[&str]) -> Command {
-        let mut command = git::command(worktree);
-        command
+    /// Git with `args` on the files in `worktree`, which is that of the task or a
+    /// submodule in it, and with the index `index`.
+    fn git_in(
+        &self,
+        worktree: &Path,
+        index: &Path,
+        args: impl IntoIterator<Item: AsRef<OsStr>>,
+    ) -> Git {
+        let git = Git::new(Hooks::Off, None, worktree)
             .env("GIT_DIR", &self.git_dir)
             .env("GIT_COMMON_DIR", &self.common_dir)
             .env("GIT_WORK_TREE", worktree)
             .env("GIT_INDEX_FILE", index)
             // The index must be one file, and the files must be read again if Git can
             // tell that anything about them changed.
-            .args(["-c", "core.splitIndex=false"])
-            .args(["-c", "core.untrackedCache=false"])
-            .args(["-c", "core.trustctime=true"])
-            .args(["-c", "core.checkStat=default"])
+            .settings(&[
+                "core.splitIndex=false",
+                "core.untrackedCache=false",
+                "core.trustctime=true",
+                "core.checkStat=default",
+            ])
             .args(args);
-        if let Some(objects) = &self.objects {
-            command.env(ALTERNATES, alternate(objects));
+        match &self.objects {
+            Some(objects) => git.env(ALTERNATES, alternate(objects)),
+            None => git,
         }
-        command
     }
 }
 
@@ -567,6 +519,11 @@ impl Drop for TaskGit {
             tracing::warn!(%error, "could not delete the files from before a conversation");
         }
     }
+}
+
+/// The Git directory of `dir` that `which` names, an option of `git rev-parse`.
+pub(crate) fn dir_of(dir: &Path, which: &str) -> Result<PathBuf, Error> {
+    git(dir, ["rev-parse", "--path-format=absolute", which]).path()
 }
 
 /// The paths and commits of other repositories in the output of `git ls-files

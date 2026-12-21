@@ -39,15 +39,13 @@
 //! Keys nook does not know are kept as they are, so a registry written by a
 //! newer nook can still be read and updated by an older one.
 
-pub(crate) mod protocol;
-
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::fmt;
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::fs;
+use std::io;
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -57,9 +55,10 @@ use serde::{Deserialize, Deserializer, Serialize};
 use toml::Table;
 
 use crate::Error;
-use crate::git;
+use crate::git::git;
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
+use crate::private;
 
 const MAX_NAME_LEN: usize = 64;
 /// The name of a project that has no usable name of its own.
@@ -319,10 +318,10 @@ impl Registry {
         let done = change(&mut after)?;
         if after != before {
             let path = nook.projects_file();
-            let text = toml::to_string(&after).map_err(|source| {
-                Error::failed(format!("could not write {}", path.display()), source)
-            })?;
-            write_atomically(&path, text.as_bytes())?;
+            let what = || format!("could not write {}", path.display());
+            let text = toml::to_string(&after).map_err(|source| Error::failed(what(), source))?;
+            private::replace(&path, text.as_bytes())
+                .map_err(|source| Error::failed(what(), source))?;
         }
         Ok(done)
     }
@@ -676,7 +675,7 @@ pub fn relocate(nook: &NookDir, name: &ProjectName, dir: &Path) -> Result<Reloca
         // repeated.
         if !project.git_dir.exists() {
             let _lock = ProjectLock::acquire(&nook.project_lock(name))?;
-            let output = git::run(&git_dir, &["worktree", "repair"])?;
+            let output = git(&git_dir, ["worktree", "repair"]).output()?;
             if !output.status.success() {
                 unrepaired = Some(String::from_utf8_lossy(&output.stderr).trim().to_owned());
             }
@@ -761,30 +760,6 @@ fn random_suffix() -> String {
     (0..SUFFIX_LEN).map(|_| fastrand::digit(36)).collect()
 }
 
-/// Replaces `path` with `contents` through a temporary file and a rename,
-/// then syncs the directory so that the rename survives a crash.
-fn write_atomically(path: &Path, contents: &[u8]) -> Result<(), Error> {
-    let write_error = |source| Error::failed(format!("could not write {}", path.display()), source);
-    let temp = path.with_extension("toml.tmp");
-    let mut file = OpenOptions::new()
-        .create(true)
-        .write(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&temp)
-        .map_err(write_error)?;
-    file.write_all(contents)
-        .and_then(|()| file.sync_all())
-        .and_then(|()| fs::rename(&temp, path))
-        .map_err(write_error)?;
-    if let Some(parent) = path.parent() {
-        File::open(parent)
-            .and_then(|dir| dir.sync_all())
-            .map_err(write_error)?;
-    }
-    Ok(())
-}
-
 /// Returns the canonical Git directory shared by all worktrees of the
 /// repository that contains `dir`.
 ///
@@ -801,8 +776,9 @@ pub fn find_repository(dir: &Path) -> Result<PathBuf, Error> {
         )));
     }
     let args = ["rev-parse", "--git-common-dir", "--is-bare-repository"];
-    let unexpected = |detail: String| Error::git(&args.join(" "), detail);
-    let output = git::run(dir, &args)?;
+    let mut find = git(dir, args);
+    let output = find.output()?;
+    let unexpected = |detail: String| find.failed(detail);
     if !output.status.success() {
         let detail = String::from_utf8_lossy(&output.stderr).trim().to_owned();
         // The message git prints when no repository is found while searching
@@ -841,12 +817,8 @@ pub fn find_repository(dir: &Path) -> Result<PathBuf, Error> {
 /// working tree, for example in `.git`.
 pub fn worktree_root(dir: &Path) -> Result<PathBuf, Error> {
     find_repository(dir)?;
-    let args = ["rev-parse", "--show-toplevel"];
-    let output = git::run(dir, &args)?;
-    if !output.status.success() {
-        return Err(git::failure(&args, &output.stderr));
-    }
-    let root = output.stdout.strip_suffix(b"\n").unwrap_or(&output.stdout);
+    let printed = git(dir, ["rev-parse", "--show-toplevel"]).bytes()?;
+    let root = printed.strip_suffix(b"\n").unwrap_or(&printed);
     Ok(PathBuf::from(OsStr::from_bytes(root)))
 }
 
@@ -1941,7 +1913,10 @@ mod tests {
         assert_eq!(seen, before);
         let after = std::fs::read_to_string(nook.projects_file()).unwrap();
         assert!(after.contains("Shop"), "{after}");
-        assert!(!nook.projects_file().with_extension("toml.tmp").exists());
+        let left = std::fs::read_dir(nook.root()).unwrap();
+        let mut left: Vec<_> = left.map(|entry| entry.unwrap().file_name()).collect();
+        left.sort();
+        assert_eq!(left, ["projects.toml", "projects.toml.lock"]);
     }
 
     #[test]

@@ -16,7 +16,7 @@ use nook_core::config::load_project;
 use nook_core::init::{self, Initialized};
 use nook_core::paths::NookDir;
 use nook_core::project::{self, DisplayName, Project, ProjectName, Registration, Registry};
-use nook_core::protocol::{RemoveProject, Request, Response};
+use nook_core::protocol::{Request, Response};
 use nook_core::repositories;
 use nook_core::task::TaskId;
 
@@ -228,7 +228,7 @@ pub(crate) fn change_projects(nook: &NookDir, work: Work) -> Result<Changed, Str
             None
         }
         Work::Remove(project) => {
-            match send(nook, &Request::RemoveProject(RemoveProject { project })).map_err(said)? {
+            match send(nook, &Request::RemoveProject { project }).map_err(said)? {
                 Response::ProjectRemoved => {}
                 other => return Err(unexpected(other).to_string()),
             }

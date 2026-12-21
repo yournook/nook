@@ -3,14 +3,13 @@
 use std::fmt;
 use std::time::Duration;
 
-use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::config::OnFail;
 use crate::event::{Event, millis};
 use crate::project::ProjectName;
-use crate::store::{EventStore, to_json};
+use crate::store::EventStore;
 use crate::task::TaskId;
 
 /// The data of [`Event::CheckResult`]. A check finished.
@@ -149,24 +148,6 @@ pub enum CheckOutcome {
     TimedOut,
 }
 
-/// Says which check of task `id` runs or waits now, if one does.
-pub(crate) fn set_check(
-    conn: &Connection,
-    id: TaskId,
-    running: Option<&CheckStarted>,
-    waiting: Option<&CheckWaiting>,
-) -> rusqlite::Result<()> {
-    conn.execute(
-        "UPDATE tasks SET running_check = ?2, waiting_check = ?3 WHERE id = ?1",
-        params![
-            id,
-            running.map(to_json).transpose()?,
-            waiting.map(to_json).transpose()?,
-        ],
-    )?;
-    Ok(())
-}
-
 impl EventStore {
     /// Records which checks the run of a task is to have.
     ///
@@ -178,7 +159,7 @@ impl EventStore {
         id: TaskId,
         planned: ChecksPlanned,
     ) -> Result<(), Error> {
-        self.record(id, &Event::ChecksPlanned(planned))
+        self.record(id, Event::ChecksPlanned(planned))
     }
 
     /// Records that a check is about to run.
@@ -187,7 +168,7 @@ impl EventStore {
     ///
     /// Fails if there is no such task or SQLite fails.
     pub fn record_check_started(&mut self, id: TaskId, started: CheckStarted) -> Result<(), Error> {
-        self.record(id, &Event::CheckStarted(started))
+        self.record(id, Event::CheckStarted(started))
     }
 
     /// Records that a check waits for that of another task.
@@ -196,7 +177,7 @@ impl EventStore {
     ///
     /// Fails if there is no such task or SQLite fails.
     pub fn record_check_waiting(&mut self, id: TaskId, waiting: CheckWaiting) -> Result<(), Error> {
-        self.record(id, &Event::CheckWaiting(waiting))
+        self.record(id, Event::CheckWaiting(waiting))
     }
 
     /// Records the result of a check.
@@ -205,7 +186,7 @@ impl EventStore {
     ///
     /// Fails if there is no such task or SQLite fails.
     pub fn record_check(&mut self, id: TaskId, result: CheckResult) -> Result<(), Error> {
-        self.record(id, &Event::CheckResult(result))
+        self.record(id, Event::CheckResult(result))
     }
 }
 

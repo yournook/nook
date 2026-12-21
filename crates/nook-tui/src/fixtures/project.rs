@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 
 use nook_core::protocol::{Response, Snapshot};
-use nook_core::subscription::{Slots, TaskOverview};
-use nook_core::task::TaskState;
+use nook_core::subscription::Slots;
+use nook_core::task::{Task, TaskState};
 
 use super::*;
 use crate::app::{App, Update};
@@ -13,7 +13,7 @@ use crate::theme::{Depth, Scheme, Theme};
 
 /// An app that follows several projects, `(name, label, tasks)` for each, in this
 /// order, with the first one shown. Each has its tasks as after a snapshot.
-pub(crate) fn projects_app(scheme: Scheme, projects: &[(&str, &str, Vec<TaskOverview>)]) -> App {
+pub(crate) fn projects_app(scheme: Scheme, projects: &[(&str, &str, Vec<Task>)]) -> App {
     let mut spaces = Spaces::new();
     for (name, label, _) in projects {
         spaces.insert(&project(name), (*label).to_owned());

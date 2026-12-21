@@ -2,8 +2,7 @@
 
 use nook_core::config::{OnFail, RiskLevel};
 use nook_core::event::{MatchedRiskRule, Risk, Signal, SignalKind, Subject};
-use nook_core::subscription::TaskOverview;
-use nook_core::task::TaskState;
+use nook_core::task::{Task, TaskState};
 
 use super::*;
 use crate::reader::Results;
@@ -24,8 +23,8 @@ pub(crate) fn file(path: &str) -> Subject {
 }
 
 /// A task that needs a decision for four reasons, with its results.
-pub(crate) fn several_signals() -> (TaskOverview, Results) {
-    let overview = TaskOverview {
+pub(crate) fn several_signals() -> (Task, Results) {
+    let overview = Task {
         previous_state: Some(TaskState::Verifying),
         checks_passed: Some(false),
         ..task(

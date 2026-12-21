@@ -13,8 +13,6 @@
 //! However many clients ask, the changes are computed at most once in [`INTERVAL`],
 //! and Git is at rest for most of the time also if it is slow.
 
-pub(crate) mod protocol;
-
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Read as _};
 use std::os::unix::ffi::OsStrExt as _;
@@ -442,6 +440,7 @@ mod tests {
     use std::fs;
     use std::os::unix::fs::{PermissionsExt as _, symlink};
     use std::path::{Path, PathBuf};
+    use std::thread::sleep;
     use std::time::{Duration, UNIX_EPOCH};
 
     use nook_test_support::{TempHome, TestRepo};
@@ -450,9 +449,6 @@ mod tests {
         Change, Changes, ChangesSoFar, Content, INTERVAL, MAX_FILE, MAX_PATCH, rest_after,
     };
     use crate::bases::Bases;
-    use crate::event::{Event, RecordedEvent};
-    use crate::pull_request::{Mergeability, PullRequestState, PullRequestStatus, Rules};
-    use crate::task::TaskId;
     use crate::task_git::TaskGit;
 
     fn repo(home: &TempHome) -> TestRepo {
@@ -678,26 +674,8 @@ mod tests {
         repo.write("theirs", "theirs\n");
         let theirs = repo.commit("by others");
         repo.git(&["switch", "-q", "main"]);
-        let status = PullRequestStatus {
-            state: PullRequestState::Open,
-            commit: "c0ffee".to_owned(),
-            base: "main".to_owned(),
-            base_commit: Some(theirs),
-            mergeability: Mergeability::Unknown,
-            checks: Vec::new(),
-            reviews: Vec::new(),
-            comments: Vec::new(),
-            has_more: false,
-            is_draft: false,
-            rules: Rules::Unknown,
-            checks_registered: false,
-        };
-        let bases = Bases::read(&[RecordedEvent {
-            seq: 1,
-            task: TaskId::new(1).unwrap(),
-            recorded_at: UNIX_EPOCH,
-            event: Event::PullRequestObserved(Box::new(status)),
-        }]);
+        let mut bases = Bases::default();
+        bases.add(Some(theirs));
         let mut changes = open(&home, &repo, bases, &[]);
 
         repo.write("mine", "mine\n");
@@ -732,6 +710,34 @@ mod tests {
         // Another client may know less.
         assert_eq!(changes.since(Some(1)).unwrap().1.unwrap().total, 1);
         assert_eq!(changes.since(None).unwrap().1.unwrap().total, 1);
+    }
+
+    /// With these settings, Git takes a file with the size and the time from before for
+    /// unchanged.
+    #[test]
+    fn an_edit_is_found_whatever_the_time_of_the_file_says() {
+        let home = TempHome::new();
+        let repo = repo(&home);
+        repo.git(&["config", "core.trustctime", "false"]);
+        repo.git(&["config", "core.checkStat", "minimal"]);
+        let write = |text| {
+            repo.write("file", text);
+            let file = fs::File::options()
+                .write(true)
+                .open(repo.path().join("file"))
+                .unwrap();
+            file.set_modified(UNIX_EPOCH).unwrap();
+        };
+        write("one\n");
+        repo.commit("base");
+        let mut changes = open(&home, &repo, Bases::default(), &[]);
+        assert_eq!(now(&mut changes).total, 0);
+
+        // Git compares whole seconds.
+        sleep(Duration::from_secs(1));
+        write("two\n");
+
+        assert_eq!(now(&mut changes).total, 1);
     }
 
     #[test]

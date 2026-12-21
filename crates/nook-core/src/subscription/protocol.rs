@@ -88,6 +88,7 @@ pub(crate) mod samples {
             runs: 2,
             previous_state: Some(TaskState::Running),
             running_check,
+            checks_passed: Some(false),
             commit: Some("c0ffee".to_owned()),
             pull_request: Some(sample_pull_request()),
             pull_request_status: Some(sample_status()),

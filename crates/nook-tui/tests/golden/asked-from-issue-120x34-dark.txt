@@ -1,7 +1,7 @@
  nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
   Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
+    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
 ▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ issue #52 ─────────────────────────────────────────────────╮┃… │
     ┃│ asked  from GitHub                         │ │ #52 Login has no rate limit                                 │┃  │
@@ -96,8 +96,8 @@
 3:6-6 green
 3:8-12 green
 3:14-14 line
-3:16-16 green
-3:18-22 green
+3:16-16 red bold
+3:18-22 red bold
 3:24-24 line
 3:26-26 yellow bold
 3:28-30 yellow bold

@@ -13,7 +13,9 @@ use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::assert_golden;
 use ratatui::buffer::{Buffer, Cell};
-use ratatui::crossterm::event::{Event, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{
+    Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Modifier, Style};
 use unicode_segmentation::UnicodeSegmentation;
@@ -284,7 +286,13 @@ fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
     after_keys("new-task-issues", &ALL, like_the_pictures, "n\u{14}");
     after_keys("new-task-from-issue", &ALL, like_the_pictures, "n\u{14}");
     after_keys("asked-from-issue", &ALL, open_task, "o");
-    after_keys("recheck", &TWO, like_the_pictures, "c");
+    let rechecking = |size| {
+        let mut app = like_the_pictures(size);
+        press_keys(&mut app, "c");
+        give_results(&mut app, like_the_design().1);
+        app
+    };
+    after_keys("recheck", &TWO, rechecking, "");
     after_keys("drop", &TWO, like_the_pictures, "D");
     after_keys("stop", &TWO, with_chosen(20), "s");
     after_keys("fix", &ALL, with_chosen(17), "t");
@@ -293,6 +301,102 @@ fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
     after_keys("pull-request", &ALL, with_chosen(11), "p");
     let of_a_retry = |size| pull_request_of_a_retry(Scheme::Dark, size);
     after_keys("pull-request-retry", &TWO, of_a_retry, "");
+}
+
+/// Confirms the open dialog, which the daemon refuses.
+fn refuse(app: &mut App) {
+    let why = "the task was changed by another client while this dialog was open, so nothing \
+               was done; close it with esc, look at the task again in its details, and then \
+               decide whether you still want to do this, because the answer may be another one";
+    app.event(Event::Key(KeyCode::Enter.into()));
+    let form = app.form.as_ref().expect("a dialog is open");
+    assert!(form.sending, "{:?}", form.error);
+    app.answered(Answer::Done {
+        form: form.number,
+        project: app.spaces.shown().project.clone(),
+        purpose: form.purpose,
+        result: Err(why.to_owned()),
+    });
+    // A dialog with a plan asks for it again.
+    press_keys(app, "");
+}
+
+#[test]
+fn in_60_columns_each_dialog_shows_an_error_above_its_buttons() {
+    let size = (60, 24);
+    let board = || like_the_pictures(size);
+    let review = || {
+        let mut app = board();
+        open(&mut app, like_the_design().1, &named);
+        app
+    };
+    let failed = || {
+        let (overview, results) = did_not_finish();
+        let mut app = app(Scheme::Dark, vec![overview]);
+        render(&mut app, size.0, size.1);
+        app.spaces.shown_mut().select(results.details.task.id);
+        open(&mut app, results, &named);
+        app
+    };
+    let passed = || {
+        let mut app = board();
+        app.spaces.shown_mut().select(TaskId::new(11).unwrap());
+        app.settle_details();
+        app
+    };
+    let ready = || {
+        let status = with_review(github(), "mika", ReviewVerdict::Approved, false);
+        review_details(Scheme::Dark, size, status)
+    };
+    let dialogs: [(&str, &dyn Fn() -> App, &str); 10] = [
+        ("approve", &review, "a"),
+        ("reject", &review, "rToo slow"),
+        ("new-task", &board, "nFix it"),
+        ("drop", &board, "D"),
+        ("more-time", &failed, "c"),
+        ("fix", &failed, "t"),
+        ("retry", &failed, "ttTry again"),
+        ("pull-request", &passed, "p"),
+        ("merge", &ready, "m"),
+        ("close", &ready, "X"),
+    ];
+    for (name, make, keys) in dialogs {
+        golden_of(&format!("refused-{name}"), &["dark"], size, || {
+            let mut app = make();
+            press_keys(&mut app, keys);
+            // What was not shown cannot be confirmed.
+            render(&mut app, size.0, size.1);
+            refuse(&mut app);
+            app
+        });
+    }
+    golden_of("new-task-issues", &["dark"], size, || {
+        let mut app = board();
+        press_keys(&mut app, "n\u{14}");
+        app
+    });
+}
+
+#[test]
+fn a_long_reason_why_there_is_no_plan_is_whole() {
+    let why = "the branch nook/11 cannot be pushed, because the repository has no remote that \
+               git may push to; add one with `git remote add origin <url>`, or choose one with \
+               `git config remote.pushDefault <name>`, log in with `gh auth login` if it is on \
+               GitHub, and then open this dialog again";
+    for size in [(60, 24), (80, 24)] {
+        golden_of("pull-request-no-plan", &["dark"], size, || {
+            let mut app = like_the_pictures(size);
+            app.spaces.shown_mut().select(TaskId::new(11).unwrap());
+            app.settle_details();
+            app.event(Event::Key(KeyCode::Char('p').into()));
+            let form = app.form.as_ref().expect("a dialog is open").number;
+            app.answered(Answer::Plan {
+                form,
+                plan: Err(why.to_owned()),
+            });
+            app
+        });
+    }
 }
 
 #[test]

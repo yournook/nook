@@ -279,6 +279,11 @@ impl Progress {
             number: overview.pull_request.as_ref().map(|open| open.number),
         };
         let with = |agent, gates, you| steps(Mark::Still(agent), Mark::Still(gates), you);
+        let gates = match overview.checks_passed {
+            Some(true) => "✓",
+            Some(false) => "✗",
+            None => "-",
+        };
         let reviewed = overview.previous_state == Some(TaskState::NeedsReview);
         match overview.task.state {
             TaskState::Queued | TaskState::Cleaned | TaskState::Dropped => with("·", "·", "·"),
@@ -286,15 +291,15 @@ impl Progress {
                 steps(mark(overview), Mark::Still("·"), "·")
             }
             TaskState::Verifying => steps(Mark::Still("✓"), mark(overview), "·"),
-            TaskState::NeedsReview => with("✓", "✓", "?"),
-            TaskState::Failed if reviewed => with("✓", "✓", "✗"),
+            TaskState::NeedsReview => with("✓", gates, "?"),
+            TaskState::Failed if reviewed => with("✓", gates, "✗"),
             TaskState::Failed => with("✓", "✗", "?"),
             TaskState::Error if overview.previous_state == Some(TaskState::Verifying) => {
                 with("✓", "!", "?")
             }
             TaskState::Error => with("!", "·", "?"),
-            TaskState::Passed | TaskState::Merged if reviewed => with("✓", "✓", "✓"),
-            TaskState::Passed | TaskState::Merged => with("✓", "✓", "-"),
+            TaskState::Passed | TaskState::Merged if reviewed => with("✓", gates, "✓"),
+            TaskState::Passed | TaskState::Merged => with("✓", gates, "-"),
         }
     }
 
@@ -755,18 +760,28 @@ mod tests {
             progress(&task(1, TaskState::NeedsReview, "", 1)),
             "✓agent ✓gates ?you ·PR"
         );
-        let reviewed = |state| TaskOverview {
-            previous_state: Some(TaskState::NeedsReview),
-            ..task(1, state, "", 1)
-        };
-        assert_eq!(
-            progress(&reviewed(TaskState::Passed)),
-            "✓agent ✓gates ✓you ·PR"
-        );
-        assert_eq!(
-            progress(&reviewed(TaskState::Failed)),
-            "✓agent ✓gates ✗you ·PR"
-        );
+    }
+
+    #[test]
+    fn a_gate_that_did_not_pass_is_not_ticked_whatever_the_user_decides() {
+        for (checks_passed, gates) in [(Some(true), "✓"), (Some(false), "✗"), (None, "-")] {
+            let after = |previous, state| {
+                steps(&TaskOverview {
+                    previous_state: Some(previous),
+                    checks_passed,
+                    ..task(1, state, "", 1)
+                })
+            };
+            let review = TaskState::NeedsReview;
+            for (previous, state, you) in [
+                (TaskState::Verifying, review, "?"),
+                (review, TaskState::Passed, "✓"),
+                (review, TaskState::Failed, "✗"),
+            ] {
+                let says = format!("✓agent {gates}gates {you}you ·PR");
+                assert_eq!(after(previous, state), says, "{state}");
+            }
+        }
     }
 
     /// How things look while the motion is off.

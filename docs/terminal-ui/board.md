@@ -25,9 +25,9 @@ If a task ran more than once, `run 2` follows, or the number of its last run: `4
 | `⠹`, which turns | Working | Runs now |
 | `?` | Needs review, a pull request that needs you, or an agent that waits for you | Waits for you |
 | `✓` | Passed, or merged | Done |
-| `✗` | Failed | Did not pass, or you rejected it |
+| `✗` | Failed | Did not pass, also after you approved it, or you rejected it |
 | `!` | Error | Stopped with an error |
-| `-` | | Not needed: no one had to decide |
+| `-` | | Not needed: no one had to decide, or there is no gate |
 
 `PR` is `✓` once the [pull request](pull-requests.md) can be merged now. What happens to it on GitHub is [on the card and in the details](pull-requests.md#after-the-pull-request-is-open).
 
@@ -98,7 +98,7 @@ The mark is then `▸`. The setting belongs to you, so the `nook.toml` of a repo
 
 | Key | What it does |
 |---|---|
-| `h`, `j`, `k`, `l`, the arrows | Moves between the cards. In the list, only up and down. `h` from the first column goes to [the projects](projects.md) |
+| `h`, `j`, `k`, `l`, the arrows | Moves between the cards. In the list, only up and down. `h` from the first column, or from the list, goes to [the projects](projects.md) |
 | `gg`, `G`, `home`, `end` | Goes to the first or the last card of the column, or of the list |
 | `ctrl+d`, `ctrl+u` | Moves down or up by three cards |
 | `tab`, `shift+tab` | Goes to the next or the previous task that needs you. If none in this project does, it goes on to the next project that has one |

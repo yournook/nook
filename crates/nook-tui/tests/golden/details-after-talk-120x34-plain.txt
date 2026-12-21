@@ -1,7 +1,7 @@
  nook app  ? help                                                           3 need you  3/4 running  1 queued  1 closed
                      │
   Pr┏━ ✓  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
+    ┃ ✓ agent ─ ✗ gates ─ - you ─ · PR                                                        next: a pull request ┃──
 ▌ 1 ┃ ✓ ready  approved by you                                                                      tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃  ┃
     ┃│ asked                                      │ │ Task number 18                                              │┃… ┃
@@ -66,6 +66,8 @@
 2:117-117 dim
 3:4-4 bold
 3:14-14 dim
+3:16-16 bold
+3:18-22 bold
 3:24-24 dim
 3:26-26 dim
 3:28-30 dim

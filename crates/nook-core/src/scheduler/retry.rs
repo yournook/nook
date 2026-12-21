@@ -55,7 +55,8 @@ impl Scheduler {
     /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
     /// [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no such
     /// project or task, [`RetryError::NotRetryable`] if the task is not Failed, Error,
-    /// or Dropped, [`TaskError::PromptMissing`] if there is no prompt to use,
+    /// or Dropped, [`TaskError::PromptEmpty`] if `prompt` is blank and the task is not
+    /// interactive, [`TaskError::PromptMissing`] if there is no prompt to use,
     /// [`ConfigError::NoInteractiveArgs`] or [`ConfigError::PromptNotPassed`] if the task is
     /// interactive and the agent cannot run so, [`TaskGitError::WorktreeGone`]
     /// if its worktree was removed or is not one of the repository,
@@ -89,6 +90,10 @@ impl Scheduler {
     ) -> Result<Task, Error> {
         self.run_again(project, id, |store, history, config| {
             retry::ensure_retryable(&store.task(id)?)?;
+            let is_blank = prompt.is_some_and(|prompt| prompt.trim().is_empty());
+            if is_blank && !history.created_interactive {
+                return Err(TaskError::PromptEmpty.into());
+            }
             let prompt = prompt.or(history.requests.first()).map(str::to_owned);
             let agent = config.agent(agent.or(history.agent.as_deref()))?;
             if history.created_interactive {

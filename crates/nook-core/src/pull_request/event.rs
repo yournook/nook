@@ -299,7 +299,7 @@ mod tests {
             }
             assert_eq!(
                 live.task(id),
-                Some(&TaskOverview::new(task, 1)),
+                Some(&TaskOverview::new(task, &[])),
                 "{state:?}"
             );
         }

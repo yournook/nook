@@ -21,6 +21,7 @@ use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::task_git::TaskGitError;
+use nook_core::terminal::TerminalSize;
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Outcome};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git};
@@ -784,4 +785,96 @@ async fn a_retry_is_refused_if_a_worktree_that_was_never_ready_is_gone() {
         "{error:?}"
     );
     assert_eq!(fixture.store.events(id).unwrap(), events);
+}
+
+/// Nothing else ends meanwhile, so only the end of this task can wake up who waits.
+#[tokio::test]
+async fn who_waits_for_a_queued_task_learns_that_it_was_closed() {
+    use TaskState::{Cleaned, Dropped, Queued, Running};
+    for closed in [Cleaned, Dropped] {
+        let fixture = Fixture::new(1);
+        let project = &fixture.project;
+        fixture.request().await;
+        let queued = fixture.request().await.id;
+        fixture.wait_for(&[Running, Queued]).await;
+        let mut waits = Box::pin(fixture.scheduler.wait(project, queued));
+        let early = tokio::time::timeout(Duration::from_millis(200), &mut waits).await;
+        assert!(early.is_err(), "{early:?}");
+
+        if closed == Cleaned {
+            let cleaned = fixture.scheduler.clean(project.clone(), queued).await;
+            assert_eq!(cleaned.unwrap().outcome, Outcome::Cancelled);
+        } else {
+            let dropped = fixture.scheduler.drop_task(project.clone(), queued, None);
+            dropped.await.unwrap();
+        }
+
+        let ended = tokio::time::timeout(LONG, waits).await;
+        let ended = ended.expect("the end is told").unwrap();
+        assert_eq!(ended.state, closed);
+        assert_eq!(fixture.states(), [Running, closed]);
+    }
+}
+
+/// Git still lists a worktree whose directory is gone, and a directory can be there that
+/// Git does not know.
+#[tokio::test]
+async fn a_recheck_is_refused_if_the_worktree_is_only_partly_there() {
+    for is_listed in [true, false] {
+        let fixture = Fixture::new(1);
+        let path = fixture.repo.path().join("nook.toml");
+        let text = std::fs::read_to_string(path).unwrap();
+        fixture
+            .repo
+            .write_nook_toml(&text.replace("\"true\"", "\"false\""))
+            .commit("let the gate fail");
+        fixture.let_agent_succeed();
+        let id = fixture.request().await.id;
+        let task = fixture.scheduler.wait(&fixture.project, id).await.unwrap();
+        assert_eq!(task.state, TaskState::Failed, "{}", task.reason);
+        let moved = task.worktree.with_extension("moved");
+        std::fs::rename(&task.worktree, &moved).unwrap();
+        if !is_listed {
+            fixture.repo.git(&["worktree", "prune"]);
+            std::fs::rename(&moved, &task.worktree).unwrap();
+        }
+
+        let project = fixture.project.clone();
+        let rechecked = fixture.scheduler.recheck(project, id, Vec::new()).await;
+
+        let error = rechecked.unwrap_err();
+        assert!(
+            matches!(&error, Error::TaskGit(TaskGitError::WorktreeGone { id: gone, path }) if *gone == id && *path == task.worktree),
+            "listed: {is_listed}, {error:?}"
+        );
+        assert_eq!(fixture.states(), [TaskState::Failed]);
+    }
+}
+
+#[tokio::test]
+async fn a_client_that_attaches_to_a_queued_task_waits_for_its_session() {
+    use TaskState::{Queued, Running};
+    let fixture = Fixture::new(1);
+    let path = fixture.repo.path().join("nook.toml");
+    let text = std::fs::read_to_string(path).unwrap();
+    fixture
+        .repo
+        .write_nook_toml(&text.replace("[[gate]]", "interactive_args = []\n[[gate]]"))
+        .commit("let the user talk to the agent");
+    fixture.request().await;
+    let project = &fixture.project;
+    let task = fixture
+        .scheduler
+        .request_interactive(project.clone(), None, None, Vec::new(), None);
+    let id = task.await.unwrap().id;
+    fixture.wait_for(&[Running, Queued]).await;
+    let size = TerminalSize::DEFAULT;
+    let mut client = Box::pin(fixture.scheduler.attach(project.clone(), id, size));
+    let early = tokio::time::timeout(Duration::from_millis(200), &mut client).await;
+    assert!(early.is_err(), "{early:?}");
+
+    fixture.open_gate();
+
+    let session = tokio::time::timeout(LONG, client).await;
+    session.expect("the session starts").unwrap();
 }

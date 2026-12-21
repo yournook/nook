@@ -302,9 +302,7 @@ impl Registry {
     }
 
     fn parse(text: &str) -> Result<Self, String> {
-        let from = toml::de::Deserializer::parse(text).map_err(|error| error.to_string())?;
-        serde_path_to_error::deserialize(from)
-            .map_err(|error| format!("`{}`: {}", error.path(), error.inner().message()))
+        toml::from_str(text).map_err(|error| error.to_string())
     }
 
     /// Changes the registry on disk, unless `change` fails or leaves it as it is. The
@@ -1955,44 +1953,59 @@ mod tests {
 
     #[test]
     fn invalid_registry_is_rejected() {
-        for (text, expected) in [
-            ("projects = 1", "`projects`: invalid type: integer `1`"),
-            ("[projects.App]\ngit_dir = \"/a\"", "invalid project name"),
-            ("[projects.app]", "`projects.app`: missing field `git_dir`"),
+        // Each message shows the line, marks the value in it, and says what is wrong.
+        for (text, marked, expected) in [
+            ("projects = 1", "1", "invalid type: integer `1`"),
             (
-                "[projects]\napp = 1",
-                "`projects.app`: invalid type: integer `1`",
+                "[projects.App]\ngit_dir = \"/a\"",
+                "App",
+                "invalid project name \"App\"",
             ),
             (
+                "[projects.app]",
+                "[projects.app]",
+                "missing field `git_dir`",
+            ),
+            ("[projects]\napp = 1", "1", "invalid type: integer `1`"),
+            (
                 "[projects.app]\ngit_dir = \"rel\"",
-                "`projects.app.git_dir`: must be an absolute path",
+                "\"rel\"",
+                "must be an absolute path",
             ),
             (
                 "[projects.app]\ngit_dir = \"/a\"\nremoved_at_ms = true",
-                "`projects.app.removed_at_ms`: invalid type: boolean `true`",
+                "true",
+                "invalid type: boolean `true`",
             ),
             (
                 "[projects.app]\ngit_dir = \"/a\"\nadded_at_ms = \"now\"",
-                "`projects.app.added_at_ms`: invalid type: string \"now\"",
+                "\"now\"",
+                "invalid type: string \"now\"",
             ),
             (
                 "[projects.app]\ngit_dir = \"/a\"\nname = 1",
-                "`projects.app.name`: invalid type: integer `1`",
+                "1",
+                "invalid type: integer `1`",
             ),
             (
                 "[projects.app]\ngit_dir = \"/a\"\nname = 1979-05-27",
-                "`projects.app.name`: invalid type: ",
+                "1979-05-27",
+                "invalid type: ",
             ),
             (
                 "[projects.app]\ngit_dir = \"/a\"\nname = \" \"",
-                "`projects.app.name`: invalid project name \" \": it is blank",
+                "\" \"",
+                "invalid project name \" \": it is blank",
             ),
             (
                 "[projects.app]\ngit_dir = \"/a\"\nname = \"a\\nb\"",
+                "\"a\\nb\"",
                 "it contains a control character",
             ),
         ] {
             let reason = Registry::parse(text).unwrap_err();
+            let mark = format!(" {}\n", "^".repeat(marked.len()));
+            assert!(reason.contains(&mark), "{text:?}: {reason}");
             assert!(reason.contains(expected), "{text:?}: {reason}");
         }
     }

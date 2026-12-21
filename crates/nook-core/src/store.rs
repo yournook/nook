@@ -9,6 +9,8 @@
 //! The schema is versioned with `PRAGMA user_version`. Opening the store
 //! applies the migrations the database has not seen yet.
 
+mod error;
+
 use std::collections::BTreeMap;
 use std::fs::{DirBuilder, OpenOptions};
 use std::io;
@@ -18,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
+pub use error::StoreError;
 use rusqlite::types::Type;
 use rusqlite::{
     Connection, ErrorCode, OptionalExtension, Params, Row, TransactionBehavior, params,
@@ -36,8 +39,10 @@ use crate::event::{
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::pull_request::PullRequestStatus;
-use crate::task::{Task, TaskId, TaskState, TaskTitle};
+use crate::recheck::RecheckError;
+use crate::task::{Task, TaskError, TaskId, TaskState, TaskTitle};
 use crate::transition::Trigger;
+use crate::worktree::WorktreeError;
 
 /// How long to wait for another connection to release the database.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -265,9 +270,9 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::CreateDatabase`] if the directory or file cannot be
-    /// created, [`Error::DatabaseTooNew`] if a newer nook has migrated the
-    /// database, and [`Error::Database`] if SQLite fails.
+    /// Returns [`StoreError::CreateDatabase`] if the directory or file cannot be
+    /// created, [`StoreError::DatabaseTooNew`] if a newer nook has migrated the
+    /// database, and [`StoreError::Database`] if SQLite fails.
     pub fn open(nook: &NookDir, project: &ProjectName) -> Result<Self, Error> {
         Self::open_signaling(nook, project, watch::Sender::new(()))
     }
@@ -289,7 +294,7 @@ impl EventStore {
             .recursive(true)
             .mode(0o700)
             .create(&dir)
-            .map_err(|source| Error::CreateDatabase { path: dir, source })?;
+            .map_err(|source| StoreError::CreateDatabase { path: dir, source })?;
         let path = nook.database(project);
         // Create the file first so that SQLite does not create it with the
         // permissions of the umask. Never open an existing one: closing any
@@ -303,7 +308,7 @@ impl EventStore {
             .open(&path)
         {
             Err(source) if source.kind() != io::ErrorKind::AlreadyExists => {
-                return Err(Error::CreateDatabase { path, source });
+                return Err(StoreError::CreateDatabase { path, source }.into());
             }
             _ => {}
         }
@@ -353,13 +358,14 @@ impl EventStore {
         let path = &self.path;
         let user_version =
             |conn: &Connection| conn.pragma_query_value(None, "user_version", |row| row.get(0));
-        let needs_migration = |version: u32| {
+        let needs_migration = |version: u32| -> Result<bool, Error> {
             if version > supported {
-                return Err(Error::DatabaseTooNew {
+                return Err(StoreError::DatabaseTooNew {
                     path: path.clone(),
                     version,
                     supported,
-                });
+                }
+                .into());
             }
             Ok(version < supported)
         };
@@ -402,9 +408,9 @@ impl EventStore {
     /// # Errors
     ///
     /// Returns [`Error::NonUtf8Path`] if the worktree path is not UTF-8,
-    /// [`Error::BranchInUse`] or [`Error::WorktreeInUse`] if a task that has
+    /// [`WorktreeError::BranchInUse`] or [`WorktreeError::WorktreeInUse`] if a task that has
     /// not been closed already uses the branch or the worktree, and
-    /// [`Error::Database`] if SQLite fails.
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn create_task(&mut self, init: impl FnOnce(TaskId) -> TaskCreated) -> Result<Task, Error> {
         self.create(|_, _, id| Ok(init(id)))
     }
@@ -445,7 +451,7 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Database`] if SQLite fails.
+    /// Returns [`StoreError::Database`] if SQLite fails.
     pub fn start_next(&mut self, limit: NonZeroUsize) -> Result<Option<Task>, Error> {
         let path = &self.path;
         let tx = self
@@ -508,11 +514,11 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task,
-    /// [`Error::TaskStateMismatch`] if the task is not in `change.from`,
-    /// [`Error::BranchInUse`] or [`Error::WorktreeInUse`] if a closed task
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task,
+    /// [`TaskError::TaskStateMismatch`] if the task is not in `change.from`,
+    /// [`WorktreeError::BranchInUse`] or [`WorktreeError::WorktreeInUse`] if a closed task
     /// would become active while another active task uses its branch or
-    /// worktree, and [`Error::Database`] if SQLite fails.
+    /// worktree, and [`StoreError::Database`] if SQLite fails.
     pub fn change_state(&mut self, id: TaskId, change: StateChanged) -> Result<Task, Error> {
         self.change_state_within(id, |_, _| Ok(change))
     }
@@ -522,7 +528,7 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::NoFreeSlot`] if `limit` tasks are active, and the errors
+    /// Returns [`RecheckError::NoFreeSlot`] if `limit` tasks are active, and the errors
     /// of [`EventStore::change_state`].
     pub fn change_state_in_slot(
         &mut self,
@@ -534,7 +540,7 @@ impl EventStore {
             if has_free_slot(tx, limit).in_db(path)? {
                 Ok(change)
             } else {
-                Err(Error::NoFreeSlot { limit })
+                Err(RecheckError::NoFreeSlot { limit }.into())
             }
         })
     }
@@ -568,14 +574,15 @@ impl EventStore {
             .in_db(path)?;
         let task = find_task(&tx, id)
             .in_db(path)?
-            .ok_or(Error::TaskNotFound { id })?;
+            .ok_or(TaskError::TaskNotFound { id })?;
         let change = init(&tx, path)?;
         if task.state != change.from {
-            return Err(Error::TaskStateMismatch {
+            return Err(TaskError::TaskStateMismatch {
                 id,
                 expected: change.from,
                 actual: task.state,
-            });
+            }
+            .into());
         }
         if task.state.is_closed() && !change.to.is_closed() {
             ensure_not_in_use(&tx, path, &task.branch, &task.worktree)?;
@@ -591,8 +598,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn record_checks_planned(
         &mut self,
         id: TaskId,
@@ -605,8 +612,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn record_check_started(&mut self, id: TaskId, started: CheckStarted) -> Result<(), Error> {
         self.record(id, &Event::CheckStarted(started))
     }
@@ -615,8 +622,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn record_check_waiting(&mut self, id: TaskId, waiting: CheckWaiting) -> Result<(), Error> {
         self.record(id, &Event::CheckWaiting(waiting))
     }
@@ -625,8 +632,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn record_check(&mut self, id: TaskId, result: CheckResult) -> Result<(), Error> {
         self.record(id, &Event::CheckResult(result))
     }
@@ -635,8 +642,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn record_commit(&mut self, id: TaskId, commit: CommitRecorded) -> Result<(), Error> {
         self.record(id, &Event::CommitRecorded(commit))
     }
@@ -645,8 +652,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn record_diff_summary(&mut self, id: TaskId, summary: DiffSummary) -> Result<(), Error> {
         self.record(id, &Event::DiffSummaryRecorded(summary))
     }
@@ -655,8 +662,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn record_process_group(
         &mut self,
         id: TaskId,
@@ -669,8 +676,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub(crate) fn record_worktree_created(
         &mut self,
         id: TaskId,
@@ -683,8 +690,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub(crate) fn record_prepared(
         &mut self,
         id: TaskId,
@@ -698,8 +705,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub(crate) fn record_refs_changed(
         &mut self,
         id: TaskId,
@@ -712,8 +719,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn record_agent_prompt(
         &mut self,
         id: TaskId,
@@ -726,8 +733,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub(crate) fn record_note(&mut self, id: TaskId, note: AgentNote) -> Result<(), Error> {
         self.record(id, &Event::NoteLeft(note))
     }
@@ -736,8 +743,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub(crate) fn record_issue(&mut self, id: TaskId, opened: IssueOpened) -> Result<(), Error> {
         self.record(id, &Event::IssueOpened(opened))
     }
@@ -746,8 +753,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub(crate) fn record_config(
         &mut self,
         id: TaskId,
@@ -760,8 +767,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn record_risk(&mut self, id: TaskId, risk: Risk) -> Result<(), Error> {
         self.record(id, &Event::RiskJudged(risk))
     }
@@ -770,8 +777,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn record_signals(&mut self, id: TaskId, found: SignalsFound) -> Result<(), Error> {
         self.record(id, &Event::SignalsFound(found))
     }
@@ -780,8 +787,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn record_pull_request(
         &mut self,
         id: TaskId,
@@ -811,8 +818,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn record_about_pull_request(
         &mut self,
         id: TaskId,
@@ -857,7 +864,7 @@ impl EventStore {
             .in_db(path)?;
         let task = find_task(&tx, id)
             .in_db(path)?
-            .ok_or(Error::TaskNotFound { id })?;
+            .ok_or(TaskError::TaskNotFound { id })?;
         if !may(&task) {
             return Ok(());
         }
@@ -873,19 +880,19 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn task(&self, id: TaskId) -> Result<Task, Error> {
         find_task(&self.conn, id)
             .in_db(&self.path)?
-            .ok_or(Error::TaskNotFound { id })
+            .ok_or_else(|| TaskError::TaskNotFound { id }.into())
     }
 
     /// How a task was created.
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task, and the errors
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task, and the errors
     /// of [`EventStore::events`].
     pub fn created(&self, id: TaskId) -> Result<TaskCreated, Error> {
         self.events(id)?
@@ -894,14 +901,14 @@ impl EventStore {
                 Event::TaskCreated(created) => Some(created),
                 _ => None,
             })
-            .ok_or(Error::TaskNotFound { id })
+            .ok_or_else(|| TaskError::TaskNotFound { id }.into())
     }
 
     /// Whether a task is queued.
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Database`] if SQLite fails.
+    /// Returns [`StoreError::Database`] if SQLite fails.
     pub fn has_queued(&self) -> Result<bool, Error> {
         Ok(first_queued(&self.conn).in_db(&self.path)?.is_some())
     }
@@ -910,7 +917,7 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Database`] if SQLite fails.
+    /// Returns [`StoreError::Database`] if SQLite fails.
     pub fn tasks(&self) -> Result<Vec<Task>, Error> {
         all_tasks(&self.conn).in_db(&self.path)
     }
@@ -920,8 +927,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::InvalidEvent`] if a stored event cannot be read and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`StoreError::InvalidEvent`] if a stored event cannot be read and
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn events(&self, id: TaskId) -> Result<Vec<RecordedEvent>, Error> {
         read_events(&self.conn, &self.path, EVENTS_OF_TASK, [id])
     }
@@ -931,8 +938,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::InvalidEvent`] if a stored event cannot be read and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`StoreError::InvalidEvent`] if a stored event cannot be read and
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn events_after(&self, seq: u64, limit: usize) -> Result<Vec<RecordedEvent>, Error> {
         read_events(&self.conn, &self.path, EVENTS_AFTER, params![seq, limit])
     }
@@ -941,7 +948,7 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Database`] if SQLite fails.
+    /// Returns [`StoreError::Database`] if SQLite fails.
     pub fn last_seq(&self) -> Result<u64, Error> {
         last_seq(&self.conn).in_db(&self.path)
     }
@@ -952,8 +959,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::InvalidEvent`] if a stored change of a state cannot be read
-    /// and [`Error::Database`] if SQLite fails.
+    /// Returns [`StoreError::InvalidEvent`] if a stored change of a state cannot be read
+    /// and [`StoreError::Database`] if SQLite fails.
     pub fn snapshot(&self) -> Result<Snapshot, Error> {
         let path = &self.path;
         let tx = self.conn.unchecked_transaction().in_db(path)?;
@@ -975,7 +982,7 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Database`] if SQLite fails.
+    /// Returns [`StoreError::Database`] if SQLite fails.
     pub fn active_tasks(&self) -> Result<u32, Error> {
         let active = count_active(&self.conn).in_db(&self.path)?;
         Ok(u32::try_from(active).unwrap_or(u32::MAX))
@@ -985,8 +992,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::InvalidEvent`] if a stored event cannot be read and
-    /// [`Error::Database`] if SQLite fails.
+    /// Returns [`StoreError::InvalidEvent`] if a stored event cannot be read and
+    /// [`StoreError::Database`] if SQLite fails.
     pub fn rebuild(&mut self) -> Result<(), Error> {
         let path = &self.path;
         let tx = self
@@ -1206,7 +1213,7 @@ fn read_events(
     let mut events = Vec::new();
     for row in rows {
         let (seq, task, kind, data, recorded_at) = row.in_db(path)?;
-        let event = decode(&kind, &data).map_err(|source| Error::InvalidEvent {
+        let event = decode(&kind, &data).map_err(|source| StoreError::InvalidEvent {
             path: path.to_path_buf(),
             seq,
             source,
@@ -1229,18 +1236,20 @@ fn ensure_not_in_use(
     worktree: &Path,
 ) -> Result<(), Error> {
     if let Some(task) = active_task(conn, "branch", branch).in_db(path)? {
-        return Err(Error::BranchInUse {
+        return Err(WorktreeError::BranchInUse {
             branch: branch.to_owned(),
             task: task.id,
-        });
+        }
+        .into());
     }
     if let Some(worktree) = worktree.to_str()
         && let Some(task) = active_task(conn, "worktree", worktree).in_db(path)?
     {
-        return Err(Error::WorktreeInUse {
+        return Err(WorktreeError::WorktreeInUse {
             worktree: task.worktree,
             task: task.id,
-        });
+        }
+        .into());
     }
     Ok(())
 }
@@ -1370,9 +1379,12 @@ trait InDatabase<T> {
 
 impl<T> InDatabase<T> for rusqlite::Result<T> {
     fn in_db(self, path: &Path) -> Result<T, Error> {
-        self.map_err(|source| Error::Database {
-            path: path.to_path_buf(),
-            source,
+        self.map_err(|source| {
+            StoreError::Database {
+                path: path.to_path_buf(),
+                source,
+            }
+            .into()
         })
     }
 }
@@ -1387,7 +1399,7 @@ mod tests {
     use rusqlite::Connection;
     use tokio::sync::watch;
 
-    use super::{EVENTS_OF_TASK, EventStore, MIGRATIONS, active_task};
+    use super::{EVENTS_OF_TASK, EventStore, MIGRATIONS, StoreError, active_task};
     use crate::Error;
     use crate::config::OnFail;
     use crate::event::{
@@ -1402,7 +1414,8 @@ mod tests {
     use crate::project::ProjectName;
     use crate::pull_request::{Readiness, Rules};
     use crate::subscription::TaskOverview;
-    use crate::task::{TaskId, TaskState};
+    use crate::task::{TaskError, TaskId, TaskState};
+    use crate::worktree::WorktreeError;
 
     struct Fixture {
         _temp: TempHome,
@@ -1581,11 +1594,11 @@ mod tests {
         assert!(
             matches!(
                 error,
-                Error::TaskStateMismatch {
+                Error::Task(TaskError::TaskStateMismatch {
                     expected: TaskState::Running,
                     actual: TaskState::Preparing,
                     ..
-                }
+                })
             ),
             "{error:?}"
         );
@@ -1602,15 +1615,15 @@ mod tests {
                 missing,
                 change(TaskState::Queued, TaskState::Preparing, "slot")
             ),
-            Err(Error::TaskNotFound { .. })
+            Err(Error::Task(TaskError::TaskNotFound { .. }))
         ));
         assert!(matches!(
             store.record_check(missing, check("test", CheckOutcome::Passed)),
-            Err(Error::TaskNotFound { .. })
+            Err(Error::Task(TaskError::TaskNotFound { .. }))
         ));
         assert!(matches!(
             store.task(missing),
-            Err(Error::TaskNotFound { .. })
+            Err(Error::Task(TaskError::TaskNotFound { .. }))
         ));
         assert_eq!(store.events(missing).unwrap(), []);
     }
@@ -1622,11 +1635,17 @@ mod tests {
         let first = store.create_task(|_| created("nook/x")).unwrap();
 
         let error = store.create_task(|_| created("nook/x")).unwrap_err();
-        assert!(matches!(error, Error::BranchInUse { .. }), "{error:?}");
+        assert!(
+            matches!(error, Error::Worktree(WorktreeError::BranchInUse { .. })),
+            "{error:?}"
+        );
         let mut same_dir = created("nook-x");
         same_dir.worktree = first.worktree.clone();
         let error = store.create_task(|_| same_dir.clone()).unwrap_err();
-        assert!(matches!(error, Error::WorktreeInUse { .. }), "{error:?}");
+        assert!(
+            matches!(error, Error::Worktree(WorktreeError::WorktreeInUse { .. })),
+            "{error:?}"
+        );
     }
 
     #[test]
@@ -1666,7 +1685,10 @@ mod tests {
                 change(TaskState::Cleaned, TaskState::Queued, "retried"),
             )
             .unwrap_err();
-        assert!(matches!(error, Error::BranchInUse { .. }), "{error:?}");
+        assert!(
+            matches!(error, Error::Worktree(WorktreeError::BranchInUse { .. })),
+            "{error:?}"
+        );
 
         // Replaying in order rebuilds both tasks despite the shared branch.
         let before = store.tasks().unwrap();
@@ -1689,7 +1711,7 @@ mod tests {
             .unwrap();
         for error in [store.events(id).unwrap_err(), store.rebuild().unwrap_err()] {
             assert!(
-                matches!(error, Error::InvalidEvent { seq: 2, .. }),
+                matches!(error, Error::Store(StoreError::InvalidEvent { seq: 2, .. })),
                 "{error:?}"
             );
         }
@@ -2987,7 +3009,10 @@ VALUES (1, 'b1', '/w1', 'verifying', 'r', 1000, 1000, '{"name":"test","number":1
         drop(store);
 
         let error = EventStore::open(&fixture.nook, &fixture.project).unwrap_err();
-        assert!(matches!(error, Error::DatabaseTooNew { .. }), "{error:?}");
+        assert!(
+            matches!(error, Error::Store(StoreError::DatabaseTooNew { .. })),
+            "{error:?}"
+        );
         assert!(error.to_string().contains("upgrade nook"), "{error}");
     }
 }

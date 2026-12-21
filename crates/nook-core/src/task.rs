@@ -1,10 +1,13 @@
 //! Tasks: one run of a coding agent on its own branch and worktree.
 
+mod error;
+
 use std::fmt;
 use std::path::PathBuf;
 use std::str::FromStr;
 use std::time::SystemTime;
 
+pub use error::TaskError;
 use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, ValueRef};
 use serde::{Deserialize, Serialize};
 
@@ -217,9 +220,11 @@ impl FromStr for TaskTitle {
 
     fn from_str(title: &str) -> Result<Self, Error> {
         let title = title.trim();
-        let invalid = |reason: &'static str| Error::InvalidTaskTitle {
-            title: title.to_owned(),
-            reason,
+        let invalid = |reason: &'static str| {
+            Error::from(TaskError::InvalidTaskTitle {
+                title: title.to_owned(),
+                reason,
+            })
         };
         if title.is_empty() {
             return Err(invalid("it is blank"));

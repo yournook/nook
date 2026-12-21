@@ -38,7 +38,7 @@ use crate::refs;
 use crate::retry::{Found, History};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
-use crate::task::{Task, TaskState};
+use crate::task::{Task, TaskError, TaskState};
 use crate::task_git::TaskGit;
 use crate::task_log;
 use crate::terminal::Host;
@@ -143,7 +143,7 @@ impl<'a> TaskRun<'a> {
         with_given_limits(&mut loaded, &events);
         store.record_config(task.id, (&loaded).into())?;
         if history.prompt.is_none() && !history.interactive {
-            return Err(Error::PromptMissing { id: task.id });
+            return Err(TaskError::PromptMissing { id: task.id }.into());
         }
         let agent = loaded.config.agent(history.agent.as_deref())?;
         let base_commit = self.open_worktree(store, task, &history).await?;
@@ -249,7 +249,7 @@ impl<'a> TaskRun<'a> {
         let index = self.nook.task_index(self.project, task.id);
         let (git_dir, config) = (self.git_dir.clone(), self.loaded.config.clone());
         let (id, task, history) = (task.id, task.clone(), history.clone());
-        let (base_commit, created) = spawn_blocking(move || {
+        let (base_commit, created) = spawn_blocking(move || -> Result<_, Error> {
             let base = base_branch(&git_dir, &config)?;
             let found = if history.run > 1 {
                 let _lock = ProjectLock::acquire(&lock)?;

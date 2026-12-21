@@ -8,11 +8,15 @@
 //! The settings that the repository shares with the worktree are not covered
 //! here: [`refs`](crate::refs) compares them.
 
+mod error;
+
 use std::fs::{self, DirBuilder};
 use std::io::ErrorKind;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+pub use error::TaskGitError;
 
 use crate::Error;
 use crate::git::{self, PATCH_OPTIONS, untracked_path};
@@ -100,13 +104,15 @@ impl TaskGit {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::WorktreeGone`] if the worktree is not one of the
+    /// Returns [`TaskGitError::WorktreeGone`] if the worktree is not one of the
     /// repository in this sense, and [`Error::Git`] if git cannot be run or a
     /// file of the Git directory cannot be read.
     pub fn reopen(id: TaskId, repo: &Path, worktree: &Path, index: PathBuf) -> Result<Self, Error> {
-        let gone = || Error::WorktreeGone {
-            id,
-            path: worktree.to_path_buf(),
+        let gone = || {
+            Error::from(TaskGitError::WorktreeGone {
+                id,
+                path: worktree.to_path_buf(),
+            })
         };
         let dir = |dir: &Path, which| {
             let args = ["rev-parse", "--path-format=absolute", which];
@@ -144,7 +150,7 @@ impl TaskGit {
     /// this was opened.
     pub(crate) fn ensure_settings_unchanged(&self) -> Result<(), Error> {
         if self.read_own_settings()? != self.own_settings {
-            return Err(Error::WorktreeConfigChanged);
+            return Err(TaskGitError::WorktreeConfigChanged.into());
         }
         Ok(())
     }
@@ -157,10 +163,11 @@ impl TaskGit {
         if head.as_deref() == Some(&format!("refs/heads/{branch}")) {
             return Ok(());
         }
-        Err(Error::NotOnTaskBranch {
+        Err(TaskGitError::NotOnTaskBranch {
             branch: branch.to_owned(),
             head,
-        })
+        }
+        .into())
     }
 
     /// Runs git and returns its standard output.
@@ -385,7 +392,7 @@ impl TaskGit {
         let known: Vec<&str> = gitlinks(&known).map(|(path, _)| path).collect();
         let entries = self.run(&["ls-files", "--stage", "-z"])?;
         match gitlinks(&entries).find(|(path, _)| !known.contains(path)) {
-            Some((path, _)) => Err(Error::NestedRepository { path: path.into() }),
+            Some((path, _)) => Err(TaskGitError::NestedRepository { path: path.into() }.into()),
             None => Ok(()),
         }
     }
@@ -434,10 +441,11 @@ impl TaskGit {
             .iter()
             .map(|change| change.replace(char::is_control, "?"))
             .collect();
-        Err(Error::WorktreeChanged {
+        Err(TaskGitError::WorktreeChanged {
             commit: commit.to_owned(),
             changes: changes.join("\n"),
-        })
+        }
+        .into())
     }
 
     /// Adds to `changes` how the submodule at `path` differs from `commit`. Git

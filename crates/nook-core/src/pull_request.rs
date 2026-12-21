@@ -19,6 +19,7 @@
 
 mod answer;
 mod end;
+mod error;
 mod readiness;
 mod status;
 
@@ -52,6 +53,7 @@ use crate::task::{Task, TaskId, TaskState};
 pub(crate) use answer::BATCH;
 pub use end::{MergeMethod, MergePlan, MergeTarget};
 pub(crate) use end::{merge_target, to_close, to_merge};
+pub use error::PullRequestError;
 pub use readiness::{Checks, Open, Readiness, Stop};
 pub(crate) use readiness::{about_other_commits, readiness, was_there_before_the_last_push};
 pub(crate) use status::problems;
@@ -112,8 +114,8 @@ pub struct Plan {
 ///
 /// # Errors
 ///
-/// Returns [`Error::NotPassed`] if the task is not Passed, [`Error::NothingToPush`] if
-/// it changed nothing, and [`Error::PullRequestUpToDate`] if its pull request has the
+/// Returns [`PullRequestError::NotPassed`] if the task is not Passed, [`PullRequestError::NothingToPush`] if
+/// it changed nothing, and [`PullRequestError::PullRequestUpToDate`] if its pull request has the
 /// commit.
 pub fn commit_to_push<'a>(
     (id, state): (TaskId, TaskState),
@@ -122,16 +124,17 @@ pub fn commit_to_push<'a>(
     status: Option<&PullRequestStatus>,
 ) -> Result<&'a str, Error> {
     if state != TaskState::Passed {
-        return Err(Error::NotPassed { id, state });
+        return Err(PullRequestError::NotPassed { id, state }.into());
     }
-    let commit = commit.ok_or(Error::NothingToPush { id })?;
+    let commit = commit.ok_or(PullRequestError::NothingToPush { id })?;
     let is_closed = status.is_some_and(|status| status.state == PullRequestState::Closed);
     match pull_request {
         Some(pull_request) if pull_request.commit == commit && !is_closed => {
-            Err(Error::PullRequestUpToDate {
+            Err(PullRequestError::PullRequestUpToDate {
                 id,
                 number: pull_request.number,
-            })
+            }
+            .into())
         }
         _ => Ok(commit),
     }
@@ -222,10 +225,10 @@ impl Push<'_> {
             ..found
         };
         if !is_same || found != *target {
-            return Err(Error::PushTargetChanged { id: self.id });
+            return Err(PullRequestError::PushTargetChanged { id: self.id }.into());
         }
         if open.is_none() && title.trim().is_empty() {
-            return Err(Error::MissingTitle);
+            return Err(PullRequestError::MissingTitle.into());
         }
         self.push(&task.branch, &target.commit)?;
         let opened = match open {
@@ -238,7 +241,7 @@ impl Push<'_> {
                 "draft": draft,
             })),
         };
-        let opened = opened.map_err(|source| Error::PullRequestNotOpened {
+        let opened = opened.map_err(|source| PullRequestError::PullRequestNotOpened {
             branch: task.branch.clone(),
             source: Box::new(source),
         })?;
@@ -274,7 +277,7 @@ impl Push<'_> {
             && target.pull_request != Some(number)
             && !replaces_closed(&store.events(self.id)?)
         {
-            return Err(Error::PullRequestNotOpen { number });
+            return Err(PullRequestError::PullRequestNotOpen { number }.into());
         }
         self.open(store, details, &target, &title, false)?;
         Ok(())
@@ -316,9 +319,11 @@ impl Push<'_> {
     /// Pushes `commit` to `branch`. Git refuses it if that would lose a commit on
     /// GitHub. Nothing else is pushed, whatever the settings say.
     fn push(&self, branch: &str, commit: &str) -> Result<(), Error> {
-        let failed = |detail: String| Error::PushFailed {
-            branch: branch.to_owned(),
-            detail,
+        let failed = |detail: String| {
+            Error::from(PullRequestError::PushFailed {
+                branch: branch.to_owned(),
+                detail,
+            })
         };
         let refs = format!("{commit}:refs/heads/{branch}");
         let mut git = Command::new("git");
@@ -776,7 +781,8 @@ mod tests {
     use std::time::Duration;
 
     use super::{
-        added_to, body_for, commit_to_push, parse_url, push_failure, query_value, without_login,
+        PullRequestError, added_to, body_for, commit_to_push, parse_url, push_failure, query_value,
+        without_login,
     };
     use crate::Error;
     use crate::config::OnFail;
@@ -797,7 +803,13 @@ mod tests {
             match found {
                 Ok(commit) => assert_eq!((state, commit), (TaskState::Passed, "c2")),
                 Err(error) => {
-                    assert!(matches!(error, Error::NotPassed { .. }), "{error}");
+                    assert!(
+                        matches!(
+                            error,
+                            Error::PullRequest(PullRequestError::NotPassed { .. })
+                        ),
+                        "{error}"
+                    );
                     assert_ne!(state, TaskState::Passed);
                 }
             }
@@ -805,7 +817,10 @@ mod tests {
 
         let passed = (id, TaskState::Passed);
         let unchanged = commit_to_push(passed, None, None, None);
-        assert!(matches!(unchanged, Err(Error::NothingToPush { .. })));
+        assert!(matches!(
+            unchanged,
+            Err(Error::PullRequest(PullRequestError::NothingToPush { .. }))
+        ));
         let pushed = |commit: &str| PullRequest {
             number: 40,
             url: String::new(),
@@ -819,7 +834,10 @@ mod tests {
         let up_to_date = commit_to_push(passed, Some("c2"), Some(&pushed("c2")), None);
         assert!(matches!(
             up_to_date,
-            Err(Error::PullRequestUpToDate { number: 40, .. })
+            Err(Error::PullRequest(PullRequestError::PullRequestUpToDate {
+                number: 40,
+                ..
+            }))
         ));
     }
 

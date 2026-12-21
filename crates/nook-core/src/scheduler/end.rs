@@ -11,11 +11,16 @@ use super::{Pushing, Scheduler};
 use crate::Error;
 use crate::error::describe;
 use crate::event::current_run;
+#[cfg(doc)]
+use crate::project::ProjectError;
 use crate::project::ProjectName;
 use crate::pull_request::{
-    GitHub, MergeMethod, MergePlan, MergeTarget, PullRequestState, merge_target, repository_with,
+    GitHub, MergeMethod, MergePlan, MergeTarget, PullRequestError, PullRequestState, merge_target,
+    repository_with,
 };
 use crate::subscription::TaskOverview;
+#[cfg(doc)]
+use crate::task::TaskError;
 use crate::task::{Task, TaskId};
 
 impl Scheduler {
@@ -24,9 +29,10 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no such
-    /// project or task, [`Error::NoOpenPullRequest`], [`Error::OtherCommits`], and
-    /// [`Error::NotMergeable`] if there is nothing that Nook merges now,
+    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no such
+    /// project or task, [`PullRequestError::NoOpenPullRequest`],
+    /// [`PullRequestError::OtherCommits`], and
+    /// [`PullRequestError::NotMergeable`] if there is nothing that Nook merges now,
     /// [`Error::GitHubCliMissing`], [`Error::GitHubLoginMissing`],
     /// [`Error::NoAccessToRepository`], and [`Error::GitHub`] if GitHub cannot be asked, and
     /// the errors of the event store.
@@ -64,9 +70,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns the errors of [`Scheduler::plan_merge`], [`Error::PushInProgress`] if the
-    /// task is being pushed, [`Error::MergeTargetChanged`] if something else than `target`
-    /// would be merged, and [`Error::PullRequestNotEnded`] if GitHub refuses.
+    /// Returns the errors of [`Scheduler::plan_merge`], [`PullRequestError::PushInProgress`] if the
+    /// task is being pushed, [`PullRequestError::MergeTargetChanged`] if something else than `target`
+    /// would be merged, and [`PullRequestError::PullRequestNotEnded`] if GitHub refuses.
     ///
     /// # Panics
     ///
@@ -84,7 +90,7 @@ impl Scheduler {
             if !this.has_ended_as(&project, id, target.number, PullRequestState::Merged)? {
                 let _pushing = Pushing::new(&this, &project, id)?;
                 if merge_target(&this.overview(&project, id)?)? != target {
-                    return Err(Error::MergeTargetChanged { id });
+                    return Err(PullRequestError::MergeTargetChanged { id }.into());
                 }
                 this.github(&target.repository).merge(&target, method)?;
                 tracing::info!(task = %id, number = target.number, "merged the pull request");
@@ -101,9 +107,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::NoOpenPullRequest`] if the task has none or `number` is not that
-    /// of the task, [`Error::PushInProgress`] if the task is being pushed,
-    /// [`Error::PullRequestNotEnded`] if GitHub refuses, and the errors of
+    /// Returns [`PullRequestError::NoOpenPullRequest`] if the task has none or `number` is not that
+    /// of the task, [`PullRequestError::PushInProgress`] if the task is being pushed,
+    /// [`PullRequestError::PullRequestNotEnded`] if GitHub refuses, and the errors of
     /// [`Scheduler::plan_merge`] about asking GitHub.
     ///
     /// # Panics
@@ -125,7 +131,7 @@ impl Scheduler {
                 let pull_request = task.pull_request_to_close()?;
                 let repository = repository_with(pull_request)
                     .filter(|_| pull_request.number == number)
-                    .ok_or(Error::NoOpenPullRequest { id })?;
+                    .ok_or(PullRequestError::NoOpenPullRequest { id })?;
                 let github = this.github(&repository);
                 // An earlier try may have written it before it failed.
                 let status = task.pull_request_status.iter();

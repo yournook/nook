@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use nook_client as client;
 use nook_core::Error;
 use nook_core::paths::NookDir;
-use nook_core::project::{self, Registry};
+use nook_core::project::{self, ProjectError, Registry};
 use nook_tui::Start;
 
 /// Opens the board. It asks nothing and registers nothing.
@@ -26,7 +26,7 @@ pub fn open() -> anyhow::Result<ExitCode> {
 fn start_in(registry: &Registry, dir: &Path) -> Start {
     match registry.resolve(dir) {
         Ok(project) => Start::Project(project.name),
-        Err(Error::ProjectNotRegistered { .. }) => {
+        Err(Error::Project(ProjectError::ProjectNotRegistered { .. })) => {
             project::worktree_root(dir).map_or(Start::Elsewhere, Start::Unregistered)
         }
         Err(_) => Start::Elsewhere,

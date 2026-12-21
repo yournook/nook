@@ -13,6 +13,8 @@
 //! However many clients ask, the changes are computed at most once in [`INTERVAL`],
 //! and Git is at rest for most of the time also if it is slow.
 
+mod error;
+
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Read as _};
 use std::os::unix::ffi::OsStrExt as _;
@@ -21,6 +23,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+pub use error::ChangesError;
 use rustix::fs::OFlags;
 use serde::{Deserialize, Serialize};
 
@@ -29,6 +32,8 @@ use crate::bases::Bases;
 use crate::commits::{FILE_HEADER, name_in_header};
 use crate::error::describe;
 use crate::protocol::base64_text;
+#[cfg(doc)]
+use crate::task_git::TaskGitError;
 use crate::task_git::{Differing, TaskGit};
 
 /// The shortest time between two computations.
@@ -187,7 +192,7 @@ impl Changes {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::ReadChanges`] if the last computation failed.
+    /// Returns [`ChangesError::ReadChanges`] if the last computation failed.
     pub(crate) fn since(
         &mut self,
         known: Option<u64>,
@@ -203,9 +208,10 @@ impl Changes {
             }
         }
         match &self.latest {
-            Err(detail) => Err(Error::ReadChanges {
+            Err(detail) => Err(ChangesError::ReadChanges {
                 detail: detail.clone(),
-            }),
+            }
+            .into()),
             Ok(_) if known.is_some_and(|known| known >= self.changed_at) => {
                 Ok((self.computed, None))
             }
@@ -219,7 +225,7 @@ impl Changes {
     ///
     /// # Errors
     ///
-    /// Returns the errors of git, and [`Error::NotOnTaskBranch`].
+    /// Returns the errors of git, and [`TaskGitError::NotOnTaskBranch`].
     pub(crate) fn is_untouched(&self, branch: &str) -> Result<bool, Error> {
         self.git.ensure_on_branch(branch)?;
         if self.git.head()? != self.head_at_start {
@@ -445,14 +451,15 @@ mod tests {
     use nook_test_support::{TempHome, TestRepo};
 
     use super::{
-        Change, Changes, ChangesSoFar, Content, INTERVAL, MAX_FILE, MAX_PATCH, rest_after,
+        Change, Changes, ChangesError, ChangesSoFar, Content, INTERVAL, MAX_FILE, MAX_PATCH,
+        rest_after,
     };
     use crate::Error;
     use crate::bases::Bases;
     use crate::event::{Event, RecordedEvent};
     use crate::pull_request::{Mergeability, PullRequestState, PullRequestStatus, Rules};
     use crate::task::TaskId;
-    use crate::task_git::TaskGit;
+    use crate::task_git::{TaskGit, TaskGitError};
 
     fn repo(home: &TempHome) -> TestRepo {
         // Both characters mean something in the variable that names more objects.
@@ -768,7 +775,10 @@ mod tests {
 
         repo.git(&["switch", "-q", "-c", "other"]);
         let elsewhere = changes.is_untouched("main");
-        assert!(matches!(elsewhere, Err(Error::NotOnTaskBranch { .. })));
+        assert!(matches!(
+            elsewhere,
+            Err(Error::TaskGit(TaskGitError::NotOnTaskBranch { .. }))
+        ));
         repo.git(&["switch", "-q", "main"]);
         repo.git(&["commit", "-q", "--allow-empty", "-m", "no files"]);
         assert!(!is_untouched());
@@ -804,7 +814,10 @@ mod tests {
         changes.rests_until = None;
         for _ in 0..2 {
             let failure = changes.since(Some(1));
-            assert!(matches!(failure, Err(Error::ReadChanges { .. })));
+            assert!(matches!(
+                failure,
+                Err(Error::Changes(ChangesError::ReadChanges { .. }))
+            ));
         }
 
         fs::remove_file(&settings).unwrap();

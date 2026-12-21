@@ -10,10 +10,12 @@ use super::{Again, Scheduler};
 use crate::Error;
 use crate::error::describe;
 use crate::event::Retry;
+#[cfg(doc)]
+use crate::fix::FixError;
 use crate::fix::{self, Fault, FixPlan};
-use crate::project::ProjectName;
+use crate::project::{ProjectError, ProjectName};
 use crate::status;
-use crate::task::{Task, TaskId};
+use crate::task::{Task, TaskError, TaskId};
 use crate::transition::Trigger;
 
 impl Scheduler {
@@ -22,9 +24,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no such
-    /// project or task, [`Error::NothingToFix`] if nothing is wrong with the task that its
-    /// agent could fix, [`Error::BaseCommitMissing`] if there is a conflict and GitHub did
+    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no such
+    /// project or task, [`FixError::NothingToFix`] if nothing is wrong with the task that its
+    /// agent could fix, [`FixError::BaseCommitMissing`] if there is a conflict and GitHub did
     /// not give the commit to merge, and the errors of the event store.
     ///
     /// # Panics
@@ -55,9 +57,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::NothingToFix`] if nothing is wrong anymore,
-    /// [`Error::FaultsChanged`] if something else is wrong than `confirmed`,
-    /// [`Error::PromptMissing`] if `prompt` is blank, and for everything else the errors of
+    /// Returns [`FixError::NothingToFix`] if nothing is wrong anymore,
+    /// [`FixError::FaultsChanged`] if something else is wrong than `confirmed`,
+    /// [`TaskError::PromptMissing`] if `prompt` is blank, and for everything else the errors of
     /// [`Scheduler::retry`].
     ///
     /// # Panics
@@ -78,7 +80,7 @@ impl Scheduler {
             this.run_again(&project, id, |store, history, config| {
                 fix::ensure_still(&status::details(store, &logs, id)?, &confirmed)?;
                 if prompt.trim().is_empty() {
-                    return Err(Error::PromptMissing { id });
+                    return Err(TaskError::PromptMissing { id }.into());
                 }
                 let agent = config.agent(agent.as_deref().or(history.agent.as_deref()))?;
                 let what: Vec<String> = confirmed.iter().map(Fault::to_string).collect();
@@ -101,7 +103,10 @@ impl Scheduler {
     /// Asks GitHub about the pull request of the task, if it has one.
     fn ask_again(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
         match self.ask_about(project, id) {
-            Err(error @ (Error::ProjectNotFound { .. } | Error::TaskNotFound { .. })) => Err(error),
+            Err(
+                error @ (Error::Project(ProjectError::ProjectNotFound { .. })
+                | Error::Task(TaskError::TaskNotFound { .. })),
+            ) => Err(error),
             Err(error) => {
                 tracing::warn!(
                     project = project.as_str(),

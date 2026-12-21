@@ -1,11 +1,14 @@
 //! Preparing a worktree: copying files, linking directories, and running
 //! `worktree.setup`.
 
+mod error;
+
 use std::fs::{self, DirBuilder};
 use std::io;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
+pub use error::PrepareError;
 use tokio::process::Command;
 
 use crate::Error;
@@ -19,6 +22,8 @@ use crate::step::{self, End, Surroundings};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
+#[cfg(doc)]
+use crate::task_log::TaskLogError;
 use crate::transition::Trigger;
 
 /// One preparation of a worktree.
@@ -66,11 +71,11 @@ pub struct Preparation<'a> {
 ///
 /// # Errors
 ///
-/// Returns [`Error::CopyFileMissing`] and [`Error::SharedDirMissing`] for an
-/// entry that is not in the repository, [`Error::PrepareWorktree`] if a file
-/// cannot be copied or a link cannot be made, [`Error::OpenTaskLog`] if a log
-/// cannot be opened, [`Error::SetupFailed`] if setup does not exit with
-/// success, [`Error::SetupTimedOut`] if it takes too long,
+/// Returns [`PrepareError::CopyFileMissing`] and [`PrepareError::SharedDirMissing`] for an
+/// entry that is not in the repository, [`PrepareError::PrepareWorktree`] if a file
+/// cannot be copied or a link cannot be made, [`TaskLogError::OpenTaskLog`] if a log
+/// cannot be opened, [`PrepareError::SetupFailed`] if setup does not exit with
+/// success, [`PrepareError::SetupTimedOut`] if it takes too long,
 /// [`Error::Interrupted`] if `cancel` stopped it, and the errors of starting,
 /// recording, and stopping the process. It also returns the errors of
 /// [`EventStore::change_state`].
@@ -149,9 +154,10 @@ fn copy_file(repo: &Path, worktree: &Path, entry: &Path) -> Result<(), Error> {
     match fs::metadata(&source) {
         Ok(_) => {}
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Err(Error::CopyFileMissing {
+            return Err(PrepareError::CopyFileMissing {
                 path: entry.to_path_buf(),
-            });
+            }
+            .into());
         }
         Err(error) => return Err(prepare_error(entry, error)),
     }
@@ -169,9 +175,10 @@ fn link_directory(repo: &Path, worktree: &Path, entry: &Path) -> Result<(), Erro
         Err(error) => return Err(prepare_error(entry, error)),
     };
     if !is_dir {
-        return Err(Error::SharedDirMissing {
+        return Err(PrepareError::SharedDirMissing {
             path: entry.to_path_buf(),
-        });
+        }
+        .into());
     }
     let link = worktree.join(entry);
     if prepared::is_link_to(&link, &target) {
@@ -183,10 +190,11 @@ fn link_directory(repo: &Path, worktree: &Path, entry: &Path) -> Result<(), Erro
 }
 
 fn prepare_error(entry: &Path, source: io::Error) -> Error {
-    Error::PrepareWorktree {
+    PrepareError::PrepareWorktree {
         path: entry.to_path_buf(),
         source,
     }
+    .into()
 }
 
 fn create_parent(path: &Path) -> io::Result<()> {
@@ -218,10 +226,10 @@ async fn run_setup(
     ended.stopped?;
     match ended.end? {
         End::Exited(status) if status.success() => Ok(()),
-        End::Exited(status) => Err(Error::SetupFailed { status }),
+        End::Exited(status) => Err(PrepareError::SetupFailed { status }.into()),
         End::Interrupted | End::Finished => Err(Error::Interrupted {
             step: "setup".to_owned(),
         }),
-        End::TimedOut => Err(Error::SetupTimedOut { timeout }),
+        End::TimedOut => Err(PrepareError::SetupTimedOut { timeout }.into()),
     }
 }

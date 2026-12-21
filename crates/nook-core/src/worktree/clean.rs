@@ -8,13 +8,18 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(doc)]
+use super::PrepareError;
+use super::WorktreeError;
 use crate::Error;
-use crate::branch::resolve_branch;
+use crate::branch::{BranchError, resolve_branch};
 use crate::event::{Event, StateChanged, WorktreePrepared, current_run};
 use crate::git::{failure, git, run, run_git, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, SetAside};
 use crate::store::EventStore;
+#[cfg(doc)]
+use crate::task::TaskError;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
 
@@ -103,11 +108,11 @@ impl fmt::Display for Outcome {
 /// # Errors
 ///
 /// Returns [`Error::ProjectLock`] if the project lock cannot be taken,
-/// [`Error::TaskNotFound`] if there is no such task,
-/// [`Error::NotCleanable`] if the task is Preparing, Running, Verifying,
-/// or already Cleaned, [`Error::WorktreeDirty`] if the worktree has
-/// uncommitted changes, [`Error::RemovePrepared`] if a prepared file cannot be
-/// removed, [`Error::BranchNotFound`] if `base` is not a local branch, and
+/// [`TaskError::TaskNotFound`] if there is no such task,
+/// [`WorktreeError::NotCleanable`] if the task is Preparing, Running, Verifying,
+/// or already Cleaned, [`WorktreeError::WorktreeDirty`] if the worktree has
+/// uncommitted changes, [`PrepareError::RemovePrepared`] if a prepared file cannot be
+/// removed, [`BranchError::BranchNotFound`] if `base` is not a local branch, and
 /// [`Error::Git`] if git cannot be run or a git command fails. It also returns
 /// the errors of [`EventStore::change_state`].
 pub fn clean(
@@ -150,7 +155,7 @@ fn cleanable(store: &EventStore, id: TaskId) -> Result<(Task, Trigger), Error> {
         Trigger::Clean
     };
     StateChanged::new(task.state, trigger, "checking".to_owned()).map_err(|_| {
-        Error::NotCleanable {
+        WorktreeError::NotCleanable {
             id,
             state: task.state,
         }
@@ -179,7 +184,7 @@ fn remove_worktree_and_branch(
         Vec::new()
     };
     let base_commit = resolve_branch(repo, base)?;
-    let branch_commit = branch_commit.ok_or_else(|| Error::BranchNotFound {
+    let branch_commit = branch_commit.ok_or_else(|| BranchError::BranchNotFound {
         branch: task.branch.clone(),
     })?;
     let merged = git(
@@ -256,7 +261,7 @@ fn check_no_changes(
             .map(Path::to_path_buf)
             .collect())
     } else {
-        Err(Error::WorktreeDirty {
+        Err(WorktreeError::WorktreeDirty {
             path: worktree.to_path_buf(),
             // A path may contain control characters, even a newline.
             changes: changes
@@ -264,7 +269,8 @@ fn check_no_changes(
                 .map(|record| record.replace(char::is_control, "?"))
                 .collect::<Vec<_>>()
                 .join("\n"),
-        })
+        }
+        .into())
     }
 }
 
@@ -284,7 +290,7 @@ fn last_prepared(store: &EventStore, id: TaskId) -> Result<Option<WorktreePrepar
 pub(super) fn branch_commit(repo: &Path, branch: &str) -> Result<Option<String>, Error> {
     match resolve_branch(repo, branch) {
         Ok(commit) => Ok(Some(commit)),
-        Err(Error::BranchNotFound { .. }) => Ok(None),
+        Err(Error::Branch(BranchError::BranchNotFound { .. })) => Ok(None),
         Err(error) => Err(error),
     }
 }

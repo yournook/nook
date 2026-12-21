@@ -11,6 +11,8 @@
 //! skipped, a profile that reads its input gets EOF at once, and a profile
 //! that hangs is stopped by a timeout that kills the shell's process group.
 
+mod error;
+
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
@@ -19,6 +21,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
+pub use error::EnvironmentError;
 use sha2::{Digest, Sha256};
 use tokio::process::Command;
 
@@ -142,13 +145,15 @@ impl Environment {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::LoginShell`] if the shell cannot be started, exits
+    /// Returns [`EnvironmentError::LoginShell`] if the shell cannot be started, exits
     /// with a failure, prints no environment, or does not finish in time.
     pub async fn from_shell(shell: &Path, timeout: Duration) -> Result<Self, Error> {
-        let failed = |reason: String, stderr: &[u8]| Error::LoginShell {
-            shell: shell.to_path_buf(),
-            reason,
-            stderr: String::from_utf8_lossy(stderr).trim().to_owned(),
+        let failed = |reason: String, stderr: &[u8]| {
+            Error::from(EnvironmentError::LoginShell {
+                shell: shell.to_path_buf(),
+                reason,
+                stderr: String::from_utf8_lossy(stderr).trim().to_owned(),
+            })
         };
         let mut command = Command::new(shell);
         command

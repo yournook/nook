@@ -33,6 +33,9 @@ use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged, curren
 use crate::store::EventStore;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
+#[cfg(doc)]
+use crate::task_git::TaskGitError;
+use crate::task_log::TaskLogError;
 use crate::transition::Trigger;
 
 /// Commits the changes left in the worktree of `task`, if there are any, and
@@ -52,11 +55,11 @@ use crate::transition::Trigger;
 ///
 /// # Errors
 ///
-/// Returns [`Error::NotOnTaskBranch`] if the agent left another branch or no
-/// branch checked out, [`Error::NestedRepository`] if it left a new repository in
-/// the worktree, [`Error::WorktreeConfigChanged`] if it changed the configuration
+/// Returns [`TaskGitError::NotOnTaskBranch`] if the agent left another branch or no
+/// branch checked out, [`TaskGitError::NestedRepository`] if it left a new repository in
+/// the worktree, [`TaskGitError::WorktreeConfigChanged`] if it changed the configuration
 /// of the worktree, [`Error::Git`] if git cannot be run or a git command
-/// fails, [`Error::WriteTaskDiff`] if the diff cannot be written, and the errors
+/// fails, [`TaskLogError::WriteTaskDiff`] if the diff cannot be written, and the errors
 /// of recording in the store.
 ///
 /// # Panics
@@ -101,7 +104,7 @@ async fn commit_and_record(
             let recorded = commit(&git, &task, run, &base_commit, &prepared)?;
             let patch = git.diff(&base_commit, &recorded.commit)?;
             write_private(&diff, &patch)
-                .map_err(|source| Error::WriteTaskDiff { path: diff, source })?;
+                .map_err(|source| TaskLogError::WriteTaskDiff { path: diff, source })?;
             let summary = diff_summary(&git, base_commit, &recorded.commit)?;
             Ok::<_, Error>((recorded, summary))
         })

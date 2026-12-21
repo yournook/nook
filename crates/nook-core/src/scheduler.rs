@@ -45,6 +45,7 @@
 //! works, and a waiting client keeps waiting.
 
 mod end;
+mod error;
 mod fix;
 mod follow;
 mod push;
@@ -55,16 +56,23 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+pub use error::SchedulerError;
 use tokio::sync::{Notify, watch};
 use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::sleep;
 
 use crate::Error;
 use crate::activity::Activity;
+#[cfg(doc)]
+use crate::branch::BranchError;
 use crate::branch::{BranchName, base_branch, ensure_at, known_names};
+#[cfg(doc)]
+use crate::changes::ChangesError;
 use crate::changes::{self, ChangesSoFar};
+#[cfg(doc)]
+use crate::config::ConfigError;
 use crate::config::{Config, load_project};
-use crate::conversation;
+use crate::conversation::{self, ConversationError};
 use crate::decision;
 use crate::environment::Environment;
 use crate::error::describe;
@@ -72,27 +80,37 @@ use crate::event::{
     IssueOpened, PullRequest, Retry, StateChanged, TaskCreated, Verdict, current_run,
 };
 use crate::exclusive::Line;
+#[cfg(doc)]
+use crate::issue::IssueError;
 use crate::issue::{self, Issue, NamedIssue, OpenIssues};
 use crate::limit::GateLimit;
 use crate::lock::ProjectLock;
+#[cfg(doc)]
+use crate::note_issue::NoteIssueError;
 use crate::note_issue::{self, IssueDraft};
 use crate::paths::NookDir;
 use crate::pattern::PathPattern;
 use crate::prepared;
-use crate::project::{self, ProjectName, Registry};
-use crate::pull_request::{Plan, Push, Target};
+use crate::project::{self, ProjectError, ProjectName, Registry};
+use crate::pull_request::{Plan, PullRequestError, Push, Target};
+#[cfg(doc)]
+use crate::recheck::RecheckError;
 use crate::recheck::{self, Recheck};
+#[cfg(doc)]
+use crate::retry::RetryError;
 use crate::retry::{self, History};
 use crate::status::{self, TaskDetails, TaskReport, UnfinishedState};
-use crate::store::EventStore;
-use crate::subscription::Subscription;
+use crate::store::{EventStore, StoreError};
+use crate::subscription::{Subscription, SubscriptionError};
 use crate::supervisor::Supervisor;
-use crate::task::{Task, TaskId, TaskState, TaskTitle};
-use crate::task_git::TaskGit;
-use crate::task_log;
+use crate::task::{Task, TaskError, TaskId, TaskState, TaskTitle};
+use crate::task_git::{TaskGit, TaskGitError};
+use crate::task_log::{self, TaskLogError};
 use crate::task_run::{TaskRun, with_store};
-use crate::terminal::{self, Attachment, Host, Terminal, TerminalSize};
+use crate::terminal::{self, Attachment, Host, Terminal, TerminalError, TerminalSize};
 use crate::transition::Trigger;
+#[cfg(doc)]
+use crate::worktree::WorktreeError;
 use crate::worktree::{self, Cleaned, Dropped, has_worktree};
 
 pub(crate) use follow::INTERVAL as FOLLOW_INTERVAL;
@@ -218,7 +236,7 @@ impl<'a> Pushing<'a> {
         let mut running = scheduler.running();
         let running = running.as_mut().ok_or(Error::DaemonStopping)?;
         if !running.pushing.insert(key.clone()) {
-            return Err(Error::PushInProgress { id });
+            return Err(PullRequestError::PushInProgress { id }.into());
         }
         Ok(Self { scheduler, key })
     }
@@ -282,7 +300,7 @@ impl Scheduler {
     /// # Errors
     ///
     /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
-    /// [`Error::ProjectNotFound`] if there is no such project, and the errors
+    /// [`ProjectError::ProjectNotFound`] if there is no such project, and the errors
     /// of [`config::load`](crate::config::load),
     /// [`Config::agent`](crate::config::Config::agent), [`BranchName::parse`] and
     /// [`EventStore::request_task`].
@@ -318,8 +336,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns the errors of [`Scheduler::request`], [`Error::NoInteractiveArgs`] if
-    /// the agent cannot run interactively, and [`Error::PromptNotPassed`] if it
+    /// Returns the errors of [`Scheduler::request`], [`ConfigError::NoInteractiveArgs`] if
+    /// the agent cannot run interactively, and [`ConfigError::PromptNotPassed`] if it
     /// would not get the `prompt`.
     ///
     /// # Panics
@@ -479,8 +497,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there
-    /// is no such project or task, and [`Error::DatabaseTooNew`] if a newer
+    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there
+    /// is no such project or task, and [`StoreError::DatabaseTooNew`] if a newer
     /// nook has migrated the event store.
     ///
     /// # Panics
@@ -514,7 +532,7 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::ProjectNotFound`] if there is no such project, and the
+    /// Returns [`ProjectError::ProjectNotFound`] if there is no such project, and the
     /// errors of reading the event store.
     ///
     /// # Panics
@@ -564,7 +582,7 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there
+    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there
     /// is no such project or task, and the errors of reading the event store.
     ///
     /// # Panics
@@ -595,8 +613,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::ProjectNotFound`] if there is no such project,
-    /// [`Error::EventNotFound`] if `after` is past the last event, which
+    /// Returns [`ProjectError::ProjectNotFound`] if there is no such project,
+    /// [`SubscriptionError::EventNotFound`] if `after` is past the last event, which
     /// means that the client followed another event store, and the errors of
     /// reading the event store.
     ///
@@ -615,7 +633,7 @@ impl Scheduler {
         if let Some(seq) = after {
             let last = self.with_store(&project, EventStore::last_seq).await?;
             if seq > last {
-                return Err(Error::EventNotFound { seq, last });
+                return Err(SubscriptionError::EventNotFound { seq, last }.into());
             }
         }
         Ok(Subscription::new(self.clone(), project, recorded, after))
@@ -629,9 +647,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is
-    /// no such project or task, [`Error::NotInteractive`] if the task is not
-    /// interactive, [`Error::SessionEnded`] if it has ended,
+    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is
+    /// no such project or task, [`TerminalError::NotInteractive`] if the task is not
+    /// interactive, [`TerminalError::SessionEnded`] if it has ended,
     /// [`Error::DaemonStopping`] once the scheduler is closed, and the errors of
     /// reading the event store.
     ///
@@ -655,7 +673,7 @@ impl Scheduler {
                 })
                 .await?;
             if !interactive {
-                return Err(Error::NotInteractive { id });
+                return Err(TerminalError::NotInteractive { id }.into());
             }
             // A task leaves the queue while the lock is held, so one that is seen
             // as started here has its controls, or had them.
@@ -669,7 +687,7 @@ impl Scheduler {
             match terminal {
                 Some(terminal) => return Ok(terminal.attach(size)),
                 None if state == TaskState::Queued => {}
-                None => return Err(Error::SessionEnded { id, state }),
+                None => return Err(TerminalError::SessionEnded { id, state }.into()),
             }
             recorded
                 .changed()
@@ -684,9 +702,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is
-    /// no such project or task, [`Error::NotInteractive`] if the task is not
-    /// interactive, [`Error::NoSession`] if its agent does not run,
+    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is
+    /// no such project or task, [`TerminalError::NotInteractive`] if the task is not
+    /// interactive, [`TerminalError::NoSession`] if its agent does not run,
     /// [`Error::DaemonStopping`] once the scheduler is closed, and the errors of
     /// reading the event store.
     ///
@@ -714,7 +732,7 @@ impl Scheduler {
     /// # Errors
     ///
     /// Returns the errors of [`finish_session`](Self::finish_session), and
-    /// [`Error::ReadChanges`] if the changes cannot be found out.
+    /// [`ChangesError::ReadChanges`] if the changes cannot be found out.
     ///
     /// # Panics
     ///
@@ -756,14 +774,15 @@ impl Scheduler {
         let running = running.as_ref().ok_or(Error::DaemonStopping)?;
         let task = store.task(id)?;
         if !task.interactive {
-            return Err(Error::NotInteractive { id });
+            return Err(TerminalError::NotInteractive { id }.into());
         }
         match running.controls.get(&(project.clone(), id)) {
             Some(controls) if states.contains(&task.state) => Ok(with(controls)),
-            _ => Err(Error::NoSession {
+            _ => Err(TerminalError::NoSession {
                 id,
                 state: task.state,
-            }),
+            }
+            .into()),
         }
     }
 
@@ -776,8 +795,8 @@ impl Scheduler {
     /// # Errors
     ///
     /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
-    /// [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no
-    /// such project or task, [`Error::NotStoppable`] if the task is queued for a
+    /// [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no
+    /// such project or task, [`SchedulerError::NotStoppable`] if the task is queued for a
     /// retry, and the errors of [`EventStore::change_state`].
     ///
     /// # Panics
@@ -801,10 +820,11 @@ impl Scheduler {
             controls.interrupt.send_replace(true);
         } else if task.state == TaskState::Queued {
             if current_run(&store.events(id)?) > 1 {
-                return Err(Error::NotStoppable {
+                return Err(SchedulerError::NotStoppable {
                     id,
                     state: task.state,
-                });
+                }
+                .into());
             }
             let change = StateChanged::new(
                 task.state,
@@ -823,7 +843,7 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::NotStoppable`] if the task is queued or has ended,
+    /// Returns [`SchedulerError::NotStoppable`] if the task is queued or has ended,
     /// [`Error::DaemonStopping`] once the scheduler is closed, and the errors
     /// of [`Scheduler::wait`].
     ///
@@ -851,7 +871,7 @@ impl Scheduler {
                 controls.interrupt.send_replace(true);
                 Ok(())
             }
-            _ => Err(Error::NotStoppable { id, state }),
+            _ => Err(SchedulerError::NotStoppable { id, state }.into()),
         }
     }
 
@@ -863,7 +883,7 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::ProjectNotFound`] if there is no such project, and the
+    /// Returns [`ProjectError::ProjectNotFound`] if there is no such project, and the
     /// errors of [`config::load`](crate::config::load) and [`worktree::clean`].
     ///
     /// # Panics
@@ -911,10 +931,10 @@ impl Scheduler {
     /// # Errors
     ///
     /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
-    /// [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no such
-    /// project or task, [`Error::NotDroppable`] if the task is active or closed,
-    /// [`Error::CopiesEdited`] if a file that nook copied into the worktree was
-    /// edited, [`Error::WorktreeGone`] or [`Error::NotOnTaskBranch`] if the worktree
+    /// [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no such
+    /// project or task, [`WorktreeError::NotDroppable`] if the task is active or closed,
+    /// [`WorktreeError::CopiesEdited`] if a file that nook copied into the worktree was
+    /// edited, [`TaskGitError::WorktreeGone`] or [`TaskGitError::NotOnTaskBranch`] if the worktree
     /// is not one of the repository or is on another branch, and the errors of
     /// committing, of [`config::load`](crate::config::load), and of the event store.
     ///
@@ -968,7 +988,7 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::ProjectNotFound`] if there is no such project, and the
+    /// Returns [`ProjectError::ProjectNotFound`] if there is no such project, and the
     /// errors of [`decision::decide`].
     ///
     /// # Panics
@@ -1004,7 +1024,7 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::ProjectNotFound`] if there is no such project,
+    /// Returns [`ProjectError::ProjectNotFound`] if there is no such project,
     /// [`Error::NoRemote`], [`Error::SeveralPushUrls`], and [`Error::NotOnGitHub`] if it
     /// has no repository on GitHub, and [`Error::GitHubCliMissing`],
     /// [`Error::GitHubLoginMissing`], [`Error::NoAccessToRepository`], and
@@ -1029,8 +1049,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::IssueNotFound`], [`Error::NotAnIssue`] if `number` is one of a
-    /// pull request, [`Error::IssueMoved`], and the errors of [`Scheduler::open_issues`].
+    /// Returns [`IssueError::IssueNotFound`], [`IssueError::NotAnIssue`] if `number` is one of a
+    /// pull request, [`IssueError::IssueMoved`], and the errors of [`Scheduler::open_issues`].
     ///
     /// # Panics
     ///
@@ -1055,9 +1075,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no
-    /// such project or task, [`Error::NoNote`] if there is no such note,
-    /// [`Error::IssueOpenedAlready`] if it has an issue, [`Error::NoRemote`],
+    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no
+    /// such project or task, [`NoteIssueError::NoNote`] if there is no such note,
+    /// [`NoteIssueError::IssueOpenedAlready`] if it has an issue, [`Error::NoRemote`],
     /// [`Error::SeveralPushUrls`], and [`Error::NotOnGitHub`] if the project has no
     /// repository on GitHub, and the errors of the event store.
     ///
@@ -1085,9 +1105,9 @@ impl Scheduler {
     /// # Errors
     ///
     /// Returns the errors of [`Scheduler::draft_issue`] for the run of `confirmed`,
-    /// [`Error::MissingIssueTitle`] if its title is blank,
-    /// [`Error::IssueRepositoryChanged`] if the project pushes to another repository
-    /// by now, and [`Error::IssueNotOpened`] if GitHub did not open it.
+    /// [`NoteIssueError::MissingIssueTitle`] if its title is blank,
+    /// [`NoteIssueError::IssueRepositoryChanged`] if the project pushes to another repository
+    /// by now, and [`NoteIssueError::IssueNotOpened`] if GitHub did not open it.
     ///
     /// # Panics
     ///
@@ -1130,10 +1150,10 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no
+    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no
     /// such project or task, the errors of
     /// [`commit_to_push`](crate::pull_request::commit_to_push),
-    /// [`Error::BranchNotFound`] and [`Error::BranchMoved`] if the branch is gone or
+    /// [`BranchError::BranchNotFound`] and [`BranchError::BranchMoved`] if the branch is gone or
     /// has another commit than the one that was checked, [`Error::NoRemote`],
     /// [`Error::SeveralPushUrls`], and [`Error::NotOnGitHub`] if there is no
     /// repository to push to, [`Error::GitHubCliMissing`],
@@ -1164,10 +1184,10 @@ impl Scheduler {
     /// # Errors
     ///
     /// Returns the errors of [`Scheduler::plan_pull_request`],
-    /// [`Error::PushInProgress`] if the task is being pushed,
-    /// [`Error::PushTargetChanged`] if the push would not go to `target`,
-    /// [`Error::MissingTitle`] if the title is blank, [`Error::PushFailed`], and
-    /// [`Error::PullRequestNotOpened`] if only the push was done.
+    /// [`PullRequestError::PushInProgress`] if the task is being pushed,
+    /// [`PullRequestError::PushTargetChanged`] if the push would not go to `target`,
+    /// [`PullRequestError::MissingTitle`] if the title is blank, [`PullRequestError::PushFailed`], and
+    /// [`PullRequestError::PullRequestNotOpened`] if only the push was done.
     ///
     /// # Panics
     ///
@@ -1238,11 +1258,11 @@ impl Scheduler {
     /// # Errors
     ///
     /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
-    /// [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no
-    /// such project or task, [`Error::NotRecheckable`], [`Error::RejectedTask`],
-    /// [`Error::NoMoreTime`], [`Error::CommitMissing`], [`Error::BranchNotFound`],
-    /// [`Error::BranchMoved`], [`Error::WorktreeGone`],
-    /// [`Error::WorktreeChanged`], [`Error::NoFreeSlot`], the errors of
+    /// [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no
+    /// such project or task, [`RecheckError::NotRecheckable`], [`RecheckError::RejectedTask`],
+    /// [`RecheckError::NoMoreTime`], [`TaskError::CommitMissing`], [`BranchError::BranchNotFound`],
+    /// [`BranchError::BranchMoved`], [`TaskGitError::WorktreeGone`],
+    /// [`TaskGitError::WorktreeChanged`], [`RecheckError::NoFreeSlot`], the errors of
     /// [`config::load`](crate::config::load) and of the event store.
     ///
     /// # Panics
@@ -1283,10 +1303,11 @@ impl Scheduler {
         let repo = &registered.git_dir;
         ensure_at(repo, id, &task.branch, &recheck.commit, "rechecked")?;
         if !has_worktree(repo, &task)? || !task.worktree.exists() {
-            return Err(Error::WorktreeGone {
+            return Err(TaskGitError::WorktreeGone {
                 id,
                 path: task.worktree,
-            });
+            }
+            .into());
         }
         // What the agent may have changed in the worktree is compared here, and
         // again when the run starts.
@@ -1340,14 +1361,14 @@ impl Scheduler {
     /// # Errors
     ///
     /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
-    /// [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no such
-    /// project or task, [`Error::NotRetryable`] if the task is not Failed, Error,
-    /// or Dropped, [`Error::PromptMissing`] if there is no prompt to use,
-    /// [`Error::NoInteractiveArgs`] or [`Error::PromptNotPassed`] if the task is
-    /// interactive and the agent cannot run so, [`Error::WorktreeGone`]
+    /// [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no such
+    /// project or task, [`RetryError::NotRetryable`] if the task is not Failed, Error,
+    /// or Dropped, [`TaskError::PromptMissing`] if there is no prompt to use,
+    /// [`ConfigError::NoInteractiveArgs`] or [`ConfigError::PromptNotPassed`] if the task is
+    /// interactive and the agent cannot run so, [`TaskGitError::WorktreeGone`]
     /// if its worktree was removed or is not one of the repository,
-    /// [`Error::NotOnTaskBranch`] if the worktree is on another branch,
-    /// [`Error::BranchNotFound`] or [`Error::DroppedBranchGone`] if the branch is
+    /// [`TaskGitError::NotOnTaskBranch`] if the worktree is on another branch,
+    /// [`BranchError::BranchNotFound`] or [`RetryError::DroppedBranchGone`] if the branch is
     /// gone, and the errors of [`config::load`](crate::config::load),
     /// [`Config::agent`](crate::config::Config::agent) and of the event store.
     ///
@@ -1381,7 +1402,7 @@ impl Scheduler {
             if history.created_interactive {
                 agent.check_interactive(prompt.is_some())?;
             } else if prompt.is_none() {
-                return Err(Error::PromptMissing { id });
+                return Err(TaskError::PromptMissing { id }.into());
             }
             Ok(Again {
                 triggers: (Trigger::Retry, Trigger::RetryAtLimit),
@@ -1456,12 +1477,12 @@ impl Scheduler {
     /// # Errors
     ///
     /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
-    /// [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no such
-    /// project or task, [`Error::NoConversation`] if the task has not stopped or is
-    /// closed, [`Error::NeverPrepared`] if its worktree was never ready,
-    /// [`Error::NoInteractiveArgs`] or [`Error::PromptNotPassed`] if the agent cannot
-    /// run interactively or would not get the reasons, [`Error::WorktreeGone`],
-    /// [`Error::NotOnTaskBranch`], and [`Error::BranchNotFound`] as for
+    /// [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no such
+    /// project or task, [`ConversationError::NoConversation`] if the task has not stopped or is
+    /// closed, [`ConversationError::NeverPrepared`] if its worktree was never ready,
+    /// [`ConfigError::NoInteractiveArgs`] or [`ConfigError::PromptNotPassed`] if the agent cannot
+    /// run interactively or would not get the reasons, [`TaskGitError::WorktreeGone`],
+    /// [`TaskGitError::NotOnTaskBranch`], and [`BranchError::BranchNotFound`] as for
     /// [`retry`](Self::retry), and the errors of
     /// [`config::load`](crate::config::load),
     /// [`Config::agent`](crate::config::Config::agent) and of the event store.
@@ -1490,7 +1511,7 @@ impl Scheduler {
             conversation::ensure_stopped(&task)?;
             let history = History::read(&store.events(id)?);
             if !history.is_ready() {
-                return Err(Error::NeverPrepared { id });
+                return Err(ConversationError::NeverPrepared { id }.into());
             }
             let agent = loaded.config.agent(history.agent.as_deref())?;
             agent.check_interactive(true)?;
@@ -1579,9 +1600,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there
-    /// is no such project or task, [`Error::NotClosed`] if the task `id` is not
-    /// Cleaned or Dropped, [`Error::DeleteTaskLogs`] if a directory cannot be
+    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there
+    /// is no such project or task, [`TaskLogError::NotClosed`] if the task `id` is not
+    /// Cleaned or Dropped, [`TaskLogError::DeleteTaskLogs`] if a directory cannot be
     /// deleted, and the errors of reading the event store.
     ///
     /// # Panics
@@ -1602,7 +1623,7 @@ impl Scheduler {
             let closed = if let Some(id) = id {
                 let state = store.task(id)?.state;
                 if !state.is_closed() {
-                    return Err(Error::NotClosed { id, state });
+                    return Err(TaskLogError::NotClosed { id, state }.into());
                 }
                 vec![id]
             } else {
@@ -1627,8 +1648,8 @@ impl Scheduler {
     /// # Errors
     ///
     /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
-    /// [`Error::ProjectNotFound`] if there is no such project,
-    /// [`Error::ProjectBusy`] if a task has not ended or is being pushed, and the
+    /// [`ProjectError::ProjectNotFound`] if there is no such project,
+    /// [`ProjectError::ProjectBusy`] if a task has not ended or is being pushed, and the
     /// errors of reading the event store and of writing the registry.
     ///
     /// # Panics
@@ -1666,7 +1687,7 @@ impl Scheduler {
             .collect();
         pushing.sort_unstable();
         if !tasks.is_empty() || !pushing.is_empty() {
-            return Err(Error::ProjectBusy { tasks, pushing });
+            return Err(ProjectError::ProjectBusy { tasks, pushing }.into());
         }
         project::unregister(&self.0.nook, project)?;
         Ok(())
@@ -1885,7 +1906,11 @@ impl Scheduler {
                 .await
                 .expect("using the event store does not panic");
             let error = match result {
-                Err(error @ (Error::CreateDatabase { .. } | Error::Database { .. })) => error,
+                Err(
+                    error @ Error::Store(
+                        StoreError::CreateDatabase { .. } | StoreError::Database { .. },
+                    ),
+                ) => error,
                 result => return result,
             };
             // Once only, because the log may be on the same full disk.
@@ -1940,9 +1965,9 @@ mod tests {
     use tokio::task::spawn_blocking;
     use tokio::time::{resume, timeout};
 
-    use super::{NewTask, STORE_RETRY, Scheduler, Work};
+    use super::{NewTask, STORE_RETRY, Scheduler, SchedulerError, Work};
     use crate::Error;
-    use crate::branch::BranchName;
+    use crate::branch::{BranchError, BranchName};
     use crate::event::{Event, TaskCreated};
     use crate::issue::Issue;
     use crate::lock::ProjectLock;
@@ -1951,6 +1976,7 @@ mod tests {
     use crate::store::EventStore;
     use crate::supervisor::Supervisor;
     use crate::task::{Task, TaskId, TaskState};
+    use crate::worktree::WorktreeError;
 
     /// The project `app`, whose agent and gate do nothing.
     struct Fixture {
@@ -2068,10 +2094,19 @@ mod tests {
         let task = fixture.start(Some("mine"), "Fix the crash").await.unwrap();
         assert_eq!(task.branch, "mine");
         let again = fixture.start(Some("mine"), "Fix the crash").await;
-        assert!(matches!(again, Err(Error::BranchInUse { .. })), "{again:?}");
+        assert!(
+            matches!(
+                again,
+                Err(Error::Worktree(WorktreeError::BranchInUse { .. }))
+            ),
+            "{again:?}"
+        );
         let wrong = fixture.start(Some("a..b"), "Fix the crash").await;
         assert!(
-            matches!(wrong, Err(Error::InvalidBranchName { .. })),
+            matches!(
+                wrong,
+                Err(Error::Branch(BranchError::InvalidBranchName { .. }))
+            ),
             "{wrong:?}"
         );
     }
@@ -2178,7 +2213,7 @@ mod tests {
 
         let is_refused = matches!(
             &stopped,
-            Err(Error::NotStoppable { id: refused, state: TaskState::Error }) if *refused == id
+            Err(Error::Scheduler(SchedulerError::NotStoppable { id: refused, state: TaskState::Error })) if *refused == id
         );
         assert!(is_refused, "{stopped:?}");
         let key = (project.clone(), id);

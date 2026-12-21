@@ -39,6 +39,7 @@ use crate::pull_request::{
 };
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
+use crate::task_log::TaskLogError;
 use crate::worktree;
 
 /// How often GitHub is asked about the pull requests of a project.
@@ -464,9 +465,12 @@ impl Round<'_> {
             *tries += 1;
             let path = dir.join(format!("{job}.log"));
             let kept = github.job_log(job).and_then(|log| {
-                keep_log(&path, &log).map_err(|source| Error::WriteJobLog {
-                    path: path.clone(),
-                    source,
+                keep_log(&path, &log).map_err(|source| {
+                    TaskLogError::WriteJobLog {
+                        path: path.clone(),
+                        source,
+                    }
+                    .into()
                 })
             });
             match kept {

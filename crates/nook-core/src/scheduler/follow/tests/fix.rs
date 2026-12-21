@@ -4,7 +4,8 @@
 use super::*;
 use crate::Error;
 use crate::event::Verdict;
-use crate::fix::{Fault, FixPlan};
+use crate::fix::{Fault, FixError, FixPlan};
+use crate::task::TaskError;
 
 impl Fixture {
     async fn plan(&self) -> Result<FixPlan, Error> {
@@ -141,14 +142,23 @@ async fn nothing_starts_if_something_else_is_wrong_than_the_user_confirmed() {
 
     github.set_reviews(1, &[("R1", "mika", "CHANGES_REQUESTED")]);
     let refused = fixture.fix(confirmed.clone(), "echo fixed > code").await;
-    assert!(matches!(refused, Err(Error::FaultsChanged { .. })));
+    assert!(matches!(
+        refused,
+        Err(Error::Fix(FixError::FaultsChanged { .. }))
+    ));
 
     github.set_reviews(1, &[]);
     github.set_checks(1, &[("test", Some("SUCCESS"))]);
     let refused = fixture.fix(confirmed.clone(), "echo fixed > code").await;
-    assert!(matches!(refused, Err(Error::NothingToFix { .. })));
+    assert!(matches!(
+        refused,
+        Err(Error::Fix(FixError::NothingToFix { .. }))
+    ));
     let plan = fixture.plan().await;
-    assert!(matches!(plan, Err(Error::NothingToFix { .. })));
+    assert!(matches!(
+        plan,
+        Err(Error::Fix(FixError::NothingToFix { .. }))
+    ));
 
     let details = fixture.details().await;
     assert_eq!((details.task.state, details.runs), (TaskState::Passed, 1));
@@ -246,7 +256,10 @@ async fn a_failed_gate_is_fixed_and_a_fix_that_changes_nothing_leaves_it_failed(
     assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
     assert!(!fixture.task().can_be_fixed());
     let plan = fixture.plan().await;
-    assert!(matches!(plan, Err(Error::NothingToFix { .. })));
+    assert!(matches!(
+        plan,
+        Err(Error::Fix(FixError::NothingToFix { .. }))
+    ));
 }
 
 #[tokio::test]
@@ -293,7 +306,10 @@ async fn a_task_that_the_user_rejected_has_nothing_to_fix() {
 
     assert!(!fixture.task().can_be_fixed());
     let plan = fixture.plan().await;
-    assert!(matches!(plan, Err(Error::NothingToFix { .. })));
+    assert!(matches!(
+        plan,
+        Err(Error::Fix(FixError::NothingToFix { .. }))
+    ));
 }
 
 #[tokio::test]
@@ -304,7 +320,10 @@ async fn a_blank_prompt_is_refused() {
 
     let refused = fixture.fix(check_failed(), " \n").await;
 
-    assert!(matches!(refused, Err(Error::PromptMissing { .. })));
+    assert!(matches!(
+        refused,
+        Err(Error::Task(TaskError::PromptMissing { .. }))
+    ));
     assert_eq!(fixture.task().task.state, TaskState::Passed);
 }
 

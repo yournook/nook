@@ -5,8 +5,12 @@
 //! [`StateChanged`] values built here never describe a transition the table
 //! does not allow. The event store does not judge transitions itself.
 
+mod error;
+
 use std::fmt;
 use std::path::PathBuf;
+
+pub use error::TransitionError;
 
 use crate::Error;
 use crate::event::{Decision, Retry, StateChanged, TaskCreated, Verdict};
@@ -232,7 +236,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         Some(Dropped) => matches!(trigger, Retry | RetryAtLimit),
     };
     if !accepted {
-        return Err(crate::Error::InvalidTransition { from, trigger });
+        return Err(TransitionError::InvalidTransition { from, trigger }.into());
     }
     Ok(match trigger {
         Run | Retry | Fix | SlotFreed => Preparing,
@@ -268,7 +272,7 @@ fn require_reason(
     reason: String,
 ) -> Result<String, Error> {
     if reason.trim().is_empty() {
-        return Err(Error::MissingReason { from, trigger });
+        return Err(TransitionError::MissingReason { from, trigger }.into());
     }
     Ok(reason)
 }
@@ -278,8 +282,8 @@ impl TaskCreated {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::InvalidTransition`] if `trigger` does not start a
-    /// task and [`Error::MissingReason`] if `reason` is blank.
+    /// Returns [`TransitionError::InvalidTransition`] if `trigger` does not start a
+    /// task and [`TransitionError::MissingReason`] if `reason` is blank.
     pub fn new(
         trigger: Trigger,
         branch: String,
@@ -352,8 +356,8 @@ impl StateChanged {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::InvalidTransition`] if the table has no row for
-    /// `from` and `trigger`, and [`Error::MissingReason`] if `reason` is
+    /// Returns [`TransitionError::InvalidTransition`] if the table has no row for
+    /// `from` and `trigger`, and [`TransitionError::MissingReason`] if `reason` is
     /// blank.
     pub fn new(from: TaskState, trigger: Trigger, reason: String) -> Result<Self, Error> {
         let to = next(Some(from), trigger)?;
@@ -407,8 +411,8 @@ impl StateChanged {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::InvalidTransition`] if the table has no row for
-    /// `from` and the decision, and [`Error::MissingReason`] if the reason is
+    /// Returns [`TransitionError::InvalidTransition`] if the table has no row for
+    /// `from` and the decision, and [`TransitionError::MissingReason`] if the reason is
     /// blank.
     pub fn decided(from: TaskState, decision: Decision) -> Result<Self, Error> {
         let (trigger, reason) = match &decision.verdict {
@@ -436,7 +440,7 @@ mod tests {
     use proptest::prelude::*;
     use proptest::sample::select;
 
-    use super::Trigger;
+    use super::{TransitionError, Trigger};
     use crate::Error;
     use crate::event::{Decider, Decision, Event, StateChanged, TaskCreated, Verdict};
     use crate::paths::NookDir;
@@ -547,7 +551,7 @@ mod tests {
                 rejected += 1;
                 let error = apply(from, trigger).unwrap_err();
                 assert!(
-                    matches!(error, Error::InvalidTransition { from: f, trigger: t } if f == from && t == trigger),
+                    matches!(error, Error::Transition(TransitionError::InvalidTransition { from: f, trigger: t }) if f == from && t == trigger),
                     "{from:?} on {trigger}: {error:?}"
                 );
                 let message = error.to_string();
@@ -595,10 +599,10 @@ mod tests {
                 StateChanged::new(Running, Trigger::AgentSucceeded, reason.to_owned()).unwrap_err();
             assert!(matches!(
                 error,
-                Error::MissingReason {
+                Error::Transition(TransitionError::MissingReason {
                     from: Some(Running),
                     trigger: Trigger::AgentSucceeded
-                }
+                })
             ));
             let error = TaskCreated::new(
                 Trigger::Run,
@@ -609,10 +613,10 @@ mod tests {
             .unwrap_err();
             assert!(matches!(
                 error,
-                Error::MissingReason {
+                Error::Transition(TransitionError::MissingReason {
                     from: None,
                     trigger: Trigger::Run
-                }
+                })
             ));
         }
     }
@@ -657,24 +661,27 @@ mod tests {
         let error = StateChanged::decided(Passed, rejected("wrong")).unwrap_err();
         assert!(matches!(
             error,
-            Error::InvalidTransition {
+            Error::Transition(TransitionError::InvalidTransition {
                 from: Some(Passed),
                 trigger: Trigger::Reject
-            }
+            })
         ));
         let error = StateChanged::decided(NeedsReview, rejected(" ")).unwrap_err();
         assert!(matches!(
             error,
-            Error::MissingReason {
+            Error::Transition(TransitionError::MissingReason {
                 from: Some(NeedsReview),
                 trigger: Trigger::Reject
-            }
+            })
         ));
         let blank = Verdict::Approved {
             reason: Some(" ".to_owned()),
         };
         let error = StateChanged::decided(NeedsReview, decision(blank)).unwrap_err();
-        assert!(matches!(error, Error::MissingReason { .. }));
+        assert!(matches!(
+            error,
+            Error::Transition(TransitionError::MissingReason { .. })
+        ));
     }
 
     #[test]
@@ -745,7 +752,7 @@ mod tests {
                     Err(error) => {
                         prop_assert_eq!(table_row(Some(state), trigger), None);
                         let is_invalid_transition =
-                            matches!(error, Error::InvalidTransition { from: Some(from), .. } if from == state);
+                            matches!(error, Error::Transition(TransitionError::InvalidTransition { from: Some(from), .. }) if from == state);
                         prop_assert!(is_invalid_transition);
                     }
                 }

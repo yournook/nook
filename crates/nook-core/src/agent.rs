@@ -23,6 +23,8 @@ use crate::project::ProjectName;
 use crate::step::{self, End, Ended, Surroundings};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
+#[cfg(doc)]
+use crate::task::TaskError;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_log;
 use crate::terminal::Host;
@@ -86,7 +88,7 @@ impl<'a> AgentRun<'a> {
 /// # Errors
 ///
 /// Returns the errors of [`EventStore::record_agent_prompt`] and
-/// [`EventStore::change_state`], among them [`Error::TaskStateMismatch`] if the
+/// [`EventStore::change_state`], among them [`TaskError::TaskStateMismatch`] if the
 /// task is not Preparing. A failure of the
 /// agent is not an error here: the returned task tells it.
 pub async fn run(

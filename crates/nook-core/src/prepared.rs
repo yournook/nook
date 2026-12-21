@@ -16,6 +16,7 @@ use sha2::{Digest, Sha256};
 use crate::Error;
 use crate::config;
 use crate::event::{CopiedFile, SharedLink, WorktreePrepared};
+use crate::worktree::PrepareError;
 
 /// What an `earlier` preparation of `worktree` left that another one with `config`
 /// does not replace: a copy that was edited or replaced since, which holds
@@ -171,9 +172,11 @@ impl SetAside {
         if paths.is_empty() {
             return Ok(aside);
         }
-        let failed = |path: &Path, source| Error::RemovePrepared {
-            path: path.to_path_buf(),
-            source,
+        let failed = |path: &Path, source| {
+            Error::from(PrepareError::RemovePrepared {
+                path: path.to_path_buf(),
+                source,
+            })
         };
         // Left by a crash. It holds only unchanged copies and links.
         match fs::remove_dir_all(&aside.dir) {

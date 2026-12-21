@@ -15,7 +15,9 @@ use std::time::{Duration, Instant};
 use nook_core::Error;
 use nook_core::config::{Config, ConfigFile, Settings};
 use nook_core::daemon::Daemon;
-use nook_core::environment::{CheckVariables, Environment, TASK_VARIABLES, TaskVariables};
+use nook_core::environment::{
+    CheckVariables, Environment, EnvironmentError, TASK_VARIABLES, TaskVariables,
+};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::task::TaskId;
@@ -324,7 +326,7 @@ async fn a_login_shell_that_hangs_is_stopped_after_the_timeout() {
     let error = result.unwrap_err();
 
     assert!(start.elapsed() < 2 * DEADLINE);
-    let Error::LoginShell { reason, .. } = &error else {
+    let Error::Environment(EnvironmentError::LoginShell { reason, .. }) = &error else {
         panic!("expected LoginShell, got {error:?}");
     };
     assert!(reason.contains("did not finish within 2s"), "{reason}");

@@ -10,9 +10,12 @@
 //! prompt, and [`BranchName::for_issue`](crate::branch::BranchName::for_issue), which the
 //! daemon uses if the client names no branch.
 
+mod error;
+
 use std::collections::HashSet;
 use std::path::Path;
 
+pub use error::IssueError;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
@@ -186,17 +189,17 @@ pub(crate) fn named_issue(
     let entry: Entry = match github.api(&format!("issues/{number}"), None) {
         // GitHub says the same for an issue that is missing.
         Err(Error::NoAccessToRepository { repository }) => {
-            return Err(Error::IssueNotFound { number, repository });
+            return Err(IssueError::IssueNotFound { number, repository }.into());
         }
         found => found?,
     };
     if entry.pull_request.is_some() {
-        return Err(Error::NotAnIssue { number });
+        return Err(IssueError::NotAnIssue { number }.into());
     }
     // GitHub answers for an issue that was moved with the one in the other repository.
     if entry.number != number {
         let url = entry.html_url;
-        return Err(Error::IssueMoved { number, url });
+        return Err(IssueError::IssueMoved { number, url }.into());
     }
     Ok(NamedIssue {
         is_closed: entry.state == "closed",

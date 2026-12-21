@@ -15,11 +15,12 @@ use nook_core::event::{
     StateChanged, TaskCreated,
 };
 use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::scheduler::Scheduler;
+use nook_core::project::{ProjectError, ProjectName};
+use nook_core::scheduler::{Scheduler, SchedulerError};
 use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::task_git::TaskGitError;
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Outcome};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git};
@@ -492,7 +493,10 @@ async fn a_request_for_an_unknown_project_is_refused() {
         .await
         .unwrap_err();
 
-    assert!(matches!(error, Error::ProjectNotFound { .. }), "{error:?}");
+    assert!(
+        matches!(error, Error::Project(ProjectError::ProjectNotFound { .. })),
+        "{error:?}"
+    );
 }
 
 #[tokio::test]
@@ -537,7 +541,7 @@ async fn a_project_is_only_removed_once_every_task_has_ended() {
 
     let error = remove().await.unwrap_err();
 
-    let Error::ProjectBusy { tasks, pushing } = &error else {
+    let Error::Project(ProjectError::ProjectBusy { tasks, pushing }) = &error else {
         panic!("{error:?}");
     };
     let ids = tasks.iter().map(|(id, state)| (id.get(), *state));
@@ -551,9 +555,15 @@ async fn a_project_is_only_removed_once_every_task_has_ended() {
     remove().await.unwrap();
 
     let error = fixture.scheduler.tasks(&fixture.project).await.unwrap_err();
-    assert!(matches!(error, Error::ProjectNotFound { .. }), "{error:?}");
+    assert!(
+        matches!(error, Error::Project(ProjectError::ProjectNotFound { .. })),
+        "{error:?}"
+    );
     let error = remove().await.unwrap_err();
-    assert!(matches!(error, Error::ProjectNotFound { .. }), "{error:?}");
+    assert!(
+        matches!(error, Error::Project(ProjectError::ProjectNotFound { .. })),
+        "{error:?}"
+    );
     assert_eq!(fixture.states(), [Failed; 2]);
 }
 
@@ -581,8 +591,8 @@ async fn a_project_is_not_removed_while_a_task_is_being_created() {
         let (requested, removed) = tokio::join!(request, remove);
 
         match (requested, removed) {
-            (Ok(_), Err(Error::ProjectBusy { .. }))
-            | (Err(Error::ProjectNotFound { .. }), Ok(())) => {}
+            (Ok(_), Err(Error::Project(ProjectError::ProjectBusy { .. })))
+            | (Err(Error::Project(ProjectError::ProjectNotFound { .. })), Ok(())) => {}
             both => panic!("{both:?}"),
         }
     }
@@ -606,7 +616,10 @@ async fn a_task_that_is_queued_for_a_retry_is_not_cancelled_by_an_interruption()
     let interrupted = fixture.scheduler.interrupt(project.clone(), id).await;
 
     let error = interrupted.unwrap_err();
-    assert!(matches!(error, Error::NotStoppable { .. }), "{error:?}");
+    assert!(
+        matches!(error, Error::Scheduler(SchedulerError::NotStoppable { .. })),
+        "{error:?}"
+    );
     assert_eq!(fixture.states(), [Queued, Running]);
     let cleaned = fixture.scheduler.clean(project.clone(), id).await.unwrap();
     assert_eq!(cleaned.outcome, Outcome::BranchDeleted);
@@ -767,7 +780,7 @@ async fn a_retry_is_refused_if_a_worktree_that_was_never_ready_is_gone() {
     let error = retried.await.unwrap_err();
 
     assert!(
-        matches!(&error, Error::WorktreeGone { id: gone, path } if *gone == id && *path == task.worktree),
+        matches!(&error, Error::TaskGit(TaskGitError::WorktreeGone { id: gone, path }) if *gone == id && *path == task.worktree),
         "{error:?}"
     );
     assert_eq!(fixture.store.events(id).unwrap(), events);

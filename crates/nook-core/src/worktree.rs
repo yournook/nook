@@ -40,6 +40,8 @@ use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 
 use crate::Error;
+#[cfg(doc)]
+use crate::branch::BranchError;
 use crate::branch::resolve_branch;
 use crate::git::{git_line, run_git};
 use crate::lock::ProjectLock;
@@ -47,13 +49,15 @@ use crate::task::Task;
 
 mod clean;
 mod drop_task;
+mod error;
 mod prepare;
 
 pub(crate) use clean::has_worktree;
 pub use clean::{Cleaned, KeptBecause, Outcome, clean};
 pub use drop_task::{DropOutcome, Dropped};
 pub(crate) use drop_task::{Place, close_merged, drop_task, was_branch_deleted};
-pub use prepare::{Preparation, prepare};
+pub use error::WorktreeError;
+pub use prepare::{Preparation, PrepareError, prepare};
 
 /// Creates the branch and the worktree of `task`, starting at the local
 /// branch `base`, and returns the full hash of the commit the branch starts at.
@@ -68,11 +72,11 @@ pub use prepare::{Preparation, prepare};
 /// # Errors
 ///
 /// Returns [`Error::ProjectLock`] if the project lock cannot be taken,
-/// [`Error::BranchNotFound`] if `base` is not a local branch,
-/// [`Error::WorktreeExists`] if anything exists at the worktree path,
-/// [`Error::BranchExists`] if the task's branch exists,
+/// [`BranchError::BranchNotFound`] if `base` is not a local branch,
+/// [`WorktreeError::WorktreeExists`] if anything exists at the worktree path,
+/// [`WorktreeError::BranchExists`] if the task's branch exists,
 /// [`Error::NonUtf8Path`] if the worktree path is not UTF-8,
-/// [`Error::CreateWorktreeDir`] if the parent directory cannot be created,
+/// [`WorktreeError::CreateWorktreeDir`] if the parent directory cannot be created,
 /// and [`Error::Git`] if git cannot be run or `git worktree add` fails.
 pub fn create(lock: &Path, repo: &Path, task: &Task, base: &str) -> Result<String, Error> {
     let _lock = ProjectLock::acquire(lock)?;
@@ -80,9 +84,10 @@ pub fn create(lock: &Path, repo: &Path, task: &Task, base: &str) -> Result<Strin
     ensure_free(&task.worktree)?;
     let branch_ref = format!("refs/heads/{}", task.branch);
     if git_line(repo, &["rev-parse", "--verify", "--quiet", &branch_ref])?.is_some() {
-        return Err(Error::BranchExists {
+        return Err(WorktreeError::BranchExists {
             branch: task.branch.clone(),
-        });
+        }
+        .into());
     }
     // The commit hash, not the branch name, so the start point cannot move
     // or be ambiguous.
@@ -116,9 +121,10 @@ pub(crate) fn restore(lock: &Path, repo: &Path, task: &Task) -> Result<(), Error
 fn ensure_free(worktree: &Path) -> Result<(), Error> {
     // `symlink_metadata` so that a dangling symlink counts as taken.
     if std::fs::symlink_metadata(worktree).is_ok() {
-        return Err(Error::WorktreeExists {
+        return Err(WorktreeError::WorktreeExists {
             path: worktree.to_path_buf(),
-        });
+        }
+        .into());
     }
     Ok(())
 }
@@ -134,7 +140,7 @@ fn add<'a>(
             .recursive(true)
             .mode(0o700)
             .create(parent)
-            .map_err(|source| Error::CreateWorktreeDir {
+            .map_err(|source| WorktreeError::CreateWorktreeDir {
                 path: parent.to_path_buf(),
                 source,
             })?;

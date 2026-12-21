@@ -9,13 +9,17 @@
 //! then, because the others have a result for the commit. The new limits apply to the
 //! later runs of the task too, and never to another task.
 
+mod error;
+
+pub use error::RecheckError;
+
 use crate::Error;
 use crate::config::Worktree;
 use crate::decision::last_commit;
 use crate::event::{CheckOutcome, DiffSummary, Event, RecordedEvent, Verdict, current_run};
 use crate::judgment::EarlierCheck;
 use crate::limit::GateLimit;
-use crate::task::{Task, TaskState};
+use crate::task::{Task, TaskError, TaskState};
 
 /// What was recorded about the runs of a task that has ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,12 +45,12 @@ impl Recheck {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::CommitMissing`] if no commit or no summary of the
+    /// Returns [`TaskError::CommitMissing`] if no commit or no summary of the
     /// changes was recorded since the agent last started, which is so if it did not
     /// end. The commit of an earlier run does not count then, because the agent may
     /// have changed the worktree since.
     pub(crate) fn read(task: &Task, events: &[RecordedEvent]) -> Result<Self, Error> {
-        let missing = || Error::CommitMissing { id: task.id };
+        let missing = || TaskError::CommitMissing { id: task.id };
         let agent_run = &events[last_agent_run(events)..];
         let changes = agent_run
             .iter()
@@ -172,7 +176,7 @@ pub(crate) fn limits(events: &[RecordedEvent]) -> Vec<GateLimit> {
 ///
 /// # Errors
 ///
-/// Returns [`Error::NoMoreTime`].
+/// Returns [`RecheckError::NoMoreTime`].
 pub(crate) fn ensure_more_time_fits(
     task: &Task,
     events: &[RecordedEvent],
@@ -185,10 +189,12 @@ pub(crate) fn ensure_more_time_fits(
         of_the_run.rfind(|check| check.result.name == name)
     };
     for (index, limit) in more_time.iter().enumerate() {
-        let refuse = |why: String| Error::NoMoreTime {
-            id: task.id,
-            gate: limit.name.clone(),
-            why,
+        let refuse = |why: String| {
+            Error::from(RecheckError::NoMoreTime {
+                id: task.id,
+                gate: limit.name.clone(),
+                why,
+            })
         };
         if more_time[..index]
             .iter()
@@ -216,16 +222,17 @@ pub(crate) fn ensure_more_time_fits(
 ///
 /// # Errors
 ///
-/// Returns [`Error::NotRecheckable`] and [`Error::RejectedTask`].
+/// Returns [`RecheckError::NotRecheckable`] and [`RecheckError::RejectedTask`].
 pub(crate) fn ensure_recheckable(task: &Task, events: &[RecordedEvent]) -> Result<(), Error> {
     if !matches!(
         task.state,
         TaskState::NeedsReview | TaskState::Failed | TaskState::Error
     ) {
-        return Err(Error::NotRecheckable {
+        return Err(RecheckError::NotRecheckable {
             id: task.id,
             state: task.state,
-        });
+        }
+        .into());
     }
     let last_change = events
         .iter()
@@ -238,7 +245,7 @@ pub(crate) fn ensure_recheckable(task: &Task, events: &[RecordedEvent]) -> Resul
         .and_then(|change| change.decision.as_ref())
         .is_some_and(|decision| matches!(decision.verdict, Verdict::Rejected { .. }));
     if rejected {
-        return Err(Error::RejectedTask { id: task.id });
+        return Err(RecheckError::RejectedTask { id: task.id }.into());
     }
     Ok(())
 }
@@ -249,7 +256,7 @@ mod tests {
     use std::path::PathBuf;
     use std::time::{Duration, UNIX_EPOCH};
 
-    use super::{Recheck, ensure_more_time_fits, ensure_recheckable, limits};
+    use super::{Recheck, RecheckError, ensure_more_time_fits, ensure_recheckable, limits};
     use crate::Error;
     use crate::config::{ConfigFile, Gate, OnFail, Worktree};
     use crate::event::{
@@ -257,7 +264,7 @@ mod tests {
         Event, RecordedEvent, Retry, StateChanged, TaskCreated, Verdict,
     };
     use crate::limit::GateLimit;
-    use crate::task::{Task, TaskId, TaskState};
+    use crate::task::{Task, TaskError, TaskId, TaskState};
     use crate::transition::Trigger;
 
     fn task(state: TaskState) -> Task {
@@ -463,7 +470,9 @@ mod tests {
         };
         let why = |limits: &[GateLimit]| match ensure_more_time_fits(&task, &all, limits) {
             Ok(()) => None,
-            Err(Error::NoMoreTime { gate, why, .. }) => Some(format!("{gate}: {why}")),
+            Err(Error::Recheck(RecheckError::NoMoreTime { gate, why, .. })) => {
+                Some(format!("{gate}: {why}"))
+            }
             Err(error) => panic!("{error:?}"),
         };
 
@@ -505,7 +514,10 @@ mod tests {
             verified()[1..].to_vec(),
         ] {
             let error = Recheck::read(&task(TaskState::Failed), &events(all)).unwrap_err();
-            assert!(matches!(error, Error::CommitMissing { .. }), "{error:?}");
+            assert!(
+                matches!(error, Error::Task(TaskError::CommitMissing { .. })),
+                "{error:?}"
+            );
         }
     }
 
@@ -538,7 +550,10 @@ mod tests {
             all.push(talk());
             let fits =
                 ensure_more_time_fits(&task, &events(all.clone()), std::slice::from_ref(&limit));
-            assert!(matches!(fits, Err(Error::NoMoreTime { .. })), "it goes on");
+            assert!(
+                matches!(fits, Err(Error::Recheck(RecheckError::NoMoreTime { .. }))),
+                "it goes on"
+            );
             all.push(Event::StateChanged(StateChanged::back_to(stop.clone())));
             let before = events(all.clone());
             ensure_more_time_fits(&task, &before, std::slice::from_ref(&limit)).unwrap();
@@ -563,7 +578,10 @@ mod tests {
 
         for run in [2, 3] {
             all.push(talk());
-            assert!(matches!(read(&all), Err(Error::CommitMissing { .. })));
+            assert!(matches!(
+                read(&all),
+                Err(Error::Task(TaskError::CommitMissing { .. }))
+            ));
             all.push(back());
             let recheck = read(&all).unwrap();
             assert_eq!((&*recheck.commit, recheck.run), ("c0ffee", run));
@@ -604,7 +622,10 @@ mod tests {
             assert_eq!(result.is_ok(), allowed, "{state}");
         }
         let result = ensure_recheckable(&task(TaskState::Failed), &rejection(rejected));
-        assert!(matches!(result, Err(Error::RejectedTask { .. })));
+        assert!(matches!(
+            result,
+            Err(Error::Recheck(RecheckError::RejectedTask { .. }))
+        ));
         let result = ensure_recheckable(&task(TaskState::Failed), &rejection(approved));
         assert!(result.is_ok());
     }

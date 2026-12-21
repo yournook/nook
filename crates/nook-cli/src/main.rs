@@ -21,7 +21,7 @@ use clap::{ArgGroup, CommandFactory, Parser, Subcommand, ValueEnum, value_parser
 use nook_client::text::{lines, one_line};
 use nook_client::{self as client, EXIT_ALREADY_RUNNING};
 use nook_core::Error;
-use nook_core::daemon::Daemon;
+use nook_core::daemon::{Daemon, DaemonError};
 use nook_core::event::Verdict;
 use nook_core::init::{self, Initialized, NookToml};
 use nook_core::limit::{self, GateLimit};
@@ -631,7 +631,9 @@ fn main() -> ExitCode {
     // closed, and `eprintln!` would panic on that.
     let _ = writeln!(io::stderr(), "Error: {}", lines(&format!("{error:?}")));
     match error.downcast_ref::<Error>() {
-        Some(Error::DaemonAlreadyRunning { .. }) => ExitCode::from(EXIT_ALREADY_RUNNING),
+        Some(Error::Daemon(DaemonError::DaemonAlreadyRunning { .. })) => {
+            ExitCode::from(EXIT_ALREADY_RUNNING)
+        }
         _ => ExitCode::FAILURE,
     }
 }

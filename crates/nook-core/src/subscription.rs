@@ -124,8 +124,9 @@ impl TaskOverview {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::NoOpenPullRequest`] if there is none, and [`Error::NotMergeable`]
-    /// with the reason if it cannot be merged now.
+    /// Returns [`Error::NoOpenPullRequest`] if there is none, [`Error::OtherCommits`] if it
+    /// has commits that Nook did not push, and [`Error::NotMergeable`] with the reason if it
+    /// cannot be merged now.
     pub fn pull_request_to_merge(&self) -> Result<&PullRequest, Error> {
         pull_request::to_merge(
             (self.task.id, self.task.state),

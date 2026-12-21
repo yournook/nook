@@ -61,6 +61,7 @@ If a task ran more than once, `run 2` follows, or the number of its last run: `4
 | Checks run, or GitHub has not decided yet | `▸PR`, blue |
 | It needs you: a check failed, a conflict, changes requested, closed without a merge | `?PR`, yellow, in Needs you |
 | A rule of GitHub stops the merge: a draft, a required approval | `·PR`, yellow, and the card says why |
+| [Somebody else pushed to it](#after-the-pull-request-is-open), so Nook does not merge it | `·PR`, yellow, and the card says why |
 | It can be merged | `✓PR`, green |
 | It was merged | `✓PR`, green |
 
@@ -526,9 +527,11 @@ Nook asks GitHub about once a minute, and right after a push. The details show t
 | It has no checks, and it can be merged | `PR #40 ✓ ready to merge` |
 | Every check passed, and a rule stops the merge | `PR #40 ✓ checks passed, draft`, or `needs an approval`, `behind main`, `blocked by a rule` |
 | It has no checks, and a rule stops the merge | `PR #40 draft` |
+| Its branch has commits that Nook did not push | `PR #40 has other commits, ✓ checks passed`, or what else GitHub says about them |
 
 - **Right after a push,** GitHub may not have registered the checks of the commit yet. A commit without checks counts as one without any only two minutes after Nook pushed it, and until then the card says `▸ waits for GitHub`.
-- **What GitHub says counts only for the last commit** that Nook pushed. If it still talks about an earlier one, the card waits.
+- **If GitHub still talks about an earlier commit** than the one that Nook pushed last, that does not count, and the card waits.
+- **If somebody else pushed to the branch,** for example a merge of `main`, the card says `has other commits`. Your gates did not check them, so Nook does not merge the pull request. Merge it on GitHub, which `O` opens. The checks, the reviews, and a conflict that you see are those of the last commit on GitHub. If one of them is wrong, the task needs you as always. A commit without checks counts as one without any two minutes after GitHub first told Nook about it.
 - **`behind main`** is there only if the repository requires a branch to be up to date before a merge.
 
 The task stays Passed whatever GitHub says, but it moves to Needs you if something is wrong, and the card says what:
@@ -551,13 +554,13 @@ The task stays Passed whatever GitHub says, but it moves to Needs you if somethi
 
 ### Merge or close it
 
-`m` merges the pull request of the chosen task, on the board and in the details. The row of the state in the details says whether that is possible now, such as `✓ ready to merge`, or why not, such as `▸ checks run` or `CI failed: test`. At the top right is `m merges it` or `it cannot be merged yet`, or what a fix would do if something is wrong. The details also have a button. If the pull request cannot be merged now, the button is dim and says `Merge, not yet`, or `no merge` in a small window. Pressing it, or `m`, says why.
+`m` merges the pull request of the chosen task, on the board and in the details. The row of the state in the details says whether that is possible now, such as `✓ ready to merge`, or why not, such as `▸ checks run` or `CI failed: test`. At the top right is `m merges it` or `it cannot be merged yet`, or what a fix would do if something is wrong. The details also have a button. If the pull request cannot be merged now, the button is dim and says `Merge, not yet`, or `no merge` in a small window. If [somebody else pushed to it](#after-the-pull-request-is-open), it says `Merge, not here`, and at the top right is `O opens GitHub, to merge it there`. Pressing it, or `m`, says why.
 
 `m` asks GitHub again and then shows what would be merged: the pull request, the branch that it goes into, the commit, its checks, its reviews, and the way of merging. Nothing happens on GitHub before you press `enter`, and `esc` leaves everything as it is. A merge cannot be undone.
 
 - **The way of merging.** The dialog has only those that the repository allows: a merge commit, a squash, or a rebase. It begins with the default that GitHub names, or else with a merge commit. If there are several, `left` and `right` choose another one.
 - **Exactly that commit.** GitHub gets the commit that the dialog showed, and refuses if the branch has another one by then. So a push in between is not merged unseen.
-- **What stops a merge.** Nook refuses while a check runs or after one failed, if there is a conflict, if a request for changes has no answer yet, for a draft, and if a rule of GitHub is not met. It says which of these it is, and it has no way around them. Because [every check counts](#after-the-pull-request-is-open), Nook also refuses after a failed check that GitHub does not require. You can still merge such a pull request on GitHub.
+- **What stops a merge.** Nook refuses while a check runs or after one failed, if there is a conflict, if a request for changes has no answer yet, for a draft, if a rule of GitHub is not met, and if the branch has commits that Nook did not push. It says which of these it is, and it has no way around them. Because [every check counts](#after-the-pull-request-is-open), Nook also refuses after a failed check that GitHub does not require. You can still merge such a pull request on GitHub.
 - **After the merge,** the same happens as after one on GitHub: the task is closed as merged, and [its worktree and its local branch are removed](#after-the-pull-request-is-open). Whether the branch on GitHub is deleted is up to the settings of the repository.
 
 `X` closes the pull request without a merge. You can write a reason, which becomes a comment there, and `enter` closes it. Nook does not ask whether you are sure, because a closed pull request can be opened again on GitHub. The task keeps its worktree and its branch and moves to Needs you. If the comment cannot be written, the pull request stays open, and the dialog says why.

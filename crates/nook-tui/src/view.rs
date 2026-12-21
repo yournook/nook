@@ -1470,6 +1470,7 @@ mod tests {
             (
                 vec![],
                 [
+                    "│ has other commits, ✓ checks… │",
                     "│ ✓ checks passed, needs an a… │",
                     "│ ✓ checks passed, draft       │",
                     "│ ▸ waits for GitHub           │",
@@ -1481,6 +1482,7 @@ mod tests {
             (
                 vec![queued, needs_you],
                 [
+                    "│ PR #217 has other commits… │",
                     "│ PR #216 ✓ checks passed, … │",
                     "│ PR #215 ✓ checks passed, … │",
                     "│ PR #214 ▸ waits for GitHub │",

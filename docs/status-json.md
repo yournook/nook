@@ -389,7 +389,7 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `state` | string | `open`, `merged`, or `closed`. `closed` is without a merge. |
-| `commit` | string | The last commit of the pull request. |
+| `commit` | string | The last commit of the pull request. If `state` is `open` and it is not `commit` of `pull_request`, somebody else pushed to the branch. While GitHub has not noticed a push of Nook yet, it is the commit that Nook pushed. |
 | `base` | string | The branch that it is to be merged into. |
 | `base_commit` | string or null | The last commit of that branch, or null if the branch is gone. |
 | `mergeability` | object | Whether it can be merged. `state` is `clean`, `conflict`, or `unknown` while GitHub has not decided. A `conflict` also has `base_commit`, the commit of the base branch that it conflicts with, and `files`, the paths in conflict, or null if Nook could not find them out. |
@@ -399,9 +399,9 @@ Each item of `signals`. They are ordered by kind, then by subject, and then by d
 | `has_more` | boolean | Whether GitHub has more checks, reviews, or comments than these. |
 | `is_draft` | boolean | Whether it is a draft, which GitHub does not merge. |
 | `rules` | string | What the rules of the repository say about a merge of `commit`, apart from the checks and conflicts: `met`; `needs_approval` if a required approval is missing; `behind` if the branch has to be up to date with `base` and is not; `blocked` for another rule, such as a required check that has not passed; or `unknown` while GitHub has not decided. |
-| `checks_registered` | boolean | Whether GitHub has registered the checks of `commit`: it lists one, or two minutes have passed since Nook pushed the commit. Until then, a commit without checks may only not have them yet. |
+| `checks_registered` | boolean | Whether GitHub has registered the checks of `commit`: it lists one, or two minutes have passed since Nook pushed the commit, or since GitHub first named it if somebody else pushed it. Until then, a commit without checks may only not have them yet. |
 
-The pull request can be merged now if it is open, has `commit` of the task, has no check that runs or failed, no conflict, and no changes that are requested, if `checks_registered` is true, `is_draft` false, and `rules` is `met`. The terminal UI and `nook status` say this in words, such as `✓ ready to merge` or `✓ checks passed, draft`.
+The pull request can be merged now if it is open, has `commit` of the task, has no check that runs or failed, no conflict, and no changes that are requested, if `checks_registered` is true, `is_draft` false, and `rules` is `met`. The terminal UI and `nook status` say this in words, such as `✓ ready to merge`, `✓ checks passed, draft`, or `has other commits, ✓ checks passed`. Nook does not merge the commits of somebody else, because no gate checked them.
 
 `pull_request_unreachable`:
 

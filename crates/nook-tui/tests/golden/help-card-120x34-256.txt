@@ -16,7 +16,7 @@
           │ Agents                 │ ✓           done                                                        │
           │ Keys                   │ ✗ !         did not pass, or had an error                               │
           │                        │ · -         not yet, or not needed                                      │
-          │                        │ ·           a rule of GitHub stops the merge                            │
+          │                        │ ·           no merge: a rule, or other commits                          │
           │                        │                                                                         │
           │                        │ ▌ ▸         In front of a row: it is chosen.                            │
           │                        │ ↑ ↓ …       There is more than fits.                                    │

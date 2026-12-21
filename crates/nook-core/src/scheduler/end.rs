@@ -25,8 +25,9 @@ impl Scheduler {
     /// # Errors
     ///
     /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there is no such
-    /// project or task, [`Error::NoOpenPullRequest`] and [`Error::NotMergeable`] if there
-    /// is nothing to merge now, [`Error::GitHubCliMissing`], [`Error::GitHubLoginMissing`],
+    /// project or task, [`Error::NoOpenPullRequest`], [`Error::OtherCommits`], and
+    /// [`Error::NotMergeable`] if there is nothing that Nook merges now,
+    /// [`Error::GitHubCliMissing`], [`Error::GitHubLoginMissing`],
     /// [`Error::NoAccessToRepository`], and [`Error::GitHub`] if GitHub cannot be asked, and
     /// the errors of the event store.
     ///

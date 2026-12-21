@@ -371,6 +371,10 @@ pub enum Error {
     /// The pull request is open but waits for something, or needs the user.
     #[error("pull request #{number} cannot be merged now: {why}")]
     NotMergeable { number: u64, why: String },
+    /// Somebody else pushed to the branch of the pull request, and Nook merges only what its
+    /// gates checked.
+    #[error("pull request #{number} has commits that no gate checked, so merge it at {url}")]
+    OtherCommits { number: u64, url: String },
     /// The base branch, the commit, or the pull request is not the one that the user
     /// confirmed.
     #[error(

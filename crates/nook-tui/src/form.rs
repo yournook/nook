@@ -1488,8 +1488,9 @@ mod tests {
     use crate::asker::{Answer, Ask};
     use crate::fixtures::{
         LANGUAGES, LONG_PROMPT, app, conflicting, did_not_finish, fix_plan, github, give_draft,
-        give_results, in_state, merge_plan, named, note_draft, open, plan, pull_request, put,
-        render, results, several_signals, task, text, with_a_note, with_check, with_status,
+        give_results, in_state, merge_plan, named, note_draft, open, other_commits, plan,
+        pull_request, put, render, results, several_signals, task, text, with_a_note, with_check,
+        with_status,
     };
     use crate::parts::control;
     use crate::reader::Results;
@@ -2144,6 +2145,38 @@ mod tests {
             open(&mut app, results(&overview), &named);
             screen(&mut app, (120, 34));
             assert_eq!(merge_button(&app), None);
+        }
+    }
+
+    #[test]
+    fn a_pull_request_with_other_commits_is_not_merged_and_the_key_and_the_button_say_where() {
+        let said = "Pull request #40 has commits that no gate checked, \
+                    so merge it at https://github.com/yournook/app/pull/40";
+        for (size, name) in [((120, 34), "m Merge, not here"), ((80, 24), "m no merge")] {
+            for clicks in [true, false] {
+                let overview = with_status(1, other_commits(), 60);
+                let mut app = app(Scheme::Plain, vec![overview.clone()]);
+                render(&mut app, 120, 34);
+                open(&mut app, results(&overview), &named);
+                let shown = screen(&mut app, size);
+                assert!(shown.contains(name), "{shown}");
+
+                if clicks {
+                    let area = merge_button(&app).unwrap();
+                    click_on(&mut app, area);
+                } else {
+                    press(&mut app, KeyCode::Char('m'));
+                }
+
+                assert!(app.form.is_none());
+                assert!(app.asks.is_empty(), "{:?}", app.asks);
+                nothing_sent(&mut app);
+                assert_eq!(app.bottom, Bottom::Wrong(said.to_owned()));
+                // The reason has room in every size, and the whole page in a wide one.
+                let shown = screen(&mut app, size);
+                let seen = if size.0 == 120 { said } else { &said[..65] };
+                assert!(shown.contains(seen), "{shown}");
+            }
         }
     }
 

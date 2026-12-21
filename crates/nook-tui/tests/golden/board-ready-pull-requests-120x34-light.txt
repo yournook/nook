@@ -1,11 +1,16 @@
  nook app  ? help                                                                        nothing needs you  1/4 running
                      │
-  Projects           │ Queued 0   Working              1   Needs you                0   Ready                        6
+  Projects           │ Queued 0   Working              1   Needs you                0   Ready                        7
                      │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
-▌ 1 app              │           ┏━ ⠋ 36 ━ run 2 ━━ 3m ━┓                              ╭─ ✓ 35 ───────────────── 20m ─╮
-▌   ▸1  ✓6           │           ┃ Rework the settings… ┃                              │ Add rate limiting            │
-                     │           ┃ the agent works      ┃                              │ ✓ checks passed, needs an a… │
-                     │           ┗━━━━━━━━━━━━━━━━━━━━━━┛                              ╰ ✓agent ✓gates -you ·PR #216 ─╯
+▌ 1 app              │           ┏━ ⠋ 36 ━ run 2 ━━ 3m ━┓                              ╭─ ✓ 37 ───────────────── 20m ─╮
+▌   ▸1  ✓7           │           ┃ Rework the settings… ┃                              │ Export the audit log         │
+                     │           ┃ the agent works      ┃                              │ has other commits, ✓ checks… │
+                     │           ┗━━━━━━━━━━━━━━━━━━━━━━┛                              ╰ ✓agent ✓gates -you ·PR #217 ─╯
+                     │
+                     │                                                                 ╭─ ✓ 35 ───────────────── 20m ─╮
+                     │                                                                 │ Add rate limiting            │
+                     │                                                                 │ ✓ checks passed, needs an a… │
+                     │                                                                 ╰ ✓agent ✓gates -you ·PR #216 ─╯
                      │
                      │                                                                 ╭─ ✓ 34 ───────────────── 20m ─╮
                      │                                                                 │ Remove the unused flags      │
@@ -16,12 +21,7 @@
                      │                                                                 │ Update the changelog         │
                      │                                                                 │ ▸ waits for GitHub           │
                      │                                                                 ╰ ✓agent ✓gates -you ▸PR #214 ─╯
-                     │
-                     │                                                                 ╭─ ✓ 32 ───────────────── 20m ─╮
-                     │                                                                 │ Sort the search results      │
-                     │                                                                 │ ▸ checks run                 │
-                     │                                                                 ╰ ✓agent ✓gates -you ▸PR #213 ─╯
-                     │                                                                   ↓ 2 more
+                     │                                                                   ↓ 3 more
                      │
                      │
                      │╭─ 36 Rework the settings page ──────────────────────────────────────────────────────────────────╮
@@ -128,12 +128,11 @@
 6:50-55 on surface
 6:56-56 blue on surface
 6:87-87 line
-6:89-89 dim
-6:91-96 dim
-6:98-104 dim
-6:106-110 dim
-6:112-113 dim
-6:115-116 dim
+6:89-91 dim
+6:93-97 dim
+6:99-106 dim
+6:108-108 dim
+6:110-116 dim
 6:118-118 line
 7:21-21 line
 7:33-56 blue on surface
@@ -161,6 +160,8 @@
 11:91-96 dim
 11:98-104 dim
 11:106-110 dim
+11:112-113 dim
+11:115-116 dim
 11:118-118 line
 12:21-21 line
 12:87-87 line
@@ -184,17 +185,17 @@
 16:21-21 line
 16:87-87 line
 16:89-89 dim
-16:91-95 dim
-16:97-99 dim
-16:101-106 dim
+16:91-96 dim
+16:98-104 dim
+16:106-110 dim
 16:118-118 line
 17:21-21 line
 17:87-87 line
 17:89-94 green
 17:96-101 green
 17:103-106 dim
-17:108-110 blue
-17:112-115 blue
+17:108-110 yellow
+17:112-115 yellow
 17:117-118 line
 18:21-21 line
 19:21-21 line
@@ -210,8 +211,9 @@
 21:21-21 line
 21:87-87 line
 21:89-89 dim
-21:91-96 dim
-21:98-100 dim
+21:91-95 dim
+21:97-99 dim
+21:101-106 dim
 21:118-118 line
 22:21-21 line
 22:87-87 line

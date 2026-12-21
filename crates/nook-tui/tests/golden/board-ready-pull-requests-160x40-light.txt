@@ -1,11 +1,16 @@
  nook app  ? help                                                                                                                nothing needs you  1/4 running
                      │
-  Projects           │ Queued 0   Working                         1   Needs you                                            0   Ready                         6
+  Projects           │ Queued 0   Working                         1   Needs you                                            0   Ready                         7
                      │ ────────   ─────────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ───────────────────────────────
-▌ 1 app              │           ┏━ ⠋ 36 ━ run 2 ━━━━━━━━━━━━━ 3m ━┓                                                          ╭─ ✓ 35 ────────────────── 20m ─╮
-▌   ▸1  ✓6           │           ┃ Rework the settings page        ┃                                                          │ Add rate limiting             │
-                     │           ┃ the agent works                 ┃                                                          │ ✓ checks passed, needs an ap… │
-                     │           ┗ ⠋agent ·gates ·you ·PR #209 ━━━━┛                                                          ╰ ✓agent ✓gates -you ·PR #216 ──╯
+▌ 1 app              │           ┏━ ⠋ 36 ━ run 2 ━━━━━━━━━━━━━ 3m ━┓                                                          ╭─ ✓ 37 ────────────────── 20m ─╮
+▌   ▸1  ✓7           │           ┃ Rework the settings page        ┃                                                          │ Export the audit log          │
+                     │           ┃ the agent works                 ┃                                                          │ has other commits, ✓ checks … │
+                     │           ┗ ⠋agent ·gates ·you ·PR #209 ━━━━┛                                                          ╰ ✓agent ✓gates -you ·PR #217 ──╯
+                     │
+                     │                                                                                                        ╭─ ✓ 35 ────────────────── 20m ─╮
+                     │                                                                                                        │ Add rate limiting             │
+                     │                                                                                                        │ ✓ checks passed, needs an ap… │
+                     │                                                                                                        ╰ ✓agent ✓gates -you ·PR #216 ──╯
                      │
                      │                                                                                                        ╭─ ✓ 34 ────────────────── 20m ─╮
                      │                                                                                                        │ Remove the unused flags       │
@@ -21,12 +26,7 @@
                      │                                                                                                        │ Sort the search results       │
                      │                                                                                                        │ ▸ checks run                  │
                      │                                                                                                        ╰ ✓agent ✓gates -you ▸PR #213 ──╯
-                     │
-                     │                                                                                                        ╭─ ✓ 31 ────────────────── 20m ─╮
-                     │                                                                                                        │ Add a dark mode               │
-                     │                                                                                                        │ ✓ ready to merge              │
-                     │                                                                                                        ╰ ✓agent ✓gates -you ✓PR #212 ──╯
-                     │                                                                                                          ↓ 1 more
+                     │                                                                                                          ↓ 2 more
                      │
                      │
                      │
@@ -136,12 +136,12 @@
 6:50-66 on surface
 6:67-67 blue on surface
 6:126-126 line
-6:128-128 dim
-6:130-135 dim
-6:137-143 dim
-6:145-149 dim
-6:151-152 dim
-6:154-156 dim
+6:128-130 dim
+6:132-136 dim
+6:138-145 dim
+6:147-147 dim
+6:149-154 dim
+6:156-156 dim
 6:158-158 line
 7:21-21 line
 7:33-33 blue on surface
@@ -181,6 +181,8 @@
 11:130-135 dim
 11:137-143 dim
 11:145-149 dim
+11:151-152 dim
+11:154-156 dim
 11:158-158 line
 12:21-21 line
 12:126-126 line
@@ -204,17 +206,17 @@
 16:21-21 line
 16:126-126 line
 16:128-128 dim
-16:130-134 dim
-16:136-138 dim
-16:140-145 dim
+16:130-135 dim
+16:137-143 dim
+16:145-149 dim
 16:158-158 line
 17:21-21 line
 17:126-126 line
 17:128-133 green
 17:135-140 green
 17:142-145 dim
-17:147-149 blue
-17:151-154 blue
+17:147-149 yellow
+17:151-154 yellow
 17:156-158 line
 18:21-21 line
 19:21-21 line
@@ -230,8 +232,9 @@
 21:21-21 line
 21:126-126 line
 21:128-128 dim
-21:130-135 dim
-21:137-139 dim
+21:130-134 dim
+21:136-138 dim
+21:140-145 dim
 21:158-158 line
 22:21-21 line
 22:126-126 line
@@ -255,17 +258,16 @@
 26:21-21 line
 26:126-126 line
 26:128-128 dim
-26:130-134 dim
-26:136-137 dim
-26:139-143 dim
+26:130-135 dim
+26:137-139 dim
 26:158-158 line
 27:21-21 line
 27:126-126 line
 27:128-133 green
 27:135-140 green
 27:142-145 dim
-27:147-149 green
-27:151-154 green
+27:147-149 blue
+27:151-154 blue
 27:156-158 line
 28:21-21 line
 28:128-128 dim

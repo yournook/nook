@@ -103,6 +103,12 @@ pub(crate) fn to_merge<'a>(
         .ok_or(Error::NoOpenPullRequest { id })?;
     let why = match readiness {
         Readiness::Open(open) if open.can_be_merged() => return Ok(pull_request),
+        Readiness::Open(open) if open.has_other_commits() => {
+            return Err(Error::OtherCommits {
+                number: pull_request.number,
+                url: pull_request.url.clone(),
+            });
+        }
         Readiness::Open(open) => Some(stopped_by(open)),
         Readiness::NeedsYou(problems) => problems.first().map(ToString::to_string),
         Readiness::NotPushed if state != TaskState::Passed => Some(format!("the task is {state}")),
@@ -320,6 +326,13 @@ mod tests {
         ] {
             let expected = format!("pull request #40 cannot be merged now: {says}");
             assert_eq!(why(state, readiness), Err(expected));
+        }
+        // The checks on GitHub change nothing, because no gate checked those commits.
+        for checks in [Checks::Run, Checks::Undecided, Checks::Passed, Checks::None] {
+            let other = open(checks, vec![Stop::OtherCommits, Stop::Draft]);
+            let expected = "pull request #40 has commits that no gate checked, \
+                            so merge it at https://github.com/yournook/app/pull/40";
+            assert_eq!(why(passed, other), Err(expected.to_owned()), "{checks:?}");
         }
         let none = "task 7 has no open pull request";
         let refused = |state, readiness| why(state, readiness).unwrap_err();

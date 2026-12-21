@@ -1,14 +1,14 @@
  nook app  ? help                                nothing needs you  1/4 running
  Working 1
  ▌⠋ 36  Rework the settings page          the agent works                    3m
- Ready 6
+ Ready 7
+  ✓ 37  Export the audit log              PR #217 has other commits, ✓ che… 20m
   ✓ 35  Add rate limiting                 PR #216 ✓ checks passed, needs a… 20m
   ✓ 34  Remove the unused flags           PR #215 ✓ checks passed, draft    20m
   ✓ 33  Update the changelog              PR #214 ▸ waits for GitHub        20m
   ✓ 32  Sort the search results           PR #213 ▸ checks run              20m
   ✓ 31  Add a dark mode                   PR #212 ✓ ready to merge          20m
   ✓ 30  Show the plan on the invoice      PR #211 ✓ ready to merge          20m
-
 
 
 
@@ -49,11 +49,11 @@
 4:4-5 dim
 4:42-43 dim
 4:45-48 dim
-4:50-50 dim
-4:52-57 dim
-4:59-65 dim
-4:67-71 dim
-4:73-74 dim
+4:50-52 dim
+4:54-58 dim
+4:60-67 dim
+4:69-69 dim
+4:71-74 dim
 4:76-78 dim
 5:2-2 bold
 5:4-5 dim
@@ -63,32 +63,33 @@
 5:52-57 dim
 5:59-65 dim
 5:67-71 dim
+5:73-74 dim
 5:76-78 dim
 6:2-2 bold
 6:4-5 dim
 6:42-43 dim
 6:45-48 dim
 6:50-50 dim
-6:52-56 dim
-6:58-60 dim
-6:62-67 dim
+6:52-57 dim
+6:59-65 dim
+6:67-71 dim
 6:76-78 dim
 7:2-2 bold
 7:4-5 dim
 7:42-43 dim
 7:45-48 dim
 7:50-50 dim
-7:52-57 dim
-7:59-61 dim
+7:52-56 dim
+7:58-60 dim
+7:62-67 dim
 7:76-78 dim
 8:2-2 bold
 8:4-5 dim
 8:42-43 dim
 8:45-48 dim
 8:50-50 dim
-8:52-56 dim
-8:58-59 dim
-8:61-65 dim
+8:52-57 dim
+8:59-61 dim
 8:76-78 dim
 9:2-2 bold
 9:4-5 dim
@@ -99,6 +100,15 @@
 9:58-59 dim
 9:61-65 dim
 9:76-78 dim
+10:2-2 bold
+10:4-5 dim
+10:42-43 dim
+10:45-48 dim
+10:50-50 dim
+10:52-56 dim
+10:58-59 dim
+10:61-65 dim
+10:76-78 dim
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold

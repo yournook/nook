@@ -1,22 +1,22 @@
  nook app  ? help                                                    nothing needs you  1/4 running
 
- Queued 0   Working              1   Needs you                  0   Ready                        6
+ Queued 0   Working              1   Needs you                  0   Ready                        7
  ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
-           ┏━ ⠋ 36 ━ run 2 ━━ 3m ━┓                                ╭─ ✓ 35 ───────────────── 20m ─╮
-           ┃ Rework the settings… ┃                                │ Add rate limiting            │
-           ┃ the agent works      ┃                                │ ✓ checks passed, needs an a… │
-           ┗━━━━━━━━━━━━━━━━━━━━━━┛                                ╰ ✓agent ✓gates -you ·PR #216 ─╯
+           ┏━ ⠋ 36 ━ run 2 ━━ 3m ━┓                                ╭─ ✓ 37 ───────────────── 20m ─╮
+           ┃ Rework the settings… ┃                                │ Export the audit log         │
+           ┃ the agent works      ┃                                │ has other commits, ✓ checks… │
+           ┗━━━━━━━━━━━━━━━━━━━━━━┛                                ╰ ✓agent ✓gates -you ·PR #217 ─╯
+
+                                                                   ╭─ ✓ 35 ───────────────── 20m ─╮
+                                                                   │ Add rate limiting            │
+                                                                   │ ✓ checks passed, needs an a… │
+                                                                   ╰ ✓agent ✓gates -you ·PR #216 ─╯
 
                                                                    ╭─ ✓ 34 ───────────────── 20m ─╮
                                                                    │ Remove the unused flags      │
                                                                    │ ✓ checks passed, draft       │
                                                                    ╰ ✓agent ✓gates -you ·PR #215 ─╯
-
-                                                                   ╭─ ✓ 33 ───────────────── 20m ─╮
-                                                                   │ Update the changelog         │
-                                                                   │ ▸ waits for GitHub           │
-                                                                   ╰ ✓agent ✓gates -you ▸PR #214 ─╯
-                                                                     ↓ 3 more
+                                                                     ↓ 4 more
 
 
 
@@ -105,12 +105,11 @@
 6:28-33 on surface
 6:34-34 blue on surface
 6:67-67 line
-6:69-69 dim
-6:71-76 dim
-6:78-84 dim
-6:86-90 dim
-6:92-93 dim
-6:95-96 dim
+6:69-71 dim
+6:73-77 dim
+6:79-86 dim
+6:88-88 dim
+6:90-96 dim
 6:98-98 line
 7:11-34 blue on surface
 7:67-67 line
@@ -133,6 +132,8 @@
 11:71-76 dim
 11:78-84 dim
 11:86-90 dim
+11:92-93 dim
+11:95-96 dim
 11:98-98 line
 12:67-67 line
 12:69-74 green
@@ -151,16 +152,16 @@
 15:98-98 line
 16:67-67 line
 16:69-69 dim
-16:71-75 dim
-16:77-79 dim
-16:81-86 dim
+16:71-76 dim
+16:78-84 dim
+16:86-90 dim
 16:98-98 line
 17:67-67 line
 17:69-74 green
 17:76-81 green
 17:83-86 dim
-17:88-90 blue
-17:92-95 blue
+17:88-90 yellow
+17:92-95 yellow
 17:97-98 line
 18:69-69 dim
 18:71-71 dim

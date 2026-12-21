@@ -324,54 +324,12 @@ impl Task {
             .is_some_and(|activity| activity.waits_for_user)
     }
 
-    /// The commit that a pull request of the task lacks, as
-    /// [`pull_request::commit_to_push`] decides it.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`pull_request::commit_to_push`].
-    pub fn commit_to_push(&self) -> Result<&str, Error> {
-        pull_request::commit_to_push(
-            (self.id, self.state),
-            self.commit.as_deref(),
-            self.pull_request.as_ref(),
-            self.pull_request_status.as_ref(),
-        )
-    }
-
     /// What the user has to know about the commits of the pull request that Nook did not
     /// push, if it has some.
     #[must_use]
     pub fn about_other_commits(&self) -> Option<&'static str> {
         pull_request::about_other_commits(
             &self.pull_request_readiness(),
-            self.pull_request.as_ref(),
-            self.pull_request_status.as_ref(),
-        )
-    }
-
-    /// The pull request of the task if it can be merged now.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is none, if it has commits that Nook did not push, and if it cannot
-    /// be merged now, and says why.
-    pub fn pull_request_to_merge(&self) -> Result<&PullRequest, Error> {
-        pull_request::to_merge(
-            (self.id, self.state),
-            self.pull_request.as_ref(),
-            &self.pull_request_readiness(),
-        )
-    }
-
-    /// The pull request of the task if it can be closed without a merge.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is none.
-    pub fn pull_request_to_close(&self) -> Result<&PullRequest, Error> {
-        pull_request::to_close(
-            (self.id, self.state),
             self.pull_request.as_ref(),
             self.pull_request_status.as_ref(),
         )
@@ -412,6 +370,43 @@ impl Task {
             self.pull_request.as_ref(),
             self.pull_request_status.as_ref(),
         )
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod samples {
+    use std::path::PathBuf;
+    use std::time::UNIX_EPOCH;
+
+    use super::{Task, TaskId, TaskState};
+
+    /// A task in `state` of which nothing else is known.
+    pub(crate) fn task(state: TaskState) -> Task {
+        Task {
+            id: TaskId::new(1).unwrap(),
+            branch: "nook/1".to_owned(),
+            worktree: PathBuf::from("/w"),
+            state,
+            reason: "test".to_owned(),
+            state_event: 1,
+            runs: 1,
+            checks_passed: None,
+            prompt: None,
+            state_since: UNIX_EPOCH,
+            running_check: None,
+            waiting_check: None,
+            previous_state: None,
+            commit: None,
+            pull_request: None,
+            pull_request_status: None,
+            pull_request_unreachable: None,
+            push_failed: None,
+            interactive: false,
+            issue: None,
+            given_title: None,
+            note: None,
+            activity: None,
+        }
     }
 }
 

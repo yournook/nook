@@ -121,38 +121,11 @@ mod tests {
     use crate::limit::GateLimit;
     use crate::status;
     use crate::task::history::History;
-    use crate::task::{Task, TaskId, TaskState};
+    use crate::task::samples::task;
+    use crate::task::{TaskId, TaskState};
     use crate::transition::Trigger;
 
     const NO_COMMIT: &str = "task 1 has no recorded commit";
-
-    fn task(state: TaskState) -> Task {
-        Task {
-            id: TaskId::new(1).unwrap(),
-            branch: "nook/1".to_owned(),
-            worktree: PathBuf::from("/w"),
-            state,
-            reason: "test".to_owned(),
-            state_event: 1,
-            runs: 1,
-            checks_passed: None,
-            prompt: None,
-            state_since: UNIX_EPOCH,
-            running_check: None,
-            waiting_check: None,
-            previous_state: None,
-            commit: None,
-            pull_request: None,
-            pull_request_status: None,
-            pull_request_unreachable: None,
-            push_failed: None,
-            interactive: false,
-            issue: None,
-            given_title: None,
-            note: None,
-            activity: None,
-        }
-    }
 
     fn history(events: Vec<Event>) -> History {
         let recorded = events

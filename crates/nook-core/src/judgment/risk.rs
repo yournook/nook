@@ -1,5 +1,7 @@
 //! How much harm the changes of a task do if they are wrong.
 
+pub(crate) mod event;
+
 use std::cmp::Reverse;
 
 use crate::config::{RiskLevel, RiskRule};

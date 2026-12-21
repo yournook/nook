@@ -26,6 +26,7 @@
 //! the reason why not. A deletion by anybody else is reported.
 
 mod elsewhere;
+pub(crate) mod event;
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;

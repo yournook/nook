@@ -1,6 +1,7 @@
 //! Tasks: one run of a coding agent on its own branch and worktree.
 
 mod error;
+pub(crate) mod event;
 
 use std::fmt;
 use std::path::PathBuf;

@@ -9,10 +9,16 @@ use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(doc)]
+use crate::event::Event;
 use crate::event::{PullRequest, unix_millis};
+use crate::subscription::TaskOverview;
 use crate::task::TaskState;
 
 /// A pull request as GitHub told it last.
+///
+/// The data of [`Event::PullRequestObserved`]. GitHub told something new about the pull
+/// request of the task.
 ///
 /// The text in it can be from anyone who can write to the pull request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -218,6 +224,8 @@ pub struct Comment {
 }
 
 /// Why the status of a pull request is old. Recorded when asking GitHub begins to fail.
+///
+/// The data of [`Event::PullRequestUnreachable`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PullRequestUnreachable {
     /// When GitHub last answered, in milliseconds since the epoch.
@@ -227,7 +235,24 @@ pub struct PullRequestUnreachable {
     pub detail: String,
 }
 
+impl PullRequestUnreachable {
+    /// Changes the overview of the task, if there is one.
+    pub(crate) fn apply_to(self, overview: Option<&mut TaskOverview>) {
+        if let Some(overview) = overview {
+            overview.pull_request_unreachable = Some(self);
+        }
+    }
+}
+
 impl PullRequestStatus {
+    /// Changes the overview of the task, if there is one.
+    pub(crate) fn apply_to(self, overview: Option<&mut TaskOverview>) {
+        if let Some(overview) = overview {
+            overview.pull_request_status = Some(self);
+            overview.pull_request_unreachable = None;
+        }
+    }
+
     /// This answer of GitHub with what is known from `before`, an earlier status. What
     /// GitHub decided about the same commit holds until it decides again, so that a task
     /// stays where it is meanwhile.

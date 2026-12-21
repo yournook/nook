@@ -32,6 +32,7 @@ use crate::pattern::PathPattern;
 use crate::project::{Project, ProjectName, Registry};
 
 mod error;
+pub(crate) mod event;
 mod reader;
 mod settings;
 

@@ -31,8 +31,7 @@ use tokio::time::timeout;
 use crate::Error;
 use crate::activity::{Activity, INTERVAL};
 use crate::event::{
-    CheckStarted, CheckWaiting, Event, PullRequest, PushFailed, RecordedEvent, StateChanged,
-    unix_millis,
+    CheckStarted, CheckWaiting, Event, PullRequest, PushFailed, RecordedEvent, unix_millis,
 };
 use crate::issue::Issue;
 use crate::project::ProjectName;
@@ -204,23 +203,6 @@ impl TaskOverview {
     fn tell(&mut self, activity: Option<Activity>) {
         self.task.tell(activity, self.running_check.is_some());
     }
-
-    fn change_state(&mut self, change: StateChanged, at: SystemTime) {
-        let previous = change.previous_state();
-        self.runs += u32::from(change.starts_run());
-        self.interactive = change.interactive().unwrap_or(self.interactive);
-        self.task.state = change.to;
-        self.task.reason = change.reason;
-        self.state_since = at;
-        self.previous_state = Some(previous);
-        self.running_check = None;
-        self.task.waiting_check = None;
-        self.task.activity = None;
-        self.push_failed = None;
-        if change.decision.is_some() {
-            self.note = None;
-        }
-    }
 }
 
 /// How many tasks of a project may be active and how many are.
@@ -336,82 +318,20 @@ impl LiveTasks {
             event,
             ..
         } = recorded;
+        let overview = self.tasks.get_mut(&id);
         match event {
-            Event::TaskCreated(created) => {
-                let overview = TaskOverview {
-                    task: TaskReport {
-                        id,
-                        branch: created.branch,
-                        state: created.state,
-                        reason: created.reason,
-                        waiting_check: None,
-                        activity: None,
-                    },
-                    prompt: created.prompt,
-                    interactive: created.interactive,
-                    state_since: recorded_at,
-                    runs: 1,
-                    previous_state: None,
-                    running_check: None,
-                    commit: None,
-                    pull_request: None,
-                    pull_request_status: None,
-                    pull_request_unreachable: None,
-                    push_failed: None,
-                    issue: created.issue,
-                    note: None,
-                };
-                self.tasks.insert(id, overview);
-            }
-            Event::StateChanged(change) => {
-                if let Some(overview) = self.tasks.get_mut(&id) {
-                    overview.change_state(change, recorded_at);
-                }
-            }
-            Event::NoteLeft(note) => {
-                if let Some(overview) = self.tasks.get_mut(&id) {
-                    overview.note = Some(note.first_line());
-                }
-            }
+            Event::TaskCreated(created) => created.apply_to(&mut self.tasks, id, recorded_at),
+            Event::StateChanged(change) => change.apply_to(overview, recorded_at),
+            Event::NoteLeft(note) => note.apply_to(overview),
             Event::CheckStarted(started) => self.set_check(id, Some(started), None),
             Event::CheckWaiting(waiting) => self.set_check(id, None, Some(waiting)),
             Event::CheckResult(_) => self.set_check(id, None, None),
-            Event::CommitRecorded(recorded) => {
-                if let Some(overview) = self.tasks.get_mut(&id) {
-                    overview.commit = Some(recorded.commit);
-                }
-            }
-            Event::DiffSummaryRecorded(summary) => {
-                if let Some(overview) = self.tasks.get_mut(&id)
-                    && summary.files.is_empty()
-                {
-                    overview.commit = None;
-                }
-            }
-            Event::PullRequestRecorded(pull_request) => {
-                if let Some(overview) = self.tasks.get_mut(&id) {
-                    overview.pull_request = Some(pull_request);
-                    overview.pull_request_status = None;
-                    overview.pull_request_unreachable = None;
-                    overview.push_failed = None;
-                }
-            }
-            Event::PullRequestObserved(status) => {
-                if let Some(overview) = self.tasks.get_mut(&id) {
-                    overview.pull_request_status = Some(*status);
-                    overview.pull_request_unreachable = None;
-                }
-            }
-            Event::PullRequestUnreachable(unreachable) => {
-                if let Some(overview) = self.tasks.get_mut(&id) {
-                    overview.pull_request_unreachable = Some(unreachable);
-                }
-            }
-            Event::PushFailed(failed) => {
-                if let Some(overview) = self.tasks.get_mut(&id) {
-                    overview.push_failed = Some(failed);
-                }
-            }
+            Event::CommitRecorded(recorded) => recorded.apply_to(overview),
+            Event::DiffSummaryRecorded(summary) => summary.apply_to(overview),
+            Event::PullRequestRecorded(pull_request) => pull_request.apply_to(overview),
+            Event::PullRequestObserved(status) => status.apply_to(overview),
+            Event::PullRequestUnreachable(unreachable) => unreachable.apply_to(overview),
+            Event::PushFailed(failed) => failed.apply_to(overview),
             Event::ProcessGroupStarted(_)
             | Event::WorktreeCreated(_)
             | Event::WorktreePrepared(_)

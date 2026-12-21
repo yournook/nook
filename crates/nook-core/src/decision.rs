@@ -5,6 +5,7 @@
 //! the one that was decided about.
 
 mod error;
+pub(crate) mod event;
 
 use std::path::Path;
 

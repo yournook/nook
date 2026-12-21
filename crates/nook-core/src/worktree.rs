@@ -50,6 +50,7 @@ use crate::task::Task;
 mod clean;
 mod drop_task;
 mod error;
+pub(crate) mod event;
 mod prepare;
 
 pub(crate) use clean::has_worktree;

@@ -1,0 +1,33 @@
+//! What is recorded about the note of an agent.
+
+use serde::{Deserialize, Serialize};
+
+#[cfg(doc)]
+use crate::event::Event;
+use crate::subscription::TaskOverview;
+
+/// The data of [`Event::NoteLeft`]: what the agent wants somebody to know. The agent
+/// wrote it, so it can be wrong.
+///
+/// The agent left the note for the user in its last message. Recorded once for a run, after
+/// the agent has ended.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentNote {
+    /// The text, which is never blank and has no control characters other than line
+    /// breaks.
+    pub text: String,
+    /// Whether the note was too long and only its beginning is here.
+    pub is_cut: bool,
+    /// Whether the note had its beginning and its end. Without one of them, `text` can
+    /// have more of the last message than what was meant as the note.
+    pub is_complete: bool,
+}
+
+impl AgentNote {
+    /// Changes the overview of the task, if there is one.
+    pub(crate) fn apply_to(&self, overview: Option<&mut TaskOverview>) {
+        if let Some(overview) = overview {
+            overview.note = Some(self.first_line());
+        }
+    }
+}

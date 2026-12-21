@@ -14,6 +14,7 @@
 //! always give the same signals. A new kind is a new module, a line in that
 //! list, and a new [`SignalKind`](crate::event::SignalKind).
 
+pub(crate) mod event;
 mod gate_not_passed;
 mod high_risk;
 mod no_gate;
@@ -22,7 +23,7 @@ mod nothing_changed;
 mod protected_file_changed;
 mod ref_changed;
 mod result_changed;
-mod risk;
+pub(crate) mod risk;
 mod test_weakened;
 mod tests_not_compared;
 

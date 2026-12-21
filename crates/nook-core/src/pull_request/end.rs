@@ -192,9 +192,13 @@ impl GitHub<'_> {
     pub(crate) fn merge(&self, target: &MergeTarget, method: MergeMethod) -> Result<(), Error> {
         let path = format!("pulls/{}/merge", target.number);
         let request = json!({ "sha": target.commit, "merge_method": method });
-        self.send("PUT", &path, &request)
-            .map(|IgnoredAny| ())
-            .map_err(|source| not_done("merged", target.number, source))
+        let answer: Merged = self
+            .send("PUT", &path, &request)
+            .map_err(|source| not_done("merged", target.number, source))?;
+        answer.merged.then_some(()).ok_or_else(|| {
+            let detail = "GitHub answered that it did not merge it".to_owned();
+            not_done("merged", target.number, Error::GitHub { detail })
+        })
     }
 
     /// Writes `reason` into the conversation of the pull request `number`, which is to be
@@ -215,9 +219,13 @@ impl GitHub<'_> {
     /// Closes the pull request `number` without a merge.
     pub(crate) fn close(&self, number: u64) -> Result<(), Error> {
         let request = json!({ "state": "closed" });
-        self.send("PATCH", &format!("pulls/{number}"), &request)
-            .map(|IgnoredAny| ())
-            .map_err(|source| not_done("closed", number, source))
+        let answer: Closed = self
+            .send("PATCH", &format!("pulls/{number}"), &request)
+            .map_err(|source| not_done("closed", number, source))?;
+        (answer.state == "closed").then_some(()).ok_or_else(|| {
+            let detail = format!("GitHub answered that it is {}", answer.state);
+            not_done("closed", number, Error::GitHub { detail })
+        })
     }
 }
 
@@ -230,6 +238,18 @@ fn not_done(what: &'static str, number: u64, error: Error) -> Error {
         }
         other => other,
     }
+}
+
+/// What GitHub answers to a merge. The rest of it is not used.
+#[derive(Debug, Deserialize)]
+struct Merged {
+    merged: bool,
+}
+
+/// What GitHub answers when a pull request is closed: the pull request.
+#[derive(Debug, Deserialize)]
+struct Closed {
+    state: String,
 }
 
 #[derive(Debug, Deserialize)]

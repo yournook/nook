@@ -20,6 +20,8 @@
 mod answer;
 mod end;
 pub(crate) mod event;
+#[cfg(test)]
+mod malformed;
 pub(crate) mod protocol;
 mod readiness;
 mod status;
@@ -30,7 +32,7 @@ use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt as _;
 use tokio::runtime::Handle;
@@ -750,6 +752,17 @@ impl GitHub<'_> {
             },
         })
     }
+}
+
+/// A field that GitHub always sends, and sends as `null` if there is nothing. Without this,
+/// serde reads a field that is missing as `null`, and Nook would go on with an answer that
+/// lost it.
+pub(crate) fn nullable<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::deserialize(deserializer)
 }
 
 /// The JSON that GitHub answered.

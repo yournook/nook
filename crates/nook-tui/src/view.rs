@@ -15,7 +15,7 @@ use ratatui::style::{Modifier, Style};
 use crate::action::Action;
 use crate::app::{App, Board, Bottom, Group, Hits, Layout, LeaveKey, Link};
 use crate::canvas::{Canvas, THIN};
-use crate::card::{self, CARD_HEIGHT, age, fit_reason, hue_of, mark, reason, text_styles, title};
+use crate::card::{self, CARD_HEIGHT, Standing, age, fit_reason, reason, text_styles, title};
 use crate::details::{fit_about, kind_of, was_looked_at};
 use crate::motion::{Mark, Motion};
 use crate::number::{NumberHits, Numbered, link, link_in_reason};
@@ -584,7 +584,7 @@ fn box_below(
     let mut numbers = NumberHits::new();
     let look = app.look();
     let theme = app.theme;
-    let hue = hue_of(overview);
+    let hue = Standing::of(overview).hue;
     let mut canvas = canvas.within(area);
     canvas.fill(area, theme.ground(Hue::Panel));
     let room = usize::from(area.width).saturating_sub(6);
@@ -941,7 +941,7 @@ fn task_row(
 ) -> NumberHits {
     let mut numbers = NumberHits::new();
     let theme = look.theme;
-    let hue = hue_of(overview);
+    let Standing { mark, hue, .. } = Standing::of(overview);
     let dim = theme.fg(Hue::Dim);
     let whole = usize::from(area.width);
     let (x, y) = (area.x, area.y);
@@ -950,7 +950,7 @@ fn task_row(
     if chosen {
         canvas.put(x + 1, y, "▌", theme.fg(hue));
     }
-    let mark = look.motion.symbol(mark(overview));
+    let mark = look.motion.symbol(mark);
     canvas.put(x + 2, y, mark, theme.bold(hue));
     let id = format!("{:>id_width$}", overview.task.id);
     canvas.put(x + 4, y, &id, dim);

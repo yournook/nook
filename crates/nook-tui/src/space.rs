@@ -12,6 +12,7 @@ use nook_core::subscription::{LiveTasks, TaskOverview};
 use nook_core::task::TaskId;
 
 use crate::app::{Board, Group, Link};
+use crate::card::{Standing, needs_you};
 use crate::details::Looked;
 use crate::talk::Decided;
 
@@ -157,7 +158,7 @@ impl Space {
     /// The tasks that need the user.
     fn waiting(&self) -> BTreeSet<TaskId> {
         let tasks = self.live.tasks();
-        let waiting = tasks.filter(|it| Group::of(it) == Some(Group::NeedsYou));
+        let waiting = tasks.filter(|it| needs_you(it));
         waiting.map(|overview| overview.task.id).collect()
     }
 
@@ -215,7 +216,7 @@ impl Counts {
     fn of(live: &LiveTasks) -> Self {
         let mut counts = [0; 4];
         for overview in live.tasks() {
-            if let Some(group) = Group::of(overview) {
+            if let Some(group) = Standing::of(overview).group {
                 counts[group.column()] += 1;
             }
         }

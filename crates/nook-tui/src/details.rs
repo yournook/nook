@@ -24,7 +24,7 @@ use nook_core::subscription::TaskOverview;
 use nook_core::task::{TaskId, TaskState};
 
 use crate::asked;
-use crate::card::{has_other_commits, mark, reason, waits_on_pull_request};
+use crate::card::{Standing, has_other_commits, reason, waits_on_pull_request};
 use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
 use crate::motion::Mark;
 use crate::number::Numbered;
@@ -663,74 +663,75 @@ impl Status {
         looked: &Looked,
         now: SystemTime,
     ) -> Self {
-        let state = overview.task.state;
-        let reviewed = overview.previous_state == Some(TaskState::NeedsReview);
-        let (total, left) = details.signals(looked);
-        let is_quiet = || quiet(&overview.task, now).unwrap_or_default();
-        let (name, more) = match state {
-            TaskState::Queued => ("queued", reason(overview, now)),
-            TaskState::Running if overview.task.waits_for_user() => (WAITS_FOR_YOU, is_quiet()),
-            TaskState::Running if overview.interactive => ("talking with you", is_quiet()),
-            TaskState::Preparing | TaskState::Running => ("working", reason(overview, now)),
-            TaskState::Verifying if overview.task.waiting_check.is_some() => {
-                ("the gates wait", reason(overview, now))
+        let approved = || {
+            overview.previous_state == Some(TaskState::NeedsReview)
+                // A conversation that changed nothing leaves the approval as it was.
+                || matches!(details.verdict(), Some(Verdict::Approved { .. }))
+        };
+        let more = match overview.task.state {
+            TaskState::Running if overview.interactive || overview.task.waits_for_user() => {
+                quiet(&overview.task, now).unwrap_or_default()
             }
-            TaskState::Verifying => ("the gates run", reason(overview, now)),
             TaskState::NeedsReview => {
+                let (total, left) = details.signals(looked);
                 let plural = if total == 1 { "" } else { "s" };
-                let more = match (total, left) {
+                match (total, left) {
                     // The results were not read yet.
                     (0, _) => String::new(),
                     (_, 0) => format!("{total} reason{plural}, all looked at"),
                     _ => format!("{total} reason{plural}, {left} not looked at"),
-                };
-                ("undecided", more)
+                }
             }
-            // A conversation that changed nothing leaves the approval as it was.
             TaskState::Passed
                 if overview.pull_request.is_none()
                     && overview.push_failed.is_none()
-                    && (reviewed
-                        || matches!(details.verdict(), Some(Verdict::Approved { .. }))) =>
+                    && approved() =>
             {
-                ("ready", details.approval())
+                details.approval()
             }
-            TaskState::Passed if waits_on_pull_request(overview) => {
-                ("undecided", reason(overview, now))
-            }
-            TaskState::Passed => ("ready", reason(overview, now)),
-            TaskState::Failed if reviewed => ("rejected by you", reason(overview, now)),
-            TaskState::Failed => ("failed", reason(overview, now)),
-            TaskState::Error => ("stopped", reason(overview, now)),
-            TaskState::Cleaned => ("cleaned", reason(overview, now)),
-            TaskState::Dropped => ("dropped", reason(overview, now)),
-            TaskState::Merged => ("merged", reason(overview, now)),
+            _ => reason(overview, now),
         };
+        let (name, next) = name_and_next(overview);
         Self {
-            mark: mark(overview),
+            mark: Standing::of(overview).mark,
             name,
             more,
-            next: next_of(overview),
+            next,
         }
     }
 }
 
-/// What comes next for a task, in a few words.
-fn next_of(overview: &TaskOverview) -> String {
-    let next = match overview.task.state {
-        TaskState::Queued => "next: the agent",
-        TaskState::Running if overview.task.waits_for_user() => "i goes on talking",
-        TaskState::Preparing | TaskState::Running => "next: the gates",
-        TaskState::Verifying => "next: you, if anything is found",
-        TaskState::NeedsReview => "approve goes on, talk goes back",
-        TaskState::Failed if overview.can_be_fixed() => "fix and talk go back",
-        TaskState::Failed | TaskState::Error if can_start(overview) => "run again and talk go back",
-        TaskState::Failed | TaskState::Error => "retry runs the agent",
-        TaskState::Passed => return next_for_pull_request(overview),
-        TaskState::Cleaned | TaskState::Merged => "",
-        TaskState::Dropped => "retry goes on from its branch",
+/// How it is called where a task stands, and what comes next, in a few words.
+fn name_and_next(overview: &TaskOverview) -> (&'static str, String) {
+    let again = if can_start(overview) {
+        "run again and talk go back"
+    } else {
+        "retry runs the agent"
     };
-    next.to_owned()
+    let (name, next) = match overview.task.state {
+        TaskState::Queued => ("queued", "next: the agent"),
+        TaskState::Running if overview.task.waits_for_user() => {
+            (WAITS_FOR_YOU, "i goes on talking")
+        }
+        TaskState::Running if overview.interactive => ("talking with you", "next: the gates"),
+        TaskState::Preparing | TaskState::Running => ("working", "next: the gates"),
+        TaskState::Verifying if overview.task.waiting_check.is_some() => {
+            ("the gates wait", "next: you, if anything is found")
+        }
+        TaskState::Verifying => ("the gates run", "next: you, if anything is found"),
+        TaskState::NeedsReview => ("undecided", "approve goes on, talk goes back"),
+        TaskState::Passed if waits_on_pull_request(overview) => {
+            return ("undecided", next_for_pull_request(overview));
+        }
+        TaskState::Passed => return ("ready", next_for_pull_request(overview)),
+        TaskState::Failed if overview.can_be_fixed() => ("failed", "fix and talk go back"),
+        TaskState::Failed => ("rejected by you", again),
+        TaskState::Error => ("stopped", again),
+        TaskState::Cleaned => ("cleaned", ""),
+        TaskState::Dropped => ("dropped", "retry goes on from its branch"),
+        TaskState::Merged => ("merged", ""),
+    };
+    (name, next.to_owned())
 }
 
 fn next_for_pull_request(overview: &TaskOverview) -> String {

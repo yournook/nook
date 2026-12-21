@@ -17,7 +17,6 @@ use crate::canvas::{Canvas, THICK, THIN};
 use crate::motion::Mark;
 use crate::number::{NumberHits, Numbered, link, link_in_reason};
 use crate::parts::{Look, columns, row_ground};
-use crate::talk::is_talking;
 use crate::text::{fit, width};
 use crate::theme::{Hue, Theme};
 
@@ -27,51 +26,81 @@ pub(crate) const CARD_HEIGHT: u16 = 4;
 /// The narrowest card that shows how far its task is.
 const WIDTH_FOR_STEPS: u16 = 27;
 
-/// The mark of a task. The three states of a task that works share one, and
-/// its card says which of them it is. Color is never the only difference.
-pub(crate) fn mark(overview: &TaskOverview) -> Mark {
-    Mark::Still(match overview.task.state {
-        TaskState::Queued => "·",
-        TaskState::Cleaned | TaskState::Dropped => "-",
-        TaskState::NeedsReview => "?",
-        // Nook runs nothing for it now.
-        TaskState::Verifying if overview.task.waiting_check.is_some() => "·",
-        TaskState::Running if overview.task.waits_for_user() => "?",
-        TaskState::Preparing | TaskState::Running | TaskState::Verifying => return Mark::Runs,
-        TaskState::Failed => "✗",
-        TaskState::Error => "!",
-        TaskState::Passed if waits_on_pull_request(overview) => "?",
-        TaskState::Passed | TaskState::Merged => "✓",
-    })
+/// What the state of a task means on every screen.
+pub(crate) struct Standing {
+    /// Where the task is on the board, or `None` for one that is not there. A task that
+    /// passed needs the user as long as its pull request does, and one that runs as long as
+    /// its agent waits for them.
+    pub(crate) group: Option<Group>,
+    /// The three states of a task that works share one, and its card says which of them it
+    /// is. Color is never the only difference.
+    pub(crate) mark: Mark,
+    /// The color of the state, or of a conversation in which it is not the user's turn.
+    pub(crate) hue: Hue,
+    /// How far the agent, the gates, and the user are.
+    steps: [Mark; 3],
 }
 
-/// The color of a task's state.
-pub(crate) fn state_hue(overview: &TaskOverview) -> Hue {
-    match overview.task.state {
-        TaskState::Queued | TaskState::Cleaned | TaskState::Dropped => Hue::Dim,
-        TaskState::Running if overview.task.waits_for_user() => Hue::Yellow,
-        TaskState::Preparing | TaskState::Running => Hue::Blue,
-        TaskState::Verifying => Hue::Cyan,
-        TaskState::NeedsReview => Hue::Yellow,
-        TaskState::Failed | TaskState::Error => Hue::Red,
-        TaskState::Passed if waits_on_pull_request(overview) => Hue::Yellow,
-        TaskState::Passed => Hue::Green,
-        TaskState::Merged => Hue::Mauve,
-    }
-}
-
-/// The color of a task: that of its state, or of a conversation with the user in which
-/// it is not their turn.
-pub(crate) fn hue_of(overview: &TaskOverview) -> Hue {
-    if is_talking(overview) && !overview.task.waits_for_user() {
-        Hue::Mauve
-    } else {
-        state_hue(overview)
+impl Standing {
+    pub(crate) fn of(overview: &TaskOverview) -> Self {
+        use Group::{NeedsYou, Queued, Ready, Working};
+        use Hue::{Blue, Cyan, Dim, Green, Mauve, Red, Yellow};
+        let task = &overview.task;
+        let before = overview.previous_state;
+        let reviewed = before == Some(TaskState::NeedsReview);
+        // What the user approved can have failed its gates.
+        let gates = match overview.checks_passed {
+            Some(true) => "✓",
+            Some(false) => "✗",
+            None => "-",
+        };
+        let approved = if reviewed { "✓" } else { "-" };
+        // `▸` is what Nook runs now.
+        let (group, mark, hue, steps) = match task.state {
+            TaskState::Queued => (Some(Queued), "·", Dim, ["·", "·", "·"]),
+            TaskState::Running if task.waits_for_user() => {
+                (Some(NeedsYou), "?", Yellow, ["?", "·", "·"])
+            }
+            TaskState::Running if overview.interactive => {
+                (Some(Working), "▸", Mauve, ["▸", "·", "·"])
+            }
+            TaskState::Preparing | TaskState::Running => {
+                (Some(Working), "▸", Blue, ["▸", "·", "·"])
+            }
+            // Nook runs nothing for it now.
+            TaskState::Verifying if task.waiting_check.is_some() => {
+                (Some(Working), "·", Cyan, ["✓", "·", "·"])
+            }
+            TaskState::Verifying => (Some(Working), "▸", Cyan, ["✓", "▸", "·"]),
+            TaskState::NeedsReview => (Some(NeedsYou), "?", Yellow, ["✓", gates, "?"]),
+            TaskState::Failed if reviewed => (Some(NeedsYou), "✗", Red, ["✓", gates, "✗"]),
+            TaskState::Failed => (Some(NeedsYou), "✗", Red, ["✓", "✗", "?"]),
+            TaskState::Error if before == Some(TaskState::Verifying) => {
+                (Some(NeedsYou), "!", Red, ["✓", "!", "?"])
+            }
+            TaskState::Error => (Some(NeedsYou), "!", Red, ["!", "·", "?"]),
+            TaskState::Passed if overview.pull_request_problems().is_empty() => {
+                (Some(Ready), "✓", Green, ["✓", gates, approved])
+            }
+            TaskState::Passed => (Some(NeedsYou), "?", Yellow, ["✓", gates, approved]),
+            TaskState::Merged => (None, "✓", Mauve, ["✓", gates, approved]),
+            TaskState::Cleaned | TaskState::Dropped => (None, "-", Dim, ["·", "·", "·"]),
+        };
+        let mark_of = |symbol| match symbol {
+            "▸" => Mark::Runs,
+            symbol => Mark::Still(symbol),
+        };
+        Self {
+            group,
+            mark: mark_of(mark),
+            hue,
+            steps: steps.map(mark_of),
+        }
     }
 }
 
 pub(crate) fn needs_you(overview: &TaskOverview) -> bool {
-    Group::of(overview) == Some(Group::NeedsYou)
+    Standing::of(overview).group == Some(Group::NeedsYou)
 }
 
 /// Whether the verdict of the task is Passed, and its pull request needs the user.
@@ -81,16 +110,14 @@ pub(crate) fn waits_on_pull_request(overview: &TaskOverview) -> bool {
 
 /// The styles of the title and the reason of a task, on a card and in the list.
 pub(crate) fn text_styles(theme: Theme, overview: &TaskOverview, chosen: bool) -> [Style; 2] {
-    let title = if chosen || needs_you(overview) {
+    let standing = Standing::of(overview);
+    let needs_you = standing.group == Some(Group::NeedsYou);
+    let title = if chosen || needs_you {
         theme.bold(Hue::Text)
     } else {
         theme.fg(Hue::Text)
     };
-    let reason = if needs_you(overview) {
-        state_hue(overview)
-    } else {
-        Hue::Dim
-    };
+    let reason = if needs_you { standing.hue } else { Hue::Dim };
     [title, theme.fg(reason)]
 }
 
@@ -106,84 +133,79 @@ pub(crate) fn title(overview: &TaskOverview) -> &str {
 
 /// What the task is doing, or why it is where it is, as of `now`.
 pub(crate) fn reason(overview: &TaskOverview, now: SystemTime) -> String {
-    reason_naming(overview, now, true)
+    let (text, end) = reason_and_end(overview, now, true);
+    text + &end
 }
 
-/// The [`reason`], with the number of the pull request in it only if `names_pull_request`.
-/// A card leaves it out where its steps show it.
-fn reason_naming(overview: &TaskOverview, now: SystemTime, names_pull_request: bool) -> String {
-    let quiet = || quiet_end(overview, now);
-    match overview.task.state {
+/// The [`reason`] in two parts, with the number of the pull request in it only if
+/// `names_pull_request`. A card leaves it out where its steps show it. The second part is
+/// what says the most in little room: how long the task has been quiet, such as
+/// ` · quiet 4m`, or the task that a gate waits for.
+fn reason_and_end(
+    overview: &TaskOverview,
+    now: SystemTime,
+    names_pull_request: bool,
+) -> (String, String) {
+    let task = &overview.task;
+    let quiet = || quiet(task, now).map_or_else(String::new, |quiet| format!(" · {quiet}"));
+    let text = match task.state {
         TaskState::Preparing => "setup".to_owned(),
-        TaskState::Running if overview.task.waits_for_user() => WAITS_FOR_YOU.to_owned(),
-        TaskState::Running if overview.interactive => format!("talking with you{}", quiet()),
-        TaskState::Running => format!("the agent works{}", quiet()),
-        TaskState::Verifying => match (&overview.task.waiting_check, &overview.running_check) {
-            (Some(waiting), _) => waiting.to_string(),
-            (None, Some(check)) => format!(
-                "gate {} of {}: {}{}",
-                check.number,
-                check.total,
-                check.name,
-                quiet()
-            ),
+        TaskState::Running if task.waits_for_user() => WAITS_FOR_YOU.to_owned(),
+        TaskState::Running if overview.interactive => {
+            return ("talking with you".to_owned(), quiet());
+        }
+        TaskState::Running => return ("the agent works".to_owned(), quiet()),
+        TaskState::Verifying => match (&task.waiting_check, &overview.running_check) {
+            (Some(waiting), _) => {
+                let whole = waiting.to_string();
+                let end = whole.strip_prefix(&waiting.name).unwrap_or_default();
+                return (waiting.name.clone(), end.to_owned());
+            }
+            (None, Some(check)) => {
+                let text = format!("gate {} of {}: {}", check.number, check.total, check.name);
+                return (text, quiet());
+            }
             (None, None) => "verifying".to_owned(),
         },
         TaskState::NeedsReview => match &overview.note {
-            Some(note) => note_first(note, &overview.task.reason),
-            None => overview.task.reason.clone(),
+            Some(note) => note_first(note, &task.reason),
+            None => task.reason.clone(),
         },
         // Why it stopped comes first. The details have the note.
         TaskState::Failed | TaskState::Error if overview.note.is_some() => {
-            format!("note · {}", overview.task.reason)
+            format!("note · {}", task.reason)
         }
         TaskState::Queued
         | TaskState::Failed
         | TaskState::Error
         | TaskState::Cleaned
         | TaskState::Dropped
-        | TaskState::Merged => overview.task.reason.clone(),
+        | TaskState::Merged => task.reason.clone(),
         TaskState::Passed => passed_reason(overview, now, names_pull_request),
-    }
+    };
+    (text, String::new())
 }
 
 /// How many cells of a reason that is cut are worth to be shown before how long it has
 /// been quiet: `gate 2 of 4…`. Less of it says nothing, so it goes.
 const SHORTEST_BEFORE_QUIET: usize = 12;
 
-/// What follows the reason of a task that has printed nothing for a while, such as
-/// ` · quiet 4m`, and nothing for any other.
-fn quiet_end(overview: &TaskOverview, now: SystemTime) -> String {
-    quiet(&overview.task, now).map_or_else(String::new, |quiet| format!(" · {quiet}"))
-}
-
 /// The [`reason`] in at most `room` columns, with the number of the pull request only if
-/// `names_pull_request`. The name of a gate is cut first, because how long it has been
-/// quiet or the task that it waits for is at the end.
+/// `names_pull_request`. The name of a gate is cut first, and what is at the end last.
 pub(crate) fn fit_reason(
     overview: &TaskOverview,
     now: SystemTime,
     room: usize,
     names_pull_request: bool,
 ) -> String {
-    let reason = reason_naming(overview, now, names_pull_request);
-    let waiting = overview.task.waiting_check.as_deref();
-    let Some((name, rest)) = waiting.and_then(|waiting| {
-        let rest = reason.strip_prefix(&waiting.name)?;
-        Some((&waiting.name, rest))
-    }) else {
-        let quiet = quiet_end(overview, now);
-        let Some(text) = reason.strip_suffix(&quiet) else {
-            return fit(&reason, room);
-        };
-        let before = room.saturating_sub(width(&quiet));
-        if !quiet.is_empty() && width(text) > before && before < SHORTEST_BEFORE_QUIET {
-            return fit(quiet.trim_start_matches(" · "), room);
-        }
-        return format!("{}{quiet}", fit(text, before));
-    };
-    let name = fit(name, room.saturating_sub(width(rest)));
-    fit(format!("{name}{rest}").trim_start(), room)
+    let (text, end) = reason_and_end(overview, now, names_pull_request);
+    let before = room.saturating_sub(width(&end));
+    let is_cut = width(&text) > before;
+    match end.strip_prefix(" · ") {
+        Some(quiet) if is_cut && before < SHORTEST_BEFORE_QUIET => fit(quiet, room),
+        _ if before == 0 => fit(end.trim_start(), room),
+        _ => fit(&text, before) + &end,
+    }
 }
 
 /// Why a task with the `note` needs the user. The note is at the end of `reason`, where a
@@ -247,87 +269,38 @@ fn changed_nothing(overview: &TaskOverview) -> bool {
     overview.previous_state == Some(TaskState::Running) && !overview.interactive
 }
 
-/// How far a task is: the agent, the gates, the user, and the pull request.
-/// Each step has a mark.
-pub(crate) struct Progress {
-    steps: [(Mark, &'static str); 4],
-    /// Whether a rule of GitHub or a commit that Nook did not push stops the merge of the
-    /// pull request.
-    is_stopped: bool,
-    /// The number of the pull request of the task, if it has one.
-    number: Option<u64>,
-}
-
-impl Progress {
-    pub(crate) fn of(overview: &TaskOverview) -> Self {
-        let (pull_request, is_stopped) = match overview.pull_request_readiness() {
-            Readiness::Merged => ("✓", false),
-            Readiness::NeedsYou(_) => ("?", false),
-            Readiness::Open(open) if open.waits() => ("▸", false),
-            Readiness::Open(open) if open.can_be_merged() => ("✓", false),
-            Readiness::Open(_) => ("·", true),
-            Readiness::NotPushed => ("·", false),
+/// How far the agent, the gates, the user, and the pull request of a task are, as it is
+/// drawn, with `between` after the mark of each.
+pub(crate) fn steps(overview: &TaskOverview, look: Look, between: &str) -> [(String, Style); 4] {
+    let theme = look.theme;
+    let step = |mark: Mark, name: &str| {
+        let style = match mark {
+            Mark::Still("✓") => theme.fg(Hue::Green),
+            Mark::Still("✗" | "!") => theme.bold(Hue::Red),
+            Mark::Still("?") => theme.bold(Hue::Yellow),
+            Mark::Runs => theme.bold(Hue::Blue),
+            Mark::Still("▸") => theme.fg(Hue::Blue),
+            Mark::Still(_) => theme.fg(Hue::Dim),
         };
-        let steps = |agent, gates, you| Self {
-            steps: [
-                (agent, "agent"),
-                (gates, "gates"),
-                (Mark::Still(you), "you"),
-                (Mark::Still(pull_request), "PR"),
-            ],
-            is_stopped,
-            number: overview.pull_request.as_ref().map(|open| open.number),
-        };
-        let with = |agent, gates, you| steps(Mark::Still(agent), Mark::Still(gates), you);
-        let gates = match overview.checks_passed {
-            Some(true) => "✓",
-            Some(false) => "✗",
-            None => "-",
-        };
-        let reviewed = overview.previous_state == Some(TaskState::NeedsReview);
-        match overview.task.state {
-            TaskState::Queued | TaskState::Cleaned | TaskState::Dropped => with("·", "·", "·"),
-            TaskState::Preparing | TaskState::Running => {
-                steps(mark(overview), Mark::Still("·"), "·")
-            }
-            TaskState::Verifying => steps(Mark::Still("✓"), mark(overview), "·"),
-            TaskState::NeedsReview => with("✓", gates, "?"),
-            TaskState::Failed if reviewed => with("✓", gates, "✗"),
-            TaskState::Failed => with("✓", "✗", "?"),
-            TaskState::Error if overview.previous_state == Some(TaskState::Verifying) => {
-                with("✓", "!", "?")
-            }
-            TaskState::Error => with("!", "·", "?"),
-            TaskState::Passed | TaskState::Merged if reviewed => with("✓", gates, "✓"),
-            TaskState::Passed | TaskState::Merged => with("✓", gates, "-"),
-        }
-    }
-
-    /// The steps as they are drawn, with `between` after the mark.
-    pub(crate) fn steps(&self, look: Look, between: &str) -> [(String, Style); 4] {
-        let theme = look.theme;
-        let mut steps = self.steps.map(|(mark, name)| {
-            let style = match mark {
-                Mark::Still("✓") => theme.fg(Hue::Green),
-                Mark::Still("✗" | "!") => theme.bold(Hue::Red),
-                Mark::Still("?") => theme.bold(Hue::Yellow),
-                Mark::Runs => theme.bold(Hue::Blue),
-                Mark::Still("▸") => theme.fg(Hue::Blue),
-                Mark::Still(_) => theme.fg(Hue::Dim),
-            };
-            let mark = look.motion.symbol(mark);
-            (format!("{mark}{between}{name}"), style)
-        });
-        if self.is_stopped {
-            steps[3].1 = theme.fg(Hue::Yellow);
-        }
-        steps
-    }
-
-    /// The number of the pull request as the last step shows it after its name.
-    pub(crate) fn number(&self) -> Option<String> {
-        self.number.map(|number| format!(" #{number}"))
-    }
+        let mark = look.motion.symbol(mark);
+        (format!("{mark}{between}{name}"), style)
+    };
+    let pull_request = match overview.pull_request_readiness() {
+        Readiness::Merged => step(Mark::Still("✓"), "PR"),
+        Readiness::NeedsYou(_) => step(Mark::Still("?"), "PR"),
+        Readiness::Open(open) if open.waits() => step(Mark::Still("▸"), "PR"),
+        Readiness::Open(open) if open.can_be_merged() => step(Mark::Still("✓"), "PR"),
+        // A rule of GitHub or a commit that Nook did not push stops the merge.
+        Readiness::Open(_) => (step(Mark::Still("·"), "PR").0, theme.fg(Hue::Yellow)),
+        Readiness::NotPushed => step(Mark::Still("·"), "PR"),
+    };
+    let [agent, gates, you] = Standing::of(overview).steps;
+    [
+        step(agent, "agent"),
+        step(gates, "gates"),
+        step(you, "you"),
+        pull_request,
+    ]
 }
 
 /// The issue of the task and how often it ran, as the top line of its card shows them after
@@ -368,7 +341,7 @@ pub(crate) fn draw(
     }
     let theme = look.theme;
     let state = overview.task.state;
-    let hue = hue_of(overview);
+    let Standing { mark, hue, .. } = Standing::of(overview);
     let (border, line) = match state {
         _ if chosen => (&THICK, theme.edge(hue)),
         TaskState::Failed | TaskState::Error => (&THIN, theme.fg(hue)),
@@ -381,7 +354,7 @@ pub(crate) fn draw(
     canvas.frame(area, border, line);
 
     // The top: the mark, the number, the issue, the run, and the age on the right.
-    let mark = look.motion.symbol(mark(overview));
+    let mark = look.motion.symbol(mark);
     canvas.put(x + 2, y, &format!(" {mark} "), theme.bold(hue));
     let number = fit(&overview.task.id.to_string(), between.saturating_sub(4));
     let age = format!(" {} ", age(overview.state_since, now));
@@ -411,12 +384,13 @@ pub(crate) fn draw(
         canvas.put(right - 1 - columns(&age), y, &age, dim);
     }
 
-    let progress = (w >= WIDTH_FOR_STEPS).then(|| Progress::of(overview));
+    let has_steps = w >= WIDTH_FOR_STEPS;
     // The number of the pull request is in the steps if they have room for it, and then
     // only there.
-    let number = progress.as_ref().and_then(Progress::number);
-    let number =
-        number.filter(|number| usize::from(w) >= usize::from(WIDTH_FOR_STEPS) + width(number));
+    let number = overview.pull_request.as_ref();
+    let number = number.map(|open| format!(" #{}", open.number));
+    let room = usize::from(w.saturating_sub(WIDTH_FOR_STEPS));
+    let number = number.filter(|number| has_steps && width(number) <= room);
     let styles = text_styles(theme, overview, chosen);
     let texts = [
         fit(title(overview), between),
@@ -430,8 +404,8 @@ pub(crate) fn draw(
         link_in_reason(canvas, look, reason, overview, &mut numbers);
     }
 
-    if let Some(progress) = progress {
-        let mut steps = progress.steps(look, "");
+    if has_steps {
+        let mut steps = steps(overview, look, "");
         if let Some(number) = &number {
             steps[3].0.push_str(number);
         }
@@ -464,10 +438,7 @@ mod tests {
     use ratatui::buffer::Buffer;
     use ratatui::layout::Rect;
 
-    use super::{
-        CARD_HEIGHT, Progress, draw, fit_reason, hue_of, mark, reason, state_hue, title,
-        waits_on_pull_request,
-    };
+    use super::{CARD_HEIGHT, Standing, draw, fit_reason, reason, title, waits_on_pull_request};
     use crate::app::Group;
     use crate::canvas::Canvas;
     use crate::fixtures::*;
@@ -493,9 +464,9 @@ mod tests {
 
         // It still works.
         let quiet = quiet_for(talk(), 240);
-        assert_eq!(mark(&quiet), Mark::Runs);
-        assert_eq!(hue_of(&quiet), Hue::Mauve);
-        assert_eq!(Group::of(&quiet), Some(Group::Working));
+        assert_eq!(Standing::of(&quiet).mark, Mark::Runs);
+        assert_eq!(Standing::of(&quiet).hue, Hue::Mauve);
+        assert_eq!(Standing::of(&quiet).group, Some(Group::Working));
         assert_eq!(
             card(&quiet_for(agent(), 240), 33)[2..],
             [
@@ -533,10 +504,10 @@ mod tests {
     fn a_task_whose_agent_waits_needs_the_user_and_says_so() {
         let overview = waits_for_the_user(1);
         assert_eq!(overview.task.state, TaskState::Running);
-        assert_eq!(Group::of(&overview), Some(Group::NeedsYou));
-        assert_eq!(mark(&overview), Mark::Still("?"));
-        assert_eq!(state_hue(&overview), Hue::Yellow);
-        assert_eq!(hue_of(&overview), Hue::Yellow);
+        assert_eq!(Standing::of(&overview).group, Some(Group::NeedsYou));
+        assert_eq!(Standing::of(&overview).mark, Mark::Still("?"));
+        assert_eq!(Standing::of(&overview).hue, Hue::Yellow);
+        assert_eq!(Standing::of(&overview).hue, Hue::Yellow);
         assert_eq!(
             card(&overview, 33),
             [
@@ -620,7 +591,7 @@ mod tests {
     fn a_task_whose_gate_waits_stands_still_and_says_for_which_task() {
         let here = waiting(21, "mutants", None, 1);
         assert_eq!(reason(&here, now()), "mutants waits for task 19");
-        assert_eq!(mark(&here), Mark::Still("·"));
+        assert_eq!(Standing::of(&here).mark, Mark::Still("·"));
         assert_eq!(steps(&here), "✓agent ·gates ·you ·PR");
 
         let elsewhere = waiting(21, "mutants", Some("web"), 1);
@@ -689,7 +660,7 @@ mod tests {
                 ..task(1, TaskState::Passed, "recorded", 1)
             };
             assert_eq!(reason(&overview, now()), says);
-            assert_eq!(Group::of(&overview), Some(Group::Ready));
+            assert_eq!(Standing::of(&overview).group, Some(Group::Ready));
         }
     }
 
@@ -706,7 +677,7 @@ mod tests {
                 ..task(1, TaskState::Passed, "recorded", 1)
             };
             assert_eq!(reason(&overview, now()), says);
-            let steps = Progress::of(&overview).steps(still(Scheme::Plain), "");
+            let steps = super::steps(&overview, still(Scheme::Plain), "");
             assert_eq!(steps[3].0, step);
         }
     }
@@ -939,7 +910,7 @@ mod tests {
 
     /// The steps of a task as text.
     fn steps(overview: &TaskOverview) -> String {
-        let steps = Progress::of(overview).steps(still(Scheme::Plain), "");
+        let steps = super::steps(overview, still(Scheme::Plain), "");
         steps.map(|(step, _)| step).join(" ")
     }
 
@@ -978,13 +949,17 @@ mod tests {
             // The verdict of the task does not change.
             assert_eq!(overview.task.state, TaskState::Passed);
             assert_eq!(reason(&overview, now()), says);
-            assert_eq!(mark(&overview), Mark::Still("?"), "{says}");
-            assert_eq!(state_hue(&overview), Hue::Yellow, "{says}");
+            assert_eq!(Standing::of(&overview).mark, Mark::Still("?"), "{says}");
+            assert_eq!(Standing::of(&overview).hue, Hue::Yellow, "{says}");
             assert!(waits_on_pull_request(&overview), "{says}");
-            assert_eq!(Group::of(&overview), Some(Group::NeedsYou), "{says}");
+            assert_eq!(
+                Standing::of(&overview).group,
+                Some(Group::NeedsYou),
+                "{says}"
+            );
             // The gates and the user stay as they were. Only the pull request asks.
             assert_eq!(steps(&overview), "✓agent ✓gates -you ?PR", "{says}");
-            let styles = Progress::of(&overview).steps(look, "");
+            let styles = super::steps(&overview, look, "");
             assert_eq!(styles[3].1, theme.bold(Hue::Yellow));
             assert_eq!(styles[2].1, theme.fg(Hue::Dim));
         }
@@ -1070,11 +1045,11 @@ mod tests {
             let overview = with_status(1, status, 60);
 
             assert_eq!(reason(&overview, now()), says);
-            assert_eq!(mark(&overview), Mark::Still("✓"), "{says}");
-            assert_eq!(state_hue(&overview), Hue::Green, "{says}");
-            assert_eq!(Group::of(&overview), Some(Group::Ready), "{says}");
+            assert_eq!(Standing::of(&overview).mark, Mark::Still("✓"), "{says}");
+            assert_eq!(Standing::of(&overview).hue, Hue::Green, "{says}");
+            assert_eq!(Standing::of(&overview).group, Some(Group::Ready), "{says}");
             assert_eq!(steps(&overview), format!("✓agent ✓gates -you {step}"));
-            let styles = Progress::of(&overview).steps(look, "");
+            let styles = super::steps(&overview, look, "");
             assert_eq!(styles[3].1, theme.fg(hue), "{says}");
         }
     }
@@ -1106,7 +1081,7 @@ mod tests {
         ] {
             assert_eq!(steps(overview), "✓agent ✓gates -you ·PR");
             assert_eq!(reason(overview, now()), says);
-            let styles = Progress::of(overview).steps(look, "");
+            let styles = super::steps(overview, look, "");
             assert_eq!(styles[3].1, theme.fg(hue), "{says}");
         }
     }
@@ -1141,14 +1116,14 @@ mod tests {
         };
 
         assert_eq!(reason(&overview, now()), "PR #40 lacks the last commit");
-        assert_eq!(Group::of(&overview), Some(Group::Ready));
+        assert_eq!(Standing::of(&overview).group, Some(Group::Ready));
         assert_eq!(steps(&overview), "✓agent ✓gates -you ·PR");
         // A pull request that is closed lacks the commit, but needs the user.
         let closed = TaskOverview {
             pull_request_status: Some(in_state(github(), PullRequestState::Closed)),
             ..overview
         };
-        assert_eq!(Group::of(&closed), Some(Group::NeedsYou));
+        assert_eq!(Standing::of(&closed).group, Some(Group::NeedsYou));
     }
 
     #[test]
@@ -1166,7 +1141,7 @@ mod tests {
                 ..with_status(1, status.clone(), 60)
             };
 
-            assert_eq!(Group::of(&overview), group, "{state}");
+            assert_eq!(Standing::of(&overview).group, group, "{state}");
         }
     }
 
@@ -1192,7 +1167,7 @@ mod tests {
         assert_eq!(steps(&quiet), "✓agent ✓gates -you ✓PR");
         assert_eq!(read(&asks), "PR #40 changes requested, as of 3h ago");
         assert_eq!(read(&none), "every check passed");
-        assert_eq!(Group::of(&quiet), Some(Group::Ready));
+        assert_eq!(Standing::of(&quiet).group, Some(Group::Ready));
     }
 
     /// Every row of a card that is `w` cells wide.
@@ -1277,7 +1252,7 @@ mod tests {
             let rows = card(&overview, 40);
             assert!(rows[3].contains(" ·PR #40 "), "{}", rows[3]);
             assert_eq!(rows[2].trim_matches(['│', ' ']), says);
-            let styles = Progress::of(&overview).steps(look, "");
+            let styles = super::steps(&overview, look, "");
             assert_eq!(styles[3].1, look.theme.fg(Hue::Dim), "{state}");
         }
     }
@@ -1316,9 +1291,9 @@ mod tests {
             ..task(9, TaskState::Merged, "PR #38", 2 * 86400)
         };
 
-        assert_eq!(Group::of(&merged), None);
-        assert_eq!(mark(&merged), Mark::Still("✓"));
-        assert_eq!(state_hue(&merged), Hue::Mauve);
+        assert_eq!(Standing::of(&merged).group, None);
+        assert_eq!(Standing::of(&merged).mark, Mark::Still("✓"));
+        assert_eq!(Standing::of(&merged).hue, Hue::Mauve);
         assert_eq!(reason(&merged, now()), "PR #38");
         assert_eq!(steps(&merged), "✓agent ✓gates -you ✓PR");
     }

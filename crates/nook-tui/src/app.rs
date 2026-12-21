@@ -14,7 +14,7 @@ use nook_core::usage::Usage;
 use ratatui::layout::{Position, Rect};
 
 use crate::asker::Ask;
-use crate::card::{reason, waits_on_pull_request};
+use crate::card::{Standing, reason, waits_on_pull_request};
 use crate::clipboard::Clipboard;
 use crate::closed::{Closed, ClosedHits, closed_tasks};
 use crate::details::Details;
@@ -86,23 +86,6 @@ impl Group {
     /// through all tasks.
     pub(crate) const LIST: [Self; 4] = [Self::NeedsYou, Self::Working, Self::Queued, Self::Ready];
 
-    /// The group of a task, or `None` for a task that is not on the board. A task that
-    /// passed needs the user as long as its pull request does, and one that runs as long
-    /// as its agent waits for them.
-    pub(crate) fn of(overview: &TaskOverview) -> Option<Self> {
-        match overview.task.state {
-            TaskState::Queued => Some(Self::Queued),
-            TaskState::Running if overview.task.waits_for_user() => Some(Self::NeedsYou),
-            TaskState::Preparing | TaskState::Running | TaskState::Verifying => Some(Self::Working),
-            TaskState::NeedsReview | TaskState::Failed | TaskState::Error => Some(Self::NeedsYou),
-            TaskState::Passed if !overview.pull_request_problems().is_empty() => {
-                Some(Self::NeedsYou)
-            }
-            TaskState::Passed => Some(Self::Ready),
-            TaskState::Cleaned | TaskState::Dropped | TaskState::Merged => None,
-        }
-    }
-
     pub(crate) fn title(self) -> &'static str {
         match self {
             Self::Queued => "Queued",
@@ -146,7 +129,7 @@ impl Board {
         let mut board = Self::default();
         let mut needs_you: Vec<&TaskOverview> = Vec::new();
         for overview in live.tasks() {
-            match Group::of(overview) {
+            match Standing::of(overview).group {
                 Some(Group::NeedsYou) => needs_you.push(overview),
                 Some(group) => board.columns[group.column()].push(overview.task.id),
                 None => board.closed += 1,

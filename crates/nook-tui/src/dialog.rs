@@ -15,10 +15,10 @@ use unicode_segmentation::UnicodeSegmentation;
 use crate::action::Action;
 use crate::app::{App, Bottom, Group, Layout, Link};
 use crate::canvas::{Canvas, THICK, THIN};
-use crate::card::{Progress, age, hue_of, mark, title, waits_on_pull_request};
+use crate::card::{Standing, age, steps, title, waits_on_pull_request};
 use crate::details::{Details, Item, Looked, Pane, Status, TextState, Tone, fit_about};
 use crate::doc::{LineKind, Pager, Row as TextRow};
-use crate::motion::Motion;
+use crate::motion::{Mark, Motion};
 use crate::number::{NumberHits, Numbered, link, link_in_reason, link_in_title, link_lines};
 use crate::parts::{
     Button, ButtonHits, Look, buttons, buttons_at_the_right, columns, edge_hint, foot,
@@ -63,10 +63,10 @@ impl DialogHits {
 }
 
 /// Where the task is among those that need the user, or its mark.
-fn place_of(overview: &TaskOverview, waiting: &[TaskId], motion: Motion) -> String {
-    match waiting.iter().position(|&id| id == overview.task.id) {
+fn place_of(task: TaskId, mark: Mark, waiting: &[TaskId], motion: Motion) -> String {
+    match waiting.iter().position(|&id| id == task) {
         Some(at) => format!("{} of {}", at + 1, waiting.len()),
-        None => motion.symbol(mark(overview)).to_owned(),
+        None => motion.symbol(mark).to_owned(),
     }
 }
 
@@ -96,11 +96,11 @@ pub(crate) fn draw(
     };
     canvas.fill(frame, theme.ground(Hue::Ground));
     let mut canvas = canvas.within(frame);
-    let hue = hue_of(overview);
+    let Standing { mark, hue, .. } = Standing::of(overview);
     canvas.frame(frame, &THICK, theme.edge(hue));
 
     let waiting = board.column(Group::NeedsYou);
-    let place = place_of(overview, waiting, look.motion);
+    let place = place_of(overview.task.id, mark, waiting, look.motion);
     let about = (&*place, hue, None);
     let (button_hits, numbers) = (&mut app.hits.buttons, &mut app.hits.numbers);
     hits.cross = top_line(&mut canvas, frame, overview, about, now, look, button_hits);
@@ -395,7 +395,7 @@ pub(crate) fn steps_line(
 ) {
     let theme = look.theme;
     let mut x = row.x + 1;
-    for (at, (step, style)) in Progress::of(overview).steps(look, " ").iter().enumerate() {
+    for (at, (step, style)) in steps(overview, look, " ").iter().enumerate() {
         if at > 0 {
             x += canvas.put(x, row.y, " ─ ", theme.fg(Hue::Line));
         }

@@ -13,7 +13,7 @@ use vt100::{Cell, Screen};
 use crate::action::Action;
 use crate::app::{App, Bottom, Layout};
 use crate::canvas::{Canvas, THICK, THIN};
-use crate::card::{hue_of, mark};
+use crate::card::Standing;
 use crate::details::Status;
 use crate::dialog::{
     frame_in, pager_rows, pane_border, status_line, steps_line, still_in, text_in, top_line,
@@ -55,13 +55,13 @@ pub(crate) fn draw(
         return None;
     }
     let hue = match talk.phase {
-        Phase::Ended => hue_of(overview),
+        Phase::Ended => Standing::of(overview).hue,
         _ => Hue::Mauve,
     };
     canvas.fill(frame, theme.ground(Hue::Ground));
     let mut canvas = canvas.within(frame);
     canvas.frame(frame, &THICK, theme.edge(hue));
-    let place = look.motion.symbol(mark(overview));
+    let place = look.motion.symbol(Standing::of(overview).mark);
     let run = match app.known(talk.task) {
         Known::Results(results) => Some(results.details.runs).filter(|&runs| runs > 1),
         Known::Reading | Known::Failed(_) => None,
@@ -255,12 +255,12 @@ fn status(app: &App, overview: &TaskOverview, now: SystemTime) -> (Status, Hue, 
     let runs = |talk: &&Talk| ends || talk.is_open();
     let Some(talk) = talk.filter(runs) else {
         let status = of_task().unwrap_or(Status {
-            mark: mark(overview),
+            mark: Standing::of(overview).mark,
             name: "",
             more: String::new(),
             next: String::new(),
         });
-        return (status, hue_of(overview), Vec::new());
+        return (status, Standing::of(overview).hue, Vec::new());
     };
     let is_decided = app.is_decided(overview);
     let button = |key, label: [&'static str; 2], name: &'static str| {

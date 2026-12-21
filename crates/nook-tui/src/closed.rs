@@ -10,7 +10,7 @@ use ratatui::layout::{Position, Rect};
 use crate::action::Action;
 use crate::app::{App, Bottom, Layout};
 use crate::canvas::{Canvas, THICK};
-use crate::card::{age, mark, reason, state_hue, title};
+use crate::card::{Standing, age, reason, title};
 use crate::dialog::frame_in;
 use crate::number::{NumberHits, link_in_reason};
 use crate::parts::{Button, Look, edge_hint, foot, help_and_cross, row_ground, titled};
@@ -278,7 +278,8 @@ fn closed_row(
 ) -> NumberHits {
     let theme = look.theme;
     let state = overview.task.state;
-    let (dim, hue) = (theme.fg(Hue::Dim), theme.fg(state_hue(overview)));
+    let standing = Standing::of(overview);
+    let (dim, hue) = (theme.fg(Hue::Dim), theme.fg(standing.hue));
     let room = usize::from(row.width);
     row_ground(canvas, look, row, is_chosen);
     let mut put = |x: usize, text: &str, room: usize, style| {
@@ -288,7 +289,7 @@ fn closed_row(
     if is_chosen {
         put(1, "▌", 1, hue);
     }
-    put(2, look.motion.symbol(mark(overview)), 1, hue);
+    put(2, look.motion.symbol(standing.mark), 1, hue);
     let id = format!("{:>id_width$}", overview.task.id);
     put(4, &id, id_width, dim);
     let (title_at, state_at) = (6 + id_width, room / 2 + 1);

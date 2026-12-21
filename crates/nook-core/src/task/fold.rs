@@ -140,3 +140,220 @@ impl Task {
         self.activity = None;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, UNIX_EPOCH};
+
+    use crate::activity::Activity;
+    use crate::check::event::samples::{sample_result, sample_waiting};
+    use crate::commit::event::samples::sample_diff;
+    use crate::event::{
+        CheckOutcome, CheckResult, CheckStarted, Decider, Decision, DiffSummary, Event,
+        RecordedEvent, StateChanged, Verdict,
+    };
+    use crate::pull_request::PullRequestStatus;
+    use crate::pull_request::event::samples::{
+        sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
+    };
+    use crate::task::samples::task;
+    use crate::task::{Task, TaskState};
+    use crate::transition::Trigger;
+
+    /// A task in `state` of which everything is known that an event can take away.
+    fn known(state: TaskState) -> Task {
+        Task {
+            running_check: Some(started("lint")),
+            waiting_check: Some(Box::new(sample_waiting(None))),
+            checks_passed: Some(true),
+            commit: Some("c1".to_owned()),
+            pull_request: Some(sample_pull_request()),
+            pull_request_status: Some(sample_status()),
+            pull_request_unreachable: Some(sample_unreachable()),
+            push_failed: Some(sample_push_failed()),
+            note: Some("look at the docs".to_owned()),
+            activity: Some(Activity {
+                last_output: None,
+                waits_for_user: true,
+            }),
+            ..task(state)
+        }
+    }
+
+    fn started(name: &str) -> CheckStarted {
+        CheckStarted {
+            name: name.to_owned(),
+            number: 1,
+            total: 2,
+        }
+    }
+
+    fn after(before: &Task, event: Event) -> Task {
+        let recorded = RecordedEvent {
+            seq: 9,
+            task: before.id,
+            recorded_at: UNIX_EPOCH + Duration::from_secs(9),
+            event,
+        };
+        Task::after(Some(before.clone()), &recorded).unwrap()
+    }
+
+    fn at_rest(task: Task) -> Task {
+        Task {
+            running_check: None,
+            waiting_check: None,
+            activity: None,
+            ..task
+        }
+    }
+
+    #[test]
+    fn a_change_of_state_ends_what_was_said_about_the_state_before() {
+        let changed = |from, trigger, decision| {
+            let mut change = StateChanged::new(from, trigger, "why".to_owned()).unwrap();
+            change.decision = decision;
+            let before = known(from);
+            let expected = Task {
+                state: change.to,
+                reason: "why".to_owned(),
+                state_since: UNIX_EPOCH + Duration::from_secs(9),
+                state_event: 9,
+                previous_state: Some(from),
+                push_failed: None,
+                ..at_rest(before.clone())
+            };
+            (after(&before, Event::StateChanged(change)), expected)
+        };
+
+        let (dropped, expected) = changed(TaskState::Passed, Trigger::Drop, None);
+        assert_eq!(dropped, expected);
+
+        let (verifying, expected) = changed(TaskState::Running, Trigger::AgentSucceeded, None);
+        let expected = Task {
+            checks_passed: None,
+            ..expected
+        };
+        assert_eq!(verifying, expected);
+
+        let decision = Decision {
+            by: Decider::User,
+            commit: "c1".to_owned(),
+            verdict: Verdict::Approved { reason: None },
+        };
+        let approve = Trigger::Approve;
+        let (approved, expected) = changed(TaskState::NeedsReview, approve, Some(decision));
+        assert_eq!(
+            approved,
+            Task {
+                note: None,
+                ..expected
+            }
+        );
+
+        let (again, expected) = changed(TaskState::Failed, Trigger::Retry, None);
+        assert_eq!(
+            again,
+            Task {
+                runs: 2,
+                ..expected
+            }
+        );
+    }
+
+    #[test]
+    fn only_one_check_runs_or_waits_and_none_after_a_result() {
+        let before = known(TaskState::Verifying);
+        let none = at_rest(before.clone());
+        let running = Task {
+            running_check: Some(started("test")),
+            ..none.clone()
+        };
+        let waiting = Task {
+            waiting_check: Some(Box::new(sample_waiting(None))),
+            ..none.clone()
+        };
+        assert_eq!(
+            after(&before, Event::CheckStarted(started("test"))),
+            running
+        );
+        assert_eq!(
+            after(&before, Event::CheckWaiting(sample_waiting(None))),
+            waiting
+        );
+
+        for (earlier, outcome, passed) in [
+            (None, CheckOutcome::Passed, true),
+            (Some(true), CheckOutcome::Passed, true),
+            (Some(true), CheckOutcome::Failed, false),
+            (Some(false), CheckOutcome::Passed, false),
+        ] {
+            let before = Task {
+                checks_passed: earlier,
+                ..before.clone()
+            };
+            let result = CheckResult {
+                outcome,
+                ..sample_result()
+            };
+            let expected = Task {
+                checks_passed: Some(passed),
+                ..none.clone()
+            };
+            assert_eq!(after(&before, Event::CheckResult(result)), expected);
+        }
+    }
+
+    #[test]
+    fn a_task_whose_last_diff_is_empty_has_no_commit() {
+        let before = known(TaskState::Running);
+        let diff = sample_diff();
+        assert_eq!(
+            after(&before, Event::DiffSummaryRecorded(diff.clone())),
+            before
+        );
+        let empty = DiffSummary {
+            files: Vec::new(),
+            ..diff
+        };
+        let expected = Task {
+            commit: None,
+            ..before.clone()
+        };
+        assert_eq!(after(&before, Event::DiffSummaryRecorded(empty)), expected);
+    }
+
+    #[test]
+    fn a_new_pull_request_and_an_answer_of_github_take_the_place_of_what_was_known() {
+        let before = known(TaskState::Passed);
+        let status = PullRequestStatus {
+            commit: "c2".to_owned(),
+            ..sample_status()
+        };
+        let answered = Task {
+            pull_request_status: Some(status.clone()),
+            pull_request_unreachable: None,
+            ..before.clone()
+        };
+        let observed = Event::PullRequestObserved(Box::new(status));
+        assert_eq!(after(&before, observed), answered);
+        let unreachable = Event::PullRequestUnreachable(sample_unreachable());
+        let expected = Task {
+            pull_request_unreachable: Some(sample_unreachable()),
+            ..answered.clone()
+        };
+        assert_eq!(after(&answered, unreachable), expected);
+
+        let mut pull_request = sample_pull_request();
+        pull_request.number += 1;
+        let expected = Task {
+            pull_request: Some(pull_request.clone()),
+            pull_request_status: None,
+            push_failed: None,
+            ..answered
+        };
+        assert_eq!(
+            after(&before, Event::PullRequestRecorded(pull_request)),
+            expected
+        );
+    }
+}

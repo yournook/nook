@@ -1,0 +1,32 @@
+# Projects
+
+The list of projects shows every project that is registered on this computer, in the order in which you added them, and how many of its tasks need you (`?`), work (`▸`), wait for a slot (`·`), and are ready (`✓`). Nook follows all of them, whichever board you look at.
+
+The number of tasks that need you has a background while it is not zero. `●` is in front of a project in which a task began to need you since you last had its board open. Opening the board removes it. Moving past the project in the list does not. Tasks that already waited when you started `nook` do not get it.
+
+From 118 columns on, the list is beside the board, and `b` hides it. In a narrower terminal `w` opens it over the board. While the list is hidden, the first row says how many tasks need you in the other projects, for example `●+2 elsewhere`.
+
+Either the board or the list has the keys. The other one steps back: the board fades, or the edge of the list is gray. While the list has the keys, they only manage projects and never do anything to a task.
+
+| Key | What it does |
+|---|---|
+| `j`, `k`, `down`, `up` | Shows the board of the next or the previous project |
+| `gg`, `G`, `home`, `end` | Shows the board of the first or the last project |
+| `enter`, `l`, `right` | Goes to the board that is shown |
+| `1` to `9` | Goes to the board of the project with that number |
+| `esc`, `w`, `h`, `left` | Goes back to the project from before |
+| `n` | Adds a project |
+| `e` | Changes the name of the project on the screen |
+| `D` | Removes the project from Nook |
+| `b` | Hides the list |
+| `u` | Shows [how much of your plan is used](usage.md) |
+| `space` | Lists what you can do here, with the keys |
+| `?` | Opens [the help](../terminal-ui.md#help) |
+
+A click on a project opens its board. A click on the name of the project in the first row, or on the number of tasks elsewhere, opens the list. Each project keeps its chosen card.
+
+**Adding.** The dialog lists the Git repositories that Nook finds, and what you type narrows the list. If you started `nook` in a repository that is not registered, it is the first one. Nothing is registered until you confirm. Nook looks beside the repositories of your projects, and in your home directory down to four levels. It skips hidden folders, `node_modules`, `target`, and the folders `Library`, `Applications`, `Desktop`, `Documents`, `Downloads`, `Movies`, `Music`, `Pictures`, and `Public` of your home directory. For a repository that is not listed, type its path, beginning with `/` or `~`. Adding does the same as `nook init`: if the project gets a new `nook.toml`, review it and commit it to the default branch.
+
+**Removing.** Nook no longer shows the project and runs no tasks in it. Nothing is deleted, and when you add the repository again, its tasks are back. A project with a task that is queued, runs, or is being pushed is not removed, and the dialog says which task it is.
+
+A project that you add, rename, or remove on the command line meanwhile is shown the next time that you start `nook`.

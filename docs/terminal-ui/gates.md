@@ -1,0 +1,62 @@
+# Gates
+
+A gate is a command that judges a change, such as the tests of your project. You give it a name and write it into `nook.toml` as a `[[gate]]`. It passes if it exits with code 0. Only that result counts, not what the agent reports.
+
+| `on_fail` | If the gate does not pass |
+|---|---|
+| `"fail"`, the default | The task is Failed |
+| `"review"` | The task is Needs review, and you judge the result. These gates run only after all the others passed |
+
+- A task without any gate is Needs review, because nothing was checked.
+- A task can be Needs review although every gate passed, for example because it changed nothing, changed a protected file, or removed a test, or because the agent left [a note](notes.md). Each such reason is a signal in the details.
+- `~/.nook/nook.toml` has settings for every project. If the `nook.toml` of a project has any `[[gate]]`, only those run.
+- `c` runs the gates again on the same commit, and `t` lets the agent [fix what did not pass](fix.md).
+
+## Gates that did not finish
+
+A gate that reaches its `timeout` is stopped, and what it found by then does not count. The card, the details, and `nook status` say so, such as `mutants did not finish in 45m`, and the question of an approval says it too.
+
+`c` then asks whether the gates that did not finish get more time. The field has one line for each, with its name and twice its last limit, such as `mutants 90m`. Change a limit there with `s`, `m`, or `h`, up to `168h`. `enter` runs only those gates again, on the same commit with these limits, and the other gates keep their results. An empty field runs every gate again instead.
+
+- The limit is for this task only, and `nook.toml` stays as it is. The details show it with the result, such as `with your limit 90m`. A gate that kept its result says `from run 1`.
+- The next run gets the files of the stopped run in `NOOK_STOPPED_CHECK_DIR`, next to `NOOK_CHECK_DIR`, if the commit, the command, and the environment are the same. A gate that can goes on from where it stopped. One that ignores it starts from the beginning.
+- A gate that timed out and then passes with more time gets no signal for a changed result, as a flaky check would.
+- A gate that runs out of time again asks again. `nook task recheck --more-time` does the same as `c`, and `--limit mutants=2h` gives a limit.
+
+## Gates that have not run
+
+From the moment when the gates begin, the box below the board, the details, and `nook status <id>` name all of them in the order in which they run:
+
+```
+gates  ✓ fmt  ✓ clippy  ⠹ test 1m 20s  · mutants
+```
+
+| In the box | Meaning |
+|---|---|
+| `· mutants` | It has not run yet |
+| `· mutants waits` | It is its turn, but it [waits for another task](#exclusive-gates). The details say for which one |
+| `- mutants did not run` | It will not run in this run, because a gate before it failed the task, or because the run was stopped |
+
+- **The names are those of the run.** If you change `nook.toml` while the gates run, only a later run has the new ones.
+- **If there is no room in the box,** the gates that passed are left out first, and then those that have not run. `+2 more` says how many are missing.
+- A run from before Nook recorded the names shows only the gates that were started.
+
+## Exclusive gates
+
+Heavy gates that run at the same time slow each other down until they run out of time. Give such a gate `exclusive = true`:
+
+```toml
+[[gate]]
+name = "mutants"
+command = "scripts/mutants.sh"
+timeout = "45m"
+on_fail = "review"
+exclusive = true
+```
+
+At most one exclusive gate runs at a time, over all projects. The default is `false`.
+
+- **It waits for its turn.** The gates start in the order in which they began to wait. The card, the details, and `nook status` say what a gate waits for, such as `mutants waits for task 19`, or `mutants waits for task 19 of web` if that task is in another project.
+- **Its `timeout` counts from its start,** not while it waits.
+- **The task stays Verifying and keeps its slot.** `s` stops it, and its gate never starts. If the daemon stops, the task ends in an error, like one whose gate runs. `c` runs its gates again.
+- **It does not reserve the machine.** Other programs, the agents, and the gates without `exclusive` go on at the same time.

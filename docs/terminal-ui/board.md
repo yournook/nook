@@ -1,0 +1,130 @@
+# The board
+
+The tasks are in four groups.
+
+| Group | Its tasks | Order |
+|---|---|---|
+| Queued | Wait for a free slot (`max_parallel`) | The next one to start first |
+| Working | The setup, the agent, or the gates run | The newest first |
+| Needs you | Nothing moves until you decide or answer: Needs review, Failed, or Error, Passed with a [pull request](pull-requests.md) that needs you, or a conversation in which the agent [waits for you](#whose-turn-it-is) | Needs review, the conversations, and the pull requests, then Failed, then Error, each with the newest first |
+| Ready | Passed, and nothing is wrong with its pull request | The newest first |
+
+From 100 columns on, the groups are columns. From 118 columns on, the list of projects is beside them. If there are enough rows, a box below them shows the signals of the chosen task, its gates, how many commits and files it has, and its prompt. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was merged, cleaned, or dropped is not on the board. The first row counts it as closed, and `v` [lists it](closed-tasks.md).
+
+## The marks on a card
+
+A card shows the mark and the number of the task, how long it has been in its state, the first line of its prompt, what it is doing or why it stopped, and how far it is.
+
+For a task [from an issue](issues.md), the issue follows the number of the task: `4 ─ issue #176`. A narrow card and the list show only `4 ─ #176`. A pull request is always written `PR #191`, so `#176` alone is the issue. A very narrow card leaves out the age before the issue.
+
+If a task ran more than once, `run 2` follows, or the number of its last run: `4 ─ issue #176 ─ run 2`. Each retry, each fix, each recheck, and each [conversation about a task that has stopped](talking.md#a-conversation-about-a-task-that-has-stopped) is a run, also a conversation in which nothing happened, and a run that is still queued. It is the number that `nook status <task-id>` shows as `runs`. A narrow card leaves it out before the age and the number of the issue, and the list does not show it. The details show it too.
+
+| Mark | Of a task | Of a step in `✓agent ✓gates ?you ·PR` |
+|---|---|---|
+| `·` | Queued, or its gate [waits for another task](gates.md#exclusive-gates) | Not yet |
+| `⠹`, which turns | Working | Runs now |
+| `?` | Needs review, a pull request that needs you, or an agent that waits for you | Waits for you |
+| `✓` | Passed, or merged | Done |
+| `✗` | Failed | Did not pass, or you rejected it |
+| `!` | Error | Stopped with an error |
+| `-` | | Not needed: no one had to decide |
+
+`PR` is `✓` once the [pull request](pull-requests.md) can be merged now. What happens to it on GitHub is [on the card and in the details](pull-requests.md#after-the-pull-request-is-open).
+
+| The pull request | Step |
+|---|---|
+| There is none yet, or it lacks the last commit | `·PR`, dim |
+| It is from an earlier run, and the task works again | `·PR`, dim |
+| Checks run, or GitHub has not decided yet | `▸PR`, blue |
+| It needs you: a check failed, a conflict, changes requested, closed without a merge | `?PR`, yellow, in Needs you |
+| A rule of GitHub stops the merge: a draft, a required approval | `·PR`, yellow, and the card says why |
+| [Somebody else pushed to it](pull-requests.md#after-the-pull-request-is-open), so Nook does not merge it | `·PR`, yellow, and the card says why |
+| It can be merged | `✓PR`, green |
+| It was merged | `✓PR`, green |
+
+A card that is wide enough has the number of the pull request in the step, such as `✓PR #213`, and then its reason leaves the number out:
+
+```
+╭─ ✓ 8 ─ issue #199 ─────── 3m ─╮
+│ Show the issue of a task on … │
+│ ✓ ready to merge              │
+╰ ✓agent ✓gates ✓you ✓PR #213 ──╯
+```
+
+A narrower card has `✓PR`, and its reason begins with the number: `PR #213 ✓ ready to merge`.
+
+## Quiet, or waiting for you
+
+A card in Working says how long the agent or the gate has printed nothing, once that is a minute. The details and `nook status` say it too:
+
+```
+│ the agent works               │
+│ the agent works · quiet 4m    │   no output for a while
+│ waits for you                 │   a conversation where it is your turn, with ? as its mark
+```
+
+- **Quiet is not stuck.** A long build prints nothing either. When something is printed again, the words go away.
+- **An agent that has printed nothing yet** is not called quiet. `claude --print` prints only at its end, so its silence says nothing, and the card says `the agent works` all the time. The same goes for a gate without any output, and nothing is said about the setup.
+- **Nothing of this is recorded.** The daemon knows it only while the step runs.
+
+### Whose turn it is
+
+If the agent of a conversation waits for you, the task moves to Needs you with the mark `?`, and you get [a notification](notifications.md). Only its place on the board changes. Its state is still Running, it keeps its slot, and the first row counts it among those that run. This is also so if you marked the conversation as decided.
+
+- **When it counts as waiting.** The agent has been quiet for 10 seconds. It is back in Working as soon as you send something with `enter`, or once its screen has moved on its own for 2 seconds. This is slower than [the line in the conversation](talking.md#the-keys), so that a card does not jump back and forth.
+- **A question or a permission** counts too. Nook does not read which one it is. No agent tells Nook that it asks, but a dialog that waits for an answer stands still.
+- **Which agents it works for.** Those that move their screen while they work, such as with a mark that turns or a clock. Nook believes the silence of an agent only after its screen has moved for 2 seconds since the conversation began, or if it was given nothing to do yet. Of an agent that works without any sign, the card never says that it waits, only `talking with you · quiet 4m`.
+- **It is a guess.** An agent that stops moving its screen for 10 seconds in the middle of its work looks as if it waited.
+
+## The mark that turns
+
+The mark of what Nook runs now goes through `⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏` once a second: that of a working task, of its step, of its gate, and of an agent that works in a conversation. All of them turn at the same time.
+
+- **It does not say that something moves on.** The mark also turns while an agent or a gate hangs. [How long it is quiet](#quiet-or-waiting-for-you) can tell. Beside the gate that runs is how long it has been running, such as `⠹ test 1m 20s`, in the details and in the box below the board. On a file system that does not record when a file was created, the time is missing.
+- **What does not turn.** `▸` stands for a check of a pull request that runs, because GitHub runs it, and for the number of working tasks in the list of projects.
+- **It costs little.** The screen is drawn 10 times a second only while such a mark is on it, and otherwise once. The terminal gets only the cells that changed.
+- It also turns with `NO_COLOR` and over SSH.
+
+Turn the motion off in `~/.nook/nook.toml`, and open `nook` again:
+
+```toml
+[screen]
+motion = false
+```
+
+The mark is then `▸`. The setting belongs to you, so the `nook.toml` of a repository cannot have it.
+
+## The keys of the board
+
+| Key | What it does |
+|---|---|
+| `h`, `j`, `k`, `l`, the arrows | Moves between the cards. In the list, only up and down. `h` from the first column goes to [the projects](projects.md) |
+| `gg`, `G`, `home`, `end` | Goes to the first or the last card of the column, or of the list |
+| `ctrl+d`, `ctrl+u` | Moves down or up by three cards |
+| `tab`, `shift+tab` | Goes to the next or the previous task that needs you. If none in this project does, it goes on to the next project that has one |
+| `w` | Goes to [the projects](projects.md) |
+| `1` to `9` | Goes to the project with that number |
+| `b` | Hides the list of projects, or shows it again |
+| `enter` | Opens the details of the chosen task |
+| `/` | Finds a task by its number, its prompt, its reason, or its branch |
+| `n` | Starts a new task |
+| `i` | [Talks with the agent](talking.md) of the chosen task: goes on with the conversation, or starts one about a task that has stopped |
+| `n`, `N` after `/` | Goes to the next or the previous task that was found. `esc` ends the search, and `n` starts a new task again |
+| `a`, `r`, `s`, `t`, `c`, `p`, `m`, `X`, `D` | [Does something with the chosen task](actions.md) |
+| `o` | Shows [what was asked](details.md#what-was-asked) in the details of the chosen task |
+| `O` | Opens the pull request of the chosen task on GitHub, or else its issue |
+| `P` | Shows [what Nook knows about the pull request](pull-requests.md#look-at-a-pull-request-or-an-issue) of the chosen task, or else about its issue |
+| `u` | Shows [how much of your plan is used](usage.md) |
+| `v` | Lists [the closed tasks](closed-tasks.md), as a click on their number in the first row does |
+| `space` | Lists what you can do here, with the keys |
+| `?` | Opens [the help](../terminal-ui.md#help) |
+| `:` | Takes [a command](../terminal-ui.md#commands) |
+
+A click chooses a card, and a click on the chosen card opens its details. A click on an underlined number, such as `PR #40`, [shows that pull request or issue](pull-requests.md#look-at-a-pull-request-or-an-issue) and chooses nothing. The wheel moves through the column under the pointer. The buttons in the last row, also those of the details, do the same as their keys when you click them.
+
+## Messages
+
+The row above the last one says what came of your last action.
+
+- **A message that only confirms something**, such as `The project is now called api.`, is at the right, and goes away after 4 seconds, or at the next key. The 4 seconds begin when the message is on the screen. A message that comes while a dialog or a field is open waits until you close it.
+- **Everything else** is at the left, and stays until the next key: what went wrong, what you can do next, such as `Rejected task 4. t runs the agent again.`, the commit that has the changes of a dropped task, and the question whether to leave.

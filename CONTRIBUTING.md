@@ -46,6 +46,9 @@ What belongs to one feature is in files of its own, and a shared file has one li
   - The `mod` lines in `crates/nook-cli/src/task.rs`, `project.rs`, or `daemon.rs`, sorted by name. The file of a command such as `nook status` is in `crates/nook-cli/src/`, and its `mod` line is in `main.rs` too.
 
   A new option of a command changes only the file of the command.
+- **The documentation:** describe a feature of the terminal UI in a page of its own, `docs/terminal-ui/<feature>.md`, and add one line to the list under "Pages" in `docs/terminal-ui.md`. What belongs to a feature that has a page goes there and changes no shared file. The entry itself has only what applies on every screen. The names under "Sections that have moved" are for old links, so a new page needs none there.
+  - A field of `nook status --json` gets one row in the table of `docs/status-json.md`. If it is an object with fields of its own, describe those in `docs/status-json/<feature>.md`, link to it from the name of the field in that row, and add one line to `JSON_DOCUMENT` in `crates/nook-cli/tests/status.rs`. The examples stay in `docs/status-json.md`, because tests compare them with the real output, so a new field is in them too.
+  - What a feature protects, or does not protect against, is a paragraph of one line in `docs/security-model.md`, which stays one page.
 
 The first request or response of a feature needs its `protocol.rs`, `pub(crate) mod protocol;` and `pub use protocol::…;` in the module of the feature, and the path of the struct in the line of `Request` or `Response`, such as `SetReminder(crate::reminder::SetReminder)`. The first sample of a feature, also that of an event, needs one line in `features` in `crates/nook-core/src/protocol/samples.rs`.
 

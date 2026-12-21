@@ -1,0 +1,60 @@
+# The details of a task
+
+The details open over the board. The list has everything there is to look at, and the text beside or below it shows what is chosen. The most important thing is chosen first: the first signal, the gate that failed, the reason of an error, the pull request, or the log that is being written.
+
+| Key | What it does |
+|---|---|
+| `j`, `k`, `down`, `up` | Moves in the list, or scrolls the text if it has the keys |
+| `l`, `right`, `enter` | Gives the keys to the text |
+| `h`, `left` | Gives the keys back to the list |
+| `g`, `G`, `home`, `end` | Goes to the first or the last item or line |
+| `ctrl+d`, `ctrl+u` | Scrolls the text by half of its height, also from the list |
+| `/` | Finds something in the text, also from the list |
+| `n`, `N` after `/` | Goes to the next or the previous line that has it, until `esc` ends the search |
+| `n` | Starts a new task |
+| `i` | [Talks with the agent](talking.md): goes on with the conversation, or starts one about a task that has stopped |
+| `a`, `r`, `s`, `t`, `c`, `p`, `m`, `X`, `D` | [Does something with the task](actions.md) |
+| `o` | Chooses [what was asked](#what-was-asked) in every run, with what Nook added |
+| `O` | Opens the pull request of the task on GitHub, or its issue if it has no pull request or while what was asked is chosen |
+| `P` | Shows [the pull request or the issue](pull-requests.md#look-at-a-pull-request-or-an-issue) that is chosen in the list, or else the pull request of the task, or else its issue |
+| `e` | Shows the standard error of a log instead of its standard output, and back |
+| `tab`, `shift+tab` | Opens the next or the previous task that needs you |
+| `space`, `?`, `:` | As on the board |
+| `q`, `esc` | Goes one step back: from the text to the list, and from the list to the board, or to the closed tasks if you came from there |
+
+A click on an item chooses it, a click on the text gives it the keys, and a click on `✕` or outside closes the details. The wheel moves what is under the pointer.
+
+A drag over the text or over the reason above it [copies it](copying.md).
+
+- A signal with `●` is one that you have not looked at, and `○` marks one that you have. Nook remembers it until you leave `nook`. The signals of a new commit, of a recheck, of a retry, or after a conversation have to be looked at again.
+- After a recheck, a retry, or a conversation, the gates of the last run are shown first, and those of the earlier runs at the end. If no gate ran because a conversation [changed nothing](talking.md#a-conversation-about-a-task-that-has-stopped), the gates of the run before are first.
+- `▸` in front of a line of the text marks the line that was found, or the one that the chosen signal is about.
+- If a log has only a standard error, that is shown.
+- The log of a step that runs is followed while its end is in view. Scroll up to stay at a place, and press `G` to follow it again.
+- Of a patch over 64 MiB, only the beginning is shown.
+
+## What was asked
+
+`o` shows the prompt that you wrote. If the agent ran more than once, the prompt of every run is there, the last one first, each with the number of its run and its agent. The first line says how many runs there are, such as `2 runs, last one first · Nook added text after the prompt`. Scroll down for the earlier ones.
+
+- **What Nook added.** An agent can get more than your prompt, because its `prompt` in `nook.toml` is [a text around it](agents.md), and because Nook tells an agent that works alone [how to leave a note](notes.md). What came before your prompt is above it, and what came after is below it, so you read both in the order in which the agent got them:
+
+  ```text
+  Nook added text after the prompt. See below.
+  Nook added before the prompt: /pstack:poteto-mode
+
+  Use the new logger in the mailer
+
+  Nook added after the prompt:
+  Nook, which started you, adds this: nobody can answer you while you work. …
+  ```
+
+  The first line says that there is a text after the prompt, because that can be out of view. If the task is from an issue, the issue comes first, so the line also says if there is a text before the prompt.
+- **A long text before the prompt.** In the last run only its beginning is there, after `Nook added before the prompt, see the whole text:`, so that the start of your prompt stays in view. The next item in the list has the rest. The earlier runs have no such item, so nothing is cut there.
+- **The whole text.** If the agent of the last run got more than the prompt, `the whole text for the agent` is the next item in the list. It shows that text as one piece, with the prompt in its place. `nook status <task-id>` prints the whole text of every run.
+- **A retry with a text.** The agent also got what you asked for before: the first prompt, with the text of the issue if there is one, and then what you added in earlier retries. Each part is under a heading that says what it is, and what you wrote last is at the end. This counts as text that Nook added before the prompt, so the whole text has all of it.
+- **When the parts cannot be told apart.** If your prompt is not in the text as you wrote it, or is in there more than once, the first line says that the agent got another text, and the whole text is below the prompt.
+- **The same prompt again.** If an earlier run had the same prompt as a later one, only the number of that run is there.
+- **A fix.** The line above the prompt says what was to be fixed, such as `Nook wrote this prompt to fix: conflict with main`. You confirmed that prompt before the fix started.
+- **A conversation about a task that has stopped.** The prompt is the last one that you wrote. What Nook told the agent is before and after it.
+- **A task from before Nook recorded the prompts** says `No prompt was recorded`. So does a conversation that you started without one.

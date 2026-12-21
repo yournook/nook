@@ -17,10 +17,13 @@
 //! task of the project is active, the subscription looks at it every [`INTERVAL`], and
 //! hands out what is new after everything else.
 
+mod error;
+
 use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 use std::time::SystemTime;
 
+pub use error::SubscriptionError;
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use tokio::time::timeout;
@@ -34,6 +37,8 @@ use crate::event::{
 use crate::issue::Issue;
 use crate::project::ProjectName;
 use crate::protocol::Response;
+#[cfg(doc)]
+use crate::pull_request::PullRequestError;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::scheduler::Scheduler;
 use crate::status::TaskReport;
@@ -135,8 +140,8 @@ impl TaskOverview {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::NoOpenPullRequest`] if there is none, [`Error::OtherCommits`] if it
-    /// has commits that Nook did not push, and [`Error::NotMergeable`] with the reason if it
+    /// Returns [`PullRequestError::NoOpenPullRequest`] if there is none, [`PullRequestError::OtherCommits`] if it
+    /// has commits that Nook did not push, and [`PullRequestError::NotMergeable`] with the reason if it
     /// cannot be merged now.
     pub fn pull_request_to_merge(&self) -> Result<&PullRequest, Error> {
         pull_request::to_merge(
@@ -150,7 +155,7 @@ impl TaskOverview {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::NoOpenPullRequest`] if there is none.
+    /// Returns [`PullRequestError::NoOpenPullRequest`] if there is none.
     pub fn pull_request_to_close(&self) -> Result<&PullRequest, Error> {
         pull_request::to_close(
             (self.task.id, self.task.state),

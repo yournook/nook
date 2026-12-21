@@ -9,8 +9,8 @@ use toml::Table;
 
 use super::reader::Reader;
 use super::{
-    Agent, Clipboard, Config, ConfigFile, Gate, Notify, Protect, RiskRule, Screen, Worktree,
-    file_issue,
+    Agent, Clipboard, Config, ConfigError, ConfigFile, Gate, Notify, Protect, RiskRule, Screen,
+    Worktree, file_issue,
 };
 use crate::Error;
 
@@ -56,7 +56,7 @@ impl Settings {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::InvalidConfig`] if the text is not valid TOML or has a
+    /// Returns [`ConfigError::InvalidConfig`] if the text is not valid TOML or has a
     /// setting that is not valid.
     pub fn parse(file: ConfigFile, text: &str) -> Result<Self, Error> {
         let root: Table = text
@@ -67,10 +67,11 @@ impl Settings {
         if reader.issues.is_empty() {
             Ok(settings)
         } else {
-            Err(Error::InvalidConfig {
+            Err(ConfigError::InvalidConfig {
                 file,
                 issues: reader.issues,
-            })
+            }
+            .into())
         }
     }
 

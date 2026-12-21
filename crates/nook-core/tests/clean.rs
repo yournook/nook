@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use nook_core::Error;
-use nook_core::branch::{BranchName, default_branch};
+use nook_core::branch::{BranchError, BranchName, default_branch};
 use nook_core::config::{self};
 use nook_core::event::{StateChanged, TaskCreated};
 use nook_core::paths::NookDir;
@@ -13,8 +13,8 @@ use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
-use nook_core::transition::Trigger;
-use nook_core::worktree::{self, KeptBecause, Outcome, Preparation};
+use nook_core::transition::{TransitionError, Trigger};
+use nook_core::worktree::{self, KeptBecause, Outcome, Preparation, WorktreeError};
 use nook_test_support::{TempHome, TestRepo, git, worktree_paths};
 
 const MINIMAL: &str = r#"
@@ -141,7 +141,7 @@ impl Fixture {
         let before = self.refs_and_worktrees();
         let error = self.clean(task).unwrap_err();
         assert!(
-            matches!(&error, Error::WorktreeDirty { changes: actual, .. } if actual == changes),
+            matches!(&error, Error::Worktree(WorktreeError::WorktreeDirty { changes: actual, .. }) if actual == changes),
             "got {error:?}"
         );
         assert_eq!(self.refs_and_worktrees(), before);
@@ -269,7 +269,7 @@ fn a_worktree_with_uncommitted_changes_is_not_removed() {
     let error = fixture.clean(&task).unwrap_err();
 
     assert!(
-        matches!(error, Error::WorktreeDirty { .. }),
+        matches!(error, Error::Worktree(WorktreeError::WorktreeDirty { .. })),
         "got {error:?}"
     );
     assert!(error.to_string().contains("uncommitted changes"));
@@ -321,7 +321,10 @@ fn cleaning_a_queued_task_cancels_it_for_good() {
     let error =
         StateChanged::new(TaskState::Cleaned, Trigger::SlotFreed, "go".to_owned()).unwrap_err();
     assert!(
-        matches!(error, Error::InvalidTransition { .. }),
+        matches!(
+            error,
+            Error::Transition(TransitionError::InvalidTransition { .. })
+        ),
         "got {error:?}"
     );
     assert_eq!(
@@ -343,10 +346,10 @@ fn a_running_task_cannot_be_cleaned() {
     assert!(
         matches!(
             error,
-            Error::NotCleanable {
+            Error::Worktree(WorktreeError::NotCleanable {
                 state: TaskState::Running,
                 ..
-            }
+            })
         ),
         "got {error:?}"
     );
@@ -402,7 +405,10 @@ fn a_branch_that_existed_before_the_task_is_kept() {
     let task = fixture.task("feature/x");
     let base = fixture.base();
     let error = worktree::create(&fixture.lock(), fixture.repo.path(), &task, &base).unwrap_err();
-    assert!(matches!(error, Error::BranchExists { .. }), "got {error:?}");
+    assert!(
+        matches!(error, Error::Worktree(WorktreeError::BranchExists { .. })),
+        "got {error:?}"
+    );
     let task = fixture.advance(task.id, &TO_ERROR);
     let before = fixture.refs_and_worktrees();
 
@@ -425,7 +431,7 @@ fn an_unrelated_worktree_at_the_task_path_is_not_removed() {
     let base = fixture.base();
     let error = worktree::create(&fixture.lock(), fixture.repo.path(), &task, &base).unwrap_err();
     assert!(
-        matches!(error, Error::WorktreeExists { .. }),
+        matches!(error, Error::Worktree(WorktreeError::WorktreeExists { .. })),
         "got {error:?}"
     );
     let task = fixture.advance(task.id, &TO_ERROR);
@@ -462,7 +468,10 @@ fn a_cleaned_task_cannot_be_cleaned_again() {
 
     let error = fixture.clean(&task).unwrap_err();
 
-    assert!(matches!(error, Error::NotCleanable { .. }), "got {error:?}");
+    assert!(
+        matches!(error, Error::Worktree(WorktreeError::NotCleanable { .. })),
+        "got {error:?}"
+    );
 }
 
 #[test]
@@ -482,7 +491,7 @@ fn a_missing_base_branch_changes_nothing() {
     .unwrap_err();
 
     assert!(
-        matches!(error, Error::BranchNotFound { .. }),
+        matches!(error, Error::Branch(BranchError::BranchNotFound { .. })),
         "got {error:?}"
     );
     assert_eq!(fixture.refs_and_worktrees(), before);

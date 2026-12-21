@@ -36,7 +36,7 @@ use std::time::SystemTime;
 use sha2::{Digest, Sha256};
 
 use crate::Error;
-use crate::branch::default_branch;
+use crate::branch::{BranchError, default_branch};
 use crate::event::{Event, RecordedEvent, RefChange, RefsChanged, StateChanged};
 use crate::git::{failure, run_git};
 use crate::lock::ProjectLock;
@@ -336,7 +336,7 @@ fn read_settings(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
         Ok(branch) => {
             settings.insert(DEFAULT_BRANCH.to_owned(), branch);
         }
-        Err(Error::DefaultBranchNotFound) => {}
+        Err(Error::Branch(BranchError::DefaultBranchNotFound)) => {}
         Err(error) => return Err(error),
     }
     Ok(settings)

@@ -1,5 +1,7 @@
 //! Logging setup driven by the `NOOK_LOG` environment variable.
 
+mod error;
+
 use std::env::{self, VarError};
 use std::fs::{self, OpenOptions};
 use std::io::{self, IsTerminal};
@@ -7,6 +9,7 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+pub use error::LoggingError;
 use tracing::Subscriber;
 use tracing::level_filters::LevelFilter;
 use tracing_subscriber::EnvFilter;
@@ -48,19 +51,23 @@ pub fn init(sink: LogSink) -> Result<(), Error> {
     let value = match env::var(LOG_ENV_VAR) {
         Ok(value) => value,
         Err(VarError::NotPresent) => String::new(),
-        Err(error) => return Err(Error::ReadLogFilter(error)),
+        Err(error) => return Err(LoggingError::ReadLogFilter(error).into()),
     };
     let subscriber = build_subscriber(sink, &value)?;
-    tracing::subscriber::set_global_default(subscriber).map_err(Error::InstallLogger)
+    tracing::subscriber::set_global_default(subscriber)
+        .map_err(|error| LoggingError::InstallLogger(error).into())
 }
 
 fn build_filter(value: &str, default: LevelFilter) -> Result<EnvFilter, Error> {
     EnvFilter::builder()
         .with_default_directive(default.into())
         .parse(value)
-        .map_err(|reason| Error::InvalidLogFilter {
-            value: value.to_owned(),
-            reason,
+        .map_err(|reason| {
+            LoggingError::InvalidLogFilter {
+                value: value.to_owned(),
+                reason,
+            }
+            .into()
         })
 }
 
@@ -84,9 +91,11 @@ fn build_subscriber(
 }
 
 fn open_log_file(path: &Path) -> Result<fs::File, Error> {
-    let open_error = |source| Error::OpenLogFile {
-        path: path.to_path_buf(),
-        source,
+    let open_error = |source| {
+        Error::from(LoggingError::OpenLogFile {
+            path: path.to_path_buf(),
+            source,
+        })
     };
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(open_error)?;
@@ -106,13 +115,16 @@ mod tests {
     use nook_test_support::TempHome;
     use tracing::level_filters::LevelFilter;
 
-    use super::{LogSink, build_filter, build_subscriber};
+    use super::{LogSink, LoggingError, build_filter, build_subscriber};
     use crate::Error;
 
     #[test]
     fn invalid_filter_is_rejected() {
         let result = build_filter("nook_core=nonsense", LevelFilter::WARN);
-        assert!(matches!(result, Err(Error::InvalidLogFilter { .. })));
+        assert!(matches!(
+            result,
+            Err(Error::Logging(LoggingError::InvalidLogFilter { .. }))
+        ));
     }
 
     #[test]
@@ -149,6 +161,9 @@ mod tests {
     fn unopenable_log_file_is_reported() {
         let home = TempHome::new();
         let result = build_subscriber(LogSink::File(home.path().to_owned()), "");
-        assert!(matches!(result, Err(Error::OpenLogFile { .. })));
+        assert!(matches!(
+            result,
+            Err(Error::Logging(LoggingError::OpenLogFile { .. }))
+        ));
     }
 }

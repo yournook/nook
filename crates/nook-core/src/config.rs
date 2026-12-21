@@ -17,10 +17,13 @@ use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+pub use error::ConfigError;
 use serde::{Deserialize, Serialize};
 pub use settings::Settings;
 
 use crate::Error;
+#[cfg(doc)]
+use crate::branch::BranchError;
 use crate::branch::{default_branch, resolve_branch};
 use crate::event::millis;
 use crate::git::{git, git_line};
@@ -28,6 +31,7 @@ use crate::paths::NookDir;
 use crate::pattern::PathPattern;
 use crate::project::{Project, ProjectName, Registry};
 
+mod error;
 mod reader;
 mod settings;
 
@@ -120,14 +124,15 @@ impl Agent {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::NoInteractiveArgs`] if the agent has none.
+    /// Returns [`ConfigError::NoInteractiveArgs`] if the agent has none.
     pub fn interactive_args(&self) -> Result<&[String], Error> {
-        self.interactive_args
-            .as_deref()
-            .ok_or_else(|| Error::NoInteractiveArgs {
+        self.interactive_args.as_deref().ok_or_else(|| {
+            ConfigError::NoInteractiveArgs {
                 agent: self.name.clone(),
                 file: self.file,
-            })
+            }
+            .into()
+        })
     }
 
     /// Checks that the agent can run interactively, and that it gets the prompt if
@@ -135,14 +140,15 @@ impl Agent {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::NoInteractiveArgs`] or [`Error::PromptNotPassed`].
+    /// Returns [`ConfigError::NoInteractiveArgs`] or [`ConfigError::PromptNotPassed`].
     pub(crate) fn check_interactive(&self, with_prompt: bool) -> Result<(), Error> {
         let args = self.interactive_args()?;
         if with_prompt && !args.iter().any(|arg| arg.contains(PROMPT)) {
-            return Err(Error::PromptNotPassed {
+            return Err(ConfigError::PromptNotPassed {
                 agent: self.name.clone(),
                 file: self.file,
-            });
+            }
+            .into());
         }
         Ok(())
     }
@@ -327,9 +333,9 @@ impl fmt::Display for ConfigIssue {
 ///
 /// # Errors
 ///
-/// Returns [`Error::BranchNotFound`] if `branch` is not a local branch,
-/// [`Error::InvalidConfig`] if a file is not valid or the one of the repository
-/// is not a regular file, [`Error::ReadConfig`] if `~/.nook/nook.toml` cannot be
+/// Returns [`BranchError::BranchNotFound`] if `branch` is not a local branch,
+/// [`ConfigError::InvalidConfig`] if a file is not valid or the one of the repository
+/// is not a regular file, [`ConfigError::ReadConfig`] if `~/.nook/nook.toml` cannot be
 /// read, and [`Error::Git`] if git cannot be run.
 pub fn load(nook: &NookDir, repo: &Path, branch: &str) -> Result<LoadedConfig, Error> {
     let config_commit = resolve_branch(repo, branch)?;
@@ -361,8 +367,8 @@ pub fn load_project(nook: &NookDir, name: &ProjectName) -> Result<(Project, Load
 ///
 /// # Errors
 ///
-/// Returns [`Error::ReadConfig`] if the file cannot be read, also if it is a
-/// symbolic link to nothing, and [`Error::InvalidConfig`] if it is not valid.
+/// Returns [`ConfigError::ReadConfig`] if the file cannot be read, also if it is a
+/// symbolic link to nothing, and [`ConfigError::InvalidConfig`] if it is not valid.
 pub fn home_settings(nook: &NookDir) -> Result<Settings, Error> {
     let path = nook.config_file();
     let bytes = match fs::read(&path) {
@@ -370,7 +376,7 @@ pub fn home_settings(nook: &NookDir) -> Result<Settings, Error> {
         Err(error) if error.kind() == io::ErrorKind::NotFound && !path.is_symlink() => {
             return Ok(Settings::default());
         }
-        Err(source) => return Err(Error::ReadConfig { path, source }),
+        Err(source) => return Err(ConfigError::ReadConfig { path, source }.into()),
     };
     parse_bytes(ConfigFile::Home, bytes)
 }
@@ -409,7 +415,7 @@ fn parse_bytes(file: ConfigFile, bytes: Vec<u8>) -> Result<Settings, Error> {
 ///
 /// # Errors
 ///
-/// Returns [`Error::CreateConfig`] if the file cannot be written.
+/// Returns [`ConfigError::CreateConfig`] if the file cannot be written.
 pub fn create_template(root: &Path) -> Result<bool, Error> {
     let path = root.join(CONFIG_FILE);
     // `create_new` never opens an existing file, not even one that appears
@@ -422,7 +428,7 @@ pub fn create_template(root: &Path) -> Result<bool, Error> {
     match created {
         Ok(()) => Ok(true),
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(false),
-        Err(source) => Err(Error::CreateConfig { path, source }),
+        Err(source) => Err(ConfigError::CreateConfig { path, source }.into()),
     }
 }
 
@@ -431,32 +437,36 @@ impl Config {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::NoAgent`] if there is no agent at all, and
-    /// [`Error::AgentNotFound`] if none has that name.
+    /// Returns [`ConfigError::NoAgent`] if there is no agent at all, and
+    /// [`ConfigError::AgentNotFound`] if none has that name.
     pub fn agent(&self, name: Option<&str>) -> Result<&Agent, Error> {
-        let default = self.agents.first().ok_or(Error::NoAgent)?;
+        let default = self.agents.first().ok_or(ConfigError::NoAgent)?;
         let Some(name) = name else {
             return Ok(default);
         };
         self.agents
             .iter()
             .find(|agent| agent.name == name)
-            .ok_or_else(|| Error::AgentNotFound {
-                name: name.to_owned(),
-                known: self.agents.iter().map(|agent| agent.name.clone()).collect(),
+            .ok_or_else(|| {
+                ConfigError::AgentNotFound {
+                    name: name.to_owned(),
+                    known: self.agents.iter().map(|agent| agent.name.clone()).collect(),
+                }
+                .into()
             })
     }
 }
 
 /// An error for a problem with the file as a whole rather than with one key.
 fn file_issue(file: ConfigFile, message: String) -> Error {
-    Error::InvalidConfig {
+    ConfigError::InvalidConfig {
         file,
         issues: vec![ConfigIssue {
             path: CONFIG_FILE.to_owned(),
             message,
         }],
     }
+    .into()
 }
 
 #[cfg(test)]
@@ -468,9 +478,11 @@ mod tests {
     use nook_test_support::{TempHome, TestRepo, git};
 
     use super::{
-        Config, ConfigFile, ConfigIssue, LoadedConfig, Notify, OnFail, RiskLevel, Settings,
+        Config, ConfigError, ConfigFile, ConfigIssue, LoadedConfig, Notify, OnFail, RiskLevel,
+        Settings,
     };
     use crate::Error;
+    use crate::branch::BranchError;
     use crate::paths::NookDir;
 
     const MINIMAL: &str = r#"
@@ -530,7 +542,7 @@ mod tests {
 
     fn issues(text: &str) -> Vec<ConfigIssue> {
         match parse(text) {
-            Err(Error::InvalidConfig { issues, .. }) => issues,
+            Err(Error::Config(ConfigError::InvalidConfig { issues, .. })) => issues,
             other => panic!("expected invalid config, got {other:?}"),
         }
     }
@@ -702,7 +714,10 @@ mod tests {
             assert_eq!(config.gates, [], "{text:?}");
             for name in [None, Some("claude")] {
                 let error = config.agent(name).unwrap_err();
-                assert!(matches!(error, Error::NoAgent), "{error:?}");
+                assert!(
+                    matches!(error, Error::Config(ConfigError::NoAgent)),
+                    "{error:?}"
+                );
             }
         }
     }
@@ -1027,7 +1042,7 @@ mod tests {
         std::os::unix::fs::symlink("nowhere", nook.config_file()).unwrap();
         let error = load();
         assert!(
-            matches!(&error, Error::ReadConfig { path, .. } if *path == nook.config_file()),
+            matches!(&error, Error::Config(ConfigError::ReadConfig { path, .. }) if *path == nook.config_file()),
             "{error:?}"
         );
     }
@@ -1097,7 +1112,7 @@ mod tests {
         for branch in ["nope", "", "--all", "only-a-tag", "HEAD", "refs/heads/main"] {
             let error = load(dir.path(), branch).unwrap_err();
             assert!(
-                matches!(error, Error::BranchNotFound { .. }),
+                matches!(error, Error::Branch(BranchError::BranchNotFound { .. })),
                 "{branch:?}: {error}"
             );
         }
@@ -1108,7 +1123,7 @@ mod tests {
         let dir = TempHome::new();
         init_repo(dir.path(), Some("max_parallel = 0\ngate = 1\n"));
         let error = load(dir.path(), "main").unwrap_err();
-        let Error::InvalidConfig { issues: found, .. } = error else {
+        let Error::Config(ConfigError::InvalidConfig { issues: found, .. }) = error else {
             panic!("expected invalid config");
         };
         let mut paths: Vec<&str> = found.iter().map(|issue| issue.path.as_str()).collect();
@@ -1195,7 +1210,7 @@ mod tests {
 
     fn assert_not_a_regular_file(dir: &Path, found: &str) {
         match load(dir, "main") {
-            Err(Error::InvalidConfig { issues, .. }) => {
+            Err(Error::Config(ConfigError::InvalidConfig { issues, .. })) => {
                 assert_eq!(issues.len(), 1, "{issues:?}");
                 assert_eq!(issues[0].path, "nook.toml");
                 assert!(
@@ -1361,7 +1376,10 @@ mod tests {
         assert_eq!(config.agent(None).unwrap().name, "pstack");
         assert_eq!(config.agent(Some("plain")).unwrap().name, "plain");
         let error = config.agent(Some("other")).unwrap_err();
-        assert!(matches!(error, Error::AgentNotFound { .. }), "{error:?}");
+        assert!(
+            matches!(error, Error::Config(ConfigError::AgentNotFound { .. })),
+            "{error:?}"
+        );
         let message = error.to_string();
         for name in ["\"other\"", "\"pstack\"", "\"plain\""] {
             assert!(message.contains(name), "{message}");

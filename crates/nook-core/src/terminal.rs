@@ -14,6 +14,8 @@
 //! [`channel`] makes the two sides: [`Host`] for the run, and [`Terminal`] for the
 //! clients. The session has ended when the host is dropped.
 
+mod error;
+
 use std::convert::Infallible;
 use std::fs::{self, File, OpenOptions};
 use std::future::pending;
@@ -24,6 +26,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+pub use error::TerminalError;
 use pty_process::Pty;
 use rustix::io::Errno;
 use serde::{Deserialize, Serialize};
@@ -222,7 +225,7 @@ impl Recording {
             .mode(0o600)
             .open(&path)
             .and_then(|file| fs::remove_file(&path).map(|()| file))
-            .map_err(Error::RecordSession)?;
+            .map_err(TerminalError::RecordSession)?;
         Ok(Self {
             file: Arc::new(file),
             len: 0,
@@ -238,15 +241,15 @@ impl Recording {
     ) -> Result<(), Error> {
         let mut line = serde_json::to_vec(message)
             .map_err(io::Error::other)
-            .map_err(Error::RecordSession)?;
+            .map_err(TerminalError::RecordSession)?;
         line.push(b'\n');
         let len = self.len + line.len() as u64;
         if len > self.limit {
-            return Err(Error::SessionTooLong { limit: self.limit });
+            return Err(TerminalError::SessionTooLong { limit: self.limit }.into());
         }
         (&*self.file)
             .write_all(&line)
-            .map_err(Error::RecordSession)?;
+            .map_err(TerminalError::RecordSession)?;
         self.len = len;
         clients.send_replace(Recorded {
             file: Some(Arc::clone(&self.file)),
@@ -282,7 +285,7 @@ impl Host {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::RecordSession`] if the recording cannot be written.
+    /// Returns [`TerminalError::RecordSession`] if the recording cannot be written.
     pub(crate) fn prepare(&mut self, logs: &Path, log: File) -> Result<Prepared<'_>, Error> {
         let size = *self.size.borrow_and_update();
         let mut recording = Recording::create(logs, RECORDING_LIMIT)?;
@@ -341,7 +344,7 @@ impl Screen<'_> {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::RecordSession`] and [`Error::SessionTooLong`] if the
+    /// Returns [`TerminalError::RecordSession`] and [`TerminalError::SessionTooLong`] if the
     /// output cannot be recorded.
     pub(crate) async fn until_idle(&mut self, limit: Duration) -> Result<(), Error> {
         while let Ok(step) = timeout(limit, self.step()).await {
@@ -433,7 +436,10 @@ impl Screen<'_> {
         self.host.watch.in_session(Session::printed);
         let bytes = self.buffer[..len].to_vec();
         let logged = match self.recording {
-            Some(_) => self.log.write_all(&bytes).map_err(Error::RecordSession),
+            Some(_) => self
+                .log
+                .write_all(&bytes)
+                .map_err(|error| TerminalError::RecordSession(error).into()),
             None => Ok(()),
         };
         logged
@@ -457,7 +463,7 @@ impl Screen<'_> {
 mod tests {
     use nook_test_support::TempHome;
 
-    use super::{CHUNK, Error, Host, Recording, Response, TerminalSize, channel};
+    use super::{CHUNK, Error, Host, Recording, Response, TerminalError, TerminalSize, channel};
 
     fn output(len: usize) -> Response {
         Response::SessionOutput {
@@ -499,7 +505,12 @@ mod tests {
 
         let result = recording.append(&output(100), &host.recorded);
 
-        assert!(matches!(result, Err(Error::SessionTooLong { limit: 100 })));
+        assert!(matches!(
+            result,
+            Err(Error::Terminal(TerminalError::SessionTooLong {
+                limit: 100
+            }))
+        ));
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
     }
 }

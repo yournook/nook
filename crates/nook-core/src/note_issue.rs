@@ -5,9 +5,12 @@
 //! and confirms. Exactly that is sent, and only then. One note gets one issue, whose
 //! number is recorded with the task.
 
+mod error;
+
 use std::path::Path;
 use std::sync::Mutex;
 
+pub use error::NoteIssueError;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -49,7 +52,7 @@ pub(crate) fn draft(
     run: Option<u32>,
 ) -> Result<IssueDraft, Error> {
     let report = note_of(details, run)?;
-    let note = report.note.as_ref().ok_or(Error::NoNote {
+    let note = report.note.as_ref().ok_or(NoteIssueError::NoNote {
         id: details.task.id,
         run,
     })?;
@@ -91,14 +94,15 @@ pub(crate) fn open(
     note_of(details, Some(confirmed.run))?;
     let title = confirmed.title.trim();
     if title.is_empty() {
-        return Err(Error::MissingIssueTitle);
+        return Err(NoteIssueError::MissingIssueTitle.into());
     }
     let repository = repository_of(repo)?;
     if repository != confirmed.repository {
-        return Err(Error::IssueRepositoryChanged {
+        return Err(NoteIssueError::IssueRepositoryChanged {
             shown: confirmed.repository.clone(),
             now: repository,
-        });
+        }
+        .into());
     }
     let github = GitHub {
         environment,
@@ -108,7 +112,7 @@ pub(crate) fn open(
     let opened: Opened =
         github
             .api("issues", Some(&request))
-            .map_err(|source| Error::IssueNotOpened {
+            .map_err(|source| NoteIssueError::IssueNotOpened {
                 repository: repository.clone(),
                 source: Box::new(source),
             })?;
@@ -139,12 +143,13 @@ fn note_of(details: &TaskDetails, run: Option<u32>) -> Result<&AgentReport, Erro
         let without = all.iter().rfind(|report| report.issue.is_none());
         without.or(all.last()).copied()
     };
-    let report = report.ok_or(Error::NoNote { id, run })?;
+    let report = report.ok_or(NoteIssueError::NoNote { id, run })?;
     if let Some(issue) = &report.issue {
-        return Err(Error::IssueOpenedAlready {
+        return Err(NoteIssueError::IssueOpenedAlready {
             id,
             number: issue.number,
-        });
+        }
+        .into());
     }
     Ok(report)
 }

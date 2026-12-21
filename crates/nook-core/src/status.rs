@@ -24,6 +24,8 @@ use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::recheck;
 use crate::store::EventStore;
+#[cfg(doc)]
+use crate::task::TaskError;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_log::{self, LogFiles, Step};
 
@@ -350,7 +352,7 @@ struct RunChecks {
 ///
 /// # Errors
 ///
-/// Returns [`Error::TaskNotFound`] if there is no such task, and the errors of
+/// Returns [`TaskError::TaskNotFound`] if there is no such task, and the errors of
 /// [`EventStore::events`].
 pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<TaskDetails, Error> {
     // Read before the events, so that a task that ends meanwhile is never

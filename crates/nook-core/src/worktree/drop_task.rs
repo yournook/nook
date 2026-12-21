@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use super::WorktreeError;
 use super::clean::{branch_commit, delete_branch, has_worktree, remove_worktree, worktrees_on};
 use crate::Error;
 use crate::commit::commit;
@@ -109,8 +110,8 @@ pub(crate) struct Place<'a> {
 ///
 /// # Errors
 ///
-/// Returns [`Error::NotDroppable`] if the state of the task does not allow it,
-/// [`Error::CopiesEdited`], the errors of [`History::find_worktree`] and of
+/// Returns [`WorktreeError::NotDroppable`] if the state of the task does not allow it,
+/// [`WorktreeError::CopiesEdited`], the errors of [`History::find_worktree`] and of
 /// committing, and [`Error::Git`] if the worktree cannot be removed.
 pub(crate) fn drop_task(
     store: &mut EventStore,
@@ -123,7 +124,7 @@ pub(crate) fn drop_task(
     let _lock = ProjectLock::acquire(place.lock)?;
     let task = store.task(id)?;
     StateChanged::new(task.state, Trigger::Drop, "checking".to_owned()).map_err(|_| {
-        Error::NotDroppable {
+        WorktreeError::NotDroppable {
             id,
             state: task.state,
         }
@@ -153,7 +154,7 @@ pub(crate) fn drop_task(
 ///
 /// # Errors
 ///
-/// Returns the errors of [`drop_task`], except for [`Error::NotDroppable`].
+/// Returns the errors of [`drop_task`], except for [`WorktreeError::NotDroppable`].
 pub(crate) fn close_merged(
     store: &mut EventStore,
     place: &Place<'_>,
@@ -294,7 +295,7 @@ fn untouched_copies(
     if edited.is_empty() {
         return Ok(ours);
     }
-    Err(Error::CopiesEdited {
+    Err(WorktreeError::CopiesEdited {
         path: task.worktree.clone(),
         // A path may contain control characters, even a newline.
         changes: edited
@@ -302,5 +303,6 @@ fn untouched_copies(
             .map(|path| path.to_string_lossy().replace(char::is_control, "?"))
             .collect::<Vec<_>>()
             .join("\n"),
-    })
+    }
+    .into())
 }

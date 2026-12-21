@@ -4,7 +4,7 @@ use serde_json::json;
 
 use super::*;
 use crate::Error;
-use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, reviews_said};
+use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, PullRequestError, reviews_said};
 
 impl Fixture {
     /// Task 1, whose pull request 1 can be merged. Nook has not heard of that yet.
@@ -137,7 +137,13 @@ async fn only_what_the_user_confirmed_is_merged() {
             .confirm(other, MergeMethod::Merge)
             .await
             .unwrap_err();
-        assert!(matches!(error, Error::MergeTargetChanged { .. }), "{error}");
+        assert!(
+            matches!(
+                error,
+                Error::PullRequest(PullRequestError::MergeTargetChanged { .. })
+            ),
+            "{error}"
+        );
     }
     assert_eq!(fixture.code_on_main(), "base");
     assert_eq!(fixture.task().task.state, TaskState::Passed);
@@ -336,7 +342,13 @@ async fn a_closed_pull_request_leaves_the_task_and_its_branches() {
 
     // The user has seen another number.
     let error = fixture.close(2).await.unwrap_err();
-    assert!(matches!(error, Error::NoOpenPullRequest { .. }), "{error}");
+    assert!(
+        matches!(
+            error,
+            Error::PullRequest(PullRequestError::NoOpenPullRequest { .. })
+        ),
+        "{error}"
+    );
     fixture.github.refuse_closes(Some("Must have write access"));
     let error = fixture.close(1).await.unwrap_err();
     let expected = "pull request #1 was not closed: Must have write access (HTTP 403)";
@@ -417,7 +429,13 @@ async fn a_pull_request_is_not_ended_while_its_task_is_pushed() {
 
     for refused in [merged, closed] {
         let error = refused.unwrap_err();
-        assert!(matches!(error, Error::PushInProgress { .. }), "{error}");
+        assert!(
+            matches!(
+                error,
+                Error::PullRequest(PullRequestError::PushInProgress { .. })
+            ),
+            "{error}"
+        );
     }
     assert_eq!(fixture.status().state, PullRequestState::Open);
 }

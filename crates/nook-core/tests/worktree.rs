@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use nook_core::Error;
-use nook_core::branch::{BranchName, base_branch, default_branch};
+use nook_core::branch::{BranchError, BranchName, base_branch, default_branch};
 use nook_core::config::{self};
 use nook_core::event::{StateChanged, TaskCreated};
 use nook_core::paths::NookDir;
@@ -13,7 +13,7 @@ use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
-use nook_core::worktree::{self};
+use nook_core::worktree::{self, WorktreeError};
 use nook_test_support::{TempHome, TestRepo, git, worktree_paths};
 
 const MINIMAL: &str = r#"
@@ -143,7 +143,7 @@ fn a_directory_shared_by_two_branches_fails_in_the_store_and_leaves_git_alone() 
     let error = fixture.task(&fixture.branch("feature/login")).unwrap_err();
 
     assert!(
-        matches!(error, Error::WorktreeInUse { .. }),
+        matches!(error, Error::Worktree(WorktreeError::WorktreeInUse { .. })),
         "got {error:?}"
     );
     assert!(error.to_string().contains(first.worktree.to_str().unwrap()));
@@ -170,7 +170,7 @@ fn a_directory_shared_by_two_branches_fails_in_create_and_leaves_git_alone() {
     let error = worktree::create(&fixture.lock(), fixture.repo.path(), &second, &base).unwrap_err();
 
     assert!(
-        matches!(error, Error::WorktreeExists { .. }),
+        matches!(error, Error::Worktree(WorktreeError::WorktreeExists { .. })),
         "got {error:?}"
     );
     assert!(
@@ -199,7 +199,10 @@ fn an_existing_branch_is_refused_and_left_alone() {
 
     let error = worktree::create(&fixture.lock(), fixture.repo.path(), &task, &base).unwrap_err();
 
-    assert!(matches!(error, Error::BranchExists { .. }), "got {error:?}");
+    assert!(
+        matches!(error, Error::Worktree(WorktreeError::BranchExists { .. })),
+        "got {error:?}"
+    );
     assert!(error.to_string().contains("feature/x"));
     assert_eq!(fixture.repo.git(&["rev-parse", "feature/x"]), pinned);
     assert!(!task.worktree.exists());
@@ -289,7 +292,7 @@ fn a_missing_base_branch_creates_nothing() {
     let error = worktree::create(&fixture.lock(), fixture.repo.path(), &task, "nope").unwrap_err();
 
     assert!(
-        matches!(error, Error::BranchNotFound { .. }),
+        matches!(error, Error::Branch(BranchError::BranchNotFound { .. })),
         "got {error:?}"
     );
     assert!(!task.worktree.exists());

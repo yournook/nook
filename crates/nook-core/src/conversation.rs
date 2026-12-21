@@ -9,8 +9,12 @@
 //! The agent gets that text as its prompt. It is written from the events of the task
 //! alone, and recorded like every other prompt.
 
+mod error;
+
 use std::fmt::Write as _;
 use std::path::Path;
+
+pub use error::ConversationError;
 
 use crate::Error;
 use crate::error::describe_exit_code;
@@ -28,11 +32,11 @@ const MAX_SIGNALS: usize = 50;
 ///
 /// # Errors
 ///
-/// Returns [`Error::NoConversation`].
+/// Returns [`ConversationError::NoConversation`].
 pub(crate) fn ensure_stopped(task: &Task) -> Result<(), Error> {
     match task.state {
         TaskState::NeedsReview | TaskState::Passed | TaskState::Failed | TaskState::Error => Ok(()),
-        state => Err(Error::NoConversation { id: task.id, state }),
+        state => Err(ConversationError::NoConversation { id: task.id, state }.into()),
     }
 }
 

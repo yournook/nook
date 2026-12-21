@@ -20,6 +20,12 @@ To discuss an idea that is not yet concrete, start a thread in [Discussions](htt
 
 Ask in [Discussions](https://github.com/yournook/nook/discussions).
 
+## Adding a feature to the code
+
+What belongs to one feature is in files of its own, and a shared file has one line for it. So two changes that have nothing to do with each other do not conflict.
+
+- **An error:** add it to the enum of the feature, which is in an `error.rs` next to the code, such as `crates/nook-core/src/pull_request/error.rs`. The first error of a feature needs that file, `mod error;` and `pub use error::…;` in the module of the feature, and one line in `Error` in `crates/nook-core/src/error.rs`, sorted by name. Only an error that several features report or look for is a variant of `Error` itself.
+
 ## Code of Conduct
 
 Everyone who takes part in this project is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).

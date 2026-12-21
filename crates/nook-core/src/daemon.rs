@@ -15,6 +15,8 @@
 //! single-instance lock is taken first, so the daemon that holds it may
 //! remove a socket file that an earlier daemon left behind.
 
+mod error;
+
 use std::fs::{self, File, OpenOptions, Permissions, TryLockError};
 use std::io::{self, Read, Write};
 use std::os::unix::ffi::OsStrExt;
@@ -23,6 +25,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+pub use error::DaemonError;
 use rustix::process::Pid;
 use tokio::net::UnixListener;
 use tokio::signal::unix::{Signal as SignalStream, SignalKind, signal};
@@ -33,6 +36,8 @@ use crate::Error;
 use crate::connection::{Closed, serve};
 use crate::engine::Engine;
 use crate::environment::Environment;
+#[cfg(doc)]
+use crate::environment::EnvironmentError;
 use crate::paths::NookDir;
 use crate::recovery::recover;
 use crate::scheduler::{FOLLOW_INTERVAL, Scheduler};
@@ -74,14 +79,16 @@ impl DaemonLock {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::DaemonAlreadyRunning`] if another process holds the
-    /// lock, and [`Error::DaemonLock`] if the directory or the file cannot be
+    /// Returns [`DaemonError::DaemonAlreadyRunning`] if another process holds the
+    /// lock, and [`DaemonError::DaemonLock`] if the directory or the file cannot be
     /// created or locked.
     pub fn acquire(nook: &NookDir) -> Result<Self, Error> {
         let path = nook.daemon_lock();
-        let lock_error = |source| Error::DaemonLock {
-            path: path.clone(),
-            source,
+        let lock_error = |source| {
+            Error::from(DaemonError::DaemonLock {
+                path: path.clone(),
+                source,
+            })
         };
         nook.create().map_err(lock_error)?;
         // No truncation: a daemon that loses the race must leave the holder's
@@ -96,9 +103,10 @@ impl DaemonLock {
         match file.try_lock() {
             Ok(()) => {}
             Err(TryLockError::WouldBlock) => {
-                return Err(Error::DaemonAlreadyRunning {
+                return Err(DaemonError::DaemonAlreadyRunning {
                     dir: nook.root().to_path_buf(),
-                });
+                }
+                .into());
             }
             Err(TryLockError::Error(source)) => return Err(lock_error(source)),
         }
@@ -127,12 +135,14 @@ impl LockHolder {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::DaemonLock`] if the lock file cannot be read or locked.
+    /// Returns [`DaemonError::DaemonLock`] if the lock file cannot be read or locked.
     pub fn find(nook: &NookDir) -> Result<Self, Error> {
         let path = nook.daemon_lock();
-        let lock_error = |source| Error::DaemonLock {
-            path: path.clone(),
-            source,
+        let lock_error = |source| {
+            Error::from(DaemonError::DaemonLock {
+                path: path.clone(),
+                source,
+            })
         };
         let mut file = match File::open(&path) {
             Ok(file) => file,
@@ -159,9 +169,11 @@ fn set_mode(path: &Path, mode: u32) -> Result<(), Error> {
 
 /// Builds the function that wraps an I/O error from setting up the socket.
 fn socket_error(path: &Path) -> impl Fn(io::Error) -> Error {
-    move |source| Error::DaemonSocket {
-        path: path.to_path_buf(),
-        source,
+    move |source| {
+        Error::from(DaemonError::DaemonSocket {
+            path: path.to_path_buf(),
+            source,
+        })
     }
 }
 
@@ -170,11 +182,12 @@ fn socket_error(path: &Path) -> impl Fn(io::Error) -> Error {
 fn check_socket_path(path: &Path) -> Result<(), Error> {
     let len = path.as_os_str().as_bytes().len();
     if len > SOCKET_PATH_LIMIT {
-        return Err(Error::SocketPathTooLong {
+        return Err(DaemonError::SocketPathTooLong {
             path: path.to_path_buf(),
             len,
             limit: SOCKET_PATH_LIMIT,
-        });
+        }
+        .into());
     }
     Ok(())
 }
@@ -244,14 +257,14 @@ impl Daemon {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::InstallSignalHandler`] if a handler cannot be
+    /// Returns [`DaemonError::InstallSignalHandler`] if a handler cannot be
     /// installed, the errors of [`DaemonLock::acquire`], among them
-    /// [`Error::DaemonAlreadyRunning`], [`Error::LoginShell`], the errors of
-    /// reading the project registry, [`Error::SocketPathTooLong`] if the socket path is too long
-    /// to bind, and [`Error::DaemonSocket`] if the directory or the socket
+    /// [`DaemonError::DaemonAlreadyRunning`], [`EnvironmentError::LoginShell`], the errors of
+    /// reading the project registry, [`DaemonError::SocketPathTooLong`] if the socket path is too long
+    /// to bind, and [`DaemonError::DaemonSocket`] if the directory or the socket
     /// cannot be set up.
     pub async fn start(nook: &NookDir) -> Result<Self, Error> {
-        let install = |kind| signal(kind).map_err(Error::InstallSignalHandler);
+        let install = |kind| signal(kind).map_err(DaemonError::InstallSignalHandler);
         let signals = (
             install(SignalKind::terminate())?,
             install(SignalKind::interrupt())?,
@@ -396,7 +409,7 @@ mod tests {
 
     use nook_test_support::TempHome;
 
-    use super::{Daemon, SOCKET_PATH_LIMIT, check_socket_path};
+    use super::{Daemon, DaemonError, SOCKET_PATH_LIMIT, check_socket_path};
     use crate::Error;
     use crate::paths::NookDir;
 
@@ -408,7 +421,7 @@ mod tests {
 
         assert!(matches!(
             Daemon::start(&nook).await,
-            Err(Error::DaemonAlreadyRunning { .. })
+            Err(Error::Daemon(DaemonError::DaemonAlreadyRunning { .. }))
         ));
 
         // Releasing the lock is checked across processes, in the CLI tests. Here
@@ -427,7 +440,7 @@ mod tests {
         assert!(
             matches!(
                 error,
-                Error::SocketPathTooLong { len, limit, .. }
+                Error::Daemon(DaemonError::SocketPathTooLong { len, limit, .. })
                     if len == SOCKET_PATH_LIMIT + 1 && limit == SOCKET_PATH_LIMIT
             ),
             "{error:?}"
@@ -442,7 +455,7 @@ mod tests {
         let error = Daemon::start(&nook).await.unwrap_err();
 
         let socket = nook.socket();
-        let Error::SocketPathTooLong { path, len, limit } = &error else {
+        let Error::Daemon(DaemonError::SocketPathTooLong { path, len, limit }) = &error else {
             panic!("expected SocketPathTooLong, got {error:?}");
         };
         assert_eq!(path, &socket);

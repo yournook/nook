@@ -14,11 +14,14 @@
 //! people who belong to the repository. Anyone can comment in a public one, and nobody
 //! watches this agent.
 
+mod error;
+
 use std::fmt::{self, Write as _};
 use std::fs::File;
 use std::io::{self, Read as _, Seek as _, SeekFrom};
 use std::path::Path;
 
+pub use error::FixError;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
@@ -174,16 +177,16 @@ fn failed_gates(details: &TaskDetails) -> impl Iterator<Item = &CheckReport> {
 ///
 /// # Errors
 ///
-/// Returns [`Error::NothingToFix`] if nothing is wrong anymore, and
-/// [`Error::FaultsChanged`] if something else is.
+/// Returns [`FixError::NothingToFix`] if nothing is wrong anymore, and
+/// [`FixError::FaultsChanged`] if something else is.
 pub(crate) fn ensure_still(details: &TaskDetails, confirmed: &[Fault]) -> Result<(), Error> {
     let id = details.task.id;
     let found = faults(details);
     if found.is_empty() {
-        return Err(Error::NothingToFix { id });
+        return Err(FixError::NothingToFix { id }.into());
     }
     if found != confirmed {
-        return Err(Error::FaultsChanged { id });
+        return Err(FixError::FaultsChanged { id }.into());
     }
     Ok(())
 }
@@ -212,14 +215,14 @@ pub(crate) fn replaces_closed(events: &[RecordedEvent]) -> bool {
 ///
 /// # Errors
 ///
-/// Returns [`Error::NothingToFix`] if nothing is wrong that an agent can fix, and
-/// [`Error::BaseCommitMissing`] if there is a conflict and the repository does not have
+/// Returns [`FixError::NothingToFix`] if nothing is wrong that an agent can fix, and
+/// [`FixError::BaseCommitMissing`] if there is a conflict and the repository does not have
 /// the commit to merge.
 pub(crate) fn plan(details: &TaskDetails) -> Result<FixPlan, Error> {
     let task = &details.task;
     let found = faults(details);
     if found.is_empty() {
-        return Err(Error::NothingToFix { id: task.id });
+        return Err(FixError::NothingToFix { id: task.id }.into());
     }
     let mut text = format!(
         "Fix what is wrong with task {}. An agent worked on it before you, in this worktree and \
@@ -325,7 +328,7 @@ impl<'a> Evidence<'a> {
                     },
                 )) = mergeability
                 else {
-                    return Err(Error::BaseCommitMissing { base: base.clone() });
+                    return Err(FixError::BaseCommitMissing { base: base.clone() }.into());
                 };
                 let body = format!(
                     "The pull request of the task cannot be merged. {}",

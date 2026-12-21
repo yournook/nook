@@ -20,6 +20,8 @@ use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId};
 use crate::task_log::{self, Trimmer};
 use crate::terminal::Host;
+#[cfg(doc)]
+use crate::terminal::TerminalError;
 
 /// What every step of a task has in common.
 #[derive(Debug, Clone, Copy)]
@@ -169,7 +171,7 @@ pub(crate) async fn run(
 /// # Errors
 ///
 /// Returns the errors of [`Supervisor::spawn_on_terminal_for_task`], and
-/// [`Error::RecordSession`] if the recording cannot be started. A later failure to
+/// [`TerminalError::RecordSession`] if the recording cannot be started. A later failure to
 /// record is in [`Ended::end`].
 pub(crate) async fn run_on_terminal(
     supervisor: &Supervisor,

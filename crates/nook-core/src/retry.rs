@@ -6,11 +6,15 @@
 //! A task that was dropped has only its branch, so it gets a new worktree from that.
 //! The first run of a task is read in the same way, and finds nothing.
 
+mod error;
+
 use std::path::{Path, PathBuf};
+
+pub use error::RetryError;
 
 use crate::Error;
 use crate::bases::Bases;
-use crate::branch::resolve_branch;
+use crate::branch::{BranchError, resolve_branch};
 use crate::config::{LoadedConfig, Worktree};
 use crate::event::{Event, RecordedEvent, StateChanged, WorktreePrepared, current_run};
 use crate::git::git_line;
@@ -20,6 +24,8 @@ use crate::recheck::earlier_checks;
 use crate::requests::Requests;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
+#[cfg(doc)]
+use crate::task_git::TaskGitError;
 use crate::transition::Trigger;
 use crate::worktree::has_worktree;
 
@@ -200,9 +206,9 @@ impl History {
     /// # Errors
     ///
     /// Returns the errors of [`TaskGit::reopen`], among them
-    /// [`Error::WorktreeGone`], [`Error::NotOnTaskBranch`] if another branch or
-    /// none is checked out, and [`Error::BranchNotFound`] or
-    /// [`Error::DroppedBranchGone`] if the task branch is gone.
+    /// [`TaskGitError::WorktreeGone`], [`TaskGitError::NotOnTaskBranch`] if another branch or
+    /// none is checked out, and [`BranchError::BranchNotFound`] or
+    /// [`RetryError::DroppedBranchGone`] if the task branch is gone.
     pub(crate) fn find_worktree(
         &self,
         repo: &Path,
@@ -219,10 +225,13 @@ impl History {
                 Ok(_) => Ok(Found::Branch {
                     base_commit: base_commit.clone(),
                 }),
-                Err(Error::BranchNotFound { branch }) => Err(Error::DroppedBranchGone {
-                    id: task.id,
-                    branch,
-                }),
+                Err(Error::Branch(BranchError::BranchNotFound { branch })) => {
+                    Err(RetryError::DroppedBranchGone {
+                        id: task.id,
+                        branch,
+                    }
+                    .into())
+                }
                 Err(error) => Err(error),
             };
         }
@@ -263,10 +272,10 @@ fn if_unchanged(change: &StateChanged) -> Option<Trigger> {
 ///
 /// # Errors
 ///
-/// Returns [`Error::NotRetryable`].
+/// Returns [`RetryError::NotRetryable`].
 pub(crate) fn ensure_retryable(task: &Task) -> Result<(), Error> {
     match task.state {
         TaskState::Failed | TaskState::Error | TaskState::Dropped => Ok(()),
-        state => Err(Error::NotRetryable { id: task.id, state }),
+        state => Err(RetryError::NotRetryable { id: task.id, state }.into()),
     }
 }

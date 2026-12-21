@@ -16,7 +16,7 @@ use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
-use nook_core::worktree::{self, Preparation};
+use nook_core::worktree::{self, Preparation, PrepareError};
 use nook_test_support::{
     TempHome, TestRepo, kill_process_group, live_processes_in_group, run_until_stopped,
 };
@@ -178,7 +178,7 @@ fn a_missing_copy_file_stops_the_task_before_setup() {
     let error = fixture.prepare().unwrap_err();
 
     assert!(
-        matches!(&error, Error::CopyFileMissing { path } if path == Path::new("missing.env")),
+        matches!(&error, Error::Prepare(PrepareError::CopyFileMissing { path }) if path == Path::new("missing.env")),
         "{error:?}"
     );
     let task = fixture.stored_task();
@@ -237,7 +237,7 @@ fn a_missing_shared_directory_stops_the_task() {
     let error = fixture.prepare().unwrap_err();
 
     assert!(
-        matches!(&error, Error::SharedDirMissing { path } if path == Path::new("node_modules")),
+        matches!(&error, Error::Prepare(PrepareError::SharedDirMissing { path }) if path == Path::new("node_modules")),
         "{error:?}"
     );
     let task = fixture.stored_task();
@@ -277,7 +277,10 @@ fn a_failing_setup_writes_its_logs_and_stops_the_task() {
 
     let error = fixture.prepare().unwrap_err();
 
-    assert!(matches!(&error, Error::SetupFailed { .. }), "{error:?}");
+    assert!(
+        matches!(&error, Error::Prepare(PrepareError::SetupFailed { .. })),
+        "{error:?}"
+    );
     let task = fixture.stored_task();
     assert_eq!(task.state, TaskState::Error);
     assert!(
@@ -339,7 +342,10 @@ fn a_setup_past_its_timeout_is_stopped_and_stops_the_task() {
 
     let error = fixture.prepare().unwrap_err();
 
-    assert!(matches!(&error, Error::SetupTimedOut { .. }), "{error:?}");
+    assert!(
+        matches!(&error, Error::Prepare(PrepareError::SetupTimedOut { .. })),
+        "{error:?}"
+    );
     let task = fixture.stored_task();
     assert_eq!(task.state, TaskState::Error);
     assert_eq!(task.reason, "setup timed out after 1s");

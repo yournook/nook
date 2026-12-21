@@ -10,7 +10,7 @@ use unicode_normalization::char::is_combining_mark;
 
 use crate::Error;
 use crate::config::Config;
-use crate::git::{git_line, run, run_git};
+use crate::git::git;
 use crate::issue::Issue;
 use crate::task::TaskId;
 
@@ -38,7 +38,7 @@ impl BranchName {
         if name.starts_with('-') {
             return Err(invalid());
         }
-        let output = run(repo, &["check-ref-format", "--branch", name])?;
+        let output = git(repo, ["check-ref-format", "--branch", name]).output()?;
         let expanded = String::from_utf8_lossy(&output.stdout);
         if output.status.success() && expanded.trim() == name {
             Ok(Self(name.to_owned()))
@@ -138,10 +138,7 @@ fn from_title(title: &str) -> Option<String> {
 pub(crate) fn known_names(repo: &Path) -> Result<Vec<String>, Error> {
     const LOCAL: &str = "refs/heads/";
     const ORIGIN: &str = "refs/remotes/origin/";
-    let refs = run_git(
-        repo,
-        &["for-each-ref", "--format=%(refname)", LOCAL, ORIGIN],
-    )?;
+    let refs = git(repo, ["for-each-ref", "--format=%(refname)", LOCAL, ORIGIN]).text()?;
     let names = refs.lines().filter_map(|name| {
         name.strip_prefix(LOCAL)
             .or_else(|| name.strip_prefix(ORIGIN))
@@ -174,16 +171,17 @@ pub fn base_branch(repo: &Path, config: &Config) -> Result<String, Error> {
 /// Returns [`Error::DefaultBranchNotFound`] if none of them exists. Also fails if
 /// git cannot be run.
 pub fn default_branch(repo: &Path) -> Result<String, Error> {
-    let origin_head = git_line(
+    let origin_head = git(
         repo,
-        &["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"],
-    )?
+        ["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"],
+    )
+    .line()?
     .and_then(|target| {
         target
             .strip_prefix("refs/remotes/origin/")
             .map(str::to_owned)
     });
-    let configured = git_line(repo, &["config", "--get", "init.defaultBranch"])?;
+    let configured = git(repo, ["config", "--get", "init.defaultBranch"]).line()?;
     let fallbacks = ["main", "master"].map(str::to_owned);
     for name in [origin_head, configured]
         .into_iter()
@@ -206,7 +204,9 @@ pub(crate) fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error>
         return Err(not_found());
     }
     let spec = format!("refs/heads/{branch}^{{commit}}");
-    git_line(repo, &["rev-parse", "--verify", "--quiet", &spec])?.ok_or_else(not_found)
+    git(repo, ["rev-parse", "--verify", "--quiet", &spec])
+        .line()?
+        .ok_or_else(not_found)
 }
 
 /// Fails unless the local branch `branch` of task `id` still points to the

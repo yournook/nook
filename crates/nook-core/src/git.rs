@@ -1,11 +1,22 @@
 //! Running git as a subprocess.
 
+use std::ffi::OsStr;
+use std::fmt;
 use std::io::Read as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use crate::Error;
+use crate::environment::Environment;
 use crate::spawn;
+
+/// Settings for a patch that do not depend on those of the user or the repository.
+pub(crate) const PATCH_SETTINGS: [&str; 4] = [
+    "-c",
+    "core.attributesFile=/dev/null",
+    "-c",
+    "diff.suppressBlankEmpty=false",
+];
 
 /// Variables that would make git use a repository other than the one `-C`
 /// points to, when inherited from the environment.
@@ -31,148 +42,236 @@ pub(crate) const PATCH_OPTIONS: [&str; 6] = [
     "--ignore-submodules=none",
 ];
 
-/// Runs git in `repo` and returns its output whatever its exit status.
+/// Whether the hooks of the repository and of the user run.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Hooks {
+    /// They do not, because the agent may have written them. Git has hooks for most of
+    /// what it does, `post-index-change` even for `git status`.
+    Off,
+    /// They do. A push needs them, for example for Git LFS, and a new worktree gets what
+    /// `git worktree add` would give it by hand.
+    On,
+}
+
+/// One call of git. An error names it by the arguments that its caller gave.
 ///
-/// Git's messages are kept untranslated so that callers can recognize them
-/// and so that the details nook reports are in one language.
-///
-/// # Errors
-///
-/// Fails only if git cannot be started.
-pub(crate) fn run(repo: &Path, args: &[&str]) -> Result<Output, Error> {
-    let mut command = command(repo);
-    command.args(args);
-    start(args, command)
+/// Every process of git that nook starts is made in [`Git::new`], which decides what it
+/// gets to see.
+#[derive(Debug)]
+pub(crate) struct Git {
+    command: Command,
+    /// How many arguments are not from the caller.
+    set_up: usize,
 }
 
-/// Git in `dir`, without its arguments.
-pub(crate) fn command(dir: &Path) -> Command {
-    let mut command = Command::new("git");
-    set_up(&mut command, dir);
-    command
+/// Git in `dir` with `args`, without hooks.
+pub(crate) fn git(dir: &Path, args: impl IntoIterator<Item: AsRef<OsStr>>) -> Git {
+    Git::new(Hooks::Off, None, dir).args(args)
 }
 
-/// Makes `command`, which is git without its arguments, run in `dir`. Its environment
-/// has to be complete by then.
-///
-/// No hook runs, because the agent may have written it. Git has hooks for most of what it
-/// does, `post-index-change` even for `git status`.
-pub(crate) fn set_up(command: &mut Command, dir: &Path) {
-    set_up_with_hooks(command, dir);
-    command.args(["-c", "core.hooksPath=/dev/null"]);
+/// Git in `dir` with `args` that talks to a remote, with exactly `environment`. It fails
+/// where it would ask for a password.
+pub(crate) fn git_with_remote(
+    hooks: Hooks,
+    environment: &Environment,
+    dir: &Path,
+    args: impl IntoIterator<Item: AsRef<OsStr>>,
+) -> Command {
+    Git::new(hooks, Some(environment), dir)
+        .args(args)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .command
 }
 
-/// Like [`set_up`], but the hooks of the user run. A push needs them, for example for Git
-/// LFS, and a new worktree gets what `git worktree add` would give it by hand.
-pub(crate) fn set_up_with_hooks(command: &mut Command, dir: &Path) {
-    for var in GIT_LOCATION_VARS {
-        command.env_remove(var);
+impl Git {
+    /// Git in `dir`, with `environment` or else that of nook, but never with another
+    /// repository than that of `dir`.
+    ///
+    /// Git's messages are kept untranslated so that callers can recognize them
+    /// and so that the details nook reports are in one language.
+    pub(crate) fn new(hooks: Hooks, environment: Option<&Environment>, dir: &Path) -> Self {
+        let mut command = Command::new("git");
+        if let Some(environment) = environment {
+            environment.apply_alone(&mut command);
+        }
+        for var in GIT_LOCATION_VARS {
+            command.env_remove(var);
+        }
+        command
+            .env("LC_ALL", "C")
+            // Objects are what their hash says, whatever `refs/replace` and
+            // `info/grafts` put in their place.
+            .env("GIT_NO_REPLACE_OBJECTS", "1")
+            .env("GIT_GRAFT_FILE", "/dev/null")
+            .arg("-C")
+            .arg(dir);
+        let git = Self { command, set_up: 0 }.settings(&[
+            // Said about each graft file, and it would be the reason of every failure.
+            "advice.graftFileDeprecated=false",
+            // A cache of the parents of each commit, which the agent can write.
+            "core.commitGraph=false",
+            // A program from the configuration of the repository, which would run
+            // outside the process group of any task.
+            "core.fsmonitor=false",
+        ]);
+        match hooks {
+            Hooks::Off => git.settings(&["core.hooksPath=/dev/null"]),
+            Hooks::On => git,
+        }
     }
-    command
-        .env("LC_ALL", "C")
-        // Objects are what their hash says, whatever `refs/replace` and
-        // `info/grafts` put in their place.
-        .env("GIT_NO_REPLACE_OBJECTS", "1")
-        .env("GIT_GRAFT_FILE", "/dev/null")
-        .arg("-C")
-        .arg(dir)
-        // Said about each graft file, and it would be the reason of every failure.
-        .args(["-c", "advice.graftFileDeprecated=false"])
-        // A cache of the parents of each commit, which the agent can write.
-        .args(["-c", "core.commitGraph=false"])
-        // A program from the configuration of the repository, which would run
-        // outside the process group of any task.
-        .args(["-c", "core.fsmonitor=false"]);
-}
 
-fn start(args: &[&str], mut command: Command) -> Result<Output, Error> {
-    spawn::output(&mut command).map_err(|error| Error::git(&args.join(" "), error))
-}
+    /// Sets each `<name>=<value>`, whatever the configuration says. Errors do not name
+    /// them. This has to come before the arguments.
+    pub(crate) fn settings(mut self, settings: &[&str]) -> Self {
+        for setting in settings {
+            self.command.args(["-c", setting]);
+        }
+        self.set_up = self.command.get_args().len();
+        self
+    }
 
-/// Runs git in `repo`. Returns `None` when git exits with status 1, which the
-/// commands used here reserve for "not found".
-pub(crate) fn git(repo: &Path, args: &[&str]) -> Result<Option<Vec<u8>>, Error> {
-    let mut command = command(repo);
-    command.args(args);
-    found(args, command)
-}
+    /// Adds `args`.
+    pub(crate) fn args(mut self, args: impl IntoIterator<Item: AsRef<OsStr>>) -> Self {
+        self.command.args(args);
+        self
+    }
 
-/// Runs `command`, which is git with `args`, with the result of [`git`].
-pub(crate) fn found(args: &[&str], command: Command) -> Result<Option<Vec<u8>>, Error> {
-    let output = start(args, command)?;
-    if output.status.success() {
-        Ok(Some(output.stdout))
-    } else if output.status.code() == Some(1) {
-        Ok(None)
-    } else {
-        Err(failure(args, &output.stderr))
+    /// Sets the variable `name`.
+    pub(crate) fn env(mut self, name: &str, value: impl AsRef<OsStr>) -> Self {
+        self.command.env(name, value);
+        self
+    }
+
+    /// Takes the attributes of the files from `commit`, which can also be a tree, and not
+    /// from the worktree, where the agent could change them. Git before 2.41 ignores this.
+    pub(crate) fn attributes_from(self, commit: &str) -> Self {
+        self.env("GIT_ATTR_SOURCE", commit)
+    }
+
+    /// The error of this call with the reason `detail`.
+    pub(crate) fn failed(&self, detail: impl fmt::Display) -> Error {
+        let args = self.command.get_args().skip(self.set_up);
+        let args: Vec<_> = args.map(OsStr::to_string_lossy).collect();
+        Error::git(&args.join(" "), detail)
+    }
+
+    /// The error of this call with what git said in `output`.
+    pub(crate) fn failure(&self, output: &Output) -> Error {
+        self.failed(String::from_utf8_lossy(&output.stderr).trim())
+    }
+
+    /// Runs git and returns its output whatever its exit status. Fails only if git cannot
+    /// be started.
+    pub(crate) fn output(&mut self) -> Result<Output, Error> {
+        spawn::output(&mut self.command).map_err(|error| self.failed(error))
+    }
+
+    /// What git prints.
+    pub(crate) fn bytes(mut self) -> Result<Vec<u8>, Error> {
+        let output = self.output()?;
+        if output.status.success() {
+            Ok(output.stdout)
+        } else {
+            Err(self.failure(&output))
+        }
+    }
+
+    /// Runs git for what it does.
+    pub(crate) fn run(self) -> Result<(), Error> {
+        self.bytes().map(drop)
+    }
+
+    /// What git prints, as text.
+    pub(crate) fn text(self) -> Result<String, Error> {
+        self.bytes()
+            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    /// The path that git prints.
+    pub(crate) fn path(self) -> Result<PathBuf, Error> {
+        self.text()
+            .map(|path| PathBuf::from(path.trim_end_matches('\n')))
+    }
+
+    /// The entries that git prints with a zero byte after each, as it does with `-z`.
+    pub(crate) fn entries(self) -> Result<Vec<String>, Error> {
+        let text = self.text()?;
+        Ok(text.split_terminator('\0').map(str::to_owned).collect())
+    }
+
+    /// What git prints, or `None` if it exits with status 1, which the commands used here
+    /// reserve for "not found".
+    pub(crate) fn find(mut self) -> Result<Option<Vec<u8>>, Error> {
+        let output = self.output()?;
+        match output.status.code() {
+            Some(0) => Ok(Some(output.stdout)),
+            Some(1) => Ok(None),
+            _ => Err(self.failure(&output)),
+        }
+    }
+
+    /// Whether git exits with status 0, and not with status 1.
+    pub(crate) fn succeeds(self) -> Result<bool, Error> {
+        self.find().map(|found| found.is_some())
+    }
+
+    /// Like [`find`](Self::find), but returns the trimmed output and treats empty output
+    /// as "not found".
+    pub(crate) fn line(self) -> Result<Option<String>, Error> {
+        Ok(self
+            .find()?
+            .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_owned())
+            .filter(|line| !line.is_empty()))
+    }
+
+    /// Like [`bytes`](Self::bytes), but reads at most `limit` bytes. Git is stopped if it
+    /// has more.
+    pub(crate) fn bytes_up_to(mut self, limit: usize) -> Result<Vec<u8>, Error> {
+        self.command
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child =
+            spawn::spawn_blocking(&mut self.command).map_err(|error| self.failed(error))?;
+        let mut bytes = Vec::new();
+        let read = match child.stdout.take() {
+            // The pipe is closed afterwards, which ends a git that has more.
+            Some(stdout) => stdout.take(limit as u64).read_to_end(&mut bytes),
+            None => Ok(0),
+        };
+        let output = child
+            .wait_with_output()
+            .map_err(|error| self.failed(error))?;
+        read.map_err(|error| self.failed(error))?;
+        if output.status.success() || bytes.len() == limit {
+            Ok(bytes)
+        } else {
+            Err(self.failure(&output))
+        }
     }
 }
 
-/// Like [`git`], but returns the trimmed output and treats empty output as "not found".
-pub(crate) fn git_line(repo: &Path, args: &[&str]) -> Result<Option<String>, Error> {
-    Ok(git(repo, args)?
-        .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_owned())
-        .filter(|line| !line.is_empty()))
-}
+/// Lists what is not committed, and every untracked file by itself, not only the directory
+/// that it is in. Each entry is a status and one path.
+pub(crate) const STATUS: [&str; 5] = [
+    "status",
+    "--porcelain",
+    "-z",
+    "--untracked-files=all",
+    "--no-renames",
+];
 
-/// Runs git in `dir` and returns its standard output.
-pub(crate) fn run_git(dir: &Path, args: &[&str]) -> Result<String, Error> {
-    let mut command = command(dir);
-    command.args(args);
-    output_of(args, command)
-}
-
-/// Runs `command`, which is git with `args`, with the result of [`run_git`].
-pub(crate) fn output_of(args: &[&str], command: Command) -> Result<String, Error> {
-    bytes_of(args, command).map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-}
-
-/// Like [`output_of`], but keeps output that is not UTF-8 as it is.
-pub(crate) fn bytes_of(args: &[&str], command: Command) -> Result<Vec<u8>, Error> {
-    let output = start(args, command)?;
-    if output.status.success() {
-        Ok(output.stdout)
-    } else {
-        Err(failure(args, &output.stderr))
-    }
-}
-
-/// Like [`bytes_of`], but reads at most `limit` bytes of the output. Git is
-/// stopped if it has more.
-pub(crate) fn bytes_up_to(
-    limit: usize,
-    args: &[&str],
-    mut command: Command,
-) -> Result<Vec<u8>, Error> {
-    let io_error = |error: std::io::Error| Error::git(&args.join(" "), error);
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    let mut child = spawn::spawn_blocking(&mut command).map_err(io_error)?;
-    let mut bytes = Vec::new();
-    let read = match child.stdout.take() {
-        // The pipe is closed afterwards, which ends a git that has more.
-        Some(stdout) => stdout.take(limit as u64).read_to_end(&mut bytes),
-        None => Ok(0),
-    };
-    let output = child.wait_with_output().map_err(io_error)?;
-    read.map_err(io_error)?;
-    if output.status.success() || bytes.len() == limit {
-        Ok(bytes)
-    } else {
-        Err(failure(args, &output.stderr))
-    }
-}
-
-pub(crate) fn failure(args: &[&str], stderr: &[u8]) -> Error {
-    Error::git(&args.join(" "), String::from_utf8_lossy(stderr).trim())
-}
-
-/// The path in a record of `git status --porcelain -z`, if it is untracked.
+/// The path in an entry of [`STATUS`], if it is untracked.
 pub(crate) fn untracked_path(record: &str) -> Option<&Path> {
     record.strip_prefix("?? ").map(Path::new)
+}
+
+/// `entries` for an error, one on each line. A path in one may contain control characters,
+/// even a newline.
+pub(crate) fn listed(entries: &[impl AsRef<str>]) -> String {
+    let lines = entries.iter();
+    let lines = lines.map(|entry| entry.as_ref().replace(char::is_control, "?"));
+    lines.collect::<Vec<_>>().join("\n")
 }
 
 /// `text` in which no URL has a user and a password, which must not be shown.
@@ -192,9 +291,10 @@ pub(crate) fn without_logins(text: &str) -> String {
 mod tests {
     use std::fs;
 
-    use nook_test_support::{TempHome, TestRepo};
+    use nook_test_support::{TempHome, TestRepo, write_executable};
 
-    use super::run_git;
+    use super::{GIT_LOCATION_VARS, Hooks, git, git_with_remote};
+    use crate::environment::Environment;
 
     #[test]
     fn a_failure_says_only_what_went_wrong() {
@@ -202,7 +302,7 @@ mod tests {
         let repo = TestRepo::init(home.path().join("repo"));
         repo.write("file", "x\n").commit("a commit");
 
-        let failed = run_git(repo.path(), &["merge-base", "HEAD", "nonsense"]);
+        let failed = git(repo.path(), ["merge-base", "HEAD", "nonsense"]).text();
 
         assert_eq!(
             failed.unwrap_err().to_string(),
@@ -240,6 +340,56 @@ mod tests {
         let count = ["rev-list", "--count", &commits[2], "--not", &commits[0]];
         assert_eq!(repo.git(&count), "1", "the cache is used");
 
-        assert_eq!(run_git(repo.path(), &count).unwrap(), "2\n");
+        assert_eq!(git(repo.path(), count).text().unwrap(), "2\n");
+    }
+
+    /// The agent can write the file, which names other parents for a commit.
+    #[test]
+    fn commits_are_counted_without_grafts() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        let commit = |content: &str| repo.write("file", content).commit(content);
+        let [base, _, shown] = [commit("base"), commit("hidden"), commit("shown")];
+        repo.write(".git/info/grafts", format!("{shown} {base}\n"));
+        let count = ["rev-list", "--count", &shown, "--not", &base];
+        assert_eq!(repo.git(&count), "1", "the grafts are used");
+
+        assert_eq!(git(repo.path(), count).text().unwrap(), "2\n");
+    }
+
+    #[test]
+    fn no_program_of_the_repository_watches_the_files() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write("file", "x\n").commit("a commit");
+        let (program, ran) = (home.path().join("watch"), home.path().join("ran"));
+        write_executable(&program, &format!("#!/bin/sh\ntouch '{}'\n", ran.display()));
+        repo.git(&["config", "core.fsmonitor", program.to_str().unwrap()]);
+
+        git(repo.path(), ["status"]).text().unwrap();
+
+        assert!(!ran.exists());
+        repo.git(&["status"]);
+        assert!(ran.exists(), "git alone runs it");
+    }
+
+    #[test]
+    fn the_environment_cannot_name_another_repository() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write("file", "x\n").commit("a commit");
+        let environment: Environment = GIT_LOCATION_VARS
+            .map(|name| (name, "/nonexistent".to_owned()))
+            .into_iter()
+            .chain([("PATH", std::env::var("PATH").unwrap())])
+            .collect();
+        let status = ["status", "--porcelain"];
+        let mut status = git_with_remote(Hooks::Off, &environment, repo.path(), status);
+
+        let status = status.output().unwrap();
+
+        assert_eq!(String::from_utf8_lossy(&status.stderr), "");
+        assert!(status.status.success());
+        assert!(status.stdout.is_empty(), "{status:?}");
     }
 }

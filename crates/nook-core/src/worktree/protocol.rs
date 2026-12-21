@@ -11,8 +11,9 @@ use crate::protocol::Request;
 use crate::protocol::Response;
 use crate::scheduler::Scheduler;
 use crate::status::TaskReport;
-use crate::task::TaskId;
-use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
+use crate::task::{Task, TaskId};
+#[cfg(doc)]
+use crate::worktree::{DropOutcome, Outcome};
 
 /// Removes the worktree of a finished task, and its branch if that is
 /// merged, or cancels a queued task. It answers [`Response::TaskCleaned`].
@@ -29,28 +30,29 @@ impl CleanTask {
         scheduler
             .clean(self.project, self.task)
             .await
-            .map(Response::from)
+            .map(Response::TaskCleaned)
     }
 }
 
-/// The answer to [`Request::CleanTask`].
+/// The answer to [`Request::CleanTask`], with an [`Outcome`], and to
+/// [`Request::DropTask`], with a [`DropOutcome`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TaskCleaned {
-    /// The task after it became Cleaned.
+pub struct Ended<O> {
+    /// The task after it became Cleaned or Dropped.
     pub task: Box<TaskReport>,
     /// The worktree directory that was recorded for the task.
     pub worktree: PathBuf,
     /// What happened to the worktree and the branch.
-    pub outcome: Outcome,
+    pub outcome: O,
 }
 
-impl From<Cleaned> for Response {
-    fn from(cleaned: Cleaned) -> Self {
-        Self::TaskCleaned(TaskCleaned {
-            worktree: cleaned.task.worktree.clone(),
-            task: Box::new(cleaned.task.into()),
-            outcome: cleaned.outcome,
-        })
+impl<O> Ended<O> {
+    pub(super) fn new(task: Task, outcome: O) -> Self {
+        Self {
+            worktree: task.worktree.clone(),
+            task: Box::new(task.into()),
+            outcome,
+        }
     }
 }
 
@@ -73,34 +75,13 @@ impl DropTask {
         scheduler
             .drop_task(self.project, self.task, self.note)
             .await
-            .map(Response::from)
-    }
-}
-
-/// The answer to [`Request::DropTask`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TaskDropped {
-    /// The task after it became Dropped.
-    pub task: Box<TaskReport>,
-    /// The worktree directory that was recorded for the task.
-    pub worktree: PathBuf,
-    /// What happened to the worktree.
-    pub outcome: DropOutcome,
-}
-
-impl From<Dropped> for Response {
-    fn from(dropped: Dropped) -> Self {
-        Self::TaskDropped(TaskDropped {
-            worktree: dropped.task.worktree.clone(),
-            task: Box::new(dropped.task.into()),
-            outcome: dropped.outcome,
-        })
+            .map(Response::TaskDropped)
     }
 }
 
 #[cfg(test)]
 pub(crate) mod samples {
-    use super::{CleanTask, DropTask, TaskCleaned, TaskDropped};
+    use super::{CleanTask, DropTask, Ended};
     use crate::protocol::samples::Samples;
     use crate::protocol::{Request, Response};
     use crate::status::TaskReport;
@@ -109,7 +90,7 @@ pub(crate) mod samples {
     use crate::worktree::{DropOutcome, KeptBecause, Outcome, event};
 
     fn sample_cleaned(outcome: Outcome) -> Response {
-        Response::TaskCleaned(TaskCleaned {
+        Response::TaskCleaned(Ended {
             task: Box::new(TaskReport {
                 state: TaskState::Cleaned,
                 reason: outcome.to_string(),
@@ -121,7 +102,7 @@ pub(crate) mod samples {
     }
 
     fn sample_dropped(outcome: DropOutcome) -> Response {
-        Response::TaskDropped(TaskDropped {
+        Response::TaskDropped(Ended {
             task: Box::new(TaskReport {
                 state: TaskState::Dropped,
                 reason: "superseded by task 9".to_owned(),

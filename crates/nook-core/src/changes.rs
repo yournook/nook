@@ -442,7 +442,8 @@ mod tests {
     use std::fs;
     use std::os::unix::fs::{PermissionsExt as _, symlink};
     use std::path::{Path, PathBuf};
-    use std::time::Duration;
+    use std::thread::sleep;
+    use std::time::{Duration, UNIX_EPOCH};
 
     use nook_test_support::{TempHome, TestRepo};
 
@@ -711,6 +712,34 @@ mod tests {
         // Another client may know less.
         assert_eq!(changes.since(Some(1)).unwrap().1.unwrap().total, 1);
         assert_eq!(changes.since(None).unwrap().1.unwrap().total, 1);
+    }
+
+    /// With these settings, Git takes a file with the size and the time from before for
+    /// unchanged.
+    #[test]
+    fn an_edit_is_found_whatever_the_time_of_the_file_says() {
+        let home = TempHome::new();
+        let repo = repo(&home);
+        repo.git(&["config", "core.trustctime", "false"]);
+        repo.git(&["config", "core.checkStat", "minimal"]);
+        let write = |text| {
+            repo.write("file", text);
+            let file = fs::File::options()
+                .write(true)
+                .open(repo.path().join("file"))
+                .unwrap();
+            file.set_modified(UNIX_EPOCH).unwrap();
+        };
+        write("one\n");
+        repo.commit("base");
+        let mut changes = open(&home, &repo, Bases::default(), &[]);
+        assert_eq!(now(&mut changes).total, 0);
+
+        // Git compares whole seconds.
+        sleep(Duration::from_secs(1));
+        write("two\n");
+
+        assert_eq!(now(&mut changes).total, 1);
     }
 
     #[test]

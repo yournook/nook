@@ -17,7 +17,7 @@ use tokio::time::timeout;
 
 use crate::Error;
 use crate::environment::Environment;
-use crate::git::{git_line, run_git, without_logins};
+use crate::git::{git, without_logins};
 use crate::spawn::spawn;
 
 /// The remote that Nook pushes to.
@@ -237,10 +237,13 @@ pub(crate) fn repository_of(repo: &Path) -> Result<String, Error> {
              origin <url>`",
         )
     };
-    if git_line(repo, &["config", "--get-regexp", r"^remote\.origin\."])?.is_none() {
+    if git(repo, ["config", "--get-regexp", r"^remote\.origin\."])
+        .line()?
+        .is_none()
+    {
         return Err(no_remote());
     }
-    let urls = run_git(repo, &["remote", "get-url", "--push", "--all", REMOTE])?;
+    let urls = git(repo, ["remote", "get-url", "--push", "--all", REMOTE]).text()?;
     let mut repositories = urls.lines().map(|url| {
         parse_url(url).ok_or_else(|| {
             Error::other(format!(

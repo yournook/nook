@@ -57,7 +57,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use toml::Table;
 
 use crate::Error;
-use crate::git;
+use crate::git::git;
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
 use crate::private;
@@ -677,7 +677,7 @@ pub fn relocate(nook: &NookDir, name: &ProjectName, dir: &Path) -> Result<Reloca
         // repeated.
         if !project.git_dir.exists() {
             let _lock = ProjectLock::acquire(&nook.project_lock(name))?;
-            let output = git::run(&git_dir, &["worktree", "repair"])?;
+            let output = git(&git_dir, ["worktree", "repair"]).output()?;
             if !output.status.success() {
                 unrepaired = Some(String::from_utf8_lossy(&output.stderr).trim().to_owned());
             }
@@ -778,8 +778,9 @@ pub fn find_repository(dir: &Path) -> Result<PathBuf, Error> {
         )));
     }
     let args = ["rev-parse", "--git-common-dir", "--is-bare-repository"];
-    let unexpected = |detail: String| Error::git(&args.join(" "), detail);
-    let output = git::run(dir, &args)?;
+    let mut find = git(dir, args);
+    let output = find.output()?;
+    let unexpected = |detail: String| find.failed(detail);
     if !output.status.success() {
         let detail = String::from_utf8_lossy(&output.stderr).trim().to_owned();
         // The message git prints when no repository is found while searching
@@ -818,12 +819,8 @@ pub fn find_repository(dir: &Path) -> Result<PathBuf, Error> {
 /// working tree, for example in `.git`.
 pub fn worktree_root(dir: &Path) -> Result<PathBuf, Error> {
     find_repository(dir)?;
-    let args = ["rev-parse", "--show-toplevel"];
-    let output = git::run(dir, &args)?;
-    if !output.status.success() {
-        return Err(git::failure(&args, &output.stderr));
-    }
-    let root = output.stdout.strip_suffix(b"\n").unwrap_or(&output.stdout);
+    let printed = git(dir, ["rev-parse", "--show-toplevel"]).bytes()?;
+    let root = printed.strip_suffix(b"\n").unwrap_or(&printed);
     Ok(PathBuf::from(OsStr::from_bytes(root)))
 }
 

@@ -27,7 +27,6 @@ mod status;
 
 use std::fmt::Write as _;
 use std::path::Path;
-use std::process::Command;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -39,7 +38,7 @@ use crate::branch::ensure_at;
 use crate::conversation::quote;
 use crate::environment::Environment;
 use crate::event::{CheckOutcome, PullRequest, Verdict};
-use crate::git::{run_git, set_up, set_up_with_hooks, without_logins};
+use crate::git::{Hooks, git, git_with_remote, without_logins};
 use crate::github::{GitHub, REMOTE, parse_url, query_value, repository_of, run};
 use crate::issue::Issue;
 use crate::lock::ProjectLock;
@@ -183,7 +182,9 @@ impl Push<'_> {
             let remotes = format!("--remotes={REMOTE}");
             let mut args = vec!["rev-list", "--count", commit, "--not", &remotes];
             args.extend(seen.iter().map(String::as_str));
-            run_git(self.repo, &args).map(|count| count.trim().parse().unwrap_or(0))
+            git(self.repo, args)
+                .text()
+                .map(|count| count.trim().parse().unwrap_or(0))
         };
         let from_base = match &details.diff {
             Some(diff) => missing(&diff.base_commit)?,
@@ -322,17 +323,15 @@ impl Push<'_> {
             ))
         };
         let refs = format!("{commit}:refs/heads/{branch}");
-        let mut git = Command::new("git");
-        self.environment.apply_alone(&mut git);
-        set_up_with_hooks(&mut git, self.repo);
-        git.env("GIT_TERMINAL_PROMPT", "0").args([
+        let push = [
             "push",
             "--porcelain",
             "--no-follow-tags",
             "--recurse-submodules=no",
             REMOTE,
             &refs,
-        ]);
+        ];
+        let git = git_with_remote(Hooks::On, self.environment, self.repo, push);
         let output = run(git, &[], PUSH_TIMEOUT).map_err(|error| failed(error.to_string()))?;
         if output.status.success() {
             return Ok(());
@@ -375,9 +374,6 @@ pub(crate) fn fetch(repo: &Path, environment: &Environment, commit: &str) -> Res
     if has_commit(repo, commit)? {
         return Ok(());
     }
-    let mut git = Command::new("git");
-    environment.apply_alone(&mut git);
-    set_up(&mut git, repo);
     let args = [
         "fetch",
         "--quiet",
@@ -388,7 +384,7 @@ pub(crate) fn fetch(repo: &Path, environment: &Environment, commit: &str) -> Res
         REMOTE,
         commit,
     ];
-    git.env("GIT_TERMINAL_PROMPT", "0").args(args);
+    let git = git_with_remote(Hooks::Off, environment, repo, args);
     let failed = |detail: String| Error::git("fetch", detail);
     let output = run(git, &[], FETCH_TIMEOUT).map_err(|error| failed(error.to_string()))?;
     if output.status.success() {

@@ -314,9 +314,9 @@ fn closed_row(
 
 #[cfg(test)]
 mod tests {
-    use nook_core::protocol::{DropTask, Request, Response, TaskDropped};
+    use nook_core::protocol::{DropTask, Request, Response};
     use nook_core::task::{Task, TaskId, TaskState};
-    use nook_core::worktree::DropOutcome;
+    use nook_core::worktree::{DropOutcome, Ended};
     use ratatui::crossterm::event::{
         Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
     };
@@ -537,7 +537,7 @@ mod tests {
             };
             assert_eq!((task, sent), (id(1), note));
             let closed = dropped(1, 0);
-            let result = Ok(Box::new(Response::TaskDropped(TaskDropped {
+            let result = Ok(Box::new(Response::TaskDropped(Ended {
                 task: Box::new(closed.clone().into()),
                 worktree: "/w".into(),
                 outcome: DropOutcome::WorktreeRemoved {

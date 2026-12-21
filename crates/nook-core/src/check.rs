@@ -292,7 +292,7 @@ async fn run_all(
         }
         let stopped = match run.plan(check) {
             Plan::Keep(earlier) => {
-                let kept = keep(store, run, earlier).map_err(|error| {
+                let kept = keep(store, run, check, earlier).map_err(|error| {
                     let reason = format!("could not keep the result of {:?}", check.name);
                     (
                         Trigger::CheckNotStarted,
@@ -352,12 +352,17 @@ async fn run_all(
 }
 
 /// Records the result of the `earlier` check again, as one of this run that it took over.
+/// The name and `on_fail` are those of `gate`, because the settings can have changed
+/// since then, and this run is judged by its own.
 fn keep(
     store: &mut EventStore,
     run: &CheckRun<'_>,
+    gate: &config::Gate,
     earlier: &EarlierCheck,
 ) -> Result<EndedCheck, Error> {
     let result = CheckResult {
+        name: gate.name.clone(),
+        on_fail: gate.on_fail,
         taken_from: Some(earlier.result.taken_from.unwrap_or(earlier.run)),
         ..earlier.result.clone()
     };

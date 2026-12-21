@@ -1498,12 +1498,12 @@ mod tests {
     use super::{ItemId, Pane, Show};
     use crate::app::App;
     use crate::fixtures::{
-        LANGUAGES, agent_run, answer, app, asked_in, changed, checked, conflicting, controls,
+        LANGUAGES, act, agent_run, answer, app, asked_in, changed, checked, conflicting, controls,
         did_not_finish, github, give_results, in_state, log, lose_github, mika_asks_for_changes,
         named, note, observe, open, press_keys, put, render, results, second_gate_failed,
         several_signals, signal, task, test_fails_on_github, text, third_gate_runs, timed_out,
-        unfinished, verifying, with_a_note, with_check, with_comment, with_log, with_review,
-        with_status, without_names,
+        unfinished, verifying, waits_for_the_user, with_a_note, with_check, with_comment, with_log,
+        with_review, with_status, without_names,
     };
     use crate::reader::{Piece, Read, Results, Source};
     use crate::theme::Scheme;
@@ -2105,6 +2105,21 @@ mod tests {
         assert!(screen(&mut app).contains("The task changed nothing"));
         press(&mut app, KeyCode::Char('j'));
         assert!(screen(&mut app).contains("gone: exit code 1"));
+    }
+
+    #[test]
+    fn a_conversation_goes_on_with_the_gates_until_it_waits_for_the_user() {
+        let mut overview = waits_for_the_user(1);
+        overview.task.activity = None;
+        let mut app = opened(overview.clone(), results(&overview), &named);
+        let talks = screen(&mut app);
+        assert!(talks.contains("talking with you"), "{talks}");
+        assert!(talks.contains("next: the gates"), "{talks}");
+
+        act(&mut app, 1, 240, true);
+        let waits = screen(&mut app);
+        assert!(waits.contains("waits for you  quiet 4m"), "{waits}");
+        assert!(waits.contains("i goes on talking"), "{waits}");
     }
 
     #[test]

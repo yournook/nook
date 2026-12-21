@@ -581,7 +581,7 @@ impl Scheduler {
         .await?;
         let activity = self.activities(project).await.get(&id).copied();
         let mut checks = details.unfinished_checks.iter();
-        let check_runs = checks.any(|check| check.state == UnfinishedState::Running);
+        let check_runs = checks.any(|check| check.state != UnfinishedState::Running);
         details.task.tell(activity, check_runs);
         Ok(details)
     }

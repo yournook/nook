@@ -73,9 +73,9 @@ pub fn init(InitArgs { name }: InitArgs) -> anyhow::Result<()> {
         NookToml::Created(path) => println!(
             "created {}\n\
              Review it, then commit it to the default branch. Nook reads it only from there.",
-            path.display()
+            one_line(&path.to_string_lossy())
         ),
-        NookToml::Kept(path) => println!("kept the existing {}", path.display()),
+        NookToml::Kept(path) => println!("kept the existing {}", one_line(&path.to_string_lossy())),
         NookToml::Untouched => unreachable!("a different name was refused above"),
     }
     Ok(())

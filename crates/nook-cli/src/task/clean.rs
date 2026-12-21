@@ -5,6 +5,7 @@ use std::path::Path;
 use clap::builder::TypedValueParser;
 use clap::{Args, value_parser};
 use nook_client as client;
+use nook_client::text::one_line;
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
 use nook_core::protocol::{CleanTask, Request, Response, TaskCleaned};
@@ -51,8 +52,9 @@ pub fn clean(CleanArgs { task_id: id }: CleanArgs) -> anyhow::Result<()> {
 }
 
 fn summary(task: &TaskReport, worktree: &Path, outcome: &Outcome) -> String {
-    let TaskReport { id, branch, .. } = task;
-    let worktree = worktree.display();
+    let id = task.id;
+    let branch = one_line(&task.branch);
+    let worktree = one_line(&worktree.to_string_lossy());
     match outcome {
         Outcome::Cancelled => format!("cancelled task {id}, which was queued\n"),
         Outcome::BranchDeleted => format!(
@@ -63,7 +65,8 @@ fn summary(task: &TaskReport, worktree: &Path, outcome: &Outcome) -> String {
         Outcome::BranchKept(KeptBecause::Unmerged { base }) => format!(
             "cleaned task {id}\n\
              removed the worktree {worktree}\n\
-             kept the branch {branch}, which has commits not merged into {base}\n"
+             kept the branch {branch}, which has commits not merged into {}\n",
+            one_line(base)
         ),
         Outcome::BranchKept(KeptBecause::WorktreeNotFound) => format!(
             "cleaned task {id}\n\

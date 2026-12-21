@@ -619,7 +619,7 @@ fn line_counts(file: &FileChange) -> String {
 /// Both files of `log`, as a pattern that a shell expands.
 fn log_files(log: &StepLog) -> String {
     let stem = log.stdout.with_extension("");
-    format!("{}.{{stdout,stderr}}", stem.display())
+    one_line(&stem.to_string_lossy()) + ".{stdout,stderr}"
 }
 
 #[cfg(test)]

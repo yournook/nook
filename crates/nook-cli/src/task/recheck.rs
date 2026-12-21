@@ -4,6 +4,7 @@ use anyhow::bail;
 use clap::builder::TypedValueParser;
 use clap::{Args, value_parser};
 use nook_client as client;
+use nook_client::text::one_line;
 use nook_core::limit::{self, GateLimit};
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
@@ -100,7 +101,7 @@ pub fn recheck(args: RecheckArgs) -> anyhow::Result<()> {
         Some(given) => {
             let given: Vec<String> = given
                 .iter()
-                .map(|gate| format!("{} {}", gate.name, limit::show(gate.timeout)))
+                .map(|gate| format!("{} {}", one_line(&gate.name), limit::show(gate.timeout)))
                 .collect();
             println!("rechecking task {id} with more time: {}", given.join(", "));
         }

@@ -1343,15 +1343,11 @@ mod tests {
         add_worktree(&repo, &worktree);
         std::fs::rename(&repo, temp.path().join("moved")).unwrap();
 
-        let error = find_repository(&worktree).unwrap_err();
-        let message = error.to_string();
-        assert!(
-            message.starts_with(
-                "git rev-parse --git-common-dir --is-bare-repository failed: \
-                 fatal: not a git repository: "
-            ),
-            "{message}"
-        );
+        // What Git says depends on its version.
+        let message = find_repository(&worktree).unwrap_err().to_string();
+        let failed = "git rev-parse --git-common-dir --is-bare-repository failed: fatal: ";
+        assert!(message.starts_with(failed), "{message}");
+        assert!(!message.contains("git init"), "{message}");
     }
 
     #[test]

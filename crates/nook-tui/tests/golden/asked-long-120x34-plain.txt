@@ -4,12 +4,12 @@
     ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
 ▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ 2 runs, last one first · Nook added text after the prompt   │┃d ┃
+    ┃│ asked                                      │ │ 2 runs, last one first · Nook added text after the prompt   │┃  ┃
     ┃│ ▸ Log the address of the re…  claude-rules │ │ run 2, the last one  claude-rules                           │┃━━┛
     ┃│   the whole text for the agent             │ │ Nook added before the prompt, see the whole text: You work  │┃
     ┃│ gates  run 1 of 2                          │ │ in the repos…                                               │┃ ─╮
     ┃│   ✓ test                              2.3s │ │                                                             │┃… │
-    ┃│ commits  1                                 │ │ Log the address of the receiver too                         │┃d │
+    ┃│ commits  1                                 │ │ Log the address of the receiver too                         │┃  │
     ┃│   ccccccc Use the new logger               │ │                                                             │┃──╯
     ┃│ changes  1 file                            │ │ Support needs it to find a lost mail.                       │┃
     ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
@@ -120,7 +120,6 @@
 6:105-110 dim
 6:114-114 dim
 6:115-115 bold
-6:116-116 dim
 6:118-118 dim
 7:4-5 bold
 7:9-11 bold
@@ -187,7 +186,6 @@
 11:52-52 dim
 11:114-114 dim
 11:115-115 bold
-11:116-116 dim
 11:118-118 dim
 12:4-5 bold
 12:50-50 bold

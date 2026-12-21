@@ -4,12 +4,12 @@
     ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
 ▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃… │
-    ┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans        │┃d │
+    ┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans        │┃  │
     ┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                      │┃──╯
     ┃│ why it needs yo╭─ Approve task 18 with all 5 reasons? ──────────────────────────────── ✕ ─╮                │┃
     ┃│ ▸ protected fil│ Add rate limiting to the login endpoint                                  │rd.             │┃ ─╮
     ┃│   docs/spec/aut│                                                                          │                │┃… │
-    ┃│ ● protected fil│ ○ protected file changed  docs/spec/auth.md:20                           │ed for 15 minut │┃d │
+    ┃│ ● protected fil│ ○ protected file changed  docs/spec/auth.md:20                           │ed for 15 minut │┃  │
     ┃│   tests/legacy_│ ● protected file changed  tests/legacy_login.rs                          │                │┃──╯
     ┃│ ● high risk  A │ ● high risk               Cargo.lock                                     │er attempts are │┃
     ┃│   Cargo.lock   │ ● gate not passed         mutation                                       │                │┃
@@ -119,7 +119,6 @@
 6:100-105 bold
 6:114-114 dim
 6:115-115 bold
-6:116-116 dim
 6:118-118 dim
 7:4-5 bold
 7:43-48 dim
@@ -179,7 +178,6 @@
 11:97-97 bold
 11:114-114 dim
 11:115-115 bold
-11:116-116 dim
 11:118-118 dim
 12:4-5 bold
 12:22-22 bold

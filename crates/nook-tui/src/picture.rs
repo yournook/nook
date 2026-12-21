@@ -418,6 +418,32 @@ fn write_pictures() {
     }
 }
 
+/// The board in the widths that [`write_pictures`] does not have, in dark and light
+/// colors, to see how the columns share the room. They are beside the others, in the same
+/// directory.
+#[test]
+#[ignore = "it writes pictures and checks nothing"]
+fn write_pictures_of_the_columns() {
+    let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/pictures");
+    std::fs::create_dir_all(&target).unwrap();
+    for scheme in [Scheme::Dark, Scheme::Light] {
+        for size in [(100, 30), (160, 40)] {
+            for name in ["board", "board-pull-request", "board-ready-pull-requests"] {
+                let mut app = match name {
+                    "board" => board(scheme, size),
+                    "board-pull-request" => with_pull_requests(scheme, size),
+                    _ => app(scheme, ready_pull_requests()),
+                };
+                let scheme = format!("{scheme:?}").to_lowercase();
+                let file = target.join(format!("{name}-{}-{scheme}.svg", size.0));
+                let picture = svg(&render(&mut app, size.0, size.1), "", "");
+                std::fs::write(&file, picture).unwrap();
+                println!("{}", file.display());
+            }
+        }
+    }
+}
+
 /// The screens of the list of projects, in dark and light colors, to compare them
 /// with those of the design. They are beside the others, in the same directory.
 #[test]

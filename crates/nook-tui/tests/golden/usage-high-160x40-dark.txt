@@ -1,31 +1,31 @@
  nook app  ? help                                                                                                   6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │ Queued                 1   Working                        4   Needs you                               6   Ready                       2
-                     │ ────────────────────────   ────────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ─────────────────────────────
-▌ 1 app              │╭─ · 23 ──────────── 1m ─╮ ╭─ ⠋ 22 ──────────────────── 0s ─╮ ┏━ ? 18 ━ issue #52 ━━━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ───────────────── 5h ─╮
-▌   ?6  ▸4  ·1  ✓2   ││ Update the changelog … │ │ Show unread messages in the s… │ ┃ Add rate limiting to the login endpoint ┃ │ Use the new logger in the … │
-                     ││ waits for a slot       │ │ setup                          │ ┃ every check passed, but Specs are appr… ┃ │ every check passed          │
-                     │╰────────────────────────╯ ╰ ⠋agent ·gates ·you ·PR ────────╯ ┗ ✓agent ✓gates ?you ·PR ━━━━━━━━━━━━━━━━━┛ ╰ ✓agent ✓gates -you ·PR ─────╯
+  Projects           │ Queued                 1   Working                        4   Needs you                              6   Ready                        2
+                     │ ────────────────────────   ────────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
+▌ 1 app              │╭─ · 23 ──────────── 1m ─╮ ╭─ ⠋ 22 ──────────────────── 0s ─╮ ┏━ ? 18 ━ issue #52 ━━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ────────────────── 5h ─╮
+▌   ?6  ▸4  ·1  ✓2   ││ Update the changelog … │ │ Show unread messages in the s… │ ┃ Add rate limiting to the login endpoi… ┃ │ Use the new logger in the m… │
+                     ││ waits for a slot       │ │ setup                          │ ┃ every check passed, but Specs are app… ┃ │ every check passed           │
+                     │╰────────────────────────╯ ╰ ⠋agent ·gates ·you ·PR ────────╯ ┗ ✓agent ✓gates ?you ·PR ━━━━━━━━━━━━━━━━┛ ╰ ✓agent ✓gates -you ·PR ──────╯
                      │
-                     │                           ╭─ ⠋ 21 ─────────────────── 21m ─╮ ╭─ ? 16 ──────────────────────────── 50m ─╮ ╭─ ✓ 10 ───────────────── 1d ─╮
-                     │                           │ Rework the settings page       │ │ Regenerate the API client from the sch… │ │ Remove the unused feature … │
-                     │                           │ the agent works                │ │ every check passed, but lint: passed b… │ │ every check passed          │
-                     │                           ╰ ⠋agent ·gates ·you ·PR ────────╯ ╰ ✓agent ✓gates ?you ·PR ─────────────────╯ ╰ ✓agent ✓gates -you ·PR ─────╯
+                     │                           ╭─ ⠋ 21 ─────────────────── 21m ─╮ ╭─ ? 16 ─────────────────────────── 50m ─╮ ╭─ ✓ 10 ────────────────── 1d ─╮
+                     │                           │ Rework the settings page       │ │ Regenerate the API client from the sc… │ │ Remove the unused feature f… │
+                     │                           │ the agent works                │ │ every check passed, but lint: passed … │ │ every check passed           │
+                     │                           ╰ ⠋agent ·gates ·you ·PR ────────╯ ╰ ✓agent ✓gates ?you ·PR ────────────────╯ ╰ ✓agent ✓gates -you ·PR ──────╯
                      │
-                     │                           ╭─ ⠋ 20 ──────────────────── 8m ─╮ ╭─ ? 14 ─ issue #55 ───────────────── 1h ─╮
-                     │                           │ Sort the search results by ne… │ │ Fix the crash when the config file is … │
-                     │                           │ the agent works                │ │ the task changed nothing                │
-                     │                           ╰ ⠋agent ·gates ·you ·PR ────────╯ ╰ ✓agent ✓gates ?you ·PR ─────────────────╯
+                     │                           ╭─ ⠋ 20 ──────────────────── 8m ─╮ ╭─ ? 14 ─ issue #55 ──────────────── 1h ─╮
+                     │                           │ Sort the search results by ne… │ │ Fix the crash when the config file is… │
+                     │                           │ the agent works                │ │ the task changed nothing               │
+                     │                           ╰ ⠋agent ·gates ·you ·PR ────────╯ ╰ ✓agent ✓gates ?you ·PR ────────────────╯
                      │
-                     │                           ╭─ ⠋ 19 ──────────────────── 1m ─╮ ╭─ ? 12 ─ issue #47 ───────────────── 2h ─╮
-                     │                           │ Replace the hand-written date… │ │ Delete accounts never confirmed         │
-                     │                           │ gate 2 of 4: lint              │ │ every check passed, but high risk: del… │
-                     │                           ╰ ✓agent ⠋gates ·you ·PR ────────╯ ╰ ✓agent ✓gates ?you ·PR ─────────────────╯
+                     │                           ╭─ ⠋ 19 ──────────────────── 1m ─╮ ╭─ ? 12 ─ issue #47 ──────────────── 2h ─╮
+                     │                           │ Replace the hand-written date… │ │ Delete accounts never confirmed        │
+                     │                           │ gate 2 of 4: lint              │ │ every check passed, but high risk: de… │
+                     │                           ╰ ✓agent ⠋gates ·you ·PR ────────╯ ╰ ✓agent ✓gates ?you ·PR ────────────────╯
                      │
-                     │                                                              ╭─ ✗ 17 ─ issue #49 ──────────────── 25m ─╮
-                     │                                                              │ Export the customer list as CSV         │
-                     │                                                              │ test: exit code 101                     │
-                     │                                                              ╰ ✓agent ✗gates ?you ·PR ─────────────────╯
+                     │                                                              ╭─ ✗ 17 ─ issue #49 ─────────────── 25m ─╮
+                     │                                                              │ Export the customer list as CSV        │
+                     │                                                              │ test: exit code 101                    │
+                     │                                                              ╰ ✓agent ✗gates ?you ·PR ────────────────╯
                      │                                                                ↓ 1 more
                      │
                      │
@@ -77,14 +77,14 @@
 2:81-81 blue bold
 2:85-89 yellow bold
 2:91-93 yellow bold
-2:125-125 yellow bold
-2:129-133 green bold
+2:124-124 yellow bold
+2:128-132 green bold
 2:157-157 green bold
 3:21-21 line
 3:23-46 dim
 3:50-81 blue
-3:85-125 yellow
-3:129-157 green
+3:85-124 yellow
+3:128-157 green
 4:0-0 dim on surface
 4:1-1 on surface
 4:2-2 dim on surface
@@ -115,15 +115,15 @@
 4:99-99 on surface
 4:100-102 dim on surface
 4:103-103 on surface
-4:104-119 yellow on surface
-4:120-120 on surface
-4:121-123 dim on surface
-4:124-124 on surface
-4:125-126 yellow on surface
-4:128-129 line
-4:131-131 green bold
-4:133-134 dim
-4:136-152 line
+4:104-118 yellow on surface
+4:119-119 on surface
+4:120-122 dim on surface
+4:123-123 on surface
+4:124-125 yellow on surface
+4:127-128 line
+4:130-130 green bold
+4:132-133 dim
+4:135-152 line
 4:154-155 dim
 4:157-158 line
 5:0-0 dim on surface
@@ -156,10 +156,10 @@
 5:110-110 on surface
 5:111-115 on surface bold
 5:116-116 on surface
-5:117-124 on surface bold
-5:125-125 on surface
-5:126-126 yellow on surface
-5:128-128 line
+5:117-123 on surface bold
+5:124-124 on surface
+5:125-125 yellow on surface
+5:127-127 line
 5:158-158 line
 6:21-22 line
 6:24-28 dim
@@ -184,13 +184,13 @@
 6:115-115 on surface
 6:116-118 yellow on surface
 6:119-119 on surface
-6:120-124 yellow on surface
-6:125-125 on surface
-6:126-126 yellow on surface
-6:128-128 line
-6:130-134 dim
-6:136-140 dim
-6:142-147 dim
+6:120-123 yellow on surface
+6:124-124 on surface
+6:125-125 yellow on surface
+6:127-127 line
+6:129-133 dim
+6:135-139 dim
+6:141-146 dim
 6:158-158 line
 7:21-47 line
 7:49-49 line
@@ -209,13 +209,13 @@
 7:104-104 on surface
 7:105-107 dim on surface
 7:108-108 on surface
-7:109-126 yellow on surface
-7:128-128 line
-7:130-135 green
-7:137-142 green
-7:144-147 dim
-7:149-151 dim
-7:153-158 line
+7:109-125 yellow on surface
+7:127-127 line
+7:129-134 green
+7:136-141 green
+7:143-146 dim
+7:148-150 dim
+7:152-158 line
 8:21-21 line
 9:21-21 line
 9:49-50 line
@@ -227,13 +227,13 @@
 9:84-85 line
 9:87-87 yellow bold
 9:89-90 dim
-9:92-119 line
-9:121-123 dim
-9:125-126 line
-9:128-129 line
-9:131-131 green bold
-9:133-134 dim
-9:136-152 line
+9:92-118 line
+9:120-122 dim
+9:124-125 line
+9:127-128 line
+9:130-130 green bold
+9:132-133 dim
+9:135-152 line
 9:154-155 dim
 9:157-158 line
 10:21-21 line
@@ -246,9 +246,9 @@
 10:105-110 bold
 10:112-115 bold
 10:117-119 bold
-10:121-124 bold
-10:126-126 line
-10:128-128 line
+10:121-123 bold
+10:125-125 line
+10:127-127 line
 10:158-158 line
 11:21-21 line
 11:49-49 line
@@ -263,12 +263,12 @@
 11:106-108 yellow
 11:110-114 yellow
 11:116-121 yellow
-11:123-124 yellow
-11:126-126 line
-11:128-128 line
-11:130-134 dim
-11:136-140 dim
-11:142-147 dim
+11:123-123 yellow
+11:125-125 line
+11:127-127 line
+11:129-133 dim
+11:135-139 dim
+11:141-146 dim
 11:158-158 line
 12:21-21 line
 12:49-49 line
@@ -282,13 +282,13 @@
 12:93-98 green
 12:100-103 yellow bold
 12:105-107 dim
-12:109-126 line
-12:128-128 line
-12:130-135 green
-12:137-142 green
-12:144-147 dim
-12:149-151 dim
-12:153-158 line
+12:109-125 line
+12:127-127 line
+12:129-134 green
+12:136-141 green
+12:143-146 dim
+12:148-150 dim
+12:152-158 line
 13:21-21 line
 14:21-21 line
 14:49-50 line
@@ -303,9 +303,9 @@
 14:92-92 line
 14:94-98 dim
 14:100-102 dim
-14:104-120 line
-14:122-123 dim
-14:125-126 line
+14:104-119 line
+14:121-122 dim
+14:124-125 line
 15:21-21 line
 15:49-49 line
 15:82-82 line
@@ -317,9 +317,8 @@
 15:105-107 bold
 15:109-114 bold
 15:116-119 bold
-15:121-122 bold
-15:124-124 bold
-15:126-126 line
+15:121-123 bold
+15:125-125 line
 16:21-21 line
 16:49-49 line
 16:51-53 dim
@@ -331,7 +330,7 @@
 16:90-93 yellow
 16:95-101 yellow
 16:103-109 yellow
-16:126-126 line
+16:125-125 line
 17:21-21 line
 17:49-49 line
 17:51-56 blue bold
@@ -344,7 +343,7 @@
 17:93-98 green
 17:100-103 yellow bold
 17:105-107 dim
-17:109-126 line
+17:109-125 line
 18:21-21 line
 19:21-21 line
 19:49-50 line
@@ -359,9 +358,9 @@
 19:92-92 line
 19:94-98 dim
 19:100-102 dim
-19:104-120 line
-19:122-123 dim
-19:125-126 line
+19:104-119 line
+19:121-122 dim
+19:124-125 line
 20:21-21 line
 20:49-49 line
 20:82-82 line
@@ -370,7 +369,7 @@
 20:93-100 bold
 20:102-106 bold
 20:108-116 bold
-20:126-126 line
+20:125-125 line
 21:21-21 line
 21:49-49 line
 21:51-54 dim
@@ -386,8 +385,8 @@
 21:106-108 yellow
 21:110-113 yellow
 21:115-119 yellow
-21:121-124 yellow
-21:126-126 line
+21:121-123 yellow
+21:125-125 line
 22:21-21 line
 22:49-49 line
 22:51-56 green
@@ -400,7 +399,7 @@
 22:93-98 green
 22:100-103 yellow bold
 22:105-107 dim
-22:109-126 line
+22:109-125 line
 23:21-21 line
 24:21-21 line
 24:84-85 red
@@ -409,9 +408,9 @@
 24:92-92 red
 24:94-98 dim
 24:100-102 dim
-24:104-119 red
-24:121-123 dim
-24:125-126 red
+24:104-118 red
+24:120-122 dim
+24:124-125 red
 25:21-21 line
 25:84-84 red
 25:86-91 bold
@@ -420,21 +419,21 @@
 25:106-109 bold
 25:111-112 bold
 25:114-116 bold
-25:126-126 red
+25:125-125 red
 26:21-21 line
 26:84-84 red
 26:86-90 red
 26:92-95 red
 26:97-100 red
 26:102-104 red
-26:126-126 red
+26:125-125 red
 27:21-21 line
 27:84-84 red
 27:86-91 green
 27:93-98 red bold
 27:100-103 yellow bold
 27:105-107 dim
-27:109-126 red
+27:109-125 red
 28:21-21 line
 28:86-86 dim
 28:88-88 dim

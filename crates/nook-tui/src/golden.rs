@@ -398,8 +398,7 @@ fn a_board_shows_which_pull_requests_need_the_user_and_which_do_not() {
 
 #[test]
 fn the_cards_say_whether_each_pull_request_can_be_merged() {
-    // The cards of 160 columns are wide enough for the steps.
-    for size in [SIZES[0], SIZES[1], (160, 40)] {
+    for size in [SIZES[0], (100, 30), SIZES[1], (160, 40)] {
         golden(
             "board-ready-pull-requests",
             &["dark", "light", "plain"],
